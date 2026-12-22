@@ -62,10 +62,11 @@ describe("shortcutKeyFromEvent", () => {
 });
 
 describe("resolveEventKeys", () => {
-  it("adds the physical letter when the layout types punctuation there", () => {
-    const keys = resolveEventKeys(event(",", { code: "KeyW" }));
-    expect(keys.has(",")).toBe(true);
+  it("adds the physical letter when a non-Latin layout types punctuation there", () => {
+    const keys = resolveEventKeys(event("'", { code: "KeyW" }));
+    expect(keys.has("'")).toBe(true);
     expect(keys.has("w")).toBe(true);
+    expect(resolveEventKeys(event(",", { code: "KeyW" })).has("w")).toBe(false);
   });
 });
 

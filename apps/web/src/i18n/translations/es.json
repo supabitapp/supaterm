@@ -2578,6 +2578,9 @@
   "bbb06b41a032f146": "Subagentes en ejecución",
   "62d0b7045746d0a3": "Hora y estado",
   "064952735a6b1186": "Espaciador",
+  "cbf47c59b0ae22c4": "Sesión iniciada",
+  "a41f942a5d5544d7": "Requiere inicio de sesión",
+  "c7b3ae5f93e6f973": "Otros servidores",
   "6af40c294f45bbbf": "Cerrando…",
   "41ed2fd9385f46cb": "Esperando a que esta pregunta se cierre sin respuesta.",
   "580ac29051b0a077": ["Se cierra en ", ["time"]],
@@ -5857,32 +5860,32 @@
   "499d4cb718be8538": "Límite de uso alcanzado",
   "257edec5a125ff6e": "Error del proveedor",
   "8d7d4c2cb1e435e6": ["Reintentando con el proveedor (", ["progress"], ")"],
-  "bbcaa620cee86923": [
+  "263afa19a3ef31de": [
     [
       "attempt",
       "plural",
       {
-        "one": ["El proveedor se recuperó (", ["progress"], " reintentos)"],
+        "one": ["El proveedor se recuperó (", ["progress"], " reintento)"],
         "other": ["El proveedor se recuperó (", ["progress"], " reintentos)"]
       }
     ]
   ],
-  "4eabca0c205a03e4": [
+  "52d574b7f1eaf3ce": [
     [
       "attempt",
       "plural",
       {
-        "one": ["Límite de uso alcanzado tras ", ["progress"], " reintentos"],
+        "one": ["Límite de uso alcanzado tras ", ["progress"], " reintento"],
         "other": ["Límite de uso alcanzado tras ", ["progress"], " reintentos"]
       }
     ]
   ],
-  "16c4ec04bb4ced1f": [
+  "a0b431fe56ba143a": [
     [
       "attempt",
       "plural",
       {
-        "one": ["Error del proveedor tras ", ["progress"], " reintentos"],
+        "one": ["Error del proveedor tras ", ["progress"], " reintento"],
         "other": ["Error del proveedor tras ", ["progress"], " reintentos"]
       }
     ]
@@ -5965,6 +5968,113 @@
   "2ca22ce96f00d9a1": ["hace ", ["count"], " h"],
   "fa500368c74b6c98": ["hace ", ["count"], " d"],
   "72cd46bcad05b934": "atrás",
+  "9f42ea1a264a99bd": [
+    "Abierto ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": ["hace ", ["count"], " h"],
+        "minutes": ["hace ", ["count"], " min"],
+        "now": "ahora mismo",
+        "other": ["hace ", ["count"], " d"]
+      }
+    ]
+  ],
+  "dd64ea6549b72a54": [
+    "Cerrado ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": ["hace ", ["count"], " h"],
+        "minutes": ["hace ", ["count"], " min"],
+        "now": "ahora mismo",
+        "other": ["hace ", ["count"], " d"]
+      }
+    ]
+  ],
+  "0ae5631a48a3f69f": [
+    "Actualizado ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": ["hace ", ["count"], " h"],
+        "minutes": ["hace ", ["count"], " min"],
+        "now": "ahora mismo",
+        "other": ["hace ", ["count"], " d"]
+      }
+    ]
+  ],
+  "6788f89a9d8b676d": [
+    "preguntado ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": ["hace ", ["count"], " h"],
+        "minutes": ["hace ", ["count"], " min"],
+        "now": "ahora mismo",
+        "other": ["hace ", ["count"], " d"]
+      }
+    ]
+  ],
+  "82db057fe2984d62": [
+    "respondido ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": ["hace ", ["count"], " h"],
+        "minutes": ["hace ", ["count"], " min"],
+        "now": "ahora mismo",
+        "other": ["hace ", ["count"], " d"]
+      }
+    ]
+  ],
+  "87b26e723e2264c4": [
+    "por ti, ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": ["hace ", ["count"], " h"],
+        "minutes": ["hace ", ["count"], " min"],
+        "now": "ahora mismo",
+        "other": ["hace ", ["count"], " d"]
+      }
+    ]
+  ],
+  "f1acf6250b2122a1": [
+    "por ",
+    ["who"],
+    ", ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": ["hace ", ["count"], " h"],
+        "minutes": ["hace ", ["count"], " min"],
+        "now": "ahora mismo",
+        "other": ["hace ", ["count"], " d"]
+      }
+    ]
+  ],
+  "0423fedc1a75d222": [
+    ["workflow"],
+    " · iniciado ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": ["hace ", ["count"], " h"],
+        "minutes": ["hace ", ["count"], " min"],
+        "now": "ahora mismo",
+        "other": ["hace ", ["count"], " d"]
+      }
+    ]
+  ],
   "3b920b9d4a91546f": "Caducado",
   "8cdd7f00d12998d9": "Caduca en un momento",
   "6d29eb163aa86dc7": ["Caduca en ", ["duration"]],
@@ -9099,8 +9209,10 @@
   "7e992c4f74a8c03e": "Eliminar",
   "c7ad0565a997b609": "Comprobación nocturna de dependencias",
   "a9578aef80c2bf95": "Actualiza las dependencias desactualizadas y abre una PR si pasan las pruebas.",
+  "e8026bc1ecebaeb9": "Días laborables a las 09:30",
   "6e3e60deba762662": "Clasificar issues nuevas",
   "4d9fd9a664938601": "Etiqueta y resume las issues abiertas desde ayer.",
+  "3a213909e52af774": "Cada 6 horas",
   "6cb54d08789d796f": "Vigilar pruebas inestables",
   "0b56144cfba079e9": "Vuelve a ejecutar la suite inestable e informa de las pruebas que fallaron dos veces.",
   "86f8962fe5efbbe6": "Ruta de navegación de automatizaciones",
@@ -18515,6 +18627,7 @@
   "4289aa2fe13992f5": "Idioma",
   "c3a48b9bbe9004ae": "Mostrar uso consumido",
   "3ac964c639e5b2de": "Formato de hora",
+  "652e3e4292197762": "Solo cuando un hilo te necesita",
   "6a994710fa6038b8": "Notificaciones en la app",
   "a604e45a0379bb93": "Agrupación de hilos",
   "34e6a30e96e3a25c": "Agrupación de proyectos",
@@ -18676,6 +18789,7 @@
   "83ca942c7163904f": "Combina los repositorios coincidentes de distintos entornos.",
   "ca169211b232a6c4": "Pregunta antes de cerrar terminales y detener sus procesos en ejecución.",
   "72c7fda6ae301e6d": "Con «Del sistema» se usa el idioma de tu navegador o sistema operativo.",
+  "80a5a5cada75eaa6": "Aprobaciones, preguntas y fallos. Los turnos terminados no avisan.",
   "62f8a7774dc1ffb7": "Poner en cola",
   "c711b55bc1500f08": "Redirigir",
   "e79128045796685d": "Panel lateral",
@@ -19950,9 +20064,6 @@
   "91024f68f8908901": "No hay servidores MCP",
   "5ef66529eab367a5": "Añade aquí servidores MCP para compartirlos entre agentes.",
   "dd2e77252c30ab9d": "No hay servidores MCP configurados en este entorno.",
-  "1513719fec2eab1c": "Con sesión iniciada",
-  "09699211838572a5": "Requiere inicio de sesión",
-  "4cfc9c05b5b568d7": "Otros servidores",
   "de240c6ea5309957": "Los agentes de Supaterm dejarán de cargar este servidor. Se conservará la configuración original. Puedes volver a activarlo en «Servidores de agentes desactivados».",
   "0288b7e6b22db0cc": "Supaterm cierra la sesión a menos que otra configuración la use.",
   "2d76d720488806d1": "Los agentes dejan de recibirlo de Supaterm.",
@@ -20047,6 +20158,7 @@
   "1e665270ce85b8a5": "Iniciar desde el remoto",
   "862a25e719995005": "nuevos worktrees último rama remota coincidente local",
   "06fc34ffaa476b64": "notificación sonido alerta finalización respuesta aprobación escritorio",
+  "0aa70bdc67e51816": "notificación sonido silencio finalización terminado aprobación respuesta fallo",
   "0a29678f5952bd2d": "derecho lateral panel diff cambios navegador redimensionar tamaño cada todos hilos",
   "e53926e46882fb86": "notificación aviso emergente finalización respuesta aprobación error",
   "91e5a5c66217e7d0": "salida token párrafo en búfer esperar turno heredado",
@@ -21239,17 +21351,31 @@
   "d1d1a52cef61e4ec": "Estándar",
   "713e62905a105d79": "Rápida",
   "b451c62a2d45932a": "Ultrarrápida",
-  "f8bfe6b9e3a7d662": [
-    ["target"],
-    " asigna este modelo. Quítalo de \"Aplicar a\" o borra antes su asignación."
-  ],
   "bb2db27d3ed868e3": "Asígnalo a un modelo distinto.",
   "71d97f138542bbf4": [["field"], " es obligatorio en ", ["target"], "."],
+  "49a7a4ee4cebf518": "Las asignaciones de modelos no pueden formar un ciclo.",
   "e54f751c41b4342b": "Usa números no negativos para los precios.",
+  "479fd7841e2bcf7c": [["field"], " es obligatoria."],
   "ffcc98184d347eb2": [
     "Las asignaciones de modelos no pueden formar un ciclo en ",
     ["target"],
     "."
+  ],
+  "c3de9d2c72180c5a": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": [
+          ["target"],
+          " asigna este modelo. Quítalo de \"Aplicar a\" o borra antes su asignación."
+        ],
+        "other": [
+          ["target"],
+          " asignan este modelo. Quítalos de \"Aplicar a\" o borra antes sus asignaciones."
+        ]
+      }
+    ]
   ],
   "bb73dd0d9c91a45a": "Actualiza el servidor para asignar modelos",
   "00933e00ea3ba26b": "No se pudo guardar. Inténtalo de nuevo.",
@@ -21656,6 +21782,7 @@
   "a49146194dd37d55": "Espera a que termine el turno actual y luego inicia un turno nuevo.",
   "db00c929f2ff47c0": "Redirigir o iniciar",
   "8f978068b714399f": "Redirige el turno actual cuando puede recibir nuevas instrucciones. Si no, funciona como «En cola», que inicia un turno nuevo cuando el hilo está inactivo.",
+  "e28153207f21dbf5": "Todos los días a las 02:00",
   "e72bf3694ce42fdd": "es igual a",
   "128f0ff976464016": "no es igual a",
   "5b87f053a6eade85": "es uno de",

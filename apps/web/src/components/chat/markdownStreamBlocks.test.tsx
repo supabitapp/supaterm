@@ -9,7 +9,10 @@ import remarkMath from "remark-math";
 import type { PluggableList } from "unified";
 import { describe, expect, it } from "vite-plus/test";
 
-import { splitMarkdownBlocks, splitMarkdownStreamBlocks } from "./markdownStreamBlocks";
+import {
+  splitMarkdownBlocks,
+  splitMarkdownStreamBlocks,
+} from "@supaterm/shared/markdownStreamBlocks";
 import { rehypeHeadingIds } from "./markdownFragments";
 
 const MATH_PLUGINS: PluggableList = [[remarkMath, { singleDollarTextMath: true }]];
@@ -104,6 +107,10 @@ describe("splitMarkdownBlocks", () => {
     '## Foo\n\n> See <a\n>id="foo">x</a>\n\n[foo](#foo)',
     '## Foo\n\n> > See <a\n> > id="foo">x</a>\n\n[foo](#foo)',
     '## Foo\n\n- > See <a\n  > id="foo">x</a>\n\n[foo](#foo)',
+    '## Foo\n\nSee <a id\n="foo">x</a>\n\n[foo](#foo)',
+    '## Foo\n\nSee <a id \n  ="foo">x</a>\n\n[foo](#foo)',
+    '## Foo\n\n> See <a id\n> ="foo">x</a>\n\n[foo](#foo)',
+    '## Foo\n\nIntro\n\n- > See <a id\n  > ="foo">x</a>\n\n[foo](#foo)',
     ...fencedHtmlAfterTwoBlocks,
     "## Install\n\n[Plugin](#install-1)\n\n- First line\nsecond line\n\n  ```sh\n  bun install\n\t```\n  ## Install",
     "## Install\n\n[Plugin](#install-1)\n\n- ```sh\n  bun install\n  ```\n  <h3>Install</h3>",
@@ -193,6 +200,9 @@ describe("splitMarkdownBlocks", () => {
     "When x < y and Array<string>, continue.\n\n",
     'Use `<span id="title">x</span>` here.\n\n',
     'See <span data-id="title">x</span> here.\n\n',
+    'See <a data-id\n="title">x</a> here.\n\n',
+    'See <a id\nfoo="bar">x</a> here.\n\n',
+    "See <a id\n  >x</a> here.\n\n",
     'See <a href="https://example.com?id=title">link</a> here.\n\n',
     "See <https://example.com/id=title>\n\n",
     '    <a id="title">\n\n',

@@ -114,6 +114,29 @@ export function sortDoneThreads<T extends DoneThreadTimestampInput & { readonly 
   return result;
 }
 
+/** Reuses the last sorted done array when input elements are reference-identical. */
+export function createMemoizedDoneThreadSorter<
+  T extends DoneThreadTimestampInput & { readonly id: string },
+>(): (done: readonly T[]) => readonly T[] {
+  let lastInput: readonly T[] = [];
+  let lastOutput: readonly T[] = [];
+  return (done) => {
+    if (done.length === lastInput.length) {
+      let same = true;
+      for (let index = 0; index < done.length; index += 1) {
+        if (done[index] !== lastInput[index]) {
+          same = false;
+          break;
+        }
+      }
+      if (same) return lastOutput;
+    }
+    lastInput = done;
+    lastOutput = sortDoneThreads(done);
+    return lastOutput;
+  };
+}
+
 export function sortSnoozedThreads<T extends { readonly snoozedUntil?: string | null | undefined }>(
   threads: readonly T[],
 ): T[] {

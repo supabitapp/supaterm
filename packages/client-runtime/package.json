@@ -68,6 +68,10 @@
       "types": "./src/highlightingExtensions.ts",
       "default": "./src/highlightingExtensions.ts"
     },
+    "./xml-document": {
+      "types": "./src/xmlDocument.ts",
+      "default": "./src/xmlDocument.ts"
+    },
     "./zip/bounded-zip": {
       "types": "./src/zip/boundedZip.ts",
       "default": "./src/zip/boundedZip.ts"
@@ -79,6 +83,14 @@
     "./workspace-basename-lookup": {
       "types": "./src/workspaceBasenameLookup.ts",
       "default": "./src/workspaceBasenameLookup.ts"
+    },
+    "./project-entry-path": {
+      "types": "./src/projectEntryPath.ts",
+      "default": "./src/projectEntryPath.ts"
+    },
+    "./relative-time": {
+      "types": "./src/relativeTime.ts",
+      "default": "./src/relativeTime.ts"
     },
     "./weekday-label": {
       "types": "./src/weekdayLabel.ts",
@@ -128,9 +140,17 @@
       "types": "./src/composerModelMentions.ts",
       "default": "./src/composerModelMentions.ts"
     },
+    "./tools-settings": {
+      "types": "./src/toolsSettings.ts",
+      "default": "./src/toolsSettings.ts"
+    },
     "./modelSearch": {
       "types": "./src/modelSearch.ts",
       "default": "./src/modelSearch.ts"
+    },
+    "./speech-model-search": {
+      "types": "./src/speechModelSearch.ts",
+      "default": "./src/speechModelSearch.ts"
     },
     "./upload-progress": {
       "types": "./src/uploadProgress.ts",
@@ -203,6 +223,14 @@
     "./scheduled-task-send-mode": {
       "types": "./src/scheduledTaskSendMode.ts",
       "default": "./src/scheduledTaskSendMode.ts"
+    },
+    "./scheduled-task-model": {
+      "types": "./src/scheduledTaskModel.ts",
+      "default": "./src/scheduledTaskModel.ts"
+    },
+    "./scheduled-task-templates": {
+      "types": "./src/scheduledTaskTemplates.ts",
+      "default": "./src/scheduledTaskTemplates.ts"
     },
     "./scheduled-task-time-zone": {
       "types": "./src/scheduledTaskTimeZone.ts",
@@ -588,6 +616,14 @@
       "types": "./src/state/threadSearch.ts",
       "default": "./src/state/threadSearch.ts"
     },
+    "./state/scratch-project-title": {
+      "types": "./src/state/scratchProjectTitle.ts",
+      "default": "./src/state/scratchProjectTitle.ts"
+    },
+    "./state/thread-alert-kinds": {
+      "types": "./src/state/threadAlertKinds.ts",
+      "default": "./src/state/threadAlertKinds.ts"
+    },
     "./state/thread-visits": {
       "types": "./src/state/threadVisits.ts",
       "default": "./src/state/threadVisits.ts"
@@ -708,6 +744,10 @@
       "types": "./src/diffCount.ts",
       "default": "./src/diffCount.ts"
     },
+    "./word-diff-coverage": {
+      "types": "./src/wordDiffCoverage.ts",
+      "default": "./src/wordDiffCoverage.ts"
+    },
     "./mcp-apps": {
       "types": "./src/mcpApps/host.ts",
       "default": "./src/mcpApps/host.ts"
@@ -744,6 +784,10 @@
       "types": "./src/pullRequestChecks.ts",
       "default": "./src/pullRequestChecks.ts"
     },
+    "./pull-request-actions": {
+      "types": "./src/pullRequestActions.ts",
+      "default": "./src/pullRequestActions.ts"
+    },
     "./pull-request-editing": {
       "types": "./src/pullRequestEditing.ts",
       "default": "./src/pullRequestEditing.ts"
@@ -771,6 +815,10 @@
     "./pull-request-reviewers": {
       "types": "./src/pullRequestReviewers.ts",
       "default": "./src/pullRequestReviewers.ts"
+    },
+    "./checkout-branch": {
+      "types": "./src/checkoutBranch.ts",
+      "default": "./src/checkoutBranch.ts"
     },
     "./issue-links": {
       "types": "./src/issueLinks.ts",
@@ -925,6 +973,7 @@
     "@zip.js/zip.js": "2.25.0",
     "effect": "catalog:",
     "emoji-regex": "10.6.0",
+    "entities": "8.1.0",
     "gt-i18n": "12.0.0-samsara.21",
     "jszip": "3.10.1",
     "remark-gfm": "catalog:",

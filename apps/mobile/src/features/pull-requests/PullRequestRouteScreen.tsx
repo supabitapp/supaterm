@@ -25,12 +25,9 @@ import {
   PR_ROW_EXIT,
   PR_POSITION_LAYOUT,
 } from "./pullRequestAnimations";
-import {
-  canPerformPullRequestAction,
-  openOnProviderLabel,
-  PR_ACTION_ICONS,
-  pullRequestActionLabel,
-} from "./pullRequestActions";
+import { canPerformPullRequestAction } from "@supaterm/client-runtime/pull-request-actions";
+import { updatedAgo } from "@supaterm/client-runtime/relative-time";
+import { openOnProviderLabel, PR_ACTION_ICONS, pullRequestActionLabel } from "./pullRequestActions";
 import * as Clipboard from "expo-clipboard";
 import { usePullRequestPermissions } from "./usePullRequestPermissions";
 import { usePullRequestDescription } from "./usePullRequestDescription";
@@ -120,7 +117,7 @@ import {
 } from "@supaterm/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import { WorkflowRunsAbout } from "../workflows/WorkflowRunsAbout";
-import { T, useGT, useMessages, Var, plural, part, select } from "gt-react-native";
+import { T, useGT, useMessages, plural, part, select } from "gt-react-native";
 
 function usePullRequestActivityRows(params: PullRequestParams, filter: ActivityFilter) {
   const navigation = useNavigation();
@@ -229,13 +226,7 @@ function PullRequestIdentity(props: {
           {pr.author?.login ?? gt`Unknown author`}
         </Text>
         <Text className="shrink text-right text-2xs text-foreground-muted" numberOfLines={1}>
-          <T>
-            Updated{" "}
-            <Var>
-              <RelativeTime timestamp={pr.updatedAt} />
-            </Var>{" "}
-            ago
-          </T>
+          <RelativeTime timestamp={pr.updatedAt} sentence={updatedAgo} />
         </Text>
       </View>
       <View className="flex-row items-start gap-1.5">

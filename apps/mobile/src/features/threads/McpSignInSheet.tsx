@@ -23,21 +23,33 @@ import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/
 import { Button } from "../../components/ui/Button";
 import { Sheet } from "../../components/ui/Sheet";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
+import { useQuietThreadShellSelector } from "../../state/entities";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
-import { environmentThreadShells, threadEnvironment } from "../../state/threads";
+import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 
-export interface McpSignInTarget {
+interface McpSessionSignInTarget {
   readonly threadId: ThreadId;
   readonly providerThreadId: ProviderThreadId;
   readonly canDisable?: boolean;
   readonly server: string;
 }
 
+export type McpSignInTarget =
+  | McpSessionSignInTarget
+  /** One of the environment's own servers, signed in from Settings → Tools; Supaterm keeps it. */
+  | { readonly gateway: true; readonly server: string };
+
+const sessionInput = ({ threadId, providerThreadId, server }: McpSessionSignInTarget) => ({
+  threadId,
+  providerThreadId,
+  server,
+});
+
 /**
- * Signs an agent's MCP server in from the notice that says it needs one. The
- * agent keeps the credential; the user approves in a browser, then pastes back
+ * Signs an agent's MCP server in from the notice that says it needs one, or one of the
+ * environment's servers from Settings → Tools. The user approves in a browser, then pastes back
  * the address it lands on, which is often a localhost page on another machine.
  */
 export function McpSignInSheet(props: {
@@ -48,14 +60,25 @@ export function McpSignInSheet(props: {
   const gt = useGT();
   const m = useMessages();
   const insets = useSafeAreaInsets();
-  const { canDisable, ...input } = props.target;
-  const { server } = input;
+  const { target } = props;
+  const { server } = target;
+  const gateway = "gateway" in target;
   const start = useAtomCommand(threadEnvironment.mcpSignInStart, {
     label: "start MCP sign-in",
     reportFailure: false,
     reportDefect: false,
   });
   const complete = useAtomCommand(threadEnvironment.mcpSignInComplete, {
+    label: "finish MCP sign-in",
+    reportFailure: false,
+    reportDefect: false,
+  });
+  const startGateway = useAtomCommand(serverEnvironment.mcpGatewaySignInStart, {
+    label: "start MCP sign-in",
+    reportFailure: false,
+    reportDefect: false,
+  });
+  const completeGateway = useAtomCommand(serverEnvironment.mcpGatewaySignInComplete, {
     label: "finish MCP sign-in",
     reportFailure: false,
     reportDefect: false,
@@ -68,17 +91,16 @@ export function McpSignInSheet(props: {
   const canTurnOff = useAtomValue(
     serverEnvironment.canDisableAgentMcpServersAtom(props.environmentId),
   );
-  const projectId = useAtomValue(
-    environmentThreadShells.quietThreadShellAtom(
-      scopeThreadRef(props.environmentId, props.target.threadId),
-    ),
+  const projectId = useQuietThreadShellSelector(
+    gateway ? null : scopeThreadRef(props.environmentId, target.threadId),
     (thread) => thread?.projectId ?? null,
   );
   const ownServer =
+    !gateway &&
     canTurnOff &&
     settings != null &&
     !isSupatermMcpServer(settings, server, projectId) &&
-    (canDisable ?? !server.includes("."));
+    (target.canDisable ?? !server.includes("."));
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings, {
     label: "stop MCP sign-in notices",
     reportFailure: false,
@@ -112,7 +134,9 @@ export function McpSignInSheet(props: {
     setError(null);
     let page = url;
     if (page === null) {
-      const result = await start({ environmentId: props.environmentId, input });
+      const result = gateway
+        ? await startGateway({ environmentId: props.environmentId, input: { server } })
+        : await start({ environmentId: props.environmentId, input: sessionInput(target) });
       if (closed.current) return;
       if (result._tag === "Failure") {
         setBusy(false);
@@ -137,10 +161,15 @@ export function McpSignInSheet(props: {
     if (pasted.length === 0) return;
     setBusy(true);
     setError(null);
-    const result = await complete({
-      environmentId: props.environmentId,
-      input: { ...input, callbackUrl: pasted },
-    });
+    const result = gateway
+      ? await completeGateway({
+          environmentId: props.environmentId,
+          input: { server, callbackUrl: pasted },
+        })
+      : await complete({
+          environmentId: props.environmentId,
+          input: { ...sessionInput(target), callbackUrl: pasted },
+        });
     if (closed.current) return;
     setBusy(false);
     if (result._tag === "Success") signedIn();
@@ -224,7 +253,10 @@ export function McpSignInSheet(props: {
             }}
             fullWidth
           />
-        ) : canDismiss && dismissedServers != null && !dismissedServers.includes(server) ? (
+        ) : !gateway &&
+          canDismiss &&
+          dismissedServers != null &&
+          !dismissedServers.includes(server) ? (
           <Button
             label={gt`Don't ask again`}
             tone="secondary"

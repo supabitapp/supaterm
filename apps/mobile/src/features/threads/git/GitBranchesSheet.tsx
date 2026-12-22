@@ -1,4 +1,5 @@
 import { trimAsciiWhitespace } from "@supaterm/contracts";
+import { resolveCheckoutBranch } from "@supaterm/client-runtime/checkout-branch";
 import { sanitizeFeatureBranchName } from "@supaterm/shared/git";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { useState } from "react";
@@ -43,7 +44,6 @@ export function GitBranchesSheet(_props: GitBranchesSheetProps) {
       : null,
   );
 
-  const currentBranch = gitStatus.data?.refName ?? selectedThread?.branch ?? null;
   const currentWorktreePath = selectedThreadCwd;
   const branchPages = usePaginatedBranches({
     environmentId: selectedThread?.environmentId ?? null,
@@ -61,11 +61,15 @@ export function GitBranchesSheet(_props: GitBranchesSheetProps) {
   const branchesLoading =
     branchPages.data === null && branchPages.isPending && availableBranches.length === 0;
   const busy = gitState.gitOperationLabel !== null;
+  const currentBranch = resolveCheckoutBranch(
+    gitStatus.data,
+    availableBranches.find((branch) => branch.current)?.name ?? selectedThread?.branch ?? null,
+  );
 
   const [newBranchName, setNewBranchName] = useState("");
   const [worktreeBaseBranchOverride, setWorktreeBaseBranchOverride] = useState<string | null>(null);
   const worktreeBaseBranch =
-    worktreeBaseBranchOverride ?? (currentBranch === null ? "main" : currentBranch);
+    worktreeBaseBranchOverride ?? currentBranch ?? selectedThread?.branch ?? "main";
   const baseBranch = trimAsciiWhitespace(worktreeBaseBranch);
   const [worktreeBranchName, setWorktreeBranchName] = useState("");
 

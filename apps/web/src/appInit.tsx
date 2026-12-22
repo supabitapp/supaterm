@@ -3,7 +3,8 @@ import type { ScopedThreadRef } from "@supaterm/contracts";
 import type { ClientSettings } from "@supaterm/contracts/settings";
 import { createBrowserHistory, createHashHistory } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
-import { msg, getMessages, onLocaleChange } from "gt-react";
+import { scratchProjectDefaultLabel } from "@supaterm/client-runtime/state/scratch-project-title";
+import { getMessages, onLocaleChange } from "gt-react";
 
 import { applyAppearanceContrast } from "./appearanceContrast";
 import { applyAppearanceFontVariables, TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "./appearanceFonts";
@@ -165,7 +166,7 @@ function startDocumentTitle(router: AppRouter): void {
           );
     const title = resolveWindowTitle({
       appDisplayName: APP_DISPLAY_NAME,
-      projectTitle: project?.isScratch ? m(msg("No project")) : (project?.title ?? null),
+      projectTitle: project ? (scratchProjectDefaultLabel(project, m) ?? project.title) : null,
       threadTitle: thread?.title ?? null,
       ...(getClientSettings().screenReaderWindowTitle && {
         screenReader: {

@@ -228,3 +228,12 @@ describe("recommendSpeechModels", () => {
     );
   });
 });
+
+it("marks compressed dictation separately from both PCM encodings", () => {
+  const bytes = new Uint8Array([3, 2, 1]);
+  const body = encodeSpeechPcmRequest({ m4a: bytes }, DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS);
+  const metadataBytes = body.byteLength - 4 - bytes.byteLength;
+  expect(new DataView(body.buffer).getUint32(0, true)).toBe(0x4000_0000 + metadataBytes);
+  expect(body.subarray(4 + metadataBytes)).toEqual(bytes);
+  expect(() => decodeSpeechPcmRequest(body)).toThrow();
+});

@@ -36,7 +36,9 @@ import {
   ThreadId,
 } from "@supaterm/contracts";
 import type { MenuAction } from "@react-native-menu/menu";
+import { mSource } from "gt-react-native";
 import { describe, expect, it, vi } from "vite-plus/test";
+import type { MessageResolver } from "../../i18n/messages";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import { makeRawThreadShell, makeThreadShellFixture } from "../../test-fixtures";
 import { changeThreadSwipe, DEFAULT_THREAD_SWIPES } from "../../lib/threadSwipePreferences";
@@ -50,7 +52,9 @@ import {
   resolveThreadListWokeAt,
   resolveThreadListSwipeActions,
   resolveThreadSwipeButtons,
+  resolveThreadGroupHeadingAction,
   threadListRowsAreEqual,
+  type ThreadGroupHeadingAction,
   type ThreadListRowItem,
 } from "./threadList";
 
@@ -1463,6 +1467,53 @@ describe("buildThreadListRowItems empty Active block", () => {
   it("leaves an empty list to the list's own empty state", () => {
     expect(listTypes([])).toEqual([]);
   });
+
+  it("translates each elapsed time once per build and parses unchanged rows once", () => {
+    vi.useFakeTimers({ now: Date.parse(NOW) });
+    try {
+      const items = Array.from({ length: 30 }, (_, index) => ({
+        thread: makeThread({
+          id: ThreadId.make(`done-${index}`),
+          title: `done ${index}`,
+          doneOverride: "done",
+          doneAt: "2026-06-01T21:00:00.000Z",
+          updatedAt: "2026-06-01T21:00:00.000Z",
+        }),
+        shelf: "done" as const,
+        variant: "slim" as const,
+        snoozed: false,
+        pinned: false,
+        wokeAt: null,
+        isLast: false,
+      }));
+      let resolutions = 0;
+      const resolve: MessageResolver = (message) => {
+        resolutions += 1;
+        return mSource(message);
+      };
+      const build = () =>
+        buildThreadListRowItems({
+          kind: "search",
+          items,
+          pendingTasks: [],
+          resolve,
+        }).flatMap((row) => (row.type === "list-thread" ? [row.timeLabel] : []));
+
+      expect(build()).toEqual(Array(30).fill("3h"));
+      const anHourLater = Date.parse(NOW) + 3_600_000;
+      const parse = vi.spyOn(Date, "parse");
+      vi.setSystemTime(anHourLater);
+      expect(build()).toEqual(Array(30).fill("4h"));
+      expect(
+        resolutions,
+        "redundant elapsed time translations: one per distinct label per build",
+      ).toBe(2);
+      expect(parse, "unchanged rows reparsed their timestamps").not.toHaveBeenCalled();
+    } finally {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("pending mobile thread moves", () => {
@@ -2306,6 +2357,60 @@ describe("Working section", () => {
       collapsed: true,
       count: 2,
     });
+  });
+
+  it("runs a group heading's actions on the group's current threads", () => {
+    const group = { id: "g", name: "Group" };
+    const modelSelection = makeRawThreadShell({}).modelSelection;
+    const member = (id: string, input: Partial<EnvironmentThreadShell> = {}) =>
+      makeThread({
+        id: ThreadId.make(id),
+        title: id,
+        group,
+        modelSelection,
+        createdAt: NOW,
+        ...input,
+      });
+    const pinned = member("pinned", { pinnedAt: NOW });
+    const active = member("active");
+    // Pinned on a machine the list filters out: it would keep the group in Pinned.
+    const hidden = member("hidden", {
+      environmentId: EnvironmentId.make("hidden"),
+      pinnedAt: NOW,
+      doneOverride: "done",
+    });
+    const act = (
+      action: ThreadGroupHeadingAction,
+      listed: readonly EnvironmentThreadShell[],
+      loaded = listed,
+    ) => {
+      const { heading } = build({ threads: listed, environmentId }).groupHeadings[0]!;
+      const plan = resolveThreadGroupHeadingAction({ heading, action, threads: loaded, now: NOW });
+      return "threads" in plan
+        ? [plan.kind, plan.threads.map((thread) => thread.id)]
+        : [plan.kind, plan.thread.id, plan.reason];
+    };
+
+    expect(act("pin", [pinned, active, hidden])).toEqual(["unpin", ["pinned", "hidden"]]);
+    const other = member("other");
+    expect(act("pin", [other, active])).toEqual(["pin", ["active", "other"]]);
+    // A thread that left the group since the heading rendered is not changed.
+    expect(act("mark-done", [other, active], [other, { ...active, group: null }])).toEqual([
+      "mark-done",
+      ["other"],
+    ]);
+    expect(act("mark-done", [{ ...other, doneOverride: "done" }])).toEqual(["reopen", ["other"]]);
+    expect(act("snooze", [other, active])).toEqual(["snooze", ["active", "other"]]);
+    expect(act("snooze", [other, { ...active, hasPendingApprovals: true }])).toEqual([
+      "cannot-snooze",
+      "active",
+      "This thread is waiting on you. Respond to the pending request before snoozing it.",
+    ]);
+    expect(act("snooze", [other, { ...active, pendingGuestMessageCount: 1 }])).toEqual([
+      "cannot-snooze",
+      "active",
+      "A guest sent this thread a message. Review it before snoozing the thread.",
+    ]);
   });
 
   it("folds unpinned working threads into a collapsed shelf", () => {

@@ -23,7 +23,7 @@ Attach up to **100 files** per message:
 
 - **Images**: Up to 10 MiB each, 80 MiB total per message. HEIC/HEIF photos are converted to JPEG, and large images are resized by default. To keep the original dimensions when the file fits, turn off **Resize image attachments** in **Settings → Chat** on this device.
 - **WAV audio** goes directly to Codex models that accept audio, up to 50 MiB in total. Other models receive the file path.
-- **Other files (including videos)**: Up to 50 MiB each, subject to the environment's limit. On web and desktop, an environment on this computer or one you reach directly over Tailscale takes files up to 2 GiB each. Video attachments pass a file path; only [Antigravity](./providers-antigravity.md#skills-and-attachments) sends supported videos natively to Gemini models.
+- **Other files (including videos)**: Up to 50 MiB each, subject to the environment's limit. On web and desktop, you can attach files up to 2 GiB each on this computer or over a direct LAN or Tailscale connection. Video attachments pass a file path. Only [Antigravity](./providers-antigravity.md#skills-and-attachments) sends supported videos natively to Gemini models.
 
 Files upload to the environment's machine as soon as you attach them. Provider and model limits still apply, including images already in the conversation.
 

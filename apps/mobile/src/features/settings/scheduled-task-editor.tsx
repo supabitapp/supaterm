@@ -1,12 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
+import { scheduledTaskDefaultModel } from "@supaterm/client-runtime/scheduled-task-model";
 import type { EnvironmentId, ThreadId } from "@supaterm/contracts";
 import { useMemo, useCallback, type Dispatch, type SetStateAction } from "react";
 
 import { useProjects, useQuietThreadShell, useServerConfigs } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { threadFamilies } from "../../state/threads";
-import { createDraft, scheduledTaskDefaultModel } from "./scheduledTaskDraft";
+import { createDraft } from "./scheduledTaskDraft";
 import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
 import { settingsTargetsForProject } from "./settings-environment-filter.logic";
 

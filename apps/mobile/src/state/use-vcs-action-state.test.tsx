@@ -17,6 +17,8 @@ vi.mock("expo-haptics", () => ({
 
 vi.mock("react-native", () => ({ Platform: { OS: "ios", Version: 0 } }));
 
+vi.mock("../lib/appState", () => ({ useAppForeground: () => true }));
+
 vi.mock("./vcs", async () => {
   const { Atom } = await import("effect/reactivity");
   const idle = Atom.make({ isRunning: false });

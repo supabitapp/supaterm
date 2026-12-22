@@ -898,6 +898,60 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
     }),
   );
 
+  it.effect("keeps a retry's explicit reset time on the failure that ends the turn", () =>
+    Effect.gen(function* () {
+      const rateLimit = { type: "provider.rate-limit", message: "Rate limit exceeded." };
+      const { harness, thread } = yield* openResumed([
+        ...promptSeq(),
+        retryEv(2, 2_000, {
+          type: "provider.unknown",
+          message: "You've hit your session limit · Resets at 2026-12-19T16:21:00-06:00",
+        }),
+        retryEv(3, 4_000, rateLimit),
+        execFail(rateLimit),
+      ]);
+      const { terminal } = yield* thread.turn("hi");
+      const resetAt = "2026-12-19T22:21:00.000Z";
+      assert.deepInclude(terminal.failure, { class: "usage_limit", resetAt });
+      assert.deepEqual(
+        errorItems(harness).map((row) => [row.status, row.failure?.resetAt]),
+        [
+          ["running", resetAt],
+          ["running", resetAt],
+          ["failed", resetAt],
+        ],
+      );
+    }),
+  );
+
+  it.effect("sends a streaming block's running node once, keeping every text update", () =>
+    Effect.gen(function* () {
+      const block = { sessionID: SESSION, assistantMessageID: ASSISTANT, ordinal: 0 };
+      const { harness, thread } = yield* openResumed([
+        ...promptSeq(),
+        ev("session.text.started", block),
+        ...["x", "y", "z"].map((delta) => ev("session.text.delta", { ...block, delta })),
+        textEnded(ASSISTANT, "xyz"),
+        execOk(),
+      ]);
+      yield* thread.turn("hi");
+      assert.deepEqual(
+        harness
+          .eventsOf("node.updated")
+          .flatMap(({ node }) => (node.kind === "assistant_message" ? [node.status] : [])),
+        ["running", "completed"],
+      );
+      assert.deepEqual(
+        harness
+          .eventsOf("turn_item.updated")
+          .flatMap(({ turnItem }) =>
+            turnItem.type === "assistant_message" ? [`${turnItem.text} ${turnItem.status}`] : [],
+          ),
+        ["x running", "xy running", "xyz running", "xyz completed"],
+      );
+    }),
+  );
+
   it.effect("parses weekly limit resetAt and ends unknown interrupt reasons", () =>
     Effect.gen(function* () {
       const weekly =

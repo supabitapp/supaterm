@@ -98,6 +98,7 @@ import type { ThreadPrPresentation } from "../../state/thread-pr-presentation";
 import { ThreadPrDemandProvider } from "../../state/thread-pr-demand";
 import { showMoreOlderDone } from "../../state/olderDoneShelf";
 import {
+  threadGroupHeadingPermissions,
   threadListRowsAreEqual,
   THREAD_LIST_DONE_INITIAL_COUNT,
   THREAD_LIST_DONE_PAGE_COUNT,
@@ -636,9 +637,18 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
           <ThreadListThreadGroupHeader
             heading={item.heading}
             sharedWakeLabelText={item.sharedWakeLabelText}
-            canEdit={item.heading.environmentIds.every(
-              (id) => rowPermissionsByEnvironmentId.get(id)?.canGroupThreads === true,
-            )}
+            {...threadGroupHeadingPermissions({
+              heading: item.heading,
+              permissions: rowPermissionsByEnvironmentId,
+              loadedEnvironmentIds,
+            })}
+            snoozePresets={
+              item.snoozePresetMinute === undefined
+                ? undefined
+                : resolvedSnoozePresets.get(item.heading.environmentIds[0]!)
+            }
+            snoozePresetSettings={snoozePresetsByEnvironmentId.get(item.heading.environmentIds[0]!)}
+            actions={threadListActions}
             onToggle={toggleThreadGroup}
             pane="sidebar"
           />

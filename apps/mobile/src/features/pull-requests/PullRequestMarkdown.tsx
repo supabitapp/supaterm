@@ -47,7 +47,10 @@ const AutolinksContext = createContext<((text: string) => ReadonlyArray<Referenc
 );
 const LineBreaksContext = createContext(false);
 const GithubEmojiContext = createContext(false);
-const ChangeRequestUrlContext = createContext<string | null>(null);
+export const ChangeRequestContext = createContext<{
+  readonly provider: string;
+  readonly url: string;
+} | null>(null);
 
 export function PullRequestMarkdownRepository(props: {
   /** The change request the markdown belongs to, whose host decides what its text links. */
@@ -75,18 +78,23 @@ export function PullRequestMarkdownRepository(props: {
     <AutolinksContext value={autolinks}>
       <GithubEmojiContext value={provider === "github"}>
         <LineBreaksContext value={lineBreaks}>
-          <ChangeRequestUrlContext value={url ?? null}>
+          <ChangeRequestContext
+            value={provider === undefined || url === undefined ? null : { provider, url }}
+          >
             <PullRequestMediaContext value={media}>{props.children}</PullRequestMediaContext>
-          </ChangeRequestUrlContext>
+          </ChangeRequestContext>
         </LineBreaksContext>
       </GithubEmojiContext>
     </AutolinksContext>
   );
 }
 
-function resolvePullRequestMediaUrl(href: string, changeRequestUrl: string | null) {
+export function resolvePullRequestMediaUrl(
+  href: string,
+  changeRequest: { readonly provider: string; readonly url: string } | null,
+) {
   const url = withHttpsScheme(href);
-  return changeRequestUrl ? resolveChangeRequestMediaUrl(url, changeRequestUrl) : url;
+  return changeRequest ? resolveChangeRequestMediaUrl(url, changeRequest) : url;
 }
 
 function MarkdownImage(props: {
@@ -132,13 +140,17 @@ export function PullRequestMarkdown(props: {
   }) => boolean;
 }) {
   const mediaContext = useContext(PullRequestMediaContext);
-  const changeRequestUrl = useContext(ChangeRequestUrlContext);
-  const segments = useMemo(() => splitPullRequestBody(props.markdown), [props.markdown]);
+  const changeRequest = useContext(ChangeRequestContext);
+  const segments = useMemo(
+    () =>
+      splitPullRequestBody(props.markdown, (url) => resolvePullRequestMediaUrl(url, changeRequest)),
+    [props.markdown, changeRequest],
+  );
   const [undoneTicks, setUndoneTicks] = useState(0);
   const gallery: FilePreviewItem[] = markdownImageSources(
     props.imageGroupMarkdown ?? props.markdown,
   )
-    .map((href) => resolvePullRequestMediaUrl(href, changeRequestUrl))
+    .map((href) => resolvePullRequestMediaUrl(href, changeRequest))
     .filter(
       (uri) =>
         /^https?:\/\//i.test(uri) &&
@@ -245,13 +257,13 @@ function PullRequestMarkdownContent(props: {
 }) {
   const hostLineBreaks = useContext(LineBreaksContext);
   const mediaContext = useContext(PullRequestMediaContext);
-  const changeRequestUrl = useContext(ChangeRequestUrlContext);
-  const resolveMediaUrl = (href: string) => resolvePullRequestMediaUrl(href, changeRequestUrl);
+  const changeRequest = useContext(ChangeRequestContext);
+  const resolveMediaUrl = (href: string) => resolvePullRequestMediaUrl(href, changeRequest);
   const openPullRequest = useOpenPullRequest();
   const openLink = (href: string) => {
     const link = resolveRelativeArtifactLink(href, props.artifactUrl);
     if (link) void tryOpenWebLink(link, "pull-request");
-    else void openPullRequest(href);
+    else void openPullRequest(resolveMediaUrl(href));
   };
   const [preview, setPreview] = useState<FilePreviewSource | null>(null);
   const renderImage: MarkdownImageRenderer = (image) => (

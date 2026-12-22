@@ -1,5 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { connectionStatusTitle } from "@supaterm/client-runtime/connection";
+import {
+  SCHEDULED_TASK_TEMPLATES,
+  type ScheduledTaskTemplate,
+} from "@supaterm/client-runtime/scheduled-task-templates";
 import { AsyncResult, Atom } from "effect/reactivity";
 import {
   AlarmClockIcon,
@@ -14,8 +18,8 @@ import {
   PackageIcon,
   PlusIcon,
 } from "@supaterm/icons";
-import { msg, T, useGT, useMessages } from "gt-react";
-import { useState } from "react";
+import { T, useGT, useMessages } from "gt-react";
+import { useState, type ReactNode } from "react";
 import { getRouteApi } from "@tanstack/react-router";
 import type { EnvironmentId, ScheduledTask } from "@supaterm/contracts";
 import { AuthOrchestrationOperateScope } from "@supaterm/contracts";
@@ -481,26 +485,11 @@ function NoAutomationsNotice({
   );
 }
 
-const AUTOMATION_TEMPLATES = [
-  {
-    icon: PackageIcon,
-    title: msg("Nightly dependency check"),
-    prompt: msg("Update outdated dependencies and open a PR if tests pass."),
-    schedule: { type: "fixed_time", timeOfDay: "02:00" },
-  },
-  {
-    icon: ListChecksIcon,
-    title: msg("Triage new issues"),
-    prompt: msg("Label and summarize issues opened since yesterday."),
-    schedule: { type: "fixed_time", timeOfDay: "09:30", weekdays: [1, 2, 3, 4, 5] },
-  },
-  {
-    icon: FlaskIcon,
-    title: msg("Watch flaky tests"),
-    prompt: msg("Rerun the flaky suite and report tests that failed twice."),
-    schedule: { type: "interval", everyMs: 6 * 60 * 60_000 },
-  },
-] satisfies Array<AutomationTemplate & { icon: typeof PackageIcon }>;
+const TEMPLATE_ICONS: Record<ScheduledTaskTemplate["id"], ReactNode> = {
+  "dependency-check": <PackageIcon />,
+  "triage-issues": <ListChecksIcon />,
+  "flaky-tests": <FlaskIcon />,
+};
 
 function AutomationTemplates({
   onUse,
@@ -513,12 +502,12 @@ function AutomationTemplates({
 
   return (
     <PageEmptyTiles title={gt`Start from an example`} wide>
-      {AUTOMATION_TEMPLATES.map(({ icon: Icon, ...template }) => (
+      {SCHEDULED_TASK_TEMPLATES.map((template) => (
         <PageEmptyTile
-          key={template.title}
-          icon={<Icon />}
+          key={template.id}
+          icon={TEMPLATE_ICONS[template.id]}
           title={messages(template.title)}
-          description={messages(template.prompt)}
+          description={messages(template.description)}
           aside={
             <Badge variant="secondary">
               {scheduleSummary(template.schedule, timestampFormat, undefined, undefined, messages)}
@@ -528,7 +517,13 @@ function AutomationTemplates({
           <Button
             size="xs"
             variant="ghost"
-            onClick={() => onUse({ ...template, title: messages(template.title) })}
+            onClick={() =>
+              onUse({
+                title: messages(template.title),
+                prompt: template.description,
+                schedule: template.schedule,
+              })
+            }
           >
             <T>Use template</T>
             <ArrowRightIcon />

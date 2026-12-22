@@ -1,8 +1,6 @@
 import {
   EnvironmentId,
   ProjectId,
-  DEFAULT_SERVER_SETTINGS,
-  type ServerConfig,
   ProviderInstanceId,
   ScheduledTaskId,
   type ScheduledTask,
@@ -17,7 +15,6 @@ import type {
   SidebarProjectSnapshot,
 } from "../../sidebarProjectGrouping";
 
-import { deriveProviderInstanceEntries } from "../../providerInstances";
 import { resolveSettingsScope, type SettingsScopeSearch } from "../settings/settingsScope";
 import {
   changeDraftProject,
@@ -29,7 +26,6 @@ import {
   scheduleFromDraft,
   scheduleLabel,
   scheduleSummary,
-  scheduledTaskDefaultModel,
   taskToDraft,
   unbindDraftFromThread,
   validateAutomationsSearch,
@@ -326,101 +322,6 @@ describe("one-time scheduled tasks", () => {
   });
 });
 
-describe("scheduled task model defaults", () => {
-  const instanceId = ProviderInstanceId.make("codex");
-  const projectId = ProjectId.make("project");
-  const environmentSelection = {
-    instanceId,
-    model: "environment-model",
-    options: [{ id: "reasoning", value: "high" }],
-  };
-  const projectSelection = { instanceId, model: "project-model" };
-  const config = {
-    settings: { ...DEFAULT_SERVER_SETTINGS, defaultModelSelection: environmentSelection },
-    providers: [
-      {
-        instanceId,
-        driver: "codex",
-        displayName: "Codex",
-        enabled: true,
-        installed: true,
-        status: "ready",
-        auth: { status: "authenticated" },
-        models: [
-          { slug: "first-model", name: "First", isCustom: false, capabilities: null },
-          {
-            slug: "catalog-default",
-            name: "Default",
-            isDefault: true,
-            isCustom: false,
-            capabilities: null,
-          },
-          { slug: "environment-model", name: "Environment", isCustom: false, capabilities: null },
-          { slug: "project-model", name: "Project", isCustom: false, capabilities: null },
-        ],
-      },
-    ],
-  } as unknown as ServerConfig;
-  const resolve = (
-    value: ServerConfig,
-    project: { id: typeof projectId; defaultModelSelection?: typeof projectSelection } | null,
-  ) =>
-    scheduledTaskDefaultModel(
-      value.settings,
-      project,
-      deriveProviderInstanceEntries(value.providers),
-    );
-  it("uses the environment default with its provider options", () => {
-    expect(resolve(config, { id: projectId })).toEqual(environmentSelection);
-  });
-  it("prefers the project's configured model", () => {
-    expect(resolve(config, { id: projectId, defaultModelSelection: projectSelection })).toEqual(
-      projectSelection,
-    );
-    expect(
-      resolve(
-        {
-          ...config,
-          settings: {
-            ...config.settings,
-            projectSettingsOverrides: {
-              [projectId]: { defaultModelSelection: projectSelection },
-            },
-          },
-        },
-        { id: projectId },
-      ),
-    ).toEqual(projectSelection);
-  });
-  it("uses the advertised default instead of catalog order when no default is configured", () => {
-    expect(
-      resolve({ ...config, settings: { ...config.settings, defaultModelSelection: null } }, null),
-    ).toEqual({ instanceId, model: "catalog-default" });
-  });
-  it("falls back to the environment default when the project provider is unavailable", () => {
-    expect(
-      resolve(config, {
-        id: projectId,
-        defaultModelSelection: {
-          instanceId: ProviderInstanceId.make("unavailable"),
-          model: "missing",
-        },
-      }),
-    ).toEqual(environmentSelection);
-  });
-  it("does not choose an implicit model on a disabled provider", () => {
-    expect(
-      resolve(
-        {
-          ...config,
-          providers: config.providers.map((provider) => ({ ...provider, enabled: false })),
-        },
-        null,
-      ),
-    ).toBeNull();
-  });
-});
-
 describe("automation labels", () => {
   const now = Date.parse("2026-10-04T12:00:00.000Z");
   const at = (offsetMs: number) => new Date(now + offsetMs).toISOString();
@@ -649,5 +550,25 @@ describe("webhook scheduled tasks", () => {
         filters: [{ id: "f1", path: "body.action", op: "in", value: " , " }],
       }),
     ).toBeNull();
+  });
+
+  it("keeps untouched legacy filter paths when editing other fields, but rejects submitting them", () => {
+    const draft = taskToDraft({
+      ...webhookTask,
+      schedule: {
+        type: "webhook",
+        signature,
+        filters: [{ path: "body.action.", op: "exists" }],
+      },
+    });
+    expect(scheduleFromDraft({ ...draft, title: "Renamed" })).not.toHaveProperty("filters");
+    expect(scheduleFromDraft({ ...draft, title: "Renamed" }, undefined, true)).toBeNull();
+    expect(
+      scheduleFromDraft({
+        ...draft,
+        filters: [...draft.filters, { id: "f2", path: "body.repo", op: "exists", value: "" }],
+      }),
+    ).toBeNull();
+    expect(scheduleFromDraft({ ...draft, filters: [] })).toMatchObject({ filters: [] });
   });
 });

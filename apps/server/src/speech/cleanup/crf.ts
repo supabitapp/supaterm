@@ -122,7 +122,7 @@ export function gated(
   floor: number,
 ): number[] {
   const path = viterbi(crf, emissions);
-  if (path.length === 0) return path;
+  if (path.every((state) => state === 0)) return path;
   const post = posteriors(crf, emissions);
   if (!post) return path.map(() => 0);
   const n = path.length;
@@ -151,7 +151,7 @@ export function gatedBio(
   floor: number,
 ): number[] {
   const path = viterbi(crf, emissions);
-  if (path.length === 0) return path;
+  if (path.every((state) => state % 2 === 0)) return path.fill(0);
   const post = posteriors(crf, emissions);
   if (!post) return path.map(() => 0);
   const n = path.length;

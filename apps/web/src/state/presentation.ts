@@ -36,13 +36,6 @@ export const environmentPresentations = createEnvironmentPresentationAtoms({
   serverConfigValueAtom: presentationConfigAtom,
 });
 
-export function hasMcpGateway(environment: EnvironmentPresentation) {
-  return (
-    environment.serverConfig?.environment.capabilities.agentMcpServerUpdates === true &&
-    environment.serverConfig.settings.mcpGatewayEnabled
-  );
-}
-
 export const mcpFailuresByEnvironmentAtom = Atom.make((get) => {
   const presentations = get(environmentPresentations.presentationsAtom);
   return [...get(environmentPresentations.providersByEnvironmentAtom)].flatMap(

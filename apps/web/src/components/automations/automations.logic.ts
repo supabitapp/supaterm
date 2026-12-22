@@ -27,23 +27,14 @@ import {
   reportedScheduledRunStatus,
   type ModelSelection,
   type RuntimeMode,
-  type ServerSettings,
 } from "@supaterm/contracts";
+import { formatRelativeTimeLabel } from "@supaterm/client-runtime/relative-time";
 import { scheduleTimeZoneLabel } from "@supaterm/client-runtime/scheduled-task-time-zone";
 import type { TimestampFormat } from "@supaterm/contracts/settings";
 import { mSource, msg, plural, part, type Msg } from "gt-react";
 
-import {
-  resolveProjectSettings,
-  type LegacyProjectSettingsFields,
-} from "@supaterm/shared/projectSettings";
 import type { MessageResolver } from "../../i18n/messages";
-import type { ProviderInstanceEntry } from "../../providerInstances";
-import {
-  formatDateTimeTimestamp,
-  formatRelativeTimeLabel,
-  formatTimeOfDay,
-} from "../../timestampFormat";
+import { formatDateTimeTimestamp, formatTimeOfDay } from "../../timestampFormat";
 import {
   validateSettingsScopeSearch,
   type ResolvedSettingsScope,
@@ -189,7 +180,7 @@ export function relativeLabel(
   resolve: MessageResolver = mSource,
 ): string {
   const diffMs = Date.parse(value) - now;
-  if (!(diffMs > 0)) return formatRelativeTimeLabel(value, now, resolve);
+  if (!(diffMs > 0)) return formatRelativeTimeLabel(value, resolve, now);
   const minutes = Math.ceil(diffMs / 60_000);
   if (minutes < 2) return resolve(msg("in under a minute"));
   if (minutes < 60) return resolve(msg`in ${{ minutes }}m`);
@@ -233,7 +224,7 @@ export function lastRunLabel(
     case "succeeded":
       // Past-only: a run that finished after the last clock tick reads "just now".
       return task.lastRunAt
-        ? resolve(msg`Sent ${{ time: formatRelativeTimeLabel(task.lastRunAt, now, resolve) }}`)
+        ? resolve(msg`Sent ${{ time: formatRelativeTimeLabel(task.lastRunAt, resolve, now) }}`)
         : resolve(msg({ context: "automation run status" })`Sent`);
   }
 }
@@ -396,8 +387,10 @@ export function scheduleFromDraft(
       ? Number(draft.coalesceWindowSeconds)
       : undefined;
     if (maxDeliveryAgeMinutes === undefined) return null;
-    const parsedFilters = parseWebhookFilterDrafts(draft.filters);
-    if (!("filters" in parsedFilters)) return null;
+    const sendFilters =
+      sendWebhookSettings || webhookFilterDraftsChanged(draft.savedFilters, draft.filters);
+    const parsedFilters = sendFilters ? parseWebhookFilterDrafts(draft.filters) : null;
+    if (parsedFilters !== null && !("filters" in parsedFilters)) return null;
     const secret = draft.signatureSecret.trim();
     return {
       type: "webhook",
@@ -420,9 +413,7 @@ export function scheduleFromDraft(
           }
         : {}),
       // Only edited filters are sent; the server keeps the stored ones otherwise.
-      ...(sendWebhookSettings || webhookFilterDraftsChanged(draft.savedFilters, draft.filters)
-        ? { filters: parsedFilters.filters }
-        : {}),
+      ...(parsedFilters !== null ? { filters: parsedFilters.filters } : {}),
     };
   }
   if (draft.scheduleMode === "interval") {
@@ -539,40 +530,6 @@ export function changeDraftProject(
     baseRef: "",
     existingWorktreePath: "",
   };
-}
-
-export function scheduledTaskDefaultModel(
-  settings: ServerSettings,
-  project: (LegacyProjectSettingsFields & { readonly id: ProjectId }) | null,
-  entries: readonly ProviderInstanceEntry[],
-): ModelSelection | null {
-  const available = entries.filter(
-    (entry) =>
-      entry.enabled &&
-      entry.installed &&
-      entry.isAvailable &&
-      entry.snapshot.auth.status !== "unauthenticated",
-  );
-  const configured = resolveProjectSettings(settings, project?.id ?? null, project).settings
-    .defaultModelSelection;
-  for (const selection of [configured, settings.defaultModelSelection]) {
-    if (
-      selection &&
-      available.some(
-        (entry) =>
-          entry.instanceId === selection.instanceId &&
-          entry.models.find((model) => model.slug === selection.model)?.isLegacy !== true,
-      )
-    )
-      return selection;
-  }
-  const models = available.flatMap((entry) =>
-    entry.models
-      .filter((model) => !model.isLegacy)
-      .map((model) => ({ instanceId: entry.instanceId, model })),
-  );
-  const fallback = models.find(({ model }) => model.isDefault) ?? models[0];
-  return fallback ? { instanceId: fallback.instanceId, model: fallback.model.slug } : null;
 }
 
 /**

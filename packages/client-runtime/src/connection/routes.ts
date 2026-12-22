@@ -248,8 +248,9 @@ export function routeKeepsItsHost(route: ConnectionRoute): boolean {
 
 /**
  * Whether uploads reach the server with no relay, tunnel, or forward between, so a file may pass
- * the usual size cap. `tailscalePeer` is the server's word that the peer has a Tailscale address,
- * as on the built-in tailnet; a short MagicDNS or custom control server name can resolve off it.
+ * the usual size cap.
+ *
+ * The server can confirm a Tailscale peer even when the client dials a custom domain.
  */
 export function isDirectUploadConnection(
   connection: Pick<PreparedConnection, "target" | "httpBaseUrl" | "connectionMethod"> | null,
@@ -263,7 +264,9 @@ export function isDirectUploadConnection(
     const url = new URL(connection!.httpBaseUrl);
     if (canonicalRelayAddress(url.href) !== null) return false;
     const kind = directAddressKind(url.hostname);
-    return tailscalePeer || kind === "loopback" || kind === "tailnet" || kind === "vpn";
+    return (
+      tailscalePeer || kind === "loopback" || kind === "lan" || kind === "tailnet" || kind === "vpn"
+    );
   } catch {
     return false;
   }

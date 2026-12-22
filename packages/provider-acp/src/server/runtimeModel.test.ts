@@ -1374,6 +1374,25 @@ describe("extractMcpToolCallIdentity", () => {
     });
   });
 
+  // regression: #61476 omp runs the deferred tool_call proxy as a bash command.
+  it("unwraps the tool_call proxy when omp runs it as a shell command", () => {
+    const command = `mcp__supaterm_tool_call html_render --arguments '{"title":"GenUI test card","height":97,"html":"<div>hi</div>"}'`;
+    const toolCall = toolCallFromUpdate({
+      sessionUpdate: "tool_call",
+      toolCallId: "toolu_omp_proxy",
+      kind: "execute",
+      title: "Terminal",
+      status: "pending",
+      rawInput: { command },
+    });
+
+    expect(extractMcpToolCallIdentity(toolCall)).toEqual({
+      server: "supaterm",
+      tool: "html_render",
+      input: { title: "GenUI test card", height: 97, html: "<div>hi</div>" },
+    });
+  });
+
   it("unwraps fx tool_call proxy calls to the Supaterm tool they run", () => {
     const toolCall = toolCallFromUpdate({
       sessionUpdate: "tool_call",

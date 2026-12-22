@@ -30,6 +30,7 @@ import { T, useGT, Var } from "gt-react";
 export const PullRequestMarkdownContext = createContext<{
   /** Stable per repository, so comments share one renderer and its parse cache. */
   remarkPlugins: PluggableList;
+  rehypePlugins: PluggableList;
   lineBreaks: boolean;
   threadRef: ScopedThreadRef | null;
   /** The change request's `owner/name`, which can differ from the checkout the body renders in. */
@@ -173,6 +174,7 @@ function PullRequestBodySegmentView({
           : plugins
             ? { extraRemarkPlugins: plugins }
             : {})}
+        {...(context ? { extraRehypePlugins: context.rehypePlugins } : {})}
         lineBreaks={lineBreaks}
         texDelimiters={false}
         sourceControlMedia

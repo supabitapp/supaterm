@@ -1,7 +1,7 @@
 import {
   encodeSpeechPcmRequest,
   speechPcm16ToFloat32,
-  type SpeechPcm,
+  type SpeechUpload,
 } from "@supaterm/shared/speech";
 import { isRelayAddress } from "@supaterm/shared/relay/protocol";
 import * as Effect from "effect/Effect";
@@ -191,7 +191,7 @@ export const waitForOpenRouterSignIn = (prepared: PreparedConnection, state: str
   );
 
 // Older servers read only Float32, so 16-bit PCM is widened for them before upload.
-const uploadablePcm = (prepared: PreparedConnection, pcm: SpeechPcm) =>
+const uploadableAudio = (prepared: PreparedConnection, pcm: SpeechUpload) =>
   "s16le" in pcm && prepared.descriptor?.capabilities.voicePcm16 !== true
     ? speechPcm16ToFloat32(pcm.s16le)
     : pcm;
@@ -199,7 +199,7 @@ const uploadablePcm = (prepared: PreparedConnection, pcm: SpeechPcm) =>
 export const transcribeCloudPcm = (
   prepared: PreparedConnection,
   provider: CloudSpeechProvider,
-  pcm: SpeechPcm,
+  pcm: SpeechUpload,
   options: SpeechTranscriptionOptions,
   canSend: () => boolean,
   model?: CloudSpeechModelId,
@@ -217,7 +217,7 @@ export const transcribeCloudPcm = (
         headers,
         params: { provider },
         query,
-        payload: encodeSpeechPcmRequest(uploadablePcm(prepared, pcm), options),
+        payload: encodeSpeechPcmRequest(uploadableAudio(prepared, pcm), options),
       }),
   }).pipe(
     Effect.mapError((error) =>
@@ -321,7 +321,7 @@ export const cancelEnvironmentSpeechModelDownload = (
 
 export const transcribeEnvironmentPcm = (
   prepared: PreparedConnection,
-  pcm: SpeechPcm,
+  pcm: SpeechUpload,
   options: SpeechTranscriptionOptions,
   canSend: () => boolean,
 ) =>
@@ -335,7 +335,7 @@ export const transcribeEnvironmentPcm = (
     run: ({ client, headers }) =>
       client.transcribe({
         headers,
-        payload: encodeSpeechPcmRequest(uploadablePcm(prepared, pcm), options),
+        payload: encodeSpeechPcmRequest(uploadableAudio(prepared, pcm), options),
       }),
   });
 

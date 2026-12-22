@@ -1,3 +1,4 @@
+import { wordDiffCannotStayWithinCoverage } from "@supaterm/client-runtime/word-diff-coverage";
 import { cutLineNoteStart } from "@supaterm/shared/diffCutLines";
 import { diffChangeMarker, findDiffExcerptInRows } from "@supaterm/shared/diffExcerpt";
 import { quoteGitPatchPath } from "@supaterm/shared/gitPatchPath";
@@ -416,6 +417,15 @@ function addNativeWordDiffRanges(
     if (!deletedRow?.content || !addedRow?.content) continue;
 
     comparisonCount += 1;
+    if (
+      wordDiffCannotStayWithinCoverage(
+        deletedRow.content,
+        addedRow.content,
+        NATIVE_REVIEW_MAX_WORD_DIFF_COVERAGE,
+      )
+    ) {
+      continue;
+    }
     const ranges = computeWordAltDiffRanges({
       deletionLine: deletedRow.content,
       additionLine: addedRow.content,

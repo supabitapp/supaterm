@@ -59,7 +59,8 @@ import { subscribeThreadRename } from "./threadRenameActionBus";
 import { useClientSettings } from "../../hooks/useSettings";
 import { GuestShareIndicator } from "./GuestShareControls";
 import { isImeComposing } from "~/lib/imeComposition";
-import { T, useGT, Var } from "gt-react";
+import { T, useGT, useMessages, Var } from "gt-react";
+import { scratchProjectDefaultLabel } from "@supaterm/client-runtime/state/scratch-project-title";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const TRAILING_CONTROLS_PADDING = { 1: "pr-10", 2: "pr-16", 3: "pr-24", 4: "pr-33" } as const;
@@ -108,13 +109,13 @@ export const ChatHeader = memo(function ChatHeader({
   trailing,
 }: ChatHeaderProps) {
   const gt = useGT();
+  const m = useMessages();
   const projects = useProjects();
   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
   const iconFallbacks = useProjectIconFallbacks(activeProject, projectGroupingSettings);
   const activeProjectName = activeProject
-    ? activeProject.isScratch
-      ? gt`No project`
-      : resolveProjectDisplayTitle(activeProject, projects, projectGroupingSettings)
+    ? (scratchProjectDefaultLabel(activeProject, m) ??
+      resolveProjectDisplayTitle(activeProject, projects, projectGroupingSettings))
     : undefined;
   const newThreadShortcut = useShortcutLabel("chat.newLocal");
   const interfaceFont = useClientSettings((settings) => settings.fontFamilySans);

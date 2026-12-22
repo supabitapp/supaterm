@@ -61,11 +61,13 @@ import {
 } from "@supaterm/client-runtime/state/thread-inbox";
 import {
   adjacentGroupMembers,
+  pinnedThreadsByGroup,
   placePinnedGroups,
-  threadGroups,
+  threadGroupPinTargets,
 } from "@supaterm/client-runtime/state/thread-groups";
 import {
   activeSortKeys,
+  createMemoizedDoneThreadSorter,
   sortDoneThreads,
   sortSnoozedThreads,
 } from "@supaterm/client-runtime/state/thread-sort";
@@ -395,6 +397,7 @@ const CollapsedThreadGroups = Schema.Array(Schema.String);
 // When this client saw each thread leave the Working shelf.
 // Module scope keeps the inbox order across routes that unmount the sidebar.
 const inboxReturns = createInboxReturnTracker();
+const sortDone = createMemoizedDoneThreadSorter<EnvironmentThreadShell>();
 
 type SidebarOptimisticDrop = {
   readonly key: string;
@@ -883,7 +886,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     ),
     workingThreads: adjacentGroupMembers(sortWorkingThreadsBySend(working), true),
     snoozedThreads: adjacentGroupMembers(sortSnoozedThreads(snoozed), true),
-    doneThreads: sortDoneThreads(done),
+    doneThreads: sortDone(done),
     visibleThreads: visible,
     hidesOfflineThreads: visible.length < listed.length,
     snoozeNow: preciseNow,
@@ -1614,15 +1617,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     );
   });
 
-  // Unpin group also covers pinned members the outline hides (other projects, snoozed, done),
-  // since any of them would bring the group back to Pinned.
-  const pinnedThreadsByGroup = threadGroups(
-    threads.filter((thread) => thread.archivedAt === null && thread.pinnedAt != null),
-  );
+  const pinnedByGroup = pinnedThreadsByGroup(threads);
   const groupPinTargets = (outline: ThreadGroupOutline) =>
-    outline.section === "pinned"
-      ? (pinnedThreadsByGroup.get(outline.group.id) ?? EMPTY_THREADS)
-      : outline.members;
+    threadGroupPinTargets(
+      { section: outline.section, groupId: outline.group.id },
+      outline.members,
+      pinnedByGroup,
+    );
   const orderedThreadKeysRef = useRef(orderedThreadKeys);
   // Handlers read these through refs: depending on per-update Map/Set
   // identities would give every row a fresh callback prop on each shell

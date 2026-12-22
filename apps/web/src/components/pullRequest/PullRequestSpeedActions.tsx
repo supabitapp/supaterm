@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { type EnvironmentPullRequestEntry } from "@supaterm/client-runtime/pull-request-list-merge";
+import { allowedPullRequestMergeMethods } from "@supaterm/client-runtime/pull-request-actions";
 import type { PullRequestAction, PullRequestSummary } from "@supaterm/contracts";
 import { createContext, use, type ReactNode } from "react";
 import type { ChangeRequestTerminology } from "@supaterm/client-runtime/source-control-clients";
@@ -69,9 +70,7 @@ export function PullRequestSpeedActions<Entry extends PullRequestSpeedActionEntr
     terminology,
     onSuccess: (action, reply) => onActed?.({ entry, action, reply }),
     resolveMergeMethod: (detail) => {
-      const allowed = detail.capabilities.mergeMethods.filter(
-        (method) => detail.mergeCapabilities[method],
-      );
+      const allowed = allowedPullRequestMergeMethods(detail);
       if (allowed.length === 0)
         throw new Error(resolve(msg("No merge method is available for this repository.")));
       return resolvePullRequestMergeMethod(

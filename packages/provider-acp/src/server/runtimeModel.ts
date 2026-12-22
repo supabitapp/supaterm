@@ -1098,6 +1098,10 @@ const SUPATERM_MCP_TITLE_CALL =
 
 const SUPATERM_MCP_COMMAND_CALL = /^\s*(?<program>mcp__[A-Za-z0-9_.-]+)(?<args>(?:\s[\s\S]*)?)$/;
 
+// The deferred proxy as a shell command: `<tool_call program> <tool> --arguments '<json>'`.
+const SUPATERM_MCP_COMMAND_PROXY_ARGS =
+  /^\s+(?<name>[A-Za-z0-9_.-]+)(?:\s+--arguments(?:=|\s+)(?<arguments>[\s\S]*))?$/;
+
 /**
  * Gemini CLI titles injected MCP calls "<tool> (<server> MCP Server)" and
  * qwen-code appends ": <args json>" to the same template; Auggie namespaces
@@ -1250,6 +1254,14 @@ export function extractMcpToolCallIdentity(
   const commandCall = SUPATERM_MCP_COMMAND_CALL.exec(toolCall.command ?? "")?.groups;
   if (commandCall?.program !== undefined && !/^\s*(?:--help|-h)\s*$/.test(commandCall.args ?? "")) {
     const commandTool = SUPATERM_MCP_TITLE_CALL.exec(commandCall.program)?.groups?.tool;
+    if (commandTool === SUPATERM_MCP_TOOL_CALL_PROXY) {
+      const proxied = SUPATERM_MCP_COMMAND_PROXY_ARGS.exec(commandCall.args ?? "")?.groups;
+      const input = acpMcpFallbackInput(proxied?.arguments);
+      return unwrapSupatermToolCallProxy(
+        { server: "supaterm", tool: SUPATERM_MCP_TOOL_CALL_PROXY },
+        { name: proxied?.name, ...(input === undefined ? {} : { arguments: input }) },
+      );
+    }
     if (commandTool !== undefined && SUPATERM_MCP_TOOL_NAMES.has(commandTool)) {
       return { server: "supaterm", tool: commandTool };
     }

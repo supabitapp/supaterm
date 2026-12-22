@@ -14,6 +14,12 @@ import { uuidv4 } from "../../lib/uuid";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { threadRowPermissionsAtom } from "../../state/thread-row-permissions-atom";
 import { environmentThreadShells, threadEnvironment } from "../../state/threads";
+import {
+  resolveThreadGroupHeadingAction,
+  type ThreadGroupHeadingAction,
+  type ThreadListGroupHeading,
+} from "./threadList";
+import type { BulkThreadListHandlers } from "./ThreadListSelectionBar";
 
 type Thread = EnvironmentThreadShell;
 type GroupChange = { readonly thread: Thread; readonly group: ThreadGroup | null };
@@ -143,4 +149,51 @@ export function ungroupThreadGroup(group: ThreadGroup, m: M) {
       void setThreadGroups(targets.map((thread) => ({ thread, group: null })));
     },
   });
+}
+
+export type ThreadGroupHeadingChoice =
+  | Exclude<ThreadGroupHeadingAction, "snooze">
+  | { readonly snoozedUntil: string };
+
+/** The bulk thread actions a group heading's Pin, Done, Snooze and Wake run. */
+export type ThreadGroupHeadingActions = Pick<
+  BulkThreadListHandlers,
+  | "pinThreads"
+  | "unpinThreads"
+  | "markThreadsDone"
+  | "reopenThreads"
+  | "snoozeThreads"
+  | "unsnoozeThreads"
+>;
+
+/** A group heading's Pin, Done, Snooze and Wake run the bulk thread actions on its threads. */
+export function runThreadGroupHeadingAction(
+  heading: ThreadListGroupHeading,
+  choice: ThreadGroupHeadingChoice,
+  actions: ThreadGroupHeadingActions,
+  m: M,
+) {
+  const plan = resolveThreadGroupHeadingAction({
+    heading,
+    action: typeof choice === "string" ? choice : "snooze",
+    threads: liveThreads(),
+    now: new Date().toISOString(),
+  });
+  switch (plan.kind) {
+    case "pin":
+      return void actions.pinThreads(plan.threads);
+    case "unpin":
+      return void actions.unpinThreads(plan.threads);
+    case "mark-done":
+      return void actions.markThreadsDone(plan.threads);
+    case "reopen":
+      return void actions.reopenThreads(plan.threads);
+    case "unsnooze":
+      return void actions.unsnoozeThreads(plan.threads);
+    case "snooze":
+      if (typeof choice !== "string") void actions.snoozeThreads(plan.threads, choice.snoozedUntil);
+      return;
+    case "cannot-snooze":
+      Dialog.alert(m(msg("Could not snooze group")), m(plan.reason));
+  }
 }

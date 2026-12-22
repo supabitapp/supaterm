@@ -1,9 +1,9 @@
+import { formatCompactRelativeTime } from "@supaterm/client-runtime/relative-time";
 import { getMessages, initializeGT } from "gt-react-native/testing";
 import { describe, expect, it } from "vite-plus/test";
 
 import { discussionCommentCountLabel } from "../features/pull-requests/pullRequestDiffComments";
 import { resolveThreadListSnoozeMenuSelection } from "../features/threads/threadList";
-import { relativeTime } from "../lib/time";
 import de from "./translations/de.json";
 
 function inGerman() {
@@ -16,7 +16,7 @@ describe("German catalog", () => {
     using _locale = inGerman();
     const m = await getMessages();
     const now = Date.parse("2026-11-26T12:00:00Z");
-    expect(relativeTime("2026-10-28T12:00:00Z", now, m)).toBe("29 T.");
+    expect(formatCompactRelativeTime("2026-10-28T12:00:00Z", m, now)).toBe("29 T.");
     expect(discussionCommentCountLabel(3, m)).toBe("3 Kommentare");
   });
 

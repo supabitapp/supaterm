@@ -2,8 +2,10 @@ import type {
   McpGatewayServer,
   McpServerConfig,
   ProjectId,
+  ServerConfig,
   ServerSettings,
 } from "@supaterm/contracts";
+import { msg, type Msg } from "gt-i18n";
 
 export type McpServerGroup = "signed-in" | "needs-sign-in" | "other";
 
@@ -23,6 +25,18 @@ export type McpServerNoteTone = "ready" | "muted" | "warning" | "error";
 export interface McpServerNote {
   readonly kind: McpServerNoteKind;
   readonly tone: McpServerNoteTone;
+}
+
+/** Settings → Tools shows only for environments with the MCP gateway on. */
+export function hasMcpGateway({
+  serverConfig,
+}: {
+  readonly serverConfig: Pick<ServerConfig, "environment" | "settings"> | null;
+}): boolean {
+  return (
+    serverConfig?.environment.capabilities.agentMcpServerUpdates === true &&
+    serverConfig.settings.mcpGatewayEnabled
+  );
 }
 
 /** Own entries only: a name such as `constructor` would otherwise read `Object.prototype`. */
@@ -110,8 +124,75 @@ function serverSortRank(server: McpGatewayServer): number {
 }
 
 export function sortMcpServers(servers: ReadonlyArray<McpGatewayServer>) {
-  return servers.toSorted(
+  return [...servers].sort(
     (left, right) =>
       serverSortRank(left) - serverSortRank(right) || left.name.localeCompare(right.name),
   );
+}
+
+export const MCP_SERVER_GROUP_LABELS: Readonly<Record<McpServerGroup, string | Msg>> = {
+  "signed-in": msg({ context: "MCP server group heading" })`Signed in`,
+  "needs-sign-in": msg({ context: "MCP server group heading" })`Needs sign-in`,
+  other: msg({ context: "MCP server group heading" })`Other servers`,
+};
+
+/** A row note's short label and the full explanation behind it. */
+export function mcpServerNoteCopy(
+  note: McpServerNote,
+  /** One of a project's own servers, which only that project's agents get. */
+  project: boolean,
+): { readonly label: string | Msg; readonly detail: string | Msg } {
+  switch (note.kind) {
+    case "signed-in-turned-off":
+      return {
+        label: msg({ context: "MCP server status" })`Turned off`,
+        detail: msg("Turned off in settings. Supaterm still holds its sign-in."),
+      };
+    case "signed-in-local":
+      return {
+        label: msg({ context: "MCP server runs locally as a command" })`Local`,
+        detail: msg("Runs on this machine. Supaterm still holds its sign-in."),
+      };
+    case "signed-in-insecure":
+      return {
+        label: msg({ context: "MCP server uses unencrypted HTTP" })`Plain HTTP`,
+        detail: msg(
+          "Plain HTTP to another machine; Supaterm won't send it a sign-in. Supaterm still holds its sign-in.",
+        ),
+      };
+    case "unreachable":
+      return {
+        label: msg({ context: "MCP server did not answer" })`Unreachable`,
+        detail: msg("Couldn't reach it to check for a sign-in."),
+      };
+    case "headers":
+      return {
+        label: msg({ context: "MCP server authenticates via custom HTTP headers" })`Uses headers`,
+        detail: project
+          ? msg("Uses the headers set here. Every agent in this project gets it.")
+          : msg("Uses the headers set here. Every agent gets it."),
+      };
+    case "no-sign-in":
+      return {
+        label: msg({ context: "MCP server needs no OAuth sign-in" })`No sign-in`,
+        detail: project
+          ? msg("Needs no sign-in. Every agent in this project gets it.")
+          : msg("Needs no sign-in. Every agent gets it."),
+      };
+    case "local":
+      return {
+        label: msg({ context: "MCP server runs locally as a command" })`Local`,
+        detail: msg("Runs on this machine; agents start it themselves."),
+      };
+    case "insecure":
+      return {
+        label: msg({ context: "MCP server uses unencrypted HTTP" })`Plain HTTP`,
+        detail: msg("Plain HTTP to another machine; Supaterm won't send it a sign-in."),
+      };
+    case "turned-off":
+      return {
+        label: msg({ context: "MCP server status" })`Turned off`,
+        detail: msg("Turned off in settings."),
+      };
+  }
 }

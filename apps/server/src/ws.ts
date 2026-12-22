@@ -2175,7 +2175,7 @@ export const layerServerConfigWsRpc = (connection: {
     readonly gitRefNames: boolean;
     readonly httpUsageLimitSources?: boolean;
   };
-  /** Set for a socket from this machine or over Tailscale: its uploads may pass the usual cap. */
+  /** A direct connection can upload files above the usual limit. */
   readonly directFileAttachments?: ExecutionEnvironmentCapabilities["fileAttachments"] | undefined;
 }) =>
   ServerConfigWsRpcGroup.toLayer(
@@ -3249,7 +3249,7 @@ export const layerWsRpc = (
     readonly gitRefNames: boolean;
     readonly httpUsageLimitSources?: boolean;
   },
-  /** Set for a socket from this machine or over Tailscale: its uploads may pass the usual cap. */
+  /** A direct connection can upload files above the usual limit. */
   directFileAttachments?: ExecutionEnvironmentCapabilities["fileAttachments"],
 ) =>
   Layer.mergeAll(

@@ -48,9 +48,37 @@ export const traceMaxFilesConfig = Config.Int("SUPATERM_TRACE_MAX_FILES").pipe(
   Config.withDefault(10),
 );
 
+// `--log-level` takes lowercase names and `warning`; the env vars accept the same spellings.
+const logLevelsByName = new Map<string, LogLevel.LogLevel>([
+  ...LogLevel.values.map((level) => [level.toLowerCase(), level] as const),
+  ["warning", "Warn"],
+]);
+const LogLevelFromString = Schema.String.pipe(
+  Schema.decodeTo(
+    Schema.Literals(LogLevel.values),
+    SchemaTransformation.transformEffect({
+      decode: (value) => {
+        const level = logLevelsByName.get(value.trim().toLowerCase());
+        return level === undefined
+          ? Effect.fail(
+              new SchemaIssue.InvalidValue({
+                message: `Invalid log level. Use one of: ${[...logLevelsByName.keys()].join(", ")}.`,
+              }),
+            )
+          : Effect.succeed(level);
+      },
+      encode: Effect.succeed,
+    }),
+  ),
+);
+
 const EnvServerConfig = Config.all({
-  logLevel: Config.LogLevel("SUPATERM_LOG_LEVEL").pipe(Config.withDefault("Info")),
-  traceMinLevel: Config.LogLevel("SUPATERM_TRACE_MIN_LEVEL").pipe(Config.withDefault("Info")),
+  logLevel: Config.schema(LogLevelFromString, "SUPATERM_LOG_LEVEL").pipe(
+    Config.withDefault("Info"),
+  ),
+  traceMinLevel: Config.schema(LogLevelFromString, "SUPATERM_TRACE_MIN_LEVEL").pipe(
+    Config.withDefault("Info"),
+  ),
   traceTimingEnabled: Config.Boolean("SUPATERM_TRACE_TIMING_ENABLED").pipe(
     Config.withDefault(true),
   ),

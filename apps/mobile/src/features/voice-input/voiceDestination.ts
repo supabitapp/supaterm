@@ -25,12 +25,13 @@ import {
 } from "@supaterm/client-runtime/voice-input";
 import { FetchHttpClient, type HttpClient } from "effect/http";
 import type { PreparedConnection } from "@supaterm/client-runtime/connection";
-import { effectiveSpeechLanguage } from "@supaterm/shared/speech";
+import { voiceM4aMode, effectiveSpeechLanguage } from "@supaterm/shared/speech";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { Atom, AsyncResult, AtomRegistry } from "effect/reactivity";
 import { requireOptionalNativeModule } from "expo";
+import { File } from "expo-file-system";
 import { fetch as expoFetch } from "expo/fetch";
 
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -199,6 +200,12 @@ function environmentTranscriber(
             "auto",
           )
         : "auto";
+    },
+    get readM4a() {
+      const mode = voiceM4aMode(readConnection()?.descriptor?.capabilities);
+      return mode === "decode" || (mode === "passthrough" && provider !== undefined)
+        ? (uri: string) => new File(uri).bytes()
+        : undefined;
     },
     decode: (uri) => {
       if (!native?.decodeRecording)

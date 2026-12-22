@@ -42,7 +42,7 @@ import {
   createThreadMovePlanner,
   threadDropLifecycle,
 } from "../threads/threadOrder";
-import { getThreadListOrderedSection } from "../threads/threadList";
+import { getThreadListOrderedSection, snoozeBlockedReason } from "../threads/threadList";
 import { threadCanArchive } from "./threadArchive";
 import { resolveThreadTitleRename } from "../threads/thread-title-rename";
 import { msg, plural, part, type M, useMessages } from "gt-react-native";
@@ -588,16 +588,7 @@ export function useThreadListActions(): {
         return false;
       }
       if (!canSnooze(thread, { now: new Date().toISOString() })) {
-        Dialog.alert(
-          m(msg("Could not snooze thread")),
-          thread.hasPendingApprovals || thread.pendingSubagentRequest != null
-            ? m(
-                msg(
-                  "This thread is waiting on you. Respond to the pending request before snoozing it.",
-                ),
-              )
-            : m(msg("This thread is still starting a turn. Try again once it's running.")),
-        );
+        Dialog.alert(m(msg("Could not snooze thread")), m(snoozeBlockedReason(thread)));
         return false;
       }
 
@@ -1200,15 +1191,7 @@ export function useThreadListActions(): {
         continue;
       }
       if (!canSnooze(thread, { now: nowIso })) {
-        failures.push(
-          thread.hasPendingApprovals || thread.pendingSubagentRequest != null
-            ? m(
-                msg(
-                  "This thread is waiting on you. Respond to the pending request before snoozing it.",
-                ),
-              )
-            : m(msg("This thread is still starting a turn. Try again once it's running.")),
-        );
+        failures.push(m(snoozeBlockedReason(thread)));
         continue;
       }
       snoozeInFlightThreadKeys.current.add(key);

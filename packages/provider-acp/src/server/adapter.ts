@@ -90,7 +90,10 @@ import {
 } from "@supaterm/shared/toolActivity";
 import { viewedImagePreviewPath } from "@supaterm/shared/mediaPreview";
 import * as ProviderHost from "@supaterm/provider-core/server/ProviderHost";
-import { offerablePromptSuggestion } from "@supaterm/provider-core/server/promptSuggestion";
+import {
+  canSuggestPrompt,
+  offerablePromptSuggestion,
+} from "@supaterm/provider-core/server/promptSuggestion";
 import { makeAcpMcpOverAcpBridge, type AcpMcpOverAcpBridge } from "./mcpOverAcpBridge.ts";
 import { mcpToolPresentation } from "@supaterm/provider-core/server/mcpToolPresentation";
 import * as McpProviderSessions from "@supaterm/provider-core/server/McpProviderSessions";
@@ -3032,7 +3035,8 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
         const activeTurn = yield* Ref.make<ActiveAcpTurn | null>(null);
         const promptSuggestionsEnabled = input.promptSuggestions ?? Effect.succeed(false);
         // Agents read client capabilities once at initialize, so the setting reaches new sessions.
-        const advertisePromptSuggestions = yield* promptSuggestionsEnabled;
+        const advertisePromptSuggestions =
+          input.initialTurnAllowsPromptSuggestions === true && (yield* promptSuggestionsEnabled);
         const lastPromptedTurn = yield* Ref.make<ActiveAcpTurn | null>(null);
         // Foreground completion releases the turn while its prompt RPC can remain open.
         const pendingWirePrompts = new Map<object, ActiveAcpTurn>();
@@ -9541,7 +9545,8 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           if (
             turn === null ||
             turn.nativeThreadId !== sessionId ||
-            acpIsProviderContinuationMessage(turn.input.message) ||
+            !advertisePromptSuggestions ||
+            !canSuggestPrompt(turn.input) ||
             !(yield* promptSuggestionsEnabled)
           ) {
             return;

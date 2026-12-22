@@ -17,6 +17,10 @@ export function NativeSwitch(props: ThemedSwitchProps) {
     );
     props.onValueChange(value);
   };
+  const checkedTrack = colors["--color-switch-active-track"];
+  const checkedThumb = colors["--color-switch-active-thumb"];
+  const uncheckedTrack = colors["--color-switch-inactive-track"];
+  const uncheckedThumb = colors["--color-switch-inactive-thumb"];
 
   return (
     <Pressable
@@ -29,18 +33,29 @@ export function NativeSwitch(props: ThemedSwitchProps) {
       style={props.style}
       testID={props.testID}
     >
-      <View importantForAccessibility="no-hide-descendants" pointerEvents="none">
+      {/* Disabled keeps its on/off colours and dims like the web switch (opacity-64); Material's disabled defaults vanish on dark surfaces. */}
+      <View
+        importantForAccessibility="no-hide-descendants"
+        pointerEvents="none"
+        style={props.disabled ? { opacity: 0.64 } : undefined}
+      >
         <NativeThemeHost ignoreSafeAreaKeyboardInsets style={{ width: 52, height: 48 }}>
           <ComposeSwitch
             value={Boolean(props.value)}
             enabled={!props.disabled}
             colors={{
-              checkedTrackColor: colors["--color-switch-active-track"],
-              checkedThumbColor: colors["--color-switch-active-thumb"],
-              checkedBorderColor: colors["--color-switch-active-track"],
-              uncheckedTrackColor: colors["--color-switch-inactive-track"],
-              uncheckedThumbColor: colors["--color-switch-inactive-thumb"],
-              uncheckedBorderColor: colors["--color-switch-inactive-thumb"],
+              checkedTrackColor: checkedTrack,
+              checkedThumbColor: checkedThumb,
+              checkedBorderColor: checkedTrack,
+              uncheckedTrackColor: uncheckedTrack,
+              uncheckedThumbColor: uncheckedThumb,
+              uncheckedBorderColor: uncheckedThumb,
+              disabledCheckedTrackColor: checkedTrack,
+              disabledCheckedThumbColor: checkedThumb,
+              disabledCheckedBorderColor: checkedTrack,
+              disabledUncheckedTrackColor: uncheckedTrack,
+              disabledUncheckedThumbColor: uncheckedThumb,
+              disabledUncheckedBorderColor: uncheckedThumb,
             }}
           />
         </NativeThemeHost>

@@ -6,11 +6,20 @@ import {
 } from "@supaterm/shared/pullRequestAnchor";
 import { stripInlineContextReferences } from "@supaterm/client-runtime/composer-editor/inline-context-references";
 import type { PullRequestDetailTab } from "~/rightPanelStore";
-import { GITHUB_ALERT_MARKER } from "@supaterm/shared/markdownGithubAlerts";
+import {
+  GITHUB_ALERT_MARKER,
+  githubAlertMarkerWrittenAt,
+} from "@supaterm/shared/markdownGithubAlerts";
 import { markdownScriptNumber } from "~/lib/markdownScriptNumber";
 import { graphemeCutIndex, trimCutPrefix } from "@supaterm/shared/String";
 import { expandGithubEmojiAliases } from "@supaterm/client-runtime/pull-request-markdown";
 import { orderByTime } from "@supaterm/client-runtime/time-order";
+import {
+  allowedPullRequestMergeMethods,
+  allowedPullRequestUpdateMethods,
+  canPerformPullRequestAction,
+  type PullRequestActionSubject,
+} from "@supaterm/client-runtime/pull-request-actions";
 import { markdownProseDirection, type TextDirection } from "~/textDirection";
 import { rawHtmlExcerpt } from "./pullRequestMarkdown.logic";
 import type { Nodes as MdastNodes } from "mdast";
@@ -28,10 +37,8 @@ import {
   COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS,
   GitCommandError,
   PullRequestDetail,
-  pullRequestActionAllowed,
   type PullRequestAction,
   type PullRequestActor,
-  type PullRequestBaseComparison,
   type PullRequestCheck,
   type PullRequestChecksState as ContractPullRequestChecksState,
   type PullRequestComment,
@@ -308,32 +315,8 @@ export function isStackedPullRequestBase(
   return defaultBranch !== baseBranch;
 }
 
-type PullRequestActionableDetail = Pick<
-  PullRequestDetail,
-  "state" | "isDraft" | "mergeability" | "capabilities" | "viewerPermissions" | "mergeCapabilities"
->;
-
-export function allowedPullRequestMergeMethods(
-  detail: Pick<PullRequestActionableDetail, "capabilities" | "mergeCapabilities"> | null,
-): ReadonlyArray<PullRequestMergeMethod> {
-  return detail === null
-    ? []
-    : detail.capabilities.mergeMethods.filter((method) => detail.mergeCapabilities[method]);
-}
-
-export function canPerformPullRequestAction(
-  detail: Pick<PullRequestActionableDetail, "capabilities" | "viewerPermissions"> | null,
-  action: PullRequestAction,
-): boolean {
-  return (
-    detail !== null &&
-    pullRequestActionAllowed(detail.capabilities, action) &&
-    pullRequestActionAllowed(detail.viewerPermissions, action)
-  );
-}
-
 export function isPullRequestConflicting(
-  detail: Pick<PullRequestActionableDetail, "state" | "mergeability"> | null,
+  detail: Pick<PullRequestDetail, "state" | "mergeability"> | null,
 ): boolean {
   return detail?.state === "open" && detail.mergeability === "conflicting";
 }
@@ -397,8 +380,7 @@ export function groupPullRequestChecks(checks: ReadonlyArray<PullRequestCheck>) 
 
 type ThreadPanelPullRequestAction = "resolve" | "ready" | "fix" | "merge" | "enable-auto-merge";
 
-type MenuActionableDetail = PullRequestActionableDetail &
-  Pick<PullRequestDetail, "autoMergeEnabled" | "mergeQueue">;
+type MenuActionableDetail = PullRequestActionSubject & Pick<PullRequestDetail, "mergeQueue">;
 
 export function resolveThreadPanelPullRequestAction(
   detail: (MenuActionableDetail & Pick<PullRequestDetail, "checks">) | null,
@@ -411,20 +393,10 @@ export function resolveThreadPanelPullRequestAction(
   }
   const checks = classifyPullRequestChecks(detail.checks);
   if (checks === "failing") return "fix";
-  if (
-    detail.mergeQueue ||
-    !canMergeSinglePullRequest ||
-    allowedPullRequestMergeMethods(detail).length === 0
-  ) {
-    return null;
-  }
+  if (detail.mergeQueue || !canMergeSinglePullRequest) return null;
   // A merge offered mid-run would race the very runs that gate it; auto-merge waits for them.
-  // An undefined flag means the host does not report auto-merge, so it cannot be offered.
   if (checks === "pending") {
-    return detail.autoMergeEnabled === false &&
-      canPerformPullRequestAction(detail, "enable-auto-merge")
-      ? "enable-auto-merge"
-      : null;
+    return canPerformPullRequestAction(detail, "enable-auto-merge") ? "enable-auto-merge" : null;
   }
   return canPerformPullRequestAction(detail, "merge") ? "merge" : null;
 }
@@ -447,35 +419,21 @@ export function resolvePullRequestMenuActions(input: {
   readonly canMergeSinglePullRequest: boolean;
 }): PullRequestMenuActions {
   const { detail, primaryAction } = input;
-  if (detail === null || detail.state !== "open") {
-    return {
-      showsDraftToggle: false,
-      showsMergeNow: false,
-      showsAutoMerge: false,
-      showsDisableAutoMerge: false,
-      showsMergeMethods: false,
-    };
-  }
-  const can = (action: PullRequestAction) => canPerformPullRequestAction(detail, action);
-  const mergeMethods = allowedPullRequestMergeMethods(detail);
-  const mergeable =
-    !detail.mergeQueue &&
-    !detail.isDraft &&
-    !isPullRequestConflicting(detail) &&
-    mergeMethods.length > 0;
-  const singleMergeable = mergeable && input.canMergeSinglePullRequest;
-  const armed = detail.autoMergeEnabled === true;
-  const draftToggle = detail.isDraft ? "ready" : "draft";
+  const can = (action: PullRequestAction) =>
+    detail !== null && canPerformPullRequestAction(detail, action);
+  const queued = Boolean(detail?.mergeQueue);
+  const singleMergeable = !queued && input.canMergeSinglePullRequest;
   return {
-    showsDraftToggle: primaryAction !== draftToggle && can(draftToggle),
+    showsDraftToggle: can("draft") || (primaryAction !== "ready" && can("ready")),
     showsMergeNow: singleMergeable && primaryAction !== "merge" && can("merge"),
     showsAutoMerge:
-      singleMergeable &&
-      !armed &&
-      primaryAction !== "enable-auto-merge" &&
-      can("enable-auto-merge"),
-    showsDisableAutoMerge: armed && can("disable-auto-merge"),
-    showsMergeMethods: mergeable && can("merge") && mergeMethods.length > 1,
+      singleMergeable && primaryAction !== "enable-auto-merge" && can("enable-auto-merge"),
+    showsDisableAutoMerge: can("disable-auto-merge"),
+    showsMergeMethods:
+      !queued &&
+      can("merge") &&
+      detail !== null &&
+      allowedPullRequestMergeMethods(detail).length > 1,
   };
 }
 
@@ -866,6 +824,7 @@ function markdownExcerpt(
     words.push(text);
     prose.push(code ? text.replace(/\S/g, "·") : text);
   };
+  const source = body.replace(/^\uFEFF/, "");
   const visit = (node: MdastNodes) => {
     if (node.type === "text") {
       append(githubEmoji ? expandGithubEmojiAliases(node.value) : node.value);
@@ -891,6 +850,7 @@ function markdownExcerpt(
         const marker = GITHUB_ALERT_MARKER.exec(first.value);
         if (
           marker &&
+          githubAlertMarkerWrittenAt(source, first.position?.start.offset) &&
           (/[\r\n]$/.test(marker[0]) ||
             paragraph?.children.length === 1 ||
             paragraph?.children[1]?.type === "break" ||
@@ -913,7 +873,7 @@ function markdownExcerpt(
     }
     if (!EXCERPT_PHRASING.has(node.type)) append(" ");
   };
-  visit(excerptParser.parse(body));
+  visit(excerptParser.parse(source));
   const text = words.join("").replace(/\s+/gu, " ").trim();
   const shown = prose.join("").replace(/\s+/gu, " ").trim();
   if (text === "") return { excerpt: null, direction: undefined };
@@ -1820,28 +1780,19 @@ export function checkoutFailureDescription(failure: unknown, m: M): string {
   );
 }
 
-export function resolveBaseFreshness(detail: {
-  readonly state: PullRequestState;
-  readonly mergeability: PullRequestMergeability;
-  readonly baseComparison?: PullRequestBaseComparison | undefined;
-  readonly behindBy?: number | undefined;
-  readonly capabilities: {
-    readonly updateMethods?: ReadonlyArray<PullRequestUpdateMethod> | undefined;
-  };
-  readonly viewerPermissions: {
-    readonly updateMethods?: ReadonlyArray<PullRequestUpdateMethod> | undefined;
-  };
-}): {
+export function resolveBaseFreshness(
+  detail: PullRequestActionSubject & Pick<PullRequestDetail, "behindBy">,
+): {
   readonly behindBy: number | null;
   readonly methods: ReadonlyArray<PullRequestUpdateMethod>;
 } | null {
   if (detail.state !== "open" || detail.baseComparison !== "behind") return null;
   if (detail.mergeability !== "mergeable") return null;
-  const offered = detail.capabilities.updateMethods ?? [];
-  const allowed = detail.viewerPermissions.updateMethods ?? [];
   return {
     behindBy: detail.behindBy ?? null,
-    methods: offered.filter((method) => allowed.includes(method)),
+    methods: canPerformPullRequestAction(detail, "update-branch")
+      ? allowedPullRequestUpdateMethods(detail)
+      : [],
   };
 }
 
@@ -1861,19 +1812,6 @@ const ACTION_NEEDS_HOST_REFRESH: Record<PullRequestAction, boolean> = {
 
 export function pullRequestActionNeedsHostRefresh(action: PullRequestAction): boolean {
   return ACTION_NEEDS_HOST_REFRESH[action];
-}
-
-export function canDeletePullRequestBranch(
-  detail: Pick<PullRequestDetail, "state"> & {
-    readonly capabilities: Pick<PullRequestDetail["capabilities"], "deleteBranch">;
-    readonly viewerPermissions: Pick<PullRequestDetail["viewerPermissions"], "deleteBranch">;
-  },
-): boolean {
-  return (
-    detail.state !== "open" &&
-    detail.capabilities.deleteBranch === true &&
-    detail.viewerPermissions.deleteBranch === true
-  );
 }
 
 type SnapshotStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;

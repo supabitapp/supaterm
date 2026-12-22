@@ -1,4 +1,5 @@
 import { EnvironmentId } from "@supaterm/contracts";
+import { decodeSpeechUpload } from "@supaterm/shared/speech";
 import { Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -20,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   markerWrite: vi.fn<(id: string) => void>(),
   probe: vi.fn(),
   fetch: vi.fn<typeof fetch>(),
+  voiceM4a: undefined as "decode" | "passthrough" | undefined,
 }));
 vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
 vi.mock("expo", () => ({
@@ -31,6 +33,7 @@ vi.mock("expo-file-system", () => ({
   File: class {
     textSync = mocks.markerRead;
     writeSync = mocks.markerWrite;
+    bytes = async () => new Uint8Array([1, 2, 3]);
     write(id: string) {
       return Promise.resolve().then(() => mocks.markerWrite(id));
     }
@@ -76,6 +79,13 @@ vi.mock("../../state/session", async () => {
             environmentId,
             httpBaseUrl: `https://${environmentId}.test`,
             httpAuthorization: { _tag: "Bearer", token: "fixture" },
+            descriptor: {
+              capabilities: {
+                get voiceM4a() {
+                  return mocks.voiceM4a;
+                },
+              },
+            },
           }),
         ),
       ),
@@ -248,6 +258,50 @@ it("keeps local as the default and never reuses consent for a reselected host", 
     await expect(current!.prepare(options)).rejects.toThrow("Your transcription choice changed.");
   } finally {
     unmount();
+    appAtomRegistry.reset();
+  }
+});
+
+it("uploads M4A only when the server connected at transcription time can read it", async () => {
+  const host = EnvironmentId.make("my-server");
+  const options = { signal: new AbortController().signal };
+  const uploaded = async (provider: "xai" | undefined, mode: typeof mocks.voiceM4a) => {
+    chooseVoiceDestination(host, provider);
+    mocks.fetch.mockResolvedValueOnce(
+      Response.json(
+        provider
+          ? { openai: false, xai: true }
+          : {
+              supported: true,
+              state: "ready",
+              modelId: "fixture",
+              model: "Fixture",
+              size: 1,
+              supportsStreaming: false,
+              supportsTranslation: false,
+              acceleration: "cpu",
+              modelUnloadTimeout: "never",
+              gpuDevices: [],
+              benchmarkTier: "cpu",
+            },
+      ),
+    );
+    mocks.voiceM4a = undefined;
+    const recording = await appAtomRegistry.get(voiceRouteAtom)!.transcriber!.prepare(options);
+    await recording.start?.("file:///voice.m4a", options);
+    mocks.voiceM4a = mode;
+    mocks.fetch.mockResolvedValueOnce(Response.json({ text: "hello" }));
+    await recording.transcribe("file:///voice.m4a", options);
+    const body = await new Response(mocks.fetch.mock.lastCall![1]!.body).arrayBuffer();
+    return decodeSpeechUpload(new Uint8Array(body)).encoding;
+  };
+  try {
+    expect(await uploaded(undefined, "decode")).toBe("m4a");
+    expect(await uploaded(undefined, "passthrough")).toBe("float32");
+    expect(await uploaded("xai", "passthrough")).toBe("m4a");
+    expect(await uploaded("xai", undefined)).toBe("float32");
+  } finally {
+    mocks.voiceM4a = undefined;
     appAtomRegistry.reset();
   }
 });

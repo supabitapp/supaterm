@@ -1243,6 +1243,30 @@ describe("buildThreadFeed", () => {
     expect(activity?.getFullDetail()).toContain(message);
   });
 
+  it("labels a retry row by its attempt and outcome instead of its stale message", () => {
+    const message = "You've used today's free messages.";
+    const activityFor = (status: "running" | "completed") =>
+      buildThreadFeed([
+        projected(
+          {
+            ...base("item-retry", "2026-06-20T00:00:03.000Z", 2),
+            type: "error",
+            status,
+            title: status === "running" ? "Provider retry" : "Provider recovered",
+            failure: { class: "usage_limit", message, code: null, retryable: true },
+            retry: { attempt: 2, maxAttempts: null, retryDelayMs: 3_600_000 },
+          },
+          0,
+        ),
+      ]).flatMap((entry) => (entry.type === "activity-group" ? entry.activities : []))[0]!;
+
+    const running = activityFor("running");
+    expect(workEntryRowLabel(running.workEntry)).toBe("Retrying provider (2)");
+    expect(workEntryRowLabel(running.workEntry, true)).toBe(`${message} Retrying in 3600s.`);
+    const recovered = activityFor("completed");
+    expect(workEntryRowLabel(recovered.workEntry)).toBe("Provider recovered (2 retries)");
+  });
+
   it.each(["transport_error", "usage_limit"] as const)(
     "presents %s retries and clears warning markers on recovery",
     (failureClass) => {
@@ -1308,13 +1332,13 @@ describe("buildThreadFeed", () => {
       }
 
       expect(runningActivity).toMatchObject({
-        summary: "Provider retry",
+        summary: "Retrying provider (2/5)",
         status: "neutral",
         toolLike: false,
       });
       expect(threadFeedActivityIsVisible(runningActivity)).toBe(true);
       expect(recoveredActivity).toMatchObject({
-        summary: "Provider recovered",
+        summary: "Provider recovered (2/5 retries)",
         status: "success",
         toolLike: false,
       });
@@ -1331,7 +1355,11 @@ describe("buildThreadFeed", () => {
         failedPresentation[0]?.type === "activity-group"
           ? failedPresentation[0].activities[0]?.summary
           : null,
-      ).toBe("Provider retry failed");
+      ).toBe(
+        failureClass === "usage_limit"
+          ? "Usage limit reached after 2/5 retries"
+          : "Provider error after 2/5 retries",
+      );
     },
   );
 

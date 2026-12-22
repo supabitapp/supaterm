@@ -2687,6 +2687,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       if (item.command === "clear" || item.command === "fork") {
         const clearCommand = () => {
           if (readComposerSnapshot().value !== snapshot.value) return false;
+          // Sending /fork refuses a draft with attachments or context; the menu matches it.
+          if (item.command === "fork") {
+            const draft = getComposerDraft(composerDraftTarget);
+            if (
+              (draft && composerDraftHasUserContent({ ...draft, prompt: "" })) ||
+              countPreparingComposerImages(composerDraftTargetKey) > 0
+            )
+              return false;
+          }
           const applied = applyPromptReplacement(trigger.rangeStart, trigger.rangeEnd, "", {
             expectedText: snapshot.value.slice(trigger.rangeStart, trigger.rangeEnd),
           });

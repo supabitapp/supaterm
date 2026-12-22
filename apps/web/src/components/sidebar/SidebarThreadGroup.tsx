@@ -4,6 +4,7 @@ import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/mode
 import {
   resolveThreadGroupHeading,
   threadGroupCollapseKey,
+  threadGroupPinnable,
   threadGroups,
   toggleThreadGroupCollapse,
   type ThreadGroupHeading,
@@ -234,7 +235,6 @@ export function SidebarThreadGroup(props: {
   const { group, active, collapsed, members, id, section } = props.outline;
   const done = section === "done";
   const snoozed = section === "snoozed";
-  const pinnable = !done && !snoozed;
   const [presets, setPresets] = useState<readonly SnoozePreset[]>([]);
   const [destinations, setDestinations] = useState<readonly ThreadGroupDestination[]>([]);
   const { environmentId } = members[0]!;
@@ -487,7 +487,7 @@ export function SidebarThreadGroup(props: {
             </MenuItem>
           )}
           <MenuSeparator />
-          {pinnable ? (
+          {threadGroupPinnable(section) ? (
             <MenuItem disabled={!props.canPin} onClick={() => props.onPin(id)}>
               {section === "pinned" ? <PinOffIcon /> : <PinIcon />}
               {section === "pinned" ? <T>Unpin group</T> : <T>Pin group</T>}

@@ -35,6 +35,7 @@ it("opens each listed task from the background work line while a subagent report
     environmentId: EnvironmentId.make("test"),
     threadId: ThreadId.make("thread"),
     projectId: ProjectId.make("project"),
+    locale: undefined,
     pullRequests: [],
     tasks: [
       {
@@ -139,6 +140,7 @@ it("keeps Stop visible and reveals the remaining watches and command output as s
       environmentId,
       threadId: ThreadId.make("thread"),
       projectId,
+      locale: undefined,
       pullRequests,
       tasks: [
         {

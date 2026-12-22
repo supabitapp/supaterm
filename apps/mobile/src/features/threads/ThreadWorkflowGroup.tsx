@@ -10,6 +10,7 @@ import { ThreadId, type EnvironmentId, type OrchestrationV2Subagent } from "@sup
 import { deriveSubagentElapsedMs } from "@supaterm/shared/orchestrationTiming";
 import { formatDuration, formatLiveDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import { T, useGT, useMessages, select } from "gt-react-native";
+import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { useState, type ReactNode } from "react";
 import { ScrollView, View } from "react-native";
 
@@ -336,7 +337,10 @@ function useElapsedLabel(timing: ElapsedTiming): string | null {
     running && timing.startedAt ? Date.parse(timing.startedAt) : null,
   );
   const messages = useMessages();
+  const locale = useFormattingLocale();
   const elapsedMs = deriveSubagentElapsedMs(timing, nowMs);
   if (elapsedMs === null || (!running && elapsedMs === 0)) return null;
-  return running ? formatLiveDuration(elapsedMs, messages) : formatDuration(elapsedMs, messages);
+  return running
+    ? formatLiveDuration(elapsedMs, messages, locale)
+    : formatDuration(elapsedMs, messages);
 }

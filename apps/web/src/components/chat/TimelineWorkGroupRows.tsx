@@ -426,7 +426,7 @@ export function WorkingTimelineRow({ row }: { row?: Extract<TimelineRow, { kind:
   return (
     <TimelineRowExit exiting={worktreeSetupLabel === "exiting"}>
       <div className="pb-1.5">
-        <div className="border-b border-border/60 pb-2 pt-1">
+        <div className="border-b border-border/60 pb-2 pt-1 select-none">
           <div
             className={cn(
               "flex min-w-0 gap-2 text-sm leading-relaxed text-muted-foreground",

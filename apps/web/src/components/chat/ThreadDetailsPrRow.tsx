@@ -58,14 +58,16 @@ import {
   describePullRequestChecks,
   isPullRequestConflicting,
   resolvePullRequestMergeMethod,
-  allowedPullRequestMergeMethods,
-  canPerformPullRequestAction,
   pullRequestMergeQueueLabel,
   resolvePullRequestMenuActions,
   resolveThreadPanelPullRequestAction,
 } from "../pullRequest/pullRequestDetail.logic";
 import { PullRequestMergeMenuItems } from "../pullRequest/PullRequestActionsMenu";
 import { openOnHostLabel } from "../pullRequest/pullRequestLinkContextMenu";
+import {
+  allowedPullRequestMergeMethods,
+  canPerformPullRequestAction,
+} from "@supaterm/client-runtime/pull-request-actions";
 import { PullRequestChecksPopover } from "../pullRequest/PullRequestChecksPopover";
 import {
   pullRequestChecksState,
@@ -248,7 +250,7 @@ export function ThreadDetailsPrRow({
   // Checks stop refreshing once the pull request is no longer open, so jobs that start on merge or
   // close would otherwise show as pending forever.
   const checksRollup = detail?.state === "open" ? pullRequestChecksState(detail.checks) : null;
-  const allowedMergeMethods = allowedPullRequestMergeMethods(detail);
+  const allowedMergeMethods = detail ? allowedPullRequestMergeMethods(detail) : [];
   const selectedMergeMethod = resolvePullRequestMergeMethod(
     allowedMergeMethods,
     mergeMethodSelection?.key === refreshKey
@@ -592,8 +594,8 @@ export function ThreadDetailsPrRow({
       </>
     ) : null;
 
-  const canClose = detail?.state === "open" && canPerformPullRequestAction(detail, "close");
-  const canReopen = detail?.state === "closed" && canPerformPullRequestAction(detail, "reopen");
+  const canClose = detail !== null && canPerformPullRequestAction(detail, "close");
+  const canReopen = detail !== null && canPerformPullRequestAction(detail, "reopen");
   const actionsMenu =
     detail === null ? null : (
       <>

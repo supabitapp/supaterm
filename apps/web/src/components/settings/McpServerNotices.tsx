@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
+import { configOf } from "@supaterm/client-runtime/tools-settings";
 import {
   AuthSettingsWriteScope,
   isManagedSettingPath,
@@ -37,7 +38,6 @@ import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSettingsScope } from "./SettingsScopeContext";
-import { configOf } from "./toolsSettings.logic";
 
 export function useMcpServerSettings(environmentId: EnvironmentId) {
   const gt = useGT();

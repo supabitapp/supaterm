@@ -25,7 +25,6 @@ import {
   type PullRequestUpdateMethod,
   type PullRequestRef,
   type PullRequestReviewGuideStop,
-  pullRequestActionAllowed,
   type PullRequestSummary,
   resolveEnvironmentMachineKind,
   type ScopedThreadRef,
@@ -127,7 +126,7 @@ import { PullRequestsUnavailableState } from "./PullRequestsUnavailableState";
 import type { PullRequestAgentSelectionInput } from "./PullRequestCodeTab";
 import { openOnHostLabel } from "./pullRequestLinkContextMenu";
 import { PullRequestMarkdownContext } from "./PullRequestMarkdown";
-import { pullRequestMarkdownPlugins } from "./pullRequestMarkdown.logic";
+import { forgePageRehypePlugins, pullRequestMarkdownPlugins } from "./pullRequestMarkdown.logic";
 import { PullRequestComposer } from "./PullRequestComposer";
 import { PullRequestSummaryTab } from "./PullRequestSummaryTab";
 import { PullRequestTimelineTab } from "./PullRequestTimelineTab";
@@ -151,7 +150,6 @@ import {
   pullRequestFindingKey,
   pullRequestHandoffLabels,
   PULL_REQUEST_MERGE_METHOD_LABELS,
-  allowedPullRequestMergeMethods,
   checkoutFailureDescription,
   mergeHeadPin,
   seenPullRequestHead,
@@ -161,7 +159,6 @@ import {
   resolvePullRequestMenuActions,
   resolvePullRequestPrimaryControl,
   resolvePullRequestViewerReview,
-  canDeletePullRequestBranch,
   resolveBaseFreshness,
   resolvePullRequestMergeMethod,
   pullRequestTabUsesActivity,
@@ -171,6 +168,10 @@ import {
   shouldRefreshPullRequestActivity,
   shouldRefreshPullRequestActivityRead,
 } from "./pullRequestDetail.logic";
+import {
+  allowedPullRequestMergeMethods,
+  canPerformPullRequestAction,
+} from "@supaterm/client-runtime/pull-request-actions";
 import { resolvePickableEnvironments } from "./pullRequestProjectAssignment.logic";
 import { PullRequestChecksPopover } from "./PullRequestChecksPopover";
 import {
@@ -368,10 +369,10 @@ function pullRequestMarkdownContext(
   repository: string | null,
   threadRef: ScopedThreadRef | null,
 ) {
+  const changeRequest = provider === null || url === null ? null : { provider, url };
   return {
-    remarkPlugins: pullRequestMarkdownPlugins(
-      provider === null || url === null ? null : { provider, url },
-    ),
+    remarkPlugins: pullRequestMarkdownPlugins(changeRequest),
+    rehypePlugins: forgePageRehypePlugins(changeRequest),
     lineBreaks: sourceControlClients.find(provider ?? "")?.hardLineBreaks ?? false,
     threadRef,
     repository,
@@ -1583,7 +1584,7 @@ export function PullRequestDetailPanel({
   };
   const selectActingEnvironment = (next: EnvironmentId) =>
     setActingScope({ pullRequestKey, environmentId: next });
-  const allowedMergeMethods = allowedPullRequestMergeMethods(detail);
+  const allowedMergeMethods = detail ? allowedPullRequestMergeMethods(detail) : [];
   const currentMergeMethod =
     mergeMethodSelection?.pullRequestKey === pullRequestKey ? mergeMethodSelection.method : null;
   const selectedMergeMethod = resolvePullRequestMergeMethod(
@@ -1602,17 +1603,13 @@ export function PullRequestDetailPanel({
     : armedMergeMethod
       ? resolve(AUTO_MERGE_LABELS[armedMergeMethod])
       : gt`Auto-merge`;
-  const workflowApprovalsRequired =
-    detail?.state === "open" ? (detail.workflowApprovalsRequired ?? 0) : 0;
   const freshness = detail === null ? null : resolveBaseFreshness(detail);
   const visibleTabs = resolveFilterOptions(
     TABS.filter((item) => isTabAvailable(item.value)),
     resolve,
   );
   const can = (action: PullRequestAction) =>
-    detail !== null &&
-    pullRequestActionAllowed(detail.capabilities, action) &&
-    pullRequestActionAllowed(detail.viewerPermissions, action);
+    detail !== null && canPerformPullRequestAction(detail, action);
   const detailChecksState = detail ? pullRequestChecksState(detail.checks) : null;
   const latestChecksState =
     sharedSummary?.checksState === undefined ? detailChecksState : sharedSummary.checksState;
@@ -1646,13 +1643,12 @@ export function PullRequestDetailPanel({
   const statePresentation = detail
     ? resolvePullRequestState({ state: detail.state, isDraft: detail.isDraft }, resolve)
     : null;
-  const showsDeleteBranch = detail !== null && canDeletePullRequestBranch(detail);
+  const showsDeleteBranch = can("delete-branch");
   const environmentConnected = environments.some(
     (environment) =>
       environment.environmentId === environmentId && environment.connection.phase === "connected",
   );
-  const showsApproveWorkflows =
-    workflowApprovalsRequired > 0 && !checksStale && can("approve-workflows");
+  const showsApproveWorkflows = !checksStale && can("approve-workflows");
   const checksSummary = checksStale
     ? checksState === null
       ? gt`No checks reported`
@@ -1802,16 +1798,9 @@ export function PullRequestDetailPanel({
                   onSelect={onSelectPullRequest}
                   mergeMethod={selectedMergeMethod}
                   stale={!nativeStackQuery.isFresh}
-                  canMerge={
-                    !queue && supportsStackActions && can("merge") && allowedMergeMethods.length > 0
-                  }
+                  canMerge={!queue && supportsStackActions && can("merge")}
                   canRebase={supportsStackActions && detail.viewerPermissions.stackRebase === true}
-                  canAutoMerge={
-                    !queue &&
-                    stackAutoMerge &&
-                    can("enable-auto-merge") &&
-                    allowedMergeMethods.length > 0
-                  }
+                  canAutoMerge={!queue && stackAutoMerge && can("enable-auto-merge")}
                   preferAutoMerge={checksState !== null && checksState !== "passing"}
                   autoMergeArmed={!queue && stackAutoMerge && autoMergeArmed}
                   canCancelAutoMerge={stackAutoMerge && can("disable-auto-merge")}
@@ -2148,7 +2137,7 @@ export function PullRequestDetailPanel({
               showsApproveWorkflows ? (
                 <PullRequestApproveWorkflowsButton
                   pullRequestNumber={reference.number}
-                  workflowApprovalsRequired={workflowApprovalsRequired}
+                  workflowApprovalsRequired={detail.workflowApprovalsRequired ?? 0}
                   pendingAction={pendingAction}
                   perform={perform}
                 />

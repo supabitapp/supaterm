@@ -3,7 +3,10 @@ import { resolveLinkedThreadOpen } from "@supaterm/client-runtime/linked-thread"
 import type { EnvironmentId, ScopedThreadRef } from "@supaterm/contracts";
 import { useContext } from "react";
 
-import { useLinkedEnvironments, useSupportsLinkedThreadReads } from "../../state/peerLinks";
+import {
+  useLinkedEnvironmentNameReader,
+  useSupportsLinkedThreadReads,
+} from "../../state/peerLinks";
 import { environmentPresentations } from "../../state/presentation";
 import { useOpenLinkedThread, useOpenLinkedThreadRead } from "./useOpenLinkedThread";
 
@@ -15,10 +18,10 @@ export function useOpenThreadLink(viaEnvironmentId: EnvironmentId | null) {
   const registry = useContext(RegistryContext);
   const openThread = useOpenLinkedThread();
   const reads = useSupportsLinkedThreadReads(viaEnvironmentId);
-  const linkedEnvironments = useLinkedEnvironments(reads ? viaEnvironmentId : null);
+  const linkedName = useLinkedEnvironmentNameReader(reads ? viaEnvironmentId : null);
   const openLinkedRead = useOpenLinkedThreadRead();
   return (thread: ScopedThreadRef, title: string | null = null) => {
-    const label = linkedEnvironments.get(thread.environmentId);
+    const label = linkedName(thread.environmentId);
     const own = registry.get(environmentPresentations.presentationAtom(thread.environmentId));
     if (
       viaEnvironmentId !== null &&

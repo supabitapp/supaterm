@@ -1,6 +1,7 @@
 import { useCanShareWithGuest } from "../threads/useCanShareWithGuest";
 import { useCanMoveThreads } from "../../state/threadHandoff";
 import { useCanMoveThreadWorkspace } from "../threads/useThreadWorkspace";
+import { hasMcpGateway } from "@supaterm/client-runtime/tools-settings";
 import {
   threadCanChangeProject,
   threadCanStartHandoff,
@@ -330,6 +331,9 @@ function PaletteContent(
     environmentLabels === undefined ? {} : { environmentLabels },
   );
   const serverConfigs = useAtomValue(environmentPresentations.serverConfigsAtom);
+  const hasMcpGatewayEnvironment = searchEnvironmentIds.some((environmentId) =>
+    hasMcpGateway({ serverConfig: serverConfigs.get(environmentId) ?? null }),
+  );
   const { startTriage } = useStartTriage();
   const draftEnvironmentId = props.draftEnvironmentId;
   const triageEnvironmentId = pickTriageEnvironment({
@@ -407,6 +411,17 @@ function PaletteContent(
         searchTerms: ["schedule", "automations", "recurring"],
         run: () => openSettings(navigation, "SettingsScheduledTasks"),
       },
+      ...(hasMcpGatewayEnvironment
+        ? [
+            {
+              key: "tools",
+              kind: "action" as const,
+              title: gt`MCP servers`,
+              searchTerms: ["tools", "mcp", "sign in", "oauth"],
+              run: () => openSettings(navigation, "SettingsTools"),
+            },
+          ]
+        : []),
       {
         key: "usage",
         kind: "action",
@@ -603,6 +618,7 @@ function PaletteContent(
     activeThread,
     activeThreadRef,
     canFork,
+    hasMcpGatewayEnvironment,
     sideChat.disabledReason,
     sideChat.openDraft,
     canTriage,

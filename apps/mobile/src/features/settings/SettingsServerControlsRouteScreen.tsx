@@ -481,7 +481,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                           label={gt`MCP gateway`}
                           subtitle={managedSubtitle(
                             "mcpGatewayEnabled",
-                            gt`Share each HTTP server’s sign-in across agents. Supaterm keeps credentials out of agent configs. Manage MCP servers on web or desktop.`,
+                            gt`Share each HTTP server’s sign-in across agents. Supaterm keeps credentials out of agent configs.`,
                           )}
                           value={uniform("mcpGatewayEnabled")}
                           disabled={disabledFor("mcpGatewayEnabled")}

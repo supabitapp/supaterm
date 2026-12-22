@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { secondTick } from "@supaterm/client-runtime/clock";
 import type { ScopedThreadRef } from "@supaterm/contracts";
 import {
   type VcsActionState,
@@ -6,9 +7,10 @@ import {
   vcsActionLabelText,
 } from "@supaterm/client-runtime/state/vcs";
 import { Atom } from "effect/reactivity";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { msg, useMessages } from "gt-react-native";
 
+import { useAppForeground } from "../lib/appState";
 import { playOutcomeHaptic } from "../lib/outcomeHaptic";
 import { appAtomRegistry } from "./atom-registry";
 import { vcsActionManager } from "./vcs";
@@ -41,6 +43,8 @@ export interface GitActionResultNotification {
 }
 
 const RESULT_DISMISS_MS = 5_000;
+
+const subscribeNever = () => () => {};
 
 interface PendingGitActionResult {
   readonly notification: GitActionResultNotification;
@@ -134,14 +138,13 @@ export function useGitActionProgress(
     resultKey === null ? undefined : results.get(resultKey)?.notification,
   );
   const resolve = useMessages();
+  const foreground = useAppForeground();
 
-  const [nowMs, setNowMs] = useState(() => Date.now());
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- runs a one-second interval that refreshes the elapsed label while the git action runs
-  useEffect(() => {
-    if (!actionState.isRunning) return;
-    const interval = setInterval(() => setNowMs(Date.now()), 1000);
-    return () => clearInterval(interval);
-  }, [actionState.isRunning]);
+  // Only a running action shows elapsed time, so only it subscribes to the second tick.
+  const nowMs = useSyncExternalStore(
+    actionState.isRunning && foreground ? secondTick.subscribe : subscribeNever,
+    secondTick.getSnapshot,
+  );
 
   if (actionState.isRunning) {
     const description =

@@ -1,9 +1,16 @@
+import { scopedThreadKey, scopeThreadRef } from "@supaterm/client-runtime/environment";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts";
 import { expect, it } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { act, render } from "../../test/render";
 import { RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY } from "../rightPanelLayout";
-import { useRightPanelSheetLayout } from "./useRightPanelSheetLayout";
+import { selectThreadRightPanelState, useRightPanelStore } from "../rightPanelStore";
+import {
+  readRightPanelSheetShown,
+  useRightPanelSheetLayout,
+  useRightPanelVisibility,
+} from "./useRightPanelSheetLayout";
 
 function Layout() {
   return <output>{useRightPanelSheetLayout() ? "sheet" : "inline"}</output>;
@@ -46,4 +53,23 @@ it("keeps the sheet layout while an element is fullscreen and the viewport grows
     document.dispatchEvent(new Event("fullscreenchange"));
   });
   await expect.element(output).toHaveTextContent("inline");
+});
+
+it("reports a narrow split's stored panel as hidden until the user opens it", async () => {
+  const threadRef = scopeThreadRef(EnvironmentId.make("local"), ThreadId.make("split-thread"));
+  function SplitChat() {
+    const panel = useRightPanelStore((state) =>
+      selectThreadRightPanelState(state.byThreadKey, threadRef),
+    );
+    const visible = useRightPanelVisibility(panel, scopedThreadKey(threadRef), true, true);
+    return <output>{visible ? "shown" : "hidden"}</output>;
+  }
+  useRightPanelStore.getState().open(threadRef, "diff");
+  await using screen = await render(<SplitChat />);
+  await expect.element(screen.getByRole("status")).toHaveTextContent("hidden");
+  expect(readRightPanelSheetShown(threadRef)).toBe(false);
+
+  await act(() => useRightPanelStore.getState().open(threadRef, "files"));
+  await expect.element(screen.getByRole("status")).toHaveTextContent("shown");
+  expect(readRightPanelSheetShown(threadRef)).toBe(true);
 });

@@ -1,34 +1,21 @@
 import {
+  allowedPullRequestMergeMethods,
+  type PullRequestActionSubject,
+} from "@supaterm/client-runtime/pull-request-actions";
+import {
   sourceControlClients,
   type ChangeRequestTerminology,
 } from "@supaterm/client-runtime/source-control-clients";
-import {
-  type PullRequestAction,
-  pullRequestActionAllowed,
-  type PullRequestDetail,
-  type PullRequestMergeMethod,
-  type SourceControlProviderKind,
+import type {
+  PullRequestAction,
+  PullRequestMergeMethod,
+  SourceControlProviderKind,
 } from "@supaterm/contracts";
 import type { AppSymbolName } from "../../components/ui/AppSymbol";
 import { PullRequestGlyph } from "./pullRequestGlyphs";
 import { msg, select, mSource } from "gt-react-native";
 import { type MessageResolver } from "../../i18n/messages";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
-
-type ActionDetail = Pick<
-  PullRequestDetail,
-  "state" | "isDraft" | "mergeability" | "autoMergeEnabled" | "workflowApprovalsRequired"
-> & {
-  readonly capabilities: Pick<
-    PullRequestDetail["capabilities"],
-    "actions" | "mergeMethods" | "updateMethods" | "deleteBranch"
-  >;
-  readonly viewerPermissions: Pick<
-    PullRequestDetail["viewerPermissions"],
-    "actions" | "updateMethods" | "deleteBranch"
-  >;
-  readonly mergeCapabilities: PullRequestDetail["mergeCapabilities"];
-};
 
 export const MERGE_METHODS = {
   squash: {
@@ -136,17 +123,13 @@ export const PR_ACTION_ICONS = {
   "approve-workflows": "checkmark",
 } as const satisfies Record<PullRequestAction, AppSymbolName>;
 
-export function allowedMergeMethods(pr: ActionDetail) {
-  return pr.capabilities.mergeMethods.filter((method) => pr.mergeCapabilities[method]);
-}
-
 export function resolveMergeMethod(
-  pr: ActionDetail,
+  pr: PullRequestActionSubject,
   selected: PullRequestMergeMethod | null,
   projectDefault: PullRequestMergeMethod | null,
   lastUsed: PullRequestMergeMethod | undefined,
 ) {
-  const methods = allowedMergeMethods(pr);
+  const methods = allowedPullRequestMergeMethods(pr);
   return (
     [selected, projectDefault, lastUsed, "squash" as const].find(
       (method) => method != null && methods.includes(method),
@@ -154,44 +137,8 @@ export function resolveMergeMethod(
   );
 }
 
-export function allowedUpdateMethods(pr: ActionDetail) {
-  return (pr.capabilities.updateMethods ?? []).filter((method) =>
-    pr.viewerPermissions.updateMethods?.includes(method),
-  );
-}
-
-export function canPerformPullRequestAction(pr: ActionDetail, action: PullRequestAction) {
-  if (
-    !pullRequestActionAllowed(pr.capabilities, action) ||
-    !pullRequestActionAllowed(pr.viewerPermissions, action)
-  )
-    return false;
-  if (action === "reopen") return pr.state === "closed";
-  if (action === "revert") return pr.state === "merged";
-  if (action === "delete-branch") return pr.state !== "open";
-  if (pr.state !== "open") return false;
-  switch (action) {
-    case "update-branch":
-      return allowedUpdateMethods(pr).length > 0;
-    case "approve-workflows":
-      return (pr.workflowApprovalsRequired ?? 0) > 0;
-    case "ready":
-      return pr.isDraft;
-    case "draft":
-      return !pr.isDraft;
-    case "merge":
-      return !pr.isDraft && pr.mergeability !== "conflicting" && allowedMergeMethods(pr).length > 0;
-    case "enable-auto-merge":
-      return !pr.isDraft && pr.autoMergeEnabled === false && allowedMergeMethods(pr).length > 0;
-    case "disable-auto-merge":
-      return pr.autoMergeEnabled === true;
-    default:
-      return true;
-  }
-}
-
 export function mergeUnavailableReason(
-  pr: ActionDetail,
+  pr: PullRequestActionSubject,
   connectionAllowsWrites: boolean,
   terminology: ChangeRequestTerminology,
   resolve: MessageResolver = mSource,
@@ -236,7 +183,7 @@ export function mergeUnavailableReason(
   if (pr.isDraft) return resolve(msg("Mark this draft ready for review before merging."));
   if (pr.mergeability === "conflicting")
     return resolve(msg("Resolve the branch conflicts before merging."));
-  if (!allowedMergeMethods(pr).length)
+  if (!allowedPullRequestMergeMethods(pr).length)
     return resolve(msg("This repository has no available merge methods."));
   return null;
 }

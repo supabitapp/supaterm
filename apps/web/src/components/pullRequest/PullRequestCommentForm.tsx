@@ -1,4 +1,5 @@
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
+import { canPerformPullRequestAction } from "@supaterm/client-runtime/pull-request-actions";
 import { useAtomCommand } from "~/state/use-atom-command";
 import type { EnvironmentId, PullRequestDetailView, PullRequestRef } from "@supaterm/contracts";
 import { SendIcon } from "@supaterm/icons";
@@ -77,16 +78,11 @@ export function PullRequestCommentForm({
   const postComment = useAtomCommand(pullRequestEnvironment.comment, {
     reportFailure: false,
   });
-  const followUpAction =
-    detail.state === "open" &&
-    detail.capabilities.actions.includes("close") &&
-    detail.viewerPermissions.actions.includes("close")
-      ? ("close" as const)
-      : detail.state === "closed" &&
-          detail.capabilities.actions.includes("reopen") &&
-          detail.viewerPermissions.actions.includes("reopen")
-        ? ("reopen" as const)
-        : null;
+  const followUpAction = canPerformPullRequestAction(detail, "close")
+    ? ("close" as const)
+    : canPerformPullRequestAction(detail, "reopen")
+      ? ("reopen" as const)
+      : null;
   const confirm = useInlineConfirm<"close">();
 
   const submit = async (action: "comment" | "close" | "reopen", text: string) => {

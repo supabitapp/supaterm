@@ -1105,13 +1105,16 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
     ? getQuestionAnswerHistory(answer, userInputRequestQuestions(row.projectedItem.item), messages)
     : null;
   const answerPreview = history?.preview;
-  const accessiblePreview = [previewText, answerPreview].filter(Boolean).join(": ");
   const display = readTitle
     ? { text: readTitle }
     : row.groupStandIn
       ? { text: row.groupStandIn.label }
       : workEntryRowDisplay(workEntry, expanded, messages);
   const displayText = display.text;
+  const expandedRetry = expanded && notice.type === "error" && notice.retry !== undefined;
+  const accessiblePreview = [previewText, expandedRetry ? displayText : answerPreview]
+    .filter(Boolean)
+    .join(": ");
   const commandNotice =
     notice.type === "notification" && notice.summary === displayText
       ? commandNotificationLabel(notice)
@@ -1278,6 +1281,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
               <WorkLogLabel
                 tone={isUsageLimit ? "warning" : iconIsDestructive ? "danger" : "default"}
                 ellipsizeMode={"path" in display ? "middle" : "tail"}
+                wrap={expandedRetry}
               >
                 {displayText}
               </WorkLogLabel>
@@ -1338,7 +1342,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
         />
       ) : null}
 
-      <MotionPresence visible={expanded && canExpand}>
+      <MotionPresence visible={expanded && canExpand && !expandedRetry}>
         {() => (
           <ThreadWorkLogDetail
             answerEntries={history?.entries}

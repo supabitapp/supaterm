@@ -256,6 +256,8 @@ interface OpenBlock {
   readonly block: { readonly assistantMessageID: string; readonly ordinal: number };
   readonly kind: "text" | "reasoning";
   readonly startedAt: DateTime.Utc;
+  /** The provider thread its running node was last sent for; other node fields are fixed. */
+  nodeThreadId?: OrchestrationV2ProviderThread["id"];
   text: string;
 }
 
@@ -602,10 +604,11 @@ const isWakeTurn = (turn: OrchestrationV2ProviderTurn) =>
   turn.nativeTurnRef?.nativeId?.includes(":wake:") === true;
 
 // OpenCode's claude-agent reports a spent Claude plan as provider.unknown with Claude's own text.
-const claudeUsageLimit = (message: string | undefined) =>
-  message !== undefined && /^You've hit your [^\n·]*\blimit\b/.test(message)
-    ? { resetAt: /\bResets at (\d{4}-\d\d-\d\dT[\d:.]+Z)\.?\s*$/.exec(message)?.[1] ?? null }
-    : undefined;
+const isClaudeUsageLimit = (message: string) => /^You've hit your [^\n·]*\blimit\b/.test(message);
+
+// OpenCode may run in a different time zone, so only accept an explicit offset or UTC.
+const explicitResetAt = (message: string) =>
+  /\bResets at (\d{4}-\d\d-\d\dT[\d:.]+(?:Z|[+-]\d\d:\d\d))\.?\s*$/iu.exec(message)?.[1] ?? null;
 
 // OpenCode types an empty balance as provider.quota too, but it answers
 // that with HTTP 402 and it never resets. Usage windows and budgets are 429.
@@ -616,7 +619,7 @@ const isUsageLimit = (error: {
 }) =>
   (error.type === "provider.quota" && error.status !== 402) ||
   error.type === "provider.rate-limit" ||
-  claudeUsageLimit(error.message) !== undefined;
+  isClaudeUsageLimit(error.message);
 
 // ChatGPT-backed OpenAI models put the usage-limit reset in the 429 body as Unix seconds.
 const decodeUsageLimitBody = Schema.decodeUnknownOption(
@@ -628,6 +631,28 @@ const usageLimitResetAt = (body: string | undefined) =>
     Option.map(DateTime.formatIso),
     Option.getOrNull,
   );
+
+const providerErrorFailure = (
+  { type, message, status, response }: EventOf<"session.retry.scheduled">["data"]["error"],
+  retryable: boolean | null,
+) =>
+  makeProviderFailure({
+    message: readableProviderErrorMessage(message, status, response?.body),
+    code: type,
+    class: isUsageLimit({ type, message, status }) ? "usage_limit" : "provider_error",
+    retryable,
+    resetAt: explicitResetAt(message) ?? usageLimitResetAt(response?.body),
+  });
+
+const withRetryResetAt = (
+  failure: OrchestrationV2ProviderFailure,
+  retryFailure: OrchestrationV2ProviderFailure | undefined,
+): OrchestrationV2ProviderFailure =>
+  failure.class === "usage_limit" &&
+  failure.resetAt === undefined &&
+  retryFailure?.resetAt !== undefined
+    ? { ...failure, resetAt: retryFailure.resetAt }
+    : failure;
 
 const INTERRUPT_TIMEOUT = 10_000;
 const INSTRUCTIONS_KEY = "supaterm";
@@ -1294,7 +1319,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
     ) {
       const nativeId = `${data.assistantMessageID}:${kind}:${data.ordinal}`;
       const updatedAt = yield* DateTime.now;
-      const entry = turn.texts.get(nativeId) ?? {
+      const entry: OpenBlock = turn.texts.get(nativeId) ?? {
         block: data,
         kind,
         startedAt: updatedAt,
@@ -1311,7 +1336,10 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       const status = completed ? "completed" : "running";
       const completedAt = completed ? updatedAt : null;
       const nodeKind = kind === "text" ? "assistant_message" : "reasoning";
-      yield* emitNode(state, turn, nativeId, nodeKind, status, entry.startedAt, completedAt);
+      if (completed || entry.nodeThreadId !== state.providerThread.id) {
+        yield* emitNode(state, turn, nativeId, nodeKind, status, entry.startedAt, completedAt);
+        entry.nodeThreadId = state.providerThread.id;
+      }
       const base = itemBase(state, turn, nativeId, status, entry.startedAt, completedAt, updatedAt);
       if (kind === "reasoning") {
         yield* emit({
@@ -1779,12 +1807,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           maxAttempts: null,
           retryDelayMs: Math.max(0, Math.trunc(delayMs)),
         },
-        failure: makeProviderFailure({
-          message: readableProviderErrorMessage(error.message, error.status, error.response?.body),
-          code: error.type,
-          class: isUsageLimit(error) ? "usage_limit" : "provider_error",
-          retryable: true,
-        }),
+        failure: withRetryResetAt(providerErrorFailure(error, true), turn.retry?.failure),
         startedAt: turn.retry?.startedAt ?? (yield* DateTime.now),
       };
       yield* emitRetry(state, turn, "running");
@@ -3297,18 +3320,14 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           });
         case "session.execution.interrupted":
           return yield* endExecution(state, turn, { status: "interrupted" });
-        case "session.execution.failed": {
-          const { type, message, status, response } = event.data.error;
+        case "session.execution.failed":
           return yield* endExecution(state, turn, {
             status: "failed",
-            failure: makeProviderFailure({
-              message: readableProviderErrorMessage(message, status, response?.body),
-              code: type,
-              class: isUsageLimit(event.data.error) ? "usage_limit" : "provider_error",
-              resetAt: claudeUsageLimit(message)?.resetAt ?? usageLimitResetAt(response?.body),
-            }),
+            failure: withRetryResetAt(
+              providerErrorFailure(event.data.error, null),
+              turn.retry?.failure,
+            ),
           });
-        }
         default:
           return;
       }

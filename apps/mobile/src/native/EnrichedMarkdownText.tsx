@@ -1,12 +1,5 @@
 import { decodeComposerContextFragment } from "@supaterm/shared/composerContextClipboard";
-import {
-  markdownForNativeRendering,
-  markdownWithFileEmbeds,
-  markdownForNativeParsing,
-  markdownWithInlineFileLinks,
-  markdownWithTableBreaks,
-  markdownWithTextDirection,
-} from "../lib/markdownDocument";
+import { nativeMarkdown } from "../lib/nativeMarkdownStream";
 import { markdownMermaidMedia } from "../lib/markdownMermaidMedia";
 import { NativeMermaidBlock } from "./NativeMermaidBlock";
 import {
@@ -282,26 +275,12 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
     sources: mermaidSources,
     fileHrefs,
   } = useMemo(() => {
-    const fileLink = inlineCodeFileLinkRegexFor(windowsDrivePaths);
-    if (!fileEmbedLabel) {
-      return {
-        ...markdownMermaidMedia(
-          markdownWithTextDirection(
-            markdownForNativeRendering(props.markdown, fileLink),
-            mathEnabled,
-          ),
-        ),
-        fileHrefs: new Set<string>(),
-      };
-    }
-    const content = markdownWithInlineFileLinks(markdownForNativeParsing(props.markdown), fileLink);
-    const files = markdownWithFileEmbeds(content, fileEmbedLabel);
-    return {
-      ...markdownMermaidMedia(
-        markdownWithTextDirection(markdownWithTableBreaks(files.markdown), mathEnabled),
-      ),
-      fileHrefs: files.fileHrefs,
-    };
+    const native = nativeMarkdown(props.markdown, {
+      fileLink: inlineCodeFileLinkRegexFor(windowsDrivePaths),
+      math: mathEnabled,
+      fileEmbedLabel,
+    });
+    return { ...markdownMermaidMedia(native.markdown), fileHrefs: native.fileHrefs };
   }, [props.markdown, fileEmbedLabel, mathEnabled, windowsDrivePaths]);
   const [parsedLinks, setParsedLinks] = useState(NO_PARSED_LINKS);
   const onLinksChange = (links: MarkdownLinkOccurrence[]) => {

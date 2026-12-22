@@ -42,7 +42,7 @@ import {
 } from "@supaterm/contracts";
 import { filterFilesystemBrowseEntries } from "@supaterm/client-runtime/state/filesystem";
 import { type ReactNode } from "react";
-import { formatRelativeTimeLabel } from "../timestampFormat";
+import { formatRelativeTimeLabel } from "@supaterm/client-runtime/relative-time";
 import { type Project, type SidebarThreadSummary, type Thread } from "../types";
 import { msg, mSource } from "gt-react";
 import { type MessageResolver } from "../i18n/messages";
@@ -486,18 +486,21 @@ export type BuildThreadActionItemsThread = Pick<
     updatedAt: string;
   };
 
-export function buildThreadActionItems<TThread extends BuildThreadActionItemsThread>(input: {
-  threads: ReadonlyArray<TThread>;
-  activeThread?: Pick<Thread, "environmentId" | "id">;
-  projectByKey: ReadonlyMap<string, Pick<Project, "title"> & { readonly isScratch?: boolean }>;
-  icon: ReactNode;
-  renderLeadingContent?: (thread: TThread) => ReactNode;
-  renderTrailingContent?: (thread: TThread) => ReactNode;
-  renderDescription?: (thread: TThread, meta: { projectTitle: string | undefined }) => ReactNode;
-  runThread: (thread: TThread) => Promise<void>;
-  /** Makes the environment searchable; pass it only with two or more environments. */
-  environmentLabelOf?: (thread: TThread) => string | null;
-}): CommandPaletteActionItem[] {
+export function buildThreadActionItems<TThread extends BuildThreadActionItemsThread>(
+  input: {
+    threads: ReadonlyArray<TThread>;
+    activeThread?: Pick<Thread, "environmentId" | "id">;
+    projectByKey: ReadonlyMap<string, Pick<Project, "title"> & { readonly isScratch?: boolean }>;
+    icon: ReactNode;
+    renderLeadingContent?: (thread: TThread) => ReactNode;
+    renderTrailingContent?: (thread: TThread) => ReactNode;
+    renderDescription?: (thread: TThread, meta: { projectTitle: string | undefined }) => ReactNode;
+    runThread: (thread: TThread) => Promise<void>;
+    /** Makes the environment searchable; pass it only with two or more environments. */
+    environmentLabelOf?: (thread: TThread) => string | null;
+  },
+  resolve: MessageResolver = mSource,
+): CommandPaletteActionItem[] {
   // Callers order these: recents by last use, search results by rank.
   const visibleThreads = filterSearchableThreads(input.threads);
 
@@ -543,6 +546,7 @@ export function buildThreadActionItems<TThread extends BuildThreadActionItemsThr
         descriptionBelow: true,
         timestamp: formatRelativeTimeLabel(
           resolveThreadActivityTimestamp(thread) ?? thread.createdAt,
+          resolve,
         ),
         icon: input.icon,
       },

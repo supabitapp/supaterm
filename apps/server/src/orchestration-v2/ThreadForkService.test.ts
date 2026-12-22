@@ -154,6 +154,17 @@ it("treats usage-limited and other provider-finished runs as forkable", () => {
 it.effect("resets a fork's pin, snooze, done and delegation state but keeps its origin", () =>
   Effect.gen(function* () {
     const linkOrigin = { sessionId: "mcp-session:fork-source", label: "Linked laptop" };
+    const watch = {
+      startedAt: "2026-06-10T12:00:00.000Z",
+      headSha: "abc123",
+      failedChecks: [],
+      passed: false,
+      passedChecks: [],
+      remarksThrough: "2026-06-10T12:00:00.000Z",
+      remarkIds: [],
+      conflicting: false,
+      wakes: 0,
+    };
     const sourceThread: OrchestrationV2AppThread = {
       ...makeSourceThread(),
       lastSnoozeWakeAt: snoozedAt,
@@ -184,6 +195,8 @@ it.effect("resets a fork's pin, snooze, done and delegation state but keeps its 
           linkedAt: "2026-06-10T12:00:00.000Z",
           snapshot: null,
           stack: null,
+          watch,
+          endedWatch: watch,
         },
       ],
       historyOrigin: "v1_import",
@@ -202,6 +215,8 @@ it.effect("resets a fork's pin, snooze, done and delegation state but keeps its 
     assert.isNull(result.targetThread.autoMarkDoneDisabledAt);
     assert.equal(result.targetThread.pullRequests?.[0]?.number, 42);
     assert.isUndefined(result.targetThread.pullRequests?.[0]?.reviewTarget);
+    assert.isUndefined(result.targetThread.pullRequests?.[0]?.watch);
+    assert.isUndefined(result.targetThread.pullRequests?.[0]?.endedWatch);
     assert.isUndefined(result.targetThread.delegatedFrom);
     assert.isUndefined(result.targetThread.handoff);
     assert.equal(result.targetThread.historyOrigin, "v1_import");

@@ -15,9 +15,13 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import type { FilePreviewItem } from "../../components/ui/FilePreviewModal";
 import { isBotBadgeImage } from "./botBadgeImages";
-import { PullRequestMarkdown } from "./PullRequestMarkdown";
+import {
+  ChangeRequestContext,
+  PullRequestMarkdown,
+  resolvePullRequestMediaUrl,
+} from "./PullRequestMarkdown";
 import { pullRequestDescriptionContent } from "./pullRequestDescriptionContent";
-import { T, useGT } from "gt-react-native";
+import { T, useGT, useMessages } from "gt-react-native";
 
 const COLLAPSED_HEIGHT = 240;
 
@@ -33,20 +37,28 @@ export function PullRequestDescription(props: {
   readonly onTaskListChange?: ComponentProps<typeof PullRequestMarkdown>["onTaskListChange"];
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const { collapse } = props;
   const expanded = collapse?.expanded ?? true;
   const [bodyHeight, setBodyHeight] = useState<number>();
   const mediaContext = useContext(PullRequestMediaContext);
+  const changeRequest = useContext(ChangeRequestContext);
   const { themeVariables: colors } = useAppearancePreferences();
   const fadeColor = colors[Platform.OS === "android" ? "--color-sheet-solid" : "--color-screen"];
   const content = useMemo(() => {
     const document = parseMarkdownDocument(props.markdown);
-    const content = pullRequestDescriptionContent(document, splitPullRequestBody(props.markdown));
+    const resolveUrl = (url: string) => resolvePullRequestMediaUrl(url, changeRequest);
+    const content = pullRequestDescriptionContent(
+      document,
+      splitPullRequestBody(props.markdown, resolveUrl),
+      messages,
+      resolveUrl,
+    );
     return {
       ...content,
       attachments: content.attachments.filter((attachment) => !isBotBadgeImage(attachment.uri)),
     };
-  }, [props.markdown]);
+  }, [props.markdown, messages, changeRequest]);
   const gallery: FilePreviewItem[] = content.attachments
     .filter((attachment) => attachment.kind === "image")
     .map((attachment) => {

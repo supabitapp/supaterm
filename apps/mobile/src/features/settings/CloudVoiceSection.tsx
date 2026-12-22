@@ -1,6 +1,7 @@
 import { T, useGT, useMessages, plural, part } from "gt-react-native";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { cloudSpeechDisclosure } from "@supaterm/shared/speechCopy";
+import { foldSearchText } from "@supaterm/shared/path";
 import { useOpenRouterSignIn } from "./OpenRouterSignIn";
 import { setCloudSpeechKey } from "@supaterm/client-runtime/voice-input";
 import {
@@ -109,10 +110,10 @@ function ModelPicker({
   const gt = useGT();
   const [query, setQuery] = useState("");
   const [showAll, setShowAll] = useState(false);
-  const needle = query.trim().toLowerCase();
+  const needle = foldSearchText(query.trim());
   const selected = models.find((model) => model.id === value);
   const matches = models.filter((model) =>
-    `${model.name} ${model.id}`.toLowerCase().includes(needle),
+    foldSearchText(`${model.name} ${model.id}`).includes(needle),
   );
   const shown = showAll ? matches : matches.slice(0, MODEL_ROWS);
   const delisted = current !== undefined && !models.some((model) => model.id === current);

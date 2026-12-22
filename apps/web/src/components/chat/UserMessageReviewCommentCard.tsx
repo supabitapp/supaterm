@@ -7,12 +7,9 @@ import {
 } from "@supaterm/shared/reviewCommentFormat";
 import { useRenderedAppearance } from "../../hooks/useTheme";
 import { DiffWorkerPoolProvider } from "../DiffWorkerPoolProvider";
-import {
-  DIFF_SURFACE_THEME_UNSAFE_CSS,
-  getRenderablePatch,
-  useDiffThemeName,
-  resolveFileDiffPath,
-} from "../../lib/diffRendering";
+// ?raw: ?inline makes production light-dark() follow the page instead of the viewer's color-scheme.
+import diffThemeCss from "../../lib/diffTheme.css?raw";
+import { getRenderablePatch, useDiffThemeName, resolveFileDiffPath } from "../../lib/diffRendering";
 import { PREFERRED_HIGHLIGHTER } from "../../lib/syntaxHighlighting";
 import { CHAT_USER_MARKDOWN_REMARK_PLUGINS } from "@supaterm/shared/markdownPipeline";
 import ChatMarkdown from "../ChatMarkdown";
@@ -85,7 +82,7 @@ export default function UserMessageReviewCommentCard({
                 theme: diffThemeName,
                 themeType: renderedAppearance,
                 preferredHighlighter: PREFERRED_HIGHLIGHTER,
-                unsafeCSS: DIFF_SURFACE_THEME_UNSAFE_CSS,
+                unsafeCSS: diffThemeCss,
               }}
             />
           ))}

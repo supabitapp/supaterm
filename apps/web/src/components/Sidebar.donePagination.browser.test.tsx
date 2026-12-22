@@ -124,3 +124,38 @@ it.each(["repository", "repository_path", "separate"] as const)(
     }
   },
 );
+
+// regression: #61399 Done rows drew the project icon after the layout hid it
+it("hides the project icon on a Done row when the layout hides it", async () => {
+  const thread = threadWithHistory("thread-hidden-icon", 1);
+  using _environment = installFakeEnvironment([thread]);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+    sidebarRowLayout: { hidden: ["projectIcon"] },
+  });
+  await page.viewport(1400, 900);
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+
+  const markDone = page
+    .getByTestId("sidebar-row")
+    .getByRole("button", { name: "Mark thread as Done" });
+  await expect.element(markDone).toBeInTheDocument();
+  await act(() => (markDone.element() as HTMLButtonElement).click());
+  // The count shows only while the shelf is collapsed, and tests before this one expand it.
+  const doneShelf = page.getByRole("button", { name: /^Done( \(1\))?$/ });
+  await expect.element(doneShelf).toBeInTheDocument();
+  if (doneShelf.element().getAttribute("aria-expanded") === "false")
+    await act(() => (doneShelf.element() as HTMLButtonElement).click());
+  const doneRow = page.getByTestId("sidebar-row-slim");
+  await expect.element(doneRow).toBeInTheDocument();
+
+  expect(doneRow.element().querySelector('[data-slot="project-monogram"]')).toBeNull();
+});

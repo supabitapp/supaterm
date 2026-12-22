@@ -1,3 +1,4 @@
+import { speechLanguageLabel } from "@supaterm/client-runtime/speech-model-search";
 import { useMessages, T, Var, msg, useGT, useLocale } from "gt-react";
 
 import { useStableCallback } from "~/hooks/useStableCallback";
@@ -28,7 +29,6 @@ import { useEnvironmentLabel } from "../../state/environments";
 import { AuthSettingsWriteScope } from "@supaterm/contracts";
 import { speechModelDownloadPercent } from "@supaterm/shared/speech";
 import { useEnvironmentScope } from "../../state/session";
-import { languageLabel } from "../settings/SpeechLanguageSelect";
 import { MicrophoneLabel, MicrophoneTip } from "../MicrophoneLabel";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
@@ -56,7 +56,7 @@ export const VoiceInputSetup = memo(function VoiceInputSetup(props: {
   const locale = useLocale();
   const navigate = useNavigate();
   const environmentLabel = useEnvironmentLabel(props.environmentId);
-  const languageName = props.language ? languageLabel(props.language, locale) : null;
+  const languageName = props.language ? speechLanguageLabel(props.language, locale) : null;
   const canManage = useEnvironmentScope(props.environmentId, AuthSettingsWriteScope);
   const order = useClientSettings(microphoneOrder);
   const [microphones, setMicrophones] = useState<BrowserMicrophone[]>([]);

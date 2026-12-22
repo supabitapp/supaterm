@@ -5,6 +5,7 @@ import {
   type ExecutionEnvironmentDescriptor,
   type ServerSettingsError,
 } from "@supaterm/contracts";
+import { findVoiceDecoder } from "@supaterm/shared/m4a";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { MAX_SOCKET_ACK_WINDOW } from "@supaterm/shared/socketFrameParts";
 import * as Context from "effect/Context";
@@ -265,6 +266,7 @@ const make = Effect.fn("ServerEnvironment.make")(function* <R>(
       cloudVoiceTranscription: true,
       openRouterSignIn: true,
       voicePcm16: true,
+      voiceM4a: (yield* findVoiceDecoder) ? "decode" : "passthrough",
       npmReleaseLookup: true,
       secretSourceCheck: true,
       secretProviderConfigChoices: true,

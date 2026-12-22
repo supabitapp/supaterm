@@ -6,6 +6,7 @@ import {
   type StrokeGeometry,
 } from "~/lib/annotationStroke";
 import type { PreviewAnnotationPoint, PreviewAnnotationRect } from "@supaterm/contracts";
+import { resolveEventKeys } from "@supaterm/shared/keybindingMatching";
 import { useGT } from "gt-react";
 import { ArrowUpRightIcon, EraserIcon, PencilIcon, TypeIcon, UndoIcon } from "@supaterm/icons";
 import { use, useEffect, useEffectEvent, useRef, useState, type PointerEvent } from "react";
@@ -380,7 +381,7 @@ export function ImageAnnotationOverlay({
     const mod = isMac ? event.metaKey : event.ctrlKey;
     const otherMod = isMac ? event.ctrlKey : event.metaKey;
     const key = event.key.toLowerCase();
-    if (mod && !otherMod && !event.altKey && !event.shiftKey && key === "z") {
+    if (mod && !otherMod && !event.altKey && !event.shiftKey && resolveEventKeys(event).has("z")) {
       event.preventDefault();
       undo();
       return;

@@ -9,6 +9,7 @@ import {
   parseWebhookFilterDrafts,
   removeWebhookFilterDraft,
   WEBHOOK_FILTER_OPS,
+  webhookFilterDraftsChanged,
   type WebhookFilterDraft,
   cannotInheritWebhookSettings,
 } from "@supaterm/client-runtime/scheduled-task-webhook";
@@ -65,6 +66,7 @@ import {
   nextLocalHour,
   scheduleTimeZoneLabel,
 } from "@supaterm/client-runtime/scheduled-task-time-zone";
+import { scheduledTaskDefaultModel } from "@supaterm/client-runtime/scheduled-task-model";
 import { scheduledTaskWorktreeBaseRef } from "@supaterm/client-runtime/scheduled-task-worktree";
 import {
   SCHEDULED_TASK_SEND_MODE_COPY,
@@ -122,7 +124,6 @@ import {
   scheduleDraft,
   scheduleDraftErrors,
   scheduleFromDraft,
-  scheduledTaskDefaultModel,
   taskToDraft,
   toDateTimeLocalValue,
   unbindDraftFromThread,
@@ -630,11 +631,8 @@ export function AutomationEditorDialog({
     connected ? serverEnvironment.scheduledTasksLive({ environmentId, input: {} }) : null,
   );
   const liveTask = tasksQuery.data?.tasks.find((row) => row.id === task?.id) ?? null;
-  const webhookDenial = managedCapabilityDenial(
-    environment?.serverConfig?.managedPolicy,
-    "webhookTasks",
-    m,
-  );
+  const managedPolicy = environment?.serverConfig?.managedPolicy;
+  const webhookDenial = managedCapabilityDenial(managedPolicy, "webhookTasks", m);
   const runAtZone = scheduleTimeZoneLabel(tasksQuery.data?.timeZone);
   const allProjects = useProjects();
   const projectsOn = (id: EnvironmentId) =>
@@ -713,7 +711,7 @@ export function AutomationEditorDialog({
     draftSelection &&
     instanceEntries.some((entry) => entry.instanceId === draftSelection.instanceId && entry.enabled)
       ? draftSelection
-      : scheduledTaskDefaultModel(settings, selectedProject ?? null, instanceEntries);
+      : scheduledTaskDefaultModel({ settings, providers, managedPolicy }, selectedProject ?? null);
   const activeInstanceId =
     activeSelection?.instanceId ?? firstInstance?.instanceId ?? ("" as ProviderInstanceId);
   const activeModel = activeSelection?.model ?? "";
@@ -767,16 +765,21 @@ export function AutomationEditorDialog({
       reportFailure(gt`Automation is incomplete`, gt`Add a title, prompt, project, and model.`);
       return;
     }
-    const parsedFilters = parseWebhookFilterDrafts(draft.filters, m);
-    if (draft.scheduleMode === "webhook" && "error" in parsedFilters) {
-      reportFailure(gt`Invalid filter`, parsedFilters.error);
-      return;
-    }
-    const edited = scheduleFromDraft(
-      draft,
-      m,
-      cannotInheritWebhookSettings(task?.schedule.type, liveTask?.schedule.type),
+    const sendWebhookSettings = cannotInheritWebhookSettings(
+      task?.schedule.type,
+      liveTask?.schedule.type,
     );
+    if (
+      draft.scheduleMode === "webhook" &&
+      (sendWebhookSettings || webhookFilterDraftsChanged(draft.savedFilters, draft.filters))
+    ) {
+      const parsedFilters = parseWebhookFilterDrafts(draft.filters, m);
+      if ("error" in parsedFilters) {
+        reportFailure(gt`Invalid filter`, parsedFilters.error);
+        return;
+      }
+    }
+    const edited = scheduleFromDraft(draft, m, sendWebhookSettings);
     const schedule =
       edited?.type === "webhook" &&
       Equal.equals(
@@ -843,9 +846,7 @@ export function AutomationEditorDialog({
       workspaceStrategy,
       modelSelection: selection,
       // Tasks have no mode picker; a mode above the administrator's ceiling would fail every run.
-      runtimeMode:
-        clampManagedRuntimeMode(environment?.serverConfig?.managedPolicy, draft.runtimeMode) ??
-        draft.runtimeMode,
+      runtimeMode: clampManagedRuntimeMode(managedPolicy, draft.runtimeMode) ?? draft.runtimeMode,
       ...(offersGateScripts ? { gateScript: draft.gateScript.trim() || null } : {}),
       creationSource: "web",
     };

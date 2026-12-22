@@ -1,6 +1,7 @@
 import {
   changeRequestReferenceAutolinker,
   expandGithubEmojiAliases,
+  pageRepositoryUrl,
   resolveChangeRequestMediaUrl,
   resolveRelativeArtifactLink,
   splitPullRequestBody as splitBody,
@@ -22,6 +23,7 @@ import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
 import { unified, type PluggableList } from "unified";
 import { scriptNumber } from "@supaterm/shared/markdownClipboard";
+import { parseUrl } from "@supaterm/shared/url";
 
 type FootnoteMode = "omit" | "omit-seeded" | "only";
 
@@ -296,14 +298,30 @@ export function remarkArtifactLinks(artifactUrl: string) {
   return (tree: MarkdownNode) => visit(tree);
 }
 
-function remarkChangeRequestMediaUrls(options: { readonly changeRequestUrl: string }) {
-  const visit = (node: MarkdownNode): void => {
-    if ((node.type === "image" || node.type === "definition") && node.url !== undefined) {
-      node.url = resolveChangeRequestMediaUrl(node.url, options.changeRequestUrl);
+const IMAGE_URL_PROPERTIES = ["src", "dataDarkSrc", "dataLightSrc"];
+const LINK_URL_PROPERTIES = ["href"];
+
+/** Runs on the rendered tree, so the raw HTML images and links forges allow resolve too. */
+function rehypeForgePageUrls(page: { readonly provider: string; readonly url: string }) {
+  const visit = (node: Nodes): void => {
+    if (node.type === "element") {
+      const names =
+        node.tagName === "img"
+          ? IMAGE_URL_PROPERTIES
+          : // A bare file path the pipeline linked has no position, and stays a file on the machine.
+            node.tagName === "a" && node.position
+            ? LINK_URL_PROPERTIES
+            : [];
+      for (const name of names) {
+        const url = node.properties[name];
+        if (typeof url === "string") {
+          node.properties[name] = resolveChangeRequestMediaUrl(url, page);
+        }
+      }
     }
-    node.children?.forEach(visit);
+    if ("children" in node) node.children.forEach(visit);
   };
-  return (tree: MarkdownNode) => visit(tree);
+  return (tree: Nodes) => visit(tree);
 }
 
 /** GitHub renders `:alias:` emoji in prose; code keeps them, being `inlineCode`/`code`, not `text`. */
@@ -334,10 +352,31 @@ export function pullRequestMarkdownPlugins(
   let plugins = markdownPlugins.get(key);
   if (plugins === undefined) {
     const autolinks = changeRequestReferenceAutolinker(changeRequest);
-    plugins = [[remarkChangeRequestMediaUrls, { changeRequestUrl: repositoryUrl }]];
+    plugins = [];
     if (changeRequest.provider === "github") plugins.push(remarkGithubEmoji);
     if (autolinks) plugins.push([remarkPullRequestAutolinks, { autolinks }]);
     markdownPlugins.set(key, plugins);
+  }
+  return plugins;
+}
+
+const forgePageUrlPlugins = new Map<string, PluggableList>();
+
+/**
+ * Resolves root-relative images and links in a change request's or issue's text on its forge. One
+ * list per repository, like `pullRequestMarkdownPlugins`.
+ */
+export function forgePageRehypePlugins(
+  page: { readonly provider: string; readonly url: string } | null,
+): PluggableList {
+  if (page === null) return NO_PLUGINS;
+  const base = pageRepositoryUrl(page) ?? parseUrl(page.url)?.origin;
+  if (base === undefined) return NO_PLUGINS;
+  const key = `${page.provider}\u0000${base}`;
+  let plugins = forgePageUrlPlugins.get(key);
+  if (plugins === undefined) {
+    plugins = [[rehypeForgePageUrls, page]];
+    forgePageUrlPlugins.set(key, plugins);
   }
   return plugins;
 }

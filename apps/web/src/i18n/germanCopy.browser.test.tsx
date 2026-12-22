@@ -13,7 +13,7 @@ import { SidebarRelativeTime } from "../components/sidebar/SidebarThreadRow";
 import { SidebarThreadUndoNotice } from "../components/sidebar/SidebarThreadUndoNotice";
 import { useThreadUndoNotice } from "../hooks/showThreadUndoNotice";
 import { primaryServerKeybindingsAtom } from "../state/server";
-import { formatRelativeTimeLabel } from "../timestampFormat";
+import { formatRelativeTimeLabel } from "@supaterm/client-runtime/relative-time";
 import { formatWorkingDurationLabel } from "@supaterm/client-runtime/state/thread-timing";
 
 // A mounted German provider sets the locale `getMessages()` resolves with, as in the app.
@@ -36,8 +36,8 @@ describe("German catalog", () => {
     const m = await getMessages();
     const when = formatRelativeTimeLabel(
       "2026-11-26T11:55:00Z",
-      Date.parse("2026-11-26T12:00:00Z"),
       m,
+      Date.parse("2026-11-26T12:00:00Z"),
     );
     expect(m(msg`Last run ${{ when }}. ${{ bytes: "0 B" }} recovered.`)).toBe(
       "Letzte Ausführung vor 5 Min., 0 B freigegeben.",
