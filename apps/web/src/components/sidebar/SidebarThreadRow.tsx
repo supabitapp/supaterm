@@ -1390,10 +1390,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         ) : shownStatus !== null ? (
           <>
             {showDuration && !isParked ? (
-              <span
-                aria-hidden
-                className={cn(status !== "waiting" && "text-sidebar-foreground/80")}
-              >
+              <span aria-hidden className={cn(status !== "waiting" && "text-sidebar-foreground")}>
                 <WorkingDuration
                   short
                   environmentId={thread.environmentId}
