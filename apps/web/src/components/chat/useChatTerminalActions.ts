@@ -6,6 +6,7 @@ import type {
 import type { Dispatch } from "react";
 import type { ComposerHandleRef } from "../../composerHandleContext";
 import type { selectThreadTerminalUiState } from "../../terminalUiStateStore";
+import type { readActionToRun } from "@supaterm/client-runtime/state/project-actions";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { useThreadTerminalActions } from "../terminal/useThreadTerminalActions";
 import {
@@ -216,6 +217,8 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
       env?: Record<string, string>;
       worktreePath?: string | null;
       rememberAsLastInvoked?: boolean;
+      /** Reads the command again once the terminal is bound to this thread. */
+      readToRun?: () => ReturnType<typeof readActionToRun>;
       /** Chat code blocks enter the shell as the user would; project scripts stay out of history. */
       shellInput?: "typed" | "pasted";
     },
@@ -275,22 +278,29 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
         activeThreadId,
         thrownErrorMessage(error, m) ?? m(msg`Failed to run script "${{ name: script.name }}".`),
       );
-    const openResult = await launched.result;
+    const [openResult, action] = await Promise.all([
+      launched.result,
+      options?.readToRun?.() ?? { script },
+    ]);
     if (openResult._tag === "Failure") {
       if (!isAtomCommandInterrupted(openResult))
         reportFailure(squashAtomCommandFailure(openResult));
       return;
     }
 
+    if ("problem" in action) {
+      setThreadError(activeThreadId, m(action.problem));
+      return;
+    }
+    const { command, autoOpenPreview, previewUrl: scriptPreviewUrl } = action.script;
+
     let data =
-      options?.shellInput === "typed"
-        ? `${script.command}\r`
-        : projectScriptTerminalInput(script.command);
+      options?.shellInput === "typed" ? `${command}\r` : projectScriptTerminalInput(command);
     if (options?.shellInput === "pasted") {
       try {
         data = await encodeTerminalScriptPaste(
           { ...activeThreadRef, terminalId: targetTerminalId },
-          script.command,
+          command,
         );
       } catch (error) {
         setThreadError(
@@ -308,13 +318,13 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
       return;
     }
     if (
-      script.autoOpenPreview &&
-      script.previewUrl &&
+      autoOpenPreview &&
+      scriptPreviewUrl &&
       isPreviewAvailableFor(activeThreadRef.environmentId)
     ) {
       let previewUrl: string;
       try {
-        previewUrl = resolveDiscoveredServerUrl(activeThreadRef.environmentId, script.previewUrl, {
+        previewUrl = resolveDiscoveredServerUrl(activeThreadRef.environmentId, scriptPreviewUrl, {
           requireReachable: true,
         });
       } catch (error) {
@@ -344,6 +354,8 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
       }
     }
   };
+
+  const runProjectScriptStable = useStableCallback(runProjectScript);
 
   const runShellCommand = (command: string) => {
     void runProjectScript(
@@ -491,7 +503,7 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
     addTerminalSurfaceStable,
     closePanelTerminalStable,
     lastInvokedScriptByProjectId,
-    runProjectScript,
+    runProjectScriptStable,
     runShellCommandStable,
     setTerminalOpenStable,
     splitPanelTerminalStable,

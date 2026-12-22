@@ -292,18 +292,17 @@ export const make = Effect.gen(function* () {
     );
   };
 
-  // Folding is the file system's to decide, so any name that could be the file's counts. The
-  // checkout's own file can also be a link to one with another name.
-  const isProjectFile = async (workspaceRoot: string, realTargetPath: string) =>
-    path
-      .basename(realTargetPath)
-      .normalize("NFKC")
-      .toLowerCase()
-      .startsWith(SUPATERM_PROJECT_FILE_NAME) ||
-    realTargetPath ===
-      (await realpathWithFallback(path.join(workspaceRoot, SUPATERM_PROJECT_FILE_NAME)).catch(
-        () => null,
-      ));
+  // Folding is the file system's to decide, so any name that could be the file's counts. A
+  // checkout's own file can also be a link to one below it with another name.
+  const isProjectFile = async (realTargetPath: string) => {
+    const name = path.basename(realTargetPath).normalize("NFKC").toLowerCase();
+    if (name.startsWith(SUPATERM_PROJECT_FILE_NAME)) return true;
+    for (let folder = path.dirname(realTargetPath); ; folder = path.dirname(folder)) {
+      const file = path.join(folder, SUPATERM_PROJECT_FILE_NAME);
+      if ((await realpathWithFallback(file).catch(() => null)) === realTargetPath) return true;
+      if (path.dirname(folder) === folder) return false;
+    }
+  };
 
   // Reject Git folders, including renamed bare repos whose config/hooks can execute; paths must be normalized.
   // Stop at linked worktrees' .git files since worktrees can sit inside bare repos.
@@ -784,7 +783,7 @@ export const make = Effect.gen(function* () {
     const target = yield* resolveWriteTarget(input);
     if (
       authorizeProjectFile !== undefined &&
-      (yield* Effect.promise(() => isProjectFile(input.cwd, target.realTargetPath)))
+      (yield* Effect.promise(() => isProjectFile(target.realTargetPath)))
     ) {
       yield* authorizeProjectFile;
     }

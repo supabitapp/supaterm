@@ -692,6 +692,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
             [direct, "docs/../SUPATERM.JSON"],
             [direct, "notes.json"],
             [linked, "config/actions.json"],
+            [path.join(linked, "config"), "actions.json"],
           ] as const) {
             expect(yield* write(cwd, relativePath).pipe(Effect.flip)).toBe("refused");
           }

@@ -2395,7 +2395,7 @@ export default function ChatView(props: ChatViewProps) {
     addTerminalSurfaceStable,
     closePanelTerminalStable,
     lastInvokedScriptByProjectId,
-    runProjectScript,
+    runProjectScriptStable,
     runShellCommandStable,
     setTerminalOpenStable,
     splitPanelTerminalStable,
@@ -2431,16 +2431,8 @@ export default function ChatView(props: ChatViewProps) {
     settings,
     fileActions: activeProjectActions.file,
   });
-  const runProjectAction = async (script: ProjectScript) => {
-    // This render's launcher, so switching threads during the read cannot redirect the command.
-    const action = await readProjectActionToRun(script);
-    if ("script" in action) return runProjectScript(action.script);
-    toastManager.add({
-      type: "error",
-      title: gt`Failed to run script "${{ name: script.name }}".`,
-      description: messages(action.problem),
-    });
-  };
+  const runProjectAction = (script: ProjectScript) =>
+    runProjectScriptStable(script, { readToRun: () => readProjectActionToRun(script) });
   const runProjectActionStable = useStableCallback(runProjectAction);
 
   const {

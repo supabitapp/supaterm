@@ -2241,8 +2241,11 @@ export type SavedProjectScripts = Pick<
   "defaultProjectScripts" | "projectSettingsOverrides"
 >;
 
-/** An entry that omits the list keeps the stored one, as a client built before it would send. */
-function turnsFileScriptOn(
+/**
+ * Either way counts: turning one setup script off lets the next one run. An entry that omits the
+ * list keeps the stored one, as a client built before it would send.
+ */
+function changesDisabledFileScripts(
   overrides: NonNullable<ServerSettingsPatch["projectSettingsOverrides"]>,
   saved: SavedProjectScripts,
   projectId: ProjectId,
@@ -2251,14 +2254,14 @@ function turnsFileScriptOn(
   const current = saved.projectSettingsOverrides[projectId]?.disabledFileScripts ?? [];
   const entry = overrides[projectId];
   const next = entry === null ? [] : (entry?.disabledFileScripts ?? current);
-  return current.some((name) => !next.includes(name));
+  return next.length !== current.length || next.some((name) => !current.includes(name));
 }
 
 /**
  * The host runs saved project scripts, some without anyone asking: on worktree creation and on
  * done. Clients resend a project's whole override entry, so scripts equal to `saved` change
  * nothing, while dropping a project's override brings the environment's scripts back for it and
- * turning a `supaterm.json` script back on lets the host run that one.
+ * turning a `supaterm.json` script on or off changes which one the host runs.
  */
 export function changesProjectScripts(
   patch: ServerSettingsPatch,
@@ -2293,7 +2296,7 @@ export function changesProjectScripts(
         : projectId in overrides
           ? overrides[projectId]?.defaultProjectScripts
           : current;
-      return differs(next, current) || turnsFileScriptOn(overrides, saved, projectId);
+      return differs(next, current) || changesDisabledFileScripts(overrides, saved, projectId);
     })
   );
 }

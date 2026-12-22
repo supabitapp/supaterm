@@ -29,11 +29,13 @@ export async function readActionToRun(
   if (!shown.file.some((action) => action.status === "on" && action.script.id === script.id)) {
     return { script };
   }
+  // Starts over even while a read is in flight, which may have seen the file before its last save.
+  const unmount = registry.mount(input.file);
+  registry.refresh(input.file);
   const result = await executeAtomQuery(registry, input.file, {
-    refresh: true,
     reportFailure: false,
     signal: AbortSignal.timeout(READ_TIMEOUT_MS),
-  });
+  }).finally(unmount);
   if (AsyncResult.isFailure(result)) {
     return { problem: msg("Could not read supaterm.json. Check the connection and try again.") };
   }

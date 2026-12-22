@@ -46,30 +46,41 @@ function normalizeScriptId(value: string): string {
   return cleaned.slice(0, MAX_SCRIPT_ID_LENGTH).replace(/-+$/g, "") || UNNAMED_SCRIPT_ID;
 }
 
+const suffixedId = (base: string, suffix: string) =>
+  `${base.slice(0, MAX_SCRIPT_ID_LENGTH - suffix.length - 1)}-${suffix}`;
+
 export function nextProjectScriptId(name: string, existingIds: Iterable<string>): string {
   const taken = new Set(existingIds);
   const baseId = normalizeScriptId(name);
   if (!taken.has(baseId)) return baseId;
 
   for (let suffix = 2; ; suffix += 1) {
-    const base = baseId.slice(0, MAX_SCRIPT_ID_LENGTH - String(suffix).length - 1);
-    const candidate = `${base}-${suffix}`;
+    const candidate = suffixedId(baseId, String(suffix));
     if (!taken.has(candidate)) return candidate;
   }
 }
 
 const sameName = (left: string, right: string) => left.toLowerCase() === right.toLowerCase();
 
-/** Whether `id` is the one an action named `name` gets, suffix for a taken id included. */
+/** Whether `id` is one a saved action named `name` gets, suffix for a taken id included. */
 const idComesFromName = (id: string, name: string) => {
   const base = normalizeScriptId(name);
-  return id === base || (id.startsWith(`${base}-`) && /^\d+$/.test(id.slice(base.length + 1)));
+  const suffix = /-(\d+)$/.exec(id)?.[1];
+  return id === base || (suffix !== undefined && id === suffixedId(base, suffix));
+};
+
+/** An id no other name shares, for a declared action whose plain one is taken or says nothing. */
+const distinctFileScriptId = (name: string) => {
+  let hash = 0x811c9dc5;
+  for (const character of name.toLowerCase()) {
+    hash = Math.imul(hash ^ character.codePointAt(0)!, 0x01000193) >>> 0;
+  }
+  return suffixedId(normalizeScriptId(name), hash.toString(36));
 };
 
 /**
- * Whether a saved action stands in for one the file declares. An import whose name and command
- * were both edited later still has the id its first name gave it, which its own name no longer
- * explains.
+ * Whether a saved action stands in for one the file declares. A copy whose name and command were
+ * both edited later still has the id its first name gave it, which its own name no longer explains.
  */
 export function replacesFileScript(
   saved: Pick<ProjectScript, "id" | "name" | "command">,
@@ -78,6 +89,7 @@ export function replacesFileScript(
   return (
     saved.command === fileScript.command ||
     sameName(saved.name, fileScript.name) ||
+    saved.id === distinctFileScriptId(fileScript.name) ||
     (normalizeScriptId(fileScript.name) !== UNNAMED_SCRIPT_ID &&
       idComesFromName(saved.id, fileScript.name) &&
       !idComesFromName(saved.id, saved.name))
@@ -135,7 +147,12 @@ export function resolveProjectActions(input: {
 
   const disabled =
     input.settings.projectSettingsOverrides[input.project.id]?.disabledFileScripts ?? [];
-  const ids = new Set(saved.map((script) => script.id));
+  // A shortcut follows an id, so it may depend on which names collide but never on their order.
+  const plainIds = [
+    UNNAMED_SCRIPT_ID,
+    ...saved.map((script) => script.id),
+    ...declared.map((script) => normalizeScriptId(script.name)),
+  ];
   // A project has one setup and one done action; the first to claim a role keeps it.
   let setupClaimed = setupProjectScript(saved) !== null;
   let doneClaimed = doneProjectScript(saved) !== null;
@@ -148,9 +165,13 @@ export function resolveProjectActions(input: {
         savedId: replacement.id,
       };
     }
-    const id = nextProjectScriptId(fileScript.name, ids);
-    ids.add(id);
-    const script = fromFile(id, fileScript);
+    const plainId = normalizeScriptId(fileScript.name);
+    const script = fromFile(
+      plainIds.filter((id) => id === plainId).length === 1
+        ? plainId
+        : distinctFileScriptId(fileScript.name),
+      fileScript,
+    );
     if (disabled.some((name) => sameName(name, fileScript.name))) return { script, status: "off" };
     const runOnWorktreeCreate = script.runOnWorktreeCreate && !setupClaimed;
     const runOnDone = script.runOnDone === true && !doneClaimed;

@@ -68,13 +68,21 @@ describe("resolveProjectActions", () => {
       edited: "both, with an id another project's action pushed on",
       copy: { id: "clean-2", name: "Tidy", command: "rm -rf target" },
     },
-  ])("an imported copy replaces the file's action after a change to $edited", ({ copy }) => {
-    const mine = saved({ id: "clean", ...copy });
-    const { scripts } = resolve({ saved: [mine], file: [cleanScript] });
-    expect(scripts).toEqual([mine]);
-    // The copy no longer runs on done, and neither may the original.
-    expect(doneProjectScript(scripts)).toBeNull();
-  });
+    {
+      edited: "both, with that id shortened",
+      name: "Clean every build folder",
+      copy: { id: "clean-every-build-fold-2", name: "Tidy", command: "rm -rf target" },
+    },
+  ])(
+    "an imported copy replaces the file's action after a change to $edited",
+    ({ name = "Clean", copy }) => {
+      const mine = saved({ id: "clean", ...copy });
+      const { scripts } = resolve({ saved: [mine], file: [{ ...cleanScript, name }] });
+      expect(scripts).toEqual([mine]);
+      // The copy no longer runs on done, and neither may the original.
+      expect(doneProjectScript(scripts)).toBeNull();
+    },
+  );
 
   it("a saved action keeps the done role from the file's, which can still be run by hand", () => {
     const mine = saved({ runOnDone: true });
@@ -104,6 +112,9 @@ describe("resolveProjectActions", () => {
     ];
     const { scripts } = resolve({ saved: mine, file });
     expect(scripts.map((script) => script.name)).toEqual(["测试", "Build 2", "清理", "Build"]);
-    expect(new Set(scripts.map((script) => script.id)).size).toBe(4);
+    const ids = new Map(scripts.map((script) => [script.id, script.name]));
+    expect(ids.size).toBe(4);
+    const reordered = resolve({ saved: mine, file: file.toReversed() }).scripts;
+    for (const { id, name } of reordered) expect(ids.get(id)).toBe(name);
   });
 });
