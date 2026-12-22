@@ -130,6 +130,7 @@ Read the matching doc before changing code in that area.
 - Complexity belongs at the adapter boundary. Orchestration stays pure, UI stays dumb.
 - Client mutations use `createEnvironmentRpcCommand`, declare protected methods in `CLIENT_GUARDED_RPC_SCOPES`, and gate UI with `permissionAtom` (server stays authoritative). Keep raw RPC clients inside `rpc/`.
 - Server features are Effect services using `Effect.fn("Service.operation")` with thin transport handlers; see [02_effect-services.md](docs/internals/02_effect-services.md).
+- SQLite migrations are one append-only sequence owned by Supaterm: every schema change, ours or ported, takes the next free id on `main`, and a ported migration keeps upstream's name and order but not its id, with its SQL adapted to our schema. Never edit, renumber or remove a migration once it is on `main`; if ids clash, the unmerged side takes the next free id without asking.
 - `apps/web/src/components/ui` exports own their look (`shadcn/no-restyle` enforces this); see [10_web-ui.md](docs/internals/10_web-ui.md).
 - Inferred types over annotations. `any` is the enemy.
 - Default to no comment. Write one only for a constraint, external quirk, or invariant the code can't show (1–4 lines max; `supaterm/no-low-value-comments` enforces this).

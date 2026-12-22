@@ -64,10 +64,10 @@ Port only what the maintainer approved in the pinned range. Treat partial approv
 
 Check changes to startup, persisted data and queries even when the port adds no migration file.
 
-- **Preserve history.** Keep Supaterm ids 1–50 frozen and 51–136 empty. From 137 on, port every upstream migration in order with its original filename, id, name and entry line. A policy skip gets a permanent empty entry. Selective ports resolve every earlier id first. Even an empty entry can block a downgrade.
+- **Number the port.** Supaterm owns the ids, under the migration rule in [AGENTS.md](../../../AGENTS.md). Port upstream migrations in upstream order, each under its upstream name at Supaterm's next free id. Translate every upstream id the diff carries, including the long-migration, prefetch and deadline ids in `Migrations.ts` and ids in tests. A skipped migration takes no id. List it under `migration-skips` in `policy.md`. Selective ports first port or list every earlier upstream migration. A numbering clash is never a decision for the proposal.
 - **Check what shipped.** Inspect stable and nightly tags and the history of reverted ports. A Git revert leaves migrated databases behind. Never reuse a shipped id or rely on editing a recorded step or its helpers to repair existing databases.
 - **Prove equivalence.** Adapt SQL for fork differences such as `done` literals and objects earlier builds created outside the ledger. Before claiming an index already covers a query, compare the definitions, run the consuming SQL and inspect `EXPLAIN QUERY PLAN`. Check readers that force an index by name with `INDEXED BY`.
-- **Keep one history.** Reserve migration ids for upstream. Put fork-specific upgrades in a separate module called inside a suitable unshipped upstream migration. Preserve the upstream work. The upgrade and its ledger entry must commit together. Check for partially installed objects and recreate required indexes after table rebuilds. Raise incompatible or irreversible changes in the proposal.
+- **Keep one history.** Supaterm's own schema changes are ordinary migrations in the same sequence. An upgrade and its ledger entry must commit together. Check for partially installed objects and recreate required indexes after table rebuilds. Raise incompatible or irreversible changes in the proposal.
 - **Require ownership.** Only the database owner may perform persistent startup work, including journal changes, statistics cleanup and repairs. A current ledger says nothing about pending repairs. A CLI that needs to migrate must acquire ownership and recheck history first.
 
 ## 5. Verify
@@ -76,7 +76,7 @@ All of these hold before you report the port ready:
 
 - **Upstream landed.** Every Bring and Adapt row's added lines exist in the result, or the ledger note explains why not. Check against upstream's diff, never against the ledger alone.
 - **Fork preserved.** Lines Supaterm had that this sweep's upstream changes did not touch still exist, tests and translations included. Every removal has a reason.
-- **Migration history.** Run `python3 -I -B .agents/skills/bring-us-upstream/scripts/migrations.py --ref <target>` from the repo root. If a selective port already brought later migrations, check through that migration's upstream commit without advancing the sweep. The check must pass. Explain each reported difference from renamed upstream in the ledger.
+- **Migration history.** Run `python3 -I -B .agents/skills/bring-us-upstream/scripts/migrations.py --ref <target>` from the repo root. If a selective port already brought later migrations, check through that migration's upstream commit without advancing the sweep. The check must pass. Explain each line marked `review` in the ledger, and confirm each one marked `Supaterm only` is not a renamed upstream migration.
 - **SQLite behavior.** For affected paths, record the following checks in the port checklist.
   - Upgrade a populated previous-release database in place and reopen it. Seed rows before the step under test. A dev import copies rows after migrations. Exercise partial installs and interrupted retries where applicable.
   - If downgrade is supported, run the previous build's reads and writes, then upgrade again. Otherwise verify refusal before any writes, including to the WAL.
