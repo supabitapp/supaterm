@@ -454,6 +454,8 @@ const endsReadTransaction = (sql: string) => /^\s*ROLLBACK\b|^\s*COMMIT\b/i.test
 
 // WAL readers run concurrently; one worker serialized every read behind the slowest transaction.
 const READER_POOL_SIZE = 4;
+// Each reader thread holds about 20 MB once used, and a burst of reads starts all of them.
+const READER_IDLE_INTERVAL = Duration.minutes(1);
 const READER_STARTUP_TIMEOUT = Duration.seconds(10);
 const READER_RETRY_DELAY = Duration.seconds(1);
 const READER_RETRY_MAX_DELAY = Duration.minutes(1);
@@ -713,7 +715,7 @@ const makeWorkerConnection = Effect.fnUntraced(function* (options: {
     void worker.terminate();
   };
 
-  return Effect.suspend((): Effect.Effect<Connection, SqlError> => {
+  const acquire = Effect.suspend((): Effect.Effect<Connection, SqlError> => {
     if (current === undefined && writerStopped !== undefined) {
       return Effect.fail(failedWith({ message: writerStopped }, "execute"));
     }
@@ -754,6 +756,14 @@ const makeWorkerConnection = Effect.fnUntraced(function* (options: {
       },
     );
   });
+
+  return {
+    acquire,
+    /** The next acquire starts a new worker. Only for a connection nobody holds. */
+    stop: () => {
+      if (current !== undefined) retire(current.worker);
+    },
+  };
 });
 
 const startFailure = (error: SqlError) => {
@@ -767,7 +777,11 @@ const startFailure = (error: SqlError) => {
 // A reader that cannot start turns off the whole pool, so routing never picks a dead slot, until
 // one background retry starts it again.
 const makeReader = Effect.fnUntraced(function* (filename: string, pool: { unavailable: boolean }) {
-  const acquire = yield* makeWorkerConnection({ filename, role: "reader", readOnly: true });
+  const { acquire, stop } = yield* makeWorkerConnection({
+    filename,
+    role: "reader",
+    readOnly: true,
+  });
   const scope = yield* Effect.scope;
   const context = yield* Effect.context<never>();
 
@@ -794,7 +808,7 @@ const makeReader = Effect.fnUntraced(function* (filename: string, pool: { unavai
       }),
     );
 
-  return Effect.suspend((): Effect.Effect<Connection | undefined> =>
+  const acquireOrFallBack = Effect.suspend((): Effect.Effect<Connection | undefined> =>
     pool.unavailable
       ? Effect.undefined
       : acquire.pipe(
@@ -816,6 +830,7 @@ const makeReader = Effect.fnUntraced(function* (filename: string, pool: { unavai
           }),
         ),
   );
+  return { acquire: acquireOrFallBack, stop };
 });
 
 // A checkpoint copies WAL pages into the database and syncs it. On the writer's thread every
@@ -1098,12 +1113,12 @@ const make = Effect.fn("makeWithDatabase")(function* (
   const writerWorker = options.writerWorker === true && isFileDatabase;
   let checkpointAfterWrite: (() => void) | undefined;
   const writerConnection: Effect.Effect<Connection, SqlError> = writerWorker
-    ? yield* makeWorkerConnection({
+    ? (yield* makeWorkerConnection({
         filename: options.filename,
         role: "writer",
         readOnly: options.readonly ?? false,
         onReply: () => checkpointAfterWrite?.(),
-      })
+      })).acquire
     : Effect.succeed(yield* makeConnection);
   // Opening now fails the layer for a file that is not a database, not its first query.
   const opened = yield* writerConnection;
@@ -1124,14 +1139,33 @@ const make = Effect.fn("makeWithDatabase")(function* (
       ? yield* Effect.forEach(Array.from({ length: READER_POOL_SIZE }), () =>
           Effect.map(
             Effect.all([makeReader(options.filename, readerPool), Semaphore.make(1)]),
-            ([acquire, lock]) => ({
-              acquire,
+            ([reader, lock]) => ({
+              ...reader,
               lock,
               claimed: false,
+              usedSinceSweep: false,
             }),
           ),
         )
       : [];
+  // Claims take the lowest idle slot, so the later ones go unused once a burst ends.
+  const [, ...burstReaders] = readers;
+  if (burstReaders.length > 0) {
+    yield* Effect.sleep(READER_IDLE_INTERVAL).pipe(
+      Effect.andThen(
+        Effect.sync(() => {
+          // Recovery starts a reader without claiming it.
+          if (readerPool.unavailable) return;
+          for (const reader of burstReaders) {
+            if (!reader.claimed && !reader.usedSinceSweep) reader.stop();
+            reader.usedSinceSweep = false;
+          }
+        }),
+      ),
+      Effect.forever,
+      Effect.forkScoped,
+    );
+  }
   // One permit per slot, so a queued read waits for any reader, not one it picked while all were busy.
   const readerAdmission = yield* Semaphore.make(readers.length);
 
@@ -1165,6 +1199,7 @@ const make = Effect.fn("makeWithDatabase")(function* (
           const release = Effect.andThen(
             Effect.sync(() => {
               reader.claimed = false;
+              reader.usedSinceSweep = true;
             }),
             readerAdmission.release(1),
           );
