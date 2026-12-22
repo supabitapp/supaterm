@@ -113,6 +113,10 @@ export function useMcpServerSettings(environmentId: EnvironmentId) {
             const locked = isManagedSettingPath(policy, mcpFailureSettingPath(failure))
               ? managed
               : undefined;
+            const disabledReason =
+              definedBy === "project"
+                ? writeDisabledReason
+                : (editDisabledReason ?? (definedBy === "agent" ? writeDisabledReason : undefined));
             return (
               <SettingsRow
                 key={mcpFailureKey(failure)}
@@ -151,14 +155,7 @@ export function useMcpServerSettings(environmentId: EnvironmentId) {
                   <div className="flex items-center gap-3">
                     <McpSessionSignIn environmentId={environmentId} server={name} target={signIn} />
                     {source ? (
-                      <EditControl
-                        lockedReason={locked}
-                        disabledReason={
-                          definedBy === "project"
-                            ? writeDisabledReason
-                            : (editDisabledReason ?? writeDisabledReason)
-                        }
-                      >
+                      <EditControl lockedReason={locked} disabledReason={disabledReason}>
                         <McpServerActions
                           environmentId={environmentId}
                           name={name}
@@ -168,12 +165,7 @@ export function useMcpServerSettings(environmentId: EnvironmentId) {
                               ? (checkout?.workspaceRoot ?? projectId ?? undefined)
                               : undefined
                           }
-                          disabled={
-                            locked !== undefined ||
-                            (definedBy === "project"
-                              ? !canWriteSettings
-                              : !canEdit || (definedBy === "agent" && !canWriteSettings))
-                          }
+                          disabled={locked !== undefined || disabledReason !== undefined}
                         />
                       </EditControl>
                     ) : null}

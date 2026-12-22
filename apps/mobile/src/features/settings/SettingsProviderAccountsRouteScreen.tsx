@@ -36,7 +36,7 @@ import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { ClaudeAccount, ClaudeAccountEditor } from "./ClaudeAccounts";
 import { CLAUDE_DRIVER } from "./claude-accounts";
-import { McpServerNotices } from "./McpServerNotices";
+import { ProviderMcpNotices } from "./McpServerNotices";
 import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-environment-filter";
 import { useGT, T, Var, useMessages } from "gt-react-native";
 const TERMINAL_CONTROL_SEQUENCE = new RegExp(
@@ -77,7 +77,7 @@ export function SettingsProviderAccountsRouteScreen() {
             <Fragment key={environment.environmentId}>
               {environment.serverConfig.environment.capabilities.agentMcpServerUpdates &&
               !hasMcpGateway(environment) ? (
-                <McpServerNotices target={environment} />
+                <ProviderMcpNotices target={environment} />
               ) : null}
               <SettingsSection title={environment.label}>
                 {!permittedEnvironments.has(environment.environmentId) ? (

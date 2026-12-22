@@ -20,7 +20,7 @@ import {
   type ProjectId,
 } from "@supaterm/contracts";
 import { useGT, useMessages } from "gt-react-native";
-import { useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -85,6 +85,7 @@ export function SettingsToolsRouteScreen() {
 
 function EnvironmentTools({ target }: { readonly target: SettingsTarget }) {
   const gt = useGT();
+  const scope = useMcpServerSettings(target);
   const {
     environmentId,
     settings,
@@ -97,15 +98,11 @@ function EnvironmentTools({ target }: { readonly target: SettingsTarget }) {
     editDisabledReason,
     managed,
     titled,
-  } = useMcpServerSettings(target);
-  const [form, setForm] = useState<{
-    readonly id: number;
-    readonly mode: McpServerFormMode;
-  } | null>(null);
-  // Never reset, so a save that finishes late can't close a form opened after it.
-  const forms = useRef(0);
-  const openForm = (mode: McpServerFormMode) => setForm({ id: ++forms.current, mode });
-  const [signingIn, setSigningIn] = useState<McpSignInTarget | null>(null);
+  } = scope;
+  // One at a time: iOS drops a sheet opened over another.
+  const [sheet, setSheet] = useState<
+    { readonly form: McpServerFormMode } | { readonly signIn: McpSignInTarget } | null
+  >(null);
   // A server just added at an address signs in as soon as its row shows it offers one.
   const [signInNext, setSignInNext] = useState<string | null>(null);
   const servers = useEnvironmentQuery(
@@ -117,8 +114,18 @@ function EnvironmentTools({ target }: { readonly target: SettingsTarget }) {
       : servers.data?.servers.find((server) => server.name === signInNext);
   if (added !== undefined) {
     setSignInNext(null);
-    if (canManage && offersMcpSignIn(added)) setSigningIn({ gateway: true, server: added.name });
+    if (canManage && offersMcpSignIn(added)) {
+      setSheet({ signIn: { gateway: true, server: added.name } });
+    }
   }
+  const openForm = (form: McpServerFormMode) => {
+    setSignInNext(null);
+    setSheet({ form });
+  };
+  const signIn = (target: McpSignInTarget) => {
+    setSignInNext(null);
+    setSheet({ signIn: target });
+  };
   const lockedReason = (name: string) =>
     isManagedSettingPath(policy, `mcpServers.${name}`) ? managed : undefined;
   const addLockedReason = policy?.lockedSettings.includes("mcpServers") ? managed : undefined;
@@ -150,7 +157,7 @@ function EnvironmentTools({ target }: { readonly target: SettingsTarget }) {
 
   return (
     <>
-      <McpServerNotices target={target} />
+      <McpServerNotices scope={scope} onSignIn={signIn} />
       {projects.map((project) => {
         const configs = projectMcpServerConfigs(settings, project.id);
         return Object.keys(configs).length === 0 ? null : (
@@ -168,7 +175,7 @@ function EnvironmentTools({ target }: { readonly target: SettingsTarget }) {
             canEdit={canManage && canWriteSettings}
             editDisabledReason={writeDisabledReason}
             lockedReason={lockedReason}
-            onSignIn={setSigningIn}
+            onSignIn={signIn}
           />
         );
       })}
@@ -181,7 +188,7 @@ function EnvironmentTools({ target }: { readonly target: SettingsTarget }) {
         canEdit={canEdit}
         editDisabledReason={editDisabledReason}
         lockedReason={lockedReason}
-        onSignIn={setSigningIn}
+        onSignIn={signIn}
         onEdit={(name, config) => openForm({ kind: "edit", name, config })}
         {...(canManage
           ? {
@@ -193,22 +200,20 @@ function EnvironmentTools({ target }: { readonly target: SettingsTarget }) {
             }
           : {})}
       />
-      {form === null ? null : (
+      {sheet === null ? null : "form" in sheet ? (
         <McpServerSheet
-          key={form.id}
           environmentId={environmentId}
-          mode={form.mode}
+          mode={sheet.form}
           onAdded={(name, config) => {
             if (config.transport.type === "http") setSignInNext(name);
           }}
-          onClose={() => setForm((current) => (current?.id === form.id ? null : current))}
+          onClose={() => setSheet(null)}
         />
-      )}
-      {signingIn === null ? null : (
+      ) : (
         <McpSignInSheet
           environmentId={environmentId}
-          target={signingIn}
-          onClose={() => setSigningIn(null)}
+          target={sheet.signIn}
+          onClose={() => setSheet(null)}
         />
       )}
     </>

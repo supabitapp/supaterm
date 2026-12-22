@@ -34,6 +34,8 @@ import {
 } from "./McpServerRows";
 import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-environment-filter";
 
+export type McpServerSettings = ReturnType<typeof useMcpServerSettings>;
+
 /** One environment's MCP settings in the chosen project scope, and what this connection may change. */
 export function useMcpServerSettings(target: SettingsTarget) {
   const gt = useGT();
@@ -83,7 +85,13 @@ export function useMcpServerSettings(target: SettingsTarget) {
  * The servers agents couldn't start or sign in to, and the agents' own servers that are turned off.
  * As on web, Settings shows them under Tools with the MCP gateway on, and under Providers with it off.
  */
-export function McpServerNotices({ target }: { readonly target: SettingsTarget }) {
+export function McpServerNotices({
+  scope,
+  onSignIn,
+}: {
+  readonly scope: McpServerSettings;
+  readonly onSignIn: (target: McpSignInTarget) => void;
+}) {
   const gt = useGT();
   const {
     environmentId,
@@ -99,7 +107,7 @@ export function McpServerNotices({ target }: { readonly target: SettingsTarget }
     editDisabledReason,
     managed,
     titled,
-  } = useMcpServerSettings(target);
+  } = scope;
   const failures = mcpFailuresInScope(
     useAtomValue(mcpFailuresByEnvironmentAtom),
     environmentId,
@@ -107,15 +115,18 @@ export function McpServerNotices({ target }: { readonly target: SettingsTarget }
   );
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings);
   const alertFailure = useFailureAlert();
-  const [signingIn, setSigningIn] = useState<McpSignInTarget | null>(null);
   if (!canManage) return null;
 
+  const removalDisabledReason = ({ definedBy }: McpServerFailure) =>
+    definedBy === "project"
+      ? writeDisabledReason
+      : (editDisabledReason ?? (definedBy === "agent" ? writeDisabledReason : undefined));
+
   const checkouts = failures.length > 0 ? projectCheckouts(environmentId, groups) : new Map();
-  const failuresFooter = failures.some(
-    (failure) => failure.definedBy !== "project" && mcpFailureSource(settings, failure),
-  )
-    ? (editDisabledReason ?? writeDisabledReason)
-    : undefined;
+  const failuresFooter = failures
+    .filter((failure) => mcpFailureSource(settings, failure) !== null)
+    .map(removalDisabledReason)
+    .find((reason) => reason !== undefined);
   const disabledServers = settings.disabledAgentMcpServers.filter((name) =>
     projects.length === 0
       ? isAgentMcpServerOff(settings, name, null)
@@ -152,13 +163,8 @@ export function McpServerNotices({ target }: { readonly target: SettingsTarget }
                     : undefined
                 }
                 lockedReason={locked}
-                canRemove={
-                  locked === undefined &&
-                  (definedBy === "project"
-                    ? canWriteSettings
-                    : canEdit && (definedBy !== "agent" || canWriteSettings))
-                }
-                onSignIn={setSigningIn}
+                canRemove={locked === undefined && removalDisabledReason(failure) === undefined}
+                onSignIn={onSignIn}
               />
             );
           })}
@@ -192,9 +198,19 @@ export function McpServerNotices({ target }: { readonly target: SettingsTarget }
           ))}
         </SettingsSection>
       ) : null}
+    </>
+  );
+}
+
+/** The notices where nothing else on the page opens a sheet. */
+export function ProviderMcpNotices({ target }: { readonly target: SettingsTarget }) {
+  const [signingIn, setSigningIn] = useState<McpSignInTarget | null>(null);
+  return (
+    <>
+      <McpServerNotices scope={useMcpServerSettings(target)} onSignIn={setSigningIn} />
       {signingIn === null ? null : (
         <McpSignInSheet
-          environmentId={environmentId}
+          environmentId={target.environmentId}
           target={signingIn}
           onClose={() => setSigningIn(null)}
         />
