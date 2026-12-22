@@ -2444,10 +2444,21 @@ export function threadShellFromProjection(
     runs,
     pullRequests: projection.thread.pullRequests,
   });
+  const runningWorkflowAgents = new Map(
+    projection.subagents.flatMap((task) =>
+      task.workflow === undefined
+        ? []
+        : [[task.id, task.workflow.agents.filter((agent) => agent.state === "running").length]],
+    ),
+  );
   const runningSubagentCount = deriveRunningSubagentCount({
     latestRun,
     providerThreads: projection.providerThreads,
-    turnItems: projection.turnItems,
+    turnItems: projection.turnItems.map((item) =>
+      item.type === "subagent"
+        ? { ...item, runningWorkflowAgents: runningWorkflowAgents.get(item.subagentId) ?? 0 }
+        : item,
+    ),
     activeProviderThreadId: projection.thread.activeProviderThreadId,
     runs,
   });
@@ -12862,9 +12873,9 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         0 AS owed_delivery,
         CASE WHEN i.type = 'subagent' THEN (
           SELECT COUNT(*)
-          FROM orchestration_v2_projection_subagents task,
-            json_each(task.payload_json, '$.workflow.agents') agent
-          WHERE task.subagent_id = i.node_id
+          FROM orchestration_v2_projection_subagents workflow,
+            json_each(workflow.payload_json, '$.workflow.agents') agent
+          WHERE workflow.subagent_id = i.node_id
             AND json_extract(agent.value, '$.state') = 'running'
         ) ELSE 0 END AS running_workflow_agents
       FROM orchestration_v2_projection_turn_items i

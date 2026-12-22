@@ -451,7 +451,8 @@ export function deriveRunningSubagentCount(input: {
 
   for (const providerThread of providerThreads) {
     for (const task of providerThread.pendingBackgroundTasks ?? []) {
-      if (task.kind !== "subagent" || task.taskId.length === 0) {
+      // A nested subagent counts on the thread of the subagent that started it.
+      if (task.kind !== "subagent" || task.taskId.length === 0 || task.parentTaskId !== undefined) {
         continue;
       }
       const existing = byTaskId.get(task.taskId);

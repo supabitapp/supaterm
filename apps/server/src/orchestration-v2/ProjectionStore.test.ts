@@ -2562,13 +2562,10 @@ it.effect(
             updatedAt: at,
           },
         });
-      const storedCount = store
-        .getThreadShell(threadId)
-        .pipe(Effect.map((shell) => shell?.runningSubagentCount));
       yield* setWorkflowAgents(["completed", "running", "running", "running", "queued"]);
-      assert.equal(yield* storedCount, 3);
+      yield* assertCount(3);
       yield* setWorkflowAgents(["completed", "completed"]);
-      assert.equal(yield* storedCount, 1);
+      yield* assertCount(1);
 
       yield* emitSubagentItem("b", "completed", ThreadId.make("thread:running-subagent-count:b"));
       yield* assertCount(undefined);

@@ -1278,7 +1278,9 @@ describe("v2 thread shell lists", () => {
 
 describe("runningSubagentCount", () => {
   it("counts the subagents a thread's subagents run, on each thread above them", () => {
-    const { registry, snapshotAtom, threads } = makeHarness();
+    const linkedEnvironmentId = EnvironmentId.make("environment-linked");
+    const { registry, snapshotAtom, threads } = makeHarness([environmentId, linkedEnvironmentId]);
+    registry.set(snapshotAtom(linkedEnvironmentId), { ...v2ShellSnapshot, threads: [] });
     const rootId = v2ThreadShell.id;
     const childId = ThreadId.make("thread-child");
     const grandchildId = ThreadId.make("thread-grandchild");
@@ -1313,6 +1315,19 @@ describe("runningSubagentCount", () => {
       threads: [root, subagentOf(childId, rootId), subagentOf(grandchildId, childId)],
     });
     expect(listedCount()).toBe(1);
+
+    registry.set(snapshotAtom(linkedEnvironmentId), {
+      ...v2ShellSnapshot,
+      threads: [
+        {
+          ...v2ThreadShell,
+          id: ThreadId.make("thread-linked"),
+          delegatedFrom: { environmentId, threadId: rootId, title: root.title },
+          runningSubagentCount: 2,
+        },
+      ],
+    });
+    expect(listedCount()).toBe(3);
 
     disposeList();
     registry.dispose();

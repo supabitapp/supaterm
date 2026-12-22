@@ -1629,6 +1629,12 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
       const { turn, terminal } = yield* thread.turn("hi");
       assert.equal(terminal.status, "completed");
       assert.equal(harness.subagents().find((s) => s.title === "Deep")?.status, "running");
+      assert.deepEqual(
+        thread
+          .currentProviderThread()
+          .pendingBackgroundTasks?.map(({ taskId, parentTaskId }) => ({ taskId, parentTaskId })),
+        [{ taskId: `${MIDDLE}:call-deep`, parentTaskId: "call-middle" }],
+      );
       assert.isTrue(
         yield* session.hasPendingBackgroundWorkForThread!(thread.currentProviderThread()),
       );

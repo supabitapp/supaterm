@@ -1975,6 +1975,9 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
             ...(call.child?.subagent === undefined
               ? {}
               : { childThreadId: call.child.subagent.appThread.id }),
+            ...(call.state === state || call.state.subagent === undefined
+              ? {}
+              : { parentTaskId: call.state.subagent.call.nativeId }),
           }));
       for (const [taskId, shell] of shells) {
         if (shell.running && sessions.includes(shell.state)) {
