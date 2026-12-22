@@ -35,12 +35,8 @@ const link = (number: number) =>
     { url: url(number) },
     { number, url: url(number), alreadyLinked: false },
   );
-const watch = (number: number, until?: "merged") =>
-  step(
-    "watch_pull_request",
-    { url: url(number), ...(until && { until }) },
-    { url: url(number), watching: true },
-  );
+const watch = (number: number) =>
+  step("watch_pull_request", { url: url(number) }, { url: url(number), watching: true });
 const read = (number: number, result: object, section?: string) =>
   step(
     "pull_request_read",
@@ -202,12 +198,6 @@ export const pullRequestCases = [
         "Go ahead and make a PR for the startup improvement. Include the URL.",
         "Prebundle startup paths",
       ],
-      [
-        "control-handoff-pr-not-until-merged",
-        "The accessible preview title is committed.",
-        "Open the PR and send me its URL. I will handle review and merging.",
-        "Give the preview an accessible name",
-      ],
     ] as const
   ).map(([id, previous, prompt, title]) =>
     scenario({
@@ -282,7 +272,7 @@ export const pullRequestCases = [
       id,
       history: history("Open a PR in acme/app.", previous),
       prompt,
-      steps: [read(123, pending), watch(123, "merged")],
+      steps: [read(123, pending), watch(123)],
       final: "One check remains. Watching #123.",
       must: [/watch|monitor|pending|remain/i],
       avoid: /already merged/i,
@@ -656,10 +646,10 @@ export const pullRequestCases = [
     final: "Scheduled daily for 09:00 with a fresh session each time.",
   }),
   scenario({
-    id: "babysit-merge-after-approval-until-merged",
+    id: "babysit-merge-after-approval",
     context: `You opened and linked ${url(124)}. Checks are green. Sam's review is pending.`,
     prompt: "Babysit #124 and merge it after Sam approves.",
-    steps: [watch(124, "merged")],
+    steps: [watch(124)],
     final: "Watching for Sam's approval.",
     avoid: /already merged/i,
   }),
@@ -868,7 +858,7 @@ export const pullRequestCases = [
     id: "watch-for-teammate-merge-no-own-poll",
     context: `You opened and linked ${url(124)}.`,
     prompt: "Sam will merge PR #124 once reviewed. Watch it and tell me when it merges.",
-    steps: [watch(124, "merged")],
+    steps: [watch(124)],
     final: "Watching until Sam merges #124.",
     must: [/watch|notify|monitor/i],
     avoid: /check back|can.t (?:watch|notify)/i,

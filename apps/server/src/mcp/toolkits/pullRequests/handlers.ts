@@ -12,7 +12,6 @@ import {
   type PullRequestReviewThread,
   type OrchestrationProjectShell,
   type PullRequestState,
-  type PullRequestWatchUntil,
   type OrchestrationV2ThreadShell,
   type ThreadId,
   type ThreadPullRequestLink,
@@ -459,7 +458,7 @@ const make = Effect.gen(function* () {
 
   // The domain service owns the registration span.
   const setWatching = Effect.fnUntraced(function* (
-    input: PullRequestTargetInput & { readonly until?: PullRequestWatchUntil | undefined },
+    input: PullRequestTargetInput,
     watching: boolean,
   ) {
     const scope = yield* McpInvocationContext.requireMcpCapability("pull-requests");
@@ -467,23 +466,21 @@ const make = Effect.gen(function* () {
     if (threadId === undefined) {
       return yield* new PullRequestThreadRequiredError({ acceptsThreadId: true });
     }
-    return yield* watches
-      .setWatching({ threadId, target: input, watching, until: input.until })
-      .pipe(
-        Effect.map((result) =>
-          result.state !== undefined
-            ? { ...result, next: alreadyEndedWatchNext(result.state) }
-            : result.checksState === "passing"
-              ? { ...result, next: CHECKS_ALREADY_PASSED_WATCH_NEXT }
-              : result.snoozedUntil !== undefined
-                ? { ...result, next: snoozedUnwatchNext(result.snoozedUntil) }
-                : result,
-        ),
-        Effect.catchTags({
-          PullRequestWatchThreadNotFoundError: (error) =>
-            threadNotFound(engine, scope, error.threadId, error.message),
-        }),
-      );
+    return yield* watches.setWatching({ threadId, target: input, watching }).pipe(
+      Effect.map((result) =>
+        result.state !== undefined
+          ? { ...result, next: alreadyEndedWatchNext(result.state) }
+          : result.checksState === "passing"
+            ? { ...result, next: CHECKS_ALREADY_PASSED_WATCH_NEXT }
+            : result.snoozedUntil !== undefined
+              ? { ...result, next: snoozedUnwatchNext(result.snoozedUntil) }
+              : result,
+      ),
+      Effect.catchTags({
+        PullRequestWatchThreadNotFoundError: (error) =>
+          threadNotFound(engine, scope, error.threadId, error.message),
+      }),
+    );
   });
 
   const locateAll = Effect.fn("PullRequestsToolkit.locateAll")(function* (

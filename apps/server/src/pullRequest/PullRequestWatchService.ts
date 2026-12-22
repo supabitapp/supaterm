@@ -3,7 +3,6 @@ import {
   ThreadId,
   type PullRequestChecksState,
   type PullRequestUnavailableError,
-  type PullRequestWatchUntil,
 } from "@supaterm/contracts";
 import * as KeyedLock from "@supaterm/shared/KeyedLock";
 import * as Cause from "effect/Cause";
@@ -65,7 +64,6 @@ export class PullRequestWatchService extends Context.Service<
       readonly threadId: ThreadId;
       readonly target: PullRequestTarget;
       readonly watching: boolean;
-      readonly until?: PullRequestWatchUntil | undefined;
     }) => Effect.Effect<
       ResolvedTarget & {
         readonly watching: boolean;
@@ -119,7 +117,6 @@ const make = Effect.gen(function* () {
     readonly threadId: ThreadId;
     readonly target: PullRequestTarget;
     readonly watching: boolean;
-    readonly until?: PullRequestWatchUntil | undefined;
   }) {
     const { watching } = input;
     const call = yield* Effect.acquireRelease(
@@ -234,7 +231,6 @@ const make = Effect.gen(function* () {
           number: key.number,
           watching,
           ...(watching ? { link: { url: target.url, source: "agent" as const } } : {}),
-          ...(watching && input.until !== undefined && { until: input.until }),
           ...(watching && { expectedEndedWatch }),
           ...(watching && checksPendingAtStart !== undefined
             ? { checksPending: checksPendingAtStart }
