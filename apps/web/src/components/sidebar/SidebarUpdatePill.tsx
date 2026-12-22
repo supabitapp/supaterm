@@ -435,7 +435,7 @@ function SidebarUpdateControl() {
     const statusIcon = (
       <DesktopUpdateStatusIcon
         downloadPercent={state?.downloadPercent ?? null}
-        showDot={!releasesBehind}
+        showMark={!releasesBehind}
         status={iconStatus}
       />
     );
