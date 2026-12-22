@@ -13,8 +13,10 @@ import { Image } from "astro:assets";
 // Regenerate with `vp run screenshots:marketing-devices` after changing a model.
 import codexMicroPoster from "../assets/device-codex-micro.webp";
 import sidePulsePoster from "../assets/device-sidepulse.webp";
+import Layout from "../layouts/Layout.astro";
 import { STATUS_COLORS } from "../lib/deviceModels/codexMicroDemo";
 import { SIDE_PULSE_COLORS } from "../lib/deviceModels/sidePulseEffects";
+import { SITE_COLORS } from "../lib/site";
 
 // The keycap legends the app's own Codex Micro layout shows, drawn onto the model's keys.
 const keycapIcons = {
@@ -46,91 +48,98 @@ const keyColors = [
 ] as const;
 ---
 
-<section id="hardware" class="sec-hardware">
-  <div class="container">
-    <div class="section-head">
-      <h2 class="display"><a class="title-link" href="#hardware">Works with your favorite gadgets.</a></h2>
-    </div>
-
-    <div id="sidepulse" class="device">
-      <div class="device-stage" data-device="sidepulse">
-        <Image
-          src={sidePulsePoster}
-          alt="A SidePulse Pro in the SD card slot of a MacBook Pro, its LEDs glowing cyan"
-          widths={[640, sidePulsePoster.width]}
-          sizes={posterSizes}
-          quality={88}
-          loading="lazy"
-        />
+<Layout
+  colors={SITE_COLORS}
+  title="Features | Supaterm"
+  description="Supaterm works with your favorite gadgets. See what your agents are doing on SidePulse and Codex Micro."
+>
+  <section class="sec-hardware">
+    <div class="container">
+      <div class="section-head">
+        <div class="eyebrow">Features</div>
+        <h1 class="display">Works with your favorite gadgets.</h1>
       </div>
-      <div class="device-copy">
-        <h3 class="display"><a class="title-link" href="#sidepulse">SidePulse</a></h3>
-        <p>
-          SidePulse Pro sits in a MacBook Pro's SD card slot. Its eight LEDs show the most urgent state
-          across every open thread.
-        </p>
-        <!-- The buttons stay disabled until the model is there to show their light. -->
-        <div class="lights" role="group" aria-label="SidePulse light">
-          {lights.map((light) => (
-            <button
-              type="button"
-              class="light"
-              data-light={light.id}
-              aria-pressed="false"
-              style={`--light: ${hex(SIDE_PULSE_COLORS[light.id])}`}
-              disabled
-            >
-              <span class="light-swatch" aria-hidden="true"></span>
-              {light.name}
-            </button>
-          ))}
+
+      <div id="sidepulse" class="device">
+        <div class="device-stage" data-device="sidepulse">
+          <Image
+            src={sidePulsePoster}
+            alt="A SidePulse Pro in the SD card slot of a MacBook Pro, its LEDs glowing cyan"
+            widths={[640, sidePulsePoster.width]}
+            sizes={posterSizes}
+            quality={88}
+            loading="lazy"
+          />
         </div>
-        <a class="device-link" href="/docs/sidepulse">
-          Set up SidePulse
-          <svg fill="currentColor" stroke="none" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(ArrowRight)}></svg>
-        </a>
+        <div class="device-copy">
+          <h2 class="display"><a class="title-link" href="#sidepulse">SidePulse</a></h2>
+          <p>
+            SidePulse Pro sits in a MacBook Pro's SD card slot. Its eight LEDs show the most urgent state
+            across every open thread.
+          </p>
+          <!-- The buttons stay disabled until the model is there to show their light. -->
+          <div class="lights" role="group" aria-label="SidePulse light">
+            {lights.map((light) => (
+              <button
+                type="button"
+                class="light"
+                data-light={light.id}
+                aria-pressed="false"
+                style={`--light: ${hex(SIDE_PULSE_COLORS[light.id])}`}
+                disabled
+              >
+                <span class="light-swatch" aria-hidden="true"></span>
+                {light.name}
+              </button>
+            ))}
+          </div>
+          <a class="device-link" href="/docs/sidepulse">
+            Set up SidePulse
+            <svg fill="currentColor" stroke="none" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(ArrowRight)}></svg>
+          </a>
+        </div>
       </div>
-    </div>
 
-    <div id="codex-micro" class="device device--flipped">
-      <div class="device-stage" data-device="codex-micro" data-icons={JSON.stringify(keycapIcons)}>
-        <Image
-          src={codexMicroPoster}
-          alt="A Codex Micro keyboard with its six agent keys lit orange, blue, green, white, and red"
-          widths={[640, codexMicroPoster.width]}
-          sizes={posterSizes}
-          quality={88}
-          loading="lazy"
-        />
+      <div id="codex-micro" class="device device--flipped">
+        <div class="device-stage" data-device="codex-micro" data-icons={JSON.stringify(keycapIcons)}>
+          <Image
+            src={codexMicroPoster}
+            alt="A Codex Micro keyboard with its six agent keys lit orange, blue, green, white, and red"
+            widths={[640, codexMicroPoster.width]}
+            sizes={posterSizes}
+            quality={88}
+            loading="lazy"
+          />
+        </div>
+        <div class="device-copy">
+          <h2 class="display"><a class="title-link" href="#codex-micro">Codex Micro</a></h2>
+          <p>
+            Work Louder's macro keyboard has six agent keys. Each follows a thread, lights up with its
+            state, and opens it when pressed. The other keys approve, decline, fork, dictate, and send.
+          </p>
+          <ul class="key-colors" aria-label="What each key color means">
+            {keyColors.map((key) => (
+              <li style={`--light: ${hex(STATUS_COLORS[key.status])}`}>
+                <span class="light-swatch" aria-hidden="true"></span>
+                <span class="hue">{key.hue}:</span>
+                {key.name}
+              </li>
+            ))}
+          </ul>
+          <a class="device-link" href="/docs/codex-micro">
+            Set up Codex Micro
+            <svg fill="currentColor" stroke="none" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(ArrowRight)}></svg>
+          </a>
+        </div>
       </div>
-      <div class="device-copy">
-        <h3 class="display"><a class="title-link" href="#codex-micro">Codex Micro</a></h3>
-        <p>
-          Work Louder's macro keyboard has six agent keys. Each follows a thread, lights up with its
-          state, and opens it when pressed. The other keys approve, decline, fork, dictate, and send.
-        </p>
-        <ul class="key-colors" aria-label="What each key color means">
-          {keyColors.map((key) => (
-            <li style={`--light: ${hex(STATUS_COLORS[key.status])}`}>
-              <span class="light-swatch" aria-hidden="true"></span>
-              <span class="hue">{key.hue}:</span>
-              {key.name}
-            </li>
-          ))}
-        </ul>
-        <a class="device-link" href="/docs/codex-micro">
-          Set up Codex Micro
-          <svg fill="currentColor" stroke="none" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(ArrowRight)}></svg>
-        </a>
-      </div>
-    </div>
 
-    <p class="hardware-note">
-      SidePulse Pro is made by InteliWEAR and Codex Micro by Work Louder. Both are sold separately, and
-      Supaterm is not affiliated with or endorsed by either.
-    </p>
-  </div>
-</section>
+      <p class="hardware-note">
+        SidePulse Pro is made by InteliWEAR and Codex Micro by Work Louder. Both are sold separately, and
+        Supaterm is not affiliated with or endorsed by either.
+      </p>
+    </div>
+  </section>
+</Layout>
 
 <script>
   import type { SidePulseLight } from "../lib/deviceModels/sidePulseEffects";
@@ -185,7 +194,6 @@ const keyColors = [
 <style>
   .sec-hardware {
     padding: 96px 0;
-    border-top: 1px solid var(--border);
   }
 
   .device {
@@ -251,7 +259,7 @@ const keyColors = [
     container-type: inline-size;
   }
 
-  .device-copy h3 {
+  .device-copy h2 {
     font-size: clamp(26px, 2.6vw, 34px);
   }
 

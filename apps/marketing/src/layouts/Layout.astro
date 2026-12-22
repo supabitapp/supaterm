@@ -64,6 +64,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
             <span class="nav-brand-name">Supaterm</span>
           </a>
           <div class="nav-right">
+            <a class="nav-link" href="/features">Features</a>
             <a class="nav-link" href="/docs">Docs</a>
             <a class="nav-link" href="/download">Download</a>
             <a
@@ -111,6 +112,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
           </div>
           <div class="footer-links">
             <a href={GITHUB_REPOSITORY_URL} target="_blank" rel="noopener noreferrer">GitHub</a>
+            <a href="/features">Features</a>
             <a href="/docs">Docs</a>
             <a href="/download">Download</a>
             <a href="/terms-of-service">Terms</a>
@@ -248,7 +250,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
     margin-bottom: 14px;
   }
 
-  .section-head h2 {
+  .section-head :is(h1, h2) {
     font-size: clamp(32px, 4vw, 48px);
     margin-bottom: 18px;
     text-wrap: balance;
