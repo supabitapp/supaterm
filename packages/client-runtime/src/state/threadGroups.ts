@@ -63,14 +63,6 @@ export function placePinnedGroups<T extends Grouped>(pinned: T[], active: T[]) {
   active.push(...stay);
 }
 
-// A group stays in place while its members work, so its working members list with it.
-export function placeInboxGroups<T extends Grouped>(pinned: T[], active: T[], working: T[]) {
-  const ungrouped: T[] = [];
-  for (const thread of working.splice(0)) (thread.group ? active : ungrouped).push(thread);
-  working.push(...ungrouped);
-  placePinnedGroups(pinned, active);
-}
-
 /**
  * Moves running threads from the inbox to Working. A group moves once none of its threads needs
  * the user, so it stays in one piece; `splitGroups` moves each running thread by itself.

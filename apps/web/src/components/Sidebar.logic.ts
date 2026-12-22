@@ -65,10 +65,9 @@ import { msg, type M, mSource } from "gt-react";
 import { type MessageResolver } from "../i18n/messages";
 import { shortcutHintsAvailable, subscribeToHintInputs } from "../shortcutHintState";
 
-import { formatWorkingDurationLabel } from "@supaterm/client-runtime/state/thread-timing";
-
-export { formatWorkingDurationLabel };
 export {
+  formatRowDuration,
+  formatWorkingDurationLabel,
   resolveThreadListDurationStartedAt as resolveSidebarV2DurationStartedAt,
   resolveThreadTotalWorkMs,
 } from "@supaterm/client-runtime/state/thread-timing";
@@ -1161,32 +1160,6 @@ export function resolveAdjacentThreadId<T>(input: {
 }
 
 export type SidebarThreadStatus = ThreadRowStatus | "preparing";
-
-/** Whether a row's title stands out: the thread wants an answer, or has news not yet read. */
-export function sidebarThreadStandsOut(input: {
-  status: SidebarThreadStatus;
-  isUnread: boolean;
-  isWoke: boolean;
-}): boolean {
-  switch (input.status) {
-    case "approval":
-    case "input":
-    case "action":
-    case "failed":
-    case "limited":
-      return true;
-    case "ready":
-      return input.isUnread || input.isWoke;
-    default:
-      return false;
-  }
-}
-
-/** A running time short enough for a row's end: hours drop their minutes. */
-export function formatRowDuration(elapsedMs: number, resolve: MessageResolver): string {
-  const hours = Math.floor(elapsedMs / 3_600_000);
-  return hours > 0 ? resolve(msg`${{ hours }}h`) : formatWorkingDurationLabel(elapsedMs, resolve);
-}
 
 /** The shared row status, with worktree setup told apart from other work on web. */
 export function resolveSidebarThreadStatus(

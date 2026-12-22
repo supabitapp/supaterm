@@ -308,7 +308,7 @@ import { useChatPaneStore } from "../chatPanes/store";
 import { useShallow } from "zustand/react/shallow";
 import { openThreadBeside } from "../chatPanes/actions";
 import { threadDeleteConfirmation } from "../lib/threadDeleteConfirmation";
-import { COMPACT_SIDEBAR_ROW_LAYOUT, resolveSidebarRowLayout } from "./sidebar/sidebarRowLayout";
+import { COMPACT_THREAD_ROW_LAYOUT, resolveSidebarRowLayout } from "./sidebar/sidebarRowLayout";
 import { resolveSidebarThreadRows } from "./sidebar/sidebarThreadRows";
 import { SortableThreadRow, type SidebarProviderEntry } from "./sidebar/SidebarThreadRow";
 import {
@@ -1120,7 +1120,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const detailedRows = useClientSettings(resolveSidebarThreadRows) === "detailed";
   const rowLayout = detailedRows
     ? resolveSidebarRowLayout(storedRowLayout)
-    : COMPACT_SIDEBAR_ROW_LAYOUT;
+    : COMPACT_THREAD_ROW_LAYOUT;
   const threadGrouping = useClientSettings((s) => s.sidebarThreadGrouping);
   const hideOfflineEnvironments = useClientSettings((s) => s.sidebarHideOfflineEnvironments);
   const offlineEnvironmentIds = useOfflineEnvironmentIds();

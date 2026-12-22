@@ -15,20 +15,17 @@ import {
   sortInboxThreadsByReturn,
   sortWorkingThreadsBySend,
 } from "@supaterm/client-runtime/state/thread-inbox";
+import { threadsAttention } from "@supaterm/client-runtime/state/thread-row-status";
 import { ThreadId, type EnvironmentId, type ProjectId } from "@supaterm/contracts";
 import type { SidebarThreadGrouping } from "@supaterm/contracts/settings";
 import type { DraftId } from "../draftId";
 import {
   applySidebarThreadDrop,
   draftRowKey,
-  hasUnseenCompletion,
-  resolveSidebarRowStatus,
-  resolveSidebarV2TopStatus,
   sidebarListItemId,
   threadGroupRowId,
   type SidebarListItem,
   type SidebarSection,
-  type SidebarTopStatusKind,
 } from "./Sidebar.logic";
 import { mSource } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
@@ -117,28 +114,6 @@ const draftItem = ({ draftId }: SidebarListedDraft): SidebarListItem => ({
   key: draftRowKey(draftId),
   draftId,
 });
-
-const ATTENTION: readonly SidebarTopStatusKind[] = [
-  "approval",
-  "input",
-  "action",
-  "failed",
-  "limited",
-  "ready",
-];
-
-function threadsAttention(threads: readonly EnvironmentThreadShell[]) {
-  const kinds = new Set(
-    threads.map((thread) =>
-      resolveSidebarV2TopStatus({
-        status: resolveSidebarRowStatus(thread),
-        isUnread: hasUnseenCompletion(thread),
-        isWoke: false,
-      }),
-    ),
-  );
-  return ATTENTION.filter((kind) => kinds.has(kind));
-}
 
 /** Each project's drafts and waiting threads, newest first. */
 function projectGroupItems(input: SidebarInboxInput, resolve: MessageResolver): SidebarListItem[] {

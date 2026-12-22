@@ -13,9 +13,12 @@ describe("buildHomeListFilterMenu", () => {
   it("adds a project scope submenu that selects and clears the same scope as the chips", () => {
     const onProjectChange = vi.fn();
     const onResetScope = vi.fn();
+    const onRowsChange = vi.fn();
     const input = {
       grouping: "status",
       onGroupingChange: vi.fn(),
+      rows: "compact",
+      onRowsChange,
       environments: [],
       projects: [
         { key: "environment-1:project-1", label: "Codething" },
@@ -32,12 +35,13 @@ describe("buildHomeListFilterMenu", () => {
     const menu = buildHomeListFilterMenu(input);
 
     const projectMenu = menu.items.find(
-      (item) => item.type === "submenu" && item.title === "Project",
+      (item) => item.type === "submenu" && item.title === "Show project",
     );
     expect(menu.items.map((item) => item.title)).toEqual([
-      "Grouping",
-      "Environment",
-      "Project",
+      "Group by",
+      "Thread rows",
+      "Show environment",
+      "Show project",
       "Reset filters",
     ]);
     expect(projectMenu).toMatchObject({
@@ -60,8 +64,13 @@ describe("buildHomeListFilterMenu", () => {
     reset.onPress();
     expect(onResetScope).toHaveBeenCalledOnce();
 
+    findAppBarMenuItem(buildHomeListFilterMenuItems(input), "rows:detailed")?.onPress();
+    expect(onRowsChange).toHaveBeenCalledWith("detailed");
+
     // Native menus resolve a delayed tap by ID, so IDs must not follow position.
-    const projectItems = buildHomeListFilterMenuItems(input).find((item) => item.id === "Project");
+    const projectItems = buildHomeListFilterMenuItems(input).find(
+      (item) => item.id === "Show project",
+    );
     expect(projectItems).toMatchObject({
       items: [
         { id: "project:all" },
@@ -122,6 +131,8 @@ it("filters to an environment whose ID is all instead of resetting on Android", 
   const items = buildHomeListFilterMenuItems({
     grouping: "status",
     onGroupingChange: () => {},
+    rows: "compact",
+    onRowsChange: () => {},
     environments: [
       { environmentId: "all" as EnvironmentId, label: "Alpha", icon: "laptopcomputer" },
     ],

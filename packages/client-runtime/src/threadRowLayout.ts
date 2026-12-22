@@ -9,7 +9,7 @@ import {
   type SidebarRowLine,
   type StoredSidebarRowLayout,
 } from "@supaterm/shared/sidebarRowLayout";
-import type { ServerSettings } from "@supaterm/contracts";
+import type { ServerSettings, SidebarThreadRows } from "@supaterm/contracts";
 import { msg } from "gt-i18n";
 
 export type {
@@ -77,7 +77,20 @@ function parseToken(stored: string): Omit<SidebarRowToken, "key"> | null {
   };
 }
 
-/** Mobile's thread list keeps its two-line look until someone edits the layout. */
+export const THREAD_ROWS_OPTIONS = [
+  { value: "compact", label: msg({ context: "one-line sidebar rows" })`Compact` },
+  { value: "detailed", label: msg({ context: "two-line sidebar rows" })`Detailed` },
+] as const satisfies ReadonlyArray<{ value: SidebarThreadRows; label: unknown }>;
+
+/** Rows someone arranged keep their details until they choose Compact. */
+export function resolveThreadRows(
+  chosen: SidebarThreadRows | null | undefined,
+  storedLayout: StoredSidebarRowLayout,
+): SidebarThreadRows {
+  return chosen ?? (Object.keys(storedLayout).length > 0 ? "detailed" : "compact");
+}
+
+/** What mobile's Detailed rows show until someone edits the layout. */
 export const MOBILE_DEFAULT_STORED_LAYOUT: DefaultStoredSidebarRowLayout = {
   top: ["projectIcon", "title:wrap", "time"],
   middle: [],
@@ -136,6 +149,21 @@ export function resolveSidebarRowLayout(
 }
 
 export const DEFAULT_SIDEBAR_ROW_LAYOUT = resolveSidebarRowLayout({});
+
+/** Compact rows are one line and take no arrangement. */
+export const COMPACT_THREAD_ROW_LAYOUT = resolveSidebarRowLayout({
+  top: ["projectIcon", "title", "time"],
+  hidden: [
+    "projectName",
+    "environment",
+    "branch",
+    "terminals",
+    "subagents",
+    "pullRequest",
+    "issues",
+    "agents",
+  ],
+});
 
 function storedLines(layout: SidebarRowLayout): Record<SidebarRowLine | "keep", string[]> {
   return {

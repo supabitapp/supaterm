@@ -76,12 +76,9 @@ import {
   setSidebarRowTokenForm,
   sidebarRowItemForms,
   storedSidebarRowLayout,
+  THREAD_ROWS_OPTIONS,
 } from "../sidebar/sidebarRowLayout";
-import {
-  resolveSidebarThreadRows,
-  saveSidebarThreadRows,
-  SIDEBAR_THREAD_ROWS_OPTIONS,
-} from "../sidebar/sidebarThreadRows";
+import { resolveSidebarThreadRows, saveSidebarThreadRows } from "../sidebar/sidebarThreadRows";
 import { Select, SelectItem, SelectPopup } from "../ui/select";
 import { SettingsSelectTrigger } from "./SettingsSelectTrigger";
 import { Button } from "../ui/button";
@@ -196,15 +193,15 @@ export function SidebarRowLayoutRow() {
           <Select
             value={rows}
             onValueChange={(value) => {
-              const option = SIDEBAR_THREAD_ROWS_OPTIONS.find((entry) => entry.value === value);
+              const option = THREAD_ROWS_OPTIONS.find((entry) => entry.value === value);
               if (option) saveSidebarThreadRows(option.value);
             }}
           >
             <SettingsSelectTrigger label={gt`Sidebar thread rows`}>
-              {messages(SIDEBAR_THREAD_ROWS_OPTIONS.find((option) => option.value === rows)!.label)}
+              {messages(THREAD_ROWS_OPTIONS.find((option) => option.value === rows)!.label)}
             </SettingsSelectTrigger>
             <SelectPopup align="end" alignItemWithTrigger={false}>
-              {SIDEBAR_THREAD_ROWS_OPTIONS.map((option) => (
+              {THREAD_ROWS_OPTIONS.map((option) => (
                 <SelectItem hideIndicator key={option.value} value={option.value}>
                   {messages(option.label)}
                 </SelectItem>

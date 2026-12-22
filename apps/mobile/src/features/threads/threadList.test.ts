@@ -320,10 +320,10 @@ describe("search lists ranked matches", () => {
         entry.type === "list-thread"
           ? entry.item.thread.id
           : entry.type === "list-pending"
-            ? [entry.pendingTask.title, entry.showPendingDivider, entry.showTrailingDivider]
+            ? entry.pendingTask.title
             : entry.type,
       ),
-    ).toEqual([["draft", false, true], ["queued", false, true], "pinned", "active"]);
+    ).toEqual(["draft", "queued", "pinned", "active"]);
   });
 });
 
@@ -377,7 +377,7 @@ describe("getThreadListOrderedSection", () => {
 });
 
 describe("buildThreadListItems", () => {
-  it("collapses Active while keeping its count, queued tasks, and selected thread reachable", () => {
+  it("collapses Needs you while keeping its count, queued tasks, and selected thread reachable", () => {
     const threads = ["active-one", "active-two"].map((id) =>
       makeThread({ id: ThreadId.make(id), title: id }),
     );
@@ -385,19 +385,19 @@ describe("buildThreadListItems", () => {
     const collapsed = buildThreadListItems({ ...input, activeShelfExpanded: false });
     const list = buildThreadListRowItems({
       ...collapsed,
-      pendingTasks: [makePendingTask("queued")],
+      pendingTasks: [makePendingTask("queued"), makeDraftTask("draft")],
       activeShelfExpanded: false,
     });
     expect(collapsed.items).toEqual([]);
     expect(list).toEqual([
-      expect.objectContaining({ type: "list-pending" }),
       {
         type: "list-active-header",
         key: "list-active-header",
-        count: 2,
+        count: 4,
         expanded: false,
         disabled: false,
       },
+      expect.objectContaining({ type: "list-pending", key: "list-pending-task:queued" }),
     ]);
     expect(threadJumpTarget(list, "thread.jump.1")).toMatchObject({
       type: "list-pending",
@@ -461,10 +461,11 @@ describe("buildThreadListItems", () => {
       environmentId: null,
       searchQuery: "",
       now: NOW,
+      doneShelfExpanded: false,
     });
 
     expect(layout.items.map((item) => item.thread.id)).toEqual(["active", "woken"]);
-    expect(layout.snoozedCount).toBe(1);
+    expect(layout.doneCount).toBe(1);
   });
 
   it("places done pinned threads in the done shelf", () => {
@@ -601,12 +602,14 @@ describe("buildThreadListItems", () => {
       now: "2026-06-02T00:01:07.500Z",
     });
 
-    expect(layout.items.map((item) => item.thread.id)).toEqual(["just-woke"]);
-    expect(layout.snoozedCount).toBe(1);
+    expect(layout.items.map((item) => [item.thread.id, item.snoozed])).toEqual([
+      ["just-woke", false],
+      ["still-snoozed", true],
+    ]);
     expect(layout.nextSnoozeWakeAt).toBe("2026-06-02T09:00:00.000Z");
   });
 
-  it("builds snoozed rows between active and done when the shelf is expanded", () => {
+  it("leads Done with the snoozed threads", () => {
     const layout = buildShelfLayout({
       threads: [
         makeThread({ id: ThreadId.make("active"), title: "Active" }),
@@ -640,7 +643,6 @@ describe("buildThreadListItems", () => {
       environmentId: null,
       searchQuery: "",
       now: NOW,
-      snoozedShelfExpanded: true,
       toggledGroupKeys: new Set(["snoozed:g"]),
     });
 
@@ -658,28 +660,8 @@ describe("buildThreadListItems", () => {
     ]);
     expect(layout.nextSnoozeWakeAt).toBe("2026-06-02T09:00:00.000Z");
     expect(layout.items.map((item) => item.snoozed)).toEqual([false, true, true, true, false]);
-    expect(layout.snoozedShelfHeaderIndex).toBe(1);
-    expect(layout.snoozedCount).toBe(3);
-  });
-
-  it("collapses to a header-only shelf", () => {
-    const layout = buildShelfLayout({
-      threads: [
-        makeThread({
-          id: ThreadId.make("snoozed"),
-          title: "Snoozed",
-          snoozedUntil: "2026-06-03T09:00:00.000Z",
-          snoozedAt: "2026-06-01T12:00:00.000Z",
-        }),
-      ],
-      environmentId: null,
-      searchQuery: "",
-      now: NOW,
-    });
-
-    expect(layout.items).toEqual([]);
-    expect(layout.snoozedCount).toBe(1);
-    expect(layout.snoozedShelfHeaderIndex).toBe(0);
+    expect(layout.doneShelfHeaderIndex).toBe(1);
+    expect(layout.doneCount).toBe(4);
   });
 
   it("partitions done threads into a slim shelf", () => {
@@ -1184,14 +1166,12 @@ describe("buildThreadListRowItems", () => {
       searchQuery: "",
       now: NOW,
       workingShelfExpanded: true,
-      snoozedShelfExpanded: true,
       doneLimit: 1,
     });
     const input = {
       ...layout,
       pendingTasks: [],
       workingShelfExpanded: true,
-      snoozedShelfExpanded: true,
     };
     const items = buildThreadListRowItems(input);
     expect(items.map((item) => item.type)).toEqual([
@@ -1201,9 +1181,8 @@ describe("buildThreadListRowItems", () => {
       "list-thread",
       "list-working-shelf",
       "list-thread",
-      "list-snoozed-shelf",
-      "list-thread",
       "list-done-shelf",
+      "list-thread",
       "list-thread",
       "list-show-more",
     ]);
@@ -1230,7 +1209,7 @@ describe("buildThreadListRowItems", () => {
     now: NOW,
   });
 
-  it("leads the list with unsent drafts and queued tasks, preserving section dividers", () => {
+  it("leads Needs you with unsent drafts, then queued tasks", () => {
     const items = buildThreadListRowItems({
       ...layout,
       pendingTasks: [
@@ -1264,10 +1243,10 @@ describe("buildThreadListRowItems", () => {
             : item.type,
       ),
     ).toEqual([
+      "list-active-header",
       "unsent",
       "queued-1",
       "queued-2",
-      "list-active-header",
       "active",
       "list-done-shelf",
       "done",
@@ -1275,93 +1254,6 @@ describe("buildThreadListRowItems", () => {
     expect(threadJumpTarget(items, "thread.jump.1")).toMatchObject({
       pendingTask: { draftKey: "new-task:unsent" },
     });
-    expect(
-      items.flatMap((item) => (item.type === "list-pending" ? [item.showPendingDivider] : [])),
-    ).toEqual([true, true, false]);
-    expect(
-      items.map((item) =>
-        item.type === "list-thread" || item.type === "list-pending"
-          ? item.showTrailingDivider
-          : null,
-      ),
-    ).toEqual([false, true, false, null, false, null, false]);
-  });
-
-  it("puts queued tasks above active rows when nothing has done yet", () => {
-    const activeOnly = buildThreadListItems({
-      threads: [makeThread({ id: ThreadId.make("active"), title: "active" })],
-      environmentId: null,
-      searchQuery: "",
-      now: NOW,
-    });
-    const items = buildThreadListRowItems({
-      ...activeOnly,
-      pendingTasks: [makePendingTask("queued-1")],
-    });
-
-    expect(items.map((item) => item.type)).toEqual([
-      "list-pending",
-      "list-active-header",
-      "list-thread",
-    ]);
-  });
-
-  it("puts Drafts, then queued tasks, between Pinned and Active", () => {
-    const pinnedLayout = buildThreadListItems({
-      threads: [
-        makeThread({ id: ThreadId.make("pinned"), title: "pinned", pinnedAt: NOW }),
-        makeThread({ id: ThreadId.make("active"), title: "active" }),
-        makeThread({
-          id: ThreadId.make("done"),
-          title: "done",
-          doneOverride: "done",
-          doneAt: NOW,
-        }),
-      ],
-      environmentId: null,
-      searchQuery: "",
-      now: NOW,
-    });
-    const items = buildThreadListRowItems({
-      ...pinnedLayout,
-      pendingTasks: [
-        makeDraftTask("draft-1"),
-        makeDraftTask("draft-2"),
-        makePendingTask("queued-1"),
-        makePendingTask("queued-2"),
-      ],
-    });
-
-    expect(
-      items.map((item) =>
-        item.type === "list-thread"
-          ? item.item.thread.id
-          : item.type === "list-pending"
-            ? item.pendingTask.title
-            : item.type,
-      ),
-    ).toEqual([
-      "list-pinned-shelf",
-      "pinned",
-      "draft-1",
-      "draft-2",
-      "queued-1",
-      "queued-2",
-      "list-active-header",
-      "active",
-      "list-done-shelf",
-      "done",
-    ]);
-    expect(
-      items
-        .filter((item) => item.type === "list-pending")
-        .map((item) => [item.pendingTask.kind, item.showPendingDivider, item.showTrailingDivider]),
-    ).toEqual([
-      ["draft", true, true],
-      ["draft", false, false],
-      ["pending", true, true],
-      ["pending", false, false],
-    ]);
   });
 
   it("places Done below Active when nothing is queued", () => {
@@ -1429,12 +1321,8 @@ describe("buildThreadListRowItems empty Active block", () => {
   };
 
   it("renders only the shelves when no threads need attention", () => {
-    expect(listTypes([working, snoozed, done])).toEqual([
-      "list-working-shelf",
-      "list-snoozed-shelf",
-      "list-done-shelf",
-    ]);
-    expect(listTypes([snoozed])).toEqual(["list-snoozed-shelf"]);
+    expect(listTypes([working, snoozed, done])).toEqual(["list-working-shelf", "list-done-shelf"]);
+    expect(listTypes([snoozed])).toEqual(["list-done-shelf"]);
   });
 
   it("keeps active rows, pins, queued tasks, and drafts alongside the shelves", () => {
@@ -1455,10 +1343,12 @@ describe("buildThreadListRowItems empty Active block", () => {
       "list-done-shelf",
     ]);
     expect(listTypes([done], { pendingTasks: [makePendingTask("queued")] })).toEqual([
+      "list-active-header",
       "list-pending",
       "list-done-shelf",
     ]);
     expect(listTypes([done], { pendingTasks: [makeDraftTask("draft")] })).toEqual([
+      "list-active-header",
       "list-pending",
       "list-done-shelf",
     ]);
@@ -1895,13 +1785,11 @@ function buildTickList(
     searchQuery: "",
     now,
     workingShelfExpanded: true,
-    snoozedShelfExpanded: true,
   });
   return buildThreadListRowItems({
     ...layout,
     pendingTasks,
     workingShelfExpanded: true,
-    snoozedShelfExpanded: true,
     snoozeLabelNow: now,
     ...(options?.queuedThreadKeys ? { queuedThreadKeys: options.queuedThreadKeys } : {}),
     ...(options?.shelfPreferencesLoading !== undefined
@@ -2122,30 +2010,6 @@ describe("thread list v2 minute tick invalidation", () => {
   });
 });
 
-describe("buildThreadListRowItems trailing dividers", () => {
-  it("follows the final neighbour order, not the pre-splice blocks", () => {
-    const activeA = makeThread({ id: ThreadId.make("div-a"), title: "a" });
-    const activeB = makeThread({ id: ThreadId.make("div-b"), title: "b" });
-    const layout = buildThreadListItems({
-      threads: [activeA, activeB],
-      environmentId: null,
-      searchQuery: "",
-      now: NOW,
-    });
-    const items = buildThreadListRowItems({
-      ...layout,
-      pendingTasks: [makePendingTask("div-q1"), makePendingTask("div-q2")],
-      snoozeLabelNow: NOW,
-    });
-    const dividers = items.map((item) =>
-      item.type === "list-thread" || item.type === "list-pending"
-        ? item.showTrailingDivider
-        : "n/a",
-    );
-    expect(dividers).toEqual([true, false, "n/a", true, false]);
-  });
-});
-
 describe("buildThreadListRowItems row-state stamps", () => {
   const doneThread = makeThread({
     id: ThreadId.make("stamp-done"),
@@ -2237,7 +2101,7 @@ describe("Working section", () => {
   const ids = (layout: ReturnType<typeof buildThreadListItems>) =>
     layout.items.map((item) => item.thread.id);
 
-  it("keeps a group and its rows in place while a member works and new members join", () => {
+  it("keeps a group with Needs you until all its members work", () => {
     const group = { id: "g", name: "Group" };
     const modelSelection = makeRawThreadShell({}).modelSelection;
     const member = (id: string, createdAt: string, input: Partial<EnvironmentThreadShell> = {}) =>
@@ -2276,6 +2140,22 @@ describe("Working section", () => {
       expect(layout.workingCount).toBe(0);
       expect(ids(layout)).toEqual(["origin", "child", "remote", "newer", "older"]);
     }
+    const busy = [child, remote, origin].map((thread) => ({
+      ...thread,
+      runtime: running,
+      latestRun: run("running"),
+    }));
+    const allWorking = build({ threads: [older, newer, ...busy], workingShelfExpanded: true });
+    expect(ids(allWorking).slice(0, 2)).toEqual(["newer", "older"]);
+    expect(allWorking.items.slice(2).map((item) => item.shelf)).toEqual([
+      "working",
+      "working",
+      "working",
+    ]);
+    expect(allWorking.workingShelfHeaderIndex).toBe(2);
+    expect(allWorking.groupHeadings[0]?.heading.section).toBe("working");
+    const oneWorking = build({ threads: [busy[0]!, remote, origin] });
+    expect([oneWorking.activeCount, oneWorking.workingCount]).toEqual([2, 0]);
     const listed = build({
       threads: [older, child, newer, remote, origin, member("latest", NOW)],
     });
@@ -2401,7 +2281,7 @@ describe("Working section", () => {
 });
 
 describe("grouped inbox", () => {
-  it("keeps shared shelves and working cards in project mode", () => {
+  it("lists only what needs the user under a project, with its unsent tasks first", () => {
     const active = makeThread({ id: ThreadId.make("active"), title: "Active", createdAt: NOW });
     const working = makeThread({
       id: ThreadId.make("working"),
@@ -2432,25 +2312,45 @@ describe("grouped inbox", () => {
         },
       ],
     };
-    const layout = buildShelfLayout(input);
-    expect(layout.activeCount).toBe(2);
-    expect(layout.workingShelfHeaderIndex).toBeNull();
-    expect(
-      layout.items
-        .filter((row) => [active.id, working.id].includes(row.thread.id))
-        .map((row) => row.variant),
-    ).toEqual(["card", "card"]);
-    const list = buildThreadListRowItems({ ...layout, pendingTasks: [] });
-    expect(list.filter((row) => row.type === "list-done-shelf")).toHaveLength(1);
-    expect(list.filter((row) => row.type === "list-working-shelf")).toHaveLength(0);
-    expect(list.filter((row) => row.type === "list-group-header")).toHaveLength(1);
-    const collapsed = buildShelfLayout({
-      ...input,
-      activeShelfExpanded: false,
-      selectedThreadKey: `${environmentId}:${working.id}`,
-    });
-    expect(collapsed.items.map((row) => row.thread.id)).toEqual([pinned.id, working.id, done.id]);
-    expect(collapsed.inboxGroups).toBeNull();
+    const pendingTasks = [makePendingTask("queued"), makeDraftTask("draft")].map((task) => ({
+      ...task,
+      projectId: active.projectId,
+    }));
+    const rows = (overrides: Partial<Parameters<typeof buildThreadListItems>[0]> = {}) => {
+      const layout = buildThreadListItems({
+        ...input,
+        pendingTasks,
+        workingShelfExpanded: true,
+        ...overrides,
+      });
+      return buildThreadListRowItems({ ...layout, pendingTasks, workingShelfExpanded: true });
+    };
+    const names = (list: ReadonlyArray<ThreadListRowItem>) =>
+      list.map((row) =>
+        row.type === "list-thread"
+          ? row.item.thread.id
+          : row.type === "list-pending"
+            ? row.pendingTask.title
+            : row.type,
+      );
+    expect(names(rows())).toEqual([
+      "list-pinned-shelf",
+      "pinned",
+      "list-group-header",
+      "draft",
+      "queued",
+      "active",
+      "list-working-shelf",
+      "working",
+      "list-done-shelf",
+      "done",
+    ]);
+    const waiting = { ...active, hasPendingApprovals: true };
+    const folded = rows({ threads: [waiting], collapsedGroups: ["project:project"] });
+    expect(names(folded)).toEqual(["list-group-header", "queued"]);
+    expect(folded[0]).toMatchObject({ count: 3, expanded: false, attention: ["approval"] });
+    // A folded Needs you section does not hide the projects that replace it.
+    expect(names(rows({ activeShelfExpanded: false }))).toContain("active");
     expect(
       buildThreadListItems({ ...input, searchQuery: "Working" }).items.map((row) => row.thread.id),
     ).toEqual([working.id]);

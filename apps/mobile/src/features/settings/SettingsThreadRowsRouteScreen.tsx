@@ -1,8 +1,10 @@
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { useAtomValue } from "@effect/atom-react";
 import {
+  COMPACT_THREAD_ROW_LAYOUT,
   MOBILE_DEFAULT_STORED_LAYOUT,
   SIDEBAR_ROW_ITEMS,
+  THREAD_ROWS_OPTIONS,
   findSidebarRowToken,
   insertSidebarRowSpacer,
   isDefaultSidebarRowLayout,
@@ -11,7 +13,6 @@ import {
   setSidebarRowLineKept,
   setSidebarRowTokenForm,
   sidebarRowItemForms,
-  sidebarRowLayoutEditedAt,
   storedSidebarRowLayout,
   withoutSidebarRowItem,
   type SidebarRowItemForm,
@@ -41,7 +42,6 @@ import {
   ThreadRowLines,
   ThreadRowStatus,
   threadRowItemNode,
-  threadRowStatusLabel,
   useThreadRowMetrics,
   type ThreadRowItemContent,
   type ThreadRowStatusValue,
@@ -52,14 +52,12 @@ import {
   hasDefaultThreadSwipes,
   THREAD_SWIPE_ACTIONS,
 } from "../../lib/threadSwipePreferences";
-import {
-  THREAD_LIST_ROW_CONTENT_CLASS_NAME,
-  THREAD_LIST_ROW_DIVIDER_CLASS_NAME,
-  THREAD_LIST_ROW_DIVIDERS,
-} from "../threads/thread-list-row-appearance";
+import { THREAD_LIST_ROW_CONTENT_CLASS_NAME } from "../threads/thread-list-row-appearance";
 import { SettingsRow } from "./components/SettingsRow";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
+import { ListChoiceRow as SettingsChoiceRow } from "../../components/ui/ListChoiceRow";
+import { threadRowLayoutEditedAt, useThreadRows } from "../threads/thread-row-layout";
 import { ThreadRowLayoutLanes } from "./ThreadRowLayoutLanes";
 
 const SAMPLE_ENVIRONMENT_ID = EnvironmentId.make("thread-rows-sample");
@@ -80,7 +78,7 @@ function useSampleContent() {
   const full: ThreadRowItemContent = {
     environmentId: SAMPLE_ENVIRONMENT_ID,
     title,
-    titleClassName: "text-base font-supaterm-medium text-foreground",
+    titleClassName: "text-base text-foreground-secondary",
     project: {
       title: "supaterm",
       projectIcon: { kind: "monogram", text: "ST", color: "blue" },
@@ -144,6 +142,7 @@ function useSampleContent() {
   };
   const done: ThreadRowItemContent = {
     ...full,
+    titleClassName: "text-base font-supaterm-medium text-foreground",
     title: gt({ context: "sample thread title" })`Fix the flaky deploy check`,
     issues: undefined,
     pr: null,
@@ -154,18 +153,19 @@ function useSampleContent() {
       SAMPLE_NOW,
     ),
   };
-  const statusOf = (
-    status: "working" | "ready",
-    timerStartedAt: string | null,
-  ): ThreadRowStatusValue | null => {
-    const label = threadRowStatusLabel(status, { goalActive: false, unread: true }, m);
-    return label ? { kind: "run", label, timerStartedAt } : null;
-  };
   const rows = [
-    { key: "full", content: full, status: statusOf("working", workingSince) },
-    { key: "done", content: done, status: statusOf("ready", null) },
+    {
+      key: "full",
+      content: full,
+      status: { kind: "status", status: "working", timerStartedAt: workingSince },
+    },
+    { key: "done", content: done, status: { kind: "status", status: "ready" } },
     { key: "sparse", content: sparse, status: null },
-  ];
+  ] satisfies ReadonlyArray<{
+    key: string;
+    content: ThreadRowItemContent;
+    status: ThreadRowStatusValue | null;
+  }>;
   return { full, rows };
 }
 
@@ -238,15 +238,15 @@ function HeightSketch(props: { readonly sameHeight: boolean }) {
   );
 }
 
-const editedAt = (current: { readonly threadRowLayoutSetAt?: string }) =>
-  sidebarRowLayoutEditedAt(current.threadRowLayoutSetAt ?? "", new Date().toISOString());
-
 export function SettingsThreadRowsRouteScreen() {
   const gt = useGT();
   const insets = useSafeAreaInsets();
   const preferences = useAtomValue(mobilePreferencesAtom);
   const ready = AsyncResult.isSuccess(preferences) && !preferences.waiting;
   const save = useAtomCommand(saveMobilePreferences);
+  const { rows, setRows } = useThreadRows();
+  const detailed = rows === "detailed";
+  const m = useMessages();
   const sample = useSampleContent();
   const [dragging, setDragging] = useState(false);
   const [formKey, setFormKey] = useState<string | null>(null);
@@ -271,7 +271,9 @@ export function SettingsThreadRowsRouteScreen() {
     MOBILE_DEFAULT_STORED_LAYOUT,
   );
   // The thread list does not track terminals, so the preview leaves them out as the list does.
-  const rowLayout = withoutSidebarRowItem(layout, "terminals");
+  const rowLayout = detailed
+    ? withoutSidebarRowItem(layout, "terminals")
+    : COMPACT_THREAD_ROW_LAYOUT;
   // Each edit reads the newest saved layout, so quick changes never undo one another.
   const edit = (change: (current: SidebarRowLayout) => SidebarRowLayout) => {
     void save({
@@ -282,7 +284,7 @@ export function SettingsThreadRowsRouteScreen() {
           ),
           MOBILE_DEFAULT_STORED_LAYOUT,
         ),
-        threadRowLayoutSetAt: editedAt(current),
+        threadRowLayoutSetAt: threadRowLayoutEditedAt(current),
       }),
     });
   };
@@ -302,6 +304,20 @@ export function SettingsThreadRowsRouteScreen() {
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
         scrollEnabled={!dragging}
       >
+        <SettingsSection
+          footer={gt`Compact rows take one line. Detailed rows add a second, and you choose what they show.`}
+        >
+          {THREAD_ROWS_OPTIONS.map((option, index) => (
+            <SettingsChoiceRow
+              key={option.value}
+              label={m(option.label)}
+              selected={rows === option.value}
+              separated={index > 0}
+              disabled={!ready}
+              onPress={() => setRows(option.value)}
+            />
+          ))}
+        </SettingsSection>
         <SettingsSection>
           <SettingsSwitchRow
             label={gt`Group color background`}
@@ -321,9 +337,6 @@ export function SettingsThreadRowsRouteScreen() {
           <View pointerEvents="none">
             {sample.rows.map(({ key, content, status }, index) => (
               <Fragment key={key}>
-                {THREAD_LIST_ROW_DIVIDERS && index > 0 ? (
-                  <View className={THREAD_LIST_ROW_DIVIDER_CLASS_NAME} />
-                ) : null}
                 <View className={THREAD_LIST_ROW_CONTENT_CLASS_NAME}>
                   <ThreadRowLines
                     content={content}
@@ -343,80 +356,86 @@ export function SettingsThreadRowsRouteScreen() {
             ))}
           </View>
         </SettingsSection>
-        <SettingsSection
-          title={gt({ context: "arrangement of items in a thread row" })`Layout`}
-          trailing={
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={gt`Add spacer`}
-              disabled={!ready}
-              onPress={() =>
-                edit(
-                  (current) =>
-                    insertSidebarRowSpacer(current, "bottom", Number.POSITIVE_INFINITY).layout,
-                )
+        {detailed ? (
+          <>
+            <SettingsSection
+              title={gt({ context: "arrangement of items in a thread row" })`Layout`}
+              trailing={
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={gt`Add spacer`}
+                  disabled={!ready}
+                  onPress={() =>
+                    edit(
+                      (current) =>
+                        insertSidebarRowSpacer(current, "bottom", Number.POSITIVE_INFINITY).layout,
+                    )
+                  }
+                  className="-my-4 flex-row items-center gap-1 py-4 pr-4 pl-2 active:opacity-60"
+                  style={{ opacity: ready ? 1 : 0.4 }}
+                >
+                  <SymbolView name="plus" size={14} tintColorClassName="accent-primary-text" />
+                  <Text className="font-supaterm-medium text-primary-text">
+                    {gt({ context: "flexible empty space in a layout" })`Spacer`}
+                  </Text>
+                </Pressable>
               }
-              className="-my-4 flex-row items-center gap-1 py-4 pr-4 pl-2 active:opacity-60"
-              style={{ opacity: ready ? 1 : 0.4 }}
+              footer={gt`Touch and hold an item to drag it to another line, or to Hidden to hide it. Tap the title, Branch or Environment to change how it shows.`}
             >
-              <SymbolView name="plus" size={14} tintColorClassName="accent-primary-text" />
-              <Text className="font-supaterm-medium text-primary-text">
-                {gt({ context: "flexible empty space in a layout" })`Spacer`}
+              <ThreadRowLayoutLanes
+                layout={layout}
+                disabled={!ready}
+                edit={edit}
+                sample={{ ...sample.full, title: gt`Thread title` }}
+                onDragActiveChange={setDragging}
+                onChooseForm={(token) => setFormKey(token.key)}
+              />
+            </SettingsSection>
+            <View className="gap-2">
+              <Text
+                accessibilityRole="header"
+                textRole="footnote"
+                className="px-4 font-supaterm-medium text-foreground-secondary"
+              >
+                {gt`Row height`}
               </Text>
-            </Pressable>
-          }
-          footer={gt`Touch and hold an item to drag it to another line, or to Hidden to hide it. Tap the title, Branch or Environment to change how it shows.`}
-        >
-          <ThreadRowLayoutLanes
-            layout={layout}
-            disabled={!ready}
-            edit={edit}
-            sample={{ ...sample.full, title: gt`Thread title` }}
-            onDragActiveChange={setDragging}
-            onChooseForm={(token) => setFormKey(token.key)}
-          />
-        </SettingsSection>
-        <View className="gap-2">
-          <Text
-            accessibilityRole="header"
-            textRole="footnote"
-            className="px-4 font-supaterm-medium text-foreground-secondary"
-          >
-            {gt`Row height`}
-          </Text>
-          <View accessibilityRole="radiogroup" className="flex-row gap-2.5">
-            <PictureChoice
-              label={gt`Fit each thread`}
-              picture={<HeightSketch sameHeight={false} />}
-              selected={!sameHeight}
-              disabled={!ready}
-              onPress={() => setSameHeight(false)}
-            />
-            <PictureChoice
-              label={gt({ context: "every thread row has the same height" })`Same height`}
-              picture={<HeightSketch sameHeight />}
-              selected={sameHeight}
-              disabled={!ready}
-              onPress={() => setSameHeight(true)}
-            />
-          </View>
-        </View>
-        <View className="rounded-full bg-grouped-card">
-          <Button
-            label={gt`Reset to default`}
-            tone="text"
-            fullWidth
-            disabled={!ready || isDefaultSidebarRowLayout(layout, MOBILE_DEFAULT_STORED_LAYOUT)}
-            onPress={() => {
-              void save({
-                transform: (current) => ({
-                  threadRowLayout: {},
-                  threadRowLayoutSetAt: editedAt(current),
-                }),
-              });
-            }}
-          />
-        </View>
+              <View accessibilityRole="radiogroup" className="flex-row gap-2.5">
+                <PictureChoice
+                  label={gt`Fit each thread`}
+                  picture={<HeightSketch sameHeight={false} />}
+                  selected={!sameHeight}
+                  disabled={!ready}
+                  onPress={() => setSameHeight(false)}
+                />
+                <PictureChoice
+                  label={gt({ context: "every thread row has the same height" })`Same height`}
+                  picture={<HeightSketch sameHeight />}
+                  selected={sameHeight}
+                  disabled={!ready}
+                  onPress={() => setSameHeight(true)}
+                />
+              </View>
+            </View>
+            <View className="rounded-full bg-grouped-card">
+              <Button
+                label={gt`Reset to default`}
+                tone="text"
+                fullWidth
+                disabled={!ready || isDefaultSidebarRowLayout(layout, MOBILE_DEFAULT_STORED_LAYOUT)}
+                onPress={() => {
+                  void save({
+                    transform: (current) => ({
+                      // Chosen outright, so resetting the arrangement does not fall back to Compact.
+                      threadRows: "detailed",
+                      threadRowLayout: {},
+                      threadRowLayoutSetAt: threadRowLayoutEditedAt(current),
+                    }),
+                  });
+                }}
+              />
+            </View>
+          </>
+        ) : null}
         <SettingsSection
           title={gt`Swipe actions`}
           footer={gt`A full swipe runs the first button. Snooze opens a time picker.`}

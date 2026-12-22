@@ -49,6 +49,7 @@ export function useThreadListSnoozePresets(
 
 type LayoutInput = Parameters<typeof buildThreadListItems>[0];
 
+const NO_PENDING_TASKS: ReadonlyArray<PendingNewTask> = [];
 const NO_LISTED_DONE: ReadonlyArray<EnvironmentThreadShell> = [];
 const NO_HIDDEN_ENVIRONMENTS: ReadonlySet<EnvironmentId> = new Set();
 
@@ -92,7 +93,6 @@ export function useThreadList(input: {
   readonly workingShelfExpanded: boolean;
   readonly collapsedGroups: readonly string[];
   readonly toggledGroupKeys?: ReadonlySet<string>;
-  readonly snoozedShelfExpanded: boolean;
   readonly doneShelfExpanded: boolean;
   readonly selectedThreadKey: string | null;
 }) {
@@ -137,12 +137,33 @@ export function useThreadList(input: {
     visibleCount: input.searchQuery.trim().length === 0 ? input.doneLimit : 0,
   });
   const { isListed, unloadedCount } = olderDoneShelf;
+  const pendingTasks = useMemo(() => {
+    const scopedProjectKeys =
+      input.projectRefs === null
+        ? null
+        : new Set(
+            input.projectRefs.map((ref) => scopedProjectKey(ref.environmentId, ref.projectId)),
+          );
+    const searchQuery = foldSearchText(input.searchQuery.trim());
+    return input.pendingTasks.filter(
+      (pendingTask) =>
+        (input.environmentId === null || pendingTask.environmentId === input.environmentId) &&
+        (scopedProjectKeys === null ||
+          scopedProjectKeys.has(
+            scopedProjectKey(pendingTask.environmentId, pendingTask.projectId),
+          )) &&
+        (searchQuery.length === 0 || foldSearchText(pendingTask.title).includes(searchQuery)),
+    );
+  }, [input.projectRefs, input.searchQuery, input.pendingTasks, input.environmentId]);
+  // Typing in a draft changes the tasks, so the layout only follows them where it places them.
+  const groupedPendingTasks = input.grouping === "project" ? pendingTasks : NO_PENDING_TASKS;
   // Done threads remain live shells; archived threads stay hidden.
   const layout = useMemo(
     () =>
       buildThreadListItems({
         grouping: input.grouping,
         groupingProjects: input.groupingProjects,
+        pendingTasks: groupedPendingTasks,
         pendingOrder: input.pendingOrder,
         threads: listedThreads.filter((thread) => thread.archivedAt === null),
         environmentId: input.environmentId,
@@ -177,13 +198,13 @@ export function useThreadList(input: {
         toggledGroupKeys: input.toggledGroupKeys,
         inboxReturnAt: inbox.returnedAt,
         isWorking: inbox.isWorking,
-        snoozedShelfExpanded: input.snoozedShelfExpanded,
         doneShelfExpanded: input.doneShelfExpanded,
         selectedThreadKey: input.selectedThreadKey,
       }),
     [
       input.grouping,
       input.groupingProjects,
+      groupedPendingTasks,
       input.pendingOrder,
       listedThreads,
       input.environmentId,
@@ -205,7 +226,6 @@ export function useThreadList(input: {
       input.toggledGroupKeys,
       inbox.returnedAt,
       inbox.isWorking,
-      input.snoozedShelfExpanded,
       input.doneShelfExpanded,
       input.selectedThreadKey,
     ],
@@ -215,24 +235,6 @@ export function useThreadList(input: {
     layout.kind === "shelves" ? layout.listedDoneThreads : NO_LISTED_DONE,
   );
   const contentOnlyThreadKeys = useKeySet([...layout.contentOnlyThreadKeys].sort().join("\n"));
-  const pendingTasks = useMemo(() => {
-    const scopedProjectKeys =
-      input.projectRefs === null
-        ? null
-        : new Set(
-            input.projectRefs.map((ref) => scopedProjectKey(ref.environmentId, ref.projectId)),
-          );
-    const searchQuery = foldSearchText(input.searchQuery.trim());
-    return input.pendingTasks.filter(
-      (pendingTask) =>
-        (input.environmentId === null || pendingTask.environmentId === input.environmentId) &&
-        (scopedProjectKeys === null ||
-          scopedProjectKeys.has(
-            scopedProjectKey(pendingTask.environmentId, pendingTask.projectId),
-          )) &&
-        (searchQuery.length === 0 || foldSearchText(pendingTask.title).includes(searchQuery)),
-    );
-  }, [input.projectRefs, input.searchQuery, input.pendingTasks, input.environmentId]);
   const olderDoneState = olderDoneShelf.loading
     ? ("loading" as const)
     : olderDoneFailed
@@ -246,7 +248,6 @@ export function useThreadList(input: {
         pinnedShelfExpanded: input.pinnedShelfExpanded,
         activeShelfExpanded: input.activeShelfExpanded,
         workingShelfExpanded: input.workingShelfExpanded,
-        snoozedShelfExpanded: input.snoozedShelfExpanded,
         doneShelfExpanded: input.doneShelfExpanded,
         snoozeLabelNow: threadListMinute(input.now),
         queuedThreadKeys: input.queuedThreadKeys,
@@ -260,7 +261,6 @@ export function useThreadList(input: {
       input.pinnedShelfExpanded,
       input.activeShelfExpanded,
       input.workingShelfExpanded,
-      input.snoozedShelfExpanded,
       input.doneShelfExpanded,
       input.now,
       input.queuedThreadKeys,

@@ -23,6 +23,7 @@ import {
   getSpeedToggle,
   SPEED_TOGGLE_LABELS,
 } from "@supaterm/client-runtime/provider-speed-toggle";
+import { threadRowStandsOut } from "@supaterm/client-runtime/state/thread-row-status";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -107,7 +108,6 @@ import {
   resolveSidebarV2DurationStartedAt,
   resolveThreadTotalWorkMs,
   shouldShowSidebarV2Duration,
-  sidebarThreadStandsOut,
   type SidebarThreadStatus,
   useRetainedValue,
   withoutRemovedCheckout,
@@ -875,7 +875,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     resolveSidebarThreadStatus(thread, lastVisitedAt, props.wokeAt, gt);
   const showDuration = shouldShowSidebarV2Duration(status);
   const parkedActionSupported = variantAction === "unsnooze" ? snoozeSupported : markDoneSupported;
-  const standsOut = !isParked && sidebarThreadStandsOut({ status, isUnread, isWoke });
+  const standsOut = !isParked && threadRowStandsOut({ status, isUnread, isWoke });
 
   const branchMismatch = resolveLocalCheckoutBranchMismatch({
     effectiveEnvMode: thread.worktreePath === null ? "local" : "worktree",

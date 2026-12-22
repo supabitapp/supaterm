@@ -1,3 +1,4 @@
+import { threadRowStandsOut } from "@supaterm/client-runtime/state/thread-row-status";
 import { ALL_SIDEBAR_SCOPE } from "../sidebarProjectGrouping";
 import { presentThreadShell } from "@supaterm/client-runtime/state/models";
 import { threadKey } from "@supaterm/client-runtime/state/entities";
@@ -19,7 +20,6 @@ import {
   resolveThreadStatusPill,
   resolveThreadTotalWorkMs,
   shouldShowSidebarV2Duration,
-  sidebarThreadStandsOut,
   sortInboxThreadsByReturn,
   resolveSidebarDropTarget,
   sidebarMarkerId,
@@ -94,9 +94,7 @@ describe("sidebar row status presentation", () => {
         isWoke: false,
       }),
     ).toBe("limited");
-    expect(sidebarThreadStandsOut({ status: "limited", isUnread: false, isWoke: false })).toBe(
-      true,
-    );
+    expect(threadRowStandsOut({ status: "limited", isUnread: false, isWoke: false })).toBe(true);
   });
 
   it("reports worktree setup as preparing", () => {
@@ -670,7 +668,7 @@ describe("unseen completion with background work", () => {
 
     expect(isUnread).toBe(true);
     expect(resolveSidebarV2TopStatus({ status, isUnread, isWoke: false })).toBe(expected.topStatus);
-    expect(sidebarThreadStandsOut({ status, isUnread, isWoke: false })).toBe(!expected.receded);
+    expect(threadRowStandsOut({ status, isUnread, isWoke: false })).toBe(!expected.receded);
     expect(isSidebarThreadWorking(thread)).toBe(expected.receded);
     expect(resolveThreadStatusPill({ thread })).toMatchObject({ label: expected.pill });
   });

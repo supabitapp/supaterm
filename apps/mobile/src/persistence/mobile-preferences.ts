@@ -18,6 +18,7 @@ import {
   IssueListState,
   ProjectId,
   SidebarThreadGrouping,
+  SidebarThreadRows,
   PullRequestInvolvement,
   PullRequestListFilters,
   PullRequestListState,
@@ -139,6 +140,7 @@ const WorkspaceSelections = Schema.Struct({
 export type WorkspaceSelections = typeof WorkspaceSelections.Type;
 
 const isThreadGrouping = Schema.is(SidebarThreadGrouping);
+const isThreadRows = Schema.is(SidebarThreadRows);
 const PullRequestActivityVisibility = Schema.Struct({
   bots: Schema.Boolean,
   resolved: Schema.Boolean,
@@ -192,6 +194,8 @@ export interface Preferences {
   /** Unset means off; on, a thread opens at its last user message instead of its end. */
   readonly openThreadsAtLastUserMessage?: boolean;
   readonly threadSwipes?: ThreadSwipePreferences;
+  /** Unset until chosen. Compact rows are fixed; `threadRowLayout` arranges Detailed ones. */
+  readonly threadRows?: SidebarThreadRows;
   /** Thread list card layout, stored like the web client's `sidebarRowLayout`. */
   readonly threadRowLayout?: Readonly<Record<string, ReadonlyArray<string>>>;
   /** When `threadRowLayout` was last set here or by an agent; only newer agent sets apply. */
@@ -208,7 +212,6 @@ export interface Preferences {
   readonly threadListActiveShelfExpanded?: boolean;
   readonly threadListDoneShelfExpanded?: boolean;
   readonly useLastProjectForNewThreads?: boolean;
-  readonly threadListSnoozedShelfExpanded?: boolean;
   readonly threadListWorkingShelfExpanded?: boolean;
   readonly threadListCollapsedGroups?: readonly string[];
   readonly threadListToggledGroups?: readonly string[];
@@ -327,6 +330,7 @@ function sanitizePreferences(
     toolCallVisibility?: ToolCallVisibility;
     openThreadsAtLastUserMessage?: boolean;
     threadSwipes?: ThreadSwipePreferences;
+    threadRows?: SidebarThreadRows;
     threadRowLayout?: Readonly<Record<string, ReadonlyArray<string>>>;
     threadRowLayoutSetAt?: string;
     sidebarThreadGroupTint?: boolean;
@@ -339,7 +343,6 @@ function sanitizePreferences(
     threadListActiveShelfExpanded?: boolean;
     threadListDoneShelfExpanded?: boolean;
     useLastProjectForNewThreads?: boolean;
-    threadListSnoozedShelfExpanded?: boolean;
     threadListWorkingShelfExpanded?: boolean;
     threadListCollapsedGroups?: readonly string[];
     threadListToggledGroups?: readonly string[];
@@ -493,6 +496,7 @@ function sanitizePreferences(
   if (isThreadSwipePreferences(parsed.threadSwipes)) {
     preferences.threadSwipes = parsed.threadSwipes;
   }
+  if (isThreadRows(parsed.threadRows)) preferences.threadRows = parsed.threadRows;
   if (typeof parsed.threadRowLayout === "object" && parsed.threadRowLayout !== null) {
     preferences.threadRowLayout = Object.fromEntries(
       Object.entries(parsed.threadRowLayout).flatMap(([line, ids]) =>
@@ -523,9 +527,6 @@ function sanitizePreferences(
   }
   if (typeof parsed.threadListDoneShelfExpanded === "boolean") {
     preferences.threadListDoneShelfExpanded = parsed.threadListDoneShelfExpanded;
-  }
-  if (typeof parsed.threadListSnoozedShelfExpanded === "boolean") {
-    preferences.threadListSnoozedShelfExpanded = parsed.threadListSnoozedShelfExpanded;
   }
   if (typeof parsed.threadListWorkingShelfExpanded === "boolean") {
     preferences.threadListWorkingShelfExpanded = parsed.threadListWorkingShelfExpanded;

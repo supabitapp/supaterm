@@ -84,7 +84,6 @@ import {
   ThreadListRow,
   ThreadListDoneShelfHeader,
   ThreadListShowMoreRow,
-  ThreadListSnoozedShelfHeader,
   ThreadListPinnedShelfHeader,
   ThreadListActiveShelfHeader,
   ThreadListGroupHeader,
@@ -489,7 +488,6 @@ export function HomeScreen(props: HomeScreenProps) {
   const {
     loaded: shelfPreferencesLoaded,
     doneShelfExpanded,
-    snoozedShelfExpanded,
     pinnedShelfExpanded,
     activeShelfExpanded,
     workingShelfExpanded,
@@ -497,7 +495,6 @@ export function HomeScreen(props: HomeScreenProps) {
     toggledGroupKeys,
     toggleThreadGroup,
     toggleDoneShelf,
-    toggleSnoozedShelf,
     togglePinnedShelf,
     toggleActiveShelf,
     toggleWorkingShelf,
@@ -555,7 +552,6 @@ export function HomeScreen(props: HomeScreenProps) {
     activeShelfExpanded,
     workingShelfExpanded,
     collapsedGroups,
-    snoozedShelfExpanded,
     toggledGroupKeys,
     doneShelfExpanded,
     selectedThreadKey,
@@ -644,8 +640,7 @@ export function HomeScreen(props: HomeScreenProps) {
               : null
           }
           environmentMachine={machineByEnvironmentId.get(item.pendingTask.environmentId)}
-          showPendingDivider={item.showPendingDivider}
-          showTrailingDivider={item.showTrailingDivider}
+          showProjectIcon={item.showProjectIcon}
           onSelectPendingTask={props.onSelectPendingTask}
           onDeletePendingTask={props.onDeletePendingTask}
           onSwipeableClose={handleSwipeableClose}
@@ -684,6 +679,7 @@ export function HomeScreen(props: HomeScreenProps) {
           label={item.label}
           project={findHomeProjectScope(projectScopes, item.projectKey)?.representative ?? null}
           count={item.count}
+          attention={item.attention}
           disabled={item.disabled}
           expanded={item.expanded}
           onToggle={toggleGroup}
@@ -733,17 +729,6 @@ export function HomeScreen(props: HomeScreenProps) {
         />
       );
     }
-    if (item.type === "list-snoozed-shelf") {
-      return (
-        <ThreadListSnoozedShelfHeader
-          pane={listPane}
-          count={item.count}
-          disabled={item.disabled}
-          expanded={item.expanded}
-          onToggle={toggleSnoozedShelf}
-        />
-      );
-    }
     if (item.type === "list-done-shelf") {
       return (
         <ThreadListDoneShelfHeader
@@ -786,7 +771,6 @@ export function HomeScreen(props: HomeScreenProps) {
         canGroupThreads={rowPermissions.canGroupThreads}
         threadGroups={listedThreadGroups}
         hasQueuedMessages={item.hasQueuedMessages}
-        inWorkingShelf={item.inWorkingShelf}
         snoozed={item.item.snoozed}
         pinned={item.item.pinned}
         wokeAt={item.item.wokeAt}
@@ -794,7 +778,6 @@ export function HomeScreen(props: HomeScreenProps) {
         resolvedSnoozePresets={resolvedSnoozePresets.get(thread.environmentId)}
         snoozeWakeLabelText={item.snoozeWakeLabelText}
         timeLabel={item.timeLabel}
-        showTrailingDivider={item.showTrailingDivider}
         showProjectIcon={item.showProjectIcon}
         project={projectByKey.get(scopedProjectKey(thread.environmentId, thread.projectId)) ?? null}
         projectIconFallbacks={projectIconFallbacksByKey.get(

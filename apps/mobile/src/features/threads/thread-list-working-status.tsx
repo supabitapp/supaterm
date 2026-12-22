@@ -1,6 +1,6 @@
 import { toServerClock } from "@supaterm/client-runtime/clock";
 import {
-  formatWorkingDurationLabel,
+  formatRowDuration,
   workingDurationShownMs,
 } from "@supaterm/client-runtime/state/thread-timing";
 import type { EnvironmentId } from "@supaterm/contracts";
@@ -13,11 +13,10 @@ import { useVisibleSecondClock } from "./use-visible-second-clock";
 // DM Sans has no tabular figures, so a ticking timer in it reflows the row every second.
 const TABULAR_DURATION_STYLE = {
   fontFamily: Platform.OS === "ios" ? "System" : "sans-serif",
-  fontWeight: "600",
   fontVariant: ["tabular-nums"],
 } as const;
 
-function WorkingDuration(props: {
+function RunningDuration(props: {
   readonly environmentId: EnvironmentId;
   readonly startedMs: number;
 }) {
@@ -25,28 +24,19 @@ function WorkingDuration(props: {
   const shownMs = useVisibleSecondClock(true, (nowMs) =>
     workingDurationShownMs(toServerClock(props.environmentId, nowMs) - props.startedMs),
   );
-  return <RNText style={TABULAR_DURATION_STYLE}>{formatWorkingDurationLabel(shownMs, m)}</RNText>;
+  return <RNText style={TABULAR_DURATION_STYLE}>{formatRowDuration(shownMs, m)}</RNText>;
 }
 
-/** The clock updates only this label, leaving the row and its subscriptions idle. */
-export const ThreadListWorkingStatus = memo(function ThreadListWorkingStatus(props: {
+/** How long a row has run. The clock updates only this label, leaving the row idle. */
+export const ThreadListWorkingDuration = memo(function ThreadListWorkingDuration(props: {
   readonly environmentId: EnvironmentId;
-  readonly label: string;
   readonly startedAt: string | null;
   readonly className: string;
-  readonly durationOnly?: boolean;
 }) {
   const startedMs = props.startedAt === null ? Number.NaN : Date.parse(props.startedAt);
-  return (
-    <AppText className={props.className} numberOfLines={2}>
-      {Number.isFinite(startedMs) ? (
-        <>
-          {props.durationOnly ? null : `${props.label} `}
-          <WorkingDuration environmentId={props.environmentId} startedMs={startedMs} />
-        </>
-      ) : (
-        props.label
-      )}
+  return Number.isFinite(startedMs) ? (
+    <AppText className={props.className} numberOfLines={1}>
+      <RunningDuration environmentId={props.environmentId} startedMs={startedMs} />
     </AppText>
-  );
+  ) : null;
 });

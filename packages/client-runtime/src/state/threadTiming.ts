@@ -20,6 +20,12 @@ export function formatWorkingDurationLabel(elapsedMs: number, resolve: M = mSour
   return resolve(msg`${{ hours: Math.floor(minutes / 60) }}h ${{ minutes: minutes % 60 }}m`);
 }
 
+/** A running time short enough for a row's end: hours drop their minutes. */
+export function formatRowDuration(elapsedMs: number, resolve: M = mSource): string {
+  const hours = Math.floor(elapsedMs / 3_600_000);
+  return hours > 0 ? resolve(msg`${{ hours }}h`) : formatWorkingDurationLabel(elapsedMs, resolve);
+}
+
 /** Working counts the whole wait for a response, across background wakes and
  * steers. Waiting counts only since the work parked on background tasks; a run
  * that never started, such as a cancelled queued message, never parked. */

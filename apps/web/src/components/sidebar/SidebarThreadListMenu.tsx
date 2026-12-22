@@ -1,4 +1,5 @@
 import { THREAD_GROUPING_OPTIONS } from "@supaterm/client-runtime/state/thread-grouping";
+import { THREAD_ROWS_OPTIONS } from "@supaterm/client-runtime/thread-row-layout";
 import { SidebarEnvironmentFilter } from "./SidebarEnvironmentFilter";
 import { FolderPlusIcon, SlidersHorizontalIcon } from "@supaterm/icons";
 import { T, useGT, useMessages } from "gt-react";
@@ -18,11 +19,7 @@ import {
   MenuTrigger,
 } from "../ui/menu";
 import { SidebarHeaderIconButton } from "./SidebarHeaderActions";
-import {
-  resolveSidebarThreadRows,
-  saveSidebarThreadRows,
-  SIDEBAR_THREAD_ROWS_OPTIONS,
-} from "./sidebarThreadRows";
+import { resolveSidebarThreadRows, saveSidebarThreadRows } from "./sidebarThreadRows";
 
 export function SidebarThreadListMenu({
   open,
@@ -95,11 +92,11 @@ export function SidebarThreadListMenu({
           <MenuRadioGroup
             value={rows}
             onValueChange={(value) => {
-              const option = SIDEBAR_THREAD_ROWS_OPTIONS.find((entry) => entry.value === value);
+              const option = THREAD_ROWS_OPTIONS.find((entry) => entry.value === value);
               if (option) void saveSidebarThreadRows(option.value);
             }}
           >
-            {SIDEBAR_THREAD_ROWS_OPTIONS.map((option) => (
+            {THREAD_ROWS_OPTIONS.map((option) => (
               <SidebarMenuRadioItem key={option.value} value={option.value}>
                 {messages(option.label)}
               </SidebarMenuRadioItem>

@@ -1,7 +1,9 @@
 import { THREAD_GROUPING_OPTIONS } from "@supaterm/client-runtime/state/thread-grouping";
+import { THREAD_ROWS_OPTIONS } from "@supaterm/client-runtime/thread-row-layout";
 import { orderPinnedEnvironmentsFirst } from "@supaterm/client-runtime/state/presentation";
 import type {
   SidebarThreadGrouping,
+  SidebarThreadRows,
   EnvironmentId,
   EnvironmentMachineKind,
 } from "@supaterm/contracts";
@@ -76,6 +78,8 @@ export interface HomeListFilterMenu {
 export interface HomeListFilterMenuInput {
   readonly grouping: SidebarThreadGrouping;
   readonly onGroupingChange: (grouping: SidebarThreadGrouping) => void;
+  readonly rows: SidebarThreadRows;
+  readonly onRowsChange: (rows: SidebarThreadRows) => void;
   readonly environments: ReadonlyArray<HomeListFilterMenuEnvironment>;
   readonly projects: ReadonlyArray<HomeListFilterMenuProject>;
   readonly selectedEnvironmentId: EnvironmentId | null;
@@ -106,7 +110,7 @@ export function buildHomeListFilterMenu(
 
   items.push({
     type: "submenu",
-    title: resolve(msg({ context: "filter menu heading" })`Grouping`),
+    title: resolve(msg("Group by")),
     items: THREAD_GROUPING_OPTIONS.map((option) => ({
       type: "action",
       id: `grouping:${option.value}`,
@@ -118,7 +122,19 @@ export function buildHomeListFilterMenu(
 
   items.push({
     type: "submenu",
-    title: resolve(msg({ context: "filter menu heading" })`Environment`),
+    title: resolve(msg("Thread rows")),
+    items: THREAD_ROWS_OPTIONS.map((option) => ({
+      type: "action",
+      id: `rows:${option.value}`,
+      title: resolve(option.label),
+      state: option.value === props.rows ? "on" : "off",
+      onPress: () => props.onRowsChange(option.value),
+    })),
+  });
+
+  items.push({
+    type: "submenu",
+    title: resolve(msg("Show environment")),
     items: [
       {
         type: "action",
@@ -151,7 +167,7 @@ export function buildHomeListFilterMenu(
   if (props.projects.length > 0) {
     items.push({
       type: "submenu",
-      title: resolve(msg({ context: "filter menu heading" })`Project`),
+      title: resolve(msg("Show project")),
       items: [
         {
           type: "action",

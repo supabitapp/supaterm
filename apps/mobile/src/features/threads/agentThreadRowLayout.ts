@@ -30,7 +30,14 @@ export function installAgentThreadRowLayout(): () => void {
       transform: (current) => {
         const next = newestFor(current);
         attempted = next?.setAt ?? "";
-        return next ? { threadRowLayout: next.layout, threadRowLayoutSetAt: next.setAt } : {};
+        return next
+          ? {
+              threadRowLayout: next.layout,
+              threadRowLayoutSetAt: next.setAt,
+              // Compact rows have no layout, so an arrangement would not show there.
+              ...(Object.keys(next.layout).length > 0 ? { threadRows: "detailed" as const } : {}),
+            }
+          : {};
       },
     }).then((result) => {
       saving = false;

@@ -1,24 +1,6 @@
-import {
-  resolveSidebarRowLayout,
-  type SidebarRowToken,
-} from "@supaterm/client-runtime/thread-row-layout";
+import type { SidebarRowToken } from "@supaterm/client-runtime/thread-row-layout";
 
 export * from "@supaterm/client-runtime/thread-row-layout";
-
-/** Compact rows are one line and take no arrangement. */
-export const COMPACT_SIDEBAR_ROW_LAYOUT = resolveSidebarRowLayout({
-  top: ["projectIcon", "title", "time"],
-  hidden: [
-    "projectName",
-    "environment",
-    "branch",
-    "terminals",
-    "subagents",
-    "pullRequest",
-    "issues",
-    "agents",
-  ],
-});
 
 const SHARED_TEXT_CLASS_NAME = "min-w-0 max-w-max basis-0 grow-[100]";
 
