@@ -82,6 +82,9 @@ export function ThreadGuestShareBar(props: {
   if (threadRef === null || !share) return null;
 
   const expired = expiredAt === share.expiresAt;
+  const status = expired
+    ? gt`Link expired`
+    : gt`Link on: ${{ access: m(GUEST_ACCESS_COPY[guestShareAccess(share)].label) }}`;
   const opensSheet = canGetLink && !expired;
   const disabled = busy || !props.canOperateThread;
   const stopSharing = () =>
@@ -111,6 +114,7 @@ export function ThreadGuestShareBar(props: {
       )}
     >
       <Pressable
+        accessibilityLabel={status}
         accessibilityRole={opensSheet ? "button" : "text"}
         accessibilityHint={opensSheet ? gt`Opens the link to copy or send` : undefined}
         disabled={!opensSheet}
@@ -123,9 +127,7 @@ export function ThreadGuestShareBar(props: {
           tintColorClassName="accent-foreground-muted"
         />
         <Text className="min-w-0 shrink text-xs text-foreground-muted" numberOfLines={1}>
-          {expired
-            ? gt`Link expired`
-            : gt`Link on: ${{ access: m(GUEST_ACCESS_COPY[guestShareAccess(share)].label) }}`}
+          {status}
         </Text>
         {opensSheet ? (
           <SymbolView name="chevron.right" size={10} tintColorClassName="accent-icon-subtle" />
