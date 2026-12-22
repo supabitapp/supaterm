@@ -28,6 +28,7 @@ import {
   DurationFromString,
   resolveCliAuthConfig,
 } from "./config.ts";
+import { jsonFlag } from "./json.ts";
 import * as RunningServer from "./runningServer.ts";
 
 const runWithEnvironmentAuth = Effect.fn("auth.runWithEnvironmentAuth")(function* <A, E, R>(
@@ -63,11 +64,6 @@ const ttlFlag = Flag.String("ttl").pipe(
   Flag.withSchema(DurationFromString),
   Flag.withDescription("How long it lasts, such as `5m`, `1h`, or `30d`."),
   Flag.optional,
-);
-
-const jsonFlag = Flag.Boolean("json").pipe(
-  Flag.withDescription("Print JSON."),
-  Flag.withDefault(false),
 );
 
 const labelFlag = Flag.String("label").pipe(

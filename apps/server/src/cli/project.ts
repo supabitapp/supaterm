@@ -1,4 +1,6 @@
 import {
+  type AuthEnvironmentScope,
+  AuthOrchestrationReadScope,
   AuthStandardClientScopes,
   CommandId,
   EnvironmentHttpCommonError,
@@ -20,7 +22,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as References from "effect/References";
 import * as Schema from "effect/Schema";
-import { Argument, Command, Flag, GlobalFlag } from "effect/cli";
+import { Argument, CliError, Command, Flag, GlobalFlag } from "effect/cli";
 import { HttpClient, HttpClientError } from "effect/http";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
@@ -41,6 +43,7 @@ import { discoverFolders, mergeProjectFolders } from "../workspace/WorkspaceFold
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import { type CliAuthLocationFlags, projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
+import { jsonFlag, printJson } from "./json.ts";
 import * as RunningServer from "./runningServer.ts";
 
 type ProjectMutationTarget = {
@@ -128,7 +131,7 @@ export class ProjectNotFoundError extends Schema.TaggedError<ProjectNotFoundErro
   },
 ) {
   override get message(): string {
-    return `No active project found for '${this.identifier}'.`;
+    return `No project matches '${this.identifier}'. Run \`supaterm project list\` to see them.`;
   }
 }
 
@@ -403,15 +406,16 @@ const findActiveProjectTarget = Effect.fn("findActiveProjectTarget")(function* (
   } satisfies ProjectMutationTarget;
 });
 
-const runProjectMutation = Effect.fn("runProjectMutation")(function* (
+const withProjects = Effect.fn("withProjects")(function* <A>(
   flags: CliAuthLocationFlags,
+  options: { readonly scopes: ReadonlyArray<AuthEnvironmentScope>; readonly quietLogs?: boolean },
   run: (input: {
     readonly snapshot: ProjectSnapshot;
     readonly dispatch: (
       command: ProjectCliDispatchCommand,
     ) => Effect.Effect<void, Error, FileSystem.FileSystem | HttpClient.HttpClient | Path.Path>;
   }) => Effect.Effect<
-    string,
+    A,
     Error,
     | SecureRandom.SecureRandom
     | FileSystem.FileSystem
@@ -421,53 +425,50 @@ const runProjectMutation = Effect.fn("runProjectMutation")(function* (
   >,
 ) {
   const logLevel = yield* GlobalFlag.LogLevel;
-  const config = yield* resolveCliAuthConfig(flags, logLevel);
-  const minimumLogLevel = config.logLevel;
+  const quietLogs = options.quietLogs === true;
+  const config = yield* resolveCliAuthConfig(flags, logLevel, { quietLogs });
+  const minimumLogLevel = quietLogs ? "Error" : config.logLevel;
 
-  return yield* Effect.gen(function* () {
-    const output = yield* RunningServer.changeState({
-      scopes: AuthStandardClientScopes,
-      viaServer: Effect.fn("project.viaServer")(function* (client) {
-        return yield* run({
-          snapshot: yield* client.projects.snapshot({ headers: {} }),
-          dispatch: (command) =>
-            client.projects
-              .mutate({ headers: {}, payload: command } as Parameters<
-                typeof client.projects.mutate
-              >[0])
-              .pipe(
-                Effect.catchIf(
-                  (cause) =>
-                    isEnvironmentRequestInvalidError(cause) && cause.reason === "project_not_empty",
-                  () =>
-                    Effect.fail(
-                      new ProjectService.ProjectNotEmptyError({ projectId: command.projectId }),
-                    ),
-                ),
+  return yield* RunningServer.changeState({
+    scopes: options.scopes,
+    viaServer: Effect.fn("project.viaServer")(function* (client) {
+      return yield* run({
+        snapshot: yield* client.projects.snapshot({ headers: {} }),
+        dispatch: (command) =>
+          client.projects
+            .mutate({ headers: {}, payload: command } as Parameters<
+              typeof client.projects.mutate
+            >[0])
+            .pipe(
+              Effect.catchIf(
+                (cause) =>
+                  isEnvironmentRequestInvalidError(cause) && cause.reason === "project_not_empty",
+                () =>
+                  Effect.fail(
+                    new ProjectService.ProjectNotEmptyError({ projectId: command.projectId }),
+                  ),
               ),
-        });
-      }, Effect.mapError(projectCommandErrorFromServerAnswer)),
-      locally: Effect.promise(() => import("../orchestration-v2/runtimeLayer.ts")).pipe(
-        Effect.flatMap(({ layerProjectService }) =>
-          Effect.gen(function* () {
-            const projects = yield* ProjectService.ProjectService;
-            return yield* run({
-              snapshot: yield* projects.snapshot,
-              dispatch: (command) =>
-                projectMutationOperation(projects, command).pipe(Effect.asVoid),
-            });
-          }).pipe(
-            Effect.provide(
-              makeProjectCliRuntimeLayer(layerProjectService).pipe(
-                Layer.provide(ServerConfig.layer(config)),
-                Layer.provide(Layer.succeed(References.MinimumLogLevel, minimumLogLevel)),
-              ),
+            ),
+      });
+    }, Effect.mapError(projectCommandErrorFromServerAnswer)),
+    locally: Effect.promise(() => import("../orchestration-v2/runtimeLayer.ts")).pipe(
+      Effect.flatMap(({ layerProjectService }) =>
+        Effect.gen(function* () {
+          const projects = yield* ProjectService.ProjectService;
+          return yield* run({
+            snapshot: yield* projects.snapshot,
+            dispatch: (command) => projectMutationOperation(projects, command).pipe(Effect.asVoid),
+          });
+        }).pipe(
+          Effect.provide(
+            makeProjectCliRuntimeLayer(layerProjectService).pipe(
+              Layer.provide(ServerConfig.layer(config)),
+              Layer.provide(Layer.succeed(References.MinimumLogLevel, minimumLogLevel)),
             ),
           ),
         ),
       ),
-    });
-    yield* Console.log(output);
+    ),
   }).pipe(
     Effect.scoped,
     Effect.provide(
@@ -478,6 +479,52 @@ const runProjectMutation = Effect.fn("runProjectMutation")(function* (
     ),
   );
 });
+
+const runProjectMutation = (
+  flags: CliAuthLocationFlags,
+  run: Parameters<typeof withProjects<string>>[2],
+) =>
+  withProjects(flags, { scopes: AuthStandardClientScopes }, run).pipe(
+    Effect.flatMap((output) => Console.log(output)),
+  );
+
+const projectListCommand = Command.make("list", { ...projectLocationFlags, json: jsonFlag }).pipe(
+  Command.withDescription("List projects."),
+  Command.withHandler(
+    Effect.fn("cli.project.list")(function* (flags) {
+      const snapshot = yield* withProjects(
+        flags,
+        { scopes: [AuthOrchestrationReadScope], quietLogs: true },
+        ({ snapshot }) => Effect.succeed(snapshot),
+      ).pipe(
+        Effect.catchTags({
+          RunningServerNoReplyError: (cause) =>
+            Effect.fail(
+              new CliError.UserError({
+                cause,
+                userMessage: `The Supaterm server at ${cause.origin} did not reply. Try again.`,
+              }),
+            ),
+        }),
+      );
+      const projects = snapshot.projects
+        .filter((project) => project.deletedAt === null)
+        .map(({ id, title, workspaceRoot, archivedAt }) => ({
+          id,
+          title,
+          workspaceRoot,
+          archived: archivedAt != null,
+        }));
+      if (flags.json) return yield* printJson(projects);
+      if (projects.length === 0) {
+        return yield* Console.error("No projects yet. Add one with `supaterm project add <path>`.");
+      }
+      for (const { id, title, workspaceRoot, archived } of projects) {
+        yield* Console.log(`${id}  ${workspaceRoot}  ${title}${archived ? " (archived)" : ""}`);
+      }
+    }),
+  ),
+);
 
 const projectAddCommand = Command.make("add", {
   ...projectLocationFlags,
@@ -608,7 +655,9 @@ const projectAddCommand = Command.make("add", {
 
 const projectRemoveCommand = Command.make("remove", {
   ...projectLocationFlags,
-  project: Argument.String("project").pipe(Argument.withDescription("Project id or folder.")),
+  project: Argument.String("project").pipe(
+    Argument.withDescription("Project id from `supaterm project list`, or its folder."),
+  ),
   force: Flag.Boolean("force").pipe(
     Flag.withDescription("Delete all of its threads too."),
     Flag.withDefault(false),
@@ -655,7 +704,9 @@ const projectRemoveCommand = Command.make("remove", {
 
 const projectRenameCommand = Command.make("rename", {
   ...projectLocationFlags,
-  project: Argument.String("project").pipe(Argument.withDescription("Project id or folder.")),
+  project: Argument.String("project").pipe(
+    Argument.withDescription("Project id from `supaterm project list`, or its folder."),
+  ),
   title: Argument.String("title").pipe(Argument.withDescription("New title.")),
 }).pipe(
   Command.withDescription("Rename a project."),
@@ -693,6 +744,11 @@ const projectRenameCommand = Command.make("rename", {
 );
 
 export const projectCommand = Command.make("project").pipe(
-  Command.withDescription("Add, rename, and remove projects."),
-  Command.withSubcommands([projectAddCommand, projectRemoveCommand, projectRenameCommand]),
+  Command.withDescription("List, add, rename, and remove projects."),
+  Command.withSubcommands([
+    projectListCommand,
+    projectAddCommand,
+    projectRemoveCommand,
+    projectRenameCommand,
+  ]),
 );

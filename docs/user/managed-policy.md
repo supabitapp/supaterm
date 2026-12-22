@@ -46,7 +46,7 @@ Use **one** source per machine (having both a native policy and a policy file pr
 
 ## Check what the server loaded
 
-Run `supaterm policy show` as the user running Supaterm to inspect the installed policy, fingerprint, and whether the running server has loaded it. After any policy change or removal, restart the desktop app, run `supaterm service restart`, or restart a server you run with `supaterm serve`. Removing a policy restores the user's own saved settings.
+Run `supaterm policy show` as the user running Supaterm to inspect the installed policy, fingerprint, and whether the running server has loaded it. In a script, use `supaterm policy show --json` and check `server.status`: `current`, `outdated` (restart to apply the policy), `not-running`, or `not-reported` (a server too old to say). After any policy change or removal, restart the desktop app, run `supaterm service restart`, or restart a server you run with `supaterm serve`. Removing a policy restores the user's own saved settings.
 
 > Note: Supaterm **refuses to start** if a policy is unreadable, invalid, uses unknown keys from a newer version, or conflicts with another policy source. The desktop app then shows the server's error for users to send you. Always validate with `supaterm policy check` and upgrade Supaterm before deploying newer keys.
 

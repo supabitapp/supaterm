@@ -11,15 +11,15 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as References from "effect/References";
-import { Command, Flag, GlobalFlag } from "effect/cli";
+import { Command, GlobalFlag } from "effect/cli";
 import * as CliError from "effect/cli/CliError";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
 
 import { readLiveServerRuntimeState } from "../serverRuntimeState.ts";
 import { projectLocationFlags, resolveCliAuthConfig, resolveCliWorktreeHome } from "./config.ts";
+import { jsonFlag, printJson } from "./json.ts";
 import { failServerNotRunning } from "./serverNotRunning.ts";
-import { printJson } from "./thread.ts";
 
 const LIVE_SERVER_TIMEOUT = Duration.seconds(5);
 
@@ -49,7 +49,7 @@ const findServeOrigin = Effect.fn("cli.mcp.findServeOrigin")(
 
 const mcpUrlCommand = Command.make("url", {
   ...projectLocationFlags,
-  json: Flag.Boolean("json").pipe(Flag.withDescription("Print JSON."), Flag.withDefault(false)),
+  json: jsonFlag,
 }).pipe(
   Command.withDescription("Print the MCP address of the server on this machine."),
   Command.withHandler(

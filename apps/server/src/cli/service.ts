@@ -16,6 +16,7 @@ import { compareExactServiceVersions, SERVICE_ENV_FILE } from "../service/servic
 import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
+import { jsonFlag, printJson } from "./json.ts";
 import { resolveEntryPath, resolveHostCliHint } from "./invocation.ts";
 import { createUpdateProgress } from "./updateProgress.ts";
 
@@ -225,11 +226,14 @@ function formatServiceStatus(
 }
 
 const runServiceCommand = Effect.fn("cli.service.run")(function* <A, E, R>(
-  flags: { readonly baseDir: Parameters<typeof resolveCliAuthConfig>[0]["baseDir"] },
+  flags: {
+    readonly baseDir: Parameters<typeof resolveCliAuthConfig>[0]["baseDir"];
+    readonly json?: boolean;
+  },
   run: Effect.Effect<A, E, R>,
 ) {
   const logLevel = yield* GlobalFlag.LogLevel;
-  const config = yield* resolveCliAuthConfig(flags, logLevel);
+  const config = yield* resolveCliAuthConfig(flags, logLevel, { quietLogs: flags.json === true });
   return yield* run.pipe(Effect.provide(Layer.merge(layer(config), ServerConfig.layer(config))));
 });
 
@@ -320,7 +324,10 @@ const serviceUninstallCommand = Command.make("uninstall", projectLocationFlags).
   ),
 );
 
-const serviceStatusCommand = Command.make("status", projectLocationFlags).pipe(
+const serviceStatusCommand = Command.make("status", {
+  ...projectLocationFlags,
+  json: jsonFlag,
+}).pipe(
   Command.withDescription("Show whether the background service works, and where its logs are."),
   Command.withHandler((flags) =>
     runServiceCommand(
@@ -342,6 +349,30 @@ const serviceStatusCommand = Command.make("status", projectLocationFlags).pipe(
             status.installedVersion ?? packageJson.version,
           ]),
         };
+        if (flags.json) {
+          return yield* printJson({
+            supported: status.supported,
+            installed: status.installed,
+            current: status.current,
+            cliVersion: packageJson.version,
+            installedVersion: status.installedVersion ?? null,
+            otherBaseDir: status.otherBaseDir ?? null,
+            unitPath: status.unitPath,
+            logPath: status.otherBaseDir === undefined ? status.logPath : null,
+            problems: (status.problems ?? []).map((problem) => ({
+              code: problem,
+              message: BootService.formatBootServiceProblem(problem, commands),
+            })),
+            protection:
+              protection === undefined
+                ? null
+                : {
+                    memory:
+                      protection.memoryControllerAvailable && protection.unprotected === undefined,
+                    oomScoreAdj: protection.oomScoreAdj ?? null,
+                  },
+          });
+        }
         yield* Console.log(formatServiceStatus(status, packageJson.version, commands, protection));
       }),
     ),
@@ -363,6 +394,7 @@ const serviceProtectCommand = Command.make("protect", {
     Flag.withDefault(false),
   ),
   yes: Flag.Boolean("yes").pipe(
+    Flag.withAlias("y"),
     Flag.withDescription("Don't ask. Also protects SSH and Tailscale."),
     Flag.withDefault(false),
   ),

@@ -45,6 +45,7 @@ import {
   resolveCliWorktreeHome,
   type CliAuthLocationFlags,
 } from "./config.ts";
+import { jsonFlag } from "./json.ts";
 import { failServerNotRunning } from "./serverNotRunning.ts";
 
 class UsageCommandError extends Schema.TaggedError<UsageCommandError>()("UsageCommandError", {
@@ -302,10 +303,12 @@ const runUsage = Effect.fn("cli.usage")(
   ),
 );
 
+const jsonOutputFlag = jsonFlag.pipe(Flag.withDescription("Print JSON. Always on."));
+
 export const usageCommand = Command.make("usage").pipe(
   Command.withDescription("Print token usage, cost, and subscription limits as JSON."),
   Command.withSubcommands([
-    Command.make("limits", { baseDir: baseDirFlag }).pipe(
+    Command.make("limits", { baseDir: baseDirFlag, json: jsonOutputFlag }).pipe(
       Command.withDescription(
         "Print your subscription limits as of the last check. Never uses up a reset.",
       ),
@@ -314,6 +317,7 @@ export const usageCommand = Command.make("usage").pipe(
     ...(["tokens", "cost"] as const).map((name) =>
       Command.make(name, {
         baseDir: baseDirFlag,
+        json: jsonOutputFlag,
         since: Flag.String("since").pipe(
           Flag.withSchema(CalendarDay),
           Flag.withDescription("First day, as YYYY-MM-DD in UTC. Defaults to today."),

@@ -9,7 +9,8 @@ import { Argument, Command, Flag } from "effect/cli";
 import * as Workflows from "../workflows/Workflows.ts";
 import { WorkflowRun, WorkflowStep } from "../workflows/WorkflowStore.ts";
 import { projectLocationFlags } from "./config.ts";
-import { jsonFlag, printJson, reportThreadErrors, ThreadUsageError } from "./thread.ts";
+import { jsonFlag, printJson } from "./json.ts";
+import { reportThreadErrors, ThreadUsageError } from "./thread.ts";
 
 import { type ServerTools, withServerTools } from "./serverTools.ts";
 
@@ -272,10 +273,11 @@ const signalCommand = Command.make("signal", {
   ),
   id: Flag.String("id").pipe(
     Flag.withDescription(
-      "A name for this signal. Sending it again with the same id has no effect.",
+      "A name for this signal. Reuse it when you retry, so the run gets the signal once.",
     ),
     Flag.optional,
   ),
+  json: jsonFlag,
 }).pipe(
   Command.withDescription("Wake a waiting run, or answer its question."),
   Command.withHandler((flags) =>
@@ -313,7 +315,7 @@ const signalCommand = Command.make("signal", {
             );
       yield* withWorkflowTools(
         // Named on the answer to a question it sends.
-        { ...flags, json: false, clientLabel: threadTitle || "supaterm workflow signal" },
+        { ...flags, clientLabel: threadTitle || "supaterm workflow signal" },
         Effect.fn("cli.workflow.signal")(function* (tools) {
           const { delivery, alreadyDelivered } = yield* tools.call(
             "supaterm_workflow",
@@ -328,6 +330,9 @@ const signalCommand = Command.make("signal", {
             },
             SignalResult,
           );
+          if (flags.json) {
+            return yield* printJson({ delivery, alreadyDelivered: alreadyDelivered === true });
+          }
           yield* Console.log(
             alreadyDelivered === true
               ? "Already delivered."

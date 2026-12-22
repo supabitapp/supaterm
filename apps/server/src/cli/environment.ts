@@ -41,6 +41,7 @@ import {
   type CliAuthLocationFlags,
   resolveCliAuthConfig,
 } from "./config.ts";
+import { jsonFlag } from "./json.ts";
 import { resolveSettingsPath } from "./settings.ts";
 import { editSettingsObject, readSettingsObject } from "./settingsFile.ts";
 
@@ -75,11 +76,6 @@ const runWithPeerLinks = Effect.fn("environment.runWithPeerLinks")(function* <A,
     ),
   );
 });
-
-const jsonFlag = Flag.Boolean("json").pipe(
-  Flag.withDescription("Print JSON."),
-  Flag.withDefault(false),
-);
 
 const encodeLinks = Schema.encodeEffect(
   Schema.fromJsonString(Schema.Array(Schema.toEncoded(Schema.Unknown))),

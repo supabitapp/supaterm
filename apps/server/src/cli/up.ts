@@ -19,6 +19,7 @@ import { configuredRelayEnabled } from "../serverSettings.ts";
 import * as ServerConfig from "../config.ts";
 import * as ManagedLimits from "../policy/managedLimits.ts";
 import { projectLocationFlags, resolveCliAuthConfig, resolveCliWorktreeHome } from "./config.ts";
+import { jsonFlag } from "./json.ts";
 import { resolveHostCliHint } from "./invocation.ts";
 import { readInstalledPolicy } from "./policy.ts";
 import {
@@ -384,7 +385,7 @@ export const upCommand = Command.make("up", {
 
 export const statusCommand = Command.make("status", {
   ...projectLocationFlags,
-  json: Flag.Boolean("json").pipe(Flag.withDescription("Print JSON."), Flag.withDefault(false)),
+  json: jsonFlag,
 }).pipe(
   Command.withShortDescription("Show remote access and background service settings."),
   Command.withDescription(statusDescription),

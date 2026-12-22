@@ -234,7 +234,7 @@ const subcommandEntries: ReadonlyArray<CliSubcommand | LazySubcommandDescriptor>
   },
   {
     name: "project",
-    description: "Add, rename, and remove projects.",
+    description: "List, add, rename, and remove projects.",
     load: () => import("./cli/project.ts").then((m) => m.projectCommand),
   },
   {

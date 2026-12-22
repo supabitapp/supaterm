@@ -20,9 +20,10 @@ import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { Argument, Command } from "effect/cli";
+import { Argument, Command, Flag } from "effect/cli";
 
 import { baseDirFlag } from "./config.ts";
+import { jsonFlag, printJson } from "./json.ts";
 import {
   classifyManagedSetting,
   editSettingsObject,
@@ -211,14 +212,55 @@ const settingArgument = Argument.String("setting").pipe(
   Argument.withDescription("Setting name, from `supaterm settings list`."),
 );
 
-const settingsListCommand = Command.make("list", {}).pipe(
+const readSetting = Effect.fnUntraced(function* (
+  setting: SettingName,
+  stored: Readonly<Record<string, unknown>>,
+  policy: Effect.Success<typeof readInstalledPolicy>,
+) {
+  const isStored = Object.hasOwn(stored, setting);
+  const patch = isStored
+    ? yield* decodeServerSettingsPatch({ [setting]: stored[setting] }).pipe(
+        Effect.orElseSucceed(() => ({})),
+      )
+    : {};
+  const managed = classifyManagedSetting(
+    policy,
+    setting,
+    applyServerSettingsPatch(policy.settings.defaults, patch),
+  );
+  return managed._tag === "Unmanaged"
+    ? { value: isStored ? stored[setting] : policy.settings.defaults[setting], managedBy: null }
+    : { value: managed.effective, managedBy: managed.organization };
+});
+
+const settingsListCommand = Command.make("list", {
+  baseDir: baseDirFlag,
+  json: jsonFlag.pipe(Flag.withDescription("Print JSON, with each setting's current value.")),
+}).pipe(
   Command.withDescription("List the settings you can change here."),
-  Command.withHandler(() =>
-    Console.log(
-      settingNames()
-        .map((setting) => `${setting}\t${SETTABLE_SETTINGS[setting].expected}`)
-        .join("\n"),
-    ),
+  Command.withHandler(
+    Effect.fn("cli.settings.list")(function* (flags) {
+      if (!flags.json) {
+        return yield* Console.log(
+          settingNames()
+            .map((setting) => `${setting}\t${SETTABLE_SETTINGS[setting].expected}`)
+            .join("\n"),
+        );
+      }
+      const { settings } = yield* readSettingsObject(yield* resolveSettingsPath(flags.baseDir));
+      const policy = yield* readInstalledPolicy;
+      yield* printJson(
+        yield* Effect.forEach(settingNames(), (name) =>
+          readSetting(name, settings, policy).pipe(
+            Effect.map((current) => ({
+              name,
+              ...current,
+              expected: SETTABLE_SETTINGS[name].expected,
+            })),
+          ),
+        ),
+      );
+    }),
   ),
 );
 
@@ -231,29 +273,14 @@ const settingsGetCommand = Command.make("get", {
     Effect.gen(function* () {
       const setting = yield* requireSettingName(flags.setting);
       const settingsPath = yield* resolveSettingsPath(flags.baseDir);
-      const { settings: sparseSettings } = yield* readSettingsObject(settingsPath);
-      const policy = yield* readInstalledPolicy;
-      const isStored = Object.hasOwn(sparseSettings, setting);
-      const stored = isStored
-        ? yield* decodeServerSettingsPatch({ [setting]: sparseSettings[setting] }).pipe(
-            Effect.orElseSucceed(() => ({})),
-          )
-        : {};
-      const managed = classifyManagedSetting(
-        policy,
+      const { settings } = yield* readSettingsObject(settingsPath);
+      const { value, managedBy } = yield* readSetting(
         setting,
-        applyServerSettingsPatch(policy.settings.defaults, stored),
+        settings,
+        yield* readInstalledPolicy,
       );
-      if (managed._tag === "Unmanaged") {
-        yield* Console.log(
-          yield* encodeValueJson(
-            isStored ? sparseSettings[setting] : policy.settings.defaults[setting],
-          ),
-        );
-        return;
-      }
-      yield* Console.log(yield* encodeValueJson(managed.effective));
-      yield* Console.error(`Managed by ${managed.organization}.`);
+      yield* Console.log(yield* encodeValueJson(value));
+      if (managedBy !== null) yield* Console.error(`Managed by ${managedBy}.`);
     }),
   ),
 );

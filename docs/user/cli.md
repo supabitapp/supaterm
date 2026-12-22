@@ -1,6 +1,6 @@
 # CLI reference (`supaterm`)
 
-The `supaterm` command runs and manages Supaterm servers, background services, remote access, threads, and diagnostics. Run `supaterm --help` or `supaterm <command> --help` for full flags.
+The `supaterm` command runs and manages Supaterm servers, background services, remote access, threads, and diagnostics. Run `supaterm --help` to see every command, or `supaterm help <command>` for one of them. Server options such as `--port` are under `supaterm start --help`.
 
 See [Install Supaterm](./install.md#command-line) for installation, or try it without installing with `npx supaterm@latest`.
 
@@ -34,7 +34,7 @@ Run `supaterm mcp url` on the host to print the running server's MCP URL. The co
 | Command             | Description                                                                                                                                                                                           |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `supaterm thread`   | Script threads on the host (`start`, `send`, `show`, `configure`, `list`; supports `--wait`, `--json`, `--worktree`, `--provider`, `--model`, `--option`). See [Outside agents](./outside-agents.md). |
-| `supaterm project`  | Manage projects on the host (`add <path> [--title] [--track <folder>]`, `remove`, `rename`).                                                                                                          |
+| `supaterm project`  | Manage projects on the host (`list [--json]`, `add <path> [--title] [--track <folder>]`, `remove`, `rename`).                                                                                         |
 | `supaterm workflow` | Run and manage [workflows](./workflows.md) on the host (`start`, `list`, `show`, `questions`, `signal`, `withdraw`, `resume`, `cancel`, `hooks`, `store`).                                            |
 
 ## Environments, auth, settings, themes, and policy
@@ -43,7 +43,7 @@ Run `supaterm mcp url` on the host to print the running server's MCP URL. The co
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `supaterm environment` | Name this environment on every device (`supaterm environment name "Big Box"`, `--reset`), or link other environments (`link <url> --pairing-code <code> --access <mode>`, `--from <file>`, `list`, `unlink`). |
 | `supaterm auth`        | Manage pairing tokens and bearer sessions for headless deployments (`pairing create/list/revoke`, `session issue/list/revoke`).                                                                               |
-| `supaterm settings`    | Read and change server settings from the host (`list`, `get <setting>`, `set <setting> <value>`).                                                                                                             |
+| `supaterm settings`    | Read and change server settings from the host (`list`, `list --json` for current values, `get <setting>`, `set <setting> <value>`).                                                                           |
 | `supaterm theme`       | Manage server-published themes (`set`, `clear`, `show`). See [Appearance](./appearance.md#environment-themes).                                                                                                |
 | `supaterm policy`      | Validate, inspect, and generate MDM/GPO templates for [managed policies](./managed-policy.md) (`check`, `show`, `settings`, `templates`).                                                                     |
 

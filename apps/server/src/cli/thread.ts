@@ -31,6 +31,7 @@ import { Argument, Command, Flag } from "effect/cli";
 
 import { isNativeMaintenanceCommand } from "../orchestration-v2/CommandPolicy.ts";
 import { projectLocationFlags } from "./config.ts";
+import { jsonFlag, printJson } from "./json.ts";
 import {
   reportExpectedErrors,
   resolveProject,
@@ -99,9 +100,6 @@ const ThreadCliError = Schema.Union([
   ThreadRunEndedError,
 ]);
 export const reportThreadErrors = reportExpectedErrors(Schema.is(ThreadCliError));
-
-const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
-export const printJson = (value: unknown) => Console.log(encodeJson(value));
 
 const ThreadLaunchResult = Schema.Struct({
   threadId: ThreadId,
@@ -585,10 +583,6 @@ export const launchModelSelection = Effect.fn("cli.thread.launchModelSelection")
   };
 });
 
-export const jsonFlag = Flag.Boolean("json").pipe(
-  Flag.withDescription("Print JSON."),
-  Flag.withDefault(false),
-);
 const waitFlag = Flag.Boolean("wait").pipe(
   Flag.withDescription(
     "Wait for the reply and print it. Exits 1 if the run fails, or 2 if the agent asks a question.",

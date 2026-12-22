@@ -72,7 +72,7 @@ supaterm workflow store set <key> '<json>'
 ```
 
 - `--key` deduplicates starts across retries and version bumps.
-- `signal` answers an open question or wakes a channel wait (signals sent before a channel wait are buffered for 7 days by default).
+- `signal` answers an open question or wakes a channel wait (signals sent before a channel wait are buffered for 7 days by default). With `--json`, `delivery` is `delivered` or `buffered`, and `alreadyDelivered` is true when a run already received that `--id`.
 - `withdraw` cancels an open question so `ask` returns `None`.
 - `store` reads/writes shared state persisted between runs.
 
