@@ -9,6 +9,7 @@ import {
   type PreviewStopLocalServerInput,
 } from "@supaterm/contracts";
 import { signalProcessGroup } from "@supaterm/provider-core/server/processGroup";
+import { detachString } from "@supaterm/shared/detachString";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { windowsSystem32Path } from "@supaterm/shared/windowsSystem";
 import { isLoopbackHost, LSOF_LOCAL_HOST_TOKENS } from "@supaterm/shared/preview";
@@ -511,7 +512,10 @@ const parsePsEnvironmentRows = (raw: string): ReadonlyMap<number, PsEnvironmentR
     rows.set(Number(match[1]), {
       parent: Number(match[2]),
       group: Number(match[3]),
-      threadId: value && !DEVTOOLS_PORT_ARGUMENT.test(match[4]!) ? ThreadId.make(value) : null,
+      threadId:
+        value && !DEVTOOLS_PORT_ARGUMENT.test(match[4]!)
+          ? ThreadId.make(detachString(value))
+          : null,
       mcpServer: AGENT_MCP_SERVER_ASSIGNMENT.test(match[4]!),
     });
   }

@@ -1,3 +1,4 @@
+import { detachString } from "@supaterm/shared/detachString";
 import { graphemePrefix } from "@supaterm/shared/graphemes";
 import {
   type MessageId,
@@ -316,7 +317,7 @@ export const readSideChatDigest = Effect.fn("orchestrationV2.contextHandoff.read
         // page go, so large messages do not pile up across pages.
         lines.push({
           runId: item.runId,
-          line: Buffer.from(line, "utf16le").toString("utf16le"),
+          line: detachString(line),
         });
         size += line.length + 1;
         // The line that crosses the cap stays in, so the formatter still reports the truncation.

@@ -7293,6 +7293,58 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
       }),
     );
 
+    it.effect(
+      "fetches for an automatic pull only with an upstream and follows a changed default branch",
+      () =>
+        Effect.gen(function* () {
+          const cwd = yield* makeTmpDir();
+          const remote = yield* makeTmpDir("git-remote-");
+          const { initialBranch } = yield* initRepoWithCommit(cwd);
+          const driver = yield* GitVcsDriver.GitVcsDriver;
+          const status = driver.fetchDefaultBranchStatus(cwd);
+          const remoteHead = git(cwd, ["rev-parse", `refs/remotes/origin/${initialBranch}`]);
+          assert.deepEqual(yield* status, { status: "no-upstream" });
+
+          yield* git(remote, ["init", "--bare"]);
+          yield* git(cwd, ["remote", "add", "origin", remote]);
+          yield* git(cwd, ["push", "-u", "origin", initialBranch]);
+          yield* git(cwd, ["remote", "set-head", "origin", initialBranch]);
+          assert.deepEqual(yield* status, { status: "current" });
+
+          const updater = yield* makeTmpDir("git-updater-");
+          yield* git(updater, ["clone", remote, "."]);
+          yield* git(updater, ["config", "user.email", "test@test.com"]);
+          yield* git(updater, ["config", "user.name", "Test"]);
+          yield* git(updater, ["commit", "--allow-empty", "-m", "remote commit"]);
+          yield* git(updater, ["push"]);
+          yield* TestClock.adjust("16 seconds");
+
+          const fetchedHead = yield* remoteHead;
+          yield* git(cwd, ["switch", "--detach"]);
+          assert.deepEqual(yield* status, { status: "not-on-default-branch" });
+          yield* git(cwd, ["switch", "-c", "local"]);
+          assert.deepEqual(yield* status, { status: "no-upstream" });
+          assert.equal(yield* remoteHead, fetchedHead);
+          yield* git(cwd, ["switch", "-c", "feature", "--track", `origin/${initialBranch}`]);
+          assert.deepEqual(yield* status, { status: "not-on-default-branch" });
+
+          yield* git(cwd, ["switch", initialBranch]);
+          assert.deepEqual(yield* status, { status: "behind", branch: initialBranch });
+          yield* git(cwd, ["commit", "--allow-empty", "-m", "local commit"]);
+          assert.deepEqual(yield* status, { status: "local-commits" });
+
+          yield* git(updater, ["push", "origin", "HEAD:refs/heads/next"]);
+          yield* git(remote, ["--git-dir", ".", "symbolic-ref", "HEAD", "refs/heads/next"]);
+          yield* git(cwd, ["fetch", "origin", "next:refs/remotes/origin/next"]);
+          yield* git(cwd, ["switch", "-c", "next", "--track", "origin/next"]);
+          yield* TestClock.adjust("6 minutes");
+          assert.deepEqual(yield* status, { status: "current" });
+          assert.deepEqual(yield* driver.fetchDefaultBranchStatus(yield* makeTmpDir()), {
+            status: "not-a-repository",
+          });
+        }),
+    );
+
     it.effect.each([{ reftable: false }])(
       "scopes linked worktree poll inputs and matches Git after ref moves (reftable: $reftable)",
       ({ reftable }) =>

@@ -7,6 +7,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { DraftId } from "../draftId";
 import { resolveStorage, type StateStorage } from "../lib/storage";
 import { randomUUID } from "../lib/utils";
+import { isThreadPoppedOut } from "../threadPopoutStore";
 import type { ThreadRouteTarget } from "../threadRoutes";
 import {
   createPaneLayout,
@@ -33,6 +34,7 @@ import {
   type ParkedSideChats,
   openBeside,
   openSideChat,
+  parkSideChatPanes,
   showInPane,
   routeToPane,
   type SideChatRequest,
@@ -179,8 +181,8 @@ interface ChatPaneState {
     request: SideChatRequest,
     workspace: PaneLayoutSize | null,
   ) => "opened" | "blocked" | "main";
-  /** Unties a side chat that became a full thread, so it stays when its parent leaves. */
-  unlinkSideChat: (sideChat: ThreadRouteTarget) => void;
+  /** Unties a side chat that became a full thread; the focused pane also takes the workspace. */
+  promoteSideChat: (threadRef: ScopedThreadRef) => void;
   promoteParkedDraft: (draftId: DraftId, threadRef: ScopedThreadRef) => void;
   replace: (paneId: string, target: ThreadRouteTarget, workspace: PaneLayoutSize | null) => void;
   /** Swaps a pane's thread without moving the URL, for a background draft that was promoted. */
@@ -299,7 +301,27 @@ export const useChatPaneStore = create<ChatPaneState>()(
         set({ ...placed, historyMode: request.open === "citation" ? "replace" : "push" });
         return "opened";
       },
-      unlinkSideChat: (target) => set((state) => removeSideChatTies(state, target, "promoted")),
+      promoteSideChat: (threadRef) => {
+        const target = { kind: "server", threadRef } as const;
+        const untied = removeSideChatTies(get(), target, "promoted");
+        const { layout, parkedSideChats } = untied;
+        const pane = layout && findPaneByTarget(layout, target);
+        if (
+          !layout ||
+          pane?.id !== layout.focusedPaneId ||
+          layout.cells.length < 2 ||
+          isThreadPoppedOut(threadRef)
+        )
+          return set(untied);
+        const from = { layout, parkedSideChats };
+        const { record, layout: alone } = closeOtherPanesWithHistory(from, pane.id);
+        set({
+          layout: alone,
+          parkedSideChats: parkSideChatPanes(from, pane.id),
+          closed: remember(untied.closed, record),
+          historyMode: "replace",
+        });
+      },
       promoteParkedDraft: (draftId, threadRef) =>
         set((state) =>
           promoteParkedDraft(state, { kind: "draft", draftId }, { kind: "server", threadRef }),

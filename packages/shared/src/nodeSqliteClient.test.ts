@@ -624,6 +624,36 @@ it.effect("fails a read-only transaction whose reader stops, then starts a new r
   ),
 );
 
+it.effect("stops a reader started for a burst once it is idle, never one in use", () =>
+  withReaderClient((sql) =>
+    Effect.gen(function* () {
+      const startedBefore = startedWorkers.length;
+      const opened = yield* Queue.unbounded<void>();
+      const close = yield* Deferred.make<void>();
+      const holdReader = Effect.gen(function* () {
+        yield* countEntries(sql);
+        yield* Queue.offer(opened, undefined);
+        yield* Deferred.await(close);
+        return yield* countEntries(sql);
+      }).pipe(sql.withTransaction, SqliteClient.readOnly, Effect.forkChild);
+      const first = yield* holdReader;
+      yield* Queue.take(opened);
+      const second = yield* holdReader;
+      yield* Queue.take(opened);
+      const [, burstWorker] = startedWorkers.slice(startedBefore);
+
+      yield* TestClock.adjust("3 minutes");
+      yield* Deferred.succeed(close, undefined);
+      assert.deepStrictEqual([yield* Fiber.join(first), yield* Fiber.join(second)], [1, 1]);
+
+      yield* TestClock.adjust("2 minutes");
+      yield* Effect.promise(() => workerExits.get(burstWorker!)!);
+      assert.equal(yield* countEntries(sql).pipe(SqliteClient.readOnly), 1);
+      assert.equal(startedWorkers.length, startedBefore + 2);
+    }),
+  ),
+);
+
 const withLogLines = <A, E, R>(
   use: (lines: Queue.Queue<ReadonlyArray<unknown>>) => Effect.Effect<A, E, R>,
 ) =>

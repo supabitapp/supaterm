@@ -72,11 +72,11 @@ import {
   readTranscriptRecords,
 } from "./usageTranscriptReader.ts";
 import {
-  decodeScanCache,
   dedupeWithinFile,
   LEGACY_SCAN_CACHE_FILE_NAMES,
   LEGACY_SCAN_CACHE_FILE_NAMES_WITH_CHANGES,
   makeScanCacheWriter,
+  readScanCacheDocument,
   scanCacheBase,
   SCAN_CACHE_FILE_NAME,
   type CachedFile,
@@ -106,6 +106,7 @@ const SUMMARY_CACHE_CAPACITY = 16;
 const PERSISTED_SUMMARY_LIMIT = 6;
 const SUMMARY_DISK_CACHE_FILE_NAME = "usage-summary-cache-v1.json";
 const FILE_ROLLUP_CONTEXT_LIMIT = 2;
+const RECORDS_PER_YIELD = 10_000;
 
 const transcriptReaders = BUILT_IN_USAGE_DRIVERS.flatMap((driver) =>
   driver.usage?.kind === "transcripts" ? [{ driver, reader: driver.usage }] : [],
@@ -160,22 +161,43 @@ const encodePersistedSummaryCache = Schema.encodeEffect(
   Schema.fromJsonString(PersistedSummaryCacheFile),
 );
 
-const ScanCacheJson = Schema.fromJsonString(Schema.Unknown);
-const decodeScanCacheFile = Schema.decodeUnknownEffect(ScanCacheJson);
-function decodeSnapshot(document: unknown) {
-  const files = decodeScanCache(document, transcriptFormats);
-  const saved = document as { readonly baseId?: unknown; readonly files?: unknown } | null;
-  return {
-    files,
-    id: typeof saved?.baseId === "string" ? saved.baseId : undefined,
-    complete:
-      typeof saved?.files === "object" &&
-      saved.files !== null &&
-      Object.keys(saved.files).length === files.size,
-  };
-}
+const makeRecordYield = () => {
+  let walked = 0;
+  return (records: number) =>
+    Effect.suspend(() => {
+      walked += records;
+      if (walked < RECORDS_PER_YIELD) return Effect.void;
+      walked = 0;
+      return Effect.yieldNow;
+    });
+};
 
-const encodeUsageRecordKey = Schema.encodeSync(ScanCacheJson);
+class ScanCacheDecodeError extends Schema.TaggedError<ScanCacheDecodeError>()(
+  "ScanCacheDecodeError",
+  { cause: Schema.Defect() },
+) {}
+
+const decodeSnapshot = Effect.fnUntraced(function* (bytes: Uint8Array) {
+  const steps = readScanCacheDocument(bytes, transcriptFormats);
+  for (;;) {
+    const step = yield* Effect.try({
+      try: () => steps.next(),
+      catch: (cause) => new ScanCacheDecodeError({ cause }),
+    });
+    if (step.done) {
+      const { head, files, complete } = step.value;
+      return {
+        head,
+        files,
+        complete,
+        id: typeof head.baseId === "string" ? head.baseId : undefined,
+      };
+    }
+    yield* Effect.yieldNow;
+  }
+});
+
+const encodeUsageRecordKey = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 const CachedSource = Schema.Struct({
   dir: Schema.String,
   volumeId: Schema.String,
@@ -894,7 +916,7 @@ export const make = Effect.gen(function* () {
   // The cache is the only record of deleted transcripts: a failed read must not pass for a missing
   // file, or the next persist overwrites it with an empty one. Unreadable JSON is rebuilt.
   const readDocument = (filePath: string) =>
-    fileSystem.readFileString(filePath).pipe(
+    fileSystem.readFile(filePath).pipe(
       Effect.catchIf(
         (error) => error.reason._tag === "NotFound",
         () => Effect.succeed(null),
@@ -906,7 +928,7 @@ export const make = Effect.gen(function* () {
       Effect.flatMap((raw) =>
         raw === null
           ? Effect.succeed(null)
-          : decodeScanCacheFile(raw).pipe(Effect.orElseSucceed(() => null)),
+          : decodeSnapshot(raw).pipe(Effect.orElseSucceed(() => null)),
       ),
     );
   let base: ReturnType<typeof scanCacheBase> | undefined;
@@ -932,18 +954,17 @@ export const make = Effect.gen(function* () {
       scan.loaded = true;
       return;
     }
-    const snapshot = decodeSnapshot(document);
+    const snapshot = document;
     const decoded = snapshot.files;
     let complete = snapshot.complete;
     if (current && snapshot.id !== undefined) {
       if (complete) base = scanCacheBase(snapshot.id, decoded);
-      const changes = yield* readDocument(changesPath);
-      if (changes !== null) {
-        const patch = decodeSnapshot(changes);
+      const patch = yield* readDocument(changesPath);
+      if (patch !== null) {
         if (patch.id === snapshot.id) {
           complete = complete && patch.complete;
           for (const [path, entry] of patch.files) decoded.set(path, entry);
-          document = changes;
+          document = patch;
         }
       }
     }
@@ -955,7 +976,7 @@ export const make = Effect.gen(function* () {
       legacyPath = path.join(config.stateDir, fileName);
       const saved = yield* readDocument(legacyPath);
       if (saved === null) continue;
-      legacy = decodeSnapshot(saved);
+      legacy = saved;
       // An older server sharing this directory may have saved usage this cache never held.
       for (const [path, entry] of legacy.files) {
         if (decoded.has(path)) continue;
@@ -965,15 +986,14 @@ export const make = Effect.gen(function* () {
       break;
     }
     if (legacy?.id !== undefined && legacyPath !== undefined) {
-      const changes = yield* fileSystem.readFileString(`${legacyPath}.changes`).pipe(
-        Effect.flatMap((raw) => decodeScanCacheFile(raw)),
+      const patch = yield* fileSystem.readFile(`${legacyPath}.changes`).pipe(
+        Effect.flatMap(decodeSnapshot),
         Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(null)),
         Effect.catchCause(() => Effect.succeed("unreadable" as const)),
       );
-      if (changes === "unreadable") {
+      if (patch === "unreadable") {
         unmergedLegacyPath = legacyPath;
-      } else if (changes !== null) {
-        const patch = decodeSnapshot(changes);
+      } else if (patch !== null) {
         if (patch.id === legacy.id) {
           for (const [path, entry] of patch.files) {
             // An entry scanned again since the legacy snapshot is newer than the changes file.
@@ -982,15 +1002,19 @@ export const make = Effect.gen(function* () {
               decoded.set(path, entry);
             }
           }
-          if (!current) document = changes;
+          if (!current) document = patch;
           scan.dirty = true;
         }
       }
     }
-    for (const [path, entry] of decoded) setFileCache(path, entry);
+    const yieldAfterRecords = makeRecordYield();
+    for (const [path, entry] of decoded) {
+      setFileCache(path, entry);
+      yield* yieldAfterRecords(entry.records.length);
+    }
     if (current && !scan.dirty) persistedFileCacheVersion = fileCacheVersion;
     scan.loaded = true;
-    const sources = decodeCachedSources(document);
+    const sources = decodeCachedSources(document.head);
     if (Option.isSome(sources)) {
       for (const [key, source] of Object.entries(sources.value.sources))
         scan.sources.set(key, source);
@@ -2305,6 +2329,29 @@ export const make = Effect.gen(function* () {
       return rollup;
     };
 
+    // Decided once, before the loop below yields: another scan can change which keys collide, and
+    // a file totalled whole must not follow a copy of it that was counted by record.
+    const rollupFiles = new Set<DirFileEntry>();
+    for (const [index, files] of isDaily ? filesByDir.entries() : []) {
+      const { provider } = scannedDirs[index]!;
+      for (const file of files) {
+        const cached = activeCachedFiles.get(file);
+        if (
+          cached !== undefined &&
+          isIsolatedCachedFile(cached) &&
+          !duplicateCachedFiles.has(cached) &&
+          (externalCollisions.size === 0 ||
+            !getFileMeta(cached).uniqueDedupeKeys.some((key) => externalCollisions.has(key))) &&
+          !(
+            sharedSessionProviders.has(provider) &&
+            getFileMeta(cached).sessionIds.some((id) => crossFileSessions.has(id))
+          )
+        )
+          rollupFiles.add(file);
+      }
+    }
+
+    const yieldAfterRecords = makeRecordYield();
     for (const [
       index,
       {
@@ -2329,20 +2376,10 @@ export const make = Effect.gen(function* () {
 
       for (const file of filesByDir[index] ?? []) {
         const cached = activeCachedFiles.get(file);
-        const canUseRollup =
-          isDaily &&
-          cached !== undefined &&
-          isIsolatedCachedFile(cached) &&
-          !duplicateCachedFiles.has(cached) &&
-          (externalCollisions.size === 0 ||
-            !getFileMeta(cached).uniqueDedupeKeys.some((key) => externalCollisions.has(key))) &&
-          !(
-            sharedSessionProviders.has(provider) &&
-            getFileMeta(cached).sessionIds.some((id) => crossFileSessions.has(id))
-          );
-
-        if (canUseRollup) {
+        if (cached !== undefined && rollupFiles.has(file)) {
+          const before = rollupsBuilt;
           const rollup = getOrBuildRollup(cached);
+          if (rollupsBuilt > before) yield* yieldAfterRecords(cached.records.length);
           const malformedInWindow = file.preFiltered
             ? file.malformedRecords.length
             : file.malformedRecords.length === 0

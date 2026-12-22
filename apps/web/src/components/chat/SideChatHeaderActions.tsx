@@ -18,7 +18,11 @@ import { useChatPaneStore } from "../../chatPanes/store";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { useClientSettings } from "../../hooks/useSettings";
 import { releaseComposerDraftUploads } from "../../lib/composerDraftUploads";
-import { useQuietThreadProjection, useQuietThreadShell } from "../../state/entities";
+import {
+  useQuietThreadProjection,
+  useQuietThreadShell,
+  waitForSideChatPromotion,
+} from "../../state/entities";
 import { useEnvironmentScope } from "../../state/session";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -101,9 +105,10 @@ export function SideChatHeaderActions(props: {
       environmentId: threadRef.environmentId,
       input: { threadId: threadRef.threadId },
     });
+    if (result._tag === "Success") await waitForSideChatPromotion(threadRef);
     setBusy(false);
     if (result._tag === "Success") {
-      useChatPaneStore.getState().unlinkSideChat({ kind: "server", threadRef });
+      useChatPaneStore.getState().promoteSideChat(threadRef);
     } else if (!isAtomCommandInterrupted(result)) {
       failureToast(gt`Could not promote the side chat`, result);
     }

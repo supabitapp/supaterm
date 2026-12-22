@@ -612,6 +612,14 @@ export function waitForThreadShell(ref: ScopedThreadRef, timeoutMs = 5_000): Pro
   });
 }
 
+export function waitForSideChatPromotion(ref: ScopedThreadRef): Promise<boolean> {
+  return waitForAtomValue({
+    registry: appAtomRegistry,
+    atom: environmentThreadShells.threadShellAtom(ref),
+    predicate: (thread) => thread?.lineage.sideChat !== true,
+  });
+}
+
 export function waitForThreadToStop(ref: ScopedThreadRef, timeoutMs: number): Promise<boolean> {
   return waitForAtomValue({
     registry: appAtomRegistry,

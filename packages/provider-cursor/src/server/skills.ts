@@ -7,6 +7,7 @@
 
 import type { ServerProviderSkill } from "@supaterm/contracts";
 import * as ByteSize from "effect/ByteSize";
+import { detachString } from "@supaterm/shared/detachString";
 import { compareEntryNames, resolveEntryType } from "@supaterm/shared/directoryEntries";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -133,8 +134,8 @@ function parseSkillFrontmatter(
   return {
     cliVisible:
       surfaces.length === 0 || surfaces.some((surface) => surface.trim().toLowerCase() === "cli"),
-    ...(description ? { description } : {}),
-    ...(displayName ? { displayName } : {}),
+    ...(description ? { description: detachString(description) } : {}),
+    ...(displayName ? { displayName: detachString(displayName) } : {}),
     ...(parseFrontmatterBoolean(record["disable-model-invocation"]) === true
       ? { userInvocationOnly: true }
       : {}),
