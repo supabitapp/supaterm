@@ -2160,7 +2160,14 @@ describe("Working section", () => {
       threads: [older, child, newer, remote, origin, member("latest", NOW)],
     });
     expect(ids(listed)).toEqual(["origin", "child", "remote", "latest", "newer", "older"]);
-    expect(listed.items[0]?.outline).toMatchObject({ environment: true });
+    expect(listed.items.map((item) => item.grouped === true)).toEqual([
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+    ]);
     // A done origin still holds the group's place.
     const done = build({
       threads: [older, child, newer, remote, { ...origin, doneOverride: "done" }],

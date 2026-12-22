@@ -5,7 +5,6 @@ import {
 } from "@supaterm/client-runtime/state/peerLinks";
 import {
   threadGroupPinnable,
-  type GroupDifferences,
   type ThreadGroupDot,
 } from "@supaterm/client-runtime/state/thread-groups";
 
@@ -35,7 +34,12 @@ import type {
   EnvironmentThreadShell,
 } from "@supaterm/client-runtime/state/shell";
 import type { EnvironmentThreadSearchMatch } from "@supaterm/client-runtime/state/thread-search";
-import type { EnvironmentId, EnvironmentMachineKind, ThreadGroup } from "@supaterm/contracts";
+import type {
+  EnvironmentId,
+  EnvironmentMachineKind,
+  ProjectIconColor,
+  ThreadGroup,
+} from "@supaterm/contracts";
 import { resolveThreadListDurationStartedAt } from "@supaterm/client-runtime/state/thread-timing";
 import {
   hasUnseenCompletion,
@@ -1165,7 +1169,10 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
 }, rowPropsEqual);
 
 export const ThreadListRow = memo(function ThreadListRow(props: {
-  readonly outline?: GroupDifferences | undefined;
+  /** The row lists under a thread group heading. */
+  readonly grouped?: boolean | undefined;
+  /** The group icon's color, drawn behind the row. */
+  readonly groupColor?: ProjectIconColor | undefined;
   readonly groupEnd?: boolean | undefined;
   readonly groupActive?: boolean | undefined;
   readonly thread: EnvironmentThreadShell;
@@ -1305,7 +1312,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const sidebarPane = props.pane === "sidebar";
   const selected = props.selected === true;
   const rowAppearance = getThreadListRowAppearance(theme, sidebarPane, selected);
-  const grouped = props.outline !== undefined;
+  const grouped = props.grouped === true;
   const swipeContainerStyle =
     grouped && rowAppearance.swipeContainerStyle
       ? { ...rowAppearance.swipeContainerStyle, marginVertical: 0 }
@@ -1989,13 +1996,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         : gt`Opens the thread. Swipe left for ${{ actions: [primaryAction.label, secondaryAction?.label].filter(Boolean).join(", ") }}.`;
 
   const projectIconFallbacks = props.projectIconFallbacks ?? [];
-  // Done and snoozed rows always take one line. In a group, a row shows what sets it apart.
-  const layout =
-    variant === "slim"
-      ? COMPACT_THREAD_ROW_LAYOUT
-      : isOneLineLayout(props.rowLayout)
-        ? props.rowLayout
-        : (props.outline?.layout ?? props.rowLayout);
+  // Done and snoozed rows always take one line.
+  const layout = variant === "slim" ? COMPACT_THREAD_ROW_LAYOUT : props.rowLayout;
   const oneLine = isOneLineLayout(layout);
   const hidesProjectIcon = props.rowLayout.hidden.some((token) => token.id === "projectIcon");
   const keepsIconSpace = props.showProjectIcon === false && !hidesProjectIcon;
@@ -2058,7 +2060,6 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     Boolean(thread.runtime?.lastError);
   const replacesProjectIcon =
     selectionMode &&
-    !grouped &&
     (rowItemContent.project !== null || keepsIconSpace) &&
     VISIBLE_ROW_LINES.some((line) => layout[line].some((token) => token.id === "projectIcon"));
   const checkboxSize = replacesProjectIcon ? Math.round(projectIconSize) : 22;
@@ -2245,8 +2246,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       {...rowPress(close)}
       style={cardStyle}
     >
-      {props.outline?.color ? (
-        <ThreadGroupTint color={props.outline.color} end={props.groupEnd === true} />
+      {props.groupColor ? (
+        <ThreadGroupTint color={props.groupColor} end={props.groupEnd === true} />
       ) : null}
       {grouped ? (
         <ThreadGroupRail

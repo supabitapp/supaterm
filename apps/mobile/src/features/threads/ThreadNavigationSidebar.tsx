@@ -553,7 +553,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             onNewThreadOnBranch={props.onNewThreadOnBranch}
             thread={thread}
             variant={item.item.variant}
-            outline={item.item.outline}
+            grouped={item.item.grouped}
+            groupColor={item.item.groupColor}
             groupEnd={item.item.groupEnd}
             groupActive={item.item.groupActive}
             canGroupThreads={rowPermissions.canGroupThreads}
@@ -847,7 +848,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 }
                 data={listItems}
                 drawDistance={500}
-                estimatedItemSize={64}
+                estimatedItemSize={44}
                 maintainVisibleContentPosition={maintainVisibleContentPosition}
                 extraData={listExtraData}
                 getItemType={(item) => item.type}
@@ -914,7 +915,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 initialScrollOffset={initialScrollOffset > 0 ? initialScrollOffset : undefined}
                 data={listItems}
                 drawDistance={500}
-                estimatedItemSize={64}
+                estimatedItemSize={44}
                 maintainVisibleContentPosition={maintainVisibleContentPosition}
                 extraData={listExtraData}
                 getItemType={(item) => item.type}

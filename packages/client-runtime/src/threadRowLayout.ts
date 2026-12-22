@@ -94,8 +94,8 @@ export function resolveThreadRows(
 export const MOBILE_DEFAULT_STORED_LAYOUT: DefaultStoredSidebarRowLayout = {
   top: ["projectIcon", "title:wrap", "time"],
   middle: [],
-  bottom: ["environment:wide", "spacer", "pullRequest", "agents"],
-  hidden: ["projectName", "branch:wide", "terminals", "subagents", "issues"],
+  bottom: ["branch:name", "environment:wide", "spacer", "pullRequest", "agents"],
+  hidden: ["projectName", "terminals", "subagents", "issues"],
   keep: ["middle", "bottom"],
 };
 

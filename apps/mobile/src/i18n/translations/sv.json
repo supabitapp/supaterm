@@ -2719,6 +2719,8 @@
   "bbb06b41a032f146": "Körande subagenter",
   "62d0b7045746d0a3": "Tid och status",
   "064952735a6b1186": "Mellanrum",
+  "8f760e21e493f6b4": "Kompakta",
+  "0508e8c9e7bccdfd": "Detaljerade",
   "6f6cedb764b8891a": "Agenter i Supaterm slutar läsa in den här servern. Den ursprungliga konfigurationen finns kvar. Du kan slå på den igen under Avstängda agentservrar.",
   "cbf47c59b0ae22c4": "Inloggad",
   "a41f942a5d5544d7": "Kräver inloggning",
@@ -7565,9 +7567,10 @@
   "c9d86f68f5e2e61f": "Ångra",
   "f046283284b14165": "Öppnar miljöinställningar",
   "eef86042b35e9374": "Markera trådar",
-  "568f8b18dba671fd": "Gruppering",
+  "7bc860e0e3025f5d": "Gruppera efter",
+  "38f2d030d7ab5ba6": "Visa miljö",
   "4879127f0e80fe9e": "Dölj offlinemiljöer",
-  "e5680bbaf9f83c44": "Projekt",
+  "fd5e23fe2902e4b0": "Visa projekt",
   "b80b9f86f2172c46": "Alla projekt",
   "34d3e322be10a349": "Återställ filter",
   "f1f93588e6aae8ba": "Alternativ för trådlistan",
@@ -11789,6 +11792,19 @@
   "fcbb0fb807f28ffe": "Visa leverantörskonto",
   "ee1504893044fff8": "Maximera tråden",
   "97ef817cf428fd96": "Stäng tråden",
+  "697e2e043c393b78": "Behöver dig",
+  "7806019415edaa60": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tråd behöver dig"],
+        "other": [["count"], " trådar behöver dig"]
+      }
+    ]
+  ],
+  "132348913c4b14d8": "Fäller ihop trådarna som behöver dig.",
+  "dbf59a97fab5c9fe": "Fäller ut trådarna som behöver dig.",
   "eaea9892f463184a": "Godkännande",
   "6e1d559a3856612e": "Indata",
   "a64bf8a49e0b84ca": "Arbetar",
@@ -11801,19 +11817,6 @@
   "ceaaa8a697aee9fd": "Mål",
   "4ba1f8fb7f891cc3": "Redo",
   "b4ed06cfd051c3f4": "Väck tråd",
-  "ea787f86d6102a07": "Aktiva",
-  "9a31e58c08c70b10": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " aktiv tråd"],
-        "other": [["count"], " aktiva trådar"]
-      }
-    ]
-  ],
-  "0b1eb5be7c387328": "Fäller ihop de aktiva trådarna.",
-  "05acec9a1fd483f2": "Fäller ut de aktiva trådarna.",
   "f633934087f0e639": "Fästa",
   "922db6175bbaef23": [
     [
@@ -11840,19 +11843,6 @@
   ],
   "ef26178bd63b5b75": "Fäller ihop de arbetande trådarna.",
   "59f956b4745a8a17": "Fäller ut de arbetande trådarna.",
-  "0cf13c0cce4c25bc": "Snoozade",
-  "e590a7ed65dffcee": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " snoozad tråd"],
-        "other": [["count"], " snoozade trådar"]
-      }
-    ]
-  ],
-  "5ddd049321f44c54": "Fäller ihop de snoozade trådarna.",
-  "bae3401c359f4e86": "Fäller ut de snoozade trådarna.",
   "9e17a94466ad8216": "Klara",
   "fcc46b37f286edd6": [
     [
@@ -11869,6 +11859,7 @@
   "5184f0b91fcb6963": "Kasta",
   "4eee0e126aaba815": "Stäng aviseringen Väckt",
   "3b5b5a99c61ce092": "Väckt",
+  "5d941e754e3b1b2f": "Snoozad",
   "a4ab7c290e8de524": [
     ["label"],
     ", ",
@@ -11914,11 +11905,10 @@
       }
     ]
   ],
+  "886e14ffa9ebceea": "Skickas vid återanslutning",
   "6ca37631ec036fbf": "Öppnar utkastet i inmatningsfältet för ny uppgift. Svep åt vänster för att kasta.",
   "b576d3c80e298ac0": "Inte skickad. Öppnar uppgiften för att försöka igen. Svep åt vänster för att ta bort.",
   "2e185af8a72e4ed3": "Skickas när miljön återansluter. Öppnar uppgiften för redigering. Svep åt vänster för att ta bort.",
-  "26fd99e3d1c17e8b": "Utkast",
-  "70989c70aca57392": "Ej skickade",
   "2901319785f41e37": ["Kasta ", ["title"]],
   "9391c14f43d2300f": "Väntar på synkronisering",
   "44cce1ae2a0c6181": "Ordna trådar…",
@@ -11953,8 +11943,6 @@
   "898d04352debc06e": "Öppnar tråden",
   "aee6ee218f9a6d73": "Avmarkerar denna tråd.",
   "7e2ae05570ad9a39": "Markerar denna tråd.",
-  "a94f4f487f873c7c": "Utkast",
-  "79e1c2414afe8ab5": "Skickas vid återanslutning",
   "b0ee53f27b5d15c8": ["Ny tråd på ", ["branch"]],
   "ab1555e69ea98628": "Ny tråd på gren",
   "b5c3f1ccd2e94ddb": "Du:",
@@ -12874,6 +12862,7 @@
   "bdb875afd2a2c0b1": "Håller ihop en dators relaterade trådar i trådlistan, tillsammans med trådar från andra projekt och datorer. Dess agenter kan läsa och ändra grupper. Slå på det för varje dator. Tryck länge på en tråd och välj Lägg till i grupp eller Flytta till grupp under Mer (och sedan Organisera, om det visas). Förgreningar och trådar som agenter startar läggs till automatiskt. Underagenter hålls separata.",
   "a6a0b3a2fd82fcfe": "Svep hela vägen",
   "53e02d9eaab60f5a": "Andra knappen",
+  "e865035d9d14bfd0": "Kompakta rader tar en rad. Detaljerade rader lägger till en andra, och du väljer vad de visar.",
   "76d55f86413808ad": "Gruppfärg som bakgrund",
   "d3ce7a072d357cf3": "Svepåtgärder",
   "86542df2932ed704": "Svep hela vägen för att aktivera den första knappen. Snooza öppnar en tidsväljare.",

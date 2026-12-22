@@ -51,12 +51,11 @@ If a turn fails because its workspace folder is missing, Supaterm pauses sending
 - **Pin and reorder**: Pin a thread from its menu, or drag threads between **Pinned**, **Needs you**, and **Done**. Drag a snoozed thread out of **Done** to wake it. On mobile, choose **Arrange threads** from a thread's menu. The pinned order syncs across devices. Pinned threads are never marked Done automatically.
 - **Undo** (web/desktop): Unpinning, marking Done, snoozing, archiving, or discarding a draft shows a 5-second **Undo** notice (`mod+z`; see [Keybindings](./keybindings.md)).
 - **Titles**: Choose **Regenerate title** from a thread's menu, or set **Thread title instructions** in **Settings → Threads → Text generation** (global or per project).
-- **Thread rows** (web/desktop): **Thread list options → Thread rows** switches between **Compact**, one line per thread, and **Detailed**, which adds a second. To choose what Detailed rows show, open **Settings → Appearance → Sidebar thread rows** and select **Customize**. Hover over a row for the details it leaves out.
-- **Thread rows** (mobile): Choose what each row shows in **Settings → Thread rows**.
+- **Thread rows**: **Thread list options → Thread rows** (the filter button on mobile) switches between **Compact**, one line per thread, and **Detailed**, which adds a second. To choose what Detailed rows show, open **Settings → Appearance → Sidebar thread rows** and select **Customize** (web/desktop), or open **Settings → Thread rows** (mobile). On web and desktop, hover over a row for the details it leaves out.
 
 ### Sections
 
-On web and desktop, the sidebar lists threads by what they want from you:
+The thread list sorts threads by what they want from you:
 
 - **Pinned**: Threads you keep at the top.
 - **Needs you**: Threads that stopped and wait for you to answer, read, or continue, and your unsent drafts. A blue dot marks a result you have not read.
@@ -65,13 +64,11 @@ On web and desktop, the sidebar lists threads by what they want from you:
 
 **Working** and **Done** start folded. Pinned threads stay in **Pinned** while they run.
 
-On mobile, **Needs you** is called **Active**, and snoozed threads have their own **Snoozed** section.
-
 ### Group the thread list
 
 On web and desktop, **Settings → Appearance → Sidebar** brings together navigation visibility, thread and project grouping, project order, and row layout.
 
-Use **Thread list options → Group by** to choose **Status** or **Project**. **Project** splits **Needs you** into collapsible projects, most recent activity first. On web and desktop, Pinned, Working, and Done stay shared, and a folded project shows what its threads want from you. On mobile, projects keep their working threads. Drag a project's header to reorder projects. To move an idle thread, drop it on another project on the same machine and confirm **Move to project**.
+Use **Thread list options → Group by** to choose **Status** or **Project**. **Project** splits **Needs you** into collapsible projects, most recent activity first. Pinned, Working, and Done stay shared, and a folded project shows what its threads want from you. On web and desktop, drag a project's header to reorder projects. To move an idle thread, drop it on another project on the same machine and confirm **Move to project**.
 
 ### Thread groups (beta)
 
@@ -83,11 +80,11 @@ Thread groups are off by default. Turn on **Settings → Labs → Thread groups*
 - **Collapse a group** by tapping or clicking its heading. Snoozed and done groups start collapsed. On web and desktop, a collapsed group shows its most urgent thread status beside the count; mobile shows a status dot. Working and waiting threads take priority over unread results. The open thread stays visible. Each device remembers which groups you opened or closed.
 - **Start a thread in a group** (web/desktop): Choose **New thread in group** in the group's **⋯** menu. It opens a draft that joins the group when you send it. When the group spans projects or machines, pick where the thread starts.
 - **Drag** (web/desktop): In **Pinned** and **Needs you**, drop a thread between a group's threads or on its collapsed heading to add it, or drag it out to remove it. Drag the heading to move the whole group. Groups appear above ungrouped threads in **Needs you**.
-- **While a group works** (web/desktop): A group stays in **Needs you** until all its threads are working, then moves to **Working** as one. With **Group by → Project**, projects list their threads without group headings, and each running thread moves to **Working** by itself. On mobile, grouped threads stay in place while they work.
+- **While a group works**: A group stays in **Needs you** until all its threads are working, then moves to **Working** as one. With **Group by → Project**, projects list their threads without group headings, and each running thread moves to **Working** by itself.
 - **Act on the group**: Right-click the heading or open its **⋯** menu (web/desktop), or long press the heading or tap its **⋯** (mobile). You can pin, mark Done, reopen, snooze, wake, or ungroup, or choose **Edit group** to change its name and icon. Pin, Done, reopen, snooze, and wake apply to the threads under that heading. A group with threads in several sections has a heading in each. **Unpin group** in **Pinned** unpins every pinned thread in the group, also those hidden by filters or snoozed. Edit and ungroup reach all of the group's loaded, unarchived threads. A group snoozes only when every thread under the heading can.
 - **Threads an agent starts**: A thread started by another thread joins its group; if the first thread has no group, both join a new group named after it. A fork joins the group of the thread you forked. Subagents, side chats, and delegated tasks do not join groups. A thread you take out of a group stays out.
 - **Ask an agent**: Agents can read each thread's group and add or remove threads, on this machine and on linked machines. Agents can also choose an icon for a group.
-- On web and desktop, grouped rows follow your sidebar row settings. Mobile shows the details that differ between threads.
+- Grouped rows follow your thread row settings.
 - If all open threads in a group on this machine are snoozed, a thread you add inherits the latest wake time. Threads waiting for your input stay awake.
 
 While the setting is off for a machine, its threads list as normal and its agents cannot see or change groups; the groups return when you turn it back on. Use web or desktop to start a thread in a group, drag threads, or add multiple threads at once. Threads on a machine with an older server cannot join a group until you update it.

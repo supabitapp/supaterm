@@ -13,8 +13,6 @@ import {
   type ThreadGroupSection as ThreadListShelf,
   placePinnedGroups,
   placeWorkingThreads,
-  threadGroupDifferences,
-  type GroupDifferences,
 } from "@supaterm/client-runtime/state/thread-groups";
 import type { SnoozePresetSetting } from "@supaterm/contracts/settings";
 import {
@@ -69,6 +67,7 @@ import {
   sameThreadGroup,
   ThreadId,
   type EnvironmentId,
+  type ProjectIconColor,
   type ProjectId,
 } from "@supaterm/contracts";
 import type { MenuAction } from "@react-native-menu/menu";
@@ -560,7 +559,10 @@ interface ThreadListGroupListItem {
 
 export interface ThreadListItem {
   readonly shelf: ThreadListShelf;
-  readonly outline?: GroupDifferences | undefined;
+  /** The row lists under a thread group heading. */
+  readonly grouped?: boolean | undefined;
+  /** The group icon's color, drawn behind the row. */
+  readonly groupColor?: ProjectIconColor | undefined;
   readonly groupEnd?: boolean | undefined;
   readonly groupActive?: boolean | undefined;
   readonly thread: EnvironmentThreadShell;
@@ -741,7 +743,8 @@ export function threadListRowsAreEqual(
         previous.type === "list-thread" &&
         previous.key === item.key &&
         previous.item.thread === item.item.thread &&
-        previous.item.outline === item.item.outline &&
+        previous.item.grouped === item.item.grouped &&
+        previous.item.groupColor === item.item.groupColor &&
         previous.item.groupEnd === item.item.groupEnd &&
         previous.item.groupActive === item.item.groupActive &&
         previous.item.variant === item.item.variant &&
@@ -1355,15 +1358,14 @@ function buildThreadListShelfLayout(
         },
       });
       if (heading.collapsed && !selected) continue;
-      const differences = threadGroupDifferences(members);
-      const icon = heading.group.icon;
-      const outline =
-        icon && icon.kind !== "emoji" ? { ...differences, color: icon.color } : differences;
+      const { icon } = heading.group;
+      const groupColor = icon && icon.kind !== "emoji" ? icon.color : undefined;
       const shown = heading.collapsed && selected ? [selected] : members;
       for (const member of shown) {
         items.push({
           ...threadListItem(member, shelf, now),
-          outline,
+          grouped: true,
+          groupColor,
           groupEnd: member === shown.at(-1),
           groupActive: heading.active,
         });

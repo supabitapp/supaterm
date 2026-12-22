@@ -180,11 +180,11 @@ interface HomeScreenProps {
   readonly onNewThreadInProject: (project: EnvironmentProject) => void;
 }
 
-// Rows run ~60dp (slim) to ~94dp (two-line card). The estimate seeds the recycler's initial
-// container count, so staying at or below the average row height pools short lists past their
-// item count and avoids the dev-only "no unused container available" warning; the tallest-card
-// estimate fired it on every shelf expand.
-const ESTIMATED_THREAD_LIST_ROW_HEIGHT = 72;
+// Compact rows and headings are 44dp or a little taller; Detailed rows run to ~66dp. The estimate
+// seeds the recycler's initial container count, so staying at or below the average row height
+// pools short lists past their item count and avoids the dev-only "no unused container available"
+// warning on every section expand.
+const ESTIMATED_THREAD_LIST_ROW_HEIGHT = 44;
 // Rows away from the viewport skip their swipe actions (see
 // swipe-row-activation), so render further ahead: a fast fling then reaches
 // rows that are already built instead of rows still being rebuilt.
@@ -765,7 +765,8 @@ export function HomeScreen(props: HomeScreenProps) {
         onNewThreadOnBranch={props.onNewThreadOnBranch}
         thread={thread}
         variant={item.item.variant}
-        outline={item.item.outline}
+        grouped={item.item.grouped}
+        groupColor={item.item.groupColor}
         groupEnd={item.item.groupEnd}
         groupActive={item.item.groupActive}
         canGroupThreads={rowPermissions.canGroupThreads}
