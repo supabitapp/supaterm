@@ -64,7 +64,7 @@ import { T, useGT, useMessages, Var } from "gt-react";
 import { scratchProjectDefaultLabel } from "@supaterm/client-runtime/state/scratch-project-title";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
-const TRAILING_CONTROLS_PADDING = { 1: "pr-10", 2: "pr-16", 3: "pr-24", 4: "pr-33" } as const;
+const TRAILING_CONTROLS_PADDING = { 0: "pr-2", 1: "pr-10", 3: "pr-24", 4: "pr-33" } as const;
 
 interface ChatHeaderProps {
   activeThreadEnvironmentId: EnvironmentId;
@@ -397,7 +397,10 @@ export const ChatHeader = memo(function ChatHeader({
             </WorkspaceBreadcrumbSeparator>
           </>
         ) : null}
-        <WorkspaceBreadcrumbItem current className="min-w-10 flex-auto">
+        <WorkspaceBreadcrumbItem
+          current
+          className="min-w-10 flex-auto group-data-[focused=false]/split-pane:text-muted-foreground"
+        >
           {renamingTitle !== null ? (
             <input
               autoFocus

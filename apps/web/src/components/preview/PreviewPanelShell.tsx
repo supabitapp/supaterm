@@ -15,14 +15,15 @@ import { useGT } from "gt-react";
 export type PreviewPanelMode = "inline" | "sheet" | "sidebar" | "embedded";
 
 // Prefers the element focus entered the panel from, falling back to the panel toggle.
-function returnFocus(host: HTMLElement, origin: HTMLElement | null) {
+function returnFocus(host: HTMLElement, origin: HTMLElement | null, pane: Element | null) {
   const { ownerDocument } = host;
   // focus() is a no-op on a disabled origin, so activeElement says whether it took.
   if (origin?.isConnected && !host.contains(origin) && canReturnFocusTo(origin)) {
     origin.focus({ preventScroll: true });
     if (ownerDocument.activeElement === origin) return true;
   }
-  const toggle = ownerDocument.querySelector<HTMLButtonElement>("[data-right-panel-toggle]");
+  const scope = pane?.isConnected ? pane : ownerDocument;
+  const toggle = scope.querySelector<HTMLButtonElement>("[data-right-panel-toggle]");
   toggle?.focus();
   return toggle !== null && ownerDocument.activeElement === toggle;
 }
@@ -78,10 +79,11 @@ export function PreviewPanelShell(props: {
       if (!heldFocus && !returnedFocus.current) return;
       const toggle = heldFocus ? pressedToggle.current : null;
       const origin = focusOrigin.current;
+      const pane = host.closest("[data-chat-pane]");
       queueMicrotask(() => {
         const active = host.ownerDocument.activeElement;
         if (active === host.ownerDocument.body || (toggle !== null && active === toggle)) {
-          returnFocus(host, origin);
+          returnFocus(host, origin, pane);
         }
       });
     };
@@ -93,7 +95,11 @@ export function PreviewPanelShell(props: {
     const collapsed = collapsible && !open;
     if (!collapsed) returnedFocus.current = false;
     if (collapsed && holdsPanelFocus(host, pressedToggle.current)) {
-      returnedFocus.current = returnFocus(host, focusOrigin.current);
+      returnedFocus.current = returnFocus(
+        host,
+        focusOrigin.current,
+        host.closest("[data-chat-pane]"),
+      );
     }
     // An origin and a press belong to one open; the next one records its own.
     if (collapsed) {

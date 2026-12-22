@@ -5,8 +5,26 @@ import { usePaneScope } from "../../chatPanes/paneScope";
 import { useChatPaneStore } from "../../chatPanes/store";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { textDirection } from "~/textDirection";
 import { startPaneDrag } from "./paneHeaderDrag";
 import { T, useGT, useMessages } from "gt-react";
+
+/** Stands in for the chat header a maximized panel covers, giving way to the tabs when tight. */
+export function MaximizedPaneLabel({ paneId, title }: { paneId: string; title: string }) {
+  return (
+    <>
+      <div className="hidden shrink-0 @min-[20rem]/panel-tabbar:block">
+        <ChatPaneHeaderControls paneId={paneId} title={title} />
+      </div>
+      <span
+        className="hidden max-w-[min(30%,16rem)] shrink-0 truncate pr-1 text-sm font-medium group-data-[focused=false]/split-pane:text-muted-foreground @min-[30rem]/panel-tabbar:block"
+        dir={textDirection(title)}
+      >
+        {title}
+      </span>
+    </>
+  );
+}
 
 export function ChatPaneHeaderControls({ paneId, title }: { paneId: string; title: string }) {
   const gt = useGT();

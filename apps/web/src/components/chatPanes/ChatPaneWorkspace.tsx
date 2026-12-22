@@ -368,6 +368,7 @@ function ChatPaneFrame(props: {
       ref={setFrame}
       className={cn(
         "relative flex h-full min-h-0 w-full min-w-0 flex-col border-border data-[split=true]:[contain:layout]",
+        split && "group/split-pane",
         split && cell.column > 0 && "border-l",
         split && cell.row > 0 && "border-t",
       )}

@@ -58,7 +58,13 @@ export function ChatRightPanel(props: ChatRightPanelProps) {
         widthStorageKey={widthStorageKey}
         onCollapse={onClose}
       >
-        <RightPanelTabs {...tabs} {...previewProps} mode="inline" maximized={maximized} />
+        <RightPanelTabs
+          {...tabs}
+          {...previewProps}
+          mode="inline"
+          maximized={maximized}
+          layoutControls={layoutControls}
+        />
       </PreviewPanelInline>
     );
   }
