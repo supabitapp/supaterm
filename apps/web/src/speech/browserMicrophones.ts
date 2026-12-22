@@ -24,9 +24,9 @@ export async function listAudioInputs(): Promise<BrowserMicrophone[]> {
     .filter((device) => device.kind === "audioinput")
     .map(({ deviceId, label }) => ({ deviceId, label }));
   // Only the desktop app can tell whether a MacBook's lid, and so its microphone, is open.
-  const hasBuiltInDisplay = window.desktopBridge?.hasBuiltInDisplay;
-  if (!hasBuiltInDisplay) return inputs;
-  const standIn = bluetoothStandIn(inputs, await hasBuiltInDisplay().catch(() => false));
+  const desktop = window.desktopBridge;
+  if (desktop?.getClientPlatform() !== "darwin" || !desktop.hasBuiltInDisplay) return inputs;
+  const standIn = bluetoothStandIn(inputs, await desktop.hasBuiltInDisplay().catch(() => false));
   return inputs.map((input) => (input === standIn ? { ...input, standsIn: true } : input));
 }
 

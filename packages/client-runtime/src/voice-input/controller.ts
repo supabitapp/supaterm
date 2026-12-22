@@ -701,12 +701,14 @@ export class VoiceInputController {
       return;
     this.finishing = true;
     const operationToken = this.operationToken;
+    // Starts before the state change, whose listeners can already cancel.
+    const inputTail = alreadyStopped ? undefined : this.waitForInputTail();
     this.setState({ phase: deliver ? "sending" : "transcribing", error: null, errorAction: null });
 
     let pendingRelease: Promise<void> | undefined;
     try {
       if (!alreadyStopped) {
-        await this.waitForInputTail();
+        await inputTail;
         await this.dependencies.recorder.stop();
       }
       if (deliver) pendingRelease = this.releaseAudioSession();

@@ -30,13 +30,19 @@ it("REGRESSION GUARD: Stop and Send keep recording 400 ms so the last words are 
     onStateChange: () => undefined,
   });
 
-  await controller.start();
-  const stopped = controller.stop();
-  await vi.advanceTimersByTimeAsync(399);
-  expect(stopRecorder).not.toHaveBeenCalled();
-  await vi.advanceTimersByTimeAsync(1);
-  await stopped;
+  const deliver = vi.fn(async (_recording: VoiceRecordingHandOff) => undefined);
+  for (const finish of [() => controller.stop(), () => controller.send(deliver)]) {
+    stopRecorder.mockClear();
+    await controller.start();
+    const finished = finish();
+    await vi.advanceTimersByTimeAsync(399);
+    expect(stopRecorder).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    await finished;
+    expect(stopRecorder).toHaveBeenCalled();
+  }
   expect(commitDraft).toHaveBeenCalledOnce();
+  expect(deliver).toHaveBeenCalledOnce();
 
   // Cancelling must not wait: the microphone closes as soon as someone discards.
   await controller.start();
@@ -46,10 +52,9 @@ it("REGRESSION GUARD: Stop and Send keep recording 400 ms so the last words are 
   expect(commitDraft).toHaveBeenCalledOnce();
 
   // Sending and switching apps at once must still send: timers can pause in the background.
-  const deliver = vi.fn(async (_recording: VoiceRecordingHandOff) => undefined);
   await controller.start();
   const sent = controller.send(deliver);
   void controller.appMovedToBackground();
   await sent;
-  expect(deliver).toHaveBeenCalledOnce();
+  expect(deliver).toHaveBeenCalledTimes(2);
 });

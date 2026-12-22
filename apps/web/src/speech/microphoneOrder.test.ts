@@ -31,7 +31,14 @@ async function recordsFrom(setup: {
   const { lidOpen } = setup;
   vi.stubGlobal(
     "window",
-    lidOpen === undefined ? {} : { desktopBridge: { hasBuiltInDisplay: async () => lidOpen } },
+    lidOpen === undefined
+      ? {}
+      : {
+          desktopBridge: {
+            getClientPlatform: () => "darwin",
+            hasBuiltInDisplay: async () => lidOpen,
+          },
+        },
   );
   cleanup.defer(() => vi.unstubAllGlobals());
   return await chooseRecordingMicrophone();
