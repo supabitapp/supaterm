@@ -75,10 +75,10 @@ export type GuestShareCreateResult = typeof GuestShareCreateResult.Type;
 const GUEST_SHARE_CREATE_MESSAGES = {
   disabled: "Open on another device is off. Turn it on in Settings > Labs.",
   policy: "Your organization does not allow opening threads by link.",
-  relay_off: "The link needs the Encrypted Relay. Turn it on in Settings > Connections.",
+  relay_off: "The link needs the Encrypted Relay. Turn it on in Settings > Sharing & access.",
   relay_unavailable: "The Encrypted Relay did not connect. Try again.",
   thread_unavailable: "This thread cannot be opened by link.",
-  read_failed: "Failed to read the thread.",
+  read_failed: "Could not create the link. Try again.",
   changed: "The link changed while it was being created.",
 } as const;
 

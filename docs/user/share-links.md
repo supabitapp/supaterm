@@ -34,7 +34,7 @@ Turning off the Encrypted Relay pauses every link. They resume if it comes back 
 - **Answers**: with **View and control**, approve or decline one command, file read, file change or permission request, and answer the agent's questions, on Claude and Codex threads. A choice that lasts beyond the one request, and any request a subagent raised, stays in the app.
 - **Attachments**: up to 4 files and 10 MB per message, and 100 MB in total per link.
 
-In the app, these messages are labeled **Via link**, and the agent is told they came through a link.
+In the app, these messages are labeled **Via link**. The agent is told they came through a link and not from you, even when you sent them.
 
 ## Privacy
 
