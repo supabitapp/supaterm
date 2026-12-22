@@ -1,4 +1,4 @@
-import { APP_DISPLAY_NAME } from "~/branding";
+import { APP_DISPLAY_NAME, WEBSITE_URL } from "~/branding";
 import { useBroadcastModeEnabled } from "~/hooks/useBroadcastMode";
 import {
   GUEST_MESSAGE_MAX_LENGTH,
@@ -296,8 +296,25 @@ function Notice({
             {detail ? <p className="text-xs text-balance text-muted-foreground">{detail}</p> : null}
           </div>
         </div>
+        {unlit ? (
+          <div className="mt-3">
+            <GetSupatermLink />
+          </div>
+        ) : null}
       </BootCard>
     </main>
+  );
+}
+
+function GetSupatermLink() {
+  return (
+    <Button
+      size="xs"
+      variant="outline"
+      render={<a href={`${WEBSITE_URL}/download`} target="_blank" rel="noopener noreferrer" />}
+    >
+      <T>Get Supaterm</T>
+    </Button>
   );
 }
 
@@ -380,22 +397,25 @@ function GuestThread({
     >
       <header className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-2.5">
         <AppIcon unlit={reconnecting} className="size-5" />
-        <h1 className="min-w-0 flex-1 truncate text-sm font-medium" dir={textDirection(title)}>
-          {title}
-        </h1>
-        <p
-          className="shrink-0 text-xs text-muted-foreground tabular-nums"
-          role={reconnecting ? "status" : undefined}
-        >
-          {reconnecting ? (
-            gt`Reconnecting…`
-          ) : (
-            <>
-              {canSend ? null : <>{gt`View only`} · </>}
-              <ExpiryLabel expiresAt={expiresAt} />
-            </>
-          )}
-        </p>
+        <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">
+          <h1 className="min-w-0 truncate sm:flex-1 text-sm font-medium" dir={textDirection(title)}>
+            {title}
+          </h1>
+          <p
+            className="shrink-0 text-xs text-muted-foreground tabular-nums"
+            role={reconnecting ? "status" : undefined}
+          >
+            {reconnecting ? (
+              gt`Reconnecting…`
+            ) : (
+              <>
+                {canSend ? null : <>{gt`View only`} · </>}
+                <ExpiryLabel expiresAt={expiresAt} />
+              </>
+            )}
+          </p>
+        </div>
+        <GetSupatermLink />
       </header>
       <OwnGuestMessagesContext value={sentIds}>
         <ReadOnlyThreadTimeline
