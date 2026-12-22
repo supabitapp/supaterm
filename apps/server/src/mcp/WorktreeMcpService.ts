@@ -445,6 +445,7 @@ const make = Effect.gen(function* () {
           .pipe(Effect.ignoreCause({ log: true }), Effect.forkDetach);
 
         let setupScript: WorktreeMcpSetupScriptStatus = { status: "skipped" };
+        let setupNeedsApproval = false;
         const setupPermission = input.runSetupScript === false ? null : yield* projectCommandsNow;
         if (setupPermission === "permitted") {
           setupScript = yield* setupScriptRunner
@@ -463,6 +464,11 @@ const make = Effect.gen(function* () {
               },
             })
             .pipe(
+              Effect.tap(({ status }) =>
+                Effect.sync(() => {
+                  setupNeedsApproval = status === "needs-approval";
+                }),
+              ),
               Effect.map((result): WorktreeMcpSetupScriptStatus =>
                 result.status === "started"
                   ? {
@@ -490,7 +496,9 @@ const make = Effect.gen(function* () {
           }${
             setupPermission === "agent-below-full-access"
               ? " Project setup scripts do not run for a handoff from a thread below Full access."
-              : ""
+              : setupNeedsApproval
+                ? " The project's setup script did not run: the user has to approve it in Settings."
+                : ""
           }${leftOutDetail === undefined ? "" : ` ${leftOutDetail}`}`,
         };
         return result;

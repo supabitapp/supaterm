@@ -122,6 +122,19 @@ export const WorktreeLayoutCommand = Schema.Struct({
 });
 export type WorktreeLayoutCommand = typeof WorktreeLayoutCommand.Type;
 
+/** When a project script runs with nobody asking: as a worktree is created, or a thread is done. */
+export const ProjectScriptTrigger = Schema.Literals(["setup", "done"]);
+export type ProjectScriptTrigger = typeof ProjectScriptTrigger.Type;
+
+/** A script the project's `supaterm.json` has the host run by itself once a person approved it. */
+export const ProjectScriptApproval = Schema.Struct({
+  kind: ProjectScriptTrigger,
+  name: Schema.String,
+  command: Schema.String,
+  approved: Schema.Boolean,
+});
+export type ProjectScriptApproval = typeof ProjectScriptApproval.Type;
+
 export const WorkspaceLayoutCommandsInput = Schema.Struct({
   projectId: ProjectId,
 });
@@ -129,6 +142,8 @@ export type WorkspaceLayoutCommandsInput = typeof WorkspaceLayoutCommandsInput.T
 
 export const WorkspaceLayoutCommandsResult = Schema.Struct({
   commands: Schema.Array(WorktreeLayoutCommand),
+  // Apart from `commands`, whose kinds older clients decode strictly.
+  projectScripts: Schema.optional(Schema.Array(ProjectScriptApproval)),
 });
 export type WorkspaceLayoutCommandsResult = typeof WorkspaceLayoutCommandsResult.Type;
 
@@ -136,7 +151,7 @@ export const WorkspaceApproveLayoutCommandsInput = Schema.Struct({
   projectId: ProjectId,
   approvals: Schema.Array(
     Schema.Struct({
-      kind: WorktreeLayoutCommandKind,
+      kind: Schema.Union([WorktreeLayoutCommandKind, ProjectScriptTrigger]),
       command: Schema.NullOr(Schema.String.check(Schema.isMaxLength(4096))),
     }),
   ),

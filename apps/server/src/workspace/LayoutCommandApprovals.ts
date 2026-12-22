@@ -1,4 +1,9 @@
-import { ProjectId, TaskFolderError, type WorktreeLayoutCommandKind } from "@supaterm/contracts";
+import {
+  ProjectId,
+  type ProjectScriptTrigger,
+  TaskFolderError,
+  type WorktreeLayoutCommandKind,
+} from "@supaterm/contracts";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
@@ -13,7 +18,7 @@ export class LayoutCommandApprovals extends Context.Service<
   {
     readonly isApproved: (input: {
       readonly projectId: ProjectId;
-      readonly kind: WorktreeLayoutCommandKind;
+      readonly kind: WorktreeLayoutCommandKind | ProjectScriptTrigger;
       readonly command: string;
     }) => Effect.Effect<boolean, TaskFolderError>;
   }
@@ -22,7 +27,7 @@ export class LayoutCommandApprovals extends Context.Service<
 export const failed = (cause: unknown) =>
   new TaskFolderError({
     operation: "approve",
-    detail: "Could not read the worktree layout command approvals.",
+    detail: "Could not read the approvals of this project's own commands.",
     cause,
   });
 

@@ -28,6 +28,7 @@ import { useEnvironmentSettings } from "~/hooks/useSettings";
 
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
+import { ensureProjectScriptsApproved } from "~/projectScriptsApproval";
 import { usePreparePullRequestThreadAction } from "~/state/sourceControlActions";
 import { trackPendingDraftCheckout } from "~/lib/newDraftWorkspace";
 import type { ReviewCommentContext } from "~/reviewCommentContext";
@@ -551,11 +552,9 @@ export function usePullRequestHandoffs({
       });
       return "failed";
     }
-    const prepare = prepareThread.run({
-      reference,
-      mode,
-      threadId: opened.threadId,
-    });
+    const prepare = (
+      mode === "worktree" ? ensureProjectScriptsApproved(projectRef) : Promise.resolve()
+    ).then(() => prepareThread.run({ reference, mode, threadId: opened.threadId }));
     const prepared = await prepareDraftCheckout(
       opened.draftId,
       projectRef,

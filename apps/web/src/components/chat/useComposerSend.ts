@@ -9,6 +9,8 @@ import {
   type ComposerContextRecord,
   type PreviewAnnotationPayload,
 } from "@supaterm/contracts";
+import { scopeProjectRef } from "@supaterm/client-runtime/environment";
+import { ensureProjectScriptsApproved } from "../../projectScriptsApproval";
 import { ensureWorktreeLayoutApproved } from "../../worktreeLayoutApproval";
 import {
   FORK_UNAVAILABLE,
@@ -939,6 +941,10 @@ export function useComposerSend(input: ComposerSendInput) {
           environmentId,
           projectId: activeProject.id,
           projectTitle: activeProject.title,
+        }).then(async (outcome) => {
+          if (outcome.status === "proceed")
+            await ensureProjectScriptsApproved(scopeProjectRef(environmentId, activeProject.id));
+          return outcome;
         }),
       ).finally(() =>
         setAwaitingLayoutFor((current) => (current === routeThreadKey ? null : current)),

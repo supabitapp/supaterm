@@ -1272,14 +1272,6 @@ it.effect("requires settings permission before a project mutation that carries s
         scripts: [],
       }).pipe(Effect.flip),
     ).toMatchObject({ requiredScope: AuthSettingsWriteScope });
-    expect(
-      yield* client[WS_METHODS.projectsMutate]({
-        type: "project.update",
-        commandId,
-        projectId,
-        disabledFileScripts: [],
-      }).pipe(Effect.flip),
-    ).toMatchObject({ requiredScope: AuthSettingsWriteScope });
     expect(handled).toEqual([]);
     expect(
       yield* client[WS_METHODS.projectsMutate]({

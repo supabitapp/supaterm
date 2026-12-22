@@ -8049,7 +8049,23 @@
   ],
   "f49a87f1d9610d58": "Se ejecuta cuando empieza un hilo en un worktree y cuando se restaura su carpeta",
   "98afc858aabb8604": "Se ejecuta cuando se elimina el worktree de un hilo",
+  "175993820f6c905c": "Se ejecuta al crear un worktree",
+  "451a0c4a80bfacfe": "Se ejecuta en el worktree del hilo cuando el hilo se marca como terminado",
+  "c566f0a41080e76d": "¿Permitir que este proyecto ejecute sus propias acciones?",
   "7e8476e7306acabe": "¿Permitir que este proyecto ejecute sus comandos de worktree?",
+  "3b5e2551bfbe7549": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " tiene acciones que se ejecutan solas, definidas en ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": "supaterm.json"
+    },
+    ". Se ejecutan en la máquina de este entorno con tus permisos, fuera del sandbox de cualquier agente. Solo se te volverá a preguntar si cambia su texto."
+  ],
   "fbf3c775e4bbb6f9": [
     {
       "i": 1,
@@ -8063,6 +8079,7 @@
     },
     ". Se ejecutan en la máquina de este entorno con tus permisos, fuera de cualquier sandbox de agente. Se te volverá a preguntar cada vez que cambie su texto."
   ],
+  "f4e19d96582708b4": "No ejecutar",
   "46807acd02a4ff72": "Aprobar y continuar",
   "720e66619feea1db": ["Repositorios en el nuevo worktree: ", ["selection"]],
   "2dbf8e827eb27536": "Filtrar repositorios",
@@ -17717,6 +17734,7 @@
   "1a63f2163cf122a4": "configuración",
   "edf0c4cdad30ed1c": "al terminar",
   "2a3c24c40150a506": ["Usar la versión de ", ["name"], " de supaterm.json"],
+  "5111fe5a488bbaf6": ["Aprobar ", ["name"]],
   "e22ae059d7276bd6": ["Usar ", ["name"], " en este proyecto"],
   "bb6cd3da051f9de8": "vista previa · solo escritorio",
   "b546d90ce53b38a4": "Usar supaterm.json",

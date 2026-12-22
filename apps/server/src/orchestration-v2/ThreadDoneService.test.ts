@@ -1005,7 +1005,7 @@ const makeHarness = Effect.fn("makeThreadDoneHarness")(function* (options: Harne
     Layer.succeed(ProjectSetupScriptRunner.ProjectSetupScriptRunner, {
       runForThread,
     }),
-    Layer.succeed(ProjectActions.ProjectActions, {
+    Layer.mock(ProjectActions.ProjectActions)({
       resolve: (project) =>
         serverSettings.getSettings.pipe(
           Effect.map((settings) =>

@@ -7940,7 +7940,23 @@
   ],
   "f49a87f1d9610d58": "Runs when a worktree thread starts, and when its folder is restored",
   "98afc858aabb8604": "Runs when a thread's worktree is removed",
+  "175993820f6c905c": "Runs when a worktree is created",
+  "451a0c4a80bfacfe": "Runs in the thread's worktree when the thread is marked Done",
+  "c566f0a41080e76d": "Let this project run its own actions?",
   "7e8476e7306acabe": "Let this project run its worktree commands?",
+  "3b5e2551bfbe7549": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " has actions that run by themselves, listed in ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": "supaterm.json"
+    },
+    ". They run on this environment's machine with your permissions, outside any agent sandbox. You are asked again only when their text changes."
+  ],
   "fbf3c775e4bbb6f9": [
     {
       "i": 1,
@@ -7954,6 +7970,7 @@
     },
     ". They run on this environment's machine with your permissions, outside any agent sandbox. You are asked again whenever their text changes."
   ],
+  "f4e19d96582708b4": "Don't run",
   "46807acd02a4ff72": "Approve and continue",
   "720e66619feea1db": ["Repositories in the new worktree: ", ["selection"]],
   "2dbf8e827eb27536": "Filter repositories",
@@ -17535,6 +17552,7 @@
   "1a63f2163cf122a4": "setup",
   "edf0c4cdad30ed1c": "on Done",
   "2a3c24c40150a506": ["Use the supaterm.json version of ", ["name"]],
+  "5111fe5a488bbaf6": ["Approve ", ["name"]],
   "e22ae059d7276bd6": ["Use ", ["name"], " in this project"],
   "bb6cd3da051f9de8": "preview · desktop only",
   "b546d90ce53b38a4": "Use supaterm.json",

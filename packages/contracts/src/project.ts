@@ -48,8 +48,6 @@ export const ProjectScript = Schema.Struct({
 });
 export type ProjectScript = typeof ProjectScript.Type;
 
-export const DisabledFileScripts = Schema.Array(TrimmedNonEmptyString);
-
 export const PROJECT_TRACKED_FOLDERS_MAX = 128;
 
 /**
@@ -219,11 +217,6 @@ export const ProjectUpdatePayload = Schema.Struct({
   faviconPath: Schema.optional(Schema.NullOr(NonBlankString)),
   defaultThreadEnvMode: Schema.optional(Schema.NullOr(ThreadEnvMode)),
   scripts: Schema.optional(Schema.Array(ProjectScript)),
-  disabledFileScripts: Schema.optional(
-    DisabledFileScripts.annotate({
-      description: "Names of supaterm.json scripts to turn off. Replaces the list.",
-    }),
-  ),
   trackedFolders: Schema.optional(
     ProjectAddedFolders.annotate({
       description: "Extra folders by absolute path. Replaces the whole list.",

@@ -4,6 +4,7 @@ import {
   MAX_SCRIPT_ID_LENGTH,
   type ProjectId,
   type ProjectScript,
+  type ProjectScriptTrigger,
   type ServerSettings,
   type SupatermProjectFile,
   type SupatermProjectFileScript,
@@ -228,6 +229,11 @@ export function setupProjectScript(scripts: readonly ProjectScript[]): ProjectSc
 export function doneProjectScript(scripts: readonly ProjectScript[]): ProjectScript | null {
   return scripts.find((script) => script.runOnDone === true) ?? null;
 }
+
+export const automaticProjectScript = (
+  scripts: readonly ProjectScript[],
+  trigger: ProjectScriptTrigger,
+) => (trigger === "done" ? doneProjectScript(scripts) : setupProjectScript(scripts));
 
 export function projectScriptTerminalInput(command: string): string {
   return ` ${command.replace(/\r?\n/g, "\r")}\r`;

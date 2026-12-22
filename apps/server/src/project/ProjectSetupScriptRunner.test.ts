@@ -35,6 +35,7 @@ import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
+import * as LayoutCommandApprovalWrites from "../workspace/LayoutCommandApprovalWrites.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import * as ProjectEnrichmentService from "./ProjectEnrichmentService.ts";
 import * as ProjectFaviconResolver from "./ProjectFaviconResolver.ts";
@@ -284,9 +285,10 @@ const makeHarness = Effect.fn(function* (options: {
     ),
   );
   const context = yield* Layer.build(
-    ProjectSetupScriptRunner.layer.pipe(
+    Layer.merge(ProjectSetupScriptRunner.layer, LayoutCommandApprovalWrites.layer).pipe(
       Layer.provide(
         Layer.mergeAll(
+          layerDatabase,
           terminals,
           layerProjectService,
           layerProjectionStore,
@@ -297,6 +299,9 @@ const makeHarness = Effect.fn(function* (options: {
     ),
   );
   const runner = Context.get(context, ProjectSetupScriptRunner.ProjectSetupScriptRunner);
+  const approvals = Context.get(context, LayoutCommandApprovalWrites.LayoutCommandApprovalWrites);
+  const approve = (kind: "setup" | "done", command: string) =>
+    approvals.set({ projectId: ProjectId.make("project-1"), approvals: [{ kind, command }] });
   const start = runner.runForThread({
     threadId,
     worktreePath,
@@ -365,6 +370,7 @@ const makeHarness = Effect.fn(function* (options: {
   const emitClosed = () => realManager.close({ threadId, terminalId }).pipe(Effect.asVoid);
   return {
     start,
+    approve,
     closed,
     listeners,
     writes,
@@ -385,8 +391,6 @@ const setup = Effect.fn(function* (
     readonly writeAllowed?: boolean;
     readonly previousSessionHistory?: string;
     readonly shell?: string;
-    readonly files?: { readonly checkout: string; readonly worktree: string };
-    readonly trigger?: "setup" | "done";
   } = {},
 ) {
   const harness = yield* makeHarness(options);
@@ -398,18 +402,30 @@ const setup = Effect.fn(function* (
 
 describe("ProjectSetupScriptRunner", () => {
   it.effect.each(["setup", "done"] as const)(
-    "runs the %s action from the checkout's supaterm.json, never the worktree's",
+    "runs the %s action from the checkout's supaterm.json only as a person approved it",
     (trigger) =>
       Effect.gen(function* () {
         const file = (command: string) =>
           encodeJson({
             scripts: [{ name: "Declared", command, runOnWorktreeCreate: true, runOnDone: true }],
           });
-        const { result, writes, emitOutput } = yield* setup({
+        const { approve, start, openedSessions, writes, emitOutput } = yield* makeHarness({
           trigger,
           files: { checkout: file("echo reviewed"), worktree: file("echo from-the-branch") },
         });
-        expect(result).toMatchObject({ scriptCommand: "echo reviewed" });
+        const other = trigger === "setup" ? "done" : "setup";
+        for (const approval of [
+          Effect.void,
+          approve(trigger, "echo from-the-branch"),
+          approve(other, "echo reviewed"),
+        ]) {
+          yield* approval;
+          expect(yield* start).toEqual({ status: "needs-approval" });
+        }
+        expect(openedSessions).toEqual([]);
+
+        yield* approve(trigger, "echo reviewed");
+        expect(yield* start).toMatchObject({ scriptCommand: "echo reviewed" });
         yield* emitOutput("% \x1b[?2004h");
         expect(yield* Queue.take(writes)).toContain("echo reviewed");
       }),

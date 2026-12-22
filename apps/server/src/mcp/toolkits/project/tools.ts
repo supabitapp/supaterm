@@ -76,8 +76,7 @@ const ProjectListTool = Tool.make("supaterm_project_list", {
   .annotate(Tool.Destructive, false);
 const ProjectReadTool = Tool.make("supaterm_project_read", {
   ...shared,
-  description:
-    "Read one project: workspace, saved `scripts`, and `fileScripts` its `supaterm.json` declares. `on` ones run without saving a copy.",
+  description: "Read one project: workspace and scripts.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     projectId: ProjectId,

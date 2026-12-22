@@ -44,7 +44,7 @@ import {
   ProviderOptionSelections,
 } from "./model.ts";
 import { ModelSelection } from "./modelSelection.ts";
-import { DisabledFileScripts, ProjectScript, type ProjectMutation } from "./project.ts";
+import { ProjectScript, type ProjectMutation } from "./project.ts";
 import { DEFAULT_RUNTIME_MODE, RuntimeMode } from "./providerPolicy.ts";
 import { BrowserProfile, BrowserProfileId, DEFAULT_BROWSER_PROFILE_ID } from "./browserProfile.ts";
 import {
@@ -1209,7 +1209,7 @@ export const ProjectSettingsOverrides = Schema.Struct({
   mcpServers: ForwardCompatibleOptional(McpServerProjectOverrides),
   disabledSkills: ForwardCompatibleOptional(DisabledSkillsProjectOverride),
   /** Names of `supaterm.json` actions this project leaves out. */
-  disabledFileScripts: ForwardCompatibleOptional(DisabledFileScripts),
+  disabledFileScripts: ForwardCompatibleOptional(Schema.Array(TrimmedNonEmptyString)),
 } satisfies Record<
   ProjectScopedServerSettingKey | "providerInstances" | "disabledFileScripts",
   unknown
@@ -2359,17 +2359,13 @@ export function requiredScopesForServerSettingsPatch(
 export function requiredScopesForProjectMutation(
   mutation: ProjectMutation,
 ): ReadonlyArray<AuthEnvironmentScope> {
-  if (
-    mutation.type === "project.delete" ||
-    (mutation.scripts === undefined &&
-      (mutation.type !== "project.update" || mutation.disabledFileScripts === undefined))
-  ) {
+  if (mutation.type === "project.delete" || mutation.scripts === undefined) {
     return [AuthOrchestrationOperateScope];
   }
   return [
     ...new Set([
       AuthOrchestrationOperateScope,
-      ...requiredScopesForServerSettingsPatch({ defaultProjectScripts: mutation.scripts ?? [] }),
+      ...requiredScopesForServerSettingsPatch({ defaultProjectScripts: mutation.scripts }),
     ]),
   ];
 }

@@ -1,11 +1,20 @@
 import { scopedSettingsTargetMember } from "./scopedSettings";
-import { AuthSettingsWriteScope, EnvironmentId } from "@supaterm/contracts";
+import { useAtomValue } from "@effect/atom-react";
+import { revisionedQuery } from "@supaterm/client-runtime/state/revisionedQuery";
+import {
+  AuthSettingsWriteScope,
+  EnvironmentId,
+  type ProjectScriptApproval,
+} from "@supaterm/contracts";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@supaterm/shared/keybindings";
 import { PlusIcon } from "@supaterm/icons";
 import { useState } from "react";
 import { resolveProjectActions } from "@supaterm/shared/projectScripts";
 import { useSupatermProjectFileState } from "../../hooks/useSupatermProjectFileScripts";
 import { useEnvironments } from "../../state/environments";
+import { filesystemEnvironment, useFilesystemReadAccess } from "../../state/filesystem";
+import { useEnvironmentQuery } from "../../state/query";
+import { useAtomCommand } from "../../state/use-atom-command";
 import {
   EMPTY_PROJECT_SCRIPT_INPUT,
   editorRequestForScript,
@@ -68,6 +77,40 @@ export function ProjectActionsSettings() {
     shown?.member?.environmentId ?? EnvironmentId.make("none"),
     shown?.member?.workspaceRoot ?? null,
   );
+  const approvalEnvironmentId = shown?.member?.environmentId ?? EnvironmentId.make("none");
+  const access = useFilesystemReadAccess(approvalEnvironmentId);
+  const canApprove = useAtomValue(
+    filesystemEnvironment.approveLayoutCommands.permissionAtom(approvalEnvironmentId),
+  );
+  // The declared text decides what is approved, so an edit to the file reads the approvals again.
+  const approvals = useEnvironmentQuery(
+    shown?.member && access.canReadFiles
+      ? revisionedQuery(
+          filesystemEnvironment.layoutCommands({
+            environmentId: approvalEnvironmentId,
+            input: { projectId: shown.member.id },
+          }),
+          JSON.stringify(actions.file),
+        )
+      : null,
+  );
+  const approveCommands = useAtomCommand(
+    filesystemEnvironment.approveLayoutCommands,
+    "action approval",
+  );
+  const approve = async ({ kind, command }: ProjectScriptApproval) => {
+    await Promise.all(
+      actionTargets.flatMap(({ candidate, member }) =>
+        member
+          ? approveCommands({
+              environmentId: candidate.environmentId,
+              input: { projectId: member.id, approvals: [{ kind, command }] },
+            })
+          : [],
+      ),
+    );
+    approvals.refresh();
+  };
   const isEnvironmentScope = scope.kind !== "project" && scope.kind !== "checkout";
   const actionsLock = useSettingsControlLock({
     serverScoped: true,
@@ -96,6 +139,8 @@ export function ProjectActionsSettings() {
           onEdit={(script) => setRequest(editorRequestForScript(script, keybindings, actions))}
           onTurnOff={(script) => void remove(script.id)}
           onTurnOn={(action) => void turnOn(action)}
+          unapproved={approvals.data?.projectScripts?.filter((script) => !script.approved) ?? []}
+          onApprove={canApprove ? (script) => void approve(script) : undefined}
         />
       )}
       <SettingsRow

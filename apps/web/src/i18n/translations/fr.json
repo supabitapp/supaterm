@@ -8074,7 +8074,23 @@
   ],
   "f49a87f1d9610d58": "S’exécute au démarrage d’un fil dans un worktree et à la restauration de son dossier",
   "98afc858aabb8604": "S’exécute à la suppression du worktree d’un fil",
+  "175993820f6c905c": "S’exécute à la création d’un worktree",
+  "451a0c4a80bfacfe": "S’exécute dans le worktree du fil lorsque le fil est marqué comme terminé",
+  "c566f0a41080e76d": "Autoriser ce projet à exécuter ses propres actions ?",
   "7e8476e7306acabe": "Autoriser ce projet à exécuter ses commandes de worktree ?",
+  "3b5e2551bfbe7549": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " a des actions qui s’exécutent d’elles-mêmes, définies dans ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": "supaterm.json"
+    },
+    ". Elles s’exécutent sur la machine de cet environnement avec vos autorisations, hors du bac à sable de tout agent. La question ne vous est reposée que si leur texte change."
+  ],
   "fbf3c775e4bbb6f9": [
     {
       "i": 1,
@@ -8088,6 +8104,7 @@
     },
     ". Elles s’exécutent sur la machine de cet environnement avec vos autorisations, hors de tout bac à sable d’agent. La question vous sera reposée chaque fois que leur texte changera."
   ],
+  "f4e19d96582708b4": "Ne pas exécuter",
   "46807acd02a4ff72": "Approuver et continuer",
   "720e66619feea1db": ["Dépôts dans le nouveau worktree : ", ["selection"]],
   "2dbf8e827eb27536": "Filtrer les dépôts",
@@ -17788,6 +17805,7 @@
   "1a63f2163cf122a4": "setup",
   "edf0c4cdad30ed1c": "si terminé",
   "2a3c24c40150a506": ["Utiliser la version de ", ["name"], " de supaterm.json"],
+  "5111fe5a488bbaf6": ["Approuver ", ["name"]],
   "e22ae059d7276bd6": ["Utiliser ", ["name"], " dans ce projet"],
   "bb6cd3da051f9de8": "aperçu · bureau uniquement",
   "b546d90ce53b38a4": "Utiliser supaterm.json",

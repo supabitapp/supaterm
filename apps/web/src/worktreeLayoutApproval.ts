@@ -5,6 +5,7 @@ import {
   AuthTerminalOperateScope,
   type EnvironmentId,
   type ProjectId,
+  type ProjectScriptApproval,
   type WorktreeLayoutCommand,
 } from "@supaterm/contracts";
 import { getMessages, msg } from "gt-react";
@@ -17,8 +18,12 @@ import { readEnvironmentScope } from "./state/session";
 export interface WorktreeLayoutApprovalRequest {
   readonly id: number;
   readonly projectTitle: string;
-  readonly commands: ReadonlyArray<WorktreeLayoutCommand>;
+  readonly commands: ReadonlyArray<WorktreeLayoutCommand | ProjectScriptApproval>;
+  /** Whether the commands can be turned off for the project instead, which ends the asking. */
+  readonly canTurnOff: boolean;
 }
+
+export type WorktreeLayoutApprovalAnswer = "approve" | "turn-off" | "dismiss";
 
 export interface WorktreeLayoutApprovalState {
   readonly request: WorktreeLayoutApprovalRequest | null;
@@ -26,7 +31,7 @@ export interface WorktreeLayoutApprovalState {
 }
 
 let state: WorktreeLayoutApprovalState = { request: null, open: false };
-let resolvePending: ((approved: boolean) => void) | null = null;
+let resolvePending: ((answer: WorktreeLayoutApprovalAnswer) => void) | null = null;
 let lastRequestId = 0;
 const listeners = new Set<() => void>();
 
@@ -43,23 +48,26 @@ export function subscribeWorktreeLayoutApprovalHost(listener: () => void): () =>
   listeners.add(listener);
   return () => {
     if (!listeners.delete(listener) || listeners.size > 0) return;
-    if (state.request !== null) respondToWorktreeLayoutApproval(state.request.id, false);
+    if (state.request !== null) respondToWorktreeLayoutApproval(state.request.id, "dismiss");
   };
 }
 
-export function respondToWorktreeLayoutApproval(requestId: number, approved: boolean): void {
+export function respondToWorktreeLayoutApproval(
+  requestId: number,
+  answer: WorktreeLayoutApprovalAnswer,
+): void {
   if (state.request?.id !== requestId) return;
   const resolve = resolvePending;
   resolvePending = null;
   if (state.open) publish({ ...state, open: false });
-  resolve?.(approved);
+  resolve?.(answer);
 }
 
-function requestWorktreeLayoutApproval(
+export function requestWorktreeLayoutApproval(
   input: Omit<WorktreeLayoutApprovalRequest, "id">,
-): Promise<boolean> {
-  if (listeners.size === 0) return Promise.resolve(false);
-  resolvePending?.(false);
+): Promise<WorktreeLayoutApprovalAnswer> {
+  if (listeners.size === 0) return Promise.resolve("dismiss");
+  resolvePending?.("dismiss");
   const request = { ...input, id: ++lastRequestId };
   return new Promise((resolve) => {
     resolvePending = resolve;
@@ -104,9 +112,12 @@ export async function ensureWorktreeLayoutApproved(input: {
       ),
     };
   }
-  if (!(await requestWorktreeLayoutApproval({ projectTitle: input.projectTitle, commands }))) {
-    return { status: "cancelled" };
-  }
+  const answer = await requestWorktreeLayoutApproval({
+    projectTitle: input.projectTitle,
+    commands,
+    canTurnOff: false,
+  });
+  if (answer !== "approve") return { status: "cancelled" };
   const approved = await runAtomCommand(
     appAtomRegistry,
     filesystemEnvironment.approveLayoutCommands,

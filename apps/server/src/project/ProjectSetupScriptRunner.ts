@@ -1,10 +1,14 @@
-import { linkOriginIsFenced, ProjectId, type ProjectScript, ThreadId } from "@supaterm/contracts";
+import {
+  linkOriginIsFenced,
+  ProjectId,
+  type ProjectScript,
+  type ProjectScriptTrigger,
+  ThreadId,
+} from "@supaterm/contracts";
 import { splitsSurrogatePair } from "@supaterm/shared/assistantCitations";
 import {
   projectScriptRuntimeEnv,
   projectScriptTerminalInput,
-  doneProjectScript,
-  setupProjectScript,
 } from "@supaterm/shared/projectScripts";
 
 import * as Clock from "effect/Clock";
@@ -63,7 +67,13 @@ export interface ProjectSetupScriptRunnerResultSkippedForLink {
   readonly status: "skipped-for-link";
 }
 
+/** `supaterm.json` declares the script, and a person has not approved its text yet. */
+export interface ProjectSetupScriptRunnerResultNeedsApproval {
+  readonly status: "needs-approval";
+}
+
 export type ProjectSetupScriptRunnerResult =
+  | ProjectSetupScriptRunnerResultNeedsApproval
   | ProjectSetupScriptRunnerResultNoScript
   | ProjectSetupScriptRunnerResultSkippedForLink
   | ProjectSetupScriptRunnerResultStarted;
@@ -73,7 +83,7 @@ export interface ProjectSetupScriptRunnerInput {
   readonly projectId?: string;
   readonly projectCwd?: string;
   readonly worktreePath: string;
-  readonly trigger?: "setup" | "done";
+  readonly trigger?: ProjectScriptTrigger;
   readonly canWriteCommand?: Effect.Effect<boolean>;
   readonly project?: {
     readonly id: ProjectId;
@@ -541,7 +551,7 @@ export const make = Effect.gen(function* () {
     }
 
     const trigger = input.trigger ?? "setup";
-    const { scripts } = yield* projectActions.resolve(project).pipe(
+    const chosen = yield* projectActions.automatic(project, trigger).pipe(
       Effect.mapError(
         (cause) =>
           new ProjectSetupScriptOperationError({
@@ -551,11 +561,15 @@ export const make = Effect.gen(function* () {
           }),
       ),
     );
-    const script = trigger === "done" ? doneProjectScript(scripts) : setupProjectScript(scripts);
-    if (!script) {
-      return {
-        status: "no-script",
-      } as const;
+    if (chosen === null) return { status: "no-script" } as const;
+    const { script } = chosen;
+    if (!chosen.approved) {
+      yield* Effect.logWarning("project script skipped: nobody approved it as written now", {
+        ...errorContext,
+        trigger,
+        scriptName: script.name,
+      });
+      return { status: "needs-approval" } as const;
     }
 
     // A thread can be marked done again after it is resumed, and an earlier script shell

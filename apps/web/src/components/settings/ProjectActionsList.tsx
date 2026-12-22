@@ -1,4 +1,8 @@
-import type { ProjectScript, ResolvedKeybindingsConfig } from "@supaterm/contracts";
+import type {
+  ProjectScript,
+  ProjectScriptApproval,
+  ResolvedKeybindingsConfig,
+} from "@supaterm/contracts";
 import type { ProjectActions, ProjectFileAction } from "@supaterm/shared/projectScripts";
 import { SettingsIcon } from "@supaterm/icons";
 import type { ReactNode } from "react";
@@ -6,6 +10,7 @@ import { shortcutLabelForCommand } from "../../keybindings";
 import { commandForProjectScript } from "../../projectScripts";
 import { textDirection } from "../../textDirection";
 import { ScriptIcon } from "../projectScriptEditor";
+import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Kbd } from "../ui/kbd";
 import { Switch } from "../ui/switch";
@@ -72,8 +77,13 @@ export function ProjectActionsList({
   onEdit,
   onTurnOff,
   onTurnOn,
+  onApprove,
+  unapproved,
 }: {
   actions: ProjectActions;
+  /** The file's scripts that would run by themselves once a person approves them. */
+  unapproved: readonly ProjectScriptApproval[];
+  onApprove: ((script: ProjectScriptApproval) => void) | undefined;
   keybindings: ResolvedKeybindingsConfig;
   disabled: boolean;
   onEdit: (script: ProjectScript) => void;
@@ -126,15 +136,40 @@ export function ProjectActionsList({
           />
         );
       })}
-      {actions.file.map((action) =>
-        action.status === "replaced" ? null : (
+      {actions.file.map((action) => {
+        if (action.status === "replaced") return null;
+        const pending =
+          action.status === "on"
+            ? unapproved.find((script) => script.name === action.script.name)
+            : undefined;
+        return (
           <ProjectActionRow
             key={action.script.id}
             script={action.script}
-            badge={<ActionBadge>supaterm.json</ActionBadge>}
+            badge={
+              <>
+                <ActionBadge>supaterm.json</ActionBadge>
+                {pending ? (
+                  <Badge size="sm" variant="warning">
+                    <T>Needs approval</T>
+                  </Badge>
+                ) : null}
+              </>
+            }
             control={
               <>
                 {action.status === "on" ? shortcut(action.script) : null}
+                {pending ? (
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    disabled={onApprove === undefined}
+                    aria-label={gt`Approve ${{ name: pending.name }}`}
+                    onClick={() => onApprove?.(pending)}
+                  >
+                    <T>Approve</T>
+                  </Button>
+                ) : null}
                 <Switch
                   checked={action.status === "on"}
                   disabled={disabled}
@@ -146,8 +181,8 @@ export function ProjectActionsList({
               </>
             }
           />
-        ),
-      )}
+        );
+      })}
     </>
   );
 }

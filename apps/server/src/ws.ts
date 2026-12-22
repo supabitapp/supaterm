@@ -40,6 +40,7 @@ import * as Stream from "effect/Stream";
 import { rpcInitialItems } from "./rpcInitialItems.ts";
 import { subscribeChatGptHandoff } from "./provider/CodexChatGptHandoff.ts";
 import {
+  TaskFolderError,
   AcpRegistryOperationError,
   CommandId,
   authScopeResponse,
@@ -270,6 +271,7 @@ import { deletePendingAttachment, issueAttachmentUploadUrl } from "./assets/Atta
 import * as PortScanner from "./preview/PortScanner.ts";
 import * as WorkspaceEntries from "./workspace/WorkspaceEntries.ts";
 import * as WorkspaceFolders from "./workspace/WorkspaceFolders.ts";
+import * as ProjectActions from "./project/ProjectActions.ts";
 import * as LayoutCommandApprovalWrites from "./workspace/LayoutCommandApprovalWrites.ts";
 import * as TaskFolders from "./workspace/TaskFolders.ts";
 import * as KnownWorkspaces from "./workspace/KnownWorkspaces.ts";
@@ -3373,6 +3375,26 @@ export const layerWsRpc = (
         const taskFolders = yield* TaskFolders.TaskFolders;
         const layoutCommandApprovalWrites =
           yield* LayoutCommandApprovalWrites.LayoutCommandApprovalWrites;
+        const projectActions = yield* ProjectActions.ProjectActions;
+        const projectCommandApprovals = Effect.fn("ws.projectCommandApprovals")(
+          function* (projectId: ProjectId) {
+            const { commands } = yield* taskFolders.layoutCommands(projectId);
+            const project = yield* projectService.getById(projectId);
+            const projectScripts = Option.isNone(project)
+              ? []
+              : yield* projectActions.approvals(project.value);
+            return { commands, projectScripts };
+          },
+          Effect.mapError((cause) =>
+            cause._tag === "TaskFolderError"
+              ? cause
+              : new TaskFolderError({
+                  operation: "read",
+                  detail: "Could not read the commands this project runs by itself.",
+                  cause,
+                }),
+          ),
+        );
         const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
         const usageLimitSources = yield* UsageLimitSources.UsageLimitSources;
         const relayAccess = yield* RelayAccess.RelayAccess;
@@ -4539,9 +4561,11 @@ export const layerWsRpc = (
             taskFolders.find(input.worktreePath).pipe(Effect.map((taskFolder) => ({ taskFolder }))),
           [WS_METHODS.workspaceAddTaskFolderRepository]: (input) =>
             taskFolders.addRepository(input),
-          [WS_METHODS.workspaceLayoutCommands]: (input) =>
-            taskFolders.layoutCommands(input.projectId),
-          [WS_METHODS.workspaceApproveLayoutCommands]: layoutCommandApprovalWrites.set,
+          [WS_METHODS.workspaceLayoutCommands]: (input) => projectCommandApprovals(input.projectId),
+          [WS_METHODS.workspaceApproveLayoutCommands]: (input) =>
+            layoutCommandApprovalWrites
+              .set(input)
+              .pipe(Effect.andThen(projectCommandApprovals(input.projectId))),
           [WS_METHODS.attachmentsCreateUploadUrl]: (input) => issueAttachmentUploadUrl(input),
           [WS_METHODS.attachmentsDelete]: (input) => deletePendingAttachment(input.attachmentId),
           [WS_METHODS.agentSessionsScan]: () => agentSessionScanner.scan,

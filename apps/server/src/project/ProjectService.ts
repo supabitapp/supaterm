@@ -604,15 +604,10 @@ export const make = Effect.gen(function* () {
     projectId: ProjectId,
     input: Pick<
       ProjectUpdateInput,
-      | "scripts"
-      | "disabledFileScripts"
-      | "defaultModelSelection"
-      | "defaultThreadEnvMode"
-      | "autoPull"
+      "scripts" | "defaultModelSelection" | "defaultThreadEnvMode" | "autoPull"
     >,
   ) =>
     input.scripts === undefined &&
-    input.disabledFileScripts === undefined &&
     input.defaultModelSelection === undefined &&
     input.defaultThreadEnvMode === undefined &&
     input.autoPull === undefined
@@ -620,9 +615,6 @@ export const make = Effect.gen(function* () {
       : (() => {
           const patch = {
             ...(input.scripts === undefined ? {} : { defaultProjectScripts: input.scripts }),
-            ...(input.disabledFileScripts === undefined
-              ? {}
-              : { disabledFileScripts: input.disabledFileScripts }),
             ...(input.defaultModelSelection == null
               ? {}
               : { defaultModelSelection: input.defaultModelSelection }),

@@ -87,7 +87,10 @@ const ensure = () =>
 const untilAsked = () =>
   vi.waitFor(() => expect(readWorktreeLayoutApprovalState().open).toBe(true));
 const respond = (approved: boolean) =>
-  respondToWorktreeLayoutApproval(readWorktreeLayoutApprovalState().request!.id, approved);
+  respondToWorktreeLayoutApproval(
+    readWorktreeLayoutApprovalState().request!.id,
+    approved ? "approve" : "dismiss",
+  );
 
 describe("worktree layout approval before a worktree thread starts", () => {
   beforeEach(() => {
@@ -156,7 +159,7 @@ describe("worktree layout approval before a worktree thread starts", () => {
     await expect(first).resolves.toEqual({ status: "cancelled" });
     await vi.waitFor(() => expect(readWorktreeLayoutApprovalState().request).not.toBe(shown));
 
-    respondToWorktreeLayoutApproval(shown.id, true);
+    respondToWorktreeLayoutApproval(shown.id, "approve");
     expect(readWorktreeLayoutApprovalState().open).toBe(true);
     expect(state.approved).toEqual([]);
 

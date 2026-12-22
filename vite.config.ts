@@ -698,6 +698,7 @@ export default defineConfig({
           "apps/server/src/server.ts",
           "apps/server/src/ws.test.ts",
           "apps/server/src/workspace/TaskFolders.testkit.ts",
+          "apps/server/src/project/ProjectSetupScriptRunner.test.ts",
         ],
         rules: { "supaterm/no-layout-command-approval-writes": "off" },
       },

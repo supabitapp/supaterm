@@ -8004,7 +8004,23 @@
   ],
   "f49a87f1d9610d58": "Körs när en worktree-tråd startar och när dess mapp återställs",
   "98afc858aabb8604": "Körs när en tråds worktree tas bort",
+  "175993820f6c905c": "Körs när ett worktree skapas",
+  "451a0c4a80bfacfe": "Körs i trådens worktree när tråden markeras som klar",
+  "c566f0a41080e76d": "Låta projektet köra sina egna åtgärder?",
   "7e8476e7306acabe": "Låta det här projektet köra sina worktree-kommandon?",
+  "3b5e2551bfbe7549": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " har åtgärder som körs av sig själva, angivna i ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": "supaterm.json"
+    },
+    ". De körs på den här miljöns dator med dina behörigheter, utanför agentens sandlåda. Du tillfrågas igen bara om deras text ändras."
+  ],
   "fbf3c775e4bbb6f9": [
     {
       "i": 1,
@@ -8018,6 +8034,7 @@
     },
     ". De körs på den här miljöns dator med dina behörigheter, utanför alla agentsandlådor. Du får frågan igen varje gång deras text ändras."
   ],
+  "f4e19d96582708b4": "Kör inte",
   "46807acd02a4ff72": "Godkänn och fortsätt",
   "720e66619feea1db": ["Repon i den nya worktreen: ", ["selection"]],
   "2dbf8e827eb27536": "Filtrera repon",
@@ -17628,6 +17645,7 @@
   "1a63f2163cf122a4": "konfiguration",
   "edf0c4cdad30ed1c": "vid klar",
   "2a3c24c40150a506": ["Använd versionen av ", ["name"], " från supaterm.json"],
+  "5111fe5a488bbaf6": ["Godkänn ", ["name"]],
   "e22ae059d7276bd6": ["Använd ", ["name"], " i det här projektet"],
   "bb6cd3da051f9de8": "förhandsvisning · endast skrivbord",
   "b546d90ce53b38a4": "Använd supaterm.json",

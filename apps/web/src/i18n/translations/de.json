@@ -8068,7 +8068,23 @@
   ],
   "f49a87f1d9610d58": "Läuft, wenn ein Worktree-Thread startet und wenn sein Ordner wiederhergestellt wird",
   "98afc858aabb8604": "Läuft, wenn der Worktree eines Threads entfernt wird",
+  "175993820f6c905c": "Läuft, wenn ein Worktree erstellt wird",
+  "451a0c4a80bfacfe": "Läuft im Worktree des Threads, wenn der Thread als erledigt markiert wird",
+  "c566f0a41080e76d": "Darf dieses Projekt eigene Aktionen ausführen?",
   "7e8476e7306acabe": "Darf dieses Projekt seine Worktree-Befehle ausführen?",
+  "3b5e2551bfbe7549": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " hat Aktionen, die von selbst laufen; sie stehen in ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": "supaterm.json"
+    },
+    ". Sie laufen auf dem Rechner dieser Umgebung mit deinen Rechten, außerhalb jeder Agent-Sandbox. Du wirst nur dann erneut gefragt, wenn sich ihr Text ändert."
+  ],
   "fbf3c775e4bbb6f9": [
     {
       "i": 1,
@@ -8082,6 +8098,7 @@
     },
     " ein. Sie laufen auf dem Rechner dieser Umgebung mit deinen Berechtigungen, außerhalb jeder Agenten-Sandbox. Du wirst erneut gefragt, sobald sich ihr Text ändert."
   ],
+  "f4e19d96582708b4": "Nicht ausführen",
   "46807acd02a4ff72": "Genehmigen und fortfahren",
   "720e66619feea1db": ["Repositorys im neuen Worktree: ", ["selection"]],
   "2dbf8e827eb27536": "Repositorys filtern",
@@ -17758,6 +17775,7 @@
   "1a63f2163cf122a4": "Setup",
   "edf0c4cdad30ed1c": "bei Erledigt",
   "2a3c24c40150a506": ["Version von ", ["name"], " aus supaterm.json verwenden"],
+  "5111fe5a488bbaf6": [["name"], " genehmigen"],
   "e22ae059d7276bd6": [["name"], " in diesem Projekt verwenden"],
   "bb6cd3da051f9de8": "Vorschau · nur Desktop",
   "b546d90ce53b38a4": "supaterm.json verwenden",
