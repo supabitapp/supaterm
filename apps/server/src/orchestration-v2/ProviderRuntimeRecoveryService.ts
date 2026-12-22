@@ -961,7 +961,8 @@ export const make = Effect.gen(function* () {
             // A subagent already recorded covers the shells it started.
             if (
               cancelledBackgroundNativeIds.has(task.taskId) ||
-              (task.parentTaskId !== undefined &&
+              (task.kind !== "subagent" &&
+                task.parentTaskId !== undefined &&
                 cancelledBackgroundNativeIds.has(task.parentTaskId))
             )
               continue;

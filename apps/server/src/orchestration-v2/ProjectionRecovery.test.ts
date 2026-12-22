@@ -1153,6 +1153,8 @@ it.effect.each([
         createdAt: now,
         updatedAt: now,
         pendingBackgroundTasks: [
+          { taskId: "deep-a", description: "Deep A", kind: "subagent", parentTaskId: "agent" },
+          { taskId: "deep-b", description: "Deep B", kind: "subagent", parentTaskId: "agent" },
           { taskId: "shell", description: "sleep 150", kind: "command", parentTaskId: "agent" },
         ],
       },
@@ -1166,6 +1168,8 @@ it.effect.each([
     assert.deepEqual(effects, [{ effect_id: `effect:restart-continuation:${settledRun}` }]);
     const projection = yield* projections.getThreadProjection(threadId);
     assert.deepEqual(projection.runs[0]?.restartCancelledBackgroundWork, [
+      { kind: "subagent", label: "Deep A (id deep-a)", id: "deep-a" },
+      { kind: "subagent", label: "Deep B (id deep-b)", id: "deep-b" },
       { kind: "subagent", label: "sleep 150 (subagent agent)", id: "agent" },
     ]);
   }).pipe(Effect.provide(layerRecoveryTest)),
