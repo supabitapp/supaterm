@@ -16,6 +16,7 @@ import {
   AlertDialogPopup,
   AlertDialogTitle,
 } from "./ui/alert-dialog";
+import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { DialogWindow } from "./DialogWindow";
 
@@ -78,6 +79,13 @@ export function WorktreeLayoutApprovalDialogHost() {
                     <span className="text-xs text-muted-foreground">
                       {m(WORKTREE_LAYOUT_COMMAND_LABELS[command.kind])}
                     </span>
+                    {command.changed ? (
+                      <Badge size="sm" variant="warning">
+                        <T context="badge, a command's text changed since it was approved">
+                          Changed
+                        </T>
+                      </Badge>
+                    ) : null}
                   </div>
                   <pre className="max-h-48 overflow-auto whitespace-pre-wrap wrap-anywhere rounded-md border bg-muted/40 px-3 py-2 font-mono text-xs">
                     {command.command}

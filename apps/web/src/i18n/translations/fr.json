@@ -8100,6 +8100,7 @@
     },
     ". N’acceptez que si vous faites confiance au dépôt. La question vous sera reposée si elles changent."
   ],
+  "dac9fb33b12b99ee": "Modifiée",
   "1cc2150448d1548d": "Ne jamais exécuter",
   "720e66619feea1db": ["Dépôts dans le nouveau worktree : ", ["selection"]],
   "2dbf8e827eb27536": "Filtrer les dépôts",

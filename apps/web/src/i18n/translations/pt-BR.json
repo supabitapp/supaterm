@@ -8104,6 +8104,7 @@
     },
     ". Permita apenas se você confia no repositório. Você será perguntado de novo se eles mudarem."
   ],
+  "dac9fb33b12b99ee": "Alterado",
   "1cc2150448d1548d": "Nunca executar",
   "720e66619feea1db": ["Repositórios no novo worktree: ", ["selection"]],
   "2dbf8e827eb27536": "Filtrar repositórios",

@@ -7966,6 +7966,7 @@
     },
     ". Only allow this if you trust the repository. You'll be asked again if they change."
   ],
+  "dac9fb33b12b99ee": "Changed",
   "1cc2150448d1548d": "Never run",
   "720e66619feea1db": ["Repositories in the new worktree: ", ["selection"]],
   "2dbf8e827eb27536": "Filter repositories",

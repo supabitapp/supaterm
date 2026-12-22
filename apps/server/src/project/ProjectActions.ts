@@ -92,8 +92,8 @@ const make = Effect.gen(function* () {
     });
     return yield* Effect.forEach(declared, ({ kind, script: { name, command } }) =>
       approvals
-        .isApproved({ projectId: project.id, kind, command })
-        .pipe(Effect.map((approved) => ({ kind, name, command, approved }))),
+        .describe({ projectId: project.id, kind, command })
+        .pipe(Effect.map((status) => ({ kind, name, command, ...status }))),
     );
   });
 

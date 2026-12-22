@@ -8075,6 +8075,7 @@
     },
     ". Permítelo solo si confías en el repositorio. Se te volverá a preguntar si cambian."
   ],
+  "dac9fb33b12b99ee": "Cambiado",
   "1cc2150448d1548d": "No ejecutar nunca",
   "720e66619feea1db": ["Repositorios en el nuevo worktree: ", ["selection"]],
   "2dbf8e827eb27536": "Filtrar repositorios",

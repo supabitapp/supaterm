@@ -13,14 +13,20 @@ import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlSchema from "effect/sql/SqlSchema";
 
+interface ApprovalInput {
+  readonly projectId: ProjectId;
+  readonly kind: WorktreeLayoutCommandKind | ProjectScriptTrigger;
+  readonly command: string;
+}
+
 export class LayoutCommandApprovals extends Context.Service<
   LayoutCommandApprovals,
   {
-    readonly isApproved: (input: {
-      readonly projectId: ProjectId;
-      readonly kind: WorktreeLayoutCommandKind | ProjectScriptTrigger;
-      readonly command: string;
-    }) => Effect.Effect<boolean, TaskFolderError>;
+    readonly isApproved: (input: ApprovalInput) => Effect.Effect<boolean, TaskFolderError>;
+    /** As `isApproved`, telling a command whose text changed from one nobody approved yet. */
+    readonly describe: (
+      input: ApprovalInput,
+    ) => Effect.Effect<{ readonly approved: boolean; readonly changed: boolean }, TaskFolderError>;
   }
 >()("supaterm/workspace/LayoutCommandApprovals") {}
 
@@ -49,11 +55,19 @@ const make = Effect.gen(function* () {
     `,
   });
 
+  const describe: LayoutCommandApprovals["Service"]["describe"] = Effect.fn(
+    "LayoutCommandApprovals.describe",
+  )(function* (input) {
+    const stored = yield* findHash(input).pipe(Effect.mapError(failed));
+    if (stored._tag === "None") return { approved: false, changed: false };
+    const approved = stored.value.commandHash === (yield* commandHash(digest, input.command));
+    return { approved, changed: !approved };
+  });
+
   return LayoutCommandApprovals.of({
+    describe,
     isApproved: Effect.fn("LayoutCommandApprovals.isApproved")(function* (input) {
-      const approved = yield* findHash(input).pipe(Effect.mapError(failed));
-      if (approved._tag === "None") return false;
-      return approved.value.commandHash === (yield* commandHash(digest, input.command));
+      return (yield* describe(input)).approved;
     }),
   });
 });

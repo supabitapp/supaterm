@@ -119,6 +119,8 @@ export const WorktreeLayoutCommand = Schema.Struct({
   kind: WorktreeLayoutCommandKind,
   command: Schema.String,
   approved: Schema.Boolean,
+  /** Not approved as written now, though a person approved an earlier text of it. */
+  changed: Schema.optional(Schema.Boolean),
 });
 export type WorktreeLayoutCommand = typeof WorktreeLayoutCommand.Type;
 
@@ -132,6 +134,8 @@ export const ProjectScriptApproval = Schema.Struct({
   name: Schema.String,
   command: Schema.String,
   approved: Schema.Boolean,
+  /** Not approved as written now, though a person approved an earlier text of it. */
+  changed: Schema.optional(Schema.Boolean),
 });
 export type ProjectScriptApproval = typeof ProjectScriptApproval.Type;
 
