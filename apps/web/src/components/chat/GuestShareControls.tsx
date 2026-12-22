@@ -216,10 +216,7 @@ function GuestShareDialog({
                 <Input
                   data-broadcast-field
                   readOnly
-                  aria-label={gt({
-                    context:
-                      "label of the field holding the link that opens the thread on another device",
-                  })`Link`}
+                  aria-label={gt({ context: "noun, the field holding the link" })`Link`}
                   value={state.url}
                   onFocus={(event) => event.currentTarget.select()}
                 />

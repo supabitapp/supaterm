@@ -542,8 +542,6 @@ function StagedImage({ file }: { readonly file: File }) {
 const COMPOSER_ACTION =
   "relative flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full shadow-xs focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-64 pointer-coarse:after:absolute pointer-coarse:after:size-11";
 
-const COMPOSER_NOTE = "order-last min-w-0 basis-full text-xs sm:order-none sm:flex-1 sm:basis-0";
-
 function GuestComposer({
   connection,
   model,
@@ -735,7 +733,10 @@ function GuestComposer({
         </ComposerControl>
         <GuestModelLabel model={model} />
         {error === null ? null : (
-          <p role="alert" className={cn(COMPOSER_NOTE, "text-destructive")}>
+          <p
+            role="alert"
+            className="order-last min-w-0 basis-full text-xs text-destructive sm:order-none sm:flex-1 sm:basis-0"
+          >
             {error}
           </p>
         )}
