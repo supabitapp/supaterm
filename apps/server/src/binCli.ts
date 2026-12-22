@@ -75,10 +75,13 @@ const makeHelpCommand = (subcommands: ReadonlyArray<Command.Command.Any>) =>
     Command.withHandler(
       Effect.fnUntraced(function* ({ path }) {
         let commands = subcommands;
-        let parent = "supaterm";
+        const commandPath = ["supaterm"];
         for (const name of path) {
-          const command = commands.find((candidate) => candidate.name === name);
+          const command = commands.find(
+            (candidate) => candidate.name === name || candidate.alias === name,
+          );
           if (command === undefined) {
+            const parent = commandPath.join(" ");
             const closest = closestCommand(name, visibleNames(commands));
             return yield* new CliError.UserError({
               cause: name,
@@ -89,10 +92,10 @@ const makeHelpCommand = (subcommands: ReadonlyArray<Command.Command.Any>) =>
               ].join("\n  "),
             });
           }
-          parent += ` ${name}`;
+          commandPath.push(command.name);
           commands = command.subcommands.flatMap((group) => group.commands);
         }
-        return yield* new CliError.ShowHelp({ commandPath: ["supaterm", ...path], errors: [] });
+        return yield* new CliError.ShowHelp({ commandPath, errors: [] });
       }),
     ),
   );
@@ -110,13 +113,15 @@ const serviceLauncherCommand = Command.make("__service-launcher").pipe(
   ),
 );
 
-function makeSubcommandStub(
-  name: string,
-  description?: string,
-  shortDescription?: string,
-  unlisted?: boolean,
-) {
-  const base = Command.make(name);
+function makeSubcommandStub({
+  name,
+  alias,
+  description,
+  shortDescription,
+  unlisted,
+}: LazySubcommandDescriptor) {
+  const command = Command.make(name);
+  const base = alias === undefined ? command : command.pipe(Command.withAlias(alias));
   const described =
     description === undefined ? base : base.pipe(Command.withDescription(description));
   const withShort =
@@ -167,6 +172,7 @@ type CliSubcommand =
 
 interface LazySubcommandDescriptor {
   readonly name: string;
+  readonly alias?: string;
   readonly description?: string;
   readonly shortDescription?: string;
   readonly unlisted?: boolean;
@@ -219,6 +225,7 @@ const subcommandEntries: ReadonlyArray<CliSubcommand | LazySubcommandDescriptor>
   },
   {
     name: "environment",
+    alias: "env",
     description: "Name this environment, or link others so agents here can work there.",
     load: () => import("./cli/environment.ts").then((m) => m.environmentCommand),
   },
@@ -370,6 +377,9 @@ function subcommandsToLoad(args: ReadonlyArray<string>): "all" | ReadonlySet<str
     : new Set(args);
 }
 
+const printsZshCompletions = (args: ReadonlyArray<string>) =>
+  args[0] === "--completions=zsh" || (args[0] === "--completions" && args[1] === "zsh");
+
 const rootDescription = [
   "Run coding agents on this machine and use them from any device.",
   "",
@@ -383,22 +393,28 @@ async function buildCli({ args }: { readonly args?: ReadonlyArray<string> } = {}
   const subcommands: ReadonlyArray<CliSubcommand> = await Promise.all(
     subcommandEntries.map((entry) => {
       if (!isLazyDescriptor(entry)) return entry;
-      if (selection === "all" || selection.has(entry.name)) {
+      if (
+        selection === "all" ||
+        selection.has(entry.name) ||
+        (entry.alias !== undefined && selection.has(entry.alias))
+      ) {
         return entry.load();
       }
-      return makeSubcommandStub(
-        entry.name,
-        entry.description,
-        entry.shortDescription,
-        entry.unlisted,
-      );
+      return makeSubcommandStub(entry);
     }),
   );
 
   const commands: Array<CliSubcommand> = [...subcommands];
   commands.push(makeHelpCommand(commands));
 
-  return Command.make("supaterm", { ...sharedServerCommandFlags }).pipe(
+  return Command.make("supaterm", {
+    ...sharedServerCommandFlags,
+    // Zsh fills in a command only when it knows the path is a folder. Parsing one as a folder
+    // makes it absolute, which would hide mistyped commands. Bash would drop the commands.
+    ...(printsZshCompletions(args ?? [])
+      ? { cwd: Argument.Directory("path").pipe(Argument.optional) }
+      : {}),
+  }).pipe(
     Command.withDescription(rootDescription),
     Command.withExamples([
       { command: "supaterm", description: "Start here and open the web app" },

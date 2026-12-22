@@ -11,8 +11,9 @@ it.effect("root help stubs describe each subcommand like the subcommand itself",
     const describe = (cli: Command.Command.Any) =>
       cli.subcommands
         .flatMap((group) => group.commands)
-        .map(({ name, description, shortDescription }) => ({
+        .map(({ name, alias, description, shortDescription }) => ({
           name,
+          alias,
           description,
           shortDescription,
         }));

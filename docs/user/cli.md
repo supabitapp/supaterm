@@ -1,6 +1,6 @@
 # CLI reference (`supaterm`)
 
-The `supaterm` command runs and manages Supaterm servers, background services, remote access, threads, and diagnostics. Run `supaterm --help` to see every command, or `supaterm help <command>` for one of them. Server options such as `--port` are under `supaterm start --help`.
+The `supaterm` command runs and manages Supaterm servers, background services, remote access, threads, and diagnostics. Run `supaterm --help` to see every command, or `supaterm help <command>` for one of them. Server options such as `--port` are under `supaterm start --help`. You can also turn on [tab completion](./install.md#tab-completion).
 
 See [Install Supaterm](./install.md#command-line) for installation, or try it without installing with `npx supaterm@latest`.
 
@@ -39,13 +39,13 @@ Run `supaterm mcp url` on the host to print the running server's MCP URL. The co
 
 ## Environments, auth, settings, themes, and policy
 
-| Command                | Description                                                                                                                                                                                                   |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `supaterm environment` | Name this environment on every device (`supaterm environment name "Big Box"`, `--reset`), or link other environments (`link <url> --pairing-code <code> --access <mode>`, `--from <file>`, `list`, `unlink`). |
-| `supaterm auth`        | Manage pairing tokens and bearer sessions for headless deployments (`pairing create/list/revoke`, `session issue/list/revoke`).                                                                               |
-| `supaterm settings`    | Read and change server settings from the host (`list`, `list --json` for their values, `get <setting>`, `set <setting> <value>`).                                                                             |
-| `supaterm theme`       | Manage server-published themes (`set`, `clear`, `show`). See [Appearance](./appearance.md#environment-themes).                                                                                                |
-| `supaterm policy`      | Validate, inspect, and generate MDM/GPO templates for [managed policies](./managed-policy.md) (`check`, `show`, `settings`, `templates`).                                                                     |
+| Command                | Description                                                                                                                                                                                                                               |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `supaterm environment` | Short form: `supaterm env`. Name this environment on every device (`supaterm environment name "Big Box"`, `--reset`), or link other environments (`link <url> --pairing-code <code> --access <mode>`, `--from <file>`, `list`, `unlink`). |
+| `supaterm auth`        | Manage pairing tokens and bearer sessions for headless deployments (`pairing create/list/revoke`, `session issue/list/revoke`).                                                                                                           |
+| `supaterm settings`    | Read and change server settings from the host (`list`, `list --json` for their values, `get <setting>`, `set <setting> <value>`).                                                                                                         |
+| `supaterm theme`       | Manage server-published themes (`set`, `clear`, `show`). See [Appearance](./appearance.md#environment-themes).                                                                                                                            |
+| `supaterm policy`      | Validate, inspect, and generate MDM/GPO templates for [managed policies](./managed-policy.md) (`check`, `show`, `settings`, `templates`).                                                                                                 |
 
 ## Diagnostics and maintenance
 

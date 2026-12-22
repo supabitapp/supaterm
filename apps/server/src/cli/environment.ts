@@ -399,6 +399,7 @@ const environmentNameCommand = Command.make("name", {
 );
 
 export const environmentCommand = Command.make("environment").pipe(
+  Command.withAlias("env"),
   Command.withDescription("Name this environment, or link others so agents here can work there."),
   Command.withSubcommands([
     environmentNameCommand,
