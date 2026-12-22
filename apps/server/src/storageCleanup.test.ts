@@ -2379,6 +2379,8 @@ describe("subagent worktree ownership", () => {
     "pending",
     "unrelated",
     "fork",
+    "fork-done",
+    "fork-done-other-project",
     "side-chat",
     "recent-activity",
     "recent-inactive",
@@ -2414,6 +2416,9 @@ describe("subagent worktree ownership", () => {
       });
       const child = shell({
         id: ThreadId.make("child"),
+        projectId: ProjectId.make(
+          scenario === "fork-done-other-project" ? "project-2" : "project-1",
+        ),
         branch:
           scenario === "null-branch"
             ? null
@@ -2432,12 +2437,16 @@ describe("subagent worktree ownership", () => {
                   : root.id,
           rootThreadId:
             scenario === "wrong-root" ? ThreadId.make("other-root") : root.lineage.rootThreadId,
-          relationshipToParent:
-            scenario === "fork" || scenario === "side-chat"
-              ? "fork"
-              : scenario === "unrelated"
-                ? null
-                : "subagent",
+          relationshipToParent: [
+            "fork",
+            "fork-done",
+            "fork-done-other-project",
+            "side-chat",
+          ].includes(scenario)
+            ? "fork"
+            : scenario === "unrelated"
+              ? null
+              : "subagent",
           ...(scenario === "side-chat" ? { sideChat: true } : {}),
         },
         status: ["running", "branchless-running"].includes(scenario) ? "running" : "completed",
@@ -2448,7 +2457,10 @@ describe("subagent worktree ownership", () => {
             : scenario === "recent-grace"
               ? at(-30_000)
               : null,
-        doneAt: scenario === "child-done-only" ? at(-20 * DAY_MS) : null,
+        doneAt:
+          scenario === "child-done-only" || scenario.startsWith("fork-done")
+            ? at(-20 * DAY_MS)
+            : null,
       });
       const grandchild = {
         ...child,
@@ -2472,12 +2484,19 @@ describe("subagent worktree ownership", () => {
           root,
         ]);
       const report = yield* fixture.service.runNow;
-      const removed = ["idle", "grandchild", "isolated-owner", "fork-owner", "side-chat"].includes(
-        scenario,
-      );
+      const removed = [
+        "idle",
+        "grandchild",
+        "isolated-owner",
+        "fork-owner",
+        "fork-done",
+        "side-chat",
+      ].includes(scenario);
       const shared = [
         "unrelated",
         "fork",
+        "fork-done",
+        "fork-done-other-project",
         "missing-parent",
         "cycle",
         "two-tops",
@@ -2491,7 +2510,7 @@ describe("subagent worktree ownership", () => {
           ? "Done for 20 days"
           : ["running", "pending", "branchless-running"].includes(scenario)
             ? "Thread is running or has pending work"
-            : shared
+            : scenario === "fork-done-other-project"
               ? "Shared by 2 threads"
               : scenario === "null-branch" || scenario === "stale-branch"
                 ? "A subagent thread's branch differs from this worktree's branch"
