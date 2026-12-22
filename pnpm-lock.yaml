@@ -468,8 +468,8 @@ importers:
         specifier: 4.2.0
         version: 4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca)
       electron:
-        specifier: 44.12.2
-        version: 44.12.2(supports-color@8.1.1)
+        specifier: 44.13.3
+        version: 44.13.3(supports-color@8.1.1)
       electron-updater:
         specifier: 6.8.9
         version: 6.8.9(patch_hash=1155dbd933faab74ff909296e2f5c7fcddd1aa1d150c42683260e7502a3e9293)(supports-color@8.1.1)
@@ -9183,8 +9183,8 @@ packages:
     resolution: {integrity: sha512-bO3y10YikuUwUuDUQRM4KfwNkKhnpVO7IPdbsrejwN9/AABJzzTQ4GeHwyzNSrVO+tEH3/Np255a3sVZpZDjvg==}
     engines: {node: '>=8.0.0'}
 
-  electron@44.12.2:
-    resolution: {integrity: sha512-jm3jhc6R4Nwi7Cae9V/8BfkDpt62PiwYyWlPSN10mPRp7u+xWSlPcddsYsMT0mGl7GbdlJHfVROo+Vr839132A==}
+  electron@44.13.3:
+    resolution: {integrity: sha512-VFCku/rEz2AcJHoHpN0uFPrgP73fYndX8QlDyG+EDJ/9i2Bv0sUHMmkEwgcbfjKgB6cmaKmXiP9ozX/HEHflNg==}
     engines: {node: '>= 22.12.0'}
     hasBin: true
 
@@ -20008,7 +20008,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  electron@44.12.2(supports-color@8.1.1):
+  electron@44.13.3(supports-color@8.1.1):
     dependencies:
       '@electron-internal/extract-zip': 1.0.5
       '@electron/get': 5.1.0(supports-color@8.1.1)
