@@ -10,6 +10,7 @@ import type {
   ThreadContextRecord,
   ServerProviderSlashCommand,
 } from "@supaterm/contracts";
+import type { EnvironmentProject } from "@supaterm/client-runtime/state/models";
 import type { ComposerTriggerKind } from "@supaterm/shared/composerTrigger";
 import { formatProviderSkillDisplayName } from "@supaterm/shared/inlineSkills";
 import { memo } from "react";
@@ -25,6 +26,8 @@ import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/EnvironmentMachine
 import { GlassSurface } from "../../components/ui/GlassSurface";
 import { usePreventHeaderMinimization } from "../../components/ui/useBarInset";
 import { PierreEntryIcon } from "../../components/PierreEntryIcon";
+import { ProjectFavicon } from "../../components/ProjectFavicon";
+import { useProjectIconFallbacks } from "./projectIconFallbacks";
 import { pullRequestStatus } from "../pull-requests/pullRequestStatus";
 import { msg, useMessages, type M } from "gt-react-native";
 
@@ -42,6 +45,7 @@ export type ComposerCommandItem =
       readonly type: "path";
       readonly path: string;
       readonly kind: "file" | "directory";
+      readonly project?: EnvironmentProject;
       readonly label: string;
       readonly description: string;
     }
@@ -159,6 +163,21 @@ function emptyText(
   }
 }
 
+function MentionedProjectIcon(props: { readonly project: EnvironmentProject }) {
+  const { project } = props;
+  return (
+    <ProjectFavicon
+      environmentId={project.environmentId}
+      projectTitle={project.title}
+      workspaceRoot={project.workspaceRoot}
+      faviconPath={project.faviconPath ?? null}
+      projectIcon={project.projectIcon ?? null}
+      fallbackProjects={useProjectIconFallbacks(project)}
+      size={16}
+    />
+  );
+}
+
 const CommandRow = memo(function CommandRow(props: {
   readonly item: ComposerCommandItem;
   readonly onPress: () => void;
@@ -178,7 +197,9 @@ const CommandRow = memo(function CommandRow(props: {
         borderBottomWidth: props.isLast ? 0 : StyleSheet.hairlineWidth,
       }}
     >
-      {props.item.type === "path" ? (
+      {props.item.type === "path" && props.item.project ? (
+        <MentionedProjectIcon project={props.item.project} />
+      ) : props.item.type === "path" ? (
         <PierreEntryIcon path={props.item.path} kind={props.item.kind} size={16} />
       ) : props.item.type === "model" &&
         Object.hasOwn(PROVIDER_CHIP_ICONS, props.item.record.driver) ? (

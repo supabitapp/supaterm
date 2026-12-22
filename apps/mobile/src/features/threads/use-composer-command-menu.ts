@@ -20,13 +20,15 @@ import {
   matchComposerProjectItems,
   matchComposerThreadItems,
   type ComposerEnvironmentCandidate,
-  type ComposerProjectCandidate,
 } from "@supaterm/client-runtime/composerThreadItems";
-import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/models";
+import type {
+  EnvironmentProject,
+  EnvironmentThreadShell,
+} from "@supaterm/client-runtime/state/models";
 
 const EMPTY_THREAD_SHELLS: ReadonlyArray<EnvironmentThreadShell> = [];
 const EMPTY_ENVIRONMENTS: ReadonlyArray<ComposerEnvironmentCandidate> = [];
-const EMPTY_PROJECTS: ReadonlyArray<ComposerProjectCandidate> = [];
+const EMPTY_PROJECTS: ReadonlyArray<EnvironmentProject> = [];
 const NO_LINKED_ENVIRONMENTS: ReadonlyMap<EnvironmentId, string> = new Map();
 import {
   COMPOSER_CONTEXT_MAX_RECORDS,
@@ -320,7 +322,7 @@ export function useComposerCommandMenu({
   readonly ownerKey: string | null;
   readonly environmentId: EnvironmentId | null;
   readonly threadShells?: ReadonlyArray<EnvironmentThreadShell>;
-  readonly projects?: ReadonlyArray<ComposerProjectCandidate>;
+  readonly projects?: ReadonlyArray<EnvironmentProject>;
   readonly environments?: ReadonlyArray<ComposerEnvironmentCandidate>;
   /** The machines `environmentId` links to, by name, whose threads the picker also offers. */
   readonly linkedEnvironments?: ReadonlyMap<EnvironmentId, string>;

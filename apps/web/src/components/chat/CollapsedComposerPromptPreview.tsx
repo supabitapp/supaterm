@@ -1,5 +1,5 @@
 import { isProviderSkillUserInvocable } from "@supaterm/client-runtime/providerSkills";
-import type { ServerProviderSkill } from "@supaterm/contracts";
+import type { EnvironmentId, ServerProviderSkill } from "@supaterm/contracts";
 import { assistantCitationLabel } from "@supaterm/shared/assistantCitations";
 import { formatProviderSkillDisplayName } from "@supaterm/shared/inlineSkills";
 import { fileDisplayName } from "@supaterm/shared/path";
@@ -24,6 +24,7 @@ import type {
 import { ContextChip, ContextChipLabel } from "../ContextChip";
 import { ContextChipShell } from "../contextChipParts";
 import { ModelProviderIcon } from "../ModelContextChip";
+import { ProjectPathIcon } from "./MentionedProjectIcon";
 import { PierreEntryIcon } from "./PierreEntryIcon";
 import { SavedSecretChip } from "./SavedSecretChip";
 import { SkillChipIcon } from "./SkillInlineText";
@@ -62,6 +63,8 @@ function resolvedContextRecord(
  */
 export function CollapsedComposerPromptPreview(props: {
   prompt: string;
+  environmentId: EnvironmentId;
+  cwd?: string | undefined;
   skills: ReadonlyArray<ServerProviderSkill>;
   contextRecords: ComposerDraftContextRecords;
   theme: Theme;
@@ -89,7 +92,16 @@ export function CollapsedComposerPromptPreview(props: {
           <ContextChipShell
             key={key}
             kind="mention"
-            icon={<PierreEntryIcon pathValue={segment.path} kind="file" theme={props.theme} />}
+            icon={
+              <ProjectPathIcon
+                path={segment.path}
+                environmentId={props.environmentId}
+                cwd={props.cwd}
+                fallback={
+                  <PierreEntryIcon pathValue={segment.path} kind="file" theme={props.theme} />
+                }
+              />
+            }
             label={fileDisplayName(segment.path)}
           />
         );

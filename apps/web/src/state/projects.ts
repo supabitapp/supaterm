@@ -5,11 +5,13 @@ import { createProjectEnvironmentAtoms } from "@supaterm/client-runtime/state/pr
 import { createEnvironmentRpcQueryAtomFamily } from "@supaterm/client-runtime/state/runtime";
 import {
   buildProjectGroups,
+  derivePhysicalProjectKey,
   memberIconFallbacks,
   sameProjects,
   type ProjectGroupingSettings,
 } from "@supaterm/client-runtime/state/project-grouping";
-import { WS_METHODS } from "@supaterm/contracts";
+import { WS_METHODS, type EnvironmentId } from "@supaterm/contracts";
+import { resolvePathLinkTarget } from "@supaterm/shared/fileLinks";
 
 import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
@@ -72,6 +74,35 @@ export function useProjectIconFallbacks(
     (byKey) => (key === null ? undefined : byKey.get(key)),
   );
   return matches ?? EMPTY_ICON_FALLBACKS;
+}
+
+const EMPTY_PROJECTS_BY_PATH: ReadonlyMap<string, EnvironmentProject> = new Map();
+const EMPTY_PROJECTS_BY_PATH_ATOM = Atom.make(EMPTY_PROJECTS_BY_PATH).pipe(
+  Atom.withLabel("web-projects-by-path:empty"),
+);
+const projectsByPathAtom = Atom.make(
+  (get): ReadonlyMap<string, EnvironmentProject> =>
+    new Map(
+      get(environmentProjects.projectsAtom)
+        .filter((project) => !project.isScratch)
+        .map((project) => [derivePhysicalProjectKey(project), project]),
+    ),
+).pipe(Atom.withLabel("web-projects-by-path"));
+
+export function useProjectAtPath(
+  environmentId: EnvironmentId | null | undefined,
+  path: string,
+  cwd: string | undefined,
+) {
+  const key = environmentId
+    ? derivePhysicalProjectKey({
+        environmentId,
+        workspaceRoot: cwd ? resolvePathLinkTarget(path, cwd) : path,
+      })
+    : null;
+  return useAtomValue(key === null ? EMPTY_PROJECTS_BY_PATH_ATOM : projectsByPathAtom, (projects) =>
+    key === null ? undefined : projects.get(key),
+  );
 }
 
 export const projectEnvironment = createProjectEnvironmentAtoms(connectionAtomRuntime, {

@@ -30,15 +30,15 @@ export type ComposerProjectCandidate = Pick<
   "id" | "environmentId" | "title" | "workspaceRoot" | "archivedAt" | "isScratch"
 >;
 
-export function matchComposerProjectItems(input: {
-  projects: ReadonlyArray<ComposerProjectCandidate>;
+export function matchComposerProjectItems<Project extends ComposerProjectCandidate>(input: {
+  projects: ReadonlyArray<Project>;
   environmentId: EnvironmentId;
   query: string;
 }) {
   const query = foldSearchQuery(input.query);
   if (query.length === 0) return [];
-  const exact: ComposerProjectCandidate[] = [];
-  const partial: ComposerProjectCandidate[] = [];
+  const exact: Project[] = [];
+  const partial: Project[] = [];
   for (const project of input.projects) {
     if (project.environmentId !== input.environmentId || project.archivedAt || project.isScratch)
       continue;
@@ -55,6 +55,7 @@ export function matchComposerProjectItems(input: {
       id: `project:${project.environmentId}:${project.id}`,
       type: "path" as const,
       path: project.workspaceRoot,
+      project,
       label: project.title,
       description: project.workspaceRoot,
     }));

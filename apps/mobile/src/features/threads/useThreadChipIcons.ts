@@ -1,6 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { scopeThreadRef } from "@supaterm/client-runtime/environment";
-import { buildHomeProjectScopes, homeProjectIconFallbacksByKey } from "../home/homeThreadList";
+import { scopeProjectRef, scopeThreadRef } from "@supaterm/client-runtime/environment";
 import type { ComposerContextRecord, EnvironmentId, ScopedThreadRef } from "@supaterm/contracts";
 import type { MobileThemeAppearance } from "../../lib/mobileTheme";
 import { projectMonogramColorAtom } from "../../state/projectIdentity";
@@ -16,41 +15,10 @@ import { readProjectChipImage } from "../../native/ProjectChipIconImages";
 import { projectFaviconUrlAtom } from "../../state/assets";
 import { resolveThreadLink } from "../../state/entities";
 import { orchestrationEnvironment } from "../../state/orchestration";
-import { mobilePreferencesAtom } from "../../state/preferences";
-import {
-  DEFAULT_MOBILE_PROJECT_GROUPING_SETTINGS,
-  resolveMobileProjectGroupingSettings,
-} from "../../state/project-grouping.logic";
 import { environmentProjects } from "../../state/projects";
 import { serverEnvironment } from "../../state/server";
 import { environmentThreadShells } from "../../state/threads";
-
-const projectGroupingModeAtom = Atom.make((get) => {
-  const preferences = get(mobilePreferencesAtom);
-  return AsyncResult.isSuccess(preferences)
-    ? resolveMobileProjectGroupingSettings(preferences.value).sidebarProjectGroupingMode
-    : DEFAULT_MOBILE_PROJECT_GROUPING_SETTINGS.sidebarProjectGroupingMode;
-}).pipe(Atom.withLabel("mobile-project-grouping-mode"));
-
-// The thread list's per-checkout fallbacks for one environment filter, shared so chips match its rows.
-const projectIconFallbacksByKeyAtom = Atom.family((environmentId: EnvironmentId | null) =>
-  Atom.make((get) => {
-    return homeProjectIconFallbacksByKey(
-      buildHomeProjectScopes({
-        projects: get(environmentProjects.projectsAtom),
-        environmentId,
-        projectGroupingMode: get(projectGroupingModeAtom),
-      }),
-    );
-  }).pipe(Atom.withLabel(`mobile-project-icon-fallbacks:${environmentId ?? "all"}`)),
-);
-
-const threadListEnvironmentFilterAtom = Atom.make((get) => {
-  const preferences = get(mobilePreferencesAtom);
-  return AsyncResult.isSuccess(preferences)
-    ? (preferences.value.threadListFilters?.environmentId ?? null)
-    : null;
-}).pipe(Atom.withLabel("mobile-thread-list-environment-filter"));
+import { projectIconFallbacksAtom } from "./projectIconFallbacks";
 
 const threadProjectChipIconAtom = Atom.family((ref: ScopedThreadRef) =>
   Atom.make((get) => {
@@ -74,10 +42,9 @@ const threadProjectChipIconAtom = Atom.family((ref: ScopedThreadRef) =>
         )
       : null;
     if (!project) return null;
-    const filter = get(threadListEnvironmentFilterAtom);
     const fallbacks = get(
-      projectIconFallbacksByKeyAtom(filter === project.environmentId ? filter : null),
-    ).get(`${project.environmentId}:${project.id}`);
+      projectIconFallbacksAtom(scopeProjectRef(project.environmentId, project.id)),
+    );
     return resolveProjectChipIcon(
       project,
       get(serverEnvironment.configValueAtom(ref.environmentId))?.scratchWorkspaceRoot,
