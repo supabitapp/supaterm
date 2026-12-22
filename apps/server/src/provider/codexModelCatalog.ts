@@ -12,7 +12,7 @@ const CODEX_MATCHING: ModelCatalog.CatalogMatching = { family: codexModelFamily 
 const CodexModelAdapter = Schema.Struct({
   codex: Schema.optional(Schema.Struct({ minVersion: Schema.optional(TrimmedNonEmptyString) })),
 });
-const decodeCodexModelAdapter = Schema.decodeUnknownOption(CodexModelAdapter);
+export const decodeCodexModelAdapter = Schema.decodeUnknownOption(CodexModelAdapter);
 
 function codexUpdateRequiredModels(
   catalog: ModelCatalog.ProviderCatalog | undefined,

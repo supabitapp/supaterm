@@ -83,6 +83,11 @@ Declare broken-version minimums in the manifest policy rather than as driver con
 and adapter semantics with synthetic model names so adding a model never requires duplicating config
 in tests.
 
+`vp run models:sync` in `apps/server` adds new releases in the Claude and Codex families the manifest
+already tracks, and rewrites current Claude models' effort levels, fast mode and context window from
+models.dev, so hand edits to those fields do not last. Resolve the `Review:` lines it prints before
+merging: no public source has the minimum Claude Code version or our default model and effort.
+
 ## Cross-provider traps and testing
 
 Prove adapter behavior with replay fixtures recorded from the real provider and replayed through the
