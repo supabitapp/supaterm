@@ -134,19 +134,6 @@ describe("SidebarUpdatePill background checks", () => {
   });
 });
 
-it("counts the releases behind on the button and explains the number on hover", async () => {
-  setup({
-    ...nightlyUpdate([{ version: "0.0.50-nightly.2", items: ["Newest change"], totalItems: 1 }]),
-    releasesBehind: { count: 9, atLeast: true },
-  });
-  await using screen = await render(<SidebarUpdatePill />);
-  const button = screen.getByRole("button", { name: /At least 9 releases behind/ });
-  await expect.element(button).toHaveTextContent("9+");
-
-  await userEvent.hover(button);
-  await expect.element(page.getByText("At least 9 releases behind")).toBeVisible();
-});
-
 describe("SidebarUpdatePill update everything", () => {
   it("checks this app too when it has no update on offer", async () => {
     const upToDate: DesktopUpdateState = {

@@ -162,6 +162,12 @@ describe("DesktopUpdates", () => {
         yield* flushCallbacks;
         assert.equal(harness.sentStates.length, offeredStates);
 
+        const recovered = ["1.2.4", "1.2.3"].map((version) => ({ version, note: "" }));
+        harness.emit("update-available", { version: "1.2.4", releaseNotes: recovered });
+        harness.emit("update-available", { version: "1.2.4" });
+        yield* flushCallbacks;
+        assert.deepEqual((yield* updates.getState).releasesBehind, { count: 1, atLeast: false });
+
         harness.emit("update-downloaded", { version: "1.2.4" });
         yield* flushCallbacks;
         const downloadedStates = harness.sentStates.length;

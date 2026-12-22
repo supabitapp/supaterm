@@ -151,7 +151,7 @@ function extractReleaseNoteItems(note: string | null | undefined): ExtractedRele
       .replace(/^[-*]\s+/, "")
       .replace(/^\d+[.)]\s+/, "")
       .replace(/\s+/g, " ")
-      .replace(/ by @\S+ in (?:#\d+|https:\/\/\S+)$/, "");
+      .replace(/ by @\S+ in (?:#\d+|https:\/\/\S+\/pull\/\d+)$/, "");
     const normalized = normalizeReleaseNoteLine(item);
     if (normalized === "new contributors" || normalized === "full changelog") break;
     if (/^#{1,6}\s+/.test(item)) continue;

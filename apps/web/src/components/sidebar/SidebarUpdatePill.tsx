@@ -223,15 +223,18 @@ function ManualUpdateNotice({
   );
   if (dismissed === version) return null;
   const title = gt`Update ${{ version }} available`;
+  const behindLabel =
+    releasesBehind && getDesktopUpdateReleasesBehindLabel(releasesBehind, messages);
   return (
     <SidebarMenuItem data-sidebar-update="" className="shrink-0">
       <Popover>
         <PopoverTrigger
+          openOnHover
           render={
             <Button
               variant="warning-outline"
               size="icon-sm-pill"
-              aria-label={gt`Manual update required`}
+              aria-label={[gt`Manual update required`, behindLabel].filter(Boolean).join("\n")}
             />
           }
         >
@@ -240,10 +243,8 @@ function ManualUpdateNotice({
         </PopoverTrigger>
         <PopoverPopup side="top" align="end" width="md">
           <PopoverTitle>{title}</PopoverTitle>
-          {releasesBehind ? (
-            <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-              {getDesktopUpdateReleasesBehindLabel(releasesBehind, messages)}
-            </p>
+          {behindLabel ? (
+            <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">{behindLabel}</p>
           ) : null}
           <p className="mt-2 text-sm text-muted-foreground">{messages(manualUpdateGuidance)}</p>
           <div className="mt-3 flex justify-end gap-2">
@@ -311,7 +312,10 @@ function SidebarUpdateControl() {
     run,
     isDownloading,
   });
-  const releasesBehind = action !== "none" || isDownloading ? state?.releasesBehind : undefined;
+  const releasesBehind =
+    !isRunningEverything && (action !== "none" || isDownloading)
+      ? state?.releasesBehind
+      : undefined;
   const summary = runsEverything
     ? everything.summary
     : state
