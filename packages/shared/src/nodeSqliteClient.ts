@@ -273,7 +273,8 @@ parentPort.on("message", (request) => {
       operation = "execute";
       entry.hasRows ??= statement.columns().length > 0 || ${incrementalVacuum}.test(sql);
       if (!entry.hasRows) {
-        statement.setReadBigInts(safeIntegers);
+        // A discarded result is read as BigInt: see the same line in the in-process client.
+        statement.setReadBigInts(!raw || safeIntegers);
         const result = statement.run(...query.params);
         if (raw) rows = result;
         counts?.push(0);
@@ -1042,6 +1043,10 @@ const make = Effect.fn("makeWithDatabase")(function* (
             if (arrays) statement.setReturnArrays(true);
             result = Exit.succeed(statement.all(...(params as any)));
           } else {
+            // `run` reports the connection's last insert rowid even for BEGIN. One above 2^53
+            // throws on conversion after the statement already took effect, so a discarded
+            // result is read as BigInt.
+            if (mode !== "raw") statement.setReadBigInts(true);
             const value = statement.run(...(params as any));
             result = Exit.succeed(
               mode === "raw" ? (value as unknown as ReadonlyArray<unknown>) : [],
