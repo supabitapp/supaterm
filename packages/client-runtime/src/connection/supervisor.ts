@@ -601,8 +601,13 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     options?: { readonly replacesSilentOrigin: true },
   ) {
     const routeId = connectionRouteId(preflight.route.target);
+    const entry = yield* Ref.get(currentEntry);
+    // The driver dials the entry's address, which can be newer than the one that answered.
+    const dialed = connectionRoutes(entry).find(
+      (route) => connectionRouteId(route.target) === routeId,
+    );
     const outcome = yield* replacement.upgrade(
-      yield* Ref.get(currentEntry),
+      entry,
       { onlyRouteId: routeId, preflight },
       {
         current: Effect.zipWith(
@@ -624,7 +629,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     yield* signal({
       _tag: "BetterRouteAvailable",
       routeId,
-      address: routeHttpBaseUrl(preflight.route),
+      address: dialed === undefined ? null : routeHttpBaseUrl(dialed),
       generation: lease.generation,
       ...options,
     });

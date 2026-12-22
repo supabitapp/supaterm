@@ -2768,6 +2768,55 @@ describe("EnvironmentSupervisor", () => {
     }),
   );
 
+  it.effect("moves to a better route whose address changed after its preflight", () =>
+    Effect.gen(function* () {
+      const movedLan: ConnectionRoute = {
+        ...LAN_ROUTE,
+        profile: Option.some(
+          new BearerConnectionProfile({
+            connectionId: "lan",
+            environmentId: TARGET.environmentId,
+            label: TARGET.label,
+            httpBaseUrl: "http://192.168.1.9:4389/",
+            wsBaseUrl: "ws://192.168.1.9:4389/",
+          }),
+        ),
+      };
+      let lanAvailable = false;
+      const entryRef = yield* Ref.make(LAN_THEN_TAILNET_ENTRY);
+      const harness = yield* makeHarness({
+        preflight: (route) =>
+          Effect.gen(function* () {
+            if (route.target === LAN_TARGET && !lanAvailable) return "silent" as const;
+            yield* Ref.set(
+              entryRef,
+              entryWithRoutes(LAN_THEN_TAILNET_ENTRY, [movedLan, TAILNET_ROUTE]),
+            );
+            return {
+              route,
+              prepared: { ...PREPARED_CONNECTION, target: route.target },
+              expiresAtNanos: (yield* Clock.monotonicTimeNanos) + 10_000_000_000n,
+            };
+          }),
+        checkRoute: (route) =>
+          Effect.succeed(route.target === LAN_TARGET && !lanAvailable ? "silent" : "answered"),
+      });
+      const supervisor = yield* EnvironmentSupervisor.make(LAN_THEN_TAILNET_ENTRY, {
+        initiallyDesired: true,
+        entryRef,
+      }).pipe(Effect.provide(harness.dependencies));
+      yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+
+      lanAvailable = true;
+      yield* harness.wake("network-changed");
+      yield* awaitState(
+        supervisor.state,
+        (state) => state.phase === "connected" && state.generation === 2,
+      );
+      expect(yield* Ref.get(harness.sessionCount)).toBe(2);
+    }),
+  );
+
   it.effect.each(["background", "offline"] as const)(
     "gives up connecting a better route on %s and tries it again afterwards",
     (interruption) =>
