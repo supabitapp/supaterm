@@ -1,7 +1,14 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation, usePreventRemove, type StaticScreenProps } from "@react-navigation/native";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
-import { GUEST_ACCESS_COPY, guestShareLevels } from "@supaterm/client-runtime/state/guest-share";
+import {
+  GUEST_ACCESS_COPY,
+  GUEST_FULL_ACCESS_WARNING,
+  GUEST_VIA_COPY,
+  guestShareLevels,
+  guestShareVia,
+  guestShareVias,
+} from "@supaterm/client-runtime/state/guest-share";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -11,6 +18,8 @@ import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
   type GuestShareAccess,
+  guestShareAccess,
+  type GuestShareVia,
   type ThreadGuestShare,
   type ThreadId,
 } from "@supaterm/contracts";
@@ -38,12 +47,8 @@ import { environmentThreadDetails } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useThreadGuestShare } from "./ThreadGuestShareBar";
 
-const TITLE = msg("Share with guest");
+const TITLE = msg("Share thread");
 const COPY_FEEDBACK_DURATION_MS = 1200;
-const PENDING_MESSAGES_NOTICE = msg(
-  "Send or dismiss pending guest messages in the thread before creating a new link.",
-);
-
 type CreateState =
   | { readonly status: "idle" }
   | { readonly status: "creating" }
@@ -67,8 +72,6 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
     guestShare === null ? null : Date.parse(guestShare.expiresAt),
   );
   const activeShare = shareExpired ? null : guestShare;
-  const hasPendingMessages =
-    guestShare?.messages.some((message) => message.status === "pending") ?? false;
   // From the thread list the detail loads only now; until it does, an active link is unknown and a
   // new link would end it without the warning.
   const thread = useAtomValue(environmentThreadDetails.threadAtom(threadRef));
@@ -80,10 +83,21 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
   const threadLoadError = useAtomValue(environmentThreadDetails.errorAtom(threadRef));
   const canCreate = useAtomValue(serverEnvironment.createGuestShare.permissionAtom(environmentId));
   const mayOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
-  const canGrantSend = useAtomValue(environmentServerConfigsAtom, (configs) =>
-    guestShareLevels(canCreate, mayOperate, configs.get(environmentId)).includes("send"),
+  const config = useAtomValue(environmentServerConfigsAtom, (configs) =>
+    configs.get(environmentId),
   );
-  const [access, setAccess] = useState<GuestShareAccess>("suggest");
+  const levels = guestShareLevels(canCreate, mayOperate, config);
+  const vias = guestShareVias(config);
+  // Until the owner picks, the sheet shows the live link's settings.
+  const [picked, setPicked] = useState<{
+    readonly access?: GuestShareAccess;
+    readonly via?: GuestShareVia;
+  }>({});
+  const liveAccess = activeShare === null ? "view" : guestShareAccess(activeShare);
+  const liveVia = activeShare === null ? vias[0] : guestShareVia(activeShare);
+  const access = picked.access ?? liveAccess;
+  const via = picked.via ?? (liveVia !== undefined && vias.includes(liveVia) ? liveVia : vias[0]);
+  const replaces = activeShare !== null && (access !== liveAccess || via !== liveVia);
   const createGuestShare = useAtomCommand(serverEnvironment.createGuestShare, {
     reportFailure: false,
   });
@@ -99,14 +113,10 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
   usePreventRemove(creating, () => {});
 
   const create = async () => {
-    if (hasPendingMessages) {
-      Dialog.alert(gt`Guest messages are waiting`, m(PENDING_MESSAGES_NOTICE));
-      return;
-    }
     setState({ status: "creating" });
     const result = await createGuestShare({
       environmentId,
-      input: { threadId, ...(access === "send" ? { access } : {}) },
+      input: { threadId, access, ...(via === undefined ? {} : { via }) },
     });
     if (result._tag === "Success") {
       setState({ status: "created", url: result.value.url, share: result.value.share });
@@ -119,7 +129,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
     const error = squashAtomCommandFailure(result);
     setState({
       status: "failed",
-      message: error instanceof Error ? error.message : gt`Could not create a guest link.`,
+      message: error instanceof Error ? error.message : gt`Could not create a share link.`,
     });
   };
 
@@ -149,7 +159,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
     (thread === null ||
       DateTime.toEpochMillis(thread.projection.thread.updatedAt) <
         Date.parse(state.share.createdAt) ||
-      (activeShare?.id === state.share.id && activeShare.guestName === null))
+      activeShare?.id === state.share.id)
       ? state
       : null;
 
@@ -170,7 +180,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
               </Text>
             </View>
             <Text className="px-1 text-xs text-foreground-muted">
-              <T>Send it to one person. It works once and expires in 24 hours.</T>
+              <T>Works for anyone you send it to, for 24 hours, while your computer is on.</T>
             </Text>
           </View>
           <View className="flex-row gap-3">
@@ -205,52 +215,63 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
             </View>
             <Text className="min-w-0 flex-1 text-sm leading-normal text-foreground-secondary">
               <T>
-                The guest sees the thread as you do, including command output and the agent's
-                reasoning.
+                Everyone with the link sees the whole thread, including command output and the
+                agent's reasoning.
               </T>
-              {canGrantSend ? null : ` ${m(GUEST_ACCESS_COPY.suggest.description)}`}
             </Text>
           </View>
-          {canGrantSend ? (
-            <View accessibilityRole="radiogroup" accessibilityLabel={gt`What the guest can do`}>
+          <View
+            accessibilityRole="radiogroup"
+            accessibilityLabel={gt`What people with the link can do`}
+          >
+            <ListSection>
+              {levels.map((level, index) => (
+                <ListChoiceRow
+                  key={level}
+                  label={m(GUEST_ACCESS_COPY[level].label)}
+                  description={m(GUEST_ACCESS_COPY[level].description)}
+                  selected={access === level}
+                  separated={index > 0}
+                  disabled={creating}
+                  onPress={() => setPicked({ ...picked, access: level })}
+                />
+              ))}
+            </ListSection>
+          </View>
+          {vias.length > 1 ? (
+            <View accessibilityRole="radiogroup" accessibilityLabel={gt`Who can open it`}>
               <ListSection>
-                {(["suggest", "send"] as const).map((level, index) => (
+                {vias.map((option, index) => (
                   <ListChoiceRow
-                    key={level}
-                    label={m(GUEST_ACCESS_COPY[level].label)}
-                    description={m(GUEST_ACCESS_COPY[level].description)}
-                    selected={access === level}
+                    key={option}
+                    label={m(GUEST_VIA_COPY[option].label)}
+                    description={m(GUEST_VIA_COPY[option].description)}
+                    selected={via === option}
                     separated={index > 0}
                     disabled={creating}
-                    onPress={() => setAccess(level)}
+                    onPress={() => setPicked({ ...picked, via: option })}
                   />
                 ))}
               </ListSection>
             </View>
           ) : null}
           <View className="gap-1.5">
-            {!threadLoaded ? (
-              <Text className="text-sm text-foreground-muted">
-                {threadDeleted
+            {access === "send" && thread?.projection.thread.runtimeMode === "full-access" ? (
+              <Text className="text-sm text-warning-foreground">
+                {m(GUEST_FULL_ACCESS_WARNING)}
+              </Text>
+            ) : null}
+            <Text className="text-sm text-foreground-muted">
+              {!threadLoaded
+                ? threadDeleted
                   ? gt`This thread was deleted.`
                   : threadLoadError !== null
                     ? threadErrorText(threadLoadError, m)
-                    : gt`Checking for an active link…`}
-              </Text>
-            ) : activeShare !== null ? (
-              <Text className="text-sm text-foreground">
-                {activeShare.guestName !== null
-                  ? gt`${{ name: activeShare.guestName }} is a guest. A new link ends their access.`
-                  : gt`A guest link is active. A new link ends the current one.`}
-              </Text>
-            ) : (
-              <Text className="text-sm text-foreground">
-                <T>The link works once and expires in 24 hours.</T>
-              </Text>
-            )}
-            {hasPendingMessages ? (
-              <Text className="text-sm text-foreground-muted">{m(PENDING_MESSAGES_NOTICE)}</Text>
-            ) : null}
+                    : gt`Checking for an active link…`
+                : replaces
+                  ? gt`A new link ends the current one.`
+                  : gt`The link works for 24 hours, while your computer is on.`}
+            </Text>
             {state.status === "failed" ? (
               <Text accessibilityRole="alert" className="text-sm text-danger-foreground">
                 {state.message}
@@ -263,14 +284,14 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
                 ? gt`Creating link…`
                 : state.status === "failed"
                   ? gt`Try again`
-                  : activeShare !== null
-                    ? gt`Create new link`
-                    : gt`Create link`
+                  : activeShare === null || replaces
+                    ? gt`Create link`
+                    : gt`Get link`
             }
             tone="primary"
             fullWidth
             loading={creating}
-            disabled={!canCreate || !threadLoaded || hasPendingMessages}
+            disabled={!canCreate || !threadLoaded}
             onPress={() => void create()}
           />
         </>

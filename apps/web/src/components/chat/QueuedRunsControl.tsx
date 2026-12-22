@@ -621,9 +621,9 @@ function QueuedMessage(props: {
           <T>Sent by Supaterm</T>
         </p>
       ) : null}
-      {presentation?.guestName === undefined ? null : (
-        <GuestMessageName name={presentation.guestName} />
-      )}
+      {attribution === "guest" ? (
+        <GuestMessageName id={undefined} name={presentation?.guestName} />
+      ) : null}
       {/* Dashed and unfilled: a turn that has not been sent yet. */}
       <div
         className={cn(

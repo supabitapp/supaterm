@@ -1,0 +1,26 @@
+[package]
+name = "supaterm-iroh-guest"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+bytes = "1"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["client", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+iroh = { version = "=1.7.0", default-features = false, features = ["tls-ring-ml-kem"] }
+js-sys = "0.3"
+tokio = { version = "1.53", default-features = false, features = ["io-util"] }
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-futures = "0.4"
+
+[profile.release]
+codegen-units = 1
+lto = "fat"
+opt-level = "z"
+panic = "abort"

@@ -1,7 +1,7 @@
 import * as Schema from "effect/Schema";
 
 import { GuestShareId, IsoDateTime, type NodeId, TrimmedNonEmptyString } from "./baseSchemas.ts";
-import { GuestShareAccess, ThreadGuestMessage } from "./guestShare.ts";
+import { GuestShareAccess } from "./guestShare.ts";
 import {
   type OrchestrationV2ExecutionNode,
   type OrchestrationV2RuntimeRequest,
@@ -26,12 +26,10 @@ export type GuestThreadModel = typeof GuestThreadModel.Type;
 export const GuestShareView = Schema.Struct({
   shareId: GuestShareId,
   title: Schema.String,
-  guestName: TrimmedNonEmptyString,
   expiresAt: IsoDateTime,
-  messages: Schema.Array(ThreadGuestMessage),
   model: GuestThreadModel,
-  access: Schema.optional(GuestShareAccess),
-  /** The host can turn the guest's speech into text. */
+  access: GuestShareAccess,
+  /** The host can turn a guest's speech into text. */
   voice: Schema.optional(Schema.Literal(true)),
 });
 export type GuestShareView = typeof GuestShareView.Type;

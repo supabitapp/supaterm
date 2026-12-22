@@ -34,7 +34,7 @@ const EXTRA_OWNERS: ReadonlyArray<readonly [RegExp, ReadonlyArray<string>]> = [
 ];
 const MOBILE_NATIVE =
   /^apps\/mobile\/.*\.(swift|kt|kts)$|^apps\/mobile\/(\.swiftlint\.yml|detekt\.yml|\.editorconfig|Brewfile)$|^scripts\/mobile-native-static-check\.ts$|^package\.json$|^\.github\/workflows\/ci\.yml$/s;
-const RUST = /^native\/(resource-monitor|iroh)\//;
+const RUST = /^native\/(resource-monitor|iroh|iroh-guest)\//;
 
 // Tests that read another package's files without declaring it. The scripts
 // tests read app manifests, assets, and sources (cursor-sdk-packaging,

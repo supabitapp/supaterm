@@ -461,7 +461,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                       label={gt`Guest links`}
                       subtitle={managedSubtitle(
                         "guestSharingEnabled",
-                        gt`Share a thread with a guest who watches it live in a browser. Their messages wait for you or go straight to the agent, as you choose. Needs Tailscale HTTPS on the host. Turning it off pauses every guest link.`,
+                        gt`Share a thread with a link that opens in any browser, with no account. People watch it live or work with the agent, as you choose. Turning it off pauses every link.`,
                         managed("guestSharingEnabled") ?? guestLinksDenial,
                       )}
                       value={uniform("guestSharingEnabled")}

@@ -83,7 +83,7 @@ import {
   buildAttachmentVideoPreview,
   buildExpandedImagePreview,
 } from "./ExpandedImagePreview";
-import { GuestMessageName, guestBubbleClassName } from "./guestMessageStyle";
+import { GuestMessageName, guestBubbleClassName, useGuestAuthor } from "./guestMessageStyle";
 import { MessageCopyButton } from "./MessageCopyButton";
 import { promptLinkFor } from "../promptLinks/copyPromptLink";
 import { PierreEntryIcon } from "./PierreEntryIcon";
@@ -684,6 +684,8 @@ function UserTimelineRow({
     (attachment) => !isImageAttachment(attachment) && !isFileAttachment(attachment),
   );
   const userMessage = resolveUserMessagePresentation(row.message);
+  const guest = userMessage.attribution === "guest" ? row.message.context?.guest : undefined;
+  const guestAuthor = useGuestAuthor(guest?.guestMessageId, userMessage.guestName);
   const ownerAuthor =
     use(OwnerMessageAuthorContext) ?? gt({ context: "author of the user's own message" })`You`;
   const author = userMessage.attribution === "supaterm" ? "Supaterm" : ownerAuthor;
@@ -1128,9 +1130,9 @@ function UserTimelineRow({
         </p>
       ) : null}
       {/* The row's heading already names the guest for screen readers. */}
-      {userMessage.guestName !== undefined ? (
+      {guest !== undefined ? (
         <div aria-hidden>
-          <GuestMessageName name={userMessage.guestName} />
+          <GuestMessageName id={guest.guestMessageId} name={userMessage.guestName} />
         </div>
       ) : null}
       {mediaAboveText ? (
@@ -1170,11 +1172,7 @@ function UserTimelineRow({
         {/* Outside the fold so a collapsed message still has a heading to navigate to. */}
         {mediaAboveText || filesAboveText ? null : (
           <MessageAuthorHeading>
-            {folded
-              ? senderLabel
-              : userMessage.guestName === undefined
-                ? author
-                : gt`${{ name: userMessage.guestName }} (guest)`}
+            {folded ? senderLabel : guest === undefined ? author : guestAuthor}
           </MessageAuthorHeading>
         )}
         {folded ? (

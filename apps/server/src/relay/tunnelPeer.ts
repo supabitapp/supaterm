@@ -8,6 +8,7 @@ const tunnelSockets = new WeakMap<
     readonly currentPath: (() => TunnelPeer["transport"] | undefined) | undefined;
   }
 >();
+const guestSockets = new WeakMap<object, string>();
 
 /**
  * Tunneled bytes reach the HTTP server on a loopback socket. The socket takes
@@ -26,6 +27,16 @@ export function markTunnelSocket(
   Object.defineProperty(socket, "remoteFamily", { value: remoteFamily });
   Object.defineProperty(socket, "remotePort", { value: 0 });
 }
+
+/** The stream came to the endpoint guest links name, so it opens guest routes and nothing else. */
+export function markGuestTunnelSocket(socket: NodeNet.Socket, endpointId: string): void {
+  markTunnelSocket(socket, { transport: "relay" });
+  guestSockets.set(socket, endpointId);
+}
+
+/** The guest's endpoint, a new one per page, or undefined for a socket no guest link opened. */
+export const guestOfTunnelSocket = (socket: unknown) =>
+  socket instanceof Object ? guestSockets.get(socket) : undefined;
 
 export const tunnelPeerOfSocket = (socket: unknown) =>
   socket instanceof NodeNet.Socket ? tunnelSockets.get(socket)?.peer : undefined;

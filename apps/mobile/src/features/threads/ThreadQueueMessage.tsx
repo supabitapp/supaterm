@@ -4,7 +4,7 @@ import type {
   QueuedThreadRun,
 } from "@supaterm/client-runtime/state/thread-workflows";
 import { resolveUserMessagePresentation } from "@supaterm/client-runtime/user-message";
-import type { ChatAttachment, EnvironmentId } from "@supaterm/contracts";
+import { type ChatAttachment, type EnvironmentId, GUEST_NAME } from "@supaterm/contracts";
 import { Image } from "expo-image";
 import { T, useGT } from "gt-react-native";
 import { useRef } from "react";
@@ -131,7 +131,7 @@ export function ThreadQueueMessage(props: {
         <Text className="text-base text-foreground" numberOfLines={3}>
           {context?.guest === undefined ? null : (
             <Text className="font-supaterm-medium text-adaptive-fuchsia-600-300">
-              {`${context.guest.name}  `}
+              {`${context.guest.name === GUEST_NAME ? gt({ context: "author of a message sent through a share link" })`Guest` : context.guest.name}  `}
             </Text>
           )}
           {props.title}

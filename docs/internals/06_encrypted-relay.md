@@ -60,7 +60,7 @@ Desktop main, the mobile native modules, and `supaterm relay-client` for a brows
 per relay host: an `http://127.0.0.1:<port>` origin whose connections run through the tunnel. The
 client runtime then talks HTTP and WebSocket to that origin as on any other route
 ([`gateway.ts`](../../packages/client-runtime/src/relay/gateway.ts)). A browser served from anywhere
-else cannot reach a relay host.
+else cannot reach a relay host as a paired client.
 
 - **A doorway serves only its own origin.** It accepts only requests addressed to its own
   `127.0.0.1:<port>` and strips their cookies
@@ -134,6 +134,29 @@ identity.
 A host that names its own `publicRelayUrl` is never moved onto the default iroh relays. It runs the
 new transport only once `irohRelayUrls` names some
 ([`relay.ts`](../../packages/contracts/src/relay.ts)).
+
+## Guests get their own endpoint
+
+A [share link](./04_environment-auth.md#guest-links-are-not-sessions) is meant to be passed around, so
+it never names the host's identity. [GuestRelay](../../apps/server/src/guest/GuestRelay.ts) runs a
+second endpoint in the same helper, up only while a relay link works:
+
+- **It has its own key and no IP transport.** A link reveals no address of the host, which the main
+  endpoint cannot promise, and cannot be turned into a dial at the endpoint paired devices use.
+- **It takes only the guest protocol.** Its streams reach the server through a listener that marks
+  them as a guest's, and `RelayIngress` opens the guest routes to those sockets and nothing else. A
+  paired device's tunnel opens every relay path except the guest routes.
+- **Its key outlives the process**, so links survive a server restart.
+
+The guest's end is [`native/iroh-guest`](../../native/iroh-guest) compiled to WebAssembly. A browser
+cannot send UDP, so a guest's traffic always crosses a relay, and all of a host's guests share the
+bandwidth the relay gives one connection. The page looks the host up by ID from another origin, which
+is why the lookup service answers `GET` with `Access-Control-Allow-Origin: *`.
+
+`share.supaterm.com` is static and learns nothing about a thread: a link's token and endpoint sit in
+the URL fragment. It is still trusted in a way the relay is not, because it serves the code that holds
+the token and decrypts the thread. It always serves the newest page, so that page must keep reading
+the streams of every host version that can mint links.
 
 ## Pairing words
 

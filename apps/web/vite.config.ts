@@ -48,6 +48,9 @@ const sourcemapEnv = process.env.SUPATERM_WEB_SOURCEMAP?.trim().toLowerCase();
 // is about 2 s of each build, and nothing in that mode reads it.
 const builtDev = process.env.SUPATERM_BUILT_DEV === "1";
 
+// The static share site is the guest page alone, built from the same sources.
+const shareSite = process.env.SUPATERM_WEB_TARGET === "share";
+
 const bundledDevEnv = process.env.SUPATERM_BUNDLED_DEV?.trim().toLowerCase();
 const bundledDev = bundledDevEnv === "1" || bundledDevEnv === "true";
 
@@ -367,7 +370,7 @@ export default defineConfig(({ command, mode }) => {
       devCompressionPlugin(),
       chunkCycleGuardPlugin(),
       dropUnreferencedAssetsPlugin(),
-      builtDev
+      builtDev || shareSite
         ? undefined
         : thirdPartyLicensesPlugin({
             bundleName: "web",
@@ -476,13 +479,13 @@ export default defineConfig(({ command, mode }) => {
     },
     worker: { format: "es" },
     build: {
-      outDir: "dist",
+      outDir: shareSite ? "dist-share" : "dist",
       emptyOutDir: true,
       manifest: true,
       sourcemap: buildSourcemap,
       ...(builtDev ? { watch: { exclude: rolldownWatchExclude } } : {}),
       rolldownOptions: {
-        input: ["index.html", "epub-preview.html"],
+        input: shareSite ? ["share.html"] : ["index.html", "epub-preview.html"],
         output: {
           // PDF.js resolves decoder modules and ICC data relative to wasmUrl.
           assetFileNames: (asset) =>

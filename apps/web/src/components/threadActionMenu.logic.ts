@@ -493,7 +493,7 @@ export function buildSidebarThreadMenuItems(
           ]
         : []),
       ...(state.canShareWithGuest
-        ? [{ id: "share-guest" as const, label: resolve(msg("Share with guest…")) }]
+        ? [{ id: "share-guest" as const, label: resolve(msg("Share thread…")) }]
         : []),
       { id: "copy-thread", label: resolve(msg("Copy link")) },
       {
@@ -600,7 +600,7 @@ export function buildThreadActionMenuItems(
       ? [{ id: "mark-unread" as const, label: resolve(msg("Mark unread")), icon: "mail-open" }]
       : []),
     ...(state.canShareWithGuest
-      ? [{ id: "share-guest" as const, label: resolve(msg("Share with guest")), icon: "user-plus" }]
+      ? [{ id: "share-guest" as const, label: resolve(msg("Share thread")), icon: "user-plus" }]
       : []),
     ...(state.canMoveWorkspace
       ? [

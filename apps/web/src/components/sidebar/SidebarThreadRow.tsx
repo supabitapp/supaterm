@@ -736,37 +736,31 @@ export function resolveThreadStatusPresentation(
                 icon: "action" as const,
                 className: "text-indigo-600 dark:text-indigo-300",
               }
-            : input.kind === "request"
+            : input.kind === "limited"
               ? {
-                  label: gt({ context: "thread status: guest request" })`Request`,
-                  icon: "request" as const,
-                  className: "text-guest-foreground",
+                  label: gt({ context: "thread status: usage limited" })`Limited`,
+                  icon: "failed" as const,
+                  className: "text-warning-foreground",
                 }
-              : input.kind === "limited"
+              : input.kind === "failed"
                 ? {
-                    label: gt({ context: "thread status: usage limited" })`Limited`,
+                    label: gt({ context: "thread status" })`Failed`,
                     icon: "failed" as const,
-                    className: "text-warning-foreground",
+                    className: "text-error-foreground",
                   }
-                : input.kind === "failed"
+                : input.kind === "woke"
                   ? {
-                      label: gt({ context: "thread status" })`Failed`,
-                      icon: "failed" as const,
-                      className: "text-error-foreground",
+                      label: gt({ context: "thread status: woke from snooze" })`Woke`,
+                      icon: "woke" as const,
+                      className: "text-info-foreground",
                     }
-                  : input.kind === "woke"
+                  : input.kind === "ready"
                     ? {
-                        label: gt({ context: "thread status: woke from snooze" })`Woke`,
-                        icon: "woke" as const,
-                        className: "text-info-foreground",
+                        label: gt({ context: "thread status" })`Ready`,
+                        icon: "done" as const,
+                        className: "text-success-foreground",
                       }
-                    : input.kind === "ready"
-                      ? {
-                          label: gt({ context: "thread status" })`Ready`,
-                          icon: "done" as const,
-                          className: "text-success-foreground",
-                        }
-                      : null;
+                    : null;
 }
 
 /** Resolves a thread row's status and top-right badge; null `topStatus` leaves the slot to time. */
@@ -1389,11 +1383,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 "truncate",
                 shouldRecede
                   ? "text-secondary-label"
-                  : isUnread ||
-                      isWoke ||
-                      status === "input" ||
-                      status === "action" ||
-                      status === "request"
+                  : isUnread || isWoke || status === "input" || status === "action"
                     ? "text-sidebar-foreground"
                     : status === "failed"
                       ? "text-sidebar-foreground/95"
@@ -1403,11 +1393,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 "truncate group-focus-within/sidebar-row:text-foreground group-hover/sidebar-row:text-foreground",
                 shouldRecede
                   ? "text-secondary-label/70"
-                  : props.isActive ||
-                      isWoke ||
-                      status === "input" ||
-                      status === "action" ||
-                      status === "request"
+                  : props.isActive || isWoke || status === "input" || status === "action"
                     ? "text-foreground"
                     : isUnread
                       ? "text-muted-foreground"

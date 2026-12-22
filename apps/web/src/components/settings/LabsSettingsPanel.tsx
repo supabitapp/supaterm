@@ -362,7 +362,7 @@ function GuestLinksRow() {
       settingKeys={["guestSharingEnabled"]}
       // Turning guest links off still works without remote clients.
       managed={settings.guestSharingEnabled ? undefined : remoteClientsDenial}
-      description={gt`Share a thread with a guest who watches it live in a browser. Their messages wait for you or go straight to the agent, as you choose. Needs Tailscale HTTPS, which you turn on in Settings → Connections. Turning it off pauses every guest link.`}
+      description={gt`Share a thread with a link that opens in any browser, with no account. People watch it live or work with the agent, as you choose. Turning it off pauses every link.`}
       control={
         <ScopedSwitch
           settingKeys={["guestSharingEnabled"]}

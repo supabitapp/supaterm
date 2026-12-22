@@ -1,8 +1,9 @@
-import type {
-  GuestShareView,
-  GuestThreadModel,
-  OrchestrationV2AppThread,
-  ServerProvider,
+import {
+  guestShareAccess,
+  type GuestShareView,
+  type GuestThreadModel,
+  type OrchestrationV2AppThread,
+  type ServerProvider,
 } from "@supaterm/contracts";
 
 /** The thread's model as the owner's composer labels it, from the configured providers. */
@@ -20,22 +21,21 @@ export function guestThreadModel(
   };
 }
 
-/** The share as its guest sees it, or null before the guest has joined. */
+/** The share as its guests see it, or null once the thread has none. */
 export function guestShareView(
   thread: OrchestrationV2AppThread,
   model: GuestThreadModel,
   voice: boolean,
 ): GuestShareView | null {
   const share = thread.guestShare;
-  if (!share || share.guestName === null) return null;
+  if (!share) return null;
+  const access = guestShareAccess(share);
   return {
     shareId: share.id,
     title: thread.title,
-    guestName: share.guestName,
     expiresAt: share.expiresAt,
-    messages: share.messages,
     model,
-    ...(share.access === undefined ? {} : { access: share.access }),
-    ...(voice ? { voice } : {}),
+    access,
+    ...(voice && access === "send" ? { voice } : {}),
   };
 }

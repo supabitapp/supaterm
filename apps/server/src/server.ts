@@ -199,6 +199,7 @@ import * as EnvironmentAuthPolicy from "./auth/EnvironmentAuthPolicy.ts";
 import * as ServerSelfUpdate from "./service/selfUpdate.ts";
 import * as GuestHttp from "./guest/http.ts";
 import * as GuestAddress from "./guest/GuestAddress.ts";
+import * as GuestRelay from "./guest/GuestRelay.ts";
 import * as GuestVoice from "./guest/GuestVoice.ts";
 import * as GuestShareService from "./guest/GuestShareService.ts";
 import * as LinkThreadHttp from "./peer/linkThreadHttp.ts";
@@ -1155,7 +1156,8 @@ const layerMakeServer = Layer.unwrap(
       // Guest links are served by the routes above and read the runtime below.
       Layer.provideMerge(
         GuestShareService.layer.pipe(
-          Layer.provide(GuestAddress.layer),
+          Layer.provideMerge(GuestAddress.layer),
+          Layer.provideMerge(GuestRelay.layer.pipe(Layer.provide(ManagedPolicy.layer))),
           Layer.provide(GuestVoice.layer.pipe(Layer.provide(layerSpeech))),
         ),
       ),

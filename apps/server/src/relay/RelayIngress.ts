@@ -8,8 +8,8 @@ import * as Effect from "effect/Effect";
 import * as Headers from "effect/http/Headers";
 import * as Layer from "effect/Layer";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
-import { SPEECH_STREAM_PATH } from "@supaterm/contracts";
-import { tunnelTransportOfSocket } from "./tunnelPeer.ts";
+import { GUEST_ROUTE_PREFIX, SPEECH_STREAM_PATH } from "@supaterm/contracts";
+import { guestOfTunnelSocket, tunnelTransportOfSocket } from "./tunnelPeer.ts";
 
 export class RelayIngress extends Context.Service<
   RelayIngress,
@@ -28,11 +28,8 @@ export const layerFromServer = (server: NodeHttp.Server) =>
     }),
   );
 
-const tunnelTransport = (request: HttpServerRequest.HttpServerRequest) => {
-  const source = request.source;
-  if (!(source instanceof Object) || !("socket" in source)) return undefined;
-  return tunnelTransportOfSocket(source.socket);
-};
+const socketOf = ({ source }: HttpServerRequest.HttpServerRequest) =>
+  source instanceof Object && "socket" in source ? source.socket : undefined;
 
 // A linked environment signs in and calls tools here over the same tunnel a client uses.
 const PEER_LINK_PATHS = new Set([
@@ -43,12 +40,13 @@ const PEER_LINK_PATHS = new Set([
   "/oauth/mcp/revoke",
 ]);
 
+const isGuestPath = (pathname: string) => pathname.startsWith(`${GUEST_ROUTE_PREFIX}/`);
+
 export const isRelayPath = (pathname: string) =>
   pathname === "/ws" ||
   pathname === SPEECH_STREAM_PATH ||
-  // Guests come through the guest address only: a redeem here would spend the link and lose
-  // its session cookie, which this ingress strips.
-  (pathname.startsWith("/api/") && !pathname.startsWith("/api/guest/")) ||
+  // Guests have an endpoint of their own; a paired device's tunnel is not a way in for them.
+  (pathname.startsWith("/api/") && !isGuestPath(pathname)) ||
   pathname === "/oauth/token" ||
   pathname === "/.well-known/supaterm/environment" ||
   PEER_LINK_PATHS.has(pathname);
@@ -60,9 +58,11 @@ export const layerPathGuard = HttpRouter.middleware(
   (app) =>
     Effect.gen(function* () {
       const request = yield* HttpServerRequest.HttpServerRequest;
-      if (tunnelTransport(request) === undefined) return yield* app;
-      if (!isRelayPath(new URL(request.url, "http://relay").pathname))
-        return HttpServerResponse.empty({ status: 404 });
+      const socket = socketOf(request);
+      if (tunnelTransportOfSocket(socket) === undefined) return yield* app;
+      const { pathname } = new URL(request.url, "http://relay");
+      const opens = guestOfTunnelSocket(socket) === undefined ? isRelayPath : isGuestPath;
+      if (!opens(pathname)) return HttpServerResponse.empty({ status: 404 });
       return (yield* app.pipe(
         Effect.provideService(
           HttpServerRequest.HttpServerRequest,

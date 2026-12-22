@@ -1,4 +1,5 @@
 import {
+  GUEST_NAME,
   type ChatAttachment,
   type ChatFileAttachment,
   type ComposerContextRecord,
@@ -101,7 +102,7 @@ export function resolveUserMessagePresentation(message: {
   readonly text: string;
   readonly attribution: "automation" | "agent" | "supaterm" | "guest" | null;
   readonly scheduledTaskId: ScheduledTaskId | undefined;
-  /** Set when `attribution` is "guest". */
+  /** A name from when guests had one. */
   readonly guestName?: string;
 } {
   if (message.role !== "user") {
@@ -114,7 +115,7 @@ export function resolveUserMessagePresentation(message: {
       text: guest.text,
       attribution: "guest",
       scheduledTaskId: undefined,
-      guestName: guest.name,
+      ...(guest.name === GUEST_NAME ? {} : { guestName: guest.name }),
     };
   }
   if (message.scheduledTaskId !== undefined) {

@@ -32,6 +32,11 @@ export const IrohEvent = Schema.Union([
   }),
   Schema.Struct({ type: Schema.Literal("host.duplicate") }),
   Schema.Struct({ type: Schema.Literal("host.stopped") }),
+  Schema.Struct({ type: Schema.Literal("share.ready"), endpointId: Schema.String }),
+  Schema.Struct({
+    type: Schema.Literal("share.relay"),
+    state: Schema.Literals(["connecting", "connected"]),
+  }),
   Schema.Struct({ type: Schema.Literal("dial.ready"), id: Schema.String, origin: Schema.String }),
   Schema.Struct({
     type: Schema.Literal("dial.path"),
@@ -81,6 +86,14 @@ export type IrohCommand =
       readonly lookupUrl?: string;
     }
   | { readonly type: "host.stop" }
+  | {
+      readonly type: "share.start";
+      readonly secretKey: string;
+      readonly relayUrls: ReadonlyArray<string>;
+      readonly ingress: { readonly address: string; readonly secret: string };
+      readonly lookupUrl?: string;
+    }
+  | { readonly type: "share.stop" }
   | {
       readonly type: "dial.open";
       readonly id: string;

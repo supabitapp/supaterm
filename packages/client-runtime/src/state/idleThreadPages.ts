@@ -4,7 +4,7 @@ import type { Atom, AtomRegistry } from "effect/reactivity";
 import { threadKey } from "./entities.ts";
 import type { PageSaveResult } from "./environmentThreads.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
-import { isThreadRunWorking } from "./threadInbox.ts";
+import { isThreadWorking } from "./threadInbox.ts";
 import type { AtomCommandResult } from "./runtime.ts";
 import { effectiveSnoozed } from "./threadSnooze.ts";
 
@@ -21,7 +21,7 @@ type ListedThread = Pick<
   EnvironmentThreadShell,
   "environmentId" | "id" | "doneOverride" | "latestRun" | "connectionPhase"
 > &
-  Parameters<typeof isThreadRunWorking>[0] &
+  Parameters<typeof isThreadWorking>[0] &
   Parameters<typeof effectiveSnoozed>[0];
 
 interface SeenThread {
@@ -47,9 +47,8 @@ export function threadsThatWentIdle(
   const idle: ListedThread[] = [];
   for (const thread of threads) {
     const key = threadKey({ environmentId: thread.environmentId, threadId: thread.id });
-    // A guest request leaves the run going, so its finish must still save the page.
     const working =
-      isThreadRunWorking(thread) || isOrchestrationV2RunUnsettled(thread.latestRun?.status);
+      isThreadWorking(thread) || isOrchestrationV2RunUnsettled(thread.latestRun?.status);
     const runId = thread.latestRun?.runId ?? null;
     const previous = seen.get(key);
     const eligible =

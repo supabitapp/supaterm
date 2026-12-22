@@ -5,7 +5,8 @@ import { msg, useMessages } from "gt-react";
 import { useEffect, useRef, useState } from "react";
 
 import { createBrowserPcmCapture } from "~/speech/browserPcmCapture";
-import { guestActionPath, postGuestRoute } from "./guestHttp";
+import type { GuestConnection } from "./guestConnection";
+import { postGuestRoute } from "./guestHttp";
 
 const decodeTranscription = Schema.decodeUnknownOption(GuestTranscription);
 const SAMPLE_RATE = 16_000;
@@ -40,7 +41,7 @@ function releaseRecording(recording: { current: Recording | null }) {
  * sent to the agent until the guest sends the draft.
  */
 export function useGuestVoice(input: {
-  readonly shareId: string;
+  readonly connection: GuestConnection;
   readonly onHeard: (text: string) => void;
   /** A message the guest can read, or null once a new recording starts. */
   readonly onError: (message: string | null) => void;
@@ -64,7 +65,7 @@ export function useGuestVoice(input: {
       const uri = current.capture.recorder.uri;
       const audio = uri === null ? null : await recordedPcm16(uri);
       if (audio !== null && audio.byteLength > 0) {
-        const outcome = await postGuestRoute(guestActionPath("transcribe", input.shareId), {
+        const outcome = await postGuestRoute(input.connection, "transcribe", {
           headers: { "content-type": "application/octet-stream" },
           body: audio,
           signal: current.abort.signal,

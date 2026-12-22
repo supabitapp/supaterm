@@ -133,30 +133,37 @@ link carries an ordinary pairing credential that the environment redeems itself.
 
 ### Guest links are not sessions
 
-[GuestShareService](../../apps/server/src/guest/GuestShareService.ts) signs tokens for one share on
-the thread projection. They are never `SessionStore` rows, so no RPC, WebSocket or MCP route accepts
-one. Nothing secret is stored: an invite and a session token are derived from the share id with a
-server key, so closing, replacing or archiving the share revokes every token for it. Creating a link
-returns a credential, so it needs `access:write` and what the link hands out: `orchestration:read`,
-plus `orchestration:operate` for a link that lets its guest send.
+[GuestShareService](../../apps/server/src/guest/GuestShareService.ts) signs one token per share on
+the thread projection, and everyone with the link carries it. It is never a `SessionStore` row, so no
+RPC, WebSocket or MCP route accepts it. Nothing secret is stored: the token is derived from the share
+id with a server key, so closing, replacing or archiving the share revokes it for everyone. Creating
+a link returns a credential, so it needs `access:write` and what the link hands out:
+`orchestration:read`, plus `orchestration:operate` for a link that lets its guests send. Guests have
+no identity: the id that keeps one guest from using up the link's rate limit is whatever their
+connection claims, so nothing else may depend on it.
 
-Guests reach the host only through its Tailscale HTTPS address. The [Encrypted
-Relay](./06_encrypted-relay.md) cannot carry them: it is end to end encrypted to a paired client and
-a plain browser is not one. [guestFront](../../apps/server/src/guest/guestFront.ts) answers a guest
-route only for a request from loopback that carries the `Host` the guest dialed and
-`X-Forwarded-Proto: https`, which is how the HTTPS front on the machine forwards. A request from the
-relay tunnel or straight from the network gets a 404, and so does every guest if the front stops
-sending those headers. Writes also need an `Origin` equal to that address, because the guest session
-is a cookie. The share stores the host it was created for, and
+The page sends the token as a bearer header on every request, never as a cookie, so another site
+cannot act for a guest and no route needs an origin check. Both ways in serve the same page
+([GuestPage](../../apps/web/src/components/guest/GuestPage.tsx)) and the same routes, and
+[guestFront](../../apps/server/src/guest/guestFront.ts) answers nothing that came another way:
+
+- **Through the relay**, on an [endpoint of its own](./06_encrypted-relay.md#guests-get-their-own-endpoint).
+- **Over Tailscale**, a request from loopback that carries the `Host` the guest dialed and
+  `X-Forwarded-Proto: https`, which is how the HTTPS front on the machine forwards.
+
+The share stores the host its link names, a token works only through that way in, and
 [GuestAddress](../../apps/server/src/guest/GuestAddress.ts) is the one place that says whether this
-server still serves that host.
+server still serves it.
 
-A link that lets its guest send does not get a second message path. The guest's message is the
+A link that lets its guests send does not get a second message path. The guest's message is the
 owner's `message.dispatch` command, and the fact that a guest sent it travels beside the command in
 [GuestDispatch](../../apps/server/src/orchestration-v2/GuestDispatch.ts), which no wire schema can
 set. The orchestrator checks the share again under the thread lock, so a link the owner ended a
 moment earlier cannot start a turn. Raising the thread's runtime mode ends such a link instead of
 widening it.
+
+`ThreadGuestShare` still encodes `guestName` and `messages`, always empty: clients from before
+anonymous guests fail to decode a whole thread without them.
 
 What a guest may answer is one function,
 [`guestRequestAction`](../../packages/contracts/src/guestStream.ts), used by the server to decide

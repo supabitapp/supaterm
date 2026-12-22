@@ -1,3 +1,6 @@
+// oxlint-disable effecttsgo/node-builtin-import -- drives raw sockets through the tunnel listeners, as the helper does.
+import * as NodeHttp from "node:http";
+import * as NodeNet from "node:net";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeHttpPlatform from "@effect/platform-node/NodeHttpPlatform";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
@@ -7,17 +10,16 @@ import {
   EventId,
   GUEST_HISTORY_ROUTE,
   GUEST_ROUTE_PREFIX,
-  GUEST_SHARE_PARAM,
   GuestStreamEvent,
   MessageId,
   OrchestrationV2ThreadHistoryPage,
   type OrchestrationV2TurnItem,
+  parseGuestLink,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
   ThreadId,
   TurnItemId,
-  guestSessionCookieName,
 } from "@supaterm/contracts";
 import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
 import { assert, it } from "@effect/vitest";
@@ -26,7 +28,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import { HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http";
+import { HttpClient, HttpRouter, HttpServerResponse } from "effect/http";
 
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -41,10 +43,12 @@ import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterReg
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
-import { isRelayPath } from "../relay/RelayIngress.ts";
+import { openGuestIngress, openIngress } from "../iroh/IrohIngress.ts";
+import * as RelayIngress from "../relay/RelayIngress.ts";
 import * as ServerHttp from "../http.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as GuestAddress from "./GuestAddress.ts";
+import * as GuestRelay from "./GuestRelay.ts";
 import * as GuestVoice from "./GuestVoice.ts";
 import * as GuestShareService from "./GuestShareService.ts";
 import * as GuestHttp from "./http.ts";
@@ -82,7 +86,8 @@ const makeLayerGuest = () => {
     Layer.provideMerge(CommandOutputHub.layer.pipe(Layer.provideMerge(layerOrchestration))),
     Layer.provide(ProviderRegistry.layerEmpty),
     Layer.provideMerge(ServerSettings.layerTest({ guestSharingEnabled: true })),
-    Layer.provide(GuestAddress.layerTest(Effect.succeed("env.supaterm.test"))),
+    Layer.provideMerge(GuestAddress.layerTest(Effect.succeed("env.supaterm.test"))),
+    Layer.provide(GuestRelay.layerTest(Effect.succeed(null))),
     Layer.provide(GuestVoice.layerTest(null)),
     Layer.provide(ServerSecretStore.layer),
     Layer.provide(DocumentText.layer),
@@ -221,9 +226,8 @@ it.live("negotiates compact guest SSE snapshots and history pages on the wire", 
         ],
       });
 
-      const { url } = yield* realGuestShares.create({ threadId });
-      const credential = url.slice(url.indexOf("#") + 1);
-      const { token, shareId } = yield* realGuestShares.redeem({ credential, name: "Sam" });
+      const { url } = yield* realGuestShares.create({ threadId, via: "tailscale" });
+      const { token } = parseGuestLink(new URL(url).hash)!;
 
       const seenStreamOptions: Array<
         Parameters<GuestShareService.GuestShareService["Service"]["stream"]>[1]
@@ -247,15 +251,14 @@ it.live("negotiates compact guest SSE snapshots and history pages on the wire", 
       );
       const { handler, dispose } = HttpRouter.toWebHandler(layerApp, { disableLogger: true });
       yield* Effect.addFinalizer(() => Effect.promise(dispose));
-      const cookie = `${guestSessionCookieName(shareId)}=${token}`;
+      const authorization = `Bearer ${token}`;
 
       // Default requests without opt-in flags stay uncompacted for older guest pages.
       const defaultStreamResponse = yield* Effect.promise(() =>
         handler(
-          new Request(
-            `http://localhost${GUEST_ROUTE_PREFIX}/stream?${GUEST_SHARE_PARAM}=${shareId}`,
-            { headers: { cookie } },
-          ),
+          new Request(`http://localhost${GUEST_ROUTE_PREFIX}/stream`, {
+            headers: { authorization },
+          }),
         ),
       );
       assert.strictEqual(defaultStreamResponse.status, 200);
@@ -280,9 +283,9 @@ it.live("negotiates compact guest SSE snapshots and history pages on the wire", 
       const streamResponse = yield* Effect.promise(() =>
         handler(
           new Request(
-            `http://localhost${GUEST_ROUTE_PREFIX}/stream?${GUEST_SHARE_PARAM}=${shareId}&compactTurnItems=1&dedupeBodies=1&compactIds=1&textDeltas=1&compactItemBodies=1&pruneOffWindowMessages=1`,
+            `http://localhost${GUEST_ROUTE_PREFIX}/stream?compactTurnItems=1&dedupeBodies=1&compactIds=1&textDeltas=1&compactItemBodies=1&pruneOffWindowMessages=1`,
             {
-              headers: { cookie },
+              headers: { authorization },
             },
           ),
         ),
@@ -329,8 +332,8 @@ it.live("negotiates compact guest SSE snapshots and history pages on the wire", 
       const defaultHistoryResponse = yield* Effect.promise(() =>
         handler(
           new Request(
-            `http://localhost${GUEST_HISTORY_ROUTE}?${GUEST_SHARE_PARAM}=${shareId}&cursor=${encodeURIComponent(historyCursor!)}`,
-            { headers: { cookie } },
+            `http://localhost${GUEST_HISTORY_ROUTE}?cursor=${encodeURIComponent(historyCursor!)}`,
+            { headers: { authorization } },
           ),
         ),
       );
@@ -343,8 +346,8 @@ it.live("negotiates compact guest SSE snapshots and history pages on the wire", 
       const historyResponse = yield* Effect.promise(() =>
         handler(
           new Request(
-            `http://localhost${GUEST_HISTORY_ROUTE}?${GUEST_SHARE_PARAM}=${shareId}&cursor=${encodeURIComponent(historyCursor!)}&compactIds=1&compactItemBodies=1`,
-            { headers: { cookie } },
+            `http://localhost${GUEST_HISTORY_ROUTE}?cursor=${encodeURIComponent(historyCursor!)}&compactIds=1&compactItemBodies=1`,
+            { headers: { authorization } },
           ),
         ),
       );
@@ -359,43 +362,78 @@ it.live("negotiates compact guest SSE snapshots and history pages on the wire", 
   ).pipe(Effect.provide(makeLayerGuest())),
 );
 
-it.live("answers guests only through the HTTPS front, and writes only from its own page", () =>
+it.live("answers guests only through a way in for guests, on the guest routes alone", () =>
   Effect.scoped(
     Effect.gen(function* () {
       const services = yield* Layer.build(
-        HttpRouter.serve(Layer.merge(GuestHttp.layer, ServerHttp.layerBrowserApiCors), {
-          disableListenLog: true,
-          disableLogger: true,
-        }).pipe(Layer.provide(makeLayerGuest()), Layer.provideMerge(NodeHttpServer.layerTest)),
+        HttpRouter.serve(
+          Layer.mergeAll(
+            GuestHttp.layer,
+            ServerHttp.layerBrowserApiCors,
+            RelayIngress.layerPathGuard,
+            HttpRouter.add("GET", "/api/owner", HttpServerResponse.text("owner")),
+          ),
+          { disableListenLog: true, disableLogger: true },
+        ).pipe(Layer.provide(makeLayerGuest()), Layer.provideMerge(NodeHttpServer.layerTest)),
       );
       const client = Context.get(services, HttpClient.HttpClient);
-      const { address } = Context.get(services, HttpServer.HttpServer);
-      if (address._tag === "UnixPathAddress") return assert.fail("Expected a TCP test server.");
-      const front = { "x-forwarded-proto": "https" };
-      const session = `${GUEST_ROUTE_PREFIX}/session?${GUEST_SHARE_PARAM}=none`;
-      const join = (origin: string) =>
-        client.execute(
-          HttpClientRequest.post(`${GUEST_ROUTE_PREFIX}/redeem`, {
-            headers: { ...front, origin },
-          }).pipe(HttpClientRequest.bodyJsonUnsafe({ credential: "none.none", name: "Sam" })),
-        );
+      const stream = `${GUEST_ROUTE_PREFIX}/stream`;
 
       // Straight to the port, as a LAN client or a local page would come: no answer at all.
-      assert.strictEqual((yield* client.get(session)).status, 404);
-      // Through the front, the route itself answers.
-      const reached = yield* client.get(session, { headers: front });
+      assert.strictEqual((yield* client.get(stream)).status, 404);
+      // Through the HTTPS front, the route itself answers.
+      const reached = yield* client.get(stream, { headers: { "x-forwarded-proto": "https" } });
       assert.strictEqual(reached.status, 403);
       assert.include(yield* reached.text, "invalid");
       assert.isUndefined(reached.headers["access-control-allow-origin"]);
+    }),
+  ).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+);
 
-      const own = yield* join(`https://127.0.0.1:${address.port}`);
-      assert.include(yield* own.text, "invalid");
-      const other = yield* join("https://elsewhere.test");
-      assert.strictEqual(other.status, 403);
-      assert.strictEqual(yield* other.text, "");
-      assert.isUndefined(other.headers["access-control-allow-origin"]);
-
-      assert.isFalse(isRelayPath(`${GUEST_ROUTE_PREFIX}/redeem`));
+it.live("keeps guests' tunnels and paired devices' tunnels to their own routes", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const server = NodeHttp.createServer();
+      const layerApp = HttpRouter.serve(
+        Layer.mergeAll(
+          GuestHttp.layer,
+          RelayIngress.layerPathGuard,
+          HttpRouter.add("GET", "/api/owner", HttpServerResponse.text("owner")),
+        ),
+        { disableListenLog: true, disableLogger: true },
+      ).pipe(
+        Layer.provide(makeLayerGuest()),
+        Layer.provide(NodeHttpServer.layer(() => server, { port: 0, host: "127.0.0.1" })),
+      );
+      yield* Layer.build(layerApp);
+      const guests = yield* openGuestIngress(server);
+      const devices = yield* openIngress(server);
+      const statusOf = (ingress: { readonly address: string; readonly secret: string }) =>
+        Effect.fnUntraced(function* (path: string) {
+          return yield* Effect.promise(
+            () =>
+              new Promise<number>((resolve, reject) => {
+                const [host, port] = ingress.address.split(":");
+                const socket = NodeNet.connect(Number(port), host);
+                const preamble = { secret: ingress.secret, endpointId: "guest", via: "relay" };
+                socket.write(
+                  `${JSON.stringify(preamble)}\nGET ${path} HTTP/1.1\r\nHost: guest\r\nConnection: close\r\n\r\n`,
+                );
+                socket.once("data", (head) => {
+                  resolve(Number(head.toString().split(" ")[1]));
+                  socket.destroy();
+                });
+                socket.once("error", reject);
+              }),
+          );
+        });
+      const stream = `${GUEST_ROUTE_PREFIX}/stream`;
+      // 403 is the guest route refusing a request without a token; 404 is no way in.
+      assert.strictEqual(yield* statusOf(guests)(stream), 403);
+      assert.strictEqual(yield* statusOf(guests)("/api/owner"), 404);
+      assert.strictEqual(yield* statusOf(guests)("/ws"), 404);
+      assert.strictEqual(yield* statusOf(devices)(stream), 404);
+      assert.strictEqual(yield* statusOf(devices)("/api/owner"), 200);
     }),
   ).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );

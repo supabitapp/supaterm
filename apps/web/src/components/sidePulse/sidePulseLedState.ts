@@ -19,7 +19,7 @@ import { hasUnseenCompletion, resolveSidebarThreadStatus } from "../Sidebar.logi
 
 function threadLedState(thread: EnvironmentThreadShell, seen: boolean): SidePulseLedState {
   const status = resolveSidebarThreadStatus(thread);
-  if (status === "approval" || status === "input" || status === "action" || status === "request") {
+  if (status === "approval" || status === "input" || status === "action") {
     return "attention";
   }
   if (

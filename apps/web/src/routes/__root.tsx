@@ -49,7 +49,7 @@ import { isElectron } from "../env";
 import { cn } from "../lib/utils";
 import { configureClientTracing } from "../observability/clientTracing";
 import { resolveInitialServerAuthGateState } from "../environments/primary";
-import { GUEST_PAGE_PATH } from "../guestPage";
+import { GUEST_PAGE_PATH } from "@supaterm/contracts";
 import { hasHostedPairingRequest } from "../hostedPairing";
 import { isRelayCompanion } from "../lib/relayCompanion";
 import { isLocalEnvironmentDisabled } from "../localEnvironment";
@@ -77,7 +77,7 @@ let hostedPairingPageOpened = false;
 export const Route = createRootRoute({
   beforeLoad: async ({ location }) => {
     if (location.pathname !== "/pair") hostedPairingPageOpened = false;
-    // Guest links open on the owner's Tailscale HTTPS host in a browser with no Supaterm session,
+    // Tailscale guest links open here, on the owner's host, in a browser with no Supaterm session,
     // and must not trigger pairing or an environment connection.
     if (location.pathname === GUEST_PAGE_PATH) {
       return {

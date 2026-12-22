@@ -13,7 +13,7 @@ use tokio::{
     sync::mpsc,
 };
 
-use crate::{protocol::Command, runtime};
+use crate::{node, protocol::Command, runtime};
 
 const WAIT: Duration = Duration::from_secs(20);
 
@@ -788,4 +788,52 @@ async fn a_host_is_told_of_a_newer_copy_at_home_on_another_of_its_relays() {
     };
     let (_newer, _) = host(other, [19; 32], &ingress).await;
     older.next("host.duplicate").await;
+}
+
+/// Whoever holds a share link can dial it, so the endpoint must take guests only and must never
+/// give them an address of the host.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_share_carries_guests_through_the_relay_and_refuses_every_other_protocol() {
+    let (_map, relay, _server) = iroh::test_utils::run_relay_server().await.unwrap();
+    let mut ingress = ingress().await;
+    let mut helper = Helper::spawn();
+    helper.send(json!({
+        "type": "share.start",
+        "secretKey": hex(&[21; 32]),
+        "relayUrls": urls(&[&relay]),
+        "ingress": { "address": ingress.address, "secret": INGRESS_SECRET },
+    }));
+    let id = helper.next("share.ready").await["endpointId"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    while helper.next("share.relay").await["state"] != "connected" {}
+
+    let relays = node::Relays::new([relay.clone()]).unwrap();
+    let guest = node::bind_client(&relays, None).await.unwrap();
+    let share = guest
+        .addr(node::parse_endpoint_id(&id).unwrap(), &relays, &[])
+        .await;
+    let connection = guest
+        .endpoint
+        .connect(share.clone(), node::GUEST_ALPN)
+        .await
+        .unwrap();
+    let (mut send, mut recv) = connection.open_bi().await.unwrap();
+    send.write_all(b"POST /api/guest/stop HTTP/1.1\r\nContent-Length: 2\r\n\r\nhi")
+        .await
+        .unwrap();
+    let response = tokio::time::timeout(WAIT, recv.read_to_end(1024))
+        .await
+        .expect("no response")
+        .unwrap();
+    assert!(String::from_utf8(response).unwrap().ends_with("hi"));
+    let preamble = ingress.preambles.recv().await.unwrap();
+    assert_eq!(preamble["endpointId"], guest.endpoint.id().to_string());
+    assert_eq!(preamble["via"], "relay");
+    assert!(connection.paths().iter().all(|path| path.is_relay()));
+
+    for alpn in [node::TUNNEL_ALPN, node::PAIR_ALPN, node::PROBE_ALPN] {
+        assert!(guest.endpoint.connect(share.clone(), alpn).await.is_err());
+    }
 }

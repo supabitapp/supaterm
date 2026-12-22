@@ -464,6 +464,7 @@ jobs:
         run: |
           cargo fmt --manifest-path native/resource-monitor/Cargo.toml -- --check
           cargo fmt --manifest-path native/iroh/Cargo.toml -- --check
+          cargo fmt --manifest-path native/iroh-guest/Cargo.toml -- --check
 
       - name: Cache Rust test builds
         uses: jdx/mr-boxington-action@3f106fb3da31d787c9c05b5b3fdb3f9b4ffca0b6 # v1.10.0
