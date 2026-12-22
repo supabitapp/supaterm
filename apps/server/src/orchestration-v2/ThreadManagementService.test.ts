@@ -520,7 +520,7 @@ it.effect(
 );
 
 /** A named wait on a queued message that Send now moved into the running turn. */
-const waitForPromotedMessage = Effect.gen(function* () {
+const waitForPromotedMessage = Effect.fn(function* (sentInto: "original" | "active" = "original") {
   const threads = yield* ThreadManagementService.ThreadManagementService;
   const sink = yield* EventSink.EventSinkV2;
   const now = yield* DateTime.now;
@@ -572,7 +572,9 @@ const waitForPromotedMessage = Effect.gen(function* () {
     .waitForThread({
       threadId: thread.id,
       projectId: thread.projectId,
-      runId: original.id,
+      ...(sentInto === "original"
+        ? { runId: original.id }
+        : { runId: active.id, messageId: message.id }),
       untilDelegatedWorkSettled: true,
       timeoutMs: 15_000,
     })
@@ -581,11 +583,11 @@ const waitForPromotedMessage = Effect.gen(function* () {
   return { sink, now, active, message, steer, waiter };
 });
 
-it.effect(
-  "waitForThread follows a promoted message back to the queue when steering is declined",
-  () =>
+it.effect.each(["original", "active"] as const)(
+  "waitForThread follows a message sent into the %s run back to the queue when steering is declined",
+  (sentInto) =>
     Effect.gen(function* () {
-      const { sink, now, active, message, steer, waiter } = yield* waitForPromotedMessage;
+      const { sink, now, active, message, steer, waiter } = yield* waitForPromotedMessage(sentInto);
       const retry = makeRun(active.threadId, RunId.make("retry"), now, {
         ordinal: 3,
         userMessageId: message.id,
@@ -625,7 +627,7 @@ it.effect(
 
 it.effect("waitForThread settles once Stop discards the promoted message's unread steer", () =>
   Effect.gen(function* () {
-    const { sink, now, active, steer, waiter } = yield* waitForPromotedMessage;
+    const { sink, now, active, steer, waiter } = yield* waitForPromotedMessage();
     const orchestrator = yield* Orchestrator.OrchestratorV2;
     const hasUnreadSteer = orchestrator.hasUnreadSteer;
     const sawUnread = yield* Deferred.make<void>();

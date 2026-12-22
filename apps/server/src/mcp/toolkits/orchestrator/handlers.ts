@@ -11,6 +11,7 @@ import { readCaller } from "../../threadAccess.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as OrchestratorMcpService from "../../OrchestratorMcpService.ts";
+import { wakeWhenDone } from "../../ThreadCompletionWatches.ts";
 import * as ThreadMetadataMcpService from "../../ThreadMetadataMcpService.ts";
 
 // A linked machine with Thread groups on answers with groups; this machine's setting still decides.
@@ -172,7 +173,13 @@ const handlers = {
     Effect.gen(function* () {
       const scope = yield* McpInvocationContext.McpInvocationContext;
       const service = yield* OrchestratorMcpService.OrchestratorMcpService;
-      return yield* service.createThreads(scope, input);
+      const created = yield* service.createThreads(scope, input);
+      yield* Effect.forEach(
+        created.threads,
+        (thread, index) => wakeWhenDone(input.threads[index]?.notifyOnCompletion, thread),
+        { discard: true },
+      );
+      return created;
     }),
   ),
   supaterm_thread_list: McpToolAccess.afterForwarding(
@@ -217,7 +224,9 @@ const handlers = {
         Effect.gen(function* () {
           const scope = yield* McpInvocationContext.McpInvocationContext;
           const service = yield* OrchestratorMcpService.OrchestratorMcpService;
-          return yield* service.sendToThread(scope, input);
+          const sent = yield* service.sendToThread(scope, input);
+          yield* wakeWhenDone(input.notifyOnCompletion, sent);
+          return sent;
         }),
     ),
     // There the thread's parent is here, so only this side can make a follow-up a task.
@@ -225,7 +234,9 @@ const handlers = {
       Effect.gen(function* () {
         const scope = yield* McpInvocationContext.McpInvocationContext;
         const remote = yield* RemoteDelegation.RemoteDelegation;
-        return yield* remote.followUp(scope, environmentId, input, sent);
+        const followed = yield* remote.followUp(scope, environmentId, input, sent);
+        yield* wakeWhenDone(input.notifyOnCompletion, followed, environmentId);
+        return followed;
       }),
   ),
   supaterm_thread_wait: McpToolAccess.reads((input) =>

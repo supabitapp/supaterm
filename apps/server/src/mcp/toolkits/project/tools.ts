@@ -21,6 +21,7 @@ import {
   OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,
   OrchestratorMcpModelSelection,
+  OrchestratorMcpNotifyOnCompletion,
   SourceControlCloneRepositoryInput,
   SourceControlCloneRepositoryResult,
   OrchestratorMcpThreadImportInput,
@@ -46,6 +47,7 @@ import * as ThreadManagementService from "../../../orchestration-v2/ThreadManage
 import * as SourceControlRepositoryService from "../../../sourceControl/SourceControlRepositoryService.ts";
 import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
+import * as ThreadCompletionWatches from "../../ThreadCompletionWatches.ts";
 
 const shared = {
   success: Project,
@@ -212,11 +214,7 @@ const ThreadLaunchTool = Tool.make("supaterm_thread_launch", {
       }),
     ),
     clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
-    notifyOnCompletion: Schema.optional(
-      Schema.Boolean.annotate({
-        description: "Best-effort wake after the first run if you need to act on it.",
-      }),
-    ),
+    notifyOnCompletion: OrchestratorMcpNotifyOnCompletion,
     /** Set by a linked environment launching its agent's delegated task here; ignored otherwise. */
     delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
     /** Set by a linked environment whose workflow run this thread is a step of; ignored otherwise. */
@@ -235,6 +233,7 @@ const ThreadLaunchTool = Tool.make("supaterm_thread_launch", {
   dependencies: [
     ...shared.dependencies,
     ThreadLaunchService.ThreadLaunchService,
+    ThreadCompletionWatches.ThreadCompletionWatches,
     ManagedProjectFolders.ManagedProjectFolders,
     GitVcsDriver.GitVcsDriver,
     FileSystem.FileSystem,

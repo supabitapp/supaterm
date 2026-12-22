@@ -115,6 +115,20 @@ describe("Spec: Steering & Completion Races", () => {
     );
   }
 
+  it.effect("holds a launch notice that arrives after Stop until the user resumes", () =>
+    receipts(
+      Story.runningTurn(caller, "coordinate"),
+      Story.when(Thread.stop(caller)),
+      Story.turnInterrupts(caller),
+      Story.when(launchNotice("completed")),
+      Story.runs(caller, ["interrupted", "queued:held"]),
+      Story.when(Thread.resumeQueue(caller)),
+      Story.turnStarts(caller, "launch completed"),
+      Story.emit(Provider.turnCompleted(caller)),
+      Story.runs(caller, ["interrupted", "completed"]),
+    ),
+  );
+
   it.effect("never interrupts tools to report a launch completion", () => {
     const interrupting = Story.make({
       name: "interrupting-steer",

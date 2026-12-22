@@ -263,6 +263,14 @@ export const ORCHESTRATOR_MCP_RUNNING_TASK_NEXT =
 // A string, not a literal: servers on other versions send their own wording.
 const OrchestratorMcpRunningTaskNext = Schema.String;
 
+/** Held by the environment the calling thread is in, so it never crosses a link. */
+export const OrchestratorMcpNotifyOnCompletion = Schema.optional(
+  Schema.Boolean.annotate({
+    description:
+      "Wakes you once when this work ends. Set it if you need the result, then end your turn.",
+  }),
+);
+
 const OrchestratorMcpExecutedModel = Schema.NullOr(Schema.String).annotate({
   description:
     "Model the provider reported running, or null when unavailable. Can differ from the requested `model`.",
@@ -334,6 +342,7 @@ export const OrchestratorMcpCreateThreadRequest = Schema.Struct({
   title: Schema.optional(OrchestratorMcpTitle),
   target: Schema.optional(OrchestratorMcpTarget),
   runtimeMode: Schema.optional(OrchestratorMcpRuntimeMode),
+  notifyOnCompletion: OrchestratorMcpNotifyOnCompletion,
 });
 export type OrchestratorMcpCreateThreadRequest = typeof OrchestratorMcpCreateThreadRequest.Type;
 
@@ -648,6 +657,7 @@ export const OrchestratorMcpThreadSendInput = Schema.Struct({
     }),
   ),
   clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
+  notifyOnCompletion: OrchestratorMcpNotifyOnCompletion,
 });
 export type OrchestratorMcpThreadSendInput = typeof OrchestratorMcpThreadSendInput.Type;
 

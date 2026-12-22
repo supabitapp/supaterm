@@ -51,7 +51,7 @@ import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as OrchestrationMcp from "../../OrchestratorMcpService.ts";
 import { firstLineTitle } from "../../firstLineTitle.ts";
-import { notifyWhenLaunchEnds } from "../../launchNotification.ts";
+import { wakeWhenDone } from "../../ThreadCompletionWatches.ts";
 import * as PeerForwarding from "../../../peer/PeerForwarding.ts";
 import * as SpawnGroup from "../../spawnGroup.ts";
 import {
@@ -629,15 +629,7 @@ const launchesThread = McpToolAccess.startsThreads(
           SpawnGroup.joinSpawnGroup(context.threads, thread.id, group),
         );
       const link = McpInvocationContext.threadLinkFor(scope, thread.id, thread.title);
-      if (input.notifyOnCompletion === true && caller !== undefined && run !== undefined)
-        yield* notifyWhenLaunchEnds({
-          callerId: caller.id,
-          threadId: thread.id,
-          projectId: thread.projectId,
-          runId: run.id,
-          link,
-        });
-      return {
+      const started = {
         threadId: thread.id,
         link,
         projectId: thread.projectId,
@@ -645,6 +637,8 @@ const launchesThread = McpToolAccess.startsThreads(
         runId: run?.id ?? null,
         status: run?.status ?? null,
       };
+      yield* wakeWhenDone(input.notifyOnCompletion, started);
+      return started;
     }),
   // The launched thread carries the caller's link, if it has one.
   "stamped",
@@ -655,19 +649,9 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
     launchesThread,
     (input, environmentId, launched) =>
       Effect.gen(function* () {
+        yield* wakeWhenDone(input.notifyOnCompletion, launched, environmentId);
         const { scope, threads, caller } = yield* loadCaller();
         const forwarding = yield* Effect.serviceOption(PeerForwarding.PeerForwarding);
-        if (input.notifyOnCompletion === true && caller !== undefined && launched.runId !== null)
-          yield* notifyWhenLaunchEnds(
-            {
-              callerId: caller.id,
-              threadId: launched.threadId,
-              projectId: launched.projectId,
-              runId: launched.runId,
-              link: launched.link,
-            },
-            environmentId,
-          );
         // A task or a workflow step there belongs to its run here, not to a group.
         if (
           caller === undefined ||

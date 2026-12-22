@@ -220,6 +220,7 @@ const migrationEntries = [
   [176, "DeletedThreadIndex", () => import("./Migrations/176_DeletedThreadIndex.ts")],
   [177, "RunProviderInstanceIndex", () => import("./Migrations/177_RunProviderInstanceIndex.ts")],
   [178, "WorkflowStepThreadIndexes", () => import("./Migrations/178_WorkflowStepThreadIndexes.ts")],
+  [179, "ThreadCompletionWatches", () => import("./Migrations/179_ThreadCompletionWatches.ts")],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

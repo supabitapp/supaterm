@@ -52,6 +52,11 @@ expiry/renewal.
   [`TaskFolders`](../../apps/server/src/workspace/TaskFolders.ts) at every run.
 - **Namespace idempotency keys.** All callers on the linking side share one session on the receiving
   side, so idempotency keys must be hashed with the caller's namespace before forwarding.
+- **The calling side holds who is waiting.** A `notifyOnCompletion` watch
+  ([`ThreadCompletionWatches`](../../apps/server/src/mcp/ThreadCompletionWatches.ts)) is stored with
+  the calling thread and only reads the linked one, so the flag never crosses the link and older
+  peers still work. Across a link it follows the turn, not the message: a message that a linked turn
+  ended without reading is not followed into the next turn.
 - **Clients read linked threads as standard thread streams.**
   [`PeerThreadRelay`](../../apps/server/src/peer/PeerThreadRelay.ts) proxies the same stream format
   read-only so there is no second transcript schema to maintain.

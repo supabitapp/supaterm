@@ -31,6 +31,8 @@ import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 import { McpSchema, McpServer } from "effect/ai";
 
@@ -60,6 +62,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as McpHttpServer from "./McpHttpServer.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 import * as SpawnGroup from "./spawnGroup.ts";
+import * as ThreadCompletionWatches from "./ThreadCompletionWatches.ts";
 
 // A linked environment's session drives this one's real orchestrator through
 // its real Supaterm tools. What the link starts carries its origin, and the link
@@ -252,7 +255,7 @@ const makeTestLayer = () => {
     Layer.provide(DocumentText.layer.pipe(Layer.provideMerge(NodeServices.layer))),
     Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
     Layer.provide(layerSeed),
-    Layer.provideMerge(layerLaunches),
+    Layer.provideMerge(Layer.merge(layerLaunches, Layer.fresh(ThreadCompletionWatches.layer))),
     Layer.provideMerge(layerForwarding),
     Layer.provideMerge(layerSupport),
   );
@@ -521,7 +524,7 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
   );
 
   it.effect(
-    "queues only requested local and linked launch outcomes behind the caller's active run",
+    "queues only requested launch and follow-up outcomes behind the caller's active run",
     () =>
       Effect.gen(function* () {
         const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -546,7 +549,7 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
             providerInstanceId: instanceId,
           },
         };
-        yield* launch(agent, "Quiet", { message: "Work" });
+        const quiet = yield* launch(agent, "Quiet", { message: "Work" });
         const requested = { message: "Work", notifyOnCompletion: true };
         const local = yield* launch(agent, "Local", requested);
         const linked = yield* launch(agent, "Linked", {
@@ -560,8 +563,8 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
             eventType: "message.updated",
           })
           .pipe(Stream.take(2), Stream.runDrain);
-        const { runs, messages } =
-          yield* (yield* ProjectionStore.ProjectionStoreV2).getThreadProjection(parent);
+        const projections = yield* ProjectionStore.ProjectionStoreV2;
+        const { runs, messages } = yield* projections.getThreadProjection(parent);
         const notices = messages.filter((message) => message.notification !== undefined);
         const outcomes = notices.map((message) => message.notification?.outcome);
         assert.sameMembers(outcomes, ["completed", "failed"]);
@@ -576,7 +579,111 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
           runs.slice(1).map((run) => run.status),
           ["queued", "queued"],
         );
+
+        yield* call(agent, "supaterm_thread_send", {
+          threadId: quiet,
+          message: "One more thing",
+          notifyOnCompletion: true,
+        });
+        const followUp = (yield* projections.getThreadProjection(quiet)).runs.at(-1)!;
+        const now = yield* DateTime.now;
+        yield* (yield* EventSink.EventSinkV2).write({
+          events: [
+            {
+              type: "run.updated",
+              id: EventId.make("event:follow-up-done"),
+              threadId: quiet,
+              occurredAt: now,
+              payload: { ...followUp, status: "completed", completedAt: now },
+            },
+          ],
+        });
+        const third = yield* orchestrator
+          .streamStoredEventsFrom({
+            threadId: parent,
+            afterSequence: sequence,
+            eventType: "message.updated",
+          })
+          .pipe(Stream.drop(2), Stream.runHead);
+        const event = Option.getOrThrow(third).event;
+        assert.include(event.type === "message.updated" ? event.payload.text : "", quiet);
       }),
+  );
+
+  it.effect("wakes a caller for work that ended while the server was down", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const sink = yield* EventSink.EventSinkV2;
+      const sql = yield* SqlClient.SqlClient;
+      const caller = yield* launch(claudeCode, "Coordinator");
+      const worker = yield* launch(claudeCode, "Worker");
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        threadId: worker,
+        commandId: CommandId.make("start:watched-worker"),
+        messageId: MessageId.make("message:watched-worker"),
+        text: "One more thing.",
+        attachments: [],
+        dispatchMode: { type: "start_immediately" },
+        createdBy: "agent",
+        creationSource: "mcp",
+      });
+      const run = (yield* projections.getThreadProjection(worker)).runs[0]!;
+      const startServer = Layer.build(Layer.fresh(ThreadCompletionWatches.layer)).pipe(
+        Effect.map(Context.get(ThreadCompletionWatches.ThreadCompletionWatches)),
+      );
+      const stored = sql`SELECT watch_key FROM thread_completion_watches`;
+
+      yield* startServer.pipe(
+        Effect.flatMap((watches) =>
+          watches.watch({
+            callerThreadId: caller,
+            environmentId: boxEnvironmentId,
+            threadId: worker,
+            runId: run.id,
+            messageId: run.userMessageId,
+            link: "[Worker](supaterm-thread://worker)",
+          }),
+        ),
+        Effect.scoped,
+      );
+      assert.lengthOf(yield* stored, 1);
+      const now = yield* DateTime.now;
+      yield* sink.write({
+        events: [
+          {
+            type: "run.updated",
+            id: EventId.make("event:watched-worker-done"),
+            threadId: worker,
+            occurredAt: now,
+            payload: { ...run, status: "completed", completedAt: now },
+          },
+        ],
+      });
+
+      const notices = Effect.map(projections.getThreadProjection(caller), ({ messages }) =>
+        messages.filter((message) => message.notification !== undefined),
+      );
+      const restarted = Effect.scoped(
+        startServer.pipe(
+          Effect.andThen(
+            orchestrator
+              .streamStoredEventsFrom({
+                threadId: caller,
+                afterSequence: -1,
+                eventType: "message.updated",
+              })
+              .pipe(Stream.take(1), Stream.runDrain),
+          ),
+        ),
+      );
+      yield* restarted;
+      assert.deepEqual(
+        (yield* notices).map((message) => message.notification?.outcome),
+        ["completed"],
+      );
+    }),
   );
 
   it.effect("thread groups reach agents only while the Labs setting is on", () =>

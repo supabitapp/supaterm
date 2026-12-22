@@ -204,7 +204,8 @@ const make = Effect.gen(function* () {
       params,
     ).pipe(Effect.mapError(unavailable))) as Record<string, unknown>;
     const { environmentId: _target, ...args } = encoded;
-    if (toolName === "supaterm_thread_launch") delete args.notifyOnCompletion;
+    // The caller's environment holds the watch, and older peers refuse unknown arguments.
+    delete args.notifyOnCompletion;
     yield* assertWithinLinkAccess(environmentId, args.runtimeMode);
     // A pending upload lives here, so it cannot go with the call.
     if (Array.isArray(args.attachments) && args.attachments.length > 0) {

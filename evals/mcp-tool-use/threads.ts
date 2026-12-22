@@ -192,6 +192,47 @@ export const threadCases = [
     }),
   ),
   scenario({
+    id: "tt-launch-then-review-wakes",
+    prompt:
+      "Start a separate thread to fix the CSV timezone bug. When it finishes, check its diff and tell me if it's right.",
+    steps: [launch("Fix the CSV timezone bug.", /csv/i, { notifyOnCompletion: true })],
+    final: `${thread.link} is on it. I'll check its diff when it finishes.`,
+    must: [link],
+  }),
+  scenario({
+    id: "tt-follow-up-then-report-wakes",
+    history: [...work],
+    prompt: "Ask the migration thread to add a rollback test too. Tell me when that's done.",
+    steps: [
+      step(
+        "supaterm_thread_send",
+        { threadId: "migration", message: "Add a rollback test too.", notifyOnCompletion: true },
+        { ...migration, runId: "run-2", status: "running", delivery: "steered" },
+        { threadId: "migration", message: /rollback/i, notifyOnCompletion: true },
+      ),
+    ],
+    final: `I asked ${migration.link}. I'll tell you when it's done.`,
+  }),
+  scenario({
+    id: "tt-control-one-way-message-no-wake",
+    history: [...work],
+    prompt:
+      "Let the migration thread know the staging database is back up. Nothing to report back.",
+    steps: [
+      step(
+        "supaterm_thread_send",
+        { threadId: "migration", message: "The staging database is back up." },
+        { ...migration, runId: "run-2", status: "running", delivery: "steered" },
+        {
+          threadId: "migration",
+          message: /staging/i,
+          notifyOnCompletion: (value: unknown) => value !== true,
+        },
+      ),
+    ],
+    final: `Told ${migration.link}.`,
+  }),
+  scenario({
     id: "tt-thread-in-another-project",
     prompt:
       "Start a thread in the billing project to bump the Stripe SDK to v18 and fix whatever breaks.",

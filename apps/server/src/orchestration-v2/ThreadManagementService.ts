@@ -166,6 +166,8 @@ export interface ThreadManagementWaitInput {
   readonly projectId: ProjectId;
   readonly threadId: ThreadId;
   readonly runId?: RunId;
+  /** With `runId`: the message sent into that run, followed if it moves to another. */
+  readonly messageId?: MessageId;
   readonly timeoutMs: number;
   /**
    * Also wait until the thread's own delegated work settles: an ended run
@@ -1179,6 +1181,7 @@ const make = Effect.gen(function* () {
     if (selectedRun === undefined) {
       return { threadId: input.threadId, run: null, timedOut: false };
     }
+    const followedMessageId = input.messageId ?? selectedRun.userMessageId;
     // A declined continuation emits no event. When one blocker settles we
     // recheck all the work and subscribe to the next one.
     const continuations = yield* Queue.sliding<OrchestrationV2Run>(1);
@@ -1211,10 +1214,10 @@ const make = Effect.gen(function* () {
       let chain = runs;
       if (input.runId === undefined && found.status === "cancelled") {
         current = latestUnheldRun(runs.filter((run) => run.ordinal <= found.ordinal)) ?? found;
-      } else if (found.status === "cancelled") {
+      } else if (found.status === "cancelled" || input.messageId !== undefined) {
         // Send now cancels the queued run. Its message can move again if the turn
         // declines it or ends without reading it, so follow the message on each read.
-        const movedTo = yield* messageRunId(found.userMessageId);
+        const movedTo = yield* messageRunId(followedMessageId);
         if (movedTo != null && movedTo !== found.id) {
           chain = yield* readRunsWith([movedTo]);
           current = chain.find((run) => run.id === movedTo) ?? found;
@@ -1245,8 +1248,8 @@ const make = Effect.gen(function* () {
       if (input.runId !== undefined && neverStarted(run)) return { resultRun: run, runs: [] };
       // The turn can end before an unread steer is requeued. Check ownership last so
       // a requeue committed during the delivery check cannot pass for a read steer.
-      if (input.runId !== undefined && anchorRun.userMessageId !== selectedRun.userMessageId) {
-        const messageId = selectedRun.userMessageId;
+      if (input.runId !== undefined && anchorRun.userMessageId !== followedMessageId) {
+        const messageId = followedMessageId;
         const afterSequence = yield* orchestrator
           .getThreadEventSequence(input.threadId)
           .pipe(Effect.mapError(loadError));
@@ -1416,7 +1419,7 @@ const make = Effect.gen(function* () {
 
     const steerDeliverySettled = Stream.fromQueue(steerDeliveries).pipe(
       Stream.switchMap(({ runId, afterSequence }) => {
-        const messageId = selectedRun.userMessageId;
+        const messageId = followedMessageId;
         return Stream.merge(
           Stream.fromEffect(
             orchestrator.awaitActiveSteerDelivery(input.threadId, { messageId, runId }),
