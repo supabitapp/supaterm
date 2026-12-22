@@ -225,44 +225,74 @@ def cmd_attribution(args) -> int:
     return 1 if missing or ai else 0
 
 
+def git_bytes(repo: str, *args: str) -> bytes:
+    result = subprocess.run(["git", "-C", repo, *args], capture_output=True)
+    if result.returncode != 0:
+        raise SystemExit(f"error: git {' '.join(args)} failed in {repo}\n{result.stderr.decode(errors='replace').strip()}")
+    return result.stdout
+
+
 @functools.cache
-def file_lines(repo: str, ref: str, path: str) -> set[str]:
-    blob = subprocess.run(["git", "-C", repo, "show", f"{ref}:{path}"], capture_output=True)
-    return {" ".join(line.split()) for line in rename_content(blob.stdout).decode(errors="replace").splitlines()} if blob.returncode == 0 else set()
+def file_lines(repo: str, commit: str, path: bytes) -> list[bytes] | None:
+    blob = subprocess.run([b"git", b"-C", repo.encode(), b"show", commit.encode() + b":" + path], capture_output=True)
+    return [line.strip() for line in rename_content(blob.stdout).split(b"\n")] if blob.returncode == 0 else None
+
+
+def added_lines(repo: str, sha: str) -> list[tuple[bytes, list[bytes]]]:
+    diff = ["diff-tree", "-r", "--root", "--no-commit-id", "-m", "--no-renames", "--diff-filter=d"]
+    paths = git_bytes(repo, *diff, "--name-only", "-z", sha).split(b"\0")[:-1]
+    patches = re.split(rb"(?m)^diff --git ", git_bytes(repo, *diff, "-p", "--unified=0", "--no-ext-diff", "--no-textconv", "--no-color", sha))[1:]
+    added = []
+    for path, patch in zip(paths, patches, strict=True):
+        hunks = [(int(start), int(length or 1)) for start, length in re.findall(rb"(?m)^@@ -\S+ \+(\d+)(?:,(\d+))? @@", patch)]
+        source = file_lines(repo, sha, path) if hunks else None
+        added.append((path, [line for start, length in hunks for line in (source or [])[max(start - 1, 0) : start - 1 + length] if re.search(rb"[\w\x80-\xff]", line)]))
+    return added
+
+
+def upstream_moves(repo: str, sha: str, target: str) -> dict[bytes, bytes]:
+    fields = git_bytes(repo, "diff", "--name-status", "-z", "-M", "-l0", "--diff-filter=R", sha, target).split(b"\0")
+    return dict(zip(fields[1::3], fields[2::3]))
 
 
 def cmd_landed(args) -> int:
     repo = args.upstream
-    shas = [resolve(repo, ref) for ref in args.commits]
-    if args.ledger:
-        rows, problems = read_ledger(repo, args.ledger)
-        if problems:
-            print("\n".join(problems), file=sys.stderr)
-            return fail("fix the ledger first")
-        shas += [sha for sha, (decision, _) in rows.items() if decision != "Skip"]
-    if not shas:
+    if not args.commits and not args.ledger:
         return fail("name upstream commits or pass --ledger")
+    named = [resolve(repo, ref) for ref in args.commits]
+    rows, problems = read_ledger(repo, args.ledger) if args.ledger else ({}, [])
+    if problems:
+        print("\n".join(problems), file=sys.stderr)
+        return fail("fix the ledger first")
     target = resolve(repo, args.target)
-    fork = git(".", "rev-parse", "--show-toplevel").strip()
+    fork_repo = git(".", "rev-parse", "--show-toplevel").strip()
+    fork = resolve(fork_repo, args.fork)
     absent = 0
-    for sha in shas:
-        added, path = collections.defaultdict(list), ""
-        for line in git(repo, "show", "--format=", "--unified=0", "--no-ext-diff", "--no-renames", sha).splitlines():
-            if line.startswith("+++ "):
-                path = line[6:] if line.startswith("+++ b/") else ""
-            elif path and line.startswith("+"):
-                added[path].append(" ".join(rename_content(line[1:].encode()).decode().split()))
-        for path, lines in added.items():
-            current = file_lines(repo, target, path)
-            local = rename_path(path.encode()).decode()
-            here = file_lines(fork, args.fork, local)
-            missing = [line for line in dict.fromkeys(lines) if re.search(r"\w", line) and line in current and line not in here]
+    for sha in dict.fromkeys(named + [sha for sha, (decision, _) in rows.items() if decision != "Skip"]):
+        moves = None
+        for path, lines in added_lines(repo, sha):
+            if not lines:
+                continue
+            current_path, current = path, file_lines(repo, target, path)
+            if current is None:
+                moves = upstream_moves(repo, sha, target) if moves is None else moves
+                current_path = moves.get(path, path)
+                current = file_lines(repo, target, current_path)
+            local, here = rename_path(current_path), file_lines(fork_repo, fork, rename_path(current_path))
+            if here is None and current_path != path:
+                local, here = rename_path(path), file_lines(fork_repo, fork, rename_path(path))
+            upstream_count, fork_count = collections.Counter(current or []), collections.Counter(here or [])
+            missing = [line for line in dict.fromkeys(lines) if fork_count[line] < upstream_count[line]]
+            rewritten = sum(line not in upstream_count for line in dict.fromkeys(lines)) if sha in named else 0
             absent += len(missing)
-            if missing:
-                print(f"{sha[:10]}  {local}" + ("" if here else "  (no such file here)"))
-                if here:
-                    print("\n".join(f"    {line}" for line in missing))
-    print(f"{absent} added lines still in upstream {target[:10]} are absent from {args.fork}")
+            if not missing and not rewritten:
+                continue
+            print(f"{sha[:10]}  {local.decode(errors='replace')}" + (f"  (no such file here, {len(missing)} lines)" if here is None else ""))
+            for line in missing if here is not None else []:
+                print(f"    {line.decode(errors='replace')}")
+            if rewritten:
+                print(f"    [{rewritten} added lines changed or moved upstream after this commit]")
+    print(f"{absent} added lines still in upstream {target[:10]} are absent from {fork[:10]}")
     return 1 if absent else 0
 
 
@@ -290,7 +320,7 @@ def main() -> int:
     attribution_parser.add_argument("--ledger", required=True)
     attribution_parser.add_argument("--check", metavar="REVISIONS", help="fork revision range to check, e.g. origin/main..HEAD")
     attribution_parser.set_defaults(run=cmd_attribution)
-    landed_parser = sub.add_parser("landed", help="list lines upstream commits added that upstream still has and the fork lacks")
+    landed_parser = sub.add_parser("landed", help="list lines upstream commits added that upstream still has more often than the fork")
     landed_parser.add_argument("commits", nargs="*", help="upstream commits to check")
     landed_parser.add_argument("--ledger", help="also check every Bring and Adapt row")
     landed_parser.add_argument("--target", required=True, help="upstream ref the port reached; lines it no longer has are ignored")
