@@ -19,7 +19,7 @@ const PEER_LINK_PATHS = new Set([
 
 const isGuestPath = (pathname: string) => pathname.startsWith(`${GUEST_ROUTE_PREFIX}/`);
 
-export const isRelayPath = (pathname: string) =>
+const isRelayPath = (pathname: string) =>
   pathname === "/ws" ||
   pathname === SPEECH_STREAM_PATH ||
   // Guests have an endpoint of their own; a paired device's tunnel is not a way in for them.
