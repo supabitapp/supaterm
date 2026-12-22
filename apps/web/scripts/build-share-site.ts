@@ -28,7 +28,22 @@ for (const icon of resolveWebIconOverrides("production", outDir)) {
     icon.targetRelativePath,
   );
 }
-NodeFS.renameSync(NodePath.join(outDir, "share.html"), NodePath.join(outDir, "index.html"));
+
+// The page's HTML names its main script, so shareBootstrap.ts can tell when it has downloaded.
+const manifest: Record<string, { readonly file: string } | undefined> = JSON.parse(
+  NodeFS.readFileSync(NodePath.join(outDir, ".vite/manifest.json"), "utf8"),
+);
+const mainScript = manifest["src/share.tsx"];
+if (!mainScript) throw new Error("The share page has no chunk for share.tsx.");
+const html = NodeFS.readFileSync(NodePath.join(outDir, "share.html"), "utf8");
+NodeFS.writeFileSync(
+  NodePath.join(outDir, "index.html"),
+  html.replace(
+    "<head>",
+    `<head><link id="share-main" rel="modulepreload" crossorigin href="/${mainScript.file}">`,
+  ),
+);
+NodeFS.rmSync(NodePath.join(outDir, "share.html"));
 NodeFS.copyFileSync(
   NodePath.join(webDir, "cloudflare/share-headers.txt"),
   NodePath.join(outDir, "_headers"),
