@@ -5,6 +5,7 @@ import {
   ProjectId,
   type AuthEnvironmentScope,
   type ManagedPolicySummary,
+  type ProjectScriptApproval,
   type WorktreeLayoutCommand,
 } from "@supaterm/contracts";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -15,6 +16,7 @@ const projectId = ProjectId.make("project:layout");
 const state = vi.hoisted(() => ({
   scopes: new Set<string>(),
   commands: [] as WorktreeLayoutCommand[] | null,
+  projectScripts: [] as ProjectScriptApproval[],
   policy: undefined as ManagedPolicySummary | undefined,
   approveFails: false,
   approved: [] as unknown[],
@@ -28,7 +30,10 @@ vi.mock(import("@supaterm/client-runtime/state/runtime"), async (original) => ({
       state.reads++;
       return state.commands === null
         ? { _tag: "Failure", cause: new Error("unavailable") }
-        : { _tag: "Success", value: { commands: state.commands } };
+        : {
+            _tag: "Success",
+            value: { commands: state.commands, projectScripts: state.projectScripts },
+          };
     }
     state.approved.push(value.input);
     return state.approveFails
@@ -98,6 +103,7 @@ describe("worktree layout approval before a worktree thread starts", () => {
   beforeEach(() => {
     state.scopes = new Set([AuthFilesystemReadScope, AuthTerminalOperateScope]);
     state.commands = [create, remove];
+    state.projectScripts = [];
     state.policy = undefined;
     state.approveFails = false;
     state.approved = [];
@@ -129,13 +135,16 @@ describe("worktree layout approval before a worktree thread starts", () => {
   });
 
   it("asks about everything the file runs when one command's text is not approved", async () => {
+    const setup = { kind: "setup", name: "Setup", command: "pnpm i", approved: false } as const;
     state.commands = [{ ...create, approved: true }, remove];
+    state.projectScripts = [setup];
     const unmount = subscribeWorktreeLayoutApprovalHost(() => {});
     const outcome = ensure();
     await untilAsked();
     expect(readWorktreeLayoutApprovalState().request?.commands).toEqual([
       { ...create, approved: true },
       remove,
+      setup,
     ]);
     respond(true);
     await outcome;
@@ -145,6 +154,7 @@ describe("worktree layout approval before a worktree thread starts", () => {
         approvals: [
           { kind: "create", command: create.command },
           { kind: "remove", command: remove.command },
+          { kind: "setup", command: setup.command },
         ],
       },
     ]);
