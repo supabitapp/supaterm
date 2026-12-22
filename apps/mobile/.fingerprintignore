@@ -24,13 +24,6 @@ web-build/
 # TypeScript
 *.tsbuildinfo
 
-# Native relay protocol test outputs
-modules/supaterm-relay-tunnel/.build/
-modules/supaterm-relay-tunnel/.swiftpm/
-modules/supaterm-relay-tunnel/android/jvm/build/
-modules/supaterm-relay-tunnel/android/jvm/.gradle/
-modules/supaterm-relay-tunnel/android/build/
-
 # Native transport test outputs
 modules/supaterm-iroh/.build/
 modules/supaterm-iroh/.swiftpm/

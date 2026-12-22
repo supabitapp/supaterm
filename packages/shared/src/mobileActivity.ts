@@ -145,9 +145,9 @@ const priority: Record<ActivityStatus, number> = {
   approval: 0,
   user_input: 0,
   failed: 1,
-  starting: 2,
-  working: 2,
-  completed: 3,
+  completed: 2,
+  starting: 3,
+  working: 3,
 };
 
 export function compareActivity(
@@ -263,7 +263,11 @@ export function activityRows(
         waits,
         held,
         result,
-        dismissed: shown === result && result.dismissed,
+        dismissed:
+          result !== null &&
+          shown === result &&
+          (result.dismissed ||
+            (thread.lastVisitedAt != null && millis(thread.lastVisitedAt) >= result.at)),
       });
   }
   return rows.sort((a, b) => compareActivity({ ...a, id: a.thread.id }, { ...b, id: b.thread.id }));

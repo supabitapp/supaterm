@@ -39,7 +39,7 @@ private struct Item: Identifiable, Equatable {
     switch row.status {
     case "approval", "user_input": return 0
     case "failed": return 1
-    case "working", "starting": return 2
+    case "completed": return 2
     default: return 3
     }
   }
@@ -66,9 +66,9 @@ private struct Item: Identifiable, Equatable {
 
 private struct Summary: Equatable {
   let items: [Item]
-  let counts: [Count]
-  let active: Int
-  let waiting: Int
+  let ready: [Count]
+  let running: [Count]
+  let headlines: [Headline]
   let starting: Bool
   let more: Bool
   let labels: [String: String]
@@ -77,6 +77,11 @@ private struct Summary: Equatable {
     let status: String
     let value: Int
     var id: String { status }
+  }
+
+  struct Headline: Equatable {
+    let name: String
+    let value: Int
   }
 
   private struct Source {
@@ -119,17 +124,22 @@ private struct Summary: Equatable {
       }
     }
     items = rows.sorted { $0.priority == $1.priority ? $0.at > $1.at : $0.priority < $1.priority }
-    self.waiting = waiting
-    active = waiting + working
     starting = !context.isStale && context.state.isStarting && rows.isEmpty
     more = context.state.more == true
     labels = sources.first?.metadata ?? (try? ActivityRecord.all(channel: context.attributes.channel).first?.record.recipient.metadata) ?? [:]
-    counts = [
+    ready = [
       Count(status: "approval", value: waiting),
       Count(status: "failed", value: failed),
+      Count(status: "completed", value: completed),
+    ].filter { $0.value > 0 }
+    running = [
       Count(status: "working", value: working - stale),
       Count(status: "stale", value: stale),
-      Count(status: "completed", value: completed),
+    ].filter { $0.value > 0 }
+    headlines = [
+      Headline(name: "attention", value: waiting + failed),
+      Headline(name: "ready", value: completed),
+      Headline(name: "active", value: working),
     ].filter { $0.value > 0 }
   }
 
@@ -151,8 +161,10 @@ private struct Summary: Equatable {
     }
   }
 
-  @ViewBuilder func indicators(limit: Int) -> some View {
-    let values = counts.prefix(limit)
+  var compact: some View { indicators((ready.isEmpty ? running : ready).prefix(2)) }
+  var expanded: some View { indicators((ready + running)[...]) }
+
+  @ViewBuilder private func indicators(_ values: ArraySlice<Count>) -> some View {
     if values.isEmpty {
       Image(systemName: starting ? "ellipsis" : "clock").foregroundStyle(tint).accessibilityLabel(status)
     } else {
@@ -172,18 +184,15 @@ private struct Summary: Equatable {
     return items.first?.label ?? labels["stale"] ?? "Agent status out of date"
   }
 
-  func countLabel(_ name: String, _ count: Int) -> String {
-    if !more, let exact = labels[name + String(count)] { return exact }
-    let value = String(count) + (more ? "+" : "")
-    let label = labels[name == "active" ? "working" : "waiting"] ?? ""
+  private func text(_ headline: Headline) -> String {
+    if !more, let exact = labels[headline.name + String(headline.value)] { return exact }
+    let value = String(headline.value) + (more ? "+" : "")
+    let fallbacks = ["attention": "waiting", "ready": "short_completed", "active": "working"]
+    let label = fallbacks[headline.name].flatMap { labels[$0] } ?? ""
     return "\(value) \(label)"
   }
 
-  var title: String {
-    if active > 0 { return countLabel("active", active) }
-    guard let first = items.first else { return status }
-    return labels[first.row.status] ?? first.label
-  }
+  var title: String { headlines.first.map(text) ?? status }
 
   private static let logo = UIImage(named: "ActivityMark")?.preparingThumbnail(of: CGSize(width: 48, height: 48))
 
@@ -225,10 +234,10 @@ private struct Summary: Equatable {
   var header: some View {
     HStack(spacing: 8) {
       mark
-      Text(title).foregroundStyle(active == 0 ? tint : .primary)
-      if waiting > 0 {
+      Text(title).foregroundStyle(ready.isEmpty && !running.isEmpty ? .primary : tint)
+      if headlines.count > 1 {
         Spacer(minLength: 12)
-        Text(countLabel("attention", waiting)).foregroundStyle(tint)
+        Text(text(headlines[1])).foregroundStyle(Color.secondary)
       }
     }.font(.system(size: 13, weight: .semibold)).monospacedDigit()
       .lineLimit(1).minimumScaleFactor(0.75).privacySensitive()
@@ -246,7 +255,7 @@ private struct ActivityBanner: View {
       if small {
         HStack {
           summary.mark
-          Text(summary.waiting > 0 ? summary.countLabel("attention", summary.waiting) : summary.title)
+          Text(summary.title)
             .font(.caption.bold()).foregroundStyle(summary.tint).lineLimit(1).minimumScaleFactor(0.7)
         }.privacySensitive()
       } else {
@@ -277,10 +286,10 @@ private struct ActivityWidget: Widget {
           summary.mark.padding(4)
         }
         DynamicIslandExpandedRegion(.trailing) {
-          if summary.counts.isEmpty {
+          if summary.headlines.isEmpty {
             Text(summary.status).font(.caption).foregroundStyle(summary.tint).padding(4)
           } else {
-            summary.indicators(limit: 5).padding(4)
+            summary.expanded.padding(4)
           }
         }
         DynamicIslandExpandedRegion(.bottom) {
@@ -289,9 +298,9 @@ private struct ActivityWidget: Widget {
       } compactLeading: {
         summary.mark
       } compactTrailing: {
-        summary.indicators(limit: 2)
+        summary.compact
       } minimal: {
-        summary.indicators(limit: 2)
+        summary.compact
       }.widgetURL(summary.items.first?.url)
     }
     .supplementalActivityFamilies([.small, .medium])

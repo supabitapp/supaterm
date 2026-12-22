@@ -255,7 +255,7 @@ export function AddEnvironmentDialog({
       try {
         remotePairingInput = resolveRemotePairingForm(
           savedBackendForm,
-          prefill?.host === savedBackendForm.host.trim() ? prefill.relayUrl : undefined,
+          prefill?.host === savedBackendForm.host.trim() ? prefill.irohRelayUrls : undefined,
         );
       } catch (error) {
         reportFailure(

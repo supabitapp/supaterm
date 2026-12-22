@@ -35,12 +35,7 @@ import {
 import { SettingsDisclosure } from "./SettingsDisclosure";
 import { useSetEnvironmentPinned } from "../../hooks/useEnvironmentPin";
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
-import {
-  invitationDetails,
-  pairingMode,
-  resolvePairingShareValue,
-  type DeviceInvitation,
-} from "./pairingUrls";
+import { invitationDetails, resolvePairingShareValue, type DeviceInvitation } from "./pairingUrls";
 import { PairingLinkCreatedDialog } from "./PairingLinkCreatedDialog";
 import {
   applyWslEnableSelection,
@@ -785,7 +780,6 @@ function AccessSettingsContent({
   ];
   const pairingHints = {
     environmentId: accessServerConfig?.environment.environmentId,
-    relayUrl: relayStatus?.relayUrl,
     irohRelayUrls: relayStatus?.irohRelayUrls,
     routes: [
       ...visibleDesktopAdvertisedEndpoints.flatMap((endpoint) =>
@@ -1259,7 +1253,7 @@ function AccessSettingsContent({
                 <AddDeviceButton
                   environmentId={accessEnvironmentId}
                   triggerRef={pairingLinkTriggerRef}
-                  mode={pairingMode(relayActive, relayStatus)}
+                  mode={relayActive ? "words" : "direct"}
                   delegatableScopes={currentSessionScopes ?? []}
                   onCreated={handleCreated}
                 />

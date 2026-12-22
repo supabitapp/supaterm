@@ -2635,8 +2635,6 @@
   "061db4286660c980": "Dieses Gerät ist offline",
   "f4c52469aee42b9e": [["host"], " verwendet eine ältere Supaterm-Version"],
   "d5202d5078c3018c": [["host"], " ist offline"],
-  "46520d65764ec600": "Das Relay ist ausgelastet",
-  "0f96a5b11378640f": "Das Relay hat nicht rechtzeitig geantwortet",
   "4daad919d0e4dd10": "Dieses Gerät erreicht das Relay nicht",
   "4b3c32488aeb6888": ["Die Sitzung dieses Geräts auf ", ["host"], " ist abgelaufen"],
   "4f999b756625e3c9": ["Der Zugriff dieses Geräts auf ", ["host"], " wurde widerrufen"],
@@ -2679,8 +2677,6 @@
     ["host"],
     "."
   ],
-  "9304efddd2dee13f": "Warte einen Moment. Supaterm versucht es von selbst erneut.",
-  "e3f82d69d5f4af68": "Wenn es weiter fehlschlägt, kopiere die Diagnosedaten und melde den Fehler.",
   "3841cf51b62e1583": "Prüfe die Internetverbindung dieses Geräts oder versuche es mit einem anderen Netzwerk.",
   "95bb3e29e45279b6": "Starte Supaterm auf diesem Gerät neu.",
   "a06bdd94d9a766d7": [
@@ -2716,8 +2712,6 @@
   "db50d2b507e02eee": "Der Endpunkt der Umgebung wurde nicht gefunden.",
   "c168c9fffdde7ad8": "Die Umgebung konnte die Verbindung nicht autorisieren.",
   "f9f0e054f62dd354": "Die Umgebung ist offline. Stelle sicher, dass Supaterm auf diesem Computer läuft.",
-  "0eba7637e45da928": "Das Relay ist gerade ausgelastet.",
-  "97c8cb97e966b882": "Das Relay hat nicht rechtzeitig geantwortet.",
   "c8d642996d94228e": "Das Relay war nicht erreichbar.",
   "306dc7a7b3d1ea18": [["host"], " war ", ["seconds"], " s lang eingefroren"],
   "3fefb8cc98706b0e": [
@@ -6641,6 +6635,16 @@
       {
         "one": [["count"], " aktiver Agent"],
         "other": [["count"], " aktive Agenten"]
+      }
+    ]
+  ],
+  "11cb5b481534e6bf": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Agent bereit"],
+        "other": [["count"], " Agenten bereit"]
       }
     ]
   ],

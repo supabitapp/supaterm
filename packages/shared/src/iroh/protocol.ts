@@ -101,6 +101,8 @@ export type IrohCommand =
       readonly relayUrls: ReadonlyArray<string>;
       readonly directAddrs?: ReadonlyArray<string>;
       readonly byId?: boolean;
+      /** Where the host was last at home, which a dial by ID tries while it looks the host up. */
+      readonly homeRelayUrl?: string;
       /** A loopback port to listen on when it is free, so the origin survives a restart. */
       readonly port?: number;
     }
@@ -146,9 +148,8 @@ export function irohEndpointIdOfRelayAddress(address: string): string | null {
 }
 
 /**
- * The loopback port the phone's legacy tunnel listens on for this host. Asking
- * the new transport for the same one keeps a host's local origin, and what the
- * app cached under it, across the switch and across restarts.
+ * The loopback port the phone listens on for this host. Asking for the same one
+ * keeps a host's local origin, and what the app cached under it, across restarts.
  */
 export function relayStableLoopbackPort(address: string): number | undefined {
   try {

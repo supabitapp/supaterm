@@ -36,11 +36,7 @@ function isRelayViaChange(value: unknown): value is DesktopRelayViaChange {
     typeof address === "string" &&
     (endpointKey === undefined || typeof endpointKey === "string") &&
     (peerIp === undefined || typeof peerIp === "string") &&
-    (via === null ||
-      via === "relay" ||
-      via === "direct" ||
-      via === "iroh-relay" ||
-      via === "iroh-direct")
+    (via === null || via === "relay" || via === "direct")
   );
 }
 
@@ -179,12 +175,10 @@ contextBridge.exposeInMainWorld("desktopBridge", {
       IpcChannels.SET_CONNECTION_CATALOG_CHANNEL,
       sshTunnelClaim === undefined ? catalog : { catalog, sshTunnelClaim },
     ),
-  startRelay: (address, relayUrl, directUrls, options) =>
+  startRelay: (address, iroh) =>
     ipcRenderer.invoke(IpcChannels.START_RELAY_CHANNEL, {
-      ...options,
       address,
-      relayUrl,
-      ...(directUrls === undefined ? {} : { directUrls }),
+      ...(iroh === undefined ? {} : { iroh }),
     }),
   onRelayViaChanged: (listener) => {
     const wrappedListener = (_event: Electron.IpcRendererEvent, change: unknown) => {

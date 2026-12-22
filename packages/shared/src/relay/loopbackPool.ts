@@ -1,61 +1,34 @@
 import type { IrohRoute } from "@supaterm/contracts";
 import { canonicalRelayAddress } from "./protocol.ts";
-import type { TunnelVia } from "./tunnel.ts";
 
-export interface LoopbackRelay {
-  readonly origin: string;
+/** A loopback origin that stands in for one remote host. */
+export interface RelayDoorway {
+  /** The origin in use, which can differ from an earlier one once that one is gone. */
+  readonly prepare: () => Promise<string>;
   readonly close: () => Promise<void>;
-  /**
-   * Lets a doorway that can change transport choose again before a new
-   * connection opens through it. `origin` may differ afterwards.
-   */
-  readonly refresh?: () => Promise<void>;
-  /**
-   * Lets a doorway on the legacy transport try the new one again, once its host
-   * said it answers there. `origin` differs afterwards only if it moved.
-   */
-  readonly upgrade?: () => Promise<void>;
-  /** False once the doorway in use is gone, as when its helper exited. */
-  readonly alive?: () => boolean;
 }
 
-/**
- * Why a doorway that can change transport chooses again before its origin is
- * handed out: a new connection is about to open through it, or its host just
- * said it answers on the new transport.
- */
-export type TransportChoice = "connecting" | "upgrading";
-
-/** The choice a request's flags ask for. A new connection chooses either way, so it wins. */
-export const transportChoice = (flags: {
-  readonly connecting?: boolean | undefined;
-  readonly upgrading?: boolean | undefined;
-}): TransportChoice | undefined =>
-  flags.connecting ? "connecting" : flags.upgrading ? "upgrading" : undefined;
-
-/** The path a doorway is on. The unprefixed pair is the legacy transport's and goes when it does. */
-export type RelayVia = TunnelVia | `iroh-${TunnelVia}`;
+export type RelayVia = "relay" | "direct";
 
 export type RelayPath =
-  | { readonly via: "iroh-direct"; readonly peerIp?: string }
-  | { readonly via: Exclude<RelayVia, "iroh-direct">; readonly peerIp?: never };
+  | { readonly via: "direct"; readonly peerIp?: string }
+  | { readonly via: "relay"; readonly peerIp?: never };
 export type RelayReport = (path: RelayPath | undefined) => void;
 
 export function relayPath(via: RelayVia | undefined, peerIp?: string): RelayPath | undefined {
   if (!via) return undefined;
-  return via === "iroh-direct" && peerIp ? { via, peerIp } : { via };
+  return via === "direct" && peerIp ? { via, peerIp } : { via };
 }
 
 export const sameRelayPath = (a: RelayPath | undefined, b: RelayPath | undefined) =>
   a?.via === b?.via && a?.peerIp === b?.peerIp;
 
-export const relayEndpointKey = (identity: string, relayUrl: string, iroh?: IrohRoute) =>
-  JSON.stringify([identity, relayUrl, iroh?.relayUrls ?? null]);
+export const relayEndpointKey = (identity: string, iroh?: IrohRoute) =>
+  JSON.stringify([identity, iroh?.relayUrls ?? null]);
 
 export interface LoopbackRelayOptions {
-  /** How the host is reached on the new transport. Only set for a host known to speak it. */
+  /** How the host is reached. Without it the host is dialed on Supaterm's relays. */
   readonly iroh?: IrohRoute | undefined;
-  readonly choosing?: TransportChoice | undefined;
   readonly onVia?: RelayReport | undefined;
 }
 
@@ -67,9 +40,8 @@ interface Lease {
 
 interface Endpoint {
   readonly address: string;
-  readonly resource: Promise<LoopbackRelay>;
+  readonly resource: Promise<RelayDoorway>;
   readonly owners: Map<string, Lease>;
-  directUrls: ReadonlyArray<string>;
   iroh: IrohRoute | undefined;
   path: RelayPath | undefined;
   closing?: Promise<void>;
@@ -78,11 +50,9 @@ interface Endpoint {
 export function createLoopbackRelayPool(input: {
   readonly open: (
     address: string,
-    relayUrl: string,
-    directUrls: () => ReadonlyArray<string>,
     report: RelayReport,
     iroh: () => IrohRoute | undefined,
-  ) => Promise<LoopbackRelay>;
+  ) => Promise<RelayDoorway>;
   readonly limit: number;
 }) {
   const endpoints = new Map<string, Endpoint>();
@@ -121,8 +91,6 @@ export function createLoopbackRelayPool(input: {
   const acquire = async (
     address: string,
     owner: string,
-    relayUrl: string,
-    directUrls?: ReadonlyArray<string>,
     signal?: AbortSignal,
     options: LoopbackRelayOptions = {},
   ): Promise<string> => {
@@ -130,7 +98,7 @@ export function createLoopbackRelayPool(input: {
     signal?.throwIfAborted();
     if (disposed) throw new Error("Relay gateway is closed");
     // A doorway dials the relays it opened with, so other relays are another doorway.
-    const key = relayEndpointKey(identity, relayUrl, options.iroh);
+    const key = relayEndpointKey(identity, options.iroh);
     const saved = endpoints.get(key);
     let endpoint = saved;
     if (!endpoint || endpoint.closing) {
@@ -144,8 +112,6 @@ export function createLoopbackRelayPool(input: {
               throw new Error("Relay endpoint was closed before preparation");
             return input.open(
               identity,
-              relayUrl,
-              () => created.directUrls,
               (next) => {
                 if (created.closing || endpoints.get(key) !== created) return;
                 if (sameRelayPath(created.path, next)) return;
@@ -160,7 +126,6 @@ export function createLoopbackRelayPool(input: {
             throw error;
           }),
         owners: new Map(),
-        directUrls: [],
         iroh: options.iroh,
         path: undefined,
       };
@@ -168,7 +133,6 @@ export function createLoopbackRelayPool(input: {
       endpoint = created;
     }
     const selected = endpoint;
-    if (directUrls) selected.directUrls = directUrls;
     if (options.iroh) selected.iroh = options.iroh;
     const lease = selected.owners.get(owner) ?? { pending: 0, retained: false };
     selected.owners.set(owner, lease);
@@ -188,9 +152,7 @@ export function createLoopbackRelayPool(input: {
     signal?.addEventListener("abort", cancel, { once: true });
     try {
       const resource = await selected.resource;
-      if (options.choosing === "connecting" || resource.alive?.() === false)
-        await resource.refresh?.();
-      else if (options.choosing === "upgrading") await resource.upgrade?.();
+      const origin = await resource.prepare();
       signal?.throwIfAborted();
       if (
         disposed ||
@@ -202,7 +164,7 @@ export function createLoopbackRelayPool(input: {
       finish(true);
       lease.onVia = options.onVia;
       lease.onVia?.(selected.path);
-      return resource.origin;
+      return origin;
     } finally {
       signal?.removeEventListener("abort", cancel);
       finish();

@@ -39,7 +39,6 @@ function desktop(
   const layer = DesktopPairingWords.layer.pipe(
     Layer.provide(
       Layer.succeed(DesktopIrohHelper, {
-        available: helper === "running",
         start: () =>
           helper === "running"
             ? Effect.as(started, running as IrohHelperClient)

@@ -54,26 +54,7 @@ describe("remote", () => {
     },
   );
 
-  it("carries a non-default relay with relay pairing links only", () => {
-    const relayAddress = `https://${"ab".repeat(16)}.${"cd".repeat(16)}.relay.supaterm.alt/`;
-    const relayUrl = "wss://relay.example/tunnel";
-    const pairingUrl = buildPairingUrl(relayAddress, "code", { environmentId, relayUrl });
-    expect(resolveRemotePairingTarget({ pairingUrl })).toMatchObject({
-      httpBaseUrl: relayAddress,
-      environmentId,
-      relayUrl,
-    });
-    expect(stripPairingTokenFromUrl(new URL(pairingUrl)).hash).toBe("");
-    expect(
-      buildPairingUrl(relayAddress, "code", { relayUrl: "wss://relay.supaterm.com" }),
-    ).not.toContain("relay=");
-    expect(buildPairingUrl("https://host.test", "code", { relayUrl })).not.toContain("relay=");
-    expect(() =>
-      resolveRemotePairingTarget({ pairingUrl: `${relayAddress}pair#token=code&relay=https://x` }),
-    ).toThrow(RemotePairingUrlInvalidError);
-  });
-
-  it("says a relay host speaks the new transport, and on which relays", () => {
+  it("says which relays a relay host is on", () => {
     const relayAddress = `https://${"ab".repeat(16)}.${"cd".repeat(16)}.relay.supaterm.alt/`;
     const routes = [
       "https://machine.ts.net/",
@@ -113,20 +94,6 @@ describe("remote", () => {
       expect(() =>
         resolveRemotePairingTarget({ pairingUrl: `${relayAddress}pair#token=code&${hint}` }),
       ).toThrow(RemotePairingUrlInvalidError);
-  });
-
-  it("resolves links from hosts that still issue legacy relay addresses", () => {
-    const relayAddress = `https://${"ab".repeat(16)}.${"cd".repeat(16)}.relay.supaterm.alt/`;
-    const legacy = relayAddress.replace(".alt/", ".invalid/");
-    expect(resolveRemotePairingTarget({ pairingUrl: `${legacy}pair#token=code` })).toMatchObject({
-      httpBaseUrl: relayAddress,
-      wsBaseUrl: relayAddress.replace("https:", "wss:"),
-    });
-    expect(
-      resolveRemotePairingTarget({
-        pairingUrl: `https://app.supaterm.com/pair?host=${encodeURIComponent(legacy)}#token=code`,
-      }),
-    ).toMatchObject({ httpBaseUrl: relayAddress });
   });
 
   it("discards unsafe route hints", () => {

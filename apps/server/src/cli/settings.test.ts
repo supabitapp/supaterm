@@ -46,7 +46,7 @@ describe("supaterm settings", () => {
       NodeFS.mkdirSync(NodePath.dirname(settingsPath), { recursive: true });
       NodeFS.writeFileSync(
         settingsPath,
-        JSON.stringify({ futureSetting: { keep: true }, publicRelayUrl: "wss://old.example" }),
+        JSON.stringify({ futureSetting: { keep: true }, legacyUrl: "wss://old.example" }),
       );
 
       const output = yield* captureStdout(
@@ -55,7 +55,7 @@ describe("supaterm settings", () => {
 
       expect(JSON.parse(NodeFS.readFileSync(settingsPath, "utf8"))).toEqual({
         futureSetting: { keep: true },
-        publicRelayUrl: "wss://old.example",
+        legacyUrl: "wss://old.example",
         publicRelayEnabled: true,
       });
       assert.include(output, "Set publicRelayEnabled");
@@ -98,31 +98,6 @@ describe("supaterm settings", () => {
       );
       assert.equal(storedValue, '"  team  "');
 
-      yield* runCli([
-        "settings",
-        "set",
-        "publicRelayUrl",
-        "wss://relay.example",
-        "--base-dir",
-        baseDir,
-      ]);
-      const value = yield* captureStdout(
-        runCli(["settings", "get", "publicRelayUrl", "--base-dir", baseDir]),
-      );
-      assert.equal(value, '"wss://relay.example"');
-
-      const failure = yield* Effect.flip(
-        runCli([
-          "settings",
-          "set",
-          "publicRelayUrl",
-          "http://relay.example",
-          "--base-dir",
-          baseDir,
-        ]),
-      );
-      assert.include(String(failure), "Invalid value for publicRelayUrl");
-
       const setRelays = (value: string) =>
         runCli(["settings", "set", "irohRelayUrls", value, "--base-dir", baseDir]);
       yield* setRelays("https://a.example, https://b.example/");
@@ -157,45 +132,47 @@ describe("supaterm settings", () => {
       const baseDir = makeBaseDir();
       const settingsPath = settingsPathFor(baseDir);
       NodeFS.mkdirSync(NodePath.dirname(settingsPath), { recursive: true });
-      NodeFS.writeFileSync(settingsPath, JSON.stringify({ publicRelayUrl: "wss://old.example" }));
+      NodeFS.writeFileSync(settingsPath, JSON.stringify({ branchNamePrefix: "old" }));
       const underPolicy = withPolicy(baseDir, {
         schemaVersion: 1,
         organization: "Example Corp",
-        settings: { publicRelayUrl: { value: "wss://relay.example.com", locked: true } },
+        settings: { branchNamePrefix: { value: "corp", locked: true } },
       });
       const set = (value: string) =>
-        runCli(["settings", "set", "publicRelayUrl", value, "--base-dir", baseDir]).pipe(
+        runCli(["settings", "set", "branchNamePrefix", value, "--base-dir", baseDir]).pipe(
           underPolicy,
         );
 
-      const unchanged = yield* captureStdout(set("wss://relay.example.com"));
+      const unchanged = yield* captureStdout(set("corp"));
       assert.include(unchanged, "managed by Example Corp");
       // The user's own value stays, ready for when the policy is removed.
       expect(JSON.parse(NodeFS.readFileSync(settingsPath, "utf8"))).toEqual({
-        publicRelayUrl: "wss://old.example",
+        branchNamePrefix: "old",
       });
 
-      const refused = yield* Effect.flip(set("wss://other.example"));
+      const refused = yield* Effect.flip(set("other"));
       assert.include(
         String(refused),
-        "publicRelayUrl is managed by Example Corp and cannot be changed.",
+        "branchNamePrefix is managed by Example Corp and cannot be changed.",
       );
       expect(JSON.parse(NodeFS.readFileSync(settingsPath, "utf8"))).toEqual({
-        publicRelayUrl: "wss://old.example",
+        branchNamePrefix: "old",
       });
 
       const get = (stored: unknown) =>
         Effect.gen(function* () {
-          NodeFS.writeFileSync(settingsPath, JSON.stringify({ publicRelayUrl: stored }));
+          NodeFS.writeFileSync(settingsPath, JSON.stringify({ branchNamePrefix: stored }));
           const earlierNotices = (yield* TestConsole.errorLines).length;
           const value = yield* captureStdout(
-            runCli(["settings", "get", "publicRelayUrl", "--base-dir", baseDir]).pipe(underPolicy),
+            runCli(["settings", "get", "branchNamePrefix", "--base-dir", baseDir]).pipe(
+              underPolicy,
+            ),
           );
           return { value, notices: (yield* TestConsole.errorLines).slice(earlierNotices) };
         });
-      for (const stored of ["wss://old.example", "wss://relay.example.com", 42]) {
+      for (const stored of ["old", "corp", 42]) {
         expect(yield* get(stored)).toEqual({
-          value: '"wss://relay.example.com"',
+          value: '"corp"',
           notices: ["Managed by Example Corp."],
         });
       }

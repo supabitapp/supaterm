@@ -1,45 +1,39 @@
 import type { IrohRoute } from "@supaterm/contracts";
 import { expect, it, vi } from "vite-plus/test";
-import { openUpgradingToIroh } from "../iroh/chooser.ts";
-import {
-  createLoopbackRelayPool,
-  type LoopbackRelay,
-  type RelayReport,
-  type TransportChoice,
-} from "./loopbackPool.ts";
+import { createLoopbackRelayPool, type RelayDoorway, type RelayReport } from "./loopbackPool.ts";
 
 const address = `https://${"a".repeat(32)}.${"b".repeat(32)}.relay.supaterm.alt`;
 const otherAddress = `https://${"c".repeat(32)}.${"d".repeat(32)}.relay.supaterm.alt`;
-const relayA = "wss://relay-a.example";
-const relayB = "wss://relay-b.example";
+const irohA: IrohRoute = { relayUrls: ["https://iroh-a.example/"] };
+const irohB: IrohRoute = { relayUrls: ["https://iroh-a.example/", "https://iroh-b.example/"] };
+const keyOf = (iroh: IrohRoute | undefined) => iroh?.relayUrls.length ?? 0;
 
-it("isolates relay servers for one identity while sharing matching routes across tabs", async () => {
-  const endpoints: Array<{ relayUrl: string; origin: string; close: ReturnType<typeof vi.fn> }> =
-    [];
+it("isolates relay lists for one identity while sharing matching routes across tabs", async () => {
+  const doorways: Array<{
+    readonly route: () => IrohRoute | undefined;
+    readonly close: ReturnType<typeof vi.fn<() => Promise<void>>>;
+  }> = [];
   const pool = createLoopbackRelayPool({
     limit: 4,
-    open: async (_address, relayUrl) => {
-      const endpoint = {
-        relayUrl,
-        origin: `http://127.0.0.1:${40000 + endpoints.length}`,
-        close: vi.fn(async () => {}),
-      };
-      endpoints.push(endpoint);
-      return endpoint;
+    open: async (_address, _report, route) => {
+      const origin = `http://127.0.0.1:${40000 + doorways.length}`;
+      const close = vi.fn(async () => {});
+      doorways.push({ route, close });
+      return { prepare: async () => origin, close };
     },
   });
   try {
-    const a = await pool.acquire(address, "tab-a", relayA);
-    expect(await pool.acquire(address + "/", "tab-b", relayA)).toBe(a);
-    const b = await pool.acquire(address, "tab-b", relayB);
-    expect(b).not.toBe(a);
-    expect(endpoints.map((endpoint) => endpoint.relayUrl)).toEqual([relayA, relayB]);
+    const a = await pool.acquire(address, "tab-a", undefined, { iroh: irohA });
+    const moved = { ...irohA, homeRelayUrl: "https://iroh-a.example/" };
+    expect(await pool.acquire(address + "/", "tab-b", undefined, { iroh: moved })).toBe(a);
+    expect(doorways[0]!.route()).toEqual(moved);
+    expect(await pool.acquire(address, "tab-b", undefined, { iroh: irohB })).not.toBe(a);
+    expect(doorways).toHaveLength(2);
     await pool.release(address, "tab-b");
-    expect(endpoints[0]!.close).not.toHaveBeenCalled();
-    expect(endpoints[1]!.close).toHaveBeenCalledOnce();
-    expect(await pool.acquire(address, "tab-a", relayA)).toBe(a);
+    expect(doorways[0]!.close).not.toHaveBeenCalled();
+    expect(doorways[1]!.close).toHaveBeenCalledOnce();
     await pool.releaseOwner("tab-a");
-    expect(endpoints[0]!.close).toHaveBeenCalledOnce();
+    expect(doorways[0]!.close).toHaveBeenCalledOnce();
   } finally {
     await pool.dispose();
   }
@@ -49,224 +43,196 @@ it("releases an owner's relay variants without closing its other environments", 
   const closed: string[] = [];
   const pool = createLoopbackRelayPool({
     limit: 4,
-    open: async (identity, relayUrl) => ({
-      origin: identity + relayUrl,
-      close: async () => {
-        closed.push(identity + relayUrl);
-      },
-    }),
+    open: async (identity, _report, route) => {
+      const name = identity + keyOf(route());
+      return {
+        prepare: async () => name,
+        close: async () => {
+          closed.push(name);
+        },
+      };
+    },
   });
   try {
-    await pool.acquire(address, "tab", relayA);
-    await pool.acquire(address, "tab", relayB);
-    await pool.acquire(otherAddress, "tab", relayA);
+    await pool.acquire(address, "tab", undefined, { iroh: irohA });
+    await pool.acquire(address, "tab", undefined, { iroh: irohB });
+    await pool.acquire(otherAddress, "tab", undefined, { iroh: irohA });
     await pool.release(address, "tab");
-    expect(closed).toEqual([address + relayA, address + relayB]);
+    expect(closed).toEqual([`${address}1`, `${address}2`]);
     await pool.releaseOwner("tab");
-    expect(closed).toEqual([address + relayA, address + relayB, otherAddress + relayA]);
+    expect(closed).toEqual([`${address}1`, `${address}2`, `${otherAddress}1`]);
   } finally {
     await pool.dispose();
   }
 });
 
-it("closes a cancelled preparation without releasing another relay's lease", async () => {
-  const pending = Promise.withResolvers<LoopbackRelay>();
+it("closes a cancelled preparation without releasing another route's lease", async () => {
+  const pending = Promise.withResolvers<RelayDoorway>();
   const opened = Promise.withResolvers<void>();
   const closeA = vi.fn(async () => {});
   const closeB = vi.fn(async () => {});
+  const doorwayA = { prepare: async () => "http://127.0.0.1:40000", close: closeA };
   const pool = createLoopbackRelayPool({
     limit: 2,
-    open: async (_address, relayUrl) => {
-      if (relayUrl === relayA) {
+    open: async (_address, _report, route) => {
+      if (keyOf(route()) === 1) {
         opened.resolve();
         return pending.promise;
       }
-      return { origin: "http://127.0.0.1:40001", close: closeB };
+      return { prepare: async () => "http://127.0.0.1:40001", close: closeB };
     },
   });
   const abort = new AbortController();
   try {
-    const preparing = pool.acquire(address, "tab-a", relayA, undefined, abort.signal);
+    const preparing = pool.acquire(address, "tab-a", abort.signal, { iroh: irohA });
     const rejected = expect(preparing).rejects.toThrow();
     await opened.promise;
-    const originB = await pool.acquire(address, "tab-b", relayB);
-    await expect(pool.acquire(otherAddress, "tab-c", relayA)).rejects.toThrow(
+    const originB = await pool.acquire(address, "tab-b", undefined, { iroh: irohB });
+    await expect(pool.acquire(otherAddress, "tab-c")).rejects.toThrow(
       "Too many relay environments",
     );
     abort.abort();
-    pending.resolve({ origin: "http://127.0.0.1:40000", close: closeA });
+    pending.resolve(doorwayA);
     await rejected;
-    expect(await pool.acquire(address, "tab-b", relayB)).toBe(originB);
+    expect(await pool.acquire(address, "tab-b", undefined, { iroh: irohB })).toBe(originB);
     expect(closeB).not.toHaveBeenCalled();
   } finally {
-    pending.resolve({ origin: "http://127.0.0.1:40000", close: closeA });
+    pending.resolve(doorwayA);
     await pool.dispose();
   }
   expect(closeA).toHaveBeenCalledOnce();
   expect(closeB).toHaveBeenCalledOnce();
 });
 
-it("updates direct candidates for the next dial without reopening the endpoint", async () => {
-  const direct: Array<() => ReadonlyArray<string>> = [];
-  const close = vi.fn(async () => {});
-  const pool = createLoopbackRelayPool({
-    limit: 2,
-    open: async (_address, _relayUrl, directUrls) => {
-      direct.push(directUrls);
-      return { origin: "http://127.0.0.1:40000", close };
-    },
-  });
-  try {
-    expect(await pool.acquire(address, "desktop", relayA, ["ws://10.0.0.2:3773"])).toBe(
-      "http://127.0.0.1:40000",
-    );
-    expect(await pool.acquire(address, "desktop", relayA, ["ws://192.168.1.20:3773"])).toBe(
-      "http://127.0.0.1:40000",
-    );
-    expect(await pool.acquire(address, "desktop", relayA)).toBe("http://127.0.0.1:40000");
-    expect(direct).toHaveLength(1);
-    expect(direct[0]!()).toEqual(["ws://192.168.1.20:3773"]);
-    expect(close).not.toHaveBeenCalled();
-    await pool.release(address, "desktop");
-    expect(close).toHaveBeenCalledOnce();
-  } finally {
-    await pool.dispose();
-  }
-});
-
 it("reports only the path of the acquired doorway, including changes of direct IP", async () => {
-  const reports = new Map<string, RelayReport>();
+  const reports = new Map<number, RelayReport>();
   const pool = createLoopbackRelayPool({
     limit: 4,
-    open: async (_identity, url, _directUrls, report) => {
-      reports.set(url, report);
-      return { origin: "http://127.0.0.1:40000", close: async () => {} };
+    open: async (_identity, report, route) => {
+      reports.set(keyOf(route()), report);
+      return { prepare: async () => "http://127.0.0.1:40000", close: async () => {} };
     },
   });
   const first = vi.fn();
   const second = vi.fn();
   try {
-    await pool.acquire(address, "desktop", relayA, undefined, undefined, { onVia: first });
-    reports.get(relayA)!({ via: "iroh-direct", peerIp: "192.168.1.8" });
-    await pool.acquire(address, "desktop", relayB, undefined, undefined, { onVia: second });
-    const report = reports.get(relayB)!;
-    report({ via: "iroh-direct", peerIp: "100.88.14.7" });
-    report({ via: "iroh-direct", peerIp: "100.88.14.7" });
-    report({ via: "iroh-direct", peerIp: "192.168.1.9" });
-    report({ via: "iroh-relay" });
+    await pool.acquire(address, "desktop", undefined, { iroh: irohA, onVia: first });
+    reports.get(1)!({ via: "direct", peerIp: "192.168.1.8" });
+    await pool.acquire(address, "desktop", undefined, { iroh: irohB, onVia: second });
+    const report = reports.get(2)!;
+    report({ via: "direct", peerIp: "100.88.14.7" });
+    report({ via: "direct", peerIp: "100.88.14.7" });
+    report({ via: "direct", peerIp: "192.168.1.9" });
+    report({ via: "relay" });
     await pool.release(address, "desktop");
     report({ via: "direct" });
-    expect(first.mock.calls).toEqual([
-      [undefined],
-      [{ via: "iroh-direct", peerIp: "192.168.1.8" }],
-    ]);
+    expect(first.mock.calls).toEqual([[undefined], [{ via: "direct", peerIp: "192.168.1.8" }]]);
     expect(second.mock.calls).toEqual([
       [undefined],
-      [{ via: "iroh-direct", peerIp: "100.88.14.7" }],
-      [{ via: "iroh-direct", peerIp: "192.168.1.9" }],
-      [{ via: "iroh-relay" }],
+      [{ via: "direct", peerIp: "100.88.14.7" }],
+      [{ via: "direct", peerIp: "192.168.1.9" }],
+      [{ via: "relay" }],
     ]);
   } finally {
     await pool.dispose();
   }
 });
 
-it("keeps one doorway per relay list for the new transport, which chooses again only when asked", async () => {
-  const irohA = ["https://iroh-a.example/"] as const;
-  const irohB = ["https://iroh-a.example/", "https://iroh-b.example/"] as const;
+/** A pool whose doorways open and close only when the test says so. */
+function gatedPool() {
   const doorways: Array<{
-    relayUrls: ReadonlyArray<string> | undefined;
-    addrs: () => unknown;
-    refreshed: number;
-    upgraded: number;
+    readonly opened: PromiseWithResolvers<void>;
+    readonly closing: PromiseWithResolvers<void>;
+    readonly closed: PromiseWithResolvers<void>;
   }> = [];
+  let entered = Promise.withResolvers<void>();
   const pool = createLoopbackRelayPool({
     limit: 4,
-    open: async (_address, _relayUrl, _directUrls, _report, iroh) => {
-      const doorway = {
-        relayUrls: iroh()?.relayUrls,
-        addrs: () => iroh()?.directAddrs,
-        refreshed: 0,
-        upgraded: 0,
+    open: async () => {
+      const gates = {
+        opened: Promise.withResolvers<void>(),
+        closing: Promise.withResolvers<void>(),
+        closed: Promise.withResolvers<void>(),
       };
-      const index = doorways.push(doorway);
+      const origin = `http://127.0.0.1:${40000 + doorways.push(gates)}`;
+      entered.resolve();
+      entered = Promise.withResolvers();
+      await gates.opened.promise;
       return {
-        get origin() {
-          return `http://127.0.0.1:${40000 + index}/${doorway.refreshed}`;
+        prepare: async () => origin,
+        close: async () => {
+          gates.closing.resolve();
+          await gates.closed.promise;
         },
-        ...(doorway.relayUrls === undefined
-          ? {}
-          : {
-              refresh: async () => {
-                doorway.refreshed++;
-              },
-              upgrade: async () => {
-                doorway.upgraded++;
-              },
-            }),
-        close: async () => {},
       };
     },
   });
-  const acquire = (iroh?: IrohRoute, choosing?: TransportChoice) =>
-    pool.acquire(address, "tab", relayA, undefined, undefined, { iroh, choosing });
-  try {
-    const legacy = await acquire();
-    const marked = await acquire({ relayUrls: irohA });
-    expect(marked).not.toBe(legacy);
-    const moved = { relayUrls: irohA, directAddrs: ["10.0.0.2:3773"] };
-    expect(await acquire(moved)).toBe(marked);
-    expect(await acquire({ relayUrls: irohB })).not.toBe(marked);
-    expect(await acquire(undefined, "connecting")).toBe(legacy);
-    expect(await acquire(undefined, "upgrading")).toBe(legacy);
-    expect(await acquire(moved, "connecting")).toBe("http://127.0.0.1:40002/1");
-    expect(await acquire(moved, "upgrading")).toBe("http://127.0.0.1:40002/1");
-    expect(
-      doorways.map(({ relayUrls, addrs, refreshed, upgraded }) => [
-        relayUrls,
-        addrs(),
-        refreshed,
-        upgraded,
-      ]),
-    ).toEqual([
-      [undefined, undefined, 0, 0],
-      [irohA, moved.directAddrs, 1, 1],
-      [irohB, undefined, 0, 0],
-    ]);
-  } finally {
-    await pool.dispose();
-  }
+  return { pool, doorways, entered: () => entered.promise };
+}
+
+it("rejects a preparation its owner released and closes the late doorway", async () => {
+  const { pool, doorways, entered } = gatedPool();
+  const entering = entered();
+  const old = expect(pool.acquire(address, "tab-a")).rejects.toThrow("closed");
+  await entering;
+  const releasing = pool.release(address, "tab-a");
+  doorways[0]!.opened.resolve();
+  await old;
+  await doorways[0]!.closing.promise;
+  doorways[0]!.closed.resolve();
+  await releasing;
+  await pool.dispose();
 });
 
-it("opens again a doorway whose helper died, even when the caller asked for no choice", async () => {
-  let alive = true;
-  let refreshed = 0;
-  const pool = createLoopbackRelayPool({
-    limit: 4,
-    open: () =>
-      openUpgradingToIroh({
-        legacy: async () => ({ origin: "http://127.0.0.1:30000", close: async () => {} }),
-        advertised: async () => ({ relayUrls: ["https://iroh-a.example/"] }),
-        preferred: async () => ({
-          get origin() {
-            return `http://127.0.0.1:${40000 + refreshed}`;
-          },
-          alive: () => alive,
-          refresh: async () => {
-            refreshed++;
-            alive = true;
-          },
-          close: async () => {},
-        }),
-      }),
-  });
-  try {
-    const first = await pool.acquire(address, "peer-links", relayA);
-    expect(await pool.acquire(address, "peer-links", relayA)).toBe(first);
-    alive = false;
-    expect(await pool.acquire(address, "peer-links", relayA)).toBe("http://127.0.0.1:40001");
-    expect(refreshed).toBe(1);
-  } finally {
+it("never lets a released preparation borrow its owner's later lease", async () => {
+  const { pool, doorways, entered } = gatedPool();
+  const entering = entered();
+  const old = expect(pool.acquire(address, "tab-a")).rejects.toThrow("closed");
+  await entering;
+  const other = pool.acquire(address, "tab-b");
+  await pool.release(address, "tab-a");
+  const fresh = pool.acquire(address, "tab-a");
+  doorways[0]!.opened.resolve();
+  await old;
+  expect(await other).toBe(await fresh);
+  expect(doorways).toHaveLength(1);
+  doorways[0]!.closed.resolve();
+  await pool.dispose();
+});
+
+it.each(["released", "aborted"])(
+  "never opens a replacement for an owner %s while the last doorway closes",
+  async (ended) => {
+    const { pool, doorways, entered } = gatedPool();
+    const entering = entered();
+    const first = pool.acquire(address, "tab-a");
+    await entering;
+    doorways[0]!.opened.resolve();
+    await first;
+    const releasing = pool.release(address, "tab-a");
+    await doorways[0]!.closing.promise;
+    const abort = new AbortController();
+    const waiting = expect(pool.acquire(address, "tab-b", abort.signal)).rejects.toThrow();
+    const ending = ended === "aborted" ? abort.abort() : pool.release(address, "tab-b");
+    doorways[0]!.closed.resolve();
+    await releasing;
+    await ending;
+    await waiting;
+    expect(doorways).toHaveLength(1);
     await pool.dispose();
-  }
+  },
+);
+
+it("disposal closes a pending doorway and refuses later ones", async () => {
+  const { pool, doorways, entered } = gatedPool();
+  const entering = entered();
+  const pending = expect(pool.acquire(address, "tab-a")).rejects.toThrow("closed");
+  await entering;
+  const disposed = pool.dispose();
+  await expect(pool.acquire(address, "tab-b")).rejects.toThrow("Relay gateway is closed");
+  doorways[0]!.opened.resolve();
+  doorways[0]!.closed.resolve();
+  await pending;
+  await disposed;
+  await doorways[0]!.closing.promise;
 });

@@ -97,17 +97,17 @@ export function useConnectLinkedEnvironment(target: LinkedThreadTarget) {
         });
         return result._tag === "Success" ? result.value : null;
       },
-      reaches: async (host, relayUrl) => {
+      reaches: async (host, irohRelayUrls) => {
         const result = await reaches({
           host,
           environmentId: target.environmentId,
-          ...(relayUrl ? { relayUrl } : {}),
+          ...(irohRelayUrls ? { irohRelayUrls } : {}),
         });
         return result._tag === "Success" && result.value;
       },
-      pair: async ({ host, pairingCode, relayUrl }) => {
+      pair: async ({ host, pairingCode, irohRelayUrls }) => {
         const result = await pair({
-          pairingUrl: buildPairingUrl(host, pairingCode, relayUrl ? { relayUrl } : {}),
+          pairingUrl: buildPairingUrl(host, pairingCode, irohRelayUrls ? { irohRelayUrls } : {}),
           expectedEnvironmentId: target.environmentId,
         });
         return result._tag === "Success";
@@ -123,7 +123,7 @@ export function useConnectLinkedEnvironment(target: LinkedThreadTarget) {
         environmentId: target.environmentId,
         label: outcome.label,
         host: outcome.host,
-        ...(outcome.relayUrl ? { relayUrl: outcome.relayUrl } : {}),
+        ...(outcome.irohRelayUrls ? { irohRelayUrls: outcome.irohRelayUrls } : {}),
       });
     }
     return outcome;

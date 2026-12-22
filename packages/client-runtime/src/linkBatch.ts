@@ -177,7 +177,7 @@ const linkFailure = (failure: unknown): LinkAttemptOutcome & { readonly kind: "f
   return { kind: "failed", failure: "other", detail: null };
 };
 
-type BatchMachine = Pick<LinkableMachine, "environmentId" | "label" | "urls" | "relayUrl">;
+type BatchMachine = Pick<LinkableMachine, "environmentId" | "label" | "urls" | "irohRelayUrls">;
 
 type MintPairingCode = (
   environmentId: EnvironmentId,

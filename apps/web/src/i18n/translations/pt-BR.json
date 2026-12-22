@@ -2592,8 +2592,6 @@
   "061db4286660c980": "Este dispositivo está offline",
   "f4c52469aee42b9e": [["host"], " usa uma versão antiga do Supaterm"],
   "d5202d5078c3018c": [["host"], " está offline"],
-  "46520d65764ec600": "O relay está ocupado",
-  "0f96a5b11378640f": "O relay não respondeu a tempo",
   "4daad919d0e4dd10": "Este dispositivo não consegue acessar o relay",
   "4b3c32488aeb6888": ["A sessão deste dispositivo em ", ["host"], " expirou"],
   "4f999b756625e3c9": ["O acesso deste dispositivo a ", ["host"], " foi revogado"],
@@ -2628,8 +2626,6 @@
     ["host"],
     "."
   ],
-  "9304efddd2dee13f": "Aguarde um momento. O Supaterm tenta novamente sozinho.",
-  "e3f82d69d5f4af68": "Se continuar falhando, copie o diagnóstico e relate o problema.",
   "3841cf51b62e1583": "Verifique a conexão com a internet deste dispositivo ou tente outra rede.",
   "95bb3e29e45279b6": "Reinicie o Supaterm neste dispositivo.",
   "a06bdd94d9a766d7": [
@@ -2665,8 +2661,6 @@
   "db50d2b507e02eee": "Não foi possível encontrar o endpoint do ambiente.",
   "c168c9fffdde7ad8": "O ambiente não conseguiu autorizar a conexão.",
   "f9f0e054f62dd354": "O ambiente está offline. Verifique se o Supaterm está em execução naquele computador.",
-  "0eba7637e45da928": "O relay está ocupado no momento.",
-  "97c8cb97e966b882": "O relay não respondeu a tempo.",
   "c8d642996d94228e": "Não foi possível acessar o relay.",
   "306dc7a7b3d1ea18": [["host"], " travou por ", ["seconds"], "s"],
   "3fefb8cc98706b0e": [

@@ -3,7 +3,6 @@ import { AuthSessionId, VcsProcessSpawnError } from "@supaterm/contracts";
 import * as SecretProviderConfigChoices from "@supaterm/secret-provider-core/server/SecretProviderConfigChoices";
 import * as SecretResolver from "@supaterm/secret-provider-core/server/SecretResolver";
 import * as RelayAccess from "./relay/RelayAccess.ts";
-import * as DirectTunnel from "./relay/DirectTunnel.ts";
 import * as OrchestrationSkills from "./provider/OrchestrationSkills.ts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -206,10 +205,6 @@ export const layerUnusedConfigRpcServices = Layer.mergeAll(
     advertisements: Stream.empty,
     irohEndpoint: Effect.succeed(null),
     irohEndpoints: Stream.empty,
-  }),
-  Layer.mock(DirectTunnel.DirectTunnel)({
-    advertisement: Effect.succeedNone,
-    advertisements: Stream.empty,
   }),
   Layer.mock(ServerLifecycleEvents.ServerLifecycleEvents)({}),
   Layer.mock(ServerRuntimeStartup.ServerRuntimeStartup)({}),

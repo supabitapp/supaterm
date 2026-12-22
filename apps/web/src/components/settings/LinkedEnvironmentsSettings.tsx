@@ -442,7 +442,7 @@ export function LinkEnvironmentDialog({
               label: route.label,
               machine: "server" as const,
               connected: false,
-              ...(route.relayUrl === undefined ? {} : { relayUrl: route.relayUrl }),
+              ...(route.irohRelayUrls === undefined ? {} : { irohRelayUrls: route.irohRelayUrls }),
               linked: false,
               saved: null,
               urls: route.urls,
@@ -565,7 +565,9 @@ export function LinkEnvironmentDialog({
       if (url !== undefined) {
         return {
           url,
-          ...(asked.value.relayUrl === undefined ? {} : { relayUrl: asked.value.relayUrl }),
+          ...(asked.value.irohRelayUrls === undefined
+            ? {}
+            : { irohRelayUrls: asked.value.irohRelayUrls }),
           ...(alternateUrls.length > 0 ? { alternateUrls } : {}),
           expectedEnvironmentId: asked.value.environmentId,
           expectedLabel: asked.value.label,
@@ -623,7 +625,9 @@ export function LinkEnvironmentDialog({
                   ? {
                       expectedEnvironmentId: machine.environmentId,
                       expectedLabel: machine.label,
-                      ...(machine.relayUrl === undefined ? {} : { relayUrl: machine.relayUrl }),
+                      ...(machine.irohRelayUrls === undefined
+                        ? {}
+                        : { irohRelayUrls: machine.irohRelayUrls }),
                     }
                   : prefilledExpected !== null
                     ? {

@@ -14,7 +14,7 @@ import {
   useNavigation,
   type StaticScreenProps,
 } from "@react-navigation/native";
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { IrohRelayUrls, EnvironmentId } from "@supaterm/contracts";
 import { looksLikePairingWords } from "@supaterm/shared/iroh/protocol";
 import { useAtomValue } from "@effect/atom-react";
 import { useEffect, useRef, useState } from "react";
@@ -84,7 +84,7 @@ function PairingForm({
   readonly linked: {
     readonly label: string;
     readonly host: string | null;
-    readonly relayUrl?: string;
+    readonly irohRelayUrls?: IrohRelayUrls;
   } | null;
 }) {
   const m = useMessages();
@@ -275,7 +275,7 @@ function PairingForm({
             address.host,
             address.code,
             address.url,
-            linked?.host === address.host.trim() ? linked.relayUrl : undefined,
+            linked?.host === address.host.trim() ? linked.irohRelayUrls : undefined,
           ),
     );
   };

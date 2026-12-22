@@ -56,6 +56,8 @@ const changes = new Set([
   "thread.deleted",
   "thread.marked-done",
   "thread.reopened",
+  "thread.visit-recorded",
+  "thread.marked-unread",
   "thread.snoozed",
   "thread.unsnoozed",
   "thread.metadata-updated",
@@ -263,19 +265,17 @@ function cardSnapshot(
     ? {
         kind: "update",
         ...liveRow(hero),
-        working: counts.working,
-        waiting: counts.waiting,
+        ...counts,
         model: hero.model,
-        run: hero.runId,
+        // Android keeps a dismissed card hidden until `run` changes, so a finished run must not mask a new one.
+        run: (shown.find((row) => row.status !== "completed") ?? hero).runId,
         others: others.slice(0, 4).map(liveRow),
         ...(!counts.working && !counts.waiting && Number.isFinite(resultUntil)
           ? { resultUntil }
           : {}),
       }
     : { kind: "end" };
-  const { completed, failed } = counts;
-  const grouped = snapshot.kind === "update" ? { ...snapshot, completed, failed } : snapshot;
-  return { snapshot, grouped, shown: new Set(shown.slice(0, 5).map((row) => row.threadId)), due };
+  return { snapshot, shown: new Set(shown.slice(0, 5).map((row) => row.threadId)), due };
 }
 
 /** What the gateway's answer to a send means for that phone's delivery state. */
@@ -558,12 +558,7 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
     const waits = yield* Effect.forEach(
       bound,
       (registration) =>
-        sendCard(
-          registration,
-          registration.activityFormat === "grouped-v2" ? card.grouped : card.snapshot,
-          identitiesFor(registration),
-          now,
-        ).pipe(
+        sendCard(registration, card.snapshot, identitiesFor(registration), now).pipe(
           Effect.catchCause(() =>
             Effect.as(Effect.logWarning("Live activity recipient failed"), Infinity),
           ),

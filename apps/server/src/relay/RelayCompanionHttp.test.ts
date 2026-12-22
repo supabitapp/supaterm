@@ -157,22 +157,17 @@ it.effect("answers failed opens and drops a tab that sends malformed control mes
       session: Effect.gen(function* () {
         yield* Effect.addFinalizer(() => Deferred.succeed(released, undefined));
         return {
-          open: (
-            address: string,
-            relayUrl?: string,
-            directUrls?: ReadonlyArray<string>,
-            options?: LoopbackRelayOptions,
-          ) => {
+          open: (address: string, options?: LoopbackRelayOptions) => {
             notify = options?.onVia;
             if (notify) {
               for (let i = 0; i < RELAY_COMPANION_REQUEST_LIMIT * 2; i++)
                 notify({ via: i % 2 === 0 ? "relay" : "direct" });
-              notify({ via: "iroh-relay" });
+              notify({ via: "relay" });
             }
             return address === failedIdentity
               ? Effect.fail(new RelayCompanionError({ operation: "open", cause: "Bind failed" }))
               : Effect.succeed(
-                  `http://127.0.0.1:4321/${relayUrl ?? "default"}${directUrls ? `#${directUrls}` : ""}${options?.iroh ? `?${JSON.stringify(options)}` : ""}`,
+                  `http://127.0.0.1:4321/${options?.iroh ? JSON.stringify(options.iroh) : ""}`,
                 );
           },
           close: () => Effect.void,
@@ -192,44 +187,29 @@ it.effect("answers failed opens and drops a tab that sends malformed control mes
       id: "1",
       error: "The relay endpoint could not be prepared.",
     });
-    expect(
-      yield* exchange({ id: "2", action: "open", address, relayUrl: "wss://relay.example" }),
-    ).toEqual({ id: "2", origin: "http://127.0.0.1:4321/wss://relay.example" });
-    expect(
-      yield* exchange({
-        id: "3",
-        action: "open",
-        address,
-        directUrls: ["ws://192.168.1.20:3773", "ws://100.64.0.7:3773"],
-      }),
-    ).toEqual({
-      id: "3",
-      origin: "http://127.0.0.1:4321/default#ws://192.168.1.20:3773,ws://100.64.0.7:3773",
+    const iroh = {
+      relayUrls: ["https://iroh.example/"],
+      directAddrs: ["192.168.1.20:7843"],
+      homeRelayUrl: "https://iroh.example/",
+    };
+    expect(yield* exchange({ id: "2", action: "open", address, iroh })).toEqual({
+      id: "2",
+      origin: `http://127.0.0.1:4321/${JSON.stringify(iroh)}`,
     });
-    const iroh = { relayUrls: ["https://iroh.example/"], directAddrs: ["192.168.1.20:7843"] };
-    for (const [id, choosing] of [
-      ["4", "connecting"],
-      ["5", "upgrading"],
-    ] as const) {
-      expect(yield* exchange({ id, action: "open", address, iroh, [choosing]: true })).toEqual({
-        id,
-        origin: `http://127.0.0.1:4321/default?${JSON.stringify({ iroh, choosing })}`,
-      });
-    }
     const messages = NodeEvents.EventEmitter.on(socket, "message");
     socket.send(JSON.stringify({ id: "6", action: "open", address, watchVia: true }));
     const next = () =>
       Effect.promise(async () => JSON.parse(String((await messages.next()).value![0])));
-    expect(yield* next()).toMatchObject({ id: "6", origin: "http://127.0.0.1:4321/default" });
-    expect(yield* next()).toEqual({ id: "6", address, via: "iroh-relay" });
+    expect(yield* next()).toMatchObject({ id: "6", origin: "http://127.0.0.1:4321/" });
+    expect(yield* next()).toEqual({ id: "6", address, via: "relay" });
     yield* Effect.promise(() => messages.return!());
     expect(notify).toBeDefined();
     const change = NodeEvents.EventEmitter.once(socket, "message");
-    notify!({ via: "iroh-direct", peerIp: "192.168.1.50" });
+    notify!({ via: "direct", peerIp: "192.168.1.50" });
     expect(JSON.parse(String((yield* Effect.promise(() => change))[0]))).toEqual({
       id: "6",
       address,
-      via: "iroh-direct",
+      via: "direct",
       peerIp: "192.168.1.50",
     });
     const closed = NodeEvents.EventEmitter.once(socket, "close");

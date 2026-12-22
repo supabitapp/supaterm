@@ -168,7 +168,7 @@ function RevokeButton({
 }
 
 type PairingLinkListRowProps = {
-  relaySettings: Pick<ServerSettings, "publicRelayEnabled" | "publicRelayUrl"> | undefined;
+  relaySettings: Pick<ServerSettings, "publicRelayEnabled"> | undefined;
   pairingHints: PairingRouteHints;
   pairingLink: ServerPairingLinkRecord;
   invitation: DeviceInvitation | undefined;
@@ -713,7 +713,7 @@ export function RevokeOtherClientsButton({
 }
 
 type PairingClientsListProps = {
-  relaySettings: Pick<ServerSettings, "publicRelayEnabled" | "publicRelayUrl"> | undefined;
+  relaySettings: Pick<ServerSettings, "publicRelayEnabled"> | undefined;
   pairingHints: PairingRouteHints;
   servedByEnvironment: boolean;
   endpointUrl: string | null | undefined;

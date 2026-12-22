@@ -5,6 +5,7 @@ import {
   EnvironmentHttpApi,
   EnvironmentId,
   type ExecutionEnvironmentCapabilities,
+  IrohRelayUrls,
   managedCapabilityDenial,
   MCP_PEER_LINK_SOFTWARE_ID,
   type PeerLink,
@@ -164,11 +165,14 @@ interface PeerLinkRow {
   readonly expires_at: string;
   readonly last_reached_at: string | null;
   readonly last_error: string | null;
-  readonly relay_url: string | null;
+  readonly iroh_relay_urls_json: string | null;
 }
 
 const decodeUrls = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Array(Schema.String)));
 const encodeUrls = Schema.encodeEffect(Schema.fromJsonString(Schema.Array(Schema.String)));
+const StoredRelays = Schema.NullOr(Schema.fromJsonString(IrohRelayUrls));
+const decodeRelays = Schema.decodeEffect(StoredRelays);
+const encodeRelays = Schema.encodeEffect(StoredRelays);
 const decodeAccess = Schema.decodeUnknownEffect(AuthMcpClientAccess);
 
 /** Fails with a fixed storage error that keeps its cause; the log gets the details. */
@@ -319,25 +323,27 @@ const make = Effect.gen(function* () {
     );
 
   /** Where requests to `address` go: itself, or this server's tunnel to a relay address. */
-  const reach = (address: string, relayUrl: string | undefined) => {
+  const reach = (address: string, irohRelayUrls: IrohRelayUrls | undefined) => {
     if (!isRelayAddress(address)) return Effect.succeed(address);
     if (relayRefused !== undefined) return Effect.fail(relayRefused);
-    return relay.open(address, RELAY_LEASE_OWNER, relayUrl).pipe(
-      Effect.mapError(
-        (cause) =>
-          new PeerLinkError({
-            reason: "unreachable",
-            message: `${address} did not answer through the relay.`,
-            cause,
-          }),
-      ),
-    );
+    return relay
+      .open(address, RELAY_LEASE_OWNER, irohRelayUrls && { iroh: { relayUrls: irohRelayUrls } })
+      .pipe(
+        Effect.mapError(
+          (cause) =>
+            new PeerLinkError({
+              reason: "unreachable",
+              message: `${address} did not answer through the relay.`,
+              cause,
+            }),
+        ),
+      );
   };
 
   /** The environment answering at `address`, or why nothing there answers as Supaterm. */
-  const probe = (address: string, relayUrl: string | undefined) => {
+  const probe = (address: string, irohRelayUrls: IrohRelayUrls | undefined) => {
     const timeout = probeTimeout(address);
-    return reach(address, relayUrl).pipe(
+    return reach(address, irohRelayUrls).pipe(
       Effect.flatMap(clientFor),
       Effect.flatMap((client) => client.metadata.descriptor()),
       // A brief network drop must not list a live peer as down; the timeout still bounds both tries.
@@ -358,13 +364,14 @@ const make = Effect.gen(function* () {
   const answersAs = Effect.fn("PeerLinks.answersAs")(function* (
     url: string,
     environmentId: EnvironmentId,
-    relayUrl: string | undefined,
+    irohRelayUrls: IrohRelayUrls | undefined,
   ) {
-    const found = yield* probe(url, relayUrl).pipe(Effect.option);
+    const found = yield* probe(url, irohRelayUrls).pipe(Effect.option);
     return Option.filter(found, (peer) => peer.environmentId === environmentId);
   });
 
   const toLink = Effect.fn("PeerLinks.toLink")(function* (row: PeerLinkRow) {
+    const irohRelayUrls = yield* decodeRelays(row.iroh_relay_urls_json);
     return {
       environmentId: EnvironmentId.make(row.environment_id),
       label: row.label,
@@ -374,7 +381,7 @@ const make = Effect.gen(function* () {
       expiresAt: DateTime.makeUnsafe(row.expires_at),
       lastReachedAt: row.last_reached_at === null ? null : DateTime.makeUnsafe(row.last_reached_at),
       lastError: row.last_error,
-      ...(row.relay_url === null ? {} : { relayUrl: row.relay_url }),
+      ...(irohRelayUrls === null ? {} : { irohRelayUrls }),
     } satisfies PeerLink;
   }, Effect.catch(failStorage));
 
@@ -545,7 +552,7 @@ const make = Effect.gen(function* () {
     urls: ReadonlyArray<string>,
     environmentId: EnvironmentId,
     name: string,
-    relayUrl: string | undefined,
+    irohRelayUrls: IrohRelayUrls | undefined,
   ) {
     const checked = yield* Effect.forEach(
       urls,
@@ -559,7 +566,7 @@ const make = Effect.gen(function* () {
               message: `${origin} is this machine, not ${name}.`,
             });
           }
-          const descriptor = yield* probe(origin, relayUrl);
+          const descriptor = yield* probe(origin, irohRelayUrls);
           if (descriptor.environmentId !== environmentId) {
             return yield* new PeerLinkError({
               reason: "unreachable",
@@ -594,11 +601,11 @@ const make = Effect.gen(function* () {
   /** The peer at `url`, with every address checked for credentials first. */
   const answeringAt = Effect.fn("PeerLinks.answeringAt")(function* (
     urls: ReadonlyArray<string>,
-    relayUrl: string | undefined,
+    irohRelayUrls: IrohRelayUrls | undefined,
   ) {
     const origins = yield* Effect.forEach(urls, peerOrigin);
     const primary = origins[0]!;
-    return { primary, peer: yield* probe(primary, relayUrl), origins };
+    return { primary, peer: yield* probe(primary, irohRelayUrls), origins };
   });
 
   const linkGates = yield* RcMap.make({ lookup: (_id: EnvironmentId) => Semaphore.make(1) });
@@ -638,11 +645,11 @@ const make = Effect.gen(function* () {
       });
     }
     const issued = yield* signIn(
-      yield* reach(primary, input.relayUrl),
+      yield* reach(primary, input.irohRelayUrls),
       input,
       `${LINK_CLIENT_NAME_PREFIX}${self.label}`,
     );
-    const relayUrl = origins.some(isRelayAddress) ? input.relayUrl : undefined;
+    const irohRelayUrls = origins.some(isRelayAddress) ? input.irohRelayUrls : undefined;
     const now = yield* DateTime.now;
     const linked: PeerLink = {
       environmentId: peer.environmentId,
@@ -653,7 +660,7 @@ const make = Effect.gen(function* () {
       expiresAt: DateTime.add(now, { seconds: issued.expires_in }),
       lastReachedAt: now,
       lastError: null,
-      ...(relayUrl === undefined ? {} : { relayUrl }),
+      ...(irohRelayUrls === undefined ? {} : { irohRelayUrls }),
     };
     // The token goes under a name of its own before the row points at it,
     // so the row and its token are replaced together.
@@ -664,19 +671,20 @@ const make = Effect.gen(function* () {
     // A token no row names could never be removed.
     const previous = yield* Effect.gen(function* () {
       const urlsJson = yield* encodeUrls(origins).pipe(Effect.catch(failStorage));
+      const relaysJson = yield* encodeRelays(irohRelayUrls ?? null).pipe(Effect.catch(failStorage));
       const previous = yield* readRow(peer.environmentId);
       yield* sql`
         INSERT INTO peer_environment_links (
           environment_id, secret_name, label, urls_json, access, linked_at, expires_at,
-          last_reached_at, last_error, relay_url
+          last_reached_at, last_error, iroh_relay_urls_json
         ) VALUES (
           ${linked.environmentId}, ${secretName}, ${linked.label}, ${urlsJson}, ${linked.access},
           ${DateTime.formatIso(linked.linkedAt)}, ${DateTime.formatIso(linked.expiresAt)},
-          ${DateTime.formatIso(now)}, NULL, ${relayUrl ?? null}
+          ${DateTime.formatIso(now)}, NULL, ${relaysJson}
         )
         ON CONFLICT (environment_id) DO UPDATE SET
           secret_name = excluded.secret_name,
-          relay_url = excluded.relay_url,
+          iroh_relay_urls_json = excluded.iroh_relay_urls_json,
           label = excluded.label,
           urls_json = excluded.urls_json,
           access = excluded.access,
@@ -696,7 +704,7 @@ const make = Effect.gen(function* () {
         yield* revokeAtPeer(
           peer.environmentId,
           previous.value.urls_json,
-          previous.value.relay_url ?? undefined,
+          previous.value.iroh_relay_urls_json,
           new TextDecoder().decode(token.value),
         );
       }
@@ -720,12 +728,12 @@ const make = Effect.gen(function* () {
     // it, so one that now answers as another never receives the pairing code.
     const target =
       input.expectedEnvironmentId === undefined
-        ? yield* answeringAt(urls, input.relayUrl)
+        ? yield* answeringAt(urls, input.irohRelayUrls)
         : yield* answeringAs(
             urls,
             input.expectedEnvironmentId,
             input.expectedLabel ?? input.expectedEnvironmentId,
-            input.relayUrl,
+            input.irohRelayUrls,
           );
     const gate = yield* RcMap.get(linkGates, target.peer.environmentId);
     return yield* gate.withPermits(1)(saveLink(input, target, keepLinked));
@@ -739,7 +747,10 @@ const make = Effect.gen(function* () {
       return yield* new PeerLinkError({ reason: "disabled", message: disabled });
     }
     const urls = [input.url, ...(input.alternateUrls ?? [])];
-    if (relayRefused !== undefined && (input.relayUrl !== undefined || urls.some(isRelayAddress))) {
+    if (
+      relayRefused !== undefined &&
+      (input.irohRelayUrls !== undefined || urls.some(isRelayAddress))
+    ) {
       return yield* relayRefused;
     }
     // A tunnel opened for an address that never became a link has no one to close it.
@@ -766,7 +777,9 @@ const make = Effect.gen(function* () {
     if (link.urls.length === 0) return { ...link, status: "unreachable" };
     const answered = yield* Effect.raceAll(
       link.urls.map((url) =>
-        answersAs(url, link.environmentId, link.relayUrl).pipe(Effect.flatMap(Effect.fromOption)),
+        answersAs(url, link.environmentId, link.irohRelayUrls).pipe(
+          Effect.flatMap(Effect.fromOption),
+        ),
       ),
     ).pipe(Effect.timeoutOption(LIST_PROBE_TIMEOUT), Effect.orElseSucceed(Option.none));
     if (Option.isNone(answered)) return { ...link, status: "unreachable" };
@@ -813,18 +826,19 @@ const make = Effect.gen(function* () {
     function* (
       environmentId: EnvironmentId,
       urlsJson: string,
-      relayUrl: string | undefined,
+      relaysJson: string | null,
       token: string,
     ) {
       const urls = yield* decodeUrls(urlsJson);
+      const irohRelayUrls = (yield* decodeRelays(relaysJson)) ?? undefined;
       // A race over no addresses never settles.
       if (urls.length === 0) return false;
       yield* Effect.raceAll(
         urls.map((url) =>
           // An address can change hands after linking; only the linked peer may see the token.
-          answersAs(url, environmentId, relayUrl).pipe(
+          answersAs(url, environmentId, irohRelayUrls).pipe(
             Effect.flatMap(Effect.fromOption),
-            Effect.andThen(reach(url, relayUrl)),
+            Effect.andThen(reach(url, irohRelayUrls)),
             Effect.flatMap(clientFor),
             Effect.flatMap((client) =>
               client.mcpOAuth
@@ -848,10 +862,10 @@ const make = Effect.gen(function* () {
       const deleted = yield* sql<{
         secret_name: string;
         urls_json: string;
-        relay_url: string | null;
+        iroh_relay_urls_json: string | null;
       }>`
         DELETE FROM peer_environment_links WHERE environment_id = ${environmentId}
-        RETURNING secret_name, urls_json, relay_url
+        RETURNING secret_name, urls_json, iroh_relay_urls_json
       `.pipe(Effect.catch(failStorage));
       let endedThere = false;
       for (const row of deleted) {
@@ -870,7 +884,7 @@ const make = Effect.gen(function* () {
           endedThere = yield* revokeAtPeer(
             environmentId,
             row.urls_json,
-            row.relay_url ?? undefined,
+            row.iroh_relay_urls_json,
             new TextDecoder().decode(token.value),
           );
         }
@@ -939,7 +953,7 @@ const make = Effect.gen(function* () {
           ? Option.none()
           : yield* Effect.raceAll(
               link.urls.map((url) =>
-                answersAs(url, environmentId, link.relayUrl).pipe(
+                answersAs(url, environmentId, link.irohRelayUrls).pipe(
                   Effect.flatMap(Effect.fromOption),
                   Effect.map((peer) => ({ address: url, peer })),
                 ),
@@ -963,7 +977,7 @@ const make = Effect.gen(function* () {
       return {
         link: yield* withLabel(link, peer.label),
         address,
-        url: yield* reach(address, link.relayUrl),
+        url: yield* reach(address, link.irohRelayUrls),
         token: new TextDecoder().decode(stored.value),
         capabilities: peer.capabilities,
       };

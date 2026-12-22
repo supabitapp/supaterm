@@ -263,7 +263,7 @@ it.effect("pairs a third environment through a full-access link on a self-hosted
     const a = yield* makeLaptop;
     yield* a.links.link({
       url: b.relay.address,
-      relayUrl: b.relay.url,
+      irohRelayUrls: b.relay.irohRelayUrls,
       pairingCode: (yield* b.auth.issuePairingCredential()).credential,
       expectedEnvironmentId: box.environmentId,
       access: "full-access",
@@ -277,7 +277,7 @@ it.effect("pairs a third environment through a full-access link on a self-hosted
     expect(result).toMatchObject({
       environmentId: box.environmentId,
       urls: [new URL(b.relay.address).origin],
-      relayUrl: b.relay.url,
+      irohRelayUrls: b.relay.irohRelayUrls,
     });
     const desk = yield* Layer.build(
       layerLinkingEnvironment(descriptorOf("environment-desk", "Desk")),
@@ -285,7 +285,7 @@ it.effect("pairs a third environment through a full-access link on a self-hosted
     const deskLinks = Context.get(desk, PeerLinks.PeerLinks);
     const linked = yield* deskLinks.link({
       url: result.urls[0]!,
-      ...(result.relayUrl === undefined ? {} : { relayUrl: result.relayUrl }),
+      ...(result.irohRelayUrls === undefined ? {} : { irohRelayUrls: result.irohRelayUrls }),
       expectedEnvironmentId: result.environmentId,
       pairingCode: result.credential,
       access: "approval-required",

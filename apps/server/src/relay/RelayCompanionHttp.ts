@@ -15,7 +15,6 @@ import {
   RelayCompanionReply,
   type RelayCompanionPath,
 } from "@supaterm/contracts";
-import { transportChoice } from "@supaterm/shared/relay/loopbackPool";
 
 const decodeInput = Schema.decodeUnknownEffect(Schema.fromJsonString(RelayCompanionRequest));
 const encodeReply = Schema.encodeEffect(Schema.fromJsonString(RelayCompanionReply));
@@ -82,9 +81,8 @@ export function layer(staticDir: string) {
               const response = yield* (
                 input.action === "open"
                   ? session
-                      .open(input.address, input.relayUrl, input.directUrls, {
+                      .open(input.address, {
                         iroh: input.iroh,
-                        choosing: transportChoice(input),
                         onVia: input.watchVia
                           ? (path) => {
                               const schedule = paths.size === 0;

@@ -1,8 +1,7 @@
 import {
   effectiveIrohRelayUrls,
-  normalizeRelayServerUrl,
-  relayAdvertisementFrom,
   RelayPreparationError,
+  RETIRED_RELAY_URL,
   type IrohRelayUrls,
   type RelayConnectionInfo,
   type RelayHostStatus,
@@ -10,7 +9,6 @@ import {
   type ServerSettings,
 } from "@supaterm/contracts";
 import * as Context from "effect/Context";
-import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
 import * as Fiber from "effect/Fiber";
@@ -26,94 +24,104 @@ import * as ManagedLimits from "../policy/managedLimits.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ServerSettingsService from "../serverSettings.ts";
 import * as RelayIdentity from "./RelayIdentity.ts";
-import { RelayIngress } from "./RelayIngress.ts";
-import { type RelayHostState as TransportState, startRelayTransport } from "./transport.ts";
 
 const isRelayPreparationError = Schema.is(RelayPreparationError);
 
-type IrohConnectionInfo = RelayConnectionInfo & { readonly irohRelayUrls: IrohRelayUrls };
-
-interface IrohReach {
+interface Reach {
   readonly address: string;
   readonly relayUrls: IrohRelayUrls;
-  readonly endpoints: ServerIrohEndpoints | null;
 }
 
-type IrohState =
-  | { readonly _tag: "Off" }
-  | ({ readonly _tag: "Starting" | "Up" } & IrohReach)
-  /** Up, with the relay connection down since the event `since`: a host changing to another of its relays. */
-  | ({ readonly _tag: "Moving"; readonly since: object } & IrohReach);
-
-type IrohChange =
-  | Exclude<IrohHost.IrohHostEvent, { readonly _tag: "Duplicate" }>
-  | { readonly _tag: "Lost"; readonly since: object };
-
-const MOVE_GRACE = Duration.seconds(10);
-
-/** One host on two transports. Each writes its own half, and every reader derives from both. */
-interface HostState {
-  readonly legacy: Omit<RelayHostStatus, "irohRelayUrls">;
-  readonly iroh: IrohState;
-}
-
-const OFF: HostState = { legacy: { state: "off" }, iroh: { _tag: "Off" } };
-
-// The new transport is advertised only while a relay connection is up, so a client never
-// prefers a transport the host cannot answer on. A host changing to another of its relays is
-// unconnected for a moment and stays advertised: a client that saw the transport go would
-// drop its route and reconnect on the legacy one.
-const statusOf = ({ legacy, iroh }: HostState): RelayHostStatus => {
-  if (iroh._tag === "Up") return { ...legacy, state: "registered", irohRelayUrls: iroh.relayUrls };
-  if (iroh._tag === "Moving") return { ...legacy, irohRelayUrls: iroh.relayUrls };
-  return legacy;
-};
-
-const irohEndpointsOf = ({ iroh }: HostState): ServerIrohEndpoints | null =>
-  iroh._tag === "Off" ? null : iroh.endpoints;
-
-const irohAfter = (
-  iroh: IrohState,
-  event: IrohChange,
-  address: string,
-  relayUrls: IrohRelayUrls,
-): IrohState => {
-  if (event._tag === "Stopped") return { _tag: "Off" };
-  if (event._tag === "Lost")
-    return iroh._tag === "Moving" && iroh.since === event.since
-      ? { _tag: "Starting", address, relayUrls, endpoints: iroh.endpoints }
-      : iroh;
-  if (event._tag === "DirectAddrs") {
-    const endpoints = {
-      address,
-      addrs: event.addrs,
-      ...(event.tailscaleIps?.length ? { tailscaleIps: event.tailscaleIps } : {}),
+type HostState =
+  | { readonly _tag: "Off"; readonly state: "off" | "idle" | "invalid-url" }
+  | { readonly _tag: "Superseded"; readonly reach: Reach }
+  | {
+      readonly _tag: "Running";
+      /** Also tells one run from the next. */
+      readonly reach: Reach;
+      /** `unavailable` when this install cannot run the transport at all. */
+      readonly relay: "connecting" | "connected" | "unavailable";
+      readonly endpoints: ServerIrohEndpoints | null;
     };
-    return iroh._tag === "Off"
-      ? { _tag: "Starting", address, relayUrls, endpoints }
-      : { ...iroh, address, relayUrls, endpoints };
+
+const OFF: HostState = { _tag: "Off", state: "off" };
+
+const RELAY_STATES = {
+  connecting: "connecting",
+  connected: "registered",
+  unavailable: "idle",
+} as const;
+
+// A host that is connecting, or changing to another of its relays, stays advertised: a client
+// that saw the address go would drop its route.
+const advertisementOf = (host: HostState) =>
+  host._tag === "Off"
+    ? null
+    : {
+        relayEndpoint: host.reach.address,
+        relayUrl: RETIRED_RELAY_URL,
+        irohRelayUrls: host.reach.relayUrls,
+      };
+
+const statusOf = (host: HostState): RelayHostStatus => ({
+  state:
+    host._tag === "Off"
+      ? host.state
+      : host._tag === "Superseded"
+        ? "superseded"
+        : RELAY_STATES[host.relay],
+  ...advertisementOf(host),
+});
+
+const endpointsOf = (host: HostState) => (host._tag === "Running" ? host.endpoints : null);
+
+const hostAfter = (
+  host: Extract<HostState, { readonly _tag: "Running" }>,
+  event: Exclude<IrohHost.IrohHostEvent, { readonly _tag: "Duplicate" }>,
+): HostState => {
+  const { address, relayUrls } = host.reach;
+  const endpoints = host.endpoints ?? { address, addrs: [] };
+  switch (event._tag) {
+    case "Stopped":
+      return { ...host, relay: "connecting", endpoints: null };
+    case "Unavailable":
+      return { ...host, relay: "unavailable", endpoints: null };
+    case "DirectAddrs":
+      return {
+        ...host,
+        endpoints: {
+          address,
+          addrs: event.addrs,
+          ...(event.tailscaleIps?.length ? { tailscaleIps: event.tailscaleIps } : {}),
+          ...(endpoints.homeRelayUrl === undefined ? {} : { homeRelayUrl: endpoints.homeRelayUrl }),
+        },
+      };
+    case "Relay":
+      return event.connected
+        ? {
+            ...host,
+            relay: "connected",
+            endpoints: relayUrls.includes(event.url)
+              ? { ...endpoints, homeRelayUrl: event.url }
+              : host.endpoints,
+          }
+        : { ...host, relay: "connecting" };
   }
-  const reach = { address, relayUrls, endpoints: iroh._tag === "Off" ? null : iroh.endpoints };
-  if (event.connected) return { _tag: "Up", ...reach };
-  if (iroh._tag === "Moving") return iroh;
-  return iroh._tag === "Up"
-    ? { _tag: "Moving", since: event, ...reach }
-    : { _tag: "Starting", ...reach };
 };
 
 export class RelayAccess extends Context.Service<
   RelayAccess,
   {
     readonly start: Effect.Effect<void, never, Scope.Scope>;
-    readonly prepare: Effect.Effect<RelayConnectionInfo, RelayPreparationError>;
-    readonly prepareIroh: Effect.Effect<void, RelayPreparationError>;
-    readonly irohConnection: Effect.Effect<IrohConnectionInfo, RelayPreparationError>;
+    /** Turns the relay on if it is allowed, and waits until this host is connected to it. */
+    readonly prepare: Effect.Effect<
+      RelayConnectionInfo & { readonly irohRelayUrls: IrohRelayUrls },
+      RelayPreparationError
+    >;
     readonly status: Stream.Stream<RelayHostStatus>;
     readonly advertisements: Stream.Stream<RelayConnectionInfo | null>;
-    readonly advertisement: Effect.Effect<
-      Pick<RelayHostStatus, "relayEndpoint" | "relayUrl" | "irohRelayUrls">
-    >;
-    /** Addresses a paired client may try directly, once the host answers on the new transport. */
+    readonly advertisement: Effect.Effect<Partial<RelayConnectionInfo>>;
+    /** Where a paired client may try this host next time: its addresses and its home relay. */
     readonly irohEndpoints: Stream.Stream<ServerIrohEndpoints | null>;
     readonly irohEndpoint: Effect.Effect<ServerIrohEndpoints | null>;
   }
@@ -121,28 +129,22 @@ export class RelayAccess extends Context.Service<
 
 const make = Effect.gen(function* () {
   const identity = yield* RelayIdentity.RelayIdentity;
-  const ingress = yield* RelayIngress;
   const irohHost = yield* IrohHost.IrohHost;
   const settings = yield* ServerSettingsService.ServerSettingsService;
   const policy = yield* ManagedPolicy.ManagedPolicy;
   // The policy is fixed for the server's life; without the relay, publicRelayEnabled has no effect.
   const relayAllowed = ManagedLimits.allowsRelay(policy);
   const isEnabled = (value: ServerSettings) => relayAllowed && value.publicRelayEnabled;
-  const state = yield* SubscriptionRef.make(OFF);
-  const status = SubscriptionRef.changes(state).pipe(
-    Stream.map(statusOf),
-    Stream.changesWith<RelayHostStatus>(Equal.equals),
-  );
+  const state = yield* SubscriptionRef.make<HostState>(OFF);
+  const changesOf = <A>(select: (host: HostState) => A) =>
+    SubscriptionRef.changes(state).pipe(Stream.map(select), Stream.changesWith<A>(Equal.equals));
   const lock = yield* Semaphore.make(1);
   const runFork = Effect.runForkWith(yield* Effect.context<never>());
   let running:
     | {
-        readonly relayUrl: string;
-        readonly irohRelayUrls: IrohRelayUrls | null;
-        readonly generation: object;
-        readonly stopLegacy: () => void;
-        /** Ends the new transport's run and waits until it has let go of the helper's host. */
-        readonly stopIroh: Effect.Effect<void>;
+        readonly relayUrls: IrohRelayUrls;
+        /** Ends the host's run and waits until it has let go of the helper. */
+        readonly stop: Effect.Effect<void>;
       }
     | undefined;
   let started = false;
@@ -151,139 +153,56 @@ const make = Effect.gen(function* () {
   const stop = Effect.suspend(() => {
     const previous = running;
     running = undefined;
-    previous?.stopLegacy();
-    return previous?.stopIroh ?? Effect.void;
+    return previous?.stop ?? Effect.void;
   });
-  // Another machine holds this identity, whichever transport noticed. Both stop,
-  // and nothing the ended run reports afterwards counts.
-  const supersede = Effect.fn("RelayAccess.supersede")(function* (
-    ended: NonNullable<typeof running>,
-    address: string,
-    relayUrl: string,
+  const report = Effect.fn("RelayAccess.report")(function* (
+    event: IrohHost.IrohHostEvent,
+    reach: Reach,
   ) {
-    ended.stopLegacy();
-    yield* Effect.logWarning(
-      "Encrypted Relay identity is active on another host; reconnect is stopped.",
-    );
-    yield* SubscriptionRef.set(state, {
-      legacy: { state: "superseded", relayEndpoint: address, relayUrl },
-      iroh: { _tag: "Off" },
-    });
-    // Last, and not awaited: the run it interrupts may be the one reporting this.
-    const stopping = runFork(ended.stopIroh);
-    running = {
-      ...ended,
-      generation: {},
-      stopLegacy: () => {},
-      stopIroh: Effect.asVoid(Fiber.await(stopping)),
-    };
-  });
-  const report = (
-    legacy: TransportState,
-    address: string,
-    relayUrl: string,
-    generation: object,
-  ) => {
-    if (legacy === "stopped") return;
-    runFork(
-      Effect.gen(function* () {
-        if (running?.generation !== generation) return;
-        if (legacy === "superseded") return yield* supersede(running, address, relayUrl);
-        if (legacy === "registered")
-          yield* Effect.logInfo("Encrypted Relay registered", { relayUrl });
-        yield* SubscriptionRef.update(state, ({ iroh }) => ({
-          legacy: { state: legacy, relayEndpoint: address, relayUrl },
-          iroh,
-        }));
-      }).pipe(lock.withPermit),
-    );
-  };
-  const reportIroh: (
-    event: IrohHost.IrohHostEvent | IrohChange,
-    address: string,
-    relayUrl: string,
-    irohRelayUrls: IrohRelayUrls,
-    generation: object,
-  ) => Effect.Effect<void> = Effect.fn("RelayAccess.reportIroh")(function* (
-    event,
-    address,
-    relayUrl,
-    irohRelayUrls,
-    generation,
-  ) {
-    if (running?.generation !== generation) return;
-    if (event._tag === "Duplicate") return yield* supersede(running, address, relayUrl);
-    const { iroh } = yield* SubscriptionRef.updateAndGet(state, ({ legacy, iroh }) => ({
-      legacy,
-      iroh: irohAfter(iroh, event, address, irohRelayUrls),
-    }));
-    if (iroh._tag === "Moving" && iroh.since === event)
-      runFork(
-        Effect.sleep(MOVE_GRACE).pipe(
-          Effect.andThen(
-            reportIroh(
-              { _tag: "Lost", since: event },
-              address,
-              relayUrl,
-              irohRelayUrls,
-              generation,
-            ),
-          ),
-        ),
+    const current = yield* SubscriptionRef.get(state);
+    // Nothing an ended run still reports counts.
+    if (current._tag !== "Running" || current.reach !== reach) return;
+    if (event._tag === "Duplicate") {
+      yield* Effect.logWarning(
+        "Encrypted Relay identity is active on another host; reconnect is stopped.",
       );
+      return yield* SubscriptionRef.set(state, { _tag: "Superseded", reach });
+    }
+    const next = hostAfter(current, event);
+    if (event._tag === "Relay" && event.connected && current.relay !== "connected")
+      yield* Effect.logInfo("Encrypted Relay registered", { relayUrl: event.url });
+    yield* SubscriptionRef.set(state, next);
   }, lock.withPermit);
   const reconcile = Effect.fn("RelayAccess.reconcile")(
     function* (activate: boolean) {
       if (disposed) return yield* new RelayPreparationError({ reason: "unavailable" });
       const value = yield* settings.getSettings;
-      const relayUrl = isEnabled(value) ? normalizeRelayServerUrl(value.publicRelayUrl) : null;
-      const irohRelayUrls = isEnabled(value) ? effectiveIrohRelayUrls(value) : null;
-      if (
-        running !== undefined &&
-        running.relayUrl === relayUrl &&
-        Equal.equals(running.irohRelayUrls, irohRelayUrls)
-      )
-        return;
+      const relayUrls = isEnabled(value) ? effectiveIrohRelayUrls(value) : null;
+      if (running !== undefined && Equal.equals(running.relayUrls, relayUrls)) return;
       // The old run lets go of the helper's host before the next one takes it.
       yield* stop;
-      const idle = (legacy: RelayHostStatus["state"]) =>
-        SubscriptionRef.set(state, { legacy: { state: legacy }, iroh: { _tag: "Off" } });
-      if (!isEnabled(value)) return yield* idle("off");
-      if (relayUrl === null) return yield* idle("invalid-url");
+      const off = (state_: "off" | "idle" | "invalid-url") =>
+        SubscriptionRef.set(state, { _tag: "Off", state: state_ });
+      if (!isEnabled(value)) return yield* off("off");
+      if (relayUrls === null) return yield* off("invalid-url");
       const existing = yield* identity.existing;
-      if (!activate && Option.isNone(existing)) return yield* idle("idle");
+      if (!activate && Option.isNone(existing)) return yield* off("idle");
       const { secret, address } = Option.isSome(existing) ? existing.value : yield* identity.get;
-      const generation = {};
-      const stopLegacy = startRelayTransport({
-        secret,
-        relayUrl,
-        acceptStream: (stream) => ingress.accept(stream, { transport: "relay" }),
-        onStatus: (legacy) => report(legacy, address, relayUrl, generation),
-      });
-      const iroh =
-        irohRelayUrls === null
-          ? undefined
-          : runFork(
-              irohHost.run({
-                secret,
-                relayUrls: irohRelayUrls,
-                report: (event) => reportIroh(event, address, relayUrl, irohRelayUrls, generation),
-              }),
-            );
-      running = {
-        relayUrl,
-        irohRelayUrls,
-        generation,
-        stopLegacy,
-        stopIroh: iroh === undefined ? Effect.void : Fiber.interrupt(iroh),
-      };
+      const reach: Reach = { address, relayUrls };
       yield* SubscriptionRef.set(state, {
-        legacy: { state: "connecting", relayEndpoint: address, relayUrl },
-        iroh:
-          irohRelayUrls === null
-            ? { _tag: "Off" }
-            : { _tag: "Starting", address, relayUrls: irohRelayUrls, endpoints: null },
+        _tag: "Running",
+        relay: "connecting",
+        endpoints: null,
+        reach,
       });
+      const run = runFork(
+        irohHost.run({
+          secret,
+          relayUrls,
+          report: (event) => report(event, reach),
+        }),
+      );
+      running = { relayUrls, stop: Fiber.interrupt(run) };
     },
     lock.withPermit,
     Effect.mapError((cause) =>
@@ -292,7 +211,7 @@ const make = Effect.gen(function* () {
         : new RelayPreparationError({ reason: "unavailable", cause }),
     ),
   );
-  const prepare = Effect.fn("RelayAccess.prepare")(function* (kind: "link" | "words") {
+  const prepare = Effect.fn("RelayAccess.prepare")(function* () {
     if (!relayAllowed) {
       return yield* new RelayPreparationError({
         reason: "managed-policy",
@@ -304,35 +223,24 @@ const make = Effect.gen(function* () {
     }
     yield* reconcile(true);
     const settled = yield* SubscriptionRef.changes(state).pipe(
-      Stream.filter((host) => {
-        if (kind === "words") return host.iroh._tag === "Up" || host.iroh._tag === "Off";
-        const registration = statusOf(host).state;
-        return registration !== "connecting" && registration !== "idle";
-      }),
+      Stream.filter((host) => host._tag !== "Running" || host.relay !== "connecting"),
       Stream.runHead,
       Effect.timeoutOrElse({
         duration: "20 seconds",
         orElse: () => Effect.fail(new RelayPreparationError({ reason: "timeout" })),
       }),
     );
-    if (Option.isNone(settled)) return yield* new RelayPreparationError({ reason: "unavailable" });
-    const value = statusOf(settled.value);
-    if (value.state === "off" || value.state === "invalid-url" || value.state === "superseded")
-      return yield* new RelayPreparationError({ reason: value.state });
-    const prepared = value.state === "registered" ? relayAdvertisementFrom(value) : null;
-    if (prepared === null || (kind === "words" && prepared.irohRelayUrls === undefined))
-      return yield* new RelayPreparationError({ reason: "unavailable" });
-    return prepared;
-  });
-  const irohConnection = Effect.gen(function* () {
-    const { legacy, iroh } = yield* SubscriptionRef.get(state);
-    if (iroh._tag !== "Up" || legacy.relayUrl === undefined)
-      return yield* new RelayPreparationError({ reason: "unavailable" });
-    return {
-      relayEndpoint: iroh.address,
-      relayUrl: legacy.relayUrl,
-      irohRelayUrls: iroh.relayUrls,
-    };
+    const host = Option.getOrElse(settled, () => OFF);
+    if (host._tag === "Superseded")
+      return yield* new RelayPreparationError({ reason: "superseded" });
+    if (host._tag === "Off")
+      return yield* new RelayPreparationError({
+        reason: host.state === "idle" ? "unavailable" : host.state,
+      });
+    const advertised = host.relay === "connected" ? advertisementOf(host) : null;
+    return yield* advertised === null
+      ? new RelayPreparationError({ reason: "unavailable" })
+      : Effect.succeed(advertised);
   });
   const start = Effect.gen(function* () {
     if (started) return;
@@ -360,22 +268,14 @@ const make = Effect.gen(function* () {
 
   return RelayAccess.of({
     start,
-    prepare: prepare("link"),
-    prepareIroh: Effect.asVoid(prepare("words")),
-    irohConnection,
-    status,
-    advertisements: status.pipe(
-      Stream.map(relayAdvertisementFrom),
-      Stream.changesWith<RelayConnectionInfo | null>(Equal.equals),
-    ),
+    prepare: prepare(),
+    status: changesOf(statusOf),
+    advertisements: changesOf(advertisementOf),
     advertisement: SubscriptionRef.get(state).pipe(
-      Effect.map((value) => relayAdvertisementFrom(statusOf(value)) ?? {}),
+      Effect.map((host) => advertisementOf(host) ?? {}),
     ),
-    irohEndpoints: SubscriptionRef.changes(state).pipe(
-      Stream.map(irohEndpointsOf),
-      Stream.changesWith<ServerIrohEndpoints | null>(Equal.equals),
-    ),
-    irohEndpoint: SubscriptionRef.get(state).pipe(Effect.map(irohEndpointsOf)),
+    irohEndpoints: changesOf(endpointsOf),
+    irohEndpoint: SubscriptionRef.get(state).pipe(Effect.map(endpointsOf)),
   });
 });
 

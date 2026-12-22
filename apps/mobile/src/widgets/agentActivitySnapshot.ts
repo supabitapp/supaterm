@@ -8,9 +8,10 @@ import {
   isActivityResult,
 } from "@supaterm/shared/mobileActivity";
 import { activityResultRetentionMs } from "@supaterm/shared/mobilePush";
-import { msg, part, plural } from "gt-react-native";
+import { msg } from "gt-react-native";
 
 import type { MessageResolver } from "../i18n/messages";
+import { activeAgents, agentsReady, needAttention } from "../lib/agentCountCopy";
 import type { WidgetTheme } from "./widgetTheme";
 
 const shownRows = 5;
@@ -26,18 +27,24 @@ export interface AgentActivityRow {
   at: number;
 }
 
+interface AgentActivityHeadline {
+  title: string;
+  detail: string;
+}
+
 export interface AgentActivitySnapshot {
   theme?: WidgetTheme;
   state: "active" | "idle" | "unavailable";
-  title: string;
-  detail: string;
+  /** Oldest first. The last one that has started applies, so counts drop as results expire. */
+  headlines: Array<AgentActivityHeadline & { from: number }>;
   url: string;
+  /** Every recent result, then enough other rows to fill the widget once those expire. */
   rows: AgentActivityRow[];
-  working: number;
-  waiting: number;
   checkedAt: number;
   stale: string;
 }
+
+export type AgentActivityEntry = Omit<AgentActivitySnapshot, "headlines"> & AgentActivityHeadline;
 
 export interface AgentActivitySource {
   environmentId: EnvironmentId;
@@ -95,6 +102,20 @@ function statusLabel(status: ActivityStatus, resolve: MessageResolver) {
   }
 }
 
+export const resultExpiry = (row: AgentActivityRow) =>
+  isActivityResult(row.status) ? row.at + activityResultRetentionMs : Infinity;
+
+function headline(rows: AgentActivityRow[], resolve: MessageResolver): AgentActivityHeadline {
+  const { waiting, failed, completed, working } = activityCounts(rows);
+  const attention = waiting + failed;
+  const [title = resolve(msg("No active agents")), detail = ""] = [
+    ...(attention ? [resolve(needAttention(attention))] : []),
+    ...(completed ? [resolve(agentsReady(completed))] : []),
+    ...(working ? [resolve(activeAgents(working))] : []),
+  ];
+  return { title, detail };
+}
+
 export function buildAgentActivitySnapshot(input: {
   sources: ReadonlyArray<AgentActivitySource>;
   now: number;
@@ -121,69 +142,51 @@ export function buildAgentActivitySnapshot(input: {
     }
   }
   rows.sort(compareActivity);
-  const { working, waiting } = activityCounts(rows);
-  const count = (value: number) =>
-    resolve(
-      msg`${plural({ count: value }, { one: part`${{ count: value }} active agent`, other: part`${{ count: value }} active agents` })}`,
-    );
-  const attention = (value: number) =>
-    resolve(
-      msg`${plural({ count: value }, { one: part`${{ count: value }} needs attention`, other: part`${{ count: value }} need attention` })}`,
-    );
-  const state = !live ? "unavailable" : rows.length ? "active" : "idle";
+  const others = rows.filter((row) => !isActivityResult(row.status)).slice(0, shownRows);
+  const expiries = rows.flatMap((row) => (isActivityResult(row.status) ? [resultExpiry(row)] : []));
+  const starts = [0, ...new Set(expiries)].sort((a, b) => a - b);
   return {
-    state,
-    title:
-      state === "unavailable"
-        ? resolve(msg("Agent activity"))
-        : waiting
-          ? attention(waiting)
-          : working
-            ? count(working)
-            : state === "idle"
-              ? resolve(msg("No active agents"))
-              : (rows[0]?.label ?? ""),
-    detail:
-      state === "unavailable"
-        ? resolve(msg`Open ${{ app: "Supaterm" }} to refresh`)
-        : waiting && working
-          ? count(working)
-          : "",
+    state: !live ? "unavailable" : rows.length ? "active" : "idle",
+    headlines: live
+      ? starts.map((from) => ({
+          from,
+          ...headline(
+            rows.filter((row) => resultExpiry(row) > from),
+            resolve,
+          ),
+        }))
+      : [
+          {
+            from: 0,
+            title: resolve(msg("Agent activity")),
+            detail: resolve(msg`Open ${{ app: "Supaterm" }} to refresh`),
+          },
+        ],
     url: input.home,
-    rows: rows.slice(0, shownRows),
-    working,
-    waiting,
+    rows: rows.filter((row) => isActivityResult(row.status) || others.includes(row)),
     stale: resolve(msg("Out of date")),
   };
 }
 
 /** Working rows read as out of date once the phone stops hearing from its hosts. */
 export function agentActivityTimeline(
-  snapshot: Omit<AgentActivitySnapshot, "checkedAt">,
+  { headlines, ...snapshot }: Omit<AgentActivitySnapshot, "checkedAt">,
   now: number,
 ) {
   const staleAt = now + agentActivityStaleMs;
-  const expiries = snapshot.rows.flatMap((row) =>
-    isActivityResult(row.status) ? [row.at + activityResultRetentionMs] : [],
-  );
-  const dates = [...new Set([now, staleAt, ...expiries])]
+  const dates = [...new Set([now, staleAt, ...headlines.map(({ from }) => from)])]
     .filter((date) => date >= now)
     .sort((a, b) => a - b);
-  return dates.map((date) => ({
-    date: new Date(date),
-    props: {
-      ...snapshot,
-      rows: snapshot.rows.flatMap((row) =>
-        isActivityResult(row.status)
-          ? row.at + activityResultRetentionMs > date
-            ? [row]
-            : []
-          : [
-              date >= staleAt && (row.status === "working" || row.status === "starting")
-                ? { ...row, label: snapshot.stale }
-                : row,
-            ],
-      ),
-    },
-  }));
+  return dates.map((date) => {
+    const { title = "", detail = "" } = headlines.findLast(({ from }) => from <= date) ?? {};
+    const rows = snapshot.rows
+      .filter((row) => resultExpiry(row) > date)
+      .slice(0, shownRows)
+      .map((row) =>
+        date >= staleAt && (row.status === "working" || row.status === "starting")
+          ? { ...row, label: snapshot.stale }
+          : row,
+      );
+    return { date: new Date(date), props: { ...snapshot, title, detail, rows } };
+  });
 }

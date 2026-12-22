@@ -1,11 +1,5 @@
 import * as Schema from "effect/Schema";
-import {
-  DEFAULT_PUBLIC_RELAY_URL,
-  EnvironmentId,
-  type IrohRelayUrls,
-  normalizeIrohRelayUrls,
-  normalizeRelayServerUrl,
-} from "@supaterm/contracts";
+import { EnvironmentId, type IrohRelayUrls, normalizeIrohRelayUrls } from "@supaterm/contracts";
 import { deriveWsBaseUrl, normalizeHttpBaseUrl } from "./advertisedEndpoint.ts";
 import { parseRelayAddress } from "./relay/protocol.ts";
 import { isLocalLoopbackHost, isPrivateNetworkHost, isTailnetHost } from "./hostClassification.ts";
@@ -14,7 +8,6 @@ import { parseUrl } from "./url.ts";
 const PAIRING_TOKEN_PARAM = "token";
 const PAIRING_ENV_PARAM = "env";
 const PAIRING_ROUTES_PARAM = "routes";
-const PAIRING_RELAY_PARAM = "relay";
 const PAIRING_IROH_PARAM = "iroh";
 const MAX_PAIRING_ROUTES = 6;
 const PAIRING_QR_BYTE_BUDGET = 287;
@@ -133,8 +126,7 @@ export interface ResolvedRemotePairingTarget extends PairingRouteHints {
 export interface PairingRouteHints {
   readonly environmentId?: EnvironmentId | undefined;
   readonly routes?: ReadonlyArray<string> | undefined;
-  readonly relayUrl?: string | undefined;
-  /** The relays the host answers the new transport on. Their presence says the host speaks it. */
+  /** The relays the host is reached through. */
   readonly irohRelayUrls?: IrohRelayUrls | undefined;
 }
 
@@ -169,14 +161,6 @@ const pairingRouteOrigin = (value: string): string | null => {
   }
 };
 
-const readPairingRelayUrl = (url: URL): string | undefined => {
-  const values = readHashParams(url).getAll(PAIRING_RELAY_PARAM);
-  if (values.length === 0) return undefined;
-  const relayUrl = values.length === 1 ? normalizeRelayServerUrl(values[0]!) : null;
-  if (relayUrl === null) throw new RemotePairingUrlInvalidError({});
-  return relayUrl;
-};
-
 // Shipped clients interpret a lone empty iroh value as this one relay forever.
 const EMPTY_IROH_HINT_RELAY = "https://iroh.supaterm.com/";
 
@@ -190,10 +174,9 @@ const readPairingIrohRelayUrls = (url: URL): IrohRelayUrls | undefined => {
 };
 
 const readPairingRouteHints = (url: URL): PairingRouteHints => {
-  const relayUrl = readPairingRelayUrl(url);
   const irohRelayUrls = readPairingIrohRelayUrls(url);
   const environmentId = readPairingEnvironmentId(url);
-  if (environmentId === undefined) return { relayUrl, irohRelayUrls };
+  if (environmentId === undefined) return { irohRelayUrls };
   const raw = readHashParams(url).get(PAIRING_ROUTES_PARAM) ?? "";
   const routes = [
     ...new Set(
@@ -203,7 +186,7 @@ const readPairingRouteHints = (url: URL): PairingRouteHints => {
       }),
     ),
   ];
-  return { environmentId, routes, relayUrl, irohRelayUrls };
+  return { environmentId, routes, irohRelayUrls };
 };
 
 const pairingRoutePriority = (origin: string): number => {
@@ -229,7 +212,6 @@ export const stripPairingTokenFromUrl = (url: URL): URL => {
     PAIRING_TOKEN_PARAM,
     PAIRING_ENV_PARAM,
     PAIRING_ROUTES_PARAM,
-    PAIRING_RELAY_PARAM,
     PAIRING_IROH_PARAM,
   ];
   if (pairingParams.some((key) => hashParams.has(key))) {
@@ -247,12 +229,6 @@ export const setPairingTokenOnUrl = (
   const next = new URL(url.toString());
   next.hash = new URLSearchParams([[PAIRING_TOKEN_PARAM, credential]]).toString();
   const mainOrigin = new URL(next.searchParams.get(HOSTED_PAIRING_HOST_PARAM) ?? next.href).origin;
-  if (
-    hints.relayUrl !== undefined &&
-    hints.relayUrl !== DEFAULT_PUBLIC_RELAY_URL &&
-    parseRelayAddress(mainOrigin)
-  )
-    next.hash += `&${PAIRING_RELAY_PARAM}=${encodeURIComponent(hints.relayUrl)}`;
   let byteBudget = PAIRING_QR_BYTE_BUDGET;
   if (hints.irohRelayUrls !== undefined && parseRelayAddress(mainOrigin)) {
     if (hints.irohRelayUrls.length > 1) byteBudget = MULTI_RELAY_QR_BYTE_BUDGET;

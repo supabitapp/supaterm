@@ -1,3 +1,4 @@
+import type { IrohRoute } from "@supaterm/contracts";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { createRelayCompanionControl } from "./relayCompanion.ts";
 
@@ -18,8 +19,7 @@ class ControlSocket extends EventTarget {
     id: string;
     action: string;
     address: string;
-    relayUrl?: string;
-    directUrls?: string[];
+    iroh?: IrohRoute;
   }> = [];
   readonly close = vi.fn(() => {
     this.readyState = 3;
@@ -82,7 +82,7 @@ it("reports path changes only for the current open and clears the path on discon
   const report = vi.fn();
   const address = identity(2);
   const sent = socket.nextRequest();
-  const opening = control.request("open", address, undefined, [], { report });
+  const opening = control.request("open", address, { report });
   const { id } = await sent;
   socket.reply(id, "http://127.0.0.1:40002");
   await opening;
@@ -90,13 +90,13 @@ it("reports path changes only for the current open and clears the path on discon
     socket.dispatchEvent(
       new MessageEvent("message", { data: JSON.stringify({ id, address, via, peerIp }) }),
     );
-  path(id, "iroh-relay");
+  path(id, "relay");
   path("stale", "direct");
-  path(id, "iroh-direct", "192.168.1.50");
+  path(id, "direct", "192.168.1.50");
   socket.close();
   expect(report.mock.calls).toEqual([
-    [{ via: "iroh-relay" }],
-    [{ via: "iroh-direct", peerIp: "192.168.1.50" }],
+    [{ via: "relay" }],
+    [{ via: "direct", peerIp: "192.168.1.50" }],
     [undefined],
   ]);
 });
@@ -208,16 +208,6 @@ it("settles pending closes when the companion disconnects and rejects them on di
   }
 });
 
-it("forwards a host's relay server with its open request", async () => {
-  const { control, socket } = await connectedControl();
-  const opening = socket.nextRequest();
-  const prepared = control.request("open", identity(2), "wss://relay.example");
-  const request = await opening;
-  expect(request).toMatchObject({ action: "open", relayUrl: "wss://relay.example" });
-  socket.reply(request.id, "http://127.0.0.1:40002");
-  expect(await prepared).toBe("http://127.0.0.1:40002");
-});
-
 it("orders open, close, and reopen while the control socket is connecting", async () => {
   const control = createRelayCompanionControl();
   controls.push(control);
@@ -236,68 +226,23 @@ it("orders open, close, and reopen while the control socket is connecting", asyn
   expect(await reopened).toBe("http://127.0.0.1:40100");
 });
 
-it("forwards direct candidates and reopens a prepared environment only when they change", async () => {
+it("asks again for a prepared environment only when its route changes or a connection opens", async () => {
   const { control, socket } = await connectedControl();
-  const lan = ["ws://192.168.1.20:3773"];
-  const first = socket.nextRequest();
-  const opening = control.request("open", identity(1), undefined, lan);
-  const request = await first;
-  expect(request).toMatchObject({ action: "open", directUrls: lan });
-  socket.reply(request.id, "http://127.0.0.1:40000");
-  expect(await opening).toBe("http://127.0.0.1:40000");
-  expect(await control.request("open", identity(1), undefined, [...lan])).toBe(
-    "http://127.0.0.1:40000",
-  );
-  expect(socket.sent).toHaveLength(2);
-  const second = socket.nextRequest();
-  const refreshed = control.request("open", identity(1), undefined, ["ws://100.64.0.7:3773"]);
-  const update = await second;
-  expect(update).toMatchObject({ action: "open", directUrls: ["ws://100.64.0.7:3773"] });
-  socket.reply(update.id, "http://127.0.0.1:40000");
-  expect(await refreshed).toBe("http://127.0.0.1:40000");
-});
-
-it("names the new transport to the companion and asks again when its doorway may choose another", async () => {
-  const { control, socket } = await connectedControl();
-  const lan = ["ws://192.168.1.20:3773"];
-  const route = {
-    iroh: { relayUrls: ["https://iroh.example/"], directAddrs: ["192.168.1.20:3773"] },
-  } as const;
-  const first = socket.nextRequest();
-  const opening = control.request("open", identity(2), undefined, lan, route);
-  const request = await first;
-  expect(request).toMatchObject({ action: "open", directUrls: lan, ...route });
-  expect(request).not.toHaveProperty("connecting");
-  socket.reply(request.id, "http://127.0.0.1:40002");
-  expect(await opening).toBe("http://127.0.0.1:40002");
-  expect(await control.request("open", identity(2), undefined, lan, route)).toBe(
-    "http://127.0.0.1:40002",
-  );
-  const second = socket.nextRequest();
-  const connecting = control.request("open", identity(2), undefined, lan, {
-    ...route,
-    choosing: "connecting",
-  });
-  const again = await second;
-  expect(again).toMatchObject({ action: "open", ...route, connecting: true });
-  socket.reply(again.id, "http://127.0.0.1:40003");
-  expect(await connecting).toBe("http://127.0.0.1:40003");
-  expect(await control.request("open", identity(2), undefined, lan, route)).toBe(
+  const iroh: IrohRoute = { relayUrls: ["https://iroh.example/"] };
+  const moved: IrohRoute = { ...iroh, homeRelayUrl: "https://iroh.example/" };
+  const ask = async (options: Parameters<typeof control.request>[2], port: number) => {
+    const sent = socket.nextRequest();
+    const opening = control.request("open", identity(2), options);
+    const request = await sent;
+    socket.reply(request.id, `http://127.0.0.1:${port}`);
+    expect(await opening).toBe(`http://127.0.0.1:${port}`);
+    return request;
+  };
+  expect(await ask({ iroh }, 40002)).toMatchObject({ action: "open", iroh });
+  expect(await control.request("open", identity(2), { iroh })).toBe("http://127.0.0.1:40002");
+  expect(await ask({ iroh: moved }, 40002)).toMatchObject({ iroh: moved });
+  await ask({ iroh: moved, connecting: true }, 40003);
+  expect(await control.request("open", identity(2), { iroh: moved })).toBe(
     "http://127.0.0.1:40003",
-  );
-  const third = socket.nextRequest();
-  const upgrading = control.request("open", identity(2), undefined, lan, {
-    ...route,
-    choosing: "upgrading",
-  });
-  const trying = await third;
-  expect(trying).toMatchObject({ action: "open", ...route, upgrading: true });
-  expect(await control.request("open", identity(2), undefined, lan, route)).toBe(
-    "http://127.0.0.1:40003",
-  );
-  socket.reply(trying.id, "http://127.0.0.1:40004");
-  expect(await upgrading).toBe("http://127.0.0.1:40004");
-  expect(await control.request("open", identity(2), undefined, lan, route)).toBe(
-    "http://127.0.0.1:40004",
   );
 });

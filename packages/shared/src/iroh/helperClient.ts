@@ -40,6 +40,15 @@ const isJoinError = Schema.is(IrohJoinError);
 export const irohJoinFailureOf = (cause: unknown): IrohJoinFailure | "unavailable" =>
   isJoinError(cause) ? cause.reason : "unavailable";
 
+export interface IrohDialTarget {
+  readonly endpointId: string;
+  readonly relayUrls: ReadonlyArray<string>;
+  readonly directAddrs?: ReadonlyArray<string>;
+  readonly byId?: boolean;
+  readonly homeRelayUrl?: string;
+  readonly port?: number;
+}
+
 export interface IrohDial {
   readonly origin: string;
   readonly close: () => void;
@@ -272,25 +281,29 @@ export function createIrohHelperClient(connect: IrohHelperConnect, newId: () => 
         { type: "start", relayUrls, lookupUrl: DEFAULT_IROH_LOOKUP_URL },
       )),
     dial: (
-      target: {
-        readonly endpointId: string;
-        readonly relayUrls: ReadonlyArray<string>;
-        readonly directAddrs?: ReadonlyArray<string>;
-        readonly byId?: boolean;
-        readonly port?: number;
-      },
+      target: IrohDialTarget,
       onVia: (via?: IrohVia, peerIp?: string) => void = () => {},
-    ): Promise<IrohDial> => {
+    ): Promise<IrohDial & { readonly retarget: (target: IrohDialTarget) => void }> => {
       const id = newId();
-      return call<IrohDial>((pending) => dials.set(id, { ...pending, onVia }), {
+      const open = (next: IrohDialTarget): IrohCommand => ({
         type: "dial.open",
         id,
-        endpointId: target.endpointId,
-        relayUrls: target.relayUrls,
-        ...(target.directAddrs?.length ? { directAddrs: target.directAddrs } : {}),
-        ...(target.byId ? { byId: true } : {}),
-        ...(target.port === undefined ? {} : { port: target.port }),
+        endpointId: next.endpointId,
+        relayUrls: next.relayUrls,
+        ...(next.directAddrs?.length ? { directAddrs: next.directAddrs } : {}),
+        ...(next.byId ? { byId: true } : {}),
+        ...(next.homeRelayUrl === undefined ? {} : { homeRelayUrl: next.homeRelayUrl }),
+        ...(next.port === undefined ? {} : { port: next.port }),
       });
+      return call<IrohDial>((pending) => dials.set(id, { ...pending, onVia }), open(target)).then(
+        (dial) => ({
+          ...dial,
+          /** Changes where the next dial goes. The origin and a connection in use stay. */
+          retarget: (next) => {
+            if (!exited && openDials.has(id)) transport.send(open(next));
+          },
+        }),
+      );
     },
     startHost: (
       config: {

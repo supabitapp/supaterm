@@ -46,6 +46,9 @@ pub enum Command {
         port: Option<u16>,
         #[serde(default)]
         by_id: bool,
+        /// Where the host last said it was at home, for a dial by ID to try first.
+        #[serde(default)]
+        home_relay_url: Option<String>,
     },
     #[serde(rename = "dial.close")]
     DialClose { id: String },
@@ -186,7 +189,7 @@ mod tests {
     #[test]
     fn commands_decode_from_the_wire_names() {
         let command: Command = serde_json::from_str(
-            r#"{"type":"dial.open","id":"a","endpointId":"00","relayUrls":["https://r/","https://s/"],"directAddrs":["10.0.0.2:5"]}"#,
+            r#"{"type":"dial.open","id":"a","endpointId":"00","relayUrls":["https://r/","https://s/"],"directAddrs":["10.0.0.2:5"],"homeRelayUrl":"https://s/"}"#,
         )
         .unwrap();
         match command {
@@ -197,8 +200,10 @@ mod tests {
                 direct_addrs,
                 port,
                 by_id,
+                home_relay_url,
             } => {
                 assert_eq!((port, by_id), (None, false));
+                assert_eq!(home_relay_url.as_deref(), Some("https://s/"));
                 assert_eq!(relay_urls, ["https://r/", "https://s/"]);
                 assert_eq!(
                     (id.as_str(), endpoint_id.as_str(), direct_addrs.len()),

@@ -669,7 +669,6 @@ export const pairCommand = Command.make("pair", {
       }
       const header = { serverLabel: target.descriptor.label, origin: target.state.origin };
       const notes: Array<string> = [];
-      let relayUrl = target.descriptor.relayUrl;
       let irohRelayUrls: IrohRelayUrls | undefined;
       let pairingBaseUrl: string | undefined;
       if (useRelay) {
@@ -694,7 +693,6 @@ export const pairCommand = Command.make("pair", {
           );
         }
         const { relayEndpoint } = prepared;
-        relayUrl = prepared.relayUrl;
         irohRelayUrls = prepared.irohRelayUrls;
         pairingBaseUrl = relayEndpoint;
       } else if (flags.tailscale) {
@@ -750,7 +748,6 @@ export const pairCommand = Command.make("pair", {
       });
       const pairingUrl = buildPairingUrl(pairingBaseUrl, issued.credential, {
         environmentId: target.descriptor.environmentId,
-        relayUrl,
         irohRelayUrls,
         routes: endpoints.map((endpoint) => endpoint.httpBaseUrl),
       });

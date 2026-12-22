@@ -1,5 +1,8 @@
 import * as NodeNet from "node:net";
-import { TunnelSocket, type TunnelPeer } from "@supaterm/shared/relay/tunnelNode";
+
+export type TunnelPeer =
+  | { readonly transport: "relay" }
+  | { readonly transport: "direct"; readonly remoteAddress: string };
 
 const tunnelSockets = new WeakMap<
   NodeNet.Socket,
@@ -42,7 +45,6 @@ export const tunnelPeerOfSocket = (socket: unknown) =>
   socket instanceof NodeNet.Socket ? tunnelSockets.get(socket)?.peer : undefined;
 
 export function tunnelTransportOfSocket(socket: unknown) {
-  if (socket instanceof TunnelSocket) return socket.transport;
   if (!(socket instanceof NodeNet.Socket)) return undefined;
   const tunnel = tunnelSockets.get(socket);
   return tunnel?.currentPath?.() ?? tunnel?.peer.transport;

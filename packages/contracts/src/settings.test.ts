@@ -100,7 +100,6 @@ describe("ServerSettings Encrypted Relay", () => {
   it("enables relay by default for settings without a saved preference", () => {
     expect(decodeServerSettings({})).toMatchObject({
       publicRelayEnabled: true,
-      publicRelayUrl: "wss://relay.supaterm.com",
     });
   });
 

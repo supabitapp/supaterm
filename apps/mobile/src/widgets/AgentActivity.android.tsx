@@ -44,17 +44,18 @@ export function AgentActivity(
             : row,
         ],
   );
+  const headline = (props.headlines ?? []).filter(({ from }) => from <= Date.now()).pop();
   const limit = Math.max(1, Math.min(5, Math.floor(((environment.height ?? 180) - 56) / 22)));
   return (
     // Android lacks widgetURL; one card Button routes taps to the app listener opening the top row.
     <Button colors={{ containerColor: surface }} modifiers={[fillMaxSize()]} onClick={() => {}}>
       <Column modifiers={[fillMaxSize(), paddingAll(14)]}>
         <Text color={onSurface} maxLines={1} style={{ fontSize: 13, fontWeight: "bold" }}>
-          {props.title ?? ""}
+          {headline?.title ?? ""}
         </Text>
-        {props.detail ? (
+        {headline?.detail ? (
           <Text color={muted} maxLines={1} style={{ fontSize: 11 }}>
-            {props.detail}
+            {headline.detail}
           </Text>
         ) : null}
         <Spacer modifiers={[height(6)]} />

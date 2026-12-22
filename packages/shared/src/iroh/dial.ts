@@ -1,36 +1,77 @@
-import { type IrohRoute, publishesIrohHomeRelay } from "@supaterm/contracts";
-import type { LoopbackRelay } from "../relay/loopbackPool.ts";
-import type { TunnelVia } from "../relay/tunnel.ts";
+import {
+  DEFAULT_IROH_RELAY_URLS,
+  type IrohRoute,
+  publishesIrohHomeRelay,
+} from "@supaterm/contracts";
+import * as Equal from "effect/Equal";
+import { relayPath, type RelayDoorway, type RelayReport } from "../relay/loopbackPool.ts";
 import type { IrohHelperClient } from "./helperClient.ts";
 import { irohEndpointIdOfRelayAddress } from "./protocol.ts";
 
+/** How to reach a host nobody has said anything about. */
+export const DEFAULT_IROH_ROUTE: IrohRoute = { relayUrls: DEFAULT_IROH_RELAY_URLS };
+
 /**
- * Opens a doorway to the host at `address` through a running helper. The helper
- * makes its home on a relay of a host it has dialed, so it never talks to a
- * relay nobody here chose.
+ * Opens a doorway to the host at `address`, and another once the helper that ran it is gone. The
+ * helper makes its home on a relay of a host it has dialed, so it never talks to a relay nobody
+ * here chose.
  */
-export async function dialIrohDoorway(
-  running: IrohHelperClient,
-  address: string,
-  route: IrohRoute,
-  report?: (via: TunnelVia | undefined, peerIp?: string) => void,
-  port?: number,
-): Promise<LoopbackRelay> {
-  const endpointId = irohEndpointIdOfRelayAddress(address);
+export async function openIrohDoorway(input: {
+  readonly address: string;
+  readonly helper: () => Promise<IrohHelperClient>;
+  readonly route: () => IrohRoute | undefined;
+  readonly report: RelayReport;
+  readonly port?: number | undefined;
+}): Promise<RelayDoorway> {
+  const endpointId = irohEndpointIdOfRelayAddress(input.address);
   if (endpointId === null) throw new Error("Not a relay address");
-  await running.start(route.relayUrls);
-  const dialed = await running.dial(
-    {
-      endpointId,
-      ...route,
-      ...(publishesIrohHomeRelay(route.relayUrls) ? { byId: true } : {}),
-      ...(port === undefined ? {} : { port }),
-    },
-    report,
-  );
-  let alive = true;
-  void running.exited.then(() => {
-    alive = false;
+  let closed = false;
+  const targetOf = (route: IrohRoute) => ({
+    endpointId,
+    ...route,
+    ...(publishesIrohHomeRelay(route.relayUrls) ? { byId: true } : {}),
+    ...(input.port === undefined ? {} : { port: input.port }),
   });
-  return { origin: dialed.origin, alive: () => alive, close: async () => dialed.close() };
+  const dial = async () => {
+    const helper = await input.helper();
+    let route = input.route() ?? DEFAULT_IROH_ROUTE;
+    await helper.start(route.relayUrls);
+    let alive = true;
+    void helper.exited.then(() => {
+      alive = false;
+    });
+    const dialed = await helper.dial(targetOf(route), (via, peerIp) => {
+      if (!closed) input.report(relayPath(via, peerIp));
+    });
+    return {
+      ...dialed,
+      alive: () => alive,
+      /** A client learns a host's addresses and home relay from a connection, after it opened. */
+      follow: () => {
+        const latest = input.route() ?? DEFAULT_IROH_ROUTE;
+        if (Equal.equals(latest, route)) return;
+        route = latest;
+        dialed.retarget(targetOf(route));
+      },
+    };
+  };
+  let current = dial();
+  await current;
+  return {
+    prepare: async () => {
+      const dialing = current;
+      const opened = await dialing.catch(() => undefined);
+      if (closed) throw new Error("Relay doorway closed");
+      if (opened?.alive()) {
+        opened.follow();
+        return opened.origin;
+      }
+      if (current === dialing) current = dial();
+      return (await current).origin;
+    },
+    close: async () => {
+      closed = true;
+      (await current.catch(() => undefined))?.close();
+    },
+  };
 }

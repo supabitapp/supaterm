@@ -2570,8 +2570,6 @@
   "061db4286660c980": "This device is offline",
   "f4c52469aee42b9e": [["host"], " runs an older Supaterm"],
   "d5202d5078c3018c": [["host"], " is offline"],
-  "46520d65764ec600": "The relay is busy",
-  "0f96a5b11378640f": "The relay did not answer in time",
   "4daad919d0e4dd10": "This device can't reach the relay",
   "4b3c32488aeb6888": ["This device's session on ", ["host"], " expired"],
   "4f999b756625e3c9": ["This device's access to ", ["host"], " was revoked"],
@@ -2606,8 +2604,6 @@
     ["host"],
     "."
   ],
-  "9304efddd2dee13f": "Wait a moment. Supaterm retries on its own.",
-  "e3f82d69d5f4af68": "If it keeps failing, copy the diagnostics and report it.",
   "3841cf51b62e1583": "Check this device's internet connection, or try another network.",
   "95bb3e29e45279b6": "Restart Supaterm on this device.",
   "a06bdd94d9a766d7": [
@@ -2643,8 +2639,6 @@
   "db50d2b507e02eee": "The environment endpoint could not be found.",
   "c168c9fffdde7ad8": "The environment could not authorize the connection.",
   "f9f0e054f62dd354": "The environment is offline. Make sure Supaterm is running on that computer.",
-  "0eba7637e45da928": "The relay is busy right now.",
-  "97c8cb97e966b882": "The relay did not respond in time.",
   "c8d642996d94228e": "The relay could not be reached.",
   "306dc7a7b3d1ea18": [["host"], " froze for ", ["seconds"], "s"],
   "3fefb8cc98706b0e": [
@@ -6505,6 +6499,16 @@
       {
         "one": [["count"], " active agent"],
         "other": [["count"], " active agents"]
+      }
+    ]
+  ],
+  "11cb5b481534e6bf": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agent ready"],
+        "other": [["count"], " agents ready"]
       }
     ]
   ],

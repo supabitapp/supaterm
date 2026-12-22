@@ -2,7 +2,7 @@ import * as Schema from "effect/Schema";
 
 import { AuthEnvironmentScope, AuthMcpClientAccess } from "./auth.ts";
 import { EnvironmentId, ThreadId, TrimmedNonEmptyString, TurnItemId } from "./baseSchemas.ts";
-import { RelayServerUrl } from "./relay.ts";
+import { IrohRelayUrls } from "./relay.ts";
 
 /**
  * A link from this environment to another one (the peer). This environment
@@ -20,8 +20,8 @@ export const PeerLink = Schema.Struct({
   expiresAt: Schema.DateTimeUtc,
   lastReachedAt: Schema.NullOr(Schema.DateTimeUtc),
   lastError: Schema.NullOr(Schema.String),
-  /** The relay server its relay addresses go through, when it is not the default one. */
-  relayUrl: Schema.optionalKey(RelayServerUrl),
+  /** The relays its relay addresses go through, when they are not Supaterm's. */
+  irohRelayUrls: Schema.optionalKey(IrohRelayUrls),
 });
 export type PeerLink = typeof PeerLink.Type;
 
@@ -53,8 +53,8 @@ export const PeerLinkCreateInput = Schema.Struct({
   /** A pairing code from the peer (`supaterm pair` there, or its Connections settings). */
   pairingCode: TrimmedNonEmptyString,
   access: AuthMcpClientAccess,
-  /** The relay server the peer's relay addresses go through, when it is not the default one. */
-  relayUrl: Schema.optionalKey(RelayServerUrl),
+  /** The relays the peer's relay addresses go through, when they are not Supaterm's. */
+  irohRelayUrls: Schema.optionalKey(IrohRelayUrls),
   /**
    * The environment the user means. Addresses that answer as another one are
    * skipped, and only those that answer as this one are kept.
@@ -197,7 +197,7 @@ export const PeerLinkLinkPairingInput = Schema.Struct({
 export type PeerLinkLinkPairingInput = typeof PeerLinkLinkPairingInput.Type;
 
 const peerLinkClientPairingTarget = {
-  relayUrl: Schema.optionalKey(RelayServerUrl),
+  irohRelayUrls: Schema.optionalKey(IrohRelayUrls),
   environmentId: EnvironmentId,
   label: Schema.String,
   /** The addresses this environment reaches the linked one at; the client tries them itself. */
@@ -269,7 +269,7 @@ export const PeerLinkRequestAnswerInput = Schema.Struct({
       label: Schema.optionalKey(TrimmedNonEmptyString),
       /** The addresses the client knows for that machine, most preferred first. */
       urls: Schema.NonEmptyArray(TrimmedNonEmptyString),
-      relayUrl: Schema.optionalKey(RelayServerUrl),
+      irohRelayUrls: Schema.optionalKey(IrohRelayUrls),
       access: AuthMcpClientAccess,
       pairingCode: TrimmedNonEmptyString,
     }),

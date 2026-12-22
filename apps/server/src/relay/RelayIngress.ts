@@ -1,32 +1,9 @@
-// oxlint-disable effecttsgo/node-builtin-import -- identifies the synthetic Node HTTP socket.
-import type * as NodeHttp from "node:http";
-import type { TunnelStream } from "@supaterm/shared/relay/tunnel";
-import { type TunnelPeer, TunnelSocket } from "@supaterm/shared/relay/tunnelNode";
-import * as Context from "effect/Context";
 import * as Cookies from "effect/http/Cookies";
 import * as Effect from "effect/Effect";
 import * as Headers from "effect/http/Headers";
-import * as Layer from "effect/Layer";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { GUEST_ROUTE_PREFIX, SPEECH_STREAM_PATH } from "@supaterm/contracts";
 import { guestOfTunnelSocket, tunnelTransportOfSocket } from "./tunnelPeer.ts";
-
-export class RelayIngress extends Context.Service<
-  RelayIngress,
-  {
-    readonly accept: (stream: TunnelStream, peer: TunnelPeer) => void;
-  }
->()("supaterm/relay/RelayIngress") {}
-
-export const layerFromServer = (server: NodeHttp.Server) =>
-  Layer.succeed(
-    RelayIngress,
-    RelayIngress.of({
-      accept: (stream, peer) => {
-        server.emit("connection", new TunnelSocket(stream, peer));
-      },
-    }),
-  );
 
 const socketOf = ({ source }: HttpServerRequest.HttpServerRequest) =>
   source instanceof Object && "socket" in source ? source.socket : undefined;

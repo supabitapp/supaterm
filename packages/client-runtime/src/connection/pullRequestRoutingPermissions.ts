@@ -1,5 +1,4 @@
 import { EnvironmentId } from "@supaterm/contracts";
-import { upgradeRelayAddresses } from "@supaterm/shared/relay/protocol";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -83,8 +82,7 @@ export function pullRequestRoutingPermissionFor(
   const key = pullRequestRoutingConnectionKey(entry);
   return key === null
     ? "off"
-    : (permissions.find((permission) => upgradeRelayAddresses(permission.connectionKey) === key)
-        ?.permission ?? "off");
+    : (permissions.find((permission) => permission.connectionKey === key)?.permission ?? "off");
 }
 
 export class PullRequestRoutingPermissions extends Context.Reference<{

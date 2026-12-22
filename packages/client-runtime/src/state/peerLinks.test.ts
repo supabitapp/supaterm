@@ -202,7 +202,7 @@ describe("linkIntermediaries", () => {
 });
 
 it("keeps the first answering full-access intermediary and its relay address", () => {
-  const relayUrl = "wss://relay.example/tunnel";
+  const irohRelayUrls = ["https://relay.example/"] as const;
   const routes = linkThroughRoutes({
     sourceEnvironmentId: id("source"),
     now,
@@ -211,7 +211,7 @@ it("keeps the first answering full-access intermediary and its relay address", (
       {
         environmentId: id("via"),
         links: [
-          link({ relayUrl }),
+          link({ irohRelayUrls }),
           link({ environmentId: id("source") }),
           link({ environmentId: id("supervised"), access: "approval-required" }),
           link({ environmentId: id("down"), status: "unreachable" }),
@@ -227,7 +227,7 @@ it("keeps the first answering full-access intermediary and its relay address", (
       environmentId: vps,
       label: link({}).label,
       urls: link({}).urls,
-      relayUrl,
+      irohRelayUrls,
     },
   ]);
 });

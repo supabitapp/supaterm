@@ -634,14 +634,6 @@
       "types": "./src/relay/protocol.ts",
       "import": "./src/relay/protocol.ts"
     },
-    "./relay/tunnel": {
-      "types": "./src/relay/tunnel.ts",
-      "import": "./src/relay/tunnel.ts"
-    },
-    "./relay/tunnelNode": {
-      "types": "./src/relay/tunnelNode.ts",
-      "import": "./src/relay/tunnelNode.ts"
-    },
     "./relay/timer": {
       "types": "./src/relay/timer.ts",
       "import": "./src/relay/timer.ts"
@@ -666,17 +658,9 @@
       "types": "./src/iroh/helperProcess.ts",
       "import": "./src/iroh/helperProcess.ts"
     },
-    "./iroh/chooser": {
-      "types": "./src/iroh/chooser.ts",
-      "import": "./src/iroh/chooser.ts"
-    },
     "./iroh/dial": {
       "types": "./src/iroh/dial.ts",
       "import": "./src/iroh/dial.ts"
-    },
-    "./iroh/doorway": {
-      "types": "./src/iroh/doorway.ts",
-      "import": "./src/iroh/doorway.ts"
     },
     "./markdownMath": {
       "types": "./src/markdownMath.ts",
@@ -791,7 +775,6 @@
     "test": "vp test run --config ../../vite.config.ts --dir ."
   },
   "dependencies": {
-    "@noble/ciphers": "2.2.0",
     "@noble/curves": "2.2.0",
     "@noble/hashes": "catalog:",
     "@supaterm/contracts": "workspace:*",

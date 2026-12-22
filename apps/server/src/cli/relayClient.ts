@@ -28,7 +28,7 @@ export const relayClientCommand = Command.make("relay-client", {
         disableListenLog: true,
         disableLogger: true,
       }).pipe(
-        Layer.provide(RelayCompanion.layer()),
+        Layer.provide(RelayCompanion.layer),
         Layer.provide(IrohHelper.layer),
         Layer.provide(
           NodeHttpServer.layer(() => NodeHttp.createServer(), {

@@ -1,4 +1,4 @@
-import { AuthSessionId, EnvironmentId, RelayPreparationError } from "@supaterm/contracts";
+import { AuthSessionId, EnvironmentId } from "@supaterm/contracts";
 import type { IrohOfferOutcome } from "@supaterm/shared/iroh/protocol";
 import { resolveRemotePairingTarget } from "@supaterm/shared/remote";
 import { expect, it } from "@effect/vitest";
@@ -23,7 +23,7 @@ const environmentId = EnvironmentId.make("5ac8b8ea-d13c-4aff-9fe3-19fec293989d")
 const callerSessionId = AuthSessionId.make("session-caller");
 
 const makeFixture = Effect.fn("PairingWordsTest.fixture")(function* (
-  failure?: "offer" | "disconnected" | "revoked",
+  failure?: "offer" | "revoked",
 ) {
   const callers: Array<AuthSessionId | undefined> = [];
   const offered: Array<{ readonly payload: string; readonly ttlMs: number }> = [];
@@ -41,15 +41,10 @@ const makeFixture = Effect.fn("PairingWordsTest.fixture")(function* (
     ),
     Layer.provide(
       Layer.mock(RelayAccess.RelayAccess, {
-        prepareIroh: Effect.void,
-        irohConnection:
-          failure === "disconnected"
-            ? Effect.fail(new RelayPreparationError({ reason: "unavailable" }))
-            : Effect.succeed({
-                relayEndpoint,
-                relayUrl: "wss://relay.supaterm.com",
-                irohRelayUrls: ["https://iroh.supaterm.com/"] as const,
-              }),
+        prepare: Effect.succeed({
+          relayEndpoint,
+          irohRelayUrls: ["https://iroh.supaterm.com/"] as const,
+        }),
       }),
     ),
     Layer.provide(
@@ -174,21 +169,17 @@ it.effect("stops the words when their pairing link is revoked", () =>
   }),
 );
 
-it.effect.each(["offer", "disconnected"] as const)(
-  "revokes the pairing link when the words cannot be published (%s)",
-  (reason) =>
-    Effect.gen(function* () {
-      const test = yield* makeFixture(reason);
-      const failure = yield* PairingWords.PairingWords.pipe(
-        Effect.flatMap((service) => service.create({}, callerSessionId)),
-        Effect.provide(test.layer),
-        Effect.flip,
-      );
-      expect(failure._tag).toBe(
-        reason === "offer" ? "PairingWordsOfferError" : "RelayPreparationError",
-      );
-      expect(yield* Deferred.await(test.revoked)).toBe("link-1");
-    }),
+it.effect("revokes the pairing link when the words cannot be published", () =>
+  Effect.gen(function* () {
+    const test = yield* makeFixture("offer");
+    const failure = yield* PairingWords.PairingWords.pipe(
+      Effect.flatMap((service) => service.create({}, callerSessionId)),
+      Effect.provide(test.layer),
+      Effect.flip,
+    );
+    expect(failure._tag).toBe("PairingWordsOfferError");
+    expect(yield* Deferred.await(test.revoked)).toBe("link-1");
+  }),
 );
 
 it.effect("cancels an offer if its grant was revoked during publication", () =>

@@ -2,6 +2,8 @@ import {
   AuthMcpClientAccess,
   ENVIRONMENT_NAME_MAX_LENGTH,
   EnvironmentId,
+  normalizeIrohRelayUrls,
+  type PeerLinkCreateInput,
   PeerLinkError,
   peerLinkFailureKind,
   type PeerLinkSummary,
@@ -60,7 +62,7 @@ const runWithPeerLinks = Effect.fn("environment.runWithPeerLinks")(function* <A,
           Layer.mergeAll(
             ServerSecretStore.layer,
             SqlitePersistence.layerCliConfig,
-            RelayCompanion.layer().pipe(Layer.provide(IrohHelper.layer)),
+            RelayCompanion.layer.pipe(Layer.provide(IrohHelper.layer)),
             ManagedPolicy.layer,
           ),
         ),
@@ -113,6 +115,20 @@ export class EnvironmentLinkBatchError extends Schema.TaggedError<EnvironmentLin
 
 const LINK_BATCH_CONCURRENCY = 4;
 
+type PeerRelays = Pick<PeerLinkCreateInput, "irohRelayUrls">;
+
+const peerRelays = Effect.fnUntraced(function* (
+  urls: ReadonlyArray<string>,
+): Effect.fn.Return<PeerRelays, EnvironmentLinkUsageError> {
+  if (urls.length === 0) return {};
+  const irohRelayUrls = normalizeIrohRelayUrls(urls);
+  if (irohRelayUrls === null)
+    return yield* new EnvironmentLinkUsageError({
+      detail: "--relay-url takes an https:// relay address.",
+    });
+  return { irohRelayUrls };
+});
+
 const FAILURE_KIND_LABELS = {
   unreachable: "unreachable",
   code_refused: "code refused",
@@ -143,7 +159,7 @@ const linkBatch = Effect.fn("environment.linkBatch")(function* (
   links: PeerLinks.PeerLinks["Service"],
   text: string,
   access: AuthMcpClientAccess,
-  relayUrl: string | undefined,
+  relays: PeerRelays,
 ) {
   const entries = parseLinkBatch(text);
   if (entries.length === 0) {
@@ -164,7 +180,7 @@ const linkBatch = Effect.fn("environment.linkBatch")(function* (
               url: entry.url,
               pairingCode: entry.pairingCode,
               access,
-              ...(relayUrl !== undefined ? { relayUrl } : {}),
+              ...relays,
             })
             .pipe(
               Effect.map(({ link, alreadyLinked }) => ({
@@ -219,9 +235,9 @@ const environmentLinkCommand = Command.make("link", {
   ),
   relayUrl: Flag.String("relay-url").pipe(
     Flag.withDescription(
-      "The relay server an Encrypted Relay address goes through, when it is not the default one.",
+      "A relay an Encrypted Relay address goes through, when it is not on Supaterm's. Repeat it for each relay the other environment uses.",
     ),
-    Flag.optional,
+    Flag.atLeast(0),
   ),
   from: Flag.String("from").pipe(
     Flag.withDescription(
@@ -241,6 +257,7 @@ const environmentLinkCommand = Command.make("link", {
   ),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
+      const relays = yield* peerRelays(flags.relayUrl);
       if (Option.isSome(flags.from)) {
         if (
           Option.isSome(flags.url) ||
@@ -253,7 +270,7 @@ const environmentLinkCommand = Command.make("link", {
         }
         const text = yield* readLinkBatch(flags.from.value);
         return yield* runWithPeerLinks(flags, (links) =>
-          linkBatch(links, text, flags.access, Option.getOrUndefined(flags.relayUrl)),
+          linkBatch(links, text, flags.access, relays),
         );
       }
       if (Option.isNone(flags.url) || Option.isNone(flags.pairingCode)) {
@@ -270,7 +287,7 @@ const environmentLinkCommand = Command.make("link", {
             alternateUrls: flags.alternateUrl,
             pairingCode,
             access: flags.access,
-            ...(Option.isSome(flags.relayUrl) ? { relayUrl: flags.relayUrl.value } : {}),
+            ...relays,
           });
           yield* Console.log(
             `Linked ${linked.label} (${linked.environmentId}) with ${linked.access} access, until ${DateTime.formatIso(linked.expiresAt)}.\n`,

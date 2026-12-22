@@ -2615,8 +2615,6 @@
   "061db4286660c980": "Cet appareil est hors ligne",
   "f4c52469aee42b9e": [["host"], " utilise une ancienne version de Supaterm"],
   "d5202d5078c3018c": [["host"], " est hors ligne"],
-  "46520d65764ec600": "Le relais est occupé",
-  "0f96a5b11378640f": "Le relais n’a pas répondu à temps",
   "4daad919d0e4dd10": "Cet appareil ne peut pas joindre le relais",
   "4b3c32488aeb6888": ["La session de cet appareil sur ", ["host"], " a expiré"],
   "4f999b756625e3c9": ["L’accès de cet appareil à ", ["host"], " a été révoqué"],
@@ -2655,8 +2653,6 @@
     ["host"],
     "."
   ],
-  "9304efddd2dee13f": "Patientez un instant. Supaterm réessaie tout seul.",
-  "e3f82d69d5f4af68": "Si l’échec persiste, copiez les diagnostics et signalez-le.",
   "3841cf51b62e1583": "Vérifiez la connexion Internet de cet appareil ou essayez un autre réseau.",
   "95bb3e29e45279b6": "Redémarrez Supaterm sur cet appareil.",
   "a06bdd94d9a766d7": [
@@ -2696,8 +2692,6 @@
   "db50d2b507e02eee": "Le point de terminaison de l’environnement est introuvable.",
   "c168c9fffdde7ad8": "L’environnement n’a pas pu autoriser la connexion.",
   "f9f0e054f62dd354": "L’environnement est hors ligne. Vérifiez que Supaterm est lancé sur cet ordinateur.",
-  "0eba7637e45da928": "Le relais est occupé pour le moment.",
-  "97c8cb97e966b882": "Le relais n’a pas répondu à temps.",
   "c8d642996d94228e": "Impossible de joindre le relais.",
   "306dc7a7b3d1ea18": [["host"], " a été figé pendant ", ["seconds"], " s"],
   "3fefb8cc98706b0e": [

@@ -27,8 +27,6 @@ export class DesktopIrohHelperError extends Schema.TaggedError<DesktopIrohHelper
 export class DesktopIrohHelper extends Context.Service<
   DesktopIrohHelper,
   {
-    /** False when this build ships no helper, so relay routes stay on the legacy transport. */
-    readonly available: boolean;
     /**
      * The running helper. It starts on first use, with `relayUrls` as its own
      * relays, and is replaced after it exits.
@@ -66,7 +64,7 @@ export const make = Effect.fn("DesktopIrohHelper.make")(function* (
     return spawned;
   }, lock.withPermit);
 
-  return DesktopIrohHelper.of({ available: binaryPath !== undefined, start });
+  return DesktopIrohHelper.of({ start });
 });
 
 export const layer = Layer.effect(
