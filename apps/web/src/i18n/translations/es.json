@@ -3098,6 +3098,8 @@
       }
     ]
   ],
+  "fa94cf26219f7719": "No se pudo leer supaterm.json. Comprueba la conexión e inténtalo de nuevo.",
+  "1a0561e557c5cba6": ["«", ["name"], "» ya no está en supaterm.json."],
   "6a34c0d17c259cc9": "Sin proyecto",
   "c4b7304c1507325a": [
     [
@@ -7225,9 +7227,6 @@
   "e201f553d62bbf4f": ["Desfijar ", ["name"]],
   "6f912b1f808787d4": ["Fijar ", ["name"]],
   "2ebf37238014f313": "Las acciones del proyecto están gestionadas",
-  "f1dbe77128fab63a": ["No se pudo importar ", ["name"], "."],
-  "4cd9e3c9e76dcc21": "No se pudo importar la acción.",
-  "986f421345e4eb3f": "Importar",
   "3245c3d5a462059a": ["Editar ", ["name"]],
   "4c40c9be772c27e6": "Añadir script del proyecto",
   "eff1bc5c16169972": "Scripts del proyecto",
@@ -7236,7 +7235,6 @@
   "cbb2708b99542877": "Acciones de scripts",
   "6df768015a79947c": "Acciones del proyecto",
   "6eca3de3fc47c4cc": "Elegir acción del proyecto",
-  "bee13e84469b2b9a": "De supaterm.json",
   "58ed621df434a204": "Acciones de scripts",
   "b61178c878fa19de": "Acciones",
   "497de5948b2f22db": [["provider"], " actualizado: ", ["version"]],
@@ -8052,23 +8050,33 @@
       }
     ]
   ],
-  "f49a87f1d9610d58": "Se ejecuta cuando empieza un hilo en un worktree y cuando se restaura su carpeta",
-  "98afc858aabb8604": "Se ejecuta cuando se elimina el worktree de un hilo",
-  "7e8476e7306acabe": "¿Permitir que este proyecto ejecute sus comandos de worktree?",
-  "fbf3c775e4bbb6f9": [
+  "98a03248efb35b1e": "Al crear o restaurar un worktree",
+  "00d7a20f449ba1d7": "Al eliminar un worktree",
+  "222fa1974e495546": "Al crear un worktree",
+  "1c2b294d7a494526": "Al marcar un hilo como terminado",
+  "17e1f74c66da773e": [
+    "¿Ejecutar estos comandos de ",
     {
       "i": 1,
       "v": "v"
     },
-    " prepara los hilos en worktrees con sus propios comandos de ",
+    "?"
+  ],
+  "b5b998553c887dd0": [
     {
       "t": "code",
-      "i": 2,
+      "i": 1,
       "c": "supaterm.json"
     },
-    ". Se ejecutan en la máquina de este entorno con tus permisos, fuera de cualquier sandbox de agente. Se te volverá a preguntar cada vez que cambie su texto."
+    " los ejecuta en ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ". Permítelo solo si confías en el repositorio. Se te volverá a preguntar si cambian."
   ],
-  "46807acd02a4ff72": "Aprobar y continuar",
+  "dac9fb33b12b99ee": "Cambiado",
+  "1cc2150448d1548d": "No ejecutar nunca",
   "720e66619feea1db": ["Repositorios en el nuevo worktree: ", ["selection"]],
   "2dbf8e827eb27536": "Filtrar repositorios",
   "d87b38032676a512": "Elige los repositorios en los que trabaja este hilo",
@@ -8220,11 +8228,21 @@
   "62f028f671eb6131": "Elegir icono",
   "beb87ea1e0d728a0": "Probar",
   "c1ba0779be6482c2": "Pulsa el atajo",
+  "c29b851455025d23": "Desactiva esta acción en el proyecto. Puedes volver a activarla en Ajustes.",
   "42738c8cc5f0673b": "Confirmar eliminación",
   "000671ed059d5b82": ["Haz clic de nuevo para eliminar “", ["name"], "”. No se puede deshacer."],
   "5050335320e0c685": "Eliminar esta acción",
   "84435bd5cb8cfac0": "Editar acción",
   "2d1f6668f713dca9": "Añadir acción",
+  "8fd170a681e43c1b": [
+    "Esta acción viene de ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "supaterm.json"
+    },
+    ". Al guardar se crea una copia para este proyecto que ya no sigue el archivo."
+  ],
   "da1b3bc9635dcdc8": "Las acciones son comandos del proyecto que puedes ejecutar desde la barra superior o con atajos de teclado.",
   "4614a422f1430cd7": "Nombre",
   "d3502e7db0cdb998": "Atajo de teclado",
@@ -8248,6 +8266,7 @@
   "7c785ec68fc205f5": "Guardando…",
   "374caa799474ba78": "Guardar cambios",
   "e075244ca816ebf6": "Guardar acción",
+  "f533e22f40a7488f": "Desactivar",
   "6a8b89b94e69fc3b": "Copiar",
   "c5fc2d75a8e09dbd": "Ruta",
   "e33e526a47f7ef55": "Rama",
@@ -9895,6 +9914,7 @@
   "599ad83173ef7607": "Mover",
   "8d565e4ae2a09706": "Vincular y mover",
   "21d0ab2cb7685f9c": "Ahora no",
+  "f6f7d168cd9ee8ca": "Ejecutar siempre",
   "4d911e24475cfdc2": "Abrir en panel",
   "5ccfc760cd68a2d6": "Abrir a pantalla completa",
   "2fe2e8bfed08e676": "Página no disponible",
@@ -11691,6 +11711,7 @@
   "64a465553433ba09": "Quitar proyecto",
   "403ea72058c9e917": "Reintentar",
   "ba23dd67ab86b83e": ["Se eliminó la acción \"", ["name"], "\""],
+  "110cae5380a0e0f6": ["«", ["name"], "» desactivada en este proyecto"],
   "a2a2f8a1295648e2": "Desconocida",
   "5fb57d41f6b19fc6": "No se pudo eliminar la acción",
   "cdb30c93e57d9abc": "El borrador cambió mientras se preparaba este mensaje. Revísalo y vuelve a guardarlo.",
@@ -17719,20 +17740,23 @@
   ],
   "1a63f2163cf122a4": "configuración",
   "edf0c4cdad30ed1c": "al terminar",
+  "2a3c24c40150a506": ["Usar la versión de ", ["name"], " de supaterm.json"],
+  "e22ae059d7276bd6": ["Usar ", ["name"], " en este proyecto"],
   "bb6cd3da051f9de8": "vista previa · solo escritorio",
+  "b546d90ce53b38a4": "Usar supaterm.json",
   "53504c3ce6a2d7d3": "Acciones predeterminadas",
   "863dde9b86f04626": "Las heredan todos los proyectos de este entorno, salvo que las sobrescriban.",
   "ad1f1aefc728e522": "Acciones distintas entre checkouts",
   "05cca2c86b13b183": "Limita la selección de arriba a un checkout para editar su lista. Añadir una acción aquí la añade a todos los checkouts seleccionados.",
+  "e8f940e4613ff5fd": "Revisar acciones",
+  "6356cb2620299ba9": "Las acciones de preparación y de fin de supaterm.json no se ejecutan hasta que las apruebes.",
   "f551cf1d56d50a62": "Añadir acción",
   "eafd7a8385a152ce": "Se ejecuta en el checkout o el worktree de cada proyecto, con un atajo opcional.",
   "fc15ae821dce55c3": "Se ejecuta en este checkout o en su worktree, con un atajo opcional.",
   "35d8256c1b3e02ba": "Añadir",
   "c1395c5ffcc31c11": "supaterm.json no es válido",
   "fc48de05bf1def24": "Existe un supaterm.json en este checkout, pero no se puede analizar, así que se ignoran todas las acciones e iconos que declara. Revisa la sintaxis JSON y los valores de los iconos.",
-  "df4cf566c6d08a4b": "Importar scripts",
-  "e2a31cf3c89028ca": "Importar de supaterm.json",
-  "84f1752d64c3152e": "Añade las acciones que declara este checkout sin editarlas antes.",
+  "0e8c882af8db963f": "Revisar",
   "cb07d6a2663a0d1d": "No hay acciones configuradas.",
   "7802c1a28d81ded4": "Este proveedor no está disponible en este entorno.",
   "ac497701853768ee": [["provider"], " está desactivado."],

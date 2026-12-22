@@ -11,8 +11,8 @@ import type {
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
 import { isScratchProject } from "@supaterm/client-runtime/state/projects";
 
+import type { ProjectActions } from "@supaterm/shared/projectScripts";
 import type { ComposerThreadTarget, DraftId } from "../../composerDraftStore";
-import { useSupatermProjectFileState } from "../../hooks/useSupatermProjectFileScripts";
 import {
   shouldShowEnvironmentIndicator,
   type EnvMode,
@@ -75,7 +75,8 @@ interface ThreadDetailsPanelProps extends Pick<
   draftId?: DraftId;
   composerDraftTarget: ComposerThreadTarget;
   activeProjectName: string | undefined;
-  activeProjectScripts: ReadonlyArray<ProjectScript> | undefined;
+  activeProjectActions: ProjectActions | undefined;
+  onProjectActionsMenuOpen: () => void;
   preferredScriptId: string | null;
   keybindings: ResolvedKeybindingsConfig;
   availableEditors: ReadonlyArray<EditorId>;
@@ -129,10 +130,6 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
     : settingsVisibility;
   const order = useClientSettings(resolveThreadDetailsOrder);
   const [menuPosition, setMenuPosition] = useState<{ x: number; y: number } | null>(null);
-  const supatermFile = useSupatermProjectFileState(
-    props.environmentId,
-    props.activeProjectScripts && visible.scripts ? props.gitCwd : null,
-  );
   // Same rule as the composer strip: a lone remote machine still gets a row,
   // shown as a static label because there is nothing to pick.
   const canPickEnvironment = props.availableEnvironments.length > 1;
@@ -223,7 +220,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
         const show = {
           environment: density === "full" && showEnvironment && visible.environment,
           openIn: density !== "essential" && visible.openIn && props.showOpenInPicker,
-          scripts: visible.scripts && props.activeProjectScripts !== undefined,
+          scripts: visible.scripts && props.activeProjectActions !== undefined,
           branch: offersGit && folderIsRepo && visible.branch,
           // Without a branch selector, linked pull requests and issues still need somewhere to show.
           pullRequests: !(offersGit && folderIsRepo) && visible.branch,
@@ -264,12 +261,11 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             />
           ) : null,
           scripts:
-            show.scripts && props.activeProjectScripts ? (
+            show.scripts && props.activeProjectActions ? (
               <ProjectScriptsControl
                 environmentId={props.environmentId}
-                scripts={props.activeProjectScripts}
-                fileScripts={supatermFile.scripts}
-                onActionsMenuOpen={supatermFile.refresh}
+                actions={props.activeProjectActions}
+                onActionsMenuOpen={props.onProjectActionsMenuOpen}
                 preferredScriptId={props.preferredScriptId}
                 onRunScript={props.onRunProjectScript}
                 onAddScript={props.onAddProjectScript}

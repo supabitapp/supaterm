@@ -89,10 +89,12 @@ const input: NewProjectScriptInput = {
 type ProjectScriptSettings = ReturnType<typeof useProjectScriptSettings>;
 
 function Probe(props: {
-  targets: Parameters<typeof useProjectScriptSettings>[0];
+  targets: readonly Omit<Parameters<typeof useProjectScriptSettings>[0][number], "fileActions">[];
   onResult: (settings: ProjectScriptSettings) => void;
 }) {
-  props.onResult(useProjectScriptSettings(props.targets));
+  props.onResult(
+    useProjectScriptSettings(props.targets.map((target) => ({ ...target, fileActions: [] }))),
+  );
   return null;
 }
 
@@ -200,9 +202,7 @@ describe("useProjectScriptSettings", () => {
       );
 
       await act(async () => {
-        await (change === "delete"
-          ? hook!.persist((current) => current.filter(({ id }) => id !== lint.id), lint.id, null)
-          : hook!.persist(() => null));
+        await (change === "delete" ? hook!.remove(lint.id) : hook!.reset());
       });
 
       expect(commands.updateSettings).toHaveBeenCalledTimes(2);
@@ -241,7 +241,7 @@ describe("useProjectScriptSettings", () => {
       );
 
       await act(async () => {
-        await hook!.persist((current) => current.filter(({ id }) => id !== lint.id), lint.id, null);
+        await hook!.remove(lint.id);
       });
 
       expect(commands.updateSettings).toHaveBeenCalledTimes(1);

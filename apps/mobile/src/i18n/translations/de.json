@@ -3269,6 +3269,7 @@
       }
     ]
   ],
+  "fa94cf26219f7719": "supaterm.json konnte nicht gelesen werden. Prüfe die Verbindung und versuche es erneut.",
   "6a34c0d17c259cc9": "Kein Projekt",
   "c4b7304c1507325a": [
     [
@@ -11625,6 +11626,8 @@
   "4e7c2a355bae7758": ["Subagent von ", ["title"]],
   "6dc6e15aee107fc5": ["Von ", ["origin"]],
   "41205c2f80ac7c09": "Thread konnte nicht fortgesetzt werden",
+  "c8ad2dc2fd67b944": "Die Aktion konnte nicht ausgeführt werden",
+  "1a0561e557c5cba6": ["„", ["name"], "“ steht nicht mehr in supaterm.json."],
   "d775066d1e25943a": "Entwurf konnte nicht wiederhergestellt werden",
   "db2eeccf47a34fa3": "Agent stoppen?",
   "fac83bd7643624dd": [["label"], " stoppen?"],

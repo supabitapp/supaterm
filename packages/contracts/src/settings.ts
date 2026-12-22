@@ -1170,10 +1170,9 @@ export const ProjectProviderInstanceOverride = Schema.Struct({
 export type ProjectProviderInstanceOverride = typeof ProjectProviderInstanceOverride.Type;
 
 /**
- * An absent key inherits the environment value; `null` is a real value where the
- * environment type is nullable. `providerInstances` sits outside
- * `PROJECT_SCOPED_SERVER_SETTING_KEYS` because it overrides field by field per
- * `ProviderInstanceId` instead of replacing its `ServerSettings` field whole.
+ * An absent key inherits the environment value; `null` is a real value where the environment type
+ * is nullable. Outside `PROJECT_SCOPED_SERVER_SETTING_KEYS`: `providerInstances` overrides field by
+ * field per `ProviderInstanceId`, and `disabledFileScripts` has no environment value.
  */
 export const ProjectSettingsOverrides = Schema.Struct({
   worktreeCleanup: Schema.optionalKey(WorktreeCleanup),
@@ -1209,7 +1208,12 @@ export const ProjectSettingsOverrides = Schema.Struct({
   ),
   mcpServers: ForwardCompatibleOptional(McpServerProjectOverrides),
   disabledSkills: ForwardCompatibleOptional(DisabledSkillsProjectOverride),
-} satisfies Record<ProjectScopedServerSettingKey | "providerInstances", unknown>);
+  /** Names of `supaterm.json` actions this project leaves out. */
+  disabledFileScripts: ForwardCompatibleOptional(Schema.Array(TrimmedNonEmptyString)),
+} satisfies Record<
+  ProjectScopedServerSettingKey | "providerInstances" | "disabledFileScripts",
+  unknown
+>);
 export type ProjectSettingsOverrides = typeof ProjectSettingsOverrides.Type;
 
 // Whole-entry writers must round-trip unknown keys; keep the type closed to catch misspellings.
@@ -2238,9 +2242,26 @@ export type SavedProjectScripts = Pick<
 >;
 
 /**
+ * Either way counts: turning one setup script off lets the next one run. An entry that omits the
+ * list keeps the stored one, as a client built before it would send.
+ */
+function changesDisabledFileScripts(
+  overrides: NonNullable<ServerSettingsPatch["projectSettingsOverrides"]>,
+  saved: SavedProjectScripts,
+  projectId: ProjectId,
+): boolean {
+  if (!(projectId in overrides)) return false;
+  const current = saved.projectSettingsOverrides[projectId]?.disabledFileScripts ?? [];
+  const entry = overrides[projectId];
+  const next = entry === null ? [] : (entry?.disabledFileScripts ?? current);
+  return next.length !== current.length || next.some((name) => !current.includes(name));
+}
+
+/**
  * The host runs saved project scripts, some without anyone asking: on worktree creation and on
  * done. Clients resend a project's whole override entry, so scripts equal to `saved` change
- * nothing, while dropping a project's override brings the environment's scripts back for it.
+ * nothing, while dropping a project's override brings the environment's scripts back for it and
+ * turning a `supaterm.json` script on or off changes which one the host runs.
  */
 export function changesProjectScripts(
   patch: ServerSettingsPatch,
@@ -2257,7 +2278,10 @@ export function changesProjectScripts(
   if (saved === undefined) {
     return (
       patch.defaultProjectScripts !== undefined ||
-      Object.values(overrides).some((entry) => entry?.defaultProjectScripts !== undefined)
+      Object.values(overrides).some(
+        (entry) =>
+          entry?.defaultProjectScripts !== undefined || entry?.disabledFileScripts !== undefined,
+      )
     );
   }
   const removals = patch.projectSettingsOverrideRemovals ?? {};
@@ -2272,7 +2296,7 @@ export function changesProjectScripts(
         : projectId in overrides
           ? overrides[projectId]?.defaultProjectScripts
           : current;
-      return differs(next, current);
+      return differs(next, current) || changesDisabledFileScripts(overrides, saved, projectId);
     })
   );
 }

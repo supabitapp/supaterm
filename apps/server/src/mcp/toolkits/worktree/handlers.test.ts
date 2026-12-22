@@ -117,6 +117,7 @@ const handoffFrom = <A, E>(
     LayoutCommandApprovals.LayoutCommandApprovals,
     Effect.map(LayoutCommandApprovals.LayoutCommandApprovals, (real) =>
       LayoutCommandApprovals.LayoutCommandApprovals.of({
+        ...real,
         isApproved: (input) =>
           Ref.get(approvedRef).pipe(
             Effect.flatMap((isSet) => (isSet ? Effect.succeed(true) : real.isApproved(input))),

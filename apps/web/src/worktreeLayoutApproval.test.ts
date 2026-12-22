@@ -5,6 +5,7 @@ import {
   ProjectId,
   type AuthEnvironmentScope,
   type ManagedPolicySummary,
+  type ProjectScriptApproval,
   type WorktreeLayoutCommand,
 } from "@supaterm/contracts";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -15,18 +16,24 @@ const projectId = ProjectId.make("project:layout");
 const state = vi.hoisted(() => ({
   scopes: new Set<string>(),
   commands: [] as WorktreeLayoutCommand[] | null,
+  projectScripts: [] as ProjectScriptApproval[],
   policy: undefined as ManagedPolicySummary | undefined,
   approveFails: false,
   approved: [] as unknown[],
+  reads: 0,
 }));
 
 vi.mock(import("@supaterm/client-runtime/state/runtime"), async (original) => ({
   ...(await original()),
   runAtomCommand: (async (_registry: unknown, command: string, value: { input: unknown }) => {
     if (command === "read") {
+      state.reads++;
       return state.commands === null
         ? { _tag: "Failure", cause: new Error("unavailable") }
-        : { _tag: "Success", value: { commands: state.commands } };
+        : {
+            _tag: "Success",
+            value: { commands: state.commands, projectScripts: state.projectScripts },
+          };
     }
     state.approved.push(value.input);
     return state.approveFails
@@ -61,7 +68,12 @@ vi.mock(
   import("./rpc/atomRegistry"),
   () =>
     ({
-      appAtomRegistry: { get: () => new Map([[environmentId, { managedPolicy: state.policy }]]) },
+      appAtomRegistry: {
+        get: () =>
+          new Map([
+            [environmentId, { managedPolicy: state.policy, environment: { label: "laptop" } }],
+          ]),
+      },
     }) as never,
 );
 
@@ -87,15 +99,20 @@ const ensure = () =>
 const untilAsked = () =>
   vi.waitFor(() => expect(readWorktreeLayoutApprovalState().open).toBe(true));
 const respond = (approved: boolean) =>
-  respondToWorktreeLayoutApproval(readWorktreeLayoutApprovalState().request!.id, approved);
+  respondToWorktreeLayoutApproval(
+    readWorktreeLayoutApprovalState().request!.id,
+    approved ? "approve" : "dismiss",
+  );
 
 describe("worktree layout approval before a worktree thread starts", () => {
   beforeEach(() => {
     state.scopes = new Set([AuthFilesystemReadScope, AuthTerminalOperateScope]);
     state.commands = [create, remove];
+    state.projectScripts = [];
     state.policy = undefined;
     state.approveFails = false;
     state.approved = [];
+    state.reads = 0;
   });
 
   it("shows both unapproved commands and records the texts shown once the user approves", async () => {
@@ -122,16 +139,29 @@ describe("worktree layout approval before a worktree thread starts", () => {
     unmount();
   });
 
-  it("asks only about the command whose text is not approved", async () => {
+  it("asks about everything the file runs when one command's text is not approved", async () => {
+    const setup = { kind: "setup", name: "Setup", command: "pnpm i", approved: false } as const;
     state.commands = [{ ...create, approved: true }, remove];
+    state.projectScripts = [setup];
     const unmount = subscribeWorktreeLayoutApprovalHost(() => {});
     const outcome = ensure();
     await untilAsked();
-    expect(readWorktreeLayoutApprovalState().request?.commands).toEqual([remove]);
+    expect(readWorktreeLayoutApprovalState().request?.commands).toEqual([
+      { ...create, approved: true },
+      remove,
+      setup,
+    ]);
     respond(true);
     await outcome;
     expect(state.approved).toEqual([
-      { projectId, approvals: [{ kind: "remove", command: remove.command }] },
+      {
+        projectId,
+        approvals: [
+          { kind: "create", command: create.command },
+          { kind: "remove", command: remove.command },
+          { kind: "setup", command: setup.command },
+        ],
+      },
     ]);
     unmount();
   });
@@ -156,13 +186,41 @@ describe("worktree layout approval before a worktree thread starts", () => {
     await expect(first).resolves.toEqual({ status: "cancelled" });
     await vi.waitFor(() => expect(readWorktreeLayoutApprovalState().request).not.toBe(shown));
 
-    respondToWorktreeLayoutApproval(shown.id, true);
+    respondToWorktreeLayoutApproval(shown.id, "approve");
     expect(readWorktreeLayoutApprovalState().open).toBe(true);
     expect(state.approved).toEqual([]);
 
     respond(false);
     await expect(second).resolves.toEqual({ status: "cancelled" });
     expect(state.approved).toEqual([]);
+    unmount();
+  });
+
+  it("asks about another project after the open question, not instead of it", async () => {
+    const unmount = subscribeWorktreeLayoutApprovalHost(() => {});
+    const first = ensure();
+    await untilAsked();
+    const shown = readWorktreeLayoutApprovalState().request!;
+    const otherProjectId = ProjectId.make("project:other");
+    const second = ensureWorktreeLayoutApproved({
+      environmentId,
+      projectId: otherProjectId,
+      projectTitle: "Other",
+    });
+    await vi.waitFor(() => expect(state.reads).toBe(2));
+    expect(readWorktreeLayoutApprovalState().request).toBe(shown);
+
+    respond(true);
+    await expect(first).resolves.toEqual({ status: "proceed" });
+    await vi.waitFor(() =>
+      expect(readWorktreeLayoutApprovalState()).toMatchObject({
+        open: true,
+        request: { projectTitle: "Other" },
+      }),
+    );
+    respond(true);
+    await expect(second).resolves.toEqual({ status: "proceed" });
+    expect(state.approved).toMatchObject([{ projectId }, { projectId: otherProjectId }]);
     unmount();
   });
 

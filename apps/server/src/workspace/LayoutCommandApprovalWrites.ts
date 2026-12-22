@@ -1,8 +1,4 @@
-import type {
-  TaskFolderError,
-  WorkspaceApproveLayoutCommandsInput,
-  WorkspaceLayoutCommandsResult,
-} from "@supaterm/contracts";
+import type { TaskFolderError, WorkspaceApproveLayoutCommandsInput } from "@supaterm/contracts";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";
@@ -10,7 +6,6 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import * as TaskFolders from "./TaskFolders.ts";
 import { commandHash, failed } from "./LayoutCommandApprovals.ts";
 
 export class LayoutCommandApprovalWrites extends Context.Service<
@@ -18,14 +13,13 @@ export class LayoutCommandApprovalWrites extends Context.Service<
   {
     readonly set: (
       input: WorkspaceApproveLayoutCommandsInput,
-    ) => Effect.Effect<WorkspaceLayoutCommandsResult, TaskFolderError>;
+    ) => Effect.Effect<void, TaskFolderError>;
   }
 >()("supaterm/workspace/LayoutCommandApprovalWrites") {}
 
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const digest = yield* Digest.Digest;
-  const folders = yield* TaskFolders.TaskFolders;
 
   const set: LayoutCommandApprovalWrites["Service"]["set"] = Effect.fn(
     "LayoutCommandApprovalWrites.set",
@@ -49,11 +43,12 @@ const make = Effect.gen(function* () {
         }
       }
     },
-    (write, { projectId }) =>
-      sql.withTransaction(write).pipe(
-        Effect.mapError((cause) => (cause._tag === "TaskFolderError" ? cause : failed(cause))),
-        Effect.andThen(folders.layoutCommands(projectId)),
-      ),
+    (write) =>
+      sql
+        .withTransaction(write)
+        .pipe(
+          Effect.mapError((cause) => (cause._tag === "TaskFolderError" ? cause : failed(cause))),
+        ),
   );
   return LayoutCommandApprovalWrites.of({ set });
 });

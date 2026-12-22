@@ -3084,6 +3084,8 @@
       }
     ]
   ],
+  "fa94cf26219f7719": "Não foi possível ler o supaterm.json. Verifique a conexão e tente de novo.",
+  "1a0561e557c5cba6": ["“", ["name"], "” não está mais no supaterm.json."],
   "6a34c0d17c259cc9": "Nenhum projeto",
   "c4b7304c1507325a": [
     [
@@ -7222,9 +7224,6 @@
   "e201f553d62bbf4f": ["Desafixar ", ["name"]],
   "6f912b1f808787d4": ["Fixar ", ["name"]],
   "2ebf37238014f313": "As ações do projeto são gerenciadas",
-  "f1dbe77128fab63a": ["Não foi possível importar ", ["name"], "."],
-  "4cd9e3c9e76dcc21": "Falha ao importar a ação.",
-  "986f421345e4eb3f": "Importar",
   "3245c3d5a462059a": ["Editar ", ["name"]],
   "4c40c9be772c27e6": "Adicionar script do projeto",
   "eff1bc5c16169972": "Scripts do projeto",
@@ -7233,7 +7232,6 @@
   "cbb2708b99542877": "Ações de script",
   "6df768015a79947c": "Ações do projeto",
   "6eca3de3fc47c4cc": "Escolher ação do projeto",
-  "bee13e84469b2b9a": "Do supaterm.json",
   "58ed621df434a204": "Ações de script",
   "b61178c878fa19de": "Ações",
   "497de5948b2f22db": [["provider"], " atualizado: ", ["version"]],
@@ -8081,23 +8079,33 @@
       }
     ]
   ],
-  "f49a87f1d9610d58": "Executado quando uma thread em worktree começa e quando a pasta dela é restaurada",
-  "98afc858aabb8604": "Executado quando o worktree de uma thread é removido",
-  "7e8476e7306acabe": "Permitir que este projeto execute seus comandos de worktree?",
-  "fbf3c775e4bbb6f9": [
+  "98a03248efb35b1e": "Quando um worktree é criado ou restaurado",
+  "00d7a20f449ba1d7": "Quando um worktree é removido",
+  "222fa1974e495546": "Quando um worktree é criado",
+  "1c2b294d7a494526": "Quando uma thread é marcada como Concluída",
+  "17e1f74c66da773e": [
+    "Executar estes comandos de ",
     {
       "i": 1,
       "v": "v"
     },
-    " prepara as threads em worktree com comandos próprios de ",
+    "?"
+  ],
+  "b5b998553c887dd0": [
     {
       "t": "code",
-      "i": 2,
+      "i": 1,
       "c": "supaterm.json"
     },
-    ". Eles são executados na máquina deste ambiente com as suas permissões, fora de qualquer sandbox de agente. Você será perguntado de novo sempre que o texto deles mudar."
+    " os executa em ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ". Permita apenas se você confia no repositório. Você será perguntado de novo se eles mudarem."
   ],
-  "46807acd02a4ff72": "Aprovar e continuar",
+  "dac9fb33b12b99ee": "Alterado",
+  "1cc2150448d1548d": "Nunca executar",
   "720e66619feea1db": ["Repositórios no novo worktree: ", ["selection"]],
   "2dbf8e827eb27536": "Filtrar repositórios",
   "d87b38032676a512": "Escolha os repositórios em que esta thread trabalha",
@@ -8245,6 +8253,7 @@
   "62f028f671eb6131": "Escolher ícone",
   "beb87ea1e0d728a0": "Testar",
   "c1ba0779be6482c2": "Pressione o atalho",
+  "c29b851455025d23": "Desativa esta ação no projeto. Você pode ativá-la de novo em Configurações.",
   "42738c8cc5f0673b": "Confirmar exclusão",
   "000671ed059d5b82": [
     "Clique novamente para excluir “",
@@ -8254,6 +8263,15 @@
   "5050335320e0c685": "Excluir esta ação",
   "84435bd5cb8cfac0": "Editar ação",
   "2d1f6668f713dca9": "Adicionar ação",
+  "8fd170a681e43c1b": [
+    "Esta ação vem do ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "supaterm.json"
+    },
+    ". Ao salvar, uma cópia é criada para este projeto e deixa de acompanhar o arquivo."
+  ],
   "da1b3bc9635dcdc8": "Ações são comandos do projeto que você pode executar pela barra superior ou por atalhos de teclado.",
   "4614a422f1430cd7": "Nome",
   "d3502e7db0cdb998": "Atalho de teclado",
@@ -8277,6 +8295,7 @@
   "7c785ec68fc205f5": "Salvando…",
   "374caa799474ba78": "Salvar alterações",
   "e075244ca816ebf6": "Salvar ação",
+  "f533e22f40a7488f": "Desativar",
   "6a8b89b94e69fc3b": "Copiar",
   "c5fc2d75a8e09dbd": "Caminho",
   "e33e526a47f7ef55": "Branch",
@@ -9936,6 +9955,7 @@
   "599ad83173ef7607": "Mover",
   "8d565e4ae2a09706": "Vincular e mover",
   "21d0ab2cb7685f9c": "Agora não",
+  "f6f7d168cd9ee8ca": "Sempre executar",
   "4d911e24475cfdc2": "Abrir no painel",
   "5ccfc760cd68a2d6": "Abrir em tela cheia",
   "2fe2e8bfed08e676": "Página indisponível",
@@ -11736,6 +11756,7 @@
   "64a465553433ba09": "Remover projeto",
   "403ea72058c9e917": "Tentar novamente",
   "ba23dd67ab86b83e": ["Ação \"", ["name"], "\" excluída"],
+  "110cae5380a0e0f6": ["“", ["name"], "” desativada neste projeto"],
   "a2a2f8a1295648e2": "Desconhecida",
   "5fb57d41f6b19fc6": "Não foi possível excluir a ação",
   "cdb30c93e57d9abc": "O rascunho mudou enquanto esta mensagem era preparada. Revise e salve novamente.",
@@ -17737,20 +17758,23 @@
   ],
   "1a63f2163cf122a4": "setup",
   "edf0c4cdad30ed1c": "ao concluir",
+  "2a3c24c40150a506": ["Usar a versão de ", ["name"], " do supaterm.json"],
+  "e22ae059d7276bd6": ["Usar ", ["name"], " neste projeto"],
   "bb6cd3da051f9de8": "pré-visualização · só desktop",
+  "b546d90ce53b38a4": "Usar supaterm.json",
   "53504c3ce6a2d7d3": "Ações padrão",
   "863dde9b86f04626": "Herdadas por todo projeto deste ambiente, a menos que sejam substituídas.",
   "ad1f1aefc728e522": "Ações diferentes entre checkouts",
   "05cca2c86b13b183": "Restrinja a seleção acima a um checkout para editar a lista dele. Adicionar uma ação aqui a adiciona a todos os checkouts selecionados.",
+  "e8f940e4613ff5fd": "Revisar ações",
+  "6356cb2620299ba9": "As ações de preparação e de conclusão do supaterm.json só são executadas depois que você as aprovar.",
   "f551cf1d56d50a62": "Adicionar ação",
   "eafd7a8385a152ce": "Roda no checkout ou na worktree de cada projeto, com um atalho opcional.",
   "fc15ae821dce55c3": "Roda neste checkout ou na worktree dele, com um atalho opcional.",
   "35d8256c1b3e02ba": "Adicionar",
   "c1395c5ffcc31c11": "supaterm.json é inválido",
   "fc48de05bf1def24": "Existe um supaterm.json neste checkout, mas ele não pode ser analisado, então todas as ações e ícones que ele declara são ignorados. Verifique a sintaxe JSON e os valores dos ícones.",
-  "df4cf566c6d08a4b": "Importar scripts",
-  "e2a31cf3c89028ca": "Importar do supaterm.json",
-  "84f1752d64c3152e": "Adiciona as ações declaradas por este checkout sem editá-las antes.",
+  "0e8c882af8db963f": "Revisar",
   "cb07d6a2663a0d1d": "Nenhuma ação configurada.",
   "7802c1a28d81ded4": "Este provedor não está disponível neste ambiente.",
   "ac497701853768ee": [["provider"], " está desativado."],

@@ -1,7 +1,6 @@
 import type {
   KeybindingCommand,
   ProjectId,
-  ProjectScript,
   EnvironmentId,
   ServerSettings,
 } from "@supaterm/contracts";
@@ -14,8 +13,11 @@ import {
   type AtomCommandResult,
 } from "@supaterm/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
-import { resolveProjectScripts } from "@supaterm/shared/projectScripts";
-import { projectSettingsOverridesForWrite } from "@supaterm/shared/projectSettings";
+import {
+  nextProjectScriptId,
+  type ProjectActions,
+  savedProjectScripts,
+} from "@supaterm/shared/projectScripts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { useRef } from "react";
@@ -27,10 +29,13 @@ import {
 import {
   buildProjectScript,
   commandForProjectScript,
-  nextProjectScriptId,
+  projectActionOverridesForWrite,
   projectScriptIdFromCommand,
   projectScriptIdsInEnvironment,
-  releaseClaimedRoles,
+  type StoredProjectActions,
+  storedProjectActions,
+  withoutAction,
+  withSavedAction,
 } from "../../projectScripts";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { serverEnvironment } from "../../state/server";
@@ -46,9 +51,10 @@ export function useProjectScriptEditing(input: {
   readonly environmentId: EnvironmentId;
   readonly project: EnvironmentProject | null;
   readonly settings: UnifiedSettings;
+  readonly fileActions: ProjectActions["file"];
 }) {
   const m = useMessages();
-  const { environmentId, project } = input;
+  const { environmentId, project, fileActions } = input;
   const allProjects = useProjects();
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const acknowledged = useRef<{
@@ -83,20 +89,20 @@ export function useProjectScriptEditing(input: {
   const persistProjectScripts = async (input: {
     settings: ServerSettings;
     projectId: ProjectId;
-    projectCwd: string;
-    previousScripts: ReadonlyArray<ProjectScript>;
-    nextScripts: ReadonlyArray<ProjectScript>;
+    stored: StoredProjectActions;
+    next: StoredProjectActions;
     keybinding: NewProjectScriptInput["keybinding"];
     keybindingCommand: KeybindingCommand | null;
+    creating?: true;
     onSettingsSaved?: () => void;
   }): Promise<AtomCommandResult<void, unknown>> => {
-    const { settings } = input;
+    const { settings, stored, next } = input;
     const serverConfig = appAtomRegistry.get(serverEnvironment.configValueAtom(environmentId));
     const previousKeybinding = keybindingValueForCommand(
       serverConfig?.keybindings ?? [],
       input.keybindingCommand,
     );
-    const isDeletingScript = !input.nextScripts.some(
+    const isDeletingScript = !next.scripts.some(
       (script) => commandForProjectScript(script.id) === input.keybindingCommand,
     );
     const changesKeybinding =
@@ -124,10 +130,12 @@ export function useProjectScriptEditing(input: {
       input: {
         patch: {
           projectSettingsOverrides: {
-            [input.projectId]: {
-              ...projectSettingsOverridesForWrite(settings, input.projectId),
-              defaultProjectScripts: input.nextScripts,
-            },
+            [input.projectId]: projectActionOverridesForWrite(
+              settings,
+              input.projectId,
+              stored,
+              next,
+            ),
           },
         },
       },
@@ -162,11 +170,9 @@ export function useProjectScriptEditing(input: {
     const scriptId = input.keybindingCommand
       ? projectScriptIdFromCommand(input.keybindingCommand)
       : null;
-    if (!keybindingRule && !input.previousScripts.some((script) => script.id === scriptId)) {
-      return updateResult;
-    }
+    if (!keybindingRule && input.creating) return updateResult;
     const retainedElsewhere =
-      !input.nextScripts.some((script) => script.id === scriptId) &&
+      !next.scripts.some((script) => script.id === scriptId) &&
       (settings.defaultProjectScripts.some((script) => script.id === scriptId) ||
         Object.entries(settings.projectSettingsOverrides).some(
           ([projectId, entry]) =>
@@ -177,7 +183,7 @@ export function useProjectScriptEditing(input: {
           (other) =>
             other.environmentId === environmentId &&
             other.id !== input.projectId &&
-            resolveProjectScripts(settings, other).some((script) => script.id === scriptId),
+            savedProjectScripts(settings, other).some((script) => script.id === scriptId),
         ));
     if (!keybindingRule && retainedElsewhere) return updateResult;
 
@@ -215,28 +221,23 @@ export function useProjectScriptEditing(input: {
       return AsyncResult.success(undefined);
     }
     const settings = latestSettings();
-    const scripts = resolveProjectScripts(settings, project);
+    const stored = storedProjectActions(settings, project);
     const nextId = nextProjectScriptId(input.name, [
-      ...scripts.map((script) => script.id),
+      ...fileActions.map((action) => action.script.id),
       ...projectScriptIdsInEnvironment(
         settings,
         allProjects.filter((other) => other.environmentId === environmentId),
       ),
     ]);
-    const nextScript = buildProjectScript(nextId, input);
-    const nextScripts = [
-      ...scripts.map((script) => releaseClaimedRoles(script, input)),
-      nextScript,
-    ];
 
     return persistProjectScripts({
       settings,
       projectId: project.id,
-      projectCwd: project.workspaceRoot,
-      previousScripts: scripts,
-      nextScripts,
+      stored,
+      next: withSavedAction(stored, fileActions, buildProjectScript(nextId, input), input),
       keybinding: input.keybinding,
       keybindingCommand: commandForProjectScript(nextId),
+      creating: true,
       // The editor needs the ID even if writing the shortcut fails.
       onSettingsSaved: () => onActionCreated?.(nextId),
     });
@@ -250,25 +251,20 @@ export function useProjectScriptEditing(input: {
       return AsyncResult.success(undefined);
     }
     const settings = latestSettings();
-    const scripts = resolveProjectScripts(settings, project);
-    const hasScript = scripts.some((script) => script.id === scriptId);
-    if (!hasScript && !retryingCreation) {
+    const stored = storedProjectActions(settings, project);
+    const exists =
+      stored.scripts.some((script) => script.id === scriptId) ||
+      fileActions.some((action) => action.status === "on" && action.script.id === scriptId);
+    // A retry has a confirmed ID even if the settings subscription is still behind.
+    if (!exists && !retryingCreation) {
       return AsyncResult.failure(Cause.fail(new Error(m(msg("Script not found.")))));
     }
-
-    const updatedScript = buildProjectScript(scriptId, input);
-    // A retry has a confirmed ID even if the settings subscription is still behind.
-    const currentScripts = hasScript ? scripts : [...scripts, updatedScript];
-    const nextScripts = currentScripts.map((script) =>
-      script.id === scriptId ? updatedScript : releaseClaimedRoles(script, input),
-    );
 
     return persistProjectScripts({
       settings,
       projectId: project.id,
-      projectCwd: project.workspaceRoot,
-      previousScripts: currentScripts,
-      nextScripts,
+      stored,
+      next: withSavedAction(stored, fileActions, buildProjectScript(scriptId, input), input),
       keybinding: input.keybinding,
       keybindingCommand: commandForProjectScript(scriptId),
     });
@@ -280,26 +276,27 @@ export function useProjectScriptEditing(input: {
       return AsyncResult.success(undefined);
     }
     const settings = latestSettings();
-    const scripts = resolveProjectScripts(settings, project);
-    const nextScripts = scripts.filter((script) => script.id !== scriptId);
-
-    const deletedName = scripts.find((s) => s.id === scriptId)?.name;
+    const stored = storedProjectActions(settings, project);
+    const saved = stored.scripts.find((script) => script.id === scriptId);
+    const name =
+      saved?.name ?? fileActions.find((action) => action.script.id === scriptId)?.script.name;
 
     const result = await persistProjectScripts({
       settings,
       projectId: project.id,
-      projectCwd: project.workspaceRoot,
-      previousScripts: scripts,
-      nextScripts,
-      keybinding: null,
+      stored,
+      next: withoutAction(stored, fileActions, scriptId),
+      // Turning one of the file's actions back on brings its shortcut with it.
+      keybinding: saved ? null : undefined,
       keybindingCommand: commandForProjectScript(scriptId),
     });
     if (result._tag === "Success") {
+      const label = name ?? m(msg({ context: "fallback name of a deleted action" })`Unknown`);
       toastManager.add({
         type: "success",
-        title: m(
-          msg`Deleted action "${{ name: deletedName ?? m(msg({ context: "fallback name of a deleted action" })`Unknown`) }}"`,
-        ),
+        title: saved
+          ? m(msg`Deleted action "${{ name: label }}"`)
+          : m(msg`Turned off "${{ name: label }}" for this project`),
       });
     } else if (!isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);

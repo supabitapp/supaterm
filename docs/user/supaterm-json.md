@@ -65,7 +65,33 @@ Add `"$schema": "https://supaterm.com/schema/supaterm.json"` for editor autocomp
 
 ## Project actions (`scripts`)
 
-Choose **Import from supaterm.json** in **Settings → Projects → Actions** to add the file's scripts, or define actions there yourself. Run them from the thread details panel, or bind one with `script.<id>.run` in [keybindings](./keybindings.md).
+Actions in the file show up in every client without an import, and an edit applies to the next run. Run them from the thread details panel, or bind one with `script.<id>.run` in [keybindings](./keybindings.md).
+
+### Approve actions that run by themselves
+
+Actions with `runOnWorktreeCreate` or `runOnDone` run with your account's permissions on the machine that holds the project, so Supaterm asks once per project, about all of them together, before the first one runs. It asks on web and desktop when you start a worktree thread, check out a pull request in a worktree, or mark a worktree thread Done:
+
+- **Always run** lets them run from then on, for everyone who uses the project on that environment. When the text of one changes, Supaterm asks about them all once more and marks that one **Changed**.
+- **Never run** turns them off for the project. Turn them back on in Settings.
+- **Not now** goes on without them and asks again next time.
+
+You can also choose **Review** under **Settings → Projects → Actions**. Approving needs a client that can use the terminal (`terminal:operate`). Until then, threads started from mobile, by an automation or by an agent start without the setup action. Actions you run yourself, and actions you saved in Settings, need no approval.
+
+An approval covers the command, not the files it runs. With `node scripts/setup.ts`, a pull request's worktree runs the pull request's `scripts/setup.ts`, so turn the setup action off before you check out one you don't trust.
+
+### Which file counts
+
+Supaterm reads the file in the project's main checkout, including changes you haven't committed. A copy on a thread's branch or worktree has no effect until it reaches that checkout.
+
+### Change or turn off an action
+
+In **Settings → Projects → Actions**, actions from the file carry a **supaterm.json** badge:
+
+- **Turn one off** with its switch. This applies to the project on that environment, for everyone who uses it.
+- **Edit one** to save your own copy, which stops following the file. **Use supaterm.json** drops the copy again.
+- **Add your own** next to them. A saved action replaces one in the file with the same name or command, so actions you imported in an earlier version appear once and keep your version.
+
+A project has one setup action and one done action. When a saved action, or a default action of the environment, has that role, the file's action stays available to run by hand.
 
 | Field                 | Description                                                                                                                                                                                                                           |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -40,8 +40,19 @@ link carries an ordinary pairing credential that the environment redeems itself.
 - **Project scripts need `orchestration:operate`.** The host runs a saved project script itself,
   on worktree creation and when a thread is marked done, so saving one needs
   `orchestration:operate` on top of `settings:write`, whether it arrives in a settings patch or a
-  project update. A scheduled task's gate script is the same kind of host command and rides on the
+  project update. A project's `supaterm.json` declares scripts the host runs the same way, so
+  writing a file of that name over RPC, or turning one of its scripts on or off, needs it too.
+  A scheduled task's gate script is the same kind of host command and rides on the
   task's `orchestration:operate` save; agents cannot set one because MCP `schedule_task` omits it.
+- **`supaterm.json` scripts run by themselves only as a person approved them, from the project's
+  checkout.** The setup and done scripts it declares follow the rule for worktree layout commands
+  below and share its table: a client session holding `terminal:operate` approves the exact text for
+  that project, and [`ProjectActions.automatic`](../../apps/server/src/project/ProjectActions.ts)
+  checks it at every run. Unlike a layout command, a script nobody approved is skipped and the
+  thread still starts, since the worktree works without it. The checkout's file counts, never the
+  thread's worktree's, so a branch cannot even ask for another command. A script a person runs from
+  a menu, or saved in settings, is that person's choice. The approval covers the command and not the
+  files it runs: `node scripts/setup.ts` runs a pull request's version in its worktree.
 - **Backward-compatible scope evolution.** Token exchange intersects requested scopes with the
   pairing grant, dropping retired/unknown names and failing before consuming a link if none remain.
   Stored grants are never expanded when scopes split, and unknown stored scopes are dropped rather

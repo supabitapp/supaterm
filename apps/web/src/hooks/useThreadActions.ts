@@ -52,7 +52,9 @@ import {
 import { releaseComposerDraftUploads } from "../lib/composerDraftUploads";
 import { announce } from "../lib/announce";
 import { readNewThreadProjectRef } from "../lib/newThreadProject";
+import { environmentPresentations } from "../state/presentation";
 import { readLocalApi } from "../localApi";
+import { ensureProjectScriptsApproved } from "../projectScriptsApproval";
 import {
   readEnvironmentThreadRefs,
   readProject,
@@ -957,6 +959,13 @@ export function useThreadActions() {
     opts: { readonly stopRunning?: boolean | undefined } = {},
   ) => {
     const shell = readThreadShell(target);
+    if (
+      shell?.worktreePath &&
+      appAtomRegistry.get(environmentPresentations.presentationAtom(target.environmentId))
+        ?.connection.phase === "connected"
+    ) {
+      await ensureProjectScriptsApproved(scopeProjectRef(target.environmentId, shell.projectId));
+    }
     if (opts.stopRunning && threadRuntimeBlocksDone(shell?.runtime)) {
       const stopped = await interruptThreadTurn({
         environmentId: target.environmentId,

@@ -80,7 +80,7 @@ This `sh` example gives a single-repository project a worktree with its submodul
 
 #### Command approval and security
 
-The first time you start a worktree thread in the project from web or desktop, Supaterm shows both commands in full and asks you to approve them. Review, approve, or revoke each command under **Worktree layout** in the project's settings; approving needs a client that can use the terminal (`terminal:operate`). Approvals are stored on the environment and cover the exact command text, so a changed command in `supaterm.json` waits for a new approval. Changes to a script file the command runs do not ask again.
+The first time you start a worktree thread in the project from web or desktop, Supaterm shows both commands in full, together with any [setup and done actions](./supaterm-json.md#approve-actions-that-run-by-themselves), and asks you to approve them all at once. Review, approve, or revoke each command under **Worktree layout** in the project's settings; approving needs a client that can use the terminal (`terminal:operate`). Approvals are stored on the environment and cover the exact command text, so a changed command in `supaterm.json` waits for a new approval. Changes to a script file the command runs do not ask again.
 
 - Until a command is approved, worktree threads started from mobile, by an automation, or by an agent fail with a message that says so.
 - Clients paired without `orchestration:operate` and `terminal:operate`, and threads started through a [linked environment](./remote-access.md#link-another-environment) below full access, get no worktree in a project that declares a layout.

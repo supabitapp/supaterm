@@ -2128,8 +2128,8 @@ const make = Effect.gen(function* () {
     return {
       commands: yield* Effect.forEach(declared, ({ kind, command }) =>
         approvals
-          .isApproved({ projectId, kind, command })
-          .pipe(Effect.map((approved) => ({ kind, command, approved }))),
+          .describe({ projectId, kind, command })
+          .pipe(Effect.map((status) => ({ kind, command, ...status }))),
       ),
     };
   });

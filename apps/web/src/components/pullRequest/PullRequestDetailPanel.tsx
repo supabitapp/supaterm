@@ -66,6 +66,7 @@ import {
   writeHandoffToComposer,
 } from "./usePullRequestActions";
 import { offHeadPullRequestCheckoutToast } from "./pullRequestCheckoutToast";
+import { ensureProjectScriptsApproved } from "~/projectScriptsApproval";
 import { usePreparePullRequestThreadAction } from "~/state/sourceControlActions";
 import { cn } from "~/lib/utils";
 import { useOwnerWindow, isElementOfAnyWindow } from "~/lib/ownerWindow";
@@ -1266,11 +1267,13 @@ export function PullRequestDetailPanel({
       });
       return;
     }
-    const checkout = prepareThread.run({
-      reference: handoffSummary.url,
-      mode,
-      threadId: opened.threadId,
-    });
+    const checkout = (
+      mode === "worktree"
+        ? ensureProjectScriptsApproved(projectRef, checkoutRoot)
+        : Promise.resolve()
+    ).then(() =>
+      prepareThread.run({ reference: handoffSummary.url, mode, threadId: opened.threadId }),
+    );
     const prepared = await prepareDraftCheckout(
       opened.draftId,
       projectRef,

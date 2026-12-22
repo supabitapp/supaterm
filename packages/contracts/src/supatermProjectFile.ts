@@ -73,7 +73,7 @@ export const SupatermProjectFileScript = Schema.Struct({
     }),
   ),
 }).annotate({
-  description: "A project script that team members can import into Supaterm.",
+  description: "A project script everyone who opens this repository in Supaterm gets.",
 });
 export type SupatermProjectFileScript = typeof SupatermProjectFileScript.Type;
 

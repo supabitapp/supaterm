@@ -3025,6 +3025,8 @@
       }
     ]
   ],
+  "fa94cf26219f7719": "Could not read supaterm.json. Check the connection and try again.",
+  "1a0561e557c5cba6": ["“", ["name"], "” is no longer in supaterm.json."],
   "6a34c0d17c259cc9": "No project",
   "c4b7304c1507325a": [
     [
@@ -7124,9 +7126,6 @@
   "e201f553d62bbf4f": ["Unpin ", ["name"]],
   "6f912b1f808787d4": ["Pin ", ["name"]],
   "2ebf37238014f313": "Project actions are managed",
-  "f1dbe77128fab63a": ["Failed to import ", ["name"], "."],
-  "4cd9e3c9e76dcc21": "Failed to import action.",
-  "986f421345e4eb3f": "Import",
   "3245c3d5a462059a": ["Edit ", ["name"]],
   "4c40c9be772c27e6": "Add project script",
   "eff1bc5c16169972": "Project scripts",
@@ -7135,7 +7134,6 @@
   "cbb2708b99542877": "Script actions",
   "6df768015a79947c": "Project actions",
   "6eca3de3fc47c4cc": "Choose project action",
-  "bee13e84469b2b9a": "From supaterm.json",
   "58ed621df434a204": "Script actions",
   "b61178c878fa19de": "Actions",
   "497de5948b2f22db": [["provider"], " updated: ", ["version"]],
@@ -7943,23 +7941,33 @@
       }
     ]
   ],
-  "f49a87f1d9610d58": "Runs when a worktree thread starts, and when its folder is restored",
-  "98afc858aabb8604": "Runs when a thread's worktree is removed",
-  "7e8476e7306acabe": "Let this project run its worktree commands?",
-  "fbf3c775e4bbb6f9": [
+  "98a03248efb35b1e": "When a worktree is created or restored",
+  "00d7a20f449ba1d7": "When a worktree is removed",
+  "222fa1974e495546": "When a worktree is created",
+  "1c2b294d7a494526": "When a thread is marked Done",
+  "17e1f74c66da773e": [
+    "Run these commands from ",
     {
       "i": 1,
       "v": "v"
     },
-    " sets up worktree threads with its own commands from ",
+    "?"
+  ],
+  "b5b998553c887dd0": [
     {
       "t": "code",
-      "i": 2,
+      "i": 1,
       "c": "supaterm.json"
     },
-    ". They run on this environment's machine with your permissions, outside any agent sandbox. You are asked again whenever their text changes."
+    " runs them on ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ". Only allow this if you trust the repository. You'll be asked again if they change."
   ],
-  "46807acd02a4ff72": "Approve and continue",
+  "dac9fb33b12b99ee": "Changed",
+  "1cc2150448d1548d": "Never run",
   "720e66619feea1db": ["Repositories in the new worktree: ", ["selection"]],
   "2dbf8e827eb27536": "Filter repositories",
   "d87b38032676a512": "Choose the repositories this thread works on",
@@ -8100,11 +8108,21 @@
   "62f028f671eb6131": "Choose icon",
   "beb87ea1e0d728a0": "Test",
   "c1ba0779be6482c2": "Press shortcut",
+  "c29b851455025d23": "Turn this action off for the project. Turn it back on in Settings.",
   "42738c8cc5f0673b": "Confirm delete",
   "000671ed059d5b82": ["Click again to delete “", ["name"], "”. This can’t be undone."],
   "5050335320e0c685": "Delete this action",
   "84435bd5cb8cfac0": "Edit Action",
   "2d1f6668f713dca9": "Add Action",
+  "8fd170a681e43c1b": [
+    "This action comes from ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "supaterm.json"
+    },
+    ". Saving keeps a copy for this project that no longer follows the file."
+  ],
   "da1b3bc9635dcdc8": "Actions are project-scoped commands you can run from the top bar or keybindings.",
   "4614a422f1430cd7": "Name",
   "d3502e7db0cdb998": "Keybinding",
@@ -8128,6 +8146,7 @@
   "7c785ec68fc205f5": "Saving…",
   "374caa799474ba78": "Save changes",
   "e075244ca816ebf6": "Save action",
+  "f533e22f40a7488f": "Turn off",
   "6a8b89b94e69fc3b": "Copy",
   "c5fc2d75a8e09dbd": "Path",
   "e33e526a47f7ef55": "Branch",
@@ -9779,6 +9798,7 @@
   "599ad83173ef7607": "Move",
   "8d565e4ae2a09706": "Link and move",
   "21d0ab2cb7685f9c": "Not now",
+  "f6f7d168cd9ee8ca": "Always run",
   "4d911e24475cfdc2": "Open in panel",
   "5ccfc760cd68a2d6": "Open full screen",
   "2fe2e8bfed08e676": "Page unavailable",
@@ -11557,6 +11577,7 @@
   "64a465553433ba09": "Remove project",
   "403ea72058c9e917": "Retry",
   "ba23dd67ab86b83e": ["Deleted action \"", ["name"], "\""],
+  "110cae5380a0e0f6": ["Turned off \"", ["name"], "\" for this project"],
   "a2a2f8a1295648e2": "Unknown",
   "5fb57d41f6b19fc6": "Could not delete action",
   "cdb30c93e57d9abc": "Draft changed while preparing this message. Review it and save again.",
@@ -17537,20 +17558,23 @@
   ],
   "1a63f2163cf122a4": "setup",
   "edf0c4cdad30ed1c": "on Done",
+  "2a3c24c40150a506": ["Use the supaterm.json version of ", ["name"]],
+  "e22ae059d7276bd6": ["Use ", ["name"], " in this project"],
   "bb6cd3da051f9de8": "preview · desktop only",
+  "b546d90ce53b38a4": "Use supaterm.json",
   "53504c3ce6a2d7d3": "Default actions",
   "863dde9b86f04626": "Inherited by every project on this environment unless overridden.",
   "ad1f1aefc728e522": "Different actions across checkouts",
   "05cca2c86b13b183": "Narrow the selection above to one checkout to edit its list. Adding an action here adds it to every selected checkout.",
+  "e8f940e4613ff5fd": "Review actions",
+  "6356cb2620299ba9": "Setup and done actions from supaterm.json won't run until you approve them.",
   "f551cf1d56d50a62": "Add action",
   "eafd7a8385a152ce": "Runs in each project's checkout or worktree, with an optional shortcut.",
   "fc15ae821dce55c3": "Runs in this checkout or its worktree, with an optional shortcut.",
   "35d8256c1b3e02ba": "Add",
   "c1395c5ffcc31c11": "supaterm.json is invalid",
   "fc48de05bf1def24": "A supaterm.json exists in this checkout but fails to parse, so every action and icon it declares is ignored. Check the JSON syntax and icon values.",
-  "df4cf566c6d08a4b": "Import scripts",
-  "e2a31cf3c89028ca": "Import from supaterm.json",
-  "84f1752d64c3152e": "Add actions declared by this checkout without editing them first.",
+  "0e8c882af8db963f": "Review",
   "cb07d6a2663a0d1d": "No actions configured.",
   "7802c1a28d81ded4": "This provider is not available on this environment.",
   "ac497701853768ee": [["provider"], " is turned off."],

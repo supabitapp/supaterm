@@ -338,7 +338,8 @@ function Panel({
           isServerThread={draftEnvMode === undefined}
           sideChat={false}
           activeProjectName={state.workspaceRoot === SCRATCH_ROOT ? "No project" : "plain"}
-          activeProjectScripts={withScripts ? [] : undefined}
+          activeProjectActions={withScripts ? { saved: [], file: [], scripts: [] } : undefined}
+          onProjectActionsMenuOpen={() => undefined}
           preferredScriptId={null}
           keybindings={[]}
           availableEditors={[]}

@@ -3079,6 +3079,8 @@
       }
     ]
   ],
+  "fa94cf26219f7719": "Det gick inte att läsa supaterm.json. Kontrollera anslutningen och försök igen.",
+  "1a0561e557c5cba6": ["”", ["name"], "” finns inte längre i supaterm.json."],
   "6a34c0d17c259cc9": "Inget projekt",
   "c4b7304c1507325a": [
     [
@@ -7185,9 +7187,6 @@
   "e201f553d62bbf4f": ["Lossa ", ["name"]],
   "6f912b1f808787d4": ["Fäst ", ["name"]],
   "2ebf37238014f313": "Projektåtgärder hanteras",
-  "f1dbe77128fab63a": ["Det gick inte att importera ", ["name"], "."],
-  "4cd9e3c9e76dcc21": "Det gick inte att importera åtgärden.",
-  "986f421345e4eb3f": "Importera",
   "3245c3d5a462059a": ["Redigera ", ["name"]],
   "4c40c9be772c27e6": "Lägg till projektskript",
   "eff1bc5c16169972": "Projektskript",
@@ -7196,7 +7195,6 @@
   "cbb2708b99542877": "Skriptåtgärder",
   "6df768015a79947c": "Projektåtgärder",
   "6eca3de3fc47c4cc": "Välj projektåtgärd",
-  "bee13e84469b2b9a": "Från supaterm.json",
   "58ed621df434a204": "Skriptåtgärder",
   "b61178c878fa19de": "Åtgärder",
   "497de5948b2f22db": [["provider"], " uppdaterad: ", ["version"]],
@@ -8007,23 +8005,33 @@
       }
     ]
   ],
-  "f49a87f1d9610d58": "Körs när en worktree-tråd startar och när dess mapp återställs",
-  "98afc858aabb8604": "Körs när en tråds worktree tas bort",
-  "7e8476e7306acabe": "Låta det här projektet köra sina worktree-kommandon?",
-  "fbf3c775e4bbb6f9": [
+  "98a03248efb35b1e": "När ett worktree skapas eller återställs",
+  "00d7a20f449ba1d7": "När ett worktree tas bort",
+  "222fa1974e495546": "När ett worktree skapas",
+  "1c2b294d7a494526": "När en tråd markeras som klar",
+  "17e1f74c66da773e": [
+    "Köra de här kommandona från ",
     {
       "i": 1,
       "v": "v"
     },
-    " förbereder worktree-trådar med egna kommandon från ",
+    "?"
+  ],
+  "b5b998553c887dd0": [
     {
       "t": "code",
-      "i": 2,
+      "i": 1,
       "c": "supaterm.json"
     },
-    ". De körs på den här miljöns dator med dina behörigheter, utanför alla agentsandlådor. Du får frågan igen varje gång deras text ändras."
+    " kör dem på ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ". Tillåt det bara om du litar på kodförrådet. Du tillfrågas igen om de ändras."
   ],
-  "46807acd02a4ff72": "Godkänn och fortsätt",
+  "dac9fb33b12b99ee": "Ändrat",
+  "1cc2150448d1548d": "Kör aldrig",
   "720e66619feea1db": ["Repon i den nya worktreen: ", ["selection"]],
   "2dbf8e827eb27536": "Filtrera repon",
   "d87b38032676a512": "Välj vilka repon den här tråden arbetar i",
@@ -8183,11 +8191,21 @@
   "62f028f671eb6131": "Välj ikon",
   "beb87ea1e0d728a0": "Testa",
   "c1ba0779be6482c2": "Tryck på kortkommando",
+  "c29b851455025d23": "Stänger av åtgärden för projektet. Slå på den igen i Inställningar.",
   "42738c8cc5f0673b": "Bekräfta borttagning",
   "000671ed059d5b82": ["Klicka igen för att ta bort ”", ["name"], "”. Det går inte att ångra."],
   "5050335320e0c685": "Ta bort den här åtgärden",
   "84435bd5cb8cfac0": "Redigera åtgärd",
   "2d1f6668f713dca9": "Lägg till åtgärd",
+  "8fd170a681e43c1b": [
+    "Åtgärden kommer från ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "supaterm.json"
+    },
+    ". När du sparar skapas en kopia för projektet som inte längre följer filen."
+  ],
   "da1b3bc9635dcdc8": "Åtgärder är projektspecifika kommandon som du kan köra från det övre fältet eller med kortkommandon.",
   "4614a422f1430cd7": "Namn",
   "d3502e7db0cdb998": "Kortkommando",
@@ -8211,6 +8229,7 @@
   "7c785ec68fc205f5": "Sparar…",
   "374caa799474ba78": "Spara ändringar",
   "e075244ca816ebf6": "Spara åtgärd",
+  "f533e22f40a7488f": "Stäng av",
   "6a8b89b94e69fc3b": "Kopiera",
   "c5fc2d75a8e09dbd": "Sökväg",
   "e33e526a47f7ef55": "Gren",
@@ -9864,6 +9883,7 @@
   "599ad83173ef7607": "Flytta",
   "8d565e4ae2a09706": "Länka och flytta",
   "21d0ab2cb7685f9c": "Inte nu",
+  "f6f7d168cd9ee8ca": "Kör alltid",
   "4d911e24475cfdc2": "Öppna i panel",
   "5ccfc760cd68a2d6": "Öppna i helskärm",
   "2fe2e8bfed08e676": "Sidan är inte tillgänglig",
@@ -11665,6 +11685,7 @@
   "64a465553433ba09": "Ta bort projekt",
   "403ea72058c9e917": "Försök igen",
   "ba23dd67ab86b83e": ["Tog bort åtgärden ”", ["name"], "”"],
+  "110cae5380a0e0f6": ["”", ["name"], "” avstängd för det här projektet"],
   "a2a2f8a1295648e2": "Okänd",
   "5fb57d41f6b19fc6": "Kunde inte ta bort åtgärden",
   "cdb30c93e57d9abc": "Utkastet ändrades medan meddelandet förbereddes. Granska det och spara igen.",
@@ -17630,20 +17651,23 @@
   ],
   "1a63f2163cf122a4": "konfiguration",
   "edf0c4cdad30ed1c": "vid klar",
+  "2a3c24c40150a506": ["Använd versionen av ", ["name"], " från supaterm.json"],
+  "e22ae059d7276bd6": ["Använd ", ["name"], " i det här projektet"],
   "bb6cd3da051f9de8": "förhandsvisning · endast skrivbord",
+  "b546d90ce53b38a4": "Använd supaterm.json",
   "53504c3ce6a2d7d3": "Standardåtgärder",
   "863dde9b86f04626": "Ärvs av varje projekt i den här miljön om de inte åsidosätts.",
   "ad1f1aefc728e522": "Olika åtgärder i olika utcheckningar",
   "05cca2c86b13b183": "Begränsa urvalet ovan till en utcheckning för att redigera dess lista. Om du lägger till en åtgärd här läggs den till i varje vald utcheckning.",
+  "e8f940e4613ff5fd": "Granska åtgärder",
+  "6356cb2620299ba9": "Åtgärder för förberedelse och avslut i supaterm.json körs inte förrän du godkänner dem.",
   "f551cf1d56d50a62": "Lägg till åtgärd",
   "eafd7a8385a152ce": "Körs i varje projekts utcheckning eller worktree, med ett valfritt kortkommando.",
   "fc15ae821dce55c3": "Körs i den här utcheckningen eller dess worktree, med ett valfritt kortkommando.",
   "35d8256c1b3e02ba": "Lägg till",
   "c1395c5ffcc31c11": "supaterm.json är ogiltig",
   "fc48de05bf1def24": "Det finns en supaterm.json i den här utcheckningen men den kan inte tolkas, så alla åtgärder och ikoner den deklarerar ignoreras. Kontrollera JSON-syntaxen och ikonvärdena.",
-  "df4cf566c6d08a4b": "Importera skript",
-  "e2a31cf3c89028ca": "Importera från supaterm.json",
-  "84f1752d64c3152e": "Lägg till åtgärder som den här utcheckningen deklarerar utan att redigera dem först.",
+  "0e8c882af8db963f": "Granska",
   "cb07d6a2663a0d1d": "Inga åtgärder konfigurerade.",
   "7802c1a28d81ded4": "Leverantören är inte tillgänglig i den här miljön.",
   "ac497701853768ee": [["provider"], " är avstängd."],

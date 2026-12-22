@@ -1,11 +1,14 @@
-import { linkOriginIsFenced, ProjectId, type ProjectScript, ThreadId } from "@supaterm/contracts";
+import {
+  linkOriginIsFenced,
+  ProjectId,
+  type ProjectScript,
+  type ProjectScriptTrigger,
+  ThreadId,
+} from "@supaterm/contracts";
 import { splitsSurrogatePair } from "@supaterm/shared/assistantCitations";
 import {
   projectScriptRuntimeEnv,
   projectScriptTerminalInput,
-  resolveProjectScripts,
-  doneProjectScript,
-  setupProjectScript,
 } from "@supaterm/shared/projectScripts";
 
 import * as Clock from "effect/Clock";
@@ -20,8 +23,8 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
-import * as ServerSettings from "../serverSettings.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
+import * as ProjectActions from "./ProjectActions.ts";
 import * as ProjectService from "./ProjectService.ts";
 import { graphemePrefix } from "@supaterm/shared/graphemes";
 
@@ -64,7 +67,13 @@ export interface ProjectSetupScriptRunnerResultSkippedForLink {
   readonly status: "skipped-for-link";
 }
 
+/** `supaterm.json` declares the script, and a person has not approved its text yet. */
+export interface ProjectSetupScriptRunnerResultNeedsApproval {
+  readonly status: "needs-approval";
+}
+
 export type ProjectSetupScriptRunnerResult =
+  | ProjectSetupScriptRunnerResultNeedsApproval
   | ProjectSetupScriptRunnerResultNoScript
   | ProjectSetupScriptRunnerResultSkippedForLink
   | ProjectSetupScriptRunnerResultStarted;
@@ -74,7 +83,7 @@ export interface ProjectSetupScriptRunnerInput {
   readonly projectId?: string;
   readonly projectCwd?: string;
   readonly worktreePath: string;
-  readonly trigger?: "setup" | "done";
+  readonly trigger?: ProjectScriptTrigger;
   readonly canWriteCommand?: Effect.Effect<boolean>;
   readonly project?: {
     readonly id: ProjectId;
@@ -304,7 +313,7 @@ export const make = Effect.gen(function* () {
   const projects = yield* ProjectService.ProjectService;
   const threads = yield* ProjectionStore.ProjectionStoreV2;
   const terminalManager = yield* TerminalManager.TerminalManager;
-  const serverSettings = yield* ServerSettings.ServerSettingsService;
+  const projectActions = yield* ProjectActions.ProjectActions;
   const random = yield* SecureRandom.SecureRandom;
   const serviceScope = yield* Effect.scope;
 
@@ -541,7 +550,8 @@ export const make = Effect.gen(function* () {
       return yield* new ProjectSetupScriptProjectNotFoundError(errorContext);
     }
 
-    const settings = yield* serverSettings.getSettings.pipe(
+    const trigger = input.trigger ?? "setup";
+    const chosen = yield* projectActions.automatic(project, trigger).pipe(
       Effect.mapError(
         (cause) =>
           new ProjectSetupScriptOperationError({
@@ -551,13 +561,15 @@ export const make = Effect.gen(function* () {
           }),
       ),
     );
-    const trigger = input.trigger ?? "setup";
-    const scripts = resolveProjectScripts(settings, project);
-    const script = trigger === "done" ? doneProjectScript(scripts) : setupProjectScript(scripts);
-    if (!script) {
-      return {
-        status: "no-script",
-      } as const;
+    if (chosen === null) return { status: "no-script" } as const;
+    const { script } = chosen;
+    if (!chosen.approved) {
+      yield* Effect.logWarning("project script skipped: nobody approved it as written now", {
+        ...errorContext,
+        trigger,
+        scriptName: script.name,
+      });
+      return { status: "needs-approval" } as const;
     }
 
     // A thread can be marked done again after it is resumed, and an earlier script shell
@@ -799,4 +811,6 @@ export const make = Effect.gen(function* () {
   return ProjectSetupScriptRunner.of({ runForThread });
 });
 
-export const layer = Layer.effect(ProjectSetupScriptRunner, make);
+export const layer = Layer.effect(ProjectSetupScriptRunner, make).pipe(
+  Layer.provideMerge(ProjectActions.layer),
+);

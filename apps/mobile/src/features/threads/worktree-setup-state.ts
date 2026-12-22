@@ -64,7 +64,10 @@ function setupWentWrong(snapshot: WorktreeSetupSnapshot): boolean {
     snapshot.phase === "failed" ||
     snapshot.phase === "cancelled" ||
     (snapshot.phase === "done" &&
-      snapshot.stages.some((stage) => stage.id === "setup-script" && stage.status === "failed"))
+      snapshot.stages.some(
+        (stage) =>
+          stage.id === "setup-script" && (stage.status === "failed" || stage.status === "warning"),
+      ))
   );
 }
 

@@ -665,6 +665,43 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
     );
 
     it.effect.skipIf(!symlinksSupported)(
+      "asks before a write that lands in supaterm.json, whatever path names it",
+      () =>
+        Effect.gen(function* () {
+          const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
+          const fileSystem = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const [direct, linked] = [yield* makeTempDir, yield* makeTempDir];
+          yield* writeTextFile(direct, "supaterm.json", "{}");
+          yield* fileSystem.symlink(
+            path.join(direct, "supaterm.json"),
+            path.join(direct, "notes.json"),
+          );
+          yield* writeTextFile(linked, "config/actions.json", "{}");
+          yield* fileSystem.symlink(
+            path.join(linked, "config/actions.json"),
+            path.join(linked, "supaterm.json"),
+          );
+          const write = (cwd: string, relativePath: string) =>
+            workspaceFileSystem.writeFile(
+              { cwd, relativePath, contents: "changed" },
+              Effect.fail("refused" as const),
+            );
+          for (const [cwd, relativePath] of [
+            [direct, "supaterm.json"],
+            [direct, "docs/../SUPATERM.JSON"],
+            [direct, "notes.json"],
+            [linked, "config/actions.json"],
+            [path.join(linked, "config"), "actions.json"],
+          ] as const) {
+            expect(yield* write(cwd, relativePath).pipe(Effect.flip)).toBe("refused");
+          }
+          expect(yield* fileSystem.readFileString(path.join(direct, "supaterm.json"))).toBe("{}");
+          yield* write(direct, "README.md");
+        }),
+    );
+
+    it.effect.skipIf(!symlinksSupported)(
       "rejects writes through symlinks that resolve outside the workspace root",
       () =>
         Effect.gen(function* () {

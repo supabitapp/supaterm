@@ -160,7 +160,7 @@ export function isEnvironmentSettingCustomized(
 
 /** Matches resolveProjectSettings order. */
 export function settingInheritanceLayers(
-  target: ScopedSettingsTarget,
+  target: Omit<ScopedSettingsTarget, "projectFile">,
   environmentSettings: ServerSettings,
   key: keyof ServerSettings,
   resolve: MessageResolver = mSource,

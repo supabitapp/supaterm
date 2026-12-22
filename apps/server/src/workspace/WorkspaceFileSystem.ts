@@ -11,6 +11,7 @@ import type {
   ProjectWriteFileInput,
   ProjectWriteFileResult,
 } from "@supaterm/contracts";
+import { SUPATERM_PROJECT_FILE_NAME } from "@supaterm/contracts";
 import { expandHomePath } from "@supaterm/provider-core/server/pathExpansion";
 import { fileContentRevision } from "@supaterm/shared/fileContentRevision";
 import * as HostProcess from "@supaterm/shared/HostProcess";
@@ -165,10 +166,16 @@ export class WorkspaceFileSystem extends Context.Service<
       WorkspaceFileSystemError | WorkspacePaths.WorkspacePathOutsideRootError
     >;
     /** Writes inside a known workspace only. */
-    readonly writeFile: (
+    /**
+     * `authorizeProjectFile` runs before a write that lands in a `supaterm.json`: the host runs
+     * what one declares, so writing it takes more than the grant to write files.
+     */
+    readonly writeFile: <E = never>(
       input: ProjectWriteFileInput,
+      authorizeProjectFile?: Effect.Effect<void, E>,
     ) => Effect.Effect<
       ProjectWriteFileResult,
+      | E
       | WorkspaceFileSystemError
       | WorkspaceFileChangedError
       | WorkspacePaths.WorkspacePathOutsideRootError
@@ -283,6 +290,18 @@ export const make = Effect.gen(function* () {
       relative === ".." ||
       path.isAbsolute(relative)
     );
+  };
+
+  // Folding is the file system's to decide, so any name that could be the file's counts. A
+  // checkout's own file can also be a link to one below it with another name.
+  const isProjectFile = async (realTargetPath: string) => {
+    const name = path.basename(realTargetPath).normalize("NFKC").toLowerCase();
+    if (name.startsWith(SUPATERM_PROJECT_FILE_NAME)) return true;
+    for (let folder = path.dirname(realTargetPath); ; folder = path.dirname(folder)) {
+      const file = path.join(folder, SUPATERM_PROJECT_FILE_NAME);
+      if ((await realpathWithFallback(file).catch(() => null)) === realTargetPath) return true;
+      if (path.dirname(folder) === folder) return false;
+    }
   };
 
   // Reject Git folders, including renamed bare repos whose config/hooks can execute; paths must be normalized.
@@ -759,9 +778,15 @@ export const make = Effect.gen(function* () {
   const writeLocks = yield* KeyedLock.make<string>();
   const writeFile: WorkspaceFileSystem["Service"]["writeFile"] = Effect.fn(
     "WorkspaceFileSystem.writeFile",
-  )(function* (input) {
+  )(function* (input, authorizeProjectFile) {
     yield* knownWorkspaces.assertContains(input.cwd);
     const target = yield* resolveWriteTarget(input);
+    if (
+      authorizeProjectFile !== undefined &&
+      (yield* Effect.promise(() => isProjectFile(target.realTargetPath)))
+    ) {
+      yield* authorizeProjectFile;
+    }
     const save = writeLocks.withLock(target.realTargetPath, writeTarget(input, target));
     // Runs detached, so a client that disconnects does not wait for a disk that hangs. Until the
     // write starts, its interrupt still stops the save.

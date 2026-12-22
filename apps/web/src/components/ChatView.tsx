@@ -81,6 +81,7 @@ import { useDraftHeroLayoutTransition } from "./chat/useDraftHeroLayoutTransitio
 import { draftFanoutSelectionsAtom, draftSendState } from "./chat/chatViewSend";
 import { recallCheckoutIsRepo, rememberCheckoutIsRepo } from "./ChatView.logic";
 import { useAddProjectTargets } from "../hooks/useAddProjectTargets";
+import { useProjectActions } from "../hooks/useProjectActions";
 import { useLogicalProjectEnvironments } from "../hooks/useLogicalProjectEnvironments";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { useProjectScriptEditing } from "./chat/useProjectScriptEditing";
@@ -121,6 +122,7 @@ import {
   missingWorkspacePath,
   sideChatContextThreadId,
   WORKSPACE_MISSING_ERROR_CODE,
+  type ProjectScript,
   type AssistantCitation,
   type ResponseContextRecord,
   type ChatFileAttachment,
@@ -186,7 +188,7 @@ import {
   scopeThreadRef,
 } from "@supaterm/client-runtime/environment";
 import { formatModelSlugName, resolveSelectableModel } from "@supaterm/shared/model";
-import { projectScriptCwd, resolveProjectScripts } from "@supaterm/shared/projectScripts";
+import { projectScriptCwd } from "@supaterm/shared/projectScripts";
 import { resolveProjectSettings } from "@supaterm/shared/projectSettings";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -1526,7 +1528,12 @@ export default function ChatView(props: ChatViewProps) {
     activeProject?.id ?? null,
     activeProject ?? undefined,
   );
-  const activeProjectScripts = activeProject ? resolveProjectScripts(settings, activeProject) : [];
+  const {
+    actions: activeProjectActions,
+    refresh: refreshProjectActions,
+    readToRun: readProjectActionToRun,
+  } = useProjectActions(environmentId, activeProject, settings);
+  const activeProjectScripts = activeProjectActions.scripts;
   const { projectCloneBannerItem, projectCloneSendBlockReason } =
     useProjectCloneBanner(activeProjectRef);
   const activeProjectDefaultModelSelection =
@@ -2422,7 +2429,11 @@ export default function ChatView(props: ChatViewProps) {
     environmentId,
     project: activeProject,
     settings,
+    fileActions: activeProjectActions.file,
   });
+  const runProjectAction = (script: ProjectScript) =>
+    runProjectScriptStable(script, { readToRun: () => readProjectActionToRun(script) });
+  const runProjectActionStable = useStableCallback(runProjectAction);
 
   const {
     getModelDisabledReason,
@@ -3631,7 +3642,7 @@ export default function ChatView(props: ChatViewProps) {
       const scriptId = projectScriptIdFromCommand(command);
       if (!scriptId || !activeProject || !canOperateTerminal) return undefined;
       const script = activeProjectScripts.find((entry) => entry.id === scriptId);
-      return script ? () => void runProjectScriptStable(script) : undefined;
+      return script ? () => void runProjectActionStable(script) : undefined;
     },
   });
 
@@ -4879,7 +4890,8 @@ export default function ChatView(props: ChatViewProps) {
                     {...(draftId ? { draftId } : {})}
                     composerDraftTarget={composerDraftTarget}
                     activeProjectName={activeProject?.title}
-                    activeProjectScripts={activeProject ? activeProjectScripts : undefined}
+                    activeProjectActions={activeProject ? activeProjectActions : undefined}
+                    onProjectActionsMenuOpen={refreshProjectActions}
                     preferredScriptId={
                       activeProject
                         ? (lastInvokedScriptByProjectId[activeProject.id] ?? null)
@@ -4922,7 +4934,7 @@ export default function ChatView(props: ChatViewProps) {
                     {...pullRequestCheckoutProps}
                     onComposerFocusRequest={scheduleComposerFocusStable}
                     {...(isGitRepo ? { onOpenChanges: openChangesFromThreadPanelStable } : {})}
-                    onRunProjectScript={runProjectScriptStable}
+                    onRunProjectScript={runProjectActionStable}
                     onAddProjectScript={saveProjectScriptStable}
                     onUpdateProjectScript={updateProjectScriptStable}
                     onDeleteProjectScript={deleteProjectScriptStable}

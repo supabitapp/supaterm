@@ -3223,6 +3223,7 @@
       }
     ]
   ],
+  "fa94cf26219f7719": "Det gick inte att läsa supaterm.json. Kontrollera anslutningen och försök igen.",
   "6a34c0d17c259cc9": "Inget projekt",
   "c4b7304c1507325a": [
     [
@@ -11530,6 +11531,8 @@
   "4e7c2a355bae7758": ["Subagent till ", ["title"]],
   "6dc6e15aee107fc5": ["Från ", ["origin"]],
   "41205c2f80ac7c09": "Kunde inte återuppta tråden",
+  "c8ad2dc2fd67b944": "Det gick inte att köra åtgärden",
+  "1a0561e557c5cba6": ["”", ["name"], "” finns inte längre i supaterm.json."],
   "d775066d1e25943a": "Kunde inte återställa utkastet",
   "db2eeccf47a34fa3": "Stoppa agenten?",
   "fac83bd7643624dd": ["Stoppa ", ["label"], "?"],

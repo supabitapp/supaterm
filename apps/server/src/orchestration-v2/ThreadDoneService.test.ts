@@ -28,6 +28,7 @@ import {
 } from "@supaterm/contracts";
 import { applyServerSettingsPatch } from "@supaterm/shared/serverSettings";
 import * as KeyedLock from "@supaterm/shared/KeyedLock";
+import { resolveProjectActions } from "@supaterm/shared/projectScripts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -48,6 +49,7 @@ import { TestClock } from "effect/testing";
 
 import * as GitManager from "../git/GitManager.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as ProjectActions from "../project/ProjectActions.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
@@ -1002,6 +1004,14 @@ const makeHarness = Effect.fn("makeThreadDoneHarness")(function* (options: Harne
     }),
     Layer.succeed(ProjectSetupScriptRunner.ProjectSetupScriptRunner, {
       runForThread,
+    }),
+    Layer.mock(ProjectActions.ProjectActions)({
+      resolve: (project) =>
+        serverSettings.getSettings.pipe(
+          Effect.map((settings) =>
+            resolveProjectActions({ settings, project, projectFile: null, policy: undefined }),
+          ),
+        ),
     }),
     Layer.mock(GitManager.GitManager)({
       branchPullRequest,

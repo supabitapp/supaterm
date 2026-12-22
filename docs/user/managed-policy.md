@@ -60,6 +60,7 @@ Run `supaterm policy settings` to list every manageable path from `settings.json
 Key constraints:
 
 - Lock `worktreeCleanup` together with `storageCleanup` worktree rules.
+- Locking `defaultProjectScripts` also turns off the actions repositories declare in `supaterm.json`. Lock it to `[]` to allow no project actions.
 - `observability` (OTLP endpoints) cannot be managed by policy.
 - `defaultRuntimeMode` cannot be broader than `limits.maxRuntimeMode`.
 - Lock `providerInstances.<id>` as a whole, or pin per-driver fields under [`limits.providers.instances`](#providers).

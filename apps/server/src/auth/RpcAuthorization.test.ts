@@ -637,6 +637,35 @@ describe("settings mutation authorization", () => {
         },
       });
       expect(inherited.handled()).toBe(1);
+
+      // Turning a supaterm.json script on or off changes which one the host runs.
+      const turnedOff = yield* update(
+        [AuthSettingsWriteScope, AuthProvidersManageScope],
+        Effect.succeed({
+          ...DEFAULT_SERVER_SETTINGS,
+          projectSettingsOverrides: { [projectId]: { disabledFileScripts: ["Setup"] } },
+        }),
+      );
+      for (const entry of [
+        null,
+        { disabledFileScripts: [] },
+        { disabledFileScripts: ["Setup", "Clean"] },
+      ]) {
+        expect(
+          yield* turnedOff.client[WS_METHODS.serverUpdateSettings]({
+            patch: { projectSettingsOverrides: { [projectId]: entry } },
+          }).pipe(Effect.flip),
+        ).toMatchObject({ requiredScope: AuthOrchestrationOperateScope });
+      }
+      for (const entry of [
+        { defaultAutoPull: true },
+        { disabledFileScripts: ["Setup"], defaultAutoPull: true },
+      ]) {
+        yield* turnedOff.client[WS_METHODS.serverUpdateSettings]({
+          patch: { projectSettingsOverrides: { [projectId]: entry } },
+        });
+      }
+      expect(turnedOff.handled()).toBe(2);
     }),
   );
 
