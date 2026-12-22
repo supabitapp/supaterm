@@ -40,7 +40,7 @@ import {
 } from "./runtime.ts";
 import { sessionDeniesScope } from "./session.ts";
 import { isRelayAddress } from "@supaterm/shared/relay/protocol";
-import { rankByName } from "@supaterm/shared/searchRanking";
+import { normalizeSearchText, rankByName } from "@supaterm/shared/searchRanking";
 import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -342,8 +342,8 @@ export const canTakeHandoff = (option: ThreadHandoffOption): boolean =>
 
 /**
  * The machines that match a search, those that can take the thread first, and the one to move to:
- * the picked one, else the best match, else the only machine there is. A pick that cannot take the
- * thread chooses nothing, so the thread never goes to a machine the user did not point at.
+ * the picked one, else the best match, else the only machine there is. Picking or naming in full a
+ * machine that cannot take the thread chooses nothing, so it never goes to one the user did not mean.
  */
 export function searchHandoffTargets(
   options: ReadonlyArray<ThreadHandoffOption>,
@@ -352,7 +352,13 @@ export function searchHandoffTargets(
 ) {
   const ranked = rankByName(options, query, (option) => option.label);
   const movable = ranked.filter(canTakeHandoff);
-  const fallback = query.trim() !== "" || movable.length === 1 ? movable[0] : undefined;
+  const best = ranked[0];
+  const namedUnavailable =
+    best !== undefined &&
+    !canTakeHandoff(best) &&
+    normalizeSearchText(best.label) === normalizeSearchText(query);
+  const fallback =
+    !namedUnavailable && (query.trim() !== "" || movable.length === 1) ? movable[0] : undefined;
   return {
     matches: [...movable, ...ranked.filter((option) => !canTakeHandoff(option))],
     chosen: picked === null ? fallback : movable.find((option) => option.environmentId === picked),

@@ -179,18 +179,21 @@ function ThreadGroupDialog({ request, close }: { request: Request; close: () => 
     request.kind === "add"
       ? groups.filter((group) => request.threads.some((thread) => thread.group?.id !== group.id))
       : [];
-  const nameTaken = groups.some((group) => group.name.toLowerCase() === groupName?.toLowerCase());
+  const hasTypedName = (group: ThreadGroup) =>
+    group.name.toLowerCase() === groupName?.toLowerCase();
+  const nameTaken = groups.some(hasTypedName);
   const choices: ReadonlyArray<GroupChoice> = [
-    ...rankByName(joinable, name, (group) => group.name),
+    ...rankByName(joinable, groupName ?? "", (group) => group.name),
     ...(groupName === null || nameTaken ? [] : [{ id: CREATE_GROUP, name: groupName }]),
   ];
   const [picked, setPicked] = useState<string | null>(null);
+  const suggested = nameTaken ? joinable.find(hasTypedName) : choices[0];
   const choice =
-    picked === null
-      ? groupName === null
+    picked !== null
+      ? choices.find(({ id }) => id === picked)
+      : groupName === null
         ? undefined
-        : choices[0]
-      : choices.find(({ id }) => id === picked);
+        : suggested;
 
   const apply = async (target: ThreadGroup | null) => {
     setBusy(true);
@@ -205,6 +208,8 @@ function ThreadGroupDialog({ request, close }: { request: Request; close: () => 
       return;
     }
     setPendingThreads(failed.map((change) => change.thread));
+    // The threads that moved created the group, so the retry joins it instead of creating it again.
+    if (target && failed.length < targets.length) setPicked(target.id);
     setBusy(false);
   };
 

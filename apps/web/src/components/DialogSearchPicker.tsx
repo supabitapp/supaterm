@@ -43,6 +43,7 @@ export function DialogSearchPicker<Item>(props: {
         inline
         open
         autoHighlight
+        highlightItemOnHover={false}
         items={props.items}
         filteredItems={props.matches}
         filter={null}

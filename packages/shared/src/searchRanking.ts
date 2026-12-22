@@ -206,7 +206,9 @@ export function rankByName<T>(
   const letters = typed.replaceAll(" ", "");
   return items
     .flatMap((item) => {
-      const value = normalizeSearchText(nameOf(item));
+      const name = nameOf(item);
+      if (name === query.trim()) return [{ item, score: -1 }];
+      const value = normalizeSearchText(name);
       const direct = scoreQueryMatch({
         value,
         query: typed,
