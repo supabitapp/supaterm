@@ -172,6 +172,7 @@ export function createWorkspaceFocusController(doc: Document) {
     // scrolling the list back to its first one.
     const belongs = (element: HTMLElement) =>
       workspaceArea(element) === area &&
+      !element.closest("[data-right-panel-surface-content=visible]") &&
       isWorkspaceElementVisible(element) &&
       !element.matches(":disabled") &&
       (!keepScroll || element === area || isInScrollView(element));
@@ -199,7 +200,9 @@ export function createWorkspaceFocusController(doc: Document) {
                   element.textContent === previous.textContent)),
           )
         : undefined;
-    const surface = area.querySelector<HTMLElement>("[data-right-panel-surface-content]");
+    const surface = area.querySelector<HTMLElement>(
+      "[data-right-panel-surface-content]:not([data-right-panel-surface-content=visible])",
+    );
     const surfaceControl = surface
       ? Array.from(surface.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).find(
           (element) => belongs(element) && element.tabIndex >= 0,
@@ -251,18 +254,10 @@ export function createWorkspaceFocusController(doc: Document) {
           pickArea(areas, "panel"))
         : pickArea(areas, name);
     if (!area) return false;
-    const surface = area.querySelector("[data-right-panel-surface-content]");
-    // File panels sit in a wrapper, and one holding a kept document stays mounted, inert,
-    // behind the selected tab. Only the selected tab's own nodes count as its content.
-    const content = surface
-      ? Array.from(surface.childNodes).flatMap((node) =>
-          node instanceof Element && node.hasAttribute("data-right-panel-kept-surface")
-            ? node.hasAttribute("inert")
-              ? []
-              : Array.from(node.childNodes)
-            : [node],
-        )
-      : null;
+    const surface = area.querySelector(
+      "[data-right-panel-surface-content]:not([data-right-panel-surface-content=visible])",
+    );
+    const content = surface && Array.from(surface.childNodes);
     // A lazy surface's Suspense fallback is empty. Wait for its content instead
     // of claiming focus on the tab strip before the useful controls mount.
     if (content?.length === 0) return false;

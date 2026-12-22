@@ -139,12 +139,18 @@ Ask an agent to tag a thread, for example "Tag this thread private." Set the env
 
 On web and desktop, show up to four threads at once.
 
-- **Open**: Click **Split right** at the top right of a thread and pick the thread to show beside it. You can also drag a thread from the sidebar onto an edge of the chat, right-click it and choose **Open to the side**, or choose **Open a thread on the right** or **Open a thread below** in the command palette.
+- **Open**: Choose **Split right** or **Split down** from the thread’s **…** menu, then pick a thread. You can also drag a thread from the sidebar onto an edge of the chat, right-click it and choose **Open to the side**, or choose **Open a thread on the right** or **Open a thread below** in the command palette.
 - **Subagents, side chats, and [linked machines' threads](./remote-access.md#read-a-linked-machines-threads)** open in a pane beside your thread by default. Change this in **Settings → Chat → Open subagents and side chats in**. Hold `Cmd`/`Ctrl` while clicking (or middle-click) to use the other view.
 - **Arrange**: The pane you last clicked is focused; shortcuts and palette actions apply to it. Drag a pane by its header grip to move or swap it, and drag the dividers to resize. Each pane's **...** menu splits it again or closes the other panes.
-- **Close**: Click the **×** in a thread's header to close its pane, or the **×** in the right panel's corner to hide just the panel and keep its tabs. While the panel is maximized, choose **Close pane** from the **...** menu. Reopen a closed pane with `mod+shift+t`.
+- Click **×** in a thread’s header to close its pane. Reopen a closed pane with `mod+shift+t`.
 
-If a split makes a pane too narrow for its right panel, Supaterm hides the panel and keeps your tabs. Widen the pane to bring it back, or choose **Show right panel** from the pane's **...** menu to use it at the current width.
+### Use tools alongside chats
+
+The right panel follows the chat you click. Each thread remembers its own tabs and how you arranged them. Use the top-right panel button to hide or show tools for the whole window. If there isn’t room beside your chats, the panel opens over them.
+
+To see two tools at once, open both with **+**. Drag a tab to an edge of the panel, or right-click the tab and choose **Split right** or **Split down**. Drag the divider to resize the groups. Maximize one group to fill the workspace, then restore it to return to your chats. To combine groups, drag a tab back to the other tab bar.
+
+You can keep a terminal in the right panel alongside a separate [terminal drawer](./terminal.md) below a chat.
 
 ## Pop a thread out into its own window (beta)
 

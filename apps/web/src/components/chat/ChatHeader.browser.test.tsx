@@ -35,7 +35,6 @@ function header(title: string) {
         activeProject={null}
         parentThreadLink={null}
         onOpenThread={() => {}}
-        trailingControls={3}
         onNewThreadInProject={() => {}}
       />
       <div tabIndex={0}>Outside rename</div>

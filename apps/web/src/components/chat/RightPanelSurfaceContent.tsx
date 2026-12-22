@@ -33,7 +33,6 @@ import { pullRequestPanelContext } from "../pullRequest/pullRequestDetail.logic"
 import { PullRequestDetailGhost } from "../pullRequest/PullRequestGhosts";
 import { PullRequestsUnavailableState } from "../pullRequest/PullRequestsUnavailableState";
 import { useGT } from "gt-react";
-import { isOfficeDocumentSurface, keptDocumentSurfaceIds } from "./rightPanelKeptDocuments.logic";
 import {
   IssueDetailPanel,
   loadPullRequestDetailPanel,
@@ -76,9 +75,7 @@ interface RightPanelFileProps {
 }
 
 interface RightPanelSurfaceContentProps {
-  readonly surface: RightPanelSurface | null;
-  /** Every open tab of this panel; a kept document leaves when its tab closes. */
-  readonly surfaces: ReadonlyArray<RightPanelSurface>;
+  readonly surface: RightPanelSurface;
   readonly activeSurfaceId: string | null;
   readonly threadRef: ScopedThreadRef;
   readonly serverThreadRef: ScopedThreadRef | null;
@@ -105,124 +102,36 @@ interface RightPanelSurfaceContentProps {
 
 type FilePanelSurface = Extract<RightPanelSurface, { kind: "files" | "file" }>;
 
-const isAttachmentSurface = (surface: FilePanelSurface): boolean =>
-  surface.kind === "file" && surface.attachment !== undefined;
-
-/**
- * The selected tab's content, and behind it the file panels of recently selected Office
- * documents. Their viewer parses and lays out the whole file, so a document that unmounted on
- * every tab switch would start over each time the reader came back to it.
- */
 export function RightPanelSurfaceContent(props: RightPanelSurfaceContentProps) {
   const { surface, files } = props;
-  const scope = scopedThreadKey(props.threadRef);
-  const [kept, setKept] = useState<{ scope: string; ids: ReadonlyArray<string> }>({
-    scope,
-    ids: [],
-  });
-  const keptIds = keptDocumentSurfaceIds(
-    kept.scope === scope ? kept.ids : [],
-    props.surfaces,
-    surface?.id ?? null,
-  );
-  if (kept.scope !== scope || kept.ids !== keptIds) setKept({ scope, ids: keptIds });
-  const keptSurfaces = keptIds.flatMap((id) => {
-    const open = props.surfaces.find((candidate) => candidate.id === id);
-    return open && isOfficeDocumentSurface(open) ? [open] : [];
-  });
-  const activeFile = surface?.kind === "files" || surface?.kind === "file" ? surface : null;
-  const keptWorkspace = keptSurfaces.filter((candidate) => !isAttachmentSurface(candidate));
-  // Workspace file tabs share one panel, which shows the selected one or else the last document.
-  const workspaceSurface =
-    files.projectName === null || !files.workspaceRoot
-      ? null
-      : activeFile && !isAttachmentSurface(activeFile)
-        ? activeFile
-        : (keptWorkspace[0] ?? null);
-  const keptAttachments = keptSurfaces.filter(isAttachmentSurface);
-  const attachmentSurfaces =
-    activeFile && isAttachmentSurface(activeFile) && !keptIds.includes(activeFile.id)
-      ? [...keptAttachments, activeFile]
-      : keptAttachments;
-  // Ordered by key: React moves the nodes of keyed children that change order, and a moved
-  // scroller starts over.
-  const panels = [...(workspaceSurface ? [workspaceSurface] : []), ...attachmentSurfaces]
-    .map((panel) => {
-      const attachment = panel.kind === "file" ? panel.attachment : undefined;
-      return {
-        panel,
-        attachment,
-        key: `${props.environmentId}:${
-          attachment ? `attachment:${attachment.id}` : files.workspaceRoot
-        }`,
-      };
-    })
-    .toSorted((left, right) => (left.key < right.key ? -1 : left.key > right.key ? 1 : 0));
+  if (surface.kind !== "file" && surface.kind !== "files") return <SelectedSurface {...props} />;
+  const attachment = surface.kind === "file" ? surface.attachment : undefined;
+  if (!attachment && (files.projectName === null || !files.workspaceRoot)) return null;
   return (
-    <>
-      <SelectedSurface key="selected" {...props} />
-      {panels.map(({ panel, attachment, key }) => {
-        const shown = panel.id === surface?.id;
-        return (
-          // The wrapper is there for every file panel, shown or not, so keeping a document
-          // never moves the selected tab's subtree.
-          <div
-            key={key}
-            data-right-panel-kept-surface
-            inert={!shown}
-            className={
-              shown
-                ? "contents"
-                : // Same box as when shown: a viewer that measured zero would lay out again.
-                  "pointer-events-none invisible absolute inset-0 flex flex-col overflow-hidden"
-            }
-          >
-            <Suspense fallback={null}>
-              <FilePanel
-                {...props}
-                surface={panel}
-                shown={shown}
-                keptDocumentPaths={
-                  attachment
-                    ? undefined
-                    : keptWorkspace.map((candidate) => candidate.relativePath).toSorted()
-                }
-              />
-            </Suspense>
-          </div>
-        );
-      })}
-    </>
+    <Suspense fallback={null}>
+      <FilePanel {...props} surface={surface} />
+    </Suspense>
   );
 }
 
-function FilePanel(
-  props: RightPanelSurfaceContentProps & {
-    readonly surface: FilePanelSurface;
-    readonly shown: boolean;
-    readonly keptDocumentPaths: ReadonlyArray<string> | undefined;
-  },
-) {
-  const { surface, files, threadRef, shown } = props;
+function FilePanel(props: RightPanelSurfaceContentProps & { readonly surface: FilePanelSurface }) {
+  const { surface, files, threadRef, visible } = props;
   const attachment = surface.kind === "file" ? surface.attachment : undefined;
-  // A panel nobody sees does not refetch on every workspace change; it catches up when shown.
   const [workspaceMutationId, setWorkspaceMutationId] = useState(props.workspaceMutationId);
-  if (shown && workspaceMutationId !== props.workspaceMutationId) {
+  if (visible && workspaceMutationId !== props.workspaceMutationId)
     setWorkspaceMutationId(props.workspaceMutationId);
-  }
   return (
     <FilePreviewPanel
       environmentId={props.environmentId}
-      cwd={files.workspaceRoot ?? ""}
-      projectName={files.projectName ?? ""}
       threadRef={threadRef}
+      projectName={files.projectName ?? ""}
+      cwd={files.workspaceRoot ?? ""}
       composerDraftTarget={props.composerDraftTarget}
       keybindings={props.keybindings}
       availableEditors={files.availableEditors}
-      openInShortcutEnabled={props.visible && shown}
+      openInShortcutEnabled={visible && surface.id === props.activeSurfaceId}
       relativePath={surface.kind === "file" ? surface.relativePath : null}
       {...(attachment ? { attachment } : {})}
-      keptDocumentPaths={props.keptDocumentPaths}
       revealLine={surface.kind === "file" ? (surface.revealLine ?? null) : null}
       revealRequestId={surface.kind === "file" ? surface.revealRequestId : 0}
       onOpenFile={files.onOpenFile}
@@ -235,7 +144,7 @@ function FilePanel(
       folderTrail={surface.folderTrail}
       onPendingChange={files.onPendingChange}
       selectedFilePending={surface.kind === "file" && files.pendingSurfaceIds.has(surface.id)}
-      workspaceMutationId={shown ? props.workspaceMutationId : workspaceMutationId}
+      workspaceMutationId={visible ? props.workspaceMutationId : workspaceMutationId}
     />
   );
 }
@@ -243,7 +152,6 @@ function FilePanel(
 function SelectedSurface(props: RightPanelSurfaceContentProps) {
   const gt = useGT();
   const { surface, threadRef, visible } = props;
-  if (surface === null) return null;
   switch (surface.kind) {
     case "preview":
       return (
@@ -407,7 +315,7 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
           key={surface.id}
           panelRef={threadRef}
           surface={surface}
-          visible={visible && props.activeSurfaceId === surface.id}
+          visible={visible}
           onBackToSubagents={props.onBackToSubagents}
           onClose={() => props.onCloseSurface(surface)}
         />

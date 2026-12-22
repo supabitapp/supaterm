@@ -17,13 +17,13 @@ export function isBrowserSurfaceFocused(doc: Document = document): boolean {
   if (!(activeElement instanceof HTMLElement) || !activeElement.isConnected) return false;
   if (activeElement.tagName.toLowerCase() === "webview") return true;
   if (activeElement.closest("[data-browser-surface-overlay]")) return true;
-  const panel = activeElement.closest("[data-preview-panel-mode]");
+  const panel = activeElement.closest("[data-tabset-id], [data-preview-panel-mode]");
   return panel?.querySelector("[data-preview-view]") != null;
 }
 
 export function isPanelFindAvailable(doc: Document = document): boolean {
   if (isBrowserSurfaceFocused(doc)) return true;
-  const panel = doc.activeElement?.closest("[data-preview-panel-mode]");
+  const panel = doc.activeElement?.closest("[data-tabset-id], [data-preview-panel-mode]");
   if (!panel) return false;
   return Array.from(panel.querySelectorAll("[data-panel-find-responder]")).some(
     (responder) => responder.getClientRects().length > 0,

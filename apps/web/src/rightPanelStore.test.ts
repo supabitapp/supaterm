@@ -2,6 +2,7 @@ import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { EnvironmentId, RunId, ThreadId } from "@supaterm/contracts";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
+import { toolGroups } from "./toolLayout";
 import { useClosedViewStore } from "./closedViewStore";
 import {
   isPreviewFileSurface,
@@ -42,6 +43,53 @@ async function reloadRightPanelStore() {
 }
 
 describe("rightPanelStore", () => {
+  it("restores split tools and opens new tabs in the selected group without losing a terminal", async () => {
+    const store = useRightPanelStore.getState();
+    const panel = () =>
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
+    store.open(refA, "files");
+    store.openTerminal(refA, "term-1");
+    store.setToolLayout(
+      "env-1:thread-A",
+      {
+        version: 1,
+        root: {
+          type: "split",
+          id: "split",
+          orientation: "vertical",
+          children: [
+            { type: "tabset", id: "files", size: 60, tabs: [{ id: "files", data: null }] },
+            {
+              type: "tabset",
+              id: "shell",
+              size: 40,
+              tabs: [{ id: "terminal:term-1", data: null }],
+            },
+          ],
+        },
+      },
+      "terminal:term-1",
+    );
+    store.open(refA, "diff");
+    await reloadRightPanelStore();
+    const groups = toolGroups(panel().layout!.root);
+    expect(groups.map((group) => group.tabs.map((tab) => tab.id))).toEqual([
+      ["files"],
+      ["terminal:term-1", "diff"],
+    ]);
+    expect(groups.map((group) => group.size)).toEqual([60, 40]);
+    store.closeSurface(refA, "diff");
+    expect(panel().activeSurfaceId).toBe("terminal:term-1");
+    store.closeSurfacesToRight(refA, "files");
+    store.openFile(refA, "readme.md");
+    expect(
+      toolGroups(panel().layout!.root).map((group) => group.tabs.map((tab) => tab.id)),
+    ).toEqual([["file:readme.md"], ["terminal:term-1"]]);
+    store.closeSurface(refA, "file:readme.md");
+    expect(panel().layout).toBeUndefined();
+    expect(panel().surfaces).toMatchObject([{ kind: "terminal", terminalIds: ["term-1"] }]);
+  });
+
   it("records single and bulk tab closes, newest first", () => {
     const store = useRightPanelStore.getState();
     const pr = pullRequestSurface({

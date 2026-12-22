@@ -10,7 +10,7 @@ import {
 import { cn } from "~/lib/utils";
 
 const PREVIEW_PANEL_DEFAULT_WIDTH = 540;
-const PREVIEW_PANEL_MIN_WIDTH = 360;
+export const PREVIEW_PANEL_MIN_WIDTH = 360;
 /** Only binds on wide screens; the sibling column's minimum binds first on narrow ones. */
 const PREVIEW_PANEL_MAX_WIDTH = "70vw";
 /** Floor for the column beside the panel: below this the chat composer overflows. */
@@ -60,9 +60,11 @@ export function PreviewPanelSibling(props: ComponentProps<typeof ResizablePanel>
 /** A collapsible panel resized from its left edge, with its width persisted under `widthStorageKey`. */
 export function PreviewPanelInline(props: {
   open: boolean;
-  widthStorageKey: string | undefined;
+  widthStorageKey: string | null | undefined;
+  onWidthChange?: (width: number) => void;
   /** The initial width (px) before the user has resized the panel. */
   defaultWidth?: number;
+  initialWidth?: number;
   /** The user dragged the panel closed. */
   onCollapse: () => void;
   children: ReactNode;
@@ -70,12 +72,15 @@ export function PreviewPanelInline(props: {
   const gt = useGT();
   const maximized = use(MaximizedContext);
   const { panelProps, handleProps } = useCollapsiblePanel({
-    storageKey: props.widthStorageKey ?? "supaterm:preview-panel-width",
+    storageKey:
+      props.widthStorageKey === undefined ? "supaterm:preview-panel-width" : props.widthStorageKey,
+    onWidthChange: props.onWidthChange,
+    initialWidth: props.initialWidth,
     defaultWidth: props.defaultWidth ?? PREVIEW_PANEL_DEFAULT_WIDTH,
     minWidth: PREVIEW_PANEL_MIN_WIDTH,
     maxWidth: PREVIEW_PANEL_MAX_WIDTH,
     open: props.open,
-    animateMount: true,
+    animateMount: props.widthStorageKey !== null,
     onCollapse: props.onCollapse,
   });
   return (

@@ -289,12 +289,6 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
   };
   const toggleRightPanelMaximizedStable = useStableCallback(toggleRightPanelMaximized);
 
-  const moveRightPanelSurfaces = (surfaceIds: readonly string[], targetId: string) => {
-    if (activeThreadRef)
-      useRightPanelStore.getState().moveSurfaces(activeThreadRef, surfaceIds, targetId);
-  };
-  const moveRightPanelSurfacesStable = useStableCallback(moveRightPanelSurfaces);
-
   const copyRightPanelFilePath = (relativePath: string) => {
     const cwd = gitCwd ?? activeProjectCwd;
     const clipboardPath = formatFilePathForClipboard(
@@ -357,7 +351,6 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     createBrowserSurfaceStable,
     duplicateBrowserSurfaceStable,
     keepFileSurfaceStable,
-    moveRightPanelSurfacesStable,
     onOpenToolDiffStable,
     openChangesFromThreadPanelStable,
     openFileSurfaceStable,

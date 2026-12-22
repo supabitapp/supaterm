@@ -462,12 +462,6 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("notification sound quiet completion finished approval input failure")],
   },
   {
-    id: "shared-panel-width",
-    title: msg("Shared panel width"),
-    to: "/settings/appearance",
-    searchTerms: [msg("right side panel diff changes browser resize size every all threads")],
-  },
-  {
     id: "in-app-notifications",
     title: msg("In-app notifications"),
     to: "/settings/general",

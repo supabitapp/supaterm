@@ -2,7 +2,7 @@ import type { ScopedThreadRef } from "@supaterm/contracts";
 import { previewRuntimeTabId } from "../../browser/previewRuntimeTabId";
 import { useThreadPreviewState } from "../../previewStateStore";
 import type { ReactNode } from "react";
-import { PreviewPanelInline } from "../preview/PreviewPanelLayout";
+import { createPortal } from "react-dom";
 import { RightPanelSheet } from "../RightPanelSheet";
 import { RightPanelTabs, type RightPanelTabsProps } from "../RightPanelTabs";
 
@@ -19,27 +19,22 @@ type ChatRightPanelProps = Omit<
   readonly sheet: boolean;
   readonly maximized: boolean;
   readonly layoutControls: ReactNode;
-  readonly widthStorageKey: string | undefined;
+  readonly host: HTMLElement | null;
+  readonly focused: boolean;
   readonly sheetOpen: boolean;
-  readonly sheetContainer: HTMLElement | null | undefined;
   readonly sheetAnimationDurationMs: number;
   readonly onClose: () => void;
 };
 
-/**
- * The right panel, inline beside the chat column or as a sheet on narrow
- * layouts. The inline panel must render as a direct child of the chat's
- * PreviewPanelGroup; the sheet renders outside it.
- */
 export function ChatRightPanel(props: ChatRightPanelProps) {
   const {
     threadRef,
     sheet,
     maximized,
     layoutControls,
-    widthStorageKey,
+    host,
+    focused,
     sheetOpen,
-    sheetContainer,
     sheetAnimationDurationMs,
     onClose,
     ...tabs
@@ -53,19 +48,23 @@ export function ChatRightPanel(props: ChatRightPanelProps) {
   };
   if (!sheet) {
     return (
-      <PreviewPanelInline
-        open={tabs.open === true}
-        widthStorageKey={widthStorageKey}
-        onCollapse={onClose}
-      >
-        <RightPanelTabs
-          {...tabs}
-          {...previewProps}
-          mode="inline"
-          maximized={maximized}
-          layoutControls={layoutControls}
-        />
-      </PreviewPanelInline>
+      host &&
+      createPortal(
+        <div
+          className="absolute inset-0 flex flex-col data-[focused=false]:invisible data-[focused=false]:pointer-events-none"
+          inert={!focused}
+          data-focused={focused}
+        >
+          <RightPanelTabs
+            {...tabs}
+            {...previewProps}
+            mode="inline"
+            maximized={maximized}
+            layoutControls={layoutControls}
+          />
+        </div>,
+        host,
+      )
     );
   }
   return (
@@ -73,7 +72,6 @@ export function ChatRightPanel(props: ChatRightPanelProps) {
       animationDurationMs={sheetAnimationDurationMs}
       open={sheetOpen}
       onClose={onClose}
-      container={sheetContainer}
     >
       <RightPanelTabs {...tabs} {...previewProps} mode="sheet" layoutControls={layoutControls} />
     </RightPanelSheet>

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
-import { useSplitPaneId } from "../../chatPanes/paneScope";
+import { ChatToolsToggleSlot } from "./ChatToolsLayout";
+import { usePaneScope, useSplitPaneId } from "../../chatPanes/paneScope";
 import { isElectron } from "../../env";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { ChatPaneActions } from "./ChatPaneActions";
@@ -16,6 +17,7 @@ export function ChatPanePageHeader({
   splitOnly?: boolean;
 }) {
   const paneId = useSplitPaneId();
+  const scope = usePaneScope();
   if (splitOnly && paneId === null) return null;
   return (
     <WorkspacePageHeader
@@ -29,6 +31,7 @@ export function ChatPanePageHeader({
           <ChatPaneActions paneId={paneId} />
         </div>
       ) : null}
+      {scope?.topRight ? <ChatToolsToggleSlot /> : null}
     </WorkspacePageHeader>
   );
 }

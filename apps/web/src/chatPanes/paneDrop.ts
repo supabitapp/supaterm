@@ -104,7 +104,9 @@ function findPaneElement(point: { x: number; y: number }): HTMLElement | null {
 
 /** The chat workspace's size, which bounds how many panes fit. */
 export function workspaceSize() {
-  const grid = document.querySelector<HTMLElement>('[data-slot="resizable-grid"]');
+  const grid =
+    document.querySelector<HTMLElement>("[data-chat-workspace]") ??
+    document.querySelector<HTMLElement>('[data-slot="resizable-grid"]');
   if (!grid) return null;
   const { width, height } = grid.getBoundingClientRect();
   return { width, height };

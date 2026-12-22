@@ -15,7 +15,9 @@ import { resolveEventKeys } from "@supaterm/shared/keybindingMatching";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Cause from "effect/Cause";
 
-import { type Ref, useEffect, useEffectEvent, useRef, useState } from "react";
+import { useParentTabState } from "react-resizable-panels";
+import { ExplorerSelectionContext } from "./explorerSelection";
+import { type Ref, use, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { Button } from "~/components/ui/button";
 import { InputGroup, InputGroupInput } from "~/components/ui/input-group";
@@ -211,7 +213,20 @@ export default function FileBrowserPanel({
     isPending,
     loadingDirectories,
   } = useDirectoryEntries(environmentId, cwd);
-  const [query, setQuery] = useState("");
+  const selections = use(ExplorerSelectionContext);
+  const tab = useParentTabState();
+  const explorerKey = JSON.stringify([tab?.tabsetId, environmentId, cwd]);
+  const [initialSearch] = useState(() => {
+    const selection = selections?.get(explorerKey);
+    return selection && selection.path === selectedPath ? selection.query : "";
+  });
+  const [query, setQuery] = useState(initialSearch);
+  const openTreeFile = (path: string, mode: "kept" | "preview") => {
+    const current = searchInputRef.current?.value ?? query;
+    if (current) selections?.set(explorerKey, { path, query: current });
+    else selections?.delete(explorerKey);
+    onOpenFile(panelPath(path), mode);
+  };
   const rebuildingTreeRef = useRef(false);
   const [expandAll, setExpandAll] = useState(false);
   const pathSearch = useProjectPathSearch(
@@ -370,7 +385,7 @@ export default function FileBrowserPanel({
       const selectedPath = selectedPaths.at(-1)?.replace(/\/$/, "");
       if (selectedPath && entryKindsRef.current.get(selectedPath) === "file") {
         treeSelectionPathRef.current = selectedPath;
-        onOpenFile(panelPath(selectedPath), "preview");
+        openTreeFile(selectedPath, "preview");
       }
     },
     paths: [],
@@ -562,6 +577,7 @@ export default function FileBrowserPanel({
     previousTreePathsRef.current = treePaths;
     if (previousTreePaths === null) {
       model.resetPaths(treePaths);
+      if (initialSearch) model.setSearch(initialSearch);
       return;
     }
     const updates = buildFileTreePathUpdates(previousTreePaths, treePaths);
@@ -581,7 +597,7 @@ export default function FileBrowserPanel({
     if (followedRevealRef.current !== null) {
       model.scrollToPath(followedRevealRef.current, { focus: false, offset: "center" });
     }
-  }, [ready, entryKinds, model, treePaths]);
+  }, [ready, entryKinds, model, treePaths, initialSearch]);
 
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- expands every directory in the Pierre tree model while expand-all is on and no search is active
   useEffect(() => {
@@ -618,7 +634,11 @@ export default function FileBrowserPanel({
     const selectedInTree = model
       .getSelectedPaths()
       .some((path) => path.replace(/\/$/, "") === selectedPath);
-    if (selectedInTree && treeSelectionPathRef.current === selectedPath) {
+    if (
+      (selectedInTree && treeSelectionPathRef.current === selectedPath) ||
+      (initialSearch && !handledReveal && selections?.get(explorerKey)?.path === selectedPath)
+    ) {
+      selections?.delete(explorerKey);
       treeSelectionPathRef.current = null;
       handledRevealRef.current = revealRequest;
       followedRevealRef.current = null;
@@ -653,7 +673,15 @@ export default function FileBrowserPanel({
     queueMicrotask(() => {
       syncingSelectionRef.current = false;
     });
-  }, [entryKinds, model, selectedPath, selectedPathRevealId]);
+  }, [
+    entryKinds,
+    model,
+    selectedPath,
+    selectedPathRevealId,
+    initialSearch,
+    selections,
+    explorerKey,
+  ]);
 
   const Icon = collapsesAll ? ChevronsDownUpIcon : ChevronsUpDownIcon;
   return (
@@ -776,7 +804,7 @@ export default function FileBrowserPanel({
               );
             if (!clickedSelectedRow) return;
             treeSelectionPathRef.current = path;
-            onOpenFile(panelPath(path), event.detail >= 2 ? "kept" : "preview");
+            openTreeFile(path, event.detail >= 2 ? "kept" : "preview");
           }}
           style={pierreTreeStyle(resolvedTheme)}
           onPointerOver={titleClippedPierreTreeRow}

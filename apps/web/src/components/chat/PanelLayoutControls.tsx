@@ -1,5 +1,4 @@
 import {
-  ColumnsIcon,
   PanelRightIcon,
   SquareMenuIcon,
   SquareTerminalIcon,
@@ -7,24 +6,18 @@ import {
   ShrinkIcon,
 } from "@supaterm/icons";
 
-import { memo, type ReactNode, useLayoutEffect, useRef } from "react";
+import { memo, useRef } from "react";
 
-import { cn } from "~/lib/utils";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { requestWorkspaceContentFocus } from "~/lib/workspaceFocus";
 
 import type { ThreadPanelPresentation } from "../../rightPanelLayout";
-import { Button } from "../ui/button";
 import { PopoverCreateHandle, PopoverTrigger } from "../ui/popover";
-import { useMobileSidebarSheetMounted } from "../ui/sidebar";
 import { Toggle } from "../ui/toggle";
-import { TooltipProvider, TooltipShortcutLabel } from "../ui/tooltip";
+import { TooltipShortcutLabel } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useGT } from "gt-react";
 import { preloadThreadTerminalDrawer } from "../PersistentThreadTerminals";
-
-/** Matches the right inset of `ThreadPanelHeaderControl`. */
-const THREAD_PANEL_HEADER_INSET_PX = 12;
 
 export interface PanelLayoutControlsProps {
   showThreadPanelControl?: boolean;
@@ -47,9 +40,6 @@ export interface PanelLayoutControlsProps {
   onToggleTerminal: () => void;
   onToggleThreadPanel: () => void;
   onToggleRightPanel: () => void;
-  /** Opens the picker for a thread beside this one; omitted where another pane cannot fit. */
-  onSplitRight?: (() => void) | undefined;
-  splitShortcutLabel?: string | null;
 }
 
 export const PanelLayoutControls = memo(function PanelLayoutControls({
@@ -72,8 +62,6 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
   onToggleTerminal,
   onToggleThreadPanel,
   onToggleRightPanel,
-  onSplitRight,
-  splitShortcutLabel = null,
 }: PanelLayoutControlsProps) {
   const gt = useGT();
   const ownerDocument = useOwnerWindow().document;
@@ -124,26 +112,6 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
       className="flex h-full shrink-0 items-center gap-1 [-webkit-app-region:no-drag]"
       data-panel-layout-controls
     >
-      {onSplitRight ? (
-        <SharedTooltipTrigger
-          render={
-            <Button
-              aria-label={gt`Split right`}
-              size="icon-sm"
-              variant="ghost"
-              onClick={onSplitRight}
-            />
-          }
-          label={
-            <TooltipShortcutLabel shortcut={splitShortcutLabel}>
-              {gt`Split right`}
-            </TooltipShortcutLabel>
-          }
-          side="bottom"
-        >
-          <ColumnsIcon className="size-4 opacity-80" />
-        </SharedTooltipTrigger>
-      ) : null}
       {showThreadPanelControl ? threadPanelControl : null}
       {showTerminalControl ? (
         <SharedTooltipTrigger
@@ -252,90 +220,3 @@ export const RightPanelMaximizeControl = memo(function RightPanelMaximizeControl
     />
   );
 });
-
-/** The thread panel toggle on a header whose right side the inline right panel covers. */
-export function ThreadPanelHeaderControl(props: PanelLayoutControlsProps) {
-  const mobileSidebarSheetMounted = useMobileSidebarSheetMounted();
-  return (
-    <div
-      className={cn(
-        "absolute top-[var(--workspace-controls-top)] right-[calc(env(safe-area-inset-right)+0.75rem)] z-50 flex h-[var(--workspace-topbar-height)] items-center [-webkit-app-region:no-drag]",
-        mobileSidebarSheetMounted && "hidden",
-      )}
-      data-workspace-titlebar-controls
-    >
-      <PanelLayoutControls {...props} showTerminalControl={false} showRightPanelControl={false} />
-    </div>
-  );
-}
-
-/** The window's top-right panel controls, with the maximize toggle while the panel is open. */
-export function WorkspaceTitlebarControls(props: {
-  readonly showMaximizeControl: boolean;
-  readonly rightPanelOpen: boolean;
-  readonly animationsActive: boolean;
-  readonly maximized: boolean;
-  readonly onToggleMaximized: () => void;
-  readonly maximizeShortcutLabel: string | null;
-  readonly children: ReactNode;
-}) {
-  const { rightPanelOpen, maximized } = props;
-  const controlsRef = useRef<HTMLDivElement | null>(null);
-  const previous = useRef({ rightPanelOpen, maximized });
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- starts the toggle's slide before the commit that swapped it in paints; the animation is cancelled on change or unmount.
-  useLayoutEffect(() => {
-    const { rightPanelOpen: wasOpen, maximized: wasMaximized } = previous.current;
-    previous.current = { rightPanelOpen, maximized };
-    if (!wasOpen || rightPanelOpen || wasMaximized) return;
-    const toggle = controlsRef.current?.querySelector("[data-thread-panel-toggle]");
-    const panel = toggle?.ownerDocument.querySelector("[data-preview-panel-mode='inline']");
-    const timing = panel?.getAnimations()[0]?.effect?.getTiming();
-    if (!toggle || !panel || !timing) return;
-    // The header's toggle was just removed, so slide this one in from where it sat.
-    const headerRight = panel.getBoundingClientRect().left - THREAD_PANEL_HEADER_INSET_PX;
-    const offset = headerRight - toggle.getBoundingClientRect().right;
-    const animation = toggle.animate(
-      [{ transform: `translateX(${offset}px)` }, { transform: "none" }],
-      { ...timing, easing: getComputedStyle(panel).transitionTimingFunction },
-    );
-    return () => animation.cancel();
-  }, [rightPanelOpen, maximized]);
-
-  const mobileSidebarSheetMounted = useMobileSidebarSheetMounted();
-  return (
-    <div
-      ref={controlsRef}
-      className={cn(
-        "pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] z-50 mr-px flex h-[var(--workspace-topbar-height)] items-center gap-1 [-webkit-app-region:no-drag]",
-        mobileSidebarSheetMounted && "hidden",
-      )}
-      data-workspace-titlebar-controls
-    >
-      <TooltipProvider>
-        {props.showMaximizeControl ? (
-          <span
-            aria-hidden={!props.rightPanelOpen}
-            // Fading out on close would show it beside the thread details toggle that replaces it.
-            className={cn(
-              "flex shrink-0",
-              props.rightPanelOpen &&
-                props.animationsActive &&
-                "motion-safe:transition-opacity motion-safe:duration-(--panel-animation-duration) motion-safe:ease-drawer",
-              props.rightPanelOpen
-                ? "pointer-events-auto opacity-100"
-                : "pointer-events-none absolute right-full mr-1 opacity-0",
-            )}
-            inert={!props.rightPanelOpen}
-          >
-            <RightPanelMaximizeControl
-              maximized={props.maximized}
-              onToggle={props.onToggleMaximized}
-              shortcutLabel={props.maximizeShortcutLabel}
-            />
-          </span>
-        ) : null}
-        <div className="pointer-events-auto flex h-full items-center">{props.children}</div>
-      </TooltipProvider>
-    </div>
-  );
-}

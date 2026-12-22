@@ -1,7 +1,6 @@
 import {
   ColumnsIcon,
   EllipsisIcon,
-  PanelRightIcon,
   RowsIcon,
   SquareIcon,
   SquareMenuIcon,
@@ -14,7 +13,7 @@ import { PANE_FOCUS_KEYBINDING_COMMANDS } from "@supaterm/contracts";
 import { orderedPanes } from "../../chatPanes/layout";
 import { Kbd } from "../ui/kbd";
 import { openThreadPickerBeside } from "../../chatPanes/actions";
-import { usePaneScope } from "../../chatPanes/paneScope";
+import { usePaneScope, useSplitPaneId } from "../../chatPanes/paneScope";
 import { useChatPaneStore } from "../../chatPanes/store";
 import { useShortcutHint, useShortcutLabel } from "../../hooks/useShortcutLabel";
 import type { PanelLayoutControlsProps } from "../chat/PanelLayoutControls";
@@ -83,16 +82,15 @@ export function ChatPaneActions({
   shortcuts,
   panelMenu,
   attention,
-  showCloseButton = true,
 }: {
   readonly paneId: string;
   readonly shortcuts?: { paneClosable: boolean };
   readonly panelMenu?: ReactNode;
   readonly attention?: boolean;
-  readonly showCloseButton?: boolean;
 }) {
   const gt = useGT();
   const scope = usePaneScope();
+  const split = useSplitPaneId() !== null;
   const splitRightShortcut = useShortcutLabel(shortcuts ? "pane.splitRight" : null);
   const splitDownShortcut = useShortcutLabel(shortcuts ? "pane.splitDown" : null);
   const closeShortcut = useShortcutLabel(shortcuts ? "pane.close" : null, {
@@ -106,20 +104,13 @@ export function ChatPaneActions({
       data-panel-layout-controls
       data-defer-pane-focus
     >
-      <PaneFocusHint paneId={paneId} />
+      {split ? <PaneFocusHint paneId={paneId} /> : null}
       <Menu>
         <Tooltip>
           <TooltipTrigger
             render={
               <MenuTrigger
-                render={
-                  <Button
-                    aria-label={gt`Pane actions`}
-                    data-right-panel-toggle={panelMenu ? "" : undefined}
-                    size="icon-sm"
-                    variant="ghost"
-                  />
-                }
+                render={<Button aria-label={gt`Pane actions`} size="icon-sm" variant="ghost" />}
               >
                 <EllipsisIcon className="size-4 opacity-80" />
                 {attention ? (
@@ -153,55 +144,39 @@ export function ChatPaneActions({
               <T>Split down</T>
               {splitDownShortcut ? <MenuShortcut>{splitDownShortcut}</MenuShortcut> : null}
             </MenuItem>
-            <MenuSeparator />
             {panelMenu ? (
               <>
-                {panelMenu}
                 <MenuSeparator />
+                {panelMenu}
               </>
             ) : null}
           </MenuGroup>
-          <MenuItem onClick={() => useChatPaneStore.getState().closeOthers(paneId)}>
-            <SquareIcon />
-            <T>Close other panes</T>
-            {closeOthersShortcut ? <MenuShortcut>{closeOthersShortcut}</MenuShortcut> : null}
-          </MenuItem>
-          <MenuItem onClick={closePane}>
-            <XIcon />
-            <T>Close pane</T>
-            {closeShortcut ? <MenuShortcut>{closeShortcut}</MenuShortcut> : null}
-          </MenuItem>
+          {split ? (
+            <>
+              <MenuSeparator />
+              <MenuItem onClick={() => useChatPaneStore.getState().closeOthers(paneId)}>
+                <SquareIcon />
+                <T>Close other panes</T>
+                {closeOthersShortcut ? <MenuShortcut>{closeOthersShortcut}</MenuShortcut> : null}
+              </MenuItem>
+              <MenuItem onClick={closePane}>
+                <XIcon />
+                <T>Close pane</T>
+                {closeShortcut ? <MenuShortcut>{closeShortcut}</MenuShortcut> : null}
+              </MenuItem>
+            </>
+          ) : null}
         </MenuPopup>
       </Menu>
-      {showCloseButton ? (
+      {split ? (
         <HeaderCloseButton
           label={gt`Close pane`}
           shortcut={closeShortcut}
           onClick={(event) => {
-            // Hiding the panel slides this button under the pointer.
             if (!isTrailingDoubleClick(event.detail)) closePane();
           }}
         />
       ) : null}
-    </div>
-  );
-}
-
-export function HideRightPanelButton({
-  shortcutLabel,
-  onHide,
-}: {
-  readonly shortcutLabel: string | null;
-  readonly onHide: () => void;
-}) {
-  const gt = useGT();
-  return (
-    <div
-      className="flex h-full shrink-0 items-center [-webkit-app-region:no-drag]"
-      data-panel-layout-controls
-      data-defer-pane-focus
-    >
-      <HeaderCloseButton label={gt`Hide right panel`} shortcut={shortcutLabel} onClick={onHide} />
     </div>
   );
 }
@@ -214,12 +189,8 @@ export function PanelMenuItems({
   threadPanelOpen,
   threadPanelShortcutLabel,
   threadPanelHasAttention,
-  rightPanelAvailable,
-  rightPanelOpen,
-  rightPanelShortcutLabel,
   onToggleTerminal,
   onToggleThreadPanel,
-  onToggleRightPanel,
 }: PanelLayoutControlsProps) {
   const gt = useGT();
   return (
@@ -241,13 +212,6 @@ export function PanelMenuItems({
         {terminalOpen ? gt`Hide terminal` : gt`Show terminal`}
         {terminalAvailable && terminalShortcutLabel ? (
           <MenuShortcut>{terminalShortcutLabel}</MenuShortcut>
-        ) : null}
-      </MenuItem>
-      <MenuItem disabled={!rightPanelAvailable} onClick={onToggleRightPanel}>
-        <PanelRightIcon />
-        {rightPanelOpen ? gt`Hide right panel` : gt`Show right panel`}
-        {rightPanelAvailable && rightPanelShortcutLabel ? (
-          <MenuShortcut>{rightPanelShortcutLabel}</MenuShortcut>
         ) : null}
       </MenuItem>
     </>
