@@ -151,7 +151,7 @@ export function ThreadOutboxControl({
                     <ComposerBanner.Icon />
                     <ComposerBanner.Content className="text-foreground/80">
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate">
+                        <span dir="auto" className="block truncate">
                           {isEditing ? (
                             <span className="sr-only">
                               <T>Editing:</T>{" "}
@@ -170,7 +170,7 @@ export function ThreadOutboxControl({
                           <span className="block text-muted-foreground">{deliveryError}</span>
                         ) : null}
                         {entry.payload.localAttachments.length > 0 ? (
-                          <span className="block truncate text-muted-foreground">
+                          <span dir="auto" className="block truncate text-muted-foreground">
                             {entry.payload.localAttachments
                               .map((attachment) => attachment.name)
                               .join(", ")}

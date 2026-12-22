@@ -1,4 +1,5 @@
 import { resolveFilesystemReadAccess } from "@supaterm/client-runtime/state/filesystem";
+import { projectPanelPath } from "@supaterm/client-runtime/project-entry-path";
 import { environmentSession } from "../../state/session";
 import type { EnvironmentId } from "@supaterm/contracts";
 import { AppBar } from "../../components/ui/AppBar";
@@ -52,7 +53,7 @@ export function ThreadFileNavigatorPane(props: {
     preloadWorkspaceFileContents({
       cwd: props.cwd,
       environmentId: props.environmentId,
-      relativePath,
+      relativePath: projectPanelPath(relativePath),
       theme: highlightTheme,
     });
   };

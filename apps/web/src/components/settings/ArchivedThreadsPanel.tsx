@@ -1,4 +1,5 @@
 import { textDirection } from "~/textDirection";
+import { foldSearchText } from "@supaterm/shared/path";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import type { ContextMenuSource } from "@supaterm/contracts";
 import { contextMenuSourceOf } from "../../contextMenuSource";
@@ -197,11 +198,11 @@ export function ArchivedThreadsPanel() {
   type ArchivedThreadRow = (typeof rows)[number];
 
   const showProject = scope.kind !== "project" && scope.kind !== "checkout";
-  const needle = query.trim().toLocaleLowerCase();
+  const needle = foldSearchText(query.trim());
   const visibleRows = (() => {
     if (needle === "") return rows;
     const foldedQuery = foldSearchQuery(query);
-    const matches = (text: string) => text.toLocaleLowerCase().includes(needle);
+    const matches = (text: string) => foldSearchText(text).includes(needle);
     let matched: ArchivedThreadRow[] = [];
     // As in rankSearchItems, only try typos without a strong match. Keep archive order.
     for (const typos of [false, true]) {
@@ -388,12 +389,13 @@ export function ArchivedThreadsPanel() {
           </SharedTooltipTrigger>
           {showProject || hasMultipleEnvironments ? (
             <span className="block truncate text-muted-foreground @3xl/archive:hidden">
-              {[
-                showProject ? row.projectTitle : null,
-                hasMultipleEnvironments ? row.environmentLabel : null,
-              ]
-                .filter((label) => label !== null)
-                .join(" · ")}
+              {showProject ? (
+                <bdi dir={textDirection(row.projectTitle)}>{row.projectTitle}</bdi>
+              ) : null}
+              {showProject && hasMultipleEnvironments ? " · " : null}
+              {hasMultipleEnvironments ? (
+                <bdi dir={textDirection(row.environmentLabel)}>{row.environmentLabel}</bdi>
+              ) : null}
             </span>
           ) : null}
         </TableCell>
@@ -409,7 +411,12 @@ export function ArchivedThreadsPanel() {
         ) : null}
         {hasMultipleEnvironments ? (
           <TableCell className="hidden @3xl/archive:table-cell">
-            <span className="block truncate text-muted-foreground">{row.environmentLabel}</span>
+            <span
+              className="block truncate text-muted-foreground"
+              dir={textDirection(row.environmentLabel)}
+            >
+              {row.environmentLabel}
+            </span>
           </TableCell>
         ) : null}
         <TableCell className="text-right">

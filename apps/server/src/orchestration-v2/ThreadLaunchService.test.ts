@@ -783,6 +783,63 @@ it.live("a thread on one checkout of a task folder renames only that checkout", 
   ),
 );
 
+it.live("a chosen thread or task title names the branch without asking a model", () =>
+  withGitRepo("launch-title-branch-", ({ repo }) =>
+    Effect.gen(function* () {
+      const launches = yield* ThreadLaunch.ThreadLaunchService;
+      const threads = yield* ThreadManagement.ThreadManagementService;
+      const workspace = { type: "worktree", baseRef: "main" } as const;
+      const launch = Effect.fnUntraced(function* (name: string, title: string) {
+        const launched = yield* launches.launch({
+          ...launchInput({
+            command: `command:launch:${name}`,
+            thread: `thread:${name}`,
+            message: "Fix the login redirect",
+            workspace,
+          }),
+          title,
+          titleRenamed: true,
+        });
+        return yield* preparationSettled(launched.threadId);
+      });
+      const parent = yield* launch("first", "Expired sessions");
+      assert.equal(parent.thread.branch, "supaterm/expired-sessions");
+      assert.equal(
+        (yield* launch("second", "Expired sessions")).thread.branch,
+        "supaterm/expired-sessions-1",
+      );
+      // The start of the prompt was not chosen, so the model still names it.
+      assert.equal((yield* launch("prompt", "Fix the login")).thread.branch, "generated-branch");
+
+      const delegate = Effect.fnUntraced(function* (name: string, title?: string) {
+        const run = parent.runs[0]!;
+        const commandId = CommandId.make(`command:delegate:${name}`);
+        const { storedEvents } = yield* threads.dispatch({
+          type: "delegated_task.request",
+          commandId,
+          parentThreadId: parent.thread.id,
+          parentRunId: run.id,
+          parentNodeId: run.rootNodeId!,
+          task: "Check how long a session lasts",
+          ...(title === undefined ? {} : { title }),
+          modelSelection,
+          runtimeMode: "full-access",
+          workspaceStrategy: workspace,
+          createdBy: "agent",
+          creationSource: "mcp",
+        });
+        const child = storedEvents.flatMap(({ event }) =>
+          event.type === "run.created" ? [event.payload] : [],
+        )[0]!;
+        yield* launches.prepareRun({ commandId, threadId: child.threadId, runId: child.id });
+        return (yield* preparationSettled(child.threadId)).thread.branch;
+      });
+      assert.equal(yield* delegate("titled", "Session length"), "supaterm/session-length");
+      assert.equal(yield* delegate("untitled"), "generated-branch-1");
+    }).pipe(Effect.provide(makeLaunchFixture({ workspaceRoot: repo }).layer)),
+  ),
+);
+
 it.live("a custom generated branch name that is taken gets a free suffix", () =>
   withGitRepo("launch-custom-taken-", ({ repo, git }) =>
     Effect.gen(function* () {
@@ -912,7 +969,7 @@ it.live("leaves delegated tasks out of the top-level project list", () =>
   }),
 );
 
-it.live("uses the fork's name for generated and fallback worktree branches", () =>
+it.live("uses the fork's name for generated, titled and fallback worktree branches", () =>
   withGitRepo("launch-prefix-", ({ repo }) => {
     const prefixes: Array<string | undefined> = [];
     const fixture = makeLaunchFixture({
@@ -953,6 +1010,20 @@ it.live("uses the fork's name for generated and fallback worktree branches", () 
       assert.deepEqual(prefixes, ["project-fork"]);
       assert.equal(projection.runs[0]?.status, "starting");
       assert.match(projection.thread.branch!, /^project-fork\/[0-9a-f]{8}$/);
+      const titled = yield* launches.launch({
+        ...launchInput({
+          command: "command:launch:repository-title-prefix",
+          thread: "thread:repository-title-prefix",
+          message: "Build the feature",
+          workspace: { type: "worktree", baseRef: "main" },
+        }),
+        title: "Expired sessions",
+        titleRenamed: true,
+      });
+      assert.equal(
+        (yield* preparationSettled(titled.threadId)).thread.branch,
+        "project-fork/expired-sessions",
+      );
     }).pipe(Effect.provide(fixture.layer));
   }),
 );

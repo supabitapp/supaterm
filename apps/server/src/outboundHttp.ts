@@ -1,5 +1,8 @@
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Effect Crypto has no X.509 parser.
+import * as NodeCrypto from "node:crypto";
 import * as NodeModule from "node:module";
 import * as NodeNet from "node:net";
+import * as NodeTls from "node:tls";
 
 import type * as Undici from "undici";
 
@@ -21,7 +24,7 @@ export const builtinFetchUsesHttp2 = (bundledUndiciVersion: string | undefined) 
  */
 export function makeHttp1Dispatcher(
   undici: typeof Undici,
-  options: Pick<Undici.Agent.Options, "connect"> = {},
+  options: Pick<Undici.EnvHttpProxyAgent.Options, "connect" | "proxyTls" | "requestTls"> = {},
   // Node's agent comes from its internal undici copy, so `instanceof` against the npm class is false.
   proxy: Undici.EnvHttpProxyAgent.Options | undefined = undici.getGlobalDispatcher().constructor
     .name === "EnvHttpProxyAgent"
@@ -35,7 +38,8 @@ export function makeHttp1Dispatcher(
         ...options,
         allowH2: false,
         // ProxyAgent's connector forces h2 and ignores allowH2; replace it for HTTPS proxies.
-        clientFactory: (origin) => new undici.Pool(origin, { allowH2: false }),
+        clientFactory: (origin) =>
+          new undici.Pool(origin, { allowH2: false, connect: options.proxyTls ?? {} }),
       });
 }
 
@@ -80,6 +84,55 @@ export function ignoreMacosTypeOfServiceEinval(
       throw error;
     }
   };
+}
+
+type CaStore = {
+  getCACertificates: typeof NodeTls.getCACertificates;
+  setDefaultCACertificates?: typeof NodeTls.setDefaultCACertificates | undefined;
+};
+
+function systemCertificates(tls: CaStore): ReadonlyArray<string> {
+  try {
+    return tls.getCACertificates("system");
+  } catch (cause) {
+    process.emitWarning(
+      `Could not read this computer's certificate store: ${cause instanceof Error ? cause.message : String(cause)}`,
+    );
+    return [];
+  }
+}
+
+function isUnexpired(cert: string, now: number): boolean {
+  try {
+    return new NodeCrypto.X509Certificate(cert).validToDate.getTime() > now;
+  } catch {
+    return false;
+  }
+}
+
+/** Add the OS roots that a corporate proxy or private server may rely on. */
+export function trustSystemCertificates(tls: CaStore = NodeTls): void {
+  const current = tls.getCACertificates("default");
+  // With --use-openssl-ca only NODE_EXTRA_CA_CERTS is enumerable. Replacing it drops OpenSSL roots.
+  if (current.length <= tls.getCACertificates("extra").length) return;
+  const known = new Set(current);
+  // oxlint-disable-next-line effecttsgo/global-date -- TLS is configured before the CLI runtime starts.
+  const now = Date.now();
+  // An expired issuer in the trust store can shadow a valid chain sent by the server.
+  const added = systemCertificates(tls).filter(
+    (cert) => !known.has(cert) && isUnexpired(cert, now),
+  );
+  if (added.length === 0) return;
+  const ca = [...current, ...added];
+  if (tls.setDefaultCACertificates) {
+    tls.setDefaultCACertificates(ca);
+    return;
+  }
+  // Node 22.16-22.18 and 23 need fetch to carry the CAs on direct, proxy and tunneled connections.
+  const undici = loadUndici();
+  undici.setGlobalDispatcher(
+    makeHttp1Dispatcher(undici, { connect: { ca }, proxyTls: { ca }, requestTls: { ca } }),
+  );
 }
 
 export function extendConnectionAttemptTimeout(): void {

@@ -33,7 +33,7 @@ import * as ProjectEnrichmentService from "../project/ProjectEnrichmentService.t
 import * as ProjectFaviconResolver from "../project/ProjectFaviconResolver.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import * as ProjectService from "../project/ProjectService.ts";
-import { cutGraphemes } from "../project/WorktreeSetupTracker.ts";
+import { graphemePrefix } from "@supaterm/shared/graphemes";
 import { projectMutationOperation } from "../project/ProjectMutation.ts";
 import * as SupatermProjectFileLoader from "../project/SupatermProjectFileLoader.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -528,7 +528,7 @@ const projectAddCommand = Command.make("add", {
             const name = (path.basename(resolved) || resolved).trim() || "folder";
             return {
               path: resolved,
-              name: cutGraphemes(name, 128).trim(),
+              name: graphemePrefix(name, 128).trim(),
             };
           })
           .filter(

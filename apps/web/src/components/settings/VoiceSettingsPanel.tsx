@@ -1,5 +1,6 @@
 import { useEnvironmentProvidersIgnoringCheckedAt } from "../../state/environments";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
+import { speechLanguageLabel } from "@supaterm/client-runtime/speech-model-search";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { foldSearchText } from "@supaterm/shared/path";
 import {
@@ -153,7 +154,7 @@ import {
   orderSpeechLanguages,
   useSpeechModelSizeFormatter,
 } from "./SpeechModelComparison";
-import { languageLabel, SpeechLanguageSelect } from "./SpeechLanguageSelect";
+import { SpeechLanguageSelect } from "./SpeechLanguageSelect";
 import { filterSpeechModels, type SpeechModelSort } from "./speechModelBrowser";
 import { AdvancedSettings } from "./AdvancedSettings";
 import {
@@ -294,7 +295,7 @@ function ModelCard(props: ModelCardProps) {
                   ]
                 : model.benchmark
                   ? []
-                  : [languageLabel(model.languages[0] ?? "", locale)]),
+                  : [speechLanguageLabel(model.languages[0] ?? "", locale)]),
               formatSize(model.size),
             ]}
           />
@@ -422,7 +423,6 @@ function DictionaryEditor(props: {
         <div className="flex min-w-0 flex-1 [&_textarea]:min-h-0 [&_textarea]:placeholder-shown:whitespace-nowrap">
           <Textarea
             ref={termInputRef}
-            dir="auto"
             value={termDraft}
             rows={1}
             maxLength={5_100}
@@ -473,7 +473,6 @@ function DictionaryEditor(props: {
               {aliasDraft?.term === term ? (
                 <Input
                   autoFocus
-                  dir="auto"
                   value={aliasDraft.value}
                   maxLength={50}
                   aria-label={gt`Alias for ${{ term }}`}
@@ -1025,7 +1024,7 @@ function SpeechModelBrowser(props: {
     (code) =>
       !needle ||
       code.toLowerCase().includes(needle) ||
-      foldSearchText(languageLabel(code, locale)).includes(needle),
+      foldSearchText(speechLanguageLabel(code, locale)).includes(needle),
   );
   const accuracyLanguage = selectedLanguages[0] ?? "en";
   const sortLabels: Record<SpeechModelSort, string> = {
@@ -1037,13 +1036,14 @@ function SpeechModelBrowser(props: {
   const languagesLabel =
     selectedLanguages.length === 0
       ? gt`All languages`
-      : selectedLanguages.map((code) => languageLabel(code, locale)).join(", ");
+      : selectedLanguages.map((code) => speechLanguageLabel(code, locale)).join(", ");
   const benchmarkTier = status?.supported ? status.benchmarkTier : undefined;
   const recommendations = recommendSpeechModels(models, selectedLanguages, benchmarkTier);
   const sortedModels = filterSpeechModels(
     models,
     {
       search,
+      locale,
       languages: selectedLanguages,
       downloadedOnly,
       sort,
@@ -1144,7 +1144,7 @@ function SpeechModelBrowser(props: {
                         )
                       }
                     >
-                      {languageLabel(code, locale)}
+                      {speechLanguageLabel(code, locale)}
                     </MenuCheckboxItem>
                   ))}
                   {visibleLanguages.length === 0 && (
@@ -1182,7 +1182,7 @@ function SpeechModelBrowser(props: {
                   <MenuRadioItem key={value} value={value} closeOnClick>
                     <span className="flex items-center justify-between gap-3">
                       {value === "accuracy"
-                        ? gt`Most accurate in ${{ language: languageLabel(accuracyLanguage, locale) }}`
+                        ? gt`Most accurate in ${{ language: speechLanguageLabel(accuracyLanguage, locale) }}`
                         : sortLabels[value]}
                       <MenuRadioItemIndicator />
                     </span>
@@ -1268,6 +1268,7 @@ function SpeechModelBrowser(props: {
               size="compact"
               aria-label={gt`Path to a model file or folder already on this environment`}
               placeholder={gt`Model file or folder path`}
+              dir="ltr"
               value={existingPath}
               onChange={(e) => setExistingPath(e.target.value)}
             />
@@ -2015,7 +2016,6 @@ export function VoiceSettingsPanel() {
                 <DeviceEditorLock>
                   <Textarea
                     aria-label={gt`Custom cleanup instructions`}
-                    dir="auto"
                     maxLength={10_000}
                     value={settings.speechPostProcessingPrompt.customInstructions}
                     onChange={(event) =>
@@ -2044,7 +2044,6 @@ export function VoiceSettingsPanel() {
                 maxLength={50}
                 placeholder={gt`scratch that`}
                 aria-label={gt`Correction phrase`}
-                dir="auto"
                 className="@min-[32rem]/settings-row:w-40"
                 onBlur={(event) => {
                   const next = event.target.value.trim();

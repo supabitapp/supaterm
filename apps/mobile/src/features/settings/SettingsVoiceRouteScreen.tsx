@@ -33,7 +33,7 @@ import {
   voiceGrantAtom,
   hasEnvironmentVoiceCapture,
 } from "../voice-input/voiceDestination";
-import { LocalModelChoice } from "./VoiceModelSection";
+import { LocalModelChoice, ModelMemorySection } from "./VoiceModelSection";
 import { CloudVoiceChoice, cloudDestinationLabel } from "./CloudVoiceSection";
 import type { VoiceGrant } from "../voice-input/voiceGrantStorage";
 import { type EnvironmentId } from "@supaterm/contracts";
@@ -186,7 +186,7 @@ function EnvironmentChoice({
 }
 
 /** How the selected environment transcribes: its own model or a cloud provider. */
-function EnvironmentMethodSection({
+function EnvironmentMethodSections({
   environment,
   grant,
   cloudOpen,
@@ -205,23 +205,26 @@ function EnvironmentMethodSection({
     environment.serverConfig?.environment.capabilities.cloudVoiceTranscription === true ||
     destination?.kind === "cloud";
   return (
-    <SettingsSection title={gt`Method on ${{ environment: environment.label }}`}>
-      <LocalModelChoice
-        environmentId={id}
-        label={environment.label}
-        selected={destination?.kind === "environment"}
-        // The user already agreed to send audio to this environment.
-        onSelect={() => saveDestination(id, m)}
-      />
-      {cloudCapable ? (
-        <CloudVoiceChoice
-          environment={environment}
-          active={destination?.kind === "cloud" ? destination : null}
-          open={cloudOpen}
-          onOpenChange={onCloudOpenChange}
+    <>
+      <SettingsSection title={gt`Method on ${{ environment: environment.label }}`}>
+        <LocalModelChoice
+          environmentId={id}
+          label={environment.label}
+          selected={destination?.kind === "environment"}
+          // The user already agreed to send audio to this environment.
+          onSelect={() => saveDestination(id, m)}
         />
-      ) : null}
-    </SettingsSection>
+        {cloudCapable ? (
+          <CloudVoiceChoice
+            environment={environment}
+            active={destination?.kind === "cloud" ? destination : null}
+            open={cloudOpen}
+            onOpenChange={onCloudOpenChange}
+          />
+        ) : null}
+      </SettingsSection>
+      <ModelMemorySection environmentId={id} label={environment.label} />
+    </>
   );
 }
 
@@ -364,7 +367,7 @@ export function SettingsVoiceRouteScreen() {
           ) : null}
         </SettingsSection>
         {hasEnvironmentVoiceCapture && methodEnvironment ? (
-          <EnvironmentMethodSection
+          <EnvironmentMethodSections
             environment={methodEnvironment}
             grant={grant}
             cloudOpen={cloudSheet === methodEnvironment.environmentId}

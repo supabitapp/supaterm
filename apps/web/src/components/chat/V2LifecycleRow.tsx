@@ -28,7 +28,7 @@ import {
   resolveHandoffEndpoints,
   type HandoffEndpoints,
   type HandoffTimelineRun,
-  resolveModelSwitchChange,
+  resolveModelSwitchLabel,
 } from "@supaterm/client-runtime/handoff";
 import {
   formatSubagentDisplayTitle,
@@ -36,7 +36,6 @@ import {
 } from "@supaterm/client-runtime/state/subagent-display";
 import {
   ProviderDriverKind,
-  type ModelSelection,
   type OrchestrationV2ModelSwitch,
   type OrchestrationV2Notification,
   type OrchestrationV2RemoteTaskChild,
@@ -612,7 +611,10 @@ function SubagentTimelineLink(props: {
               {props.title}
             </span>
             {showDetail ? (
-              <span className="truncate text-xs font-normal text-muted-foreground max-sm:hidden">
+              <span
+                dir="auto"
+                className="truncate text-xs font-normal text-muted-foreground max-sm:hidden"
+              >
                 {detail}
               </span>
             ) : null}
@@ -664,9 +666,12 @@ function SubagentTimelineLink(props: {
         {attention ? (
           <span className="shrink-0 text-xs text-warning-foreground">{attention}</span>
         ) : detail !== null && detail !== props.title && detail !== statusLabel ? (
-          <span className={cn("min-w-0 flex-1 truncate", failed && "text-destructive-foreground")}>
+          <span
+            dir="auto"
+            className={cn("min-w-0 flex-1 truncate", failed && "text-destructive-foreground")}
+          >
             {detail.includes("/") && !detail.includes(" ") ? (
-              <MiddleTruncate value={detail} showTitle={false} className="flex" />
+              <MiddleTruncate dir="ltr" value={detail} showTitle={false} className="flex" />
             ) : (
               detail
             )}
@@ -806,16 +811,10 @@ export function useModelSwitchNote(
     modelSwitch ? providersIgnoringCheckedAtAtom(environmentId) : noSwitchProviders,
   );
   if (!modelSwitch) return null;
-  const change = resolveModelSwitchChange(modelSwitch, providers);
-  if (change === null) return null;
-  const describe = (selection: ModelSelection, effort: string | undefined) => {
-    const provider = providers.find((candidate) => candidate.instanceId === selection.instanceId);
-    const model = provider?.models.find((candidate) => candidate.slug === selection.model);
-    const modelName = model ? getTriggerDisplayModelName(model, provider?.driver) : selection.model;
-    return [change.modelChanged ? modelName : null, effort].filter(Boolean).join(" ");
-  };
-  const { from, to } = modelSwitch;
-  const label = `${describe(from, change.effort?.from)} → ${describe(to, change.effort?.to)}`;
+  const label = resolveModelSwitchLabel(modelSwitch, providers, (model, provider) =>
+    getTriggerDisplayModelName(model, provider?.driver),
+  );
+  if (label === null) return null;
   return (
     <span className="min-w-0 text-end text-xs text-muted-foreground wrap-break-word">{label}</span>
   );

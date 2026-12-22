@@ -314,7 +314,7 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                   </span>
                 </span>
                 <span className="flex min-w-0 font-mono text-muted-foreground text-xs">
-                  <MiddleTruncate value={project?.workspaceRoot ?? ""} />
+                  <MiddleTruncate dir="ltr" value={project?.workspaceRoot ?? ""} />
                 </span>
               </div>
               <div className="flex w-28 flex-col items-center gap-0.5 text-muted-foreground text-xs">
@@ -378,7 +378,7 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                   </span>
                 )}
                 <span className="flex min-w-0 font-mono text-muted-foreground text-xs">
-                  <MiddleTruncate value={destinationPath} />
+                  <MiddleTruncate dir="ltr" value={destinationPath} />
                 </span>
               </div>
             </div>
@@ -415,6 +415,7 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
               </Label>
               <Input
                 id={`${id}-path`}
+                dir="ltr"
                 value={destinationPath}
                 onChange={(event) => {
                   setPathOverride(resolvePastedPath(destinationPath, event.target.value));
@@ -448,6 +449,7 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                 {canSearchFiles && (allIgnoredFiles.data?.truncated || fileQuery.length > 0) ? (
                   // Native search inputs clear on Escape even during IME composition.
                   <Input
+                    dir="ltr"
                     size="sm"
                     type="text"
                     role="searchbox"

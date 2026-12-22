@@ -209,7 +209,7 @@ export function ThreadDetailsLimits({
                 <span className="flex min-w-0 items-baseline gap-1.5">
                   <span className="truncate">{label}</span>
                   {accountLabel ? (
-                    <span className="truncate text-xs font-normal text-muted-foreground">
+                    <span dir="auto" className="truncate text-xs font-normal text-muted-foreground">
                       {accountLabel}
                     </span>
                   ) : null}

@@ -96,6 +96,7 @@ import {
 import * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
 import * as IdAllocator from "@supaterm/provider-core/server/IdAllocator";
 import { outputInstructions } from "./runOutput.ts";
+import { canSuggestPrompt } from "@supaterm/provider-core/server/promptSuggestion";
 import { restartSteerPrompt } from "./restartSteerPrompt.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
@@ -1396,7 +1397,15 @@ export const layer: Layer.Layer<
                   });
                   if (setup.status === "started" && setup.completion) {
                     if (setup.async) {
-                      yield* setup.completion.pipe(Effect.forkDetach);
+                      // A composer may have scanned the worktree before the script linked its skills.
+                      yield* setup.completion.pipe(
+                        Effect.andThen(() =>
+                          Option.isSome(providerRegistry)
+                            ? providerRegistry.value.rescanWorkspace(worktreePath)
+                            : Effect.void,
+                        ),
+                        Effect.forkDetach,
+                      );
                     } else {
                       const { exitCode } = yield* setup.completion;
                       if (Option.isSome(providerRegistry)) {
@@ -1564,6 +1573,12 @@ export const layer: Layer.Layer<
       const sessionResult = yield* Effect.result(
         providerSessions.open({
           threadId: projection.thread.id,
+          initialTurnAllowsPromptSuggestions: canSuggestPrompt({
+            appThread: projection.thread,
+            message,
+            resume: manualResume,
+            restartContinuationOfRunId: run.restartContinuationOfRunId,
+          }),
           providerSessionId,
           modelSelection: run.modelSelection,
           runtimePolicy: resolvedRuntimePolicy,

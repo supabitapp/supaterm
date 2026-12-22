@@ -624,6 +624,7 @@ function ThreadDetailBody(
   },
 ) {
   const messages = useMessages();
+  const formattingLocale = useFormattingLocale();
   const resolveMessage = useMessages();
   const gt = useGT();
   const selectedThreadDetailRef: ScopedThreadRef | null = props.draftMode
@@ -1096,7 +1097,12 @@ function ThreadDetailBody(
   );
   const goalPresentation =
     props.selectedThread.goal !== null
-      ? presentProviderGoal(props.selectedThread.goal, props.activeThreadBusy, messages)
+      ? presentProviderGoal(
+          props.selectedThread.goal,
+          props.activeThreadBusy,
+          messages,
+          formattingLocale,
+        )
       : null;
   const goalControls =
     props.selectedThread.goal !== null
@@ -1838,7 +1844,6 @@ function ThreadDetailBody(
     });
   });
 
-  const formattingLocale = useFormattingLocale();
   // A queued edit's save has already read its draft, so a quote added now is lost.
   const annotationDraftKey =
     isProviderSubagent || props.draftMode || props.isSavingQueuedEdit

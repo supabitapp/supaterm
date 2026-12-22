@@ -11,11 +11,10 @@ import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@supaterm/provider-core/serve
 import {
   PI_SUPATERM_COMPACTION_EXTENSION_SOURCE,
   PI_SUPATERM_COMPACTION_POINT,
-  PI_SUPATERM_MCP_EXTENSION_SOURCE,
   PI_SUPATERM_PREPARED_COMPACTION_COMMAND,
   PI_SUPATERM_SERVICE_TIER_COMMAND,
 } from "./mcpExtensionSource.ts";
-import { loadMcpBridge } from "./mcpBridge.testkit.ts";
+import { loadMcpBridge, mcpExtensionScript } from "./mcpBridge.testkit.ts";
 
 type RequestHook = (
   event: { payload: unknown },
@@ -62,13 +61,7 @@ async function loadHooks(
 ) {
   const handlers = new Map<string, unknown>();
 
-  const source = NodeModule.stripTypeScriptTypes(
-    PI_SUPATERM_MCP_EXTENSION_SOURCE.replace(/^import .*;$/gm, "").replace(
-      "export default async function",
-      "async function",
-    ),
-  );
-  await NodeVM.runInNewContext(`${source}\nsupatermMcpExtension(pi)`, {
+  await mcpExtensionScript.runInNewContext({
     process: {
       env: toolPolicy ? { SUPATERM_PI_RUNTIME_MODE: toolPolicy.mode } : {},
       argv,
@@ -483,13 +476,7 @@ describe("Pi tool discovery permissions", () => {
     ) => Promise<{ block: true; reason: string } | undefined>;
     let toolCall: ToolCallHook | undefined;
     let searchPath = "builtin:tool-search";
-    const source = NodeModule.stripTypeScriptTypes(
-      PI_SUPATERM_MCP_EXTENSION_SOURCE.replace(/^import .*;$/gm, "").replace(
-        "export default async function",
-        "async function",
-      ),
-    );
-    await NodeVM.runInNewContext(`${source}\nsupatermMcpExtension(pi)`, {
+    await mcpExtensionScript.runInNewContext({
       process: { env: { SUPATERM_PI_RUNTIME_MODE: "approval-required" } },
       pi: {
         on: (name: string, handler: ToolCallHook) => {
@@ -559,13 +546,7 @@ describe("Pi tool discovery permissions", () => {
 async function loadRequestHook() {
   const handlers = new Map<string, RequestHook>();
   const commands = new Map<string, CommandHandler>();
-  const source = NodeModule.stripTypeScriptTypes(
-    PI_SUPATERM_MCP_EXTENSION_SOURCE.replace(/^import .*;$/gm, "").replace(
-      "export default async function",
-      "async function",
-    ),
-  );
-  await NodeVM.runInNewContext(`${source}\nsupatermMcpExtension(pi)`, {
+  await mcpExtensionScript.runInNewContext({
     process: { env: {} },
     pi: {
       on: (name: string, handler: RequestHook) => handlers.set(name, handler),
@@ -622,13 +603,7 @@ describe("Pi background compaction", () => {
   const load = async (settings?: Record<string, unknown>) => {
     const handlers = new Map<string, Handler>();
     const commands = new Map<string, CommandHandler>();
-    const source = NodeModule.stripTypeScriptTypes(
-      PI_SUPATERM_MCP_EXTENSION_SOURCE.replace(/^import .*;$/gm, "").replace(
-        "export default async function",
-        "async function",
-      ),
-    );
-    await NodeVM.runInNewContext(`${source}\nsupatermMcpExtension(pi)`, {
+    await mcpExtensionScript.runInNewContext({
       process: { env: {} },
       Buffer,
       pi: {

@@ -417,6 +417,8 @@ describe("DesktopBackendConfiguration", () => {
             "~",
             "--exec",
             "env",
+            "-u",
+            "SHELL",
             `PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:${resolvedPath}`,
             `SUPATERM_HOME=${supatermHome}`,
             `${linuxAppRoot}/supaterm`,

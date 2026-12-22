@@ -11,11 +11,9 @@ import { isUncPath } from "@supaterm/shared/path";
 
 import type { EnvironmentProject } from "./models.ts";
 import { normalizeProjectPathForComparison, preferredPathSeparator } from "./projects.ts";
+import { scratchProjectDefaultLabel } from "./scratchProjectTitle.ts";
 import { msg, mSource } from "gt-i18n";
 import type { M } from "gt-i18n";
-
-/** The English title the server gives a new scratch project; shown translated. */
-export const SCRATCH_PROJECT_TITLE = "No project";
 
 const SCRATCH_PROJECT_SCOPE_KEY = "\0no-project";
 
@@ -110,6 +108,16 @@ export function groupIconFallbacks<
     (member) =>
       member.environmentId !== representative.environmentId || member.id !== representative.id,
   );
+}
+
+/** Whether two fallback lists name the same projects in order, so a rebuilt list need not re-render. */
+export function sameProjects<TProject>(
+  left: ReadonlyArray<TProject> | undefined,
+  right: ReadonlyArray<TProject> | undefined,
+) {
+  if (left === right) return true;
+  if (left === undefined || right === undefined || left.length !== right.length) return false;
+  return left.every((project, index) => project === right[index]);
 }
 
 /**
@@ -543,18 +551,16 @@ export function buildProjectGroups<TProject extends EnvironmentProject>(
     return {
       key,
       label:
-        representative.isScratch &&
-        (input.groupScratchProjects ||
-          representative.hasCustomTitle !== true ||
-          representative.title === SCRATCH_PROJECT_TITLE)
+        (input.groupScratchProjects && representative.isScratch
           ? resolve(msg("No project"))
-          : members.length > 1
-            ? deriveProjectGroupLabel({
-                groupKey: key,
-                representative,
-                members: entries.map(memberWithResolvedIdentity),
-              })
-            : representative.title,
+          : scratchProjectDefaultLabel(representative, resolve)) ??
+        (members.length > 1
+          ? deriveProjectGroupLabel({
+              groupKey: key,
+              representative,
+              members: entries.map(memberWithResolvedIdentity),
+            })
+          : representative.title),
       representative,
       members,
       memberProjectRefs: projectRefsByLogicalKey.get(key) ?? [],

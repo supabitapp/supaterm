@@ -1,0 +1,89 @@
+import {
+  pullRequestActionAllowed,
+  type PullRequestAction,
+  type PullRequestDetail,
+} from "@supaterm/contracts";
+
+export type PullRequestActionSubject = Pick<
+  PullRequestDetail,
+  | "state"
+  | "isDraft"
+  | "mergeability"
+  | "autoMergeEnabled"
+  | "workflowApprovalsRequired"
+  | "baseComparison"
+> & {
+  readonly capabilities: Pick<
+    PullRequestDetail["capabilities"],
+    "actions" | "mergeMethods" | "updateMethods" | "deleteBranch"
+  >;
+  readonly viewerPermissions: Pick<
+    PullRequestDetail["viewerPermissions"],
+    "actions" | "updateMethods" | "deleteBranch"
+  >;
+  readonly mergeCapabilities: PullRequestDetail["mergeCapabilities"];
+};
+
+export function allowedPullRequestMergeMethods(pr: {
+  readonly capabilities: Pick<PullRequestDetail["capabilities"], "mergeMethods">;
+  readonly mergeCapabilities: PullRequestDetail["mergeCapabilities"];
+}) {
+  return pr.capabilities.mergeMethods.filter((method) => pr.mergeCapabilities[method]);
+}
+
+export function allowedPullRequestUpdateMethods(pr: {
+  readonly capabilities: Pick<PullRequestDetail["capabilities"], "updateMethods">;
+  readonly viewerPermissions: Pick<PullRequestDetail["viewerPermissions"], "updateMethods">;
+}) {
+  return (pr.capabilities.updateMethods ?? []).filter((method) =>
+    pr.viewerPermissions.updateMethods?.includes(method),
+  );
+}
+
+/** Whether the host supports the action, the viewer may run it, and the change request's state allows it. */
+export function canPerformPullRequestAction(
+  pr: PullRequestActionSubject,
+  action: PullRequestAction,
+): boolean {
+  if (
+    !pullRequestActionAllowed(pr.capabilities, action) ||
+    !pullRequestActionAllowed(pr.viewerPermissions, action)
+  )
+    return false;
+  if (action === "reopen") return pr.state === "closed";
+  if (action === "revert") return pr.state === "merged";
+  if (action === "delete-branch") return pr.state !== "open";
+  if (pr.state !== "open") return false;
+  switch (action) {
+    case "update-branch":
+      // Updating a current branch is a no-op, and a conflicting one cannot update cleanly.
+      return (
+        pr.baseComparison === "behind" &&
+        pr.mergeability === "mergeable" &&
+        allowedPullRequestUpdateMethods(pr).length > 0
+      );
+    case "approve-workflows":
+      return (pr.workflowApprovalsRequired ?? 0) > 0;
+    case "ready":
+      return pr.isDraft;
+    case "draft":
+      return !pr.isDraft;
+    case "merge":
+      return (
+        !pr.isDraft &&
+        pr.mergeability !== "conflicting" &&
+        allowedPullRequestMergeMethods(pr).length > 0
+      );
+    case "enable-auto-merge":
+      return (
+        !pr.isDraft &&
+        pr.autoMergeEnabled === false &&
+        pr.mergeability !== "conflicting" &&
+        allowedPullRequestMergeMethods(pr).length > 0
+      );
+    case "disable-auto-merge":
+      return pr.autoMergeEnabled === true;
+    case "close":
+      return true;
+  }
+}

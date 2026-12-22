@@ -2473,7 +2473,7 @@ describe("EnvironmentSupervisor", () => {
         expect(Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared)).target).toEqual(
           direct.target,
         );
-        expect(yield* SubscriptionRef.get(harness.releaseCount)).toBe(1);
+        yield* harness.awaitReleases(1);
       }),
   );
 
@@ -2662,9 +2662,10 @@ describe("EnvironmentSupervisor", () => {
     }),
   );
 
-  it.effect("keeps the fallback connected while a failed preferred route cools down", () =>
+  it.effect("keeps the live session until a better route has connected", () =>
     Effect.gen(function* () {
       const lanAnswers = yield* Ref.make(false);
+      const lanConnects = yield* Ref.make(false);
       const harness = yield* makeHarness({
         checkRoute: (route) =>
           route.target === LAN_TARGET
@@ -2672,41 +2673,283 @@ describe("EnvironmentSupervisor", () => {
             : Effect.succeed("answered"),
         prepare: (_attempt, target) =>
           target === LAN_TARGET
-            ? Effect.fail(transient("LAN socket refused"))
+            ? Ref.get(lanConnects).pipe(
+                Effect.flatMap((connects) =>
+                  connects
+                    ? Effect.succeed(PREPARED_CONNECTION)
+                    : Effect.fail(transient("LAN socket refused")),
+                ),
+              )
             : Effect.succeed(PREPARED_CONNECTION),
       });
-      const entry: ConnectionCatalogEntry = {
-        ...LAN_ROUTE,
-        alternateRoutes: [TAILNET_ROUTE],
-        enabled: true,
-      };
-      const supervisor = yield* EnvironmentSupervisor.make(entry, { initiallyDesired: true }).pipe(
-        Effect.provide(harness.dependencies),
-      );
+      const supervisor = yield* EnvironmentSupervisor.make(LAN_THEN_TAILNET_ENTRY, {
+        initiallyDesired: true,
+      }).pipe(Effect.provide(harness.dependencies));
       yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+      const live = yield* SubscriptionRef.get(supervisor.session);
+      const prepares = yield* Ref.get(harness.prepareCount);
+
       yield* Ref.set(lanAnswers, true);
       yield* TestClock.adjust("60 seconds");
+      expect(yield* Ref.get(harness.prepareCount)).toBe(prepares + 1);
+      yield* TestClock.adjust("60 seconds");
+      expect(yield* Ref.get(harness.prepareCount)).toBe(prepares + 1);
+      expect(yield* SubscriptionRef.get(supervisor.session)).toEqual(live);
+      expect(yield* SubscriptionRef.get(supervisor.state)).toMatchObject({
+        phase: "connected",
+        generation: 1,
+      });
+      expect(yield* SubscriptionRef.get(harness.releaseCount)).toBe(0);
+
+      yield* Ref.set(lanConnects, true);
+      yield* TestClock.adjust("5 minutes");
       yield* awaitState(
         supervisor.state,
         (state) => state.phase === "connected" && state.generation === 2,
       );
       expect(Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared)).target).toEqual(
-        TAILNET_TARGET,
+        LAN_TARGET,
       );
-      const prepares = yield* Ref.get(harness.prepareCount);
-      yield* TestClock.adjust("60 seconds");
-      yield* Effect.yieldNow;
-      expect(yield* Ref.get(harness.prepareCount)).toBe(prepares);
+      yield* harness.awaitReleases(1);
+      expect(yield* Ref.get(harness.sessionCount)).toBe(2);
+    }),
+  );
+
+  it.effect("keeps the live session when a better route's address changes while it connects", () =>
+    Effect.gen(function* () {
+      let lanAvailable = false;
+      const entryRef = yield* Ref.make(LAN_THEN_TAILNET_ENTRY);
+      const lanOpened = yield* Deferred.make<void>();
+      const lanReady = yield* Deferred.make<void>();
+      const harness = yield* makeHarness({
+        checkRoute: (route) =>
+          Effect.succeed(route.target === LAN_TARGET && !lanAvailable ? "silent" : "answered"),
+        ready: (attempt) =>
+          attempt === 2
+            ? Deferred.succeed(lanOpened, undefined).pipe(Effect.andThen(Deferred.await(lanReady)))
+            : Effect.void,
+      });
+      const supervisor = yield* EnvironmentSupervisor.make(LAN_THEN_TAILNET_ENTRY, {
+        initiallyDesired: true,
+        entryRef,
+      }).pipe(Effect.provide(harness.dependencies));
+      yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+      const live = yield* SubscriptionRef.get(supervisor.session);
+
+      lanAvailable = true;
+      yield* harness.wake("network-changed");
+      yield* Deferred.await(lanOpened);
+      const movedLan: ConnectionRoute = {
+        ...LAN_ROUTE,
+        profile: Option.some(
+          new BearerConnectionProfile({
+            connectionId: "lan",
+            environmentId: TARGET.environmentId,
+            label: TARGET.label,
+            httpBaseUrl: "http://192.168.1.9:4389/",
+            wsBaseUrl: "ws://192.168.1.9:4389/",
+          }),
+        ),
+      };
+      yield* Ref.set(entryRef, entryWithRoutes(LAN_THEN_TAILNET_ENTRY, [movedLan, TAILNET_ROUTE]));
+      yield* Deferred.succeed(lanReady, undefined);
+      yield* harness.awaitReleases(1);
+      expect(yield* SubscriptionRef.get(supervisor.session)).toEqual(live);
       expect(yield* SubscriptionRef.get(supervisor.state)).toMatchObject({
         phase: "connected",
-        generation: 2,
+        generation: 1,
       });
-      yield* TestClock.adjust("4 minutes");
+
+      yield* TestClock.adjust("60 seconds");
       yield* awaitState(
         supervisor.state,
-        (state) => state.phase === "connected" && state.generation === 3,
+        (state) => state.phase === "connected" && state.generation === 2,
       );
     }),
+  );
+
+  it.effect("moves to a better route whose address changed after its preflight", () =>
+    Effect.gen(function* () {
+      const movedLan: ConnectionRoute = {
+        ...LAN_ROUTE,
+        profile: Option.some(
+          new BearerConnectionProfile({
+            connectionId: "lan",
+            environmentId: TARGET.environmentId,
+            label: TARGET.label,
+            httpBaseUrl: "http://192.168.1.9:4389/",
+            wsBaseUrl: "ws://192.168.1.9:4389/",
+          }),
+        ),
+      };
+      let lanAvailable = false;
+      const entryRef = yield* Ref.make(LAN_THEN_TAILNET_ENTRY);
+      const harness = yield* makeHarness({
+        preflight: (route) =>
+          Effect.gen(function* () {
+            if (route.target === LAN_TARGET && !lanAvailable) return "silent" as const;
+            yield* Ref.set(
+              entryRef,
+              entryWithRoutes(LAN_THEN_TAILNET_ENTRY, [movedLan, TAILNET_ROUTE]),
+            );
+            return {
+              route,
+              prepared: { ...PREPARED_CONNECTION, target: route.target },
+              expiresAtNanos: (yield* Clock.monotonicTimeNanos) + 10_000_000_000n,
+            };
+          }),
+        checkRoute: (route) =>
+          Effect.succeed(route.target === LAN_TARGET && !lanAvailable ? "silent" : "answered"),
+      });
+      const supervisor = yield* EnvironmentSupervisor.make(LAN_THEN_TAILNET_ENTRY, {
+        initiallyDesired: true,
+        entryRef,
+      }).pipe(Effect.provide(harness.dependencies));
+      yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+
+      lanAvailable = true;
+      yield* harness.wake("network-changed");
+      yield* awaitState(
+        supervisor.state,
+        (state) => state.phase === "connected" && state.generation === 2,
+      );
+      expect(yield* Ref.get(harness.sessionCount)).toBe(2);
+    }),
+  );
+
+  it.effect.each(["background", "offline"] as const)(
+    "gives up connecting a better route on %s and tries it again afterwards",
+    (interruption) =>
+      Effect.gen(function* () {
+        let lanAvailable = false;
+        const lanStarted = yield* Queue.unbounded<void>();
+        const lanOpens = yield* Deferred.make<void>();
+        const harness = yield* makeHarness({
+          checkRoute: (route) =>
+            Effect.succeed(route.target === LAN_TARGET && !lanAvailable ? "silent" : "answered"),
+          ready: (attempt) =>
+            attempt === 1
+              ? Effect.void
+              : Queue.offer(lanStarted, undefined).pipe(Effect.andThen(Deferred.await(lanOpens))),
+        });
+        const supervisor = yield* EnvironmentSupervisor.make(LAN_THEN_TAILNET_ENTRY, {
+          initiallyDesired: true,
+        }).pipe(Effect.provide(harness.dependencies));
+        yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+        lanAvailable = true;
+        yield* harness.wake("network-changed");
+        yield* Queue.take(lanStarted);
+
+        if (interruption === "background") yield* harness.wake("application-background");
+        else yield* harness.setNetworkStatus("offline");
+        yield* harness.awaitReleases(1);
+        yield* TestClock.adjust("1 second");
+        expect(yield* Ref.get(harness.sessionCount)).toBe(2);
+        expect(yield* SubscriptionRef.get(supervisor.state)).toMatchObject({
+          phase: "connected",
+          generation: 1,
+        });
+
+        yield* Deferred.succeed(lanOpens, undefined);
+        if (interruption === "background") yield* harness.wake("application-resumed");
+        else yield* harness.setNetworkStatus("online");
+        yield* awaitState(
+          supervisor.state,
+          (state) => state.phase === "connected" && state.generation === 2,
+        );
+        expect(Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared)).target).toEqual(
+          LAN_TARGET,
+        );
+        yield* harness.awaitReleases(2);
+        expect(yield* Ref.get(harness.sessionCount)).toBe(3);
+      }).pipe(Effect.provide(TestClock.layer())),
+  );
+
+  it.effect("moves to a better route while a resume's replacement is still connecting", () =>
+    Effect.gen(function* () {
+      let lanAvailable = false;
+      const connecting: Array<ConnectionTarget> = [];
+      const harness = yield* makeHarness({
+        checkRoute: (route) =>
+          Effect.succeed(route.target === LAN_TARGET && !lanAvailable ? "silent" : "answered"),
+        prepare: (_attempt, target) =>
+          Effect.sync(() => connecting.push(target)).pipe(Effect.as(preparedFor(target))),
+        probe: () => Effect.never,
+        ready: (attempt) =>
+          connecting[attempt - 1] === TAILNET_TARGET && attempt > 1 ? Effect.never : Effect.void,
+      });
+      const supervisor = yield* EnvironmentSupervisor.make(LAN_THEN_TAILNET_ENTRY, {
+        initiallyDesired: true,
+      }).pipe(Effect.provide(harness.dependencies));
+      yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+      lanAvailable = true;
+      yield* harness.resumeAfterLongBackground();
+      yield* awaitState(
+        supervisor.state,
+        (state) => state.phase === "connected" && state.generation === 2,
+      );
+      expect(connecting).toEqual([TAILNET_TARGET, TAILNET_TARGET, LAN_TARGET]);
+      expect(Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared)).target).toEqual(
+        LAN_TARGET,
+      );
+      yield* harness.awaitReleases(2);
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+
+  it.effect.each([
+    {
+      name: "over the route that worked last",
+      routes: [LAN_ROUTE, TAILNET_ROUTE, RELAY_ROUTE],
+      first: TAILNET_ROUTE,
+      expected: TAILNET_ROUTE,
+    },
+    {
+      name: "under an order the user changed meanwhile",
+      routes: [LAN_ROUTE, TAILNET_ROUTE, RELAY_ROUTE],
+      reorderedTo: [RELAY_ROUTE, LAN_ROUTE, TAILNET_ROUTE],
+      first: TAILNET_ROUTE,
+      expected: RELAY_ROUTE,
+    },
+    {
+      name: "over an SSH route saved first, which no check can find",
+      routes: [SSH_ENTRY, TAILNET_ROUTE],
+      first: TAILNET_ROUTE,
+      expected: SSH_ENTRY,
+    },
+  ])("reconnects $name", ({ routes, reorderedTo, first, expected }) =>
+    Effect.gen(function* () {
+      const entry = entryWithRoutes(LAN_ENTRY, routes);
+      const entryRef = yield* Ref.make(entry);
+      const connected: Array<ConnectionTarget> = [];
+      const harness = yield* makeHarness({
+        checkRoute: (route) =>
+          Effect.succeed(
+            route.target === LAN_TARGET
+              ? "silent"
+              : route.target === SSH_ENTRY.target
+                ? "unchecked"
+                : "answered",
+          ),
+        prepare: (_attempt, target) =>
+          target === SSH_ENTRY.target && connected.length === 0
+            ? Effect.fail(transient("SSH unavailable"))
+            : Effect.sync(() => connected.push(target)).pipe(Effect.as(preparedFor(target))),
+      });
+      const supervisor = yield* EnvironmentSupervisor.make(entry, {
+        initiallyDesired: true,
+        entryRef,
+      }).pipe(Effect.provide(harness.dependencies));
+      yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+      if (reorderedTo) yield* Ref.set(entryRef, entryWithRoutes(entry, reorderedTo));
+      yield* harness.closeLatestSession();
+      yield* awaitState(supervisor.state, (state) => state.phase === "backoff");
+      yield* TestClock.adjust("250 millis");
+      yield* awaitState(
+        supervisor.state,
+        (state) => state.phase === "connected" && state.generation === 2,
+      );
+      expect(connected).toEqual([first.target, expected.target]);
+    }).pipe(Effect.provide(TestClock.layer())),
   );
 
   it.effect("falls back from a route that keeps dropping its session before it stabilizes", () =>

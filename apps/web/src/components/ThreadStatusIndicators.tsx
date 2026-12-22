@@ -25,6 +25,7 @@ import {
 } from "@supaterm/contracts";
 import { FolderGitIcon, TerminalIcon } from "@supaterm/icons";
 import { useStableCallback } from "~/hooks/useStableCallback";
+import { readRightPanelSheetShown } from "~/hooks/useRightPanelSheetLayout";
 import {
   useEnvironmentLabel,
   useEnvironmentMachineKind,
@@ -1168,7 +1169,9 @@ export function ThreadTerminalStatusButton({
           onClick={(event) => {
             event.preventDefault();
             event.stopPropagation();
-            revealThreadTerminal(threadRef, terminalId);
+            revealThreadTerminal(threadRef, terminalId, {
+              sheetShown: readRightPanelSheetShown(threadRef),
+            });
             onThreadActivate(threadRef);
           }}
         />

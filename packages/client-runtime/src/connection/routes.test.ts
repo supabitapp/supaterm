@@ -25,6 +25,7 @@ import {
   connectionRoutes,
   entryWithRoutes,
   insertRoute,
+  indirectUploadRoute,
   isDirectUploadConnection,
   isLearned,
   mergeLearnedRoutes,
@@ -128,18 +129,15 @@ describe("connection routes", () => {
     expect(routeKeepsItsHost(route("http://desk.example.com/", "http"))).toBe(false);
   });
 
-  it("takes large uploads only on loopback and Tailscale routes it reaches itself", () => {
+  it("takes large uploads on direct loopback, LAN and Tailscale routes", () => {
     const direct = (httpBaseUrl: string, tailscalePeer?: boolean) =>
       isDirectUploadConnection({ target: route(httpBaseUrl).target, httpBaseUrl }, tailscalePeer);
     expect(direct("http://127.0.0.1:3773/")).toBe(true);
     expect(direct("https://desk.tail1234.ts.net/")).toBe(true);
     expect(direct("http://100.101.102.103:3773/")).toBe(true);
-    expect(direct("http://192.168.1.10:3773/")).toBe(false);
+    expect(direct("http://192.168.1.10:3773/")).toBe(true);
+    expect(direct("http://desk:3773/")).toBe(true);
     expect(direct("https://desk.example.com/")).toBe(false);
-    // A short MagicDNS name or a custom control server's domain also resolves off the tailnet,
-    // so only the server's view of the peer counts.
-    expect(direct("http://desk:3773/")).toBe(false);
-    expect(direct("http://desk:3773/", true)).toBe(true);
     expect(direct("https://desk.headscale.example.com/", true)).toBe(true);
     expect(direct(relayEndpoint, true)).toBe(false);
     // The relay gateway is on loopback; the host says whether the tunnel itself runs direct.
@@ -149,6 +147,16 @@ describe("connection routes", () => {
         { target: route(gateway).target, httpBaseUrl: gateway, connectionMethod: "relay" },
         tailscalePeer,
       );
+    const indirect = (httpBaseUrl: string, connectionMethod?: "relay") =>
+      indirectUploadRoute({
+        target: route(httpBaseUrl).target,
+        httpBaseUrl,
+        ...(connectionMethod && { connectionMethod }),
+      });
+    expect(indirect(gateway, "relay")).toBe("relay");
+    expect(indirect(relayEndpoint)).toBe("relay");
+    expect(indirect("https://desk.example.com/")).toBe("other");
+    expect(indirect(gateway)).toBeNull();
     expect(relayed()).toBe(false);
     expect(relayed(true)).toBe(true);
     expect(isDirectUploadConnection(null)).toBe(false);

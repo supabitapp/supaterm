@@ -99,7 +99,8 @@ import {
   useEnvironmentScope,
   useEnvironmentScopeDenied,
 } from "../../state/session";
-import { formatRelativeTime, parseTimestampDate } from "../../timestampFormat";
+import { formatCompactRelativeTime } from "@supaterm/client-runtime/relative-time";
+import { parseTimestampDate } from "../../timestampFormat";
 import type { SidebarThreadSummary } from "../../types";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
 import { cn } from "~/lib/utils";
@@ -155,6 +156,8 @@ import { MiddleTruncate } from "../ui/middle-truncate";
 import { ActivityShimmerOverlay } from "../chat/TimelineRowParts";
 import { EASE_DRAWER, prefersReducedMotion } from "~/lib/motion";
 import { observeVisibleAnimation } from "~/lib/visibleAnimation";
+import { useOwnerWindow } from "~/lib/ownerWindow";
+import { visibleClock } from "~/lib/visibleClock";
 import { useThreadHasUnsentDraft } from "../../composerDraftStore";
 import { isImeComposing } from "~/lib/imeComposition";
 import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
@@ -174,12 +177,6 @@ export type SidebarProviderEntry = Pick<
   | "acpRegistryIconUrl"
   | "models"
 >;
-
-function compactSidebarTimeLabel(timestamp: string, nowMs: number, resolve: MessageResolver) {
-  const parts = formatRelativeTime(timestamp, nowMs, resolve);
-  if (parts === null) return "";
-  return parts.suffix === null ? resolve(msg({ context: "relative time" })`now`) : parts.value;
-}
 
 function PendingSyncLabel() {
   return (
@@ -203,7 +200,7 @@ function CompactRelativeTimeLabel(props: { timestamp: string | null }) {
   const m = useMessages();
   return props.timestamp === null
     ? null
-    : compactSidebarTimeLabel(props.timestamp, Date.parse(`${nowMinute}:00Z`), m);
+    : formatCompactRelativeTime(props.timestamp, m, Date.parse(`${nowMinute}:00Z`));
 }
 
 export function SnoozeWakeLabel(props: { snoozedUntil: string }) {
@@ -242,7 +239,7 @@ export function SidebarRelativeTime({
       dateTime={timestamp}
       className={cn("shrink-0 text-right text-xs text-secondary-label tabular-nums", className)}
     >
-      {compactSidebarTimeLabel(timestamp, Date.parse(`${nowMinute}:00Z`), m)}
+      {formatCompactRelativeTime(timestamp, m, Date.parse(`${nowMinute}:00Z`))}
     </time>
   );
 }
@@ -260,7 +257,8 @@ function WorkingDurationLabel(props: { environmentId: EnvironmentId; startedMs: 
     workingDurationShownMs(
       toServerClock(props.environmentId, secondTick.getSnapshot()) - props.startedMs,
     );
-  const shownMs = useSyncExternalStore(secondTick.subscribe, readShownMs, readShownMs);
+  const clock = visibleClock(secondTick, useOwnerWindow());
+  const shownMs = useSyncExternalStore(clock.subscribe, readShownMs, readShownMs);
   const messages = useMessages();
   return <span className="tabular-nums">{formatWorkingDurationLabel(shownMs, messages)}</span>;
 }
@@ -401,7 +399,7 @@ function SidebarThreadTooltip({
     <ThreadHoverCard
       title={thread.title}
       footer={
-        thread.pullRequests.length > 0 ? (
+        thread.pullRequests.some((link) => link.source !== "stack-dismissed") ? (
           <div className="border-t border-border/60 pt-2 pl-0.5 text-xs text-muted-foreground">
             <ThreadPullRequestsMiniList
               environmentId={thread.environmentId}
@@ -446,7 +444,7 @@ function SidebarThreadTooltip({
       {thread.branch ? (
         <div className="flex min-w-0 items-center gap-2">
           <GitBranchIcon className="size-3 shrink-0 text-muted-foreground" />
-          <MiddleTruncate value={thread.branch} className="flex" />
+          <MiddleTruncate dir="ltr" value={thread.branch} className="flex" />
         </div>
       ) : null}
       <SidebarThreadHostPressureLine environmentId={thread.environmentId} threadId={thread.id} />
@@ -1529,7 +1527,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           props.activeGroup ? "opacity-40" : "opacity-20",
         )}
       >
-        {props.lastInGroup ? null : <span className="absolute inset-y-0 start-0 w-px bg-current" />}
+        {props.lastInGroup ? null : (
+          <span className="absolute inset-y-0 start-0 border-s border-current" />
+        )}
         {/* Meets the middle of the title line at any interface font size. */}
         <span
           className={cn(
@@ -1600,21 +1600,23 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         >
           {/* Done history recedes: dimmed favicon at rest, restored on
               hover so the tail stays scannable when you're hunting. */}
-          <span
-            className={cn(
-              "flex shrink-0 items-center transition-opacity",
-              (!props.isActive || variantAction === "reopen") &&
-                "opacity-40 grayscale group-focus-within/sidebar-row:opacity-100 group-focus-within/sidebar-row:grayscale-0 group-hover/sidebar-row:opacity-100 group-hover/sidebar-row:grayscale-0",
-            )}
-          >
-            {props.project ? (
-              <ProjectFavicon
-                project={props.project}
-                fallbackProjects={projectIconFallbacks}
-                className="size-4"
-              />
-            ) : null}
-          </span>
+          {props.layout.hidden.some((token) => token.id === "projectIcon") ? null : (
+            <span
+              className={cn(
+                "flex shrink-0 items-center transition-opacity",
+                (!props.isActive || variantAction === "reopen") &&
+                  "opacity-40 grayscale group-focus-within/sidebar-row:opacity-100 group-focus-within/sidebar-row:grayscale-0 group-hover/sidebar-row:opacity-100 group-hover/sidebar-row:grayscale-0",
+              )}
+            >
+              {props.project ? (
+                <ProjectFavicon
+                  project={props.project}
+                  fallbackProjects={projectIconFallbacks}
+                  className="size-4"
+                />
+              ) : null}
+            </span>
+          )}
           {draftIndicator}
           {title}
           {pinIndicator}
@@ -1928,7 +1930,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         ) : (
           <span className="flex min-w-0 items-center gap-1 overflow-hidden">
             {token.form === "name" ? null : icon}
-            <MiddleTruncate value={branch} showTitle={false} />
+            <MiddleTruncate dir="ltr" value={branch} showTitle={false} />
           </span>
         );
       }

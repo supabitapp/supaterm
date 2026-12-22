@@ -66,8 +66,6 @@ export interface RouteConnection {
 export interface EnvironmentConnectionLease extends RouteConnection {
   /** Saved routes whose host refused this device's credential before another route connected. */
   readonly refusedRouteIds: ReadonlyArray<string>;
-  /** Saved routes that were dialed during this attempt. */
-  readonly attemptedRouteIds?: ReadonlyArray<string>;
 }
 
 export interface PreparedRoute {
@@ -87,7 +85,10 @@ export interface ConnectOptions {
   readonly answered?: AnsweredRoute | undefined;
   /** Cooled-down routes wait for the other routes' initial checks and attempts. */
   readonly cooledDownRouteIds?: ReadonlySet<string> | undefined;
+  /** Remembered route that keeps its own head start ahead of same-kind peers. */
   readonly prioritizedRouteId?: string | undefined;
+  /** Dials this route alone; the others stay in the entry for a credential it borrows. */
+  readonly onlyRouteId?: string | undefined;
 }
 
 /**
@@ -116,7 +117,7 @@ export const ROUTE_SNAPSHOT_TIMEOUT_MS = 75_000;
 const ROUTE_PREFERENCE_WAIT_MS = 250;
 // Preferred routes share one head start, so a fallback does not wait the full
 // check timeout for a LAN the device has already left. A route that misses it
-// connects over a fallback, then upgrades with a later reconnect.
+// connects over a fallback, then upgrades beside the live session.
 const ROUTE_CHECK_HEAD_START_MS = 500;
 const PREFLIGHT_VALIDITY_NANOS = 10_000_000_000n;
 
@@ -135,8 +136,7 @@ export class ConnectionDriver extends Context.Service<
     ) => Effect.Effect<RouteCheck>;
     /**
      * Whether a route answers and accepts this client's credential,
-     * without opening a socket. Switching to a route that fails this would
-     * drop a working connection for nothing.
+     * without opening a socket.
      */
     readonly preflight: (
       entry: ConnectionCatalogEntry,
@@ -222,14 +222,15 @@ const selectAndConnect = Effect.fnUntraced(function* <R>(
   reportProgress: ReportProgress,
   options: ConnectOptions | undefined,
 ) {
-  const allRoutes = usableRoutes(entry);
+  const allRoutes = usableRoutes(entry).filter(
+    (route) =>
+      options?.onlyRouteId === undefined || connectionRouteId(route.target) === options.onlyRouteId,
+  );
   const tiers = routeTiers(allRoutes, options?.cooledDownRouteIds);
   let failure: ConnectionAttemptError | undefined;
   const refusedRouteIds: Array<string> = [];
-  const attemptedRouteIds: Array<string> = [];
   // Each route gets its own scope so a half-open session closes before the next try.
   const attempt = Effect.fnUntraced(function* (route: ConnectionRoute, silent = false) {
-    attemptedRouteIds.push(connectionRouteId(route.target));
     const routeScope = yield* Scope.fork(connectionScope);
     const timeout = (duration: number) =>
       Effect.timeoutOrElse({
@@ -270,7 +271,7 @@ const selectAndConnect = Effect.fnUntraced(function* <R>(
       Effect.result,
     );
     if (result._tag === "Success") {
-      return Option.some({ ...result.success, refusedRouteIds, attemptedRouteIds });
+      return Option.some({ ...result.success, refusedRouteIds });
     }
     // An incompatible server is the same server on every route.
     if (result.failure.reason === "unsupported") return yield* result.failure;

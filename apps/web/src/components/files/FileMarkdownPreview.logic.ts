@@ -18,10 +18,10 @@ import {
   CHAT_MARKDOWN_REHYPE_PLUGINS,
   CHAT_MARKDOWN_REMARK_PLUGINS,
 } from "@supaterm/shared/markdownPipeline";
+import { githubHeadingSlug } from "@supaterm/shared/markdownStreamBlocks";
 import { THREAD_FIND_BLOCK_TAGS } from "@supaterm/shared/threadFindText";
 
 import {
-  githubHeadingSlug,
   renderedMarkdownFragmentId,
   legacyMarkdownFragmentId,
   rehypeHeadingIds,

@@ -12,6 +12,7 @@ import { useLayoutEffect } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { act, render } from "../../../test/render";
+import { composerTargetKey } from "../../composerDraftStore";
 import { setWorktreeBaseBranch } from "../../worktreeRepositoryChoiceStore";
 import type { ChatComposerHandle } from "./ChatComposer";
 import { disarmFreshSession, readFreshSessionArm } from "./freshSessionArms";
@@ -95,8 +96,13 @@ const sendContext: ReturnType<ChatComposerHandle["getSendContext"]> = {
 };
 const composer: Pick<
   ChatComposerHandle,
-  "getSendContext" | "hasPendingAttachments" | "resetCursorState" | "validateProviderInput"
+  | "getAttachmentTargetKey"
+  | "getSendContext"
+  | "hasPendingAttachments"
+  | "resetCursorState"
+  | "validateProviderInput"
 > = {
+  getAttachmentTargetKey: () => composerTargetKey(threadRef),
   getSendContext: () => sendContext,
   hasPendingAttachments: () => false,
   resetCursorState: () => {},

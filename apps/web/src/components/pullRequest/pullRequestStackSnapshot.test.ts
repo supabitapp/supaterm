@@ -63,4 +63,35 @@ describe("saved stack navigation", () => {
       isFresh: false,
     });
   });
+  it("follows a newer sibling's stack when the exact link was saved before a layer was added", () => {
+    const olderOneLayer: ThreadPullRequestLink = {
+      ...link,
+      stack: { ...link.stack!, layers: link.stack!.layers.slice(1) },
+    };
+    const newerSibling: ThreadPullRequestLink = {
+      ...link,
+      number: 1,
+      snapshot: { ...link.snapshot!, syncedAt: "2026-10-08T12:00:00Z" },
+    };
+    expect(
+      savedPullRequestStack([olderOneLayer, newerSibling], reference)?.layers.map(
+        (layer) => layer.number,
+      ),
+    ).toEqual([1, 2]);
+  });
+  it("ignores dismissed tombstones so they neither revive a stack nor shadow a live link", () => {
+    const dismissedWithStack: ThreadPullRequestLink = {
+      ...link,
+      source: "stack-dismissed",
+    };
+    expect(savedPullRequestStack([dismissedWithStack], reference)).toBeNull();
+    const newerDismissedWithoutStack: ThreadPullRequestLink = {
+      ...link,
+      source: "stack-dismissed",
+      linkedAt: "2026-10-08T12:00:00Z",
+      snapshot: null,
+      stack: null,
+    };
+    expect(savedPullRequestStack([link, newerDismissedWithoutStack], reference)?.number).toBe(3);
+  });
 });

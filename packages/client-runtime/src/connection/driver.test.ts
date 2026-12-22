@@ -29,6 +29,7 @@ import {
   type RouteCheck,
 } from "./driver.ts";
 import * as ConnectionResolver from "./resolver.ts";
+import { connectionRouteId } from "./routes.ts";
 
 function route(id: string, host: string): ConnectionRoute {
   const httpBaseUrl = host.startsWith("https://") ? host : `http://${host}/`;
@@ -155,6 +156,26 @@ describe("direct route connection attempts", () => {
     }),
   );
 
+  it.effect("never dials the one route asked for when it would send a relay token in clear", () =>
+    Effect.gen(function* () {
+      const attempted: ConnectionRoute[] = [];
+      const learned = route("learned:test:http://192.168.1.2:4389@relay", "192.168.1.2:4389");
+      const dial = (onlyRouteId: string) =>
+        connectOverRoutes(
+          { ...learned, enabled: true, alternateRoutes: [relay] },
+          () => Effect.succeed("answered"),
+          (candidate) => Effect.sync(() => (attempted.push(candidate), lease(candidate))),
+          undefined,
+          { onlyRouteId },
+        );
+      expect(yield* Effect.flip(dial(connectionRouteId(learned.target)))).toMatchObject({
+        reason: "endpoint-unavailable",
+      });
+      expect((yield* dial("relay")).prepared.target).toEqual(relay.target);
+      expect(attempted).toEqual([relay]);
+    }),
+  );
+
   it.effect("tries a cooled-down route only after every other route fails", () =>
     Effect.gen(function* () {
       const attempted: ConnectionRoute[] = [];
@@ -172,7 +193,6 @@ describe("direct route connection attempts", () => {
       );
       expect(result.prepared.target).toEqual(lan.target);
       expect(attempted).toEqual([tailnet, relay, lan]);
-      expect(result.attemptedRouteIds).toEqual(["tailnet", "relay", "lan"]);
     }),
   );
 
@@ -191,6 +211,7 @@ describe("direct route connection attempts", () => {
     },
   ])("connects over $name", ({ late, expected, attempts }) =>
     Effect.gen(function* () {
+      const attempted: Array<string> = [];
       const fiber = yield* connectOverRoutes(
         { ...lan, enabled: true, alternateRoutes: [tailnet, relay] },
         (candidate) => {
@@ -203,6 +224,7 @@ describe("direct route connection attempts", () => {
             : answered;
         },
         (candidate) => {
+          attempted.push(connectionRouteId(candidate.target));
           if (candidate === relay) return Effect.never;
           if (candidate === tailnet && !late) return transient();
           return Effect.succeed(lease(candidate));
@@ -214,8 +236,8 @@ describe("direct route connection attempts", () => {
       const exit = fiber.pollUnsafe();
       expect(exit && Exit.isSuccess(exit) ? exit.value : undefined).toMatchObject({
         prepared: { target: expected.target },
-        attemptedRouteIds: attempts,
       });
+      expect(attempted).toEqual(attempts);
     }),
   );
 

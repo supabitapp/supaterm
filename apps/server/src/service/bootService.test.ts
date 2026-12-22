@@ -382,10 +382,11 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
                   input.args[0] === "show-user" &&
                   control.linger === undefined) ||
                 (input.args[1] === "is-active" && !control.active) ||
-                (input.command === "launchctl" && input.args[0] === "print" && !control.active) ||
                 (input.args[1] === "is-enabled" && !control.enabled)
               ? 1
-              : 0,
+              : input.command === "launchctl" && input.args[0] === "print" && !control.active
+                ? 113
+                : 0,
         ),
         timedOut: false,
         stdoutTruncated: false,
@@ -445,7 +446,11 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
                 ...(insideService
                   ? {
                       SUPATERM_BOOT_SERVICE_UNIT:
-                        platform === "win32" ? "supaterm-task.xml" : "supaterm.service",
+                        platform === "win32"
+                          ? "supaterm-task.xml"
+                          : platform === "darwin"
+                            ? BootService.BOOT_SERVICE_PLIST_FILE
+                            : "supaterm.service",
                     }
                   : {}),
                 ...(underSudo ? { SUDO_USER: "julius" } : {}),
@@ -1912,6 +1917,50 @@ process.disconnect();
         "    <key>PATH</key>\n    <string>/usr/bin:/bin:/opt/homebrew/bin:/usr/local/bin:/usr/sbin:/sbin</string>",
       );
       expect((yield* service.status).current).toBe(true);
+    }),
+  );
+
+  it.effect("hands an in-service install and restart to launchd on macOS", () =>
+    Effect.gen(function* () {
+      const { service, fs, baseDir, statePath, commands, invocations, control, makeService } =
+        yield* makeHarness("darwin");
+      const path = yield* Path.Path;
+      const plan = yield* service.install();
+      const state = yield* fs.readFileString(statePath);
+      const inside = yield* makeService(undefined, "1.2.4", undefined, true);
+      const target = `gui/501/${BootService.BOOT_SERVICE_LAUNCHD_LABEL}`;
+      const bootout = `launchctl bootout --wait ${target}`;
+      const readHandoff = Effect.gen(function* () {
+        expect(commands).not.toContain(bootout);
+        const plistPath = invocations.findLast(({ args }) => args[0] === "bootstrap")!.args[2]!;
+        expect(plistPath).not.toBe(plan.unitPath);
+        const plist = yield* fs.readFileString(plistPath);
+        return Array.from(plist.matchAll(/<string>([^<]*)<\/string>/g), (match) => match[1]);
+      });
+
+      commands.length = 0;
+      expect(yield* inside.install({ allowDowngrade: true })).toMatchObject({
+        handedOff: true,
+        logPath: plan.logPath,
+      });
+      expect(yield* fs.readFileString(statePath)).toBe(state);
+      expect((yield* readHandoff).join(" ")).toContain(
+        `${pinnedRuntimePaths(path, baseDir, "1.2.4", "darwin").entryPath} service install --base-dir ${baseDir} --allow-downgrade`,
+      );
+
+      // A probe that fails without saying "not loaded" must not stop the job from inside it.
+      control.failCommand = `launchctl print ${target}`;
+      commands.length = 0;
+      expect(yield* inside.restart).toBe("queued");
+      expect((yield* readHandoff).join(" ")).toContain(`${target} gui/501 ${plan.unitPath}`);
+      control.failCommand = undefined;
+
+      // A shell that outlived the service still carries its marker; nothing is left to protect.
+      control.active = false;
+      commands.length = 0;
+      expect(yield* inside.restart).toBe("restarted");
+      expect(commands).toContain(bootout);
+      expect(control.active).toBe(true);
     }),
   );
 

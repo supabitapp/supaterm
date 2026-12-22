@@ -1,4 +1,9 @@
-import { ORCHESTRATION_PROTOCOL_VERSION, type ServerConfigStreamEvent } from "@supaterm/contracts";
+import {
+  ORCHESTRATION_PROTOCOL_VERSION,
+  type ServerConfig,
+  type ServerConfigStreamEvent,
+  WS_METHODS,
+} from "@supaterm/contracts";
 import { expect } from "@effect/vitest";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -23,6 +28,7 @@ import {
   type ConnectionFailureCause,
   type ConnectionTarget,
   type ConnectionTransientReason,
+  type PreparedConnection,
   type SupervisorConnectionState,
 } from "../../src/connection/model.ts";
 import {
@@ -36,10 +42,19 @@ import {
 import type { EnvironmentNotRegisteredError } from "../../src/connection/registry.ts";
 import { connectionRouteId, connectionRoutes } from "../../src/connection/routes.ts";
 import * as EnvironmentSupervisor from "../../src/connection/supervisor.ts";
+import { resendAfterSocketLoss } from "../../src/operations/commands.ts";
 import * as Persistence from "../../src/platform/persistence.ts";
+import { request, subscribe } from "../../src/rpc/client.ts";
 import { FakeWebSocket, type FakeHost } from "../FakeHost.ts";
 import { doStep, expectStep } from "./Actors.ts";
-import { createHostStore, type ClientStoryState, type HostRef, type StoryStep } from "./Runner.ts";
+import {
+  createHostStore,
+  recordRpcStream,
+  type ClientStoryState,
+  type HostRef,
+  type RpcStreamRecorder,
+  type StoryStep,
+} from "./Runner.ts";
 
 type DiscoveryPayload = Extract<
   ServerConfigStreamEvent,
@@ -54,6 +69,14 @@ interface HostConnectionContext {
   watchedPhases: Array<SupervisorConnectionState["phase"]>;
   followStreamFiber: Fiber.Fiber<void, never> | undefined;
   followedUrls: Queue.Queue<string> | undefined;
+  work:
+    | {
+        readonly subscriptions: RpcStreamRecorder<unknown>;
+        readonly reply: Fiber.Fiber<Exit.Exit<ServerConfig, unknown>>;
+        readonly requestSockets: Array<FakeWebSocket>;
+        sessionGaps: number;
+      }
+    | undefined;
 }
 
 const hostStore = createHostStore<HostConnectionContext>("ConnectionHostContext", () =>
@@ -65,6 +88,7 @@ const hostStore = createHostStore<HostConnectionContext>("ConnectionHostContext"
     watchedPhases: [],
     followStreamFiber: undefined,
     followedUrls: undefined,
+    work: undefined,
   })),
 );
 
@@ -346,6 +370,72 @@ export const Connection = {
     );
   },
 
+  /** Holds a durable subscription and a resendable request that only `answersOn` replies to. */
+  startWork(box: HostRef, options: { readonly answersOn: string }): StoryStep {
+    return doStep(`start work on ${box.environmentId}`, (state) =>
+      Effect.gen(function* () {
+        const ctx = yield* hostStore.getOrCreate(state, box);
+        const host = state.host(box);
+        const subscriptions = yield* recordRpcStream(host, WS_METHODS.subscribeServerLifecycle);
+        const requestSockets: Array<FakeWebSocket> = [];
+        host.setRpcHandler(WS_METHODS.serverGetConfig, ({ socket, request: { id } }) =>
+          Effect.sync(() => {
+            requestSockets.push(socket);
+            if (socket.origin === options.answersOn.replace(/^http/, "ws"))
+              socket.sendExitSuccess(id, host.serverConfig);
+          }),
+        );
+        const registry = state.registry();
+        yield* registry
+          .followStream(box.environmentId, subscribe(WS_METHODS.subscribeServerLifecycle, {}))
+          .pipe(Stream.runDrain, Effect.forkScoped);
+        const reply = yield* registry
+          .run(box.environmentId, resendAfterSocketLoss(request(WS_METHODS.serverGetConfig, {})))
+          .pipe(Effect.exit, Effect.forkScoped);
+        const work = { subscriptions, requestSockets, reply, sessionGaps: 0 };
+        ctx.work = work;
+        yield* registry
+          .followStream(
+            box.environmentId,
+            Stream.unwrap(
+              Effect.map(EnvironmentSupervisor.EnvironmentSupervisor, ({ session }) =>
+                SubscriptionRef.changes(session),
+              ),
+            ),
+          )
+          .pipe(
+            Stream.runForEach((live) =>
+              Effect.sync(() => {
+                if (Option.isNone(live)) work.sessionGaps += 1;
+              }),
+            ),
+            Effect.forkScoped,
+          );
+        yield* subscriptions.take();
+      }),
+    );
+  },
+
+  /** The work moved to the newest socket in one step: one subscription each, and one reply. */
+  expectWorkMoved(box: HostRef): StoryStep {
+    return expectStep(`${box.environmentId} moved its work to the new session`, (state) =>
+      Effect.gen(function* () {
+        const { subscriptions, requestSockets, reply, sessionGaps } = hostStore.require(
+          state,
+          box,
+        ).work!;
+        expect(Exit.isSuccess(yield* Fiber.join(reply))).toBe(true);
+        const [previous, current, ...more] = subscriptions.all;
+        expect(more).toEqual([]);
+        expect(subscriptions.activeCount()).toBe(1);
+        expect(requestSockets).toEqual([previous!.socket, current!.socket]);
+        expect(previous!.socket.readyState).toBe(FakeWebSocket.CLOSED);
+        expect(current!.socket.readyState).toBe(FakeWebSocket.OPEN);
+        expect(sessionGaps).toBe(0);
+      }),
+    );
+  },
+
   startFollowStream(box: HostRef, options?: { readonly expectInitialUrl?: string }): StoryStep {
     return doStep(`start followStream on ${box.environmentId}`, (state) =>
       Effect.gen(function* () {
@@ -463,6 +553,7 @@ export const Connection = {
         readonly targetTag?: ConnectionTarget["_tag"];
         readonly httpBaseUrl?: string;
         readonly httpBaseUrlContains?: string;
+        readonly connectionMethod?: PreparedConnection["connectionMethod"];
         readonly bearerToken?: string;
       };
     },
@@ -506,6 +597,9 @@ export const Connection = {
             expect(prepared?.httpBaseUrl).toBe(expected.prepared.httpBaseUrl);
           if (expected.prepared.httpBaseUrlContains !== undefined) {
             expect(prepared?.httpBaseUrl).toContain(expected.prepared.httpBaseUrlContains);
+          }
+          if (expected.prepared.connectionMethod !== undefined) {
+            expect(prepared?.connectionMethod).toBe(expected.prepared.connectionMethod);
           }
           if (expected.prepared.bearerToken !== undefined) {
             expect(prepared?.httpAuthorization).toEqual({

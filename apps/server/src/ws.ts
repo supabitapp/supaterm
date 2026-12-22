@@ -1214,6 +1214,7 @@ function filesystemBrowseFailureContext(error: WorkspaceEntries.WorkspaceEntries
 function projectFileFailureContext(
   error:
     | WorkspaceFileSystem.WorkspaceFileSystemError
+    | WorkspaceFileSystem.WorkspaceFileChangedError
     | WorkspacePaths.WorkspacePathOutsideRootError
     | KnownWorkspaces.UnknownWorkspaceError,
 ): {
@@ -1244,6 +1245,8 @@ function projectFileFailureContext(
       return { failure: "path_not_file", resolvedPath: error.resolvedPath };
     case "WorkspaceBinaryFileError":
       return { failure: "binary_file", resolvedPath: error.resolvedPath };
+    case "WorkspaceFileChangedError":
+      return { failure: "changed_on_disk", resolvedPath: error.resolvedPath };
     default:
       return unexpectedCompatibilityError(error);
   }
@@ -2175,7 +2178,7 @@ export const layerServerConfigWsRpc = (connection: {
     readonly gitRefNames: boolean;
     readonly httpUsageLimitSources?: boolean;
   };
-  /** Set for a socket from this machine or over Tailscale: its uploads may pass the usual cap. */
+  /** A direct connection can upload files above the usual limit. */
   readonly directFileAttachments?: ExecutionEnvironmentCapabilities["fileAttachments"] | undefined;
 }) =>
   ServerConfigWsRpcGroup.toLayer(
@@ -3249,7 +3252,7 @@ export const layerWsRpc = (
     readonly gitRefNames: boolean;
     readonly httpUsageLimitSources?: boolean;
   },
-  /** Set for a socket from this machine or over Tailscale: its uploads may pass the usual cap. */
+  /** A direct connection can upload files above the usual limit. */
   directFileAttachments?: ExecutionEnvironmentCapabilities["fileAttachments"],
 ) =>
   Layer.mergeAll(

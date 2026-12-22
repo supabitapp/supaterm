@@ -151,7 +151,7 @@ function ScopeOptionLabel({
         description={
           option.secondary ? (
             <span className="flex text-xs text-muted-foreground">
-              <MiddleTruncate value={option.secondary} />
+              <MiddleTruncate dir="ltr" value={option.secondary} />
             </span>
           ) : null
         }

@@ -12,7 +12,7 @@ import {
   getOrCreateComposerDraftPayloads,
 } from "@supaterm/client-runtime/composer-editor/draft-history-cache";
 
-import { userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 import { type ServerProviderSkill, EnvironmentId, MessageId, ThreadId } from "@supaterm/contracts";
 import { collectComposerContextReferences } from "@supaterm/shared/composerContextReferences";
 import type { Editor } from "@tiptap/core";
@@ -1077,6 +1077,27 @@ it.each([
     expect(serializeEditorDoc(editor.state.doc).value).toBe(result);
   },
 );
+
+it("syncs the code block language picker with the composer editable state", async () => {
+  const ui = (disabled: boolean) => (
+    <Composer value={"```ts\nconst x = 1\n```"} richTextEnabled skills={[]} disabled={disabled} />
+  );
+  await using screen = await render(ui(true));
+  const editor = editorIn(screen.container);
+  const picker = screen.getByRole("combobox", { name: /Code language:/ });
+  await expect.element(picker).toBeDisabled();
+  await screen.rerender(ui(false));
+  await expect.element(picker).toBeEnabled();
+  await screen.rerender(ui(true));
+  await expect.element(picker).toBeDisabled();
+  await screen.rerender(ui(false));
+  await picker.click();
+  const python = page.getByRole("option", { name: "Python" });
+  await expect.element(python).toBeVisible();
+  await screen.rerender(ui(true));
+  await python.click();
+  expect(editor.state.doc.firstChild?.attrs.language).toBe("ts");
+});
 
 it("detects visual start and end edges for prompt history in a thread pop-out", async () => {
   const popoutWindow = window.open("about:blank", "", "popup,width=480,height=320");

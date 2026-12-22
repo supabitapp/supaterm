@@ -47,7 +47,8 @@ import {
   fileSearchInspectorShowsPattern,
   labelNamesFile,
 } from "./V2ItemInspector.logic";
-import { T, useGT, Var } from "gt-react";
+import { T, useGT, useMessages, Var } from "gt-react";
+import { providerErrorPresentation } from "@supaterm/client-runtime/work-log/presentation";
 
 interface V2ItemInspectorProps {
   readonly projectedItem: OrchestrationV2ProjectedTurnItem;
@@ -365,7 +366,9 @@ function ToolCallBody(
 
 export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspectorProps) {
   const gt = useGT();
-  const formatDiffCount = new Intl.NumberFormat(useFormattingLocale()).format;
+  const m = useMessages();
+  const locale = useFormattingLocale();
+  const formatDiffCount = new Intl.NumberFormat(locale).format;
   // Command rows stream their output, including the final output, from the server.
   const environmentStreamsOutput = useCommandOutputStreaming(
     props.environmentId,
@@ -576,7 +579,9 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
         />
       ) : null}
       {item.type === "system_notice" ? <StructuredValue value={item.message} /> : null}
-      {item.type === "error" ? <StructuredValue value={item.failure.message} /> : null}
+      {item.type === "error" ? (
+        <StructuredValue value={providerErrorPresentation(item, m, locale).detail} />
+      ) : null}
       {item.type === "todo_list" ? (
         <StructuredValue
           value={item.steps

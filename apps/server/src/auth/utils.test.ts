@@ -90,13 +90,41 @@ describe("isDirectRouteRequest", () => {
       headers: { "x-forwarded-for": "203.0.113.7" },
       direct: false,
     },
-    { route: "a LAN peer", peer: "192.168.1.20", headers: {}, direct: false },
+    {
+      route: "a local proxy that only sets Forwarded",
+      peer: "127.0.0.1",
+      headers: { forwarded: "for=203.0.113.7" },
+      direct: false,
+    },
+    { route: "a LAN peer", peer: "192.168.1.20", headers: {}, direct: true },
+    {
+      route: "a reverse proxy on the LAN",
+      peer: "192.168.1.20",
+      headers: { "x-forwarded-for": "203.0.113.7" },
+      direct: false,
+    },
     { route: "a public peer", peer: "203.0.113.7", headers: {}, direct: false },
   ])("$route is direct: $direct", ({ peer, headers, direct, tailscalePeer = false }) => {
     const request = { headers, source: { remoteAddress: peer } } as never;
     expect(isDirectRouteRequest(request)).toBe(direct);
     // Only a peer the server sees on Tailscale itself vouches for a name the client dialed.
     expect(isTailscalePeerRequest(request)).toBe(tailscalePeer);
+  });
+
+  it("does not take a relayed tunnel for a LAN peer", () => {
+    const socket = new NodeNet.Socket();
+    markTunnelSocket(socket, { transport: "relay" });
+    expect(isDirectRouteRequest({ headers: {}, source: { socket } } as never)).toBe(false);
+  });
+
+  it("stops treating a tunnel as direct once its path falls back to the relay", () => {
+    const socket = new NodeNet.Socket();
+    let path: "direct" | "relay" = "direct";
+    markTunnelSocket(socket, { transport: "direct", remoteAddress: "192.168.1.20" }, () => path);
+    const request = { headers: {}, source: { socket } } as never;
+    expect(isDirectRouteRequest(request)).toBe(true);
+    path = "relay";
+    expect(isDirectRouteRequest(request)).toBe(false);
   });
 });
 

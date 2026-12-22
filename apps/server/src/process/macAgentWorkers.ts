@@ -275,6 +275,12 @@ function watch(
   return {
     refresh,
     capture,
+    adopt(child: number) {
+      const row = native.identity(child);
+      if (row?.parent !== process.pid) return;
+      remember({ pid: child, birth: row.birth });
+      save();
+    },
     prepareClose() {
       const apps = refresh();
       attached = withDescendants(native, [...tracked.values(), ...apps]);

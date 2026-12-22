@@ -40,6 +40,7 @@ function composerProps(
     supportsAttachmentUploads: true,
     supportsQuestionAttachments: false,
     maxFileAttachmentBytes: null,
+    indirectUploadRoute: null,
     routeKind: "server",
     routeThreadRef: THREAD_REF,
     draftId: null,

@@ -51,7 +51,7 @@ export function ThreadChipHoverCard(props: {
     <ThreadHoverCard
       title={props.title}
       footer={
-        shell && shell.pullRequests.length > 0 ? (
+        shell && shell.pullRequests.some((link) => link.source !== "stack-dismissed") ? (
           <div className="border-t border-border/60 pt-2 pl-0.5 text-xs text-muted-foreground">
             <ThreadPullRequestsMiniList
               environmentId={shell.environmentId}
@@ -85,7 +85,7 @@ export function ThreadChipHoverCard(props: {
       {shell?.branch ? (
         <div className="flex min-w-0 items-center gap-2">
           <GitBranchIcon className="size-3 shrink-0 stroke-muted-foreground" />
-          <MiddleTruncate value={shell.branch} className="flex" />
+          <MiddleTruncate dir="ltr" value={shell.branch} className="flex" />
         </div>
       ) : null}
       {provider && modelLabel ? (

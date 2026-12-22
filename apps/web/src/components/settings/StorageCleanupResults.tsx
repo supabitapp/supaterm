@@ -4,6 +4,7 @@ import { msg, part, plural, T, useGT, useMessages } from "gt-react";
 
 import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { formatBytes } from "../../lib/formatBytes";
+import { textDirection } from "../../textDirection";
 import { StartTruncatedPath } from "../StartTruncatedPath";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
@@ -29,7 +30,12 @@ const CLEANUP_CONTEXT_COLUMNS = [
     text: (title: string) => title,
     cell: (title: string) => (
       <SharedTooltipTrigger
-        render={<span className="block truncate text-muted-foreground select-text" />}
+        render={
+          <span
+            className="block truncate text-muted-foreground select-text"
+            dir={textDirection(title)}
+          />
+        }
         label={title}
       >
         {title}

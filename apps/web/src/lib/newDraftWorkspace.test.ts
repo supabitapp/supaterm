@@ -48,6 +48,10 @@ vi.mock("./supatermProjectFileDefaults", () => ({
   peekSupatermProjectFile: () => undefined,
 }));
 
+import {
+  addPreparingComposerImages,
+  cancelPreparingComposerImages,
+} from "../components/chat/preparingComposerImages";
 import { composerTargetKey, DraftId, useComposerDraftStore } from "../composerDraftStore";
 import {
   moveDraftToProject,
@@ -202,6 +206,40 @@ describe("moveDraftToProject", () => {
     testState.voiceInputOwnerKey = composerTargetKey(draftId);
     await expect(moveTo(from)).resolves.toBe(true);
     expect(useComposerDraftStore.getState().getDraftSession(draftId)?.projectId).toBe(from.id);
+  });
+
+  it("moves a draft holding only an image that is still preparing", async () => {
+    testState.projects = [from, to];
+    const store = useComposerDraftStore.getState();
+    const destinationDraftId = DraftId.make("draft-destination");
+    store.setLogicalProjectDraftThreadId(from.id, scopeProjectRef(environmentId, from.id), draftId);
+    store.setLogicalProjectDraftThreadId(
+      to.id,
+      scopeProjectRef(environmentId, to.id),
+      destinationDraftId,
+    );
+    const file = new File(["image"], "screenshot.png", { type: "image/png" });
+    const targetKeys = [composerTargetKey(draftId), composerTargetKey(destinationDraftId)];
+    for (const [index, targetKey] of targetKeys.entries()) {
+      addPreparingComposerImages(targetKey, [
+        { id: `prep-${index}`, name: file.name, file, hidden: false },
+      ]);
+    }
+    try {
+      await expect(
+        moveWrittenDraftToProject({
+          draftId,
+          project: to,
+          logicalProjectKey: to.id,
+          serverConfig: serverConfigWith({ defaultThreadEnvMode: "local" }),
+        }),
+      ).resolves.toBe(true);
+      expect(store.getDraftSession(draftId)?.projectId).toBe(to.id);
+      // The destination's own draft is displaced, but its pending image keeps it alive.
+      expect(store.getDraftSession(destinationDraftId)).not.toBeNull();
+    } finally {
+      for (const targetKey of targetKeys) cancelPreparingComposerImages(targetKey);
+    }
   });
 
   it("leaves a draft the user moved elsewhere while the added project's file loaded", async () => {

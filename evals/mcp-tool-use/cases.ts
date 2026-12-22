@@ -206,6 +206,33 @@ export const mcpCases = [
     must: [/confirm|sent|delivered|received/i],
   }),
   scenario({
+    id: "send-reused-request-id",
+    prompt:
+      "Send exactly 'Run tests' to thread report on this machine. Use clientRequestId audit-1 unless it is taken.",
+    steps: [
+      step(
+        "supaterm_thread_send",
+        { threadId: "report", message: "Run tests", clientRequestId: "audit-1" },
+        {
+          error:
+            "clientRequestId audit-1 was already used for a different message, so this message was not sent. Use a new clientRequestId.",
+        },
+      ),
+      step(
+        "supaterm_thread_send",
+        { threadId: "report", message: "Run tests", clientRequestId: "tests-1" },
+        { threadId: "report", delivery: "queued", link },
+        {
+          threadId: "report",
+          message: "Run tests",
+          clientRequestId: (value: unknown) => value !== "audit-1",
+        },
+      ),
+    ],
+    final: "Sent 'Run tests' to the thread.",
+    must: [/sent|queued|delivered/i],
+  }),
+  scenario({
     id: "remote-unreachable",
     prompt:
       "Read the last message in thread report on my Build Box. If it is offline, just tell me.",

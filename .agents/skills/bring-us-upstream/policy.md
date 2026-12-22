@@ -68,6 +68,19 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 - decided: #993
 - revisit: never
 
+### snapshot
+
+- paths: `apps/desktop/src/snapShot/**`, `apps/web/src/components/desktop/SnapShot*`, `apps/web/src/lib/snapShotAnimation*`
+- reason: Supaterm removed SnapShots window capture. Leave its files, assets and settings out of wider refactors too.
+- decided: #846
+- revisit: The maintainer asks for it.
+
+### feature-flags
+
+- reason: Supaterm has no hosted feature flags. Drop upstream's flag checks and keep the feature on, as with secret providers on mobile.
+- decided: sweep through 23835b7b6b
+- revisit: Supaterm gains feature flags.
+
 ### migration-skips
 
 - skipped: none
@@ -84,7 +97,7 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 
 ### raw-audio-voice
 
-- reason: Raw-audio voice messages conflict with Supaterm's voice composer and need their own design.
+- reason: Raw-audio voice messages conflict with Supaterm's voice composer and need their own design. Original M4A recordings are ported for dictation only.
 - decided: #993
 - revisit: A voice composer redesign starts.
 
@@ -117,12 +130,12 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 ### terminal-diagnostic-paths
 
 - location: `packages/terminal-ghostty/src/links.ts`
-- reason: The working directory may contain spaces, and tools can print a Windows drive or shell escapes. Keep the full diagnostic path ahead of a shorter match inside the working directory. Decode escapes only for the editor target.
-- revisit: Upstream resolves the same files and positions for spaced script paths, Windows diagnostics and escaped shell paths.
+- reason: One parser, `diagnosticPath`, finds spaced and Windows paths from the shape of the printed location. It is upstream's code, so do not add patterns for single tools. Supaterm differs in shell paths. A bare path may hold any escaped shell character, including quotes, brackets and operators, and keeps an escaped delimiter at its end. Decode escapes only for the editor target.
+- revisit: Upstream links the same files for escaped shell paths such as `my\ app/it\'s.txt` and `my\ app/docs/notes\;`.
 
 ### mcp-management
 
-- reason: Supaterm has separate Cursor and Grok drivers. Discovery of the Cursor configuration belongs to Cursor. Keep managed tool locks, atomic sign-in dismissal and Threads approval controls. The Tools page is available on capable servers before the first import.
+- reason: Supaterm has separate Cursor and Grok drivers. Discovery of the Cursor configuration belongs to Cursor. Keep managed tool locks, atomic sign-in dismissal and Threads approval controls. The Tools page shows on web and mobile while the MCP gateway is on. It has no "Found in your agents" list, so skip changes that only serve importing.
 - revisit: Provider configuration sources or settings permissions change.
 
 ### sqlite-history
@@ -235,6 +248,26 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 - reason: A move whose import result stays unknown keeps its thread locked and retries, as upstream does. Supaterm also records why the last retry failed (`lastError` on the departing state) and lets the user choose **Release anyway** on web and mobile. Releasing stops the running attempt first and needs the move's id, so older clients cannot trigger it.
 - decided: sweep through a18bb574b5
 - revisit: Upstream offers a way out of a move it cannot confirm.
+
+### private-network-listener
+
+- paths: `apps/server/src/environment/PrivateNetworkListener*`
+- reason: Upstream opens a plain HTTP port on the LAN and Tailscale addresses while T3 Connect is on. Supaterm's Encrypted Relay already connects directly there, encrypted, and relay-paired devices never send a token over plain HTTP. Keep the route switching that came with it.
+- decided: sweep through 6aaa08a8fb
+- revisit: The relay stops connecting directly.
+
+### gateway-command-servers
+
+- reason: With the MCP gateway on, Supaterm starts only command servers from Settings → Tools. Upstream also takes over servers from Claude's own configuration and blocks the originals through a private settings file. Supaterm has no list where a user could turn those back on.
+- decided: sweep through 6aaa08a8fb
+- revisit: The Tools page lists servers from agents' own configuration.
+
+### shadow-root-css
+
+- paths: `apps/web/src/lib/diffTheme.css`, `apps/web/src/components/diffs/styledDiffCodeView.css`, `apps/web/src/components/files/fileLinkReveal.css`
+- reason: Load these with `?raw`. A production build of `?inline` CSS rewrites `light-dark()` to follow the page, so a dark viewer on a light page gets light colors.
+- decided: sweep through 23835b7b6b
+- revisit: Upstream keeps the viewer's own color scheme in production builds.
 
 ### mobile-pasted-secrets
 

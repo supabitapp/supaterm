@@ -10,6 +10,7 @@ export function MiddleTruncate({
   showTitle = true,
   variant = "default",
   className,
+  dir,
   ...props
 }: Omit<ComponentProps<"span">, "children"> & {
   value: string;
@@ -17,7 +18,7 @@ export function MiddleTruncate({
   showTitle?: boolean;
   variant?: "default" | "cap-aligned";
 }) {
-  const direction = textDirection(value);
+  const direction = dir ?? textDirection(value);
   const raw = direction === "rtl" ? null : splitForMiddleTruncate(value, tail);
   const split = raw && collapseSegments(raw);
   const headRef = useRef<HTMLSpanElement>(null);
@@ -32,6 +33,7 @@ export function MiddleTruncate({
   }, [head]);
   return (
     <span
+      dir={dir}
       onCopy={copyWithoutSegmentBreak}
       {...(showTitle ? { title: value } : {})}
       className={cn(

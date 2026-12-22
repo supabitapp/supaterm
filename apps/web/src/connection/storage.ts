@@ -3,7 +3,6 @@ import {
   makeConnectionCatalogStore,
   ORCHESTRATION_CACHE_SCHEMA_VERSION,
   ReadableOrchestrationShellSnapshot,
-  StoredOrchestrationThreadSnapshot,
   decodeOrDiscardOrchestrationCache,
   lastConnectedRoutesFromCatalog,
   registerConnectionInCatalog,
@@ -18,6 +17,7 @@ import {
   Persistence,
   ThreadTriageOutboxStore,
   makeStoredShellSnapshotEncoder,
+  decodeStoredThreadSnapshot,
   makeStoredThreadSnapshotEncoder,
   makeThreadCacheWriteOrder,
   storedThreadIsOlderThan,
@@ -69,8 +69,6 @@ const QUERY_PRUNE_BATCH_BYTES = 1024 * 1024;
 const CATALOG_KEY = "document";
 const StoredShellSnapshot = ReadableOrchestrationShellSnapshot;
 const StoredShellSnapshotJson = Schema.fromJsonString(StoredShellSnapshot);
-const StoredThreadSnapshot = StoredOrchestrationThreadSnapshot;
-const StoredThreadSnapshotJson = Schema.fromJsonString(StoredThreadSnapshot);
 const StoredServerConfig = Schema.Struct({
   schemaVersion: Schema.Literal(1),
   environmentId: EnvironmentId,
@@ -89,7 +87,6 @@ const isStoredQuery = Schema.is(
 );
 const isQueryBatch = Schema.is(Schema.Struct({ rows: Schema.Number, bytes: Schema.Number }));
 const decodeStoredShellSnapshot = Schema.decodeUnknownEffect(StoredShellSnapshotJson);
-const decodeStoredThreadSnapshot = Schema.decodeUnknownEffect(StoredThreadSnapshotJson);
 const decodeStoredServerConfig = Schema.decodeUnknownEffect(StoredServerConfigJson);
 const encodeStoredServerConfig = Schema.encodeEffect(StoredServerConfigJson);
 const decodeStoredVcsRefs = Schema.decodeUnknownEffect(StoredVcsRefsJson);

@@ -1,7 +1,8 @@
 import { scopedThreadKey, scopeProjectRef } from "@supaterm/client-runtime/environment";
 import type { ScopedThreadRef } from "@supaterm/contracts";
 import { createBrowserHistory, createHashHistory } from "@tanstack/react-router";
-import { msg, getMessages, onLocaleChange } from "gt-react";
+import { scratchProjectDefaultLabel } from "@supaterm/client-runtime/state/scratch-project-title";
+import { getMessages, onLocaleChange } from "gt-react";
 
 import { startElectronBrowserHost } from "./browser/ElectronBrowserHost";
 import { startClientAppearance } from "./clientAppearance";
@@ -93,7 +94,7 @@ function startDocumentTitle(router: AppRouter): void {
           );
     const title = resolveWindowTitle({
       appDisplayName: APP_DISPLAY_NAME,
-      projectTitle: project?.isScratch ? m(msg("No project")) : (project?.title ?? null),
+      projectTitle: project ? (scratchProjectDefaultLabel(project, m) ?? project.title) : null,
       threadTitle: thread?.title ?? null,
       ...(getClientSettings().screenReaderWindowTitle && {
         screenReader: {

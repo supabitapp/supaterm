@@ -1,4 +1,5 @@
 import {
+  AuthSettingsWriteScope,
   codexMcpToolApprovalKey,
   isManagedSettingPath,
   type EnvironmentId,
@@ -6,11 +7,13 @@ import {
   type McpServerConfig,
   type ProjectId,
 } from "@supaterm/contracts";
+import { useEnvironmentScope } from "~/state/session";
 import {
   SUPATERM_TOOLS_TITLE,
   alwaysAllowedCount,
 } from "@supaterm/client-runtime/state/shared-settings";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
+import { useAtomValue } from "@effect/atom-react";
 import { Navigate, useLocation } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { BuildingIcon, PlusIcon } from "@supaterm/icons";
@@ -18,11 +21,11 @@ import { type ReactNode, useEffect, useState } from "react";
 
 import { cn } from "../../lib/utils";
 import { formatEnvironmentQueryError, useEnvironmentQuery } from "../../state/query";
+import { useManagedPolicy } from "../../state/managedPolicy";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useEnvironments } from "../../state/environments";
 import { SettingsScopeNotice } from "./SettingsScopeNotice";
-import { hasMcpGateway } from "../../state/presentation";
 import { useMcpSignInDialog } from "../chat/McpSignInDialog";
 import { McpServerIcon } from "../McpServerIcon";
 import { Button } from "../ui/button";
@@ -37,13 +40,16 @@ import { useSettingsScope } from "./SettingsScopeContext";
 import {
   classifyMcpServerGroup,
   configOf,
+  hasMcpGateway,
+  MCP_SERVER_GROUP_LABELS,
   sortMcpServers,
   mcpServerNote,
+  mcpServerNoteCopy,
+  mcpServerStartup,
   projectMcpServerConfigs,
-  type McpServerGroup,
   type McpServerNote,
   type McpServerNoteTone,
-} from "./toolsSettings.logic";
+} from "@supaterm/client-runtime/tools-settings";
 
 const SERVER_ROW =
   "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 first:rounded-t-xl last:rounded-b-xl";
@@ -228,6 +234,41 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
   );
 }
 
+function ServerStartup({
+  server,
+  environmentId,
+  name,
+  disabled,
+}: {
+  environmentId: EnvironmentId;
+  name: string;
+  disabled: boolean;
+  server: McpServerConfig | undefined;
+}) {
+  const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
+  const update = useAtomCommand(serverEnvironment.updateSettings);
+  const policy = useManagedPolicy(environmentId);
+  const canWriteSettings = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
+  const startup = mcpServerStartup(settings, policy, name, server);
+  if (!startup) return null;
+  return (
+    <label className="mt-1 flex w-fit items-center gap-2 text-xs text-muted-foreground">
+      <SettingsSwitch
+        size="sm"
+        disabled={disabled || !canWriteSettings || startup.disabled}
+        checked={startup.value}
+        onCheckedChange={(eager) =>
+          void update({
+            environmentId,
+            input: { patch: { setMcpServerEager: { name, eager } } },
+          })
+        }
+      />
+      <T>Start with every Claude session</T>
+    </label>
+  );
+}
+
 function McpServerRows({
   environmentId,
   project,
@@ -262,13 +303,14 @@ function McpServerRows({
   readonly description?: ReactNode;
   readonly headerAction?: ReactNode;
 }) {
+  const m = useMessages();
   const projectId = project?.id;
   const query = useEnvironmentQuery(
     serverEnvironment.mcpGatewayServers({
       environmentId,
       input: projectId === undefined ? {} : { projectId },
     }),
-    useMessages(),
+    m,
   );
   if (projectId !== undefined && query.data !== null) {
     // An older server ignores the project and lists the environment's servers, shown below anyway.
@@ -364,17 +406,6 @@ function McpServerRows({
       </div>
     </>,
   );
-}
-
-function ServerGroupLabel({ group }: { readonly group: McpServerGroup }) {
-  switch (group) {
-    case "signed-in":
-      return <T context="MCP server group heading">Signed in</T>;
-    case "needs-sign-in":
-      return <T context="MCP server group heading">Needs sign-in</T>;
-    case "other":
-      return <T context="MCP server group heading">Other servers</T>;
-  }
 }
 
 function McpGatewayServerRow({
@@ -551,7 +582,19 @@ function McpGatewayServerRow({
           icon={server.icon}
           command={config?.transport.type === "stdio"}
           dimmed={turnedOff}
-          detail={<ServerAddressText summary={server.summary} />}
+          detail={
+            <>
+              <ServerAddressText summary={server.summary} />
+              {canManage && project === undefined ? (
+                <ServerStartup
+                  server={config}
+                  environmentId={environmentId}
+                  name={server.name}
+                  disabled={!canEdit || lockedReason !== undefined}
+                />
+              ) : null}
+            </>
+          }
         >
           {group !== "other" && (
             <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -562,7 +605,7 @@ function McpGatewayServerRow({
                   group === "signed-in" ? "bg-success" : "bg-warning",
                 )}
               />
-              <ServerGroupLabel group={group} />
+              {m(MCP_SERVER_GROUP_LABELS[group])}
             </span>
           )}
           {noteBadge}
@@ -604,8 +647,10 @@ function McpServerNoteBadge({
   /** One of a project's own servers, which only that project's agents get. */
   readonly project: boolean;
 }) {
-  const gt = useGT();
-  const { label, detail } = mcpServerNoteCopy(note, project, gt);
+  const m = useMessages();
+  const copy = mcpServerNoteCopy(note, project);
+  const label = m(copy.label);
+  const detail = m(copy.detail);
   return (
     <SharedTooltipTrigger
       render={
@@ -623,67 +668,6 @@ function McpServerNoteBadge({
       <span className="truncate">{label}</span>
     </SharedTooltipTrigger>
   );
-}
-
-function mcpServerNoteCopy(
-  note: McpServerNote,
-  project: boolean,
-  gt: ReturnType<typeof useGT>,
-): {
-  readonly label: string;
-  readonly detail: string;
-} {
-  switch (note.kind) {
-    case "signed-in-turned-off":
-      return {
-        label: gt({ context: "MCP server status" })`Turned off`,
-        detail: gt`Turned off in settings. Supaterm still holds its sign-in.`,
-      };
-    case "signed-in-local":
-      return {
-        label: gt({ context: "MCP server runs locally as a command" })`Local`,
-        detail: gt`Runs on this machine. Supaterm still holds its sign-in.`,
-      };
-    case "signed-in-insecure":
-      return {
-        label: gt({ context: "MCP server uses unencrypted HTTP" })`Plain HTTP`,
-        detail: gt`Plain HTTP to another machine; Supaterm won't send it a sign-in. Supaterm still holds its sign-in.`,
-      };
-    case "unreachable":
-      return {
-        label: gt({ context: "MCP server did not answer" })`Unreachable`,
-        detail: gt`Couldn't reach it to check for a sign-in.`,
-      };
-    case "headers":
-      return {
-        label: gt({ context: "MCP server authenticates via custom HTTP headers" })`Uses headers`,
-        detail: project
-          ? gt`Uses the headers set here. Every agent in this project gets it.`
-          : gt`Uses the headers set here. Every agent gets it.`,
-      };
-    case "no-sign-in":
-      return {
-        label: gt({ context: "MCP server needs no OAuth sign-in" })`No sign-in`,
-        detail: project
-          ? gt`Needs no sign-in. Every agent in this project gets it.`
-          : gt`Needs no sign-in. Every agent gets it.`,
-      };
-    case "local":
-      return {
-        label: gt({ context: "MCP server runs locally as a command" })`Local`,
-        detail: gt`Runs on this machine; agents start it themselves.`,
-      };
-    case "insecure":
-      return {
-        label: gt({ context: "MCP server uses unencrypted HTTP" })`Plain HTTP`,
-        detail: gt`Plain HTTP to another machine; Supaterm won't send it a sign-in.`,
-      };
-    case "turned-off":
-      return {
-        label: gt({ context: "MCP server status" })`Turned off`,
-        detail: gt`Turned off in settings.`,
-      };
-  }
 }
 
 function ServerAddressText({ summary }: { readonly summary: string }) {

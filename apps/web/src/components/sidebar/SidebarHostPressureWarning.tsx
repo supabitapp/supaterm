@@ -48,6 +48,7 @@ import { formatBytes } from "../../lib/formatBytes";
 import { useQuietThreadShell, useServerConfigs } from "../../state/entities";
 import { environmentHostPressureAtom, environmentPresentations } from "../../state/presentation";
 import { canMoveThreadsAtom, openThreadHandoffDialog } from "../../state/threadHandoff";
+import { textDirection } from "../../textDirection";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { useForceStopThread } from "../chat/useForceStopThread";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
@@ -348,6 +349,7 @@ function ThreadAgent({
           }
         >
           <span
+            dir={textDirection(name)}
             className="line-clamp-2 wrap-anywhere"
             ref={(label) => {
               if (!label) return;

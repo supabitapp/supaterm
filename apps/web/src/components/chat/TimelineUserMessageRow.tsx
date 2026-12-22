@@ -360,7 +360,9 @@ function UserVideoAttachment({
             : "rounded-lg border border-border/80",
         )}
       >
-        <span className="line-clamp-3 min-w-0 wrap-anywhere">{file.name}</span>
+        <span dir="auto" className="line-clamp-3 min-w-0 wrap-anywhere">
+          {file.name}
+        </span>
       </div>
     );
   }
@@ -451,7 +453,9 @@ function ThreadMovedRow(props: {
   const endpoint = (kind: EnvironmentMachineKind, label: string) => (
     <span className="inline-flex min-w-0 items-center gap-1.5">
       <EnvironmentMachineIcon kind={kind} className="size-3 shrink-0" />
-      <span className="truncate font-medium">{label}</span>
+      <span dir="auto" className="truncate font-medium">
+        {label}
+      </span>
     </span>
   );
   const showDestination =
@@ -1017,7 +1021,9 @@ function UserTimelineRow({
                   collage && "h-full",
                 )}
               >
-                <span className="line-clamp-3 min-w-0 wrap-anywhere">{image.name}</span>
+                <span dir="auto" className="line-clamp-3 min-w-0 wrap-anywhere">
+                  {image.name}
+                </span>
               </div>
             )}
           </div>

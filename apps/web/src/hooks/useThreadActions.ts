@@ -51,6 +51,7 @@ import {
 } from "../lib/archivedThreadsState";
 import { releaseComposerDraftUploads } from "../lib/composerDraftUploads";
 import { announce } from "../lib/announce";
+import { readNewThreadProjectRef } from "../lib/newThreadProject";
 import { readLocalApi } from "../localApi";
 import {
   readEnvironmentThreadRefs,
@@ -80,7 +81,11 @@ import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orc
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
 import { closeBackgroundPane, isThreadShownInSplit, useChatPaneStore } from "../chatPanes/store";
 import { msg, type M, getMessages, useMessages, part, plural } from "gt-react";
-import { markedTextEnglish, type MarkedText } from "@supaterm/client-runtime/errors";
+import {
+  markedTextEnglish,
+  thrownErrorMessage,
+  type MarkedText,
+} from "@supaterm/client-runtime/errors";
 
 export class ThreadArchiveBlockedError extends Schema.TaggedError<ThreadArchiveBlockedError>()(
   "ThreadArchiveBlockedError",
@@ -169,13 +174,26 @@ export async function navigateAfterThreadDeletion(navigate: () => Promise<void>)
  * watermark, syncing the marker to every device.
  */
 function useMarkThreadUnread() {
+  const m = useMessages();
   const markThreadUnreadMutation = useAtomCommand(threadEnvironment.markUnread, {
     reportFailure: false,
   });
   return (target: ScopedThreadRef) => {
+    // The server refuses a read-only client, whose row must not change and then go back.
+    if (!readEnvironmentScope(target.environmentId, AuthOrchestrationOperateScope)) return;
     void markThreadUnreadMutation({
       environmentId: target.environmentId,
       input: { threadId: target.threadId },
+    }).then((result) => {
+      if (result._tag === "Success") return;
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: m(msg("Could not mark thread unread")),
+          description:
+            thrownErrorMessage(squashAtomCommandFailure(result), m) ?? m(msg("An error occurred.")),
+        }),
+      );
     });
   };
 }
@@ -434,7 +452,9 @@ export function useThreadActions() {
     closeBackgroundPane(threadRef);
     if (shouldNavigateToDraft && !navigatedDuringArchive) {
       const navigationResult = await settlePromise(() =>
-        handleNewThread(scopeProjectRef(thread.environmentId, thread.projectId)),
+        handleNewThread(
+          readNewThreadProjectRef(scopeProjectRef(thread.environmentId, thread.projectId)),
+        ),
       );
       if (navigationResult._tag === "Failure") {
         return navigationResult;
@@ -658,8 +678,9 @@ export function useThreadActions() {
       shouldDeleteWorktree = confirmationResult.value;
     }
 
+    // Not awaited: a thread's commands run in order, and the delete hides the row at once.
     if (thread.runtime !== null) {
-      await stopThreadSession({
+      void stopThreadSession({
         environmentId: threadRef.environmentId,
         input: { threadId: threadRef.threadId },
       });

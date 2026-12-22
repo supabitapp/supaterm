@@ -13,7 +13,7 @@ import {
 } from "@supaterm/client-runtime/state/runtime";
 import { isLoopbackHost } from "@supaterm/shared/preview";
 import { CableIcon, ChevronDownIcon, ChevronUpIcon, GlobeIcon, SquareIcon } from "@supaterm/icons";
-import { type MouseEvent, useState } from "react";
+import { memo, type MouseEvent, useState } from "react";
 
 import {
   resolveExternalServerUrl,
@@ -22,7 +22,7 @@ import {
 import { readLocalApi } from "../../localApi";
 import { cn, isMacPlatform } from "../../lib/utils";
 import { useThreadDiscoveredPorts } from "../../portDiscoveryState";
-import { useEnvironment } from "../../state/environments";
+import { readEnvironment } from "../../state/environments";
 import {
   canForwardPorts,
   findPortForward,
@@ -32,6 +32,7 @@ import {
   useForwardLocality,
   usePortForwards,
 } from "../../state/portForwards";
+import { environmentPresentations } from "../../state/presentation";
 import { previewEnvironment } from "../../state/preview";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -54,15 +55,18 @@ interface ThreadServersPanelProps {
   readonly threadId: ThreadId;
 }
 
-/** Local servers the thread's terminals and agent started. Hidden while none run. */
-export function ThreadServersPanel(props: ThreadServersPanelProps) {
+/**
+ * Local servers the thread's terminals and agent started. Hidden while none run. Memoized: the
+ * details card builds this element inside a render prop, so each server config push re-creates it.
+ */
+export const ThreadServersPanel = memo(function ThreadServersPanel(props: ThreadServersPanelProps) {
   return (
     // Adjacent rows share the hover delay, so the next row's tooltip opens at once.
     <TooltipProvider>
       <ThreadServersList key={`${props.environmentId}:${props.threadId}`} {...props} />
     </TooltipProvider>
   );
-}
+});
 
 function ThreadServersList(props: ThreadServersPanelProps) {
   const m = useMessages();
@@ -72,13 +76,19 @@ function ThreadServersList(props: ThreadServersPanelProps) {
   const canStop = useAtomValue(
     previewEnvironment.stopLocalServer.permissionAtom(props.environmentId),
   );
-  const environment = useEnvironment(props.environmentId);
-  const supportsStop = environment?.serverConfig?.environment.capabilities.localServerStop === true;
-  const forwards = usePortForwards();
+  const presentationAtom = environmentPresentations.presentationAtom(props.environmentId);
+  const supportsStop = useAtomValue(
+    presentationAtom,
+    (presentation) => presentation?.serverConfig?.environment.capabilities.localServerStop === true,
+  );
   const canOperateTerminal = useEnvironmentScope(props.environmentId, AuthTerminalOperateScope);
-  const forwardable =
-    environment?.connection.phase === "connected" &&
-    canForwardPorts(environment, canOperateTerminal);
+  const forwardable = useAtomValue(
+    presentationAtom,
+    (presentation) =>
+      presentation?.connection.phase === "connected" &&
+      canForwardPorts(presentation, canOperateTerminal),
+  );
+  const forwards = usePortForwards();
   const locality = useForwardLocality(forwardable ? props.environmentId : null);
   const canForward = locality === "remote";
   const openPreview = useAtomCommand(previewEnvironment.open, { reportFailure: false });
@@ -126,7 +136,7 @@ function ThreadServersList(props: ThreadServersPanelProps) {
       if (
         !forwarding &&
         locality !== "local" &&
-        tunnelsEnvironmentLoopback(environment?.entry.target) &&
+        tunnelsEnvironmentLoopback(readEnvironment(props.environmentId)?.entry.target) &&
         isLoopbackHost(new URL(url).hostname)
       ) {
         reportFailure(

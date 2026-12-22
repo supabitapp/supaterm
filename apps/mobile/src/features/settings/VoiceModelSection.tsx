@@ -1,11 +1,13 @@
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
+import { speechLanguageLabel } from "@supaterm/client-runtime/speech-model-search";
 import { useMessages, T, useGT, useLocale, Var } from "gt-react-native";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { useNavigation } from "@react-navigation/native";
+import { useIsFocused, useNavigation } from "@react-navigation/native";
 import {
   cancelEnvironmentSpeechModelDownload,
   installEnvironmentSpeechModel,
   selectEnvironmentSpeechModel,
+  unloadEnvironmentSpeechModel,
 } from "@supaterm/client-runtime/voice-input";
 import {
   AuthSettingsWriteScope,
@@ -27,6 +29,7 @@ import { ListRow } from "../../components/ui/ListRow";
 import { Progress } from "../../components/ui/Progress";
 import { formatBytes } from "../../lib/formatBytes";
 import { useEnvironmentScope } from "../../state/session";
+import { SettingsSection } from "./components/SettingsSection";
 import {
   runSpeech,
   voiceConnectionAtom,
@@ -43,7 +46,8 @@ export function useVoiceModels(environmentId: EnvironmentId, label: string) {
   const connection = useAtomValue(voiceConnectionAtom(environmentId));
   const statusAtom = voiceSpeechStatusAtom(environmentId);
   const modelsAtom = voiceSpeechModelsAtom(environmentId);
-  const status = AsyncResult.getOrElse(useAtomValue(statusAtom), () => null);
+  const statusResult = useAtomValue(statusAtom);
+  const status = AsyncResult.getOrElse(statusResult, () => null);
   const modelsResult = useAtomValue(modelsAtom);
   const refreshStatus = useAtomRefresh(statusAtom);
   const refreshModels = useAtomRefresh(modelsAtom);
@@ -118,19 +122,18 @@ export function useVoiceModels(environmentId: EnvironmentId, label: string) {
         runSpeech(cancelEnvironmentSpeechModelDownload(connection, model.id)),
       );
     },
+    refreshStatus,
+    statusWaiting: statusResult.waiting,
+    unload: () => {
+      if (!ready) return;
+      void run(gt`Could not unload the model`, () =>
+        runSpeech(unloadEnvironmentSpeechModel(connection)),
+      );
+    },
   };
 }
 
 export type VoiceModels = ReturnType<typeof useVoiceModels>;
-
-const languageNames = new Map<string, Intl.DisplayNames>();
-export function languageLabel(code: string, locale: string) {
-  if (typeof Intl.DisplayNames !== "function") return code.toUpperCase();
-  let names = languageNames.get(locale);
-  if (!names)
-    languageNames.set(locale, (names = new Intl.DisplayNames([locale], { type: "language" })));
-  return names.of(code) ?? code.toUpperCase();
-}
 
 function ModelStats(props: { readonly model: EnvironmentSpeechModel; readonly language: string }) {
   const { model, language } = props;
@@ -149,7 +152,7 @@ function ModelStats(props: { readonly model: EnvironmentSpeechModel; readonly la
           [
             "score",
             <T key="score">
-              <Var>{languageLabel(code, locale)}</Var>{" "}
+              <Var>{speechLanguageLabel(code, locale)}</Var>{" "}
               <Text className="font-supaterm-medium text-foreground">
                 <Var>{score.grade}</Var>
               </Text>{" "}
@@ -190,7 +193,7 @@ function ModelStats(props: { readonly model: EnvironmentSpeechModel; readonly la
         ] as const)
       : score
         ? []
-        : ([["languages", languageLabel(model.languages[0] ?? "", locale)]] as const)),
+        : ([["languages", speechLanguageLabel(model.languages[0] ?? "", locale)]] as const)),
     ["size", formatBytes(model.size)],
   ];
   return (
@@ -344,5 +347,45 @@ export function LocalModelChoice(props: {
         if (props.selected || !active) open();
       }}
     />
+  );
+}
+
+/** Frees the environment's loaded model on demand; it stays installed and reloads on next use. */
+export function ModelMemorySection(props: {
+  readonly environmentId: EnvironmentId;
+  readonly label: string;
+}) {
+  const gt = useGT();
+  const voice = useVoiceModels(props.environmentId, props.label);
+  const focused = useIsFocused();
+  const { status, refreshStatus, statusWaiting } = voice;
+  const disabled = !voice.canManage || voice.busy || voice.downloading;
+  const loadState = status?.supported ? status.modelLoadState : undefined;
+  const tracked = status?.supported === true && status.modelLoadState !== undefined;
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- model memory changes on the environment while this screen is open
+  useEffect(() => {
+    if (!tracked || disabled || !focused || statusWaiting) return;
+    // Wait for each request to finish: refreshing cancels a pending one.
+    const timer = setTimeout(refreshStatus, 1_000);
+    return () => clearTimeout(timer);
+  }, [tracked, disabled, focused, statusWaiting, refreshStatus]);
+  if (!voice.connection || !tracked) return null;
+  return (
+    <SettingsSection title={gt`Model memory`}>
+      <ListActionRow
+        icon="brain"
+        label={gt`Unload now`}
+        description={
+          loadState === "busy"
+            ? gt`The speech engine is busy.`
+            : loadState === "unloaded"
+              ? gt`No speech model is loaded.`
+              : gt`The model reloads the next time you transcribe.`
+        }
+        loading={voice.busy}
+        disabled={disabled || loadState !== "loaded"}
+        onPress={voice.unload}
+      />
+    </SettingsSection>
   );
 }

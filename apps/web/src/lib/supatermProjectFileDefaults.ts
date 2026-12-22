@@ -58,10 +58,13 @@ export async function readSupatermProjectFile(
       AsyncResult.getOrElse(appAtomRegistry.get(query), () => null),
     );
   }
+  const current = appAtomRegistry.get(query);
   // A refresh that fails, or stalls on a reconnecting host, keeps the last file read.
-  const lastRead = Option.getOrNull(AsyncResult.value(appAtomRegistry.get(query)));
+  const lastRead = Option.getOrNull(AsyncResult.value(current));
   const refreshWait = AbortSignal.timeout(REFRESH_WAIT_MS);
   const result = await executeAtomQuery(appAtomRegistry, query, {
+    // This read settles on a cached failure and unmounts before revalidate-on-mount can retry it.
+    refresh: AsyncResult.isFailure(current) && !current.waiting,
     reportDefect: false,
     reportFailure: false,
     signal:

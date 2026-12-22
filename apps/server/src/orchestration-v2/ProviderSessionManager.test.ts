@@ -32,7 +32,7 @@ import * as Ref from "effect/Ref";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import { TestClock } from "effect/testing";
-import { HttpServer } from "effect/http";
+import { FetchHttpClient, HttpServer } from "effect/http";
 
 import { applyOrchestrationV2ProjectionEvent } from "../../../../packages/client-runtime/src/state/orchestrationV2Projection.ts";
 import { ProviderWorkspaceMissingError } from "../provider/Errors.ts";
@@ -44,6 +44,10 @@ import * as SupatermProjectFileLoader from "../project/SupatermProjectFileLoader
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import * as McpProviderSession from "@supaterm/provider-core/server/mcpSession";
 import * as McpProviderSessions from "@supaterm/provider-core/server/McpProviderSessions";
+import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import { ServerConfig } from "../config.ts";
+import * as McpClientOAuth from "../mcp/McpClientOAuth.ts";
+import * as McpGateway from "../mcp/McpGateway.ts";
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -63,6 +67,7 @@ import * as ProviderEventIngestor from "./ProviderEventIngestor.ts";
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
 import * as PortScanner from "../preview/PortScanner.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
+import { makeRun } from "../../testkit/PersistenceFixtures.ts";
 import { layerRealGit } from "../../testkit/ProviderTurnStartFixtures.ts";
 import * as RuntimeLayer from "./runtimeLayer.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
@@ -288,8 +293,34 @@ const layerReleaseRecordedEventSink = (recorded: Deferred.Deferred<void>) =>
     }),
   ).pipe(Layer.provide(layerTestEventSink));
 
+const layerPausingAttachEventSink = (pause: {
+  readonly armed: Ref.Ref<boolean>;
+  readonly paused: Deferred.Deferred<void>;
+  readonly resume?: Deferred.Deferred<void>;
+}) =>
+  Layer.effect(
+    EventSink.EventSinkV2,
+    Effect.gen(function* () {
+      const delegate = yield* EventSink.EventSinkV2;
+      return EventSink.EventSinkV2.of({
+        ...delegate,
+        write: (input) =>
+          Effect.gen(function* () {
+            const attach = input.events.some((event) => event.type === "provider-session.attached");
+            if (attach && (yield* Ref.getAndSet(pause.armed, false))) {
+              yield* Deferred.succeed(pause.paused, undefined);
+              if (pause.resume === undefined) return yield* Effect.never;
+              yield* Deferred.await(pause.resume);
+            }
+            return yield* delegate.write(input);
+          }),
+      });
+    }),
+  ).pipe(Layer.provide(layerTestEventSink));
+
 interface TestLayerOptions {
   readonly releaseRecorded?: Deferred.Deferred<void>;
+  readonly pauseAttachWrite?: Parameters<typeof layerPausingAttachEventSink>[0];
   readonly state: Ref.Ref<TestProviderRuntimeState>;
   readonly idleTimeoutMs?: number;
   readonly maxIdlePinMs?: number;
@@ -570,7 +601,9 @@ function layerTest(input: TestLayerOptions) {
           layerPromptSuggestionHub,
           input.releaseRecorded
             ? layerReleaseRecordedEventSink(input.releaseRecorded)
-            : layerTestEventSink,
+            : input.pauseAttachWrite
+              ? layerPausingAttachEventSink(input.pauseAttachWrite)
+              : layerTestEventSink,
           IdAllocator.layer,
           layerProviderEventIngestorTest,
           layerTestMcpRegistry,
@@ -1365,6 +1398,58 @@ it.effect(
 );
 
 it.effect.each([
+  { startMs: 500, expiresDuringAttach: false },
+  { startMs: 900, expiresDuringAttach: true },
+])(
+  "ProviderSessionManagerV2 keeps a shared session live while a second thread attaches at $startMs ms",
+  ({ startMs }) =>
+    Effect.gen(function* () {
+      const state = yield* Ref.make(emptyState);
+      const armed = yield* Ref.make(false);
+      const paused = yield* Deferred.make<void>();
+      const resume = yield* Deferred.make<void>();
+      yield* Effect.gen(function* () {
+        const eventSink = yield* EventSink.EventSinkV2;
+        const idAllocator = yield* IdAllocator.IdAllocatorV2;
+        const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+        const now = yield* DateTime.now;
+        const first = ThreadId.make("thread-provider-session-manager-attach-idle-a");
+        const second = ThreadId.make("thread-provider-session-manager-attach-idle-b");
+        const providerSessionId = idAllocator.derive.providerSession({
+          providerInstanceId: modelSelection.instanceId,
+        });
+        yield* eventSink.write({
+          events: [
+            yield* makeThreadCreatedEvent({ idAllocator, threadId: first, now }),
+            yield* makeThreadCreatedEvent({ idAllocator, threadId: second, now }),
+          ],
+        });
+        const runtime = yield* manager.open({
+          threadId: first,
+          providerSessionId,
+          modelSelection,
+          runtimePolicy,
+        });
+        yield* TestClock.adjust(startMs);
+        yield* Ref.set(armed, true);
+        const opening = yield* manager
+          .open({ threadId: second, providerSessionId, modelSelection, runtimePolicy })
+          .pipe(Effect.forkChild({ startImmediately: true }));
+        yield* Deferred.await(paused);
+        yield* TestClock.adjust(200);
+        assert.isTrue(yield* manager.isLive(providerSessionId));
+        yield* Deferred.succeed(resume, undefined);
+        assert.strictEqual(yield* Fiber.join(opening), runtime);
+        assert.isTrue(yield* manager.isLive(providerSessionId));
+      }).pipe(
+        Effect.provide(
+          layerTest({ state, idleTimeoutMs: 1_000, pauseAttachWrite: { armed, paused, resume } }),
+        ),
+      );
+    }),
+);
+
+it.effect.each([
   { resume: "native resume", runtimeDriver: CODEX_DRIVER, minutes: 2 },
   { resume: "native resume and a viewer", runtimeDriver: CODEX_DRIVER, viewed: true, minutes: 8 },
   {
@@ -1790,6 +1875,53 @@ it.effect(
         );
 
         assert.isFalse(yield* captured!.hasPendingWake!);
+
+        const runId = idAllocator.derive.run({ threadId, ordinal: 1 });
+        const nodeId = idAllocator.derive.rootNode({ runId });
+        yield* eventSink.write({
+          events: [
+            {
+              id: yield* idAllocator.allocate.event({ threadId }),
+              type: "run.created",
+              threadId,
+              runId,
+              nodeId,
+              driver: CODEX_DRIVER,
+              occurredAt: now,
+              payload: makeRun(threadId, runId, now, { status: "completed" }),
+            },
+            {
+              id: yield* idAllocator.allocate.event({ threadId }),
+              type: "subagent.updated",
+              threadId,
+              nodeId,
+              providerInstanceId: modelSelection.instanceId,
+              occurredAt: now,
+              payload: {
+                id: nodeId,
+                threadId,
+                runId,
+                parentNodeId: nodeId,
+                origin: "app_owned",
+                createdBy: "agent",
+                driver: CODEX_DRIVER,
+                providerInstanceId: modelSelection.instanceId,
+                providerThreadId: null,
+                childThreadId: null,
+                nativeTaskRef: null,
+                prompt: "Delegated work",
+                title: null,
+                model: null,
+                status: "running",
+                result: null,
+                startedAt: now,
+                completedAt: null,
+                updatedAt: now,
+              },
+            },
+          ],
+        });
+        assert.isTrue(yield* captured!.hasPendingWake!);
 
         yield* manager.close(providerSessionId);
         assert.isUndefined(yield* mcpSessions.read(threadId));
@@ -2842,6 +2974,68 @@ it.effect.each(["missing", "file"] as const)(
     }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
 
+it.effect("ProviderSessionManagerV2 keeps a locked MCP server off when gateway tools refresh", () =>
+  Effect.gen(function* () {
+    const state = yield* Ref.make(emptyState);
+    const mcpConfigs = yield* Ref.make<
+      ReadonlyArray<McpProviderSession.McpProviderSessionConfig | undefined>
+    >([]);
+    const threadId = ThreadId.make("thread-provider-session-manager-locked-tools");
+    const off = {
+      enabled: false,
+      transport: { type: "stdio", command: "server", args: [], env: [] },
+    } as const;
+    yield* Effect.gen(function* () {
+      const eventSink = yield* EventSink.EventSinkV2;
+      const idAllocator = yield* IdAllocator.IdAllocatorV2;
+      const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const now = yield* DateTime.now;
+      const providerSessionId = yield* idAllocator.allocate.providerSession({
+        providerInstanceId: modelSelection.instanceId,
+        threadId,
+      });
+      yield* eventSink.write({
+        events: [yield* makeThreadCreatedEvent({ idAllocator, threadId, now })],
+      });
+      yield* manager.open({ threadId, providerSessionId, modelSelection, runtimePolicy });
+      const opened = (yield* Ref.get(mcpConfigs))[0];
+      assert.deepEqual(opened?.tools?.servers, []);
+      const refreshed = yield* opened!.refreshGatewayTools!({
+        ...(yield* projections.getThread(threadId)),
+        toolOverrides: { mcpServers: { docs: true, files: true } },
+      });
+      assert.deepEqual(
+        refreshed?.tools?.servers.map(({ name }) => name),
+        ["docs"],
+      );
+      yield* manager.close(providerSessionId);
+    }).pipe(
+      Effect.provide(
+        layerTest({
+          state,
+          idleTimeoutMs: 1_000,
+          mcpConfigs,
+          serverSettingsLayer: ServerSettings.layerTest(
+            { mcpGatewayEnabled: true, mcpServers: { docs: off, files: off } },
+            { organization: "Example Corp", lockedSettings: ["mcpServers.files"] },
+          ),
+        }).pipe(
+          Layer.provide(
+            McpGateway.layer.pipe(
+              Layer.provide(McpClientOAuth.layer),
+              Layer.provide(ServerSecretStore.layer),
+              Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "locked-tools-" })),
+              Layer.provide(FetchHttpClient.layer),
+              Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }),
+);
+
 it.effect("ProviderSessionManagerV2 withholds device tools while device support is off", () =>
   Effect.gen(function* () {
     const global = yield* runBrowserAccessScenario({
@@ -3272,6 +3466,7 @@ it.effect(
         const idAllocator = yield* IdAllocator.IdAllocatorV2;
         const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
         const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
+        const eventStore = yield* EventStore.EventStoreV2;
         const now = yield* DateTime.now;
         const threadId = ThreadId.make("thread-provider-session-manager-shared-detach-stop");
         const providerSessionId = idAllocator.derive.providerSession({
@@ -3304,18 +3499,25 @@ it.effect(
               driver: runtime.driver,
               providerInstanceId: runtime.instanceId,
               occurredAt: now,
-              payload: { providerSessionId, detachedAt: now },
+              payload: { providerSessionId, detachedAt: now, reason: "client-requested" },
             },
           ],
         });
         yield* manager.detach({ providerSessionId, threadId });
         assert.isTrue(yield* manager.isLive(providerSessionId));
-        yield* manager.release({ providerSessionId, reason: "idle_timeout" });
+        yield* manager.release({ providerSessionId, reason: "manual_shutdown" });
         assert.isFalse(yield* manager.isLive(providerSessionId));
         assert.deepEqual(yield* projectionStore.getRecoveryThreadIds("runtime"), []);
         assert.deepEqual(
           (yield* projectionStore.getThreadProjection(threadId)).providerSessions,
           [],
+        );
+        const events = yield* eventStore.read({ threadId }).pipe(Stream.runCollect);
+        assert.notInclude(
+          events.flatMap(({ event }) =>
+            event.type === "provider-session.detached" ? [event.payload.reason] : [],
+          ),
+          "Idle thread unloaded from the shared provider session.",
         );
       }).pipe(Effect.provide(layerTest({ state })), Effect.scoped);
     }),

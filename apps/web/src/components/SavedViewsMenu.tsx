@@ -5,6 +5,7 @@ import type * as Schema from "effect/Schema";
 import {
   SAVED_VIEW_NAME_MAX_LENGTH,
   savedViewNameError,
+  savedViewSelection,
 } from "@supaterm/client-runtime/saved-views";
 
 import { getLocalStorageItem, useLocalStorage } from "../hooks/useLocalStorage";
@@ -66,13 +67,12 @@ export function SavedViewsMenu<Preferences extends Stored, Stored, Encoded>({
   const [editor, setEditor] = useState<{ id?: string; name: string } | null>(null);
   const inputId = useId();
   const errorId = useId();
-  const selectedView =
-    views.find((view) => view.id === selectedId) ??
-    views.find((view) => kind.matches(view, preferences));
-  if (selectedView && selectedId !== selectedView.id) setSelectedId(selectedView.id);
+  const { view: selectedView, modified } = savedViewSelection(views, selectedId, (view) =>
+    kind.matches(view, preferences),
+  );
+  if ((selectedView?.id ?? null) !== selectedId) setSelectedId(selectedView?.id ?? null);
   const list = kind.noun === "pull request" ? "pullRequest" : "issue";
   const savedViewsLabel = gt`${select({ list }, { pullRequest: "Saved pull request views", other: "Saved issue views" })}`;
-  const modified = selectedView !== undefined && !kind.matches(selectedView, preferences);
   const nameError = editor ? savedViewNameError(editor.name, views, editor.id, messages) : null;
 
   function persist(
@@ -249,7 +249,6 @@ export function SavedViewsMenu<Preferences extends Stored, Stored, Encoded>({
                 </Label>
                 <Input
                   id={inputId}
-                  dir="auto"
                   autoFocus
                   value={editor?.name ?? ""}
                   maxLength={SAVED_VIEW_NAME_MAX_LENGTH}

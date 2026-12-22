@@ -390,6 +390,7 @@ export function AddEnvironmentDialog({
             <T>Host</T>
           </span>
           <Input
+            dir="ltr"
             value={savedBackendForm.host}
             onKeyDown={handleEnter}
             onChange={(event) => handleSavedBackendHostChange(event.target.value)}

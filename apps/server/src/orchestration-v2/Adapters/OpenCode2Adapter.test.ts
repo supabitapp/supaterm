@@ -45,7 +45,6 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
-import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as TestClock from "effect/testing/TestClock";
 
@@ -89,6 +88,12 @@ const reply = (operation: string, data: unknown): ProviderReplayEntry => ({
 });
 const req = (op: string, input?: unknown, res: unknown = null) => [out(op, input), reply(op, res)];
 const reqData = (op: string, input: unknown, data: unknown) => req(op, input, { data });
+const listMcp = (name: string, status: string) =>
+  req(
+    "mcp.list",
+    { "location[directory]": WORK },
+    { location: { directory: WORK }, data: [{ name, status: { status } }] },
+  );
 const ev = (
   type: string,
   data: Record<string, unknown>,
@@ -895,6 +900,60 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
       });
       assert.equal(terminal.failure?.resetAt, resetAt);
       assert.equal(errorItems(harness)[0]?.failure?.class, failureClass);
+    }),
+  );
+
+  it.effect("keeps a retry's explicit reset time on the failure that ends the turn", () =>
+    Effect.gen(function* () {
+      const rateLimit = { type: "provider.rate-limit", message: "Rate limit exceeded." };
+      const { harness, thread } = yield* openResumed([
+        ...promptSeq(),
+        retryEv(2, 2_000, {
+          type: "provider.unknown",
+          message: "You've hit your session limit · Resets at 2026-12-19T16:21:00-06:00",
+        }),
+        retryEv(3, 4_000, rateLimit),
+        execFail(rateLimit),
+      ]);
+      const { terminal } = yield* thread.turn("hi");
+      const resetAt = "2026-12-19T22:21:00.000Z";
+      assert.deepInclude(terminal.failure, { class: "usage_limit", resetAt });
+      assert.deepEqual(
+        errorItems(harness).map((row) => [row.status, row.failure?.resetAt]),
+        [
+          ["running", resetAt],
+          ["running", resetAt],
+          ["failed", resetAt],
+        ],
+      );
+    }),
+  );
+
+  it.effect("sends a streaming block's running node once, keeping every text update", () =>
+    Effect.gen(function* () {
+      const block = { sessionID: SESSION, assistantMessageID: ASSISTANT, ordinal: 0 };
+      const { harness, thread } = yield* openResumed([
+        ...promptSeq(),
+        ev("session.text.started", block),
+        ...["x", "y", "z"].map((delta) => ev("session.text.delta", { ...block, delta })),
+        textEnded(ASSISTANT, "xyz"),
+        execOk(),
+      ]);
+      yield* thread.turn("hi");
+      assert.deepEqual(
+        harness
+          .eventsOf("node.updated")
+          .flatMap(({ node }) => (node.kind === "assistant_message" ? [node.status] : [])),
+        ["running", "completed"],
+      );
+      assert.deepEqual(
+        harness
+          .eventsOf("turn_item.updated")
+          .flatMap(({ turnItem }) =>
+            turnItem.type === "assistant_message" ? [`${turnItem.text} ${turnItem.status}`] : [],
+          ),
+        ["x running", "xy running", "xyz running", "xyz completed"],
+      );
     }),
   );
 
@@ -2964,12 +3023,16 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
             ...disabled.map((s) => rule("skill", s, "deny")),
           ],
         });
-      const addMcp = (s: string) =>
-        req("mcp.add", {
-          server: uMcp(s),
-          "location[directory]": WORK,
-          config: { type: "remote", url: `https://${s}.example/mcp` },
-        });
+      const addMcp = (s: string, res?: unknown) =>
+        req(
+          "mcp.add",
+          {
+            server: uMcp(s),
+            "location[directory]": WORK,
+            config: { type: "remote", url: `https://${s}.example/mcp`, disabled: true },
+          },
+          res,
+        );
       const rmMcp = (s: string, res: unknown = null) =>
         req("mcp.remove", { server: uMcp(s), "location[directory]": WORK }, res);
       yield* setTools(["docs", "docs_wiki"], ["grill-me"]);
@@ -2981,6 +3044,10 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
           ...rulesOut(["docs", "docs_wiki"], ["grill-me"]),
           ...addMcp("docs"),
           ...addMcp("docs_wiki"),
+          ...listMcp(uMcp("docs"), "disabled"),
+          // Still up from before Supaterm restarted. Connecting it would restart it.
+          ...listMcp(uMcp("docs_wiki"), "connected"),
+          ...req("mcp.connect", { server: uMcp("docs"), "location[directory]": WORK }),
           ...req("session.instructions.entry.put", {
             sessionID: SESSION,
             key: "supaterm",
@@ -2991,10 +3058,17 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
           ...rulesOut(["docs"], ["grill-me"], ["docs_wiki"]),
           ...rmMcp("docs_wiki", { status: 500, body: { message: "busy" } }),
           ...addMcp("docs"),
+          ...listMcp(uMcp("docs"), "connected"),
           ...promptSeq("<any>", PROMPT_ID),
           ...reconnected({}, "succeeded"),
           ...rmMcp("docs_wiki"),
+          // One lost answer to an add and one to a list do not leave the server disabled.
+          ...addMcp("docs", { status: 500, body: { message: "busy" } }),
           ...addMcp("docs"),
+          ...req("mcp.list", "<any>", { status: 500, body: { message: "busy" } }),
+          ...addMcp("docs"),
+          ...listMcp(uMcp("docs"), "disabled"),
+          ...req("mcp.connect", { server: uMcp("docs"), "location[directory]": WORK }),
           ...promptSeq(),
           execOk(),
           ...rmMcp("docs", { status: 500, body: { message: "busy" } }),
@@ -3016,13 +3090,13 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
   );
 
   it.effect(
-    "registers multiple user MCP servers concurrently so slow additions share one timeout window",
+    "starts each user MCP server on its own, so one that hangs holds up no other and only one turn",
     () =>
       Effect.gen(function* () {
         const mcp = yield* McpProviderSessions.McpProviderSessions;
         yield* Effect.addFinalizer(() => mcp.clear(threadId));
         const uMcp = (s: string) => `stu-c26f2f1f-${s}`;
-        const servers = ["alpha", "beta", "gamma", "delta"];
+        const servers = ["alpha", "beta", "gamma"];
         yield* setMcpSession(mcp, {
           servers: servers.map((name) => ({
             name,
@@ -3031,6 +3105,13 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
           disabledSkills: [],
           fingerprint: servers.join(","),
         });
+        const target = (s: string) => ({ server: uMcp(s), "location[directory]": WORK });
+        const add = (s: string) =>
+          req("mcp.add", {
+            ...target(s),
+            config: { type: "remote", url: `https://${s}.example/mcp`, disabled: true },
+          });
+        const addAlpha = yield* Deferred.make<void>();
         const harness = yield* openHarness(
           [
             ...opening,
@@ -3045,17 +3126,12 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
                   .toSorted((x, y) => x.action.length - y.action.length),
               ],
             }),
-            ...servers.flatMap((s) =>
-              req(
-                "mcp.add",
-                {
-                  server: uMcp(s),
-                  "location[directory]": WORK,
-                  config: { type: "remote", url: `https://${s}.example/mcp` },
-                },
-                "<hang>",
-              ),
-            ),
+            // OpenCode is slow to add alpha, and beta hangs.
+            ...servers.flatMap((s) => add(s)),
+            ...listMcp(uMcp("beta"), "disabled"),
+            ...listMcp(uMcp("gamma"), "disabled"),
+            ...req("mcp.connect", target("beta"), "<hang>"),
+            ...req("mcp.connect", target("gamma")),
             ...req("session.instructions.entry.put", {
               sessionID: SESSION,
               key: "supaterm",
@@ -3063,26 +3139,33 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
             }),
             ...promptSeq(),
             execOk(),
-            ...servers.flatMap((s) =>
-              req("mcp.remove", { server: uMcp(s), "location[directory]": WORK }),
-            ),
+            // Alpha and beta are still starting.
+            ...add("gamma"),
+            ...listMcp(uMcp("gamma"), "connected"),
+            ...promptSeq(),
+            execOk(),
+            // The end of alpha's add must not bring alpha back.
+            ...servers.flatMap((s) => req("mcp.remove", target(s))),
           ],
-          { external: true },
+          {
+            external: true,
+            beforeResponse: (path) =>
+              path.endsWith("/stu-c26f2f1f-alpha") ? Deferred.await(addAlpha) : Effect.void,
+          },
         );
         const thread = yield* harness.ensureThread({
           existingProviderThread: baseProviderThread(yield* DateTime.now),
         });
-        const started = yield* thread.startTurn("hi").pipe(Effect.forkScoped);
-        // 4 hanging adds share one 5s timeout window rather than waiting 4 x 5s = 20s sequentially.
-        yield* TestClock.adjust("6 seconds");
-        const turn = yield* Fiber.join(started).pipe(Effect.timeoutOption("1 second"));
-        assert.isTrue(
-          Option.isSome(turn),
-          "startTurn did not finish within a single MCP timeout window",
-        );
-        if (Option.isSome(turn)) {
-          assert.equal((yield* turn.value.awaitTerminal()).status, "completed");
+        for (const wait of ["6 seconds", "0 millis"] as const) {
+          const started = yield* thread.startTurn("hi").pipe(Effect.forkScoped);
+          yield* TestClock.adjust(wait);
+          assert.equal((yield* (yield* Fiber.join(started)).awaitTerminal()).status, "completed");
         }
+        const unloaded = yield* harness.session.unloadThread!({
+          providerThread: thread.currentProviderThread(),
+        }).pipe(Effect.forkScoped({ startImmediately: true }));
+        yield* Deferred.succeed(addAlpha, undefined);
+        yield* Fiber.join(unloaded);
       }),
   );
 

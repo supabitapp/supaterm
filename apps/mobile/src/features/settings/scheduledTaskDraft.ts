@@ -2,7 +2,6 @@ import * as Equal from "effect/Equal";
 import { isWebhookDedupeTemplate, scheduledTaskThreadMode } from "@supaterm/contracts";
 import type {
   ModelSelection,
-  ServerConfig,
   ProjectId,
   RuntimeMode,
   ScheduledTask,
@@ -13,7 +12,6 @@ import type {
   ThreadId,
 } from "@supaterm/contracts";
 
-import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts";
 import {
   parseMaxDeliveryAge,
   parseWebhookFilterDrafts,
@@ -24,38 +22,6 @@ import {
   type WebhookDedupeDraft,
   type WebhookFilterDraft,
 } from "@supaterm/client-runtime/scheduled-task-webhook";
-import {
-  resolveProjectSettings,
-  type LegacyProjectSettingsFields,
-} from "@supaterm/shared/projectSettings";
-import {
-  buildModelOptions,
-  resolveDefaultableModelSelection,
-  resolveNewTaskModelSelection,
-} from "../../lib/modelOptions";
-
-export function scheduledTaskDefaultModel(
-  config: ServerConfig | null,
-  project: (LegacyProjectSettingsFields & { readonly id: ProjectId }) | null,
-): ModelSelection | null {
-  const settings = config?.settings ?? DEFAULT_SERVER_SETTINGS;
-  const configured = resolveProjectSettings(settings, project?.id ?? null, project).settings
-    .defaultModelSelection;
-  const projectDefaultSelection =
-    resolveDefaultableModelSelection(config, configured, project?.id ?? null) ??
-    resolveDefaultableModelSelection(config, settings.defaultModelSelection, project?.id ?? null);
-  return resolveNewTaskModelSelection({
-    draftSelection: null,
-    projectDefaultSelection,
-    stickySelection: null,
-    modelOptions: buildModelOptions(
-      config,
-      projectDefaultSelection,
-      undefined,
-      project?.id ?? null,
-    ),
-  });
-}
 
 export type ScheduleDraft = WebhookDedupeDraft & {
   readonly mode: "fixed_time" | "once" | "interval" | "webhook";
@@ -144,8 +110,10 @@ export function scheduleFromDraft(
         coalesceWindowSeconds > 3600)
     )
       return null;
-    const parsedFilters = parseWebhookFilterDrafts(draft.filters);
-    if (!("filters" in parsedFilters)) return null;
+    const sendFilters =
+      sendWebhookSettings || webhookFilterDraftsChanged(draft.savedFilters, draft.filters);
+    const parsedFilters = sendFilters ? parseWebhookFilterDrafts(draft.filters) : null;
+    if (parsedFilters !== null && !("filters" in parsedFilters)) return null;
     return {
       type: "webhook",
       maxDeliveryAgeMinutes,
@@ -159,9 +127,7 @@ export function scheduleFromDraft(
           }
         : {}),
       // Only edited filters are sent; the server keeps the stored ones otherwise.
-      ...(sendWebhookSettings || webhookFilterDraftsChanged(draft.savedFilters, draft.filters)
-        ? { filters: parsedFilters.filters }
-        : {}),
+      ...(parsedFilters !== null ? { filters: parsedFilters.filters } : {}),
     };
   }
   if (draft.mode === "once") {

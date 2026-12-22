@@ -1,3 +1,4 @@
+import { graphemePrefix } from "@supaterm/shared/graphemes";
 import {
   type MessageId,
   type OrchestrationV2AppThread,
@@ -120,9 +121,7 @@ function compactText(text: string, maxLength = 240): string {
   if (compacted.length <= maxLength) {
     return compacted;
   }
-  const end = maxLength - 3;
-  const last = compacted.charCodeAt(end - 1);
-  return `${compacted.slice(0, last >= 0xd800 && last <= 0xdbff ? end - 1 : end)}...`;
+  return `${graphemePrefix(compacted, maxLength - 3)}...`;
 }
 
 export function visibleDeltaRunOrdinals(

@@ -1,3 +1,4 @@
+import { foldSearchText } from "@supaterm/shared/path";
 import { useAtomValue } from "@effect/atom-react";
 import { withoutOfflineEnvironmentThreads } from "@supaterm/client-runtime/state/presentation";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
@@ -17,6 +18,7 @@ import {
   resolveThreadListSnoozePresetsByEnvironment,
   threadListInboxReturns,
   threadListLayoutTime,
+  threadListMinute,
 } from "./threadList";
 
 /**
@@ -42,11 +44,7 @@ export function useThreadListSnoozePresets(
     () => resolveThreadListSnoozePresetsByEnvironment(settings, minute, resolve, locale),
     [settings, minute, resolve, locale],
   );
-  return { locale, presetsByEnvironment };
-}
-
-function threadListMinute(now: string) {
-  return `${now.slice(0, 16)}:00.000Z`;
+  return { locale, minute, presetsByEnvironment };
 }
 
 type LayoutInput = Parameters<typeof buildThreadListItems>[0];
@@ -224,7 +222,7 @@ export function useThreadList(input: {
         : new Set(
             input.projectRefs.map((ref) => scopedProjectKey(ref.environmentId, ref.projectId)),
           );
-    const searchQuery = input.searchQuery.trim().toLocaleLowerCase();
+    const searchQuery = foldSearchText(input.searchQuery.trim());
     return input.pendingTasks.filter(
       (pendingTask) =>
         (input.environmentId === null || pendingTask.environmentId === input.environmentId) &&
@@ -232,7 +230,7 @@ export function useThreadList(input: {
           scopedProjectKeys.has(
             scopedProjectKey(pendingTask.environmentId, pendingTask.projectId),
           )) &&
-        (searchQuery.length === 0 || pendingTask.title.toLocaleLowerCase().includes(searchQuery)),
+        (searchQuery.length === 0 || foldSearchText(pendingTask.title).includes(searchQuery)),
     );
   }, [input.projectRefs, input.searchQuery, input.pendingTasks, input.environmentId]);
   const olderDoneState = olderDoneShelf.loading
@@ -251,7 +249,6 @@ export function useThreadList(input: {
         snoozedShelfExpanded: input.snoozedShelfExpanded,
         doneShelfExpanded: input.doneShelfExpanded,
         snoozeLabelNow: threadListMinute(input.now),
-        loadedEnvironmentIds: input.loadedEnvironmentIds,
         queuedThreadKeys: input.queuedThreadKeys,
         shelfPreferencesLoading: !input.shelfPreferencesLoaded,
         ...(olderDoneState === undefined ? {} : { olderDoneState }),
@@ -266,7 +263,6 @@ export function useThreadList(input: {
       input.snoozedShelfExpanded,
       input.doneShelfExpanded,
       input.now,
-      input.loadedEnvironmentIds,
       input.queuedThreadKeys,
       input.shelfPreferencesLoaded,
       olderDoneState,

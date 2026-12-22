@@ -4,7 +4,10 @@ import {
   collectAssistantCitations,
   splitsSurrogatePair,
 } from "@supaterm/shared/assistantCitations";
-import { GITHUB_ALERT_MARKER } from "@supaterm/shared/markdownGithubAlerts";
+import {
+  GITHUB_ALERT_MARKER,
+  githubAlertMarkerWrittenAt,
+} from "@supaterm/shared/markdownGithubAlerts";
 import { markdownScriptNumber } from "~/lib/markdownScriptNumber";
 import { parseThreadLinkHref } from "@supaterm/shared/threadLinks";
 import {
@@ -82,7 +85,7 @@ const INLINE_PARENT_TYPES = new Set<Nodes["type"]>([
   "linkReference",
 ]);
 
-function stripGithubAlertMarker(blockquote: Blockquote): void {
+function stripGithubAlertMarker(blockquote: Blockquote, source: string): void {
   const first = blockquote.children[0];
   if (first?.type !== "paragraph") return;
   const opening = first.children[0];
@@ -90,6 +93,7 @@ function stripGithubAlertMarker(blockquote: Blockquote): void {
   const alert = GITHUB_ALERT_MARKER.exec(opening.value);
   if (
     alert &&
+    githubAlertMarkerWrittenAt(source, opening.position?.start.offset) &&
     (/[\r\n]$/.test(alert[0]) || first.children.length === 1 || first.children[1]?.type === "break")
   ) {
     opening.value = opening.value.slice(alert[0].length);
@@ -106,7 +110,7 @@ function isInlineImage(node: Nodes): boolean {
   return children.length === 1 && (child?.type === "image" || child?.type === "imageReference");
 }
 
-function markdownNodeText(node: Nodes, options?: { escapeHtml?: boolean }): string {
+function markdownNodeText(node: Nodes, source: string, options?: { escapeHtml?: boolean }): string {
   if (node.type === "html") {
     if (options?.escapeHtml) return node.value;
     return node.value
@@ -125,7 +129,7 @@ function markdownNodeText(node: Nodes, options?: { escapeHtml?: boolean }): stri
   if (!("children" in node)) return "";
   // Footnote markers and the footnote list are not part of the message's prose.
   if (node.type === "footnoteDefinition") return "";
-  if (node.type === "blockquote") stripGithubAlertMarker(node);
+  if (node.type === "blockquote") stripGithubAlertMarker(node, source);
   const inline = INLINE_PARENT_TYPES.has(node.type);
   const parts: string[] = [];
   if (node.type === "listItem" && typeof node.checked === "boolean") {
@@ -143,7 +147,7 @@ function markdownNodeText(node: Nodes, options?: { escapeHtml?: boolean }): stri
         continue;
       }
     }
-    const value = markdownNodeText(child, options);
+    const value = markdownNodeText(child, source, options);
     const image = inline && isInlineImage(child);
     // Labels of neighbouring badge images get a space; an empty image neither adds nor breaks one.
     if (image && value === "") continue;
@@ -161,9 +165,8 @@ export function markdownPlainText(
   options?: { escapeHtml?: boolean; singleTilde?: boolean },
 ): string {
   const parser = options?.singleTilde === false ? userMarkdownPreviewParser : markdownPreviewParser;
-  return markdownNodeText(parser.parse(renderCodexDirectivesForCopy(markdown)), options)
-    .replace(/\s+/g, " ")
-    .trim();
+  const source = renderCodexDirectivesForCopy(markdown).replace(/^\uFEFF/, "");
+  return markdownNodeText(parser.parse(source), source, options).replace(/\s+/g, " ").trim();
 }
 
 // The tooltip shows a few lines; bound parsing work for long messages and streaming responses.

@@ -497,4 +497,7 @@ it("keeps device-only voice preferences read-only while a project is selected", 
     screen.getByRole("textbox", { name: "Add a word or phrase to the dictionary" }),
   ])
     expect(locator.element().closest("[inert]")).not.toBeNull();
+  const refresh = screen.getByRole("button", { name: "Refresh microphones" });
+  await expect.element(refresh).toBeInTheDocument();
+  expect(refresh.element().closest("[inert]")).toBeNull();
 });

@@ -10,6 +10,7 @@ import { unified } from "unified";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  forgePageRehypePlugins,
   pullRequestCommentPreview,
   pullRequestFootnotePlugins,
   pullRequestMarkdownPlugins,
@@ -102,6 +103,54 @@ describe("pullRequestMarkdownPlugins", () => {
   });
 });
 
+describe("forgePageRehypePlugins", () => {
+  const urls = (markdown: string, page: { provider: string; url: string }) => {
+    const processor = unified()
+      .use(remarkParse)
+      .use(CHAT_MARKDOWN_REMARK_PLUGINS)
+      .use(remarkRehype, { allowDangerousHtml: true })
+      .use(CHAT_MARKDOWN_REHYPE_PLUGINS)
+      .use(forgePageRehypePlugins(page));
+    const found: unknown[] = [];
+    const visit = (node: HastRoot | HastRoot["children"][number]) => {
+      if (node.type === "element") {
+        if (node.tagName === "img") found.push(node.properties.src);
+        if (node.tagName === "a") found.push(node.properties.href);
+      }
+      if ("children" in node) node.children.forEach(visit);
+    };
+    visit(processor.runSync(processor.parse(markdown), markdown) as HastRoot);
+    return found;
+  };
+
+  it("resolves a change request's root-relative images and links, but not bare file paths", () => {
+    expect(
+      urls("![shot](/api/attachments/1) [log](/api/attachments/2) /usr/local/lib/a.ts", {
+        provider: "github",
+        url: "https://forge.dev/o/r/pull/1",
+      }),
+    ).toEqual([
+      "https://forge.dev/api/attachments/1",
+      "https://forge.dev/api/attachments/2",
+      "/usr/local/lib/a.ts",
+    ]);
+  });
+
+  it.each(["issues/3", "merge_requests/7"])(
+    "resolves GitLab uploads on the project of %s, in Markdown and raw HTML",
+    (page) => {
+      const upload = `/uploads/${"0".repeat(32)}/shot.png`;
+      const resolved = `https://gitlab.example.com/group/app${upload}`;
+      expect(
+        urls(
+          `![shot](${upload}) ![ref][r]\n\n[r]: ${upload}\n\n<img src="${upload}" width="300"> /usr/local/lib/a.ts`,
+          { provider: "gitlab", url: `https://gitlab.example.com/group/app/-/${page}` },
+        ),
+      ).toEqual([resolved, resolved, resolved, "/usr/local/lib/a.ts"]);
+    },
+  );
+});
+
 describe("splitPullRequestBody", () => {
   it("numbers footnotes across lifted video once, from one trailing section", () => {
     const body = [
@@ -170,6 +219,24 @@ describe("splitPullRequestBody", () => {
     const cellOnly = [...table, ...video, "[^a]: First"].join("\n");
     expect(renderFootnotes(splitPullRequestBody(cellOnly).at(-1)!).text).toContain("First");
 
+    // A body made solely of one HTML media table still stubs and numbers footnotes in its cells.
+    const tableOnly = [
+      ...table,
+      "https://example.com/after.mp4\n\nAfter[^b]\n\n[^a]: First\n\n[^b]: Second",
+      "",
+      "</td></tr>",
+      "</table>",
+    ].join("\n");
+    const tableOnlySegments = splitPullRequestBody(tableOnly);
+    const tableOnlyRow = tableOnlySegments[0]?.kind === "table" ? tableOnlySegments[0].rows[0] : [];
+    expect(renderFootnotes(tableOnlyRow![0]!.segments[0]!).anchors).toEqual([
+      ["user-content-user-content-fnref-a", "#user-content-fn-a"],
+    ]);
+    expect(renderFootnotes(tableOnlyRow![1]!.segments[1]!).anchors).toEqual([
+      ["user-content-user-content-fnref-b", "#user-content-fn-b"],
+    ]);
+    expect(renderFootnotes(tableOnlySegments.at(-1)!).text).toMatch(/First.*Second/su);
+
     // GitHub reads a cell with no blank lines as raw HTML, so it cites nothing.
     const raw = ["<table>", "<tr><td>Before[^a]</td><td>", "", ...video, "Then[^a] and[^b]."];
     const rawCell = splitPullRequestBody(
@@ -223,6 +290,11 @@ describe("pullRequestCommentPreview", () => {
     [
       '<a href="https://example.com"><img src="badge.svg" /></a>\n<strong>Tasks keep the wrong computer</strong>',
       "Tasks keep the wrong computer",
+    ],
+    [
+      ":bulb: *Suggestion:* keep `:bulb:` and :custom_team_icon:",
+      "💡 Suggestion: keep :bulb: and :custom_team_icon:",
+      "gitlab",
     ],
     ["Guard the null case[^1].\n\n[^1]: Seen in production logs.", "Guard the null case."],
     ['Linux<img src="linux.svg">Windows', "Linux Windows"],

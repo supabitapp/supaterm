@@ -6,6 +6,7 @@ import {
   type LinkableMachine,
   linkableMachine,
   linkableMachines,
+  linkedEnvironmentName,
   linkedEnvironmentNames,
   machineLinkInput,
   supportsLinkedThreadReads,
@@ -40,7 +41,12 @@ import { useMessages } from "gt-react";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentAtomList, environmentIdsKey } from "./environmentAtomList";
-import { useEnvironmentIdentities, useEnvironments, usePrimaryEnvironmentId } from "./environments";
+import {
+  useEnvironmentIdentities,
+  useEnvironmentLabel,
+  useEnvironments,
+  usePrimaryEnvironmentId,
+} from "./environments";
 import { mintPairingCodeOn } from "./peerPairingCode";
 import { environmentPresentations } from "./presentation";
 import { formatEnvironmentQueryError, useEnvironmentQuery } from "./query";
@@ -64,20 +70,14 @@ const supportsLinkedThreadReadsAtom = Atom.family((environmentId: EnvironmentId)
 
 const noPeerLinksAtom = Atom.make(false).pipe(Atom.withLabel("peer-links:offered:none"));
 
-/**
- * The machines `environmentId` links to, by name, while it offers links, and none otherwise.
- * Its agents can read threads there, and so can a client allowed to read threads on it.
- * A `wanted` machine the names lack makes them reread.
- */
-export function useLinkedEnvironments(
+function useOfferedLinks(
   environmentId: EnvironmentId | null,
-  wanted?: EnvironmentId,
-): ReadonlyMap<EnvironmentId, string> {
+  wanted: EnvironmentId | null | undefined,
+) {
   const offered = useAtomValue(
     environmentId === null ? noPeerLinksAtom : supportsPeerLinksAtom(environmentId),
   );
   const namesLinks = useSupportsLinkedThreadReads(environmentId);
-  const identities = useEnvironmentIdentities();
   const queried = offered && environmentId !== null;
   const names = useEnvironmentQuery(
     queried && namesLinks ? peerLinkEnvironment.names({ environmentId, input: {} }) : null,
@@ -90,13 +90,23 @@ export function useLinkedEnvironments(
   const namesSource = queried && namesLinks ? environmentId : null;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- links made outside this client are not pushed, so meeting an unknown machine asks the server again
   useEffect(() => {
-    if (namesSource === null || wanted === undefined) return;
+    if (namesSource === null || wanted == null) return;
     peerLinkEnvironment.refreshNamesLacking(registry, namesSource, [wanted]);
   }, [registry, namesSource, wanted]);
-  return linkedEnvironmentNames({
-    links: offered ? (names.data?.links ?? listed.data?.links ?? []) : [],
-    environments: identities,
-  });
+  return offered ? (names.data?.links ?? listed.data?.links ?? []) : [];
+}
+
+/**
+ * The machines `environmentId` links to, by name, while it offers links, and none otherwise.
+ * Its agents can read threads there, and so can a client allowed to read threads on it.
+ * A `wanted` machine the names lack makes them reread.
+ */
+export function useLinkedEnvironments(
+  environmentId: EnvironmentId | null,
+  wanted?: EnvironmentId,
+): ReadonlyMap<EnvironmentId, string> {
+  const environments = useEnvironmentIdentities();
+  return linkedEnvironmentNames({ links: useOfferedLinks(environmentId, wanted), environments });
 }
 
 /** Whether a client can read threads on the machines `environmentId` links to, through it. */
@@ -108,15 +118,19 @@ export function useSupportsLinkedThreadReads(environmentId: EnvironmentId | null
 
 /**
  * What `viaEnvironmentId` calls the machine `environmentId` it links to, while a client can read
- * that machine's threads through it; undefined otherwise.
+ * that machine's threads through it; undefined otherwise. Subscribes only to that machine's own
+ * label, so unrelated environment changes do not re-render.
  */
 export function useLinkedThreadLabel(
   viaEnvironmentId: EnvironmentId | null,
   environmentId: EnvironmentId | null,
 ): string | undefined {
   const reads = useSupportsLinkedThreadReads(viaEnvironmentId);
-  const links = useLinkedEnvironments(reads ? viaEnvironmentId : null, environmentId ?? undefined);
-  return environmentId === null ? undefined : links.get(environmentId);
+  const links = useOfferedLinks(reads ? viaEnvironmentId : null, environmentId);
+  const localLabel = useEnvironmentLabel(environmentId);
+  return environmentId === null
+    ? undefined
+    : linkedEnvironmentName({ links, environmentId, localLabel });
 }
 
 export function usePeerLinkHosts() {

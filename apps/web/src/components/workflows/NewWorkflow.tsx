@@ -124,6 +124,7 @@ export function NewWorkflow({
         <Label htmlFor={id}>{gt`File name`}</Label>
         <Input
           id={id}
+          dir="ltr"
           value={name}
           autoComplete="off"
           spellCheck={false}

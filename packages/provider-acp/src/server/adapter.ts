@@ -44,6 +44,7 @@ import { HTML_RENDER_TOOL_NAME } from "@supaterm/shared/htmlRender";
 import { modelSelectionsEqual } from "@supaterm/shared/model";
 import { SLASH_COMMAND_PATTERN, trimMessageText } from "@supaterm/shared/messageText";
 import { looksLikeInterimNarration } from "@supaterm/shared/orchestrationV2Timeline";
+import { isSubstantiveReply } from "@supaterm/shared/turnFoldReplies";
 import { type SelfInvocation, selfInvocationArgs } from "@supaterm/shared/nodeRuntime";
 import { resolveSupatermMcpToolId } from "@supaterm/shared/supatermMcpToolPresentation";
 import {
@@ -90,7 +91,10 @@ import {
 } from "@supaterm/shared/toolActivity";
 import { viewedImagePreviewPath } from "@supaterm/shared/mediaPreview";
 import * as ProviderHost from "@supaterm/provider-core/server/ProviderHost";
-import { offerablePromptSuggestion } from "@supaterm/provider-core/server/promptSuggestion";
+import {
+  canSuggestPrompt,
+  offerablePromptSuggestion,
+} from "@supaterm/provider-core/server/promptSuggestion";
 import { makeAcpMcpOverAcpBridge, type AcpMcpOverAcpBridge } from "./mcpOverAcpBridge.ts";
 import { mcpToolPresentation } from "@supaterm/provider-core/server/mcpToolPresentation";
 import * as McpProviderSessions from "@supaterm/provider-core/server/McpProviderSessions";
@@ -1998,7 +2002,12 @@ export interface AcpPromptSteerBoundary {
     readonly hasPendingSteers: boolean;
     readonly hasCompletedPreSteerReply: boolean;
     readonly isKnownToolCall: boolean;
-  }) => "mark_reply_complete" | "release_deferred" | "finalize_reply" | "none";
+  }) =>
+    | "mark_reply_complete"
+    | "release_deferred"
+    | "finalize_reply"
+    | "finalize_substantive_reply"
+    | "none";
   /** Called for a root-session `session/request_permission` before emitting its question or approval item. */
   readonly onPermissionRequest?: (input: {
     readonly request: EffectAcpSchema.RequestPermissionRequest;
@@ -3032,7 +3041,8 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
         const activeTurn = yield* Ref.make<ActiveAcpTurn | null>(null);
         const promptSuggestionsEnabled = input.promptSuggestions ?? Effect.succeed(false);
         // Agents read client capabilities once at initialize, so the setting reaches new sessions.
-        const advertisePromptSuggestions = yield* promptSuggestionsEnabled;
+        const advertisePromptSuggestions =
+          input.initialTurnAllowsPromptSuggestions === true && (yield* promptSuggestionsEnabled);
         const lastPromptedTurn = yield* Ref.make<ActiveAcpTurn | null>(null);
         // Foreground completion releases the turn while its prompt RPC can remain open.
         const pendingWirePrompts = new Map<object, ActiveAcpTurn>();
@@ -4566,9 +4576,14 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             };
           } else if (action === "release_deferred") {
             yield* releaseDeferredPromptSteers(context);
-          } else if (action === "finalize_reply") {
+          } else if (action === "finalize_reply" || action === "finalize_substantive_reply") {
             const reply = lastAssistantReply(context);
-            if (reply !== null && reply.text.trim().length > 0) {
+            if (
+              reply !== null &&
+              (action === "finalize_reply"
+                ? reply.text.trim().length > 0
+                : isSubstantiveReply(reply))
+            ) {
               yield* finalizePreSteerReply(context, reply);
             }
           }
@@ -9541,7 +9556,8 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           if (
             turn === null ||
             turn.nativeThreadId !== sessionId ||
-            acpIsProviderContinuationMessage(turn.input.message) ||
+            !advertisePromptSuggestions ||
+            !canSuggestPrompt(turn.input) ||
             !(yield* promptSuggestionsEnabled)
           ) {
             return;

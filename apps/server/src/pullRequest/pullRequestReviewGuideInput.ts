@@ -4,7 +4,7 @@ import {
   type PullRequestDetail,
 } from "@supaterm/contracts";
 import type { ReviewGuideGenerationInput } from "@supaterm/provider-core/server/textGeneration";
-import { splitsSurrogatePair } from "@supaterm/shared/assistantCitations";
+import { graphemePrefix } from "@supaterm/shared/graphemes";
 
 const SETTLED_REMARK_CHARS = 200;
 
@@ -13,11 +13,9 @@ function oneLine(text: string): string {
     .replace(/<!--[\s\S]*?-->/g, "")
     .replace(/\s+/g, " ")
     .trim();
-  if (flat.length <= SETTLED_REMARK_CHARS) return flat;
-  const end = splitsSurrogatePair(flat, SETTLED_REMARK_CHARS)
-    ? SETTLED_REMARK_CHARS - 1
-    : SETTLED_REMARK_CHARS;
-  return `${flat.slice(0, end)}…`;
+  return flat.length <= SETTLED_REMARK_CHARS
+    ? flat
+    : `${graphemePrefix(flat, SETTLED_REMARK_CHARS)}…`;
 }
 
 function settledReviewSummary(activity: PullRequestActivity): string {

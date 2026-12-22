@@ -14,6 +14,7 @@ import {
 } from "@supaterm/client-runtime/state/thread-selection";
 import { useRememberThreadSearch } from "./useThreadSearchHistory";
 
+import { readNewThreadProject } from "../../state/new-thread-project";
 import { useThreadListOnScreen } from "../../state/threads";
 import { usePendingNewTasks } from "../../state/use-pending-new-tasks";
 import { useWorkspaceState } from "../../state/workspace";
@@ -177,7 +178,8 @@ export function HomeRouteScreen() {
         onSelectPendingTask={openPendingTask}
         onDeletePendingTask={confirmDeletePendingTask}
         onNewThreadOnBranch={handleNewThreadOnBranch}
-        onNewThreadInProject={(project) => {
+        onNewThreadInProject={(folderProject) => {
+          const project = readNewThreadProject(folderProject);
           selectThreadRoute({
             draft: {
               requestId: uuidv4(),

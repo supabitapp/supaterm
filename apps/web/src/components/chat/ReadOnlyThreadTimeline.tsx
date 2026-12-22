@@ -18,6 +18,12 @@ import { useRef, useState, type ReactNode } from "react";
 
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { useTheme } from "~/hooks/useTheme";
+import { useOwnerWindow } from "~/lib/ownerWindow";
+import {
+  lockSelectionDuringTimelineDrag,
+  TIMELINE_SELECTION_DRAG_LOCK_CLASS,
+} from "~/lib/timelineSelectionDragLock";
+import { cn } from "~/lib/utils";
 import { createTimelineEntriesProjector, derivePhase, type PendingApproval } from "~/session-logic";
 import type { ChatFileAttachment } from "~/types";
 
@@ -78,6 +84,8 @@ export function ReadOnlyThreadTimeline(props: {
   const { threadKey, projection, approvals } = props;
   const listRef = useRef<LegendListRef | null>(null);
   const composerRef = useRef<ChatComposerHandle | null>(null);
+  const composerSlotRef = useRef<HTMLDivElement | null>(null);
+  const ownerWindow = useOwnerWindow();
   const { resolvedTheme } = useTheme();
   // The rest is what ChatView derives from the same projection.
   const [projectVisibleTurnItems] = useState(() => createVisibleTurnItemsProjector());
@@ -125,7 +133,13 @@ export function ReadOnlyThreadTimeline(props: {
   const scrollToEnd = useStableCallback(() => follow.scrollToEnd(true));
   return (
     <SideThreadsOpenContext value={false}>
-      <div className="relative min-h-0 flex-1">
+      <div
+        className="relative min-h-0 flex-1"
+        onPointerDownCapture={(event) => {
+          if (!event.isPrimary || event.button !== 0) return;
+          lockSelectionDuringTimelineDrag(composerSlotRef.current, ownerWindow);
+        }}
+      >
         <MessagesTimeline
           listRef={listRef}
           timelineEntries={entries}
@@ -178,10 +192,12 @@ export function ReadOnlyThreadTimeline(props: {
           onScrollToEnd={scrollToEnd}
         />
       </div>
-      {props.children({
-        scrollToEnd,
-        activeRunId: runningRunId,
-      })}
+      <div ref={composerSlotRef} className={cn("contents", TIMELINE_SELECTION_DRAG_LOCK_CLASS)}>
+        {props.children({
+          scrollToEnd,
+          activeRunId: runningRunId,
+        })}
+      </div>
     </SideThreadsOpenContext>
   );
 }

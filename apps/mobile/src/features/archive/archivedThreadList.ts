@@ -1,3 +1,4 @@
+import { foldSearchText } from "@supaterm/shared/path";
 import type { ArchivedSnapshotEntry } from "@supaterm/client-runtime/state/threads";
 import {
   scopeProject,
@@ -32,7 +33,7 @@ function archiveTimestamp(thread: EnvironmentThreadShell): number {
 }
 
 function matchesQuery(value: string | null, query: string): boolean {
-  return value?.toLocaleLowerCase().includes(query) ?? false;
+  return value !== null && foldSearchText(value).includes(query);
 }
 
 export function buildArchivedThreadGroups(input: {
@@ -42,7 +43,7 @@ export function buildArchivedThreadGroups(input: {
   readonly searchQuery: string;
   readonly sortOrder: ArchivedThreadSortOrder;
 }): ReadonlyArray<ArchivedThreadGroup> {
-  const query = input.searchQuery.trim().toLocaleLowerCase();
+  const query = foldSearchText(input.searchQuery.trim());
   const foldedQuery = foldSearchQuery(input.searchQuery);
   const groups: ArchivedThreadGroup[] = [];
 

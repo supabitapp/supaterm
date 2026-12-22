@@ -3,14 +3,17 @@ import {
   EnvironmentId,
   IssueTrackerKind,
   ProjectId,
+  type IssueDetail,
   type IssueListInput,
   type IssueListResult,
 } from "@supaterm/contracts";
+import type { createEnvironmentSummaryAtoms } from "@supaterm/client-runtime/state/presentation";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import { Profiler } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
-import { act, render } from "../../../test/render";
+import { act, fakeTimers, render } from "../../../test/render";
 
 const selectedIssue = {
   who: "all",
@@ -29,12 +32,23 @@ const state = vi.hoisted(() => ({
     >(),
   registry: null as unknown as AtomRegistry.AtomRegistry,
   detailReads: [] as Array<EnvironmentId>,
+  detailAtomFactory: null as
+    | ((target: {
+        readonly environmentId: EnvironmentId;
+        readonly input: { readonly key: string };
+      }) => Atom.Atom<AsyncResult.AsyncResult<IssueDetail, Error>>)
+    | null,
   listTargets: [] as Array<EnvironmentId>,
   error: null as string | null,
   retry: vi.fn(),
+  reload: vi.fn(),
 }));
 const environmentId = EnvironmentId.make("local");
 const answers = Atom.make<ReadonlyArray<readonly [EnvironmentId, IssueListResult]>>([]);
+type ConnectedEnvironment = Atom.Type<
+  ReturnType<typeof createEnvironmentSummaryAtoms>["environmentsAtom"]
+>[number];
+const connections = Atom.make<ReadonlyArray<Partial<ConnectedEnvironment>>>([]);
 
 vi.mock(import("@tanstack/react-router"), async (original) => ({
   ...(await original()),
@@ -61,6 +75,18 @@ vi.mock(import("~/state/environments"), async (original) => ({
   })) as never,
   useIssuesSupported: (() => true) as never,
 }));
+vi.mock(import("~/state/presentation"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    environmentSummaries: {
+      ...actual.environmentSummaries,
+      get environmentsAtom() {
+        return connections as never;
+      },
+    },
+  };
+});
 vi.mock(import("~/state/entities"), async (original) => ({
   ...(await original()),
   useProjects: () => [],
@@ -73,7 +99,7 @@ vi.mock(import("~/state/issues"), async (original) => {
       ...actual.issueEnvironment,
       detail: ((target: Parameters<typeof actual.issueEnvironment.detail>[0]) => {
         state.detailReads.push(target.environmentId);
-        return actual.issueEnvironment.detail(target);
+        return state.detailAtomFactory?.(target) ?? actual.issueEnvironment.detail(target);
       }) as never,
     },
     useIssueList: (targets) => {
@@ -84,7 +110,7 @@ vi.mock(import("~/state/issues"), async (original) => {
         isPending: false,
         error: state.error,
         refresh: () => {},
-        reload: () => {},
+        reload: state.reload,
         retry: state.retry,
       };
     },
@@ -150,13 +176,16 @@ import {
   useRightPanelStore,
 } from "~/rightPanelStore";
 import { runCommand } from "~/shortcuts/dispatcher";
+import { LIVE_REFRESH_MIN_INTERVAL_MS } from "~/hooks/useLiveRefresh";
 import { IssuesPage } from "./IssuesPage";
 import { IssueGlyph } from "./issuePresentation";
 
 function setup(search: object = selectedIssue) {
   state.search = search;
   state.loadPage.mockReset();
+  state.reload.mockReset();
   state.detailReads = [];
+  state.detailAtomFactory = null;
   state.listTargets = [];
   state.error = null;
   state.retry.mockClear();
@@ -352,5 +381,87 @@ describe("IssuesPage selection", () => {
     await vi.waitFor(() =>
       expect(writeText).toHaveBeenCalledWith("https://github.com/owner/repo/issues/7"),
     );
+  });
+
+  it("mounts hovered issue detail without re-rendering IssuesPage when it loads", async () => {
+    using setupState = setup({ who: "all", status: "open" });
+    const page = issuePage("7", "First issue", "next");
+    const saved = { ...page, saved: true };
+    setupState.registry.set(answers, [[environmentId, saved]]);
+    const detailAtom = Atom.make<AsyncResult.AsyncResult<IssueDetail, Error>>(
+      AsyncResult.initial(true),
+    );
+    state.detailAtomFactory = () => detailAtom;
+    let renderCount = 0;
+
+    await using screen = await render(
+      <RegistryContext value={setupState.registry}>
+        <Profiler id="issues-page" onRender={() => (renderCount += 1)}>
+          <IssuesPage />
+        </Profiler>
+      </RegistryContext>,
+    );
+    using _timers = fakeTimers();
+
+    const row = screen.getByRole("button", { name: /First issue/ }).element() as HTMLElement;
+    const rest = async () => {
+      await act(() => row.blur());
+      await act(() => row.focus());
+      await act(() => vi.advanceTimersByTime(150));
+      return setupState.registry.getNodes().has(detailAtom);
+    };
+    expect(await rest()).toBe(false);
+    await act(() => setupState.registry.set(answers, [[environmentId, page]]));
+    expect(await rest()).toBe(true);
+    const rendersAfterHover = renderCount;
+
+    const detail = { ...page.entries[0]!, comments: [], events: [] } as unknown as IssueDetail;
+    await act(() => setupState.registry.set(detailAtom, AsyncResult.success(detail)));
+
+    expect(renderCount).toBe(rendersAfterHover);
+  });
+
+  it("waits for a machine that connects, unless it failed to before its first answer", async () => {
+    using setupState = setup();
+    const { registry } = setupState;
+    state.search = { who: "all", status: "open" };
+    const live = issuePage("7", "First issue", "next");
+    const saved = { ...live, saved: true };
+    using _timers = fakeTimers();
+    await using screen = await render(
+      <RegistryContext value={registry}>
+        <IssuesPage />
+      </RegistryContext>,
+    );
+    const button = screen.getByRole("button", { name: "Refresh issues" });
+    const cases: ReadonlyArray<
+      [ConnectedEnvironment["connectionState"], string | null, IssueListResult, boolean]
+    > = [
+      ["connected", null, live, true],
+      ["connecting", null, saved, false],
+      ["reconnecting", null, saved, false],
+      ["reconnecting", "Down", saved, true],
+      ["reconnecting", null, live, false],
+      ["reconnecting", "Down", live, false],
+      ["error", "Refused", live, true],
+      ["offline", null, saved, true],
+    ];
+    for (const [connectionState, connectionError, answer, settled] of cases) {
+      state.reload.mockClear();
+      await act(() => {
+        registry.set(connections, [{ environmentId, connectionState, connectionError }]);
+        registry.set(answers, [[environmentId, answer]]);
+      });
+      await act(() => vi.advanceTimersByTime(LIVE_REFRESH_MIN_INTERVAL_MS));
+      await act(() => window.dispatchEvent(new Event("focus")));
+      const seen = [
+        state.reload.mock.calls.length === 1,
+        !button.element().hasAttribute("disabled"),
+      ];
+      expect(seen, `${connectionState}, ${connectionError}, ${"saved" in answer}`).toEqual([
+        settled,
+        settled,
+      ]);
+    }
   });
 });

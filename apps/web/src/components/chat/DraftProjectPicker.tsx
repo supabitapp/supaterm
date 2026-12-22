@@ -29,6 +29,7 @@ import { useScratchProject } from "~/hooks/useScratchProject";
 import { useClientSettings } from "~/hooks/useSettings";
 import { usePickerShortcuts } from "~/hooks/usePickerShortcuts";
 import { moveDraftToProject, resolveNewDraftWorkspace } from "~/lib/newDraftWorkspace";
+import { readNewThreadProject } from "~/lib/newThreadProject";
 import {
   deriveLogicalProjectKeyFromSettings,
   groupIconFallbacks,
@@ -293,7 +294,13 @@ export function DraftProjectPicker({
       moveRequestRef.current += 1;
       return;
     }
-    void selectProject(entry.targetProject, entry.group.projectKey);
+    const machinePicked =
+      draftId !== null &&
+      useComposerDraftStore.getState().getDraftSession(draftId)?.environmentSelection === "manual";
+    void selectProject(
+      machinePicked ? entry.targetProject : readNewThreadProject(entry.targetProject),
+      entry.group.projectKey,
+    );
   };
   const projectJumpLabels = usePickerShortcuts({
     picker: "project",

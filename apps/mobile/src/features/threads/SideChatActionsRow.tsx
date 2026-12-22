@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
+import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/models";
 import {
   isAtomCommandInterrupted,
@@ -102,10 +103,10 @@ export function SideChatActionsRow(props: {
     setBusy(false);
     if (result._tag === "Success") onSuccess?.();
     else if (!isAtomCommandInterrupted(result)) {
-      const error = squashAtomCommandFailure(result);
       Dialog.alert(
         failureTitle,
-        error instanceof Error ? error.message : gt`Try again in a moment.`,
+        thrownErrorMessage(squashAtomCommandFailure(result), messages) ??
+          gt`Try again in a moment.`,
       );
     }
   };

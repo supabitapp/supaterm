@@ -7,7 +7,7 @@ import { FADE_IN_ON_MOUNT } from "~/lib/motion";
 import { cn } from "~/lib/utils";
 
 import { useNowMinute } from "../../hooks/useNowMinute";
-import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { formatRelativeTimeLabel } from "@supaterm/client-runtime/relative-time";
 import { InlineButton } from "../ui/button";
 
 export const threadStatusLineClassName = cn(
@@ -89,7 +89,7 @@ export function DoneThreadStatusLine(props: {
       icon={<CircleCheckIcon />}
       label={
         props.doneAt
-          ? gt`Done ${{ time: formatRelativeTimeLabel(props.doneAt, nowMs, messages) }}`
+          ? gt`Done ${{ time: formatRelativeTimeLabel(props.doneAt, messages, nowMs) }}`
           : gt({ context: "thread status" })`Done`
       }
       actionLabel={props.isReopening ? gt`Reopening...` : gt`Reopen`}

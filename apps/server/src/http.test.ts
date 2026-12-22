@@ -217,6 +217,7 @@ describe("browser API CORS", () => {
         ?.toLowerCase();
       expect(exposedHeaders).toContain("etag");
       expect(exposedHeaders).toContain("content-range");
+      expect(exposedHeaders).toContain("content-encoding");
     } finally {
       await dispose();
     }

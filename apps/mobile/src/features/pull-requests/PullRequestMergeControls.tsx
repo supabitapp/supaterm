@@ -20,8 +20,10 @@ import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/prefer
 import { composerPullRequests } from "../../state/pull-requests";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
-  allowedMergeMethods,
+  allowedPullRequestMergeMethods,
   canPerformPullRequestAction,
+} from "@supaterm/client-runtime/pull-request-actions";
+import {
   mergeMethodKind,
   mergeUnavailableReason,
   MERGE_METHODS,
@@ -63,7 +65,7 @@ export function PullRequestMergeControls(props: {
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const { busy, perform } = useMergeAction(props.params, stack, pr.provider);
   const [selectedMethod, setSelectedMethod] = useState<PullRequestMergeMethod | null>(null);
-  const methods = allowedMergeMethods(pr);
+  const methods = allowedPullRequestMergeMethods(pr);
   const method = resolveMergeMethod(
     pr,
     selectedMethod,
@@ -355,7 +357,7 @@ function useMergeAction(
               resolveMergeMethod: (fresh) => {
                 if (
                   !canPerformPullRequestAction(fresh, "merge") ||
-                  !allowedMergeMethods(fresh).includes(method)
+                  !allowedPullRequestMergeMethods(fresh).includes(method)
                 )
                   throw new Error(
                     gt`The ${select(

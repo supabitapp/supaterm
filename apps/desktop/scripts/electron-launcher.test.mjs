@@ -5,6 +5,8 @@ import * as NodeVM from "node:vm";
 
 import { assert, it } from "vite-plus/test";
 
+import { makeDevelopmentEnvironmentScript } from "./electron-launcher.mjs";
+
 // Supply inert imports so the real startup runs without launching Electron or signalling processes.
 async function runDevElectronStartup({ desktopDir = "/repo/apps/desktop", spawn, ...context }) {
   const source = NodeFS.readFileSync(new URL("./dev-electron.mjs", import.meta.url), "utf8");
@@ -112,4 +114,15 @@ it("dev supervisor stops Electron and exits once its parent process goes away", 
     "supervisor kept Electron running after its parent process went away",
   );
   assert.lengthOf(exitCodes, 1, "supervisor did not exit after its parent process went away");
+});
+
+it("dev environment script carries the desktop user data override into link cold starts", () => {
+  const script = makeDevelopmentEnvironmentScript({
+    VITE_DEV_SERVER_URL: "http://127.0.0.1:5733",
+    SUPATERM_DESKTOP_USER_DATA_DIR: "/tmp/side-by-side-profile",
+  });
+  assert.include(
+    script,
+    `if [ -z "\${SUPATERM_DESKTOP_USER_DATA_DIR:-}" ]; then export SUPATERM_DESKTOP_USER_DATA_DIR='/tmp/side-by-side-profile'; fi`,
+  );
 });

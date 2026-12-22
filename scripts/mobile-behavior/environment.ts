@@ -2,7 +2,6 @@
 
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
-import * as NodeNet from "node:net";
 import * as NodePath from "node:path";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { shellArg } from "./target.ts";
@@ -29,7 +28,6 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
@@ -61,17 +59,20 @@ export const spawnLogged = Effect.fn("environment.spawnLogged")(function* (
   return handle;
 });
 
-const waitForPort = Effect.fn("environment.waitForPort")(function* (port: number) {
+// The server listens before it serves and answers 503 until startup finishes.
+const waitForServing = Effect.fn("environment.waitForServing")(function* (origin: string) {
+  const http = yield* HttpClient.HttpClient;
   for (let attempt = 0; attempt < 120; attempt++) {
-    const open = yield* Effect.callback<boolean>((resume) => {
-      const socket = NodeNet.connect(port, "127.0.0.1");
-      socket.once("connect", () => (socket.destroy(), resume(Effect.succeed(true))));
-      socket.once("error", () => resume(Effect.succeed(false)));
-    });
-    if (open) return;
+    const status = yield* http.get(`${origin}/.well-known/supaterm/environment`).pipe(
+      Effect.map((response) => response.status),
+      Effect.orElseSucceed(() => 0),
+    );
+    if (status !== 0 && status !== 503) return;
     yield* Effect.sleep("500 millis");
   }
-  return yield* new EnvironmentError({ message: `The server never listened on ${port}.` });
+  return yield* new EnvironmentError({
+    message: `The server at ${origin} never finished starting.`,
+  });
 });
 
 const runCli = (env: NodeJS.ProcessEnv, args: ReadonlyArray<string>) =>
@@ -218,8 +219,8 @@ export const startEnvironment = Effect.fn("environment.start")(function* (
       (cause) => new EnvironmentError({ message: "Starting the server failed.", cause }),
     ),
   );
-  yield* waitForPort(port);
   const origin = `http://127.0.0.1:${port}`;
+  yield* waitForServing(origin);
   const issued = yield* runCli(env, [
     "auth",
     "session",
@@ -247,13 +248,9 @@ export const startEnvironment = Effect.fn("environment.start")(function* (
     ),
     HttpClient.filterStatusOk,
   );
-  // The port opens before startup finishes, and answers 503 until then.
   const descriptor = yield* http
     .get(`${origin}/.well-known/supaterm/environment`)
-    .pipe(
-      Effect.retry({ schedule: Schedule.spaced("200 millis"), times: 300 }),
-      Effect.flatMap(HttpClientResponse.schemaBodyJson(ExecutionEnvironmentDescriptor)),
-    );
+    .pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(ExecutionEnvironmentDescriptor)));
   const shell = () =>
     http
       .get(`${origin}/api/orchestration/shell`)

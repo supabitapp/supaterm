@@ -152,7 +152,10 @@ export function NewProjectSummary(props: {
                   <T context="followed by the folder new projects go in">Goes in</T>
                 )}
               </span>
-              <MiddleTruncate value={(named ? props.pathPreview : props.projectsRoot) ?? ""} />
+              <MiddleTruncate
+                dir="ltr"
+                value={(named ? props.pathPreview : props.projectsRoot) ?? ""}
+              />
               {props.environmentLabel === null ? null : (
                 <span className="max-w-[40%] shrink-0 truncate">
                   <T>
@@ -182,7 +185,11 @@ export function RemoteRepositorySummary(props: {
         <PickerRowContent
           variant="palette"
           icon={remoteProjectSourceIcon(props.source, ITEM_ICON_CLASS)}
-          title={<span className="truncate">{props.title}</span>}
+          title={
+            <span dir="auto" className="truncate">
+              {props.title}
+            </span>
+          }
           description={
             <span className="flex min-w-0 text-muted-foreground/85 text-xs">
               <MiddleTruncate value={props.description} />

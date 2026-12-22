@@ -1,4 +1,7 @@
 import { useEffect, useState, useEffectEvent } from "react";
+import template from "./fontViewer.html?raw";
+import css from "./fontViewer.css?inline";
+import { previewHtml } from "./previewHtml";
 
 import { useTheme } from "~/hooks/useTheme";
 
@@ -99,7 +102,16 @@ export default function FontViewer(props: { readonly src: string; readonly name:
       </div>
     );
   if (!data) return <FileSurfaceLoading />;
-  const srcDoc = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><style>@font-face{font-family:preview;src:url('${data}')}html{color-scheme:${resolvedTheme};background:${background};color:${foreground}}body{margin:0;padding:32px;font-family:preview;overflow-wrap:anywhere}h1{font-size:40px;font-weight:normal}p{line-height:1.4}small{font:12px monospace;display:block;opacity:.6;margin-bottom:8px}</style></head><body><h1>Font preview</h1><p style="font-size:24px">ABCDEFGHIJKLMNOPQRSTUVWXYZ<br>abcdefghijklmnopqrstuvwxyz<br>0123456789 !?&amp;@#%(){}[]</p>${[12, 16, 24, 40, 64].map((size) => `<p style="font-size:${size}px"><small>${size} px</small>The quick brown fox jumps over the lazy dog.</p>`).join("")}</body></html>`;
+  const srcDoc = previewHtml(template, {
+    css,
+    font: data,
+    theme: resolvedTheme,
+    background,
+    foreground,
+    // oxlint-disable-next-line supaterm/no-untranslated-copy -- The previewed font draws this text and may only cover Latin.
+    heading: "Font preview",
+    sample: "The quick brown fox jumps over the lazy dog.",
+  });
   return (
     <iframe title={props.name} srcDoc={srcDoc} sandbox="" className="min-h-0 flex-1 border-0" />
   );

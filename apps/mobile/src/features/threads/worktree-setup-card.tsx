@@ -20,6 +20,7 @@ import { Sheet } from "../../components/ui/Sheet";
 import { ShimmeringWorkContent } from "./thread-work-log";
 import { useVisibleElapsedClock } from "./use-visible-second-clock";
 import { T, useGT, useMessages } from "gt-react-native";
+import { useFormattingLocale } from "../../i18n/formattingLocale";
 
 import { worktreeSetupCardMode, type WorktreeSetupCardProps } from "./worktree-setup-state";
 
@@ -33,6 +34,7 @@ function Elapsed({
   live: boolean;
 }) {
   const m = useMessages();
+  const locale = useFormattingLocale();
   const start = Date.parse(startedAt ?? "");
   const running = live && !endedAt;
   const now = useVisibleElapsedClock(running && Number.isFinite(start) ? start : null);
@@ -40,7 +42,7 @@ function Elapsed({
   if (!Number.isFinite(duration)) return null;
   return (
     <Text className="text-2xs text-foreground-secondary" style={{ fontVariant: ["tabular-nums"] }}>
-      {running ? formatLiveDuration(duration, m) : formatDuration(Math.max(0, duration), m)}
+      {running ? formatLiveDuration(duration, m, locale) : formatDuration(Math.max(0, duration), m)}
     </Text>
   );
 }

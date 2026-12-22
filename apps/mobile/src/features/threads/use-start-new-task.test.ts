@@ -8,6 +8,7 @@ vi.mock("../../state/preferences", () => ({}));
 vi.mock("../../state/use-composer-drafts", () => ({}));
 vi.mock("../../state/use-remote-environment-registry", () => ({}));
 vi.mock("../../state/workspace", () => ({}));
+vi.mock("../../state/new-thread-project", () => ({}));
 
 import { resolveStartNewTaskDestination } from "./use-start-new-task";
 
@@ -25,6 +26,7 @@ describe("resolveStartNewTaskDestination", () => {
   it("opens a draft in the remembered project", () => {
     expect(
       resolveStartNewTaskDestination({
+        onReadyMachine: (project) => project,
         stickyProject,
         filteredProject: undefined,
         projects: [first, remembered],
@@ -43,6 +45,7 @@ describe("resolveStartNewTaskDestination", () => {
   ] as const)("asks for a project when %s", (_case, sticky, projects, useLastProject) => {
     expect(
       resolveStartNewTaskDestination({
+        onReadyMachine: (project) => project,
         stickyProject: sticky,
         filteredProject: undefined,
         projects,

@@ -1,6 +1,7 @@
 import { useCanShareWithGuest } from "../threads/useCanShareWithGuest";
 import { useCanMoveThreads } from "../../state/threadHandoff";
 import { useCanMoveThreadWorkspace } from "../threads/useThreadWorkspace";
+import { hasMcpGateway } from "@supaterm/client-runtime/tools-settings";
 import {
   threadCanChangeProject,
   threadCanStartHandoff,
@@ -65,6 +66,7 @@ import {
   useProjects,
   useQuietThreadShell,
 } from "../../state/entities";
+import { readNewThreadProject } from "../../state/new-thread-project";
 import { environmentPresentations } from "../../state/presentation";
 import { useThreadSearch } from "../../state/queries";
 import { serverEnvironment } from "../../state/server";
@@ -330,6 +332,9 @@ function PaletteContent(
     environmentLabels === undefined ? {} : { environmentLabels },
   );
   const serverConfigs = useAtomValue(environmentPresentations.serverConfigsAtom);
+  const hasMcpGatewayEnvironment = searchEnvironmentIds.some((environmentId) =>
+    hasMcpGateway({ serverConfig: serverConfigs.get(environmentId) ?? null }),
+  );
   const { startTriage } = useStartTriage();
   const draftEnvironmentId = props.draftEnvironmentId;
   const triageEnvironmentId = pickTriageEnvironment({
@@ -407,6 +412,17 @@ function PaletteContent(
         searchTerms: ["schedule", "automations", "recurring"],
         run: () => openSettings(navigation, "SettingsScheduledTasks"),
       },
+      ...(hasMcpGatewayEnvironment
+        ? [
+            {
+              key: "tools",
+              kind: "action" as const,
+              title: gt`MCP servers`,
+              searchTerms: ["tools", "mcp", "sign in", "oauth"],
+              run: () => openSettings(navigation, "SettingsTools"),
+            },
+          ]
+        : []),
       {
         key: "usage",
         kind: "action",
@@ -449,18 +465,20 @@ function PaletteContent(
         kind: "action",
         title: gt`New thread in ${{ project: activeProject.title }}`,
         searchTerms: ["new task", "chat", "create"],
-        run: () =>
+        run: () => {
+          const project = readNewThreadProject(activeProject);
           selectDetail({
             name: "Thread",
             params: {
               draft: {
                 requestId: uuidv4(),
-                environmentId: activeProject.environmentId,
-                projectId: activeProject.id,
-                title: activeProject.title,
+                environmentId: project.environmentId,
+                projectId: project.id,
+                title: project.title,
               },
             },
-          }),
+          });
+        },
       });
     }
     if (activeThreadRef) {
@@ -603,6 +621,7 @@ function PaletteContent(
     activeThread,
     activeThreadRef,
     canFork,
+    hasMcpGatewayEnvironment,
     sideChat.disabledReason,
     sideChat.openDraft,
     canTriage,

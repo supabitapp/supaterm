@@ -22,14 +22,22 @@ function setup() {
 
 async function renderBody(
   host: string,
-  options: { lineBreaks?: boolean; repository?: string; text?: string; artifactUrl?: string } = {},
+  options: {
+    lineBreaks?: boolean;
+    repository?: string;
+    text?: string;
+    artifactUrl?: string;
+    url?: string;
+  } = {},
 ) {
-  const { repository = null, text = "first line\nsecond line", ...props } = options;
+  const { repository = null, text = "first line\nsecond line", url, ...props } = options;
   const context = {
     remarkPlugins: [],
+    rehypePlugins: [],
     lineBreaks: sourceControlClients.get(host).hardLineBreaks ?? false,
     threadRef: null,
     repository,
+    page: url === undefined ? null : { provider: host, url },
   };
   return render(
     <PullRequestMarkdownContext value={context}>
@@ -91,6 +99,23 @@ it("loads the body's host media in the pull request's repository, not the checko
         }),
       ]),
     ),
+  );
+});
+
+it("loads a GitLab upload linked on its own line through the server", async () => {
+  setup();
+  await using _screen = await renderBody("gitlab", {
+    repository: "acme/app",
+    url: "https://gitlab.com/acme/app/-/merge_requests/7",
+    text: "[demo](/uploads/0123456789abcdef0123456789abcdef/demo.mp4)",
+  });
+  await vi.waitFor(() =>
+    expect(requested).toEqual([
+      expect.objectContaining({
+        url: "https://gitlab.com/acme/app/uploads/0123456789abcdef0123456789abcdef/demo.mp4",
+        repository: "acme/app",
+      }),
+    ]),
   );
 });
 

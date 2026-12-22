@@ -1,5 +1,5 @@
 import type { Nodes } from "mdast";
-import { scriptNumber } from "@supaterm/shared/markdownClipboard";
+import { scriptNumber } from "@supaterm/shared/scriptNumber";
 
 export function markdownScriptNumber(children: ReadonlyArray<Nodes>, index: number) {
   const child = children[index];

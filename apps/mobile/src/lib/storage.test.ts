@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "@effect/vitest";
+import { beforeEach, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => {
   const values = new Map<string, string>();
@@ -75,10 +76,6 @@ const mocks = vi.hoisted(() => {
   };
 });
 
-vi.mock("expo", () => ({
-  requireOptionalNativeModule: () => null,
-}));
-
 vi.mock("expo-secure-store", () => ({
   deleteItemAsync: mocks.deleteItemAsync,
   getItemAsync: mocks.getItemAsync,
@@ -89,28 +86,34 @@ vi.mock("expo-sqlite", () => ({
   openDatabaseAsync: vi.fn(() => Promise.resolve(mocks.database)),
 }));
 
-vi.mock("expo-crypto", () => ({
-  getRandomBytes: vi.fn(() => new Uint8Array(16)),
-}));
-
-vi.mock("expo-constants", () => ({
-  default: { expoConfig: { extra: {} } },
-}));
-
-vi.mock("react-native", () => ({
-  AppState: {
-    currentState: "active",
-    addEventListener: vi.fn(() => ({ remove: vi.fn() })),
-  },
-  Platform: {
-    OS: "ios",
-  },
-}));
-
 import * as Effect from "effect/Effect";
-import { loadPreferences, savePreferencesPatch } from "../persistence/imperative";
-import { MobilePreferencesStore } from "../persistence/mobile-preferences";
-import { runtime } from "./runtime";
+import * as Layer from "effect/Layer";
+import * as MobileDatabase from "../persistence/mobile-database";
+import * as MobilePreferences from "../persistence/mobile-preferences";
+import * as MobileSecureStorage from "../persistence/mobile-secure-storage";
+
+// Provided per test, so each test gets a fresh store over the rows it sets up.
+const PreferencesLayer = MobilePreferences.layer.pipe(
+  Layer.provide(Layer.merge(MobileDatabase.layer, MobileSecureStorage.layer)),
+);
+// The store keeps its last clean read, so rows that change behind it need another app session.
+const inOtherSession = Effect.provide(PreferencesLayer, { local: true });
+const Store = MobilePreferences.MobilePreferencesStore;
+const loadPreferences = Store.pipe(Effect.flatMap((store) => store.load));
+const savePreferencesPatch = (patch: Partial<MobilePreferences.Preferences>) =>
+  Store.pipe(Effect.flatMap((store) => store.savePatch(patch)));
+const setSecureItem = (key: string, value: string) =>
+  Effect.promise(() => mocks.setItemAsync(key, value));
+
+function preferenceIoCalls() {
+  const isPreferenceQuery = (sql: string) => sql.includes("client_preferences");
+  return {
+    selects: mocks.database.getFirstAsync.mock.calls.filter(([sql]) => isPreferenceQuery(sql))
+      .length,
+    upserts: mocks.database.runAsync.mock.calls.filter(([sql]) => isPreferenceQuery(sql)).length,
+    secureStore: mocks.getItemAsync.mock.calls.length + mocks.deleteItemAsync.mock.calls.length,
+  };
+}
 
 describe("mobile storage", () => {
   beforeEach(() => {
@@ -118,297 +121,415 @@ describe("mobile storage", () => {
     vi.clearAllMocks();
   });
 
-  it("persists tab order locally and retains it when another preference changes", async () => {
-    const navigationTabOrder = ["usage", "threads", "pullRequests"];
-    const hiddenNavigationTabs = ["issues", "home"];
-    await savePreferencesPatch({
-      navigationTabOrder,
-      hiddenNavigationTabs,
-      resizeImageAttachments: false,
-      dictationEnabled: false,
-    });
-    await savePreferencesPatch({ baseFontSize: 19, fontId: "dm-sans", monoFontId: "meslo" });
-    await expect(loadPreferences()).resolves.toEqual({
-      fontId: "dm-sans",
-      monoFontId: "meslo",
-      navigationTabOrder,
-      hiddenNavigationTabs,
-      baseFontSize: 19,
-      resizeImageAttachments: false,
-      dictationEnabled: false,
-    });
-  });
+  it.effect(
+    "reads stored preferences once at launch and saves a Done shelf toggle with one write",
+    () =>
+      Effect.gen(function* () {
+        mocks.setPreferencesJson(JSON.stringify({ baseFontSize: 17 }), 10);
 
-  it("discards malformed saved PR and issue views without discarding other preferences", async () => {
-    const validView = {
-      id: "reviewing",
-      name: "Review queue",
-      environmentId: null,
-      query: "bug",
-      controls: { state: "open", involvement: "reviewing", filters: {}, sort: "updated" },
-    } as const;
-    const validIssueView = {
-      id: "assigned",
-      name: "Assigned",
-      query: "",
-      state: "open",
-      involvement: "assigned",
-      sort: "updated",
-      labels: ["bug"],
-      assignee: { login: "octocat", name: null },
-    } as const;
-    const projectIssueView = {
-      ...validIssueView,
-      id: "project-assigned",
-      name: "Project assigned",
-      projectId: "proj-1",
-      projectEnvironmentId: "env-1",
-    } as const;
-    mocks.setPreferencesJson(
-      JSON.stringify({
+        const launched = yield* Effect.all(
+          Array.from({ length: 5 }, () => loadPreferences),
+          { concurrency: "unbounded" },
+        );
+        expect(launched).toEqual(Array.from({ length: 5 }, () => ({ baseFontSize: 17 })));
+        yield* savePreferencesPatch({ threadListDoneShelfExpanded: true });
+
+        expect(
+          preferenceIoCalls(),
+          "launch and a settled toggle redo preference reads or fallback deletes",
+        ).toEqual({ selects: 1, upserts: 1, secureStore: 1 });
+        const expected = { baseFontSize: 17, threadListDoneShelfExpanded: true };
+        expect(yield* loadPreferences).toEqual(expected);
+        expect(JSON.parse(mocks.getPreferencesJson() ?? "")).toEqual(expected);
+      }).pipe(Effect.provide(PreferencesLayer)),
+  );
+
+  it.effect("reads a fresh install's empty preferences once and saves its first toggle once", () =>
+    Effect.gen(function* () {
+      const launched = yield* Effect.all(
+        Array.from({ length: 5 }, () => loadPreferences),
+        { concurrency: "unbounded" },
+      );
+      expect(launched).toEqual(Array.from({ length: 5 }, () => ({})));
+      yield* savePreferencesPatch({ threadListDoneShelfExpanded: true });
+
+      expect(
+        preferenceIoCalls(),
+        "a fresh launch and its first toggle redo empty preference reads or fallback deletes",
+      ).toEqual({ selects: 1, upserts: 1, secureStore: 1 });
+      expect(yield* loadPreferences).toEqual({ threadListDoneShelfExpanded: true });
+    }).pipe(Effect.provide(PreferencesLayer)),
+  );
+
+  it.effect(
+    "recovers a save that fell back to secure storage instead of serving it from memory",
+    () =>
+      Effect.gen(function* () {
+        mocks.setPreferencesJson(JSON.stringify({ baseFontSize: 17 }), 10);
+        yield* loadPreferences;
+        mocks.setDatabaseFailures(false, true);
+        yield* savePreferencesPatch({ baseFontSize: 19 });
+        mocks.setDatabaseFailures(false, false);
+
+        expect(yield* loadPreferences).toEqual({ baseFontSize: 19 });
+        expect(JSON.parse(mocks.getPreferencesJson() ?? "")).toEqual({ baseFontSize: 19 });
+        expect(mocks.getStoredValue("supaterm.preferences.fallback")).toBeNull();
+        yield* savePreferencesPatch({ codeWordBreak: true });
+        expect(yield* loadPreferences).toEqual({ baseFontSize: 19, codeWordBreak: true });
+      }).pipe(Effect.provide(PreferencesLayer)),
+  );
+
+  it.effect("does not keep a read in memory while newer edits may wait in secure storage", () =>
+    Effect.gen(function* () {
+      mocks.setPreferencesJson(JSON.stringify({ baseFontSize: 17 }), 10);
+      yield* setSecureItem(
+        "supaterm.preferences.fallback",
+        JSON.stringify({
+          payload: JSON.stringify({ language: "fr" }),
+          patchKeys: ["language"],
+          updatedAt: 11,
+        }),
+      );
+      mocks.getItemAsync.mockRejectedValueOnce(new Error("locked"));
+      expect(yield* loadPreferences).toEqual({ baseFontSize: 17 });
+      yield* savePreferencesPatch({ codeWordBreak: true });
+      expect(yield* loadPreferences).toEqual({
         baseFontSize: 17,
-        pullRequestSavedViews: [
-          validView,
-          {
-            ...validView,
-            id: "invalid",
-            name: "Broken",
-            controls: { ...validView.controls, sort: "unknown" },
-          },
-        ],
-        issueSavedViews: [
-          validIssueView,
-          projectIssueView,
-          { ...validIssueView, id: "invalid", involvement: "x" },
-          { ...validIssueView, id: "invalid-project", projectId: "" },
-        ],
-      }),
-      10,
-    );
-    expect(await loadPreferences()).toEqual({
-      baseFontSize: 17,
-      pullRequestSavedViews: [validView],
-      issueSavedViews: [validIssueView, projectIssueView],
-    });
-  });
+        language: "fr",
+        codeWordBreak: true,
+      });
+    }).pipe(Effect.provide(PreferencesLayer)),
+  );
 
-  it("never replaces saved views from a partial fallback when SQLite cannot be read", async () => {
-    const original = {
-      id: "review",
-      name: "Review",
-      environmentId: null,
-      query: "bug",
-      controls: { state: "open", involvement: "reviewing", filters: {}, sort: "updated" },
-    } as const;
-    await savePreferencesPatch({ pullRequestSavedViews: [original] });
-    mocks.setDatabaseFailures(true, false);
-    await savePreferencesPatch({ language: "de" });
-    const append = () =>
-      runtime.runPromise(
-        MobilePreferencesStore.pipe(
-          Effect.flatMap((store) =>
-            store.update((current) => ({
-              pullRequestSavedViews: [
-                ...(current.pullRequestSavedViews ?? []),
-                { ...original, id: "new", name: "New" },
-              ],
-            })),
-          ),
+  it.effect("persists tab order locally and retains it when another preference changes", () =>
+    Effect.gen(function* () {
+      const navigationTabOrder = ["usage", "threads", "pullRequests"];
+      const hiddenNavigationTabs = ["issues", "home"];
+      yield* savePreferencesPatch({
+        navigationTabOrder,
+        hiddenNavigationTabs,
+        resizeImageAttachments: false,
+        dictationEnabled: false,
+      });
+      yield* savePreferencesPatch({ baseFontSize: 19, fontId: "dm-sans", monoFontId: "meslo" });
+      expect(yield* loadPreferences).toEqual({
+        fontId: "dm-sans",
+        monoFontId: "meslo",
+        navigationTabOrder,
+        hiddenNavigationTabs,
+        baseFontSize: 19,
+        resizeImageAttachments: false,
+        dictationEnabled: false,
+      });
+    }).pipe(Effect.provide(PreferencesLayer)),
+  );
+
+  it.effect(
+    "discards malformed saved PR and issue views without discarding other preferences",
+    () =>
+      Effect.gen(function* () {
+        const validView = {
+          id: "reviewing",
+          name: "Review queue",
+          environmentId: null,
+          query: "bug",
+          controls: { state: "open", involvement: "reviewing", filters: {}, sort: "updated" },
+        } as const;
+        const validIssueView = {
+          id: "assigned",
+          name: "Assigned",
+          query: "",
+          state: "open",
+          involvement: "assigned",
+          sort: "updated",
+          labels: ["bug"],
+          assignee: { login: "octocat", name: null },
+        } as const;
+        const projectIssueView = {
+          ...validIssueView,
+          id: "project-assigned",
+          name: "Project assigned",
+          projectId: "proj-1",
+          projectEnvironmentId: "env-1",
+        } as const;
+        mocks.setPreferencesJson(
+          JSON.stringify({
+            baseFontSize: 17,
+            pullRequestSavedViews: [
+              validView,
+              {
+                ...validView,
+                id: "invalid",
+                name: "Broken",
+                controls: { ...validView.controls, sort: "unknown" },
+              },
+            ],
+            issueSavedViews: [
+              validIssueView,
+              projectIssueView,
+              { ...validIssueView, id: "invalid", involvement: "x" },
+              { ...validIssueView, id: "invalid-project", projectId: "" },
+            ],
+          }),
+          10,
+        );
+        expect(yield* loadPreferences).toEqual({
+          baseFontSize: 17,
+          pullRequestSavedViews: [validView],
+          issueSavedViews: [validIssueView, projectIssueView],
+        });
+      }).pipe(Effect.provide(PreferencesLayer)),
+  );
+
+  it.effect("never replaces saved views from a partial fallback when SQLite cannot be read", () =>
+    Effect.gen(function* () {
+      const original = {
+        id: "review",
+        name: "Review",
+        environmentId: null,
+        query: "bug",
+        controls: { state: "open", involvement: "reviewing", filters: {}, sort: "updated" },
+      } as const;
+      mocks.setPreferencesJson(JSON.stringify({ pullRequestSavedViews: [original] }), 1);
+      mocks.setDatabaseFailures(true, false);
+      yield* savePreferencesPatch({ language: "de" });
+      const append = Store.pipe(
+        Effect.flatMap((store) =>
+          store.update((current) => ({
+            pullRequestSavedViews: [
+              ...(current.pullRequestSavedViews ?? []),
+              { ...original, id: "new", name: "New" },
+            ],
+          })),
         ),
       );
-    await expect(append()).rejects.toMatchObject({ _tag: "MobilePreferencesSaveError" });
-    mocks.setDatabaseFailures(false, false);
-    await append();
-    expect(await loadPreferences()).toEqual({
-      language: "de",
-      pullRequestSavedViews: [original, { ...original, id: "new", name: "New" }],
-    });
-  });
+      expect(yield* Effect.flip(append)).toMatchObject({ _tag: "MobilePreferencesSaveError" });
+      mocks.setDatabaseFailures(false, false);
+      yield* append;
+      expect(yield* loadPreferences).toEqual({
+        language: "de",
+        pullRequestSavedViews: [original, { ...original, id: "new", name: "New" }],
+      });
+    }).pipe(Effect.provide(PreferencesLayer)),
+  );
 
-  it("does not revive a stale snapshot after failed fallback cleanup and a failed read", async () => {
-    mocks.setDatabaseFailures(false, true);
-    await savePreferencesPatch({ baseFontSize: 17 });
-    mocks.setDatabaseFailures(false, false);
-    mocks.deleteItemAsync.mockRejectedValueOnce(new Error("locked"));
-    await savePreferencesPatch({ baseFontSize: 19 });
-    expect(mocks.getStoredValue("supaterm.preferences.fallback")).not.toBeNull();
-    mocks.setDatabaseFailures(true, false);
-    await savePreferencesPatch({ language: "de" });
-    mocks.setDatabaseFailures(false, false);
-    await expect(loadPreferences()).resolves.toEqual({ baseFontSize: 19, language: "de" });
-  });
+  it.effect(
+    "does not revive a stale snapshot after failed fallback cleanup and a failed read",
+    () =>
+      Effect.gen(function* () {
+        mocks.setDatabaseFailures(false, true);
+        yield* savePreferencesPatch({ baseFontSize: 17 });
+        mocks.setDatabaseFailures(false, false);
+        mocks.deleteItemAsync.mockRejectedValueOnce(new Error("locked"));
+        yield* savePreferencesPatch({ baseFontSize: 19 });
+        expect(mocks.getStoredValue("supaterm.preferences.fallback")).not.toBeNull();
+        mocks.setDatabaseFailures(true, false);
+        yield* savePreferencesPatch({ language: "de" });
+        mocks.setDatabaseFailures(false, false);
+        expect(yield* loadPreferences).toEqual({ baseFontSize: 19, language: "de" });
+      }).pipe(Effect.provide(PreferencesLayer)),
+  );
 
-  it("ignores invalid tab-order entries without dropping other saved preferences", async () => {
-    mocks.setPreferencesJson(
-      JSON.stringify({
-        navigationTabOrder: ["usage", null, 4, "threads"],
-        hiddenNavigationTabs: ["home", null],
-        fontId: "unknown",
-        monoFontId: "unknown",
+  it.effect("ignores invalid tab-order entries without dropping other saved preferences", () =>
+    Effect.gen(function* () {
+      mocks.setPreferencesJson(
+        JSON.stringify({
+          navigationTabOrder: ["usage", null, 4, "threads"],
+          hiddenNavigationTabs: ["home", null],
+          fontId: "unknown",
+          monoFontId: "unknown",
+          baseFontSize: 18,
+        }),
+        1,
+      );
+      expect(yield* loadPreferences).toEqual({
+        navigationTabOrder: ["usage", "threads"],
+        hiddenNavigationTabs: ["home"],
         baseFontSize: 18,
-      }),
-      1,
-    );
-    await expect(loadPreferences()).resolves.toEqual({
-      navigationTabOrder: ["usage", "threads"],
-      hiddenNavigationTabs: ["home"],
-      baseFontSize: 18,
-    });
-  });
+      });
+    }).pipe(Effect.provide(PreferencesLayer)),
+  );
 
-  it("persists independent light and dark theme choices", async () => {
-    mocks.setPreferencesJson(
-      JSON.stringify({
+  it.effect("persists independent light and dark theme choices", () =>
+    Effect.gen(function* () {
+      mocks.setPreferencesJson(
+        JSON.stringify({
+          lightThemeId: "catppuccin-latte",
+          darkThemeId: "nord",
+          themeMode: "system",
+        }),
+        10,
+      );
+
+      expect(yield* loadPreferences).toEqual({
         lightThemeId: "catppuccin-latte",
         darkThemeId: "nord",
         themeMode: "system",
-      }),
-      10,
-    );
-
-    await expect(loadPreferences()).resolves.toEqual({
-      lightThemeId: "catppuccin-latte",
-      darkThemeId: "nord",
-      themeMode: "system",
-    });
-  });
-
-  it("persists Material You independently for each appearance", async () => {
-    const themes = { lightThemeId: "material-you", darkThemeId: "nord" } as const;
-    await savePreferencesPatch(themes);
-    await expect(loadPreferences()).resolves.toEqual(themes);
-    await savePreferencesPatch({ lightThemeId: "one-light" });
-    await expect(loadPreferences()).resolves.toEqual({ ...themes, lightThemeId: "one-light" });
-  });
-
-  it.each([true, false])(
-    "preserves unrelated settings after a failed read (write failure: %s)",
-    async (failWrite) => {
-      const original = { baseFontSize: 17, dictationEnabled: false };
-      mocks.setPreferencesJson(JSON.stringify(original), 1);
-      mocks.setDatabaseFailures(true, failWrite);
-      await savePreferencesPatch({ language: "de" });
-      await savePreferencesPatch({ codeFontSize: null });
-      expect(JSON.parse(mocks.getPreferencesJson()!)).toEqual(original);
-
-      mocks.setDatabaseFailures(false, false);
-      const recovered = { ...original, language: "de", codeFontSize: null };
-      await expect(loadPreferences()).resolves.toEqual(recovered);
-      expect(JSON.parse(mocks.getPreferencesJson()!)).toEqual(recovered);
-      expect(mocks.getStoredValue("supaterm.preferences.fallback")).toBeNull();
-    },
+      });
+    }).pipe(Effect.provide(PreferencesLayer)),
   );
 
-  it("keeps pending edits when secure storage is temporarily unreadable", async () => {
-    mocks.setPreferencesJson(JSON.stringify({ baseFontSize: 17 }), 1);
-    mocks.setDatabaseFailures(true, true);
-    await savePreferencesPatch({ language: "fr" });
-    mocks.setDatabaseFailures(false, false);
-    mocks.getItemAsync.mockRejectedValueOnce(new Error("locked"));
-    await expect(savePreferencesPatch({ baseFontSize: 19 })).rejects.toMatchObject({
-      _tag: "MobilePreferencesSaveError",
-    });
-    await expect(loadPreferences()).resolves.toEqual({ baseFontSize: 17, language: "fr" });
-  });
+  it.effect("persists Material You independently for each appearance", () =>
+    Effect.gen(function* () {
+      const themes = { lightThemeId: "material-you", darkThemeId: "nord" } as const;
+      yield* savePreferencesPatch(themes);
+      expect(yield* loadPreferences).toEqual(themes);
+      yield* savePreferencesPatch({ lightThemeId: "one-light" });
+      expect(yield* loadPreferences).toEqual({ ...themes, lightThemeId: "one-light" });
+    }).pipe(Effect.provide(PreferencesLayer)),
+  );
 
-  it("recovers a pending reset even when the first database write fails", async () => {
-    mocks.setPreferencesJson(JSON.stringify({ language: "fr", baseFontSize: 17 }), 1);
-    await mocks.setItemAsync(
-      "supaterm.preferences.fallback",
-      JSON.stringify({
-        payload: "{}",
-        patchKeys: ["language"],
-        updatedAt: 2,
-      }),
-    );
-    mocks.setDatabaseFailures(false, true);
-    await expect(loadPreferences()).resolves.toEqual({ baseFontSize: 17 });
-    mocks.setDatabaseFailures(false, false);
-    await expect(savePreferencesPatch({ codeFontSize: null })).resolves.toEqual({
-      baseFontSize: 17,
-      codeFontSize: null,
-    });
-    expect(JSON.parse(mocks.getPreferencesJson()!)).toEqual({
-      baseFontSize: 17,
-      codeFontSize: null,
-    });
-  });
+  it.effect.each([true, false])(
+    "preserves unrelated settings after a failed read (write failure: %s)",
+    (failWrite) =>
+      Effect.gen(function* () {
+        const original = { baseFontSize: 17, dictationEnabled: false };
+        mocks.setPreferencesJson(JSON.stringify(original), 1);
+        mocks.setDatabaseFailures(true, failWrite);
+        yield* savePreferencesPatch({ language: "de" });
+        yield* savePreferencesPatch({ codeFontSize: null });
+        expect(JSON.parse(mocks.getPreferencesJson()!)).toEqual(original);
 
-  it("falls back to secure storage when SQLite cannot save preferences", async () => {
-    mocks.setDatabaseFailures(false, true);
-    await expect(savePreferencesPatch({ baseFontSize: 19 })).resolves.toEqual({ baseFontSize: 19 });
-    const fallback = JSON.parse(mocks.getStoredValue("supaterm.preferences.fallback") ?? "") as {
-      readonly payload: string;
-      readonly updatedAt: number;
-    };
-    expect(JSON.parse(fallback.payload)).toEqual({ baseFontSize: 19 });
-    expect(fallback.updatedAt).toEqual(expect.any(Number));
-  });
+        mocks.setDatabaseFailures(false, false);
+        const recovered = { ...original, language: "de", codeFontSize: null };
+        expect(yield* loadPreferences).toEqual(recovered);
+        expect(JSON.parse(mocks.getPreferencesJson()!)).toEqual(recovered);
+        expect(mocks.getStoredValue("supaterm.preferences.fallback")).toBeNull();
+      }).pipe(Effect.provide(PreferencesLayer)),
+  );
 
-  it.each(["status", "project"] as const)("persists %s thread grouping", async (threadGrouping) => {
-    await savePreferencesPatch({ threadGrouping });
-    await expect(loadPreferences()).resolves.toEqual({ threadGrouping });
-  });
+  it.effect("keeps pending edits when secure storage is temporarily unreadable", () =>
+    Effect.gen(function* () {
+      mocks.setPreferencesJson(JSON.stringify({ baseFontSize: 17 }), 1);
+      mocks.setDatabaseFailures(true, true);
+      yield* savePreferencesPatch({ language: "fr" });
+      mocks.setDatabaseFailures(false, false);
+      mocks.getItemAsync.mockRejectedValueOnce(new Error("locked"));
+      expect(yield* Effect.flip(savePreferencesPatch({ baseFontSize: 19 }))).toMatchObject({
+        _tag: "MobilePreferencesSaveError",
+      });
+      expect(yield* loadPreferences).toEqual({ baseFontSize: 17, language: "fr" });
+    }).pipe(Effect.provide(PreferencesLayer)),
+  );
 
-  it("drops invalid thread grouping without discarding other preferences", async () => {
-    mocks.setPreferencesJson(JSON.stringify({ threadGrouping: "unknown", baseFontSize: 17 }), 10);
-    await expect(loadPreferences()).resolves.toEqual({ baseFontSize: 17 });
-  });
-
-  it("persists collapsed thread list groups and drops non-string keys", async () => {
-    await savePreferencesPatch({ threadListCollapsedGroups: ["project:a", "project:b"] });
-    await expect(loadPreferences()).resolves.toEqual({
-      threadListCollapsedGroups: ["project:a", "project:b"],
-    });
-    mocks.setPreferencesJson(JSON.stringify({ threadListCollapsedGroups: ["project:a", 1] }), 10);
-    await expect(loadPreferences()).resolves.toEqual({ threadListCollapsedGroups: ["project:a"] });
-  });
-
-  it("moves Bluetooth below the built-in microphone once in orders saved by older versions", async () => {
-    const airPods = { kind: "bluetooth", uid: "airpods", name: "AirPods" } as const;
-    const microphones = [
-      { kind: "bluetooth" },
-      airPods,
-      { kind: "wired" },
-      { kind: "builtIn" },
-      { kind: "carPlay" },
-    ];
-    mocks.setPreferencesJson(JSON.stringify({ microphones }), 10);
-    await expect(loadPreferences()).resolves.toEqual({
-      microphoneOrder: [
-        { kind: "wired" },
-        { kind: "builtIn" },
-        { kind: "bluetooth" },
-        airPods,
-        { kind: "carPlay" },
-      ],
-    });
-    const microphoneOrder = [airPods, { kind: "builtIn" }] as const;
-    await savePreferencesPatch({ microphoneOrder });
-    await expect(loadPreferences()).resolves.toEqual({ microphoneOrder });
-  });
-
-  it("keeps the issue project filter scoped to its environment", async () => {
-    const issueProjectFilter = { environmentId: "env-1", projectId: "proj-1" };
-    mocks.setPreferencesJson(JSON.stringify({ issueProjectFilter }), 10);
-    await expect(loadPreferences()).resolves.toEqual({ issueProjectFilter });
-    mocks.setPreferencesJson(
-      JSON.stringify({ issueProjectFilter: { projectId: "proj-1" }, baseFontSize: 17 }),
-      11,
-    );
-    await expect(loadPreferences()).resolves.toEqual({ baseFontSize: 17 });
-  });
-
-  it("drops invalid thread list shelf expansion preferences", async () => {
-    mocks.setPreferencesJson(
-      JSON.stringify({
+  it.effect("recovers a pending reset even when the first database write fails", () =>
+    Effect.gen(function* () {
+      mocks.setPreferencesJson(JSON.stringify({ language: "fr", baseFontSize: 17 }), 1);
+      yield* setSecureItem(
+        "supaterm.preferences.fallback",
+        JSON.stringify({
+          payload: "{}",
+          patchKeys: ["language"],
+          updatedAt: 2,
+        }),
+      );
+      mocks.setDatabaseFailures(false, true);
+      expect(yield* loadPreferences).toEqual({ baseFontSize: 17 });
+      mocks.setDatabaseFailures(false, false);
+      expect(yield* savePreferencesPatch({ codeFontSize: null })).toEqual({
         baseFontSize: 17,
-        threadListDoneShelfExpanded: "false",
-        threadListSnoozedShelfExpanded: 1,
-      }),
-      10,
-    );
+        codeFontSize: null,
+      });
+      expect(JSON.parse(mocks.getPreferencesJson()!)).toEqual({
+        baseFontSize: 17,
+        codeFontSize: null,
+      });
+    }).pipe(Effect.provide(PreferencesLayer)),
+  );
 
-    await expect(loadPreferences()).resolves.toEqual({ baseFontSize: 17 });
-  });
+  it.effect("falls back to secure storage when SQLite cannot save preferences", () =>
+    Effect.gen(function* () {
+      mocks.setDatabaseFailures(false, true);
+      expect(yield* savePreferencesPatch({ baseFontSize: 19 })).toEqual({ baseFontSize: 19 });
+      const fallback = JSON.parse(mocks.getStoredValue("supaterm.preferences.fallback") ?? "") as {
+        readonly payload: string;
+        readonly updatedAt: number;
+      };
+      expect(JSON.parse(fallback.payload)).toEqual({ baseFontSize: 19 });
+      expect(fallback.updatedAt).toEqual(expect.any(Number));
+    }).pipe(Effect.provide(PreferencesLayer)),
+  );
+
+  it.effect.each(["status", "project"] as const)("persists %s thread grouping", (threadGrouping) =>
+    Effect.gen(function* () {
+      yield* savePreferencesPatch({ threadGrouping });
+      expect(yield* loadPreferences).toEqual({ threadGrouping });
+    }).pipe(Effect.provide(PreferencesLayer)),
+  );
+
+  it.effect("drops invalid thread grouping without discarding other preferences", () =>
+    Effect.gen(function* () {
+      mocks.setPreferencesJson(JSON.stringify({ threadGrouping: "unknown", baseFontSize: 17 }), 10);
+      expect(yield* loadPreferences).toEqual({ baseFontSize: 17 });
+    }).pipe(Effect.provide(PreferencesLayer)),
+  );
+
+  it.effect("persists collapsed thread list groups and drops non-string keys", () =>
+    Effect.gen(function* () {
+      yield* Effect.gen(function* () {
+        yield* savePreferencesPatch({ threadListCollapsedGroups: ["project:a", "project:b"] });
+        expect(yield* loadPreferences).toEqual({
+          threadListCollapsedGroups: ["project:a", "project:b"],
+        });
+      }).pipe(inOtherSession);
+      mocks.setPreferencesJson(JSON.stringify({ threadListCollapsedGroups: ["project:a", 1] }), 10);
+      expect(yield* loadPreferences).toEqual({ threadListCollapsedGroups: ["project:a"] });
+    }).pipe(Effect.provide(PreferencesLayer)),
+  );
+
+  it.effect(
+    "moves Bluetooth below the built-in microphone once in orders saved by older versions",
+    () =>
+      Effect.gen(function* () {
+        const airPods = { kind: "bluetooth", uid: "airpods", name: "AirPods" } as const;
+        const microphones = [
+          { kind: "bluetooth" },
+          airPods,
+          { kind: "wired" },
+          { kind: "builtIn" },
+          { kind: "carPlay" },
+        ];
+        mocks.setPreferencesJson(JSON.stringify({ microphones }), 10);
+        expect(yield* loadPreferences).toEqual({
+          microphoneOrder: [
+            { kind: "wired" },
+            { kind: "builtIn" },
+            { kind: "bluetooth" },
+            airPods,
+            { kind: "carPlay" },
+          ],
+        });
+        const microphoneOrder = [airPods, { kind: "builtIn" }] as const;
+        yield* savePreferencesPatch({ microphoneOrder });
+        expect(yield* loadPreferences).toEqual({ microphoneOrder });
+      }).pipe(Effect.provide(PreferencesLayer)),
+  );
+
+  it.effect("keeps the issue project filter scoped to its environment", () =>
+    Effect.gen(function* () {
+      const issueProjectFilter = { environmentId: "env-1", projectId: "proj-1" };
+      mocks.setPreferencesJson(JSON.stringify({ issueProjectFilter }), 10);
+      expect(yield* loadPreferences.pipe(inOtherSession)).toEqual({ issueProjectFilter });
+      mocks.setPreferencesJson(
+        JSON.stringify({ issueProjectFilter: { projectId: "proj-1" }, baseFontSize: 17 }),
+        11,
+      );
+      expect(yield* loadPreferences).toEqual({ baseFontSize: 17 });
+    }).pipe(Effect.provide(PreferencesLayer)),
+  );
+
+  it.effect("drops invalid thread list shelf expansion preferences", () =>
+    Effect.gen(function* () {
+      mocks.setPreferencesJson(
+        JSON.stringify({
+          baseFontSize: 17,
+          threadListDoneShelfExpanded: "false",
+          threadListSnoozedShelfExpanded: 1,
+        }),
+        10,
+      );
+
+      expect(yield* loadPreferences).toEqual({ baseFontSize: 17 });
+    }).pipe(Effect.provide(PreferencesLayer)),
+  );
 });

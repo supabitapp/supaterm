@@ -80,7 +80,7 @@ export function CodexMicroInputDialog<Value extends string>({
                 >
                   <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
                   <span className="flex-1 font-medium">{m(row.label)}</span>
-                  <span className="min-w-0 truncate text-xs text-muted-foreground">
+                  <span dir="auto" className="min-w-0 truncate text-xs text-muted-foreground">
                     {getAssignmentLabel(row.value)}
                   </span>
                 </button>
@@ -90,7 +90,7 @@ export function CodexMicroInputDialog<Value extends string>({
           <div className="space-y-2">
             <div className="flex items-baseline justify-between gap-4 px-1">
               <h3 className="text-sm font-medium">{assignLabel}</h3>
-              <span className="min-w-0 truncate text-xs text-muted-foreground">
+              <span dir="auto" className="min-w-0 truncate text-xs text-muted-foreground">
                 {getAssignmentLabel(selected)}
               </span>
             </div>

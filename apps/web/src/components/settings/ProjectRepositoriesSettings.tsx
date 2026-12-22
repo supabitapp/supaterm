@@ -151,7 +151,7 @@ function CheckoutRepositories({ member }: { member: SidebarProjectGroupMember })
     <>
       <SettingsRow
         title={member.environmentLabel ?? gt`Environment`}
-        description={<MiddleTruncate value={member.workspaceRoot} className="flex" />}
+        description={<MiddleTruncate dir="ltr" value={member.workspaceRoot} className="flex" />}
         control={
           <Button
             size="sm"

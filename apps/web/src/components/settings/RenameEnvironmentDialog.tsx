@@ -115,7 +115,6 @@ function RenameEnvironmentForm({
           </Label>
           <Input
             id="environment-label"
-            dir="auto"
             value={name}
             onChange={(event) =>
               setDraft(event.target.value === target.label ? null : event.target.value)

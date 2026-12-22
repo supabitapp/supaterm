@@ -138,6 +138,7 @@ export function ProjectFaviconPickerDialog(props: {
               ) : null
             }
             inputProps={{
+              dir: "ltr",
               placeholder: gt`Search image files…`,
               onKeyDown: (event) => {
                 if (event.key === "Enter" && result.isPending)

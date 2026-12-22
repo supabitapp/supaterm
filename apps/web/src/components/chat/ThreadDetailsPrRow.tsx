@@ -58,14 +58,16 @@ import {
   describePullRequestChecks,
   isPullRequestConflicting,
   resolvePullRequestMergeMethod,
-  allowedPullRequestMergeMethods,
-  canPerformPullRequestAction,
   pullRequestMergeQueueLabel,
   resolvePullRequestMenuActions,
   resolveThreadPanelPullRequestAction,
 } from "../pullRequest/pullRequestDetail.logic";
 import { PullRequestMergeMenuItems } from "../pullRequest/PullRequestActionsMenu";
 import { openOnHostLabel } from "../pullRequest/pullRequestLinkContextMenu";
+import {
+  allowedPullRequestMergeMethods,
+  canPerformPullRequestAction,
+} from "@supaterm/client-runtime/pull-request-actions";
 import { PullRequestChecksPopover } from "../pullRequest/PullRequestChecksPopover";
 import {
   pullRequestChecksState,
@@ -248,7 +250,7 @@ export function ThreadDetailsPrRow({
   // Checks stop refreshing once the pull request is no longer open, so jobs that start on merge or
   // close would otherwise show as pending forever.
   const checksRollup = detail?.state === "open" ? pullRequestChecksState(detail.checks) : null;
-  const allowedMergeMethods = allowedPullRequestMergeMethods(detail);
+  const allowedMergeMethods = detail ? allowedPullRequestMergeMethods(detail) : [];
   const selectedMergeMethod = resolvePullRequestMergeMethod(
     allowedMergeMethods,
     mergeMethodSelection?.key === refreshKey
@@ -366,9 +368,7 @@ export function ThreadDetailsPrRow({
           ? gt`${select({ term }, { mr: "Merge request", cr: "Change request", other: "Pull request" })} #${{ number }}: ${{ title: accessibleTitle }}`
           : gt`${select({ term }, { mr: "Merge request", cr: "Change request", other: "Pull request" })} #${{ number }}`;
 
-  // Everything the host reported, at a glance. The row stays one line; the tooltip is where the
-  // rest of the answer lives — styled like the sidebar's thread tooltip, title above icon-led
-  // detail rows, so the two read as one family.
+  // Everything the host reported, at a glance, styled like the sidebar's thread tooltip.
   const rowTooltip =
     detail === null || statePresentation === null
       ? {
@@ -404,7 +404,7 @@ export function ThreadDetailsPrRow({
                 </div>
                 <div className="flex min-w-0 items-center gap-2">
                   <GitBranchIcon className="size-3 shrink-0 text-muted-foreground" />
-                  <div className="min-w-0 truncate text-foreground/75">
+                  <div dir="ltr" className="min-w-0 truncate text-foreground/75">
                     {detail.baseBranch} ← {detail.headBranch}
                   </div>
                 </div>
@@ -546,141 +546,130 @@ export function ThreadDetailsPrRow({
       <span className="flex h-4 min-w-0 flex-1 flex-wrap overflow-hidden text-left">
         <span className="min-w-0 truncate">#{number}</span>
         {title ? (
-          <span className="min-w-8 flex-1 basis-0 truncate contain-inline-size">: {title}</span>
+          <span className="min-w-8 flex-1 basis-0 truncate contain-inline-size">
+            : <bdi dir={textDirection(title)}>{title}</bdi>
+          </span>
         ) : null}
       </span>
-      {autoMergeArmed ? (
-        <PullRequestGlyph.merged
-          role="img"
-          aria-label={armedAutoMergeLabel}
-          className="size-3.5 shrink-0 text-info"
-        />
-      ) : null}
     </>
   );
 
   // The server ends a watch when the pull request closes, so only an open one shows the eye.
-  // It takes the row's rounded end unless the detail's actions menu follows it.
-  const watchSegment =
+  const watchControl =
     onStopWatching && (detail?.state ?? pr?.state ?? "open") === "open" ? (
-      <>
-        <span aria-hidden="true" className={THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS} />
-        <SharedTooltipTrigger
-          render={
-            <ThreadDetailsControl
-              type="button"
-              variant="ghost"
-              size="sm"
-              part={detail === null ? "secondary" : "icon-segment"}
-              className="group/watch"
-              aria-label={gt`Stop watching #${{ number }}`}
-              onClick={onStopWatching}
-            />
-          }
-          label={
-            <>
-              <T>
-                Watching: the agent wakes when checks finish, someone comments, or the branch
-                conflicts. Click to stop.
-              </T>
-            </>
-          }
-        >
-          <EyeIcon aria-hidden className="size-3.5 group-hover/watch:hidden" />
-          <EyeOffIcon aria-hidden className="hidden size-3.5 group-hover/watch:block" />
-        </SharedTooltipTrigger>
-      </>
+      <SharedTooltipTrigger
+        render={
+          <ThreadDetailsControl
+            type="button"
+            variant="ghost"
+            size="sm"
+            part={detail === null ? "secondary" : "icon"}
+            className="group/watch"
+            aria-label={gt`Stop watching #${{ number }}`}
+            onClick={onStopWatching}
+          />
+        }
+        label={
+          <>
+            <T>
+              Watching: the agent wakes when checks finish, someone comments, or the branch
+              conflicts. Click to stop.
+            </T>
+          </>
+        }
+      >
+        <EyeIcon aria-hidden className="size-3.5 group-hover/watch:hidden" />
+        <EyeOffIcon aria-hidden className="hidden size-3.5 group-hover/watch:block" />
+      </SharedTooltipTrigger>
     ) : null;
 
-  const canClose = detail?.state === "open" && canPerformPullRequestAction(detail, "close");
-  const canReopen = detail?.state === "closed" && canPerformPullRequestAction(detail, "reopen");
+  const canClose = detail !== null && canPerformPullRequestAction(detail, "close");
+  const canReopen = detail !== null && canPerformPullRequestAction(detail, "reopen");
   const actionsMenu =
     detail === null ? null : (
-      <>
-        <span aria-hidden="true" className={THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS} />
-        <Menu>
-          <SharedTooltipTrigger
-            render={
-              <MenuTrigger
-                render={
-                  <ThreadDetailsControl
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    part="secondary"
-                    aria-label={gt`More ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })} actions`}
-                  />
-                }
+      <Menu>
+        <SharedTooltipTrigger
+          render={
+            <MenuTrigger
+              render={
+                <ThreadDetailsControl
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  part={trailingAction ? "secondary" : "icon"}
+                  aria-label={gt`More ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })} actions`}
+                />
+              }
+            >
+              <EllipsisIcon aria-hidden className={THREAD_DETAILS_PANEL_CHEVRON_CLASS} />
+            </MenuTrigger>
+          }
+          label={gt`More ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })} actions`}
+        />
+        <MenuPopup align="end" anchor={rowRef} className="w-(--anchor-width)">
+          {rowAction === "fix" || rowAction === "resolve" ? (
+            <>
+              <MenuItem
+                disabled={actionPending || handoff !== null}
+                onClick={() => startInNewThread(rowAction === "fix" ? "findings" : "conflicts")}
               >
-                <EllipsisIcon aria-hidden className={THREAD_DETAILS_PANEL_CHEVRON_CLASS} />
-              </MenuTrigger>
-            }
-            label={gt`More ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })} actions`}
+                <SquarePenIcon className="size-3.5" />
+                {rowAction === "fix" ? <T>Fix in a new thread</T> : <T>Resolve in a new thread</T>}
+              </MenuItem>
+              <MenuSeparator />
+            </>
+          ) : null}
+          <PullRequestMergeMenuItems
+            detail={detail}
+            actions={menuActions}
+            allowedMergeMethods={allowedMergeMethods}
+            selectedMergeMethod={selectedMergeMethod}
+            onSelectMergeMethod={selectMergeMethod}
+            actionPending={actionPending}
+            perform={perform}
           />
-          <MenuPopup align="end" anchor={rowRef} className="w-(--anchor-width)">
-            {rowAction === "fix" || rowAction === "resolve" ? (
-              <>
-                <MenuItem
-                  disabled={actionPending || handoff !== null}
-                  onClick={() => startInNewThread(rowAction === "fix" ? "findings" : "conflicts")}
-                >
-                  <SquarePenIcon className="size-3.5" />
-                  {rowAction === "fix" ? (
-                    <T>Fix in a new thread</T>
-                  ) : (
-                    <T>Resolve in a new thread</T>
-                  )}
-                </MenuItem>
-                <MenuSeparator />
-              </>
-            ) : null}
-            <PullRequestMergeMenuItems
-              detail={detail}
-              actions={menuActions}
-              allowedMergeMethods={allowedMergeMethods}
-              selectedMergeMethod={selectedMergeMethod}
-              onSelectMergeMethod={selectMergeMethod}
-              actionPending={actionPending}
-              perform={perform}
-            />
-            <MenuItem onClick={() => void readLocalApi()?.shell.openExternal(detail.url)}>
-              <ArrowUpRightIcon className="size-3.5" />
-              {openOnHostLabel(sourceControlClients.get(detail.provider), undefined, messages)}
-            </MenuItem>
-            {canClose ? (
-              <>
-                <MenuSeparator />
-                <MenuItem
-                  {...confirm.bind("close", () => void perform("close"))}
-                  variant="destructive"
-                  disabled={actionPending}
-                >
-                  <PullRequestGlyph.closed className="size-3.5" />
-                  {confirm.armed === "close" ? (
-                    <T>Confirm close</T>
-                  ) : (
-                    gt`Close ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })}`
-                  )}
-                </MenuItem>
-              </>
-            ) : canReopen ? (
-              <>
-                <MenuSeparator />
-                <MenuItem disabled={actionPending} onClick={() => void perform("reopen")}>
-                  <PullRequestGlyph.reopen className="size-3.5" />
-                  {gt`Reopen ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })}`}
-                </MenuItem>
-              </>
-            ) : null}
-          </MenuPopup>
-        </Menu>
-      </>
+          <MenuItem onClick={() => void readLocalApi()?.shell.openExternal(detail.url)}>
+            <ArrowUpRightIcon className="size-3.5" />
+            {openOnHostLabel(sourceControlClients.get(detail.provider), undefined, messages)}
+          </MenuItem>
+          {canClose ? (
+            <>
+              <MenuSeparator />
+              <MenuItem
+                {...confirm.bind("close", () => void perform("close"))}
+                variant="destructive"
+                disabled={actionPending}
+              >
+                <PullRequestGlyph.closed className="size-3.5" />
+                {confirm.armed === "close" ? (
+                  <T>Confirm close</T>
+                ) : (
+                  gt`Close ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })}`
+                )}
+              </MenuItem>
+            </>
+          ) : canReopen ? (
+            <>
+              <MenuSeparator />
+              <MenuItem disabled={actionPending} onClick={() => void perform("reopen")}>
+                <PullRequestGlyph.reopen className="size-3.5" />
+                {gt`Reopen ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })}`}
+              </MenuItem>
+            </>
+          ) : null}
+        </MenuPopup>
+      </Menu>
     );
+
+  const showChecks = detail !== null && checksRollup !== null && !conflicting && !detail.isDraft;
 
   return (
     <>
       {detail ? (
-        <div ref={rowRef} className={THREAD_DETAILS_PANEL_LINK_SPLIT_GROUP_CLASS}>
+        <div
+          ref={rowRef}
+          className={cn(THREAD_DETAILS_PANEL_LINK_SPLIT_GROUP_CLASS, "flex-col items-stretch")}
+        >
           <SharedTooltipTrigger
             {...rowTooltip}
             render={
@@ -688,7 +677,7 @@ export function ThreadDetailsPrRow({
                 type="button"
                 variant="ghost"
                 size="sm"
-                part="link-primary"
+                part="title"
                 aria-label={openAriaLabel}
                 onPointerEnter={preloadPullRequestDetailPanel}
                 onFocus={preloadPullRequestDetailPanel}
@@ -697,48 +686,66 @@ export function ThreadDetailsPrRow({
               />
             }
           >
-            {rowContent}
+            {icon}
+            {/* A conventional-commit prefix eats most of one line. */}
+            <span
+              className="line-clamp-2 min-w-0 flex-1 wrap-anywhere text-start leading-4.5 whitespace-normal"
+              dir={textDirection(detail.title)}
+            >
+              {detail.title}
+            </span>
           </SharedTooltipTrigger>
-          {watchSegment}
-          {checksRollup !== null && !conflicting && !detail.isDraft ? (
-            <>
-              <span aria-hidden="true" className={THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS} />
+          <div className="flex min-w-0 items-center ps-7.75 text-xs text-muted-foreground">
+            <span aria-hidden className="me-1 min-w-0 truncate tabular-nums">
+              #{number}
+            </span>
+            {autoMergeArmed ? (
+              <PullRequestGlyph.merged
+                role="img"
+                aria-label={armedAutoMergeLabel}
+                className="size-3.5 shrink-0 text-info"
+              />
+            ) : null}
+            {showChecks && checksRollup !== null ? (
               <PullRequestChecksPopover
                 checksState={checksRollup}
                 checks={detail.checks}
                 variant="button"
                 render={<ThreadDetailsControl part="checks" />}
               />
-            </>
-          ) : null}
-          {trailingAction ? (
-            <>
-              <span aria-hidden="true" className={THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS} />
-              <InlineConfirmTooltip
-                armed={confirm.armed === rowAction}
-                required={rowAction === "merge" || rowAction === "enable-auto-merge"}
-                tip={trailingAction.tooltip}
-                armedTip={trailingAction.armedTooltip}
-                render={
-                  <ThreadDetailsControl
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    part="action"
-                    tone={trailingAction.destructive ? "destructive" : "default"}
-                    disabled={actionPending || handoff !== null}
-                    {...trailingAction.controlProps}
-                  />
-                }
-              >
-                {trailingAction.pending ? trailingAction.pendingLabel : trailingAction.label}
-                {trailingAction.suffix}
-              </InlineConfirmTooltip>
-            </>
-          ) : null}
-          {actionsMenu}
+            ) : null}
+            {watchControl}
+            <div className="ms-auto flex shrink-0 items-center">
+              {trailingAction ? (
+                <>
+                  <InlineConfirmTooltip
+                    armed={confirm.armed === rowAction}
+                    required={rowAction === "merge" || rowAction === "enable-auto-merge"}
+                    tip={trailingAction.tooltip}
+                    armedTip={trailingAction.armedTooltip}
+                    render={
+                      <ThreadDetailsControl
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        part="action"
+                        tone={trailingAction.destructive ? "destructive" : "default"}
+                        disabled={actionPending || handoff !== null}
+                        {...trailingAction.controlProps}
+                      />
+                    }
+                  >
+                    {trailingAction.pending ? trailingAction.pendingLabel : trailingAction.label}
+                    {trailingAction.suffix}
+                  </InlineConfirmTooltip>
+                  <span aria-hidden="true" className={THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS} />
+                </>
+              ) : null}
+              {actionsMenu}
+            </div>
+          </div>
         </div>
-      ) : watchSegment ? (
+      ) : watchControl ? (
         <div className={THREAD_DETAILS_PANEL_LINK_SPLIT_GROUP_CLASS}>
           <SharedTooltipTrigger
             {...rowTooltip}
@@ -758,7 +765,8 @@ export function ThreadDetailsPrRow({
           >
             {rowContent}
           </SharedTooltipTrigger>
-          {watchSegment}
+          <span aria-hidden="true" className={THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS} />
+          {watchControl}
         </div>
       ) : (
         <SharedTooltipTrigger

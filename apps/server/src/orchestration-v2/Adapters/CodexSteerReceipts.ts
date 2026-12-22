@@ -7,7 +7,15 @@ export type CodexSteerUpdate = Extract<
 >;
 
 export interface CodexSteerState {
-  pendingSteers?: Map<string, CodexSteerUpdate>;
+  // Stop can drop a steer after acknowledgement. Only its recorded user message proves delivery.
+  pendingSteers?: Map<
+    string,
+    {
+      readonly update: CodexSteerUpdate;
+      readonly message: ProviderAdapter.ProviderAdapterTurnMessage;
+    }
+  >;
+  lastRecordedSteer?: ProviderAdapter.ProviderAdapterTurnMessage;
   carriedSteersRecorded?: true;
 }
 
@@ -21,7 +29,8 @@ export function recordCodexSteers(
   const steer = context.pendingSteers?.get(clientId);
   if (steer !== undefined) {
     context.pendingSteers?.delete(clientId);
-    return [{ ...steer, status: "completed", atPromptStart: true }];
+    context.lastRecordedSteer = steer.message;
+    return [{ ...steer.update, status: "completed", atPromptStart: true }];
   }
 
   const { message, threadId, runId } = context.input;

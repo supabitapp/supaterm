@@ -9,6 +9,7 @@ import type {
   ReorderActiveThreadInput,
   ReorderPinnedThreadInput,
   SetThreadAutoMarkDoneInput,
+  SetThreadGroupInput,
   SnoozeThreadInput,
   ReopenThreadInput,
   UpdateThreadMetadataInput,
@@ -112,3 +113,34 @@ export const reorderActive =
 export const setModelSelection =
   (input: Required<Pick<UpdateThreadMetadataInput, "modelSelection">>): ThreadShellUpdate =>
   (thread) => ({ ...thread, modelSelection: input.modelSelection });
+
+export const rename =
+  (input: Pick<UpdateThreadMetadataInput, "title">): ThreadShellUpdate =>
+  (thread) =>
+    input.title === undefined ? thread : { ...thread, title: input.title };
+
+// As the server does it: seen just before the latest completion, and a snooze that is over ends,
+// or the row would say "Woke" again.
+export const markUnread: ThreadShellUpdate = (thread, now) =>
+  thread.lastVisitedAt === undefined || thread.latestRunCompletedAt == null
+    ? thread
+    : {
+        ...thread,
+        lastVisitedAt: DateTime.subtract(thread.latestRunCompletedAt, { milliseconds: 1 }),
+        ...(thread.snoozedUntil != null && DateTime.isLessThanOrEqualTo(thread.snoozedUntil, now)
+          ? { snoozedUntil: null, snoozedAt: null }
+          : {}),
+      };
+
+export const setGroup =
+  (input: Pick<SetThreadGroupInput, "group">): ThreadShellUpdate =>
+  (thread) => ({ ...thread, group: input.group });
+
+// Lists leave archived rows out. Until accepted, a thread with tasks at work stays: the server
+// refuses it.
+export const archive: ThreadShellUpdate = (thread, now, accepted) =>
+  !accepted && (thread.runningSubagentCount ?? 0) > 0 ? thread : { ...thread, archivedAt: now };
+
+// Hides the row as an archive does: `deletedAt` would also close the open thread, before the
+// server can refuse.
+export const remove: ThreadShellUpdate = (thread, now) => ({ ...thread, archivedAt: now });

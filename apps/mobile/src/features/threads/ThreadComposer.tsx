@@ -1168,7 +1168,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 onChangeText={(text) => {
                   perfProbe?.key();
                   if (readOnly) return;
-                  if (offersSuggestedPrompt && text === " ") {
+                  if (offersSuggestedPrompt && (text === " " || text === "\u3000")) {
                     acceptedSuggestionRef.current = suggestedPrompt;
                     applySuggestedPrompt();
                     return;

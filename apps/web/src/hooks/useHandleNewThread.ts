@@ -5,7 +5,6 @@ import {
 } from "@supaterm/client-runtime/environment";
 import {
   DEFAULT_SERVER_SETTINGS,
-  type EnvironmentId,
   type ScopedProjectRef,
   type ThreadGroup,
   type ThreadId,
@@ -52,6 +51,11 @@ import {
   threadHasStarted,
 } from "../lib/chatThreadActions";
 import { openNewDraftWorkspace } from "../lib/newDraftWorkspace";
+import {
+  readNewThreadEnvironmentScope,
+  readNewThreadProjectRef,
+  readProjectHasReadyProvider,
+} from "../lib/newThreadProject";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentServerConfigsAtom } from "../state/server";
 import { resolveThreadRouteTarget } from "../threadRoutes";
@@ -443,21 +447,6 @@ export function readRouteThreadContext(router: AnyRouter) {
   };
 }
 
-export function readNewThreadEnvironmentScope(
-  environmentId: EnvironmentId | null,
-  excludedEnvironmentIds: Iterable<EnvironmentId>,
-) {
-  return resolveSidebarEnvironmentScope({
-    environmentId,
-    excludedEnvironmentIds,
-    environments: appAtomRegistry.get(knownEnvironmentsAtom),
-    canClearMissingScope:
-      environmentId !== null &&
-      appAtomRegistry.get(allEnvironmentProjectSnapshotsReadyAtom) &&
-      appAtomRegistry.get(environmentProjects.projectConfigsReadyAtom),
-  });
-}
-
 export async function startNewThread(
   router: AnyRouter,
   handleNewThread: NewThreadHandler,
@@ -487,6 +476,7 @@ export async function startNewThread(
           preferredProjectRef: viewed
             ? scopeProjectRef(viewed.environmentId, viewed.projectId)
             : null,
+          hasReadyProvider: readProjectHasReadyProvider,
         }),
       );
   if (projectRef) {
@@ -507,7 +497,7 @@ export async function startNewThread(
       appAtomRegistry.get(defaultProjectFallbackReadyAtom(lastUsedProjectKey)),
       selectProjectGroupingSettings(getClientSettings()),
     ),
-    handleNewThread,
+    handleNewThread: (ref) => handleNewThread(readNewThreadProjectRef(ref)),
   });
   if (!started) openCommandPalette({ open: "new-thread-in" });
 }

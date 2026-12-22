@@ -13,7 +13,7 @@ export function PreviousWorktreeItemContent({ branch }: { branch: string | null 
         </span>
         {branch ? (
           <span className="min-w-0 text-xs text-muted-foreground">
-            <MiddleTruncate value={branch} />
+            <MiddleTruncate dir="ltr" value={branch} />
           </span>
         ) : null}
       </span>

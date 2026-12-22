@@ -95,6 +95,7 @@ import { environmentThreadDetails } from "../../state/threads";
 import { useOpenSideThread } from "../../lib/sideThreadNavigation";
 import { sideThreadPairOf, type SideThreadOpenIntent } from "@supaterm/client-runtime/side-thread";
 import { msg, useGT, useMessages } from "gt-react";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 
 const RELATED_THREAD_SHELL_WAIT_MS = 1_000;
 const NO_RUN_STOP_ATOM = Atom.make<RunStopPresentation | null>(null).pipe(
@@ -153,6 +154,7 @@ interface ThreadLifecycleInput {
  */
 export function useThreadLifecycle(input: ThreadLifecycleInput) {
   const messages = useMessages();
+  const locale = useFormattingLocale();
   const gt = useGT();
   const {
     environmentId,
@@ -601,6 +603,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
             driver: threadDriver,
             isWorking,
             onSendCommand: sendStandaloneCommandStable,
+            locale,
           },
           messages,
         )
@@ -615,6 +618,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     activeThread && runStop !== null
       ? runStopNowItem({
           resolve: messages,
+          locale,
           threadId: activeThread.id,
           stop: runStop,
           canForceStop: forceStop.canForceStop,
@@ -632,6 +636,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
           tasks: activeBackgroundTasks,
           turnItems,
           outputHandle: backgroundTaskOutputHandle,
+          locale,
           // Interrupt targets the live run first, so the composer owns Stop until it ends.
           stop:
             runIsLive && !isStoppingBackgroundWork

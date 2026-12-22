@@ -532,6 +532,63 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
   );
 
   it.effect(
+    "keeps the relay session until a better LAN has connected, and reconnects over the last route",
+    () => {
+      const lan = "http://192.168.1.62:3773";
+      const relay = "https://relay-upgrade.example.test";
+      const box = Story.Host.define("env-relay-upgrade", {
+        label: "Relay Upgrade",
+        httpBaseUrl: lan,
+        aliasOrigins: [relay],
+      });
+      const overRelay = (generation: number) =>
+        Connection.expectState(box, {
+          phase: "connected",
+          generation,
+          prepared: { connectionMethod: "relay" },
+        });
+      const reconnect = (maxSteps: number) => [
+        Story.Host.dropSockets(box),
+        Story.Client.awaitPhase(box, "backoff"),
+        Connection.stepUntil(box, { step: "100 millis", maxSteps, connected: true }),
+      ];
+
+      return Story.make({ name: "relay-keeps-session-until-lan-connects", hosts: [box] })(
+        Connection.setEndpoint(box, { origin: lan, httpSilent: true }),
+        Story.Client.registerBearer(box, { httpBaseUrl: lan }),
+        Story.Client.registerRelay(box, { origin: relay }),
+        Connection.stepUntil(box, { step: "100 millis", maxSteps: 20, connected: true }),
+        overRelay(1),
+
+        // The LAN answers its check, but its socket never opens.
+        Connection.watchPhases(box),
+        Connection.startWork(box, { answersOn: lan }),
+        Connection.setEndpoint(box, { origin: lan, httpSilent: false, failSocketOpen: true }),
+        Story.Network.wakeup("network-changed"),
+        Story.advance("5 seconds"),
+        Connection.expectTransport(box, { socketCount: 2 }),
+        overRelay(1),
+
+        // Once it opens, the session moves without passing through a reconnect.
+        Connection.setEndpoint(box, { origin: lan, failSocketOpen: false }),
+        Connection.stepUntil(box, { step: "30 seconds", maxSteps: 20, preparedUrlIncludes: lan }),
+        Connection.expectState(box, { generation: 2, prepared: { httpBaseUrlContains: lan } }),
+        Connection.expectWorkMoved(box),
+        Connection.expectWatchedPhases(box, { all: "connected" }),
+
+        // Away from home, only the first reconnect waits for the LAN to answer.
+        Story.advance("31 seconds"),
+        Connection.setEndpoint(box, { origin: lan, httpSilent: true, socketSilent: true }),
+        ...reconnect(20),
+        overRelay(3),
+        Story.advance("31 seconds"),
+        ...reconnect(6),
+        overRelay(4),
+      );
+    },
+  );
+
+  it.effect(
     "ignores in-flight wakeups during hung setup, times out on a silent route, and cancels cleanly on offline",
     () => {
       const setupTimeoutBox = Story.Host.define("env-setup-timeout", {

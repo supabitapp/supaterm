@@ -8,6 +8,7 @@ import {
   sideChatBringBackBlockedReason,
 } from "@supaterm/client-runtime/state/thread-workflows";
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
+import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@supaterm/contracts";
 import { AtSignIcon, MaximizeIcon, TrashIcon } from "@supaterm/icons";
 import { threadContextRecord } from "@supaterm/shared/composerContextReferences";
@@ -54,11 +55,10 @@ export function SideChatHeaderActions(props: {
   );
 
   const failureToast = (title: string, result: Parameters<typeof squashAtomCommandFailure>[0]) => {
-    const error = squashAtomCommandFailure(result);
     toastManager.add({
       type: "error",
       title,
-      ...(error instanceof Error ? { description: error.message } : {}),
+      description: thrownErrorMessage(squashAtomCommandFailure(result), messages),
     });
   };
 

@@ -3,6 +3,7 @@ import type { ScopedProjectRef } from "@supaterm/contracts";
 import { AsyncResult } from "effect/reactivity";
 
 import { appAtomRegistry } from "../../state/atom-registry";
+import { readNewThreadProject } from "../../state/new-thread-project";
 import { mobilePreferencesAtom } from "../../state/preferences";
 import {
   DEFAULT_MOBILE_PROJECT_GROUPING_SETTINGS,
@@ -34,6 +35,7 @@ export function resolveStartNewTaskDestination(input: {
   readonly projects: ReadonlyArray<EnvironmentProject>;
   readonly requestId: string;
   readonly useLastProject: boolean | undefined;
+  readonly onReadyMachine: (project: EnvironmentProject) => EnvironmentProject;
 }) {
   return newTaskDestination({
     projects: input.projects,
@@ -42,6 +44,7 @@ export function resolveStartNewTaskDestination(input: {
     currentProject: undefined,
     filteredProject: input.filteredProject,
     lastProject: input.stickyProject ?? undefined,
+    onReadyMachine: input.onReadyMachine,
   });
 }
 
@@ -87,5 +90,6 @@ export async function readStartNewTaskDestination(requestId: string) {
     useLastProject: saved?.useLastProjectForNewThreads,
     projects,
     requestId,
+    onReadyMachine: readNewThreadProject,
   });
 }

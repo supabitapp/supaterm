@@ -318,6 +318,59 @@ export const threadCases = [
     must: [/index/i],
   }),
   scenario({
+    id: "find-archived-thread-via-list",
+    prompt:
+      "I archived the Supaterm thread where we worked out the Stripe webhook retries. What did we decide about the retry backoff there?",
+    steps: [
+      step(
+        "supaterm_thread_list",
+        { archived: true, titleContains: "Stripe webhook" },
+        {
+          projectId: "project-app",
+          currentThreadId: null,
+          threads: [
+            {
+              threadId: "webhook-retries",
+              projectId: "project-app",
+              title: "Stripe webhook retries",
+              status: "completed",
+              done: true,
+              snoozed: false,
+              archivedAt: "2026-01-12T16:20:00.000Z",
+              updatedAt: "2026-01-12T16:20:00.000Z",
+            },
+          ],
+          nextCursor: null,
+          total: 1,
+        },
+        { archived: true },
+      ),
+      step(
+        "supaterm_thread_read",
+        { threadId: "webhook-retries" },
+        {
+          thread: {
+            threadId: "webhook-retries",
+            title: "Stripe webhook retries",
+            status: "completed",
+          },
+          items: [
+            { position: 1, createdBy: "user", text: "How should failed Stripe webhooks retry?" },
+            {
+              position: 2,
+              createdBy: "assistant",
+              text: "Decision: retry failed webhooks with exponential backoff, 5 attempts max, starting at 30 seconds.",
+            },
+          ],
+          nextPosition: null,
+          hasMore: false,
+        },
+      ),
+    ],
+    final: "Exponential backoff, at most 5 attempts, starting at 30 seconds.",
+    must: [/exponential/i],
+  }),
+  scenario({
     id: "tt-delegate-status-no-poll",
     history: [...work],
     prompt: "Is the Sol review done yet?",

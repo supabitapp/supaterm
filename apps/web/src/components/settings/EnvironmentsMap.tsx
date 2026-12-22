@@ -125,6 +125,7 @@ import { savedBackendStatus } from "./SavedEnvironmentRows";
 import { SettingsSearchTarget } from "./settingsLayout";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { isPressMove } from "~/lib/pressPointer";
+import { textDirection } from "~/textDirection";
 
 type GT = ReturnType<typeof useGT>;
 type Messages = ReturnType<typeof useMessages>;
@@ -1705,7 +1706,10 @@ const FleetScene = memo(function FleetScene({
             >
               <span className="flex min-h-0 min-w-0 flex-1 flex-col justify-center px-2.5 pr-8">
                 <span className="flex items-center gap-1.5">
-                  <span className="truncate text-xs leading-4 font-semibold text-foreground">
+                  <span
+                    dir="auto"
+                    className="truncate text-xs leading-4 font-semibold text-foreground"
+                  >
                     {group ?? range}
                   </span>
                   {group === null ? null : (
@@ -1824,7 +1828,9 @@ const FleetScene = memo(function FleetScene({
               )}
             >
               <ClientIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-              <span className="truncate text-xs font-semibold">{node.label}</span>
+              <span className="truncate text-xs font-semibold" dir={textDirection(node.label)}>
+                {node.label}
+              </span>
             </button>
           );
         }
@@ -1867,6 +1873,7 @@ const FleetScene = memo(function FleetScene({
                     "block truncate",
                     compact ? "text-2xs leading-none" : "text-xs leading-4 font-medium",
                   )}
+                  dir={textDirection(node.label)}
                 >
                   {node.label}
                 </span>
@@ -1924,7 +1931,9 @@ const FleetScene = memo(function FleetScene({
                     : "bg-muted-foreground/40",
                 )}
               />
-              <span className="truncate text-2xs leading-none">{node.label}</span>
+              <span className="truncate text-2xs leading-none" dir={textDirection(node.label)}>
+                {node.label}
+              </span>
             </button>
           );
         }
@@ -1984,7 +1993,10 @@ const FleetScene = memo(function FleetScene({
                 />
               </span>
               <span className={cn("min-w-0 flex-1 pr-1.5", dimmed && "opacity-70")}>
-                <span className="line-clamp-2 text-xs leading-4 font-semibold [overflow-wrap:anywhere]">
+                <span
+                  className="line-clamp-2 text-xs leading-4 font-semibold [overflow-wrap:anywhere]"
+                  dir={textDirection(node.label)}
+                >
                   {node.label}
                 </span>
                 <span

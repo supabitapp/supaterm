@@ -374,13 +374,15 @@ export const prepareTurnAttachments = Effect.fn("prepareTurnAttachments")(functi
     try: () => requireUploadAccess(environmentId),
     catch: attachmentUploadError,
   });
-  const uploadedAttachments: UploadedMobileAttachment[] = [];
-  const pendingAttachmentIds: string[] = [];
-  for (const attachment of input.attachments) {
-    const uploadedId = yield* input.uploadAttachment(attachment);
-    pendingAttachmentIds.push(uploadedId);
-    uploadedAttachments.push(uploadedReference(attachment, uploadedId));
-  }
+  // Joined all at once: an upload that ends while the send waits for another one is let go, and
+  // a send that joined it only then would send its bytes again.
+  const uploadedAttachments = yield* Effect.forEach(
+    input.attachments,
+    (attachment) =>
+      Effect.map(input.uploadAttachment(attachment), (id) => uploadedReference(attachment, id)),
+    { concurrency: "unbounded" },
+  );
+  const pendingAttachmentIds = uploadedAttachments.map((uploaded) => uploaded.id);
 
   const draftAttachments = withUploadedMobileAttachmentReferences({
     environmentId,

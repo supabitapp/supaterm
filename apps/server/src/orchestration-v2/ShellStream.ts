@@ -191,27 +191,30 @@ interface ShellTrimFacts {
 
 const NEWEST_DONE_KEPT = 25;
 
+/** With fewer than 25 done, the oldest one is the cut, so nothing is older. */
+function newestDoneCutMs(rows: ReadonlyArray<ShellTrimRow>): number | undefined {
+  const doneTimes = rows
+    .flatMap((row) =>
+      isListedThreadLineage(row.lineage) && row.doneOverride === "done" && row.doneAt !== null
+        ? [DateTime.toEpochMillis(row.doneAt)]
+        : [],
+    )
+    .sort((left, right) => right - left);
+  return doneTimes[NEWEST_DONE_KEPT - 1] ?? doneTimes.at(-1);
+}
+
 function shellTrimFacts(rows: ReadonlyArray<ShellTrimRow>): ShellTrimFacts {
   const subagentParentIds = new Set<string>();
   const subagentThreadIds = new Set<string>();
   const remoteTaskParentIds = new Set<string>();
-  const doneTimes: Array<number> = [];
   for (const row of rows) {
     if (row.hasRemoteTasks === true) remoteTaskParentIds.add(row.id);
     if (row.lineage.relationshipToParent === "subagent") {
       subagentThreadIds.add(row.id);
       if (row.lineage.parentThreadId) subagentParentIds.add(row.lineage.parentThreadId);
-    } else if (
-      isListedThreadLineage(row.lineage) &&
-      row.doneOverride === "done" &&
-      row.doneAt !== null
-    ) {
-      doneTimes.push(DateTime.toEpochMillis(row.doneAt));
     }
   }
-  doneTimes.sort((left, right) => right - left);
-  // With fewer than 25, the oldest one is the cut, so nothing is older.
-  const olderDoneBeforeMs = doneTimes[NEWEST_DONE_KEPT - 1] ?? doneTimes.at(-1);
+  const olderDoneBeforeMs = newestDoneCutMs(rows);
   const counts = new Map<ProjectId, number>();
   const nestedSubagentAncestorIds = new Set<string>();
   for (const row of rows) {
@@ -381,14 +384,24 @@ function selectSubscriberThreads(
     index.filter((entry) => keptSubagentIds.has(entry.id) || entry.lineage.sideChat === true),
   );
   const beforeMs = facts.olderDoneBeforeMs;
+  // Done steps are trimmed too, but by a cut that counts them: many can be done after the 25th
+  // newest listed thread, and every one of them would be sent.
+  const asListed = (entry: ActiveShellIndexEntry): ActiveShellIndexEntry =>
+    entry.lineage.workflowStep === true
+      ? { ...entry, lineage: { ...entry.lineage, workflowStep: false } }
+      : entry;
+  const stepBeforeMs = newestDoneCutMs(index.map(asListed));
+  const isOlderDone = (entry: ActiveShellIndexEntry) => {
+    const cutMs = entry.lineage.workflowStep === true ? stepBeforeMs : beforeMs;
+    return cutMs !== undefined && isOlderDoneThreadShell(asListed(entry), cutMs);
+  };
   const ids = index.flatMap((entry) =>
     entry.lineage.relationshipToParent === "subagent"
       ? keptSubagentIds.has(entry.id)
         ? [entry.id]
         : []
       : !options.omitOlderDone ||
-          beforeMs === undefined ||
-          !isOlderDoneThreadShell(entry, beforeMs) ||
+          !isOlderDone(entry) ||
           entry.pinnedAt != null ||
           isMovedThreadId(entry.id) ||
           entry.snoozedUntil != null ||

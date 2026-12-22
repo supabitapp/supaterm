@@ -18,7 +18,7 @@ import {
 } from "../../state/entities";
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { openLinkedThreadRead } from "../../lib/sideThreadNavigation";
-import { useConnectedEnvironmentIds, useEnvironmentIdentities } from "../../state/environments";
+import { useEnvironmentConnected, useEnvironmentSaved } from "../../state/environments";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useLinkedThreadLabel } from "../../state/peerLinks";
 import { useEnvironmentQuery } from "../../state/query";
@@ -107,10 +107,8 @@ export function MarkdownThreadLink(props: {
   const childRef = candidates.find((ref) => childTitles.has(ref.threadId)) ?? null;
   // Reading the family to settle an absence would hold the server's database reader for seconds.
   const mayBeOmitted = useShellOmitsThreads(environmentId) && !canLookUp;
-  const saved = useEnvironmentIdentities().some(
-    (environment) => environment.environmentId === environmentId,
-  );
-  const connected = useConnectedEnvironmentIds().includes(environmentId);
+  const saved = useEnvironmentSaved(environmentId);
+  const connected = useEnvironmentConnected(environmentId);
   // A thread on a machine this client is not connected to still reads through the one that links to it.
   const linkedLabel = useLinkedThreadLabel(
     connected || environmentId === props.environmentId ? null : props.environmentId,

@@ -3,7 +3,6 @@ import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
 import { formatFilePathForClipboard } from "@supaterm/client-runtime/media-actions";
 import { resolveWorkspaceFilePath } from "@supaterm/shared/path";
 import { useStableCallback } from "../../hooks/useStableCallback";
-import { getClientSettings } from "../../hooks/useSettings";
 import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
 import {
   type DeviceServiceState,
@@ -27,6 +26,7 @@ import {
   type RightPanelSurface,
   useRightPanelStore,
 } from "../../rightPanelStore";
+import { closeRightPanel } from "../../lib/closeRightPanel";
 import { readThreadDetailsOpen, setThreadDetailsOpen } from "../../threadDetailsOpen";
 import { requestWorkspaceContentFocus, requestWorkspaceFocus } from "../../lib/workspaceFocus";
 import { readThreadPreviewState, setActivePreviewTab } from "../../previewStateStore";
@@ -35,13 +35,7 @@ import { addBrowserSurface } from "../preview/addBrowserSurface";
 import { focusActivePanelTerminal, focusTerminal } from "../../lib/terminalFocus";
 import { useOwnerWindow } from "../../lib/ownerWindow";
 import { subscribePreviewAction } from "../preview/previewActionBus";
-import {
-  dockFloatingPreviewInPanel,
-  floatBrowserSurface,
-  floatDeviceSurface,
-  panelBrowserTabId,
-  panelSurfaceMiniPlayerSource,
-} from "../preview/agentOpenedPreviews";
+import { dockFloatingPreviewInPanel, panelBrowserTabId } from "../preview/agentOpenedPreviews";
 import type { threadPullRequestPanelTarget } from "../pullRequest/pullRequestDetail.logic";
 import { readLoadedDeviceState } from "../../state/device";
 import { stackedThreadToast, toastManager } from "../ui/toast";
@@ -211,21 +205,8 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
   };
   const keepFileSurfaceStable = useStableCallback(keepFileSurface);
 
-  const floatActiveSurface = (threadRef: ScopedThreadRef) => {
-    const source = panelSurfaceMiniPlayerSource(activeRightPanelSurface);
-    if (source?.kind === "browser") {
-      floatBrowserSurface(threadRef, source.tabId, readThreadPreviewState(threadRef));
-    } else if (source) {
-      floatDeviceSurface(threadRef, source, readLoadedDeviceState(threadRef.environmentId));
-    }
-  };
-
   const closePreviewPanel = () => {
-    if (!activeThreadRef) return;
-    if (getClientSettings().browserAgentOpenTarget === "floating") {
-      floatActiveSurface(activeThreadRef);
-    }
-    useRightPanelStore.getState().close(activeThreadRef);
+    if (activeThreadRef) closeRightPanel(activeThreadRef, activeRightPanelSurface);
   };
   const closePreviewPanelStable = useStableCallback(closePreviewPanel);
   const togglePreviewPanel = () => {

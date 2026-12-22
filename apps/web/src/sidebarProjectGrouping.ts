@@ -12,6 +12,7 @@ import {
   selectGroupDefaultProject,
   type ProjectGroupingSettings,
 } from "@supaterm/client-runtime/state/project-grouping";
+import { selectProjectWithProvider } from "@supaterm/client-runtime/state/new-thread-project";
 import type { Project } from "./types";
 import { msg, type Msg, mSource } from "gt-react";
 import { type MessageResolver } from "./i18n/messages";
@@ -400,6 +401,8 @@ export function buildSidebarProjectPickerEntries(input: {
   groups: ReadonlyArray<SidebarProjectSnapshot>;
   preferredProjectRef: ScopedProjectRef | null;
   environmentScope?: SidebarEnvironmentScope;
+  /** Moves an entry off a machine that has no provider when another of its machines has one. */
+  hasReadyProvider?: (project: SidebarProjectGroupMember) => boolean | null;
 }) {
   const { preferredProjectRef, environmentScope } = input;
   const entries = input.groups.flatMap((group): SidebarProjectPickerEntry[] => {
@@ -426,13 +429,16 @@ export function buildSidebarProjectPickerEntries(input: {
           members.filter((project) => project.environmentId === preferredProjectRef.environmentId),
         ))
       : null;
-    const targetProject =
+    const defaultProject =
       preferredProject ??
       members.find(
         (project) => project.environmentId === group.environmentId && project.id === group.id,
       ) ??
       selectGroupDefaultProject(members);
-    if (!targetProject) return [];
+    if (!defaultProject) return [];
+    const targetProject = input.hasReadyProvider
+      ? selectProjectWithProvider(defaultProject, members, input.hasReadyProvider)
+      : defaultProject;
 
     return [{ group, targetProject, isPreferred }];
   });

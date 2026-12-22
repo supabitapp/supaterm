@@ -108,9 +108,6 @@ export default function ProjectScriptsControl({
   const primaryScript =
     (preferredScriptId ? scripts.find((script) => script.id === preferredScriptId) : undefined) ??
     primaryProjectScript(scripts);
-  const primaryScriptLabel = primaryScript && (
-    <bdi dir={textDirection(primaryScript.name)}>{primaryScript.name}</bdi>
-  );
   const primaryScriptShortcut = primaryScript
     ? shortcutLabelForCommand(keybindings, commandForProjectScript(primaryScript.id))
     : null;
@@ -314,7 +311,12 @@ export default function ProjectScriptsControl({
             }
           >
             <ScriptIcon icon={primaryScript.icon} className={THREAD_DETAILS_PANEL_ICON_CLASS} />
-            <span className="not-sr-only ml-0 min-w-0 truncate">{primaryScriptLabel}</span>
+            <span
+              dir={textDirection(primaryScript.name)}
+              className="not-sr-only ml-0 min-w-0 truncate"
+            >
+              {primaryScript.name}
+            </span>
           </SharedTooltipTrigger>
           <span aria-hidden="true" className={THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS} />
           <Menu

@@ -28,6 +28,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
+import { traceSqlRouting } from "../persistence/testkit/SqliteRouting.ts";
 import { makeMcpTestBaseLayer } from "../../testkit/McpToolkitSupport.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProjectStore from "./ProjectStore.ts";
@@ -278,7 +279,7 @@ it.layer(layerTest)("ThreadSearch", (it) => {
         plan.map((row) => row.detail).join("\n"),
       );
 
-      // Older settled title search must reject rows on indexed settled and lineage columns
+      // Older done title search must reject rows on indexed done and lineage columns
       // before SQLite reads the table row and parses payload_json.
       const olderDone = yield* sql<{
         readonly opcode: string;
@@ -912,6 +913,94 @@ it.layer(layerTest)("ThreadSearch.searchOlderDone", (it) => {
       );
     }),
   );
+
+  it.effect("reads older done candidates once while typing and follows every change", () =>
+    Effect.gen(function* () {
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const search = yield* ThreadSearch.ThreadSearch;
+      const sql = yield* SqlClient.SqlClient;
+      const project = ProjectId.make("project:falcon");
+      yield* createProject(project);
+      const id = (name: string) => ThreadId.make(`thread:falcon-${name}`);
+      yield* Effect.forEach(
+        [
+          ...Array.from({ length: 12 }, (_, index) =>
+            thread(id(`fix-${index}`), project, {
+              title: `Fix auth falcon ${index % 3}`,
+              doneAt: at(10),
+              ...(index % 4 === 0 ? { createdBy: "agent" as const } : {}),
+            }),
+          ),
+          message(id("fix-1"), "falcon-1", "user", "fix it", { minute: 4 }),
+          message(id("fix-4"), "falcon-4", "user", "fix it", { minute: 2 }),
+          thread(id("other"), project, { title: "Falcon feathers", doneAt: at(10) }),
+        ],
+        projections.apply,
+        { discard: true },
+      );
+      const before = DateTime.formatIso(at(30));
+      const traced = traceSqlRouting();
+      const run = (
+        query: string,
+        options: {
+          readonly projectIds?: ReadonlyArray<ProjectId>;
+          readonly environmentLabel?: string;
+          readonly before?: string;
+        } = {},
+      ) =>
+        Effect.gen(function* () {
+          const input = { query, before, messageThreadIds: [id("other")], ...options };
+          const warm = yield* traced.trace(search.searchOlderDone(input));
+          const fresh = yield* (yield* ThreadSearch.make).searchOlderDone(input);
+          assert.deepEqual(warm, fresh, `warm and fresh results differ for "${query}"`);
+          return warm;
+        });
+      // Typing in one project, then across every project: each scope reads its candidates once.
+      for (const scope of [{ projectIds: [project] }, {}]) {
+        for (const query of ["f", "fi", "fix", "fix ", "fix a", "fix auth", "falcon 1"]) {
+          yield* run(query, scope);
+        }
+      }
+      const extracts = traced.queries.filter(({ query }) =>
+        /json_extract\(\s*threads\.payload_json,\s*'\$\.title'/.test(query),
+      ).length;
+      assert.equal(extracts, 2, "re-extracted older done candidates for an unchanged database");
+      assert.include(yield* run("fix auth", { projectIds: [project] }), id("fix-1"));
+      // Scope (an empty one too), label and cut each read their own candidates.
+      assert.deepEqual(yield* run("falcon", { projectIds: [] }), []);
+      assert.include(yield* run("laptop falcon", { environmentLabel: "Laptop" }), id("fix-0"));
+      assert.deepEqual(yield* run("falcon", { before: DateTime.formatIso(at(5)) }), []);
+      // A rename, a direct project update and an archive show on the next search.
+      yield* projections.apply(thread(id("other"), project, { title: "Osprey", doneAt: at(10) }));
+      assert.include(yield* run("osprey", { projectIds: [project] }), id("other"));
+      yield* sql`UPDATE projection_projects SET title = 'Kestrel' WHERE project_id = ${project}`;
+      assert.lengthOf(yield* run("kestrel", { projectIds: [project] }), 13);
+      yield* projections.apply(
+        thread(id("other"), project, { title: "Osprey", doneAt: at(10), archivedAt: at(11) }),
+      );
+      assert.notInclude(yield* run("osprey", { projectIds: [project] }), id("other"));
+      // A search inside a transaction that rolls back leaves nothing of it for the next one.
+      let inside: ReadonlyArray<ThreadId> = [];
+      const rolledBack = yield* sql
+        .withTransaction(
+          Effect.gen(function* () {
+            yield* sql`UPDATE projection_projects SET title = 'Heron' WHERE project_id = ${project}`;
+            inside = yield* search.searchOlderDone({
+              query: "heron",
+              before,
+              projectIds: [project],
+              messageThreadIds: [],
+            });
+            return yield* Effect.fail("rollback" as const);
+          }),
+        )
+        .pipe(Effect.flip);
+      assert.equal(rolledBack, "rollback");
+      assert.lengthOf(inside, 12);
+      assert.deepEqual(yield* run("heron", { projectIds: [project] }), []);
+      assert.lengthOf(yield* run("kestrel", { projectIds: [project] }), 12);
+    }),
+  );
 });
 
 it.layer(layerTest)("ThreadSearch.searchThreadsWithOlderDoneRows", (it) => {
@@ -1059,6 +1148,51 @@ it.layer(layerTest)("ThreadSearch.searchThreads", (it) => {
         ),
         ["Clean up auth tokens"],
       );
+
+      // Repeated searches follow renames, project titles, hidden threads and the scope.
+      const sql = yield* SqlClient.SqlClient;
+      const titleIds = (query: string, projectId?: ProjectId) =>
+        search
+          .searchThreads({ query, ...(projectId === undefined ? {} : { projectId }) })
+          .pipe(Effect.map(({ matches }) => matches.map((match) => match.threadId)));
+      yield* projections.apply(thread(midWord, project, { title: "Fix redirect loop" }));
+      assert.deepEqual(yield* titleIds("auth", project), [wordStart, messageOnly]);
+      yield* sql`UPDATE projection_projects SET title = 'Kestrel' WHERE project_id = ${project}`;
+      assert.sameMembers(yield* titleIds("kestrel", project), [wordStart, midWord, messageOnly]);
+      yield* projections.apply(thread(wordStart, project, { archivedAt: at(5) }));
+      assert.deepEqual(yield* titleIds("auth", project), [messageOnly]);
+      assert.include(yield* titleIds("auth"), elsewhere);
+    }),
+  );
+
+  it.effect("reads only the fields it scores from each candidate thread", () =>
+    Effect.gen(function* () {
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const search = yield* ThreadSearch.ThreadSearch;
+      const project = ProjectId.make("project:wren");
+      const narrow = ThreadId.make("thread:narrow");
+      yield* createProject(project);
+      yield* Effect.forEach(
+        [
+          thread(narrow, project, { title: "Narrow reads" }),
+          thread(ThreadId.make("thread:narrow-other"), project, { title: "Other" }),
+        ],
+        projections.apply,
+        { discard: true },
+      );
+      const traced = traceSqlRouting();
+      const { matches } = yield* traced.trace(
+        search.searchThreads({ query: "narrow", projectId: project }),
+      );
+      assert.deepEqual(
+        matches.map((match) => match.threadId),
+        [narrow],
+      );
+      // Every payload_json must sit inside a JSON function; anything else selects the whole payload.
+      const wholePayloadReads = traced.queries.filter(({ query }) =>
+        /\bpayload_json\b/.test(query.replace(/\bjson_\w+\(\s*(?:\w+\.)?payload_json\b/g, "")),
+      ).length;
+      assert.equal(wholePayloadReads, 0, "searchThreads read whole thread payloads");
     }),
   );
 

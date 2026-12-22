@@ -89,7 +89,7 @@ export function ThreadCommandSubtitle(props: {
         <>
           {projectLabel || environmentLabel ? <CommandPaletteMetaDot /> : null}
           <WorkspaceIcon variant={variant} isWorktree={isWorktree} />
-          <MiddleTruncate value={branchLabel} className="max-w-max flex-1" />
+          <MiddleTruncate dir="ltr" value={branchLabel} className="max-w-max flex-1" />
         </>
       ) : null}
 

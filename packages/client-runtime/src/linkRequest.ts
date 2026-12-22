@@ -57,13 +57,15 @@ export const supportsLinkedThreadReads = (
   config: Pick<ServerConfig, "environment"> | null | undefined,
 ): boolean => config?.environment.capabilities.linkThreadStream === true;
 
+type NamedLink = PeerLinkName & { readonly status?: PeerLinkStatus };
+
 /**
  * The machines an environment's agents can work on, by name: its unexpired links, named as this
  * client names them, else as the link does. Names leave out expired links; an older server's list
  * carries them with their status.
  */
 export function linkedEnvironmentNames(input: {
-  readonly links: ReadonlyArray<PeerLinkName & { readonly status?: PeerLinkStatus }>;
+  readonly links: ReadonlyArray<NamedLink>;
   readonly environments: ReadonlyArray<{
     readonly environmentId: EnvironmentId;
     readonly label: string;
@@ -76,10 +78,25 @@ export function linkedEnvironmentNames(input: {
     input.links.flatMap((link) =>
       link.status === "expired"
         ? []
-        : [[link.environmentId, labels.get(link.environmentId) ?? link.label] as const],
+        : [[link.environmentId, linkName(link, labels.get(link.environmentId))] as const],
     ),
   );
 }
+
+/** `linkedEnvironmentNames` for one machine, for callers that watch only that machine's local label. */
+export function linkedEnvironmentName(input: {
+  readonly links: ReadonlyArray<NamedLink>;
+  readonly environmentId: EnvironmentId;
+  readonly localLabel: string | null;
+}): string | undefined {
+  const link = input.links.findLast(
+    (entry) => entry.environmentId === input.environmentId && entry.status !== "expired",
+  );
+  return link === undefined ? undefined : linkName(link, input.localLabel);
+}
+
+const linkName = (link: PeerLinkName, localLabel: string | null | undefined): string =>
+  localLabel ?? link.label;
 
 /** The access a request opens with: the agent's suggestion, else supervised. */
 export const linkRequestDefaultAccess = (

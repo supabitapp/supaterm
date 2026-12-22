@@ -35,6 +35,7 @@ import { useComposerDraftStore } from "~/composerDraftStore";
 import { isElectron } from "~/env";
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { useScratchProject } from "~/hooks/useScratchProject";
+import { readNewThreadProject } from "~/lib/newThreadProject";
 import { newProjectId } from "~/lib/utils";
 import { readThreadShells, useProjects, waitForProject } from "~/state/entities";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
@@ -322,7 +323,8 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
       void openWithoutProject();
       return;
     }
-    const project = findPromptLinkProjects(recentProjects(decisionThreads), repository)[0];
+    const recentProject = findPromptLinkProjects(recentProjects(decisionThreads), repository)[0];
+    const project = recentProject && readNewThreadProject(recentProject);
     if (project === undefined) {
       setState({ status: "missing-repository", repository });
       return;

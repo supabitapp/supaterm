@@ -114,11 +114,13 @@ function OpenProjectFilePicker(props: ProjectFilePickerProps & { target: ActiveP
       />
     ),
     description: (
-      <HighlightedFuzzyText
-        active={hasMatchedQuery}
-        value={match.path}
-        indices={match.pathMatchIndices}
-      />
+      <bdi dir="ltr">
+        <HighlightedFuzzyText
+          active={hasMatchedQuery}
+          value={match.path}
+          indices={match.pathMatchIndices}
+        />
+      </bdi>
     ),
     icon: <PierreEntryIcon pathValue={match.path} kind="file" theme={resolvedTheme} />,
     run: async () => {
@@ -157,6 +159,7 @@ function OpenProjectFilePicker(props: ProjectFilePickerProps & { target: ActiveP
         ) : null
       }
       inputProps={{
+        dir: "ltr",
         placeholder: gt`Search files…`,
         onKeyDown: (event) => {
           if (event.key === "Enter" && result.isPending)

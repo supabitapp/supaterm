@@ -3,9 +3,10 @@ import {
   threadCanChangeProject,
   threadCanStartHandoff,
 } from "@supaterm/client-runtime/state/peerLinks";
-import type {
-  GroupDifferences,
-  ThreadGroupDot,
+import {
+  threadGroupPinnable,
+  type GroupDifferences,
+  type ThreadGroupDot,
 } from "@supaterm/client-runtime/state/thread-groups";
 
 import * as Dialog from "../../components/ui/Dialog";
@@ -50,6 +51,9 @@ import {
   resolveSnoozePresets,
   type SnoozePreset,
 } from "@supaterm/client-runtime/state/thread-snooze";
+import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
+import { sameProjects } from "@supaterm/client-runtime/state/project-grouping";
+import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import type { SnoozePresetSetting } from "@supaterm/contracts/settings";
 import { canMarkThreadUnread } from "@supaterm/client-runtime/state/thread-selection";
 import { threadChipCopyTarget } from "@supaterm/client-runtime/thread-reference";
@@ -117,7 +121,10 @@ import {
   addThreadToNewGroup,
   joinThreadGroup,
   removeThreadFromGroup,
+  runThreadGroupHeadingAction,
   ungroupThreadGroup,
+  type ThreadGroupHeadingActions,
+  type ThreadGroupHeadingChoice,
 } from "./threadGroupActions";
 import { resolveThreadPreviousProviders } from "@supaterm/client-runtime/state/models";
 import { threadCanArchive } from "../home/threadArchive";
@@ -129,6 +136,7 @@ import {
   resolveThreadListSwipeActions,
   resolveThreadSwipeButtons,
   layoutThreadListRowMenuActions,
+  threadListMinute,
   threadListRowAccessibilityLabel,
 } from "./threadList";
 import type { ThreadSwipePreferences } from "../../lib/threadSwipePreferences";
@@ -626,12 +634,27 @@ function ThreadGroupRail(props: {
   );
 }
 
-const GROUP_MENU_ACTION_IDS = { edit: "group:edit", ungroup: "group:ungroup" } as const;
+const GROUP_MENU_ACTION_IDS = {
+  edit: "group:edit",
+  ungroup: "group:ungroup",
+  pin: "group:pin",
+  done: "group:done",
+  wake: "group:wake",
+  snooze: "group:snooze",
+} as const;
 
 export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHeader(props: {
   readonly heading: ThreadListGroupHeading;
   readonly sharedWakeLabelText: string | undefined;
   readonly canEdit: boolean;
+  /** Every machine under the heading supports pinning and lets this connection change threads. */
+  readonly canPin: boolean;
+  /** Every machine under the heading supports Done and snoozing and lets this connection triage. */
+  readonly canTriage: boolean;
+  /** The snooze choices of the heading's first machine. */
+  readonly snoozePresets: ReadonlyArray<SnoozePreset> | undefined;
+  readonly snoozePresetSettings: ReadonlyArray<SnoozePresetSetting> | undefined;
+  readonly actions: ThreadGroupHeadingActions;
   readonly pane?: "screen" | "sidebar";
   readonly onToggle: (heading: ThreadListGroupHeading) => void;
 }) {
@@ -641,6 +664,7 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
   const navigation = useNavigation();
   const { fontScale } = useWindowDimensions();
   const projectIconSize = useScaledTextRole("body").fontSize * 1.25 * fontScale;
+  const [customSnoozeOpen, setCustomSnoozeOpen] = useState(false);
   const sidebarPane = props.pane === "sidebar";
   const mutedText = sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-muted";
   const mutedTint = sidebarPane ? "accent-drawer-foreground-muted" : "accent-foreground-muted";
@@ -654,7 +678,53 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
   );
   const countLabel = `${heading.count}${heading.partial ? "+" : ""}`;
   const pullRequestLabel = `${heading.pullRequestCount}${heading.partial ? "+" : ""}`;
+  const done = heading.section === "done";
+  const snoozed = heading.section === "snoozed";
+  const pinned = heading.section === "pinned";
   const menuActions: MenuAction[] = [
+    ...(threadGroupPinnable(heading.section)
+      ? [
+          {
+            id: GROUP_MENU_ACTION_IDS.pin,
+            title: pinned ? gt`Unpin group` : gt`Pin group`,
+            image: pinned ? "pin.slash" : "pin",
+            attributes: { disabled: !props.canPin },
+          } satisfies MenuAction,
+        ]
+      : []),
+    {
+      id: GROUP_MENU_ACTION_IDS.done,
+      title: done ? gt`Reopen group` : gt`Mark group as Done`,
+      image: done ? "arrow.uturn.backward" : "checkmark",
+      attributes: { disabled: !props.canTriage },
+    },
+    snoozed
+      ? {
+          id: GROUP_MENU_ACTION_IDS.wake,
+          title: gt`Wake group`,
+          image: "clock",
+          attributes: { disabled: !props.canTriage },
+        }
+      : {
+          id: GROUP_MENU_ACTION_IDS.snooze,
+          title: gt`Snooze group`,
+          image: "clock",
+          attributes: { disabled: !props.canTriage },
+          // Native submenus do not inherit the parent's disabled state.
+          subactions: [
+            ...(props.snoozePresets ?? []).map((preset) => ({
+              id: `snooze:${preset.id}`,
+              title: preset.label,
+              subtitle: preset.whenLabel,
+              attributes: { disabled: !props.canTriage },
+            })),
+            {
+              id: "snooze:custom",
+              title: gt({ context: "custom snooze time" })`Custom…`,
+              attributes: { disabled: !props.canTriage },
+            },
+          ],
+        },
     {
       id: GROUP_MENU_ACTION_IDS.edit,
       title: gt`Edit group`,
@@ -668,11 +738,38 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
       attributes: { disabled: !props.canEdit, destructive: true },
     },
   ];
+  const run = (choice: ThreadGroupHeadingChoice) =>
+    runThreadGroupHeadingAction(heading, choice, props.actions, m);
   const onMenuAction = ({ nativeEvent }: { readonly nativeEvent: { readonly event: string } }) => {
-    if (!props.canEdit) return;
-    if (nativeEvent.event === GROUP_MENU_ACTION_IDS.edit)
+    const { event } = nativeEvent;
+    if (event === GROUP_MENU_ACTION_IDS.edit && props.canEdit)
       navigation.navigate("ThreadGroupEdit", heading.group);
-    if (nativeEvent.event === GROUP_MENU_ACTION_IDS.ungroup) ungroupThreadGroup(heading.group, m);
+    if (event === GROUP_MENU_ACTION_IDS.ungroup && props.canEdit)
+      ungroupThreadGroup(heading.group, m);
+    if (event === GROUP_MENU_ACTION_IDS.pin && props.canPin) run("pin");
+    if (!props.canTriage) return;
+    if (event === GROUP_MENU_ACTION_IDS.done) run("mark-done");
+    if (event === GROUP_MENU_ACTION_IDS.wake) run("wake");
+    if (event === "snooze:custom") {
+      setCustomSnoozeOpen(true);
+      return;
+    }
+    const selection = resolveThreadListSnoozeMenuSelection(
+      {
+        event,
+        displayedPresets: props.snoozePresets ?? [],
+        now: new Date(),
+        presets: props.snoozePresetSettings,
+      },
+      m,
+    );
+    if (selection._tag === "selected") run({ snoozedUntil: selection.preset.snoozedUntil });
+    else if (selection._tag === "expired") {
+      Dialog.alert(
+        gt`Could not snooze group`,
+        gt`That snooze time has passed. Choose another time.`,
+      );
+    }
   };
   const accessibilityLabel = [
     heading.group.name,
@@ -789,6 +886,12 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
           <SymbolView name="ellipsis" size={14} tintColorClassName={mutedTint} type="monochrome" />
         </View>
       </Menu>
+      {customSnoozeOpen ? (
+        <CustomSnoozeSheet
+          onClose={() => setCustomSnoozeOpen(false)}
+          onSnooze={(snoozedUntil) => run({ snoozedUntil })}
+        />
+      ) : null}
     </View>
   );
 });
@@ -887,6 +990,23 @@ const DRAFT_TASK_MENU_ACTIONS: UnresolvedMenuAction[] = [
     attributes: { destructive: true },
   },
 ];
+
+// Fallback lists are rebuilt whenever any project changes; their projects are not.
+function rowPropsEqual<
+  TProps extends { readonly projectIconFallbacks: ReadonlyArray<EnvironmentProject> | undefined },
+>(left: TProps, right: TProps) {
+  const keys = Object.keys(left) as Array<keyof TProps>;
+  return (
+    keys.length === Object.keys(right).length &&
+    keys.every(
+      (key) =>
+        Object.hasOwn(right, key) &&
+        (key === "projectIconFallbacks"
+          ? sameProjects(left.projectIconFallbacks, right.projectIconFallbacks)
+          : Object.is(left[key], right[key])),
+    )
+  );
+}
 
 /**
  * Unsent work reads like the thread card it will become. "Sends on reconnect" stays uncolored
@@ -1136,7 +1256,7 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
       </ThreadSwipeable>
     </View>
   );
-});
+}, rowPropsEqual);
 
 export const ThreadListRow = memo(function ThreadListRow(props: {
   readonly outline?: GroupDifferences | undefined;
@@ -1154,7 +1274,9 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       whose text moved. Blank while a status label or the wake countdown owns the slot. */
   readonly rowLayout: SidebarRowLayout;
   readonly timeLabel: string;
+  /** The list's minute when this row last rendered; the row resolves later minutes itself. */
   readonly snoozePresetMinute: string | undefined;
+  /** The thread's machine snooze presets resolved at `snoozePresetMinute`. */
   readonly resolvedSnoozePresets: ReadonlyArray<SnoozePreset> | undefined;
   readonly project: EnvironmentProject | null;
   /** Projects whose icons the row tries, in order, when its own checkout has none. */
@@ -1438,33 +1560,34 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     snoozable: canSnooze(thread, { now: snoozeGateNow }),
     snoozed: snoozedRow,
   });
-  const [snoozePresetClock, setSnoozePresetClock] = useState(() => ({
-    minute: props.snoozePresetMinute,
-    now: new Date(),
-  }));
-  if (snoozePresetClock.minute !== props.snoozePresetMinute) {
-    // oxlint-disable-next-line react/purity -- Resamples the preset clock only when the preset minute changes.
-    setSnoozePresetClock({ minute: props.snoozePresetMinute, now: new Date() });
-  }
+  // List minute ticks skip unchanged rows, so a touch or swipe brings the snooze times up to date.
+  const [touchedSnoozeMinute, setTouchedSnoozeMinute] = useState<string | null>(null);
+  const listSnoozeMinute = props.snoozePresetMinute;
+  const snoozeMinute =
+    touchedSnoozeMinute !== null &&
+    (listSnoozeMinute === undefined || touchedSnoozeMinute > listSnoozeMinute)
+      ? touchedSnoozeMinute
+      : (listSnoozeMinute ?? snoozeGateNow);
+  const snoozeSecondary = swipeActions.secondary;
+  const sharedSnoozePresets =
+    snoozeMinute === listSnoozeMinute ? props.resolvedSnoozePresets : undefined;
+  const snoozePresetSettings = props.snoozePresets;
   const snoozePresets = useMemo(
     () =>
-      swipeActions.secondary !== "snooze"
+      snoozeSecondary !== "snooze"
         ? ([] as const)
-        : props.snoozePresetMinute && props.resolvedSnoozePresets
-          ? props.resolvedSnoozePresets
-          : resolveSnoozePresets(snoozePresetClock.now, {
-              ...(props.snoozePresets ? { presets: props.snoozePresets } : {}),
-              resolve: m,
-            }),
-    [
-      m,
-      props.resolvedSnoozePresets,
-      props.snoozePresetMinute,
-      props.snoozePresets,
-      snoozePresetClock.now,
-      swipeActions.secondary,
-    ],
+        : (sharedSnoozePresets ??
+          resolveSnoozePresets(new Date(snoozeMinute), {
+            ...(snoozePresetSettings ? { presets: snoozePresetSettings } : {}),
+            resolve: m,
+          })),
+    [m, sharedSnoozePresets, snoozeMinute, snoozePresetSettings, snoozeSecondary],
   );
+  const refreshSnoozeMinute = () => {
+    if (snoozeSecondary !== "snooze") return;
+    const minute = threadListMinute(new Date().toISOString());
+    if (minute > snoozeMinute) setTouchedSnoozeMinute(minute);
+  };
   const snoozePresetActions = useMemo(
     () => [
       ...snoozePresets.map((preset) => ({
@@ -1783,6 +1906,14 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         void markThreadUnread({
           environmentId: thread.environmentId,
           input: { threadId: thread.id },
+        }).then((result) => {
+          if (result._tag === "Success") return;
+          const error = squashAtomCommandFailure(result);
+          Dialog.alert(
+            m(msg("Could not mark thread unread")),
+            (error instanceof Error ? errorDisplayMessage(error, m) : null) ??
+              m(msg("The thread could not be marked unread.")),
+          );
         });
       }
       if (nativeEvent.event === "copy-thread") {
@@ -2030,6 +2161,9 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   };
   const showsError =
     (rawStatus === "failed" || rawStatus === "limited") && Boolean(thread.runtime?.lastError);
+  const slimIconProject = props.rowLayout.hidden.some((token) => token.id === "projectIcon")
+    ? null
+    : iconProject;
   const replacesProjectIcon =
     selectionMode &&
     !grouped &&
@@ -2038,7 +2172,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       props.rowLayout[line].some((token) => token.id === "projectIcon"),
     );
   const checkboxSize =
-    replacesProjectIcon || (selectionMode && variant !== "card" && Boolean(iconProject))
+    replacesProjectIcon || (selectionMode && variant !== "card" && Boolean(slimIconProject))
       ? Math.round(projectIconSize)
       : 22;
   const selectionCheckbox = selectionMode ? (
@@ -2288,20 +2422,20 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
             !environmentConnected && "opacity-50",
           )}
         >
-          {selectionMode && iconProject ? (
+          {selectionMode && slimIconProject ? (
             selectionCheckbox
           ) : (
             <>
               {selectionCheckbox}
-              {iconProject ? (
+              {slimIconProject ? (
                 <View className="opacity-40">
                   <ProjectFavicon
                     environmentId={thread.environmentId}
-                    faviconPath={iconProject.faviconPath}
-                    projectIcon={iconProject.projectIcon}
+                    faviconPath={slimIconProject.faviconPath}
+                    projectIcon={slimIconProject.projectIcon}
                     size={projectIconSize}
-                    projectTitle={iconProject.title}
-                    workspaceRoot={iconProject.workspaceRoot}
+                    projectTitle={slimIconProject.title}
+                    workspaceRoot={slimIconProject.workspaceRoot}
                     fallbackProjects={projectIconFallbacks}
                   />
                 </View>
@@ -2379,7 +2513,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     </Menu>
   );
   return (
-    <View collapsable={false}>
+    <View collapsable={false} onTouchStart={refreshSnoozeMinute}>
       {customSnoozeOpen && (
         <CustomSnoozeSheet onClose={() => setCustomSnoozeOpen(false)} onSnooze={handleSnooze} />
       )}
@@ -2398,7 +2532,10 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
           listAnimatesLayout
           onDelete={handleDelete}
           onSwipeableClose={props.onSwipeableClose}
-          onSwipeableWillOpen={props.onSwipeableWillOpen}
+          onSwipeableWillOpen={(methods) => {
+            refreshSnoozeMinute();
+            props.onSwipeableWillOpen(methods);
+          }}
           primaryAction={primaryAction}
           secondaryAction={secondaryAction}
           resetKey={`${threadKey}:${variant}:${snoozedRow}:${thread.doneAt}:${thread.reopenedAt}:${thread.snoozedUntil}:${thread.pinnedAt}:${buttons.primary}:${buttons.secondary}`}
@@ -2410,7 +2547,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       )}
     </View>
   );
-});
+}, rowPropsEqual);
 
 export type ThreadRowMetrics = ReturnType<typeof useThreadRowMetrics>;
 

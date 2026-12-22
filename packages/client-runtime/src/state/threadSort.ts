@@ -114,6 +114,54 @@ export function sortDoneThreads<T extends DoneThreadTimestampInput & { readonly 
   return result;
 }
 
+function sameElements<T>(left: readonly T[], right: readonly T[]) {
+  if (left === right) return true;
+  if (left.length !== right.length) return false;
+  for (let index = 0; index < left.length; index += 1) {
+    if (left[index] !== right[index]) return false;
+  }
+  return true;
+}
+
+/** Reuses the last sorted array while the input (and context) hold the same objects in order. */
+function reuseLastSort<T>(sort: (threads: readonly T[], context: readonly T[]) => readonly T[]) {
+  let last: { input: readonly T[]; context: readonly T[]; output: readonly T[] } | undefined;
+  return (threads: readonly T[], context: readonly T[] = threads): readonly T[] => {
+    if (
+      last !== undefined &&
+      sameElements(threads, last.input) &&
+      sameElements(context, last.context)
+    ) {
+      return last.output;
+    }
+    const output = sort(threads, context);
+    last = { input: threads, context, output };
+    return output;
+  };
+}
+
+/** Reuses the last sorted done array when input elements are reference-identical. */
+export function createMemoizedDoneThreadSorter<
+  T extends DoneThreadTimestampInput & { readonly id: string },
+>(): (done: readonly T[]) => readonly T[] {
+  return reuseLastSort<T>((done) => sortDoneThreads(done));
+}
+
+/**
+ * Section order and the list layout sort the same pinned and active threads on each shell
+ * update; sharing these lets the second sort reuse the first while nothing in it changed.
+ */
+export function createMemoizedSectionThreadSorters<
+  T extends Parameters<typeof sortPinnedThreadsByOrderKey>[0][number] & ActiveOrderRow,
+>() {
+  return {
+    pinned: reuseLastSort<T>((threads) => sortPinnedThreadsByOrderKey(threads)),
+    active: reuseLastSort<T>((threads, context) =>
+      sortActiveThreadsByOrderKey(threads, undefined, context),
+    ),
+  };
+}
+
 export function sortSnoozedThreads<T extends { readonly snoozedUntil?: string | null | undefined }>(
   threads: readonly T[],
 ): T[] {

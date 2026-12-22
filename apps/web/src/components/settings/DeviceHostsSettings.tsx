@@ -174,11 +174,14 @@ export function DeviceHostsSettings(props: { environmentId: EnvironmentId | null
                     id={`device-hosts-${environment.environmentId}`}
                     title={
                       <>
-                        <span className="block max-w-64 truncate">
+                        <span dir="auto" className="block max-w-64 truncate">
                           {environment.labels.primary}
                         </span>
                         {environment.labels.secondary ? (
-                          <span className="block max-w-64 truncate text-xs font-normal text-muted-foreground">
+                          <span
+                            dir="ltr"
+                            className="block max-w-64 truncate text-xs font-normal text-muted-foreground"
+                          >
                             {environment.labels.secondary}
                           </span>
                         ) : null}

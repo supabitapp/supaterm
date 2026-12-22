@@ -12,7 +12,7 @@ import { createThreadListEnvironmentsAtom } from "../../state/thread-list-enviro
 import { olderDoneThreads } from "../../state/threads";
 import { makeRawThreadShell } from "../../test-fixtures";
 import { useThreadRowProviderInstanceResolver } from "./thread-provider-instance";
-import { buildThreadListRowItems, type ThreadListItem } from "./threadList";
+import { buildThreadListRowItems, threadListRowsAreEqual, type ThreadListItem } from "./threadList";
 import { isSimpleActiveInsertion } from "./thread-list-scroll-anchor";
 import { useThreadList, useThreadListSnoozePresets } from "./useThreadList";
 
@@ -113,9 +113,12 @@ it("reuses a large thread list across tab renders and updates when its inputs ch
   await act(async () => root.render(<Probe input={nextMinute} tab="chats" />));
   expect(seen.at(-1)!.layout).toBe(initial.layout);
   expect(seen.at(-1)!.items).not.toBe(initial.items);
-  expect(seen.at(-1)!.items.find((item) => item.type === "list-thread")).toMatchObject({
-    snoozePresetMinute: nextMinute.now,
-  });
+  // Rows whose labels hold still compare equal, so the recycler leaves them alone.
+  expect(
+    seen
+      .at(-1)!
+      .items.filter((item, index) => !threadListRowsAreEqual(initial.items[index]!, item)),
+  ).toEqual([]);
 
   await act(async () => root.render(<Probe input={{ ...input, environmentId }} tab="chats" />));
   expect(seen.at(-1)!.layout.items).toHaveLength(85);

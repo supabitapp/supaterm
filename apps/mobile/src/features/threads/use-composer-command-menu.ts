@@ -819,10 +819,14 @@ export function useComposerCommandMenu({
       return;
     }
     if (item.type === "slash-command" && item.command === "fork" && onForkLatest) {
+      // Sending /fork refuses a draft with attachments or context; the menu matches it.
       void onForkLatest(() => {
+        if (!ownerKey) return false;
+        const draft = getComposerDraftSnapshot(ownerKey);
         if (
-          !ownerKey ||
-          getComposerDraftSnapshot(ownerKey).text !== text ||
+          draft.text !== text ||
+          draft.attachments.length > 0 ||
+          draft.context !== undefined ||
           appAtomRegistry.get(composerContextImportsAtom)[ownerKey]
         )
           return false;

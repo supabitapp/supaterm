@@ -3,6 +3,7 @@ import { AppState } from "react-native";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
   linkableMachines,
+  linkedEnvironmentName,
   linkedEnvironmentNames,
   supportsLinkedThreadReads,
   supportsPeerLinks,
@@ -94,28 +95,22 @@ const NO_PEER_LINK_SUPPORT_ATOM = Atom.make<PeerLinkSupport>("none").pipe(
 const NO_LINKED_THREAD_READS_ATOM = Atom.make(false).pipe(
   Atom.withLabel("mobile-peer-links:linked-thread-reads:none"),
 );
-const EMPTY_IDENTITIES_ATOM = Atom.make<
-  ReadonlyArray<{ readonly environmentId: EnvironmentId; readonly label: string }>
->([]).pipe(Atom.withLabel("mobile-peer-links:identities:empty"));
+type EnvironmentIdentities = ReadonlyArray<{
+  readonly environmentId: EnvironmentId;
+  readonly label: string;
+}>;
+const EMPTY_IDENTITIES_ATOM = Atom.make<EnvironmentIdentities>([]).pipe(
+  Atom.withLabel("mobile-peer-links:identities:empty"),
+);
 const EMPTY_CONNECTED_IDS_ATOM = Atom.make<ReadonlyArray<EnvironmentId>>([]).pipe(
   Atom.withLabel("mobile-peer-links:connected:empty"),
 );
 const EMPTY_LINKED_ENVIRONMENTS: ReadonlyMap<EnvironmentId, string> = new Map();
 
-/**
- * The machines `environmentId` links to, by name, while it offers links, and none otherwise.
- * Its agents can read threads there, and so can a client allowed to read threads on it.
- * A `wanted` machine this app is not connected to and the names lack makes them reread.
- */
-export function useLinkedEnvironments(
-  environmentId: EnvironmentId | null,
-  wanted: ReadonlyArray<EnvironmentId> = [],
-): ReadonlyMap<EnvironmentId, string> {
+function useOfferedLinks(environmentId: EnvironmentId | null) {
   const support = useAtomValue(
     environmentId === null ? NO_PEER_LINK_SUPPORT_ATOM : peerLinkSupportAtom(environmentId),
   );
-  const offered = support !== "none";
-  const identities = useAtomValue(offered ? environmentIdentitiesAtom : EMPTY_IDENTITIES_ATOM);
   const names = useEnvironmentQuery(
     environmentId !== null && support === "names"
       ? peerLinkEnvironment.names({ environmentId, input: {} })
@@ -127,8 +122,23 @@ export function useLinkedEnvironments(
       ? peerLinkEnvironment.list({ environmentId, input: {} })
       : null,
   );
-  const linkRows = names.data?.links ?? listed.data?.links;
-  const namesSource = support === "names" ? environmentId : null;
+  return {
+    linkRows: names.data?.links ?? listed.data?.links,
+    namesSource: support === "names" ? environmentId : null,
+  };
+}
+
+/**
+ * The machines `environmentId` links to, by name, while it offers links, and none otherwise.
+ * Its agents can read threads there, and so can a client allowed to read threads on it.
+ * A `wanted` machine this app is not connected to and the names lack makes them reread.
+ * Given `wanted`, only those machines carry this app's own names; the rest keep the link's.
+ */
+export function useLinkedEnvironments(
+  environmentId: EnvironmentId | null,
+  wanted: ReadonlyArray<EnvironmentId> = [],
+): ReadonlyMap<EnvironmentId, string> {
+  const { linkRows, namesSource } = useOfferedLinks(environmentId);
   const wantedOthers =
     namesSource === null ? [] : [...new Set(wanted)].filter((id) => id !== namesSource).sort();
   // Select only the disconnected subset of `wanted` as a primitive so unrelated host churn does not re-render callers.
@@ -152,13 +162,48 @@ export function useLinkedEnvironments(
   useEffect(() => {
     if (refreshKey !== "") refreshLacking();
   }, [refreshKey]);
+  // Select only the named machines' local names, as a primitive, so other catalog changes do not re-render callers.
+  const localNames = useAtomValue(
+    linkRows && linkRows.length > 0 ? environmentIdentitiesAtom : EMPTY_IDENTITIES_ATOM,
+    (identities) =>
+      JSON.stringify(
+        identities.filter(
+          (identity) =>
+            (wanted.length === 0 || wanted.includes(identity.environmentId)) &&
+            linkRows?.some((link) => link.environmentId === identity.environmentId),
+        ),
+      ),
+  );
   return useMemo(
     () =>
-      offered && linkRows && linkRows.length > 0
-        ? linkedEnvironmentNames({ links: linkRows, environments: identities })
+      linkRows && linkRows.length > 0
+        ? linkedEnvironmentNames({
+            links: linkRows,
+            environments: JSON.parse(localNames) as EnvironmentIdentities,
+          })
         : EMPTY_LINKED_ENVIRONMENTS,
-    [identities, linkRows, offered],
+    [linkRows, localNames],
   );
+}
+
+/**
+ * Reads, when called, the name `environmentId` links `target` by, or `undefined`. Keeps the
+ * names loaded without re-rendering on any machine's local name, for press handlers.
+ */
+export function useLinkedEnvironmentNameReader(environmentId: EnvironmentId | null) {
+  const { linkRows } = useOfferedLinks(environmentId);
+  const registry = useContext(RegistryContext);
+  return (target: EnvironmentId): string | undefined =>
+    linkRows === undefined
+      ? undefined
+      : linkedEnvironmentName({
+          links: linkRows,
+          environmentId: target,
+          localLabel:
+            registry
+              .get(environmentIdentitiesAtom)
+              .find((identity) => identity.environmentId === target)?.label ?? null,
+        });
 }
 
 /** Rereads `environmentId`'s link names when a message links a thread on a machine they lack. */

@@ -25,7 +25,12 @@ import {
 import { useSettingsScope } from "./SettingsScopeContext";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
 import { useSearchableSetting } from "./settingsSearch";
-import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
+import {
+  SettingsLoadingNotice,
+  SettingsPageContainer,
+  SettingsRow,
+  SettingsSection,
+} from "./settingsLayout";
 import { T, useGT, Var } from "gt-react";
 
 const SECRET_PROVIDER_KINDS: Readonly<Record<string, { readonly name: string }>> = {
@@ -34,7 +39,7 @@ const SECRET_PROVIDER_KINDS: Readonly<Record<string, { readonly name: string }>>
 
 export function SecretsSettingsPanel() {
   const searchableSetting = useSearchableSetting();
-  const { scope, environment } = useSettingsScope();
+  const { scope, environment, configPending } = useSettingsScope();
   const connected = environment?.connection.phase === "connected";
   return (
     <SettingsPageContainer>
@@ -54,6 +59,12 @@ export function SecretsSettingsPanel() {
           environment={environment}
           projectScoped={scope.kind === "project" || scope.kind === "checkout"}
         />
+      ) : configPending ? (
+        <SettingsSection {...searchableSetting("secret-providers")}>
+          <div className="px-4 py-3">
+            <SettingsLoadingNotice />
+          </div>
+        </SettingsSection>
       ) : (
         <SettingsSection {...searchableSetting("secret-providers")}>
           <p className="px-4 py-3 text-sm text-muted-foreground">

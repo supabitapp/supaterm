@@ -128,6 +128,7 @@ export function BranchPicker({
       {children}
       <ComboboxPopup {...popupProps}>
         <ComboboxSearchInput
+          dir="ltr"
           pending={isLoadingRefs || isFetchingNextPage}
           placeholder={gt`Search refs...`}
           value={query}
@@ -271,7 +272,7 @@ export function BranchPickerRefItem({
       onContextMenu={onContextMenu}
     >
       <div className="flex w-full min-w-0 items-center justify-between gap-2">
-        <MiddleTruncate value={itemValue} className="flex-1" />
+        <MiddleTruncate dir="ltr" value={itemValue} className="flex-1" />
         {badge && <span className="shrink-0 text-3xs text-muted-foreground/45">{badge}</span>}
         {jumpLabel ? (
           <Kbd variant="plain" aria-hidden>

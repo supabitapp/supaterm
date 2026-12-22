@@ -1,10 +1,10 @@
+import { hasMcpGateway } from "@supaterm/client-runtime/tools-settings";
 import { AuthEnvironmentMaintainScope } from "@supaterm/contracts";
 
 import { isElectron } from "~/env";
 import { isLocalEnvironmentDisabled } from "~/localEnvironment";
 import { desktopWslStateAtom } from "~/state/desktopWslState";
 import { useEnvironments, usePrimaryEnvironmentId } from "~/state/environments";
-import { hasMcpGateway } from "~/state/presentation";
 import { usePeerLinkHosts } from "~/state/peerLinks";
 import { useEnvironmentQuery } from "~/state/query";
 import { useEnvironmentScope } from "~/state/session";

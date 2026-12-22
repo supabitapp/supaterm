@@ -25,10 +25,8 @@ import { useComposerDraftStore } from "../../composerDraftStore";
 import { releaseProjectDraftUploads } from "../../lib/composerDraftUploads";
 import { persistClientSettingsUpdate, useClientSettings } from "../../hooks/useSettings";
 import { readLocalApi } from "../../localApi";
-import {
-  derivePhysicalProjectKey,
-  SCRATCH_PROJECT_TITLE,
-} from "@supaterm/client-runtime/state/project-grouping";
+import { derivePhysicalProjectKey } from "@supaterm/client-runtime/state/project-grouping";
+import { SCRATCH_PROJECT_TITLE } from "@supaterm/client-runtime/state/scratch-project-title";
 import {
   PROJECT_GROUPING_MODE_LABELS,
   withProjectGroupingOverride,
@@ -502,7 +500,9 @@ function ProjectDetail({
             <SettingsRow
               key={member.physicalProjectKey}
               title={member.environmentLabel ?? gt`Environment`}
-              description={<MiddleTruncate value={member.workspaceRoot} className="flex" />}
+              description={
+                <MiddleTruncate dir="ltr" value={member.workspaceRoot} className="flex" />
+              }
               control={checkoutControls(member)}
             />
           ));
@@ -530,7 +530,7 @@ function ProjectDetail({
                     render={<span className="flex" />}
                     label={<TooltipPath>{firstMember.workspaceRoot}</TooltipPath>}
                   >
-                    <MiddleTruncate value={firstMember.workspaceRoot} showTitle={false} />
+                    <MiddleTruncate dir="ltr" value={firstMember.workspaceRoot} showTitle={false} />
                   </SharedTooltipTrigger>
                 ) : null}
               </>
@@ -548,7 +548,7 @@ function ProjectDetail({
                       render={<span className="flex min-w-0 text-xs text-muted-foreground" />}
                       label={<TooltipPath>{member.workspaceRoot}</TooltipPath>}
                     >
-                      <MiddleTruncate value={member.workspaceRoot} showTitle={false} />
+                      <MiddleTruncate dir="ltr" value={member.workspaceRoot} showTitle={false} />
                     </SharedTooltipTrigger>
                     <div className="shrink-0">{checkoutControls(member)}</div>
                   </div>
@@ -603,7 +603,6 @@ function ProjectDetail({
                 key={`${group.projectKey}:${group.displayName}`}
                 size="sm"
                 className="w-full @min-[32rem]/settings-row:w-64 @min-[40rem]/settings-row:w-88"
-                dir="auto"
                 aria-label={gt`Project name`}
                 disabled={!canEditGroup}
                 defaultValue={group.displayName}

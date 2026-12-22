@@ -1,7 +1,10 @@
 import { ExternalLinkIcon, PaperclipIcon } from "@supaterm/icons";
 import { useAtomValue } from "@effect/atom-react";
 import { markdownImageSourceFragment } from "@supaterm/client-runtime/markdown-images";
-import { makePullRequestMediaKindAtom } from "@supaterm/client-runtime/pull-request-markdown";
+import {
+  makePullRequestMediaKindAtom,
+  resolveChangeRequestMediaUrl,
+} from "@supaterm/client-runtime/pull-request-markdown";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import {
   SOURCE_CONTROL_MEDIA_ASSET,
@@ -30,10 +33,13 @@ import { T, useGT, Var } from "gt-react";
 export const PullRequestMarkdownContext = createContext<{
   /** Stable per repository, so comments share one renderer and its parse cache. */
   remarkPlugins: PluggableList;
+  rehypePlugins: PluggableList;
   lineBreaks: boolean;
   threadRef: ScopedThreadRef | null;
   /** The change request's `owner/name`, which can differ from the checkout the body renders in. */
   repository: string | null;
+  /** The change request or issue, whose forge the body's root-relative links belong to. */
+  page: { readonly provider: string; readonly url: string } | null;
 } | null>(null);
 
 /** The list page panel that links in thread-less markdown open in; the Issues page provides its own. */
@@ -173,6 +179,7 @@ function PullRequestBodySegmentView({
           : plugins
             ? { extraRemarkPlugins: plugins }
             : {})}
+        {...(context ? { extraRehypePlugins: context.rehypePlugins } : {})}
         lineBreaks={lineBreaks}
         texDelimiters={false}
         sourceControlMedia
@@ -288,8 +295,12 @@ export function PullRequestMarkdown({
   /** `markerOffset` is into `text`. Checkboxes stay read-only without it. */
   onTaskListChange?: ((input: { markerOffset: number; checked: boolean }) => void) | undefined;
 }) {
-  const segments = splitPullRequestBody(text);
   const context = useContext(PullRequestMarkdownContext);
+  const page = context?.page;
+  const segments = splitPullRequestBody(
+    text,
+    page ? (url) => resolveChangeRequestMediaUrl(url, page) : undefined,
+  );
   const resolvedThreadRef = threadRef ?? context?.threadRef ?? undefined;
   const plugins: PluggableList | undefined = artifactUrl
     ? [[remarkArtifactLinks, artifactUrl], ...(context?.remarkPlugins ?? [])]
