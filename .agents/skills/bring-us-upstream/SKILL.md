@@ -5,7 +5,7 @@ description: Review upstream t3code changes and get explicit maintainer approval
 
 # Bring upstream changes
 
-Use this skill to sync or port code from upstream t3code. Ports run daily as consecutive sweeps of at most about 300 commits.
+Use this skill to sync or port code from upstream t3code. Ports run daily as consecutive sweeps of at most 500 commits. When more are waiting, stack the sweeps on one branch and land them as one PR. Each sweep keeps its own proposal, approval, import commit and `advance`. Record the branch's `HEAD` before each sweep as its fork baseline.
 
 ## State
 
@@ -25,8 +25,8 @@ Fill every ledger row with `Bring`, `Adapt` or `Skip` and a note. Read each diff
 
 - Default to upstream's implementation, names and wording. Keeping Supaterm's version needs a fork-design entry in `policy.md` or a reason the maintainer approves.
 - **Adapt** means upstream's behavior lands on a fork design. Say where the fork's equivalent lives.
-- **Skip** cites a policy id, or gives evidence for one of these: already present, fixes code Supaterm lacks, or reverted later in the sweep.
-- If upstream fixed or reverted a commit later in the sweep, classify the pair together.
+- **Skip** cites a policy id, or gives evidence for one of these: already present, fixes code Supaterm lacks, or reverted later upstream.
+- If upstream fixed or reverted a commit later in the sweep, classify the pair together. `range` lists every upstream revert since the last sweep, including those past the target. Most don't name the commit they undo, so read each diff to find it. When a revert past the target undoes all of a commit in the sweep, skip that commit and note the revert for the next sweep.
 - Note commits that gate features behind Labs or flags, or remove such a gate.
 - Never link, comment on, or open issues or PRs against upstream without the maintainer's explicit approval.
 
@@ -85,12 +85,13 @@ All of these hold before you report the port ready:
 - **Agent-facing text.** `scripts/prompt_candidates.py <base> <target>` lists candidates. Byte-compare every agent-facing prompt, tool description, MCP schema and returned instruction against upstream at the target, allowing only renames and policy entries.
 - **Checks.** `vp run check:changed` passes before you push. When a PR is authorized, CI on its final head must be green too, because CI runs suites `check:changed` does not.
 - **Real clients.** One pass on desktop, iOS and Android with [test-supaterm-app](../test-supaterm-app/SKILL.md) and [test-supaterm-mobile](../test-supaterm-mobile/SKILL.md). Keep one checklist line per user-visible change and per fork feature its conflicts touched. Use remote devices before asking the maintainer to test. Testers touch seeded state and scratch repositories only, never real projects, accounts or PRs. A line you cannot exercise stays on the checklist as unverified, with the reason.
+- **Testers.** Once the port is committed, split the ledger by area and give each area to one agent that did not write its code. Use Opus 5.6 at medium effort unless the maintainer names a model. For its own rows, each tester applies **Upstream landed** and **Fork preserved** against the sweep's fork baseline, checks that Skip evidence is true, and proves findings with focused tests or throwaway probes. Testers report and never edit tracked files. Confirm each finding against the source, fix the real ones, and list the rows nobody could verify.
 - **Review.** One review by a different provider, covering files that differ from renamed upstream and any compatibility or security change. Run it alongside device testing, then recheck fixes.
 
 ## 6. Advance
 
 1. `upstream.py advance --ledger <ledger> --through <target>`, then commit `sync.json` with the port.
-2. `upstream.py attribution --ledger <ledger> --check origin/main..HEAD` must credit every upstream author and find no AI trailers.
+2. `upstream.py attribution --ledger <ledger> --check <fork baseline>..HEAD` must credit every upstream author and find no AI trailers.
 3. Report the range, decisions, grouped skips, the checklist and unverified lines, and a numbered list of follow-ups. Each follow-up says what is left, why, and what you recommend. Never file GitHub issues for follow-ups; the maintainer decides what to track.
 
 Open a PR only when the maintainer asks. If the port lands through a PR, merge it with a merge commit, not a squash, so the import commit keeps its trailers. Reverting the port reverts `sync.json` with it.
