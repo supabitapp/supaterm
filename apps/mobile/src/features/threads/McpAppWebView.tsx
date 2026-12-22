@@ -39,7 +39,7 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import {
   resolveThreadLink,
   useEnvironmentPreviewTunnelOff,
-  useThreadShell,
+  useQuietThreadShell,
 } from "../../state/entities";
 import { mcpAppEnvironment } from "../../state/mcpApps";
 import { orchestrationEnvironment } from "../../state/orchestration";
@@ -209,7 +209,7 @@ export function ThreadMcpApp(props: {
 
   const [toolDefinition, setToolDefinition] = useState<unknown>(undefined);
 
-  const conversation = useThreadShell(
+  const conversation = useQuietThreadShell(
     scopeThreadRef(props.environmentId, props.conversationThreadId),
   );
   const awaitingUser =

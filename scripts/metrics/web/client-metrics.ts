@@ -411,7 +411,7 @@ const startSeededApp = Effect.fn("clientMetrics.startSeededApp")(function* (
   ]).pipe(Effect.flatMap(({ stdout }) => threadIdOf(stdout)));
   const threads = Object.fromEntries([...ids, ["working", working]]) as Record<ThreadName, string>;
   // Its output carries a pairing token, so errors name only its exit and length.
-  const pair = yield* cli(["pair", "--label", "client-metrics"]).pipe(
+  const pair = yield* cli(["pair", "--no-relay", "--label", "client-metrics"]).pipe(
     Effect.mapError(
       (error) => new MetricsError({ message: "pair failed", cause: error.cause ?? error }),
     ),
@@ -1157,7 +1157,56 @@ const INTERACTIONS: Record<InteractionCase, { readonly thread: ThreadName; reado
         );
       }),
     },
+    pages: {
+      thread: "hub",
+      run: Effect.fn("clientMetrics.interaction")(function* (
+        h: Harness,
+        mode: Mode,
+        steps: Step[],
+      ) {
+        for (const path of PAGES) {
+          yield* runStep(h, mode, steps, "pages", path, () => goToPage(h.page, path), 1_600);
+          yield* onPage(h, path);
+        }
+        // Settings replaces the thread list, which the next case clicks.
+        const hub = `/${h.seeded.environmentId}/${h.seeded.threads.hub}`;
+        yield* browserPromise("leave the pages", async () => {
+          await goToPage(h.page, hub);
+          await h.page.waitForSelector(`[data-sidebar-row="${rowKeyOf(h.seeded, "hub")}"]`);
+          await h.page.waitForTimeout(SETTLE_MS);
+        });
+      }),
+    },
   };
+
+/** The full-window pages a person opens from the sidebar, the palette and Settings. */
+const PAGES = [
+  "/pull-requests",
+  "/issues",
+  "/workflows",
+  "/automations",
+  "/usage",
+  "/settings/general",
+  "/settings/appearance",
+  "/settings/providers",
+  "/settings/projects",
+  "/settings/connections",
+  "/settings/keybindings",
+  "/settings/diagnostics",
+] as const;
+
+/** Moves inside the running app: the router's history listens to `pushState`. */
+const goToPage = async (page: Page, path: string) => {
+  await page.evaluate(`history.pushState(null, "", ${JSON.stringify(path)})`);
+};
+
+const onPage = Effect.fn("clientMetrics.onPage")(function* (h: Harness, path: string) {
+  const at = yield* evaluate(h.page, "location.pathname", Schema.String);
+  if (at !== path) return yield* new MetricsError({ message: `${path} opened ${at}` });
+  yield* browserPromise(`${path} replaces the thread`, () =>
+    h.page.locator("[data-timeline-row-id]").first().waitFor({ state: "detached", timeout: 5_000 }),
+  );
+});
 
 const threadOf = (name: Case): ThreadName =>
   isSwitchCase(name) ? name : INTERACTIONS[name].thread;
@@ -1585,26 +1634,38 @@ const measurePass = Effect.fn("clientMetrics.measurePass")(function* (options: M
   }
 
   const idle: Idle[] = [];
-  if (cases.includes("working") && !soaking) {
-    // Its replayed turn is finite; a window it did not stream through all along is dropped.
-    for (const [thread, label] of [
-      ["working", "on the working thread"],
-      ["hub", "on an idle thread"],
-    ] as const) {
-      yield* onThread(h, thread);
-      const before = yield* seeded.workingStatus;
-      const loggedBefore = h.probeLog.length;
-      const sample = yield* idleCpu(h, cdp, label);
-      const after = yield* seeded.workingStatus;
-      if (before !== "running" || after !== "running") {
-        h.probeLog.splice(loggedBefore);
-        const reason = `renderer CPU ${label}: the working thread was ${before === "running" ? after : before}, not streaming`;
-        skipped.push({ case: "working", reason });
-        yield* Console.error(`skipping ${reason}`);
-        break;
-      }
-      idle.push(sample);
+  // Its replayed turn is finite; a window it did not stream through all along is dropped.
+  const besideStream: Array<{
+    readonly label: string;
+    readonly name: Case;
+    readonly open: Effect.Effect<void, MetricsError>;
+  }> = [
+    { label: "on the working thread", name: "working", open: onThread(h, "working") },
+    { label: "on an idle thread", name: "working", open: onThread(h, "hub") },
+    ...PAGES.map((path) => ({
+      label: `on ${path}`,
+      name: "pages" as const,
+      open: browserPromise(`open ${path}`, async () => {
+        await goToPage(page, path);
+        await page.waitForTimeout(SETTLE_MS);
+      }).pipe(Effect.andThen(onPage(h, path))),
+    })),
+  ];
+  for (const { label, name, open } of soaking ? [] : besideStream) {
+    if (!cases.includes(name)) continue;
+    yield* open;
+    const before = yield* seeded.workingStatus;
+    const loggedBefore = h.probeLog.length;
+    const sample = yield* idleCpu(h, cdp, label);
+    const after = yield* seeded.workingStatus;
+    if (before !== "running" || after !== "running") {
+      h.probeLog.splice(loggedBefore);
+      const reason = `renderer CPU ${label}: the working thread was ${before === "running" ? after : before}, not streaming`;
+      skipped.push({ case: name, reason });
+      yield* Console.error(`skipping ${reason}`);
+      break;
     }
+    idle.push(sample);
   }
 
   let soak: SoakSample[] | undefined;
@@ -2132,6 +2193,8 @@ Interactions (each a few measured steps inside one thread):
   surfaces                Switch between two right-panel surfaces (pull request and diff).
   terminal                Open and close the terminal drawer.
   settings                Open Settings and go back.
+  pages                   Open each main page and Settings section, without a click, so no paint time;
+                          also counts what each renders while an unrelated thread streams.
 
 Trust a change only from \`ab\` on one machine; calibrate floors with \`noise\` on A/A runs.`,
   ),

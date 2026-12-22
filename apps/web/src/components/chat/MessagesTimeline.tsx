@@ -1635,16 +1635,12 @@ const ConversationTimeline = memo(function ConversationTimeline({
     (row) => (row.kind === "turn-fold" && !row.expanded ? row.runId : undefined),
   );
   const gapRowsKey = gapSeamsByRow.size === 0 ? "" : JSON.stringify([...gapSeamsByRow]);
+  // Rebuilt from its key, so a streamed row that moves no gap keeps renderItem and every row.
+  const rowGaps = rowGapsFromKey(gapRowsKey);
   const onLoadGap = historyControls?.onLoadGap;
-  const gapControls = (rowId: string | null) =>
-    onLoadGap
-      ? gapSeamsByRow
-          .get(rowId)
-          ?.map((seam) => <TimelineHistoryGap key={seam} onLoad={() => onLoadGap(seam)} />)
-      : null;
   const renderItem = ({ item }: { item: MessagesTimelineRow }) => (
     <TimelineRowCtx value={sharedState}>
-      {gapControls(item.id)}
+      <TimelineHistoryGaps gaps={rowGaps} rowId={item.id} onLoad={onLoadGap} />
       <div
         className="messages-timeline-row-frame"
         onPlayCapture={(event) => onAudioPlaybackChange(item.id, event)}
@@ -1678,7 +1674,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
       onGrow={onFooterGrow}
       status={footerStatus}
     >
-      {gapControls(null)}
+      <TimelineHistoryGaps gaps={rowGaps} rowId={null} onLoad={onLoadGap} />
       {footer}
       {unmatchedPendingApprovals.length > 0 ? (
         <TimelineRowCtx value={sharedState}>
@@ -1906,6 +1902,28 @@ function TimelineHistoryControl(props: MessagesTimelineHistoryControls) {
       </div>
     </div>
   );
+}
+
+const rowGapsFromKey = (key: string) =>
+  new Map<string | null, ReadonlyArray<string>>(key === "" ? [] : JSON.parse(key));
+
+/**
+ * The gaps above a row, or after the last one for null. A component, because calling a local
+ * function here, or `gaps.get()`, keeps the compiler from caching what every row reads.
+ */
+function TimelineHistoryGaps({
+  gaps,
+  rowId,
+  onLoad,
+}: {
+  gaps: ReturnType<typeof rowGapsFromKey>;
+  rowId: string | null;
+  onLoad: MessagesTimelineHistoryControls["onLoadGap"];
+}) {
+  if (!onLoad) return null;
+  return gaps
+    .get(rowId)
+    ?.map((seam) => <TimelineHistoryGap key={seam} onLoad={() => onLoad(seam)} />);
 }
 
 function TimelineHistoryGap({ onLoad }: { onLoad: () => Promise<unknown> }) {

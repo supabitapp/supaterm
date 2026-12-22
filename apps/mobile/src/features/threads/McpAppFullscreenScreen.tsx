@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import { useIsFocused, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { EnvironmentId, ThreadId, TurnItemId } from "@supaterm/contracts";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
@@ -11,8 +12,9 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { AppBar } from "../../components/ui/AppBar";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
-import { useThreadShell, useThreadShells } from "../../state/entities";
+import { useQuietThreadShell } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
+import { environmentThreadShells } from "../../state/threads";
 import { ThreadMcpApp } from "./McpAppWebView";
 import { T, useGT } from "gt-react-native";
 
@@ -29,10 +31,11 @@ function useConversationThreadId(
   threadId: ThreadId,
   requested: string | undefined,
 ): ThreadId {
-  const shells = useThreadShells();
-  return requested !== undefined && descendsFrom(shells, environmentId, requested, threadId)
-    ? ThreadId.make(requested)
-    : threadId;
+  return useAtomValue(environmentThreadShells.threadShellsAtom, (shells) =>
+    requested !== undefined && descendsFrom(shells, environmentId, requested, threadId)
+      ? ThreadId.make(requested)
+      : threadId,
+  );
 }
 
 function descendsFrom(
@@ -135,7 +138,7 @@ function McpAppFullscreen({
   const [app, setApp] = useState(derived);
   if (derived?.attachmentId !== app?.attachmentId) setApp(derived);
 
-  const conversation = useThreadShell(scopeThreadRef(environmentId, conversationThreadId));
+  const conversation = useQuietThreadShell(scopeThreadRef(environmentId, conversationThreadId));
   const awaitingUser =
     conversation?.hasPendingApprovals === true || conversation?.hasPendingUserInput === true;
   // A request for the user is server state with no local handler to react in.

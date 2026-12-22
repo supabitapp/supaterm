@@ -17,7 +17,7 @@ import { useGT } from "gt-react-native";
 import { useState } from "react";
 
 import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
-import { useProject, useProjects, useThreadShell } from "../../state/entities";
+import { useProject, useProjects, useQuietThreadShell } from "../../state/entities";
 import { useEnvironmentScope } from "../../state/session";
 import { SettingsSection } from "../settings/components/SettingsSection";
 
@@ -31,7 +31,7 @@ export function useHandoffProject(
 ) {
   const gt = useGT();
   const navigation = useNavigation();
-  const thread = useThreadShell(threadRef);
+  const thread = useQuietThreadShell(threadRef);
   const source = useProject(
     thread ? { environmentId: threadRef.environmentId, projectId: thread.projectId } : null,
   );
