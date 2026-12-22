@@ -162,7 +162,7 @@ const COMMIT_DIFF_CACHE_TTL = Duration.minutes(10);
 const LIST_STATS_CACHE_TTL = Duration.seconds(60);
 const FILES_VIEWED_CACHE_TTL = Duration.seconds(15);
 const DIFF_STALE_WINDOW = Duration.minutes(10);
-const DIFF_SWEEP_INTERVAL = Duration.minutes(1);
+const READ_SWEEP_INTERVAL = Duration.minutes(1);
 const VIEWER_CACHE_TTL = Duration.minutes(10);
 const STALE_DETAIL_WINDOW = Duration.minutes(10);
 const isPullRequestProviderError = Schema.is(PullRequestProviderError);
@@ -3550,7 +3550,7 @@ const make = Effect.gen(function* () {
         )) {
           held.delete(evicted);
         }
-        armDiffSweep();
+        armReadSweep();
       });
     const serve = <E>(key: string, read: Effect.Effect<PullRequestDiffResult, E>) => {
       const recorded = read.pipe(Effect.tap((value) => record(key, value)));
@@ -4143,6 +4143,7 @@ const make = Effect.gen(function* () {
                   ? {}
                   : { workflowApprovalsRequired: value.workflowApprovalsRequired }),
               });
+              armReadSweep();
             }
             recordStats(
               statsKey,
@@ -4378,7 +4379,9 @@ const make = Effect.gen(function* () {
   const activity: PullRequestService["Service"]["activity"] = (input, mode) => {
     if (typeof mode === "object") return activityUncached(input, mode);
     const key = refCacheKey(input);
-    return Cache.get(mode === "conversation" ? conversationCache : activityCache, key);
+    return Cache.get(mode === "conversation" ? conversationCache : activityCache, key).pipe(
+      Effect.ensuring(Effect.sync(armReadSweep)),
+    );
   };
 
   const diffCache = yield* Cache.makeWith(
@@ -4420,27 +4423,37 @@ const make = Effect.gen(function* () {
     },
   );
   /**
-   * Both diff holders drop an expired value only when its own key is read again, and a diff's key
-   * moves with every push, so a closed page's patches would stay held until the server restarted.
+   * A cache drops an expired read only when its own key is read again, so a closed page's patches,
+   * comments and checks would stay held until the server restarted.
    */
-  let diffSweepPending = false;
+  let readSweepPending = false;
+  const dropExpiredReads = <A, E>(cache: Cache.Cache<string, A, E>) =>
+    Effect.map(Cache.keys(cache), (live) => Array.from(live).length);
   // Forked from the service's own context, in one step with the flag: a caller's interruption
   // cannot strand the flag, and its request is not kept alive by the wait.
-  const armDiffSweep = () => {
-    if (diffSweepPending) return;
-    diffSweepPending = true;
-    runFork(Effect.forkIn(sweepDiffs, scope));
+  const armReadSweep = () => {
+    if (readSweepPending) return;
+    readSweepPending = true;
+    runFork(Effect.forkIn(sweepReads, scope));
   };
-  const sweepDiffs: Effect.Effect<void> = Effect.sleep(DIFF_SWEEP_INTERVAL).pipe(
+  const sweepReads: Effect.Effect<void> = Effect.sleep(READ_SWEEP_INTERVAL).pipe(
     Effect.andThen(
       Effect.suspend(() => {
-        diffSweepPending = false;
+        readSweepPending = false;
         return staleDiff.dropExpired;
       }),
     ),
-    Effect.zipWith(Cache.keys(diffCache), (stale, keys) => stale + Array.from(keys).length),
+    Effect.zipWith(
+      Effect.all([
+        dropExpiredReads(diffCache),
+        dropExpiredReads(activityCache),
+        dropExpiredReads(conversationCache),
+        dropExpiredReads(checksCache),
+      ]),
+      (stale, held) => held.reduce((total, count) => total + count, stale),
+    ),
     Effect.map((held) => {
-      if (held > 0) armDiffSweep();
+      if (held > 0) armReadSweep();
     }),
   );
   const readDiff = (input: PullRequestDiffInput) => {
@@ -4464,7 +4477,7 @@ const make = Effect.gen(function* () {
     );
     const read = Cache.get(diffCache, key).pipe(
       Effect.ensuring(evictDiffs),
-      Effect.ensuring(Effect.sync(armDiffSweep)),
+      Effect.ensuring(Effect.sync(armReadSweep)),
     );
     return { key, read };
   };
@@ -5343,7 +5356,9 @@ const make = Effect.gen(function* () {
     notifyLinkedThreadsChanged,
     refreshAfterTurn,
     detail: credentialCached(detail),
-    checks: credentialCached((input) => Cache.get(checksCache, refCacheKey(input))),
+    checks: credentialCached((input) =>
+      Cache.get(checksCache, refCacheKey(input)).pipe(Effect.ensuring(Effect.sync(armReadSweep))),
+    ),
     pollsChecks: (kind) =>
       registry
         .loaded()

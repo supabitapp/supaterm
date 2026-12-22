@@ -276,7 +276,8 @@ function foldSearchField(source: string): SearchField {
     return {
       text,
       wordStarts,
-      wordStartIndices,
+      // `push` over-allocates, and up to FIELD_CACHE_LIMIT of these are held.
+      wordStartIndices: wordStartIndices.slice(),
       accented: false,
       ascii: true,
       charMask,
@@ -314,7 +315,7 @@ function foldSearchField(source: string): SearchField {
   return {
     text,
     wordStarts,
-    wordStartIndices,
+    wordStartIndices: wordStartIndices.slice(),
     accented,
     ascii: false,
     charMask,
