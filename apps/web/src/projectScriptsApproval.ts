@@ -34,8 +34,9 @@ async function askAboutProjectScripts(project: ScopedProjectRef): Promise<void> 
     new Promise<null>((resolve) => setTimeout(resolve, READ_TIMEOUT_MS, null)),
   ]);
   if (read?._tag !== "Success") return;
-  const scripts = (read.value.projectScripts ?? []).filter((script) => !script.approved);
-  if (scripts.length === 0) return;
+  // One answer covers them all, so a change to one shows the others beside it.
+  const scripts = read.value.projectScripts ?? [];
+  if (scripts.every((script) => script.approved)) return;
 
   const answer = await requestWorktreeLayoutApproval({
     key: `scripts:${scopedProjectKey(project)}`,
@@ -74,7 +75,7 @@ async function askAboutProjectScripts(project: ScopedProjectRef): Promise<void> 
 const asking = new Map<string, Promise<void>>();
 
 /**
- * Asks about the setup and done scripts a project's `supaterm.json` runs by itself, when a person
+ * Asks one question about all the scripts a project's `supaterm.json` runs by itself, when a person
  * has not approved their text. Callers go on whatever the answer: the host skips an unapproved
  * script. Marking a batch of threads done asks once for each project in it. `root` is the folder
  * the caller works in; a repository the project only tracks runs none of the project's scripts.

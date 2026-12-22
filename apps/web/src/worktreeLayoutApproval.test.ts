@@ -128,16 +128,25 @@ describe("worktree layout approval before a worktree thread starts", () => {
     unmount();
   });
 
-  it("asks only about the command whose text is not approved", async () => {
+  it("asks about everything the file runs when one command's text is not approved", async () => {
     state.commands = [{ ...create, approved: true }, remove];
     const unmount = subscribeWorktreeLayoutApprovalHost(() => {});
     const outcome = ensure();
     await untilAsked();
-    expect(readWorktreeLayoutApprovalState().request?.commands).toEqual([remove]);
+    expect(readWorktreeLayoutApprovalState().request?.commands).toEqual([
+      { ...create, approved: true },
+      remove,
+    ]);
     respond(true);
     await outcome;
     expect(state.approved).toEqual([
-      { projectId, approvals: [{ kind: "remove", command: remove.command }] },
+      {
+        projectId,
+        approvals: [
+          { kind: "create", command: create.command },
+          { kind: "remove", command: remove.command },
+        ],
+      },
     ]);
     unmount();
   });

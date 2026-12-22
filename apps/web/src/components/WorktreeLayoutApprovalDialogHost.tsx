@@ -41,7 +41,7 @@ export function WorktreeLayoutApprovalDialogHost() {
   const decline = () => {
     if (request !== null) respondToWorktreeLayoutApproval(request.id, "dismiss");
   };
-  const runsScripts = request?.commands.some((command) => "name" in command) === true;
+  const runsScripts = request?.commands.every((command) => "name" in command) === true;
 
   return (
     <DialogWindow open={open} onWindowClosed={decline}>

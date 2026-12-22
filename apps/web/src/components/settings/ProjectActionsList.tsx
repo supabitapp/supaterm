@@ -1,8 +1,4 @@
-import type {
-  ProjectScript,
-  ProjectScriptApproval,
-  ResolvedKeybindingsConfig,
-} from "@supaterm/contracts";
+import type { ProjectScript, ResolvedKeybindingsConfig } from "@supaterm/contracts";
 import type { ProjectActions, ProjectFileAction } from "@supaterm/shared/projectScripts";
 import { SettingsIcon } from "@supaterm/icons";
 import type { ReactNode } from "react";
@@ -77,13 +73,11 @@ export function ProjectActionsList({
   onEdit,
   onTurnOff,
   onTurnOn,
-  onApprove,
   unapproved,
 }: {
   actions: ProjectActions;
-  /** The file's scripts that would run by themselves once a person approves them. */
-  unapproved: readonly ProjectScriptApproval[];
-  onApprove: ((script: ProjectScriptApproval) => void) | undefined;
+  /** The names of the file's scripts that wait for a person's approval to run by themselves. */
+  unapproved: readonly string[];
   keybindings: ResolvedKeybindingsConfig;
   disabled: boolean;
   onEdit: (script: ProjectScript) => void;
@@ -138,14 +132,6 @@ export function ProjectActionsList({
       })}
       {actions.file.map((action) => {
         if (action.status === "replaced") return null;
-        const pending =
-          action.status === "on"
-            ? unapproved.find(
-                // The row must show the very text an approval covers, not an unsaved edit of it.
-                ({ name, command }) =>
-                  name === action.script.name && command === action.script.command,
-              )
-            : undefined;
         return (
           <ProjectActionRow
             key={action.script.id}
@@ -153,7 +139,7 @@ export function ProjectActionsList({
             badge={
               <>
                 <ActionBadge>supaterm.json</ActionBadge>
-                {pending ? (
+                {action.status === "on" && unapproved.includes(action.script.name) ? (
                   <Badge size="sm" variant="warning">
                     <T>Needs approval</T>
                   </Badge>
@@ -163,17 +149,6 @@ export function ProjectActionsList({
             control={
               <>
                 {action.status === "on" ? shortcut(action.script) : null}
-                {pending ? (
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    disabled={onApprove === undefined}
-                    aria-label={gt`Approve ${{ name: pending.name }}`}
-                    onClick={() => onApprove?.(pending)}
-                  >
-                    <T>Approve</T>
-                  </Button>
-                ) : null}
                 <Switch
                   checked={action.status === "on"}
                   disabled={disabled}

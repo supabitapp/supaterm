@@ -1,11 +1,9 @@
 import { scopedSettingsTargetMember } from "./scopedSettings";
 import { useAtomValue } from "@effect/atom-react";
+import { scopeProjectRef } from "@supaterm/client-runtime/environment";
+import { ensureProjectScriptsApproved } from "../../projectScriptsApproval";
 import { revisionedQuery } from "@supaterm/client-runtime/state/revisionedQuery";
-import {
-  AuthSettingsWriteScope,
-  EnvironmentId,
-  type ProjectScriptApproval,
-} from "@supaterm/contracts";
+import { AuthSettingsWriteScope, EnvironmentId } from "@supaterm/contracts";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@supaterm/shared/keybindings";
 import { PlusIcon } from "@supaterm/icons";
 import { useState } from "react";
@@ -14,7 +12,6 @@ import { useSupatermProjectFileState } from "../../hooks/useSupatermProjectFileS
 import { useEnvironments } from "../../state/environments";
 import { filesystemEnvironment, useFilesystemReadAccess } from "../../state/filesystem";
 import { useEnvironmentQuery } from "../../state/query";
-import { useAtomCommand } from "../../state/use-atom-command";
 import {
   EMPTY_PROJECT_SCRIPT_INPUT,
   editorRequestForScript,
@@ -94,21 +91,13 @@ export function ProjectActionsSettings() {
         )
       : null,
   );
-  const approveCommands = useAtomCommand(
-    filesystemEnvironment.approveLayoutCommands,
-    "action approval",
-  );
-  const approve = async ({ kind, command }: ProjectScriptApproval) => {
-    await Promise.all(
-      actionTargets.flatMap(({ candidate, member }) =>
-        member
-          ? approveCommands({
-              environmentId: candidate.environmentId,
-              input: { projectId: member.id, approvals: [{ kind, command }] },
-            })
-          : [],
-      ),
-    );
+  const unapproved = (approvals.data?.projectScripts ?? []).filter((script) => !script.approved);
+  const reviewScripts = async () => {
+    for (const { candidate, member } of actionTargets) {
+      if (member) {
+        await ensureProjectScriptsApproved(scopeProjectRef(candidate.environmentId, member.id));
+      }
+    }
     approvals.refresh();
   };
   const isEnvironmentScope = scope.kind !== "project" && scope.kind !== "checkout";
@@ -139,10 +128,25 @@ export function ProjectActionsSettings() {
           onEdit={(script) => setRequest(editorRequestForScript(script, keybindings, actions))}
           onTurnOff={(script) => void remove(script.id)}
           onTurnOn={(action) => void turnOn(action)}
-          unapproved={approvals.data?.projectScripts?.filter((script) => !script.approved) ?? []}
-          onApprove={canApprove ? (script) => void approve(script) : undefined}
+          unapproved={unapproved.map((script) => script.name)}
         />
       )}
+      {unapproved.length > 0 ? (
+        <SettingsRow
+          title={gt`Actions waiting for approval`}
+          description={gt`Actions from supaterm.json that run by themselves are skipped until you approve them.`}
+          control={
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!canApprove}
+              onClick={() => void reviewScripts()}
+            >
+              <T context="verb, opens the approval of a project's actions">Review</T>
+            </Button>
+          }
+        />
+      ) : null}
       <SettingsRow
         serverScoped
         settingKeys={ACTION_SETTING_KEYS}

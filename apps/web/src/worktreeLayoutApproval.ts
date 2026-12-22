@@ -104,8 +104,9 @@ export async function ensureWorktreeLayoutApproved(input: {
     { reportFailure: false, reportDefect: false },
   );
   if (read._tag !== "Success") return { status: "proceed" };
-  const commands = read.value.commands.filter((command) => !command.approved);
-  if (commands.length === 0) return { status: "proceed" };
+  if (read.value.commands.every((command) => command.approved)) return { status: "proceed" };
+  // One answer covers everything the file runs by itself, its setup and done scripts included.
+  const commands = [...read.value.commands, ...(read.value.projectScripts ?? [])];
   const policy = appAtomRegistry
     .get(environmentPresentations.serverConfigsAtom)
     .get(environmentId)?.managedPolicy;
