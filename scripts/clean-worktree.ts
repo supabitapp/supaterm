@@ -23,13 +23,13 @@ const preservedPaths = [
   "**/fnox.*.local.toml",
 ];
 
+// Output of this repository's own test tools, safe to recreate.
 const testDirectories = [
   ".generated/mobile-behavior",
   ".supaterm/scenarios",
   ".supaterm/scenarios-android",
   ".supaterm/scenarios-ios",
   ".supaterm/scenarios-second-environment",
-  ".supaterm/workspace",
 ];
 
 const args = ["clean", "-fdX", ...preservedPaths.flatMap((path) => ["-e", `!${path}`])];
@@ -38,21 +38,19 @@ NodeChildProcess.execFileSync("git", args, { stdio: "inherit" });
 
 const worktree = NodeChildProcess.execFileSync("git", ["rev-parse", "--show-toplevel"], {
   encoding: "utf8",
-}).trim();
+}).replace(/\r?\n$/, "");
 
 // A linked worktree's .git is a file; the main checkout's is a directory.
-if (NodeFS.statSync(NodePath.join(worktree, ".git")).isFile()) {
+// oxlint-disable-next-line supaterm/no-global-process-runtime -- Standalone project script has no Effect runtime.
+if (NodeFS.statSync(NodePath.join(worktree, ".git")).isFile() && process.platform !== "win32") {
+  // Devices named `<purpose>__<worktree directory>` belong to this worktree (see test-supaterm-mobile).
+  const worktreeName = NodePath.basename(worktree);
+  const isOwned = (deviceName: string) => /^.+?__(.+)$/.exec(deviceName)?.[1] === worktreeName;
+  deleteIosSimulators(isOwned);
+  deleteAndroidVirtualDevices(isOwned);
   // Storage cleanup keeps any worktree that contains another Git repository.
   removeDevWorktrees();
   removeTestDirectories();
-  // oxlint-disable-next-line supaterm/no-global-process-runtime -- Standalone project script has no Effect runtime.
-  if (process.platform !== "win32") {
-    // Devices named `<purpose>__<worktree directory>` belong to this worktree (see test-supaterm-mobile).
-    const worktreeName = NodePath.basename(worktree);
-    const isOwned = (deviceName: string) => /^.+?__(.+)$/.exec(deviceName)?.[1] === worktreeName;
-    deleteIosSimulators(isOwned);
-    deleteAndroidVirtualDevices(isOwned);
-  }
 }
 
 /** False when a symlink on the way would lead out of this worktree, such as into the live install. */
@@ -72,10 +70,13 @@ function removeDevWorktrees() {
     const git = (...gitArgs: ReadonlyArray<string>) =>
       NodeChildProcess.spawnSync("git", ["-C", directory, ...gitArgs], { encoding: "utf8" });
     const onBranch = git("symbolic-ref", "--quiet", "HEAD").status === 0;
-    const hasOwnWorktrees = NodeFS.existsSync(NodePath.join(directory, ".supaterm", "worktrees"));
+    const repositories = NodeFS.readdirSync(directory, {
+      recursive: true,
+      encoding: "utf8",
+    }).filter((entry) => NodePath.basename(entry) === ".git");
     // Without --force, Git refuses to remove a worktree with uncommitted or untracked files.
     const removed =
-      onBranch && !hasOwnWorktrees && git("worktree", "remove", directory).status === 0;
+      onBranch && repositories.length === 1 && git("worktree", "remove", directory).status === 0;
     console.log(`${removed ? "Removed" : "Kept"} dev worktree ${directory}`);
   }
 }
