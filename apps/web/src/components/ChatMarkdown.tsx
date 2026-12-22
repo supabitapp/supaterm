@@ -2191,6 +2191,9 @@ const CHAT_MARKDOWN_COMPONENTS = {
     const hostImageUrl = use(HostImageUrlContext);
     if (imageSource._tag === "WorkspaceFile" && kind === "image" && hostImageUrl !== null) {
       const hostSrc = hostImageUrl(imageSource.path);
+      if (hostSrc === undefined) {
+        return <span className="text-xs text-muted-foreground">{altText}</span>;
+      }
       return (
         <ChatMarkdownImage
           key={hostSrc}

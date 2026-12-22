@@ -7,6 +7,9 @@ const HEADER_BYTES = SIGNATURE_BYTES + 8;
 const MAX_PAYLOAD_BYTES = HEADER_BYTES + 1000;
 const Z_BASE_32 = "ybndrfg8ejkmcpqxot1uwisza345h769";
 
+// A share link's page looks its host up from the browser. Records are public and signed.
+const ANY_ORIGIN = { "access-control-allow-origin": "*" };
+
 type Bytes = Uint8Array<ArrayBuffer>;
 
 interface RecordStorage {
@@ -106,9 +109,9 @@ export class PkarrRecord {
     if (request.method === "GET") {
       const stored = await this.#storage.get("payload");
       return stored === undefined
-        ? new Response("not found", { status: 404 })
+        ? new Response("not found", { status: 404, headers: ANY_ORIGIN })
         : new Response(stored, {
-            headers: { "content-type": "application/pkarr.org/relays#payload" },
+            headers: { "content-type": "application/pkarr.org/relays#payload", ...ANY_ORIGIN },
           });
     }
     // Reading the body lets other requests in, so it comes before the read-compare-write.

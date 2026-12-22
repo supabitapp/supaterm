@@ -2109,8 +2109,8 @@ function OpenCommandPaletteDialog(props: {
     actionItems.push({
       kind: "action",
       value: "action:share-thread-with-guest",
-      searchTerms: ["share", "guest", "invite", "link", "teammate"],
-      title: gt`Share with guest`,
+      searchTerms: ["share", "invite", "link", "teammate", "collaborate"],
+      title: gt`Share thread`,
       icon: <UserPlusIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
         openGuestShareDialog(threadRef);

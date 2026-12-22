@@ -46,6 +46,10 @@ Each minute and on clean shutdown, the server appends one aggregate to `debug/hi
 - `outputs` counts command and tool rows with output present on detail requests, completed command subscriptions and exports. Completed command subscriptions count the text returned. Results can be clipped. Keep exports separate. Agent rows count after response limits, task result lookups count internal reads, and handoffs count selected rows before delivery.
 - Check `droppedRows`, `lostIntervals`, missing time ranges and unknown groups before using a low count. The probe limits each batch to 4,096 distinct counter keys. It cannot see local cache hits, prove a person read an output, or establish that deletion is safe.
 
+### Share links
+
+`vp run --filter @supaterm/web build:share` builds the static share site into `apps/web/dist-share`. It needs the `wasm32-unknown-unknown` Rust target, `wasm-bindgen` at the version `native/iroh-guest/Cargo.toml` pins, and an LLVM `clang` and `llvm-ar` (Apple's toolchain has no `llvm-ar`; set `AR_wasm32_unknown_unknown`). Serve that folder with a fallback to `index.html`, and start dev with `SUPATERM_SHARE_SITE_URL=<its origin>` so new links open it. Dev links use the production relays and lookup service.
+
 ### Replay provider
 
 `vp run dev` registers `Replay (dev)` ([dev-replay-agent.ts](../../apps/server/scripts/dev-replay-agent.ts)), a local ACP agent that streams recorded transcripts without calling a paid model. Add scenarios under `SCENARIOS` pointing at a generic ACP fixture (`registry_transcript.ndjson`) or a file in `apps/server/scripts/dev-replay`.

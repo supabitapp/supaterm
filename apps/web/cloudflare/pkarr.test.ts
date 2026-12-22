@@ -77,6 +77,9 @@ describe("pkarr relay", () => {
     expect(await read()).toBe(404);
     expect((await call("PUT", NAME, WAITING)).status).toBe(204);
     expect(await read()).toEqual(WAITING);
+    // Pages on other origins read it too.
+    const found = await call("GET", NAME);
+    expect(found.headers.get("access-control-allow-origin")).toBe("*");
   });
 
   it("replaces a record with a newer one and keeps it when an older one arrives later", async () => {

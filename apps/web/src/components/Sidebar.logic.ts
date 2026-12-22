@@ -985,7 +985,6 @@ export interface ThreadStatusPill {
     | "Pending Approval"
     | "Awaiting Input"
     | "Needs you"
-    | "Guest Request"
     | "Waiting"
     | "Reconnecting"
     | "Offline";
@@ -999,7 +998,6 @@ type ThreadStatusInput = Pick<
   | "hasPendingApprovals"
   | "hasPendingUserInput"
   | "pendingSubagentRequest"
-  | "pendingGuestMessageCount"
   | "latestRun"
   | "runtime"
   | "connectionPhase"
@@ -1188,13 +1186,7 @@ export function shouldRecedeSidebarThread(input: {
   isActive: boolean;
   isSelected: boolean;
 }): boolean {
-  if (
-    input.isActive ||
-    input.isSelected ||
-    input.status === "input" ||
-    input.status === "action" ||
-    input.status === "request"
-  ) {
+  if (input.isActive || input.isSelected || input.status === "input" || input.status === "action") {
     return false;
   }
   if (input.status === "preparing" || input.status === "working" || input.status === "waiting") {
@@ -1227,8 +1219,7 @@ export function resolveWindowTitleThreadStatus(
   thread: Parameters<typeof resolveThreadRowStatus>[0],
   resolve: MessageResolver = mSource,
 ): string | null {
-  // A guest waiting doesn't hide that the agent is still working.
-  switch (resolveSidebarThreadStatus({ ...thread, pendingGuestMessageCount: 0 })) {
+  switch (resolveSidebarThreadStatus(thread)) {
     case "approval":
       return resolve(THREAD_STATUS_TEXT.approval);
     case "input":
@@ -1253,7 +1244,6 @@ export type SidebarTopStatusKind =
   | "limited"
   | "input"
   | "action"
-  | "request"
   | "waiting"
   | "woke"
   | "working";
@@ -1273,7 +1263,7 @@ export function resolveSidebarV2TopStatus(input: {
   if (input.status === "approval") {
     return "approval";
   }
-  if (input.status === "input" || input.status === "action" || input.status === "request") {
+  if (input.status === "input" || input.status === "action") {
     return input.status;
   }
   if (input.status === "failed" || input.status === "limited") {
@@ -1328,15 +1318,6 @@ export function resolveThreadStatusPill(input: {
       label: rowStatus === "action" ? msg("Needs you") : msg("Awaiting Input"),
       colorClass: "text-indigo-600 dark:text-indigo-300/90",
       dotClass: "bg-indigo-500 dark:bg-indigo-300/90",
-      pulse: false,
-    };
-  }
-
-  if (rowStatus === "request") {
-    return {
-      label: msg("Guest Request"),
-      colorClass: "text-guest-foreground",
-      dotClass: "bg-guest",
       pulse: false,
     };
   }

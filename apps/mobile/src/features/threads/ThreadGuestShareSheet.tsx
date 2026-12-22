@@ -1,7 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
-import { useNavigation, usePreventRemove, type StaticScreenProps } from "@react-navigation/native";
+import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
-import { GUEST_ACCESS_COPY, guestShareLevels } from "@supaterm/client-runtime/state/guest-share";
+import {
+  GUEST_ACCESS_COPY,
+  GUEST_FULL_ACCESS_WARNING,
+  guestShareLevels,
+  isCreatedGuestShareLive,
+  resolveGuestShareChoice,
+} from "@supaterm/client-runtime/state/guest-share";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -15,7 +21,6 @@ import {
   type ThreadId,
 } from "@supaterm/contracts";
 import { msg, T, useGT, useMessages } from "gt-react-native";
-import * as DateTime from "effect/DateTime";
 import { useMemo, useState } from "react";
 import { Platform, ScrollView, Share, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -38,12 +43,8 @@ import { environmentThreadDetails } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useThreadGuestShare } from "./ThreadGuestShareBar";
 
-const TITLE = msg("Share with guest");
+const TITLE = msg("Share thread");
 const COPY_FEEDBACK_DURATION_MS = 1200;
-const PENDING_MESSAGES_NOTICE = msg(
-  "Send or dismiss pending guest messages in the thread before creating a new link.",
-);
-
 type CreateState =
   | { readonly status: "idle" }
   | { readonly status: "creating" }
@@ -67,8 +68,6 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
     guestShare === null ? null : Date.parse(guestShare.expiresAt),
   );
   const activeShare = shareExpired ? null : guestShare;
-  const hasPendingMessages =
-    guestShare?.messages.some((message) => message.status === "pending") ?? false;
   // From the thread list the detail loads only now; until it does, an active link is unknown and a
   // new link would end it without the warning.
   const thread = useAtomValue(environmentThreadDetails.threadAtom(threadRef));
@@ -80,10 +79,16 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
   const threadLoadError = useAtomValue(environmentThreadDetails.errorAtom(threadRef));
   const canCreate = useAtomValue(serverEnvironment.createGuestShare.permissionAtom(environmentId));
   const mayOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
-  const canGrantSend = useAtomValue(environmentServerConfigsAtom, (configs) =>
-    guestShareLevels(canCreate, mayOperate, configs.get(environmentId)).includes("send"),
+  const config = useAtomValue(environmentServerConfigsAtom, (configs) =>
+    configs.get(environmentId),
   );
-  const [access, setAccess] = useState<GuestShareAccess>("suggest");
+  const levels = guestShareLevels(canCreate, mayOperate, config);
+  const [picked, setPicked] = useState<GuestShareAccess | null>(null);
+  const { access, replaces } = resolveGuestShareChoice({
+    share: activeShare,
+    picked,
+    levels,
+  });
   const createGuestShare = useAtomCommand(serverEnvironment.createGuestShare, {
     reportFailure: false,
   });
@@ -95,18 +100,12 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
   const copied = copiedAtMs !== null && !copyFeedbackEnded;
   const creating = state.status === "creating";
   const close = () => navigation.goBack();
-  // The link is shown only once, so any dismiss mid-request (swipe, header, Android back) would lose it.
-  usePreventRemove(creating, () => {});
 
   const create = async () => {
-    if (hasPendingMessages) {
-      Dialog.alert(gt`Guest messages are waiting`, m(PENDING_MESSAGES_NOTICE));
-      return;
-    }
     setState({ status: "creating" });
     const result = await createGuestShare({
       environmentId,
-      input: { threadId, ...(access === "send" ? { access } : {}) },
+      input: { threadId, access },
     });
     if (result._tag === "Success") {
       setState({ status: "created", url: result.value.url, share: result.value.share });
@@ -119,7 +118,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
     const error = squashAtomCommandFailure(result);
     setState({
       status: "failed",
-      message: error instanceof Error ? error.message : gt`Could not create a guest link.`,
+      message: error instanceof Error ? error.message : gt`Could not create a share link.`,
     });
   };
 
@@ -146,10 +145,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
     state.status === "created" &&
     !createdShareExpired &&
     !threadDeleted &&
-    (thread === null ||
-      DateTime.toEpochMillis(thread.projection.thread.updatedAt) <
-        Date.parse(state.share.createdAt) ||
-      (activeShare?.id === state.share.id && activeShare.guestName === null))
+    isCreatedGuestShareLive(state.share, guestShare, thread?.projection.thread.updatedAt ?? null)
       ? state
       : null;
 
@@ -170,7 +166,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
               </Text>
             </View>
             <Text className="px-1 text-xs text-foreground-muted">
-              <T>Send it to one person. It works once and expires in 24 hours.</T>
+              <T>Works for anyone you send it to, for 24 hours, while your computer is on.</T>
             </Text>
           </View>
           <View className="flex-row gap-3">
@@ -205,52 +201,46 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
             </View>
             <Text className="min-w-0 flex-1 text-sm leading-normal text-foreground-secondary">
               <T>
-                The guest sees the thread as you do, including command output and the agent's
-                reasoning.
+                Everyone with the link sees the whole thread, including command output and the
+                agent's reasoning.
               </T>
-              {canGrantSend ? null : ` ${m(GUEST_ACCESS_COPY.suggest.description)}`}
             </Text>
           </View>
-          {canGrantSend ? (
-            <View accessibilityRole="radiogroup" accessibilityLabel={gt`What the guest can do`}>
-              <ListSection>
-                {(["suggest", "send"] as const).map((level, index) => (
-                  <ListChoiceRow
-                    key={level}
-                    label={m(GUEST_ACCESS_COPY[level].label)}
-                    description={m(GUEST_ACCESS_COPY[level].description)}
-                    selected={access === level}
-                    separated={index > 0}
-                    disabled={creating}
-                    onPress={() => setAccess(level)}
-                  />
-                ))}
-              </ListSection>
-            </View>
-          ) : null}
+          <View
+            accessibilityRole="radiogroup"
+            accessibilityLabel={gt`What people with the link can do`}
+          >
+            <ListSection>
+              {levels.map((level, index) => (
+                <ListChoiceRow
+                  key={level}
+                  label={m(GUEST_ACCESS_COPY[level].label)}
+                  description={m(GUEST_ACCESS_COPY[level].description)}
+                  selected={access === level}
+                  separated={index > 0}
+                  disabled={creating}
+                  onPress={() => setPicked(level)}
+                />
+              ))}
+            </ListSection>
+          </View>
           <View className="gap-1.5">
-            {!threadLoaded ? (
-              <Text className="text-sm text-foreground-muted">
-                {threadDeleted
+            {access === "send" && thread?.projection.thread.runtimeMode === "full-access" ? (
+              <Text className="text-sm text-warning-foreground">
+                {m(GUEST_FULL_ACCESS_WARNING)}
+              </Text>
+            ) : null}
+            <Text className="text-sm text-foreground-muted">
+              {!threadLoaded
+                ? threadDeleted
                   ? gt`This thread was deleted.`
                   : threadLoadError !== null
                     ? threadErrorText(threadLoadError, m)
-                    : gt`Checking for an active link…`}
-              </Text>
-            ) : activeShare !== null ? (
-              <Text className="text-sm text-foreground">
-                {activeShare.guestName !== null
-                  ? gt`${{ name: activeShare.guestName }} is a guest. A new link ends their access.`
-                  : gt`A guest link is active. A new link ends the current one.`}
-              </Text>
-            ) : (
-              <Text className="text-sm text-foreground">
-                <T>The link works once and expires in 24 hours.</T>
-              </Text>
-            )}
-            {hasPendingMessages ? (
-              <Text className="text-sm text-foreground-muted">{m(PENDING_MESSAGES_NOTICE)}</Text>
-            ) : null}
+                    : gt`Checking for an active link…`
+                : replaces
+                  ? gt`A new link ends the current one.`
+                  : gt`The link works for 24 hours, while your computer is on.`}
+            </Text>
             {state.status === "failed" ? (
               <Text accessibilityRole="alert" className="text-sm text-danger-foreground">
                 {state.message}
@@ -263,14 +253,14 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
                 ? gt`Creating link…`
                 : state.status === "failed"
                   ? gt`Try again`
-                  : activeShare !== null
-                    ? gt`Create new link`
-                    : gt`Create link`
+                  : activeShare === null || replaces
+                    ? gt`Create link`
+                    : gt`Get link`
             }
             tone="primary"
             fullWidth
             loading={creating}
-            disabled={!canCreate || !threadLoaded || hasPendingMessages}
+            disabled={levels.length === 0 || !threadLoaded}
             onPress={() => void create()}
           />
         </>

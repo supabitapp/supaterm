@@ -214,12 +214,9 @@ import {
 } from "./NotificationMailbox.ts";
 import { EventSinkV2, type ReactorEventStream } from "./EventSink.ts";
 import {
-  decideGuestDirectSend,
-  decideGuestMessageSend,
+  decideGuestSend,
   GUEST_FAILURE,
   guestMaySend,
-  guestShareAfterCancelledSend,
-  releasedGuestAttachmentIds,
   withoutGuestAttribution,
   decideGuestShareCommand,
   type GuestShareCommand,
@@ -252,6 +249,7 @@ import {
   type OlderDoneThreadsListing,
   type ActiveShellIndexEntry,
   type ActiveThreadListEntry,
+  type GuestShareRow,
   type OlderDoneThreadsQuery,
   type ShellSnapshotOptions,
 } from "./ProjectionStore.ts";
@@ -699,9 +697,7 @@ export interface OrchestratorV2Shape {
   readonly getThreadShell: (
     threadId: ThreadId,
   ) => Effect.Effect<OrchestrationV2ThreadShell | null, OrchestratorV2Error>;
-  readonly findGuestShareThreadId: (
-    shareId: GuestShareId,
-  ) => Effect.Effect<ThreadId | null, OrchestratorV2Error>;
+  readonly listGuestShares: Effect.Effect<ReadonlyArray<GuestShareRow>, OrchestratorV2Error>;
   readonly getThreadLinkMetadata: (
     threadIds: ReadonlyArray<ThreadId>,
   ) => Effect.Effect<Record<ThreadId, OrchestrationV2ThreadLinkMetadata>, OrchestratorV2Error>;
@@ -829,10 +825,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "thread.unarchive":
     case "thread.delete":
     case "thread.guest-share.open":
-    case "thread.guest-share.redeem":
     case "thread.guest-share.close":
-    case "thread.guest-message.submit":
-    case "thread.guest-message.dismiss":
     case "thread.mark-done":
     case "thread.auto-mark-done":
     case "thread.reopen":
@@ -5053,27 +5046,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     },
   );
 
-  // Deleted after the share change commits: the files of waiting messages it dismissed or dropped.
-  const releaseGuestAttachments = (
-    command: { readonly commandId: CommandId; readonly threadId: ThreadId },
-    before: OrchestrationV2AppThread["guestShare"],
-    after: OrchestrationV2AppThread["guestShare"],
-    effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
-  ) => {
-    const attachmentIds = releasedGuestAttachmentIds(before ?? null, after ?? null);
-    return attachmentIds.length === 0
-      ? Effect.void
-      : Ref.update(effects, (existing) => [
-          ...existing,
-          {
-            id: `effect:${command.commandId}:guest-attachment.cleanup`,
-            commandId: command.commandId,
-            threadId: command.threadId,
-            request: { type: "attachment.cleanup", attachmentIds: [...attachmentIds] },
-          } satisfies PendingOrchestrationEffectV2,
-        ]);
-  };
-
   const guestQueuedSends = Effect.fn("orchestrationV2.dispatch.guestQueuedSends")(function* (
     command: DispatchCommand & { readonly threadId: ThreadId },
     shareId: GuestShareId,
@@ -5123,7 +5095,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   const dispatchGuestShare = Effect.fn("orchestrationV2.dispatch.guestShare")(function* (
     command: GuestShareCommand,
     events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
-    effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
   ) {
     const projection = yield* projectionStore
       .getThreadRecords(command.threadId, [])
@@ -5160,35 +5131,28 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       occurredAt: now,
       payload: decided.success,
     });
-    yield* releaseGuestAttachments(command, thread.guestShare, decided.success.guestShare, effects);
     yield* cancelEndedGuestSends(command, events, thread.guestShare, decided.success.guestShare);
   });
 
-  // Emitted before the message so the send and the status change commit together, and so
-  // `dispatchMessage`, which reads pending events, keeps the updated share. A message the guest's
-  // own link sent (`directFrom`) is marked sent in that one update, so it is never a request.
-  const emitGuestMessageSent = Effect.fn("orchestrationV2.dispatch.guestMessageSent")(function* (
+  // Emitted before the message so both commit together and `dispatchMessage`, which reads pending
+  // events, keeps the share's new file total.
+  const admitGuestSend = Effect.fn("orchestrationV2.dispatch.admitGuestSend")(function* (
     command: Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>,
-    guestMessageId: GuestMessageId,
+    from: { readonly shareId: GuestShareId; readonly messageId: GuestMessageId },
     thread: OrchestrationV2AppThread,
     events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
-    directFrom: GuestShareId | undefined,
   ) {
-    const queuedDirectMessages =
-      directFrom === undefined ? 0 : (yield* guestQueuedSends(command, directFrom)).length;
+    const queued = yield* guestQueuedSends(command, from.shareId);
     const now = yield* DateTime.now;
-    const decided =
-      directFrom === undefined
-        ? decideGuestMessageSend({ thread, guestMessageId, now })
-        : decideGuestDirectSend({
-            thread,
-            shareId: directFrom,
-            guestMessageId,
-            text: command.text,
-            attachments: command.attachments,
-            queuedDirectMessages,
-            now,
-          });
+    const decided = decideGuestSend({
+      thread,
+      shareId: from.shareId,
+      guestMessageId: from.messageId,
+      text: command.text,
+      attachments: command.attachments,
+      queuedMessages: queued.length,
+      now,
+    });
     if (Result.isFailure(decided)) {
       return yield* new OrchestratorDispatchError({
         commandId: command.commandId,
@@ -5196,16 +5160,18 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         cause: decided.failure,
       });
     }
-    yield* emit(
-      events,
-      command,
-    )({
-      type: "thread.guest-share-updated",
-      threadId: command.threadId,
-      providerInstanceId: thread.providerInstanceId,
-      occurredAt: now,
-      payload: decided.success.thread,
-    });
+    if (decided.success.thread !== thread) {
+      yield* emit(
+        events,
+        command,
+      )({
+        type: "thread.guest-share-updated",
+        threadId: command.threadId,
+        providerInstanceId: thread.providerInstanceId,
+        occurredAt: now,
+        payload: decided.success.thread,
+      });
+    }
     return decided.success;
   });
 
@@ -5960,11 +5926,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         const shell = yield* projectionStore
           .getThreadShell(command.threadId)
           .pipe(mapDispatchError(command));
-        // Unlike a snooze the user picks, a join never hides a card, a guest message or a failure.
+        // Unlike a snooze the user picks, a join never hides a card or a failure.
         const needsUser =
           shell === null ||
           shell.pendingRuntimeRequest !== null ||
-          (shell.pendingGuestMessageCount ?? 0) > 0 ||
           backgroundWorkNeedsUserAction(shell.pendingBackgroundTasks ?? []) ||
           shell.status === "failed";
         if (!needsUser && (yield* snoozeBlocker(command, projection)) === null) {
@@ -6646,7 +6611,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           return {
             ...thread,
             runtimeMode: command.runtimeMode,
-            // A link that lets its guest act never gains a higher mode: raising it ends the link.
+            // A link that lets its guests act never gains a higher mode: raising it ends the link.
             ...(guestShareAccess(thread.guestShare) === "send" &&
             isRuntimeModeAbove(command.runtimeMode, thread.runtimeMode)
               ? { guestShare: null }
@@ -6777,8 +6742,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       occurredAt: now,
       payload: updatedThread,
     });
-    // Archiving ends the guest share, so its waiting files go too.
-    yield* releaseGuestAttachments(command, thread.guestShare, updatedThread.guestShare, effects);
     // Archiving cancels every queued run itself, below.
     if (command.type === "thread.runtime-mode.set") {
       yield* cancelEndedGuestSends(command, events, thread.guestShare, updatedThread.guestShare);
@@ -14782,20 +14745,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       });
     }
     yield* emitQueuedRunCancellation({ command, events, projection, run: queuedRun, now });
-    const emitEvent = emit(events, command);
-    const guest = queuedMessage?.context?.guest;
-    if (guest !== undefined) {
-      const thread = guestShareAfterCancelledSend(projection.thread, guest, now);
-      if (thread !== projection.thread) {
-        yield* emitEvent({
-          type: "thread.guest-share-updated",
-          threadId: command.threadId,
-          providerInstanceId: thread.providerInstanceId,
-          occurredAt: now,
-          payload: thread,
-        });
-      }
-    }
   });
 
   const dispatchRunOutputSubmit = Effect.fn("Orchestrator.dispatchRunOutputSubmit")(function* (
@@ -14905,7 +14854,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       return yield* new OrchestratorDispatchError({
         commandId: command.commandId,
         commandType: command.type,
-        cause: "A guest's message cannot be edited. Cancel it instead.",
+        cause: "A message sent through a share link cannot be edited. Cancel it instead.",
       });
     }
     const modelSelection = command.modelSelection ?? queuedRunModelSelection(projection, queuedRun);
@@ -19216,11 +19165,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         yield* dispatchPullRequestWatchSync(command, events, effects);
         break;
       case "thread.guest-share.open":
-      case "thread.guest-share.redeem":
       case "thread.guest-share.close":
-      case "thread.guest-message.submit":
-      case "thread.guest-message.dismiss":
-        yield* dispatchGuestShare(command, events, effects);
+        yield* dispatchGuestShare(command, events);
         break;
       case "provider-session.detach":
         yield* dispatchProviderSessionDetach(command, events, effects);
@@ -19231,15 +19177,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "message.dispatch": {
         const thread = yield* refuseNativeSubagentMessage(command);
         yield* refuseMovedThread(command, thread.handoff);
+        const from = yield* GuestDispatch;
         const guestSend =
-          command.guestMessageId === undefined
+          from?.messageId === undefined
             ? undefined
-            : yield* emitGuestMessageSent(
+            : yield* admitGuestSend(
                 command,
-                command.guestMessageId,
+                { shareId: from.shareId, messageId: from.messageId },
                 thread,
                 events,
-                (yield* GuestDispatch)?.shareId,
               );
         const dispatched =
           guestSend === undefined
@@ -21165,11 +21111,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         .getThreadShell(threadId)
         .pipe(Effect.mapError((cause) => new OrchestratorProjectionError({ threadId, cause })));
     }),
-    findGuestShareThreadId: Effect.fn("OrchestratorV2.findGuestShareThreadId")(function (shareId) {
-      return projectionStore
-        .findGuestShareThreadId(shareId)
-        .pipe(Effect.mapError(shellProjectionError));
-    }),
+    listGuestShares: projectionStore.listGuestShares.pipe(Effect.mapError(shellProjectionError)),
     getThreadLinkMetadata: Effect.fn("OrchestratorV2.getThreadLinkMetadata")(function (threadIds) {
       return projectionStore
         .getThreadLinkMetadata(threadIds)

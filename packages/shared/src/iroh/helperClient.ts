@@ -98,6 +98,13 @@ export function createIrohHelperClient(connect: IrohHelperConnect, newId: () => 
   let startPending: Pending<string> | undefined;
   let hostPending: Pending<string> | undefined;
   let hostHandlers: IrohHostHandlers = {};
+  let sharePending: Pending<string> | undefined;
+  let share:
+    | {
+        endpointId?: string;
+        readonly onRelay: (endpointId: string, state: "connecting" | "connected") => void;
+      }
+    | undefined;
   const dials = new Map<
     string,
     Pending<IrohDial> & { readonly onVia: (via?: IrohVia, peerIp?: string) => void }
@@ -116,7 +123,8 @@ export function createIrohHelperClient(connect: IrohHelperConnect, newId: () => 
   const fail = (error: Error) => {
     startPending?.reject(error);
     hostPending?.reject(error);
-    startPending = hostPending = undefined;
+    sharePending?.reject(error);
+    startPending = hostPending = sharePending = share = undefined;
     for (const dial of dials.values()) dial.reject(error);
     for (const report of openDials.values()) report(undefined);
     for (const offer of offers.values()) {
@@ -155,6 +163,14 @@ export function createIrohHelperClient(connect: IrohHelperConnect, newId: () => 
       case "host.duplicate":
         return hostHandlers.onDuplicate?.();
       case "host.stopped":
+        return;
+      case "share.ready":
+        if (share !== undefined) share.endpointId = event.endpointId;
+        sharePending?.resolve(event.endpointId);
+        sharePending = undefined;
+        return;
+      case "share.relay":
+        if (share?.endpointId !== undefined) share.onRelay(share.endpointId, event.state);
         return;
       case "dial.ready": {
         const dial = dials.get(event.id);
@@ -214,6 +230,9 @@ export function createIrohHelperClient(connect: IrohHelperConnect, newId: () => 
         } else if (event.command === "host.start") {
           hostPending?.reject(error);
           hostPending = undefined;
+        } else if (event.command === "share.start") {
+          sharePending?.reject(error);
+          sharePending = undefined;
         } else if (event.id !== undefined) {
           const dial = dials.get(event.id);
           dials.delete(event.id);
@@ -307,6 +326,23 @@ export function createIrohHelperClient(connect: IrohHelperConnect, newId: () => 
     stopHost: () => {
       hostHandlers = {};
       if (!exited) transport.send({ type: "host.stop" });
+    },
+    /** Runs the endpoint guest links name, beside the host. One at a time: a new one replaces it. */
+    startShare: (
+      config: Omit<Extract<IrohCommand, { readonly type: "share.start" }>, "type">,
+      onRelay: (endpointId: string, state: "connecting" | "connected") => void,
+    ): Promise<string> => {
+      share = { onRelay };
+      return call<string>(
+        (pending) => {
+          sharePending = pending;
+        },
+        { type: "share.start", ...config },
+      );
+    },
+    stopShare: () => {
+      share = undefined;
+      if (!exited) transport.send({ type: "share.stop" });
     },
     offer: (input: {
       readonly payload: string;

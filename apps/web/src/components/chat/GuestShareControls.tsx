@@ -6,33 +6,33 @@ import {
 } from "@supaterm/client-runtime/state/runtime";
 import {
   GUEST_ACCESS_COPY,
-  guestMessagePreview,
+  GUEST_FULL_ACCESS_WARNING,
   guestShareLevels,
+  isCreatedGuestShareLive,
+  resolveGuestShareChoice,
 } from "@supaterm/client-runtime/state/guest-share";
 import {
   AuthOrchestrationOperateScope,
-  type ChatAttachment,
-  type GuestMessageId,
   type GuestShareAccess,
   guestShareAccess,
   type ScopedThreadRef,
   type ThreadGuestShare,
 } from "@supaterm/contracts";
-import { msg, T, useGT, useMessages, plural, part } from "gt-react";
-import { CheckIcon, CopyIcon, UserIcon } from "@supaterm/icons";
+import { msg, T, useGT, useMessages } from "gt-react";
+import { CheckIcon, CopyIcon, TriangleAlertIcon, UserIcon } from "@supaterm/icons";
 import { useId, useState } from "react";
 import { Atom } from "effect/reactivity";
 
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useDeadlinePassed } from "~/hooks/useDeadline";
-import { useQuietThreadProjection } from "~/state/entities";
+import { useQuietThreadProjection, useThreadUpdatedAt } from "~/state/entities";
 import { serverEnvironment } from "~/state/server";
 import { useEnvironmentScope } from "~/state/session";
 import { environmentThreadDetails, threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { cn } from "~/lib/utils";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
 import { DialogWindow } from "../DialogWindow";
+import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -45,11 +45,6 @@ import {
 } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { Radio, RadioGroup } from "../ui/radio-group";
-import { useAssetUrls } from "~/assets/assetUrls";
-import { type ChatFileAttachment, isImageAttachment } from "../../types";
-import { buildExpandedImagePreview, type ExpandedImagePreview } from "./ExpandedImagePreview";
-import { GuestMessageAttachments } from "./GuestMessageAttachments";
-import { GuestMessageName, guestBubbleClassName } from "./guestMessageStyle";
 import { guestShareDialog } from "./guestShareDialogState";
 
 const NO_THREAD = Atom.make(null);
@@ -62,10 +57,6 @@ function useThreadGuestShare(threadRef: ScopedThreadRef | null): ThreadGuestShar
     selectGuestShare,
   );
 }
-
-const PENDING_MESSAGES_NOTICE = msg(
-  "Send or dismiss pending guest messages in the thread before creating a new link.",
-);
 
 export function GuestShareDialogHost() {
   const request = useAtomValue(guestShareDialog.atom);
@@ -81,7 +72,7 @@ export function GuestShareDialogHost() {
 type CreateState =
   | { readonly status: "idle" }
   | { readonly status: "creating" }
-  | { readonly status: "created"; readonly url: string }
+  | { readonly status: "created"; readonly url: string; readonly share: ThreadGuestShare }
   | { readonly status: "failed"; readonly message: string };
 
 function GuestShareDialog({
@@ -95,42 +86,51 @@ function GuestShareDialog({
   const m = useMessages();
   // Opened from the thread list, the thread loads only now. Until it does, a live link is unknown
   // and a new link would end it unannounced.
-  const thread = useQuietThreadProjection(threadRef);
-  const activeShare = thread?.projection.thread.guestShare ?? null;
-  const hasPendingMessages =
-    activeShare?.messages.some((message) => message.status === "pending") ?? false;
+  const thread = useQuietThreadProjection(threadRef)?.projection.thread ?? null;
+  const updatedAt = useThreadUpdatedAt(threadRef);
+  const share = thread?.guestShare ?? null;
+  const expired = useDeadlinePassed(share === null ? null : Date.parse(share.expiresAt));
+  const activeShare = expired ? null : share;
   const canCreate = useAtomValue(
     serverEnvironment.createGuestShare.permissionAtom(threadRef.environmentId),
   );
   const mayOperate = useEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope);
-  const canGrantSend = useAtomValue(
-    serverEnvironment.configValueAtom(threadRef.environmentId),
-    (config) => guestShareLevels(canCreate, mayOperate, config ?? undefined).includes("send"),
-  );
+  const config = useAtomValue(serverEnvironment.configValueAtom(threadRef.environmentId));
+  const levels = guestShareLevels(canCreate, mayOperate, config ?? undefined);
   const accessLabelId = useId();
-  const [access, setAccess] = useState<GuestShareAccess>("suggest");
+  const [picked, setPicked] = useState<GuestShareAccess | null>(null);
+  const { access, replaces } = resolveGuestShareChoice({
+    share: activeShare,
+    picked,
+    levels,
+  });
   const createGuestShare = useAtomCommand(serverEnvironment.createGuestShare, {
     reportFailure: false,
   });
   const { copyToClipboard, isCopied } = useCopyToClipboard({
     target: {
       target: "guest link",
-      unavailableMessage: msg("Clipboard API is unavailable while copying guest link."),
-      failureMessage: msg("Failed to copy guest link to the clipboard."),
+      unavailableMessage: msg("Clipboard API is unavailable while copying the share link."),
+      failureMessage: msg("Failed to copy the share link to the clipboard."),
     },
   });
-  const [state, setState] = useState<CreateState>({ status: "idle" });
-  const choosing = canGrantSend && state.status !== "created";
-  const creatable = canCreate && thread !== null && !hasPendingMessages;
+  const [requested, setState] = useState<CreateState>({ status: "idle" });
+  // Another device can end the link while this dialog shows it.
+  const state =
+    requested.status === "created" && !isCreatedGuestShareLive(requested.share, share, updatedAt)
+      ? ({ status: "idle" } as const)
+      : requested;
+  const creating = state.status === "creating";
+  const creatable = levels.length > 0 && thread !== null && !creating;
 
   const create = async () => {
     setState({ status: "creating" });
     const result = await createGuestShare({
       environmentId: threadRef.environmentId,
-      input: { threadId: threadRef.threadId, ...(access === "send" ? { access } : {}) },
+      input: { threadId: threadRef.threadId, access },
     });
     if (result._tag === "Success") {
-      setState({ status: "created", url: result.value.url });
+      setState({ status: "created", url: result.value.url, share: result.value.share });
       return;
     }
     if (isAtomCommandInterrupted(result)) {
@@ -140,15 +140,19 @@ function GuestShareDialog({
     const error = squashAtomCommandFailure(result);
     setState({
       status: "failed",
-      message: error instanceof Error ? error.message : gt`Could not create a guest link.`,
+      message: error instanceof Error ? error.message : gt`Could not create a share link.`,
     });
+  };
+  const pick = (next: GuestShareAccess) => {
+    setPicked(next);
+    setState({ status: "idle" });
   };
 
   return (
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && state.status !== "creating") onClose();
+        if (!open && !creating) onClose();
       }}
     >
       <DialogPopup className="max-w-lg">
@@ -156,35 +160,34 @@ function GuestShareDialog({
           className="flex min-h-0 flex-col"
           onSubmit={(event) => {
             event.preventDefault();
-            if (state.status === "created") onClose();
-            else if (creatable && state.status !== "creating") void create();
+            if (state.status === "created") copyToClipboard(state.url);
+            else if (creatable) void create();
           }}
         >
           <DialogHeader>
             <DialogTitle>
-              <T>Share with guest</T>
+              <T>Share thread</T>
             </DialogTitle>
             <DialogDescription>
               <T>
-                The guest sees the thread as you do, including command output and the agent&apos;s
-                reasoning.
+                Everyone with the link sees the whole thread, including command output and the
+                agent&apos;s reasoning.
               </T>
-              {choosing ? null : <> {m(GUEST_ACCESS_COPY[access].description)}</>}
             </DialogDescription>
           </DialogHeader>
           <DialogPanel>
-            {choosing ? (
+            <div className="flex flex-col gap-4">
               <RadioGroup
                 aria-labelledby={accessLabelId}
                 value={access}
-                disabled={state.status === "creating"}
-                onValueChange={setAccess}
+                disabled={creating}
+                onValueChange={(next) => pick(next)}
               >
                 <span id={accessLabelId} className="sr-only">
-                  <T>What the guest can do</T>
+                  <T>What people with the link can do</T>
                 </span>
                 <div className="divide-y divide-border overflow-hidden rounded-xl border">
-                  {(["suggest", "send"] as const).map((level) => (
+                  {levels.map((level) => (
                     <label
                       key={level}
                       className="flex cursor-pointer items-center gap-3 px-3.5 py-2.5 hover:bg-muted/50 has-checked:bg-primary/5 has-disabled:cursor-default has-disabled:opacity-60"
@@ -202,67 +205,57 @@ function GuestShareDialog({
                   ))}
                 </div>
               </RadioGroup>
-            ) : null}
-            {state.status === "created" ? (
-              <div className="flex items-center gap-2">
+              {access === "send" && thread?.runtimeMode === "full-access" ? (
+                <Alert variant="warning">
+                  <TriangleAlertIcon />
+                  <AlertDescription>{m(GUEST_FULL_ACCESS_WARNING)}</AlertDescription>
+                </Alert>
+              ) : null}
+              {state.status === "created" ? (
                 <Input
                   data-broadcast-field
                   readOnly
-                  aria-label={gt`Guest link`}
+                  aria-label={gt`Share link`}
                   value={state.url}
                   onFocus={(event) => event.currentTarget.select()}
                 />
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => copyToClipboard(state.url)}
-                >
-                  {isCopied ? <CheckIcon /> : <CopyIcon />}
-                  {isCopied ? gt`Copied` : gt({ context: "verb, copy the link" })`Copy`}
-                </Button>
-              </div>
-            ) : (
-              <p className="text-muted-foreground text-sm">
-                {thread === null
-                  ? gt`Checking for an active link…`
-                  : hasPendingMessages
-                    ? m(PENDING_MESSAGES_NOTICE)
-                    : activeShare !== null
+              ) : null}
+              {state.status === "failed" ? (
+                <p role="alert" className="text-destructive text-sm">
+                  {state.message}
+                </p>
+              ) : (
+                <p className="text-muted-foreground text-xs text-pretty">
+                  {thread === null
+                    ? gt`Checking for an active link…`
+                    : replaces && state.status !== "created"
                       ? gt`A new link ends the current one.`
-                      : gt`The link works once and expires in 24 hours.`}
-              </p>
-            )}
-            {state.status === "failed" ? (
-              <p role="alert" className="text-destructive text-xs">
-                {state.message}
-              </p>
-            ) : null}
+                      : gt`The link works for 24 hours, while your computer is on.`}
+                </p>
+              )}
+            </div>
           </DialogPanel>
           <DialogFooter>
+            <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={creating}>
+              {state.status === "created" ? (
+                <T context="button that closes the dialog">Done</T>
+              ) : (
+                <T>Cancel</T>
+              )}
+            </Button>
             {state.status === "created" ? (
               <Button size="sm" type="submit">
-                <T context="button that closes the dialog">Done</T>
+                {isCopied ? <CheckIcon /> : <CopyIcon />}
+                {isCopied ? gt`Copied` : gt`Copy link`}
               </Button>
             ) : (
-              <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={onClose}
-                  disabled={state.status === "creating"}
-                >
-                  <T>Cancel</T>
-                </Button>
-                <Button
-                  size="sm"
-                  type="submit"
-                  disabled={!creatable || state.status === "creating"}
-                >
-                  {state.status === "creating" ? gt`Creating...` : gt`Create link`}
-                </Button>
-              </>
+              <Button size="sm" type="submit" disabled={!creatable}>
+                {creating
+                  ? gt`Creating link…`
+                  : activeShare === null || replaces
+                    ? gt`Create link`
+                    : gt`Get link`}
+              </Button>
             )}
           </DialogFooter>
         </form>
@@ -304,153 +297,14 @@ export function GuestShareIndicator({ threadRef }: { readonly threadRef: ScopedT
 
 function GuestShareStatus({ share }: { readonly share: ThreadGuestShare }) {
   const gt = useGT();
+  const m = useMessages();
   const expired = useDeadlinePassed(Date.parse(share.expiresAt));
   // The share stays on the thread after it expires, until the owner clears it.
-  if (expired) {
-    return (
-      <span>
-        <T>Guest link expired</T>
-      </span>
-    );
-  }
   return (
     <span>
-      {share.guestName !== null
-        ? gt`${{ guestName: share.guestName }} is a guest`
-        : gt`Guest link active`}
-      {guestShareAccess(share) === "send" ? <> · {gt`Can send`}</> : null}
+      {expired
+        ? gt`Share link expired`
+        : gt`Shared: ${{ access: m(GUEST_ACCESS_COPY[guestShareAccess(share)].label) }}`}
     </span>
-  );
-}
-
-/**
- * A guest's messages wait at the end of the timeline until the owner sends or dismisses each one.
- * Sent ones then show in the timeline as normal user messages with the guest's name.
- */
-export function GuestPendingMessages({
-  threadRef,
-  onImageExpand,
-  onFileOpen,
-}: {
-  readonly threadRef: ScopedThreadRef;
-  readonly onImageExpand: (preview: ExpandedImagePreview) => void;
-  readonly onFileOpen: (attachment: ChatFileAttachment) => void;
-}) {
-  const gt = useGT();
-  const share = useThreadGuestShare(threadRef);
-  const canOperate = useEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope);
-  const resolveGuestMessage = useOrchestrationCommand(threadEnvironment.resolveGuestMessage, {
-    label: "resolve guest message",
-  });
-  const [busyIds, setBusyIds] = useState<ReadonlySet<GuestMessageId>>(new Set());
-  // A long message shows its start. The owner opens it before it can be sent, so nothing
-  // reaches the agent unread.
-  const [openedIds, setOpenedIds] = useState<ReadonlySet<GuestMessageId>>(new Set());
-  const pending = share?.messages.filter((message) => message.status === "pending") ?? [];
-  // The files are the thread's attachments, which the owner's environment serves like any other.
-  const images = pending.flatMap((message) => message.attachments ?? []).filter(isImageAttachment);
-  const imageUrls = useAssetUrls(
-    threadRef.environmentId,
-    images.map((image) => ({ _tag: "attachment" as const, attachmentId: image.id })),
-  );
-  const imageUrlById = new Map(
-    images.flatMap((image, index) => {
-      const url = imageUrls[index];
-      return url ? [[image.id, url] as const] : [];
-    }),
-  );
-  if (share === null || pending.length === 0) return null;
-  const guestName = share.guestName ?? gt`Guest`;
-  const openImage = (attachment: ChatAttachment) => {
-    const preview = buildExpandedImagePreview(
-      images.map((image) => ({ ...image, previewUrl: imageUrlById.get(image.id) ?? "" })),
-      attachment.id,
-    );
-    if (preview) onImageExpand(preview);
-  };
-
-  const resolve = async (guestMessageId: GuestMessageId, decision: "send" | "dismiss") => {
-    setBusyIds((ids) => new Set(ids).add(guestMessageId));
-    await resolveGuestMessage({
-      environmentId: threadRef.environmentId,
-      input: { threadId: threadRef.threadId, guestMessageId, decision },
-    });
-    setBusyIds((ids) => {
-      const next = new Set(ids);
-      next.delete(guestMessageId);
-      return next;
-    });
-  };
-
-  return (
-    <ol
-      className="chat-content-lane flex flex-col gap-4 pb-4"
-      aria-label={gt`${plural(
-        { count: pending.length },
-        {
-          one: part`${{ count: pending.length }} guest message waiting`,
-          other: part`${{ count: pending.length }} guest messages waiting`,
-        },
-      )}`}
-      aria-live="polite"
-    >
-      {pending.map((message) => {
-        const busy = busyIds.has(message.id);
-        const preview = openedIds.has(message.id) ? null : guestMessagePreview(message.text);
-        return (
-          <li key={message.id} className="flex flex-col items-end gap-1">
-            <GuestMessageName name={guestName} />
-            <div
-              className={cn(
-                "flex min-w-0 max-w-[80%] flex-col gap-2 rounded-2xl p-3 text-foreground",
-                guestBubbleClassName(true),
-              )}
-            >
-              <GuestMessageAttachments
-                attachments={message.attachments ?? []}
-                imageUrl={(attachment) => imageUrlById.get(attachment.id)}
-                onOpenImage={openImage}
-                onOpenFile={onFileOpen}
-              />
-              {message.text ? (
-                <p className="text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
-                  {preview ?? message.text}
-                </p>
-              ) : null}
-            </div>
-            {canOperate ? (
-              <div className="flex items-center gap-1 pe-1">
-                <Button
-                  size="xs"
-                  variant="ghost-muted"
-                  disabled={busy}
-                  aria-label={gt`Dismiss message from ${{ guestName }}`}
-                  onClick={() => void resolve(message.id, "dismiss")}
-                >
-                  <T>Dismiss</T>
-                </Button>
-                {preview === null ? (
-                  <Button
-                    size="xs"
-                    disabled={busy}
-                    aria-label={gt`Send message from ${{ guestName }}`}
-                    onClick={() => void resolve(message.id, "send")}
-                  >
-                    <T>Send</T>
-                  </Button>
-                ) : (
-                  <Button
-                    size="xs"
-                    onClick={() => setOpenedIds((ids) => new Set(ids).add(message.id))}
-                  >
-                    {gt`Show all`}
-                  </Button>
-                )}
-              </div>
-            ) : null}
-          </li>
-        );
-      })}
-    </ol>
   );
 }

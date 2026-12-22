@@ -11,7 +11,8 @@ use tokio::{sync::mpsc, task::JoinHandle};
 use crate::{
     doorway::{self, Doorway, Target},
     node::{
-        self, CLOSE_PROTOCOL, CLOSE_USED, Dialer, PAIR_ALPN, PROBE_ALPN, Relays, TUNNEL_ALPN, close,
+        self, CLOSE_PROTOCOL, CLOSE_USED, Dialer, GUEST_ALPN, PAIR_ALPN, PROBE_ALPN, Relays,
+        TUNNEL_ALPN, close,
     },
     pair::{self, Offer},
     probe,
@@ -25,6 +26,8 @@ const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(15);
 const MAX_HANDSHAKES: usize = 64;
 const MAX_TUNNELS: usize = 256;
 const MAX_INGRESS_STREAMS: usize = 1024;
+const MAX_GUESTS: usize = 64;
+const MAX_GUEST_STREAMS: usize = 512;
 #[cfg(not(test))]
 const PROBE_EVERY: Duration = Duration::from_secs(5 * 60);
 #[cfg(test)]
@@ -118,10 +121,26 @@ impl Host {
     }
 }
 
+/// The endpoint guest links dial. It carries guests and nothing else, on a key of its own.
+struct Share {
+    endpoint: Endpoint,
+    tasks: Vec<JoinHandle<()>>,
+}
+
+impl Share {
+    async fn stop(self) {
+        for task in &self.tasks {
+            task.abort();
+        }
+        self.endpoint.close().await;
+    }
+}
+
 struct Runtime {
     emit: Emit,
     client: Option<Dialer>,
     host: Option<Host>,
+    share: Option<Share>,
     dials: HashMap<String, Doorway>,
     joins: HashMap<String, JoinHandle<()>>,
 }
@@ -137,6 +156,7 @@ pub async fn run(mut commands: mpsc::UnboundedReceiver<Command>, emit: Emit) {
         emit,
         client: None,
         host: None,
+        share: None,
         dials: HashMap::new(),
         joins: HashMap::new(),
     };
@@ -161,6 +181,8 @@ fn describe(command: &Command) -> (&'static str, Option<String>) {
         Command::Start { .. } => ("start", None),
         Command::HostStart { .. } => ("host.start", None),
         Command::HostStop => ("host.stop", None),
+        Command::ShareStart { .. } => ("share.start", None),
+        Command::ShareStop => ("share.stop", None),
         Command::DialOpen { id, .. } => ("dial.open", Some(id.clone())),
         Command::DialClose { id } => ("dial.close", Some(id.clone())),
         Command::PairOffer { id, .. } => ("pair.offer", Some(id.clone())),
@@ -208,6 +230,20 @@ impl Runtime {
                     host.stop().await;
                 }
                 (self.emit)(Event::HostStopped);
+            }
+            Command::ShareStart {
+                secret_key,
+                relay_urls,
+                ingress,
+                lookup_url,
+            } => {
+                self.start_share(secret_key, relay_urls, ingress, lookup_url)
+                    .await?
+            }
+            Command::ShareStop => {
+                if let Some(share) = self.share.take() {
+                    share.stop().await;
+                }
             }
             Command::DialOpen {
                 id,
@@ -317,6 +353,9 @@ impl Runtime {
                 if let Some(host) = &self.host {
                     host.endpoint.network_change().await;
                 }
+                if let Some(share) = &self.share {
+                    share.endpoint.network_change().await;
+                }
             }
             Command::Stop => {}
         }
@@ -337,28 +376,27 @@ impl Runtime {
             .as_deref()
             .map(node::parse_lookup_url)
             .transpose()?;
-        let address: SocketAddr = ingress
-            .address
-            .parse()
-            .map_err(|_| "invalid ingress address")?;
-        if !address.ip().is_loopback() {
-            return Err("the ingress must be a loopback address".into());
-        }
+        let target = ingress_target(ingress, self.emit.clone())?;
         let stamp = probe::stamp().ok_or("no system clock or randomness")?;
         if let Some(host) = self.host.take() {
             host.stop().await;
         }
         let endpoint =
             node::bind_host(&relays, secret, host_alpns(false), bind_port, lookup).await?;
-        let target = Arc::new(IngressTarget {
-            address,
-            secret: ingress.secret,
-            emit: self.emit.clone(),
-        });
         let offer: OfferSlot = Arc::default();
         let tasks = vec![
-            tokio::spawn(accept(endpoint.clone(), target, offer.clone(), stamp)),
-            tokio::spawn(report_relay(endpoint.clone(), self.emit.clone())),
+            tokio::spawn(accept(
+                endpoint.clone(),
+                Serving::Host {
+                    ingress: target,
+                    offer: offer.clone(),
+                    stamp,
+                },
+            )),
+            tokio::spawn(report_relay(endpoint.clone(), {
+                let emit = self.emit.clone();
+                move |state, url| emit(Event::HostRelay { state, url })
+            })),
             tokio::spawn(report_addrs(endpoint.clone(), self.emit.clone())),
             tokio::spawn(watch_duplicates(
                 endpoint.clone(),
@@ -379,6 +417,43 @@ impl Runtime {
         Ok(())
     }
 
+    async fn start_share(
+        &mut self,
+        secret_key: String,
+        relay_urls: Vec<String>,
+        ingress: Ingress,
+        lookup_url: Option<String>,
+    ) -> Result<(), Failure> {
+        let secret = node::parse_secret_key(&secret_key)?;
+        let relays = Relays::parse(&relay_urls)?;
+        let lookup = lookup_url
+            .as_deref()
+            .map(node::parse_lookup_url)
+            .transpose()?;
+        // Guests only ever use a relay, so a path change tells the server nothing.
+        let target = ingress_target(ingress, Arc::new(|_| {}))?;
+        if let Some(share) = self.share.take() {
+            share.stop().await;
+        }
+        let endpoint = node::bind_share(&relays, secret, lookup).await?;
+        // Ahead of the relay's state, which means nothing to a parent that has no endpoint yet.
+        (self.emit)(Event::ShareReady {
+            endpoint_id: endpoint.id().to_string(),
+        });
+        let tasks = vec![
+            tokio::spawn(accept(
+                endpoint.clone(),
+                Serving::Guests { ingress: target },
+            )),
+            tokio::spawn(report_relay(endpoint.clone(), {
+                let emit = self.emit.clone();
+                move |state, _| emit(Event::ShareRelay { state })
+            })),
+        ];
+        self.share = Some(Share { endpoint, tasks });
+        Ok(())
+    }
+
     async fn shutdown(mut self) {
         self.dials.clear();
         for (_, task) in self.joins.drain() {
@@ -386,6 +461,9 @@ impl Runtime {
         }
         if let Some(host) = self.host.take() {
             host.stop().await;
+        }
+        if let Some(share) = self.share.take() {
+            share.stop().await;
         }
         if let Some(dialer) = self.client.take() {
             dialer.endpoint.close().await;
@@ -401,15 +479,41 @@ fn host_alpns(pairing: bool) -> Vec<Vec<u8>> {
     alpns
 }
 
-async fn accept(
-    endpoint: Endpoint,
-    ingress: Arc<IngressTarget>,
-    offer: OfferSlot,
-    stamp: probe::Stamp,
-) {
+fn ingress_target(ingress: Ingress, emit: Emit) -> Result<Arc<IngressTarget>, Failure> {
+    let address: SocketAddr = ingress
+        .address
+        .parse()
+        .map_err(|_| "invalid ingress address")?;
+    if !address.ip().is_loopback() {
+        return Err("the ingress must be a loopback address".into());
+    }
+    Ok(Arc::new(IngressTarget {
+        address,
+        secret: ingress.secret,
+        emit,
+    }))
+}
+
+#[derive(Clone)]
+enum Serving {
+    Host {
+        ingress: Arc<IngressTarget>,
+        offer: OfferSlot,
+        stamp: probe::Stamp,
+    },
+    Guests {
+        ingress: Arc<IngressTarget>,
+    },
+}
+
+async fn accept(endpoint: Endpoint, serving: Serving) {
+    let (max_tunnels, max_streams) = match serving {
+        Serving::Host { .. } => (MAX_TUNNELS, MAX_INGRESS_STREAMS),
+        Serving::Guests { .. } => (MAX_GUESTS, MAX_GUEST_STREAMS),
+    };
     let handshakes = Arc::new(tokio::sync::Semaphore::new(MAX_HANDSHAKES));
-    let tunnels = Arc::new(tokio::sync::Semaphore::new(MAX_TUNNELS));
-    let streams = Arc::new(tokio::sync::Semaphore::new(MAX_INGRESS_STREAMS));
+    let tunnels = Arc::new(tokio::sync::Semaphore::new(max_tunnels));
+    let streams = Arc::new(tokio::sync::Semaphore::new(max_streams));
     while let Some(incoming) = endpoint.accept().await {
         // A sender must prove it receives at its source address before it can
         // hold a handshake slot, so spoofed packets cannot fill them. A relay
@@ -426,16 +530,16 @@ async fn accept(
             incoming.refuse();
             continue;
         };
-        let ingress = ingress.clone();
-        let offer = offer.clone();
+        let serving = serving.clone();
         let tunnels = tunnels.clone();
         let streams = streams.clone();
         tokio::spawn(async move {
             let Ok(Ok(conn)) = tokio::time::timeout(HANDSHAKE_TIMEOUT, incoming).await else {
                 return;
             };
-            match conn.alpn() {
-                TUNNEL_ALPN => {
+            match (conn.alpn(), serving) {
+                (TUNNEL_ALPN, Serving::Host { ingress, .. })
+                | (GUEST_ALPN, Serving::Guests { ingress }) => {
                     drop(handshake);
                     match tunnels.try_acquire_owned() {
                         Ok(_permit) => tunnel::serve(conn, ingress, streams).await,
@@ -444,8 +548,8 @@ async fn accept(
                 }
                 // A probe or a pairing attempt is short and comes from anyone, so
                 // it holds its handshake slot until it ends.
-                PROBE_ALPN => probe::answer(conn, stamp).await,
-                PAIR_ALPN => {
+                (PROBE_ALPN, Serving::Host { stamp, .. }) => probe::answer(conn, stamp).await,
+                (PAIR_ALPN, Serving::Host { offer, .. }) => {
                     let current = offer
                         .lock()
                         .ok()
@@ -461,7 +565,7 @@ async fn accept(
     }
 }
 
-async fn report_relay(endpoint: Endpoint, emit: Emit) {
+async fn report_relay(endpoint: Endpoint, report: impl Fn(RelayState, String)) {
     let mut watcher = endpoint.home_relay_status();
     let mut reported = None;
     loop {
@@ -475,7 +579,7 @@ async fn report_relay(endpoint: Endpoint, emit: Emit) {
         });
         if current != reported {
             if let Some((state, url)) = current.clone() {
-                emit(Event::HostRelay { state, url });
+                report(state, url);
             }
             reported = current;
         }

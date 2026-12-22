@@ -378,6 +378,7 @@ interface MessagesTimelineProps {
   emptyPlaceholderInset: number;
   topFadeEnabled?: boolean;
   historyControls?: MessagesTimelineHistoryControls | undefined;
+  hostImageUrl?: TimelineRowSharedState["hostImageUrl"];
   renderHtmlRender?: TimelineRowSharedState["renderHtmlRender"];
   turnItemSource?: TimelineRowSharedState["turnItemSource"];
   pinnedMessages?: ReadonlyArray<ThreadPinnedMessage>;
@@ -498,6 +499,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   emptyPlaceholderInset,
   topFadeEnabled = false,
   historyControls,
+  hostImageUrl,
   renderHtmlRender,
   turnItemSource,
   pinnedMessages = EMPTY_PINNED_MESSAGES,
@@ -1320,6 +1322,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     approvalAnswers,
     canOperateThread,
     onRespondToApproval,
+    hostImageUrl,
     renderHtmlRender,
     turnItemSource,
     citationRequest: readyCitationRequest,

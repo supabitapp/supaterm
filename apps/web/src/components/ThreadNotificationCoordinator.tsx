@@ -206,9 +206,7 @@ export function startThreadNotifications(
             ? m(msg("Usage limit reached"))
             : status === "failed"
               ? m(msg("Thread failed"))
-              : status === "request"
-                ? m(msg("Guest request"))
-                : m(msg("Input needed"));
+              : m(msg("Input needed"));
     if (hasNotificationSound(mode)) {
       void playNotificationSound(kind, () =>
         hasNotificationSound(getClientSettings().notificationMode),
@@ -336,7 +334,6 @@ export function startThreadNotifications(
       const needsAttention =
         status === "input" ||
         status === "action" ||
-        status === "request" ||
         status === "approval" ||
         status === "failed" ||
         status === "limited";

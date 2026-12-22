@@ -10,7 +10,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
-import { markTunnelSocket } from "../relay/tunnelPeer.ts";
+import { markGuestTunnelSocket, markTunnelSocket } from "../relay/tunnelPeer.ts";
 
 const MAX_PREAMBLE_BYTES = 4096;
 const PREAMBLE_TIMEOUT_MS = 5_000;
@@ -35,6 +35,12 @@ export class IrohIngress extends Context.Service<
       IrohIngressError,
       Scope.Scope
     >;
+    /** A listener for the guest endpoint's streams, which open the guest routes only. */
+    readonly openGuests: Effect.Effect<
+      { readonly address: string; readonly secret: string },
+      IrohIngressError,
+      Scope.Scope
+    >;
   }
 >()("supaterm/iroh/IrohIngress") {}
 
@@ -48,10 +54,10 @@ function secretMatches(expected: Buffer, received: string): boolean {
 function acceptConnection(input: {
   readonly socket: NodeNet.Socket;
   readonly secret: Buffer;
-  readonly paths: ReadonlyMap<number, IrohVia>;
+  readonly mark: (socket: NodeNet.Socket, preamble: IrohIngressPreamble) => void;
   readonly deliver: (socket: NodeNet.Socket) => void;
 }): void {
-  const { socket, paths } = input;
+  const { socket } = input;
   let buffered: Buffer = Buffer.alloc(0);
   const reject = () => {
     cleanup();
@@ -74,14 +80,7 @@ function acceptConnection(input: {
     const rest = buffered.subarray(newline + 1);
     // The HTTP server reads unshifted bytes only while the socket keeps flowing, so it is never paused here.
     if (rest.length > 0) socket.unshift(rest);
-    const { via, remoteAddress, connectionId } = preamble.value;
-    markTunnelSocket(
-      socket,
-      via === "direct" && remoteAddress !== undefined && NodeNet.isIP(remoteAddress) !== 0
-        ? { transport: "direct", remoteAddress }
-        : { transport: "relay" },
-      connectionId === undefined ? undefined : () => paths.get(connectionId),
-    );
+    input.mark(socket, preamble.value);
     input.deliver(socket);
   };
   const cleanup = () => {
@@ -93,11 +92,24 @@ function acceptConnection(input: {
   socket.on("error", reject);
 }
 
-export const openIngress = (server: NodeHttp.Server) =>
+const markClient =
+  (paths: ReadonlyMap<number, IrohVia>) =>
+  (socket: NodeNet.Socket, { via, remoteAddress, connectionId }: IrohIngressPreamble) =>
+    markTunnelSocket(
+      socket,
+      via === "direct" && remoteAddress !== undefined && NodeNet.isIP(remoteAddress) !== 0
+        ? { transport: "direct", remoteAddress }
+        : { transport: "relay" },
+      connectionId === undefined ? undefined : () => paths.get(connectionId),
+    );
+
+const listen = (
+  server: NodeHttp.Server,
+  mark: (socket: NodeNet.Socket, preamble: IrohIngressPreamble) => void,
+) =>
   Effect.acquireRelease(
     Effect.callback<
       {
-        readonly paths: Map<number, IrohVia>;
         readonly listener: NodeNet.Server;
         readonly sockets: Set<NodeNet.Socket>;
         readonly address: string;
@@ -107,7 +119,6 @@ export const openIngress = (server: NodeHttp.Server) =>
     >((resume) => {
       const secret = NodeCrypto.randomBytes(32).toString("base64url");
       const expected = Buffer.from(secret, "utf8");
-      const paths = new Map<number, IrohVia>();
       const sockets = new Set<NodeNet.Socket>();
       const listener = NodeNet.createServer((socket) => {
         sockets.add(socket);
@@ -115,7 +126,7 @@ export const openIngress = (server: NodeHttp.Server) =>
         acceptConnection({
           socket,
           secret: expected,
-          paths,
+          mark,
           deliver: (accepted) => server.emit("connection", accepted),
         });
       });
@@ -127,7 +138,6 @@ export const openIngress = (server: NodeHttp.Server) =>
             listener,
             sockets,
             secret,
-            paths,
             address: `127.0.0.1:${address.port}`,
           }),
         );
@@ -138,16 +148,27 @@ export const openIngress = (server: NodeHttp.Server) =>
         listener.close();
         for (const socket of sockets) socket.destroy();
       }),
-  ).pipe(
-    Effect.map(({ address, secret, paths }) => ({
-      address,
-      secret,
-      onPath: (id: number, via: IrohVia | null) => {
-        if (via === null) paths.delete(id);
-        else paths.set(id, via);
-      },
-    })),
-  );
+  ).pipe(Effect.map(({ address, secret }) => ({ address, secret })));
+
+export const openIngress = (server: NodeHttp.Server) =>
+  Effect.suspend(() => {
+    const paths = new Map<number, IrohVia>();
+    return listen(server, markClient(paths)).pipe(
+      Effect.map((listener) => ({
+        ...listener,
+        onPath: (id: number, via: IrohVia | null) => {
+          if (via === null) paths.delete(id);
+          else paths.set(id, via);
+        },
+      })),
+    );
+  });
+
+export const openGuestIngress = (server: NodeHttp.Server) =>
+  listen(server, (socket, { endpointId }) => markGuestTunnelSocket(socket, endpointId));
 
 export const layerFromServer = (server: NodeHttp.Server) =>
-  Layer.succeed(IrohIngress, IrohIngress.of({ open: openIngress(server) }));
+  Layer.succeed(
+    IrohIngress,
+    IrohIngress.of({ open: openIngress(server), openGuests: openGuestIngress(server) }),
+  );
