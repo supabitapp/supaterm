@@ -39,6 +39,7 @@ import {
 } from "./runtime.ts";
 import { sessionDeniesScope } from "./session.ts";
 import { isRelayAddress } from "@supaterm/shared/relay/protocol";
+import { normalizeSearchText, scoreQueryMatch } from "@supaterm/shared/searchRanking";
 import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -335,23 +336,56 @@ export const threadCanMoveNow = (
   thread.source.handoffBlocked !== true &&
   !thread.pendingBackgroundTasks.some((task) => task.kind === "subagent");
 
-export const defaultHandoffTarget = <
-  Option extends {
-    readonly environmentId: EnvironmentId;
-    readonly reason: string | null;
-    readonly projectSelectionRequired?: boolean;
-  },
->(
+interface HandoffTargetOption {
+  readonly environmentId: EnvironmentId;
+  readonly label: string;
+  readonly reason: string | null;
+  readonly projectSelectionRequired?: boolean;
+}
+
+export const canTakeHandoff = (option: HandoffTargetOption): boolean =>
+  option.reason === null || option.projectSelectionRequired === true;
+
+/** Machines whose name matches, best first; those that cannot take the thread come last. */
+export const searchHandoffTargets = <Option extends HandoffTargetOption>(
   options: ReadonlyArray<Option>,
-  preferred: EnvironmentId | null | undefined,
+  query: string,
+): ReadonlyArray<Option> => {
+  // Spaces stand for the separators in hostnames: "build 01" finds "build-box-01".
+  const needle = normalizeSearchText(query).replaceAll(" ", "");
+  const ranked = options.flatMap((option) => {
+    const score =
+      needle === ""
+        ? 0
+        : scoreQueryMatch({
+            value: normalizeSearchText(option.label),
+            query: needle,
+            exactBase: 0,
+            prefixBase: 10,
+            boundaryBase: 100,
+            includesBase: 200,
+            fuzzyBase: 400,
+          });
+    return score === null ? [] : [{ option, score }];
+  });
+  return ranked
+    .sort(
+      (left, right) =>
+        Number(canTakeHandoff(right.option)) - Number(canTakeHandoff(left.option)) ||
+        left.score - right.score,
+    )
+    .map(({ option }) => option);
+};
+
+/** The picked machine, else the best match of a search, else the only machine there is. */
+export const defaultHandoffTarget = <Option extends HandoffTargetOption>(
+  matches: ReadonlyArray<Option>,
+  picked: EnvironmentId | null,
+  searching: boolean,
 ): Option | undefined => {
-  const movable = options.filter(
-    (option) => option.reason === null || option.projectSelectionRequired,
-  );
-  return (
-    movable.find((option) => option.environmentId === preferred) ??
-    (movable.length === 1 ? movable[0] : undefined)
-  );
+  const movable = matches.filter(canTakeHandoff);
+  if (picked !== null) return movable.find((option) => option.environmentId === picked);
+  return searching || movable.length === 1 ? movable[0] : undefined;
 };
 
 export const threadHandoffClosesComposer = (

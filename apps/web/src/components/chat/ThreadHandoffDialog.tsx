@@ -1,16 +1,23 @@
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
-import { defaultHandoffTarget } from "@supaterm/client-runtime/state/peerLinks";
+import {
+  canTakeHandoff,
+  defaultHandoffTarget,
+  searchHandoffTargets,
+} from "@supaterm/client-runtime/state/peerLinks";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@supaterm/contracts";
+import { CheckIcon } from "@supaterm/icons";
 import { Link } from "@tanstack/react-router";
-import { T, useGT, useMessages, Var } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { useRef, useState } from "react";
 
 import { canMoveComposerDraft } from "~/composerDraftStore";
+import { useMediaQuery } from "~/hooks/useMediaQuery";
+import { isImeComposing } from "~/lib/imeComposition";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { useEnvironmentMachines } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
@@ -20,9 +27,17 @@ import {
   threadHandoffEnvironment,
 } from "~/state/threadHandoff";
 import { useAtomCommand } from "~/state/use-atom-command";
+import { textDirection } from "~/textDirection";
 import { DialogWindow } from "../DialogWindow";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { Button } from "../ui/button";
+import {
+  Combobox,
+  ComboboxEmpty,
+  ComboboxItem,
+  ComboboxList,
+  ComboboxSearchInput,
+} from "../ui/combobox";
 import {
   Dialog,
   DialogDescription,
@@ -32,7 +47,6 @@ import {
   DialogPopup,
   DialogTitle,
 } from "../ui/dialog";
-import { Radio, RadioGroup } from "../ui/radio-group";
 import { Spinner } from "../ui/spinner";
 import { useHandoffProject } from "./useHandoffProject";
 import { stackedThreadToast, toastManager } from "../ui/toast";
@@ -48,20 +62,6 @@ export function ThreadHandoffDialogHost() {
   );
 }
 
-const findMachineToFocus = (root: HTMLElement | null) =>
-  root?.querySelector<HTMLElement>('[data-slot="radio"][data-checked]') ??
-  root?.querySelector<HTMLElement>('[data-slot="radio"]:not([data-disabled])');
-
-function focusLoadedMachines(group: HTMLDivElement | null) {
-  // Base UI indexes radios after refs attach; focusing one sooner breaks its arrow keys.
-  queueMicrotask(() => {
-    const popup = group?.closest('[data-slot="dialog-popup"]');
-    const active = group?.ownerDocument.activeElement ?? null;
-    if (active !== popup && popup?.contains(active)) return;
-    findMachineToFocus(group)?.focus();
-  });
-}
-
 function ThreadHandoffDialog({
   threadRef,
   onClose,
@@ -73,6 +73,8 @@ function ThreadHandoffDialog({
   const m = useMessages();
   const view = useOwnerWindow();
   const popupRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const isCoarsePointer = useMediaQuery({ pointer: "coarse" });
   const machines = useEnvironmentMachines();
   const targets = useEnvironmentQuery(
     threadHandoffEnvironment.options({
@@ -82,8 +84,12 @@ function ThreadHandoffDialog({
   );
   const start = useAtomCommand(threadHandoffEnvironment.start, { reportFailure: false });
   const [picked, setPicked] = useState<EnvironmentId | null>(null);
+  const [query, setQuery] = useState("");
   const options = targets.data?.options ?? [];
-  const chosen = defaultHandoffTarget(options, picked);
+  const matches = searchHandoffTargets(options, query);
+  // Holds the unfiltered height, so the centered dialog does not move while typing.
+  const listHeight = options.reduce((sum, { reason }) => sum + (reason === null ? 2 : 2.75), 0.5);
+  const chosen = defaultHandoffTarget(matches, picked, query.trim() !== "");
   const needsProject = chosen?.projectSelectionRequired === true;
   const project = useHandoffProject(
     threadRef,
@@ -142,7 +148,9 @@ function ThreadHandoffDialog({
       <DialogPopup
         ref={popupRef}
         className="max-w-lg"
-        initialFocus={() => findMachineToFocus(popupRef.current) ?? popupRef.current}
+        initialFocus={(openType) =>
+          openType === "touch" ? popupRef.current : (searchRef.current ?? popupRef.current)
+        }
       >
         <DialogHeader>
           <DialogTitle>
@@ -180,44 +188,76 @@ function ThreadHandoffDialog({
               </Link>
             </p>
           ) : (
-            <RadioGroup
-              ref={focusLoadedMachines}
-              aria-label={gt`Machine to continue on`}
-              value={chosen?.environmentId ?? ""}
-              onValueChange={(value) => setPicked(value as EnvironmentId)}
-            >
-              {options.map((option) => (
-                <label
-                  key={option.environmentId}
-                  className="flex items-start gap-2.5 text-sm has-data-disabled:text-muted-foreground"
-                >
-                  <Radio
-                    className="mt-0.5"
-                    value={option.environmentId}
-                    disabled={option.reason !== null && !option.projectSelectionRequired}
-                    onKeyDown={(event) => {
-                      if (event.key !== "Enter" || event.repeat) return;
-                      if (option.environmentId === chosen?.environmentId) submit();
-                      else setPicked(option.environmentId);
-                    }}
-                  />
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="flex min-w-0 items-center gap-1.5 font-medium">
-                      <EnvironmentMachineIcon
-                        kind={machines.get(option.environmentId) ?? "server"}
-                        className="size-3.5 shrink-0"
-                      />
-                      <span className="truncate">
-                        <Var>{option.label}</Var>
-                      </span>
-                    </span>
-                    {option.reason === null ? null : (
-                      <span className="text-muted-foreground text-xs">{option.reason}</span>
+            <div className="rounded-lg border border-border">
+              <Combobox
+                inline
+                open
+                autoHighlight
+                items={options}
+                filteredItems={matches}
+                filter={null}
+                itemToStringLabel={(option) => option.label}
+                isItemEqualToValue={(option, value) => option.environmentId === value.environmentId}
+                value={chosen ?? null}
+                onValueChange={(option) => {
+                  if (option) setPicked(option.environmentId);
+                }}
+                onItemHighlighted={(option, { reason }) => {
+                  if (option && reason === "keyboard") setPicked(option.environmentId);
+                }}
+              >
+                <ComboboxSearchInput
+                  ref={searchRef}
+                  autoFocus={!isCoarsePointer}
+                  placeholder={gt`Search machines`}
+                  value={query}
+                  onChange={(event) => {
+                    setQuery(event.target.value);
+                    setPicked(null);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key !== "Enter" || isImeComposing(event)) return;
+                    event.preventBaseUIHandler();
+                    event.preventDefault();
+                    if (!event.repeat) submit();
+                  }}
+                />
+                <div style={{ minHeight: `min(${listHeight}rem, 16.5rem, 40dvh)` }}>
+                  <ComboboxEmpty>
+                    <T>No matches found.</T>
+                  </ComboboxEmpty>
+                  <ComboboxList
+                    aria-label={gt`Machine to continue on`}
+                    scrollAreaClassName="max-h-[min(16.5rem,40dvh)]"
+                  >
+                    {(option: (typeof options)[number]) => (
+                      <ComboboxItem
+                        key={option.environmentId}
+                        value={option}
+                        disabled={!canTakeHandoff(option)}
+                        className="min-h-8 sm:min-h-8"
+                      >
+                        <EnvironmentMachineIcon
+                          kind={machines.get(option.environmentId) ?? "server"}
+                          className="size-3.5 shrink-0"
+                        />
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span className="truncate" dir={textDirection(option.label)}>
+                            {option.label}
+                          </span>
+                          {option.reason === null ? null : (
+                            <span className="text-muted-foreground text-xs">{option.reason}</span>
+                          )}
+                        </span>
+                        {option.environmentId === chosen?.environmentId ? (
+                          <CheckIcon aria-hidden className="size-3.5 shrink-0" />
+                        ) : null}
+                      </ComboboxItem>
                     )}
-                  </span>
-                </label>
-              ))}
-            </RadioGroup>
+                  </ComboboxList>
+                </div>
+              </Combobox>
+            </div>
           )}
           {project.picker}
         </DialogPanel>
