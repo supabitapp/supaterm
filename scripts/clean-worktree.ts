@@ -23,6 +23,15 @@ const preservedPaths = [
   "**/fnox.*.local.toml",
 ];
 
+const testDirectories = [
+  ".generated/mobile-behavior",
+  ".supaterm/scenarios",
+  ".supaterm/scenarios-android",
+  ".supaterm/scenarios-ios",
+  ".supaterm/scenarios-second-environment",
+  ".supaterm/workspace",
+];
+
 const args = ["clean", "-fdX", ...preservedPaths.flatMap((path) => ["-e", `!${path}`])];
 
 NodeChildProcess.execFileSync("git", args, { stdio: "inherit" });
@@ -32,13 +41,52 @@ const worktree = NodeChildProcess.execFileSync("git", ["rev-parse", "--show-topl
 }).trim();
 
 // A linked worktree's .git is a file; the main checkout's is a directory.
-// oxlint-disable-next-line supaterm/no-global-process-runtime -- Standalone project script has no Effect runtime.
-if (NodeFS.statSync(NodePath.join(worktree, ".git")).isFile() && process.platform !== "win32") {
-  // Devices named `<purpose>__<worktree directory>` belong to this worktree (see test-supaterm-mobile).
-  const worktreeName = NodePath.basename(worktree);
-  const isOwned = (deviceName: string) => /^.+?__(.+)$/.exec(deviceName)?.[1] === worktreeName;
-  deleteIosSimulators(isOwned);
-  deleteAndroidVirtualDevices(isOwned);
+if (NodeFS.statSync(NodePath.join(worktree, ".git")).isFile()) {
+  // Storage cleanup keeps any worktree that contains another Git repository.
+  removeDevWorktrees();
+  removeTestDirectories();
+  // oxlint-disable-next-line supaterm/no-global-process-runtime -- Standalone project script has no Effect runtime.
+  if (process.platform !== "win32") {
+    // Devices named `<purpose>__<worktree directory>` belong to this worktree (see test-supaterm-mobile).
+    const worktreeName = NodePath.basename(worktree);
+    const isOwned = (deviceName: string) => /^.+?__(.+)$/.exec(deviceName)?.[1] === worktreeName;
+    deleteIosSimulators(isOwned);
+    deleteAndroidVirtualDevices(isOwned);
+  }
+}
+
+/** False when a symlink on the way would lead out of this worktree, such as into the live install. */
+function isOwnDirectory(directory: string) {
+  return (
+    NodeFS.existsSync(directory) &&
+    NodeFS.realpathSync(directory) ===
+      NodePath.join(NodeFS.realpathSync(worktree), NodePath.relative(worktree, directory))
+  );
+}
+
+function removeDevWorktrees() {
+  const root = NodePath.join(worktree, ".supaterm", "worktrees");
+  if (!isOwnDirectory(root)) return;
+  for (const name of NodeFS.globSync("*/*/.git", { cwd: root })) {
+    const directory = NodePath.join(root, NodePath.dirname(name));
+    const git = (...gitArgs: ReadonlyArray<string>) =>
+      NodeChildProcess.spawnSync("git", ["-C", directory, ...gitArgs], { encoding: "utf8" });
+    const onBranch = git("symbolic-ref", "--quiet", "HEAD").status === 0;
+    const hasOwnWorktrees = NodeFS.existsSync(NodePath.join(directory, ".supaterm", "worktrees"));
+    // Without --force, Git refuses to remove a worktree with uncommitted or untracked files.
+    const removed =
+      onBranch && !hasOwnWorktrees && git("worktree", "remove", directory).status === 0;
+    console.log(`${removed ? "Removed" : "Kept"} dev worktree ${directory}`);
+  }
+}
+
+function removeTestDirectories() {
+  for (const name of testDirectories) {
+    const directory = NodePath.join(worktree, name);
+    if (!isOwnDirectory(directory)) continue;
+    console.log(`Removing test directory ${name}`);
+    NodeFS.rmSync(directory, { recursive: true, force: true });
+  }
 }
 
 function deleteIosSimulators(isOwned: (deviceName: string) => boolean) {
