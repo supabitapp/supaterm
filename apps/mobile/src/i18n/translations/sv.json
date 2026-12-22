@@ -10903,6 +10903,18 @@
   "688280f8a1e75025": "Stäng av",
   "04b8b18631d0b111": ["Stäng av ", ["server"], " för agenter i Supaterm"],
   "702686f194689cec": "Fråga inte igen",
+  "ac6d5bd425f637d8": [["server"], " kräver inloggning"],
+  "41c4fc28801bdbbc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " MCP-server kräver inloggning"],
+        "other": [["count"], " MCP-servrar kräver inloggning"]
+      }
+    ]
+  ],
+  "d243789b924cecee": "Logga in på en server",
   "73d44d409110de05": "Inloggningen kunde inte fortsätta. Försök igen.",
   "8aecbd38f1facf71": "Godkänn åtkomsten i webbläsaren. Den öppnar sedan en sida som kanske inte laddas: kopiera sidans adress och klistra in den här.",
   "84b2622c626d0b01": "Subagentarbete",

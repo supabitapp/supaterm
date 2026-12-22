@@ -10851,6 +10851,18 @@
   "688280f8a1e75025": "Turn off",
   "04b8b18631d0b111": ["Turn off ", ["server"], " for agents in Supaterm"],
   "702686f194689cec": "Don't ask again",
+  "ac6d5bd425f637d8": [["server"], " needs a sign-in"],
+  "41c4fc28801bdbbc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " MCP server needs a sign-in"],
+        "other": [["count"], " MCP servers need a sign-in"]
+      }
+    ]
+  ],
+  "d243789b924cecee": "Sign in to a server",
   "73d44d409110de05": "The sign-in couldn't continue. Try again.",
   "8aecbd38f1facf71": "Approve access in your browser. It then opens a page that may not load: copy that page's address and paste it here.",
   "84b2622c626d0b01": "Subagent work",

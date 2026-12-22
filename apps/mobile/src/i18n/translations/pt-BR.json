@@ -10980,6 +10980,19 @@
   "688280f8a1e75025": "Desativar",
   "04b8b18631d0b111": ["Desativar ", ["server"], " para os agentes no Supaterm"],
   "702686f194689cec": "Não perguntar novamente",
+  "ac6d5bd425f637d8": [["server"], " precisa de login"],
+  "41c4fc28801bdbbc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " servidor MCP precisa de login"],
+        "many": [["count"], " de servidores MCP precisam de login"],
+        "other": [["count"], " servidores MCP precisam de login"]
+      }
+    ]
+  ],
+  "d243789b924cecee": "Entrar em um servidor",
   "73d44d409110de05": "Não foi possível continuar o login. Tente novamente.",
   "8aecbd38f1facf71": "Aprove o acesso no navegador. Depois ele abre uma página que pode não carregar: copie o endereço dessa página e cole aqui.",
   "84b2622c626d0b01": "Trabalho de subagentes",

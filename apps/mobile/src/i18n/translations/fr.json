@@ -11020,6 +11020,19 @@
   "688280f8a1e75025": "Désactiver",
   "04b8b18631d0b111": ["Désactiver ", ["server"], " pour les agents dans Supaterm"],
   "702686f194689cec": "Ne plus demander",
+  "ac6d5bd425f637d8": [["server"], " nécessite une connexion"],
+  "41c4fc28801bdbbc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " serveur MCP nécessite une connexion"],
+        "many": [["count"], " de serveurs MCP nécessitent une connexion"],
+        "other": [["count"], " serveurs MCP nécessitent une connexion"]
+      }
+    ]
+  ],
+  "d243789b924cecee": "Se connecter à un serveur",
   "73d44d409110de05": "Impossible de poursuivre la connexion. Réessayez.",
   "8aecbd38f1facf71": "Autorisez l’accès dans votre navigateur. Il ouvre ensuite une page qui peut ne pas se charger : copiez l’adresse de cette page et collez-la ici.",
   "84b2622c626d0b01": "Travail des sous-agents",
