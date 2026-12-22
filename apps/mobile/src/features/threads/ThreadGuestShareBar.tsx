@@ -10,17 +10,18 @@ import { guestShareAccess, type ScopedThreadRef, type ThreadGuestShare } from "@
 import { Atom } from "effect/reactivity";
 import { useNavigation } from "@react-navigation/native";
 import { type M, useMessages, msg, useGT } from "gt-react-native";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 
 import { Button } from "../../components/ui/Button";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import * as Dialog from "../../components/ui/Dialog";
+import { useDeadlinePassed } from "../../lib/clock";
 import { cn } from "../../lib/cn";
 import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { useCanShareWithGuest } from "./useCanShareWithGuest";
+import { useGuestShareLevels } from "./useCanShareWithGuest";
 
 const NO_GUEST_SHARE_ATOM = Atom.make<ThreadGuestShare | null>(null);
 
@@ -63,29 +64,18 @@ export function ThreadGuestShareBar(props: {
   const gt = useGT();
   const navigation = useNavigation();
   const share = useThreadGuestShare(threadRef);
-  const canGetLink = useCanShareWithGuest(threadRef?.environmentId ?? null);
+  const levels = useGuestShareLevels(threadRef?.environmentId ?? null);
   const closeGuestShare = useAtomCommand(threadEnvironment.closeGuestShare, "stop guest sharing");
   const [busy, setBusy] = useState(false);
-  // The server keeps an expired link until the owner clears it; the label flips when it expires.
-  // Keyed by the expiry, so a replaced link (even one already expired) gets its own timer.
-  const [expiredAt, setExpiredAt] = useState<string | null>(null);
-  const expiresAt = share?.expiresAt;
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- arms a timer that flips the share label when the guest link expires
-  useEffect(() => {
-    if (expiresAt === undefined) return;
-    const timer = setTimeout(
-      () => setExpiredAt(expiresAt),
-      Math.max(0, Date.parse(expiresAt) - Date.now()),
-    );
-    return () => clearTimeout(timer);
-  }, [expiresAt]);
+  // The server keeps an expired link until the owner clears it.
+  const expired = useDeadlinePassed(share ? Date.parse(share.expiresAt) : null);
   if (threadRef === null || !share) return null;
 
-  const expired = expiredAt === share.expiresAt;
+  const access = guestShareAccess(share);
   const status = expired
     ? gt`Link expired`
-    : gt`Link on: ${{ access: m(GUEST_ACCESS_COPY[guestShareAccess(share)].label) }}`;
-  const opensSheet = canGetLink && !expired;
+    : gt`Link on: ${{ access: m(GUEST_ACCESS_COPY[access].label) }}`;
+  const opensSheet = !expired && levels.includes(access);
   const disabled = busy || !props.canOperateThread;
   const stopSharing = () =>
     Dialog.confirm({
