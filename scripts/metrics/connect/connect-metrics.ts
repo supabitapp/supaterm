@@ -39,6 +39,7 @@ const Sample = Schema.Struct({
   connections: Schema.Number,
   bytesUp: Schema.Number,
   bytesDown: Schema.Number,
+  replaced: Schema.optionalKey(Schema.Boolean),
   load1: Schema.optionalKey(Schema.Number),
 });
 type Sample = typeof Sample.Type;
@@ -133,7 +134,7 @@ const measureFlags = {
   events: Flag.String("events").pipe(
     Flag.withDefault("cold,warm,drop,wake,switch"),
     Flag.withDescription(
-      `Comma-separated: ${EVENTS.join(", ")}. healthy wakes a live socket: read its requests, not its time, which includes a 4 s wait. host-back waits out 20-60 s outages, so it is slow.`,
+      `Comma-separated: ${EVENTS.join(", ")}. healthy wakes a live socket and should keep every session; its time includes a 4 s wait. host-back waits out 20-60 s outages, so it is slow.`,
     ),
   ),
   samples: Flag.Int("samples").pipe(
@@ -230,7 +231,8 @@ const median = (values: ReadonlyArray<number>) => {
 };
 const describe = (samples: ReadonlyArray<Sample>) => {
   const times = sorted(samples.map((sample) => sample.currentMs));
-  return `${median(times).toFixed(0)} (${times[0]!.toFixed(0)}–${times.at(-1)!.toFixed(0)}, n=${times.length})`;
+  const kept = samples.filter(({ replaced }) => replaced === false).length;
+  return `${median(times).toFixed(0)} (${times[0]!.toFixed(0)}–${times.at(-1)!.toFixed(0)}, n=${times.length}${kept === 0 ? "" : `, ${kept} kept the session`})`;
 };
 
 const loadRange = (samples: ReadonlyArray<Sample>) => {

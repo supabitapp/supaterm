@@ -44,6 +44,8 @@
         "e2e.config.ts",
         "prove-scenario.ts",
         "scenarios/*.ts",
+        // connect-metrics.ts copies these into the checkout it measures and runs them there.
+        "metrics/connect/{client,link}.ts",
       ],
       // mobile-showcase.ts runs agent-device's CLI by path.
       "ignoreDependencies": ["agent-device"],

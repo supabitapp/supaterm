@@ -78,19 +78,16 @@ const SESSION_OPTIONS: ConnectionLayer.ConnectionLayerOptions = {
   pingInterval: "10 seconds",
 };
 
-export const ROUTES = ["tailnet", "roaming", "https", "relay", "ssh"] as const;
-export type Route = (typeof ROUTES)[number];
-export const EVENTS = [
-  "cold",
-  "warm",
-  "drop",
-  "wake",
-  "path",
-  "switch",
-  "healthy",
-  "host-back",
-] as const;
-export type ConnectEvent = (typeof EVENTS)[number];
+export type Route = "tailnet" | "roaming" | "https" | "relay" | "ssh";
+export type ConnectEvent =
+  | "cold"
+  | "warm"
+  | "drop"
+  | "wake"
+  | "path"
+  | "switch"
+  | "healthy"
+  | "host-back";
 
 export interface ClientInput {
   readonly home: string;
@@ -112,6 +109,8 @@ export interface Sample {
   readonly connections: number;
   readonly bytesUp: number;
   readonly bytesDown: number;
+  /** Whether the event replaced the session. A race can open a socket and still lose. */
+  readonly replaced: boolean;
   /** The machine's 1-minute load average when the sample ended. */
   readonly load1: number;
 }
@@ -531,7 +530,14 @@ const dispatch = (runtime: Runtime, environmentId: EnvironmentId, command: objec
     }).pipe(Effect.timeout(Duration.seconds(20)), Effect.orDie),
   );
 
-export async function measureClient(input: ClientInput): Promise<ReadonlyArray<Sample>> {
+const generationOf = (runtime: Runtime, environmentId: EnvironmentId) =>
+  runtime.run(
+    Effect.flatMap(EnvironmentRegistry.EnvironmentRegistry, (registry) =>
+      registry.state(environmentId),
+    ).pipe(Effect.map((state) => state.generation)),
+  );
+
+async function measureClient(input: ClientInput): Promise<ReadonlyArray<Sample>> {
   const threadId = ThreadId.make(
     (await NodeFSP.readFile(NodePath.join(input.home, "thread-id"), "utf8")).trim(),
   );
@@ -583,6 +589,7 @@ export async function measureClient(input: ClientInput): Promise<ReadonlyArray<S
         event: ConnectEvent,
         startedAt: number,
         reached: Promise<{ shellAt: number; threadAt: number }>,
+        replaced: () => Promise<boolean>,
       ) => {
         const { shellAt, threadAt } = await reached;
         const reading = (await link.send("read")) as LinkReading;
@@ -598,11 +605,12 @@ export async function measureClient(input: ClientInput): Promise<ReadonlyArray<S
           connections: reading.connections,
           bytesUp: reading.bytesUp,
           bytesDown: reading.bytesDown,
+          replaced: await replaced(),
           load1: NodeOS.loadavg()[0]!,
         };
         samples.push(sample);
         log(
-          `${route} ${event}: ${sample.currentMs.toFixed(0)} ms (shell ${sample.shellMs.toFixed(0)}, thread ${sample.threadMs.toFixed(0)}), ${sample.requests.length} requests, ${sample.bytesDown} B down`,
+          `${route} ${event}: ${sample.currentMs.toFixed(0)} ms (shell ${sample.shellMs.toFixed(0)}, thread ${sample.threadMs.toFixed(0)}), ${sample.requests.length} requests, ${sample.bytesDown} B down${sample.replaced ? "" : ", session kept"}`,
         );
         if (input.timeline) {
           for (const { at, connection, what } of reading.events)
@@ -627,7 +635,7 @@ export async function measureClient(input: ClientInput): Promise<ReadonlyArray<S
           const reached = watch.current(`${route} ${event}`);
           // Round 0 of a warm start only fills the caches.
           if (round === 0) await reached;
-          else await record(event, startedAt, reached);
+          else await record(event, startedAt, reached, async () => true);
           await sleep(1_500);
           watch.stop();
           await runtime.close();
@@ -646,6 +654,7 @@ export async function measureClient(input: ClientInput): Promise<ReadonlyArray<S
           // A session under 30 s old counts as unstable and backs off after a drop.
           await sleep(event === "drop" ? 31_000 : 6_000);
           runtime.passTime(AWAY_MS);
+          const generation = await generationOf(runtime, environmentId);
           // A healthy wake keeps its socket, so its requests show what a needless race costs.
           if (event !== "healthy") await link.send(event === "host-back" ? "hang" : "freeze");
           if (event === "switch")
@@ -670,7 +679,12 @@ export async function measureClient(input: ClientInput): Promise<ReadonlyArray<S
             title = await rename();
             watch.expect(title);
           }
-          await record(event, startedAt, watch.current(`${route} ${event}`));
+          await record(
+            event,
+            startedAt,
+            watch.current(`${route} ${event}`),
+            async () => (await generationOf(runtime, environmentId)) !== generation,
+          );
           await link.send("up");
         }
       }
@@ -685,7 +699,7 @@ export async function measureClient(input: ClientInput): Promise<ReadonlyArray<S
 }
 
 /** Fills a fresh home: one project, `rows` idle threads for the sidebar, and one long open thread. */
-export async function seedHome(home: string, rows: number) {
+async function seedHome(home: string, rows: number) {
   const project = NodePath.join(home, "project");
   await NodeFSP.mkdir(project, { recursive: true });
   await NodeFSP.writeFile(NodePath.join(project, "README.md"), "# bench\n");

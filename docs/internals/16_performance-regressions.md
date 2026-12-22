@@ -95,7 +95,8 @@ that adds latency, bandwidth, loss and handshake round trips. `--timeline` print
   remote host, so the harness sends the ones Chromium does. A header added to a cross-origin request
   can cost a round trip that no unit test shows.
 - `wake`, `path` and `switch` silence the socket without closing it, which is what makes them slow.
-  Check `healthy` with them: it wakes a live socket, and a `GET /ws` there is a needless reconnect.
+  Check `healthy` with them: it wakes a live socket, and every sample should keep the session. On a
+  lossy link a replacement can open its socket and still lose the race.
 - The relay and SSH routes model a tunnel's free handshakes, not its transport, so they say nothing
   about how iroh or `ssh` recovers.
 
