@@ -985,7 +985,6 @@ export interface ThreadStatusPill {
     | "Pending Approval"
     | "Awaiting Input"
     | "Needs you"
-    | "Guest Request"
     | "Waiting"
     | "Reconnecting"
     | "Offline";

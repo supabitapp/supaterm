@@ -126,6 +126,11 @@ const make = Effect.gen(function* () {
   const changes = yield* settings.subscribeChanges;
   yield* forkParked(
     Stream.fromEffect(settings.getSettings).pipe(
+      Stream.catch((error) =>
+        Stream.fromEffect(Effect.logWarning("Could not read the share settings", { error })).pipe(
+          Stream.drain,
+        ),
+      ),
       Stream.concat(changes),
       Stream.map((value) => Result.getOrElse(relaysOf(value), () => null)),
       Stream.changesWith((previous, next) => previous?.join() === next?.join()),
@@ -133,7 +138,6 @@ const make = Effect.gen(function* () {
         relayUrls === null ? Stream.empty : Stream.fromEffect(run(relayUrls)),
       ),
       Stream.runDrain,
-      Effect.catch((error) => Effect.logWarning("Could not read the share settings", { error })),
     ),
   );
 
@@ -153,8 +157,10 @@ const make = Effect.gen(function* () {
       if (Result.isFailure(relays)) {
         return yield* new GuestShareCreateError({ reason: relays.failure });
       }
+      // Just after the relays change, the endpoint on the old ones can still be up.
+      const wanted = relays.success.join();
       const up = yield* SubscriptionRef.changes(reach).pipe(
-        Stream.filter(Option.isSome),
+        Stream.filter(Option.exists(({ relayUrls }) => relayUrls.join() === wanted)),
         Stream.runHead,
         Effect.timeoutOption(START_TIMEOUT),
       );

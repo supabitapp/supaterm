@@ -216,7 +216,6 @@ export class ProjectionStoreThreadNotFoundError extends Schema.TaggedError<Proje
 export interface GuestShareRow {
   readonly threadId: ThreadId;
   readonly shareId: GuestShareId;
-  readonly host: string;
 }
 
 export class ProjectionStoreReadError extends Schema.TaggedError<ProjectionStoreReadError>()(
@@ -13812,11 +13811,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
     const listGuestShares = sql<{
       readonly thread_id: string;
       readonly share_id: string;
-      readonly host: string;
     }>`
-      SELECT thread_id,
-        json_extract(payload_json, '$.guestShare.id') AS share_id,
-        json_extract(payload_json, '$.guestShare.host') AS host
+      SELECT thread_id, json_extract(payload_json, '$.guestShare.id') AS share_id
       FROM orchestration_v2_projection_threads
       WHERE json_extract(payload_json, '$.guestShare.id') IS NOT NULL
         AND deleted_at IS NULL
@@ -13825,7 +13821,6 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         rows.map((row): GuestShareRow => ({
           threadId: ThreadId.make(row.thread_id),
           shareId: GuestShareId.make(row.share_id),
-          host: row.host,
         })),
       ),
       Effect.mapError(shellSnapshotReadError),

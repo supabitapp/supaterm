@@ -381,7 +381,9 @@ const make = Effect.gen(function* () {
         // oxlint-disable-next-line supaterm/require-error-cause -- RPC wire error that carries only a reason code clients match on
         Effect.mapError(() => new GuestShareCreateError({ reason: "thread_unavailable" })),
       );
-    (yield* shares.pipe(Effect.mapError(readFailed))).set(shareId, input.threadId);
+    const known = yield* shares.pipe(Effect.mapError(readFailed));
+    known.set(shareId, input.threadId);
+    if (before.guestShare) known.delete(before.guestShare.id);
     const { thread } = yield* orchestrator
       .getThreadRecords(input.threadId, [])
       .pipe(Effect.mapError(readFailed));
