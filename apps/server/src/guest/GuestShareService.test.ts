@@ -238,18 +238,36 @@ it.effect("starts a stream with the runs and items already in the thread", () =>
 
 it.effect("gives the live link back until its settings change, and takes only a signed token", () =>
   Effect.gen(function* () {
-    const { guestShares, token } = yield* shareThread;
+    const { orchestrator, guestShares, token } = yield* shareThread;
     assert.match(token, /^[\w-]{22}\.[\w-]{22}$/);
     const again = yield* guestShares.create({ threadId });
     assert.equal(tokenOf(again.url), token);
+    // Asked for by id, the link comes back, and one that changed or ended is never remade.
+    const viewLink = { threadId, shareId: again.share.id };
+    assert.equal(tokenOf((yield* guestShares.create(viewLink)).url), token);
+    assert.equal(
+      (yield* Effect.flip(guestShares.create({ ...viewLink, access: "send" }))).reason,
+      "changed",
+    );
 
     const [shareId, signature] = token.split(".");
     const tampered = `${shareId}.${signature!.startsWith("A") ? "B" : "A"}${signature!.slice(1)}`;
     assert.equal((yield* Effect.flip(guestShares.stream(tampered))).reason, "invalid");
 
-    const { url } = yield* guestShares.create({ threadId, access: "send" });
+    const { url, share } = yield* guestShares.create({ threadId, access: "send" });
     assert.equal((yield* Effect.flip(guestShares.stream(token))).reason, "inactive");
     yield* guestShares.checkSender(tokenOf(url));
+    assert.equal((yield* Effect.flip(guestShares.create(viewLink))).reason, "changed");
+    yield* guestShares.checkSender(tokenOf(url));
+
+    yield* orchestrator.dispatch({
+      type: "thread.guest-share.close",
+      commandId: CommandId.make("close-guest-share"),
+      threadId,
+    });
+    const ended = { threadId, access: "send" as const, shareId: share.id };
+    assert.equal((yield* Effect.flip(guestShares.create(ended))).reason, "changed");
+    assert.notExists((yield* orchestrator.getThreadRecords(threadId, [])).thread.guestShare);
   }).pipe(Effect.provide(layerTest)),
 );
 

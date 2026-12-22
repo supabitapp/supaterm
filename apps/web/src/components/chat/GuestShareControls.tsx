@@ -68,7 +68,6 @@ const GUEST_LINK_CLIPBOARD_TARGET: ClipboardTarget = {
   failureMessage: msg("Failed to copy the link to the clipboard."),
 };
 
-/** The levels this user may make a link with on an environment, see `guestShareLevels`. */
 function useGuestShareLevels(environmentId: EnvironmentId) {
   const canCreate = useAtomValue(serverEnvironment.createGuestShare.permissionAtom(environmentId));
   const mayOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
@@ -274,7 +273,6 @@ function GuestShareDialog({
   );
 }
 
-/** Header status for a thread with a link: copies the link, and turns it off. */
 export function GuestShareIndicator({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
   const share = useThreadGuestShare(threadRef);
   const closeGuestShare = useOrchestrationCommand(threadEnvironment.closeGuestShare, {
@@ -320,9 +318,8 @@ function GuestShareStatus({
   const label = expired
     ? gt`Link expired`
     : gt`Link on: ${{ access: m(GUEST_ACCESS_COPY[access].label) }}`;
-  // Asking for a link at any other level would replace this one.
   if (!expired && levels.includes(access)) {
-    return <CopyGuestLinkButton threadRef={threadRef} access={access} label={label} />;
+    return <CopyGuestLinkButton threadRef={threadRef} share={share} label={label} />;
   }
   return (
     <>
@@ -334,11 +331,11 @@ function GuestShareStatus({
 
 function CopyGuestLinkButton({
   threadRef,
-  access,
+  share,
   label,
 }: {
   readonly threadRef: ScopedThreadRef;
-  readonly access: GuestShareAccess;
+  readonly share: ThreadGuestShare;
   readonly label: string;
 }) {
   const gt = useGT();
@@ -351,11 +348,11 @@ function CopyGuestLinkButton({
     target: GUEST_LINK_CLIPBOARD_TARGET,
     onError: (error) => showAnchoredCopyErrorToast(ref, error, m),
   });
-  // Clients never hold the link itself; the server returns the live one for its own level.
+  // Clients never hold the link itself. Asked for by id, the server returns it and never makes one.
   const readLink = async () => {
     const result = await createGuestShare({
       environmentId: threadRef.environmentId,
-      input: { threadId: threadRef.threadId, access },
+      input: { threadId: threadRef.threadId, access: guestShareAccess(share), shareId: share.id },
     });
     if (result._tag === "Success") return result.value.url;
     const error = squashAtomCommandFailure(result);
