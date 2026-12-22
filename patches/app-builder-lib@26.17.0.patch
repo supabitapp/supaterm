@@ -189,6 +189,26 @@ index 7d08e55f5ddf70e51ebd965803d001561bca6d71..3430c7fced04a0935167fac5f6a9d81f
            Quit
          ${else}
            Goto loop
+diff --git a/templates/nsis/include/extractAppPackage.nsh b/templates/nsis/include/extractAppPackage.nsh
+index f5470bf52e923dc47266cea4684c76ef78ced451..8a3ee949355f92bb1b5c665b422ce44be1379360 100644
+--- a/templates/nsis/include/extractAppPackage.nsh
++++ b/templates/nsis/include/extractAppPackage.nsh
+@@ -13,7 +13,15 @@
+   !endif
+ 
+   !insertmacro decompress
++
++  # Deflating a compressed file again shifts its bytes with every update, so store it as is.
++  !ifdef COMPRESS
++    SetCompress off
++  !endif
+   !insertmacro custom_files_post_decompression
++  !ifdef COMPRESS
++    SetCompress "${COMPRESS}"
++  !endif
+ !macroend
+ 
+ !macro identify_package 
 diff --git a/templates/nsis/installSection.nsh b/templates/nsis/installSection.nsh
 index 053772f55ca6ece52f0a34c4fa0f05c9a5f07bd2..3f603a3719be36ed3a9fb96bb2f3aacea54352ff 100644
 --- a/templates/nsis/installSection.nsh
