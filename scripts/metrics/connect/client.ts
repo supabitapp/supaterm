@@ -112,6 +112,8 @@ export interface Sample {
   readonly connections: number;
   readonly bytesUp: number;
   readonly bytesDown: number;
+  /** The machine's 1-minute load average when the sample ended. */
+  readonly load1: number;
 }
 
 /** How long the client was connected, or asleep, before each event. Past every 10 minute cache. */
@@ -596,6 +598,7 @@ export async function measureClient(input: ClientInput): Promise<ReadonlyArray<S
           connections: reading.connections,
           bytesUp: reading.bytesUp,
           bytesDown: reading.bytesDown,
+          load1: NodeOS.loadavg()[0]!,
         };
         samples.push(sample);
         log(
@@ -781,7 +784,7 @@ if (import.meta.main) {
     await seedHome(home, rows);
   } else {
     const samples = await measureClient(JSON.parse(argument!) as ClientInput);
-    process.stdout.write(`${JSON.stringify({ samples, load: NodeOS.loadavg() })}\n`);
+    process.stdout.write(`${JSON.stringify({ samples })}\n`);
   }
   process.exit(0);
 }

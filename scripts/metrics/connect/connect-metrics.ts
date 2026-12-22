@@ -39,6 +39,7 @@ const Sample = Schema.Struct({
   connections: Schema.Number,
   bytesUp: Schema.Number,
   bytesDown: Schema.Number,
+  load1: Schema.optionalKey(Schema.Number),
 });
 type Sample = typeof Sample.Type;
 const Output = Schema.Struct({ samples: Schema.Array(Sample) });
@@ -232,6 +233,13 @@ const describe = (samples: ReadonlyArray<Sample>) => {
   return `${median(times).toFixed(0)} (${times[0]!.toFixed(0)}–${times.at(-1)!.toFixed(0)}, n=${times.length})`;
 };
 
+const loadRange = (samples: ReadonlyArray<Sample>) => {
+  const loads = sorted(samples.flatMap(({ load1 }) => (load1 === undefined ? [] : [load1])));
+  return loads.length === 0
+    ? "not recorded"
+    : `${loads[0]!.toFixed(1)}–${loads.at(-1)!.toFixed(1)}`;
+};
+
 function report(before: ReadonlyArray<Sample>, after?: ReadonlyArray<Sample>) {
   const keyOf = (sample: Sample) => `${sample.link} | ${sample.route} | ${sample.event}`;
   const keys = [...new Set(before.map(keyOf))];
@@ -260,6 +268,8 @@ function report(before: ReadonlyArray<Sample>, after?: ReadonlyArray<Sample>) {
             `| ${key} | ${describe(a)} | ${describe(b)} | ${ratio.toFixed(2)}x | ${cost(a)} | ${cost(b)} |`,
           ];
         }),
+        "",
+        `1-minute load: A ${loadRange(before)}, B ${loadRange(after)}`,
       ].join("\n");
 }
 
