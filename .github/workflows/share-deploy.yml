@@ -12,6 +12,7 @@ on:
   pull_request:
     paths:
       - apps/web/share.html
+      - apps/web/public/share-home.js
       - apps/web/src/share.tsx
       - apps/web/src/components/guest/**
       - apps/web/cloudflare/share*
