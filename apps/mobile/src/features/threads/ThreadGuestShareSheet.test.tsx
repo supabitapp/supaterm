@@ -21,7 +21,6 @@ vi.mock("react-native", () => ({
 }));
 vi.mock("@react-navigation/native", () => ({
   useNavigation: () => ({ goBack: () => {} }),
-  usePreventRemove: () => {},
 }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
 vi.mock("@effect/atom-react", () => ({
@@ -34,7 +33,17 @@ vi.mock("@effect/atom-react", () => ({
 }));
 vi.mock("../../state/server", () => ({
   serverEnvironment: { createGuestShare: { permissionAtom: () => ({ value: true }) } },
-  environmentServerConfigsAtom: { value: new Map() },
+  environmentServerConfigsAtom: {
+    value: new Map([
+      [
+        "test",
+        {
+          environment: { capabilities: { guestLinksForMany: true } },
+          settings: { guestSharingEnabled: true },
+        },
+      ],
+    ]),
+  },
 }));
 vi.mock("../../state/session", () => ({ useEnvironmentScope: () => true }));
 vi.mock("../../state/threads", () => ({

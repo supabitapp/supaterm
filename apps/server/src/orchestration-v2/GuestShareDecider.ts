@@ -40,6 +40,7 @@ export function decideGuestShareCommand(input: {
         guestShare: {
           id: command.shareId,
           host: command.host,
+          via: command.via,
           createdAt: DateTime.formatIso(now),
           expiresAt: command.expiresAt,
           guestName: null,

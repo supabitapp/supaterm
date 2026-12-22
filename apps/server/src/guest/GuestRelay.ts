@@ -2,7 +2,9 @@ import {
   DEFAULT_IROH_LOOKUP_URL,
   effectiveIrohRelayUrls,
   GUEST_SHARE_SITE_URL,
+  GUEST_SHARE_TTL_MS,
   type IrohRelayUrls,
+  normalizeIrohRelayUrls,
   publishesIrohHomeRelay,
 } from "@supaterm/contracts";
 import * as HostProcess from "@supaterm/shared/HostProcess";
@@ -31,7 +33,13 @@ import * as ServerSettings from "../serverSettings.ts";
 const SECRET_NAME = "guest-relay-identity";
 const START_TIMEOUT = Duration.seconds(20);
 const CHECK_INTERVAL = Duration.minutes(1);
+// People open a link after it ended, and only the host can tell them that it did.
+const LINGER_MS = GUEST_SHARE_TTL_MS;
 const MAX_RESTART_DELAY_MS = 60_000;
+
+/** The share page is HTTPS, so a browser on it reaches no plain `http:` relay. */
+const browserRelays = (relayUrls: ReadonlyArray<string>) =>
+  normalizeIrohRelayUrls(relayUrls.filter((url) => url.startsWith("https:")));
 
 export class GuestRelayError extends Schema.TaggedError<GuestRelayError>()("GuestRelayError", {
   reason: Schema.Literals(["relay_off", "relay_unavailable"]),
@@ -58,7 +66,7 @@ export class GuestRelay extends Context.Service<
     readonly allowed: Effect.Effect<boolean>;
     /** Brings the endpoint up and waits until a relay holds it. */
     readonly open: Effect.Effect<GuestRelayReach, GuestRelayError>;
-    /** Runs forever: the endpoint is up while `live` says a relay link still works, else down. */
+    /** Runs forever: the endpoint is up while `live` says a relay link works, and a day longer. */
     readonly maintain: (live: Effect.Effect<boolean>) => Effect.Effect<never>;
   }
 >()("supaterm/guest/GuestRelay") {}
@@ -82,7 +90,7 @@ const make = Effect.gen(function* () {
   const relays = settings.getSettings.pipe(
     Effect.map((value) =>
       value.publicRelayEnabled && ManagedLimits.allowsRelay(policy)
-        ? effectiveIrohRelayUrls(value)
+        ? browserRelays(effectiveIrohRelayUrls(value) ?? [])
         : null,
     ),
     Effect.orElseSucceed(() => null),
@@ -145,23 +153,23 @@ const make = Effect.gen(function* () {
   const open = Effect.gen(function* () {
     const relayUrls = yield* relays;
     if (relayUrls === null) return yield* new GuestRelayError({ reason: "relay_off" });
-    keepUntil = (yield* Clock.currentTimeMillis) + Duration.toMillis(CHECK_INTERVAL);
+    keepUntil = (yield* Clock.currentTimeMillis) + LINGER_MS;
     yield* start(relayUrls).pipe(lock.withPermit);
     const up = yield* SubscriptionRef.changes(reach).pipe(
       Stream.filter(Option.isSome),
       Stream.runHead,
       Effect.timeoutOption(START_TIMEOUT),
     );
-    return yield* Effect.fromOption(Option.flatten(Option.flatten(up))).pipe(
-      Effect.mapError(() => new GuestRelayError({ reason: "relay_unavailable" })),
-    );
+    const address = Option.flatten(Option.flatten(up));
+    if (Option.isNone(address)) return yield* new GuestRelayError({ reason: "relay_unavailable" });
+    return address.value;
   }).pipe(Effect.withSpan("GuestRelay.open"));
 
   const reconcile = Effect.fn("GuestRelay.reconcile")(function* (live: Effect.Effect<boolean>) {
     const relayUrls = yield* relays;
-    if (relayUrls !== null && (yield* live)) return yield* start(relayUrls);
-    // A link being created right now opens the endpoint before its share exists.
-    if ((yield* Clock.currentTimeMillis) >= keepUntil) yield* stop;
+    const now = yield* Clock.currentTimeMillis;
+    if (yield* live) keepUntil = now + LINGER_MS;
+    yield* relayUrls === null || now >= keepUntil ? stop : start(relayUrls);
   }, lock.withPermit);
   const maintain: GuestRelay["Service"]["maintain"] = Effect.fn("GuestRelay.maintain")(
     function* (live) {

@@ -40,6 +40,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 
 import { base64UrlEncode, timingSafeEqualBase64Url } from "../auth/utils.ts";
@@ -108,6 +109,7 @@ const ACCESS_RECHECK_INTERVAL = Duration.seconds(30);
 const GUEST_ACCESS_MESSAGES = {
   ...GUEST_FAILURE,
   invalid: "This guest link is not valid.",
+  paused: "Sharing is paused on the owner's computer.",
   unavailable: "This item is not available.",
   rejected: "The owner's server rejected this request.",
   empty: "Write a message or attach a file.",
@@ -127,6 +129,7 @@ export class GuestShareAccessError extends Schema.TaggedError<GuestShareAccessEr
     reason: Schema.Literals([
       "invalid",
       "inactive",
+      "paused",
       "queue_full",
       "unavailable",
       "rejected",
@@ -305,11 +308,11 @@ const make = Effect.gen(function* () {
       : null;
   });
 
-  // Which thread each share is on. Read from the projection once; this service opens every share
-  // after that. An entry whose thread has moved on is harmless: the live share decides.
-  const threadIds = yield* Effect.cachedInvalidateWithTTL(
+  // Where each share is. Read from the projection once; this service opens every share after that.
+  // An entry whose thread has moved on is harmless: the live share decides.
+  const shares = yield* Effect.cachedInvalidateWithTTL(
     orchestrator.listGuestShares.pipe(
-      Effect.map((rows) => new Map(rows.map((row) => [row.shareId, row.threadId] as const))),
+      Effect.map((rows) => new Map(rows.map((row) => [row.shareId, row] as const))),
     ),
     Duration.infinity,
   ).pipe(Effect.map(([read, invalidate]) => read.pipe(Effect.tapError(() => invalidate))));
@@ -341,7 +344,7 @@ const make = Effect.gen(function* () {
       Effect.orDie,
     );
 
-  /** The thread's share while its link works: not replaced, expired, archived or unreachable. */
+  /** The thread's share unless it ended: replaced, stopped, expired or archived. */
   const liveShare = Effect.fnUntraced(function* (threadId: ThreadId, shareId: GuestShareId) {
     const { thread } = yield* orchestrator.getThreadRecords(threadId, []);
     const share = thread.guestShare;
@@ -349,34 +352,40 @@ const make = Effect.gen(function* () {
       share.id === shareId &&
       thread.archivedAt === null &&
       thread.deletedAt === null &&
-      DateTime.toEpochMillis(yield* DateTime.now) < Date.parse(share.expiresAt) &&
-      (yield* sharingEnabled) &&
-      policyAllows() &&
-      (yield* guestAddress.serves(share.host))
+      DateTime.toEpochMillis(yield* DateTime.now) < Date.parse(share.expiresAt)
       ? { thread, share }
       : null;
+  });
+  /** Whether a live share's link works now. Turning sharing or its way in back on resumes it. */
+  const isServed = Effect.fnUntraced(function* (share: ThreadGuestShare) {
+    return (yield* sharingEnabled) && policyAllows() && (yield* guestAddress.serves(share.host));
   });
 
   /** Checks a link's token against the live share, and that the request came where it points. */
   const authorize = Effect.fn("GuestShareService.authorize")(function* (token: string) {
     const shareId = yield* verifyToken(token);
     if (shareId === null) return yield* new GuestShareAccessError({ reason: "invalid" });
-    const threadId = (yield* threadIds.pipe(Effect.mapError(() => inactive))).get(shareId);
-    if (threadId === undefined) return yield* inactive;
-    const live = yield* liveShare(threadId, shareId).pipe(Effect.mapError(() => inactive));
+    const known = (yield* shares.pipe(Effect.mapError(() => inactive))).get(shareId);
+    if (known === undefined) return yield* inactive;
+    const live = yield* liveShare(known.threadId, shareId).pipe(Effect.mapError(() => inactive));
     // Set for a request; the rechecks an open read runs later have none.
     const caller = yield* GuestCaller;
     if (live === null || (caller !== undefined && caller.host !== live.share.host)) {
       return yield* inactive;
     }
+    if (!(yield* isServed(live.share))) {
+      return yield* new GuestShareAccessError({ reason: "paused" });
+    }
     return live;
   });
 
-  // The guest endpoint is up only while some relay link still works.
   const relayLinkLives = Effect.gen(function* () {
-    for (const [shareId, threadId] of yield* threadIds) {
+    const known = yield* shares;
+    for (const { shareId, threadId, host } of known.values()) {
+      if (host !== guestAddress.relayHost) continue;
       const live = yield* liveShare(threadId, shareId);
-      if (live?.share.host === guestAddress.relayHost) return true;
+      if (live === null) known.delete(shareId);
+      else if (yield* isServed(live.share)) return true;
     }
     return false;
   }).pipe(Effect.orElseSucceed(() => false));
@@ -391,6 +400,8 @@ const make = Effect.gen(function* () {
     return { url, share };
   });
 
+  // Two devices asking at once get the same link instead of ending each other's.
+  const createLock = yield* Semaphore.make(1);
   const create = Effect.fn("GuestShareService.create")(function* (input: GuestShareCreateInput) {
     if (!(yield* sharingEnabled)) {
       return yield* new GuestShareCreateError({ reason: "disabled" });
@@ -400,7 +411,8 @@ const make = Effect.gen(function* () {
     }
     const readFailed = () => new GuestShareCreateError({ reason: "read_failed" });
     // The endpoint is up before the share exists, so the link works the moment it is copied.
-    const address = yield* guestAddress.forNewLink(input.via ?? "relay");
+    const via = input.via ?? "relay";
+    const address = yield* guestAddress.forNewLink(via);
     const { host } = new URL(address.origin);
     const access = input.access ?? "view";
     const { thread: before } = yield* orchestrator
@@ -416,7 +428,6 @@ const make = Effect.gen(function* () {
     const shareId = GuestShareId.make(base64UrlEncode(yield* random.randomBytes(SHARE_ID_BYTES)));
     const now = yield* DateTime.now;
     const expiresAt = DateTime.formatIso(DateTime.add(now, { milliseconds: GUEST_SHARE_TTL_MS }));
-    (yield* threadIds.pipe(Effect.mapError(readFailed))).set(shareId, input.threadId);
     yield* orchestrator
       .dispatch({
         type: "thread.guest-share.open",
@@ -424,6 +435,7 @@ const make = Effect.gen(function* () {
         threadId: input.threadId,
         shareId,
         host,
+        via,
         expiresAt,
         access,
       })
@@ -431,6 +443,11 @@ const make = Effect.gen(function* () {
         // oxlint-disable-next-line supaterm/require-error-cause -- RPC wire error that carries only a reason code clients match on
         Effect.mapError(() => new GuestShareCreateError({ reason: "thread_unavailable" })),
       );
+    (yield* shares.pipe(Effect.mapError(readFailed))).set(shareId, {
+      shareId,
+      threadId: input.threadId,
+      host,
+    });
     const { thread } = yield* orchestrator
       .getThreadRecords(input.threadId, [])
       .pipe(Effect.mapError(readFailed));
@@ -438,7 +455,7 @@ const make = Effect.gen(function* () {
       return yield* new GuestShareCreateError({ reason: "changed" });
     }
     return yield* linkTo(address, thread.guestShare);
-  });
+  }, createLock.withPermit);
 
   const actions = makeGuestActions({
     orchestrator,

@@ -9,14 +9,14 @@ import {
   GUEST_FULL_ACCESS_WARNING,
   GUEST_VIA_COPY,
   guestShareLevels,
-  guestShareVia,
+  type GuestSharePick,
   guestShareVias,
+  isCreatedGuestShareLive,
+  resolveGuestShareChoice,
 } from "@supaterm/client-runtime/state/guest-share";
 import {
   AuthOrchestrationOperateScope,
-  type GuestShareAccess,
   guestShareAccess,
-  type GuestShareVia,
   type ScopedThreadRef,
   type ThreadGuestShare,
 } from "@supaterm/contracts";
@@ -27,7 +27,7 @@ import { Atom } from "effect/reactivity";
 
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useDeadlinePassed } from "~/hooks/useDeadline";
-import { useQuietThreadProjection } from "~/state/entities";
+import { useQuietThreadProjection, useThreadUpdatedAt } from "~/state/entities";
 import { serverEnvironment } from "~/state/server";
 import { useEnvironmentScope } from "~/state/session";
 import { environmentThreadDetails, threadEnvironment } from "~/state/threads";
@@ -75,7 +75,7 @@ export function GuestShareDialogHost() {
 type CreateState =
   | { readonly status: "idle" }
   | { readonly status: "creating" }
-  | { readonly status: "created"; readonly url: string }
+  | { readonly status: "created"; readonly url: string; readonly share: ThreadGuestShare }
   | { readonly status: "failed"; readonly message: string };
 
 function GuestShareDialog({
@@ -90,6 +90,7 @@ function GuestShareDialog({
   // Opened from the thread list, the thread loads only now. Until it does, a live link is unknown
   // and a new link would end it unannounced.
   const thread = useQuietThreadProjection(threadRef)?.projection.thread ?? null;
+  const updatedAt = useThreadUpdatedAt(threadRef);
   const share = thread?.guestShare ?? null;
   const expired = useDeadlinePassed(share === null ? null : Date.parse(share.expiresAt));
   const activeShare = expired ? null : share;
@@ -102,16 +103,13 @@ function GuestShareDialog({
   const vias = guestShareVias(config ?? undefined);
   const accessLabelId = useId();
   const viaLabelId = useId();
-  // Until the owner picks, the dialog shows the live link's settings.
-  const [picked, setPicked] = useState<{
-    readonly access?: GuestShareAccess;
-    readonly via?: GuestShareVia;
-  }>({});
-  const liveAccess = activeShare === null ? "view" : guestShareAccess(activeShare);
-  const liveVia = activeShare === null ? vias[0] : guestShareVia(activeShare);
-  const access = picked.access ?? liveAccess;
-  const via = picked.via ?? (liveVia !== undefined && vias.includes(liveVia) ? liveVia : vias[0]);
-  const replaces = activeShare !== null && (access !== liveAccess || via !== liveVia);
+  const [picked, setPicked] = useState<GuestSharePick>({});
+  const { access, via, replaces } = resolveGuestShareChoice({
+    share: activeShare,
+    picked,
+    levels,
+    vias,
+  });
   const createGuestShare = useAtomCommand(serverEnvironment.createGuestShare, {
     reportFailure: false,
   });
@@ -122,18 +120,23 @@ function GuestShareDialog({
       failureMessage: msg("Failed to copy guest link to the clipboard."),
     },
   });
-  const [state, setState] = useState<CreateState>({ status: "idle" });
+  const [requested, setState] = useState<CreateState>({ status: "idle" });
+  // Another device can end the link while this dialog shows it.
+  const state =
+    requested.status === "created" && !isCreatedGuestShareLive(requested.share, share, updatedAt)
+      ? ({ status: "idle" } as const)
+      : requested;
   const creating = state.status === "creating";
-  const creatable = canCreate && thread !== null && !creating;
+  const creatable = levels.length > 0 && thread !== null && !creating;
 
   const create = async () => {
     setState({ status: "creating" });
     const result = await createGuestShare({
       environmentId: threadRef.environmentId,
-      input: { threadId: threadRef.threadId, access, ...(via === undefined ? {} : { via }) },
+      input: { threadId: threadRef.threadId, access, via },
     });
     if (result._tag === "Success") {
-      setState({ status: "created", url: result.value.url });
+      setState({ status: "created", url: result.value.url, share: result.value.share });
       return;
     }
     if (isAtomCommandInterrupted(result)) {
@@ -146,7 +149,7 @@ function GuestShareDialog({
       message: error instanceof Error ? error.message : gt`Could not create a share link.`,
     });
   };
-  const pick = (next: typeof picked) => {
+  const pick = (next: GuestSharePick) => {
     setPicked({ ...picked, ...next });
     setState({ status: "idle" });
   };
@@ -208,7 +211,7 @@ function GuestShareDialog({
                   ))}
                 </div>
               </RadioGroup>
-              {vias.length > 1 && via !== undefined ? (
+              {vias.length > 1 ? (
                 <div className="flex flex-col gap-1.5">
                   <span id={viaLabelId} className="text-sm font-medium">
                     <T>Who can open it</T>

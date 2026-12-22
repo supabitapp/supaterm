@@ -1,14 +1,22 @@
 import {
+  guestShareAccess,
   managedCapabilityDenial,
   type GuestShareAccess,
   type GuestShareVia,
   type ServerConfig,
   type ThreadGuestShare,
 } from "@supaterm/contracts";
+import * as DateTime from "effect/DateTime";
 import { msg } from "gt-i18n";
 
 type GuestShareConfig =
   | {
+      readonly environment: {
+        readonly capabilities: Pick<
+          ServerConfig["environment"]["capabilities"],
+          "guestLinksForMany"
+        >;
+      };
       readonly settings: Pick<ServerConfig["settings"], "guestSharingEnabled">;
       readonly managedPolicy?: ServerConfig["managedPolicy"];
       readonly directEndpoints?: ServerConfig["directEndpoints"];
@@ -17,9 +25,7 @@ type GuestShareConfig =
 
 /**
  * The access levels a user may hand out on an environment, lowest first. Empty hides "Share
- * thread": the user may not create links there, its Guest links beta is off (Settings > Labs), or
- * its policy disallows remote clients, which a guest is. "Can edit" also needs the right to run
- * the thread.
+ * thread". "Can edit" also needs the right to run the thread.
  */
 export function guestShareLevels(
   permitted: boolean,
@@ -28,7 +34,8 @@ export function guestShareLevels(
 ): ReadonlyArray<GuestShareAccess> {
   if (
     !permitted ||
-    config?.settings.guestSharingEnabled !== true ||
+    config?.environment.capabilities.guestLinksForMany !== true ||
+    config.settings.guestSharingEnabled !== true ||
     managedCapabilityDenial(config.managedPolicy, "remoteClients") !== undefined
   ) {
     return [];
@@ -49,9 +56,46 @@ export function guestShareVias(config: GuestShareConfig): ReadonlyArray<GuestSha
   return tailscale ? ["relay", "tailscale"] : ["relay"];
 }
 
-/** How a live link's guests reach it. */
-export const guestShareVia = (share: Pick<ThreadGuestShare, "host">): GuestShareVia =>
-  share.host.endsWith(".ts.net") || /\.ts\.net:\d+$/.test(share.host) ? "tailscale" : "relay";
+export interface GuestSharePick {
+  readonly access?: GuestShareAccess;
+  readonly via?: GuestShareVia;
+}
+
+/**
+ * What the share dialog has selected: the owner's picks, over the live link's own settings.
+ * `replaces` is whether creating a link with them ends the live one instead of returning it.
+ */
+export function resolveGuestShareChoice(input: {
+  /** The thread's link, or null once it ended or expired. */
+  readonly share: ThreadGuestShare | null;
+  readonly picked: GuestSharePick;
+  readonly levels: ReadonlyArray<GuestShareAccess>;
+  readonly vias: ReadonlyArray<GuestShareVia>;
+}): { readonly access: GuestShareAccess; readonly via: GuestShareVia; readonly replaces: boolean } {
+  const { share, picked, levels, vias } = input;
+  const liveAccess = guestShareAccess(share);
+  const liveVia = share === null ? undefined : (share.via ?? "tailscale");
+  const wantedAccess = picked.access ?? liveAccess;
+  const wantedVia = picked.via ?? liveVia;
+  // A link another user made can hold more than this one may hand out.
+  const access = levels.includes(wantedAccess) ? wantedAccess : "view";
+  const via =
+    wantedVia !== undefined && vias.includes(wantedVia) ? wantedVia : (vias[0] ?? "relay");
+  return { access, via, replaces: share !== null && (access !== liveAccess || via !== liveVia) };
+}
+
+/**
+ * Whether a link just created still works, by the thread the client has. That thread can be from
+ * before the link, as the reply to creating it can arrive first.
+ */
+export const isCreatedGuestShareLive = (
+  created: Pick<ThreadGuestShare, "id" | "createdAt">,
+  share: ThreadGuestShare | null,
+  threadUpdatedAt: DateTime.Utc | null,
+) =>
+  threadUpdatedAt === null ||
+  share?.id === created.id ||
+  DateTime.toEpochMillis(threadUpdatedAt) < Date.parse(created.createdAt);
 
 /** What each access level lets guests do, as the owner reads it when sharing. */
 export const GUEST_ACCESS_COPY = {

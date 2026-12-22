@@ -1,13 +1,15 @@
 import { useAtomValue } from "@effect/atom-react";
-import { useNavigation, usePreventRemove, type StaticScreenProps } from "@react-navigation/native";
+import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import {
   GUEST_ACCESS_COPY,
   GUEST_FULL_ACCESS_WARNING,
   GUEST_VIA_COPY,
   guestShareLevels,
-  guestShareVia,
+  type GuestSharePick,
   guestShareVias,
+  isCreatedGuestShareLive,
+  resolveGuestShareChoice,
 } from "@supaterm/client-runtime/state/guest-share";
 import {
   isAtomCommandInterrupted,
@@ -17,14 +19,10 @@ import { threadErrorText } from "@supaterm/client-runtime/state/threads";
 import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
-  type GuestShareAccess,
-  guestShareAccess,
-  type GuestShareVia,
   type ThreadGuestShare,
   type ThreadId,
 } from "@supaterm/contracts";
 import { msg, T, useGT, useMessages } from "gt-react-native";
-import * as DateTime from "effect/DateTime";
 import { useMemo, useState } from "react";
 import { Platform, ScrollView, Share, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -88,16 +86,13 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
   );
   const levels = guestShareLevels(canCreate, mayOperate, config);
   const vias = guestShareVias(config);
-  // Until the owner picks, the sheet shows the live link's settings.
-  const [picked, setPicked] = useState<{
-    readonly access?: GuestShareAccess;
-    readonly via?: GuestShareVia;
-  }>({});
-  const liveAccess = activeShare === null ? "view" : guestShareAccess(activeShare);
-  const liveVia = activeShare === null ? vias[0] : guestShareVia(activeShare);
-  const access = picked.access ?? liveAccess;
-  const via = picked.via ?? (liveVia !== undefined && vias.includes(liveVia) ? liveVia : vias[0]);
-  const replaces = activeShare !== null && (access !== liveAccess || via !== liveVia);
+  const [picked, setPicked] = useState<GuestSharePick>({});
+  const { access, via, replaces } = resolveGuestShareChoice({
+    share: activeShare,
+    picked,
+    levels,
+    vias,
+  });
   const createGuestShare = useAtomCommand(serverEnvironment.createGuestShare, {
     reportFailure: false,
   });
@@ -109,14 +104,12 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
   const copied = copiedAtMs !== null && !copyFeedbackEnded;
   const creating = state.status === "creating";
   const close = () => navigation.goBack();
-  // The link is shown only once, so any dismiss mid-request (swipe, header, Android back) would lose it.
-  usePreventRemove(creating, () => {});
 
   const create = async () => {
     setState({ status: "creating" });
     const result = await createGuestShare({
       environmentId,
-      input: { threadId, access, ...(via === undefined ? {} : { via }) },
+      input: { threadId, access, via },
     });
     if (result._tag === "Success") {
       setState({ status: "created", url: result.value.url, share: result.value.share });
@@ -156,10 +149,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
     state.status === "created" &&
     !createdShareExpired &&
     !threadDeleted &&
-    (thread === null ||
-      DateTime.toEpochMillis(thread.projection.thread.updatedAt) <
-        Date.parse(state.share.createdAt) ||
-      activeShare?.id === state.share.id)
+    isCreatedGuestShareLive(state.share, guestShare, thread?.projection.thread.updatedAt ?? null)
       ? state
       : null;
 
@@ -291,7 +281,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
             tone="primary"
             fullWidth
             loading={creating}
-            disabled={!canCreate || !threadLoaded}
+            disabled={levels.length === 0 || !threadLoaded}
             onPress={() => void create()}
           />
         </>

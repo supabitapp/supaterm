@@ -35,7 +35,7 @@ interface GuestTunnelResponse {
   readonly status: number;
   readonly contentType: string | undefined;
   readonly read: () => Promise<Uint8Array<ArrayBuffer> | undefined>;
-  readonly free: () => void;
+  readonly cancel: () => void;
 }
 
 const TUNNEL_MODULE = "/tunnel/supaterm_iroh_guest.js";
@@ -75,28 +75,16 @@ async function dial(relay: NonNullable<GuestLink["relay"]>): Promise<GuestTunnel
   return Promise.race([attempt, timeout]).finally(() => clearTimeout(timer));
 }
 
-/** The body as it arrives. Freeing the response while a read is pending would crash the module. */
-function bodyOf(response: GuestTunnelResponse): ReadableStream<Uint8Array<ArrayBuffer>> {
-  let reading = false;
-  let cancelled = false;
-  return new ReadableStream({
+/** The body as it arrives. */
+const bodyOf = (response: GuestTunnelResponse) =>
+  new ReadableStream<Uint8Array<ArrayBuffer>>({
     pull: async (controller) => {
-      reading = true;
       const chunk = await response.read();
-      reading = false;
-      if (chunk === undefined || cancelled) {
-        response.free();
-        if (!cancelled) controller.close();
-      } else {
-        controller.enqueue(chunk);
-      }
+      if (chunk === undefined) controller.close();
+      else controller.enqueue(chunk);
     },
-    cancel: () => {
-      cancelled = true;
-      if (!reading) response.free();
-    },
+    cancel: () => response.cancel(),
   });
-}
 
 function relayConnection(relay: NonNullable<GuestLink["relay"]>) {
   let current: Promise<GuestTunnel> | null = null;
@@ -120,15 +108,14 @@ function relayConnection(relay: NonNullable<GuestLink["relay"]>) {
       [...request.headers].flat(),
       new Uint8Array(body),
     );
+    request.signal.addEventListener("abort", () => response.cancel(), { once: true });
+    if (request.signal.aborted) response.cancel();
+    request.signal.throwIfAborted();
     const init = {
       status: response.status,
       headers: response.contentType === undefined ? {} : { "content-type": response.contentType },
     };
-    if (response.status === 204) {
-      response.free();
-      return new Response(null, init);
-    }
-    return new Response(bodyOf(response), init);
+    return new Response(response.status === 204 ? null : bodyOf(response), init);
   };
 }
 
@@ -146,14 +133,9 @@ export function openGuestConnection(link: GuestLink): GuestConnection {
 }
 
 /** Calls `onData` with each server-sent event's data until the body ends. */
-async function readEvents(
-  response: Response,
-  signal: AbortSignal,
-  onData: (data: string) => void,
-): Promise<void> {
+async function readEvents(response: Response, onData: (data: string) => void): Promise<void> {
   if (response.body === null) return;
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-  signal.addEventListener("abort", () => void reader.cancel().catch(() => {}), { once: true });
   let buffered = "";
   while (true) {
     const { done, value } = await reader.read();
@@ -201,7 +183,7 @@ export function followGuestEvents(
       if (response.ok) {
         on.status("open");
         failed = 0;
-        await readEvents(response, signal, (data) => {
+        await readEvents(response, (data) => {
           if (!signal.aborted) on.data(data);
         });
       }

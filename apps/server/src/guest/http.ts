@@ -55,23 +55,23 @@ const encodeOutputFrame = Schema.encodeEffect(
 const encodeItem = Schema.encodeEffect(Schema.toCodecJson(OrchestrationV2GetTurnItemResult));
 const encodeHistoryPage = Schema.encodeEffect(Schema.toCodecJson(OrchestrationV2ThreadHistoryPage));
 
+const ERROR_STATUS: Partial<Record<GuestShareAccessError["reason"], number>> = {
+  invalid: 403,
+  inactive: 403,
+  unavailable: 403,
+  // The page keeps retrying a 5xx, and the same link works again once sharing resumes.
+  paused: 503,
+  empty: 400,
+  too_many_files: 400,
+  too_large: 400,
+  unsupported_file: 400,
+  too_fast: 429,
+};
+
 const errorResponse = (error: GuestShareAccessError) =>
   HttpServerResponse.json(
     { reason: error.reason, message: error.message },
-    {
-      status:
-        error.reason === "invalid" || error.reason === "inactive" || error.reason === "unavailable"
-          ? 403
-          : error.reason === "empty" ||
-              error.reason === "too_many_files" ||
-              error.reason === "too_large" ||
-              error.reason === "unsupported_file"
-            ? 400
-            : error.reason === "too_fast"
-              ? 429
-              : 409,
-      headers: NO_STORE,
-    },
+    { status: ERROR_STATUS[error.reason] ?? 409, headers: NO_STORE },
   );
 
 const badRequest = HttpServerResponse.json(
@@ -328,8 +328,7 @@ const historyRoute = HttpRouter.add(
   }),
 );
 
-// Ends when the command settles; the page closes its EventSource on that last frame, so the
-// browser does not reconnect.
+// Ends when the command settles; the page stops following on that last frame.
 const commandOutputRoute = HttpRouter.add(
   "GET",
   GUEST_COMMAND_OUTPUT_ROUTE,

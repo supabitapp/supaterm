@@ -34,6 +34,7 @@ function serverConfig(options: {
     environment: {
       capabilities: {
         peerLinks: true,
+        guestLinksForMany: true,
         threadGroups: options.supportsGroups ?? false,
       },
     },

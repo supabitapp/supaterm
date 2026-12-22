@@ -10,12 +10,13 @@ import { guestShareAccess, type ScopedThreadRef, type ThreadGuestShare } from "@
 import { Atom } from "effect/reactivity";
 import { type M, useMessages, msg, useGT } from "gt-react-native";
 import { useEffect, useMemo, useState } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 
 import { Button } from "../../components/ui/Button";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import * as Dialog from "../../components/ui/Dialog";
+import { cn } from "../../lib/cn";
 import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 
@@ -97,7 +98,12 @@ export function ThreadGuestShareBar(props: {
     });
 
   return (
-    <View className="flex-row items-center gap-2 px-4 pb-2">
+    <View
+      className={cn(
+        "flex-row items-center gap-2 px-4 pb-2",
+        Platform.OS === "android" ? "bg-thread-canvas" : "bg-screen",
+      )}
+    >
       <SymbolView name="person.2" size={12} tintColorClassName="accent-foreground-muted" />
       <Text className="min-w-0 flex-1 text-xs text-foreground-muted" numberOfLines={1}>
         {expiredAt === share.expiresAt

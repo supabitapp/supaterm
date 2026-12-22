@@ -71,5 +71,3 @@ export function createGuestFiles(connection: GuestConnection) {
     },
   };
 }
-
-export type GuestFiles = ReturnType<typeof createGuestFiles>;

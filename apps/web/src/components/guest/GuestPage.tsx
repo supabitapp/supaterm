@@ -262,7 +262,7 @@ function GuestSession({ connection }: { readonly connection: GuestConnection }) 
     return (
       <Notice
         title={gt`Can't reach the owner's computer`}
-        detail={gt`It may be asleep or offline. This page keeps trying.`}
+        detail={gt`It may be asleep or offline, or the link may have ended. This page keeps trying.`}
       />
     );
   }

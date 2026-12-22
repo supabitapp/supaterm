@@ -44,8 +44,9 @@ export async function postGuestRoute(
   if (response.ok) return { status: "done", response };
   const json: unknown = await response.json().catch(() => null);
   return {
-    // A guest route's own refusals are 4xx; anything else came from in between.
-    status: response.status >= 500 ? "unanswered" : "refused",
+    // A guest route's own refusals are 4xx; anything else came from in between. Going too fast says
+    // nothing about an earlier copy of this post, so a retry must stay the same one.
+    status: response.status >= 500 || response.status === 429 ? "unanswered" : "refused",
     message: guestRefusal(json, m(msg("Something went wrong. Try again."))),
   };
 }

@@ -48,6 +48,8 @@ export const ThreadGuestShare = Schema.Struct({
   id: GuestShareId,
   /** The site (`host[:port]`) the link points at. Guest routes require it to still serve. */
   host: TrimmedNonEmptyString,
+  /** Absent on a link from before relay links, which went over Tailscale. */
+  via: Schema.optional(GuestShareVia),
   createdAt: IsoDateTime,
   expiresAt: IsoDateTime,
   /** Always null and empty now. Clients from before anonymous guests fail to decode without them. */

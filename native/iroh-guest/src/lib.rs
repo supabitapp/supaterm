@@ -12,6 +12,7 @@ use iroh::{
     address_lookup::PkarrResolver,
     endpoint::{Connection, IdleTimeout, QuicTransportConfig, VarInt, presets},
 };
+use tokio::sync::{Mutex, Notify};
 use wasm_bindgen::prelude::*;
 
 // The same values as `native/iroh/src/node.rs`, which runs the other end.
@@ -118,7 +119,8 @@ impl GuestTunnel {
         Ok(GuestResponse {
             status: response.status().as_u16(),
             content_type,
-            body: response.into_body(),
+            body: Mutex::new(Some(response.into_body())),
+            cancelled: Notify::new(),
         })
     }
 
@@ -133,11 +135,13 @@ impl GuestTunnel {
     }
 }
 
+/// Dropping the body ends the exchange, and with it the stream to the host.
 #[wasm_bindgen]
 pub struct GuestResponse {
     status: u16,
     content_type: Option<String>,
-    body: Incoming,
+    body: Mutex<Option<Incoming>>,
+    cancelled: Notify,
 }
 
 #[wasm_bindgen]
@@ -152,13 +156,35 @@ impl GuestResponse {
         self.content_type.clone()
     }
 
-    /// The next piece of the body, or nothing once it has ended.
-    pub async fn read(&mut self) -> Result<Option<Vec<u8>>, JsValue> {
-        while let Some(frame) = self.body.frame().await {
-            if let Ok(data) = frame.map_err(failure)?.into_data() {
-                return Ok(Some(data.to_vec()));
+    /// The next piece of the body, or nothing once it has ended or was cancelled.
+    pub async fn read(&self) -> Result<Option<Vec<u8>>, JsValue> {
+        let mut slot = self.body.lock().await;
+        while let Some(body) = slot.as_mut() {
+            let frame = tokio::select! {
+                frame = body.frame() => frame,
+                () = self.cancelled.notified() => None,
+            };
+            match frame {
+                Some(Ok(frame)) => {
+                    if let Ok(data) = frame.into_data() {
+                        return Ok(Some(data.to_vec()));
+                    }
+                }
+                Some(Err(error)) => {
+                    *slot = None;
+                    return Err(failure(error));
+                }
+                None => *slot = None,
             }
         }
         Ok(None)
+    }
+
+    /// Ends the exchange now, a read in progress included.
+    pub fn cancel(&self) {
+        match self.body.try_lock() {
+            Ok(mut body) => *body = None,
+            Err(_) => self.cancelled.notify_one(),
+        }
     }
 }

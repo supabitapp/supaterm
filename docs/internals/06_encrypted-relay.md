@@ -139,7 +139,8 @@ new transport only once `irohRelayUrls` names some
 
 A [share link](./04_environment-auth.md#guest-links-are-not-sessions) is meant to be passed around, so
 it never names the host's identity. [GuestRelay](../../apps/server/src/guest/GuestRelay.ts) runs a
-second endpoint in the same helper, up only while a relay link works:
+second endpoint in the same helper, up while a relay link works and for a day after, so that whoever
+opens an ended link hears that it ended:
 
 - **It has its own key and no IP transport.** A link reveals no address of the host, which the main
   endpoint cannot promise, and cannot be turned into a dial at the endpoint paired devices use.
