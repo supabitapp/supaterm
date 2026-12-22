@@ -3853,7 +3853,10 @@ const make = Effect.gen(function* () {
                   );
               }
               const projection = yield* loadThreadRecords(threadId, ["runs"]);
-              const run = projection.runs.at(-1);
+              // A retry names the run its own prompt started, not one a user started since.
+              const run = projection.runs.find(
+                (candidate) => candidate.userMessageId === initialMessage?.messageId,
+              );
               yield* threadManagement
                 .dispatch({
                   type: "thread.created.record",

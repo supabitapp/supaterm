@@ -267,7 +267,7 @@ const OrchestratorMcpRunningTaskNext = Schema.String;
 export const OrchestratorMcpNotifyOnCompletion = Schema.optional(
   Schema.Boolean.annotate({
     description:
-      "Wakes you once when this work ends. Set it if you need the result, then end your turn.",
+      "In a Supaterm thread, wakes you once when this work ends. Set it if you need the result, then end your turn.",
   }),
 );
 

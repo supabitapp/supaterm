@@ -2,7 +2,6 @@ import {
   CommandId,
   type EnvironmentId,
   MessageId,
-  type NodeId,
   type OrchestrationV2Notification,
   type RunId,
   type ThreadId,
@@ -39,7 +38,8 @@ interface Watch extends Work {
 }
 
 interface Ending {
-  readonly runId: RunId;
+  /** The turn that ended, so two messages one turn answered wake the caller once. */
+  readonly id: string;
   readonly outcome: OrchestrationV2Notification["outcome"];
   readonly summary: string;
   readonly text: string;
@@ -70,7 +70,7 @@ const make = Effect.gen(function* () {
   const fork = yield* FiberMap.makeRuntime<never, string>();
 
   const ended = (watch: Watch, runId: RunId, status: string): Ending => ({
-    runId,
+    id: runId,
     outcome:
       status === "completed" || status === "failed"
         ? status
@@ -82,8 +82,9 @@ const make = Effect.gen(function* () {
       watch.environmentId === here ? "" : ` environmentId ${watch.environmentId}`
     }.`,
   });
+  // The turn may still end, and a later watch on it must be able to say so.
   const lost = (watch: Watch, reason: string): Ending => ({
-    runId: watch.runId,
+    id: `lost:${watch.messageId ?? watch.runId}`,
     outcome: "unknown",
     summary: "Thread no longer followed",
     text: `The work you started in ${watch.link} can no longer be followed: ${reason}`,
@@ -167,8 +168,7 @@ const make = Effect.gen(function* () {
     callers.withLock(
       watch.callerThreadId,
       Effect.gen(function* () {
-        // Named for the turn that ended, so two messages one turn answered wake the caller once.
-        const id = `completion-notice:${watch.callerThreadId}:${watch.environmentId}:${watch.threadId}:${ending.runId}`;
+        const id = `completion-notice:${watch.callerThreadId}:${watch.environmentId}:${watch.threadId}:${ending.id}`;
         const messageId = MessageId.make(`message:${id}`);
         const { thread: caller, messages } = yield* threads.getThreadRecords(
           watch.callerThreadId,
@@ -221,12 +221,20 @@ const make = Effect.gen(function* () {
       ),
     );
 
-  const isOwnTask = (work: Work) =>
-    threads.getThreadShell(work.threadId).pipe(
-      Effect.map(
-        (thread) =>
-          thread?.lineage.relationshipToParent === "subagent" &&
-          thread.lineage.parentThreadId === work.callerThreadId,
+  /** An open task of the caller's own on this work, whose completion already wakes it. */
+  const ownTaskWakes = (work: Work) =>
+    threads.getThreadRecords(work.callerThreadId, ["subagents"]).pipe(
+      Effect.map(({ subagents }) =>
+        subagents.some(
+          (task) =>
+            task.result === null &&
+            task.completionDelivery?.state !== "disposed" &&
+            (work.environmentId === here
+              ? task.childThreadId === work.threadId
+              : task.remoteChild?.environmentId === work.environmentId &&
+                task.remoteChild.threadId === work.threadId &&
+                task.remoteChild.runId === work.runId),
+        ),
       ),
       Effect.orElseSucceed(() => false),
     );
@@ -234,12 +242,8 @@ const make = Effect.gen(function* () {
   const watch: ThreadCompletionWatches["Service"]["watch"] = Effect.fn(
     "ThreadCompletionWatches.watch",
   )(function* (work) {
-    // A thread hears its own turn end, and a task's completion already wakes its parent.
-    if (
-      work.environmentId === here &&
-      (work.threadId === work.callerThreadId || (yield* isOwnTask(work)))
-    )
-      return;
+    const isSelf = work.environmentId === here && work.threadId === work.callerThreadId;
+    if (isSelf || (yield* ownTaskWakes(work))) return;
     const key = [
       work.callerThreadId,
       work.environmentId,
@@ -293,19 +297,12 @@ export const wakeWhenDone = Effect.fn("ThreadCompletionWatches.wakeWhenDone")(fu
     readonly threadId: ThreadId;
     readonly runId: RunId | null;
     readonly messageId?: MessageId;
-    readonly taskId?: NodeId | undefined;
     readonly link?: string | undefined;
   },
   environmentId?: EnvironmentId,
 ) {
   const scope = yield* McpInvocationContext.McpInvocationContext;
-  if (
-    requested !== true ||
-    scope.thread === undefined ||
-    started.runId === null ||
-    started.taskId !== undefined
-  )
-    return;
+  if (requested !== true || scope.thread === undefined || started.runId === null) return;
   const watches = yield* ThreadCompletionWatches;
   yield* watches.watch({
     callerThreadId: scope.thread.threadId,

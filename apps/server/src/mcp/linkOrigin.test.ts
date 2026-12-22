@@ -610,78 +610,177 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
       }),
   );
 
-  it.effect("wakes a caller for work that ended while the server was down", () =>
+  it.effect("wakes a caller after a restart, behind the turn the restart cut", () =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const projections = yield* ProjectionStore.ProjectionStoreV2;
       const sink = yield* EventSink.EventSinkV2;
       const sql = yield* SqlClient.SqlClient;
-      const caller = yield* launch(claudeCode, "Coordinator");
-      const worker = yield* launch(claudeCode, "Worker");
-      yield* orchestrator.dispatch({
-        type: "message.dispatch",
-        threadId: worker,
-        commandId: CommandId.make("start:watched-worker"),
-        messageId: MessageId.make("message:watched-worker"),
-        text: "One more thing.",
-        attachments: [],
-        dispatchMode: { type: "start_immediately" },
-        createdBy: "agent",
-        creationSource: "mcp",
+      const start = Effect.fn("test.start")(function* (title: string) {
+        const threadId = yield* launch(claudeCode, title);
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          threadId,
+          commandId: CommandId.make(`start:${title}`),
+          messageId: MessageId.make(`message:${title}`),
+          text: "Work",
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+          createdBy: "agent",
+          creationSource: "mcp",
+        });
+        return { threadId, run: (yield* projections.getThreadProjection(threadId)).runs[0]! };
       });
-      const run = (yield* projections.getThreadProjection(worker)).runs[0]!;
+      const caller = yield* start("restarted-caller");
+      const worker = yield* start("restarted-worker");
       const startServer = Layer.build(Layer.fresh(ThreadCompletionWatches.layer)).pipe(
         Effect.map(Context.get(ThreadCompletionWatches.ThreadCompletionWatches)),
       );
-      const stored = sql`SELECT watch_key FROM thread_completion_watches`;
-
       yield* startServer.pipe(
         Effect.flatMap((watches) =>
           watches.watch({
-            callerThreadId: caller,
+            callerThreadId: caller.threadId,
             environmentId: boxEnvironmentId,
-            threadId: worker,
-            runId: run.id,
-            messageId: run.userMessageId,
+            threadId: worker.threadId,
+            runId: worker.run.id,
+            messageId: worker.run.userMessageId,
             link: "[Worker](supaterm-thread://worker)",
           }),
         ),
         Effect.scoped,
       );
-      assert.lengthOf(yield* stored, 1);
+      assert.lengthOf(
+        yield* sql`SELECT 1 FROM thread_completion_watches WHERE caller_thread_id = ${caller.threadId}`,
+        1,
+      );
+
       const now = yield* DateTime.now;
-      yield* sink.write({
-        events: [
+      const ended = ({ threadId, run }: typeof worker, status: "completed" | "cancelled") => ({
+        type: "run.updated" as const,
+        id: EventId.make(`event:ended:${threadId}`),
+        threadId,
+        occurredAt: now,
+        payload: { ...run, status, completedAt: now },
+      });
+      yield* sink.writeWithEffects({
+        events: [ended(worker, "completed"), ended(caller, "cancelled")],
+        effects: [
           {
-            type: "run.updated",
-            id: EventId.make("event:watched-worker-done"),
-            threadId: worker,
-            occurredAt: now,
-            payload: { ...run, status: "completed", completedAt: now },
+            id: `effect:restart-continuation:${caller.run.id}`,
+            commandId: CommandId.make("recovery:restarted-caller"),
+            threadId: caller.threadId,
+            request: { type: "provider-runtime.continue", sourceRunId: caller.run.id },
           },
         ],
       });
+      const early = yield* orchestrator
+        .dispatch({
+          type: "message.dispatch",
+          threadId: caller.threadId,
+          commandId: CommandId.make("early:restarted-caller"),
+          messageId: MessageId.make("early:restarted-caller"),
+          text: "Too early",
+          notification: {
+            source: { kind: "system", launchedThreadId: worker.threadId },
+            outcome: "completed",
+            summary: "Thread completed",
+          },
+          attachments: [],
+          dispatchMode: { type: "queue_after_active" },
+          createdBy: "agent",
+          creationSource: "server",
+        })
+        .pipe(Effect.flip);
+      assert.equal(early._tag, "OrchestratorDispatchError");
 
-      const notices = Effect.map(projections.getThreadProjection(caller), ({ messages }) =>
-        messages.filter((message) => message.notification !== undefined),
-      );
-      const restarted = Effect.scoped(
-        startServer.pipe(
-          Effect.andThen(
-            orchestrator
-              .streamStoredEventsFrom({
-                threadId: caller,
-                afterSequence: -1,
-                eventType: "message.updated",
-              })
-              .pipe(Stream.take(1), Stream.runDrain),
-          ),
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        threadId: caller.threadId,
+        commandId: CommandId.make("continue:restarted-caller"),
+        messageId: MessageId.make("continue:restarted-caller"),
+        text: "Continue where you left off.",
+        attachments: [],
+        dispatchMode: { type: "start_immediately" },
+        restartContinuationOfRunId: caller.run.id,
+        createdBy: "agent",
+        creationSource: "server",
+      });
+      yield* startServer.pipe(
+        Effect.andThen(
+          orchestrator
+            .streamStoredEventsFrom({ threadId: caller.threadId, eventType: "message.updated" })
+            .pipe(
+              Stream.filter(
+                ({ event }) =>
+                  event.type === "message.updated" && event.payload.notification !== undefined,
+              ),
+              Stream.runHead,
+            ),
         ),
+        Effect.scoped,
       );
-      yield* restarted;
       assert.deepEqual(
-        (yield* notices).map((message) => message.notification?.outcome),
-        ["completed"],
+        (yield* projections.getThreadProjection(caller.threadId)).runs.map((run) => run.status),
+        ["cancelled", "starting", "queued"],
+      );
+    }),
+  );
+
+  it.effect("watches a message to a subagent unless its own task already wakes the sender", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const sql = yield* SqlClient.SqlClient;
+      const start = Effect.fn("test.start")(function* (title: string) {
+        const threadId = yield* launch(claudeCode, title);
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          threadId,
+          commandId: CommandId.make(`start:${title}`),
+          messageId: MessageId.make(`message:${title}`),
+          text: "Work",
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+          createdBy: "user",
+          creationSource: "web",
+        });
+        return threadId;
+      });
+      const parent = yield* start("subagent-parent");
+      const other = yield* start("subagent-other");
+      const [parentRun] = (yield* projections.getThreadProjection(parent)).runs;
+      yield* orchestrator.dispatch({
+        type: "delegated_task.request",
+        commandId: CommandId.make("delegate:subagent-parent"),
+        parentThreadId: parent,
+        parentRunId: parentRun!.id,
+        parentNodeId: parentRun!.rootNodeId!,
+        task: "Do child work",
+        modelSelection: { instanceId, model: "gpt-5" },
+        runtimeMode: "full-access",
+        completionWake: "always",
+        createdBy: "agent",
+        creationSource: "mcp",
+      });
+      const [task] = (yield* projections.getThreadProjection(parent)).subagents;
+      for (const threadId of [parent, other]) {
+        const sent = yield* call(
+          {
+            ...claudeCode,
+            client: undefined,
+            thread: { threadId, providerSessionId: "session", providerInstanceId: instanceId },
+          },
+          "supaterm_thread_send",
+          { threadId: task!.childThreadId, message: "Also this", notifyOnCompletion: true },
+        );
+        assert.equal(sent.isError, false, JSON.stringify(sent.content));
+      }
+      assert.deepEqual(
+        yield* sql`
+          SELECT caller_thread_id AS "caller" FROM thread_completion_watches
+          WHERE thread_id = ${task!.childThreadId}
+        `,
+        [{ caller: other }],
       );
     }),
   );
