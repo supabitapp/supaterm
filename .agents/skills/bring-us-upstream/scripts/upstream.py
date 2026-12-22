@@ -146,6 +146,9 @@ def cmd_range(args) -> int:
     for entry_id, hits in absorbed.most_common():
         if hits:
             print(f"policy   {hits:4d}  {entry_id}")
+    for line in git(repo, "log", "--reverse", "--format=%h %s", f"{base}..origin/main").splitlines():
+        if line.split(" ", 1)[1].lower().startswith("revert"):
+            print(f"revert   {line}")
     return 0
 
 
@@ -231,7 +234,7 @@ def main() -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     range_parser = sub.add_parser("range", help="fetch upstream, pin the next sweep and write its inventory and blank ledger")
     range_parser.add_argument("--target", help="upstream ref to sweep to (default: newest nightly tag past sweptThrough, else origin/main)")
-    range_parser.add_argument("--max", type=positive, default=300, help="cap the sweep at this many commits (default: %(default)s)")
+    range_parser.add_argument("--max", type=positive, default=500, help="cap the sweep at this many commits (default: %(default)s)")
     range_parser.add_argument("--out", help="output directory (default: ~/.supaterm/scratch/upstream-sync-<base>-<target>)")
     range_parser.set_defaults(run=cmd_range)
     advance_parser = sub.add_parser("advance", help="move sweptThrough after checking the ledger classifies every commit in the range exactly once")
