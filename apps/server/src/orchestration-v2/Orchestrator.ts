@@ -1,4 +1,4 @@
-import { graphemeSegmenter } from "../utils/graphemePrefix.ts";
+import { graphemeSegmenter } from "@supaterm/shared/graphemes";
 
 import type {
   OrchestrationV2ThreadLinkMetadata,
@@ -4123,6 +4123,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     "Orchestrator.getWorkspaceMoveBlocker",
   )(function* (records) {
     if (threadHasUnfinishedWork(records)) return "unfinished-work" as const;
+    // A launch without a message has no run, but its setup can still bind a worktree or fail.
+    if (yield* worktreeSetupTracker.workspaceIsHeld(records.thread.id)) {
+      return "unfinished-work" as const;
+    }
     return (yield* hasUnsettledCheckpointCapture(records.thread.id))
       ? ("checkpoint-capture" as const)
       : null;
@@ -6432,32 +6436,20 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             ];
           } else if (command.type === "thread.pull-request.unlink") {
             if (!existing) return thread;
-            // Clients show the branch's pull request when nothing is linked, so it needs a
-            // tombstone too, or unlinking it brings it straight back.
-            const isBranchPullRequest =
-              thread.branchPullRequest != null &&
-              threadPullRequestKeysEqual(legacyThreadPullRequestKey(thread.branchPullRequest), key);
-            const keepsTombstone =
-              isBranchPullRequest ||
-              existing.source === "stack" ||
-              existing.stack !== null ||
-              links.some(
-                (link) =>
-                  link.host.toLowerCase() === key.host &&
-                  link.repository.toLowerCase() === key.repository &&
-                  link.stack?.layers.some((layer) => layer.number === key.number),
-              );
-            pullRequests = keepsTombstone
-              ? links.map((link) =>
-                  link === existing
-                    ? {
-                        ...withPullRequestWatch(link, undefined),
-                        source: "stack-dismissed" as const,
-                        reviewTarget: undefined,
-                      }
-                    : link,
-                )
-              : links.filter((link) => link !== existing);
+            // Every unlinked PR leaves a tombstone so stack sync, tracked-repository discovery,
+            // and the branch fallback do not bring it back. Snapshot and stack are cleared so
+            // dismissed entries stay small and never surface stale state.
+            pullRequests = links.map((link) =>
+              link === existing
+                ? {
+                    ...withPullRequestWatch(link, undefined),
+                    source: "stack-dismissed" as const,
+                    snapshot: null,
+                    stack: null,
+                    reviewTarget: undefined,
+                  }
+                : link,
+            );
           } else {
             if (!existing) return thread;
             pullRequests = links.map((link) =>
@@ -8638,6 +8630,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     command: Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>,
     events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
     effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
+    options?: { readonly preserveQueueHold: boolean },
   ) {
     yield* ensureWithinTurnInputLimit(command, command.text);
     const keepRunIds = [
@@ -8722,7 +8715,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     if (
       command.idleCompaction === undefined &&
       (projection.contextTransfers.some(
-        (transfer) => transfer.type === "fork" || transfer.type === "merge_back",
+        (transfer) =>
+          transfer.targetThreadId === command.threadId &&
+          (transfer.type === "fork" || transfer.type === "merge_back"),
       ) ||
         [
           dispatchProviderThread(projection, command, command.freshContext === true),
@@ -9565,7 +9560,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         : projection.thread.modelSelection;
     }
     yield* ensureGoalCommandSupported(command, command, modelSelection.instanceId);
-
+    // A client send resumes a held queue. Answering a question leaves it paused.
+    // Provider failure or usage limits re-hold the queue.
     const worktreeSetupUnresolved = worktreeSetupPending(projection);
     const sentByUserFromClient =
       command.steerFollowUpOfRunId === undefined &&
@@ -9575,7 +9571,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       // Runs the owner holds stay held: a guest never restarts them.
       command.context?.guest?.direct !== true;
     const heldRunsToRelease =
-      sentByUserFromClient && startsOrQueuesRun && !worktreeSetupUnresolved
+      sentByUserFromClient &&
+      !options?.preserveQueueHold &&
+      startsOrQueuesRun &&
+      !worktreeSetupUnresolved
         ? projection.runs.filter((run) => run.status === "queued" && run.queueHeld === true)
         : [];
     const releasedAt = yield* DateTime.now;
@@ -9697,13 +9696,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const queueIsHeld = projection.runs.some(
         (candidate) => candidate.status === "queued" && candidate.queueHeld === true,
       );
-      // A fresh occurrence must not inherit another message's hold between consecutive failures.
-      // Stop still holds both scheduled runs and buffered wakes.
+      // Card answers and fresh task occurrences must not inherit another message's hold.
+      // Stop on the active turn still holds answers, scheduled runs and buffered wakes.
       const skipsInheritedHold =
         !worktreeSetupUnresolved &&
         activeRun !== undefined &&
         queueIsHeld &&
-        ((command.createdBy === "agent" && command.creationSource === "provider") ||
+        ((sentByUserFromClient && options?.preserveQueueHold) ||
+          (command.createdBy === "agent" && command.creationSource === "provider") ||
           (freshContext &&
             command.scheduledTaskId !== undefined &&
             command.scheduledTaskId === scheduledRunTaskId(activeRun, projection.turnItems))) &&
@@ -14147,11 +14147,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           text: replies.join("\n\n"),
           attachments: Object.values(command.attachmentsByQuestionId ?? {}).flat(),
           createdBy: "user" as const,
-          creationSource: "server" as const,
+          // A person's answer keeps their client so it counts like a typed reply.
+          creationSource:
+            command.createdBy === "user" ? (command.creationSource ?? "server") : "server",
           ...(answerModel === undefined ? {} : { modelSelection: answerModel }),
           dispatchMode,
         };
-        yield* dispatchMessage(answer, events, effects);
+        yield* dispatchMessage(answer, events, effects, { preserveQueueHold: true });
         return yield* recordSubagentFollowup(answer, events).pipe(mapDispatchError(answer));
       }
       if (providerSessionId === null) return;
@@ -14835,6 +14837,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       });
     }
     yield* emitQueuedRunCancellation({ command, events, projection, run: queuedRun, now });
+    return queuedMessage?.delegatedCompletion?.parentRunId;
   });
 
   const dispatchRunOutputSubmit = Effect.fn("Orchestrator.dispatchRunOutputSubmit")(function* (
@@ -18607,19 +18610,25 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           },
         ];
       });
-      yield* writeSystemEvents([
-        ...(input.leadingEvents ?? []),
-        ...taskEvents,
-        {
-          type: "run.updated",
-          threadId,
-          runId: updatedParentRun.id,
-          ...(updatedParentRun.rootNodeId === null ? {} : { nodeId: updatedParentRun.rootNodeId }),
-          providerInstanceId: updatedParentRun.providerInstanceId,
-          occurredAt: now,
-          payload: updatedParentRun,
-        },
-      ]);
+      yield* writeSystemEvents(
+        [
+          ...(input.leadingEvents ?? []),
+          ...taskEvents,
+          {
+            type: "run.updated",
+            threadId,
+            runId: updatedParentRun.id,
+            ...(updatedParentRun.rootNodeId === null
+              ? {}
+              : { nodeId: updatedParentRun.rootNodeId }),
+            providerInstanceId: updatedParentRun.providerInstanceId,
+            occurredAt: now,
+            payload: updatedParentRun,
+          },
+        ],
+        [],
+        { updateDelegatedCompletionOnly: true },
+      );
       if (nextDelivery !== null) {
         yield* offerDelegatedCompletionDelivery(threadId, parentRun.id, input.retryDelayMs);
       }
@@ -19505,7 +19514,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         yield* dispatchQueuedRunReorder(command, events);
         break;
       case "queued-run.cancel":
-        yield* dispatchQueuedRunCancel(command, events);
+        updateDelegatedCompletionOnlyRunId = yield* dispatchQueuedRunCancel(command, events);
         break;
       case "queued-run.edit":
         yield* dispatchQueuedRunEdit(command, events, effects);
@@ -20056,14 +20065,18 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     } satisfies OrchestratorV2DispatchResult;
   }, withCommandMetrics);
 
-  // An accepted Stop must invalidate waiting retries before releasing the thread lock.
+  // Before releasing the thread lock, an accepted Stop must invalidate waiting retries, and a
+  // committed move must drop the launch failure of the workspace it left.
   const dispatchWithReceiptEffect: typeof dispatchCommandWithReceipt = (...args) => {
     const [command] = args;
     const dispatch = dispatchCommandWithReceipt(...args);
-    if (command.type !== "thread.stop") return dispatch;
+    if (command.type !== "thread.stop" && command.type !== "thread.workspace.move") return dispatch;
     return dispatch.pipe(
       Effect.tap((result) => {
         if (result.replayed) return Effect.void;
+        if (command.type === "thread.workspace.move") {
+          return worktreeSetupTracker.clearWorkspaceFailure(command.threadId);
+        }
         rewindStarts.delete(command.threadId);
         return worktreeSetupTracker.stopWorkspaceRetries(command.threadId);
       }),

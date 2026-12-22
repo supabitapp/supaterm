@@ -514,8 +514,11 @@ export function HomeScreen(props: HomeScreenProps) {
     snoozePresetsByEnvironmentId,
   } = listEnvironments;
   const rowPermissionsByEnvironmentId = useAtomValue(threadRowPermissionsAtom);
-  const { locale: snoozeMenuLocale, presetsByEnvironment: resolvedSnoozePresets } =
-    useThreadListSnoozePresets(snoozePresetsByEnvironmentId, now);
+  const {
+    locale: snoozeMenuLocale,
+    minute: snoozePresetMinute,
+    presetsByEnvironment: resolvedSnoozePresets,
+  } = useThreadListSnoozePresets(snoozePresetsByEnvironmentId, now);
   const resolveProviderInstance = useThreadRowProviderInstanceResolver(providersByEnvironmentId);
   const pendingOrder = usePendingThreadOrder();
   const {
@@ -787,12 +790,8 @@ export function HomeScreen(props: HomeScreenProps) {
         snoozed={item.item.snoozed}
         pinned={item.item.pinned}
         wokeAt={item.item.wokeAt}
-        snoozePresetMinute={item.snoozePresetMinute}
-        resolvedSnoozePresets={
-          item.snoozePresetMinute === undefined
-            ? undefined
-            : resolvedSnoozePresets.get(thread.environmentId)
-        }
+        snoozePresetMinute={snoozePresetMinute}
+        resolvedSnoozePresets={resolvedSnoozePresets.get(thread.environmentId)}
         snoozeWakeLabelText={item.snoozeWakeLabelText}
         timeLabel={item.timeLabel}
         showTrailingDivider={item.showTrailingDivider}
@@ -861,8 +860,8 @@ export function HomeScreen(props: HomeScreenProps) {
 
   // FlatList/LegendList treat a changed extraData identity as "re-render every
   // visible row", so an inline object literal would invalidate all rows on
-  // every HomeScreen render — and the minute clock must stay out of it for
-  // the same reason: the clock text is precomputed per item instead.
+  // every HomeScreen render. The snooze minute stays in the rows for the same
+  // reason, and time labels are precomputed per item.
   const extraData = {
     listedThreadGroups,
     listPane,

@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { connectionStatusTitle } from "@supaterm/client-runtime/connection";
+import { isServerConfigPending } from "@supaterm/client-runtime/state/shared-settings";
 import {
   SCHEDULED_TASK_TEMPLATES,
   type ScheduledTaskTemplate,
@@ -41,7 +42,7 @@ import { WorkspacePageContainer } from "../WorkspacePageContainer";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
 import { ScopeSentence } from "../settings/ScopeSentence";
-import { isConfigPending, selectScopedSettingsEnvironments } from "../settings/scopedSettings";
+import { selectScopedSettingsEnvironments } from "../settings/scopedSettings";
 import { resolveSettingsScope, type ResolvedSettingsScope } from "../settings/settingsScope";
 import { SettingsGroup } from "../settings/SettingsGroup";
 import { settingsScopeEnvironmentLabel } from "../settings/settingsScopeAxis";
@@ -271,7 +272,7 @@ function useAutomationEnvironmentStates(
         return {
           environment,
           connected,
-          offline: !connected && !isConfigPending(environment),
+          offline: !connected && !isServerConfigPending(environment),
           hasAnyTask: (data?.tasks.length ?? 0) > 0,
           tasks: data?.tasks.filter((task) =>
             matchesAutomationScope(scope, environment.environmentId, task.projectId),

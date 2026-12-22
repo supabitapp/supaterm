@@ -351,9 +351,11 @@ function ScheduledTaskRepositories({
               checked={selected.has(choice.repositoryPath)}
               onCheckedChange={(checked) => toggle(choice.repositoryPath, checked)}
             />
-            <span className="min-w-0 truncate">{choice.name}</span>
+            <span dir="auto" className="min-w-0 truncate">
+              {choice.name}
+            </span>
             {choice.relativePath !== undefined && choice.relativePath !== choice.name ? (
-              <span className="min-w-0 truncate text-xs text-muted-foreground">
+              <span dir="ltr" className="min-w-0 truncate text-xs text-muted-foreground">
                 {choice.relativePath}
               </span>
             ) : null}
@@ -369,7 +371,9 @@ function ScheduledTaskRepositories({
               checked
               onCheckedChange={(checked) => toggle(path, checked)}
             />
-            <span className="min-w-0 truncate">{fileBasename(path)}</span>
+            <span dir="auto" className="min-w-0 truncate">
+              {fileBasename(path)}
+            </span>
             <span className="min-w-0 truncate text-xs text-warning-foreground">
               <T>Unavailable</T>
             </span>
@@ -957,7 +961,10 @@ export function AutomationEditorDialog({
                               {entry.label}
                             </span>
                             {secondary ? (
-                              <span className="block max-w-72 truncate text-xs text-muted-foreground">
+                              <span
+                                dir="ltr"
+                                className="block max-w-72 truncate text-xs text-muted-foreground"
+                              >
                                 {secondary}
                               </span>
                             ) : null}
@@ -1086,7 +1093,7 @@ export function AutomationEditorDialog({
                               other.id !== project.id),
                         ) ? (
                           <span className="flex max-w-72 text-xs text-muted-foreground">
-                            <MiddleTruncate value={project.workspaceRoot} />
+                            <MiddleTruncate dir="ltr" value={project.workspaceRoot} />
                           </span>
                         ) : null}
                       </SelectItem>
@@ -1148,6 +1155,7 @@ export function AutomationEditorDialog({
               <Field label={gt`Checkout path`} htmlFor="scheduled-task-checkout">
                 <Input
                   id="scheduled-task-checkout"
+                  dir="ltr"
                   value={draft.existingWorktreePath}
                   placeholder="/path/to/checkout"
                   onChange={(event) =>
@@ -1541,6 +1549,7 @@ export function AutomationEditorDialog({
                 <Field label={gt`Gate script`} hint={gt`optional`} htmlFor="scheduled-task-gate">
                   <Input
                     id="scheduled-task-gate"
+                    dir="ltr"
                     // oxlint-disable-next-line supaterm/no-untranslated-copy -- example shell command
                     placeholder='test -n "$(git status --porcelain)"'
                     value={draft.gateScript}

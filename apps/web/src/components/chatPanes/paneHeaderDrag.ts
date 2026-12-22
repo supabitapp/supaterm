@@ -27,6 +27,7 @@ export function startPaneDrag(
     event,
     options: {
       distance: PANE_DRAG_DISTANCE,
+      touchNone: true,
       onAttach: () => {},
       onFinish: endThreadContextDrag,
       onMove: (point) => {

@@ -43,6 +43,7 @@ function Textarea({
               size === "lg" && "min-h-18.5 py-[calc(--spacing(2)-1px)] max-sm:min-h-21.5",
             )}
             data-slot="textarea"
+            dir={font === "mono" ? "ltr" : "auto"}
             {...mergeProps(defaultProps, props)}
           />
         )}

@@ -1576,6 +1576,7 @@ export const ServerSettings = Schema.Struct({
   ),
   promptSuggestionsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   mcpGatewayEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  eagerMcpServers: Schema.Array(Schema.String).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   disabledAgentMcpServers: Schema.Array(Schema.String).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
@@ -2132,6 +2133,9 @@ export const ServerSettingsPatch = Schema.Struct({
   promptSuggestionsEnabled: Schema.optionalKey(Schema.Boolean),
   nextPromptSuggestionsEnabled: Schema.optionalKey(Schema.Boolean),
   mcpGatewayEnabled: Schema.optionalKey(Schema.Boolean),
+  setMcpServerEager: Schema.optionalKey(
+    Schema.Struct({ name: Schema.String, eager: Schema.Boolean }),
+  ),
   setAgentMcpServerOff: Schema.optionalKey(
     Schema.Struct({ name: Schema.String, off: Schema.Boolean }),
   ),

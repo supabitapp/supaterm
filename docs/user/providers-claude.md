@@ -30,7 +30,7 @@ Add a second Claude instance in **Settings → Providers** (or **Add Claude acco
 ## Compact long conversations
 
 - **Auto-compact threshold**: Set **Auto-compact after** (`100000`–`1000000` tokens) in the Claude instance settings to trigger summarization earlier without changing the model's context window.
-- **Background compaction** in **Settings → Labs** lets Supaterm prepare a summary on a copy of the conversation. Each summary [counts toward Claude usage](https://code.claude.com/docs/en/settings-reference#precomputecompactionenabled), even if you never use it. Set `"precomputeCompactionEnabled": false` in Claude's settings to skip background summaries while keeping automatic and manual compaction.
+- **Background compaction** in **Settings → Labs** lets Supaterm prepare a summary on a copy of the conversation. Each summary [counts toward Claude usage](https://code.claude.com/docs/en/settings-reference#precomputecompactionenabled), even if you never use it. Set `"precomputeCompactionEnabled": false` in Claude's settings to skip background summaries while keeping automatic and manual compaction. While a server the agent started is running, such as a dev server or a database, Claude compacts the conversation in place, because switching to the copy would stop that server.
 - **Manual compaction**: Send `/compact` in chat, or choose **Compact context** from the context meter on web and desktop.
 - **Idle compaction (200k+ tokens)**: Choose **Compact idle Claude threads** in **Settings → Providers → Advanced** on web and desktop, or **Settings → Threads** on mobile. A Claude instance can override it.
   - **When you return** (default): Keeps Claude's usual resume prompt.

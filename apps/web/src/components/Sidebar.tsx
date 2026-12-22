@@ -166,6 +166,7 @@ import { type CommandInvocation, registerCommands } from "../shortcuts/dispatche
 import { isCommandPaletteOpen, openCommandPalette } from "../commandPaletteBus";
 import { registerAdvanceToNextThread } from "../advanceToNextThread";
 import { registerMarkDoneAndAdvance, registerSnoozeAndAdvance } from "../markDoneAndAdvance";
+import { readNewThreadProjectRef } from "../lib/newThreadProject";
 import { updateClientSettings, useClientSettings } from "../hooks/useSettings";
 import { usePickerShortcuts } from "../hooks/usePickerShortcuts";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
@@ -1821,8 +1822,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         );
       });
       if (nextRef) navigateToThread(nextRef);
-      else if (shell) void handleNewThread(scopeProjectRef(shell.environmentId, shell.projectId));
-      else void router.navigate({ to: "/" });
+      else if (shell) {
+        void handleNewThread(
+          readNewThreadProjectRef(scopeProjectRef(shell.environmentId, shell.projectId)),
+        );
+      } else void router.navigate({ to: "/" });
     };
   };
 

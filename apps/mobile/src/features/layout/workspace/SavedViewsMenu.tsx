@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   type SavedViewIdentity as SavedViewIdentitySchema,
   savedViewNameError,
+  savedViewSelection,
 } from "@supaterm/client-runtime/saved-views";
 import { useGT, useMessages, select } from "gt-react-native";
 import { AsyncResult } from "effect/reactivity";
@@ -51,12 +52,13 @@ export function SavedViewsMenu<Scope extends object>({
     : EMPTY_SAVED_VIEWS;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const selectedView =
-    views.find((view) => view.id === selectedId) ??
-    (busy ? undefined : views.find((view) => matches(view, scope)));
+  const { view: selectedView, modified } = savedViewSelection(
+    busy ? views.filter((view) => view.id === selectedId) : views,
+    selectedId,
+    (view) => matches(view, scope),
+  );
   const matchedId = selectedView?.id ?? null;
   if (ready && !busy && selectedId !== matchedId) setSelectedId(matchedId);
-  const modified = selectedView !== undefined && !matches(selectedView, scope);
 
   function deleteView(view: SavedView) {
     void persist((current) => current.filter((item) => item.id !== view.id));

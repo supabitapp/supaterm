@@ -44,7 +44,7 @@ const TERMINAL_CONTROL_SEQUENCE = new RegExp(
 export function SettingsProviderAccountsRouteScreen() {
   const gt = useGT();
   const environmentMenu = useSettingsEnvironmentMenu();
-  const { selectedTargets } = useSettingsEnvironmentFilter();
+  const { selectedTargets, configPending } = useSettingsEnvironmentFilter();
   const permittedEnvironments = useEnvironmentsWithScope(selectedTargets, AuthProvidersManageScope);
   const providersByEnvironment = useAtomValue(environmentPresentations.providersByEnvironmentAtom);
   const insets = useSafeAreaInsets();
@@ -64,7 +64,11 @@ export function SettingsProviderAccountsRouteScreen() {
         </Text>
         {selectedTargets.length === 0 ? (
           <Text className="px-2 text-sm text-foreground-muted">
-            <T>Select a connected environment with the filter above.</T>
+            {configPending ? (
+              <T>Loading…</T>
+            ) : (
+              <T>Select a connected environment with the filter above.</T>
+            )}
           </Text>
         ) : (
           selectedTargets.map((environment) => (

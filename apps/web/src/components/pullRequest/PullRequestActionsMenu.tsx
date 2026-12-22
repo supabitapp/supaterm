@@ -611,7 +611,7 @@ export function PullRequestActionsMenu({
                     confirm={gt`Confirm delete`}
                   />
                 )}
-                <span className="max-w-full truncate text-xs text-muted-foreground">
+                <span dir="ltr" className="max-w-full truncate text-xs text-muted-foreground">
                   {deleteBranchHint(
                     detail,
                     {

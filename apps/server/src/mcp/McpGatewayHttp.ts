@@ -1,7 +1,5 @@
-// /mcp/up/<name>: a verbatim relay to the upstream a session was routed to (McpGateway).
-// Only the bytes pass through, never Supaterm's schemas, so foreign payloads and SSE reach the agent
-// as the upstream sent them. The session's Supaterm bearer stops here; the upstream's own token is
-// added here and goes nowhere else.
+// HTTP routes relay bytes verbatim and add the upstream token on the last hop.
+// Claude command routes use the same session check before bridging JSON-RPC to stdio.
 import { mcpServerVariableRecord, type ThreadId } from "@supaterm/contracts";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
@@ -100,7 +98,7 @@ const makeHandler = Effect.gen(function* () {
    * recorded when a session is prepared; settings or the thread's switches may have changed since.
    */
   const stillAllowed = Effect.fn("McpGatewayHttp.stillAllowed")(
-    function* (threadId: ThreadId, upstream: McpGateway.McpGatewayUpstream) {
+    function* (threadId: ThreadId, upstream: Parameters<typeof gatewayStillAllows>[2]) {
       return gatewayStillAllows(
         yield* settings.getSettings,
         yield* projections.getThreadShell(threadId),
@@ -146,9 +144,12 @@ const makeHandler = Effect.gen(function* () {
         },
       );
     }
-    const route = yield* gateway.upstream(scope, name);
+    const { threadId, providerSessionId } = scope.thread;
+    const route = name.startsWith("~")
+      ? (yield* gateway.stdio(threadId, providerSessionId))?.get(name)
+      : yield* gateway.upstream(scope, name);
     const allowed =
-      route !== undefined && (yield* stillAllowed(scope.thread.threadId, route.upstream));
+      route && (yield* stillAllowed(threadId, "upstream" in route ? route.upstream : route));
     if (route === undefined || !allowed) {
       yield* Effect.logWarning("mcp-gateway.refused", {
         threadId: scope.thread.threadId,
@@ -157,12 +158,11 @@ const makeHandler = Effect.gen(function* () {
       });
       return HttpServerResponse.empty({ status: 404 });
     }
-    const { upstream } = route;
 
     // An upstream session belongs to the credential it was created for; an unknown one is
     // answered as expired, so the agent starts its own.
     const sessionId = request.headers[SESSION_HEADER];
-    if (sessionId !== undefined && !route.ownsSession(sessionId)) {
+    if (sessionId !== undefined && "ownsSession" in route && !route.ownsSession(sessionId)) {
       return HttpServerResponse.empty({ status: 404 });
     }
 
@@ -178,6 +178,18 @@ const makeHandler = Effect.gen(function* () {
       body = read.value;
     }
 
+    if ("handle" in route) {
+      const current = yield* registry.resolve(bearer);
+      if (
+        current?.thread.threadId !== threadId ||
+        current.thread.providerSessionId !== providerSessionId ||
+        (yield* gateway.stdio(threadId, providerSessionId))?.get(name) !== route ||
+        !(yield* stillAllowed(threadId, route))
+      )
+        return HttpServerResponse.empty({ status: 404 });
+      return yield* route.handle(method, sessionId, body);
+    }
+    const { upstream } = route;
     const forwarded: Record<string, string> = {};
     for (const [header, value] of Object.entries(request.headers)) {
       if (value !== undefined && isForwardedRequestHeader(header)) forwarded[header] = value;
@@ -322,12 +334,14 @@ const layerPolicyWatch = Layer.effectDiscard(
     yield* settings.streamChanges.pipe(
       Stream.runForEach((current) =>
         gateway.policyChanged((threadId, server) =>
-          projections.getThreadShell(threadId).pipe(
-            Effect.map((thread) =>
-              gatewayStillAllows(current, thread, server, settings.managedPolicy),
-            ),
-            Effect.orElseSucceed(() => false),
-          ),
+          current.mcpGatewayEnabled
+            ? projections.getThreadShell(threadId).pipe(
+                Effect.map((thread) =>
+                  gatewayStillAllows(current, thread, server, settings.managedPolicy),
+                ),
+                Effect.orElseSucceed(() => undefined),
+              )
+            : Effect.succeed(false),
         ),
       ),
       Effect.forkScoped,

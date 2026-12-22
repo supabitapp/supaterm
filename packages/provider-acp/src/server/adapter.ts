@@ -44,6 +44,7 @@ import { HTML_RENDER_TOOL_NAME } from "@supaterm/shared/htmlRender";
 import { modelSelectionsEqual } from "@supaterm/shared/model";
 import { SLASH_COMMAND_PATTERN, trimMessageText } from "@supaterm/shared/messageText";
 import { looksLikeInterimNarration } from "@supaterm/shared/orchestrationV2Timeline";
+import { isSubstantiveReply } from "@supaterm/shared/turnFoldReplies";
 import { type SelfInvocation, selfInvocationArgs } from "@supaterm/shared/nodeRuntime";
 import { resolveSupatermMcpToolId } from "@supaterm/shared/supatermMcpToolPresentation";
 import {
@@ -2001,7 +2002,12 @@ export interface AcpPromptSteerBoundary {
     readonly hasPendingSteers: boolean;
     readonly hasCompletedPreSteerReply: boolean;
     readonly isKnownToolCall: boolean;
-  }) => "mark_reply_complete" | "release_deferred" | "finalize_reply" | "none";
+  }) =>
+    | "mark_reply_complete"
+    | "release_deferred"
+    | "finalize_reply"
+    | "finalize_substantive_reply"
+    | "none";
   /** Called for a root-session `session/request_permission` before emitting its question or approval item. */
   readonly onPermissionRequest?: (input: {
     readonly request: EffectAcpSchema.RequestPermissionRequest;
@@ -4570,9 +4576,14 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             };
           } else if (action === "release_deferred") {
             yield* releaseDeferredPromptSteers(context);
-          } else if (action === "finalize_reply") {
+          } else if (action === "finalize_reply" || action === "finalize_substantive_reply") {
             const reply = lastAssistantReply(context);
-            if (reply !== null && reply.text.trim().length > 0) {
+            if (
+              reply !== null &&
+              (action === "finalize_reply"
+                ? reply.text.trim().length > 0
+                : isSubstantiveReply(reply))
+            ) {
               yield* finalizePreSteerReply(context, reply);
             }
           }

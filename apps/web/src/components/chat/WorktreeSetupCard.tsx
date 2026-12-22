@@ -198,7 +198,10 @@ function StageRow({
       trailing={
         <>
           {trailing ? (
-            <span className="max-w-1/2 min-w-0 truncate text-xs text-muted-foreground tabular-nums">
+            <span
+              dir="ltr"
+              className="max-w-1/2 min-w-0 truncate text-xs text-muted-foreground tabular-nums"
+            >
               {trailing}
             </span>
           ) : null}
@@ -256,7 +259,7 @@ function SetupDetails({
             <T>Project</T>
           </dt>
           <dd className="min-w-0 font-mono">
-            <MiddleTruncate value={projectRoot} className="flex" />
+            <MiddleTruncate dir="ltr" value={projectRoot} className="flex" />
           </dd>
         </>
       ) : null}
@@ -266,7 +269,7 @@ function SetupDetails({
             <T>Branch</T>
           </dt>
           <dd className="min-w-0 font-mono">
-            <MiddleTruncate value={snapshot.branch} className="flex" />
+            <MiddleTruncate dir="ltr" value={snapshot.branch} className="flex" />
           </dd>
         </>
       ) : null}
@@ -276,7 +279,7 @@ function SetupDetails({
             <T context="git base branch">Base</T>
           </dt>
           <dd className="min-w-0 font-mono">
-            <MiddleTruncate value={snapshot.baseRef} className="flex" />
+            <MiddleTruncate dir="ltr" value={snapshot.baseRef} className="flex" />
           </dd>
         </>
       ) : null}
@@ -286,7 +289,7 @@ function SetupDetails({
             <T>Path</T>
           </dt>
           <dd className="min-w-0 font-mono">
-            <MiddleTruncate value={snapshot.worktreePath} className="flex" />
+            <MiddleTruncate dir="ltr" value={snapshot.worktreePath} className="flex" />
           </dd>
         </>
       ) : null}

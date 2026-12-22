@@ -124,6 +124,10 @@
       "value": [],
       "locked": true
     },
+    "eagerMcpServers": {
+      "value": [],
+      "locked": true
+    },
     "easDeviceHosts": {
       "value": [],
       "locked": true

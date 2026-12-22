@@ -7,11 +7,13 @@ import {
   scopedThreadKey,
 } from "@supaterm/client-runtime/environment";
 import {
+  MessageId,
   NodeId,
   ORCHESTRATION_V2_WS_METHODS,
   WS_METHODS,
   ProviderInstanceId,
   ProviderSessionId,
+  RunId,
   RuntimeRequestId,
   ThreadId,
 } from "@supaterm/contracts";
@@ -41,6 +43,10 @@ import appCss from "~/index.css?inline";
 import { buildMessageContext } from "~/lib/composerContextRecords";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { getRouter } from "~/router";
+import {
+  addPreparingComposerImages,
+  removePreparingComposerImages,
+} from "~/components/chat/preparingComposerImages";
 import { buildAskAboutPullRequestHandoff } from "~/components/pullRequest/pullRequestDetail.logic";
 import { writeHandoffToComposer } from "~/components/pullRequest/usePullRequestActions";
 import { openThreadPopout, threadPopoutWindow } from "~/threadPopoutStore";
@@ -320,6 +326,56 @@ it("a draft opened with a pull request chip starts with the caret after the chip
   await insertText("/");
   // Typed text belongs after the chip; before it, `/` touches the chip's link and reads as a path.
   await vi.waitFor(() => expect(editor.element().textContent?.trimEnd().endsWith("/")).toBe(true));
+});
+
+it("a send leaves a queued message alone that was opened for an edit before it ended", async () => {
+  const history = threadWithHistory("send-during-edit", 1);
+  const queuedRun = {
+    ...history.runs[0]!,
+    id: RunId.make("queued-run"),
+    ordinal: 2,
+    userMessageId: MessageId.make("queued-user"),
+    status: "queued" as const,
+    startedAt: null,
+    completedAt: null,
+  };
+  const thread = { ...history, runs: [...history.runs, queuedRun] };
+  using _environment = installFakeEnvironment([thread], { acceptCommands: true });
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  const editor = page.getByTestId("composer-editor");
+  await userEvent.click(editor);
+  await userEvent.keyboard("Sent prompt");
+  // The send waits for this image, so it clears its draft after the edit opened.
+  const image = { id: "image", name: "shot.png", file: new File([PNG], "shot.png"), hidden: false };
+  const draftKey = scopedThreadKey(scopeThreadRef(ENVIRONMENT_ID, thread.id));
+  addPreparingComposerImages(draftKey, [image]);
+  await userEvent.keyboard("{Enter}");
+  await userEvent.click(page.getByLabelText("Edit queued message"));
+  // The placeholder of a queued run whose message is not loaded.
+  await expect.element(editor).toHaveTextContent("Queued message");
+  removePreparingComposerImages(draftKey, new Set([image.id]));
+  await vi.waitFor(() =>
+    expect(dispatchedCommands().map((command) => command.type)).toContain("message.dispatch"),
+  );
+
+  await expect.element(editor).toHaveTextContent("Queued message");
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() =>
+    expect(dispatchedCommands()).toContainEqual(
+      expect.objectContaining({ type: "queued-run.edit", text: "Queued message" }),
+    ),
+  );
 });
 
 it("Enter on an empty prompt resumes an interrupted thread", async () => {
@@ -1115,4 +1171,58 @@ it("F2 right after clicking the open thread's sidebar row still starts its renam
   );
   // The focused surface (a terminal, when one has focus) must not also receive the F2.
   expect(focusedKeys).toEqual([]);
+});
+
+it("a confirmed sidebar rename shows the new title while the server is saving it", async () => {
+  using _style = appendAppStylesheet();
+  await page.viewport(1400, 900);
+  const thread = threadWithHistory("rename-pending", 1);
+  using _environment = installFakeEnvironment([thread], {
+    acceptCommands: true,
+    holdCommand: (command) => command.type === "thread.metadata.update",
+  });
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  const threadKey = scopedThreadKey(scopeThreadRef(ENVIRONMENT_ID, thread.id));
+  const row = await vi.waitFor(() => {
+    const element = document.querySelector<HTMLElement>(
+      `[role="button"][data-sidebar-row="${threadKey}"]`,
+    );
+    expect(element).not.toBeNull();
+    return element!;
+  });
+  await userEvent.click(page.elementLocator(row));
+  await userEvent.keyboard("{F2}");
+  const input = await vi.waitFor(() => {
+    const element = document.querySelector<HTMLInputElement>(
+      `[data-sidebar-row="${threadKey}"] input`,
+    );
+    expect(element).toHaveFocus();
+    return element!;
+  });
+  await userEvent.fill(page.elementLocator(input), "Deployment tasks");
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() =>
+    expect(dispatchedCommands().map((command) => command.type)).toContain("thread.metadata.update"),
+  );
+
+  await vi.waitFor(() =>
+    expect(document.querySelector(`[data-sidebar-row="${threadKey}"] input`)).toBeNull(),
+  );
+  expect(document.querySelector(`[data-sidebar-row="${threadKey}"]`)?.textContent).toContain(
+    "Deployment tasks",
+  );
+  expect(document.querySelector(`[data-sidebar-row="${threadKey}"]`)?.textContent).not.toContain(
+    thread.title,
+  );
 });

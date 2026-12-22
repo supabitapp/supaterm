@@ -1576,8 +1576,11 @@ function InboxRowItem({
         )}
       </span>
       <div className="min-w-0 flex-1">
-        <div className={cn("truncate font-medium leading-5", answered !== null && "line-through")}>
-          <bdi>{title}</bdi>
+        <div
+          dir="auto"
+          className={cn("truncate font-medium leading-5", answered !== null && "line-through")}
+        >
+          {title}
         </div>
         <div className="mt-1 flex min-w-0 items-center gap-2 text-xs">
           {answered !== null || pending !== null || asks || node === null ? (
@@ -1595,7 +1598,7 @@ function InboxRowItem({
                 {asks && pending === null && answered === null ? (
                   <Clock3Icon aria-hidden className="size-3 shrink-0" />
                 ) : null}
-                <span className="truncate">
+                <span dir="auto" className="truncate">
                   {answered ?? pending ?? (row.ask?.kind ? kindLabel : waitingLabel)}
                 </span>
               </span>
@@ -1932,7 +1935,11 @@ function RunContext({
       </div>
       <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
         <span className="font-medium text-warning-foreground">{kindLabel}</span>
-        {asks === null ? null : <span className="min-w-0 truncate text-foreground/80">{asks}</span>}
+        {asks === null ? null : (
+          <span dir="auto" className="min-w-0 truncate text-foreground/80">
+            {asks}
+          </span>
+        )}
         <span aria-hidden>·</span>
         <span>
           <T>
@@ -2121,6 +2128,7 @@ function Evidence({ steps: all }: { readonly steps: ReadonlyArray<WorkflowStep> 
         {steps.map((step) => (
           <li key={step.name} className="min-w-0 space-y-1 wrap-anywhere">
             <div
+              dir="auto"
               className={cn(
                 "font-medium",
                 step.status === "failed" && "text-destructive-foreground",
@@ -2128,7 +2136,10 @@ function Evidence({ steps: all }: { readonly steps: ReadonlyArray<WorkflowStep> 
             >
               {step.name}
             </div>
-            <div className="max-w-[65ch] text-sm whitespace-pre-wrap text-muted-foreground">
+            <div
+              dir="auto"
+              className="max-w-[65ch] text-sm whitespace-pre-wrap text-muted-foreground"
+            >
               {(step.said ??
                 workflowResultLines(step.result)
                   .map((line) =>

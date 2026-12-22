@@ -1023,6 +1023,7 @@ export function BranchToolbarBranchSelector({
               />
               <ComposerContextLabel displayMode={displayMode}>
                 <MiddleTruncate
+                  dir="ltr"
                   value={triggerLabel}
                   showTitle={displayMode === "panel"}
                   className="w-full"
@@ -1030,7 +1031,9 @@ export function BranchToolbarBranchSelector({
                 />
               </ComposerContextLabel>
             </TooltipTrigger>
-            <TooltipPopup shortcut={branchShortcut}>{triggerLabel}</TooltipPopup>
+            <TooltipPopup shortcut={branchShortcut}>
+              <bdi dir="ltr">{triggerLabel}</bdi>
+            </TooltipPopup>
           </Tooltip>
         </span>
         {displayMode === "panel" ? (

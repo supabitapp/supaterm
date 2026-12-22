@@ -772,9 +772,15 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
         settled ? Effect.succeed(false) : Deferred.await(firstCheckSettled).pipe(Effect.as(true)),
       ),
     ),
-    refresh: input
-      .resolveMaintenance({ fresh: true })
-      .pipe(Effect.andThen(refreshSnapshot), Effect.tapError(Effect.logError), Effect.orDie),
+    refresh: Ref.get(snapshotStateRef).pipe(
+      // Resolving can contact the vendor or spawn its CLI, which a disabled instance must not do.
+      Effect.flatMap(({ snapshot }) =>
+        snapshot.enabled ? input.resolveMaintenance({ fresh: true }) : Effect.void,
+      ),
+      Effect.andThen(refreshSnapshot),
+      Effect.tapError(Effect.logError),
+      Effect.orDie,
+    ),
     applyUsageLimits,
     refreshUsage: () => refreshUsage(),
     get streamChanges() {

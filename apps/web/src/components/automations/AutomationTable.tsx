@@ -219,11 +219,6 @@ function AutomationRow({
   };
   const projectLabel = project?.displayName ?? gt`Project removed`;
   const schedule = scheduleSummary(task.schedule, timestampFormat, timeZone, task.nextRunAt, m);
-  const details = [
-    showProject ? projectLabel : null,
-    showEnvironment ? environmentLabel : null,
-    schedule,
-  ].filter((detail) => detail !== null);
 
   return (
     <TableRow
@@ -257,7 +252,19 @@ function AutomationRow({
             {task.title}
           </SharedTooltipTrigger>
           <span className="block truncate text-muted-foreground @4xl/automations:hidden">
-            {details.join(" · ")}
+            {showProject ? (
+              <>
+                <bdi dir={textDirection(projectLabel)}>{projectLabel}</bdi>
+                {" · "}
+              </>
+            ) : null}
+            {showEnvironment ? (
+              <>
+                <bdi dir={textDirection(environmentLabel)}>{environmentLabel}</bdi>
+                {" · "}
+              </>
+            ) : null}
+            {schedule}
           </span>
           {task.lastRunError ? (
             <Popover>
@@ -268,6 +275,7 @@ function AutomationRow({
                 render={
                   <button
                     type="button"
+                    dir="auto"
                     className="block max-w-full cursor-help truncate rounded-sm text-left text-destructive outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                   />
                 }
@@ -291,13 +299,20 @@ function AutomationRow({
             ) : (
               <FolderIcon aria-hidden className="size-3.5 shrink-0" />
             )}
-            <span className="truncate">{projectLabel}</span>
+            <span className="truncate" dir={textDirection(projectLabel)}>
+              {projectLabel}
+            </span>
           </span>
         </TableCell>
       ) : null}
       {showEnvironment ? (
         <TableCell className={WIDE_COLUMN}>
-          <span className="block max-w-36 truncate text-muted-foreground">{environmentLabel}</span>
+          <span
+            className="block max-w-36 truncate text-muted-foreground"
+            dir={textDirection(environmentLabel)}
+          >
+            {environmentLabel}
+          </span>
         </TableCell>
       ) : null}
       <TableCell className={WIDE_COLUMN}>

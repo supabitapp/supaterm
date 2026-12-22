@@ -18,7 +18,7 @@ import {
   type ServerIrohEndpoints,
 } from "@supaterm/contracts";
 import type { RelayVia } from "@supaterm/shared/relay/loopbackPool";
-import { canonicalRelayAddress } from "@supaterm/shared/relay/protocol";
+import { canonicalRelayAddress, isRelayAddress } from "@supaterm/shared/relay/protocol";
 import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
 
@@ -270,6 +270,19 @@ export function isDirectUploadConnection(
   } catch {
     return false;
   }
+}
+
+/** The kind of route that holds uploads to the usual size cap; null when direct or not connected. */
+export type IndirectUploadRoute = "relay" | "other";
+
+export function indirectUploadRoute(
+  connection: Pick<PreparedConnection, "target" | "httpBaseUrl" | "connectionMethod"> | null,
+  tailscalePeer = false,
+): IndirectUploadRoute | null {
+  if (connection === null || isDirectUploadConnection(connection, tailscalePeer)) return null;
+  return connection.connectionMethod === "relay" || isRelayAddress(connection.httpBaseUrl)
+    ? "relay"
+    : "other";
 }
 
 /** A loopback or LAN host answers within a few seconds or is not there. */

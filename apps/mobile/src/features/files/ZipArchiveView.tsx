@@ -18,6 +18,13 @@ import {
 } from "@supaterm/client-runtime/zip/bounded-zip";
 import { isZipError } from "@supaterm/client-runtime/zip/error";
 import { zipErrorText } from "@supaterm/client-runtime/zip/error-messages";
+import {
+  buildZipTree,
+  flattenZipTree,
+  zipFolderLabel,
+  type ZipEntry,
+  type ZipTreeRow,
+} from "@supaterm/client-runtime/zip/tree";
 import type { EnvironmentId } from "@supaterm/contracts";
 import { filePreviewDelimiter, parseDelimitedPreview } from "@supaterm/shared/delimitedPreview";
 import {
@@ -70,14 +77,7 @@ import {
 import { appendComposerDraftAttachments } from "../../state/use-composer-drafts";
 import { AttachmentDocumentBody, nativeViewerKind } from "./AttachmentDocumentBody";
 import { FilePreviewLoading } from "../../components/FilePreviewFeedback";
-import {
-  buildZipTree,
-  flattenZipTree,
-  zipDownloadTimeLeft,
-  zipFolderLabel,
-  type ZipEntry,
-  type ZipTreeRow,
-} from "./zipTree";
+import { zipDownloadTimeLeft } from "./zipFile";
 
 export function isZipFile(file: { readonly name: string; readonly mimeType: string }) {
   const mime = file.mimeType.split(";", 1)[0]?.trim().toLowerCase();

@@ -389,12 +389,13 @@ export function ArchivedThreadsPanel() {
           </SharedTooltipTrigger>
           {showProject || hasMultipleEnvironments ? (
             <span className="block truncate text-muted-foreground @3xl/archive:hidden">
-              {[
-                showProject ? row.projectTitle : null,
-                hasMultipleEnvironments ? row.environmentLabel : null,
-              ]
-                .filter((label) => label !== null)
-                .join(" · ")}
+              {showProject ? (
+                <bdi dir={textDirection(row.projectTitle)}>{row.projectTitle}</bdi>
+              ) : null}
+              {showProject && hasMultipleEnvironments ? " · " : null}
+              {hasMultipleEnvironments ? (
+                <bdi dir={textDirection(row.environmentLabel)}>{row.environmentLabel}</bdi>
+              ) : null}
             </span>
           ) : null}
         </TableCell>
@@ -410,7 +411,12 @@ export function ArchivedThreadsPanel() {
         ) : null}
         {hasMultipleEnvironments ? (
           <TableCell className="hidden @3xl/archive:table-cell">
-            <span className="block truncate text-muted-foreground">{row.environmentLabel}</span>
+            <span
+              className="block truncate text-muted-foreground"
+              dir={textDirection(row.environmentLabel)}
+            >
+              {row.environmentLabel}
+            </span>
           </TableCell>
         ) : null}
         <TableCell className="text-right">

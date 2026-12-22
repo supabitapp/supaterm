@@ -6,6 +6,7 @@ import {
   MCP_SERVER_GROUP_LABELS,
   mcpServerNote,
   mcpServerNoteCopy,
+  mcpServerStartup,
   sortMcpServers,
 } from "@supaterm/client-runtime/tools-settings";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
@@ -29,6 +30,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppText as Text } from "../../components/ui/AppText";
 import * as Dialog from "../../components/ui/Dialog";
+import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
@@ -81,6 +83,8 @@ export function SettingsToolsRouteScreen() {
   );
 }
 
+type RenderStartup = (name: string, server: McpServerConfig | undefined) => ReactNode;
+
 function EnvironmentTools(props: {
   readonly target: SettingsTarget;
   readonly labelled: boolean;
@@ -108,6 +112,31 @@ function EnvironmentTools(props: {
   const disabledServersLocked = isManagedSettingPath(policy, "disabledAgentMcpServers")
     ? managed
     : undefined;
+  const update = useAtomCommand(serverEnvironment.updateSettings);
+  const alertFailure = useFailureAlert();
+  const startup: RenderStartup = (name, server) => {
+    const state = mcpServerStartup(settings, policy, name, server);
+    if (!canManage || !state) return null;
+    const label = gt`Start with every Claude session`;
+    return (
+      <View className="min-h-12 flex-row items-center gap-3">
+        <Text textRole="body" className="flex-1 text-foreground">
+          {label}
+        </Text>
+        <ThemedSwitch
+          accessibilityLabel={`${name}, ${label}`}
+          disabled={!canEdit || state.disabled}
+          value={state.value}
+          onValueChange={(eager) =>
+            void update({
+              environmentId,
+              input: { patch: { setMcpServerEager: { name, eager } } },
+            }).then(alertFailure)
+          }
+        />
+      </View>
+    );
+  };
   const titled = (title: string) =>
     props.labelled ? gt`${{ title }} · ${{ label: props.target.label }}` : title;
 
@@ -117,6 +146,7 @@ function EnvironmentTools(props: {
         environmentId={environmentId}
         title={titled(gt`MCP servers`)}
         configs={settings.mcpServers}
+        startup={startup}
         canManage={canManage}
         canEdit={canEdit}
         editDisabledReason={editDisabledReason}
@@ -142,6 +172,7 @@ function EnvironmentTools(props: {
 function McpServerSection(props: {
   readonly environmentId: SettingsTarget["environmentId"];
   readonly title: string;
+  readonly startup: RenderStartup;
   readonly configs: Readonly<Record<string, McpServerConfig>>;
   readonly canManage: boolean;
   readonly canEdit: boolean;
@@ -199,6 +230,7 @@ function McpServerSection(props: {
               environmentId={props.environmentId}
               server={server}
               config={configOf(props.configs, server.name)}
+              startup={props.startup}
               separated={index > 0}
               canManage={props.canManage}
               canEdit={props.canEdit && lockedReason === undefined}
@@ -224,6 +256,7 @@ function McpServerSection(props: {
 function McpServerRow(props: {
   readonly environmentId: SettingsTarget["environmentId"];
   readonly server: McpGatewayServer;
+  readonly startup: RenderStartup;
   readonly config: McpServerConfig | undefined;
   readonly separated: boolean;
   readonly canManage: boolean;
@@ -339,6 +372,7 @@ function McpServerRow(props: {
   return (
     <ToolRow
       title={server.name}
+      startup={props.startup(server.name, config)}
       dimmed={server.unavailable === "turned-off"}
       detail={server.summary}
       mono
@@ -407,6 +441,7 @@ function useFailureAlert() {
 }
 
 function ToolRow(props: {
+  readonly startup?: ReactNode;
   readonly title: string;
   readonly detail?: string | undefined;
   readonly mono?: boolean;
@@ -454,6 +489,7 @@ function ToolRow(props: {
           {props.locked}
         </Text>
       )}
+      {props.startup}
       {props.actions === undefined ? null : (
         <View className="flex-row flex-wrap justify-end gap-1">{props.actions}</View>
       )}

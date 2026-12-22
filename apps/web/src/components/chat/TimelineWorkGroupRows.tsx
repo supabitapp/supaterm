@@ -23,6 +23,7 @@ import {
 } from "./TimelineToolActivityIcon";
 import {
   escapeAsterisksOutsideMath,
+  thoughtPreviewDirection,
   thoughtPreviewPlugins,
   sliceThoughtPreviewSource,
 } from "./TimelineWorkEntryRow.logic";
@@ -69,6 +70,7 @@ import { Spinner } from "../ui/spinner";
 import { TimelineRowExit } from "./TimelineRowExit";
 import { WorktreeSetupCard } from "./WorktreeSetupCard";
 import { cn } from "~/lib/utils";
+import { textDirection, type TextDirection } from "~/textDirection";
 import type { TimestampFormat } from "@supaterm/contracts/settings";
 import { WORK_GROUP_CLOSE_MS, WORK_GROUP_OPEN_MS } from "./workGroupDisclosure";
 import { T, useGT, useMessages, plural, part } from "gt-react";
@@ -538,9 +540,11 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
     liveAnswerPreview,
   } = use(TimelineRowActivityCtx);
   if (isPreparingWorktree || isCompacting) return <WorkLogRow label="" />;
+  const label = providerStartingLabel ?? row.label ?? liveAnswerPreview ?? gt`Thinking`;
   const activity = (
     <LiveActivityRow
-      label={providerStartingLabel ?? row.label ?? liveAnswerPreview ?? gt`Thinking`}
+      label={label}
+      dir={textDirection(label)}
       iconName={row.label === undefined ? "thinking" : "bot"}
       iconNode={
         providerStarting === null ? undefined : (
@@ -571,6 +575,7 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
 
 function LiveActivityRow({
   label,
+  dir,
   iconName,
   iconNode,
   toolIcon,
@@ -579,6 +584,8 @@ function LiveActivityRow({
   shimmer = false,
 }: {
   label: ReactNode;
+  /** The direction of a label the agent wrote. */
+  dir?: TextDirection | undefined;
   iconName?: WorkEntryIconName;
   /** Replaces the named icon. */
   iconNode?: ReactNode;
@@ -596,6 +603,7 @@ function LiveActivityRow({
     >
       <LiveActivityContent
         label={label}
+        dir={dir}
         iconName={iconName}
         iconNode={iconNode}
         toolIcon={toolIcon}
@@ -607,6 +615,7 @@ function LiveActivityRow({
         <ActivityShimmerOverlay>
           <LiveActivityContent
             label={label}
+            dir={dir}
             iconName={iconName}
             iconNode={iconNode}
             toolIcon={toolIcon}
@@ -620,6 +629,7 @@ function LiveActivityRow({
 
 function LiveActivityContent({
   label,
+  dir,
   iconName,
   iconNode,
   toolIcon,
@@ -629,6 +639,7 @@ function LiveActivityContent({
   highlighted = false,
 }: {
   label: ReactNode;
+  dir?: TextDirection | undefined;
   iconName: WorkEntryIconName | undefined;
   iconNode?: ReactNode;
   toolIcon?: ToolActivityIcon | undefined;
@@ -679,6 +690,7 @@ function LiveActivityContent({
             highlighted && "text-foreground",
             active && "live-tool-shine",
           )}
+          dir={dir}
         >
           {label}
         </span>
@@ -723,11 +735,15 @@ export function LiveWorkEntryTimelineRow({
   const failed = workEntryDisplayIndicatesToolFailure(row.entry);
 
   const thoughtLine = row.thought
-    ? liveThoughtLine(sliceThoughtPreviewSource(row.thought.detail ?? ""))
+    ? liveThoughtLine(row.thought.detail ?? "", sliceThoughtPreviewSource)
     : "";
   const thoughtShown = thoughtLine !== "" && !row.expanded;
 
   const thoughtIsStatus = thoughtShown && row.entry === row.thought;
+  const thoughtPreview =
+    !thoughtIsStatus && row.entry.itemType === "reasoning"
+      ? sliceThoughtPreviewSource(row.entry.detail ?? label)
+      : null;
 
   return (
     <button
@@ -770,7 +786,7 @@ export function LiveWorkEntryTimelineRow({
                 </span>
               }
               label={
-                <span className="line-clamp-4">
+                <span className="line-clamp-4 w-fit text-start" dir={textDirection(thoughtLine)}>
                   <ChatMarkdown
                     inline
                     text={escapeAsterisksOutsideMath(thoughtLine)}
@@ -793,10 +809,10 @@ export function LiveWorkEntryTimelineRow({
             ) : (
               gt`Thought`
             )
-          ) : row.entry.itemType === "reasoning" ? (
+          ) : thoughtPreview !== null ? (
             <ChatMarkdown
               inline
-              text={sliceThoughtPreviewSource(row.entry.detail ?? label)}
+              text={thoughtPreview}
               cwd={ctx.markdownCwd}
               parseRawHtml={false}
               extraRemarkPlugins={
@@ -811,6 +827,7 @@ export function LiveWorkEntryTimelineRow({
             label
           )
         }
+        dir={thoughtPreview === null ? undefined : thoughtPreviewDirection(thoughtPreview)}
         iconName={workEntryIconName(row.entry)}
         toolIcon={row.entry.toolIcon ?? row.entry.toolSource?.icon ?? serverIcon}
         failed={failed}

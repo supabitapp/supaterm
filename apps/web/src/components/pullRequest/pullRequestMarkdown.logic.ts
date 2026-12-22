@@ -22,7 +22,7 @@ import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
 import { unified, type PluggableList } from "unified";
-import { scriptNumber } from "@supaterm/shared/markdownClipboard";
+import { scriptNumber } from "@supaterm/shared/scriptNumber";
 import { parseUrl } from "@supaterm/shared/url";
 
 type FootnoteMode = "omit" | "omit-seeded" | "only";
@@ -87,7 +87,8 @@ const FOOTNOTE_PREFIX_MAX_ADDED_LENGTH = 256 * 1024;
  */
 export function splitPullRequestBody(body: string): ReadonlyArray<PullRequestBodySegment> {
   const segments = splitBody(body);
-  if (segments.length < 2 || !body.includes("[^")) return segments;
+  if ((segments.length < 2 && segments[0]?.kind !== "table") || !body.includes("[^"))
+    return segments;
   const labels = footnoteLabels(body);
   if (labels.size === 0) return segments;
   const stubs = [...labels.values()].map((label) => `[^${label}]: .`).join("\n");
@@ -353,7 +354,8 @@ export function pullRequestMarkdownPlugins(
   if (plugins === undefined) {
     const autolinks = changeRequestReferenceAutolinker(changeRequest);
     plugins = [];
-    if (changeRequest.provider === "github") plugins.push(remarkGithubEmoji);
+    if (sourceControlClients.get(changeRequest.provider).githubEmoji)
+      plugins.push(remarkGithubEmoji);
     if (autolinks) plugins.push([remarkPullRequestAutolinks, { autolinks }]);
     markdownPlugins.set(key, plugins);
   }
@@ -390,7 +392,7 @@ const commentPreviewProcessor = (plugins: PluggableList) =>
     .use(CHAT_MARKDOWN_REHYPE_PLUGINS)
     .freeze();
 const commentPreview = commentPreviewProcessor(NO_PLUGINS);
-const githubCommentPreview = commentPreviewProcessor([remarkGithubEmoji]);
+const emojiCommentPreview = commentPreviewProcessor([remarkGithubEmoji]);
 
 /** Tags whose text a one-line preview keeps apart from its neighbours. */
 const PREVIEW_BLOCK_TAGS = new Set([
@@ -466,7 +468,9 @@ function commentPreviewText(node: Nodes): string {
 }
 
 export function pullRequestCommentPreview(body: string, provider: string): string {
-  const processor = provider === "github" ? githubCommentPreview : commentPreview;
+  const processor = sourceControlClients.get(provider).githubEmoji
+    ? emojiCommentPreview
+    : commentPreview;
   const tree = processor.runSync(processor.parse(body), body);
   return commentPreviewText(tree).replace(/\s+/gu, " ").trim();
 }

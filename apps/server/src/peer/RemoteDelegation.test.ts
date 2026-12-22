@@ -35,7 +35,9 @@ import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
@@ -254,9 +256,19 @@ const boxProjects: ReadonlyArray<Project> = [
   },
 ];
 
-const serveBox = (thread: BoxThread) => {
-  return servePeer(box, boxToolkitLayer(thread));
-};
+interface BoxOptions {
+  readonly defaultThreadEnvMode?: "local" | "worktree";
+  readonly workspaceRoot?: string;
+}
+
+const serveBox = (thread: BoxThread, options?: BoxOptions) =>
+  servePeer(box, boxToolkitLayer(thread, options)).pipe(
+    Effect.tap((peer) =>
+      options?.defaultThreadEnvMode === undefined
+        ? Effect.void
+        : peer.settings.updateSettings({ defaultThreadEnvMode: options.defaultThreadEnvMode }),
+    ),
+  );
 
 const boxRunId = RunId.make("run:box");
 const boxLaterRunId = RunId.make("run:box-later");
@@ -264,7 +276,14 @@ const boxQueuedRunId = RunId.make("run:box-queued");
 const boxWakeRunId = RunId.make("run:box-wake");
 const continuationOf = (runId: RunId) => RunId.make(`${runId}:restarted`);
 
-const boxToolkitLayer = (thread: BoxThread) => {
+const boxToolkitLayer = (thread: BoxThread, options?: BoxOptions) => {
+  const workspaceRoot = options?.workspaceRoot;
+  const projects =
+    workspaceRoot === undefined
+      ? boxProjects
+      : boxProjects.map((project) =>
+          project.id === boxProject ? { ...project, workspaceRoot } : project,
+        );
   const runId = boxRunId;
   const interrupts = new Set<string>();
   const shellOf = (threadId: ThreadId) =>
@@ -829,14 +848,12 @@ const boxToolkitLayer = (thread: BoxThread) => {
           ProjectService.ProjectService.of({
             ...real,
             getById: (id) =>
-              Effect.succeed(
-                Option.fromNullishOr(boxProjects.find((project) => project.id === id)),
-              ),
+              Effect.succeed(Option.fromNullishOr(projects.find((project) => project.id === id))),
             // More than a page, so finding the project with this repository pages.
             listPage: ({ cursor, limit }) =>
               Effect.succeed({
-                projects: boxProjects.slice(cursor, cursor + limit),
-                nextCursor: cursor + limit < boxProjects.length ? cursor + limit : null,
+                projects: projects.slice(cursor, cursor + limit),
+                nextCursor: cursor + limit < projects.length ? cursor + limit : null,
               }),
           }),
         ),
@@ -1230,10 +1247,11 @@ const setupDelegation = (options?: {
   readonly access?: AuthMcpClientAccess;
   readonly parentModelSelection?: ModelSelection;
   readonly startRemote?: boolean;
+  readonly box?: BoxOptions;
 }) =>
   Effect.gen(function* () {
     const thread = yield* makeBoxThread;
-    const b = yield* serveBox(thread);
+    const b = yield* serveBox(thread, options?.box);
     const offers = yield* SubscriptionRef.make<
       ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
     >([]);
@@ -3355,4 +3373,69 @@ it.effect("a Done whose answer is lost is sent again, though the box answers rea
       expect(yield* Queue.size(thread.organized)).toBe(2);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("delegations stay in the peer project root unless worktree isolation is asked for", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const repo = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: "supaterm-remote-delegation-repo-",
+      });
+      const runGit = (args: ReadonlyArray<string>) =>
+        spawner
+          .exitCode(ChildProcess.make("git", [...args], { cwd: repo }))
+          .pipe(Effect.tap((code) => Effect.sync(() => expect(code).toBe(0))));
+      yield* runGit(["init", "-b", "main"]);
+      yield* runGit([
+        "-c",
+        "user.email=test@example.com",
+        "-c",
+        "user.name=Test",
+        "commit",
+        "--allow-empty",
+        "-m",
+        "init",
+      ]);
+      // The peer defaults new threads to worktrees, which a task without worktree isolation must not inherit.
+      const { thread, a } = yield* setupDelegation({
+        box: { defaultThreadEnvMode: "worktree", workspaceRoot: repo },
+      });
+      const target = {
+        environmentId: box.environmentId,
+        providerInstanceId: instanceId,
+        model: "gpt-5.4",
+      };
+
+      const shared = yield* a.call("delegate_task", {
+        task: "Inspect the repo in place.",
+        target,
+        isolation: "shared",
+        clientRequestId: "shared",
+      });
+      expect(shared.isError, JSON.stringify(shared.content)).toBe(false);
+      expect((yield* Ref.get(thread.launchedWith))?.workspaceStrategy).toEqual({ type: "root" });
+
+      const omitted = yield* a.call("delegate_task", {
+        task: "Inspect the repo with default isolation.",
+        target,
+        clientRequestId: "omitted",
+      });
+      expect(omitted.isError, JSON.stringify(omitted.content)).toBe(false);
+      expect((yield* Ref.get(thread.launchedWith))?.workspaceStrategy).toEqual({ type: "root" });
+
+      const worktree = yield* a.call("delegate_task", {
+        task: "Edit in a separate worktree.",
+        target,
+        isolation: "worktree",
+        clientRequestId: "worktree",
+      });
+      expect(worktree.isError, JSON.stringify(worktree.content)).toBe(false);
+      expect((yield* Ref.get(thread.launchedWith))?.workspaceStrategy).toMatchObject({
+        type: "worktree",
+        startFromOrigin: true,
+      });
+    }),
+  ).pipe(Effect.provide(Layer.merge(NodeHttpServer.layerTest, NodeServices.layer))),
 );

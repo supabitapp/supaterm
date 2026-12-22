@@ -29,7 +29,7 @@ Use the **"Applying settings for …"** sentence at the top of Settings on web a
 
 Configure worktrees in **Settings → Worktrees**, as an environment default or a project override:
 
-- **Branch naming**: Choose a static prefix (default `supaterm/`), the repository name as a prefix, a model-selected semantic prefix such as `feat/` or `fix/`, or custom instructions for the whole name. If generation fails, or the name is invalid or taken, the temporary branch name stays.
+- **Branch naming**: Choose a static prefix (default `supaterm/`), the repository name as a prefix, a model-selected semantic prefix such as `feat/` or `fix/`, or custom instructions for the whole name. With a static or repository prefix, a thread or task that already has a title gets its branch name from that title. If generation fails, or the name is invalid or taken, the temporary branch name stays.
 - **Start from remote**: On by default; new worktrees are based on the remote branch instead of your local one.
 - **Submodules**: New worktrees initialize submodules recursively. Choose **Top level only** or **Skip** (or set `"worktreeSubmodules"` in `supaterm.json`) for repositories with heavy nested submodules.
 - **Sparse checkout**: Set `"worktreeSparsePatternsPath"` in `supaterm.json` to a repository-relative file of Git sparse-checkout patterns (non-cone syntax, Git 2.35+). New worktrees check out only the matching files, and the first one turns on Git's `extensions.worktreeConfig`. Set **Submodules** to **Skip** if you don't want submodules initialized under excluded paths.

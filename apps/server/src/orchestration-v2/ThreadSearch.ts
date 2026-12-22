@@ -1,4 +1,4 @@
-import { graphemeSegmenter } from "../utils/graphemePrefix.ts";
+import { graphemeSegmenter } from "@supaterm/shared/graphemes";
 
 import {
   IsoDateTime,

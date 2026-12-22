@@ -31,6 +31,7 @@ import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScroll
 import { AppText as Text } from "../../components/ui/AppText";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import { useProjects, useServerConfigs } from "../../state/entities";
+import { readNewThreadProject } from "../../state/new-thread-project";
 import { projectEnvironment } from "../../state/projects";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { retargetSavedNewTaskDraft } from "../../state/use-composer-drafts";
@@ -289,7 +290,8 @@ export function NewTaskRouteScreen({
         return;
       }
       cancelPendingScratch();
-      void selectProject(project);
+      // A machine picked in the filter stays, ready or not.
+      void selectProject(selectedEnvironmentId === null ? readNewThreadProject(project) : project);
     };
     return {
       accessory: sheet ? "none" : "chevron",

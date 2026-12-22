@@ -387,7 +387,9 @@ export function UsagePriceOverrides({
                       }}
                     >
                       <span className="flex min-w-0 items-center gap-3">
-                        <span className="min-w-0 flex-1 truncate">{environment.label}</span>
+                        <span dir="auto" className="min-w-0 flex-1 truncate">
+                          {environment.label}
+                        </span>
                         {environment.unavailable ? (
                           <span className="text-xs text-muted-foreground">
                             {environment.unavailable}
@@ -660,7 +662,10 @@ export function UsagePriceOverrides({
                 const result = attempt.results.get(destination.environmentId);
                 return (
                   <div key={destination.environmentId} className="flex justify-between gap-3">
-                    <span className="max-w-[40%] shrink-0 truncate text-muted-foreground">
+                    <span
+                      dir="auto"
+                      className="max-w-[40%] shrink-0 truncate text-muted-foreground"
+                    >
                       {destination.label}
                     </span>
                     <span

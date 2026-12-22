@@ -578,6 +578,9 @@ const make = Effect.fn("MobilePreferencesStore.make")(function* () {
   const lock = yield* Semaphore.make(1);
   const lastUpdatedAt = yield* Ref.make(0);
   const databaseRevision = yield* Ref.make<number | null>(null);
+  // Last committed preferences, kept only after a clean read (a valid SQLite row, or no row, with
+  // no fallback) or a SQLite write on top of one. Only this store writes these keys.
+  let clean: Preferences | null = null;
 
   const parseJson = (key: string, raw: string | null): unknown => {
     if (!raw?.trim()) return null;
@@ -633,6 +636,7 @@ const make = Effect.fn("MobilePreferencesStore.make")(function* () {
   const saveToDatabase = Effect.fn("MobilePreferencesStore.saveToDatabase")(function* (
     payload: string,
     updatedAt: number,
+    fallbackAbsent = false,
   ) {
     const result = yield* Effect.result(database.savePreferencesJson(payload, updatedAt));
     if (result._tag === "Failure") {
@@ -642,11 +646,11 @@ const make = Effect.fn("MobilePreferencesStore.make")(function* () {
       return false;
     }
     yield* Ref.set(databaseRevision, updatedAt);
-    yield* clearFallback;
+    if (!fallbackAbsent) yield* clearFallback;
     return true;
   });
 
-  const loadUnlocked = Effect.fn("MobilePreferencesStore.loadUnlocked")(function* (
+  const readUnlocked = Effect.fn("MobilePreferencesStore.readUnlocked")(function* (
     mode: "read" | "patch" | "update",
   ) {
     const databaseResult = yield* Effect.result(database.loadPreferencesJson);
@@ -709,12 +713,18 @@ const make = Effect.fn("MobilePreferencesStore.make")(function* () {
         yield* clearFallback;
       }
     }
-    return {
-      preferences: sanitizePreferences(preferences ?? {}),
-      databaseAvailable,
-      patchKeys: undefined,
-    };
+    const sanitized = sanitizePreferences(preferences ?? {});
+    const fallbackAbsent = fallbackResult._tag === "Success" && fallbackJson === null;
+    if (fallbackAbsent && (stored === null || current !== null)) clean = sanitized;
+    return { preferences: sanitized, databaseAvailable, patchKeys: undefined };
   });
+
+  const loadUnlocked = (mode: Parameters<typeof readUnlocked>[0]) =>
+    Effect.suspend(() =>
+      clean === null
+        ? readUnlocked(mode)
+        : Effect.succeed({ preferences: clean, databaseAvailable: true, patchKeys: undefined }),
+    );
 
   const load = lock
     .withPermits(1)(loadUnlocked("read"))
@@ -728,6 +738,7 @@ const make = Effect.fn("MobilePreferencesStore.make")(function* () {
       const { preferences, databaseAvailable, patchKeys } = yield* loadUnlocked(
         typeof change === "function" ? "update" : "patch",
       );
+      const wasClean = clean !== null;
       const patch = yield* Effect.try({
         try: () => (typeof change === "function" ? change(preferences) : change),
         catch: (cause) => new MobilePreferencesSaveError({ cause }),
@@ -735,7 +746,14 @@ const make = Effect.fn("MobilePreferencesStore.make")(function* () {
       const next: Preferences = { ...preferences, ...patch };
       const payload = yield* encode(PREFERENCES_KEY, next);
       const updatedAt = yield* nextUpdatedAt;
-      if (databaseAvailable && (yield* saveToDatabase(payload, updatedAt))) return next;
+      clean = null;
+      if (databaseAvailable && (yield* saveToDatabase(payload, updatedAt, wasClean))) {
+        if (wasClean) {
+          const stored = parsePayload(payload);
+          clean = stored && sanitizePreferences(stored);
+        }
+        return next;
+      }
       const fallback = yield* encode(PREFERENCES_FALLBACK_KEY, {
         payload,
         updatedAt,

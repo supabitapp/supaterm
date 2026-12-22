@@ -99,6 +99,7 @@ export function WorktreesDirectoryRow() {
             autoCapitalize="none"
             spellCheck={false}
             placeholder={mixed ? gt`Mixed` : (defaultDirectory ?? gt`Default`)}
+            dir="ltr"
             defaultValue={mixed ? "" : settings.worktreesDirectory}
             onFocus={(event) => {
               draft.current = event.target.value;

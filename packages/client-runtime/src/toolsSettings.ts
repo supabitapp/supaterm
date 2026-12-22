@@ -1,9 +1,11 @@
-import type {
-  McpGatewayServer,
-  McpServerConfig,
-  ProjectId,
-  ServerConfig,
-  ServerSettings,
+import {
+  isManagedSettingPath,
+  type ManagedPolicySummary,
+  type McpGatewayServer,
+  type McpServerConfig,
+  type ProjectId,
+  type ServerConfig,
+  type ServerSettings,
 } from "@supaterm/contracts";
 import { msg, type Msg } from "gt-i18n";
 
@@ -25,6 +27,7 @@ export type McpServerNoteTone = "ready" | "muted" | "warning" | "error";
 export interface McpServerNote {
   readonly kind: McpServerNoteKind;
   readonly tone: McpServerNoteTone;
+  readonly unreachableReason?: McpGatewayServer["unreachableReason"];
 }
 
 /** Settings → Tools shows only for environments with the MCP gateway on. */
@@ -94,7 +97,7 @@ export function mcpServerNote(
     case "labs-off":
     default:
       if (server.signIn === "unreachable") {
-        return { kind: "unreachable", tone: "error" };
+        return { kind: "unreachable", tone: "error", unreachableReason: server.unreachableReason };
       }
       if (server.signIn === "no-sign-in") {
         return config?.transport.type === "http" && config.transport.headers.length > 0
@@ -121,6 +124,22 @@ function serverSortRank(server: McpGatewayServer): number {
     default:
       return server.signIn === "unreachable" ? 3 : 4;
   }
+}
+
+/** Whether a command server starts with every Claude session; null where that can't be chosen. */
+export function mcpServerStartup(
+  settings: Pick<ServerSettings, "mcpGatewayEnabled" | "eagerMcpServers"> | null,
+  policy: ManagedPolicySummary | undefined,
+  name: string,
+  server: McpServerConfig | undefined,
+) {
+  if (!settings?.mcpGatewayEnabled || server?.transport.type !== "stdio") return null;
+  return {
+    value: settings.eagerMcpServers?.includes(name) ?? false,
+    disabled:
+      isManagedSettingPath(policy, "eagerMcpServers") ||
+      isManagedSettingPath(policy, `mcpServers.${name}`),
+  };
 }
 
 export function sortMcpServers(servers: ReadonlyArray<McpGatewayServer>) {
@@ -161,6 +180,14 @@ export function mcpServerNoteCopy(
         ),
       };
     case "unreachable":
+      if (note.unreachableReason === "untrusted-certificate") {
+        return {
+          label: msg({ context: "MCP server status" })`Untrusted certificate`,
+          detail: msg(
+            "Supaterm couldn't verify the MCP server's TLS certificate when checking for sign-in. If you use a private CA, set NODE_EXTRA_CA_CERTS to its PEM file and restart the Supaterm server.",
+          ),
+        };
+      }
       return {
         label: msg({ context: "MCP server did not answer" })`Unreachable`,
         detail: msg("Couldn't reach it to check for a sign-in."),
@@ -182,7 +209,7 @@ export function mcpServerNoteCopy(
     case "local":
       return {
         label: msg({ context: "MCP server runs locally as a command" })`Local`,
-        detail: msg("Runs on this machine; agents start it themselves."),
+        detail: msg("Runs on this machine."),
       };
     case "insecure":
       return {

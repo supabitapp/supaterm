@@ -119,7 +119,9 @@ function ChecksBody({
                 }
               >
                 <PullRequestCheckStatusIcon status={check.status} />
-                <span className="min-w-0 flex-1 truncate">{check.name}</span>
+                <span dir="auto" className="min-w-0 flex-1 truncate">
+                  {check.name}
+                </span>
                 <span className="sr-only">: {pullRequestCheckStatusLabel(check, messages)}</span>
               </SharedTooltipTrigger>
             </li>

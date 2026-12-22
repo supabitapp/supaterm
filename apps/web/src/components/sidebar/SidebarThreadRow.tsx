@@ -399,7 +399,7 @@ function SidebarThreadTooltip({
     <ThreadHoverCard
       title={thread.title}
       footer={
-        thread.pullRequests.length > 0 ? (
+        thread.pullRequests.some((link) => link.source !== "stack-dismissed") ? (
           <div className="border-t border-border/60 pt-2 pl-0.5 text-xs text-muted-foreground">
             <ThreadPullRequestsMiniList
               environmentId={thread.environmentId}
@@ -444,7 +444,7 @@ function SidebarThreadTooltip({
       {thread.branch ? (
         <div className="flex min-w-0 items-center gap-2">
           <GitBranchIcon className="size-3 shrink-0 text-muted-foreground" />
-          <MiddleTruncate value={thread.branch} className="flex" />
+          <MiddleTruncate dir="ltr" value={thread.branch} className="flex" />
         </div>
       ) : null}
       <SidebarThreadHostPressureLine environmentId={thread.environmentId} threadId={thread.id} />
@@ -1527,7 +1527,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           props.activeGroup ? "opacity-40" : "opacity-20",
         )}
       >
-        {props.lastInGroup ? null : <span className="absolute inset-y-0 start-0 w-px bg-current" />}
+        {props.lastInGroup ? null : (
+          <span className="absolute inset-y-0 start-0 border-s border-current" />
+        )}
         {/* Meets the middle of the title line at any interface font size. */}
         <span
           className={cn(
@@ -1928,7 +1930,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         ) : (
           <span className="flex min-w-0 items-center gap-1 overflow-hidden">
             {token.form === "name" ? null : icon}
-            <MiddleTruncate value={branch} showTitle={false} />
+            <MiddleTruncate dir="ltr" value={branch} showTitle={false} />
           </span>
         );
       }

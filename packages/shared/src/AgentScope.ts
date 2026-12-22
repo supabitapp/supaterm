@@ -16,6 +16,10 @@ export interface WorkerMonitor {
   readonly prepareClose: () => void;
   readonly close: Effect.Effect<void>;
 }
+export interface ClaudeWorkers extends WorkerMonitor {
+  /** Adds a command this server started for the CLI, which is no child of the CLI. */
+  readonly adopt: (pid: number) => void;
+}
 export interface CodexWorkers extends WorkerMonitor {
   readonly capture: (threadId: string, itemIds?: ReadonlySet<string>) => Effect.Effect<void>;
 }
@@ -23,7 +27,7 @@ export interface CodexWorkers extends WorkerMonitor {
 export interface AgentScopeShape {
   readonly watchWorkers?: {
     readonly codex: (pid: number, launchId: string) => CodexWorkers | undefined;
-    readonly claude: (pid: number, launchId: string) => WorkerMonitor | undefined;
+    readonly claude: (pid: number, launchId: string) => ClaudeWorkers | undefined;
   };
   /** On macOS the native monitor can only identify an agent tree by its live root PID. */
   readonly processes?: {

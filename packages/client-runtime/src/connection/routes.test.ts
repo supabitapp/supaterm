@@ -25,6 +25,7 @@ import {
   connectionRoutes,
   entryWithRoutes,
   insertRoute,
+  indirectUploadRoute,
   isDirectUploadConnection,
   isLearned,
   mergeLearnedRoutes,
@@ -146,6 +147,16 @@ describe("connection routes", () => {
         { target: route(gateway).target, httpBaseUrl: gateway, connectionMethod: "relay" },
         tailscalePeer,
       );
+    const indirect = (httpBaseUrl: string, connectionMethod?: "relay") =>
+      indirectUploadRoute({
+        target: route(httpBaseUrl).target,
+        httpBaseUrl,
+        ...(connectionMethod && { connectionMethod }),
+      });
+    expect(indirect(gateway, "relay")).toBe("relay");
+    expect(indirect(relayEndpoint)).toBe("relay");
+    expect(indirect("https://desk.example.com/")).toBe("other");
+    expect(indirect(gateway)).toBeNull();
     expect(relayed()).toBe(false);
     expect(relayed(true)).toBe(true);
     expect(isDirectUploadConnection(null)).toBe(false);

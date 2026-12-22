@@ -81,6 +81,32 @@ in the file. Use a `${NAME}` variable for the secret.
 
 With the gateway off, only Claude and Codex use `oauth`. Other agents connect without it.
 
+The gateway can also start command servers on demand in Claude sessions. The first session
+starts the server and saves the tool list Claude receives. Later sessions in the same project,
+including other worktrees, see those tools immediately and start the server on first use.
+Changing the server or its environment can require a new list. Servers that return a list
+in multiple pages start with every session because the next page can depend on that process.
+
+After 15 minutes, or longer if the server requests it, the next session that uses the server
+refreshes the list in the background. If the tool list is empty, more than four hours old,
+or the server reported a change and never sent a new list, the next session starts the server
+to get a new list. Each session has its own process, so the server can ask for consent again
+when it starts. If a connected server exits, the next call starts a new process. If startup
+fails, open the command palette and select **Restart agent session**, or start a new thread.
+
+This applies to servers in Settings → Tools. Servers from Claude's own config, projects and
+plugins stay with Claude. If an administrator manages MCP servers, your settings allow or deny
+specific servers, or your project sets `env` in Claude settings, Claude handles startup. The same
+applies when launch flags change which servers or settings Claude loads.
+
+For a server that must start right away to watch files or open a port, turn on
+**Start with every Claude session** in Settings → Tools. This applies to every server with the
+same name across all projects in the environment.
+
+A server you change in Settings → Tools reaches an open Claude thread with your next message, which
+restarts Claude. If you only added servers and a server the agent started is running, such as a dev
+server, Claude keeps going and gets them after that server stops.
+
 Set `"enabled": false` on a server to switch it off without removing it. The names `supaterm` and
 `supaterm-direct` are taken by Supaterm's own servers.
 

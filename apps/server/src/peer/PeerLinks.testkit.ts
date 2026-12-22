@@ -179,6 +179,7 @@ export const servePeer = <E, R, E2 = never, R2 = never>(
       /** Its relay address and the relays it answers on. Only a `tunnelServer` carries requests. */
       relay: { address: relayAddress, irohRelayUrls: OWN_RELAYS },
       auth,
+      settings: Context.get(authContext, ServerSettings.ServerSettingsService),
       descriptor,
       bearers,
       /** How often its descriptor was asked for, as a probe of whether it answers. */

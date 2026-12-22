@@ -66,9 +66,11 @@ const threadTitleAtom = Atom.family((key: string) => {
         input: { threadIds: [ref.threadId] },
       }),
     );
-    return AsyncResult.isSuccess(titles)
-      ? (titles.value[ref.threadId]?.title ?? (titles.waiting ? FALLBACK_THREAD_TITLE : null))
-      : FALLBACK_THREAD_TITLE;
+    // Lookups share a request, so one failed refresh must not take every known title back.
+    const title = AsyncResult.getOrElse(titles, () => null)?.[ref.threadId]?.title;
+    return (
+      title ?? (AsyncResult.isSuccess(titles) && !titles.waiting ? null : FALLBACK_THREAD_TITLE)
+    );
   }).pipe(Atom.withLabel(`mobile-thread-title:${key}`));
 });
 

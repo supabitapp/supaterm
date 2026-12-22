@@ -257,7 +257,7 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
             </div>
             <div className="mt-0.5 flex h-4 min-w-0 items-center text-xs text-secondary-label">
               {props.branch ? (
-                <MiddleTruncate value={props.branch} />
+                <MiddleTruncate dir="ltr" value={props.branch} />
               ) : (
                 <span
                   dir={

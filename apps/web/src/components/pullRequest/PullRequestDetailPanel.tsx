@@ -1964,10 +1964,10 @@ export function PullRequestDetailPanel({
                     <SharedTooltipTrigger
                       render={
                         <code className="flex min-w-0 flex-1">
-                          <MiddleTruncate value={detail.headBranch} showTitle={false} />
+                          <MiddleTruncate dir="ltr" value={detail.headBranch} showTitle={false} />
                         </code>
                       }
-                      label={detail.headBranch}
+                      label={<bdi dir="ltr">{detail.headBranch}</bdi>}
                     />
                   </span>
                   <span className="ml-auto inline-flex shrink-0 items-baseline justify-end gap-2 text-2xs">

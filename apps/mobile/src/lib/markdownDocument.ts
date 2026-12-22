@@ -20,7 +20,11 @@ import {
 } from "@supaterm/shared/markdownNativeAutolinks";
 import { isWindowsAbsolutePath, isWindowsDrivePath } from "@supaterm/shared/path";
 import { mathKind, mayContainMath, parseMarkdownWithMath } from "@supaterm/shared/markdownMath";
-import { hasRightToLeftLetter, textDirection } from "@supaterm/shared/textDirection";
+import {
+  DIRECTION_MARK,
+  hasRightToLeftLetter,
+  textDirection,
+} from "@supaterm/shared/textDirection";
 
 export { markdownWithAuthoredWindowsPaths };
 
@@ -820,8 +824,6 @@ export function markdownWithFileEmbeds(
   visit(root);
   return { markdown: applyMarkdownEdits(markdown, edits), fileHrefs };
 }
-
-const DIRECTION_MARK = { ltr: "‎", rtl: "‏" } as const;
 
 function proseText(node: MarkdownNode, skipMath: boolean): string {
   if (node.type === "text") return node.value;

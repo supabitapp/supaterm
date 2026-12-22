@@ -3,6 +3,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./fileContentRevision": {
+      "types": "./src/fileContentRevision.ts",
+      "import": "./src/fileContentRevision.ts"
+    },
     "./workflowRunLinks": "./src/workflowRunLinks.ts",
     "./directoryEntries": "./src/directoryEntries.ts",
     "./mobilePush": {
@@ -41,6 +45,10 @@
     "./delimitedPreview": {
       "types": "./src/delimitedPreview.ts",
       "import": "./src/delimitedPreview.ts"
+    },
+    "./rtf": {
+      "types": "./src/rtf.ts",
+      "import": "./src/rtf.ts"
     },
     "./rtfFormField": {
       "types": "./src/rtfFormField.ts",
@@ -237,6 +245,14 @@
     "./backgroundActivitySettings": {
       "types": "./src/backgroundActivitySettings.ts",
       "import": "./src/backgroundActivitySettings.ts"
+    },
+    "./scriptNumber": {
+      "types": "./src/scriptNumber.ts",
+      "import": "./src/scriptNumber.ts"
+    },
+    "./graphemes": {
+      "types": "./src/graphemes.ts",
+      "import": "./src/graphemes.ts"
     },
     "./String": {
       "types": "./src/String.ts",

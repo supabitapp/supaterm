@@ -278,6 +278,7 @@ describe("HostResources.layer", () => {
           "54 48 259:2 / /boot rw,relatime - ext4 /dev/nvme0n1p2 rw",
           "67 48 252:4 / /work rw,noatime - xfs /dev/mapper/vg-work rw",
           "410 48 259:3 / /run/media/theo/Backup rw,noatime - exfat /dev/nvme1n1p1 rw",
+          "440 48 0:70 / /windows/c rw,noatime - 9p drvfs rw,aname=drvfs;path=C:\\;symlinkroot=/windows/",
         ].join("\n");
 
         const snapshot = yield* read.pipe(
@@ -289,6 +290,7 @@ describe("HostResources.layer", () => {
         expect(snapshot.disks).toEqual([
           { mount: "/work", freeBytes: 750 * GiB, totalBytes: 1500 * GiB, isSupatermStorage: true },
           { mount: "/run/media/theo/Backup", freeBytes: 1000 * GiB, totalBytes: 2000 * GiB },
+          { mount: "/windows/c", freeBytes: 256 * GiB, totalBytes: 512 * GiB, isWslDrive: true },
           { mount: "/", freeBytes: 20 * GiB, totalBytes: 100 * GiB },
         ]);
       }).pipe(Effect.provide(layerConfig)),
@@ -585,7 +587,7 @@ describe("host mount parsers", () => {
       { mount: "/work", isSupatermStorage: true },
       { mount: "/run/media/theo/My Drive", isSupatermStorage: false },
       { mount: "/mnt/btrfs", isSupatermStorage: false },
-      { mount: "/mnt/c", isSupatermStorage: false },
+      { mount: "/mnt/c", isSupatermStorage: false, isWslDrive: true },
     ]);
   });
 

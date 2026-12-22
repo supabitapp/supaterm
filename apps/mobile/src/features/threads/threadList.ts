@@ -56,10 +56,9 @@ import {
 } from "@supaterm/client-runtime/relative-time";
 import {
   createMemoizedDoneThreadSorter,
+  createMemoizedSectionThreadSorters,
   resolveDoneThreadTimestamp,
   resolveThreadActivityTimestamp,
-  sortActiveThreadsByOrderKey,
-  sortPinnedThreadsByOrderKey,
   sortSnoozedThreads,
 } from "@supaterm/client-runtime/state/thread-sort";
 import type { SidebarThreadGrouping } from "@supaterm/contracts";
@@ -92,6 +91,11 @@ import {
     Home and the iPad sidebar, so both lists order the inbox the same way and
     the order survives screens that unmount. */
 export const threadListInboxReturns = createInboxReturnTracker();
+
+/** The minute snooze menus resolve their times against. */
+export function threadListMinute(now: string) {
+  return `${now.slice(0, 16)}:00.000Z`;
+}
 
 export type ThreadListSwipeAction = "archive" | "mark-done" | "reopen" | "snooze" | "unsnooze";
 
@@ -368,6 +372,9 @@ function parseTimestampMs(isoDate: string): number {
   return Number.isNaN(parsed) ? 0 : parsed;
 }
 
+// Shared by getThreadListOrderedSection and the layout so a shell update sorts each section once.
+const sortSectionsReusingLast = createMemoizedSectionThreadSorters<EnvironmentThreadShell>();
+
 /** Canonical card section for arranging, independent of search or scope. */
 export function getThreadListOrderedSection(input: {
   readonly threads: readonly EnvironmentThreadShell[];
@@ -394,8 +401,8 @@ export function getThreadListOrderedSection(input: {
   });
   const ordered =
     input.section === "pinned"
-      ? sortPinnedThreadsByOrderKey(threads)
-      : sortActiveThreadsByOrderKey(threads, undefined, visible);
+      ? sortSectionsReusingLast.pinned(threads)
+      : sortSectionsReusingLast.active(threads, visible);
   const pending =
     input.pendingOrder?.section === input.section
       ? reconcilePendingThreadOrder(input.pendingOrder, ordered)
@@ -610,7 +617,6 @@ export interface ThreadListThreadRow {
   readonly inWorkingShelf: boolean;
   readonly snoozeWakeLabelText: string | undefined;
   readonly timeLabel: string;
-  readonly snoozePresetMinute: string | undefined;
   readonly showTrailingDivider: boolean;
   readonly showProjectIcon: boolean;
   /**
@@ -740,7 +746,6 @@ export function threadListRowsAreEqual(
         previous.item.wokeAt === item.item.wokeAt &&
         previous.snoozeWakeLabelText === item.snoozeWakeLabelText &&
         previous.timeLabel === item.timeLabel &&
-        previous.snoozePresetMinute === item.snoozePresetMinute &&
         previous.showTrailingDivider === item.showTrailingDivider &&
         previous.showProjectIcon === item.showProjectIcon &&
         previous.hasQueuedMessages === item.hasQueuedMessages
@@ -837,7 +842,6 @@ interface ThreadListListOptions {
   readonly doneShelfExpanded?: boolean;
   readonly olderDoneState?: "loading" | "failed";
   readonly snoozeLabelNow?: string;
-  readonly loadedEnvironmentIds?: ReadonlySet<EnvironmentId>;
   readonly queuedThreadKeys?: ReadonlySet<string>;
   readonly shelfPreferencesLoading?: boolean;
   readonly resolve?: MessageResolver;
@@ -867,16 +871,6 @@ export function buildThreadListRowItems(
       input.snoozeLabelNow !== undefined
         ? snoozeWakeLabel(item.thread.snoozedUntil, { now: input.snoozeLabelNow }, resolve)
         : undefined;
-    // The minute clock belongs on the item, not the list's extraData, so the
-    // recycler's equality can confine the per-minute re-render to rows whose
-    // snooze menu actually shows preset times.
-    const snoozePresetMinute =
-      !item.snoozed &&
-      input.snoozeLabelNow !== undefined &&
-      (input.loadedEnvironmentIds?.has(item.thread.environmentId) ?? true) &&
-      canSnooze(item.thread, { now: input.snoozeLabelNow })
-        ? input.snoozeLabelNow
-        : undefined;
     return {
       type: "list-thread",
       key: `list-thread:${item.thread.environmentId}:${item.thread.id}`,
@@ -884,7 +878,6 @@ export function buildThreadListRowItems(
       inWorkingShelf: input.kind === "shelves" && item.shelf === "working",
       snoozeWakeLabelText,
       timeLabel: timeLabel(item, snoozeWakeLabelText !== undefined),
-      snoozePresetMinute,
       showTrailingDivider: false,
       showProjectIcon: true,
       hasQueuedMessages:
@@ -1299,7 +1292,7 @@ function buildThreadListShelfLayout(
   );
   // A pending reorder can split a group, so its members are put back together.
   const orderedPinned = adjacentGroupMembers(
-    applyPendingThreadOrder(sortPinnedThreadsByOrderKey(pinned), "pinned", pending),
+    applyPendingThreadOrder(sortSectionsReusingLast.pinned(pinned), "pinned", pending),
   );
 
   const items: ThreadListItem[] = [];

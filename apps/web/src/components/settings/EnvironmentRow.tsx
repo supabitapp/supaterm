@@ -142,7 +142,10 @@ export function EnvironmentRow({
       />
       <div className={cn("min-w-0 @max-xl/env-row:col-span-2", dimmed && "opacity-60")}>
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-          <p className="min-w-0 truncate text-sm font-medium text-foreground @max-xl/env-row:whitespace-normal @max-xl/env-row:wrap-anywhere">
+          <p
+            dir="auto"
+            className="min-w-0 truncate text-sm font-medium text-foreground @max-xl/env-row:whitespace-normal @max-xl/env-row:wrap-anywhere"
+          >
             {label}
           </p>
           {typeof status === "string" ? (

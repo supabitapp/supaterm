@@ -57,6 +57,9 @@ link carries an ordinary pairing credential that the environment redeems itself.
   [peer links](./05_remote.md#peer-links)). Every MCP tool must statically declare its access level in
   [`McpToolAccess.ts`](../../apps/server/src/mcp/McpToolAccess.ts), and thread-only tools must still
   refuse outside callers in handlers. Hiding a tool from listings is only discovery.
+- **Local MCP commands belong to one provider session.** Only its current credential can use its
+  gateway routes. Worktrees of the same project share discovery replies on disk. Keep credentials,
+  command arguments and environment settings out of those files.
 - **A project's worktree layout commands run only as a person approved them.** The commands come
   from the project folder's `supaterm.json` and run as the server's OS user, so each runs only after
   a client session holding `terminal:operate` approved its exact text for that project.

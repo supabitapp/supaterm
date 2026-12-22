@@ -8,6 +8,7 @@ import {
 } from "@supaterm/contracts";
 import { isReasoningControl } from "@supaterm/client-runtime/model-traits";
 import { type CustomModelDefinition, normalizeCustomModelSlug } from "@supaterm/shared/model";
+import { foldSearchText } from "@supaterm/shared/path";
 
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { cn } from "../../lib/utils";
@@ -182,13 +183,13 @@ export function ProviderModelsSection({
   ).length;
   const flagMissingReasoning = models.some(hasReasoningControl);
   const showFilter = models.length > FILTER_THRESHOLD;
-  const normalizedFilter = filter.trim().normalize("NFC").toLowerCase();
+  const normalizedFilter = foldSearchText(filter.trim());
   const isFiltering = showFilter && normalizedFilter.length > 0;
   const visibleModels = isFiltering
     ? displayModels.filter(
         (model) =>
-          model.name.normalize("NFC").toLowerCase().includes(normalizedFilter) ||
-          model.slug.normalize("NFC").toLowerCase().includes(normalizedFilter),
+          foldSearchText(model.name).includes(normalizedFilter) ||
+          foldSearchText(model.slug).includes(normalizedFilter),
       )
     : displayModels;
 
@@ -353,7 +354,6 @@ export function ProviderModelsSection({
       <div className="flex flex-wrap items-center justify-between gap-2">
         {showFilter ? (
           <Input
-            dir="auto"
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
             onKeyDown={(event) => {

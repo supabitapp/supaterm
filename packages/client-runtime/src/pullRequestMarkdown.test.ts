@@ -31,6 +31,14 @@ describe("pull request body segmentation", () => {
       },
       { id: "markdown:2", kind: "markdown", text: "After", sourceOffset: 89 },
     ]);
+    expect(splitPullRequestBody("https://github.com/owner/repo/assets/45952064/1a1842fb")).toEqual([
+      {
+        id: "attachment:0",
+        kind: "attachment",
+        url: "https://github.com/owner/repo/assets/45952064/1a1842fb",
+        media: "unknown",
+      },
+    ]);
   });
 
   it("places each prose run at its offset in the body, including inside a media table", () => {

@@ -17,6 +17,7 @@ import * as Stream from "effect/Stream";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 
 import * as ServerConfig from "../config.ts";
+import { UNTRUSTED_CERTIFICATE_CODES } from "../httpClientErrors.ts";
 import { expandHomePath } from "../os-jank.ts";
 import type { SpeechModel } from "./model.ts";
 
@@ -39,14 +40,6 @@ class SpeechModelDownloadError extends Schema.TaggedError<SpeechModelDownloadErr
 }
 
 const isSpeechModelDownloadError = Schema.is(SpeechModelDownloadError);
-
-// Extra CAs can fix untrusted chains; expiry/hostname failures report codes only.
-const UNTRUSTED_CERTIFICATE_CODES = new Set([
-  "DEPTH_ZERO_SELF_SIGNED_CERT",
-  "SELF_SIGNED_CERT_IN_CHAIN",
-  "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
-  "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
-]);
 
 // Node's fetch wraps TLS and socket error codes inside generic TypeErrors.
 function nodeErrorCode(cause: unknown): string | undefined {

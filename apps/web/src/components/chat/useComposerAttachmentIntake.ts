@@ -35,7 +35,9 @@ import {
 import {
   fileAttachmentTooLargeMessage,
   formatAttachmentSize,
+  uploadTooLargeMessage,
 } from "@supaterm/client-runtime/state/attachments";
+import type { IndirectUploadRoute } from "@supaterm/client-runtime/connection";
 import {
   classifyComposerAttachmentFile,
   composerFileAttachmentMimeType,
@@ -93,6 +95,7 @@ export function useComposerAttachmentIntake(input: {
   readonly attachmentTargetKey: string;
   readonly attachmentDraftTarget: ChatComposerProps["composerDraftTarget"];
   readonly fileStagingLimit: number | null;
+  readonly indirectUploadRoute: IndirectUploadRoute | null;
   readonly existingAttachmentNames?: ReadonlyArray<string> | undefined;
   readonly promptRef: ChatComposerProps["promptRef"];
   readonly composerImagesRef: ChatComposerProps["composerImagesRef"];
@@ -151,6 +154,7 @@ export function useComposerAttachmentIntake(input: {
     attachmentTargetKey,
     attachmentDraftTarget,
     fileStagingLimit,
+    indirectUploadRoute,
     existingAttachmentNames,
     promptRef,
     composerImagesRef,
@@ -254,7 +258,12 @@ export function useComposerAttachmentIntake(input: {
         attachmentKind === "file" && fileStagingLimit === null
           ? m(msg("This server does not support file attachments."))
           : attachmentKind === "file" && fileStagingLimit !== null && file.size > fileStagingLimit
-            ? fileAttachmentTooLargeMessage(file.name, fileStagingLimit, m)
+            ? uploadTooLargeMessage(
+                { name: file.name, sizeBytes: file.size },
+                fileStagingLimit,
+                indirectUploadRoute,
+                m,
+              )
             : attachmentKind === "unsupported-image"
               ? gt`'${{ name: file.name }}' is not a supported image type. Attach GIF, HEIC, HEIF, JPEG, PNG, or WebP images.`
               : normalizedImage !== null && file.size > MAX_COMPRESSIBLE_SOURCE_BYTES

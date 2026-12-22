@@ -173,10 +173,12 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
           />
         )}
         <ComposerContextLabel displayMode={displayMode}>
-          {forceNewWorktree
-            ? resolveEnvModeLabel("worktree", messages)
-            : (workspaceDisplayName ??
-              resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode, messages))}
+          <bdi dir="ltr">
+            {forceNewWorktree
+              ? resolveEnvModeLabel("worktree", messages)
+              : (workspaceDisplayName ??
+                resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode, messages))}
+          </bdi>
         </ComposerContextLabel>
         {displayMode === "panel" && lockedWorkspaceKind ? (
           <span className="shrink-0 text-3xs font-normal text-muted-foreground/70">
@@ -191,11 +193,13 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
         render={lockedRow}
         side={displayMode === "panel" ? "left" : "top"}
         label={
-          forceNewWorktree
-            ? gt`Each model starts in its own worktree.`
-            : (workspacePath ??
-              activeWorktreePath ??
-              resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode, messages))
+          forceNewWorktree ? (
+            gt`Each model starts in its own worktree.`
+          ) : (workspacePath ?? activeWorktreePath) ? (
+            <bdi dir="ltr">{workspacePath ?? activeWorktreePath}</bdi>
+          ) : (
+            resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode, messages)
+          )
         }
       />
     );
@@ -233,10 +237,13 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
         side={displayMode === "panel" ? "left" : "top"}
         label={
           <TooltipShortcutLabel shortcut={workspaceShortcut}>
-            {workspacePath ??
-              (effectiveEnvMode === "worktree"
-                ? resolveEnvModeLabel("worktree", messages)
-                : resolveCurrentWorkspaceLabel(activeWorktreePath, messages))}
+            {workspacePath ? (
+              <bdi dir="ltr">{workspacePath}</bdi>
+            ) : effectiveEnvMode === "worktree" ? (
+              resolveEnvModeLabel("worktree", messages)
+            ) : (
+              resolveCurrentWorkspaceLabel(activeWorktreePath, messages)
+            )}
           </TooltipShortcutLabel>
         }
       >
@@ -254,7 +261,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
           />
         )}
         <ComposerContextLabel displayMode={displayMode}>
-          {envModeItems.find((item) => item.value === effectiveEnvMode)?.label}
+          <bdi dir="ltr">{envModeItems.find((item) => item.value === effectiveEnvMode)?.label}</bdi>
         </ComposerContextLabel>
         {displayMode === "panel" && selectWorkspaceKind ? (
           <span className="shrink-0 text-3xs font-normal text-muted-foreground/70">
@@ -354,7 +361,9 @@ function WorkspaceBranchCopyRow({
           <FolderGitIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} />
         )}
         <ComposerContextLabel displayMode="panel">
-          <span aria-live="polite">{isCopied ? gt`Copied` : branch}</span>
+          <bdi dir="ltr" aria-live="polite">
+            {isCopied ? gt`Copied` : branch}
+          </bdi>
         </ComposerContextLabel>
         <CopyIcon
           aria-hidden

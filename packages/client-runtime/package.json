@@ -3,6 +3,14 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./state/new-thread-project": {
+      "types": "./src/state/newThreadProject.ts",
+      "default": "./src/state/newThreadProject.ts"
+    },
+    "./host-storage": {
+      "types": "./src/hostStorage.ts",
+      "default": "./src/hostStorage.ts"
+    },
     "./workflows": "./src/workflows.ts",
     "./mobile-thread-title": {
       "types": "./src/mobileThreadTitle.ts",
@@ -83,6 +91,10 @@
     "./workspace-basename-lookup": {
       "types": "./src/workspaceBasenameLookup.ts",
       "default": "./src/workspaceBasenameLookup.ts"
+    },
+    "./zip/tree": {
+      "types": "./src/zip/zipTree.ts",
+      "default": "./src/zip/zipTree.ts"
     },
     "./project-entry-path": {
       "types": "./src/projectEntryPath.ts",

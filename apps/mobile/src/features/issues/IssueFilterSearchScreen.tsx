@@ -2,6 +2,7 @@ import { useAtom } from "@effect/atom-react";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import type { IssueCandidatesTarget } from "@supaterm/client-runtime/state/issues";
 import { foldSearchText } from "@supaterm/shared/path";
+import { withTextDirectionMark } from "@supaterm/shared/textDirection";
 import { useState } from "react";
 
 import { refreshIssueFilterCandidates, useIssueFilterCandidates } from "../../state/issues";
@@ -42,7 +43,9 @@ export function IssueFilterSearchScreen({
               {
                 key: label.name,
                 title: label.name,
-                ...(label.description ? { subtitle: label.description } : {}),
+                ...(label.description
+                  ? { subtitle: withTextDirectionMark(label.description) }
+                  : {}),
                 leading: <PullRequestLabelDot color={pullRequestLabelColor(label.color)} />,
                 selected: filters.labels.includes(label.name),
               },

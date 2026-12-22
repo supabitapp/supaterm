@@ -18,6 +18,7 @@ import {
   resolveThreadListSnoozePresetsByEnvironment,
   threadListInboxReturns,
   threadListLayoutTime,
+  threadListMinute,
 } from "./threadList";
 
 /**
@@ -43,11 +44,7 @@ export function useThreadListSnoozePresets(
     () => resolveThreadListSnoozePresetsByEnvironment(settings, minute, resolve, locale),
     [settings, minute, resolve, locale],
   );
-  return { locale, presetsByEnvironment };
-}
-
-function threadListMinute(now: string) {
-  return `${now.slice(0, 16)}:00.000Z`;
+  return { locale, minute, presetsByEnvironment };
 }
 
 type LayoutInput = Parameters<typeof buildThreadListItems>[0];
@@ -252,7 +249,6 @@ export function useThreadList(input: {
         snoozedShelfExpanded: input.snoozedShelfExpanded,
         doneShelfExpanded: input.doneShelfExpanded,
         snoozeLabelNow: threadListMinute(input.now),
-        loadedEnvironmentIds: input.loadedEnvironmentIds,
         queuedThreadKeys: input.queuedThreadKeys,
         shelfPreferencesLoading: !input.shelfPreferencesLoaded,
         ...(olderDoneState === undefined ? {} : { olderDoneState }),
@@ -267,7 +263,6 @@ export function useThreadList(input: {
       input.snoozedShelfExpanded,
       input.doneShelfExpanded,
       input.now,
-      input.loadedEnvironmentIds,
       input.queuedThreadKeys,
       input.shelfPreferencesLoaded,
       olderDoneState,

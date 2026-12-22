@@ -57,7 +57,7 @@ Use a fresh one-time link for each new device. Copy the link before you leave **
 
 After pairing through the Encrypted Relay, you don't need to add a route for each network. **Direct** means your devices are talking to each other directly. **Relayed** means a relay server is forwarding the encrypted traffic. Supaterm switches between the two automatically.
 
-A machine can also have separate LAN, Tailscale, public URL, or SSH routes. Supaterm checks them in parallel and prefers the first available route in your list. The Encrypted Relay comes last by default. To let other devices discover a separate LAN route, enable **Network access** on the host.
+A machine can also have separate LAN, Tailscale, public URL, or SSH routes. Supaterm connects over the route that worked last, then moves to a route higher in your list once that one is connected, so your session stays up while it switches. The Encrypted Relay comes last by default. To let other devices discover a separate LAN route, enable **Network access** on the host.
 
 On web and desktop, open **Settings → Environments → Routes** on the machine to add, reorder, or remove routes. On mobile, open the machine under **Settings → Environments** and choose **Edit**. A route your client will not use is marked **Not used** with the reason. If you see **Sign-in refused**, pair that address again with **Add route**. **Permissions** (**Your permissions** on mobile) shows what the route in use can do.
 

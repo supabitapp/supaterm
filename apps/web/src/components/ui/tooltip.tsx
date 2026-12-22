@@ -205,7 +205,13 @@ function TooltipPopup({
           data-slot="tooltip-popup"
           {...props}
         >
-          <div className="min-w-0 px-2 py-1" data-slot="tooltip-viewport">
+          <div
+            className={cn(
+              "min-w-0 px-2 py-1",
+              !props.dir && variant !== "code" && "[unicode-bidi:plaintext]",
+            )}
+            data-slot="tooltip-viewport"
+          >
             {shortcut ? (
               <TooltipShortcutLabel shortcut={shortcut}>{children}</TooltipShortcutLabel>
             ) : variant === "path" && typeof children === "string" ? (
@@ -231,7 +237,7 @@ function TooltipShortcutLabel({
   if (!shortcut) return children;
   return (
     <span className="flex items-center justify-between gap-2" data-slot="tooltip-shortcut-label">
-      <span className="min-w-0">{children}</span>
+      <span className="min-w-0 [unicode-bidi:plaintext]">{children}</span>
       <Kbd variant="raised">{shortcut}</Kbd>
     </span>
   );

@@ -152,7 +152,7 @@ export function formatServiceChange(
   result: Extract<ServiceReconcileResult, { readonly changed: true }>,
 ): string {
   if (result.plan.handedOff === true) {
-    return `Handed the Supaterm service switch to supaterm@${packageJson.version} to a separate systemd unit, since this session runs inside the service and disconnects when it restarts.\nResult: ${result.plan.logPath}`;
+    return `Handed the Supaterm service switch to supaterm@${packageJson.version} to the system's service manager, since this session runs inside the service and disconnects when it restarts.\nResult: ${result.plan.logPath}`;
   }
   return `${result.previouslyInstalled ? "Updated" : "Installed"} Supaterm service with supaterm@${packageJson.version}.\nLogs: ${result.plan.logPath}`;
 }

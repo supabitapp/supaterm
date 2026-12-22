@@ -1,5 +1,6 @@
 import {
   ISSUE_SUMMARY_BATCH_LIMIT,
+  IssueListResult,
   WS_METHODS,
   threadIssueKeyOf,
   type ThreadIssueKey,
@@ -13,7 +14,6 @@ import {
   type IssueLabelCandidate,
   type IssueListEntry,
   type IssueListInput,
-  type IssueListResult,
   type IssueRef,
   type IssueSummary,
   type IssueCandidatesInput,
@@ -35,6 +35,7 @@ import {
   createEnvironmentQueryAtomFamily,
 } from "./runtime.ts";
 import { createLinkedThreadRefreshesAtomFamily } from "./pullRequests.ts";
+import { persistQuery, type QueryPersistence } from "./queryPersistence.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import type { PullRequestRefreshes } from "./pullRequestRefreshes.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
@@ -96,6 +97,19 @@ class IssueSummaryRequest extends Request.Class<
   | Effect.Error<RpcSession["initialConfig"]>
   | Effect.Error<ReturnType<typeof requestInSession<typeof WS_METHODS.issuesSummaries>>>
 > {}
+
+const savedList = persistQuery(IssueListResult);
+
+/** A cold start shows this until the trackers answer, so it must not continue from an old cursor. */
+export const issueListPersistence: QueryPersistence<IssueListResult> = {
+  load: (environmentId, key) =>
+    Effect.map(
+      savedList.load(environmentId, key),
+      Option.map((list) => ({ ...list, saved: true })),
+    ),
+  save: (environmentId, key, value) =>
+    savedList.save(environmentId, key, { ...value, errors: [], nextCursors: {} }),
+};
 
 type IssueCommentDraft = {
   readonly body: string;
@@ -459,6 +473,7 @@ export function createIssueEnvironmentAtoms<R, E>(
   const listQuery = createEnvironmentQueryAtomFamily(runtime, {
     label: "environment-data:issues:list",
     onAnswer: observeList,
+    persistence: issueListPersistence,
     staleTimeMs: 30_000,
     execute: Effect.fnUntraced(function* (
       input: IssueListInput,

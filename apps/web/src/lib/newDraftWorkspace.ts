@@ -1,4 +1,5 @@
 import { hasPendingKeys } from "~/components/chat/pendingKeys";
+import { countPreparingComposerImages } from "~/components/chat/preparingComposerImages";
 import { pastedSecretReferenceFiles } from "@supaterm/client-runtime/secret-request";
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
 import {
@@ -321,9 +322,9 @@ export function moveDraftToProject(input: {
 }
 
 /**
- * Moves a draft with content or active dictation to a project added for it. An empty draft with
- * no active dictation stays: moving it would replace the project's own draft and strand browser
- * tabs on it.
+ * Moves a draft with content, preparing images, pending keys or active dictation to a project
+ * added for it. An empty draft with none of these stays: moving it would replace the project's
+ * own draft and strand browser tabs on it.
  */
 export async function moveWrittenDraftToProject(input: {
   readonly draftId: DraftId;
@@ -336,6 +337,7 @@ export async function moveWrittenDraftToProject(input: {
   const store = useComposerDraftStore.getState();
   if (
     !composerDraftHasUserContent(store.getComposerDraft(input.draftId)) &&
+    countPreparingComposerImages(composerTargetKey(input.draftId)) === 0 &&
     !hasPendingKeys(composerTargetKey(input.draftId)) &&
     !hasActiveVoiceInput(composerTargetKey(input.draftId))
   ) {

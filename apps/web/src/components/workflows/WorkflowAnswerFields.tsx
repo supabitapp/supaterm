@@ -88,14 +88,17 @@ export function WorkflowAnswerFields({
             >
               <span className="flex w-full items-center gap-2 text-sm font-medium">
                 {shortcuts && index < 9 && <Kbd variant="raised">{index + 1}</Kbd>}
-                <span className="min-w-0 flex-1 wrap-anywhere">{choice.value}</span>
+                <span dir="auto" className="min-w-0 flex-1 wrap-anywhere">
+                  {choice.value}
+                </span>
                 {isPending ? <Spinner className="size-3.5" /> : null}
               </span>
               {choice.description === null ? null : (
                 <span
+                  dir="auto"
                   className={cn(
-                    "text-xs wrap-anywhere text-muted-foreground",
-                    shortcuts && index < 9 && "ps-7",
+                    "w-full text-xs wrap-anywhere text-muted-foreground",
+                    shortcuts && index < 9 && "pl-7",
                   )}
                 >
                   {choice.description}

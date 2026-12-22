@@ -15,6 +15,7 @@ import {
 import {
   workToneIcon,
   workEntryRawCommand,
+  thoughtPreviewDirection,
   thoughtPreviewPlugins,
   sliceThoughtPreviewSource,
   buildToolCallExpandedBody,
@@ -461,6 +462,8 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
       : gt`Thought`
     : questionHeading || display.text;
   const pathTail = showsReasoningHeading || questionHeading ? undefined : display.tail;
+  const thoughtPreview =
+    isReasoning && !expanded ? sliceThoughtPreviewSource(workEntry.detail ?? previewText) : null;
   const item = workEntry.projectedItem?.item;
   const labelOnly = item !== undefined && inspectorRepeatsLabel(item, previewText);
   const opensFileName = expanded && item?.type === "file_change";
@@ -757,11 +760,12 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
                 selectableLabel && "select-text!",
                 headingClass,
               )}
+              dir={thoughtPreview === null ? undefined : thoughtPreviewDirection(thoughtPreview)}
             >
-              {isReasoning && !expanded ? (
+              {thoughtPreview !== null ? (
                 <ChatMarkdown
                   inline
-                  text={sliceThoughtPreviewSource(workEntry.detail ?? previewText)}
+                  text={thoughtPreview}
                   cwd={ctx.markdownCwd}
                   parseRawHtml={false}
                   extraRemarkPlugins={
@@ -782,11 +786,12 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
               ) : pathTail === undefined ? (
                 previewText
               ) : (
-                <MiddleTruncate value={previewText} tail={pathTail} />
+                <MiddleTruncate dir="ltr" value={previewText} tail={pathTail} />
               )}
             </span>
             {answerPreview ? (
               <span
+                dir="auto"
                 className={cn(
                   "min-w-0 truncate",
                   expanded ? "text-muted-foreground" : "text-foreground",

@@ -154,7 +154,7 @@ function ProjectLocationDescription(props: {
         </span>
       </span>
       <CommandPaletteMetaDot />
-      <MiddleTruncate value={props.workspaceRoot} />
+      <MiddleTruncate dir="ltr" value={props.workspaceRoot} />
     </span>
   );
 }

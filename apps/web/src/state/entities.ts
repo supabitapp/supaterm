@@ -668,6 +668,22 @@ export function readEnvironmentServerConfig(environmentId: EnvironmentId) {
   return appAtomRegistry.get(environmentServerConfigsAtom).get(environmentId);
 }
 
+const environmentSupportsReviewFileGroupsAtomFamily = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make(
+    (get) =>
+      get(serverEnvironment.configValueAtom(environmentId))?.environment.capabilities
+        .reviewFileGroups === true,
+  ).pipe(Atom.withLabel(`web-env-supports-review-file-groups:${environmentId}`)),
+);
+
+export function useEnvironmentSupportsReviewFileGroups(environmentId: EnvironmentId | null) {
+  return useAtomValue(
+    environmentId === null
+      ? FALSE_BOOLEAN_ATOM
+      : environmentSupportsReviewFileGroupsAtomFamily(environmentId),
+  );
+}
+
 /** Whether the environment's Labs → Thread groups setting is on, on a server that has them. */
 export function readEnvironmentThreadGroupsEnabled(environmentId: EnvironmentId): boolean {
   // A disabled connection keeps its last config, which the configs atom leaves out.

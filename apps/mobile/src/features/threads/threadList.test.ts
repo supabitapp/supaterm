@@ -1813,6 +1813,28 @@ it("excludes subagents from navigation, search and ordering while retaining user
   ).toEqual([fork.id, root.id]);
 });
 
+it("sorts pinned threads once per shell update for move order and layout", () => {
+  // Only the pinned sort reads pin order keys here, so key reads count sort passes.
+  let keyReads = 0;
+  const threads = Array.from({ length: 8 }, (_, index) =>
+    Object.defineProperty(
+      makeThread({
+        id: ThreadId.make(`sorted-${index}`),
+        title: `sorted ${index}`,
+        pinnedAt: index < 4 ? NOW : null,
+      }),
+      "pinOrderKey",
+      { get: () => (keyReads++, null) },
+    ),
+  );
+  const pinned = getThreadListOrderedSection({ threads, section: "pinned", now: NOW });
+  expect(keyReads).toBeGreaterThan(0);
+  keyReads = 0;
+  const layout = buildThreadListItems({ threads, environmentId: null, searchQuery: "", now: NOW });
+  expect(keyReads).toBe(0);
+  expect(layout.items.slice(0, 4).map((item) => item.thread)).toEqual(pinned);
+});
+
 const BASE_MS = Date.parse(NOW);
 const isoAt = (ms: number) => new Date(ms).toISOString();
 const MINUTE_MS = 60_000;
@@ -1862,7 +1884,6 @@ function buildTickList(
   clockMs: number,
   pendingTasks: ReadonlyArray<PendingNewTask>,
   options?: {
-    readonly loadedEnvironmentIds?: ReadonlySet<EnvironmentId>;
     readonly queuedThreadKeys?: ReadonlySet<string>;
     readonly shelfPreferencesLoading?: boolean;
   },
@@ -1882,9 +1903,6 @@ function buildTickList(
     workingShelfExpanded: true,
     snoozedShelfExpanded: true,
     snoozeLabelNow: now,
-    ...(options?.loadedEnvironmentIds
-      ? { loadedEnvironmentIds: options.loadedEnvironmentIds }
-      : {}),
     ...(options?.queuedThreadKeys ? { queuedThreadKeys: options.queuedThreadKeys } : {}),
     ...(options?.shelfPreferencesLoading !== undefined
       ? { shelfPreferencesLoading: options.shelfPreferencesLoading }
@@ -1971,35 +1989,7 @@ describe("threadListRowsAreEqual", () => {
 });
 
 describe("buildThreadListRowItems clock scoping", () => {
-  const allEnvironments = new Set<EnvironmentId>([environmentId]);
   const tickQueued = () => [makePendingTask("tick-queued")];
-
-  it("carries the snooze menu clock on every row whose swipe menu offers presets", () => {
-    const threads = buildTickThreads();
-    const items = buildTickList(Object.values(threads), BASE_MS, tickQueued(), {
-      loadedEnvironmentIds: allEnvironments,
-    });
-    const byKey = itemsByThreadKey(items);
-    const ready = byKey.get(`list-thread:${environmentId}:tick-ready`)!;
-    const approval = byKey.get(`list-thread:${environmentId}:tick-approval`)!;
-    const done = byKey.get(`list-thread:${environmentId}:tick-done`)!;
-    const snoozed = byKey.get(`list-thread:${environmentId}:tick-snoozed`)!;
-    expect(ready.type === "list-thread" && ready.snoozePresetMinute).toBe(NOW);
-    // The swipe-revealed snooze action exists on slim rows too (the variant
-    // only swaps the primary action), so done rows need the fresh clock.
-    expect(done.type === "list-thread" && done.snoozePresetMinute).toBe(NOW);
-    expect(approval.type === "list-thread" && approval.snoozePresetMinute).toBeUndefined();
-    expect(snoozed.type === "list-thread" && snoozed.snoozePresetMinute).toBeUndefined();
-  });
-
-  it("keeps the snooze menu clock off rows on environments without loaded configuration", () => {
-    const threads = buildTickThreads();
-    const items = buildTickList([threads.ready], BASE_MS, [], {
-      loadedEnvironmentIds: new Set<EnvironmentId>(),
-    });
-    const ready = items.find((item) => item.type === "list-thread")!;
-    expect(ready.type === "list-thread" && ready.snoozePresetMinute).toBeUndefined();
-  });
 
   it("blanks the precomputed time for rows that render a label instead", () => {
     vi.useFakeTimers();
@@ -2056,12 +2046,8 @@ describe("thread list v2 minute tick invalidation", () => {
           invalidated.push(atStart[index]!.key);
         }
       }
-      // Only the ready and done rows show minute-granular text (time label or snooze presets);
-      // every other row survives the tick untouched.
-      expect(invalidated).toEqual([
-        `list-thread:${environmentId}:tick-ready`,
-        `list-thread:${environmentId}:tick-done`,
-      ]);
+      // Only the ready row shows minute-granular text; every other row survives the tick untouched.
+      expect(invalidated).toEqual([`list-thread:${environmentId}:tick-ready`]);
     } finally {
       vi.useRealTimers();
     }
@@ -2081,18 +2067,15 @@ describe("thread list v2 minute tick invalidation", () => {
         assistantMessageId: null,
       },
     });
-    const options = { loadedEnvironmentIds: new Set<EnvironmentId>() };
-    const first = buildTickList([unread], BASE_MS, [], options).find(
-      (item) => item.type === "list-thread",
-    )!;
-    const next = buildTickList([unread], BASE_MS + MINUTE_MS, [], options).find(
+    const first = buildTickList([unread], BASE_MS, []).find((item) => item.type === "list-thread")!;
+    const next = buildTickList([unread], BASE_MS + MINUTE_MS, []).find(
       (item) => item.type === "list-thread",
     )!;
     expect(first.type === "list-thread" && first.timeLabel).toBe("");
     expect(threadListRowsAreEqual(first, next)).toBe(true);
   });
 
-  it("keeps hour-granularity rows stable across a minute tick when they carry no snooze menu", () => {
+  it("keeps hour-granularity rows stable across a minute tick", () => {
     vi.useFakeTimers();
     try {
       vi.setSystemTime(BASE_MS);
@@ -2101,13 +2084,9 @@ describe("thread list v2 minute tick invalidation", () => {
         title: "tick stale",
         latestUserMessageAt: isoAt(BASE_MS - 3 * 60 * MINUTE_MS),
       });
-      const atStart = buildTickList([staleReady], BASE_MS, [], {
-        loadedEnvironmentIds: new Set<EnvironmentId>(),
-      });
+      const atStart = buildTickList([staleReady], BASE_MS, []);
       vi.setSystemTime(BASE_MS + MINUTE_MS);
-      const atNextMinute = buildTickList([staleReady], BASE_MS + MINUTE_MS, [], {
-        loadedEnvironmentIds: new Set<EnvironmentId>(),
-      });
+      const atNextMinute = buildTickList([staleReady], BASE_MS + MINUTE_MS, []);
       expect(threadListRowsAreEqual(atStart[0]!, atNextMinute[0]!)).toBe(true);
     } finally {
       vi.useRealTimers();
@@ -2174,29 +2153,18 @@ describe("buildThreadListRowItems row-state stamps", () => {
     doneOverride: "done",
     doneAt: isoAt(BASE_MS - 3 * 24 * 60 * MINUTE_MS),
   });
-  const allEnvironments = new Set<EnvironmentId>([environmentId]);
 
-  it("keeps the done slim row's swipe snooze menu fresh across a tick", () => {
+  it("keeps the done slim row equal across a tick, its snooze times refresh in the row", () => {
     vi.useFakeTimers();
     try {
       vi.setSystemTime(BASE_MS);
-      const atStart = buildTickList([doneThread], BASE_MS, [], {
-        loadedEnvironmentIds: allEnvironments,
-      });
+      const atStart = buildTickList([doneThread], BASE_MS, []);
       vi.setSystemTime(BASE_MS + MINUTE_MS);
-      const atNextMinute = buildTickList([doneThread], BASE_MS + MINUTE_MS, [], {
-        loadedEnvironmentIds: allEnvironments,
-      });
+      const atNextMinute = buildTickList([doneThread], BASE_MS + MINUTE_MS, []);
       const rowAtStart = atStart.find((item) => item.type === "list-thread")!;
       const rowAtNext = atNextMinute.find((item) => item.type === "list-thread")!;
       expect(rowAtStart.type === "list-thread" && rowAtStart.item.variant).toBe("slim");
-      expect(rowAtStart.type === "list-thread" && rowAtStart.snoozePresetMinute).toBe(
-        isoAt(BASE_MS),
-      );
-      expect(rowAtNext.type === "list-thread" && rowAtNext.snoozePresetMinute).toBe(
-        isoAt(BASE_MS + MINUTE_MS),
-      );
-      expect(threadListRowsAreEqual(rowAtStart, rowAtNext)).toBe(false);
+      expect(threadListRowsAreEqual(rowAtStart, rowAtNext)).toBe(true);
     } finally {
       vi.useRealTimers();
     }
@@ -2205,11 +2173,9 @@ describe("buildThreadListRowItems row-state stamps", () => {
   it("stamps the shelf loading-disabled state so recycled headers refresh", () => {
     const loading = buildTickList([doneThread], BASE_MS, [], {
       shelfPreferencesLoading: true,
-      loadedEnvironmentIds: allEnvironments,
     });
     const loaded = buildTickList([doneThread], BASE_MS, [], {
       shelfPreferencesLoading: false,
-      loadedEnvironmentIds: allEnvironments,
     });
     const shelfLoading = loading.find((item) => item.type === "list-done-shelf")!;
     const shelfLoaded = loaded.find((item) => item.type === "list-done-shelf")!;

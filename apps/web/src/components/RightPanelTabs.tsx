@@ -1138,7 +1138,7 @@ function RightPanelTab(
                   dir={
                     surface.kind === "linked-thread" || surface.kind === "device"
                       ? textDirection(title)
-                      : undefined
+                      : "auto"
                   }
                 >
                   {title}
@@ -1154,7 +1154,7 @@ function RightPanelTab(
                 title={title}
               />
             ) : surface.kind === "file" ? (
-              surface.relativePath
+              <bdi dir="ltr">{surface.relativePath}</bdi>
             ) : surface.kind === "linked-thread" ? (
               <div dir={textDirection(title)}>{title}</div>
             ) : (

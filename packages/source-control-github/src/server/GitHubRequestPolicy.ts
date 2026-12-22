@@ -274,6 +274,8 @@ export class GitHubRequestPolicy extends Context.Service<
      * login `gh` no longer holds gave way; empty when there is none, which the read then reports.
      */
     readonly credentialScope: (host: string, repository: string) => Effect.Effect<string>;
+    /** Whether a background read would go out now, past both quota reserves and any pause. */
+    readonly admitsRead: (host: string, repository: string) => Effect.Effect<boolean>;
   }
 >()("@supaterm/source-control-github/server/GitHubRequestPolicy") {}
 
@@ -333,6 +335,22 @@ export const make = Effect.gen(function* () {
       Effect.map((held) => held.fingerprint),
       Effect.orElseSucceed(() => ""),
     );
+
+  // Sends nothing, so it adds no span of its own.
+  const admitsRead: GitHubRequestPolicy["Service"]["admitsRead"] = Effect.fnUntraced(
+    function* (input, repository) {
+      const host = normalizeHost(input);
+      const held = yield* credential(host, { repository });
+      const scope = (yield* SourceControlRateLimit.CredentialScope) || held.fingerprint;
+      const key = { provider: SourceControlProviderKind.make("github"), host };
+      yield* Effect.all(
+        [quota.admit(host, "graphql"), quota.admit(host, "core"), limits.check(key)],
+        { discard: true },
+      ).pipe(Effect.provideService(SourceControlRateLimit.CredentialScope, scope));
+      return true;
+    },
+    Effect.orElseSucceed(() => false),
+  );
 
   // Runs around every repository read, so it adds no span of its own.
   const withRepositoryAccount: GitHubRequestPolicy["Service"]["withRepositoryAccount"] =
@@ -453,7 +471,13 @@ export const make = Effect.gen(function* () {
       );
   });
 
-  return GitHubRequestPolicy.of({ request, credential, withRepositoryAccount, credentialScope });
+  return GitHubRequestPolicy.of({
+    request,
+    credential,
+    withRepositoryAccount,
+    credentialScope,
+    admitsRead,
+  });
 });
 
 export const layer = Layer.effect(GitHubRequestPolicy, make);

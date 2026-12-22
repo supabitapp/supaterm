@@ -1,4 +1,5 @@
 import { workspaceAreaProps } from "../lib/workspaceFocus";
+import { readNewThreadProjectRef } from "../lib/newThreadProject";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { deadlineAfter } from "@supaterm/client-runtime/clock";
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
@@ -96,7 +97,7 @@ function IndexDraftLanding() {
       return;
     }
     startingRef.current = true;
-    void handleNewThread(projectRef, { replace: true })
+    void handleNewThread(readNewThreadProjectRef(projectRef), { replace: true })
       .then((opened) => {
         if (opened === null) {
           startingRef.current = false;

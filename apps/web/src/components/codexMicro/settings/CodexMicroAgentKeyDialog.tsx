@@ -17,6 +17,7 @@ import {
   DialogTitle,
 } from "../../ui/dialog";
 import { Toggle, ToggleGroup } from "../../ui/toggle-group";
+import { textDirection } from "~/textDirection";
 import { CodexMicroActionPicker } from "./CodexMicroActionPicker";
 import { codexMicroAgentKeyNumber, codexMicroThreadChoices } from "./CodexMicroSettings.logic";
 
@@ -80,9 +81,16 @@ function CodexMicroThreadPicker({
               >
                 <MessageSquareIcon aria-hidden className="size-4 shrink-0" />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate">{thread.title || gt`Untitled thread`}</span>
+                  <span className="truncate" dir={textDirection(thread.title)}>
+                    {thread.title || gt`Untitled thread`}
+                  </span>
                   {projectTitle ? (
-                    <span className="truncate text-xs text-muted-foreground">{projectTitle}</span>
+                    <span
+                      className="truncate text-xs text-muted-foreground"
+                      dir={textDirection(projectTitle)}
+                    >
+                      {projectTitle}
+                    </span>
                   ) : null}
                 </span>
                 {isSelected ? <CheckIcon aria-hidden className="size-3.5 shrink-0" /> : null}

@@ -57,7 +57,7 @@ function ThreadNowLine({
           data-thread-now-line="true"
         >
           <ThreadStatusIcon>{item.icon}</ThreadStatusIcon>
-          <span className="min-w-0 truncate">
+          <span dir="auto" className="min-w-0 truncate">
             {item.title}
             {item.description ? (
               <>

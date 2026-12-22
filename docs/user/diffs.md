@@ -27,6 +27,7 @@ Open a file from an agent's file link, the file picker, or the Diff pane to read
 - Code and JSON use syntax highlighting. Markdown, HTML, CSV, and TSV offer rendered and raw views. PDFs render as pages, and ZIP files open as a folder list.
 - When a file is larger than the preview limit, select **Load anyway** to load it in full.
 - Files outside the workspace open read-only.
+- Edits save on their own. If an agent changes the same file while you edit it, Supaterm keeps both texts and asks which one to use.
 
 ## Inline review comments
 

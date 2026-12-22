@@ -605,3 +605,44 @@ it.effect("automatic pull backs off failing checkouts and paces slow ones", () =
     expect(yield* passAfter(30, ["/slow"])).toEqual(["/slow"]);
   }),
 );
+
+it.effect("automatic pull backs off a project folder that is gone or not a repository", () =>
+  Effect.gen(function* () {
+    const attempts: string[] = [];
+    // What the Git driver returns when the project folder was deleted: a success, not a failure.
+    const git = autoPullLayers((cwd) =>
+      Effect.sync(() => {
+        attempts.push(cwd);
+        return {
+          isRepo: false,
+          hasPrimaryRemote: false,
+          defaultBranch: null,
+          branch: null,
+          isDefaultBranch: false,
+          hasUpstream: false,
+          upstreamRef: null,
+          aheadCount: 0,
+          behindCount: 0,
+          aheadOfDefaultCount: 0,
+        };
+      }),
+    );
+    const pacing: ServerRuntimeStartup.AutoPullPacing = {
+      interval: Duration.seconds(30),
+      roots: new Map(),
+    };
+    const pass = ServerRuntimeStartup.autoPullProjects(
+      [{ id: ProjectId.make("/gone"), workspaceRoot: "/gone" }],
+      { ...DEFAULT_SERVER_SETTINGS, defaultAutoPull: true },
+      pacing,
+    ).pipe(Effect.provide(git));
+
+    yield* pass;
+    for (let i = 0; i < 5; i++) {
+      yield* TestClock.adjust(Duration.seconds(30));
+      yield* pass;
+    }
+    // Six passes over three minutes: a missing folder must not spawn Git on every one of them.
+    assert.isBelow(attempts.length, 6);
+  }),
+);

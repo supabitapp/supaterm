@@ -304,7 +304,10 @@ function SnoozePresetList(props: {
             <SnoozePresetFields preset={preset} onChange={(next) => props.onChange(index, next)} />
             {preview.tone === "menu" ? (
               <>
-                <span className="truncate text-foreground @min-[40rem]/settings-row:text-end">
+                <span
+                  dir="auto"
+                  className="truncate text-foreground @min-[40rem]/settings-row:text-end"
+                >
                   {preview.label}
                 </span>
                 <span className="text-end tabular-nums">{preview.when}</span>

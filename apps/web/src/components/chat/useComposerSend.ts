@@ -323,6 +323,14 @@ export function useComposerSend(input: ComposerSendInput) {
       m(msg("Draft changed while preparing this message. Review it and send again.")),
     );
   };
+  // After a wait the composer can show another draft: another thread's, a question's answer, or a
+  // queued message opened for an edit. Then only the store takes the prompt.
+  const clearEditor = () => {
+    const composer = composerRef.current;
+    if (composer?.getAttachmentTargetKey() !== composerTargetKey(composerDraftTarget)) return;
+    promptRef.current = "";
+    composer.resetCursorState();
+  };
   const waitBeforeSend = async <T>(pending: Promise<T>) => {
     const finishWatching = watchComposerSendEdits(composerDraftTarget);
     const fanoutSelectionsAtom = draftFanoutSelectionsAtom(routeThreadKey);
@@ -626,9 +634,8 @@ export function useComposerSend(input: ComposerSendInput) {
         currentRouteThreadKeyRef.current === routeThreadKey &&
         promptRef.current === promptAtSend
       ) {
-        promptRef.current = "";
         setComposerDraftPrompt(composerDraftTarget, "");
-        composerRef.current?.resetCursorState();
+        clearEditor();
       }
       return;
     }
@@ -710,10 +717,10 @@ export function useComposerSend(input: ComposerSendInput) {
     // must be in the text now, not after the next render.
     const promptForSend = withReplyReference(
       directAnnotation
-        ? ensureInlineContextReferences(promptRef.current, [
+        ? ensureInlineContextReferences(promptAtSend, [
             previewAnnotationContextReference(directAnnotation.annotation),
           ])
-        : promptRef.current,
+        : promptAtSend,
       replyTo,
     );
     if (warnStrandedThreadContext(promptForSend, composerReferenceContexts)) return;
@@ -796,11 +803,10 @@ export function useComposerSend(input: ComposerSendInput) {
             createdAt: new Date().toISOString(),
           },
           clearDraft: () => {
-            promptRef.current = "";
             clearComposerDraftContent(composerDraftTarget);
             // The reply waits in the bar for the next message.
             if (replyTo) useComposerDraftStore.getState().setReplyTo(composerDraftTarget, replyTo);
-            composerRef.current?.resetCursorState();
+            clearEditor();
           },
           onUpdate: (submission) => {
             setFeedbackSubmissionsByThreadKey((current) => {
@@ -829,9 +835,8 @@ export function useComposerSend(input: ComposerSendInput) {
     }
     if (composerHoldsOnlyText && freshSessionAvailable && isClearComposerCommand(trimmed)) {
       armFreshSession(routeThreadKey);
-      promptRef.current = "";
       clearComposerDraftContent(composerDraftTarget);
-      composerRef.current?.resetCursorState();
+      clearEditor();
       return;
     }
     // Read once: an arm made while this send is in flight belongs to the next message.
@@ -1085,9 +1090,8 @@ export function useComposerSend(input: ComposerSendInput) {
           useComposerDraftStore.getState().getComposerDraft(composerDraftTarget) ===
             draftBeforeDecline
         ) {
-          promptRef.current = "";
           clearComposerDraftContent(composerDraftTarget);
-          composerRef.current?.resetCursorState();
+          clearEditor();
         }
         return;
       }
@@ -1293,11 +1297,7 @@ export function useComposerSend(input: ComposerSendInput) {
         sent: savedDraft,
         attachments: composerAttachmentsSnapshot,
       });
-      // The prompt ref and cursor belong to the thread on screen, which may no longer be this one.
-      if (cleared && currentRouteThreadKeyRef.current === routeThreadKey) {
-        promptRef.current = "";
-        composerRef.current?.resetCursorState();
-      }
+      if (cleared) clearEditor();
       setThreadError(threadIdForSend, null);
       if (isLocalDraftThread && multipleModelSelections === null)
         markPromotedDraftThreadByRef(scopeThreadRef(environmentId, threadIdForSend));

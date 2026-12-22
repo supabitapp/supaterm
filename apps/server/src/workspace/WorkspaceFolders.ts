@@ -1,4 +1,4 @@
-import { graphemeSegmenter } from "../utils/graphemePrefix.ts";
+import { graphemePrefix } from "@supaterm/shared/graphemes";
 
 import {
   PROJECT_TRACKED_FOLDERS_MAX,
@@ -13,7 +13,6 @@ import {
   type WorkspaceScanFoldersResult,
 } from "@supaterm/contracts";
 import { expandHomePath } from "@supaterm/provider-core/server/pathExpansion";
-import { splitsSurrogatePair } from "@supaterm/shared/assistantCitations";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { fromLenientJson } from "@supaterm/shared/schemaJson";
 import { SUPATERM_PROJECT_FILE_NAME } from "@supaterm/contracts";
@@ -93,21 +92,7 @@ const probePermits = Semaphore.makeUnsafe(2);
 const probe = probePermits.withPermits(1);
 // What `ProjectTrackedFolder.name` allows.
 const FOLDER_NAME_MAX = 128;
-const boundedName = (name: string) => {
-  const trimmed = name.trim();
-  if (trimmed.length <= FOLDER_NAME_MAX) return trimmed;
-  // Cut between grapheme clusters so a flag, joined emoji, or combining mark is never split.
-  let end = 0;
-  for (const { segment } of graphemeSegmenter().segment(trimmed)) {
-    if (end + segment.length > FOLDER_NAME_MAX) break;
-    end += segment.length;
-  }
-  if (end === 0) {
-    // A single cluster past the limit (possible on NTFS) still needs a non-empty bounded name.
-    end = splitsSurrogatePair(trimmed, FOLDER_NAME_MAX) ? FOLDER_NAME_MAX - 1 : FOLDER_NAME_MAX;
-  }
-  return trimmed.slice(0, end).trimEnd();
-};
+const boundedName = (name: string) => graphemePrefix(name.trim(), FOLDER_NAME_MAX).trimEnd();
 const CODE_WORKSPACE_EXTENSION = ".code-workspace";
 
 const decodeCodeWorkspace = Schema.decodeUnknownEffect(

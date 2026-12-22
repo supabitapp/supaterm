@@ -357,7 +357,7 @@ function Surface({
       </EditProvider>
       <footer className="flex min-h-10 shrink-0 items-center gap-3 border-t px-4 py-1">
         <code className="min-w-0 flex-1 truncate text-xs text-muted-foreground" dir="rtl">
-          <bdi>{path}</bdi>
+          <bdi dir="ltr">{path}</bdi>
         </code>
         {canSave && onDelete !== undefined ? (
           <Button
@@ -578,7 +578,9 @@ export default function WorkflowDefinitionEditor({
                       <FileCodeIcon aria-hidden className="size-4 text-muted-foreground" />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">{candidate.name}</span>
+                      <span dir="ltr" className="block truncate text-sm font-medium">
+                        {candidate.name}
+                      </span>
                       <span className="mt-0.5 block truncate font-mono text-xs text-muted-foreground">
                         {candidate.workflows.length === 0
                           ? gt`Defines no workflows`

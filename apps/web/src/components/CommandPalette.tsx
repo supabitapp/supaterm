@@ -163,6 +163,7 @@ import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
 import { reportProjectFailure, useProjectPin } from "../hooks/useProjectGroupUpdate";
 import {
   readEnvironmentProviders,
+  useEnvironmentProviders,
   useEnvironments,
   usePrimaryEnvironmentId,
 } from "../state/environments";
@@ -183,6 +184,7 @@ import {
   startNewThreadFromContext,
   threadHasStarted,
 } from "../lib/chatThreadActions";
+import { readNewThreadProjectRef } from "../lib/newThreadProject";
 import { visibleLinkedThreads } from "@supaterm/client-runtime/state/threads";
 import {
   appendBrowsePathSegment,
@@ -321,6 +323,7 @@ import { stackedThreadToast, toastManager } from "./ui/toast";
 import { ComposerHandleContext, useComposerHandleContext } from "../composerHandleContext";
 import { createFocusedComposerRef } from "../chatPanes/paneScope";
 import { pickableProjectGroups } from "@supaterm/client-runtime/state/project-grouping";
+import { projectHasReadyProvider } from "@supaterm/client-runtime/state/new-thread-project";
 import {
   buildSidebarProjectPickerEntries,
   buildSidebarProjectSnapshots,
@@ -568,6 +571,10 @@ function OpenCommandPaletteDialog(props: {
   const isActionsOnly = deferredQuery.startsWith(">");
   const [highlightedItemValue, setHighlightedItemValue] = useState<string | null>(null);
   const [interactedSearchQuery, setInteractedSearchQuery] = useState<string | null>(null);
+  function highlightItem(value: string | null): void {
+    setHighlightedItemValue(value);
+    if (value === "action:open-thread-pull-requests") preloadThreadPullRequestsPanel();
+  }
   const resultListRef = useRef<LegendListRef | null>(null);
   // Entering or leaving browse mode remounts the input; carry the caret across it.
   const remountSelectionRef = useRef<PendingInputSelection | null>(null);
@@ -659,7 +666,8 @@ function OpenCommandPaletteDialog(props: {
       )
     : undefined;
   const workflowsReachable = useWorkflowEnvironmentIds().length > 0;
-  const activeThreadServerConfig = useServerConfigs().get(
+  const serverConfigs = useServerConfigs();
+  const activeThreadServerConfig = serverConfigs.get(
     activeThread?.environmentId ?? ("" as EnvironmentId),
   );
   const canShareActiveThreadWithGuest = useAtomValue(
@@ -869,9 +877,25 @@ function OpenCommandPaletteDialog(props: {
     defaultProjectRef,
     handleNewThread,
   });
+  const providersByEnvironment = useEnvironmentProviders();
+  const connectedEnvironmentIds = new Set(
+    environments.flatMap(({ connection, environmentId }) =>
+      connection.phase === "connected" ? [environmentId] : [],
+    ),
+  );
+  const hasReadyProvider = ({ environmentId, id }: EnvironmentProject) => {
+    const providers = providersByEnvironment.get(environmentId);
+    return projectHasReadyProvider(
+      connectedEnvironmentIds.has(environmentId) &&
+        readEnvironmentScope(environmentId, AuthOrchestrationOperateScope),
+      providers && { ...serverConfigs.get(environmentId), providers },
+      id,
+    );
+  };
   const projectPickerEntries = buildSidebarProjectPickerEntries({
     groups: pickableProjectGroups(projectGroups),
     preferredProjectRef: contextualProjectRef,
+    hasReadyProvider,
   });
   const newThreadPickerEntries = hasEnvironmentFilter
     ? buildSidebarProjectPickerEntries({
@@ -894,6 +918,7 @@ function OpenCommandPaletteDialog(props: {
         ),
         preferredProjectRef: viewedProjectRef,
         environmentScope: newThreadEnvironmentScope,
+        hasReadyProvider,
       })
     : projectPickerEntries;
   const scopedNewThreadProjectRef = hasEnvironmentFilter
@@ -1747,7 +1772,7 @@ function OpenCommandPaletteDialog(props: {
             activeDraftThread,
             activeThread: activeThread ?? undefined,
             defaultProjectRef,
-            handleNewThread,
+            handleNewThread: (ref) => handleNewThread(readNewThreadProjectRef(ref)),
           });
         },
       });
@@ -3926,9 +3951,9 @@ function OpenCommandPaletteDialog(props: {
       inputProps={{
         className:
           hasHighlightedNewProjectItem || workspaceFolder !== null
-            ? "*:data-[slot=autocomplete-input]:pe-38!"
+            ? "*:data-[slot=autocomplete-input]:pr-38!"
             : addProjectCloneFlow?.step === "repository" || newProjectFlow !== null
-              ? "*:data-[slot=autocomplete-input]:pe-32!"
+              ? "*:data-[slot=autocomplete-input]:pr-32!"
               : isBrowsing
                 ? browseInputEndPaddingClass({
                     willCreateProjectPath,
@@ -3937,6 +3962,7 @@ function OpenCommandPaletteDialog(props: {
                 : undefined,
         placeholder: inputPlaceholder,
         "aria-describedby": inputAccessory ? submitButtonId : undefined,
+        ...(isBrowsing ? { dir: "ltr" } : {}),
         ...(isSubmenu
           ? {
               startAddon: (
@@ -3961,8 +3987,7 @@ function OpenCommandPaletteDialog(props: {
       items={resultRows.itemValues}
       virtualized
       onItemHighlighted={(value, eventDetails) => {
-        setHighlightedItemValue(typeof value === "string" ? value : null);
-        if (value === "action:open-thread-pull-requests") preloadThreadPullRequestsPanel();
+        highlightItem(typeof value === "string" ? value : null);
         if (
           (eventDetails.reason === "keyboard" || eventDetails.reason === "pointer") &&
           threadSearchQuery.length > 0
@@ -4026,7 +4051,7 @@ function OpenCommandPaletteDialog(props: {
           onExecuteItem={executeItem}
           onHoverItem={(value) => {
             if (highlightedItemValue !== null) return;
-            setHighlightedItemValue(value);
+            highlightItem(value);
             if (threadSearchQuery.length > 0) setInteractedSearchQuery(threadSearchQuery);
           }}
           {...(addProjectCloneFlow?.step === "repository"

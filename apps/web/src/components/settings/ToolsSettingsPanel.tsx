@@ -11,6 +11,7 @@ import {
   alwaysAllowedCount,
 } from "@supaterm/client-runtime/state/shared-settings";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
+import { useAtomValue } from "@effect/atom-react";
 import { Navigate, useLocation } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { BuildingIcon, PlusIcon } from "@supaterm/icons";
@@ -18,6 +19,7 @@ import { type ReactNode, useEffect, useState } from "react";
 
 import { cn } from "../../lib/utils";
 import { formatEnvironmentQueryError, useEnvironmentQuery } from "../../state/query";
+import { useManagedPolicy } from "../../state/managedPolicy";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useEnvironments } from "../../state/environments";
@@ -41,6 +43,7 @@ import {
   sortMcpServers,
   mcpServerNote,
   mcpServerNoteCopy,
+  mcpServerStartup,
   projectMcpServerConfigs,
   type McpServerNote,
   type McpServerNoteTone,
@@ -226,6 +229,40 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
       ) : null}
       {servers.dialog}
     </SettingsPageContainer>
+  );
+}
+
+function ServerStartup({
+  server,
+  environmentId,
+  name,
+  disabled,
+}: {
+  environmentId: EnvironmentId;
+  name: string;
+  disabled: boolean;
+  server: McpServerConfig | undefined;
+}) {
+  const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
+  const update = useAtomCommand(serverEnvironment.updateSettings);
+  const policy = useManagedPolicy(environmentId);
+  const startup = mcpServerStartup(settings, policy, name, server);
+  if (!startup) return null;
+  return (
+    <label className="mt-1 flex w-fit items-center gap-2 text-xs text-muted-foreground">
+      <SettingsSwitch
+        size="sm"
+        disabled={disabled || startup.disabled}
+        checked={startup.value}
+        onCheckedChange={(eager) =>
+          void update({
+            environmentId,
+            input: { patch: { setMcpServerEager: { name, eager } } },
+          })
+        }
+      />
+      <T>Start with every Claude session</T>
+    </label>
   );
 }
 
@@ -542,7 +579,19 @@ function McpGatewayServerRow({
           icon={server.icon}
           command={config?.transport.type === "stdio"}
           dimmed={turnedOff}
-          detail={<ServerAddressText summary={server.summary} />}
+          detail={
+            <>
+              <ServerAddressText summary={server.summary} />
+              {canManage && project === undefined ? (
+                <ServerStartup
+                  server={config}
+                  environmentId={environmentId}
+                  name={server.name}
+                  disabled={!canEdit || lockedReason !== undefined}
+                />
+              ) : null}
+            </>
+          }
         >
           {group !== "other" && (
             <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">

@@ -326,9 +326,11 @@ const make = Effect.gen(function* () {
         launch.environmentId,
         {
           projectId: launch.projectId,
-          ...(launch.isolation === "worktree"
-            ? { workspaceStrategy: { type: "worktree" as const, startFromOrigin: true } }
-            : {}),
+          // Shared is explicit so the peer's own new-thread default (possibly worktree) does not apply.
+          workspaceStrategy:
+            launch.isolation === "worktree"
+              ? { type: "worktree" as const, startFromOrigin: true }
+              : { type: "root" as const },
           title: launch.title,
           modelSelection: task.modelSelection ?? {
             instanceId: task.providerInstanceId,

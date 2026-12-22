@@ -170,25 +170,17 @@ function McpGatewayRow() {
       description={
         <span className="grid max-w-prose gap-2 text-pretty">
           <span>
-            <T>
-              Share each HTTP server’s sign-in across agents. Supaterm keeps credentials out of
-              agent configs.
-            </T>
+            {gt`Supaterm handles HTTP MCP sign-in. Sign in again here if you signed in elsewhere. Once Supaterm knows the tools, Claude starts command servers on first use. To start a server every session, use Settings → Tools. Changes apply when the agent restarts.`}
           </span>
           {environment?.serverConfig?.settings.mcpGatewayEnabled && (
-            <>
-              <span>
-                <T>Sign in through Tools, then restart any open agent sessions.</T>
-              </span>
-              <Link
-                to="/settings/tools"
-                search={{ machine: environment.environmentId }}
-                className="inline-flex w-fit items-center gap-1 rounded-sm font-medium text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                <T>Manage MCP servers</T>
-                <ArrowRightIcon aria-hidden className="size-3.5" />
-              </Link>
-            </>
+            <Link
+              to="/settings/tools"
+              search={{ machine: environment.environmentId }}
+              className="inline-flex w-fit items-center gap-1 rounded-sm font-medium text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              <T>Manage MCP servers</T>
+              <ArrowRightIcon aria-hidden className="size-3.5" />
+            </Link>
           )}
         </span>
       }

@@ -217,6 +217,9 @@ const migrationEntries = [
   [173, "PeerLinkIrohRelays", () => import("./Migrations/173_PeerLinkIrohRelays.ts")],
   [174, "DropPeerLinkRelayUrl", () => import("./Migrations/174_DropPeerLinkRelayUrl.ts")],
   [175, "RemoteResultIndex", () => import("./Migrations/175_RemoteResultIndex.ts")],
+  [176, "DeletedThreadIndex", () => import("./Migrations/176_DeletedThreadIndex.ts")],
+  [177, "RunProviderInstanceIndex", () => import("./Migrations/177_RunProviderInstanceIndex.ts")],
+  [178, "WorkflowStepThreadIndexes", () => import("./Migrations/178_WorkflowStepThreadIndexes.ts")],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

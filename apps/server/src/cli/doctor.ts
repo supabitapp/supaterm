@@ -56,6 +56,19 @@ const lockServerHome = Effect.fn("runDoctor.lockServerHome")(function* (paths: {
   );
 });
 
+// A closed terminal or dropped SSH session sends SIGHUP, which kills the process without finalizers.
+// Interrupt as SIGTERM does instead, so the stopped service starts again.
+const interruptOnHangup = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.acquireUseRelease(
+    Effect.sync(() => {
+      const onSighup = () => void process.emit("SIGTERM");
+      process.on("SIGHUP", onSighup);
+      return onSighup;
+    }),
+    () => effect,
+    (onSighup) => Effect.sync(() => process.removeListener("SIGHUP", onSighup)),
+  );
+
 // The server only logs this and runs on defaults, which hides every custom provider.
 const reportSettingsFile = Effect.fn("runDoctor.reportSettingsFile")(function* () {
   const failure = yield* readServerSettingsFileFailure;
@@ -151,27 +164,29 @@ export const runDoctor = Effect.fn("runDoctor")(function* (
     );
   // Report inside the pause: a repair that succeeded is worth knowing about
   // even when starting the service again fails afterwards.
-  yield* service.withStopped(
-    lockServerHome(paths).pipe(
-      Effect.andThen(
-        maintenance.compact(
-          databasePath,
-          { _tag: "Doctor", file: status.file, autoVacuum: status.autoVacuum },
-          reportStep,
+  yield* service
+    .withStopped(
+      lockServerHome(paths).pipe(
+        Effect.andThen(
+          maintenance.compact(
+            databasePath,
+            { _tag: "Doctor", file: status.file, autoVacuum: status.autoVacuum },
+            reportStep,
+          ),
         ),
-      ),
-      Effect.tap((result) =>
-        Clock.monotonicTimeNanos.pipe(
-          Effect.flatMap((now) =>
-            Console.log(
-              `Done in ${formatElapsed(now - startedAt)}: ${formatBytes(result.beforeBytes)} -> ${formatBytes(result.afterBytes)}, ${result.deletedEventCount.toLocaleString("en-US")} ${result.deletedEventCount === 1 ? "event" : "events"} older than a day removed.`,
+        Effect.tap((result) =>
+          Clock.monotonicTimeNanos.pipe(
+            Effect.flatMap((now) =>
+              Console.log(
+                `Done in ${formatElapsed(now - startedAt)}: ${formatBytes(result.beforeBytes)} -> ${formatBytes(result.afterBytes)}, ${result.deletedEventCount.toLocaleString("en-US")} ${result.deletedEventCount === 1 ? "event" : "events"} older than a day removed.`,
+              ),
             ),
           ),
         ),
+        Effect.scoped,
       ),
-      Effect.scoped,
-    ),
-  );
+    )
+    .pipe(interruptOnHangup);
 });
 
 export const doctorCommand = Command.make("doctor", {

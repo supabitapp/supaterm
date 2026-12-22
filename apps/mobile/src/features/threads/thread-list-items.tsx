@@ -51,6 +51,9 @@ import {
   resolveSnoozePresets,
   type SnoozePreset,
 } from "@supaterm/client-runtime/state/thread-snooze";
+import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
+import { sameProjects } from "@supaterm/client-runtime/state/project-grouping";
+import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import type { SnoozePresetSetting } from "@supaterm/contracts/settings";
 import { canMarkThreadUnread } from "@supaterm/client-runtime/state/thread-selection";
 import { threadChipCopyTarget } from "@supaterm/client-runtime/thread-reference";
@@ -133,6 +136,7 @@ import {
   resolveThreadListSwipeActions,
   resolveThreadSwipeButtons,
   layoutThreadListRowMenuActions,
+  threadListMinute,
   threadListRowAccessibilityLabel,
 } from "./threadList";
 import type { ThreadSwipePreferences } from "../../lib/threadSwipePreferences";
@@ -987,6 +991,23 @@ const DRAFT_TASK_MENU_ACTIONS: UnresolvedMenuAction[] = [
   },
 ];
 
+// Fallback lists are rebuilt whenever any project changes; their projects are not.
+function rowPropsEqual<
+  TProps extends { readonly projectIconFallbacks: ReadonlyArray<EnvironmentProject> | undefined },
+>(left: TProps, right: TProps) {
+  const keys = Object.keys(left) as Array<keyof TProps>;
+  return (
+    keys.length === Object.keys(right).length &&
+    keys.every(
+      (key) =>
+        Object.hasOwn(right, key) &&
+        (key === "projectIconFallbacks"
+          ? sameProjects(left.projectIconFallbacks, right.projectIconFallbacks)
+          : Object.is(left[key], right[key])),
+    )
+  );
+}
+
 /**
  * Unsent work reads like the thread card it will become. "Sends on reconnect" stays uncolored
  * because nothing is asked of the user; red "Not sent" and the web sidebar's amber "Draft" pen
@@ -1235,7 +1256,7 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
       </ThreadSwipeable>
     </View>
   );
-});
+}, rowPropsEqual);
 
 export const ThreadListRow = memo(function ThreadListRow(props: {
   readonly outline?: GroupDifferences | undefined;
@@ -1253,7 +1274,9 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       whose text moved. Blank while a status label or the wake countdown owns the slot. */
   readonly rowLayout: SidebarRowLayout;
   readonly timeLabel: string;
+  /** The list's minute when this row last rendered; the row resolves later minutes itself. */
   readonly snoozePresetMinute: string | undefined;
+  /** The thread's machine snooze presets resolved at `snoozePresetMinute`. */
   readonly resolvedSnoozePresets: ReadonlyArray<SnoozePreset> | undefined;
   readonly project: EnvironmentProject | null;
   /** Projects whose icons the row tries, in order, when its own checkout has none. */
@@ -1537,33 +1560,34 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     snoozable: canSnooze(thread, { now: snoozeGateNow }),
     snoozed: snoozedRow,
   });
-  const [snoozePresetClock, setSnoozePresetClock] = useState(() => ({
-    minute: props.snoozePresetMinute,
-    now: new Date(),
-  }));
-  if (snoozePresetClock.minute !== props.snoozePresetMinute) {
-    // oxlint-disable-next-line react/purity -- Resamples the preset clock only when the preset minute changes.
-    setSnoozePresetClock({ minute: props.snoozePresetMinute, now: new Date() });
-  }
+  // List minute ticks skip unchanged rows, so a touch or swipe brings the snooze times up to date.
+  const [touchedSnoozeMinute, setTouchedSnoozeMinute] = useState<string | null>(null);
+  const listSnoozeMinute = props.snoozePresetMinute;
+  const snoozeMinute =
+    touchedSnoozeMinute !== null &&
+    (listSnoozeMinute === undefined || touchedSnoozeMinute > listSnoozeMinute)
+      ? touchedSnoozeMinute
+      : (listSnoozeMinute ?? snoozeGateNow);
+  const snoozeSecondary = swipeActions.secondary;
+  const sharedSnoozePresets =
+    snoozeMinute === listSnoozeMinute ? props.resolvedSnoozePresets : undefined;
+  const snoozePresetSettings = props.snoozePresets;
   const snoozePresets = useMemo(
     () =>
-      swipeActions.secondary !== "snooze"
+      snoozeSecondary !== "snooze"
         ? ([] as const)
-        : props.snoozePresetMinute && props.resolvedSnoozePresets
-          ? props.resolvedSnoozePresets
-          : resolveSnoozePresets(snoozePresetClock.now, {
-              ...(props.snoozePresets ? { presets: props.snoozePresets } : {}),
-              resolve: m,
-            }),
-    [
-      m,
-      props.resolvedSnoozePresets,
-      props.snoozePresetMinute,
-      props.snoozePresets,
-      snoozePresetClock.now,
-      swipeActions.secondary,
-    ],
+        : (sharedSnoozePresets ??
+          resolveSnoozePresets(new Date(snoozeMinute), {
+            ...(snoozePresetSettings ? { presets: snoozePresetSettings } : {}),
+            resolve: m,
+          })),
+    [m, sharedSnoozePresets, snoozeMinute, snoozePresetSettings, snoozeSecondary],
   );
+  const refreshSnoozeMinute = () => {
+    if (snoozeSecondary !== "snooze") return;
+    const minute = threadListMinute(new Date().toISOString());
+    if (minute > snoozeMinute) setTouchedSnoozeMinute(minute);
+  };
   const snoozePresetActions = useMemo(
     () => [
       ...snoozePresets.map((preset) => ({
@@ -1882,6 +1906,14 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         void markThreadUnread({
           environmentId: thread.environmentId,
           input: { threadId: thread.id },
+        }).then((result) => {
+          if (result._tag === "Success") return;
+          const error = squashAtomCommandFailure(result);
+          Dialog.alert(
+            m(msg("Could not mark thread unread")),
+            (error instanceof Error ? errorDisplayMessage(error, m) : null) ??
+              m(msg("The thread could not be marked unread.")),
+          );
         });
       }
       if (nativeEvent.event === "copy-thread") {
@@ -2481,7 +2513,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     </Menu>
   );
   return (
-    <View collapsable={false}>
+    <View collapsable={false} onTouchStart={refreshSnoozeMinute}>
       {customSnoozeOpen && (
         <CustomSnoozeSheet onClose={() => setCustomSnoozeOpen(false)} onSnooze={handleSnooze} />
       )}
@@ -2500,7 +2532,10 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
           listAnimatesLayout
           onDelete={handleDelete}
           onSwipeableClose={props.onSwipeableClose}
-          onSwipeableWillOpen={props.onSwipeableWillOpen}
+          onSwipeableWillOpen={(methods) => {
+            refreshSnoozeMinute();
+            props.onSwipeableWillOpen(methods);
+          }}
           primaryAction={primaryAction}
           secondaryAction={secondaryAction}
           resetKey={`${threadKey}:${variant}:${snoozedRow}:${thread.doneAt}:${thread.reopenedAt}:${thread.snoozedUntil}:${thread.pinnedAt}:${buttons.primary}:${buttons.secondary}`}
@@ -2512,7 +2547,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       )}
     </View>
   );
-});
+}, rowPropsEqual);
 
 export type ThreadRowMetrics = ReturnType<typeof useThreadRowMetrics>;
 

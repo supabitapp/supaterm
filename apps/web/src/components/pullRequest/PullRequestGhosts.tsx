@@ -314,7 +314,7 @@ export function PullRequestDetailGhost({
                 <span className="inline-flex min-w-0 max-w-[40%] shrink-0 items-center gap-1">
                   {seed ? (
                     <code className="flex min-w-0">
-                      <MiddleTruncate value={seed.baseBranch} />
+                      <MiddleTruncate dir="ltr" value={seed.baseBranch} />
                     </code>
                   ) : (
                     <GhostBar className="h-3 w-12" />

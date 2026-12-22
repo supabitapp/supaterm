@@ -1,3 +1,4 @@
+import { graphemePrefix } from "@supaterm/shared/graphemes";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { PlusIcon, SearchIcon } from "@supaterm/icons";
 
@@ -7,17 +8,8 @@ import { PullRequestListGhost } from "./PullRequestGhosts";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
 import { T, useGT, Var } from "gt-react";
 
-const queryGraphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-
 function shortQuery(query: string): string {
-  if (query.length <= 48) return query;
-  // Cut between grapheme clusters so a flag or joined emoji is never left half drawn.
-  let shown = "";
-  for (const { segment } of queryGraphemes.segment(query)) {
-    if (shown.length + segment.length > 48) break;
-    shown += segment;
-  }
-  return `${shown.trimEnd()}…`;
+  return query.length <= 48 ? query : `${graphemePrefix(query, 48).trimEnd()}…`;
 }
 
 function BranchMark({ joined }: { joined: boolean }) {

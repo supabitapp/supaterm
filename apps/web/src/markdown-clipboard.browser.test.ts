@@ -110,6 +110,13 @@ describe("copying tables with raised and lowered numbers", () => {
     expect(serializeTableElementForChat(table).text).toContain("10⁹    H₂O");
     expect(serializeTableElementToHtml(table)).toContain(">10⁹</td>");
   });
+
+  it("keeps ion charges such as Ca<sup>2+</sup> and Na<sup>+</sup> raised when copied", () => {
+    const root = document.createElement("div");
+    root.innerHTML =
+      "<p>Ca<sup>2+</sup>, Na<sup>+</sup>, Cl<sup>-</sup> and SO<sub>4</sub><sup>2-</sup></p>";
+    expect(serializeRenderedMarkdownFragment(root)).toBe("Ca²⁺, Na⁺, Cl⁻ and SO₄²⁻");
+  });
 });
 
 describe("copying rendered links", () => {

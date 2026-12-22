@@ -150,7 +150,7 @@ export function PullRequestBaseBranch({
         <PullRequestGlyph.stack aria-label={gt`Stacked pull request`} className="size-3 shrink-0" />
       ) : null}
       <code className="flex min-w-0">
-        <MiddleTruncate value={baseBranch} showTitle={false} />
+        <MiddleTruncate dir="ltr" value={baseBranch} showTitle={false} />
       </code>
     </>
   );
@@ -174,7 +174,7 @@ export function PullRequestBaseBranch({
       render={
         <span className="inline-flex min-w-0 max-w-[40%] shrink-0 items-center gap-1">{label}</span>
       }
-      label={stacked ? gt`Stacked on ${{ baseBranch }}` : baseBranch}
+      label={stacked ? gt`Stacked on ${{ baseBranch }}` : <bdi dir="ltr">{baseBranch}</bdi>}
     />
   );
 }

@@ -92,6 +92,7 @@ export const make = Effect.gen(function* () {
           ],
           {
             messageRunIds: [run.id],
+            turnItemTypes: ["command_execution", "dynamic_tool", "subagent"],
             turnItemStatuses: ["pending", "running", "waiting"],
             runStatuses: ["preparing", "starting", "running", "rolled_back"],
             includeLatestRun: true,

@@ -13,9 +13,14 @@ consume the runtime. Keeping retry and session ownership here prevents competing
   reconnect cap: no signal reports a host becoming reachable while the network interface stays up,
   so the cap bounds how long a client sits idle. Jitter, not the cap, keeps every client of a
   restarted server from reconnecting in the same second.
+- A better route connects beside the live session, which ends only once the new one is ready. That
+  is what makes it safe to reconnect over the last working route first, whatever the saved order:
+  otherwise a LAN address the device has left delays every reconnect. The saved order leads again
+  once the user changes it, and while an SSH route sits above the last one, because no check can
+  find an SSH route to move back to.
 - Foregrounding, network changes, explicit retries, offline reports, and a request the socket
   leaves unanswered probe the established session rather than blindly reconnecting (OS offline
-  reports are often wrong, especially for loopback). Only a failed probe replaces the socket, with
+  reports are often wrong, especially for loopback). Only a failed probe replaces a suspect socket, with
   one exception: a socket that died during suspension can give no close event. After a mobile
   resume from a long stay in the background, a direct route races a replacement connection
   against the probe. A relay route races one only after the quick probe deadline, because relay
@@ -104,5 +109,8 @@ A workspace may stop waiting for a sleeping machine only when another eligible m
   Invalidate it only after a newer page is saved and only if the same reader still owns that
   idle snapshot. The store checks the sequence at write time because another tab can save in
   between.
+- Attachment bytes travel on their own HTTP request, so a running upload must outlive a lost socket:
+  on a link that drops often, an upload that starts over each time never finishes. Only its start
+  needs the connection.
 - Durable subscriptions follow replacement sessions automatically. Reconnection never auto-replays
   mutations: retry and idempotency belong to each operation.

@@ -173,7 +173,7 @@ export function SettingsScopeNotice({
               render={<span className="flex min-w-16 flex-1 text-xs text-muted-foreground" />}
               label={choice.secondary}
             >
-              <MiddleTruncate value={choice.secondary} showTitle={false} />
+              <MiddleTruncate dir="ltr" value={choice.secondary} showTitle={false} />
             </SharedTooltipTrigger>
           ) : null}
         </span>
