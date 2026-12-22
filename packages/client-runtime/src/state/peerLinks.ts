@@ -10,6 +10,7 @@ import {
   type PeerLinkThreadInput,
   type ScopedThreadRef,
   type ServerConfig,
+  type ThreadHandoffOption,
   WS_METHODS,
 } from "@supaterm/contracts";
 import * as DateTime from "effect/DateTime";
@@ -39,6 +40,7 @@ import {
 } from "./runtime.ts";
 import { sessionDeniesScope } from "./session.ts";
 import { isRelayAddress } from "@supaterm/shared/relay/protocol";
+import { normalizeSearchText, rankByName } from "@supaterm/shared/searchRanking";
 import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -335,24 +337,33 @@ export const threadCanMoveNow = (
   thread.source.handoffBlocked !== true &&
   !thread.pendingBackgroundTasks.some((task) => task.kind === "subagent");
 
-export const defaultHandoffTarget = <
-  Option extends {
-    readonly environmentId: EnvironmentId;
-    readonly reason: string | null;
-    readonly projectSelectionRequired?: boolean;
-  },
->(
-  options: ReadonlyArray<Option>,
-  preferred: EnvironmentId | null | undefined,
-): Option | undefined => {
-  const movable = options.filter(
-    (option) => option.reason === null || option.projectSelectionRequired,
-  );
-  return (
-    movable.find((option) => option.environmentId === preferred) ??
-    (movable.length === 1 ? movable[0] : undefined)
-  );
-};
+export const canTakeHandoff = (option: ThreadHandoffOption): boolean =>
+  option.reason === null || option.projectSelectionRequired === true;
+
+/**
+ * The machines that match a search, those that can take the thread first, and the one to move to:
+ * the picked one, else the best match, else the only machine there is. Picking or naming in full a
+ * machine that cannot take the thread chooses nothing, so it never goes to one the user did not mean.
+ */
+export function searchHandoffTargets(
+  options: ReadonlyArray<ThreadHandoffOption>,
+  query: string,
+  picked: EnvironmentId | null,
+) {
+  const ranked = rankByName(options, query, (option) => option.label);
+  const movable = ranked.filter(canTakeHandoff);
+  const best = ranked[0];
+  const namedUnavailable =
+    best !== undefined &&
+    !canTakeHandoff(best) &&
+    normalizeSearchText(best.label) === normalizeSearchText(query);
+  const fallback =
+    !namedUnavailable && (query.trim() !== "" || movable.length === 1) ? movable[0] : undefined;
+  return {
+    matches: [...movable, ...ranked.filter((option) => !canTakeHandoff(option))],
+    chosen: picked === null ? fallback : movable.find((option) => option.environmentId === picked),
+  };
+}
 
 export const threadHandoffClosesComposer = (
   handoff: ThreadHandoff | null | undefined,

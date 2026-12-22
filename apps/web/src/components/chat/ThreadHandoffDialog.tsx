@@ -1,16 +1,17 @@
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
-import { defaultHandoffTarget } from "@supaterm/client-runtime/state/peerLinks";
+import { canTakeHandoff, searchHandoffTargets } from "@supaterm/client-runtime/state/peerLinks";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@supaterm/contracts";
 import { Link } from "@tanstack/react-router";
-import { T, useGT, useMessages, Var } from "gt-react";
-import { useState } from "react";
+import { T, useGT, useMessages } from "gt-react";
+import { useRef, useState } from "react";
 
 import { canMoveComposerDraft } from "~/composerDraftStore";
+import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { useEnvironmentMachines } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
@@ -20,6 +21,8 @@ import {
   threadHandoffEnvironment,
 } from "~/state/threadHandoff";
 import { useAtomCommand } from "~/state/use-atom-command";
+import { textDirection } from "~/textDirection";
+import { DialogSearchPicker } from "../DialogSearchPicker";
 import { DialogWindow } from "../DialogWindow";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { Button } from "../ui/button";
@@ -32,7 +35,6 @@ import {
   DialogPopup,
   DialogTitle,
 } from "../ui/dialog";
-import { Radio, RadioGroup } from "../ui/radio-group";
 import { Spinner } from "../ui/spinner";
 import { useHandoffProject } from "./useHandoffProject";
 import { stackedThreadToast, toastManager } from "../ui/toast";
@@ -58,6 +60,9 @@ function ThreadHandoffDialog({
   const gt = useGT();
   const m = useMessages();
   const view = useOwnerWindow();
+  const popupRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const isCoarsePointer = useMediaQuery({ pointer: "coarse" });
   const machines = useEnvironmentMachines();
   const targets = useEnvironmentQuery(
     threadHandoffEnvironment.options({
@@ -67,8 +72,9 @@ function ThreadHandoffDialog({
   );
   const start = useAtomCommand(threadHandoffEnvironment.start, { reportFailure: false });
   const [picked, setPicked] = useState<EnvironmentId | null>(null);
+  const [query, setQuery] = useState("");
   const options = targets.data?.options ?? [];
-  const chosen = defaultHandoffTarget(options, picked);
+  const { matches, chosen } = searchHandoffTargets(options, query, picked);
   const needsProject = chosen?.projectSelectionRequired === true;
   const project = useHandoffProject(
     threadRef,
@@ -77,6 +83,9 @@ function ThreadHandoffDialog({
     false,
     chosen?.projectChoices,
   );
+  const canMove =
+    chosen !== undefined &&
+    (!needsProject || project.projectId !== undefined || project.clone !== undefined);
 
   const move = (projectId?: ProjectId) => {
     if (chosen === undefined) return;
@@ -108,6 +117,18 @@ function ThreadHandoffDialog({
       );
     });
   };
+  const submit = () => {
+    if (!canMove) return;
+    if (project.clone) project.clone(move);
+    else move(project.projectId);
+  };
+
+  // The machines load after the dialog opens; by then the user may have moved focus to a button.
+  const attachSearch = (input: HTMLInputElement | null) => {
+    searchRef.current = input;
+    if (isCoarsePointer || input?.ownerDocument.activeElement !== popupRef.current) return;
+    input?.focus();
+  };
 
   return (
     <Dialog
@@ -116,7 +137,11 @@ function ThreadHandoffDialog({
         if (!open) onClose();
       }}
     >
-      <DialogPopup className="max-w-lg">
+      <DialogPopup
+        ref={popupRef}
+        className="max-w-lg"
+        initialFocus={() => (isCoarsePointer ? null : searchRef.current) ?? popupRef.current}
+      >
         <DialogHeader>
           <DialogTitle>
             <T>Continue on another machine</T>
@@ -153,38 +178,44 @@ function ThreadHandoffDialog({
               </Link>
             </p>
           ) : (
-            <RadioGroup
-              aria-label={gt`Machine to continue on`}
-              value={chosen?.environmentId ?? ""}
-              onValueChange={(value) => setPicked(value as EnvironmentId)}
-            >
-              {options.map((option) => (
-                <label
-                  key={option.environmentId}
-                  className="flex items-start gap-2.5 text-sm has-data-disabled:text-muted-foreground"
-                >
-                  <Radio
-                    className="mt-0.5"
-                    value={option.environmentId}
-                    disabled={option.reason !== null && !option.projectSelectionRequired}
+            <DialogSearchPicker
+              items={options}
+              matches={matches}
+              chosen={chosen}
+              itemKey={(option) => option.environmentId}
+              isDisabled={(option) => !canTakeHandoff(option)}
+              onChoose={(option) => setPicked(option.environmentId)}
+              onItemClick={(option) => setPicked(option.environmentId)}
+              onSubmit={submit}
+              query={query}
+              onQueryChange={(next) => {
+                setQuery(next);
+                setPicked(null);
+              }}
+              placeholder={gt`Search machines`}
+              listLabel={gt`Machine to continue on`}
+              listHeightRem={options.reduce(
+                (sum, { reason }) => sum + (reason === null ? 2 : 2.75),
+                0.5,
+              )}
+              inputRef={attachSearch}
+              renderItem={(option) => (
+                <>
+                  <EnvironmentMachineIcon
+                    kind={machines.get(option.environmentId) ?? "server"}
+                    className="size-3.5 shrink-0"
                   />
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="flex min-w-0 items-center gap-1.5 font-medium">
-                      <EnvironmentMachineIcon
-                        kind={machines.get(option.environmentId) ?? "server"}
-                        className="size-3.5 shrink-0"
-                      />
-                      <span className="truncate">
-                        <Var>{option.label}</Var>
-                      </span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate" dir={textDirection(option.label)}>
+                      {option.label}
                     </span>
                     {option.reason === null ? null : (
                       <span className="text-muted-foreground text-xs">{option.reason}</span>
                     )}
                   </span>
-                </label>
-              ))}
-            </RadioGroup>
+                </>
+              )}
+            />
           )}
           {project.picker}
         </DialogPanel>
@@ -192,16 +223,7 @@ function ThreadHandoffDialog({
           <Button variant="outline" size="sm" onClick={onClose}>
             <T>Cancel</T>
           </Button>
-          <Button
-            size="sm"
-            onClick={() => {
-              if (project.clone) project.clone(move);
-              else move(project.projectId);
-            }}
-            disabled={
-              chosen === undefined || (needsProject && !project.projectId && !project.clone)
-            }
-          >
+          <Button size="sm" onClick={submit} disabled={!canMove}>
             {project.clone
               ? gt`Add project and move`
               : chosen === undefined

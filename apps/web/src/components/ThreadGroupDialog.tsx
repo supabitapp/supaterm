@@ -5,7 +5,8 @@ import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/mode
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import { listedThreadGroups, threadGroupName } from "@supaterm/client-runtime/state/thread-groups";
 import type { ThreadGroup } from "@supaterm/contracts";
-import { ListTreeIcon } from "@supaterm/icons";
+import { ListTreeIcon, PlusIcon } from "@supaterm/icons";
+import { rankByName } from "@supaterm/shared/searchRanking";
 import { Atom } from "effect/reactivity";
 import { T, useGT, useMessages } from "gt-react";
 import { lazy, Suspense, useState } from "react";
@@ -23,6 +24,7 @@ import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { textDirection } from "~/textDirection";
 import { filterSidebarV2VisibleThreads } from "./Sidebar.logic";
 import { Button } from "./ui/button";
+import { DialogSearchPicker } from "./DialogSearchPicker";
 import { DialogWindow } from "./DialogWindow";
 import {
   Dialog,
@@ -33,7 +35,6 @@ import {
   DialogPanel,
   DialogFooter,
 } from "./ui/dialog";
-import { Input } from "./ui/input";
 import { toastManager } from "./ui/toast";
 import { ThreadGroupIcon } from "./ProjectFavicon";
 
@@ -64,6 +65,9 @@ export function ThreadGroupDialogHost() {
     </DialogWindow>
   );
 }
+
+type GroupChoice = Pick<ThreadGroup, "id" | "name" | "icon">;
+const CREATE_GROUP = "action:create-group";
 
 type GroupChange = { readonly thread: Thread; readonly group: ThreadGroup | null };
 
@@ -171,10 +175,25 @@ function ThreadGroupDialog({ request, close }: { request: Request; close: () => 
   const setGroups = useSetThreadGroups();
   const removing = request.kind === "dissolve";
   const groupName = threadGroupName(name);
-  const namedGroup =
+  const joinable =
     request.kind === "add"
-      ? groups.find((g) => g.name.toLowerCase() === groupName?.toLowerCase())
-      : undefined;
+      ? groups.filter((group) => request.threads.some((thread) => thread.group?.id !== group.id))
+      : [];
+  const hasTypedName = (group: ThreadGroup) =>
+    group.name.toLowerCase() === groupName?.toLowerCase();
+  const nameTaken = groups.some(hasTypedName);
+  const choices: ReadonlyArray<GroupChoice> = [
+    ...rankByName(joinable, groupName ?? "", (group) => group.name),
+    ...(groupName === null || nameTaken ? [] : [{ id: CREATE_GROUP, name: groupName }]),
+  ];
+  const [picked, setPicked] = useState<string | null>(null);
+  const suggested = nameTaken ? joinable.find(hasTypedName) : choices[0];
+  const choice =
+    picked !== null
+      ? choices.find(({ id }) => id === picked)
+      : groupName === null
+        ? undefined
+        : suggested;
 
   const apply = async (target: ThreadGroup | null) => {
     setBusy(true);
@@ -189,20 +208,27 @@ function ThreadGroupDialog({ request, close }: { request: Request; close: () => 
       return;
     }
     setPendingThreads(failed.map((change) => change.thread));
+    // The threads that moved created the group, so the retry joins it instead of creating it again.
+    if (target && failed.length < targets.length) setPicked(target.id);
     setBusy(false);
   };
 
   const title =
     request.kind === "rename" ? gt`Edit group` : removing ? gt`Ungroup threads` : gt`Add to group`;
+  const join = (group: GroupChoice) => {
+    if (busy) return;
+    void apply(group.id === CREATE_GROUP ? { id: randomUUID(), name: group.name } : group);
+  };
+  const canSubmit =
+    !busy &&
+    (removing ||
+      (request.kind === "add" ? choice !== undefined : groupName !== null && icon !== null));
   const submit = () => {
     if (busy) return;
     if (removing) return void apply(null);
+    if (request.kind === "add") return choice && join(choice);
     if (groupName === null || icon === null) return;
-    void apply(
-      request.kind === "rename"
-        ? { id: request.group.id, name: groupName, ...(icon ? { icon } : {}) }
-        : (namedGroup ?? { id: randomUUID(), name: groupName }),
-    );
+    void apply({ id: request.group.id, name: groupName, ...(icon ? { icon } : {}) });
   };
   return (
     <Dialog
@@ -249,57 +275,57 @@ function ThreadGroupDialog({ request, close }: { request: Request; close: () => 
                 />
               </Suspense>
             ) : removing ? null : (
-              <Input
-                aria-label={gt`Group name`}
+              <DialogSearchPicker
                 autoFocus
-                placeholder={gt`Group name`}
-                value={name}
+                items={choices}
+                matches={choices}
+                chosen={choice}
+                itemKey={({ id }) => id}
+                onChoose={({ id }) => setPicked(id)}
+                onItemClick={join}
+                onSubmit={submit}
+                query={name}
+                onQueryChange={(next) => {
+                  setName(next);
+                  setPicked(null);
+                }}
                 maxLength={80}
-                onChange={(event) => setName(event.target.value)}
+                placeholder={gt`Search or create a group`}
+                listLabel={title}
+                listHeightRem={(joinable.length + 1) * 2 + 0.5}
+                renderItem={(group) => (
+                  <>
+                    {group.id === CREATE_GROUP ? (
+                      <PlusIcon className="size-4 shrink-0" />
+                    ) : (
+                      <ThreadGroupIcon icon={group.icon} className="size-4 shrink-0" />
+                    )}
+                    <span className="min-w-0 flex-1 truncate" dir={textDirection(group.name)}>
+                      {group.id === CREATE_GROUP
+                        ? gt`Create “${{ name: group.name }}”`
+                        : group.name}
+                    </span>
+                  </>
+                )}
               />
             )}
-            {request.kind === "add" && groups.length > 0 ? (
-              <div className="mt-3 flex flex-col">
-                {groups.flatMap((g) =>
-                  request.threads.some((t) => t.group?.id !== g.id) &&
-                  g.name.toLowerCase().includes((groupName ?? "").toLowerCase())
-                    ? [
-                        <button
-                          key={g.id}
-                          type="button"
-                          disabled={busy}
-                          onClick={() => void apply(g)}
-                          className="flex h-9 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-accent"
-                        >
-                          <ThreadGroupIcon
-                            icon={g.icon}
-                            className="size-4 shrink-0 text-muted-foreground"
-                          />
-                          <span className="truncate" dir={textDirection(g.name)}>
-                            {g.name}
-                          </span>
-                        </button>,
-                      ]
-                    : [],
-                )}
-              </div>
-            ) : null}
           </DialogPanel>
           <DialogFooter>
             <Button type="button" variant="outline" disabled={busy} onClick={close}>
               <T>Cancel</T>
             </Button>
-            <Button
-              type="submit"
-              disabled={busy || (!removing && (groupName === null || icon === null))}
-            >
-              {removing
-                ? title
-                : request.kind === "rename"
-                  ? gt`Save`
-                  : namedGroup
-                    ? gt`Add to group`
-                    : gt`Create group`}
+            <Button type="submit" className="min-w-0" disabled={!canSubmit}>
+              {removing ? (
+                title
+              ) : request.kind === "rename" ? (
+                gt`Save`
+              ) : choice === undefined ? (
+                gt`Add to group`
+              ) : choice.id === CREATE_GROUP ? (
+                gt`Create group`
+              ) : (
+                <span className="truncate">{gt`Add to ${{ group: choice.name }}`}</span>
+              )}
             </Button>
           </DialogFooter>
         </form>

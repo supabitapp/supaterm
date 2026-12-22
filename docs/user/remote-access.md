@@ -148,7 +148,7 @@ Open a delegated task or a thread link that points to a linked machine to follow
 
 ### Continue a thread on another machine
 
-Choose **Continue on another machine** from an idle thread's menu or the command palette (press and hold the thread on mobile), then pick the destination. If the project is missing there, choose **Add project and move** to clone it. An agent can also ask to move its thread; a card lets you pick the machine and accept or decline, and sending a message before the move starts cancels it.
+Choose **Continue on another machine** from an idle thread's menu or the command palette (press and hold the thread on mobile), then pick the destination. On web and desktop, type part of a machine's name to find it: `bb2` finds `build-box-02`. If the project is missing there, choose **Add project and move** to clone it. An agent can also ask to move its thread; a card lets you pick the machine and accept or decline, and sending a message before the move starts cancels it.
 
 A **No project** thread continues in its own new folder under **No project** on the other machine. Update Supaterm on both machines first. The folder can contain up to 10,000 files and folders and must fit in a 50 MiB transfer. Files excluded by `.gitignore`, `.env` files and their variants, and `node_modules` stay behind. The move stops if the folder contains links, special files, nested Git repositories, or names with colons or backslashes. If the other machine treats two names as the same file, the move also stops. In both cases the original thread stays active.
 

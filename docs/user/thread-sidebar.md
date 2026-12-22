@@ -65,7 +65,7 @@ In **Default** grouping, threads that are running, or waiting on subagents, watc
 
 Thread groups are off by default. Turn on **Settings → Labs → Thread groups** for each machine, or **Settings → General → Beta: Thread groups** on mobile. Web, desktop, and mobile all follow that machine's setting. A group keeps threads with a shared goal together in the sidebar, even across projects and machines.
 
-- **Add threads** (web/desktop): Choose **Add to group…** in the thread menu or its **Organize** submenu. Pick a group or enter a name to create one. Select several threads first to add them together. **Move to group** and **Remove from group** change a grouped thread.
+- **Add threads** (web/desktop): Choose **Add to group…** in the thread menu or its **Organize** submenu. Type to find a group, or choose **Create** to make one with that name. Select several threads first to add them together. **Move to group** and **Remove from group** change a grouped thread.
 - **Add threads on mobile** by long pressing a thread and opening **More** on iOS or **More → Organize** on Android. Pick a group or create one. Use the same menu to move the thread or remove it from the group.
 - **Add to group** and **Move to group** hide groups whose threads are all Done. Reopen a thread to list its group again. Typing a hidden group's name creates a separate group.
 - **Collapse a group** by tapping or clicking its heading. Groups in **Snoozed** and **Done** start collapsed. On web and desktop, a collapsed group shows its most urgent thread status beside the count; mobile shows a status dot. Working and waiting threads take priority over unread results. The open thread stays visible. Each device remembers which groups you opened or closed.
