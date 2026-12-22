@@ -45,6 +45,7 @@ import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
 import * as DesktopSshEnvironment from "../ssh/DesktopSshEnvironment.ts";
 import * as DesktopUpdatePolicy from "./DesktopUpdatePolicy.ts";
 import {
+  countReleasesBehind,
   normalizeDesktopUpdateReleaseNotes,
   releaseNotesOfOfferedVersion,
 } from "./releaseNotes.ts";
@@ -1384,9 +1385,17 @@ export const make = Effect.gen(function* () {
           }
 
           const checkedAt = yield* currentIsoTimestamp;
+          const releasesBehind = countReleasesBehind(
+            info.releaseNotes,
+            info.version,
+            environment.appVersion,
+            state.channel,
+          );
           if (manualInstall) {
             yield* setState({
-              ...reduceDesktopUpdateStateOnUpdateAvailable(state, info.version, checkedAt),
+              ...reduceDesktopUpdateStateOnUpdateAvailable(state, info.version, checkedAt, {
+                releasesBehind,
+              }),
               status: "manual",
             });
             return;
@@ -1401,13 +1410,11 @@ export const make = Effect.gen(function* () {
             info.releaseDate,
           );
           yield* setState(
-            reduceDesktopUpdateStateOnUpdateAvailable(
-              state,
-              info.version,
-              checkedAt,
+            reduceDesktopUpdateStateOnUpdateAvailable(state, info.version, checkedAt, {
               releaseNotes,
               omittedReleaseCount,
-            ),
+              releasesBehind,
+            }),
           );
           yield* Ref.set(lastLoggedDownloadMilestoneRef, -1);
           yield* logUpdaterInfo("update available", {

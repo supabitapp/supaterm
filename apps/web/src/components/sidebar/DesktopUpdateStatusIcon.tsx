@@ -1,3 +1,4 @@
+import type { DesktopUpdateReleasesBehind } from "@supaterm/contracts";
 import { CheckIcon, CircleArrowUpIcon, DownloadIcon, RotateCwIcon } from "@supaterm/icons";
 
 const DOWNLOAD_PROGRESS_RADIUS = 14;
@@ -14,14 +15,31 @@ function normalizeDesktopUpdateDownloadPercent(percent: number | null): number {
   return Math.min(100, Math.max(0, percent));
 }
 
-function DesktopUpdateAvailableIcon() {
+export function ReleasesBehindBadge({
+  releasesBehind: { count, atLeast },
+}: {
+  readonly releasesBehind: DesktopUpdateReleasesBehind;
+}) {
+  return (
+    <span
+      aria-hidden
+      className="pointer-events-none absolute -top-1 left-5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-info px-0.75 text-3xs font-semibold tabular-nums text-white"
+    >
+      {atLeast ? `${count}+` : count}
+    </span>
+  );
+}
+
+function DesktopUpdateAvailableIcon({ showDot }: { readonly showDot: boolean }) {
   return (
     <span className="relative grid size-4 place-items-center">
       <DownloadIcon className="size-4" />
-      <span
-        aria-hidden="true"
-        className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-current ring-2 ring-sidebar-control-surface"
-      />
+      {showDot ? (
+        <span
+          aria-hidden="true"
+          className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-current ring-2 ring-sidebar-control-surface"
+        />
+      ) : null}
     </span>
   );
 }
@@ -76,12 +94,14 @@ function DesktopUpdateDownloadedIcon() {
 
 export function DesktopUpdateStatusIcon({
   downloadPercent,
+  showDot,
   status,
 }: {
   readonly downloadPercent?: number | null;
+  readonly showDot: boolean;
   readonly status: DesktopUpdateStatusIconState;
 }) {
-  if (status === "available") return <DesktopUpdateAvailableIcon />;
+  if (status === "available") return <DesktopUpdateAvailableIcon showDot={showDot} />;
   if (status === "downloading") {
     return <DesktopUpdateDownloadingIcon percent={downloadPercent ?? null} />;
   }

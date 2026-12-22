@@ -25,6 +25,7 @@ import {
   getDesktopUpdateButtonTooltip,
   getDesktopUpdateDownloadedVersion,
   getDesktopUpdateInstallConfirmationMessage,
+  getDesktopUpdateReleasesBehindLabel,
   isDesktopUpdateButtonDisabled,
   manualUpdateGuidance,
   resolveDesktopUpdateButtonAction,
@@ -45,6 +46,7 @@ import { SidebarMenuItem } from "../ui/sidebar";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import {
   DesktopUpdateStatusIcon,
+  ReleasesBehindBadge,
   type DesktopUpdateStatusIconState,
 } from "./DesktopUpdateStatusIcon";
 import { SidebarUpdateReleaseNotes } from "./SidebarUpdateReleaseNotes";
@@ -206,9 +208,11 @@ export async function confirmAndInstallLocalUpdate(
 function ManualUpdateNotice({
   version,
   channel,
+  releasesBehind,
 }: {
   version: string;
   channel: DesktopUpdateState["channel"];
+  releasesBehind: DesktopUpdateState["releasesBehind"];
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -232,9 +236,15 @@ function ManualUpdateNotice({
           }
         >
           <CircleArrowUpIcon />
+          {releasesBehind ? <ReleasesBehindBadge releasesBehind={releasesBehind} /> : null}
         </PopoverTrigger>
         <PopoverPopup side="top" align="end" width="md">
           <PopoverTitle>{title}</PopoverTitle>
+          {releasesBehind ? (
+            <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+              {getDesktopUpdateReleasesBehindLabel(releasesBehind, messages)}
+            </p>
+          ) : null}
           <p className="mt-2 text-sm text-muted-foreground">{messages(manualUpdateGuidance)}</p>
           <div className="mt-3 flex justify-end gap-2">
             <Button size="sm" variant="ghost" onClick={() => dismiss(version)}>
@@ -301,11 +311,15 @@ function SidebarUpdateControl() {
     run,
     isDownloading,
   });
-  const tooltip = runsEverything
+  const releasesBehind = action !== "none" || isDownloading ? state?.releasesBehind : undefined;
+  const summary = runsEverything
     ? everything.summary
     : state
       ? getDesktopUpdateButtonTooltip(state, messages)
       : gt`Update available`;
+  const tooltip = releasesBehind
+    ? `${summary}\n${getDesktopUpdateReleasesBehindLabel(releasesBehind, messages)}`
+    : summary;
   const isInteractionDisabled =
     (!runsEverything && isDesktopUpdateButtonDisabled(state)) ||
     isChecking ||
@@ -421,6 +435,7 @@ function SidebarUpdateControl() {
     const statusIcon = (
       <DesktopUpdateStatusIcon
         downloadPercent={state?.downloadPercent ?? null}
+        showDot={!releasesBehind}
         status={iconStatus}
       />
     );
@@ -471,7 +486,7 @@ function SidebarUpdateControl() {
         aria-label={tooltip}
         aria-disabled={isInteractionDisabled || undefined}
         className={cn(
-          "inline-flex size-8 items-center justify-center rounded-full bg-sidebar-control-surface text-sidebar-foreground outline-hidden ring-ring transition-colors focus-visible:ring-2 focus-visible:ring-inset",
+          "relative inline-flex size-8 items-center justify-center rounded-full bg-sidebar-control-surface text-sidebar-foreground outline-hidden ring-ring transition-colors focus-visible:ring-2 focus-visible:ring-inset",
           isInteractionDisabled
             ? "cursor-not-allowed"
             : "cursor-pointer hover:bg-sidebar-row-hover",
@@ -501,6 +516,7 @@ function SidebarUpdateControl() {
         }}
       >
         {statusIcon}
+        {releasesBehind ? <ReleasesBehindBadge releasesBehind={releasesBehind} /> : null}
       </button>
     );
 
@@ -573,7 +589,11 @@ function SidebarUpdateControl() {
   return (
     <>
       {manualVersion && state && !run ? (
-        <ManualUpdateNotice version={manualVersion} channel={state.channel} />
+        <ManualUpdateNotice
+          version={manualVersion}
+          channel={state.channel}
+          releasesBehind={state.releasesBehind}
+        />
       ) : null}
       {renderControl()}
       {confirmDialog}
