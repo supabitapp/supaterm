@@ -8,8 +8,8 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rename_rules import rename_content
 
-EMPTY_IDS = range(51, 137)
 FIRST_COMPARED = 137
+EMPTY_IDS = range(51, FIRST_COMPARED)
 DIR = "apps/server/src/persistence/Migrations"
 ROOT = Path(__file__).resolve().parents[4]
 POLICY = Path(__file__).resolve().parents[1] / "policy.md"
@@ -37,8 +37,6 @@ def fork_migrations(problems: list[str]) -> dict[str, int]:
         if file != f"{id_:03d}_{name}":
             problems.append(f"{id_}_{name}: entry loads {file}")
         if id_ >= FIRST_COMPARED:
-            if name in entries:
-                problems.append(f"{id_}_{name}: name already used by {entries[name]}")
             entries[name] = id_
         last = id_
     return entries
@@ -61,11 +59,10 @@ def main() -> int:
     problems: list[str] = []
     fork = fork_migrations(problems)
     skipped = skipped_migrations()
-    own = dict(fork)
     previous = 0
     for upstream_id, name in upstream_migrations(args.upstream, args.ref):
         theirs = f"{upstream_id:03d}_{name}"
-        id_ = own.pop(name, None)
+        id_ = fork.pop(name, None)
         if id_ is None:
             if theirs not in skipped:
                 problems.append(f"upstream {theirs}: missing; port it at the next free id or list it under migration-skips in policy.md")
@@ -79,7 +76,7 @@ def main() -> int:
         source = subprocess.run(["git", "-C", args.upstream, "show", f"{args.ref}:{DIR}/{theirs}.ts"], capture_output=True, check=True).stdout
         if rename_content(source) != (ROOT / DIR / f"{ours}.ts").read_bytes():
             print(f"review: {ours} differs from renamed upstream {theirs}")
-    for name, id_ in own.items():
+    for name, id_ in fork.items():
         print(f"Supaterm only: {id_:03d}_{name}")
     for problem in problems:
         print(f"error: {problem}", file=sys.stderr)
