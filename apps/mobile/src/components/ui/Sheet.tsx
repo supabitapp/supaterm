@@ -32,9 +32,10 @@ export function Sheet(props: SheetProps) {
   const containerStyle = useResolveClassNames("bg-sheet");
   const { colors } = useControlTheme();
   const screenId = useId();
-  const [isOpen, setIsOpen] = useState(true);
+  const [dismissed, setDismissed] = useState(false);
+  const isOpen = !dismissed && props.open !== false;
   const close = () => {
-    if (!props.dismissDisabled) setIsOpen(false);
+    if (!props.dismissDisabled) setDismissed(true);
   };
 
   const { confirm, page } = props;

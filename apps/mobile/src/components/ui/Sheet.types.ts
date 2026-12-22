@@ -12,7 +12,10 @@ export interface SheetPage {
 export interface SheetProps {
   readonly title: string;
   readonly children: ReactNode;
+  /** Called once the sheet has left the screen, so another one can open from here. */
   readonly onClose: () => void;
+  /** False closes the sheet, such as after a save. iOS drops a sheet opened while one is closing. */
+  readonly open?: boolean;
   /** Blocks the close button and the swipe, such as while a submit is in flight. */
   readonly dismissDisabled?: boolean;
   /** The trailing action of a form, such as Save. The close button then leads and cancels. */

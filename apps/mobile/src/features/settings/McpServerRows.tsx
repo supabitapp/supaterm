@@ -82,7 +82,7 @@ export function ToolRow(props: {
   /** Opens the row; its text takes the tap, so the switch and the actions keep theirs. */
   readonly press?: { readonly label: string; readonly onPress: () => void };
 }) {
-  const className = "min-h-14 min-w-0 flex-1 gap-2 py-3 pl-4 pr-3";
+  const className = "min-h-14 min-w-0 flex-1 justify-center gap-0.5 py-3 pl-4 pr-3";
   const text = (
     <>
       <Text

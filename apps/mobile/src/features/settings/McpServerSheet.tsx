@@ -41,6 +41,7 @@ type FormSection = ReturnType<typeof draftProblemSection>;
 export function McpServerSheet(props: {
   readonly environmentId: EnvironmentId;
   readonly mode: McpServerFormMode;
+  /** After a server is added and this sheet has closed. */
   readonly onAdded: (name: string, config: McpServerConfig) => void;
   readonly onClose: () => void;
 }) {
@@ -58,6 +59,10 @@ export function McpServerSheet(props: {
   const [draft, setDraft] = useState(() => initialDraft(mode));
   const [attempted, setAttempted] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState<{
+    readonly name: string;
+    readonly config: McpServerConfig;
+  } | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const taken = takenServerNames(mode, names);
   // Another client or an agent can remove the server while this is open, and saving would add it
@@ -102,8 +107,7 @@ export function McpServerSheet(props: {
       input: { patch: { mcpServers: { [name]: config } } },
     });
     if (result._tag === "Success") {
-      props.onClose();
-      if (mode.kind !== "edit") props.onAdded(name, config);
+      setSaved({ name, config });
       return;
     }
     setSaving(false);
@@ -132,7 +136,7 @@ export function McpServerSheet(props: {
     <Sheet
       title={mode.kind === "add" ? gt`Add an MCP server` : gt`Edit ${{ server: mode.name }}`}
       fullHeight
-      dismissDisabled={saving}
+      dismissDisabled={saving && saved === null}
       confirm={{
         label: mode.kind === "edit" ? gt`Save` : gt`Add server`,
         disabled: removed,
@@ -161,7 +165,11 @@ export function McpServerSheet(props: {
           ),
         }
       }
-      onClose={props.onClose}
+      open={saved === null}
+      onClose={() => {
+        props.onClose();
+        if (saved !== null && mode.kind === "add") props.onAdded(saved.name, saved.config);
+      }}
     >
       <FormScrollView ref={scroll}>
         {mode.kind === "add" ? (

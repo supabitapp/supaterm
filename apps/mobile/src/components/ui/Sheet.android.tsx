@@ -14,9 +14,10 @@ export type { SheetProps } from "./Sheet.types";
 export function Sheet(props: SheetProps) {
   const containerStyle = useResolveClassNames("bg-header");
   const gt = useGT();
-  const [isOpen, setIsOpen] = useState(true);
+  const [dismissed, setDismissed] = useState(false);
+  const isOpen = !dismissed && props.open !== false;
   const { confirm, page } = props;
-  const close = props.dismissDisabled ? undefined : () => setIsOpen(false);
+  const close = props.dismissDisabled ? undefined : () => setDismissed(true);
   return (
     <FormSheet
       isOpen={isOpen}
