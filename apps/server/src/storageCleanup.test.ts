@@ -2379,6 +2379,7 @@ describe("subagent worktree ownership", () => {
     "pending",
     "unrelated",
     "fork",
+    "fork-inactive",
     "fork-done",
     "fork-done-other-project",
     "side-chat",
@@ -2396,7 +2397,7 @@ describe("subagent worktree ownership", () => {
         storageCleanup: {
           ...cleanupWithoutDefaultRules,
           worktreeDoneAfterDays: scenario === "recent-inactive" ? null : 8,
-          worktreeAfterDays: scenario === "recent-inactive" ? 8 : null,
+          worktreeAfterDays: ["recent-inactive", "fork-inactive"].includes(scenario) ? 8 : null,
         },
       });
       const root = shell({
@@ -2437,16 +2438,12 @@ describe("subagent worktree ownership", () => {
                   : root.id,
           rootThreadId:
             scenario === "wrong-root" ? ThreadId.make("other-root") : root.lineage.rootThreadId,
-          relationshipToParent: [
-            "fork",
-            "fork-done",
-            "fork-done-other-project",
-            "side-chat",
-          ].includes(scenario)
-            ? "fork"
-            : scenario === "unrelated"
-              ? null
-              : "subagent",
+          relationshipToParent:
+            (scenario.startsWith("fork") && scenario !== "fork-owner") || scenario === "side-chat"
+              ? "fork"
+              : scenario === "unrelated"
+                ? null
+                : "subagent",
           ...(scenario === "side-chat" ? { sideChat: true } : {}),
         },
         status: ["running", "branchless-running"].includes(scenario) ? "running" : "completed",
@@ -2458,9 +2455,11 @@ describe("subagent worktree ownership", () => {
               ? at(-30_000)
               : null,
         doneAt:
-          scenario === "child-done-only" || scenario.startsWith("fork-done")
+          scenario === "child-done-only"
             ? at(-20 * DAY_MS)
-            : null,
+            : scenario.startsWith("fork-done")
+              ? at(-15 * DAY_MS)
+              : null,
       });
       const grandchild = {
         ...child,
@@ -2495,6 +2494,7 @@ describe("subagent worktree ownership", () => {
       const shared = [
         "unrelated",
         "fork",
+        "fork-inactive",
         "fork-done",
         "fork-done-other-project",
         "missing-parent",
@@ -2507,10 +2507,10 @@ describe("subagent worktree ownership", () => {
         threadId: shared ? child.id : root.id,
         outcome: removed ? "removed" : "kept",
         reason: removed
-          ? "Done for 20 days"
+          ? `Done for ${scenario === "fork-done" ? 15 : 20} days`
           : ["running", "pending", "branchless-running"].includes(scenario)
             ? "Thread is running or has pending work"
-            : scenario === "fork-done-other-project"
+            : shared
               ? "Shared by 2 threads"
               : scenario === "null-branch" || scenario === "stale-branch"
                 ? "A subagent thread's branch differs from this worktree's branch"

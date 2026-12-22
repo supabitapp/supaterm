@@ -292,6 +292,9 @@ function worktreeOwner<T extends Pick<OrchestrationV2ThreadShell, "id" | "lineag
   return owner;
 }
 
+const storageCleanupDoneAt = (thread: Pick<OrchestrationV2ThreadShell, "doneAt">) =>
+  thread.doneAt === null ? 0 : DateTime.toEpochMillis(thread.doneAt);
+
 function worktreeDoneChain(
   thread: OrchestrationV2ThreadShell,
   byId: ReadonlyMap<ThreadId, OrchestrationV2ThreadShell>,
@@ -1860,13 +1863,13 @@ const make = Effect.gen(function* () {
         deleted || owner === undefined
           ? []
           : worktreeDoneChain(thread, threadsById, now, serverSettings);
-      const doneThread = doneChain.at(-1);
-      // Without a single owner, the worktree is done only once every thread sharing it is.
-      const doneThreads = owner === undefined ? group : doneChain.slice(-1);
-      const doneAt =
-        doneThreads.length > 0 && doneThreads.every((member) => member.doneAt !== null)
-          ? Math.max(...doneThreads.map((member) => DateTime.toEpochMillis(member.doneAt!)))
-          : null;
+      // Without a single owner, the last thread marked done stands for the group.
+      const doneThread =
+        owner === undefined
+          ? group.reduce((last, member) =>
+              storageCleanupDoneAt(member) > storageCleanupDoneAt(last) ? member : last,
+            )
+          : doneChain.at(-1);
       const project = deleted
         ? { workspaceRoot: thread.workspaceRoot }
         : projectsById.get(thread.projectId);
@@ -1918,7 +1921,10 @@ const make = Effect.gen(function* () {
         if (
           elsewhere > 0 ||
           (owner === undefined &&
-            (deleted || members.some((member) => member.projectId !== thread.projectId)))
+            (deleted ||
+              group.some(
+                (member) => member.doneAt === null || member.projectId !== thread.projectId,
+              )))
         )
           return keep(`shared by ${members.length + elsewhere} threads`);
         if (project === undefined) return keep("project is unavailable");
@@ -1943,7 +1949,10 @@ const make = Effect.gen(function* () {
           !deleted &&
           settings.worktreeAfterDays !== null &&
           activityAt < now - settings.worktreeAfterDays * DAY_MS;
-        const doneFor = doneAt === null ? null : now - Math.max(doneAt, activityAt);
+        const doneFor =
+          doneThread?.doneAt == null
+            ? null
+            : now - Math.max(DateTime.toEpochMillis(doneThread.doneAt), activityAt);
         const doneDays = doneFor === null ? null : Math.floor(doneFor / DAY_MS);
         const doneLongEnough =
           doneFor !== null &&
@@ -1951,10 +1960,7 @@ const make = Effect.gen(function* () {
           doneFor >= settings.worktreeDoneAfterDays * DAY_MS;
         // A worktree is unchanged before its first commit, so only finished threads qualify.
         const unchangedApplies =
-          settings.worktreeUnchanged &&
-          (owner === undefined
-            ? group.every((member) => member.doneAt !== null || member.archivedAt !== null)
-            : doneThread !== undefined || thread.archivedAt !== null);
+          settings.worktreeUnchanged && (doneThread !== undefined || thread.archivedAt !== null);
         let eligible = deleted || old || doneLongEnough;
         let removalReason = deleted
           ? "thread was deleted"
