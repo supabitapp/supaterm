@@ -572,6 +572,11 @@ type TimelineSubagent = {
   readonly overflow: WorkGroupDisclosure | undefined;
 };
 
+export type CreatedThreadItem = Extract<
+  OrchestrationV2ProjectedTurnItem["item"],
+  { type: "thread_created" }
+>;
+
 type AgentDisclosure = {
   readonly groupId: string;
   readonly count: number;
@@ -591,6 +596,8 @@ export function timelineRowHistoryEndOrdinal(row: MessagesTimelineRow): number |
       return row.projectedItem?.item.ordinal;
     case "event":
       return row.subagents?.at(-1)?.item.ordinal ?? row.projectedItem.item.ordinal;
+    case "created-threads":
+      return row.items.at(-1)?.ordinal;
     case "work":
     case "work-live":
       return row.groupedEntries.findLast((entry) => entry.projectedItem)?.projectedItem?.item
@@ -746,7 +753,13 @@ type MessagesTimelineRowContent =
       projectedItem: OrchestrationV2ProjectedTurnItem;
       subagents?: NonEmptyReadonlyArray<TimelineSubagent> | undefined;
       agentDisclosure?: AgentDisclosure | undefined;
-      resourceSummary?: boolean;
+    }
+  | {
+      kind: "created-threads";
+      id: string;
+      createdAt: string;
+      runId: RunId;
+      items: ReadonlyArray<CreatedThreadItem>;
     }
   | {
       kind: "html-render";
@@ -1648,10 +1661,10 @@ function attachTrailingToolGroupsToAssistant(
         continue;
       }
       if (
-        candidate.kind === "event" &&
-        (candidate.resourceSummary ||
-          candidate.projectedItem.item.type === "run_interrupt_result") &&
-        candidate.projectedItem.item.runId === runId
+        (candidate.kind === "created-threads" && candidate.runId === runId) ||
+        (candidate.kind === "event" &&
+          candidate.projectedItem.item.type === "run_interrupt_result" &&
+          candidate.projectedItem.item.runId === runId)
       ) {
         hasTrailingToolGroup = true;
         lastTrailingWorkIndex = index;
@@ -3009,7 +3022,7 @@ function attachCreatedThreadSummaries(
   timelineEntries: ReadonlyArray<TimelineEntry>,
   collapsedFoldMemberIds: ReadonlySet<string>,
 ): MessagesTimelineRow[] {
-  const createdByRun = new Map<RunId, Array<Extract<MessagesTimelineRow, { kind: "event" }>>>();
+  const createdByRun = new Map<RunId, CreatedThreadItem[]>();
   for (const entry of timelineEntries) {
     const projectedItem =
       entry.kind === "work"
@@ -3020,7 +3033,7 @@ function attachCreatedThreadSummaries(
     if (projectedItem?.item.type === "thread_created" && projectedItem.item.runId) {
       const runId = projectedItem.item.runId;
       const entries = createdByRun.get(runId) ?? [];
-      entries.push({ kind: "event", id: entry.id, createdAt: entry.createdAt, projectedItem });
+      entries.push(projectedItem.item);
       createdByRun.set(runId, entries);
     }
   }
@@ -3043,14 +3056,20 @@ function attachCreatedThreadSummaries(
         return [];
     }
     if (row.kind === "message" && row.showAssistantMeta && row.message.runId) {
-      return [
-        row,
-        ...(createdByRun.get(row.message.runId) ?? []).map((entry) => ({
-          ...entry,
-          id: `summary:${entry.id}`,
-          resourceSummary: true,
-        })),
-      ];
+      const runId = row.message.runId;
+      const items = createdByRun.get(runId);
+      if (items) {
+        return [
+          row,
+          {
+            kind: "created-threads",
+            id: `created-threads:${row.message.id}`,
+            createdAt: row.createdAt,
+            runId,
+            items,
+          },
+        ];
+      }
     }
     return [row];
   });
@@ -3449,10 +3468,12 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
     case "event":
       return (
         a.projectedItem === (b as typeof a).projectedItem &&
-        a.resourceSummary === (b as typeof a).resourceSummary &&
         shallow(a.agentDisclosure, (b as typeof a).agentDisclosure) &&
         Equal.equals(a.subagents, (b as typeof a).subagents)
       );
+
+    case "created-threads":
+      return shallow(a.items, (b as typeof a).items);
 
     case "work": {
       const bw = b as typeof a;
