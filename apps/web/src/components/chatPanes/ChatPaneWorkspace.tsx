@@ -130,7 +130,7 @@ export function ChatPaneWorkspace({
       inert={background}
     >
       <BackgroundThreadContext value={background}>
-        <div ref={containerRef} className="isolate flex min-h-0 min-w-0 flex-1">
+        <div ref={containerRef} className="isolate flex min-h-0 min-w-0 flex-1 bg-background">
           {layout && size ? (
             <PaneGrid layout={layout} size={size} windowEdges={windowEdges} />
           ) : null}
@@ -186,6 +186,7 @@ function PaneGrid({
     className: "min-h-0 min-w-0 flex-1",
     onResize: setTrackSizes,
     skipPane: hasBrowserSurface,
+    glideContent: '[data-chat-composer-form="true"]',
   });
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- pushes track sizes that change without a drag into the resizable grid's imperative handle
   useLayoutEffect(() => {

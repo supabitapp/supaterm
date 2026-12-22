@@ -167,6 +167,6 @@ Ask a quick side question about a thread without adding to its history. A side c
 - **Ask about a passage** (web/desktop): Select text in an assistant message and choose **Ask in side chat**. A new side chat opens with the selection quoted in its composer; nothing is sent until you send it.
 - **Find later**: Listed above the thread's composer, and under **Side chats** in thread details on web and desktop. Side chats are hidden from the sidebar and search.
 - **Bring results back**: Choose **Bring back** in the side chat to pass its context to the thread's next message; it's available once the side chat has a finished reply and the thread is idle. To link it instead, choose **Add to chat** (web/desktop) or `@`-mention its title in the thread's composer (not readable by external OpenCode servers).
-- **Promote** makes a side chat a full thread that shows in the sidebar.
+- **Promote** makes a side chat a full thread that shows in the sidebar. On web and desktop it then fills the workspace; reopen the closed panes to bring the split back.
 - Side chats stay in their original project. To continue in another project, fork the side chat, then move the new thread. Use `/fork` for the latest completed reply or **Fork from this response** for an earlier one. On web and desktop, **Context from** links back to the thread that supplied the side chat's context.
 - **Lifecycle**: Side chats stay until you delete or promote them. Deleting or archiving the thread deletes or archives its side chats.

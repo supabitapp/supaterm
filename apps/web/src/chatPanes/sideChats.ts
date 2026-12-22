@@ -9,6 +9,7 @@ import {
   findPaneByTarget,
   focusedPane,
   focusPane,
+  orderedPanes,
   type PaneCell,
   type PaneEdge,
   type PaneLayout,
@@ -111,6 +112,15 @@ function parkChildren(
     return threadRef ? { kind: "server" as const, threadRef } : target;
   });
   return { layout, parkedSideChats: parkUnder(state.parkedSideChats, pane.target, targets) };
+}
+
+/** Keeps every side chat on screen, except the one in `keepPaneId`, to reopen with its parent. */
+export function parkSideChatPanes(state: PaneArrangement, keepPaneId: string) {
+  return orderedPanes(state.layout).reduceRight(
+    (parked, { id, parent, target }) =>
+      parent && id !== keepPaneId ? parkUnder(parked, parent, [target]) : parked,
+    state.parkedSideChats,
+  );
 }
 
 function focusOpenedPane(layout: PaneLayout, cell: PaneCell, target: ThreadRouteTarget) {

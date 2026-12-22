@@ -387,15 +387,27 @@ describe("side chats", () => {
     expect(store().parkedSideChats).toEqual([]);
   });
 
-  it("let go of a pane that shows another thread or became a full thread", () => {
+  it("let go of a pane that shows another thread", () => {
     store().reconcileRoute(thread("a"), roomy);
     openSideChat("a", thread("s"));
-    openSideChat("a", thread("t"));
     store().replace(paneOf("s"), thread("x"), roomy);
-    store().unlinkSideChat(thread("t"));
     store().reconcileRoute(thread("a"), roomy);
     store().reconcileRoute(thread("y"), roomy);
-    expect(targets()).toEqual([thread("y"), thread("x"), thread("t")]);
+    expect(targets()).toEqual([thread("y"), thread("x")]);
+  });
+
+  it("take the whole workspace when promoted, keeping a sibling's unsent draft", () => {
+    const draft = { kind: "draft" as const, draftId: DraftId.make("draft-s") };
+    store().reconcileRoute(thread("a"), roomy);
+    openSideChat("a", draft);
+    openSideChat("a", thread("t"));
+    store().promoteSideChat(thread("t").threadRef);
+    expect(targets()).toEqual([thread("t")]);
+    store().reconcileRoute(thread("a"), roomy);
+    expect(targets()).toEqual([thread("a"), draft]);
+    store().reconcileRoute(thread("t"), roomy);
+    expect(store().reopenClosed(roomy)).toBe(true);
+    expect(targets()).toEqual([thread("a"), draft, thread("t")]);
   });
 
   it("stay away once promoted, wherever they were", () => {
@@ -404,8 +416,8 @@ describe("side chats", () => {
     openSideChat("a", thread("t"));
     store().close(paneOf("t"));
     store().reconcileRoute(thread("x"), roomy);
-    store().unlinkSideChat(thread("s"));
-    store().unlinkSideChat(thread("t"));
+    store().promoteSideChat(thread("s").threadRef);
+    store().promoteSideChat(thread("t").threadRef);
     store().reconcileRoute(thread("a"), roomy);
     expect(targets()).toEqual([thread("a")]);
     store().reopenClosed(roomy);
