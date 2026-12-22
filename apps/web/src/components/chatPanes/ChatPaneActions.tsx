@@ -9,7 +9,7 @@ import {
   XIcon,
 } from "@supaterm/icons";
 
-import type { ReactNode } from "react";
+import type { MouseEventHandler, ReactNode } from "react";
 import { PANE_FOCUS_KEYBINDING_COMMANDS } from "@supaterm/contracts";
 import { orderedPanes } from "../../chatPanes/layout";
 import { Kbd } from "../ui/kbd";
@@ -18,6 +18,7 @@ import { usePaneScope } from "../../chatPanes/paneScope";
 import { useChatPaneStore } from "../../chatPanes/store";
 import { useShortcutHint, useShortcutLabel } from "../../hooks/useShortcutLabel";
 import type { PanelLayoutControlsProps } from "../chat/PanelLayoutControls";
+import { isTrailingDoubleClick } from "../Sidebar.logic";
 import { Button } from "../ui/button";
 import {
   Menu,
@@ -45,17 +46,50 @@ function PaneFocusHint({ paneId }: { paneId: string }) {
   ) : null;
 }
 
+function HeaderCloseButton({
+  label,
+  shortcut,
+  onClick,
+}: {
+  readonly label: string;
+  readonly shortcut: string | null;
+  readonly onClick: MouseEventHandler;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            aria-label={label}
+            onMouseDown={(event) => event.preventDefault()}
+            size="icon-sm"
+            variant="ghost"
+            onClick={onClick}
+          />
+        }
+      >
+        <XIcon className="size-4 opacity-80" />
+      </TooltipTrigger>
+      <TooltipPopup side="bottom" shortcut={shortcut}>
+        {label}
+      </TooltipPopup>
+    </Tooltip>
+  );
+}
+
 /** A split pane's header actions: the panel toggles fold into a menu so close stays one click. */
 export function ChatPaneActions({
   paneId,
   shortcuts,
   panelMenu,
   attention,
+  showCloseButton = true,
 }: {
   readonly paneId: string;
   readonly shortcuts?: { paneClosable: boolean };
   readonly panelMenu?: ReactNode;
   readonly attention?: boolean;
+  readonly showCloseButton?: boolean;
 }) {
   const gt = useGT();
   const scope = usePaneScope();
@@ -139,24 +173,35 @@ export function ChatPaneActions({
           </MenuItem>
         </MenuPopup>
       </Menu>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              aria-label={gt`Close pane`}
-              onMouseDown={(event) => event.preventDefault()}
-              size="icon-sm"
-              variant="ghost"
-              onClick={closePane}
-            />
-          }
-        >
-          <XIcon className="size-4 opacity-80" />
-        </TooltipTrigger>
-        <TooltipPopup side="bottom" shortcut={closeShortcut}>
-          <T>Close pane</T>
-        </TooltipPopup>
-      </Tooltip>
+      {showCloseButton ? (
+        <HeaderCloseButton
+          label={gt`Close pane`}
+          shortcut={closeShortcut}
+          onClick={(event) => {
+            // Hiding the panel slides this button under the pointer.
+            if (!isTrailingDoubleClick(event.detail)) closePane();
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+export function HideRightPanelButton({
+  shortcutLabel,
+  onHide,
+}: {
+  readonly shortcutLabel: string | null;
+  readonly onHide: () => void;
+}) {
+  const gt = useGT();
+  return (
+    <div
+      className="flex h-full shrink-0 items-center [-webkit-app-region:no-drag]"
+      data-panel-layout-controls
+      data-defer-pane-focus
+    >
+      <HeaderCloseButton label={gt`Hide right panel`} shortcut={shortcutLabel} onClick={onHide} />
     </div>
   );
 }

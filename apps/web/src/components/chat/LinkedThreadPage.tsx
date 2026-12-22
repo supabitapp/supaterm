@@ -56,7 +56,10 @@ export function LinkedThreadPage(props: {
       renderHeader={(title) => (
         <ChatPanePageHeader title={title}>
           <WorkspaceBreadcrumb ariaLabel={gt`Thread breadcrumb`}>
-            <WorkspaceBreadcrumbItem current>
+            <WorkspaceBreadcrumbItem
+              current
+              className="group-data-[focused=false]/split-pane:text-muted-foreground"
+            >
               <h1 className="truncate" dir={textDirection(title)}>
                 {title}
               </h1>

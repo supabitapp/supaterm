@@ -504,9 +504,8 @@ import {
   focusPaneIndexFromKeyboard,
   openThreadPickerBeside,
 } from "../chatPanes/actions";
-import { ChatPaneActions, PanelMenuItems } from "./chatPanes/ChatPaneActions";
-import { Separator } from "./ui/separator";
-import { ChatPaneHeaderControls } from "./chatPanes/ChatPaneHeaderControls";
+import { ChatPaneActions, HideRightPanelButton, PanelMenuItems } from "./chatPanes/ChatPaneActions";
+import { ChatPaneHeaderControls, MaximizedPaneLabel } from "./chatPanes/ChatPaneHeaderControls";
 
 const PANE_NAVIGATION_COMMANDS = {
   "pane.splitRight": () => openThreadPickerBeside("right"),
@@ -1458,7 +1457,8 @@ export default function ChatView(props: ChatViewProps) {
   const rightPanelPresent = rightPanelPresence.present;
   const rightPanelControlsInPanel =
     shouldUsePlanSidebarSheet && rightPanelPresent && rightPanelOpen;
-  const rightPanelControlsAtRoot = rightPanelPresent && !shouldUsePlanSidebarSheet;
+  const rightPanelControlsAtRoot =
+    splitPaneId === null && rightPanelPresent && !shouldUsePlanSidebarSheet;
   // What the panel draws, which outlives `rightPanelState` while the panel animates closed.
   const renderedRightPanelState =
     rightPanelPresence.value !== null && poppedOut
@@ -4087,20 +4087,28 @@ export default function ChatView(props: ChatViewProps) {
   );
   // The right panel's tab strip reserves room for the controls it knows, so split waits for it to go.
   const canSplitRight = !poppedOut && !rightPanelPresent && paneScope?.canSplitRight === true;
+  const paneActions =
+    splitPaneId !== null ? (
+      <ChatPaneActions
+        paneId={splitPaneId}
+        shortcuts={{ paneClosable: !activeRightPanelSurface }}
+        panelMenu={<PanelMenuItems {...panelToggleControlProps} />}
+        attention={
+          panelToggleControlProps.showThreadPanelControl &&
+          panelToggleControlProps.threadPanelHasAttention
+        }
+        showCloseButton={!rightPanelMaximized}
+      />
+    ) : null;
   const panelToggleControls =
     splitPaneId !== null ? (
-      <div className="flex h-full items-center gap-1">
-        {rightPanelOpen ? <Separator orientation="vertical" className="h-4" /> : null}
-        <ChatPaneActions
-          paneId={splitPaneId}
-          shortcuts={{ paneClosable: !activeRightPanelSurface }}
-          panelMenu={<PanelMenuItems {...panelToggleControlProps} />}
-          attention={
-            panelToggleControlProps.showThreadPanelControl &&
-            panelToggleControlProps.threadPanelHasAttention
-          }
+      <>
+        {rightPanelMaximized ? paneActions : null}
+        <HideRightPanelButton
+          shortcutLabel={panelToggleControlProps.rightPanelShortcutLabel}
+          onHide={closePreviewPanelStable}
         />
-      </div>
+      </>
     ) : (
       <PanelLayoutControls
         {...panelToggleControlProps}
@@ -4109,8 +4117,8 @@ export default function ChatView(props: ChatViewProps) {
         onSplitRight={canSplitRight ? PANE_NAVIGATION_COMMANDS["pane.splitRight"] : undefined}
       />
     );
-  let headerTrailingControls: 1 | 2 | 3 | 4 = canSplitRight ? 4 : 3;
-  if (splitPaneId !== null) headerTrailingControls = 2;
+  let headerTrailingControls: 0 | 1 | 3 | 4 = canSplitRight ? 4 : 3;
+  if (splitPaneId !== null) headerTrailingControls = 0;
   else if (inlineRightPanelOwnsTitleBar) headerTrailingControls = 1;
   const threadPanelHeaderControl = <ThreadPanelHeaderControl {...panelToggleControlProps} />;
   const panelLayoutControls = (
@@ -4185,7 +4193,7 @@ export default function ChatView(props: ChatViewProps) {
     maximized: rightPanelMaximized,
     keybindings,
     getShortcutContext: getShortcutContextStable,
-    layoutControls: rightPanelControlsInPanel ? (
+    layoutControls: (splitPaneId === null ? rightPanelControlsInPanel : rightPanelPresent) ? (
       <TooltipProvider>
         <div className="relative mr-px flex items-center gap-1">
           <RightPanelMaximizeControl
@@ -4205,6 +4213,10 @@ export default function ChatView(props: ChatViewProps) {
     sheetContainer: paneScope?.element,
     sheetAnimationDurationMs: panelAnimationsActive ? panelAnimationDurationMs : 0,
     onClose: closePreviewPanelStable,
+    leadingControls:
+      splitPaneId !== null && rightPanelMaximized ? (
+        <MaximizedPaneLabel paneId={splitPaneId} title={activeThread.title} />
+      ) : null,
     surfaces: renderedRightPanelSurfaces,
     selectionScope: activeThreadKey,
     environmentId: activeThreadRef?.environmentId ?? null,
@@ -4290,6 +4302,10 @@ export default function ChatView(props: ChatViewProps) {
                         "wco:pr-(--workspace-native-controls-inset)",
                     )
                   : "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center pl-(--workspace-gutter-start) pr-(--workspace-gutter-end)",
+                splitPaneId !== null &&
+                  (inlineRightPanelOwnsTitleBar
+                    ? "pr-3 sm:pr-3"
+                    : "pr-(--workspace-controls-right) sm:pr-(--workspace-controls-right)"),
                 COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
               )}
             >
@@ -4299,7 +4315,9 @@ export default function ChatView(props: ChatViewProps) {
                   className="pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] h-[var(--workspace-topbar-height)] w-28 [-webkit-app-region:no-drag]"
                 />
               ) : null}
-              {!rightPanelControlsAtRoot && !rightPanelControlsInPanel ? panelLayoutControls : null}
+              {splitPaneId === null && !rightPanelControlsAtRoot && !rightPanelControlsInPanel
+                ? panelLayoutControls
+                : null}
               {inlineRightPanelOwnsTitleBar && splitPaneId === null
                 ? threadPanelHeaderControl
                 : null}
@@ -4337,6 +4355,7 @@ export default function ChatView(props: ChatViewProps) {
                     ) : null
                   }
                 />
+                {rightPanelMaximized ? null : paneActions}
               </TooltipProvider>
             </header>
 
