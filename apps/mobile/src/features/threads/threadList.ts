@@ -435,7 +435,9 @@ type ThreadGroupHeadingActionPlan =
       readonly kind: "cannot-snooze";
       readonly thread: EnvironmentThreadShell;
       readonly reason: string;
-    };
+    }
+  /** Unpin also reaches members the heading hides, and this connection cannot change one of them. */
+  | { readonly kind: "cannot-unpin" };
 
 // The order canSnooze checks in: what waits on the user, then a turn starting.
 export function snoozeBlockedReason(thread: EnvironmentThreadShell) {
@@ -479,6 +481,7 @@ export function resolveThreadGroupHeadingAction(input: {
   readonly action: ThreadGroupHeadingAction;
   /** Every loaded thread shell. */
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
+  readonly permissions: ReadonlyMap<EnvironmentId, Pick<ThreadRowPermissions, "canOperateThread">>;
   readonly now: string;
 }): ThreadGroupHeadingActionPlan {
   const { heading, action } = input;
@@ -492,15 +495,19 @@ export function resolveThreadGroupHeadingAction(input: {
     return thread?.group?.id === heading.group.id ? [thread] : [];
   });
   switch (action) {
-    case "pin":
-      return {
-        kind: heading.section === "pinned" ? "unpin" : "pin",
-        threads: threadGroupPinTargets(
-          { section: heading.section, groupId: heading.group.id },
-          members,
-          pinnedThreadsByGroup(input.threads),
-        ),
-      };
+    case "pin": {
+      const threads = threadGroupPinTargets(
+        { section: heading.section, groupId: heading.group.id },
+        members,
+        pinnedThreadsByGroup(input.threads),
+      );
+      if (heading.section !== "pinned") return { kind: "pin", threads };
+      return threads.every(
+        (thread) => input.permissions.get(thread.environmentId)?.canOperateThread === true,
+      )
+        ? { kind: "unpin", threads }
+        : { kind: "cannot-unpin" };
+    }
     case "mark-done":
       return { kind: heading.section === "done" ? "reopen" : "mark-done", threads: members };
     case "wake":

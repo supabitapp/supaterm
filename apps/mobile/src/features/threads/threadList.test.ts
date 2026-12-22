@@ -2349,15 +2349,28 @@ describe("Working section", () => {
       action: ThreadGroupHeadingAction,
       listed: readonly EnvironmentThreadShell[],
       loaded = listed,
+      operable: readonly EnvironmentId[] = [environmentId, hidden.environmentId],
     ) => {
       const { heading } = build({ threads: listed, environmentId }).groupHeadings[0]!;
-      const plan = resolveThreadGroupHeadingAction({ heading, action, threads: loaded, now: NOW });
+      const permissions = new Map(operable.map((id) => [id, { canOperateThread: true }]));
+      const plan = resolveThreadGroupHeadingAction({
+        heading,
+        action,
+        threads: loaded,
+        permissions,
+        now: NOW,
+      });
+      if (plan.kind === "cannot-unpin") return [plan.kind];
       return "threads" in plan
         ? [plan.kind, plan.threads.map((thread) => thread.id)]
         : [plan.kind, plan.thread.id, plan.reason];
     };
 
     expect(act("pin", [pinned, active, hidden])).toEqual(["unpin", ["pinned", "hidden"]]);
+    // Unpinning only the visible members would leave the group in Pinned.
+    expect(act("pin", [pinned, active, hidden], undefined, [environmentId])).toEqual([
+      "cannot-unpin",
+    ]);
     const other = member("other");
     expect(act("pin", [other, active])).toEqual(["pin", ["active", "other"]]);
     // A thread that left the group since the heading rendered is not changed.

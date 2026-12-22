@@ -122,7 +122,7 @@ describe("mobile storage", () => {
   });
 
   it.effect(
-    "reads stored preferences once at launch and saves a settled toggle with one write",
+    "reads stored preferences once at launch and saves a Done shelf toggle with one write",
     () =>
       Effect.gen(function* () {
         mocks.setPreferencesJson(JSON.stringify({ baseFontSize: 17 }), 10);

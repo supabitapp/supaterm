@@ -546,12 +546,14 @@ export function IssueDetailPanel({
     return <IssueDetailGhost seed={listEntry} />;
   }
 
+  const page = { provider: detail.tracker, url: detail.url };
   const markdownContext = {
     remarkPlugins: pullRequestMarkdownPlugins(null),
-    rehypePlugins: forgePageRehypePlugins({ provider: detail.tracker, url: detail.url }),
+    rehypePlugins: forgePageRehypePlugins(page),
     lineBreaks: false,
     threadRef,
     repository: null,
+    page,
   };
 
   const timeline: ReadonlyArray<TimelineItem> = [

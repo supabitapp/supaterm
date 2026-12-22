@@ -1,4 +1,5 @@
 import {
+  AuthSettingsWriteScope,
   codexMcpToolApprovalKey,
   isManagedSettingPath,
   type EnvironmentId,
@@ -6,6 +7,7 @@ import {
   type McpServerConfig,
   type ProjectId,
 } from "@supaterm/contracts";
+import { useEnvironmentScope } from "~/state/session";
 import {
   SUPATERM_TOOLS_TITLE,
   alwaysAllowedCount,
@@ -246,13 +248,14 @@ function ServerStartup({
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
   const update = useAtomCommand(serverEnvironment.updateSettings);
   const policy = useManagedPolicy(environmentId);
+  const canWriteSettings = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   const startup = mcpServerStartup(settings, policy, name, server);
   if (!startup) return null;
   return (
     <label className="mt-1 flex w-fit items-center gap-2 text-xs text-muted-foreground">
       <SettingsSwitch
         size="sm"
-        disabled={disabled || startup.disabled}
+        disabled={disabled || !canWriteSettings || startup.disabled}
         checked={startup.value}
         onCheckedChange={(eager) =>
           void update({

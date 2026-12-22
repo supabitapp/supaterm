@@ -125,7 +125,7 @@ function EnvironmentTools(props: {
         </Text>
         <ThemedSwitch
           accessibilityLabel={`${name}, ${label}`}
-          disabled={!canEdit || state.disabled}
+          disabled={!canEdit || !canWriteSettings || state.disabled}
           value={state.value}
           onValueChange={(eager) =>
             void update({

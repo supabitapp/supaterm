@@ -248,8 +248,7 @@ export const isCheckpointRestoreIsolated = Effect.fn("orchestrationV2.isCheckpoi
             if (
               restored.some((folder) => contains(folder, otherCwd) || contains(otherCwd, folder))
             ) {
-              shared = true;
-              break;
+              return { isolated: false, blockingSideChats };
             }
           }
         }

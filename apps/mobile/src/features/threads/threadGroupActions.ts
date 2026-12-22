@@ -177,6 +177,7 @@ export function runThreadGroupHeadingAction(
     heading,
     action: typeof choice === "string" ? choice : "snooze",
     threads: liveThreads(),
+    permissions: appAtomRegistry.get(threadRowPermissionsAtom),
     now: new Date().toISOString(),
   });
   switch (plan.kind) {
@@ -193,6 +194,11 @@ export function runThreadGroupHeadingAction(
     case "snooze":
       if (typeof choice !== "string") void actions.snoozeThreads(plan.threads, choice.snoozedUntil);
       return;
+    case "cannot-unpin":
+      return Dialog.alert(
+        m(msg("Could not update group")),
+        m(msg("This connection cannot change threads.")),
+      );
     case "cannot-snooze":
       Dialog.alert(m(msg("Could not snooze group")), m(plan.reason));
   }
