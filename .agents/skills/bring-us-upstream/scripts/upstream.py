@@ -3,12 +3,16 @@ from __future__ import annotations
 import argparse
 import collections
 import fnmatch
+import functools
 import json
 import os
 import re
 import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from rename_rules import rename_content, rename_path
 
 SKILL = Path(__file__).resolve().parent.parent
 SYNC = SKILL / "sync.json"
@@ -221,6 +225,47 @@ def cmd_attribution(args) -> int:
     return 1 if missing or ai else 0
 
 
+@functools.cache
+def file_lines(repo: str, ref: str, path: str) -> set[str]:
+    blob = subprocess.run(["git", "-C", repo, "show", f"{ref}:{path}"], capture_output=True)
+    return {" ".join(line.split()) for line in rename_content(blob.stdout).decode(errors="replace").splitlines()} if blob.returncode == 0 else set()
+
+
+def cmd_landed(args) -> int:
+    repo = args.upstream
+    shas = [resolve(repo, ref) for ref in args.commits]
+    if args.ledger:
+        rows, problems = read_ledger(repo, args.ledger)
+        if problems:
+            print("\n".join(problems), file=sys.stderr)
+            return fail("fix the ledger first")
+        shas += [sha for sha, (decision, _) in rows.items() if decision != "Skip"]
+    if not shas:
+        return fail("name upstream commits or pass --ledger")
+    target = resolve(repo, args.target)
+    fork = git(".", "rev-parse", "--show-toplevel").strip()
+    absent = 0
+    for sha in shas:
+        added, path = collections.defaultdict(list), ""
+        for line in git(repo, "show", "--format=", "--unified=0", "--no-ext-diff", "--no-renames", sha).splitlines():
+            if line.startswith("+++ "):
+                path = line[6:] if line.startswith("+++ b/") else ""
+            elif path and line.startswith("+"):
+                added[path].append(" ".join(rename_content(line[1:].encode()).decode().split()))
+        for path, lines in added.items():
+            current = file_lines(repo, target, path)
+            local = rename_path(path.encode()).decode()
+            here = file_lines(fork, args.fork, local)
+            missing = [line for line in dict.fromkeys(lines) if re.search(r"\w", line) and line in current and line not in here]
+            absent += len(missing)
+            if missing:
+                print(f"{sha[:10]}  {local}" + ("" if here else "  (no such file here)"))
+                if here:
+                    print("\n".join(f"    {line}" for line in missing))
+    print(f"{absent} added lines still in upstream {target[:10]} are absent from {args.fork}")
+    return 1 if absent else 0
+
+
 def positive(value: str) -> int:
     number = int(value)
     if number < 1:
@@ -245,6 +290,12 @@ def main() -> int:
     attribution_parser.add_argument("--ledger", required=True)
     attribution_parser.add_argument("--check", metavar="REVISIONS", help="fork revision range to check, e.g. origin/main..HEAD")
     attribution_parser.set_defaults(run=cmd_attribution)
+    landed_parser = sub.add_parser("landed", help="list lines upstream commits added that upstream still has and the fork lacks")
+    landed_parser.add_argument("commits", nargs="*", help="upstream commits to check")
+    landed_parser.add_argument("--ledger", help="also check every Bring and Adapt row")
+    landed_parser.add_argument("--target", required=True, help="upstream ref the port reached; lines it no longer has are ignored")
+    landed_parser.add_argument("--fork", default="HEAD", help="fork ref to check (default: %(default)s)")
+    landed_parser.set_defaults(run=cmd_landed)
     args = parser.parse_args()
     return args.run(args)
 

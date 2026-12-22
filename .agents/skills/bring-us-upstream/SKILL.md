@@ -25,7 +25,7 @@ Fill every ledger row with `Bring`, `Adapt` or `Skip` and a note. Read each diff
 
 - Default to upstream's implementation, names and wording. Keeping Supaterm's version needs a fork-design entry in `policy.md` or a reason the maintainer approves.
 - **Adapt** means upstream's behavior lands on a fork design. Say where the fork's equivalent lives.
-- **Skip** cites a policy id, or gives evidence for one of these: already present, fixes code Supaterm lacks, or reverted later upstream.
+- **Skip** cites a policy id, or gives evidence for one of these: already present, fixes code Supaterm lacks, or reverted later upstream. A skipped feature's commit can also change shared code. Judge those files on their own, and name the ones you leave out in the note.
 - If upstream fixed or reverted a commit later in the sweep, classify the pair together. `range` lists every upstream revert since the last sweep, including those past the target. Most don't name the commit they undo, so read each diff to find it. When a revert past the target undoes all of a commit in the sweep, skip that commit and note the revert for the next sweep.
 - Note commits that gate features behind Labs or flags, or remove such a gate.
 - Never link, comment on, or open issues or PRs against upstream without the maintainer's explicit approval.
@@ -58,6 +58,7 @@ Port only what the maintainer approved in the pinned range. Treat partial approv
 - Resolve conflicts by keeping both sides' intent. Never take upstream's copy of a file wholesale when Supaterm has its own edits there, tests included.
 - Apply renames with `scripts/rename_rules.py`. Run `--self-test` after changing it. Resolve every `settled` literal it reports on stderr; SQL and persisted values compare at runtime, so typecheck misses them.
 - Run `simplify` only on Supaterm-authored commits, never on upstream code.
+- **Adopt a skipped feature from its commits.** List them with `git log -- <paths>` in the upstream clone, using the paths of its policy entry, and read each full diff. A search for the feature's name misses the shared fixes it depends on. The workflow port searched for `workflow`, missed a two-line SQLite fix in the same commit, and left the database locked after a question was answered.
 - A selective port uses cherry-picks with their original authors and never runs `advance`. Record only agreed exclusions in policy and list open decisions in the report.
 
 ### SQLite migrations
@@ -74,7 +75,7 @@ Check changes to startup, persisted data and queries even when the port adds no 
 
 All of these hold before you report the port ready:
 
-- **Upstream landed.** Every Bring and Adapt row's added lines exist in the result, or the ledger note explains why not. Check against upstream's diff, never against the ledger alone.
+- **Upstream landed.** Run `scripts/upstream.py landed --target <target>` on the committed port, with `--ledger <ledger>` or, for a selective port, the upstream commits. It lists every line those commits added that upstream still has and Supaterm lacks. Account for each one in the ledger or the PR. When the reason is that Supaterm lacks something the line depends on, find the upstream commit that adds it and port both, or raise the gap in the proposal.
 - **Fork preserved.** Lines Supaterm had that this sweep's upstream changes did not touch still exist, tests and translations included. Every removal has a reason.
 - **Migration history.** Fetch `origin/main`, then run `python3 -I -B .agents/skills/bring-us-upstream/scripts/migrations.py --ref <target>` from the repo root. If a selective port already brought later migrations, check through that migration's upstream commit without advancing the sweep. The check must pass. Explain each line marked `review` in the ledger, and confirm each one marked `Supaterm only` is not a renamed upstream migration.
 - **SQLite behavior.** For affected paths, record the following checks in the port checklist.
