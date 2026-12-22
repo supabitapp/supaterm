@@ -23,10 +23,10 @@ export const WORKTREE_LAYOUT_COMMAND_LABELS: Record<
   WorktreeLayoutCommandKind | ProjectScriptTrigger,
   string
 > = {
-  create: msg("Runs when a worktree thread starts, and when its folder is restored"),
-  remove: msg("Runs when a thread's worktree is removed"),
-  setup: msg("Runs when a worktree is created"),
-  done: msg("Runs in the thread's worktree when the thread is marked Done"),
+  create: msg("When a worktree is created or restored"),
+  remove: msg("When a worktree is removed"),
+  setup: msg("When a worktree is created"),
+  done: msg("When a thread is marked Done"),
 };
 
 export function WorktreeLayoutApprovalDialogHost() {
@@ -41,7 +41,8 @@ export function WorktreeLayoutApprovalDialogHost() {
   const decline = () => {
     if (request !== null) respondToWorktreeLayoutApproval(request.id, "dismiss");
   };
-  const runsScripts = request?.commands.every((command) => "name" in command) === true;
+  // A layout command holds up the send that asked, so turning it down cancels that send.
+  const holdsSend = request?.commands.some((command) => !("name" in command)) === true;
 
   return (
     <DialogWindow open={open} onWindowClosed={decline}>
@@ -55,40 +56,29 @@ export function WorktreeLayoutApprovalDialogHost() {
         <AlertDialogPopup className="max-w-2xl" initialFocus={dismissRef}>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {runsScripts ? (
-                <T>Let this project run its own actions?</T>
-              ) : (
-                <T>Let this project run its worktree commands?</T>
-              )}
+              <T>
+                Run these commands from <Var>{request?.projectTitle ?? ""}</Var>?
+              </T>
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {runsScripts ? (
-                <T>
-                  <Var>{request?.projectTitle ?? ""}</Var> has actions that run by themselves,
-                  listed in <code>supaterm.json</code>. They run on this environment's machine with
-                  your permissions, outside any agent sandbox. You are asked again only when their
-                  text changes.
-                </T>
-              ) : (
-                <T>
-                  <Var>{request?.projectTitle ?? ""}</Var> sets up worktree threads with its own
-                  commands from <code>supaterm.json</code>. They run on this environment's machine
-                  with your permissions, outside any agent sandbox. You are asked again whenever
-                  their text changes.
-                </T>
-              )}
+              <T>
+                <code>supaterm.json</code> runs them on <Var>{request?.machine ?? ""}</Var>. Only
+                allow this if you trust the repository. You'll be asked again if they change.
+              </T>
             </AlertDialogDescription>
             <div className="flex flex-col gap-3 pt-2 text-left">
               {request?.commands.map((command) => (
                 <div key={command.kind} className="flex min-w-0 flex-col gap-1">
-                  {"name" in command ? (
-                    <span dir="auto" className="truncate text-sm font-medium">
-                      {command.name}
+                  <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                    {"name" in command ? (
+                      <span dir="auto" className="min-w-0 truncate text-sm font-medium">
+                        {command.name}
+                      </span>
+                    ) : null}
+                    <span className="text-xs text-muted-foreground">
+                      {m(WORKTREE_LAYOUT_COMMAND_LABELS[command.kind])}
                     </span>
-                  ) : null}
-                  <span className="text-xs text-muted-foreground">
-                    {m(WORKTREE_LAYOUT_COMMAND_LABELS[command.kind])}
-                  </span>
+                  </div>
                   <pre className="max-h-48 overflow-auto whitespace-pre-wrap wrap-anywhere rounded-md border bg-muted/40 px-3 py-2 font-mono text-xs">
                     {command.command}
                   </pre>
@@ -103,18 +93,18 @@ export function WorktreeLayoutApprovalDialogHost() {
                 className="sm:mr-auto"
                 onClick={() => respondToWorktreeLayoutApproval(request.id, "turn-off")}
               >
-                <T>Don't run</T>
+                <T>Never run</T>
               </Button>
             ) : null}
             <AlertDialogClose render={<Button ref={dismissRef} variant="outline" />}>
-              {runsScripts ? <T>Not now</T> : <T>Cancel</T>}
+              {holdsSend ? <T>Cancel</T> : <T>Not now</T>}
             </AlertDialogClose>
             <Button
               onClick={() => {
                 if (request !== null) respondToWorktreeLayoutApproval(request.id, "approve");
               }}
             >
-              <T>Approve and continue</T>
+              <T>Always run</T>
             </Button>
           </AlertDialogFooter>
         </AlertDialogPopup>

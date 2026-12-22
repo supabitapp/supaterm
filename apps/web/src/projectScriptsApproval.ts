@@ -41,6 +41,9 @@ async function askAboutProjectScripts(project: ScopedProjectRef): Promise<void> 
   const answer = await requestWorktreeLayoutApproval({
     key: `scripts:${scopedProjectKey(project)}`,
     projectTitle: readProject(project)?.title ?? "",
+    machine:
+      appAtomRegistry.get(serverEnvironment.configValueAtom(environmentId))?.environment.label ??
+      "",
     commands: scripts,
     canTurnOff: can(AuthSettingsWriteScope) && can(AuthOrchestrationOperateScope),
   });

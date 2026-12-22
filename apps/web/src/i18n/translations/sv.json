@@ -8005,40 +8005,32 @@
       }
     ]
   ],
-  "f49a87f1d9610d58": "Körs när en worktree-tråd startar och när dess mapp återställs",
-  "98afc858aabb8604": "Körs när en tråds worktree tas bort",
-  "175993820f6c905c": "Körs när ett worktree skapas",
-  "451a0c4a80bfacfe": "Körs i trådens worktree när tråden markeras som klar",
-  "c566f0a41080e76d": "Låta projektet köra sina egna åtgärder?",
-  "7e8476e7306acabe": "Låta det här projektet köra sina worktree-kommandon?",
-  "3b5e2551bfbe7549": [
+  "98a03248efb35b1e": "När ett worktree skapas eller återställs",
+  "00d7a20f449ba1d7": "När ett worktree tas bort",
+  "222fa1974e495546": "När ett worktree skapas",
+  "1c2b294d7a494526": "När en tråd markeras som klar",
+  "17e1f74c66da773e": [
+    "Köra de här kommandona från ",
     {
       "i": 1,
       "v": "v"
     },
-    " har åtgärder som körs av sig själva, angivna i ",
+    "?"
+  ],
+  "b5b998553c887dd0": [
     {
       "t": "code",
-      "i": 2,
+      "i": 1,
       "c": "supaterm.json"
     },
-    ". De körs på den här miljöns dator med dina behörigheter, utanför agentens sandlåda. Du tillfrågas igen bara om deras text ändras."
-  ],
-  "fbf3c775e4bbb6f9": [
+    " kör dem på ",
     {
-      "i": 1,
+      "i": 2,
       "v": "v"
     },
-    " förbereder worktree-trådar med egna kommandon från ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "supaterm.json"
-    },
-    ". De körs på den här miljöns dator med dina behörigheter, utanför alla agentsandlådor. Du får frågan igen varje gång deras text ändras."
+    ". Tillåt det bara om du litar på kodförrådet. Du tillfrågas igen om de ändras."
   ],
-  "f4e19d96582708b4": "Kör inte",
-  "46807acd02a4ff72": "Godkänn och fortsätt",
+  "1cc2150448d1548d": "Kör aldrig",
   "720e66619feea1db": ["Repon i den nya worktreen: ", ["selection"]],
   "2dbf8e827eb27536": "Filtrera repon",
   "d87b38032676a512": "Välj vilka repon den här tråden arbetar i",
@@ -9890,6 +9882,7 @@
   "599ad83173ef7607": "Flytta",
   "8d565e4ae2a09706": "Länka och flytta",
   "21d0ab2cb7685f9c": "Inte nu",
+  "f6f7d168cd9ee8ca": "Kör alltid",
   "4d911e24475cfdc2": "Öppna i panel",
   "5ccfc760cd68a2d6": "Öppna i helskärm",
   "2fe2e8bfed08e676": "Sidan är inte tillgänglig",
@@ -17665,8 +17658,8 @@
   "863dde9b86f04626": "Ärvs av varje projekt i den här miljön om de inte åsidosätts.",
   "ad1f1aefc728e522": "Olika åtgärder i olika utcheckningar",
   "05cca2c86b13b183": "Begränsa urvalet ovan till en utcheckning för att redigera dess lista. Om du lägger till en åtgärd här läggs den till i varje vald utcheckning.",
-  "855326315042124c": "Åtgärder väntar på godkännande",
-  "0cf076f0fa6bdc52": "Åtgärder från supaterm.json som körs av sig själva hoppas över tills du godkänner dem.",
+  "e8f940e4613ff5fd": "Granska åtgärder",
+  "6356cb2620299ba9": "Åtgärder för förberedelse och avslut i supaterm.json körs inte förrän du godkänner dem.",
   "f551cf1d56d50a62": "Lägg till åtgärd",
   "eafd7a8385a152ce": "Körs i varje projekts utcheckning eller worktree, med ett valfritt kortkommando.",
   "fc15ae821dce55c3": "Körs i den här utcheckningen eller dess worktree, med ett valfritt kortkommando.",

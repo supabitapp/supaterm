@@ -71,8 +71,8 @@ Actions in the file show up in every client without an import, and an edit appli
 
 Actions with `runOnWorktreeCreate` or `runOnDone` run with your account's permissions on the machine that holds the project, so Supaterm asks once per project, about all of them together, before the first one runs. It asks on web and desktop when you start a worktree thread, check out a pull request in a worktree, or mark a worktree thread Done:
 
-- **Approve and continue** lets them run from then on, for everyone who uses the project on that environment. When the text of one changes, Supaterm asks about them all once more.
-- **Don't run** turns them off for the project. Turn them back on in Settings.
+- **Always run** lets them run from then on, for everyone who uses the project on that environment. When the text of one changes, Supaterm asks about them all once more.
+- **Never run** turns them off for the project. Turn them back on in Settings.
 - **Not now** goes on without them and asks again next time.
 
 You can also choose **Review** under **Settings → Projects → Actions**. Approving needs a client that can use the terminal (`terminal:operate`). Until then, threads started from mobile, by an automation or by an agent start without the setup action. Actions you run yourself, and actions you saved in Settings, need no approval.

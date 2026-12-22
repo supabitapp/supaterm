@@ -8050,40 +8050,32 @@
       }
     ]
   ],
-  "f49a87f1d9610d58": "Se ejecuta cuando empieza un hilo en un worktree y cuando se restaura su carpeta",
-  "98afc858aabb8604": "Se ejecuta cuando se elimina el worktree de un hilo",
-  "175993820f6c905c": "Se ejecuta al crear un worktree",
-  "451a0c4a80bfacfe": "Se ejecuta en el worktree del hilo cuando el hilo se marca como terminado",
-  "c566f0a41080e76d": "¿Permitir que este proyecto ejecute sus propias acciones?",
-  "7e8476e7306acabe": "¿Permitir que este proyecto ejecute sus comandos de worktree?",
-  "3b5e2551bfbe7549": [
+  "98a03248efb35b1e": "Al crear o restaurar un worktree",
+  "00d7a20f449ba1d7": "Al eliminar un worktree",
+  "222fa1974e495546": "Al crear un worktree",
+  "1c2b294d7a494526": "Al marcar un hilo como terminado",
+  "17e1f74c66da773e": [
+    "¿Ejecutar estos comandos de ",
     {
       "i": 1,
       "v": "v"
     },
-    " tiene acciones que se ejecutan solas, definidas en ",
+    "?"
+  ],
+  "b5b998553c887dd0": [
     {
       "t": "code",
-      "i": 2,
+      "i": 1,
       "c": "supaterm.json"
     },
-    ". Se ejecutan en la máquina de este entorno con tus permisos, fuera del sandbox de cualquier agente. Solo se te volverá a preguntar si cambia su texto."
-  ],
-  "fbf3c775e4bbb6f9": [
+    " los ejecuta en ",
     {
-      "i": 1,
+      "i": 2,
       "v": "v"
     },
-    " prepara los hilos en worktrees con sus propios comandos de ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "supaterm.json"
-    },
-    ". Se ejecutan en la máquina de este entorno con tus permisos, fuera de cualquier sandbox de agente. Se te volverá a preguntar cada vez que cambie su texto."
+    ". Permítelo solo si confías en el repositorio. Se te volverá a preguntar si cambian."
   ],
-  "f4e19d96582708b4": "No ejecutar",
-  "46807acd02a4ff72": "Aprobar y continuar",
+  "1cc2150448d1548d": "No ejecutar nunca",
   "720e66619feea1db": ["Repositorios en el nuevo worktree: ", ["selection"]],
   "2dbf8e827eb27536": "Filtrar repositorios",
   "d87b38032676a512": "Elige los repositorios en los que trabaja este hilo",
@@ -9921,6 +9913,7 @@
   "599ad83173ef7607": "Mover",
   "8d565e4ae2a09706": "Vincular y mover",
   "21d0ab2cb7685f9c": "Ahora no",
+  "f6f7d168cd9ee8ca": "Ejecutar siempre",
   "4d911e24475cfdc2": "Abrir en panel",
   "5ccfc760cd68a2d6": "Abrir a pantalla completa",
   "2fe2e8bfed08e676": "Página no disponible",
@@ -17754,8 +17747,8 @@
   "863dde9b86f04626": "Las heredan todos los proyectos de este entorno, salvo que las sobrescriban.",
   "ad1f1aefc728e522": "Acciones distintas entre checkouts",
   "05cca2c86b13b183": "Limita la selección de arriba a un checkout para editar su lista. Añadir una acción aquí la añade a todos los checkouts seleccionados.",
-  "855326315042124c": "Acciones pendientes de aprobación",
-  "0cf076f0fa6bdc52": "Las acciones de supaterm.json que se ejecutan solas se omiten hasta que las apruebes.",
+  "e8f940e4613ff5fd": "Revisar acciones",
+  "6356cb2620299ba9": "Las acciones de preparación y de fin de supaterm.json no se ejecutan hasta que las apruebes.",
   "f551cf1d56d50a62": "Añadir acción",
   "eafd7a8385a152ce": "Se ejecuta en el checkout o el worktree de cada proyecto, con un atajo opcional.",
   "fc15ae821dce55c3": "Se ejecuta en este checkout o en su worktree, con un atajo opcional.",

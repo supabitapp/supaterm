@@ -20,6 +20,8 @@ export interface WorktreeLayoutApprovalRequest {
   /** What it asks about. A request replaces an open one about the same thing and waits for others. */
   readonly key: string;
   readonly projectTitle: string;
+  /** The name of the environment whose machine runs the commands. */
+  readonly machine: string;
   readonly commands: ReadonlyArray<WorktreeLayoutCommand | ProjectScriptApproval>;
   /** Whether the commands can be turned off for the project instead, which ends the asking. */
   readonly canTurnOff: boolean;
@@ -107,10 +109,8 @@ export async function ensureWorktreeLayoutApproved(input: {
   if (read.value.commands.every((command) => command.approved)) return { status: "proceed" };
   // One answer covers everything the file runs by itself, its setup and done scripts included.
   const commands = [...read.value.commands, ...(read.value.projectScripts ?? [])];
-  const policy = appAtomRegistry
-    .get(environmentPresentations.serverConfigsAtom)
-    .get(environmentId)?.managedPolicy;
-  if (managedCapabilityDenial(policy, "worktreeLayoutCommands", m) !== undefined)
+  const config = appAtomRegistry.get(environmentPresentations.serverConfigsAtom).get(environmentId);
+  if (managedCapabilityDenial(config?.managedPolicy, "worktreeLayoutCommands", m) !== undefined)
     return { status: "proceed" };
   if (!readEnvironmentScope(environmentId, AuthTerminalOperateScope)) {
     return {
@@ -125,6 +125,7 @@ export async function ensureWorktreeLayoutApproved(input: {
   const answer = await requestWorktreeLayoutApproval({
     key: `layout:${environmentId}:${projectId}`,
     projectTitle: input.projectTitle,
+    machine: config?.environment.label ?? "",
     commands,
     canTurnOff: false,
   });

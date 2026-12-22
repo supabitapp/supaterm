@@ -68,7 +68,12 @@ vi.mock(
   import("./rpc/atomRegistry"),
   () =>
     ({
-      appAtomRegistry: { get: () => new Map([[environmentId, { managedPolicy: state.policy }]]) },
+      appAtomRegistry: {
+        get: () =>
+          new Map([
+            [environmentId, { managedPolicy: state.policy, environment: { label: "laptop" } }],
+          ]),
+      },
     }) as never,
 );
 

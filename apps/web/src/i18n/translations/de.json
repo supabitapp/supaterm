@@ -8069,40 +8069,32 @@
       }
     ]
   ],
-  "f49a87f1d9610d58": "Läuft, wenn ein Worktree-Thread startet und wenn sein Ordner wiederhergestellt wird",
-  "98afc858aabb8604": "Läuft, wenn der Worktree eines Threads entfernt wird",
-  "175993820f6c905c": "Läuft, wenn ein Worktree erstellt wird",
-  "451a0c4a80bfacfe": "Läuft im Worktree des Threads, wenn der Thread als erledigt markiert wird",
-  "c566f0a41080e76d": "Darf dieses Projekt eigene Aktionen ausführen?",
-  "7e8476e7306acabe": "Darf dieses Projekt seine Worktree-Befehle ausführen?",
-  "3b5e2551bfbe7549": [
+  "98a03248efb35b1e": "Wenn ein Worktree erstellt oder wiederhergestellt wird",
+  "00d7a20f449ba1d7": "Wenn ein Worktree entfernt wird",
+  "222fa1974e495546": "Wenn ein Worktree erstellt wird",
+  "1c2b294d7a494526": "Wenn ein Thread als erledigt markiert wird",
+  "17e1f74c66da773e": [
+    "Diese Befehle aus ",
     {
       "i": 1,
       "v": "v"
     },
-    " hat Aktionen, die von selbst laufen; sie stehen in ",
+    " ausführen?"
+  ],
+  "b5b998553c887dd0": [
     {
       "t": "code",
-      "i": 2,
+      "i": 1,
       "c": "supaterm.json"
     },
-    ". Sie laufen auf dem Rechner dieser Umgebung mit deinen Rechten, außerhalb jeder Agent-Sandbox. Du wirst nur dann erneut gefragt, wenn sich ihr Text ändert."
-  ],
-  "fbf3c775e4bbb6f9": [
+    " führt sie auf ",
     {
-      "i": 1,
+      "i": 2,
       "v": "v"
     },
-    " richtet Worktree-Threads mit eigenen Befehlen aus ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "supaterm.json"
-    },
-    " ein. Sie laufen auf dem Rechner dieser Umgebung mit deinen Berechtigungen, außerhalb jeder Agenten-Sandbox. Du wirst erneut gefragt, sobald sich ihr Text ändert."
+    " aus. Erlaube das nur, wenn du dem Repository vertraust. Bei Änderungen wirst du erneut gefragt."
   ],
-  "f4e19d96582708b4": "Nicht ausführen",
-  "46807acd02a4ff72": "Genehmigen und fortfahren",
+  "1cc2150448d1548d": "Nie ausführen",
   "720e66619feea1db": ["Repositorys im neuen Worktree: ", ["selection"]],
   "2dbf8e827eb27536": "Repositorys filtern",
   "d87b38032676a512": "Wähle die Repositorys, an denen dieser Thread arbeitet",
@@ -9986,6 +9978,7 @@
   "599ad83173ef7607": "Verschieben",
   "8d565e4ae2a09706": "Verknüpfen und verschieben",
   "21d0ab2cb7685f9c": "Nicht jetzt",
+  "f6f7d168cd9ee8ca": "Immer ausführen",
   "4d911e24475cfdc2": "Im Panel öffnen",
   "5ccfc760cd68a2d6": "Vollbild öffnen",
   "2fe2e8bfed08e676": "Seite nicht verfügbar",
@@ -17795,8 +17788,8 @@
   "863dde9b86f04626": "Gilt für jedes Projekt in dieser Umgebung, sofern es sie nicht überschreibt.",
   "ad1f1aefc728e522": "Unterschiedliche Aktionen in den Checkouts",
   "05cca2c86b13b183": "Grenze die Auswahl oben auf einen Checkout ein, um dessen Liste zu bearbeiten. Eine hier hinzugefügte Aktion wird jedem ausgewählten Checkout hinzugefügt.",
-  "855326315042124c": "Aktionen warten auf Genehmigung",
-  "0cf076f0fa6bdc52": "Aktionen aus supaterm.json, die von selbst laufen, werden übersprungen, bis du sie genehmigst.",
+  "e8f940e4613ff5fd": "Aktionen prüfen",
+  "6356cb2620299ba9": "Setup- und Erledigt-Aktionen aus supaterm.json laufen erst, wenn du sie genehmigst.",
   "f551cf1d56d50a62": "Aktion hinzufügen",
   "eafd7a8385a152ce": "Läuft im Checkout oder Worktree jedes Projekts, optional mit Tastenkürzel.",
   "fc15ae821dce55c3": "Läuft in diesem Checkout oder seinem Worktree, optional mit Tastenkürzel.",

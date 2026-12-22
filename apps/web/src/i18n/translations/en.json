@@ -7941,40 +7941,32 @@
       }
     ]
   ],
-  "f49a87f1d9610d58": "Runs when a worktree thread starts, and when its folder is restored",
-  "98afc858aabb8604": "Runs when a thread's worktree is removed",
-  "175993820f6c905c": "Runs when a worktree is created",
-  "451a0c4a80bfacfe": "Runs in the thread's worktree when the thread is marked Done",
-  "c566f0a41080e76d": "Let this project run its own actions?",
-  "7e8476e7306acabe": "Let this project run its worktree commands?",
-  "3b5e2551bfbe7549": [
+  "98a03248efb35b1e": "When a worktree is created or restored",
+  "00d7a20f449ba1d7": "When a worktree is removed",
+  "222fa1974e495546": "When a worktree is created",
+  "1c2b294d7a494526": "When a thread is marked Done",
+  "17e1f74c66da773e": [
+    "Run these commands from ",
     {
       "i": 1,
       "v": "v"
     },
-    " has actions that run by themselves, listed in ",
+    "?"
+  ],
+  "b5b998553c887dd0": [
     {
       "t": "code",
-      "i": 2,
+      "i": 1,
       "c": "supaterm.json"
     },
-    ". They run on this environment's machine with your permissions, outside any agent sandbox. You are asked again only when their text changes."
-  ],
-  "fbf3c775e4bbb6f9": [
+    " runs them on ",
     {
-      "i": 1,
+      "i": 2,
       "v": "v"
     },
-    " sets up worktree threads with its own commands from ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "supaterm.json"
-    },
-    ". They run on this environment's machine with your permissions, outside any agent sandbox. You are asked again whenever their text changes."
+    ". Only allow this if you trust the repository. You'll be asked again if they change."
   ],
-  "f4e19d96582708b4": "Don't run",
-  "46807acd02a4ff72": "Approve and continue",
+  "1cc2150448d1548d": "Never run",
   "720e66619feea1db": ["Repositories in the new worktree: ", ["selection"]],
   "2dbf8e827eb27536": "Filter repositories",
   "d87b38032676a512": "Choose the repositories this thread works on",
@@ -9805,6 +9797,7 @@
   "599ad83173ef7607": "Move",
   "8d565e4ae2a09706": "Link and move",
   "21d0ab2cb7685f9c": "Not now",
+  "f6f7d168cd9ee8ca": "Always run",
   "4d911e24475cfdc2": "Open in panel",
   "5ccfc760cd68a2d6": "Open full screen",
   "2fe2e8bfed08e676": "Page unavailable",
@@ -17572,8 +17565,8 @@
   "863dde9b86f04626": "Inherited by every project on this environment unless overridden.",
   "ad1f1aefc728e522": "Different actions across checkouts",
   "05cca2c86b13b183": "Narrow the selection above to one checkout to edit its list. Adding an action here adds it to every selected checkout.",
-  "855326315042124c": "Actions waiting for approval",
-  "0cf076f0fa6bdc52": "Actions from supaterm.json that run by themselves are skipped until you approve them.",
+  "e8f940e4613ff5fd": "Review actions",
+  "6356cb2620299ba9": "Setup and done actions from supaterm.json won't run until you approve them.",
   "f551cf1d56d50a62": "Add action",
   "eafd7a8385a152ce": "Runs in each project's checkout or worktree, with an optional shortcut.",
   "fc15ae821dce55c3": "Runs in this checkout or its worktree, with an optional shortcut.",

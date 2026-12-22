@@ -8079,40 +8079,32 @@
       }
     ]
   ],
-  "f49a87f1d9610d58": "Executado quando uma thread em worktree começa e quando a pasta dela é restaurada",
-  "98afc858aabb8604": "Executado quando o worktree de uma thread é removido",
-  "175993820f6c905c": "Executado quando um worktree é criado",
-  "451a0c4a80bfacfe": "Executado no worktree da thread quando ela é marcada como Concluída",
-  "c566f0a41080e76d": "Permitir que este projeto execute as próprias ações?",
-  "7e8476e7306acabe": "Permitir que este projeto execute seus comandos de worktree?",
-  "3b5e2551bfbe7549": [
+  "98a03248efb35b1e": "Quando um worktree é criado ou restaurado",
+  "00d7a20f449ba1d7": "Quando um worktree é removido",
+  "222fa1974e495546": "Quando um worktree é criado",
+  "1c2b294d7a494526": "Quando uma thread é marcada como Concluída",
+  "17e1f74c66da773e": [
+    "Executar estes comandos de ",
     {
       "i": 1,
       "v": "v"
     },
-    " tem ações que são executadas sozinhas, definidas em ",
+    "?"
+  ],
+  "b5b998553c887dd0": [
     {
       "t": "code",
-      "i": 2,
+      "i": 1,
       "c": "supaterm.json"
     },
-    ". Elas são executadas na máquina deste ambiente com as suas permissões, fora do sandbox de qualquer agente. Você só será perguntado de novo se o texto delas mudar."
-  ],
-  "fbf3c775e4bbb6f9": [
+    " os executa em ",
     {
-      "i": 1,
+      "i": 2,
       "v": "v"
     },
-    " prepara as threads em worktree com comandos próprios de ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "supaterm.json"
-    },
-    ". Eles são executados na máquina deste ambiente com as suas permissões, fora de qualquer sandbox de agente. Você será perguntado de novo sempre que o texto deles mudar."
+    ". Permita apenas se você confia no repositório. Você será perguntado de novo se eles mudarem."
   ],
-  "f4e19d96582708b4": "Não executar",
-  "46807acd02a4ff72": "Aprovar e continuar",
+  "1cc2150448d1548d": "Nunca executar",
   "720e66619feea1db": ["Repositórios no novo worktree: ", ["selection"]],
   "2dbf8e827eb27536": "Filtrar repositórios",
   "d87b38032676a512": "Escolha os repositórios em que esta thread trabalha",
@@ -9962,6 +9954,7 @@
   "599ad83173ef7607": "Mover",
   "8d565e4ae2a09706": "Vincular e mover",
   "21d0ab2cb7685f9c": "Agora não",
+  "f6f7d168cd9ee8ca": "Sempre executar",
   "4d911e24475cfdc2": "Abrir no painel",
   "5ccfc760cd68a2d6": "Abrir em tela cheia",
   "2fe2e8bfed08e676": "Página indisponível",
@@ -17772,8 +17765,8 @@
   "863dde9b86f04626": "Herdadas por todo projeto deste ambiente, a menos que sejam substituídas.",
   "ad1f1aefc728e522": "Ações diferentes entre checkouts",
   "05cca2c86b13b183": "Restrinja a seleção acima a um checkout para editar a lista dele. Adicionar uma ação aqui a adiciona a todos os checkouts selecionados.",
-  "855326315042124c": "Ações aguardando aprovação",
-  "0cf076f0fa6bdc52": "As ações do supaterm.json que são executadas sozinhas são ignoradas até você aprová-las.",
+  "e8f940e4613ff5fd": "Revisar ações",
+  "6356cb2620299ba9": "As ações de preparação e de conclusão do supaterm.json só são executadas depois que você as aprovar.",
   "f551cf1d56d50a62": "Adicionar ação",
   "eafd7a8385a152ce": "Roda no checkout ou na worktree de cada projeto, com um atalho opcional.",
   "fc15ae821dce55c3": "Roda neste checkout ou na worktree dele, com um atalho opcional.",

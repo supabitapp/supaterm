@@ -133,8 +133,8 @@ export function ProjectActionsSettings() {
       )}
       {unapproved.length > 0 ? (
         <SettingsRow
-          title={gt`Actions waiting for approval`}
-          description={gt`Actions from supaterm.json that run by themselves are skipped until you approve them.`}
+          title={gt`Review actions`}
+          description={gt`Setup and done actions from supaterm.json won't run until you approve them.`}
           control={
             <Button
               size="sm"

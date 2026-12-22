@@ -54,7 +54,7 @@ test(
     await screen.getByText("touch setup-ran").waitFor();
     await app.screenshot("approval");
     expect(await exists(`${project}/clean-ran`)).toBe(false);
-    await screen.getByRole("button", "Approve and continue").tap();
+    await screen.getByRole("button", "Always run").tap();
     await expect.poll(() => exists(`${project}/clean-ran`)).toBe(true);
 
     const second = await start("Again");
