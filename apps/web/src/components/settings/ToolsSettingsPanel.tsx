@@ -46,6 +46,7 @@ import {
   mcpServerNote,
   mcpServerNoteCopy,
   mcpServerStartup,
+  offersMcpSignIn,
   projectMcpServerConfigs,
   type McpServerNote,
   type McpServerNoteTone,
@@ -481,7 +482,7 @@ function McpGatewayServerRow({
     );
   };
   const group = classifyMcpServerGroup(server);
-  const offersSignIn = server.signIn === "signed-out" && server.unavailable === undefined;
+  const offersSignIn = offersMcpSignIn(server);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- the sign-in a save asked for starts once the environment reports the new server's status
   useEffect(() => {
     if (!signInNext) return;
@@ -562,10 +563,9 @@ function McpGatewayServerRow({
             name={server.name}
             source={{
               transport: config.transport,
-              ...(project === undefined
-                ? {}
-                : { projectId: project.id, projectLabel: project.workspaceRoot }),
+              ...(project === undefined ? {} : { projectId: project.id }),
             }}
+            projectLabel={project?.workspaceRoot}
             disabled={!canEdit || lockedReason !== undefined}
             onEdit={onEdit && (() => onEdit(server.name, config))}
           />

@@ -1,15 +1,26 @@
 import {
   isManagedSettingPath,
+  type EnvironmentId,
   type ManagedPolicySummary,
   type McpGatewayServer,
   type McpServerConfig,
+  type McpServerTransport,
+  type McpStartupFailure,
   type ProjectId,
+  type ProviderInstanceId,
   type ServerConfig,
+  type ServerProvider,
   type ServerSettings,
+  type ServerSettingsPatch,
 } from "@supaterm/contracts";
+import { isAgentMcpServerOff, isSupatermMcpServer } from "@supaterm/shared/agentTools";
+import { Atom } from "effect/reactivity";
 import { msg, type Msg } from "gt-i18n";
 
-export type McpServerGroup = "signed-in" | "needs-sign-in" | "other";
+import type { EnvironmentPresentation } from "./connection/presentation.ts";
+
+const MCP_SERVER_GROUPS = ["signed-in", "needs-sign-in", "other"] as const;
+export type McpServerGroup = (typeof MCP_SERVER_GROUPS)[number];
 
 export type McpServerNoteKind =
   | "signed-in-turned-off"
@@ -63,11 +74,177 @@ export function projectMcpServerConfigs(
   );
 }
 
+/** An MCP server an agent couldn't start in a thread, and the provider that reported it. */
+export interface McpServerFailure extends McpStartupFailure {
+  readonly instanceId: ProviderInstanceId;
+  readonly provider: string;
+}
+
+/** What the environment's enabled agents couldn't start, without what was turned off or dismissed. */
+function mcpServerFailures(
+  settings: ServerSettings,
+  providers: ReadonlyArray<ServerProvider>,
+): ReadonlyArray<McpServerFailure> {
+  return providers.flatMap((provider) =>
+    !provider.enabled
+      ? []
+      : (provider.mcpStartupFailures ?? [])
+          .filter(
+            ({ name, projectId, signIn }) =>
+              !isAgentMcpServerOff(settings, name, projectId) &&
+              !(signIn && settings.dismissedMcpSignIns.includes(name)),
+          )
+          .map((failure) => ({
+            ...failure,
+            instanceId: provider.instanceId,
+            provider: provider.displayName ?? provider.driver,
+          })),
+  );
+}
+
+export interface EnvironmentMcpFailures {
+  readonly environmentId: EnvironmentId;
+  readonly label: string;
+  readonly failures: ReadonlyArray<McpServerFailure>;
+  /** Settings lists them under Tools with the MCP gateway on, and under Providers with it off. */
+  readonly gateway: boolean;
+}
+
+/** The connected environments with servers that need attention. */
+export function createMcpFailuresAtom(input: {
+  readonly presentationsAtom: Atom.Atom<ReadonlyMap<EnvironmentId, EnvironmentPresentation>>;
+  readonly providersByEnvironmentAtom: Atom.Atom<
+    ReadonlyMap<EnvironmentId, ReadonlyArray<ServerProvider>>
+  >;
+}): Atom.Atom<ReadonlyArray<EnvironmentMcpFailures>> {
+  return Atom.make((get) => {
+    const presentations = get(input.presentationsAtom);
+    return [...get(input.providersByEnvironmentAtom)].flatMap(([environmentId, providers]) => {
+      const environment = presentations.get(environmentId);
+      if (
+        environment?.connection.phase !== "connected" ||
+        !environment.serverConfig?.environment.capabilities.agentMcpServerUpdates
+      )
+        return [];
+      const { settings } = environment.serverConfig;
+      const failures = mcpServerFailures(settings, providers);
+      return failures.length === 0
+        ? []
+        : [
+            {
+              environmentId,
+              label: environment.entry.target.label,
+              failures,
+              gateway: settings.mcpGatewayEnabled,
+            },
+          ];
+    });
+  }).pipe(Atom.withLabel("environment-mcp-failures"));
+}
+
+/**
+ * One environment's failures. With projects selected, only theirs and those of servers every
+ * project gets.
+ */
+export function mcpFailuresInScope(
+  environments: ReadonlyArray<EnvironmentMcpFailures>,
+  environmentId: EnvironmentId,
+  projectIds: ReadonlyArray<ProjectId> | null,
+): ReadonlyArray<McpServerFailure> {
+  const failures =
+    environments.find((entry) => entry.environmentId === environmentId)?.failures ?? [];
+  return projectIds === null
+    ? failures
+    : failures.filter(({ projectId }) => projectId === null || projectIds.includes(projectId));
+}
+
+export const mcpFailureKey = ({ instanceId, name, definedBy, projectId }: McpServerFailure) =>
+  JSON.stringify([instanceId, name, definedBy, projectId]);
+
+/** Where Remove takes a server from: an agent's own config stays, so there it's turned off. */
+export type McpServerSource =
+  | "agent"
+  | { readonly transport: McpServerTransport; readonly projectId?: ProjectId };
+
+/** What Remove does about a failed server, or null when settings can't stop it from loading. */
+export function mcpFailureSource(
+  settings: ServerSettings,
+  { name, definedBy, projectId, canDisable }: McpServerFailure,
+): McpServerSource | null {
+  switch (definedBy) {
+    case "settings": {
+      const config = configOf(settings.mcpServers, name);
+      return config ? { transport: config.transport } : null;
+    }
+    case "project": {
+      const transport = projectId
+        ? settings.projectSettingsOverrides[projectId]?.mcpServers?.[name]?.transport
+        : undefined;
+      return projectId && transport ? { transport, projectId } : null;
+    }
+    case "agent":
+      return canDisable && !isSupatermMcpServer(settings, name, projectId) ? "agent" : null;
+  }
+}
+
+/** The setting Remove would change, which an administrator's policy can lock. */
+export const mcpFailureSettingPath = ({ name, definedBy }: McpServerFailure) =>
+  definedBy === "agent" ? "disabledAgentMcpServers" : `mcpServers.${name}`;
+
+/** Removes a server. The environment signs out of it unless another configuration still uses it. */
+export function removeMcpServerPatch(name: string, source: McpServerSource): ServerSettingsPatch {
+  if (source === "agent") return { setAgentMcpServerOff: { name, off: true } };
+  return source.projectId
+    ? { removeProjectMcpServer: { projectId: source.projectId, name } }
+    : { mcpServers: { [name]: null } };
+}
+
+/** What the Remove confirmation says will happen. */
+export function removeMcpServerCopy(source: McpServerSource): string {
+  if (source === "agent") {
+    return msg(
+      "Agents in Supaterm will stop loading this server. The original config stays in place. You can turn it back on under Disabled agent servers.",
+    );
+  }
+  return source.transport.type === "http"
+    ? msg("Supaterm signs out unless another configuration uses this sign-in.")
+    : msg("Agents stop getting it from Supaterm.");
+}
+
+/**
+ * The environment's checkouts by project id. A project with several there is named by folder, since
+ * its name doesn't tell them apart.
+ */
+export function projectCheckouts(
+  environmentId: EnvironmentId,
+  groups: ReadonlyArray<{
+    readonly label: string;
+    readonly projects: ReadonlyArray<{
+      readonly environmentId: EnvironmentId;
+      readonly id: ProjectId;
+      readonly workspaceRoot: string;
+    }>;
+  }>,
+): ReadonlyMap<ProjectId, { readonly label: string; readonly workspaceRoot: string }> {
+  return new Map(
+    groups.flatMap(({ label, projects }) => {
+      const local = projects.filter((project) => project.environmentId === environmentId);
+      return local.map(
+        ({ id, workspaceRoot }) =>
+          [id, { label: local.length > 1 ? workspaceRoot : label, workspaceRoot }] as const,
+      );
+    }),
+  );
+}
+
 export function classifyMcpServerGroup(server: McpGatewayServer): McpServerGroup {
   if (server.signIn === "signed-in") return "signed-in";
   const unavailable = server.unavailable === "labs-off" ? undefined : server.unavailable;
   return server.signIn === "signed-out" && unavailable === undefined ? "needs-sign-in" : "other";
 }
+
+export const offersMcpSignIn = (server: McpGatewayServer) =>
+  server.signIn === "signed-out" && server.unavailable === undefined;
 
 export function mcpServerNote(
   server: McpGatewayServer,
@@ -147,6 +324,15 @@ export function sortMcpServers(servers: ReadonlyArray<McpGatewayServer>) {
     (left, right) =>
       serverSortRank(left) - serverSortRank(right) || left.name.localeCompare(right.name),
   );
+}
+
+/** The servers sorted into the groups that have any, for clients that list each group on its own. */
+export function groupMcpServers(servers: ReadonlyArray<McpGatewayServer>) {
+  const sorted = sortMcpServers(servers);
+  return MCP_SERVER_GROUPS.flatMap((group) => {
+    const members = sorted.filter((server) => classifyMcpServerGroup(server) === group);
+    return members.length > 0 ? [{ group, servers: members }] : [];
+  });
 }
 
 export const MCP_SERVER_GROUP_LABELS: Readonly<Record<McpServerGroup, string | Msg>> = {

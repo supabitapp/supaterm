@@ -5,7 +5,7 @@ import type {
   LocalApi,
 } from "@supaterm/contracts";
 
-import { isWebUrl } from "./browser/webUrl";
+import { isWebUrl } from "@supaterm/shared/url";
 import { requestConfirmDialog } from "./confirmDialog";
 import { dismissContextMenu, showContextMenuFallback } from "./contextMenuFallback";
 import { readBrowserClientSettings, writeBrowserClientSettings } from "./clientPersistenceStorage";

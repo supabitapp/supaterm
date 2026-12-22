@@ -3,6 +3,7 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   AuthSettingsWriteScope,
   type EnvironmentId,
+  type ProjectId,
   type ProviderThreadId,
   type ThreadId,
 } from "@supaterm/contracts";
@@ -41,8 +42,8 @@ interface McpSessionSignInTarget {
 
 export type McpSignInTarget =
   | McpSessionSignInTarget
-  /** One of the environment's own servers, signed in from Settings → Tools; Supaterm keeps it. */
-  | { readonly gateway: true; readonly server: string };
+  /** A server of the environment's or a project's, signed in from Settings → Tools; Supaterm keeps it. */
+  | { readonly gateway: true; readonly server: string; readonly projectId?: ProjectId };
 
 const sessionInput = ({ threadId, providerThreadId, server }: McpSessionSignInTarget) => ({
   threadId,
@@ -86,6 +87,10 @@ export function McpSignInSheet(props: {
     reportFailure: false,
     reportDefect: false,
   });
+  const gatewayInput = {
+    server,
+    ...(gateway && target.projectId !== undefined ? { projectId: target.projectId } : {}),
+  };
   const canDismiss = useEnvironmentScope(props.environmentId, AuthSettingsWriteScope);
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(props.environmentId));
   const dismissedServers = useAtomValue(
@@ -138,7 +143,7 @@ export function McpSignInSheet(props: {
     let page = url;
     if (page === null) {
       const result = gateway
-        ? await startGateway({ environmentId: props.environmentId, input: { server } })
+        ? await startGateway({ environmentId: props.environmentId, input: gatewayInput })
         : await start({ environmentId: props.environmentId, input: sessionInput(target) });
       if (closed.current) return;
       if (result._tag === "Failure") {
@@ -167,7 +172,7 @@ export function McpSignInSheet(props: {
     const result = gateway
       ? await completeGateway({
           environmentId: props.environmentId,
-          input: { server, callbackUrl: pasted },
+          input: { ...gatewayInput, callbackUrl: pasted },
         })
       : await complete({
           environmentId: props.environmentId,

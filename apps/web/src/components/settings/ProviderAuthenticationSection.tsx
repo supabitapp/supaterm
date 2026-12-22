@@ -17,7 +17,7 @@ import { lazy, Suspense, useRef, useState } from "react";
 import { CopyIcon } from "@supaterm/icons";
 
 import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
-import { isWebUrl } from "../../browser/webUrl";
+import { isWebUrl } from "@supaterm/shared/url";
 import { ensureLocalApi } from "../../localApi";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";

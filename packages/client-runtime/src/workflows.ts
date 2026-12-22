@@ -21,7 +21,7 @@ import * as Schema from "effect/Schema";
 import { markdownLinkDestinationScanner } from "@supaterm/shared/markdownLinks";
 import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import { graphemeCutIndex } from "@supaterm/shared/String";
-import { parseUrl } from "@supaterm/shared/url";
+import { isWebUrl, parseUrl } from "@supaterm/shared/url";
 
 import type { EnvironmentServerConfig } from "./connection/presentation.ts";
 
@@ -59,11 +59,6 @@ function field(value: unknown, key: string): unknown {
 
 const text = (value: unknown): string | null =>
   typeof value === "string" && value.trim() !== "" ? value : null;
-
-const isWebUrl = (url: string) => {
-  const protocol = parseUrl(url)?.protocol;
-  return protocol === "https:" || protocol === "http:";
-};
 
 /**
  * What a question shows. `request` is whatever the workflow handed `ask`, so a part that is

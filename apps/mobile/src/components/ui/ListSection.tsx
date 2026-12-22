@@ -1,6 +1,13 @@
 import { MOBILE_SHAPE } from "../../lib/designTokens";
-import { createContext, type ReactNode } from "react";
-import { Platform, View } from "react-native";
+import {
+  Children,
+  createContext,
+  Fragment,
+  isValidElement,
+  useEffect,
+  type ReactNode,
+} from "react";
+import { AccessibilityInfo, Platform, View } from "react-native";
 
 import { cn } from "../../lib/cn";
 import { AppText as Text } from "./AppText";
@@ -20,7 +27,12 @@ export function ListSection(props: {
   readonly titleIcon?: ReactNode;
   readonly trailing?: ReactNode;
   readonly children: ReactNode;
+  /** Explains the section, or why its rows are locked. */
   readonly footer?: string;
+  /** What is wrong with the section's values, above the footer and read out when it appears. */
+  readonly problem?: string | undefined;
+  /** Draws a hairline between rows, for forms. */
+  readonly separated?: boolean;
 }) {
   const sidebar = props.variant === "sidebar";
   const compact = props.variant === "compact" || sidebar;
@@ -61,14 +73,40 @@ export function ListSection(props: {
                 }
           }
         >
-          {props.children}
+          {props.separated
+            ? Children.toArray(props.children).map((row, index) => (
+                <Fragment key={isValidElement(row) ? row.key : index}>
+                  {index > 0 ? <ListRowSeparator /> : null}
+                  {row}
+                </Fragment>
+              ))
+            : props.children}
         </View>
       </CompactListContext>
+      {props.problem ? <SectionProblem message={props.problem} /> : null}
       {props.footer ? (
         <Text textRole="footnote" className="px-4 text-foreground-muted">
           {props.footer}
         </Text>
       ) : null}
     </View>
+  );
+}
+
+function SectionProblem(props: { readonly message: string }) {
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- announces the message to VoiceOver through AccessibilityInfo
+  useEffect(() => {
+    // Live regions reach TalkBack; VoiceOver needs an explicit announcement.
+    if (Platform.OS === "ios") AccessibilityInfo.announceForAccessibility(props.message);
+  }, [props.message]);
+  return (
+    <Text
+      textRole="footnote"
+      accessibilityRole="alert"
+      accessibilityLiveRegion="polite"
+      className="px-4 text-danger-foreground"
+    >
+      {props.message}
+    </Text>
   );
 }

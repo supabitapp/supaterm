@@ -5,6 +5,7 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@supaterm/client-runtime/state/runtime";
+import { hasMcpGateway } from "@supaterm/client-runtime/tools-settings";
 import {
   AuthProvidersManageScope,
   isManagedDriverAllowed,
@@ -13,7 +14,7 @@ import {
   type ServerProvider,
 } from "@supaterm/contracts";
 import { useAtomValue } from "@effect/atom-react";
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -35,6 +36,7 @@ import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { ClaudeAccount, ClaudeAccountEditor } from "./ClaudeAccounts";
 import { CLAUDE_DRIVER } from "./claude-accounts";
+import { McpServerNotices } from "./McpServerNotices";
 import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-environment-filter";
 import { useGT, T, Var, useMessages } from "gt-react-native";
 const TERMINAL_CONTROL_SEQUENCE = new RegExp(
@@ -72,29 +74,35 @@ export function SettingsProviderAccountsRouteScreen() {
           </Text>
         ) : (
           selectedTargets.map((environment) => (
-            <SettingsSection key={environment.environmentId} title={environment.label}>
-              {!permittedEnvironments.has(environment.environmentId) ? (
-                <View className="gap-1 p-4">
-                  <Text className="text-base font-supaterm-medium text-foreground">
-                    <T>Limited permissions</T>
-                  </Text>
-                  <Text className="text-sm text-foreground-muted">
-                    {gt`This session can view ${{ environment: environment.label }}'s providers but can't change their settings.`}
-                  </Text>
-                </View>
-              ) : (
-                <EnvironmentProviders
-                  environment={environment}
-                  providers={(providersByEnvironment.get(environment.environmentId) ?? []).filter(
-                    (provider) =>
-                      isManagedDriverAllowed(
-                        environment.serverConfig.managedPolicy,
-                        provider.driver,
-                      ),
-                  )}
-                />
-              )}
-            </SettingsSection>
+            <Fragment key={environment.environmentId}>
+              {environment.serverConfig.environment.capabilities.agentMcpServerUpdates &&
+              !hasMcpGateway(environment) ? (
+                <McpServerNotices target={environment} />
+              ) : null}
+              <SettingsSection title={environment.label}>
+                {!permittedEnvironments.has(environment.environmentId) ? (
+                  <View className="gap-1 p-4">
+                    <Text className="text-base font-supaterm-medium text-foreground">
+                      <T>Limited permissions</T>
+                    </Text>
+                    <Text className="text-sm text-foreground-muted">
+                      {gt`This session can view ${{ environment: environment.label }}'s providers but can't change their settings.`}
+                    </Text>
+                  </View>
+                ) : (
+                  <EnvironmentProviders
+                    environment={environment}
+                    providers={(providersByEnvironment.get(environment.environmentId) ?? []).filter(
+                      (provider) =>
+                        isManagedDriverAllowed(
+                          environment.serverConfig.managedPolicy,
+                          provider.driver,
+                        ),
+                    )}
+                  />
+                )}
+              </SettingsSection>
+            </Fragment>
           ))
         )}
       </ScreenScrollView>
