@@ -19,6 +19,7 @@ export interface GuestTunnel {
 export interface GuestTunnelResponse {
   readonly status: number;
   readonly contentType: string | undefined;
+  readonly contentEncoding: string | undefined;
   readonly read: () => Promise<Uint8Array<ArrayBuffer> | undefined>;
   readonly cancel: () => void;
 }

@@ -11,6 +11,7 @@ const HEARTBEAT_INTERVAL = Duration.seconds(20);
 export const eventStreamResponse = <A>(
   events: Stream.Stream<A>,
   encode: (event: A) => Effect.Effect<string, Schema.SchemaError>,
+  options?: { readonly allowCompression: true },
 ) => {
   const data = events.pipe(
     Stream.mapEffect((event) =>
@@ -29,8 +30,11 @@ export const eventStreamResponse = <A>(
     data.pipe(Stream.merge(heartbeat, { haltStrategy: "left" }), Stream.encodeText),
     {
       contentType: "text/event-stream",
-      // no-transform keeps the compression middleware from buffering the stream.
-      headers: { "cache-control": "no-store, no-transform", "x-accel-buffering": "no" },
+      // The server's compression sends each event as it comes. A proxy's may hold events back.
+      headers: {
+        "cache-control": options?.allowCompression ? "no-store" : "no-store, no-transform",
+        "x-accel-buffering": "no",
+      },
     },
   );
 };

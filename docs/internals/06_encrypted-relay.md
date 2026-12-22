@@ -144,7 +144,9 @@ is why the lookup service answers `GET` with `Access-Control-Allow-Origin: *`.
 the URL fragment. It is still trusted in a way the relay is not, because it serves the code that holds
 the token and decrypts the thread. It always serves the newest page, so that page must keep reading
 the streams of every host version that can mint links. A host sends one encoding and asks nothing of
-the page, so a new encoding has to be readable by the page before a host sends it.
+the page, so a new encoding has to be readable by the page before a host sends it. Compression is the
+exception: the page asks for gzip on every request, because a browser neither asks for it nor undoes it
+inside the tunnel, and an older page that does not ask gets plain bytes.
 
 ## Pairing words
 

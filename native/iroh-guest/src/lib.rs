@@ -111,14 +111,14 @@ impl GuestTunnel {
             .body(Full::new(Bytes::from(body)))
             .map_err(failure)?;
         let response = sender.send_request(request).await.map_err(failure)?;
-        let content_type = response
-            .headers()
-            .get("content-type")
-            .and_then(|value| value.to_str().ok())
-            .map(str::to_owned);
+        let header = |name: &str| {
+            let value = response.headers().get(name)?;
+            value.to_str().ok().map(str::to_owned)
+        };
         Ok(GuestResponse {
             status: response.status().as_u16(),
-            content_type,
+            content_type: header("content-type"),
+            content_encoding: header("content-encoding"),
             body: Mutex::new(Some(response.into_body())),
             cancelled: Notify::new(),
         })
@@ -140,6 +140,7 @@ impl GuestTunnel {
 pub struct GuestResponse {
     status: u16,
     content_type: Option<String>,
+    content_encoding: Option<String>,
     body: Mutex<Option<Incoming>>,
     cancelled: Notify,
 }
@@ -154,6 +155,11 @@ impl GuestResponse {
     #[wasm_bindgen(getter, js_name = contentType)]
     pub fn content_type(&self) -> Option<String> {
         self.content_type.clone()
+    }
+
+    #[wasm_bindgen(getter, js_name = contentEncoding)]
+    pub fn content_encoding(&self) -> Option<String> {
+        self.content_encoding.clone()
     }
 
     /// The next piece of the body, or nothing once it has ended or was cancelled.

@@ -36,9 +36,8 @@ async function dial({ endpointId, relayUrls }: GuestLink): Promise<GuestTunnel> 
   return Promise.race([attempt, timeout]).finally(() => clearTimeout(timer));
 }
 
-/** The body as it arrives. */
-const bodyOf = (response: GuestTunnelResponse) =>
-  new ReadableStream<Uint8Array<ArrayBuffer>>({
+function bodyOf(response: GuestTunnelResponse): ReadableStream<Uint8Array<ArrayBuffer>> {
+  const body = new ReadableStream<Uint8Array<ArrayBuffer>>({
     pull: async (controller) => {
       const chunk = await response.read();
       if (chunk === undefined) controller.close();
@@ -46,6 +45,10 @@ const bodyOf = (response: GuestTunnelResponse) =>
     },
     cancel: () => response.cancel(),
   });
+  return response.contentEncoding === "gzip"
+    ? body.pipeThrough(new DecompressionStream("gzip"))
+    : body;
+}
 
 function sendThroughRelay(link: GuestLink) {
   let current: Promise<GuestTunnel> | null = null;
@@ -66,7 +69,8 @@ function sendThroughRelay(link: GuestLink) {
     const response = await open.request(
       request.method,
       `${pathname}${search}`,
-      [...request.headers].flat(),
+      // Browsers strip accept-encoding from a Request.
+      [...request.headers, ["accept-encoding", "gzip"]].flat(),
       new Uint8Array(body),
     );
     request.signal.addEventListener("abort", () => response.cancel(), { once: true });

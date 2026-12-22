@@ -37,6 +37,8 @@ import * as GuestFront from "./guestFront.ts";
 import { GuestShareAccessError, GuestShareService } from "./GuestShareService.ts";
 
 const NO_STORE = { "cache-control": "no-store" };
+// A guest's tunnel has no proxy on the way.
+const STREAM_OPTIONS = { allowCompression: true } as const;
 // A file never runs as a page on this origin, whatever its bytes.
 const FILE_HEADERS = {
   ...NO_STORE,
@@ -234,7 +236,7 @@ const streamRoute = HttpRouter.add(
   Effect.gen(function* () {
     const guestShares = yield* GuestShareService;
     return yield* guestShares.stream(yield* linkToken).pipe(
-      Effect.map((events) => eventStreamResponse(events, encodeStreamEvent)),
+      Effect.map((events) => eventStreamResponse(events, encodeStreamEvent, STREAM_OPTIONS)),
       Effect.catchTags({ GuestShareAccessError: errorResponse }),
     );
   }),
@@ -307,7 +309,7 @@ const commandOutputRoute = HttpRouter.add(
     if (!itemId) return yield* badRequest;
     const guestShares = yield* GuestShareService;
     return yield* guestShares.commandOutput(yield* linkToken, itemId).pipe(
-      Effect.map((frames) => eventStreamResponse(frames, encodeOutputFrame)),
+      Effect.map((frames) => eventStreamResponse(frames, encodeOutputFrame, STREAM_OPTIONS)),
       Effect.catchTags({ GuestShareAccessError: errorResponse }),
     );
   }),

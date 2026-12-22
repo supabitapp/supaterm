@@ -40,6 +40,7 @@ import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as ServerHttp from "../http.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { openGuestIngress, openIngress } from "../iroh/IrohIngress.ts";
@@ -102,7 +103,11 @@ const decodeGuestSseDiscriminator = Schema.decodeUnknownSync(
   ),
 );
 async function readFirstThreadSseEventJson(response: Response): Promise<string> {
-  const reader = response.body?.getReader();
+  const body =
+    response.headers.get("content-encoding") === "gzip"
+      ? response.body?.pipeThrough(new DecompressionStream("gzip"))
+      : response.body;
+  const reader = body?.getReader();
   assert.isDefined(reader);
   const decoder = new TextDecoder();
   let buffer = "";
@@ -222,20 +227,28 @@ it.live("sends guests compact SSE snapshots and history pages on the wire", () =
         Layer.provideMerge(
           Layer.mergeAll(NodeHttpPlatform.layer, NodeServices.layer, NodeCrypto.layerDigest),
         ),
+        Layer.provide(ServerHttp.layerHttpCompression),
       );
       const { handler, dispose } = HttpRouter.toWebHandler(layerApp, { disableLogger: true });
       yield* Effect.addFinalizer(() => Effect.promise(dispose));
       const authorization = `Bearer ${token}`;
 
-      const streamResponse = yield* Effect.promise(() =>
-        handler(
-          new Request(`http://localhost${GUEST_ROUTE_PREFIX}/stream`, {
-            headers: { authorization },
-          }),
-        ),
-      );
+      const openStream = (headers: Record<string, string>) =>
+        Effect.promise(() =>
+          handler(
+            new Request(`http://localhost${GUEST_ROUTE_PREFIX}/stream`, {
+              headers: { authorization, ...headers },
+            }),
+          ),
+        );
+      const streamResponse = yield* openStream({});
       assert.strictEqual(streamResponse.status, 200);
-      assert.strictEqual(streamResponse.headers.get("cache-control"), "no-store, no-transform");
+      assert.strictEqual(streamResponse.headers.get("cache-control"), "no-store");
+      assert.isNull(streamResponse.headers.get("content-encoding"));
+      // Read from a stream that stays open: a compressed event must not wait for the next one.
+      const gzipResponse = yield* openStream({ "accept-encoding": "gzip" });
+      assert.strictEqual(gzipResponse.headers.get("content-encoding"), "gzip");
+      yield* Effect.promise(() => readFirstThreadSseEventJson(gzipResponse));
       const rawEventJson = yield* Effect.promise(() => readFirstThreadSseEventJson(streamResponse));
       const rawEvent = JSON.parse(rawEventJson) as {
         readonly item: { readonly ids?: ReadonlyArray<string> };
