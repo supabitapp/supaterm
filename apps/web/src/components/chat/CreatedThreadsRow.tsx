@@ -13,6 +13,7 @@ import { providersIgnoringCheckedAtAtom } from "~/state/server";
 import { textDirection } from "~/textDirection";
 import {
   resolveSidebarThreadStatus,
+  resolveThreadStatusPresentation,
   SidebarRelativeTime,
   ThreadTopStatusLabel,
 } from "../sidebar/ThreadTopStatus";
@@ -102,16 +103,17 @@ function CreatedThread({
 
 function CreatedThreadStatus({ thread }: { thread: EnvironmentThreadShell }) {
   const gt = useGT();
-  const { status, topStatus } = resolveSidebarThreadStatus(
-    thread,
-    thread.lastVisitedAt ?? undefined,
-    null,
-    gt,
-  );
+  const shown = resolveSidebarThreadStatus(thread, thread.lastVisitedAt ?? undefined, null, gt);
+  // The sidebar clears a failure once it is opened; this list is a record of how each run ended.
+  const topStatus =
+    shown.topStatus ??
+    (thread.latestRun?.status === "failed"
+      ? resolveThreadStatusPresentation(gt, { kind: "failed", preparing: false, goal: false })
+      : null);
   return (
     <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground tabular-nums">
       {topStatus ? (
-        <ThreadTopStatusLabel topStatus={topStatus} status={status} thread={thread} />
+        <ThreadTopStatusLabel topStatus={topStatus} status={shown.status} thread={thread} />
       ) : thread.latestRun?.completedAt ? (
         <>
           <SidebarRelativeTime timestamp={thread.latestRun.completedAt} />
@@ -154,7 +156,8 @@ function CreatedThreadDetail({
       : null,
   );
   const branch = thread && thread.branch !== creatorBranch ? thread.branch : null;
-  const pullRequest = resolveThreadCurrentPullRequestLink(thread?.pullRequests ?? []);
+  const pullRequest =
+    resolveThreadCurrentPullRequestLink(thread?.pullRequests ?? []) ?? thread?.branchPullRequest;
   const error = thread?.latestRun?.status === "failed" ? thread.runtime?.lastError : null;
   if (error) {
     return (
