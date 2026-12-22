@@ -7923,6 +7923,26 @@
     " releases. Review the update track in Settings to finish the switch."
   ],
   "da7dbb06eb0521bc": "Up to date",
+  "8fd4139d8c43530f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["At least ", ["count"], " release behind"],
+        "other": ["At least ", ["count"], " releases behind"]
+      }
+    ]
+  ],
+  "e2e41c66c494dd15": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " release behind"],
+        "other": [["count"], " releases behind"]
+      }
+    ]
+  ],
   "1d45e88138b4a837": "Update ready to download",
   "f44a122983fb1952": "Update ready to install",
   "acf2b49285881b35": [

@@ -2,12 +2,13 @@ import { desktopTrackMismatchText } from "@supaterm/client-runtime/state/server"
 import type {
   DesktopBridge,
   DesktopUpdateActionResult,
+  DesktopUpdateReleasesBehind,
   DesktopUpdateState,
 } from "@supaterm/contracts";
 import { desktopUpdateChannelOf } from "@supaterm/shared/cliRelease";
 
 import { channelSwitchLabel } from "./sidebar/updateEverything.logic";
-import { msg, mSource } from "gt-react";
+import { msg, mSource, part, plural } from "gt-react";
 import { type MessageResolver } from "../i18n/messages";
 
 export type DesktopUpdateButtonAction = "download" | "install" | "none";
@@ -188,6 +189,19 @@ export function getDesktopUpdateButtonTooltip(
     );
   }
   return resolve(msg("Up to date"));
+}
+
+export function getDesktopUpdateReleasesBehindLabel(
+  { count, atLeast }: DesktopUpdateReleasesBehind,
+  resolve: MessageResolver = mSource,
+): string {
+  return atLeast
+    ? resolve(
+        msg`${plural({ count }, { one: part`At least ${{ count }} release behind`, other: part`At least ${{ count }} releases behind` })}`,
+      )
+    : resolve(
+        msg`${plural({ count }, { one: part`${{ count }} release behind`, other: part`${{ count }} releases behind` })}`,
+      );
 }
 
 /** The hover card prints the version on its own line, so the plain titles leave it out. */

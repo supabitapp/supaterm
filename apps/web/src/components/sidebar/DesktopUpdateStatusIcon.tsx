@@ -1,3 +1,4 @@
+import type { DesktopUpdateReleasesBehind } from "@supaterm/contracts";
 import { CheckIcon, CircleArrowUpIcon, DownloadIcon, RotateCwIcon } from "@supaterm/icons";
 
 const DOWNLOAD_PROGRESS_RADIUS = 14;
@@ -14,14 +15,31 @@ function normalizeDesktopUpdateDownloadPercent(percent: number | null): number {
   return Math.min(100, Math.max(0, percent));
 }
 
-function DesktopUpdateAvailableIcon() {
+export function ReleasesBehindBadge({
+  releasesBehind: { count, atLeast },
+}: {
+  readonly releasesBehind: DesktopUpdateReleasesBehind;
+}) {
+  return (
+    <span
+      aria-hidden
+      className="pointer-events-none absolute -top-1 left-5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-sidebar-foreground px-0.75 text-3xs font-semibold tabular-nums text-sidebar ring-2 ring-sidebar"
+    >
+      {atLeast ? `${count}+` : count}
+    </span>
+  );
+}
+
+function DesktopUpdateAvailableIcon({ showMark }: { readonly showMark: boolean }) {
   return (
     <span className="relative grid size-4 place-items-center">
       <DownloadIcon className="size-4" />
-      <span
-        aria-hidden="true"
-        className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-current ring-2 ring-sidebar-control-surface"
-      />
+      {showMark ? (
+        <span
+          aria-hidden="true"
+          className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-current ring-2 ring-sidebar-control-surface"
+        />
+      ) : null}
     </span>
   );
 }
@@ -63,28 +81,32 @@ function DesktopUpdateDownloadingIcon({ percent }: { readonly percent: number | 
   );
 }
 
-function DesktopUpdateDownloadedIcon() {
+function DesktopUpdateDownloadedIcon({ showMark }: { readonly showMark: boolean }) {
   return (
     <span className="relative grid size-4 place-items-center">
       <RotateCwIcon className="size-4" />
-      <span className="absolute -right-1 -bottom-1 grid size-2.5 place-items-center rounded-full bg-foreground text-background ring-2 ring-background">
-        <CheckIcon className="size-2" weight="bold" />
-      </span>
+      {showMark ? (
+        <span className="absolute -right-1 -bottom-1 grid size-2.5 place-items-center rounded-full bg-foreground text-background ring-2 ring-background">
+          <CheckIcon className="size-2" weight="bold" />
+        </span>
+      ) : null}
     </span>
   );
 }
 
 export function DesktopUpdateStatusIcon({
   downloadPercent,
+  showMark,
   status,
 }: {
   readonly downloadPercent?: number | null;
+  readonly showMark: boolean;
   readonly status: DesktopUpdateStatusIconState;
 }) {
-  if (status === "available") return <DesktopUpdateAvailableIcon />;
+  if (status === "available") return <DesktopUpdateAvailableIcon showMark={showMark} />;
   if (status === "downloading") {
     return <DesktopUpdateDownloadingIcon percent={downloadPercent ?? null} />;
   }
-  if (status === "downloaded") return <DesktopUpdateDownloadedIcon />;
+  if (status === "downloaded") return <DesktopUpdateDownloadedIcon showMark={showMark} />;
   return <CircleArrowUpIcon className="size-4" />;
 }

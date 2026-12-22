@@ -8006,6 +8006,26 @@
     "-versioner. Granska uppdateringsspåret i Inställningar för att slutföra bytet."
   ],
   "da7dbb06eb0521bc": "Uppdaterad",
+  "8fd4139d8c43530f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Minst ", ["count"], " version efter"],
+        "other": ["Minst ", ["count"], " versioner efter"]
+      }
+    ]
+  ],
+  "e2e41c66c494dd15": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " version efter"],
+        "other": [["count"], " versioner efter"]
+      }
+    ]
+  ],
   "1d45e88138b4a837": "Uppdatering redo att laddas ned",
   "f44a122983fb1952": "Uppdatering redo att installeras",
   "acf2b49285881b35": [

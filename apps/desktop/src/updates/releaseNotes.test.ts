@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  countReleasesBehind,
   normalizeDesktopUpdateReleaseNotes,
   releaseNotesOfOfferedVersion,
 } from "./releaseNotes.ts";
@@ -13,6 +14,18 @@ it("shows only skipped nightlies through the offered update from a shared manife
   }));
   const notes = releaseNotesOfOfferedVersion({ version: version(4), releaseNotes }, version(2));
   expect(notes).toEqual(releaseNotes.slice(1, 3));
+});
+
+it("counts skipped releases on the track, and says when the feed ends too early to be exact", () => {
+  const version = (build: number) => `1.2.4-nightly.20261221.${build}`;
+  const feed = [version(5), version(4), "1.2.4", version(3), version(2)].map((version) => ({
+    version,
+    note: "",
+  }));
+  const count = (current: string) => countReleasesBehind(feed, version(4), current, "nightly");
+  expect(count(version(2))).toEqual({ count: 2, atLeast: false });
+  expect(count(version(1))).toEqual({ count: 3, atLeast: true });
+  expect(countReleasesBehind("- Fix", "1.2.4", "1.2.1", "latest")).toBeUndefined();
 });
 
 describe("normalizeDesktopUpdateReleaseNotes", () => {
@@ -43,7 +56,7 @@ describe("normalizeDesktopUpdateReleaseNotes", () => {
         "- fix: seventh change",
         "- fix: eighth change",
         "- fix(web): keep long task drawers usable on small screens by @human in #8313",
-        "- fix(opencode): handle child approvals, stops, and model catalogs by @human in #8480",
+        "- fix(opencode): handle child approvals, stops, and model catalogs by @human in https://github.com/supabitapp/supaterm/pull/8480",
         "## New Contributors",
         "- @human made their first contribution in #8435",
         "**Full Changelog**: https://github.com/supabitapp/supacode-next/compare/old...new",
@@ -58,8 +71,8 @@ describe("normalizeDesktopUpdateReleaseNotes", () => {
           version: "0.0.36-nightly.20260828.1213",
           releasedAt: "2026-08-28",
           items: [
-            "fix(opencode): handle child approvals, stops, and model catalogs by @human in #8480",
-            "fix(web): keep long task drawers usable on small screens by @human in #8313",
+            "fix(opencode): handle child approvals, stops, and model catalogs",
+            "fix(web): keep long task drawers usable on small screens",
             "fix: eighth change",
             "fix: seventh change",
             "fix: sixth change",
