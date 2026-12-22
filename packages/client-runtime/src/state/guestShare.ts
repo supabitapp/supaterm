@@ -2,7 +2,6 @@ import {
   guestShareAccess,
   managedCapabilityDenial,
   type GuestShareAccess,
-  type GuestShareVia,
   type ServerConfig,
   type ThreadGuestShare,
 } from "@supaterm/contracts";
@@ -19,7 +18,6 @@ type GuestShareConfig =
       };
       readonly settings: Pick<ServerConfig["settings"], "guestSharingEnabled">;
       readonly managedPolicy?: ServerConfig["managedPolicy"];
-      readonly directEndpoints?: ServerConfig["directEndpoints"];
     }
   | undefined;
 
@@ -36,7 +34,8 @@ export function guestShareLevels(
     !permitted ||
     config?.environment.capabilities.guestLinksForMany !== true ||
     config.settings.guestSharingEnabled !== true ||
-    managedCapabilityDenial(config.managedPolicy, "remoteClients") !== undefined
+    managedCapabilityDenial(config.managedPolicy, "remoteClients") !== undefined ||
+    managedCapabilityDenial(config.managedPolicy, "relay") !== undefined
   ) {
     return [];
   }
@@ -47,41 +46,22 @@ export function canShareWithGuest(permitted: boolean, config: GuestShareConfig) 
   return guestShareLevels(permitted, false, config).length > 0;
 }
 
-/** The ways guests can reach this environment, the default first. */
-export function guestShareVias(config: GuestShareConfig): ReadonlyArray<GuestShareVia> {
-  const tailscale = config?.directEndpoints?.some(({ httpBaseUrl }) =>
-    httpBaseUrl.startsWith("https://"),
-  );
-  if (managedCapabilityDenial(config?.managedPolicy, "relay") !== undefined) return ["tailscale"];
-  return tailscale ? ["relay", "tailscale"] : ["relay"];
-}
-
-export interface GuestSharePick {
-  readonly access?: GuestShareAccess;
-  readonly via?: GuestShareVia;
-}
-
 /**
- * What the share dialog has selected: the owner's picks, over the live link's own settings.
- * `replaces` is whether creating a link with them ends the live one instead of returning it.
+ * What the share dialog has selected: the owner's pick, over the live link's own access.
+ * `replaces` is whether creating a link with it ends the live one instead of returning it.
  */
 export function resolveGuestShareChoice(input: {
   /** The thread's link, or null once it ended or expired. */
   readonly share: ThreadGuestShare | null;
-  readonly picked: GuestSharePick;
+  readonly picked: GuestShareAccess | null;
   readonly levels: ReadonlyArray<GuestShareAccess>;
-  readonly vias: ReadonlyArray<GuestShareVia>;
-}): { readonly access: GuestShareAccess; readonly via: GuestShareVia; readonly replaces: boolean } {
-  const { share, picked, levels, vias } = input;
-  const liveAccess = guestShareAccess(share);
-  const liveVia = share === null ? undefined : (share.via ?? "tailscale");
-  const wantedAccess = picked.access ?? liveAccess;
-  const wantedVia = picked.via ?? liveVia;
+}): { readonly access: GuestShareAccess; readonly replaces: boolean } {
+  const { share, picked, levels } = input;
+  const live = guestShareAccess(share);
+  const wanted = picked ?? live;
   // A link another user made can hold more than this one may hand out.
-  const access = levels.includes(wantedAccess) ? wantedAccess : "view";
-  const via =
-    wantedVia !== undefined && vias.includes(wantedVia) ? wantedVia : (vias[0] ?? "relay");
-  return { access, via, replaces: share !== null && (access !== liveAccess || via !== liveVia) };
+  const access = levels.includes(wanted) ? wanted : "view";
+  return { access, replaces: share !== null && access !== live };
 }
 
 /**
@@ -108,18 +88,6 @@ export const GUEST_ACCESS_COPY = {
     description: msg("Send messages, stop the agent and answer its approvals and questions."),
   },
 } as const satisfies Record<GuestShareAccess, unknown>;
-
-/** How guests reach the thread, as the owner picks it when sharing. */
-export const GUEST_VIA_COPY = {
-  relay: {
-    label: msg("Anyone with the link"),
-    description: msg("Opens in any browser through the Encrypted Relay."),
-  },
-  tailscale: {
-    label: msg("People on your tailnet"),
-    description: msg("Opens your Tailscale HTTPS address. Nothing passes through a relay."),
-  },
-} as const satisfies Record<GuestShareVia, unknown>;
 
 /** What an edit link hands out on a thread whose agent runs commands without asking. */
 export const GUEST_FULL_ACCESS_WARNING = msg(

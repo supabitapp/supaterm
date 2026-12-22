@@ -196,9 +196,7 @@ import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import * as EnvironmentAuthPolicy from "./auth/EnvironmentAuthPolicy.ts";
 import * as ServerSelfUpdate from "./service/selfUpdate.ts";
 import * as GuestHttp from "./guest/http.ts";
-import * as GuestAddress from "./guest/GuestAddress.ts";
 import * as GuestRelay from "./guest/GuestRelay.ts";
-import * as GuestVoice from "./guest/GuestVoice.ts";
 import * as GuestShareService from "./guest/GuestShareService.ts";
 import * as LinkThreadHttp from "./peer/linkThreadHttp.ts";
 import * as DesktopAppUpdate from "./desktopUpdate/DesktopAppUpdate.ts";
@@ -300,7 +298,6 @@ const layerServerSettings = ServerSettings.layer.pipe(
   Layer.provideMerge(SqlitePersistence.layerConfig),
 );
 
-// One speech service for the voice routes and for guest links, which read it from two places.
 const layerSpeech = SpeechService.layer.pipe(
   Layer.provide(layerServerSettings),
   Layer.provide(SpeechModelStore.layer),
@@ -1148,13 +1145,7 @@ const layerMakeServer = Layer.unwrap(
 
     return layerServerApplication.pipe(
       // Guest links are served by the routes above and read the runtime below.
-      Layer.provideMerge(
-        GuestShareService.layer.pipe(
-          Layer.provideMerge(GuestAddress.layer),
-          Layer.provideMerge(GuestRelay.layer.pipe(Layer.provide(ManagedPolicy.layer))),
-          Layer.provide(GuestVoice.layer.pipe(Layer.provide(layerSpeech))),
-        ),
-      ),
+      Layer.provideMerge(GuestShareService.layer.pipe(Layer.provide(GuestRelay.layer))),
       Layer.provideMerge(layerRuntimeServices),
       // Serve and session recovery can shut down together while the HTTP listener still owns its port.
       Layer.merge(layerTailscaleServe),

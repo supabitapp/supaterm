@@ -48,7 +48,7 @@ import {
 import { AuthMcpClientAccess } from "./auth.ts";
 import { AssetImageDimensions } from "./assets.ts";
 import { ChatAttachment } from "./chatAttachment.ts";
-import { GuestShareAccess, GuestShareVia, ThreadGuestShare } from "./guestShare.ts";
+import { GuestShareAccess, ThreadGuestShare } from "./guestShare.ts";
 import { ThreadTitleRegenerationOutcome } from "./threadTitle.ts";
 import { ThreadToolOverrides } from "./agentTools.ts";
 import { StoredThreadTags, ThreadTag } from "./threadTags.ts";
@@ -4299,7 +4299,6 @@ const OrchestrationV2InternalCommand = Schema.Union([
     host: TrimmedNonEmptyString,
     expiresAt: IsoDateTime,
     access: GuestShareAccess,
-    via: GuestShareVia,
   }),
   Schema.Struct({
     type: Schema.Literal("thread.user-input.auto-dismiss"),

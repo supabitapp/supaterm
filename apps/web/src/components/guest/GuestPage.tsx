@@ -23,7 +23,7 @@ import {
   nextEarlierHistoryContinuationBudget,
 } from "@supaterm/client-runtime/state/thread-history-merge";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
-import { ArrowUpIcon, MicIcon, PaperclipIcon, SquareIcon, XIcon } from "@supaterm/icons";
+import { ArrowUpIcon, PaperclipIcon, SquareIcon, XIcon } from "@supaterm/icons";
 import {
   useEffect,
   useReducer,
@@ -44,7 +44,6 @@ import { markdownProseDirection, textDirection } from "~/textDirection";
 import { ComposerControl, ComposerControlIcon } from "../chat/ComposerControl";
 import type { ExpandedImagePreview } from "../chat/ExpandedImagePreview";
 import { GuestMessageAttachments } from "../chat/GuestMessageAttachments";
-import { HostImageUrlContext } from "../chat/hostImageUrl";
 import { PierreEntryIcon } from "../chat/PierreEntryIcon";
 import {
   GuestMessageName,
@@ -83,7 +82,6 @@ import {
   type QueuedGuestMessage,
 } from "./guestStream.logic";
 import { guestTurnItemSource } from "./guestTurnItemSource";
-import { useGuestVoice } from "./guestVoice";
 
 /** This device's own messages, so the page can say "You" for them. A reload keeps them. */
 const SENT_KEY = "supaterm:guest-sent";
@@ -109,7 +107,7 @@ async function fetchGuestHistoryPage(
   const failed = m(msg("Could not load earlier turns. Try again."));
   try {
     const response = await connection.request(
-      `${GUEST_HISTORY_ROUTE}?cursor=${encodeURIComponent(cursor)}&compactIds=1&compactItemBodies=1`,
+      `${GUEST_HISTORY_ROUTE}?cursor=${encodeURIComponent(cursor)}`,
     );
     const json: unknown = await response.json().catch(() => null);
     if (!response.ok) return guestRefusal(json, failed);
@@ -122,7 +120,7 @@ async function fetchGuestHistoryPage(
 /** Same column as the owner's timeline, so both views wrap text at the same width. */
 const LANE = "chat-content-lane px-4";
 
-const STREAM_PATH = `${GUEST_ROUTE_PREFIX}/stream?compactTurnItems=1&dedupeBodies=1&compactIds=1&textDeltas=1&compactItemBodies=1&pruneOffWindowMessages=1`;
+const STREAM_PATH = `${GUEST_ROUTE_PREFIX}/stream`;
 
 /** The page a guest link opens. The link stays in the address bar, so it can be passed on. */
 export function GuestPage() {
@@ -153,7 +151,8 @@ export function GuestPage() {
   );
 }
 
-function GuestSession({ connection }: { readonly connection: GuestConnection }) {
+/** The shared thread, read over `connection`. */
+export function GuestSession({ connection }: { readonly connection: GuestConnection }) {
   const m = useMessages();
   const gt = useGT();
   const [stream, dispatch] = useReducer(applyGuestStreamEvent, initialGuestStreamState);
@@ -333,7 +332,7 @@ function GuestThread({
     (file: { readonly id: string; readonly name: string }) =>
       void files.save(guestAttachmentPath(file.id), file.name),
   );
-  const hostImageUrl = (path: string) => fileUrls.url(guestMediaPath(path));
+  const hostImageUrl = (path: string, itemId: string) => fileUrls.url(guestMediaPath(itemId, path));
   const [sentIds, setSentIds] = useState(readSentIds);
   const onSent = (id: GuestMessageId) => {
     const next = new Set([...sentIds, id].slice(-SENT_LIMIT));
@@ -352,7 +351,9 @@ function GuestThread({
     : undefined;
   return (
     <OwnerMessageAuthorContext
-      value={gt({ context: "author of the thread owner's messages, on the guest page" })`Owner`}
+      value={gt({
+        context: "author of the thread owner's messages, on the page a share link opens",
+      })`Owner`}
     >
       <header className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-2.5">
         <h1 className="min-w-0 flex-1 truncate text-sm font-medium" dir={textDirection(title)}>
@@ -372,68 +373,66 @@ function GuestThread({
           )}
         </p>
       </header>
-      <HostImageUrlContext value={hostImageUrl}>
-        <OwnGuestMessagesContext value={sentIds}>
-          <ReadOnlyThreadTimeline
-            // No ":" so the timeline finds no environment thread behind the key.
-            threadKey={`guest-${shareId}`}
-            projection={projection}
-            historyControls={historyControls}
-            turnItemSource={turnItemSource}
-            attachmentUrls={attachmentUrls}
-            onImageExpand={openExpandedImage}
-            onFileOpen={openFile}
-            renderHtmlRender={renderHtmlRender}
-            approvals={approvals}
-            renderFooter={(items) => {
-              const queued = queuedGuestMessages(projection, items);
-              return queued.length === 0 ? null : (
-                <ol className="chat-content-lane flex flex-col gap-4 pb-4">
-                  {queued.map((message) => (
-                    <li key={message.id}>
-                      <QueuedMessage files={fileUrls} message={message} onFileOpen={openFile} />
-                    </li>
-                  ))}
-                </ol>
-              );
-            }}
-          >
-            {({ scrollToEnd, activeRunId }) =>
-              canSend ? (
-                <div className={cn(LANE, "shrink-0 pb-4")}>
-                  {question === null ? null : (
-                    <GuestQuestionCard
-                      key={question.requestId}
-                      request={question}
-                      onHold={async () =>
-                        (await postGuest(connection, "hold", {
-                          requestId: question.requestId,
-                        })) === null
-                      }
-                      onSubmit={(answers) =>
-                        postGuest(connection, "respond", {
-                          requestId: question.requestId,
-                          answers,
-                        })
-                      }
-                    />
-                  )}
-                  <GuestComposer
-                    connection={connection}
-                    model={model}
-                    voice={view.voice === true}
-                    stopRunId={activeRunId}
-                    onSent={(id) => {
-                      onSent(id);
-                      scrollToEnd();
-                    }}
+      <OwnGuestMessagesContext value={sentIds}>
+        <ReadOnlyThreadTimeline
+          // No ":" so the timeline finds no environment thread behind the key.
+          threadKey={`guest-${shareId}`}
+          projection={projection}
+          historyControls={historyControls}
+          turnItemSource={turnItemSource}
+          attachmentUrls={attachmentUrls}
+          onImageExpand={openExpandedImage}
+          onFileOpen={openFile}
+          hostImageUrl={hostImageUrl}
+          renderHtmlRender={renderHtmlRender}
+          approvals={approvals}
+          renderFooter={(items) => {
+            const queued = queuedGuestMessages(projection, items);
+            return queued.length === 0 ? null : (
+              <ol className="chat-content-lane flex flex-col gap-4 pb-4">
+                {queued.map((message) => (
+                  <li key={message.id}>
+                    <QueuedMessage files={fileUrls} message={message} onFileOpen={openFile} />
+                  </li>
+                ))}
+              </ol>
+            );
+          }}
+        >
+          {({ scrollToEnd, activeRunId }) =>
+            canSend ? (
+              <div className={cn(LANE, "shrink-0 pb-4")}>
+                {question === null ? null : (
+                  <GuestQuestionCard
+                    key={question.requestId}
+                    request={question}
+                    onHold={async () =>
+                      (await postGuest(connection, "hold", {
+                        requestId: question.requestId,
+                      })) === null
+                    }
+                    onSubmit={(answers) =>
+                      postGuest(connection, "respond", {
+                        requestId: question.requestId,
+                        answers,
+                      })
+                    }
                   />
-                </div>
-              ) : null
-            }
-          </ReadOnlyThreadTimeline>
-        </OwnGuestMessagesContext>
-      </HostImageUrlContext>
+                )}
+                <GuestComposer
+                  connection={connection}
+                  model={model}
+                  stopRunId={activeRunId}
+                  onSent={(id) => {
+                    onSent(id);
+                    scrollToEnd();
+                  }}
+                />
+              </div>
+            ) : null
+          }
+        </ReadOnlyThreadTimeline>
+      </OwnGuestMessagesContext>
     </OwnerMessageAuthorContext>
   );
 }
@@ -473,7 +472,7 @@ function QueuedMessage({
     files.url(guestAttachmentPath(attachment.id));
   return (
     <div className="flex flex-col items-end gap-1">
-      <GuestMessageName id={message.id} name={undefined} />
+      <GuestMessageName id={message.id} />
       <div className={cn(BUBBLE, guestBubbleClassName(true), "text-message-foreground")}>
         <GuestMessageAttachments
           attachments={message.attachments}
@@ -548,14 +547,11 @@ const COMPOSER_NOTE = "order-last min-w-0 basis-full text-xs sm:order-none sm:fl
 function GuestComposer({
   connection,
   model,
-  voice,
   stopRunId,
   onSent,
 }: {
   readonly connection: GuestConnection;
   readonly model: GuestThreadModel;
-  /** The host can turn speech into text, so the composer offers a microphone. */
-  readonly voice: boolean;
   /** The active run a guest can stop, else null: Stop does not render. */
   readonly stopRunId: RunId | null;
   readonly onSent: (id: GuestMessageId) => void;
@@ -577,14 +573,6 @@ function GuestComposer({
     readonly text: string;
     readonly files: ReadonlyArray<StagedFile>;
   } | null>(null);
-  const dictation = useGuestVoice({
-    connection,
-    onHeard: (heard) => {
-      textEdits.current += 1;
-      setText((current) => (current.trim() === "" ? heard : `${current.trimEnd()} ${heard}`));
-    },
-    onError: setError,
-  });
   const { resolvedTheme } = useTheme();
   const addFiles = (added: ReadonlyArray<File>) => {
     if (added.length === 0) return;
@@ -745,20 +733,6 @@ function GuestComposer({
         >
           <ComposerControlIcon icon={PaperclipIcon} />
         </ComposerControl>
-        {voice ? (
-          <ComposerControl
-            aria-label={dictation.status === "recording" ? gt`Stop recording` : gt`Voice input`}
-            aria-pressed={dictation.status === "recording"}
-            disabled={dictation.status === "starting" || dictation.status === "transcribing"}
-            onClick={() => void dictation.toggle()}
-          >
-            {dictation.status === "recording" ? (
-              <SquareIcon weight="fill" aria-hidden className="size-3 text-destructive" />
-            ) : (
-              <ComposerControlIcon icon={MicIcon} />
-            )}
-          </ComposerControl>
-        ) : null}
         <GuestModelLabel model={model} />
         {error !== null ? (
           <p role="alert" className={cn(COMPOSER_NOTE, "text-destructive")}>
@@ -766,13 +740,7 @@ function GuestComposer({
           </p>
         ) : (
           <p className={cn(COMPOSER_NOTE, "truncate text-muted-foreground")}>
-            {dictation.status === "recording" ? (
-              <T>Recording. Press the microphone again to stop.</T>
-            ) : dictation.status === "transcribing" ? (
-              <T>Turning your recording into text…</T>
-            ) : (
-              <T>Messages go straight to the agent</T>
-            )}
+            <T>Messages go straight to the agent</T>
           </p>
         )}
         <div className="ms-auto flex shrink-0 items-center gap-3">

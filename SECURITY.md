@@ -33,7 +33,7 @@ once it has one.
 | MCP client (outside agent, subject `mcp-client`)                                    | OAuth on `/mcp`                                          | Only `/mcp`, within a read-only grant or a runtime-mode ceiling. Every other route rejects it.                                                                                          |
 | Linked environment (peer link)                                                      | OAuth client `supaterm-peer-link`                        | Work it starts carries its `linkOrigin` and never exceeds the access it was paired with. Only a user of the destination environment can adopt a moved thread and lift its link ceiling. |
 | Agent run by Supaterm                                                               | Thread's runtime mode and thread credential              | Within its runtime mode, managed policy, and the MCP access declared per tool.                                                                                                          |
-| Guest link                                                                          | HMAC token for one share, held by everyone with the link | Read one thread. A link created as "Can edit" also sends messages, stops that thread's run, and answers one-time requests. Never a session; no RPC, WebSocket, or MCP path accepts it.  |
+| Share link                                                                          | HMAC token for one share, held by everyone with the link | Read one thread. A link created as "Can edit" also sends messages, stops that thread's run, and answers one-time requests. Never a session; no RPC, WebSocket, or MCP path accepts it.  |
 | Signed asset URL                                                                    | Minted with `filesystem:read`                            | One file, by device and inode identity, until it expires.                                                                                                                               |
 | Encrypted Relay                                                                     | Host relay connection, relay pairing link                | Forwards end-to-end encrypted bytes between paired clients and the host. It never sees session tokens or traffic in the clear.                                                          |
 | Managed policy                                                                      | Admin-deployed file, read at startup                     | Ceilings and locks the server enforces for every client.                                                                                                                                |
@@ -65,12 +65,12 @@ once it has one.
    origin, the desktop renderer, or with access to preload or IPC.
 8. **Filesystem writes escaping workspace path rules.** Reads are separate:
    `filesystem:read` intentionally covers the whole OS account.
-9. **Guest escape.** A guest token reading another thread; acting beyond its
-   link's level (a "Can view" guest sending anything, or any guest changing
+9. **Share link escape.** A link's token reading another thread; acting beyond
+   the link's level (a "Can view" link sending anything, or any link changing
    the model or permission mode, giving a request a lasting grant, answering a
    subagent's request, or reaching files, diffs or the terminal); a guest route
-   answering a request that did not arrive through a way in for guests, or the
-   guest endpoint reaching any other route or revealing the host's address; or a
+   answering a request that did not arrive through the share endpoint, or that
+   endpoint reaching any other route or revealing the host's address; or a
    token that still works after its share closed, was replaced or expired, or
    after the thread's permission mode rose under a "Can edit" link.
 
@@ -103,13 +103,13 @@ once it has one.
   the environment it was rendered in, when it is made where the product says
   none is made, or when the app does for the content what the content could
   not do from where it runs (see 6 and 7).
-- A "Can edit" guest link is not a sandbox. Guests' messages run in the
+- A "Can edit" share link is not a sandbox. Messages sent through it run in the
   thread's runtime mode with no review, so on a full-access thread anyone with
   the link can do what the server's OS user can. Links are reusable and carry
   no identity, so whoever one is forwarded to gets the same. The owner chose
   that by creating the link. Managed policy can turn links off.
-- `share.supaterm.com` serves the page relay guests run, so whoever controls it
-  could read what a guest sees. The relay and the lookup service cannot.
+- `share.supaterm.com` serves the page share links open, so whoever controls it
+  could read what that page shows. The relay and the lookup service cannot.
 - A full-access agent can do whatever the user can. Prompt injection that stays
   within the agent's mode is the provider's concern; one that lets it act above
   that mode is in scope (see 3).
@@ -147,7 +147,7 @@ once it has one.
 - Session issuance, pairing, token exchange: [`auth/http.ts`](apps/server/src/auth/http.ts), [`auth/EnvironmentAuth.ts`](apps/server/src/auth/EnvironmentAuth.ts)
 - Per-RPC scopes: [`auth/RpcAuthorization.ts`](apps/server/src/auth/RpcAuthorization.ts). [`clientRpcPermissions.ts`](packages/contracts/src/clientRpcPermissions.ts) only drives client UI and is never the boundary.
 - MCP: [`auth/McpOAuth.ts`](apps/server/src/auth/McpOAuth.ts), [`mcp/McpToolAccess.ts`](apps/server/src/mcp/McpToolAccess.ts), [`mcp/threadAccess.ts`](apps/server/src/mcp/threadAccess.ts), [`mcp/linkOrigin.ts`](apps/server/src/mcp/linkOrigin.ts)
-- Guest links: [`guest/GuestShareService.ts`](apps/server/src/guest/GuestShareService.ts), [`guest/guestFront.ts`](apps/server/src/guest/guestFront.ts), [`guest/GuestRelay.ts`](apps/server/src/guest/GuestRelay.ts), [`guest/guestActions.ts`](apps/server/src/guest/guestActions.ts), [`orchestration-v2/GuestShareDecider.ts`](apps/server/src/orchestration-v2/GuestShareDecider.ts)
+- Share links: [`guest/GuestShareService.ts`](apps/server/src/guest/GuestShareService.ts), [`guest/guestFront.ts`](apps/server/src/guest/guestFront.ts), [`guest/GuestRelay.ts`](apps/server/src/guest/GuestRelay.ts), [`guest/guestActions.ts`](apps/server/src/guest/guestActions.ts), [`orchestration-v2/GuestShareDecider.ts`](apps/server/src/orchestration-v2/GuestShareDecider.ts)
 - Files and assets: [`workspace/WorkspaceFileSystem.ts`](apps/server/src/workspace/WorkspaceFileSystem.ts), [`assets/AssetAccess.ts`](apps/server/src/assets/AssetAccess.ts)
 - Managed policy: [`apps/server/src/policy`](apps/server/src/policy)
 - Encrypted Relay: [`relay/RelayAccess.ts`](apps/server/src/relay/RelayAccess.ts), [`relay/RelayIngress.ts`](apps/server/src/relay/RelayIngress.ts)

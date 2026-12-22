@@ -196,9 +196,9 @@ export function formatGuestExpiry(
 export const guestAttachmentPath = (attachmentId: string) =>
   `${GUEST_ATTACHMENT_ROUTE}?id=${encodeURIComponent(attachmentId)}`;
 
-/** Where the guest page loads an image file on the host that an agent message embeds. */
-export const guestMediaPath = (path: string) =>
-  `${GUEST_MEDIA_ROUTE}?path=${encodeURIComponent(path)}`;
+/** Where the guest page loads an image file on the host that agent message `itemId` embeds. */
+export const guestMediaPath = (itemId: string, path: string) =>
+  `${GUEST_MEDIA_ROUTE}?item=${encodeURIComponent(itemId)}&path=${encodeURIComponent(path)}`;
 
 /**
  * Why these files cannot go with one message, or null. The server checks the same limits; this

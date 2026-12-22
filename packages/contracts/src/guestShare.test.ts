@@ -9,18 +9,23 @@ describe("guest links", () => {
   const token = "c2hhcmU.c2ln";
   const endpointId = "ab".repeat(32);
 
-  it("carries a relay link's endpoint and custom relays in the fragment alone", () => {
-    const relay = { endpointId, relayUrls: ["https://relay.example.com/", "https://b.example/"] };
-    const url = new URL(formatGuestLink("https://share.example", { token, relay }));
+  it("carries the endpoint and custom relays in the fragment alone", () => {
+    const relayUrls = ["https://relay.example.com/", "https://b.example/"];
+    const url = new URL(formatGuestLink("https://share.example", { token, endpointId, relayUrls }));
     expect(url.search).toBe("");
-    expect(parseGuestLink(url.hash)).toEqual({ token, relay });
-    expect(parseGuestLink(new URL(formatGuestLink("https://a.ts.net", { token })).hash)).toEqual({
-      token,
-    });
+    expect(parseGuestLink(url.hash)).toEqual({ token, endpointId, relayUrls });
   });
 
   it("refuses a fragment that names no share or a malformed endpoint", () => {
-    for (const fragment of ["", "#", "#t=", "#t=share", `#h=${endpointId}`, `#t=${token}&h=xyz`]) {
+    for (const fragment of [
+      "",
+      "#",
+      "#t=",
+      "#t=share",
+      `#t=${token}`,
+      `#h=${endpointId}`,
+      `#t=${token}&h=xyz`,
+    ]) {
       expect(parseGuestLink(fragment)).toBeNull();
     }
   });

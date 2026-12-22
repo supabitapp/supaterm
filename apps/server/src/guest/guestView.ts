@@ -25,17 +25,14 @@ export function guestThreadModel(
 export function guestShareView(
   thread: OrchestrationV2AppThread,
   model: GuestThreadModel,
-  voice: boolean,
 ): GuestShareView | null {
   const share = thread.guestShare;
   if (!share) return null;
-  const access = guestShareAccess(share);
   return {
     shareId: share.id,
     title: thread.title,
     expiresAt: share.expiresAt,
     model,
-    access,
-    ...(voice && access === "send" ? { voice } : {}),
+    access: guestShareAccess(share),
   };
 }

@@ -20,8 +20,8 @@ export const GUEST_SHARE_TTL_MS = 24 * 60 * 60 * 1000;
 /** The owner's limit, less room for the line that tells the agent a guest wrote it. */
 export const GUEST_MESSAGE_MAX_LENGTH = PROVIDER_SEND_TURN_MAX_INPUT_CHARS - 200;
 export const GUEST_NAME_MAX_LENGTH = 40;
-/** Guests have no names. Older clients and older messages still carry one, so this stands in. */
-export const GUEST_NAME = "Guest";
+/** Guests have no names. Only clients from before share links show this one. */
+export const GUEST_NAME = "Share link";
 /** Files a guest can attach to one message, and their total size. */
 export const GUEST_MESSAGE_MAX_ATTACHMENTS = 4;
 export const GUEST_MESSAGE_MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
@@ -37,19 +37,13 @@ export const GUEST_ATTACHMENT_BYTES_LIMIT = 100 * 1024 * 1024;
 export const GuestShareAccess = Schema.Literals(["view", "send"]);
 export type GuestShareAccess = typeof GuestShareAccess.Type;
 
-/** How guests reach the host: through the Encrypted Relay, or over its Tailscale HTTPS address. */
-export const GuestShareVia = Schema.Literals(["relay", "tailscale"]);
-export type GuestShareVia = typeof GuestShareVia.Type;
-
-/** The page relay links open. It is static: the thread comes from the host, end to end encrypted. */
+/** The page links open. It is static: the thread comes from the host, end to end encrypted. */
 export const GUEST_SHARE_SITE_URL = "https://share.supaterm.com";
 
 export const ThreadGuestShare = Schema.Struct({
   id: GuestShareId,
-  /** The site (`host[:port]`) the link points at. Guest routes require it to still serve. */
+  /** The site (`host[:port]`) the link points at. */
   host: TrimmedNonEmptyString,
-  /** Absent on a link from before relay links, which went over Tailscale. */
-  via: Schema.optional(GuestShareVia),
   createdAt: IsoDateTime,
   expiresAt: IsoDateTime,
   /** Always null and empty now. Clients from before anonymous guests fail to decode without them. */
@@ -69,7 +63,6 @@ export const guestShareAccess = (
 export const GuestShareCreateInput = Schema.Struct({
   threadId: ThreadId,
   access: Schema.optional(GuestShareAccess),
-  via: Schema.optional(GuestShareVia),
 });
 export type GuestShareCreateInput = typeof GuestShareCreateInput.Type;
 
@@ -80,15 +73,13 @@ export const GuestShareCreateResult = Schema.Struct({
 export type GuestShareCreateResult = typeof GuestShareCreateResult.Type;
 
 const GUEST_SHARE_CREATE_MESSAGES = {
-  disabled: "Guest links are off. Turn them on in Settings > Labs.",
-  policy: "Your organization does not allow this guest link.",
-  connect_unavailable:
-    "This guest link needs Tailscale HTTPS. Turn it on in Settings > Connections.",
-  relay_off: "This guest link needs the Encrypted Relay. Turn it on in Settings > Connections.",
+  disabled: "Share links are off. Turn them on in Settings > Labs.",
+  policy: "Your organization does not allow share links.",
+  relay_off: "Share links need the Encrypted Relay. Turn it on in Settings > Connections.",
   relay_unavailable: "The Encrypted Relay did not connect. Try again.",
   thread_unavailable: "This thread cannot be shared.",
   read_failed: "Failed to read the shared thread.",
-  changed: "The guest link changed while it was being created.",
+  changed: "The share link changed while it was being created.",
 } as const;
 
 export class GuestShareCreateError extends Schema.TaggedError<GuestShareCreateError>()(
@@ -97,7 +88,6 @@ export class GuestShareCreateError extends Schema.TaggedError<GuestShareCreateEr
     reason: Schema.Literals([
       "disabled",
       "policy",
-      "connect_unavailable",
       "relay_off",
       "relay_unavailable",
       "thread_unavailable",
@@ -148,45 +138,35 @@ export const GuestHoldRequest = Schema.Struct({
 });
 export type GuestHoldRequest = typeof GuestHoldRequest.Type;
 
-/** A guest's voice recording: 16 kHz mono 16-bit PCM, five minutes at most. */
-export const GUEST_VOICE_MAX_BYTES = 16_000 * 2 * 5 * 60;
-export const GuestTranscription = Schema.Struct({ text: Schema.String });
-export type GuestTranscription = typeof GuestTranscription.Type;
-
 export const GUEST_ROUTE_PREFIX = "/api/guest";
 
 /** What a guest link carries, all of it in the fragment, which browsers never send to a server. */
 export interface GuestLink {
   /** Proves the link to the host: `<share id>.<signature>`. */
   readonly token: string;
-  /** The host's share endpoint and the relays that reach it. Absent on a Tailscale link. */
-  readonly relay?: {
-    readonly endpointId: string;
-    /** Empty for a host on Supaterm's relays, which the page looks up by endpoint. */
-    readonly relayUrls: ReadonlyArray<string>;
-  };
+  /** The host's share endpoint. */
+  readonly endpointId: string;
+  /** Empty for a host on Supaterm's relays, which the page looks up by endpoint. */
+  readonly relayUrls: ReadonlyArray<string>;
 }
 
-export const GUEST_PAGE_PATH = "/guest";
-
-export function formatGuestLink(origin: string, { token, relay }: GuestLink): string {
-  const fields = new URLSearchParams({ t: token });
-  if (relay !== undefined) {
-    fields.set("h", relay.endpointId);
-    for (const url of relay.relayUrls) fields.append("r", url);
-  }
-  return `${origin}${GUEST_PAGE_PATH}#${fields.toString()}`;
+export function formatGuestLink(
+  origin: string,
+  { token, endpointId, relayUrls }: GuestLink,
+): string {
+  const fields = new URLSearchParams({ t: token, h: endpointId });
+  for (const url of relayUrls) fields.append("r", url);
+  return `${origin}/#${fields.toString()}`;
 }
 
 /** The link a page was opened with, or null for a fragment that is not one. */
 export function parseGuestLink(fragment: string): GuestLink | null {
   const fields = new URLSearchParams(fragment.replace(/^#/, ""));
   const token = fields.get("t");
-  if (!token || guestLinkShareId(token) === null) return null;
   const endpointId = fields.get("h");
-  if (endpointId === null) return { token };
-  if (!/^[0-9a-f]{64}$/.test(endpointId)) return null;
-  return { token, relay: { endpointId, relayUrls: fields.getAll("r") } };
+  if (!token || guestLinkShareId(token) === null) return null;
+  if (endpointId === null || !/^[0-9a-f]{64}$/.test(endpointId)) return null;
+  return { token, endpointId, relayUrls: fields.getAll("r") };
 }
 
 /** The share a token opens. Only names it in the page; the host checks the signature. */
@@ -213,6 +193,6 @@ export const GUEST_COMMAND_OUTPUT_ROUTE = `${GUEST_ROUTE_PREFIX}/command-output`
 export const GUEST_ATTACHMENT_ROUTE = `${GUEST_ROUTE_PREFIX}/attachment`;
 /**
  * An image file on the host that an agent message in the shared thread embeds:
- * `?path=<absolute path>`.
+ * `?item=<message id>&path=<absolute path>`.
  */
 export const GUEST_MEDIA_ROUTE = `${GUEST_ROUTE_PREFIX}/media`;

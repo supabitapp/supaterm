@@ -269,14 +269,16 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
   // A locked row keeps its explanation and says who manages it.
   const managedSubtitle = (key: string, subtitle: string, reason = managed(key)) =>
     reason === undefined ? subtitle : gt`${{ subtitle }} ${{ reason }}`;
-  // Guests are remote, so a policy that disallows remote clients turns guest links off too.
+  // Links bring people in from outside, through the relay, so a policy against either turns them off.
   // Turning them off still works under that policy.
-  const guestLinksDenial =
+  const shareLinksDenial =
     uniform("guestSharingEnabled") === true
       ? undefined
       : firstManagedDenial(
           targets.map((target) => target.environment.serverConfig.managedPolicy),
-          (policy) => managedCapabilityDenial(policy, "remoteClients", m),
+          (policy) =>
+            managedCapabilityDenial(policy, "remoteClients", m) ??
+            managedCapabilityDenial(policy, "relay", m),
         );
   const runtimeModeChoices = withManagedRuntimeModeLimits(
     RUNTIME_MODE_CHOICES,
@@ -458,15 +460,15 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                       </>
                     )}
                     <SettingsSwitchRow
-                      label={gt`Guest links`}
+                      label={gt`Share links`}
                       subtitle={managedSubtitle(
                         "guestSharingEnabled",
                         gt`Share a thread with a link that opens in any browser, with no account. People watch it live or work with the agent, as you choose. Turning it off pauses every link.`,
-                        managed("guestSharingEnabled") ?? guestLinksDenial,
+                        managed("guestSharingEnabled") ?? shareLinksDenial,
                       )}
                       value={uniform("guestSharingEnabled")}
                       disabled={
-                        disabledFor("guestSharingEnabled") || guestLinksDenial !== undefined
+                        disabledFor("guestSharingEnabled") || shareLinksDenial !== undefined
                       }
                       onValueChange={(value) => write({ guestSharingEnabled: value })}
                     />

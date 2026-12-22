@@ -19,27 +19,24 @@ import { GuestDispatch } from "../orchestration-v2/GuestDispatch.ts";
 import type * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import { GuestCaller } from "./guestFront.ts";
 import type { GuestShareAccessError } from "./GuestShareService.ts";
-import type { GuestVoice } from "./GuestVoice.ts";
 
-// A guest's sends, stops, answers and recordings: a burst, then one more every so often. Everyone
+// A guest's sends, stops and answers: a burst, then one more every so often. Everyone
 // on a link also shares one allowance, since a guest can become a new one by reloading.
 const GUEST_ALLOWANCE = { burst: 6, refillMs: 10_000 };
 const LINK_ALLOWANCE = { burst: 30, refillMs: 2_000 };
 
 /**
- * What a guest does beyond sending a message: dictate, stop the run and answer the agent. Kept
+ * What a guest does beyond sending a message: stop the run and answer the agent. Kept
  * apart from GuestShareService so that file stays close to upstream's.
  */
 export function makeGuestActions({
   orchestrator,
-  voice,
   authorize,
   dispatch,
   commandId,
   refuse,
 }: {
   readonly orchestrator: Orchestrator.OrchestratorV2["Service"];
-  readonly voice: GuestVoice["Service"];
   readonly authorize: (
     token: string,
   ) => Effect.Effect<
@@ -50,10 +47,7 @@ export function makeGuestActions({
     command: Parameters<Orchestrator.OrchestratorV2["Service"]["dispatch"]>[0],
   ) => Effect.Effect<unknown, GuestShareAccessError>;
   readonly commandId: (label: string) => Effect.Effect<CommandId>;
-  readonly refuse: (
-    reason: "unavailable" | "too_fast" | "voice_unavailable",
-    cause?: unknown,
-  ) => GuestShareAccessError;
+  readonly refuse: (reason: "unavailable" | "too_fast") => GuestShareAccessError;
 }) {
   const unavailable = refuse("unavailable");
 
@@ -78,7 +72,7 @@ export function makeGuestActions({
     for (const [key, entry] of allowances) {
       if (now - entry.at > GUEST_ALLOWANCE.burst * GUEST_ALLOWANCE.refillMs) allowances.delete(key);
     }
-    const guest = (yield* GuestCaller)?.id ?? "";
+    const guest = yield* GuestCaller;
     if (!spend(`${shareId}:${guest}`, GUEST_ALLOWANCE, now) || !spend(shareId, LINK_ALLOWANCE, now))
       return yield* refuse("too_fast");
   });
@@ -94,16 +88,6 @@ export function makeGuestActions({
     const live = yield* authorizeSender(token);
     yield* spendAllowance(live.share.id);
     return live;
-  });
-
-  const transcribe = Effect.fn("GuestShareService.transcribe")(function* (
-    token: string,
-    audio: Uint8Array,
-  ) {
-    yield* authorizeAction(token);
-    return yield* voice
-      .transcribe(audio)
-      .pipe(Effect.mapError((cause) => refuse("voice_unavailable", cause)));
   });
 
   const stop = Effect.fn("GuestShareService.stop")(function* (
@@ -196,5 +180,5 @@ export function makeGuestActions({
     }).pipe(Effect.provideService(GuestDispatch, { shareId: share.id }));
   });
 
-  return { authorizeSender, spendAllowance, transcribe, stop, respond, holdQuestion };
+  return { authorizeSender, spendAllowance, stop, respond, holdQuestion };
 }

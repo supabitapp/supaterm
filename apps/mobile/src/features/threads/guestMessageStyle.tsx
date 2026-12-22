@@ -3,17 +3,15 @@ import { View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 
-/** The author above a guest's message. Only messages from older links carry a name. */
-export function GuestMessageName(props: { readonly name: string | undefined }) {
+/** The author above a message someone sent through a share link. */
+export function GuestMessageName() {
   const gt = useGT();
   return (
     <Text
       className="mb-1 pr-1 font-supaterm-medium text-2xs text-adaptive-fuchsia-600-300"
       numberOfLines={1}
     >
-      {props.name === undefined
-        ? gt({ context: "author of a message sent through a share link" })`Guest`
-        : gt`${{ name: props.name }} (guest)`}
+      {gt({ context: "label above a message someone sent through a share link" })`Via share link`}
     </Text>
   );
 }

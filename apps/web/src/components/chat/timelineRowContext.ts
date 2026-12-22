@@ -60,6 +60,8 @@ export interface TimelineRowSharedState {
    * loads it through its own route.
    */
   renderHtmlRender: ((row: Extract<TimelineRow, { kind: "html-render" }>) => ReactNode) | undefined;
+  /** Loads an image file on the host that reply `itemId` shows, where no environment can. */
+  hostImageUrl: ((path: string, itemId: string) => string | undefined) | undefined;
   /** Unset, expanded rows read detail and command output from the environment. */
   turnItemSource: TurnItemSource | undefined;
   citationRequest: AssistantCitationTarget | null;

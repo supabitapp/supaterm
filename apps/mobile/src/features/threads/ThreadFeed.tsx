@@ -2773,9 +2773,7 @@ function renderFeedEntry(
               {props.resolve(msg("Sent by Supaterm"))}
             </Text>
           ) : null}
-          {presentation.attribution === "guest" ? (
-            <GuestMessageName name={presentation.guestName} />
-          ) : null}
+          {presentation.attribution === "guest" ? <GuestMessageName /> : null}
           {mediaAttachments.length + pendingMedia.length > 0 ? (
             <View
               className={hasBubble ? "mb-2" : undefined}

@@ -23,12 +23,11 @@ import {
 } from "@supaterm/contracts";
 import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
 import { assert, it } from "@effect/vitest";
-import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import { HttpClient, HttpRouter, HttpServerResponse } from "effect/http";
+import { HttpRouter, HttpServerResponse } from "effect/http";
 
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -45,11 +44,8 @@ import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { openGuestIngress, openIngress } from "../iroh/IrohIngress.ts";
 import * as RelayIngress from "../relay/RelayIngress.ts";
-import * as ServerHttp from "../http.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import * as GuestAddress from "./GuestAddress.ts";
 import * as GuestRelay from "./GuestRelay.ts";
-import * as GuestVoice from "./GuestVoice.ts";
 import * as GuestShareService from "./GuestShareService.ts";
 import * as GuestHttp from "./http.ts";
 
@@ -85,10 +81,8 @@ const makeLayerGuest = () => {
   return GuestShareService.layer.pipe(
     Layer.provideMerge(CommandOutputHub.layer.pipe(Layer.provideMerge(layerOrchestration))),
     Layer.provide(ProviderRegistry.layerEmpty),
+    Layer.provide(GuestRelay.layerTest),
     Layer.provideMerge(ServerSettings.layerTest({ guestSharingEnabled: true })),
-    Layer.provideMerge(GuestAddress.layerTest(Effect.succeed("env.supaterm.test"))),
-    Layer.provide(GuestRelay.layerTest(Effect.succeed(null))),
-    Layer.provide(GuestVoice.layerTest(null)),
     Layer.provide(ServerSecretStore.layer),
     Layer.provide(DocumentText.layer),
     Layer.provideMerge(layerConfig),
@@ -103,16 +97,6 @@ const decodeGuestSseDiscriminator = Schema.decodeUnknownSync(
     }),
   ),
 );
-const decodeRawGuestSnapshotEvent = Schema.decodeUnknownSync(
-  Schema.fromJsonString(
-    Schema.Struct({
-      item: Schema.Struct({
-        ids: Schema.optional(Schema.Array(Schema.String)),
-      }),
-    }),
-  ),
-);
-
 async function readFirstThreadSseEventJson(response: Response): Promise<string> {
   const reader = response.body?.getReader();
   assert.isDefined(reader);
@@ -138,13 +122,13 @@ async function readFirstThreadSseEventJson(response: Response): Promise<string> 
   return assert.fail("Expected a thread SSE event.");
 }
 
-it.live("negotiates compact guest SSE snapshots and history pages on the wire", () =>
+it.live("sends guests compact SSE snapshots and history pages on the wire", () =>
   Effect.scoped(
     Effect.gen(function* () {
       const threadId = ThreadId.make("thread:guest-compact");
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const eventSink = yield* EventSink.EventSinkV2;
-      const realGuestShares = yield* GuestShareService.GuestShareService;
+      const guestShares = yield* GuestShareService.GuestShareService;
 
       yield* orchestrator.dispatch({
         type: "thread.create",
@@ -226,25 +210,11 @@ it.live("negotiates compact guest SSE snapshots and history pages on the wire", 
         ],
       });
 
-      const { url } = yield* realGuestShares.create({ threadId, via: "tailscale" });
+      const { url } = yield* guestShares.create({ threadId });
       const { token } = parseGuestLink(new URL(url).hash)!;
 
-      const seenStreamOptions: Array<
-        Parameters<GuestShareService.GuestShareService["Service"]["stream"]>[1]
-      > = [];
       const layerApp = GuestHttp.layerRoutes.pipe(
-        Layer.provideMerge(
-          Layer.succeed(
-            GuestShareService.GuestShareService,
-            GuestShareService.GuestShareService.of({
-              ...realGuestShares,
-              stream: (session, options) => {
-                seenStreamOptions.push(options);
-                return realGuestShares.stream(session, options);
-              },
-            }),
-          ),
-        ),
+        Layer.provideMerge(Layer.succeed(GuestShareService.GuestShareService, guestShares)),
         Layer.provideMerge(
           Layer.mergeAll(NodeHttpPlatform.layer, NodeServices.layer, NodeCrypto.layerDigest),
         ),
@@ -253,41 +223,11 @@ it.live("negotiates compact guest SSE snapshots and history pages on the wire", 
       yield* Effect.addFinalizer(() => Effect.promise(dispose));
       const authorization = `Bearer ${token}`;
 
-      // Default requests without opt-in flags stay uncompacted for older guest pages.
-      const defaultStreamResponse = yield* Effect.promise(() =>
+      const streamResponse = yield* Effect.promise(() =>
         handler(
           new Request(`http://localhost${GUEST_ROUTE_PREFIX}/stream`, {
             headers: { authorization },
           }),
-        ),
-      );
-      assert.strictEqual(defaultStreamResponse.status, 200);
-      assert.strictEqual(
-        defaultStreamResponse.headers.get("cache-control"),
-        "no-store, no-transform",
-      );
-      const defaultRawEventJson = yield* Effect.promise(() =>
-        readFirstThreadSseEventJson(defaultStreamResponse),
-      );
-      const defaultRawEvent = decodeRawGuestSnapshotEvent(defaultRawEventJson);
-      assert.isUndefined(defaultRawEvent.item.ids);
-      const defaultDecodedEvent = decodeGuestStreamEvent(defaultRawEventJson);
-      if (defaultDecodedEvent.type !== "thread" || defaultDecodedEvent.item.kind !== "snapshot") {
-        return assert.fail("Expected a thread snapshot event.");
-      }
-      assert.isUndefined(defaultDecodedEvent.item.turnItemsOmitLocalVisible);
-      assert.isAbove(defaultDecodedEvent.item.projection.turnItems.length, 0);
-      const historyCursor = defaultDecodedEvent.item.historyCursor ?? null;
-      assert.isNotNull(historyCursor);
-
-      const streamResponse = yield* Effect.promise(() =>
-        handler(
-          new Request(
-            `http://localhost${GUEST_ROUTE_PREFIX}/stream?compactTurnItems=1&dedupeBodies=1&compactIds=1&textDeltas=1&compactItemBodies=1&pruneOffWindowMessages=1`,
-            {
-              headers: { authorization },
-            },
-          ),
         ),
       );
       assert.strictEqual(streamResponse.status, 200);
@@ -310,43 +250,13 @@ it.live("negotiates compact guest SSE snapshots and history pages on the wire", 
       assert.isTrue(
         decodedEvent.item.projection.visibleTurnItems.some((row) => row.item.id === latestItemId),
       );
-      assert.deepStrictEqual(seenStreamOptions, [
-        {
-          compactTurnItems: false,
-          dedupeBodies: false,
-          compactIds: false,
-          textDeltas: false,
-          compactItemBodies: false,
-          pruneOffWindowMessages: false,
-        },
-        {
-          compactTurnItems: true,
-          dedupeBodies: true,
-          compactIds: true,
-          textDeltas: true,
-          compactItemBodies: true,
-          pruneOffWindowMessages: true,
-        },
-      ]);
-
-      const defaultHistoryResponse = yield* Effect.promise(() =>
-        handler(
-          new Request(
-            `http://localhost${GUEST_HISTORY_ROUTE}?cursor=${encodeURIComponent(historyCursor!)}`,
-            { headers: { authorization } },
-          ),
-        ),
-      );
-      assert.strictEqual(defaultHistoryResponse.status, 200);
-      const defaultRawHistory = (yield* Effect.promise(() => defaultHistoryResponse.json())) as {
-        readonly ids?: ReadonlyArray<string>;
-      };
-      assert.isUndefined(defaultRawHistory.ids);
+      const historyCursor = decodedEvent.item.historyCursor ?? null;
+      assert.isNotNull(historyCursor);
 
       const historyResponse = yield* Effect.promise(() =>
         handler(
           new Request(
-            `http://localhost${GUEST_HISTORY_ROUTE}?cursor=${encodeURIComponent(historyCursor!)}&compactIds=1&compactItemBodies=1`,
+            `http://localhost${GUEST_HISTORY_ROUTE}?cursor=${encodeURIComponent(historyCursor!)}`,
             { headers: { authorization } },
           ),
         ),
@@ -360,34 +270,6 @@ it.live("negotiates compact guest SSE snapshots and history pages on the wire", 
       assert.isTrue(decodedHistory.items.some((row) => row.item.id === olderItemId));
     }),
   ).pipe(Effect.provide(makeLayerGuest())),
-);
-
-it.live("answers guests only through a way in for guests, on the guest routes alone", () =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      const services = yield* Layer.build(
-        HttpRouter.serve(
-          Layer.mergeAll(
-            GuestHttp.layer,
-            ServerHttp.layerBrowserApiCors,
-            RelayIngress.layerPathGuard,
-            HttpRouter.add("GET", "/api/owner", HttpServerResponse.text("owner")),
-          ),
-          { disableListenLog: true, disableLogger: true },
-        ).pipe(Layer.provide(makeLayerGuest()), Layer.provideMerge(NodeHttpServer.layerTest)),
-      );
-      const client = Context.get(services, HttpClient.HttpClient);
-      const stream = `${GUEST_ROUTE_PREFIX}/stream`;
-
-      // Straight to the port, as a LAN client or a local page would come: no answer at all.
-      assert.strictEqual((yield* client.get(stream)).status, 404);
-      // Through the HTTPS front, the route itself answers.
-      const reached = yield* client.get(stream, { headers: { "x-forwarded-proto": "https" } });
-      assert.strictEqual(reached.status, 403);
-      assert.include(yield* reached.text, "invalid");
-      assert.isUndefined(reached.headers["access-control-allow-origin"]);
-    }),
-  ).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
 
 it.live("keeps guests' tunnels and paired devices' tunnels to their own routes", () =>
@@ -408,16 +290,20 @@ it.live("keeps guests' tunnels and paired devices' tunnels to their own routes",
       yield* Layer.build(layerApp);
       const guests = yield* openGuestIngress(server);
       const devices = yield* openIngress(server);
-      const statusOf = (ingress: { readonly address: string; readonly secret: string }) =>
+      const statusOf = (ingress: { readonly address: string; readonly secret?: string }) =>
         Effect.fnUntraced(function* (path: string) {
           return yield* Effect.promise(
             () =>
               new Promise<number>((resolve, reject) => {
                 const [host, port] = ingress.address.split(":");
                 const socket = NodeNet.connect(Number(port), host);
-                const preamble = { secret: ingress.secret, endpointId: "guest", via: "relay" };
+                const { secret } = ingress;
+                const preamble =
+                  secret === undefined
+                    ? ""
+                    : `${JSON.stringify({ secret, endpointId: "guest", via: "relay" })}\n`;
                 socket.write(
-                  `${JSON.stringify(preamble)}\nGET ${path} HTTP/1.1\r\nHost: guest\r\nConnection: close\r\n\r\n`,
+                  `${preamble}GET ${path} HTTP/1.1\r\nHost: guest\r\nConnection: close\r\n\r\n`,
                 );
                 socket.once("data", (head) => {
                   resolve(Number(head.toString().split(" ")[1]));
@@ -433,6 +319,9 @@ it.live("keeps guests' tunnels and paired devices' tunnels to their own routes",
       assert.strictEqual(yield* statusOf(guests)("/api/owner"), 404);
       assert.strictEqual(yield* statusOf(guests)("/ws"), 404);
       assert.strictEqual(yield* statusOf(devices)(stream), 404);
+      // Straight to the port, as a LAN client or a local page would come: no answer at all.
+      const { port } = server.address() as NodeNet.AddressInfo;
+      assert.strictEqual(yield* statusOf({ address: `127.0.0.1:${port}` })(stream), 404);
       assert.strictEqual(yield* statusOf(devices)("/api/owner"), 200);
     }),
   ).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),

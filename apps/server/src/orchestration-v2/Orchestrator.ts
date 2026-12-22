@@ -14854,7 +14854,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       return yield* new OrchestratorDispatchError({
         commandId: command.commandId,
         commandType: command.type,
-        cause: "A guest's message cannot be edited. Cancel it instead.",
+        cause: "A message sent through a share link cannot be edited. Cancel it instead.",
       });
     }
     const modelSelection = command.modelSelection ?? queuedRunModelSelection(projection, queuedRun);

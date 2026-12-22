@@ -48,7 +48,7 @@ Each minute and on clean shutdown, the server appends one aggregate to `debug/hi
 
 ### Share links
 
-`vp run --filter @supaterm/web build:share` builds the static share site into `apps/web/dist-share`. It needs the `wasm32-unknown-unknown` Rust target, `wasm-bindgen` at the version `native/iroh-guest/Cargo.toml` pins, and an LLVM `clang` and `llvm-ar` (Apple's toolchain has no `llvm-ar`; set `AR_wasm32_unknown_unknown`). Serve that folder with a fallback to `index.html`, and start dev with `SUPATERM_SHARE_SITE_URL=<its origin>` so new links open it. Dev relay links use the production relays and lookup service.
+`vp run --filter @supaterm/web build:share` builds the static share site into `apps/web/dist-share`. It needs the `wasm32-unknown-unknown` Rust target, `wasm-bindgen` at the version `native/iroh-guest/Cargo.toml` pins, and an LLVM `clang` and `llvm-ar` (Apple's toolchain has no `llvm-ar`; set `AR_wasm32_unknown_unknown`). Serve that folder with a fallback to `index.html`, and start dev with `SUPATERM_SHARE_SITE_URL=<its origin>` so new links open it. Dev links use the production relays and lookup service.
 
 ### Replay provider
 

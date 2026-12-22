@@ -1,5 +1,6 @@
 import {
   GUEST_COMMAND_OUTPUT_ROUTE,
+  GUEST_MEDIA_ROUTE,
   GUEST_HISTORY_ROUTE,
   GUEST_RENDER_ROUTE,
   GUEST_ROUTE_PREFIX,
@@ -28,7 +29,8 @@ import "~/index.css";
 
 import { act, render } from "../../../test/render";
 import { makeThreadProjectionFixture } from "../../test-fixtures";
-import { GuestPage } from "./GuestPage";
+import type { GuestConnection } from "./guestConnection";
+import { GuestSession } from "./GuestPage";
 
 const SHARE_ID = "share-1";
 const encodeEvent = Schema.encodeSync(Schema.fromJsonString(Schema.toCodecJson(GuestStreamEvent)));
@@ -112,7 +114,7 @@ const items: ReadonlyArray<OrchestrationV2TurnItem> = [
     input: null,
     output: { htmlRender: { attachmentId: "thread-a-1", title: "Chart", height: 200 } },
   },
-  reply("reply", 3, "All checks pass."),
+  reply("reply", 3, "All checks pass.\n\n![Shot](/work/shot.png)"),
   // Supaterm sends this itself when a usage limit resets.
   {
     ...itemBase("resume", 4),
@@ -281,7 +283,6 @@ const finalOutput = JSON.stringify({
   running: false,
 });
 
-const LINK = "/guest#t=share-1.signature";
 const NO_CONTENT = () => new Response(null, { status: 204 });
 
 /** An event stream that stays open after its events, as the host's does. */
@@ -296,53 +297,50 @@ const eventStream = (frames: ReadonlyArray<string>) =>
     }),
   );
 
-/** Opens the page on a link whose host streams `events` and answers the other routes. */
-function visitHost(
+/** A host whose link streams `events` and answers the other routes. */
+function openHost(
   events: ReadonlyArray<GuestStreamEvent>,
   answers: Partial<Record<string, (request: Request) => Response | Promise<Response>>> = {},
 ) {
   const requests: Array<Request> = [];
-  const native = window.fetch.bind(window);
-  const spy = vi.spyOn(window, "fetch").mockImplementation(async (input, init) => {
-    // The page reads its own recording back through a blob URL, which stays real.
-    if (!(input instanceof Request)) return native(input, init);
-    requests.push(input.clone());
-    const { pathname } = new URL(input.url);
-    if (pathname === `${GUEST_ROUTE_PREFIX}/stream`) {
-      return eventStream(events.map((event) => encodeEvent(event)));
-    }
-    if (pathname === GUEST_COMMAND_OUTPUT_ROUTE) return eventStream([finalOutput]);
-    return (answers[pathname] ?? NO_CONTENT)(input);
-  });
-  const previous = window.location.href;
-  window.history.replaceState(window.history.state, "", LINK);
+  const sentTo = (action: string) =>
+    requests.filter((request) => request.url.endsWith(`${GUEST_ROUTE_PREFIX}/${action}`));
+  const connection: GuestConnection = {
+    shareId: "share-1",
+    request: async (path, init) => {
+      const request = new Request(new URL(path, location.origin), init);
+      requests.push(request.clone());
+      const { pathname } = new URL(request.url);
+      if (pathname === `${GUEST_ROUTE_PREFIX}/stream`) {
+        return eventStream(events.map((event) => encodeEvent(event)));
+      }
+      if (pathname === GUEST_COMMAND_OUTPUT_ROUTE) return eventStream([finalOutput]);
+      return (answers[pathname] ?? NO_CONTENT)(request);
+    },
+  };
   return {
+    page: (
+      <div className="flex h-dvh flex-col">
+        <GuestSession connection={connection} />
+      </div>
+    ),
     requests,
     /** The requests the page posted to one guest action. */
-    posts: (action: string) =>
-      requests.filter((request) => request.url.endsWith(`${GUEST_ROUTE_PREFIX}/${action}`)),
+    posts: sentTo,
     /** Their JSON bodies. */
     posted: (action: string): Promise<ReadonlyArray<unknown>> =>
-      Promise.all(
-        requests.flatMap((request) =>
-          request.url.endsWith(`${GUEST_ROUTE_PREFIX}/${action}`) ? [request.clone().json()] : [],
-        ),
-      ),
-    [Symbol.dispose]: () => {
-      window.history.replaceState(window.history.state, "", previous);
-      spy.mockRestore();
-    },
+      Promise.all(sentTo(action).map((request) => request.clone().json())),
   };
 }
 const FINISHED = opening([run("run-1", 1, "completed")], items);
 
-describe("GuestPage", () => {
+describe("GuestSession", () => {
   it("shows the shared thread in the real timeline without opening an environment connection", async () => {
-    using host = visitHost(FINISHED);
+    const host = openHost(FINISHED);
     using socket = vi.spyOn(window, "WebSocket");
     const container = document.createElement("div");
     container.style.cssText = "height: 900px; width: 900px; display: flex; flex-direction: column;";
-    await using screen = await render(<GuestPage />, { container });
+    await using screen = await render(host.page, { container });
 
     await expect.element(screen.getByText("All checks pass.")).toBeVisible();
     // Screen readers name who wrote each message: the owner, the agent, then Supaterm itself.
@@ -365,11 +363,12 @@ describe("GuestPage", () => {
         host.requests.some(({ url }) => url.endsWith(`${GUEST_RENDER_ROUTE}?item=visual`)),
       ).toBe(true),
     );
-    // The link's token goes in a header, never in a URL a log could keep.
-    for (const request of host.requests) {
-      expect(request.headers.get("authorization")).toBe("Bearer share-1.signature");
-      expect(request.url).not.toContain("signature");
-    }
+    // A reply's image on the host loads by naming that reply, which the host checks shows it.
+    expect(
+      host.requests.some(({ url }) =>
+        url.endsWith(`${GUEST_MEDIA_ROUTE}?item=reply&path=%2Fwork%2Fshot.png`),
+      ),
+    ).toBe(true);
     // Guests cannot act on the thread, so no control offers to.
     expect(screen.container.querySelector('[aria-label="Fork from this response"]')).toBeNull();
     expect(socket).not.toHaveBeenCalled();
@@ -378,8 +377,8 @@ describe("GuestPage", () => {
   });
 
   it("sends attached files with the message, as form data", async () => {
-    using host = visitHost(FINISHED);
-    await using screen = await render(<GuestPage />);
+    const host = openHost(FINISHED);
+    await using screen = await render(host.page);
 
     await expect.element(screen.getByLabelText("Attach files")).toBeVisible();
     const notes = new File(["hello"], "notes.txt", { type: "text/plain" });
@@ -396,8 +395,8 @@ describe("GuestPage", () => {
 
   it("keeps the same text retyped while the send is pending", async () => {
     const post = Promise.withResolvers<Response>();
-    using host = visitHost(FINISHED, { "/api/guest/messages": () => post.promise });
-    await using screen = await render(<GuestPage />);
+    const host = openHost(FINISHED, { "/api/guest/messages": () => post.promise });
+    await using screen = await render(host.page);
 
     const composer = screen.getByRole("textbox");
     await userEvent.fill(composer, "Same text");
@@ -417,8 +416,8 @@ describe("GuestPage", () => {
       () => Promise.resolve(Response.json(refusal, { status: 409 })),
       () => Promise.resolve(NO_CONTENT()),
     ];
-    using host = visitHost(FINISHED, { "/api/guest/messages": () => answers.shift()!() });
-    await using screen = await render(<GuestPage />);
+    const host = openHost(FINISHED, { "/api/guest/messages": () => answers.shift()!() });
+    await using screen = await render(host.page);
 
     const composer = screen.getByRole("textbox");
     await userEvent.fill(composer, "Run the tests");
@@ -437,32 +436,9 @@ describe("GuestPage", () => {
     expect(ids[2]).not.toBe(ids[1]);
   });
 
-  it("turns a guest's recording into text in their draft", async () => {
-    const audio = new AudioContext();
-    const tone = audio.createOscillator();
-    const microphone = audio.createMediaStreamDestination();
-    tone.connect(microphone);
-    tone.start();
-    using _media = vi
-      .spyOn(navigator.mediaDevices, "getUserMedia")
-      .mockResolvedValue(microphone.stream);
-    const [, snapshot] = FINISHED;
-    using host = visitHost([{ type: "view", view: { ...view, voice: true } }, snapshot!], {
-      "/api/guest/transcribe": () => Response.json({ text: "add a test" }),
-    });
-    await using screen = await render(<GuestPage />);
-
-    await userEvent.click(screen.getByRole("button", { name: "Voice input" }));
-    await userEvent.click(screen.getByRole("button", { name: "Stop recording" }));
-    await expect.element(screen.getByRole("textbox")).toHaveValue("add a test");
-    const sent = await host.posts("transcribe")[0]!.arrayBuffer();
-    expect(sent.byteLength).toBeGreaterThan(0);
-    await audio.close();
-  });
-
   it("gives a guest who may only view nothing to send, stop or answer", async () => {
-    using _host = visitHost(waiting("view"));
-    await using screen = await render(<GuestPage />);
+    const host = openHost(waiting("view"));
+    await using screen = await render(host.page);
 
     await expect.element(screen.getByText("Run the checks")).toBeInTheDocument();
     await expect.element(screen.getByText(/View only/)).toBeVisible();
@@ -473,9 +449,9 @@ describe("GuestPage", () => {
   });
 
   it("lets a guest who may send stop the run and answer its own approvals, once each", async () => {
-    using host = visitHost(waiting("send"));
+    const host = openHost(waiting("send"));
     using socket = vi.spyOn(window, "WebSocket");
-    await using screen = await render(<GuestPage />);
+    await using screen = await render(host.page);
 
     await expect.element(screen.getByText("Messages go straight to the agent")).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Stop generation" }));
@@ -497,8 +473,8 @@ describe("GuestPage", () => {
   });
 
   it("holds the agent's questions on the first touch and posts the guest's answers", async () => {
-    using host = visitHost(waiting("send"));
-    await using screen = await render(<GuestPage />);
+    const host = openHost(waiting("send"));
+    await using screen = await render(host.page);
 
     const submit = screen.getByRole("button", { name: "Submit answers" });
     await expect.element(submit).toBeDisabled();
@@ -543,7 +519,7 @@ describe("GuestPage", () => {
       item,
     });
     const cursors: string[] = [];
-    using _host = visitHost(
+    const host = openHost(
       opening([run("run-1", 1, "completed")], [reply("tail", 2, "Latest reply")], "cursor-2"),
       {
         [GUEST_HISTORY_ROUTE]: (request) => {
@@ -571,7 +547,7 @@ describe("GuestPage", () => {
         },
       },
     );
-    await using screen = await render(<GuestPage />);
+    await using screen = await render(host.page);
     await expect.element(screen.getByText("Latest reply")).toBeInTheDocument();
     // The timeline asks for earlier turns itself once its start is near.
     await expect.element(screen.getByText("Original user request")).toBeInTheDocument();

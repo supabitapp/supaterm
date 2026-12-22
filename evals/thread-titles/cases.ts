@@ -50,7 +50,7 @@ const fixtures: Array<{
   },
   // Share links: the agent text of a guest's message opens with a line that says so.
   {
-    id: "guest-message",
+    id: "share-link-message",
     messages: [
       user(
         guestMessageForAgent(
@@ -60,7 +60,7 @@ const fixtures: Array<{
     ],
     title: "Cart Total Rounding",
     must: [/cart|total|order/i],
-    avoid: /guest/i,
+    avoid: /share|link|guest/i,
     rubric: "Name the cart total bug. Who sent the message is incidental.",
   },
   {

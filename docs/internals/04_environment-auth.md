@@ -131,7 +131,9 @@ link carries an ordinary pairing credential that the environment redeems itself.
   rather than an MCP tool. The same route mints a code that links another environment at a chosen
   access level, and the linking side's RPC requires the caller to hold that level's scopes.
 
-### Guest links are not sessions
+### Share links are not sessions
+
+The code calls the people a share link lets in guests; the product never does.
 
 [GuestShareService](../../apps/server/src/guest/GuestShareService.ts) signs one token per share on
 the thread projection, and everyone with the link carries it. It is never a `SessionStore` row, so no
@@ -142,18 +144,10 @@ a link returns a credential, so it needs `access:write` and what the link hands 
 no identity: the id that keeps one guest from using up the link's rate limit is whatever their
 connection claims, so nothing else may depend on it.
 
-The page sends the token as a bearer header on every request, never as a cookie, so another site
-cannot act for a guest and no route needs an origin check. Both ways in serve the same page
-([GuestPage](../../apps/web/src/components/guest/GuestPage.tsx)) and the same routes, and
-[guestFront](../../apps/server/src/guest/guestFront.ts) answers nothing that came another way:
-
-- **Through the relay**, on an [endpoint of its own](./06_encrypted-relay.md#guests-get-their-own-endpoint).
-- **Over Tailscale**, a request from loopback that carries the `Host` the guest dialed and
-  `X-Forwarded-Proto: https`, which is how the HTTPS front on the machine forwards.
-
-The share stores the host its link names, a token works only through that way in, and
-[GuestAddress](../../apps/server/src/guest/GuestAddress.ts) is the one place that says whether this
-server still serves it.
+The page ([GuestPage](../../apps/web/src/components/guest/GuestPage.tsx)) sends the token as a bearer
+header, never as a cookie, so another site cannot act for a guest. It reaches the host only through
+the relay, on an [endpoint of its own](./06_encrypted-relay.md#share-links-get-their-own-endpoint),
+and [guestFront](../../apps/server/src/guest/guestFront.ts) answers nothing that came another way.
 
 A link that lets its guests send does not get a second message path. The guest's message is the
 owner's `message.dispatch` command, and the fact that a guest sent it travels beside the command in
@@ -163,7 +157,7 @@ moment earlier cannot start a turn. Raising the thread's runtime mode ends such 
 widening it.
 
 `ThreadGuestShare` still encodes `guestName` and `messages`, always empty: clients from before
-anonymous guests fail to decode a whole thread without them.
+share links fail to decode a whole thread without them.
 
 What a guest may answer is one function,
 [`guestRequestAction`](../../packages/contracts/src/guestStream.ts), used by the server to decide

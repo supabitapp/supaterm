@@ -685,7 +685,7 @@ function UserTimelineRow({
   );
   const userMessage = resolveUserMessagePresentation(row.message);
   const guest = userMessage.attribution === "guest" ? row.message.context?.guest : undefined;
-  const guestAuthor = useGuestAuthor(guest?.guestMessageId, userMessage.guestName);
+  const guestAuthor = useGuestAuthor(guest?.guestMessageId);
   const ownerAuthor =
     use(OwnerMessageAuthorContext) ?? gt({ context: "author of the user's own message" })`You`;
   const author = userMessage.attribution === "supaterm" ? "Supaterm" : ownerAuthor;
@@ -1132,7 +1132,7 @@ function UserTimelineRow({
       {/* The row's heading already names the guest for screen readers. */}
       {guest !== undefined ? (
         <div aria-hidden>
-          <GuestMessageName id={guest.guestMessageId} name={userMessage.guestName} />
+          <GuestMessageName id={guest.guestMessageId} />
         </div>
       ) : null}
       {mediaAboveText ? (

@@ -56,12 +56,12 @@ function loadTunnelModule(): Promise<GuestTunnelModule> {
   return tunnelModule;
 }
 
-async function dial(relay: NonNullable<GuestLink["relay"]>): Promise<GuestTunnel> {
+async function dial({ endpointId, relayUrls }: GuestLink): Promise<GuestTunnel> {
   const { connect } = await loadTunnelModule();
   const attempt =
-    relay.relayUrls.length === 0
-      ? connect(relay.endpointId, DEFAULT_IROH_RELAY_URLS, DEFAULT_IROH_LOOKUP_URL)
-      : connect(relay.endpointId, relay.relayUrls, undefined);
+    relayUrls.length === 0
+      ? connect(endpointId, DEFAULT_IROH_RELAY_URLS, DEFAULT_IROH_LOOKUP_URL)
+      : connect(endpointId, relayUrls, undefined);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
@@ -86,11 +86,11 @@ const bodyOf = (response: GuestTunnelResponse) =>
     cancel: () => response.cancel(),
   });
 
-function relayConnection(relay: NonNullable<GuestLink["relay"]>) {
+function sendThroughRelay(link: GuestLink) {
   let current: Promise<GuestTunnel> | null = null;
   const tunnel = (): Promise<GuestTunnel> => {
     if (current !== null) return current;
-    const opening = dial(relay);
+    const opening = dial(link);
     current = opening;
     const drop = () => {
       if (current === opening) current = null;
@@ -120,8 +120,7 @@ function relayConnection(relay: NonNullable<GuestLink["relay"]>) {
 }
 
 export function openGuestConnection(link: GuestLink): GuestConnection {
-  const send =
-    link.relay === undefined ? (request: Request) => fetch(request) : relayConnection(link.relay);
+  const send = sendThroughRelay(link);
   return {
     shareId: guestLinkShareId(link.token) ?? "",
     request: (path, init) => {

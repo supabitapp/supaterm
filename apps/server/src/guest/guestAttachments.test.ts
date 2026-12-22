@@ -1,7 +1,7 @@
 import { chatMarkdownImageSources } from "@supaterm/shared/markdownPipeline";
 import { describe, expect, it } from "vite-plus/test";
 
-import { classifyGuestUploads, guestHostImageType, repliesShowImage } from "./guestAttachments.ts";
+import { classifyGuestUploads, replyImageType } from "./guestAttachments.ts";
 
 describe("guest host images", () => {
   it.each([
@@ -16,10 +16,7 @@ describe("guest host images", () => {
     ["![a](//host/s/x.png)", "//host/s/x.png", null],
     ["![a](/w/a.svg)", "/w/a.svg", null],
   ])("%j serves %j as %j", (text, path, type) => {
-    const served =
-      guestHostImageType(path) !== null &&
-      repliesShowImage(path, [{ text }], (reply) => chatMarkdownImageSources(reply.text));
-    expect(served ? guestHostImageType(path) : null).toBe(type);
+    expect(replyImageType(chatMarkdownImageSources(text), path)).toBe(type);
   });
 });
 

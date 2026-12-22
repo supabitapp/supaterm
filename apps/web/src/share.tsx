@@ -1,6 +1,5 @@
 // The entry of the static share site: the guest page alone, with none of the app's services.
 import "./i18n/initializeI18n";
-import { GUEST_PAGE_PATH } from "@supaterm/contracts";
 import { createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import React from "react";
 import ReactDOM from "react-dom/client";
@@ -14,14 +13,12 @@ import { startClientAppearance } from "./clientAppearance";
 import { GuestPage } from "./components/guest/GuestPage";
 import { SharedTooltipProvider } from "./components/ui/shared-tooltip";
 import { AnchoredToastProvider, ToastProvider } from "./components/ui/toast";
-import { isGuestPage } from "./guestPage";
 import { I18nProvider } from "./i18n/I18nProvider";
 import { startI18n, whenLocaleReady } from "./i18n/runtime";
 import { AppAtomRegistryProvider } from "./rpc/atomRegistry";
+import { enterShareSite } from "./shareSite";
 
-if (!isGuestPage()) {
-  window.history.replaceState(null, "", `${GUEST_PAGE_PATH}${window.location.hash}`);
-}
+enterShareSite();
 startClientAppearance();
 startI18n();
 

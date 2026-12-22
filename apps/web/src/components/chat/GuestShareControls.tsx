@@ -7,15 +7,13 @@ import {
 import {
   GUEST_ACCESS_COPY,
   GUEST_FULL_ACCESS_WARNING,
-  GUEST_VIA_COPY,
   guestShareLevels,
-  type GuestSharePick,
-  guestShareVias,
   isCreatedGuestShareLive,
   resolveGuestShareChoice,
 } from "@supaterm/client-runtime/state/guest-share";
 import {
   AuthOrchestrationOperateScope,
+  type GuestShareAccess,
   guestShareAccess,
   type ScopedThreadRef,
   type ThreadGuestShare,
@@ -47,7 +45,6 @@ import {
 } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { Radio, RadioGroup } from "../ui/radio-group";
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { guestShareDialog } from "./guestShareDialogState";
 
 const NO_THREAD = Atom.make(null);
@@ -100,15 +97,12 @@ function GuestShareDialog({
   const mayOperate = useEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope);
   const config = useAtomValue(serverEnvironment.configValueAtom(threadRef.environmentId));
   const levels = guestShareLevels(canCreate, mayOperate, config ?? undefined);
-  const vias = guestShareVias(config ?? undefined);
   const accessLabelId = useId();
-  const viaLabelId = useId();
-  const [picked, setPicked] = useState<GuestSharePick>({});
-  const { access, via, replaces } = resolveGuestShareChoice({
+  const [picked, setPicked] = useState<GuestShareAccess | null>(null);
+  const { access, replaces } = resolveGuestShareChoice({
     share: activeShare,
     picked,
     levels,
-    vias,
   });
   const createGuestShare = useAtomCommand(serverEnvironment.createGuestShare, {
     reportFailure: false,
@@ -116,8 +110,8 @@ function GuestShareDialog({
   const { copyToClipboard, isCopied } = useCopyToClipboard({
     target: {
       target: "guest link",
-      unavailableMessage: msg("Clipboard API is unavailable while copying guest link."),
-      failureMessage: msg("Failed to copy guest link to the clipboard."),
+      unavailableMessage: msg("Clipboard API is unavailable while copying the share link."),
+      failureMessage: msg("Failed to copy the share link to the clipboard."),
     },
   });
   const [requested, setState] = useState<CreateState>({ status: "idle" });
@@ -133,7 +127,7 @@ function GuestShareDialog({
     setState({ status: "creating" });
     const result = await createGuestShare({
       environmentId: threadRef.environmentId,
-      input: { threadId: threadRef.threadId, access, via },
+      input: { threadId: threadRef.threadId, access },
     });
     if (result._tag === "Success") {
       setState({ status: "created", url: result.value.url, share: result.value.share });
@@ -149,8 +143,8 @@ function GuestShareDialog({
       message: error instanceof Error ? error.message : gt`Could not create a share link.`,
     });
   };
-  const pick = (next: GuestSharePick) => {
-    setPicked({ ...picked, ...next });
+  const pick = (next: GuestShareAccess) => {
+    setPicked(next);
     setState({ status: "idle" });
   };
 
@@ -187,7 +181,7 @@ function GuestShareDialog({
                 aria-labelledby={accessLabelId}
                 value={access}
                 disabled={creating}
-                onValueChange={(next) => pick({ access: next })}
+                onValueChange={(next) => pick(next)}
               >
                 <span id={accessLabelId} className="sr-only">
                   <T>What people with the link can do</T>
@@ -211,34 +205,6 @@ function GuestShareDialog({
                   ))}
                 </div>
               </RadioGroup>
-              {vias.length > 1 ? (
-                <div className="flex flex-col gap-1.5">
-                  <span id={viaLabelId} className="text-sm font-medium">
-                    <T>Who can open it</T>
-                  </span>
-                  <Select
-                    value={via}
-                    disabled={creating}
-                    onValueChange={(next) => {
-                      if (next !== null) pick({ via: next });
-                    }}
-                  >
-                    <SelectTrigger aria-labelledby={viaLabelId}>
-                      <SelectValue>{m(GUEST_VIA_COPY[via].label)}</SelectValue>
-                    </SelectTrigger>
-                    <SelectPopup>
-                      {vias.map((option) => (
-                        <SelectItem key={option} value={option}>
-                          {m(GUEST_VIA_COPY[option].label)}
-                        </SelectItem>
-                      ))}
-                    </SelectPopup>
-                  </Select>
-                  <p className="text-xs text-pretty text-muted-foreground">
-                    {m(GUEST_VIA_COPY[via].description)}
-                  </p>
-                </div>
-              ) : null}
               {access === "send" && thread?.runtimeMode === "full-access" ? (
                 <Alert variant="warning">
                   <TriangleAlertIcon />

@@ -2,29 +2,28 @@ import {
   DEFAULT_IROH_LOOKUP_URL,
   effectiveIrohRelayUrls,
   GUEST_SHARE_SITE_URL,
-  GUEST_SHARE_TTL_MS,
+  GuestShareCreateError,
   type IrohRelayUrls,
+  managedCapabilityDenial,
   normalizeIrohRelayUrls,
   publishesIrohHomeRelay,
+  type ServerSettings as Settings,
 } from "@supaterm/contracts";
+import type { IrohHelperClient } from "@supaterm/shared/iroh/helperClient";
 import * as HostProcess from "@supaterm/shared/HostProcess";
-import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
-import * as Semaphore from "effect/Semaphore";
+import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as IrohHelper from "../iroh/IrohHelper.ts";
 import * as IrohIngress from "../iroh/IrohIngress.ts";
-import * as ManagedLimits from "../policy/managedLimits.ts";
-import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
+import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
 
 // Guests get an endpoint apart from the one paired devices use. A link is meant to be passed
@@ -32,25 +31,11 @@ import * as ServerSettings from "../serverSettings.ts";
 // the guest routes.
 const SECRET_NAME = "guest-relay-identity";
 const START_TIMEOUT = Duration.seconds(20);
-const CHECK_INTERVAL = Duration.minutes(1);
-// People open a link after it ended, and only the host can tell them that it did.
-const LINGER_MS = GUEST_SHARE_TTL_MS;
 const MAX_RESTART_DELAY_MS = 60_000;
 
 /** The share page is HTTPS, so a browser on it reaches no plain `http:` relay. */
 const browserRelays = (relayUrls: ReadonlyArray<string>) =>
   normalizeIrohRelayUrls(relayUrls.filter((url) => url.startsWith("https:")));
-
-export class GuestRelayError extends Schema.TaggedError<GuestRelayError>()("GuestRelayError", {
-  reason: Schema.Literals(["relay_off", "relay_unavailable"]),
-  cause: Schema.optionalKey(Schema.Defect()),
-}) {
-  override get message(): string {
-    return this.reason === "relay_off"
-      ? "The Encrypted Relay is off, so guests cannot come through it."
-      : "The guest endpoint did not connect to a relay.";
-  }
-}
 
 export interface GuestRelayReach {
   readonly endpointId: string;
@@ -60,14 +45,12 @@ export interface GuestRelayReach {
 export class GuestRelay extends Context.Service<
   GuestRelay,
   {
-    /** The site relay links open. */
+    /** The site links open. */
     readonly siteUrl: URL;
-    /** Whether this host may take guests through the relay. */
+    /** Whether settings and policy let guests in now. */
     readonly allowed: Effect.Effect<boolean>;
-    /** Brings the endpoint up and waits until a relay holds it. */
-    readonly open: Effect.Effect<GuestRelayReach, GuestRelayError>;
-    /** Runs forever: the endpoint is up while `live` says a relay link works, and a day longer. */
-    readonly maintain: (live: Effect.Effect<boolean>) => Effect.Effect<never>;
+    /** Where guests reach this host, once a relay holds the endpoint. */
+    readonly reach: Effect.Effect<GuestRelayReach, GuestShareCreateError>;
   }
 >()("supaterm/guest/GuestRelay") {}
 
@@ -76,25 +59,26 @@ const make = Effect.gen(function* () {
   const ingress = yield* IrohIngress.IrohIngress;
   const secrets = yield* ServerSecretStore.ServerSecretStore;
   const settings = yield* ServerSettings.ServerSettingsService;
-  const policy = yield* ManagedPolicy.ManagedPolicy;
   const environment = yield* HostProcess.Environment;
   const siteUrl = new URL(environment.SUPATERM_SHARE_SITE_URL || GUEST_SHARE_SITE_URL);
-  const scope = yield* Effect.scope;
-  const lock = yield* Semaphore.make(1);
   const reach = yield* SubscriptionRef.make(Option.none<GuestRelayReach>());
-  let running:
-    | { readonly relayUrls: IrohRelayUrls; readonly fiber: Fiber.Fiber<never> }
-    | undefined;
-  let keepUntil = 0;
 
-  const relays = settings.getSettings.pipe(
-    Effect.map((value) =>
-      value.publicRelayEnabled && ManagedLimits.allowsRelay(policy)
-        ? browserRelays(effectiveIrohRelayUrls(value) ?? [])
-        : null,
-    ),
-    Effect.orElseSucceed(() => null),
-  );
+  /** The relays guests come through, or why none may. */
+  const relaysOf = (
+    value: Settings,
+  ): Result.Result<IrohRelayUrls, "disabled" | "policy" | "relay_off"> => {
+    if (!value.guestSharingEnabled) return Result.fail("disabled");
+    if (
+      managedCapabilityDenial(settings.managedPolicy, "remoteClients") !== undefined ||
+      managedCapabilityDenial(settings.managedPolicy, "relay") !== undefined
+    ) {
+      return Result.fail("policy");
+    }
+    const relayUrls = value.publicRelayEnabled
+      ? browserRelays(effectiveIrohRelayUrls(value) ?? [])
+      : null;
+    return relayUrls === null ? Result.fail("relay_off") : Result.succeed(relayUrls);
+  };
 
   const runOnce = Effect.fn("GuestRelay.runOnce")(function* (relayUrls: IrohRelayUrls) {
     const runFork = Effect.runForkWith(yield* Effect.context<never>());
@@ -127,12 +111,6 @@ const make = Effect.gen(function* () {
     yield* Effect.promise(() => client.exited);
   }, Effect.scoped);
 
-  const stop = Effect.suspend(() => {
-    const previous = running;
-    running = undefined;
-    return previous === undefined ? Effect.void : Fiber.interrupt(previous.fiber);
-  });
-
   const run = Effect.fn("GuestRelay.run")(function* (relayUrls: IrohRelayUrls) {
     let attempt = 0;
     while (true) {
@@ -144,66 +122,71 @@ const make = Effect.gen(function* () {
     }
   });
 
-  const start = Effect.fn("GuestRelay.start")(function* (relayUrls: IrohRelayUrls) {
-    if (running?.relayUrls.join() === relayUrls.join()) return;
-    yield* stop;
-    running = { relayUrls, fiber: yield* Effect.forkIn(run(relayUrls), scope) };
-  });
-
-  const open = Effect.gen(function* () {
-    const relayUrls = yield* relays;
-    if (relayUrls === null) return yield* new GuestRelayError({ reason: "relay_off" });
-    keepUntil = (yield* Clock.currentTimeMillis) + LINGER_MS;
-    yield* start(relayUrls).pipe(lock.withPermit);
-    const up = yield* SubscriptionRef.changes(reach).pipe(
-      Stream.filter(Option.isSome),
-      Stream.runHead,
-      Effect.timeoutOption(START_TIMEOUT),
-    );
-    const address = Option.flatten(Option.flatten(up));
-    if (Option.isNone(address)) return yield* new GuestRelayError({ reason: "relay_unavailable" });
-    return address.value;
-  }).pipe(Effect.withSpan("GuestRelay.open"));
-
-  const reconcile = Effect.fn("GuestRelay.reconcile")(function* (live: Effect.Effect<boolean>) {
-    const relayUrls = yield* relays;
-    const now = yield* Clock.currentTimeMillis;
-    if (yield* live) keepUntil = now + LINGER_MS;
-    yield* relayUrls === null || now >= keepUntil ? stop : start(relayUrls);
-  }, lock.withPermit);
-  const maintain: GuestRelay["Service"]["maintain"] = Effect.fn("GuestRelay.maintain")(
-    function* (live) {
-      while (true) {
-        yield* reconcile(live);
-        yield* Effect.sleep(CHECK_INTERVAL);
-      }
-    },
+  // Up whenever sharing is on, not only while a link works, so an ended link can say that it ended.
+  const changes = yield* settings.subscribeChanges;
+  yield* forkParked(
+    Stream.fromEffect(settings.getSettings).pipe(
+      Stream.concat(changes),
+      Stream.map((value) => Result.getOrElse(relaysOf(value), () => null)),
+      Stream.changesWith((previous, next) => previous?.join() === next?.join()),
+      Stream.switchMap((relayUrls) =>
+        relayUrls === null ? Stream.empty : Stream.fromEffect(run(relayUrls)),
+      ),
+      Stream.runDrain,
+      Effect.catch((error) => Effect.logWarning("Could not read the share settings", { error })),
+    ),
   );
 
   return GuestRelay.of({
     siteUrl,
-    allowed: Effect.map(relays, (value) => value !== null),
-    open,
-    maintain,
+    allowed: settings.getSettings.pipe(
+      Effect.map((value) => Result.isSuccess(relaysOf(value))),
+      Effect.orElseSucceed(() => false),
+    ),
+    reach: Effect.gen(function* () {
+      const relays = relaysOf(
+        yield* settings.getSettings.pipe(
+          // oxlint-disable-next-line supaterm/require-error-cause -- RPC wire error that carries only a reason code clients match on
+          Effect.mapError(() => new GuestShareCreateError({ reason: "read_failed" })),
+        ),
+      );
+      if (Result.isFailure(relays)) {
+        return yield* new GuestShareCreateError({ reason: relays.failure });
+      }
+      const up = yield* SubscriptionRef.changes(reach).pipe(
+        Stream.filter(Option.isSome),
+        Stream.runHead,
+        Effect.timeoutOption(START_TIMEOUT),
+      );
+      const found = Option.flatten(Option.flatten(up));
+      return Option.isSome(found)
+        ? found.value
+        : yield* new GuestShareCreateError({ reason: "relay_unavailable" });
+    }).pipe(Effect.withSpan("GuestRelay.reach")),
   });
 });
 
 export const layer = Layer.effect(GuestRelay, make);
 
-/** A relay for tests: `reach` is where the host answers, or null while the relay is off. */
-export const layerTest = (reach: Effect.Effect<GuestRelayReach | null>) =>
-  Layer.succeed(
-    GuestRelay,
-    GuestRelay.of({
-      siteUrl: new URL(GUEST_SHARE_SITE_URL),
-      allowed: Effect.map(reach, (value) => value !== null),
-      open: Effect.filterOrFail(
-        reach,
-        (value) => value !== null,
-        () => new GuestRelayError({ reason: "relay_off" }),
-      ),
-      maintain: Effect.fn("GuestRelay.maintain")(function* () {
-        return yield* Effect.never;
-      }),
+export const TEST_ENDPOINT_ID = "ab".repeat(32);
+
+/** The endpoint for tests: settings turn it on and off as usual, and a relay always holds it. */
+export const layerTest = layer.pipe(
+  Layer.provide(
+    Layer.mock(IrohHelper.IrohHelper, {
+      client: Effect.succeed({
+        startShare: async (_config, onRelay) => {
+          onRelay(TEST_ENDPOINT_ID, "connected");
+          return TEST_ENDPOINT_ID;
+        },
+        stopShare: () => {},
+        exited: new Promise<void>(() => {}),
+      } satisfies Partial<IrohHelperClient> as IrohHelperClient),
     }),
-  );
+  ),
+  Layer.provide(
+    Layer.mock(IrohIngress.IrohIngress, {
+      openGuests: Effect.succeed({ address: "127.0.0.1:0", secret: "secret" }),
+    }),
+  ),
+);

@@ -503,7 +503,7 @@ function PaletteContent(
           key: "shareWithGuest",
           kind: "action",
           title: gt`Share thread`,
-          searchTerms: ["share", "guest", "invite", "link", "teammate"],
+          searchTerms: ["share", "invite", "link", "teammate", "collaborate"],
           run: () => navigation.navigate("ThreadGuestShare", activeThreadRef),
         });
       }

@@ -31,7 +31,7 @@ import { useTimelineFollow } from "./useTimelineFollow";
 
 // The timeline needs an environment id to key its rows. No environment answers to this one, so a
 // row that would ask the thread's environment for something gets nothing.
-const NO_ENVIRONMENT_ID = EnvironmentId.make("guest");
+const NO_ENVIRONMENT_ID = EnvironmentId.make("none");
 const NO_TURN_DIFFS: ReadonlyArray<never> = [];
 const NO_ANCHORED_MESSAGES: ReadonlyArray<never> = [];
 const ignore = () => {};
@@ -62,6 +62,8 @@ export function ReadOnlyThreadTimeline(props: {
   ) => ReadonlyMap<string, string>;
   readonly onImageExpand: (preview: ExpandedImagePreview) => void;
   readonly onFileOpen: (file: ChatFileAttachment) => void;
+  /** Unset, a reply's host images show as their alt text. */
+  readonly hostImageUrl?: TimelineRowSharedState["hostImageUrl"];
   readonly renderHtmlRender: (row: Extract<TimelineRow, { kind: "html-render" }>) => ReactNode;
   readonly renderFooter?: (items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>) => ReactNode;
   /** Unset, a pending approval shows as a plain row with no buttons. */
@@ -140,6 +142,7 @@ export function ReadOnlyThreadTimeline(props: {
           onImageExpand={props.onImageExpand}
           onFileOpen={props.onFileOpen}
           onFileDownload={props.onFileOpen}
+          hostImageUrl={props.hostImageUrl}
           renderHtmlRender={props.renderHtmlRender}
           turnItemSource={props.turnItemSource}
           historyControls={props.historyControls}

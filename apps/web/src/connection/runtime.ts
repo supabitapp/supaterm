@@ -12,7 +12,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { Atom } from "effect/reactivity";
 
-import { isGuestPage } from "../guestPage";
+import { isShareSite } from "../shareSite";
 import { isLocalEnvironmentDisabled } from "../localEnvironment";
 
 import * as Runtime from "../lib/runtime";
@@ -79,14 +79,13 @@ const layerConnection = BackgroundActivityReporter.layer.pipe(
 );
 
 /**
- * A guest has no session here. Building the connection would open the page origin's environment
- * with whatever cookie this browser holds, plus every environment saved in it, so on the guest
- * page the runtime fails to build and every atom on it keeps its empty value.
+ * The share site has no environment. Building the connection would look for one at the page's
+ * origin, so there the runtime fails to build and every atom on it keeps its empty value.
  */
 const layerForPage = Layer.unwrap(
   Effect.suspend((): Effect.Effect<typeof layerConnection> =>
-    isGuestPage()
-      ? Effect.die(new Error("The guest page has no environment connection."))
+    isShareSite()
+      ? Effect.die(new Error("The share site has no environment connection."))
       : Effect.succeed(layerConnection),
   ),
 );

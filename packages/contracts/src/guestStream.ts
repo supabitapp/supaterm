@@ -29,8 +29,6 @@ export const GuestShareView = Schema.Struct({
   expiresAt: IsoDateTime,
   model: GuestThreadModel,
   access: GuestShareAccess,
-  /** The host can turn a guest's speech into text. */
-  voice: Schema.optional(Schema.Literal(true)),
 });
 export type GuestShareView = typeof GuestShareView.Type;
 

@@ -21,8 +21,8 @@ export type GuestShareCommand = Extract<
 
 /** Failures a guest may be told about. Any other dispatch failure reaches them as "rejected". */
 export const GUEST_FAILURE = {
-  inactive: "This guest link is no longer active.",
-  queueFull: "Too many guest messages are waiting. Try again once one has started.",
+  inactive: "This share link is no longer active.",
+  queueFull: "Too many messages are waiting. Try again once one has started.",
   filesFull: "This link cannot take more files.",
 } as const;
 
@@ -40,7 +40,6 @@ export function decideGuestShareCommand(input: {
         guestShare: {
           id: command.shareId,
           host: command.host,
-          via: command.via,
           createdAt: DateTime.formatIso(now),
           expiresAt: command.expiresAt,
           guestName: null,
@@ -63,7 +62,8 @@ export function decideGuestShareCommand(input: {
  * What the agent reads for a guest's message. It marks the words as a guest's so the agent does
  * not mistake them for the owner's, and so a guest cannot start a slash command.
  */
-export const guestMessageForAgent = (text: string) => `Message from a guest:\n\n${text}`;
+export const guestMessageForAgent = (text: string) =>
+  `Message sent through a share link, not by the owner:\n\n${text}`;
 
 /** Whether `shareId` is the thread's live link and lets its guests act. */
 export function guestMaySend(

@@ -74,7 +74,7 @@ describe("resolveUserMessageFileCards", () => {
 });
 
 describe("resolveUserMessagePresentation", () => {
-  it("shows a guest's own words and name, not the attributed text the agent reads", () => {
+  it("shows a guest's own words, not the attributed text the agent reads", () => {
     expect(
       resolveUserMessagePresentation({
         role: "user",
@@ -88,7 +88,7 @@ describe("resolveUserMessagePresentation", () => {
           },
         },
       }),
-    ).toEqual({ text: "Why?", attribution: "guest", scheduledTaskId: undefined, guestName: "Sam" });
+    ).toEqual({ text: "Why?", attribution: "guest", scheduledTaskId: undefined });
   });
 
   it("attributes only agent-sent user messages", () => {

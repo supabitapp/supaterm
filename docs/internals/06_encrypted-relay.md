@@ -121,12 +121,12 @@ app. A build without it has no relay.
   Wi-Fi it never takes the direct path (measured), and nothing reports why: the system drops the
   app's packets to LAN addresses.
 
-## Guests get their own endpoint
+## Share links get their own endpoint
 
-A [share link](./04_environment-auth.md#guest-links-are-not-sessions) is meant to be passed around, so
+A [share link](./04_environment-auth.md#share-links-are-not-sessions) is meant to be passed around, so
 it never names the host's identity. [GuestRelay](../../apps/server/src/guest/GuestRelay.ts) runs a
-second endpoint in the same helper, up while a relay link works and for a day after, so that whoever
-opens an ended link hears that it ended:
+second endpoint in the same helper. It is up whenever sharing is on, not only while a link works, so
+that whoever opens an ended link hears that it ended:
 
 - **It has its own key and no IP transport.** A link reveals no address of the host, which the main
   endpoint cannot promise, and cannot be turned into a dial at the endpoint paired devices use.
@@ -143,7 +143,8 @@ is why the lookup service answers `GET` with `Access-Control-Allow-Origin: *`.
 `share.supaterm.com` is static and learns nothing about a thread: a link's token and endpoint sit in
 the URL fragment. It is still trusted in a way the relay is not, because it serves the code that holds
 the token and decrypts the thread. It always serves the newest page, so that page must keep reading
-the streams of every host version that can mint links.
+the streams of every host version that can mint links. A host sends one encoding and asks nothing of
+the page, so a new encoding has to be readable by the page before a host sends it.
 
 ## Pairing words
 

@@ -54,7 +54,7 @@ export function LabsSettingsPanel() {
   const showBackgroundCompaction = supported("backgroundCompaction");
   const showSimlock = supported("simlockDeviceHosts");
   const showGateway = supported("agentMcpServerUpdates");
-  const showGuestLinks = connectedEnvironments.length > 0;
+  const showShareLinks = connectedEnvironments.length > 0;
   return (
     <SettingsPageContainer>
       <SettingsSection id="beta" title={gt`Beta`}>
@@ -144,7 +144,7 @@ export function LabsSettingsPanel() {
             }
           />
         ) : null}
-        {showGuestLinks ? <GuestLinksRow /> : null}
+        {showShareLinks ? <ShareLinksRow /> : null}
       </SettingsSection>
       {showGateway || showSimlock ? (
         <SettingsSection id="alpha" title={gt`Alpha`}>
@@ -343,32 +343,34 @@ function WorkflowSkippedRunsRow() {
   );
 }
 
-function GuestLinksRow() {
+function ShareLinksRow() {
   const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const gt = useGT();
   const messages = useMessages();
   const { connectedEnvironments } = useSettingsScope();
-  // Guests arrive through Tailscale HTTPS, so a policy that turns remote clients off turns this off too.
-  const remoteClientsDenial = firstManagedDenial(
+  // Links bring people in from outside, through the relay, so a policy against either turns them off.
+  const denial = firstManagedDenial(
     connectedEnvironments.map((environment) => environment.serverConfig?.managedPolicy),
-    (policy) => managedCapabilityDenial(policy, "remoteClients", messages),
+    (policy) =>
+      managedCapabilityDenial(policy, "remoteClients", messages) ??
+      managedCapabilityDenial(policy, "relay", messages),
   );
   return (
     <SettingsRow
       serverScoped
-      {...searchableSetting("guest-links")}
+      {...searchableSetting("share-links")}
       settingKeys={["guestSharingEnabled"]}
-      // Turning guest links off still works without remote clients.
-      managed={settings.guestSharingEnabled ? undefined : remoteClientsDenial}
+      // Turning them off still works under such a policy.
+      managed={settings.guestSharingEnabled ? undefined : denial}
       description={gt`Share a thread with a link that opens in any browser, with no account. People watch it live or work with the agent, as you choose. Turning it off pauses every link.`}
       control={
         <ScopedSwitch
           settingKeys={["guestSharingEnabled"]}
           checked={settings.guestSharingEnabled}
           onCheckedChange={(checked) => updateSettings({ guestSharingEnabled: Boolean(checked) })}
-          aria-label={gt`Guest links`}
+          aria-label={gt`Share links`}
         />
       }
     />

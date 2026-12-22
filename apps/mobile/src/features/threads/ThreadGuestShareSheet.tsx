@@ -4,10 +4,7 @@ import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import {
   GUEST_ACCESS_COPY,
   GUEST_FULL_ACCESS_WARNING,
-  GUEST_VIA_COPY,
   guestShareLevels,
-  type GuestSharePick,
-  guestShareVias,
   isCreatedGuestShareLive,
   resolveGuestShareChoice,
 } from "@supaterm/client-runtime/state/guest-share";
@@ -19,6 +16,7 @@ import { threadErrorText } from "@supaterm/client-runtime/state/threads";
 import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
+  type GuestShareAccess,
   type ThreadGuestShare,
   type ThreadId,
 } from "@supaterm/contracts";
@@ -85,13 +83,11 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
     configs.get(environmentId),
   );
   const levels = guestShareLevels(canCreate, mayOperate, config);
-  const vias = guestShareVias(config);
-  const [picked, setPicked] = useState<GuestSharePick>({});
-  const { access, via, replaces } = resolveGuestShareChoice({
+  const [picked, setPicked] = useState<GuestShareAccess | null>(null);
+  const { access, replaces } = resolveGuestShareChoice({
     share: activeShare,
     picked,
     levels,
-    vias,
   });
   const createGuestShare = useAtomCommand(serverEnvironment.createGuestShare, {
     reportFailure: false,
@@ -109,7 +105,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
     setState({ status: "creating" });
     const result = await createGuestShare({
       environmentId,
-      input: { threadId, access, via },
+      input: { threadId, access },
     });
     if (result._tag === "Success") {
       setState({ status: "created", url: result.value.url, share: result.value.share });
@@ -223,28 +219,11 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
                   selected={access === level}
                   separated={index > 0}
                   disabled={creating}
-                  onPress={() => setPicked({ ...picked, access: level })}
+                  onPress={() => setPicked(level)}
                 />
               ))}
             </ListSection>
           </View>
-          {vias.length > 1 ? (
-            <View accessibilityRole="radiogroup" accessibilityLabel={gt`Who can open it`}>
-              <ListSection>
-                {vias.map((option, index) => (
-                  <ListChoiceRow
-                    key={option}
-                    label={m(GUEST_VIA_COPY[option].label)}
-                    description={m(GUEST_VIA_COPY[option].description)}
-                    selected={via === option}
-                    separated={index > 0}
-                    disabled={creating}
-                    onPress={() => setPicked({ ...picked, via: option })}
-                  />
-                ))}
-              </ListSection>
-            </View>
-          ) : null}
           <View className="gap-1.5">
             {access === "send" && thread?.projection.thread.runtimeMode === "full-access" ? (
               <Text className="text-sm text-warning-foreground">
