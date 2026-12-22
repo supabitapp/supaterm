@@ -239,7 +239,7 @@ export function SidebarStatusGlyph({ kind }: { kind: SidebarTopStatusKind }) {
       className={cn(
         "flex size-3.5 shrink-0 items-center justify-center",
         kind === "ready"
-          ? "text-primary"
+          ? "text-info-foreground"
           : kind === "working" || kind === "waiting"
             ? "text-secondary-label"
             : (presentation?.className ?? "text-secondary-label"),

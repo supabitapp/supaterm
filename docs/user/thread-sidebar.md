@@ -4,7 +4,9 @@ Use a separate thread for each task. Choose **New worktree** when a task needs i
 
 ## Filter the thread list
 
-On web and desktop, open **Thread list options → Environment** and uncheck the environments you want to hide. Their threads and drafts disappear from the sidebar. Check **All environments** to show them again.
+On web and desktop, open **Thread list options → Show environment** and uncheck the environments you want to hide. Their threads and drafts disappear from the sidebar. Check **All environments** to show them again.
+
+To show one project, use **Thread list options → Show project**. The active filter appears above the list; select its **×** to show every thread again.
 
 The app remembers your choices on this device. New environments appear by default. If you hide the last environment that contains your selected project, the filter switches to **All projects**. If you uncheck every environment, the app remembers the project and restores it when you select an environment that contains it.
 
@@ -46,20 +48,30 @@ If a turn fails because its workspace folder is missing, Supaterm pauses sending
 ## Sidebar layout and organization
 
 - **Drop files onto a thread** (web/desktop): Drag files from your computer onto any thread row to open it and attach them to its composer.
-- **Pin and reorder**: Pin a thread from its menu or drag threads between **Pinned**, **Active**, and **Done** (or drag out of **Snoozed** to wake). On mobile, choose **Arrange threads** from a thread's menu. The pinned order syncs across devices. Pinned threads are never marked Done automatically.
+- **Pin and reorder**: Pin a thread from its menu, or drag threads between **Pinned**, **Needs you**, and **Done**. Drag a snoozed thread out of **Done** to wake it. On mobile, choose **Arrange threads** from a thread's menu. The pinned order syncs across devices. Pinned threads are never marked Done automatically.
 - **Undo** (web/desktop): Unpinning, marking Done, snoozing, archiving, or discarding a draft shows a 5-second **Undo** notice (`mod+z`; see [Keybindings](./keybindings.md)).
 - **Titles**: Choose **Regenerate title** from a thread's menu, or set **Thread title instructions** in **Settings → Threads → Text generation** (global or per project).
-- **Thread rows**: Choose what each row shows in **Settings → Appearance → Sidebar thread rows** (web/desktop) or **Settings → Thread rows** (mobile).
+- **Thread rows** (web/desktop): **Thread list options → Thread rows** switches between **Compact**, one line per thread, and **Detailed**, which adds a second. To choose what Detailed rows show, open **Settings → Appearance → Sidebar thread rows** and select **Customize**. Hover over a row for the details it leaves out.
+- **Thread rows** (mobile): Choose what each row shows in **Settings → Thread rows**.
+
+### Sections
+
+On web and desktop, the sidebar lists threads by what they want from you:
+
+- **Pinned**: Threads you keep at the top.
+- **Needs you**: Threads that stopped and wait for you to answer, read, or continue, and your unsent drafts. A blue dot marks a result you have not read.
+- **Working**: Threads that are running, or waiting on subagents, watched PRs, or monitors. A dashed circle means the agent is running, and a clock means it is waiting. The time beside it counts from your message, or from when the wait began. Threads return to **Needs you** when they finish, fail, or need input. A dev server the agent left running does not keep a thread here.
+- **Done**: Threads you finished. Snoozed threads wait at the top, with the time left until they wake.
+
+**Working** and **Done** start folded. Pinned threads stay in **Pinned** while they run.
+
+On mobile, **Needs you** is called **Active**, and snoozed threads have their own **Snoozed** section.
 
 ### Group the thread list
 
 On web and desktop, **Settings → Appearance → Sidebar** brings together navigation visibility, thread and project grouping, project order, and row layout.
 
-Use **Thread list options → Grouping** to choose **Default** or **Project**. **Project** groups active and working threads into collapsible project folders, most recent activity first; Pinned, Snoozed, and Done stay shared. On web and desktop, drag a project's header to reorder projects. To move an idle thread, drop it on another project folder on the same machine and confirm **Move to project**. Use **Thread list options** to show threads from one or more environments or projects.
-
-### Working threads
-
-In **Default** grouping, threads that are running, or waiting on subagents, watched PRs, or monitors, fold into a collapsed **Working** section. They return to the top of **Active** when they finish, fail, or need input. A dev server the agent left running does not keep a thread there. Pinned threads and threads in a [group](#thread-groups-beta) stay where they are.
+Use **Thread list options → Group by** to choose **Status** or **Project**. **Project** splits **Needs you** into collapsible projects, most recent activity first. On web and desktop, Pinned, Working, and Done stay shared, and a folded project shows what its threads want from you. On mobile, projects keep their working threads. Drag a project's header to reorder projects. To move an idle thread, drop it on another project on the same machine and confirm **Move to project**.
 
 ### Thread groups (beta)
 
@@ -68,9 +80,10 @@ Thread groups are off by default. Turn on **Settings → Labs → Thread groups*
 - **Add threads** (web/desktop): Choose **Add to group…** in the thread menu or its **Organize** submenu. Type to find a group, or choose **Create** to make one with that name. Select several threads first to add them together. **Move to group** and **Remove from group** change a grouped thread.
 - **Add threads on mobile** by long pressing a thread and opening **More** on iOS or **More → Organize** on Android. Pick a group or create one. Use the same menu to move the thread or remove it from the group.
 - **Add to group** and **Move to group** hide groups whose threads are all Done. Reopen a thread to list its group again. Typing a hidden group's name creates a separate group.
-- **Collapse a group** by tapping or clicking its heading. Groups in **Snoozed** and **Done** start collapsed. On web and desktop, a collapsed group shows its most urgent thread status beside the count; mobile shows a status dot. Working and waiting threads take priority over unread results. The open thread stays visible. Each device remembers which groups you opened or closed.
+- **Collapse a group** by tapping or clicking its heading. Snoozed and done groups start collapsed. On web and desktop, a collapsed group shows its most urgent thread status beside the count; mobile shows a status dot. Working and waiting threads take priority over unread results. The open thread stays visible. Each device remembers which groups you opened or closed.
 - **Start a thread in a group** (web/desktop): Choose **New thread in group** in the group's **⋯** menu. It opens a draft that joins the group when you send it. When the group spans projects or machines, pick where the thread starts.
-- **Drag** (web/desktop): In **Pinned** and **Active**, drop a thread on a group's heading or between its threads to add it, or drag it out to remove it. Drag the heading to move the whole group. Groups appear above ungrouped threads in **Active**.
+- **Drag** (web/desktop): In **Pinned** and **Needs you**, drop a thread between a group's threads or on its collapsed heading to add it, or drag it out to remove it. Drag the heading to move the whole group. Groups appear above ungrouped threads in **Needs you**.
+- **While a group works** (web/desktop): A group stays in **Needs you** until all its threads are working, then moves to **Working** as one. With **Group by → Project**, projects list their threads without group headings, and each running thread moves to **Working** by itself. On mobile, grouped threads stay in place while they work.
 - **Act on the group**: Right-click the heading or open its **⋯** menu (web/desktop), or long press the heading or tap its **⋯** (mobile). You can pin, mark Done, reopen, snooze, wake, or ungroup, or choose **Edit group** to change its name and icon. Pin, Done, reopen, snooze, and wake apply to the threads under that heading. A group with threads in several sections has a heading in each. **Unpin group** in **Pinned** unpins every pinned thread in the group, also those hidden by filters or snoozed. Edit and ungroup reach all of the group's loaded, unarchived threads. A group snoozes only when every thread under the heading can.
 - **Threads an agent starts**: A thread started by another thread joins its group; if the first thread has no group, both join a new group named after it. A fork joins the group of the thread you forked. Subagents, side chats, and delegated tasks do not join groups. A thread you take out of a group stays out.
 - **Ask an agent**: Agents can read each thread's group and add or remove threads, on this machine and on linked machines. Agents can also choose an icon for a group.

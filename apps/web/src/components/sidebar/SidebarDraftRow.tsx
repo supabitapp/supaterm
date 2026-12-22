@@ -257,7 +257,7 @@ export const SidebarDraftRow = memo(function SidebarDraftRow(props: {
           >
             <SidebarRowLine title>
               <span
-                className="min-w-0 flex-1 truncate text-start text-sm text-sidebar-foreground/90"
+                className="min-w-0 flex-1 truncate text-start text-sm text-sidebar-foreground group-hover/sidebar-row:text-foreground"
                 dir={markdownProseDirection(preview)}
               >
                 {preview}
@@ -266,7 +266,8 @@ export const SidebarDraftRow = memo(function SidebarDraftRow(props: {
                 <SquarePenIcon aria-hidden className={draftPenClassName} />
               </SidebarDraftDiscardButton>
             </SidebarRowLine>
-            {props.detailed ? (
+            {/* Under a project heading, the project's name would only repeat it. */}
+            {props.detailed && (branch || props.showProjectIcon) ? (
               <SidebarRowLine>
                 {branch ? (
                   <MiddleTruncate dir="ltr" value={branch} />

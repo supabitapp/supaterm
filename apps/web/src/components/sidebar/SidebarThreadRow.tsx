@@ -1163,10 +1163,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         isRegeneratingTitle
           ? "relative text-muted-foreground"
           : standsOut || props.isActive || isSelected
-            ? "text-sidebar-foreground"
-            : isParked
-              ? "text-secondary-label group-focus-within/sidebar-row:text-sidebar-foreground group-hover/sidebar-row:text-sidebar-foreground"
-              : "text-sidebar-foreground/75 group-focus-within/sidebar-row:text-sidebar-foreground group-hover/sidebar-row:text-sidebar-foreground",
+            ? "text-foreground"
+            : cn(
+                "group-focus-within/sidebar-row:text-foreground group-hover/sidebar-row:text-foreground",
+                isParked ? "text-secondary-label" : "text-sidebar-foreground",
+              ),
       )}
       dir={textDirection(thread.title)}
     >

@@ -38,6 +38,8 @@ const isShelfHeader = (item: SidebarListItem | undefined) =>
 // Heights at the default interface font size.
 const COMPACT_ROW_HEIGHT = 28;
 const DETAILED_ROW_HEIGHT = 46;
+// The space above the first shelf's line is part of its header.
+const FIRST_SHELF_HEADER_HEIGHT = 40;
 const SHELF_HEADER_HEIGHT = 32;
 const PROJECT_HEADING_HEIGHT = 36;
 const isHiddenRow = (item: SidebarListItem) => item.kind === "thread" && item.hidden === true;
@@ -403,13 +405,12 @@ export function createSidebarSortingStrategy(input: {
       if (item.kind !== "thread" && item.kind !== "thread-group") {
         if (isShelfHeader(item)) {
           const height = rects[index]?.height;
-          if (height) headerScale ??= height / SHELF_HEADER_HEIGHT;
+          if (height) headerScale ??= height / FIRST_SHELF_HEADER_HEIGHT;
         }
         continue;
       }
       if (isHiddenRow(item)) continue;
-      // Rows under a thread group heading have their own height.
-      if (item.kind === "thread" && item.threadGroup === undefined) {
+      if (item.kind === "thread") {
         if (item.section === "pinned" || item.section === "active" || item.section === "working")
           rowHeight ??= rects[index]?.height;
         else slimHeight ??= rects[index]?.height;
@@ -515,7 +516,6 @@ export function createSidebarSortingStrategy(input: {
           : isShelfHeader(item)
             ? SHELF_HEADER_HEIGHT * scale
             : item.kind === "thread" &&
-                item.threadGroup === undefined &&
                 (item.section === "pinned" ||
                   item.section === "active" ||
                   item.section === "working")

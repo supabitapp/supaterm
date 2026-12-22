@@ -71,6 +71,28 @@ export function placeInboxGroups<T extends Grouped>(pinned: T[], active: T[], wo
   placePinnedGroups(pinned, active);
 }
 
+/**
+ * Moves running grouped threads from the inbox to Working. A group moves once none of its threads
+ * needs the user, so it stays in one piece; `splitGroups` moves each running thread by itself.
+ */
+export function placeWorkingGroups<T extends Grouped>(
+  active: T[],
+  working: T[],
+  isWorking: (thread: T) => boolean,
+  splitGroups: boolean,
+) {
+  const staying = new Set<string>();
+  if (!splitGroups) {
+    for (const thread of active) {
+      if (thread.group && !isWorking(thread)) staying.add(thread.group.id);
+    }
+  }
+  for (const thread of active.splice(0)) {
+    const moves = thread.group && !staying.has(thread.group.id) && isWorking(thread);
+    (moves ? working : active).push(thread);
+  }
+}
+
 type Pinnable = Grouped & {
   readonly archivedAt: string | null;
   readonly pinnedAt?: string | null | undefined;

@@ -46,7 +46,7 @@ export const SidebarPendingThreadRow = memo(function SidebarPendingThreadRow(pro
           <SidebarRowLine title>
             <span
               dir="auto"
-              className="min-w-0 flex-1 truncate text-sm font-medium text-sidebar-foreground"
+              className="min-w-0 flex-1 truncate text-sm font-medium text-foreground"
             >
               {creation.title}
             </span>

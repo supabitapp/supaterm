@@ -64,6 +64,7 @@ import {
   adjacentGroupMembers,
   pinnedThreadsByGroup,
   placePinnedGroups,
+  placeWorkingGroups,
   threadGroupPinTargets,
 } from "@supaterm/client-runtime/state/thread-groups";
 import {
@@ -415,6 +416,7 @@ type SidebarOptimisticDrop = {
 };
 
 interface SidebarThreadPartitionInput {
+  readonly grouping: SidebarThreadGrouping;
   readonly threads: readonly EnvironmentThreadShell[];
   readonly scope: SidebarScope;
   /** Tasks linked environments run for a listed thread; they show under it. */
@@ -581,6 +583,7 @@ function useSidebarThreads(input: {
 
   const serverThreadKeys = new Set(serverThreadRefs.map(scopedThreadKey));
   const partition = partitionSidebarThreads({
+    grouping: input.grouping,
     threads,
     scope,
     delegatedUnderParent,
@@ -792,13 +795,16 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
   const pinned: EnvironmentThreadShell[] = [];
   const active: EnvironmentThreadShell[] = [];
   const working: EnvironmentThreadShell[] = [];
-  // Only ungrouped inbox threads fold into Working: a group stays in place while its threads
-  // work. Pins stay where the user put them, and snoozed or done threads keep their shelves.
+  // Pins stay where the user put them, and snoozed or done threads keep their shelves. Grouped
+  // threads wait in the inbox until placeWorkingGroups has seen the whole group.
+  const workingKeys = new Set<string>();
+  const isWorking = (thread: EnvironmentThreadShell) => workingKeys.has(threadShellKey(thread));
   // A manual move skips the exit grace.
-  const inbox = (thread: EnvironmentThreadShell, manuallyMoved = false) =>
-    !thread.group && (manuallyMoved ? isThreadWorking(thread) : inboxObservation.isWorking(thread))
-      ? working
-      : active;
+  const inbox = (thread: EnvironmentThreadShell, manuallyMoved = false) => {
+    if (manuallyMoved ? isThreadWorking(thread) : inboxObservation.isWorking(thread))
+      workingKeys.add(threadShellKey(thread));
+    return !thread.group && isWorking(thread) ? working : active;
+  };
   const snoozed: EnvironmentThreadShell[] = [];
   const done: EnvironmentThreadShell[] = [];
   const { draggableThreadKeys } = resolveSidebarReorderableThreadKeys({
@@ -853,6 +859,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     }
   }
   placePinnedGroups(pinned, active);
+  placeWorkingGroups(active, working, isWorking, input.grouping === "project");
   const sortedPinned = sortPinnedThreadsForSidebar(pinned);
   const sortedActive = sortInboxThreadsByReturn(active, inboxObservation.returnedAt, visible);
   // A pending reorder can split a group, so its members are put back together.
@@ -867,6 +874,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
           }),
     ),
     draggableThreadKeys,
+    threadsNeedingUser: active.filter((thread) => !isWorking(thread)).length,
     activeThreads: adjacentGroupMembers(
       optimisticDrop?.section !== "active" || optimisticDrop.order === null
         ? sortedActive
@@ -1049,7 +1057,7 @@ function checkThreadOperations(
 
 // The shelves sit at the end of the list, and at the bottom of a sidebar the list does not fill.
 const FIRST_SHELF_CLASS_NAME =
-  "mt-auto before:absolute before:inset-x-2 before:top-0 before:border-t before:border-sidebar-border";
+  "mt-auto h-10 pt-2 before:absolute before:inset-x-2 before:top-2 before:border-t before:border-sidebar-border";
 
 const SIDEBAR_DRAG_DISTANCE = 6;
 
@@ -1546,6 +1554,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     serverThreadKeys,
     pinnedThreads,
     draggableThreadKeys,
+    threadsNeedingUser,
     activeThreads,
     workingThreads,
     snoozedThreads,
@@ -2289,7 +2298,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         event.activatorEvent instanceof PointerEvent ? event.activatorEvent.clientY : null,
     });
   };
-  const needsUserCount = activeThreads.length + sidebarDrafts.drafts.length;
+  const draftCount = sidebarDrafts.drafts.length;
+  // A group that needs the user also lists its running threads here, which the count leaves out.
+  const needsUserCount = threadsNeedingUser + draftCount;
+  const needsUserRowCount = activeThreads.length + draftCount;
   // Thread shells update on every streamed event without moving rows. Keep the
   // list's identity until its order changes, so the sorting strategy, the
   // sortable context and every sortable row stay memoized meanwhile.
@@ -4068,9 +4080,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             label={needsYouLabel}
                             showHint={
                               from !== null &&
-                              (needsUserCount === 0 ||
+                              (needsUserRowCount === 0 ||
                                 (from === "active" &&
-                                  needsUserCount === 1 &&
+                                  needsUserRowCount === 1 &&
                                   dragTargetSection !== null &&
                                   dragTargetSection !== "active"))
                             }

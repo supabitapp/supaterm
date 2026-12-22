@@ -45,6 +45,7 @@ import {
 import {
   adjacentGroupMembers,
   placePinnedGroups,
+  placeWorkingGroups,
 } from "@supaterm/client-runtime/state/thread-groups";
 
 import { EnvironmentId, ProjectId, ProviderInstanceId, RunId, ThreadId } from "@supaterm/contracts";
@@ -714,6 +715,34 @@ describe("Working shelf", () => {
         runtime: { ...runtime, status: "failed" as const, lastError: "boom" },
       }),
     ).toBe(false);
+  });
+
+  it("moves a group to Working once none of its threads needs the user", () => {
+    const thread = (id: string, group: string | null, running: boolean) => ({
+      id,
+      group: group === null ? null : { id: group, name: group },
+      running,
+    });
+    const place = (splitGroups: boolean) => {
+      const active = [
+        thread("mixed-running", "mixed", true),
+        thread("mixed-idle", "mixed", false),
+        thread("busy-1", "busy", true),
+        thread("busy-2", "busy", true),
+        thread("alone", null, false),
+      ];
+      const working = [thread("running", null, true)];
+      placeWorkingGroups(active, working, (entry) => entry.running, splitGroups);
+      return [active.map((entry) => entry.id), working.map((entry) => entry.id)];
+    };
+    expect(place(false)).toEqual([
+      ["mixed-running", "mixed-idle", "alone"],
+      ["running", "busy-1", "busy-2"],
+    ]);
+    expect(place(true)).toEqual([
+      ["mixed-idle", "alone"],
+      ["running", "mixed-running", "busy-1", "busy-2"],
+    ]);
   });
 
   describe("sortInboxThreadsByReturn", () => {
