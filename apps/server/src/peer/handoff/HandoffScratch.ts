@@ -4,9 +4,10 @@ import * as FileSystem from "effect/FileSystem";
 import * as IgnoreFile from "effect/IgnoreFile";
 import * as Path from "effect/Path";
 import * as PathFilter from "effect/PathFilter";
-import * as Tar from "tar";
 
 import { MAX_HANDOFF_BUNDLE_BYTES } from "./HandoffGit.ts";
+
+const loadTar = Effect.promise(() => import("tar"));
 
 const MAX_ENTRIES = 10_000;
 const tooLarge = new ThreadHandoffError({
@@ -84,6 +85,7 @@ export const pack = Effect.fn("HandoffScratch.pack")(
     }
     const bundlePath = path.join(outDir, "scratch.tar");
     let refused = false;
+    const Tar = yield* loadTar;
     yield* Effect.tryPromise({
       try: () =>
         Tar.create(
@@ -142,6 +144,7 @@ export const unpack = Effect.fn("HandoffScratch.unpack")(function* (file: string
   if (archive.byteLength > MAX_HANDOFF_BUNDLE_BYTES || archive[0] !== 0x2e || archive[1] !== 0x2f) {
     return yield* invalid;
   }
+  const Tar = yield* loadTar;
   yield* Effect.callback<void, OrchestratorMcpFailure>((resume) => {
     const extractor = Tar.extract({
       cwd,

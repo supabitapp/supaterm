@@ -284,13 +284,15 @@ export const makeFetch = (
   lookup: NodeNet.LookupFunction,
   proxy?: Undici.EnvHttpProxyAgent.Options,
 ) => {
-  const undici = loadUndici();
-  const dispatcher = makeHttp1Dispatcher(undici, { connect: { lookup } }, proxy);
-  const fetch: typeof globalThis.fetch = (input, init) =>
+  let dispatcher: Undici.Dispatcher | undefined;
+  const fetch: typeof globalThis.fetch = (input, init) => {
+    const undici = loadUndici();
+    dispatcher ??= makeHttp1Dispatcher(undici, { connect: { lookup } }, proxy);
     // undici declares its own Response type, which differs from the global one.
-    undici.fetch(
+    return undici.fetch(
       input as Undici.RequestInfo,
       { ...init, dispatcher } as Undici.RequestInit,
     ) as unknown as Promise<Response>;
-  return { fetch, close: () => dispatcher.destroy() };
+  };
+  return { fetch, close: async () => dispatcher?.destroy() };
 };
