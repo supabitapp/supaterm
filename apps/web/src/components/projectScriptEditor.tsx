@@ -28,7 +28,8 @@ import {
 } from "~/lib/projectScriptKeybindings";
 import { keybindingFromKeyboardEvent } from "~/components/settings/KeybindingsSettings.logic";
 import { useInlineConfirm } from "~/hooks/useInlineConfirm";
-import { commandForProjectScript, nextProjectScriptId } from "~/projectScripts";
+import { nextProjectScriptId, type ProjectActions } from "@supaterm/shared/projectScripts";
+import { commandForProjectScript } from "~/projectScripts";
 import { InlineConfirmLabel } from "./InlineConfirm";
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
 import { useComposerMenuState } from "./chat/useComposerMenuState";
@@ -120,14 +121,18 @@ export interface ProjectScriptEditorRequest {
   initial: NewProjectScriptInput;
   createdScriptId?: string;
   error?: string;
+  /** Declared by `supaterm.json` with no saved copy, so saving makes one and removing turns it off. */
+  fromFile?: boolean;
 }
 
 export function editorRequestForScript(
   script: ProjectScript,
   keybindings: ResolvedKeybindingsConfig,
+  actions: ProjectActions,
 ): ProjectScriptEditorRequest {
   return {
     scriptId: script.id,
+    fromFile: !actions.saved.some((saved) => saved.id === script.id),
     initial: {
       name: script.name,
       command: script.command,
@@ -378,7 +383,14 @@ function ProjectScriptEditorForm({
       <DialogHeader>
         <DialogTitle>{isEditing ? <T>Edit Action</T> : <T>Add Action</T>}</DialogTitle>
         <DialogDescription>
-          <T>Actions are project-scoped commands you can run from the top bar or keybindings.</T>
+          {request.fromFile ? (
+            <T>
+              This action comes from <code>supaterm.json</code>. Saving keeps a copy for this
+              project that no longer follows the file.
+            </T>
+          ) : (
+            <T>Actions are project-scoped commands you can run from the top bar or keybindings.</T>
+          )}
         </DialogDescription>
       </DialogHeader>
       <DialogPanel>
@@ -553,6 +565,7 @@ function ProjectScriptEditorForm({
         {isEditing && (
           <DeleteActionButton
             name={request.initial.name}
+            fromFile={request.fromFile ?? false}
             disabled={isSaving || !canEditActions}
             onDelete={() => {
               if (!request.scriptId) return;
@@ -578,16 +591,40 @@ function ProjectScriptEditorForm({
 
 function DeleteActionButton({
   name,
+  fromFile,
   disabled,
   onDelete,
 }: {
   readonly name: string;
+  readonly fromFile: boolean;
   readonly disabled: boolean;
   readonly onDelete: () => void;
 }) {
   const gt = useGT();
   const confirm = useInlineConfirm<"delete">();
   const armed = confirm.armed === "delete";
+  if (fromFile) {
+    return (
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              type="button"
+              variant="outline"
+              className="mr-auto"
+              disabled={disabled}
+              onClick={onDelete}
+            >
+              <T context="verb, stop using an action from supaterm.json">Turn off</T>
+            </Button>
+          }
+        />
+        <TooltipPopup>
+          {gt`Turn this action off for the project. Turn it back on in Settings.`}
+        </TooltipPopup>
+      </Tooltip>
+    );
+  }
   return (
     <Tooltip>
       <TooltipTrigger

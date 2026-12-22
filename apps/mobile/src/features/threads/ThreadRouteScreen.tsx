@@ -35,7 +35,6 @@ import {
   AuthOrchestrationOperateScope,
   AuthTerminalOperateScope,
   AuthTerminalReadScope,
-  DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   isProviderNativeSubagentThread,
   MessageId,
@@ -51,7 +50,6 @@ import {
   projectScriptCwd,
   projectScriptRuntimeEnv,
   projectScriptTerminalInput,
-  resolveProjectScripts,
 } from "@supaterm/shared/projectScripts";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { useConnectionsReady, workspaceConnections } from "../../state/workspace";
@@ -84,6 +82,7 @@ import { runtimeConnectionErrorText } from "../connection/environmentStatusText"
 import { useRetryEnvironment } from "../connection/useRetryEnvironment";
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { useRemoteEnvironmentRuntime } from "../../state/use-remote-environment-registry";
+import { useProjectActions } from "../../state/use-project-actions";
 import { useKnownTerminalSessions } from "../../state/use-terminal-session";
 import { uuidv4 } from "../../lib/uuid";
 import {
@@ -1356,12 +1355,21 @@ function ThreadRouteContent(
     });
   };
 
-  const handleRunProjectScript = async (script: ProjectScript) => {
+  const projectActions = useProjectActions(selectedThreadProject);
+  const handleRunProjectScript = async (chosen: ProjectScript) => {
     if (
       !selectedThread ||
       !selectedThreadProject?.workspaceRoot ||
       !readEnvironmentScope(selectedThread.environmentId, AuthTerminalOperateScope)
     ) {
+      return;
+    }
+    const script = await projectActions.readLatest(chosen);
+    if (script === null) {
+      Dialog.alert(
+        gt`Action not found`,
+        gt`“${{ name: chosen.name }}” is no longer in supaterm.json.`,
+      );
       return;
     }
 
@@ -1425,12 +1433,7 @@ function ThreadRouteContent(
       Boolean(selectedThreadProject?.workspaceRoot) && (canReadTerminal || canOperateTerminal),
     canOperateTerminal,
     canOpenFiles: Boolean(selectedThreadProject?.workspaceRoot),
-    projectScripts: selectedThreadProject
-      ? resolveProjectScripts(
-          routeEnvironmentRuntime?.serverConfig?.settings ?? DEFAULT_SERVER_SETTINGS,
-          selectedThreadProject,
-        )
-      : [],
+    projectScripts: projectActions.scripts,
     terminalSessions: terminalMenuSessions,
     onOpenTerminal: handleOpenTerminal,
     onOpenNewTerminal: handleOpenNewTerminal,

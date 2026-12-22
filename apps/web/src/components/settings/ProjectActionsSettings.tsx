@@ -1,50 +1,27 @@
-import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { scopedSettingsTargetMember } from "./scopedSettings";
-import { AuthSettingsWriteScope } from "@supaterm/contracts";
-import { EnvironmentId, type SupatermProjectFileScript } from "@supaterm/contracts";
-import {
-  isAtomCommandInterrupted,
-  squashAtomCommandFailure,
-} from "@supaterm/client-runtime/state/runtime";
+import { AuthSettingsWriteScope, EnvironmentId } from "@supaterm/contracts";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@supaterm/shared/keybindings";
-import { ChevronDownIcon, PlusIcon } from "@supaterm/icons";
+import { PlusIcon } from "@supaterm/icons";
 import { useState } from "react";
-import { useSupatermProjectFileState } from "../../hooks/useSupatermProjectFileScripts";
+import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
+import { useProjectActions } from "../../hooks/useProjectActions";
 import { useEnvironments } from "../../state/environments";
 import {
   EMPTY_PROJECT_SCRIPT_INPUT,
   editorRequestForScript,
   ProjectScriptEditorDialog,
-  ScriptIcon,
-  type NewProjectScriptInput,
   type ProjectScriptEditorRequest,
 } from "../projectScriptEditor";
-import { textDirection } from "../../textDirection";
 import { Button } from "../ui/button";
-import {
-  Menu,
-  MenuGroup,
-  MenuGroupLabel,
-  MenuItem,
-  MenuPopup,
-  MenuSeparator,
-  MenuTrigger,
-} from "../ui/menu";
 import { ProjectActionsList } from "./ProjectActionsList";
 import { useProjectScriptSettings } from "./useProjectScriptSettings";
-import {
-  SettingsInertControl,
-  SettingsRow,
-  SettingsSection,
-  useSettingsControlLock,
-} from "./settingsLayout";
+import { SettingsRow, SettingsSection, useSettingsControlLock } from "./settingsLayout";
 import { useSettingsScope } from "./SettingsScopeContext";
-import { T, useGT, useMessages } from "gt-react";
+import { T, useGT } from "gt-react";
 
 const ACTION_SETTING_KEYS = ["defaultProjectScripts"] as const;
 
 export function ProjectActionsSettings() {
-  const m = useMessages();
   const gt = useGT();
   const { scope, targets, target } = useSettingsScope();
   const { environments } = useEnvironments();
@@ -52,15 +29,30 @@ export function ProjectActionsSettings() {
     ? environments.find((environment) => environment.environmentId === target.environmentId)
         ?.serverConfig
     : undefined;
-  const scripts = target?.settings.defaultProjectScripts ?? [];
-  const keybindings = representativeConfig?.keybindings ?? DEFAULT_RESOLVED_KEYBINDINGS;
-  const mixed = targets.some(
-    (candidate) =>
-      JSON.stringify(candidate.settings.defaultProjectScripts) !== JSON.stringify(scripts),
+  const settings = target?.settings ?? DEFAULT_SERVER_SETTINGS;
+  const representativeMember = target ? scopedSettingsTargetMember(scope, target) : undefined;
+  const project = useProjectActions(
+    representativeMember?.environmentId ?? EnvironmentId.make("none"),
+    representativeMember ?? null,
+    settings,
   );
-  const empty = !mixed && scripts.length === 0;
+  const actions = representativeMember
+    ? project.actions
+    : { saved: settings.defaultProjectScripts, file: [], scripts: settings.defaultProjectScripts };
+  const keybindings = representativeConfig?.keybindings ?? DEFAULT_RESOLVED_KEYBINDINGS;
+  const stored = targets.map((candidate) =>
+    JSON.stringify([
+      candidate.settings.defaultProjectScripts,
+      candidate.projectId === null
+        ? []
+        : (candidate.settings.projectSettingsOverrides[candidate.projectId]?.disabledFileScripts ??
+          []),
+    ]),
+  );
+  const mixed = new Set(stored).size > 1;
+  const empty = !mixed && actions.scripts.length === 0 && actions.file.length === 0;
   const [request, setRequest] = useState<ProjectScriptEditorRequest | null>(null);
-  const { saving, persist, submit } = useProjectScriptSettings(
+  const { saving, reset, remove, submit, turnOn } = useProjectScriptSettings(
     targets.flatMap((candidate) => {
       const environment = environments.find(
         (entry) => entry.environmentId === candidate.environmentId,
@@ -76,105 +68,14 @@ export function ProjectActionsSettings() {
         },
       ];
     }),
+    actions.file,
   );
-
-  const representativeMember = target ? scopedSettingsTargetMember(scope, target) : undefined;
-  const supatermFile = useSupatermProjectFileState(
-    representativeMember?.environmentId ?? EnvironmentId.make("none"),
-    representativeMember?.workspaceRoot ?? null,
-  );
-  const importableScripts = supatermFile.scripts.filter(
-    (fileScript) =>
-      !scripts.some(
-        (script) =>
-          script.command === fileScript.command ||
-          script.name.toLowerCase() === fileScript.name.toLowerCase(),
-      ),
-  );
-  const importFileScript = async (fileScript: SupatermProjectFileScript) => {
-    const payload: NewProjectScriptInput = {
-      name: fileScript.name,
-      command: fileScript.command,
-      icon: fileScript.icon ?? "play",
-      runOnWorktreeCreate: fileScript.runOnWorktreeCreate ?? false,
-      waitForSetup: fileScript.runOnWorktreeCreate === true && fileScript.async === false,
-      runOnDone: fileScript.runOnDone ?? false,
-      stopOnDone: fileScript.stopOnDone ?? false,
-      keybinding: null,
-      previewUrl: fileScript.previewUrl ?? null,
-      autoOpenPreview: fileScript.previewUrl ? (fileScript.autoOpenPreview ?? false) : false,
-    };
-    let createdScriptId: string | undefined;
-    const result = await submit(null, payload, (id) => {
-      createdScriptId = id;
-    });
-    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-      const error = squashAtomCommandFailure(result);
-      setRequest({
-        scriptId: null,
-        initial: payload,
-        ...(createdScriptId ? { createdScriptId } : {}),
-        error:
-          error instanceof Error
-            ? (thrownErrorMessage(error, m) ?? error.message)
-            : gt`Failed to import action.`,
-      });
-    }
-  };
 
   const isEnvironmentScope = scope.kind !== "project" && scope.kind !== "checkout";
   const actionsLock = useSettingsControlLock({
     serverScoped: true,
     settingKeys: ACTION_SETTING_KEYS,
   });
-  const importMenu =
-    importableScripts.length > 0 ? (
-      <Menu>
-        <MenuTrigger
-          render={
-            <Button
-              id="import-scripts"
-              size="sm"
-              variant="ghost"
-              disabled={saving || actionsLock.reason !== undefined}
-              type="button"
-            />
-          }
-        >
-          <T>Import scripts</T>
-          <ChevronDownIcon className="size-3.5" />
-        </MenuTrigger>
-        <MenuPopup align="end">
-          <MenuGroup>
-            <MenuGroupLabel>
-              <T>Import from supaterm.json</T>
-            </MenuGroupLabel>
-            <p className="px-2 pb-2 text-pretty text-sm text-muted-foreground">
-              <T>Add actions declared by this checkout without editing them first.</T>
-            </p>
-          </MenuGroup>
-          <MenuSeparator />
-          {importableScripts.map((fileScript) => (
-            <MenuItem
-              key={`${fileScript.name} ${fileScript.command}`}
-              onClick={() => void importFileScript(fileScript)}
-            >
-              <ScriptIcon icon={fileScript.icon ?? "play"} className="size-4 shrink-0" />
-              <div className="min-w-0 flex-1">
-                <div
-                  dir={textDirection(fileScript.name)}
-                  className="w-fit max-w-full truncate font-medium"
-                >
-                  {fileScript.name}
-                </div>
-                <div className="truncate font-mono text-muted-foreground">{fileScript.command}</div>
-              </div>
-            </MenuItem>
-          ))}
-        </MenuPopup>
-      </Menu>
-    ) : null;
-
   return (
     <SettingsSection
       id="project-actions"
@@ -184,13 +85,6 @@ export function ProjectActionsSettings() {
           ? gt`Inherited by every project on this environment unless overridden.`
           : undefined
       }
-      headerAction={
-        importMenu && actionsLock.reason !== undefined ? (
-          <SettingsInertControl reason={actionsLock.reason}>{importMenu}</SettingsInertControl>
-        ) : (
-          importMenu
-        )
-      }
     >
       {mixed ? (
         <SettingsRow
@@ -199,10 +93,12 @@ export function ProjectActionsSettings() {
         />
       ) : (
         <ProjectActionsList
-          scripts={scripts}
+          actions={actions}
           keybindings={keybindings}
           disabled={saving || actionsLock.reason !== undefined}
-          onEdit={(script) => setRequest(editorRequestForScript(script, keybindings))}
+          onEdit={(script) => setRequest(editorRequestForScript(script, keybindings, actions))}
+          onTurnOff={(script) => void remove(script.id)}
+          onTurnOn={(action) => void turnOn(action)}
         />
       )}
       <SettingsRow
@@ -215,7 +111,7 @@ export function ProjectActionsSettings() {
             ? gt`Runs in each project's checkout or worktree, with an optional shortcut.`
             : gt`Runs in this checkout or its worktree, with an optional shortcut.`
         }
-        onResetOverride={() => void persist(() => null)}
+        onResetOverride={() => void reset()}
         control={
           <Button
             size="sm"
@@ -228,7 +124,7 @@ export function ProjectActionsSettings() {
           </Button>
         }
       />
-      {supatermFile.status === "invalid" ? (
+      {project.fileStatus === "invalid" ? (
         <SettingsRow
           title={gt`supaterm.json is invalid`}
           description={gt`A supaterm.json exists in this checkout but fails to parse, so every action and icon it declares is ignored. Check the JSON syntax and icon values.`}
@@ -240,11 +136,9 @@ export function ProjectActionsSettings() {
           environmentId={target.environmentId}
           editScope={AuthSettingsWriteScope}
           request={request}
-          scripts={scripts}
+          scripts={actions.scripts}
           onSubmit={submit}
-          onDelete={(id) =>
-            void persist((current) => current.filter((script) => script.id !== id), id, null)
-          }
+          onDelete={(id) => void remove(id)}
           onClose={() => setRequest(null)}
         />
       )}

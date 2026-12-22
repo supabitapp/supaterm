@@ -19,7 +19,7 @@ import {
   resolveServerBackgroundActivitySettings,
 } from "./backgroundActivitySettings.ts";
 import { createModelSelection } from "./model.ts";
-import { resolveProjectScripts } from "./projectScripts.ts";
+import { savedProjectScripts } from "./projectScripts.ts";
 import {
   applyServerSettingsPatch,
   fallbackTextGenerationModelSelection,
@@ -323,29 +323,26 @@ describe("serverSettings helpers", () => {
     const unfolded = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
       defaultProjectScripts: [action],
     });
-    expect(resolveProjectScripts(unfolded, existing)).toEqual(existing.scripts);
+    expect(savedProjectScripts(unfolded, existing)).toEqual(existing.scripts);
     const defaults = applyServerSettingsPatch(FOLDED_SERVER_SETTINGS, {
       defaultProjectScripts: [action],
     });
-    expect(resolveProjectScripts(defaults, project)).toEqual([action]);
-    expect(resolveProjectScripts(defaults, existing)).toEqual([action]);
+    expect(savedProjectScripts(defaults, project)).toEqual([action]);
+    expect(savedProjectScripts(defaults, existing)).toEqual([action]);
     const disabled = applyServerSettingsPatch(defaults, {
       projectSettingsOverrides: { [project.id]: { defaultProjectScripts: [] } },
     });
-    expect(resolveProjectScripts(disabled, project)).toEqual([]);
+    expect(savedProjectScripts(disabled, project)).toEqual([]);
     const changedDefault = applyServerSettingsPatch(disabled, {
       defaultProjectScripts: [{ ...action, command: "npm run build" }],
     });
-    expect(resolveProjectScripts(changedDefault, project)).toEqual([]);
+    expect(savedProjectScripts(changedDefault, project)).toEqual([]);
     const reset = applyServerSettingsPatch(changedDefault, {
       projectSettingsOverrides: { [project.id]: null },
     });
-    expect(resolveProjectScripts(reset, existing)).toEqual(changedDefault.defaultProjectScripts);
+    expect(savedProjectScripts(reset, existing)).toEqual(changedDefault.defaultProjectScripts);
     expect(
-      resolveProjectScripts(
-        applyServerSettingsPatch(reset, { defaultProjectScripts: [] }),
-        existing,
-      ),
+      savedProjectScripts(applyServerSettingsPatch(reset, { defaultProjectScripts: [] }), existing),
     ).toEqual([]);
   });
 
@@ -368,23 +365,23 @@ describe("serverSettings helpers", () => {
     const secondUpdate = applyServerSettingsPatch(firstUpdate, {
       projectSettingsOverrides: { [secondProject.id]: { defaultProjectScripts: [secondAction] } },
     });
-    expect(resolveProjectScripts(secondUpdate, firstProject)).toEqual([firstAction]);
-    expect(resolveProjectScripts(secondUpdate, secondProject)).toEqual([secondAction]);
+    expect(savedProjectScripts(secondUpdate, firstProject)).toEqual([firstAction]);
+    expect(savedProjectScripts(secondUpdate, secondProject)).toEqual([secondAction]);
 
     const cleared = applyServerSettingsPatch(secondUpdate, {
       projectSettingsOverrides: { [firstProject.id]: { defaultProjectScripts: [] } },
     });
-    expect(resolveProjectScripts(cleared, firstProject)).toEqual([]);
-    expect(resolveProjectScripts(cleared, secondProject)).toEqual([secondAction]);
+    expect(savedProjectScripts(cleared, firstProject)).toEqual([]);
+    expect(savedProjectScripts(cleared, secondProject)).toEqual([secondAction]);
 
     const reset = applyServerSettingsPatch(cleared, {
       projectSettingsOverrides: { [firstProject.id]: null },
     });
-    expect(resolveProjectScripts(reset, { ...firstProject, scripts: [firstAction] })).toEqual([
+    expect(savedProjectScripts(reset, { ...firstProject, scripts: [firstAction] })).toEqual([
       defaultAction,
     ]);
-    expect(resolveProjectScripts(reset, secondProject)).toEqual([secondAction]);
-    expect(resolveProjectScripts(secondUpdate, firstProject)).toEqual([firstAction]);
+    expect(savedProjectScripts(reset, secondProject)).toEqual([secondAction]);
+    expect(savedProjectScripts(secondUpdate, firstProject)).toEqual([firstAction]);
   });
 
   it("still deep merges text generation selection when only options are provided", () => {
@@ -605,6 +602,7 @@ describe("serverSettings helpers", () => {
       speechProjectCustomWords: [{ term: "Supaterm", aliases: ["super term"] }],
       mcpServers: { docs: { enabled: false } },
       disabledSkills: { review: true },
+      disabledFileScripts: ["Clean"],
     } satisfies ProjectSettingsOverrides;
     const rulesAddedSinceV26_10_1 = {
       worktreeDoneAfterDays: 3,

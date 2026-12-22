@@ -1,12 +1,17 @@
 import {
-  MAX_SCRIPT_ID_LENGTH,
   SCRIPT_RUN_COMMAND_PATTERN,
   type KeybindingCommand,
   type ProjectId,
   type ProjectScript,
+  type ProjectSettingsOverrides,
   type ServerSettings,
 } from "@supaterm/contracts";
-import { resolveProjectScripts } from "@supaterm/shared/projectScripts";
+import {
+  type ProjectFileAction,
+  replacesFileScript,
+  savedProjectScripts,
+} from "@supaterm/shared/projectScripts";
+import { projectSettingsOverridesForWrite } from "@supaterm/shared/projectSettings";
 import * as Schema from "effect/Schema";
 const isScriptRunCommand = Schema.is(SCRIPT_RUN_COMMAND_PATTERN);
 
@@ -59,21 +64,6 @@ export function releaseClaimedRoles(
   };
 }
 
-function normalizeScriptId(value: string): string {
-  const cleaned = value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  if (cleaned.length === 0) {
-    return "script";
-  }
-  if (cleaned.length <= MAX_SCRIPT_ID_LENGTH) {
-    return cleaned;
-  }
-  return cleaned.slice(0, MAX_SCRIPT_ID_LENGTH).replace(/-+$/g, "") || "script";
-}
-
 export function commandForProjectScript(scriptId: string): KeybindingCommand | null {
   const command = `script.${scriptId}.run`;
   return isScriptRunCommand(command) ? command : null;
@@ -100,29 +90,106 @@ export function projectScriptIdsInEnvironment(
     ...Object.values(settings.projectSettingsOverrides).flatMap(
       (entry) => entry.defaultProjectScripts ?? [],
     ),
-    ...environmentProjects.flatMap((project) => resolveProjectScripts(settings, project)),
+    ...environmentProjects.flatMap((project) => savedProjectScripts(settings, project)),
   ].map((script) => script.id);
 }
 
-export function nextProjectScriptId(name: string, existingIds: Iterable<string>): string {
-  const taken = new Set(Array.from(existingIds));
-  const baseId = normalizeScriptId(name);
-  if (!taken.has(baseId)) return baseId;
+/** What a project stores about its actions: its own list, and the file's it turned off. */
+export interface StoredProjectActions {
+  readonly scripts: readonly ProjectScript[];
+  readonly disabledFileScripts: readonly string[];
+}
 
-  let suffix = 2;
-  while (suffix < 10_000) {
-    const candidate = `${baseId}-${suffix}`;
-    const safeCandidate =
-      candidate.length <= MAX_SCRIPT_ID_LENGTH
-        ? candidate
-        : `${baseId.slice(0, Math.max(1, MAX_SCRIPT_ID_LENGTH - String(suffix).length - 1))}-${suffix}`;
-    if (!taken.has(safeCandidate)) {
-      return safeCandidate;
-    }
-    suffix += 1;
-  }
+const withDisabled = (disabled: readonly string[], actions: readonly ProjectFileAction[]) => [
+  ...new Set([...disabled, ...actions.map((action) => action.script.name)]),
+];
 
-  return `${baseId}-${Date.now()}`.slice(0, MAX_SCRIPT_ID_LENGTH);
+const standsInFor = (scriptId: string) => (action: ProjectFileAction) =>
+  action.status !== "off" && action.script.id === scriptId;
+
+/**
+ * Saves `script`, replacing the one with its id. Saving over an action from the file keeps a copy;
+ * a copy that no longer resembles the original turns the original off, or both would show.
+ */
+export function withSavedAction(
+  stored: StoredProjectActions,
+  file: readonly ProjectFileAction[],
+  script: ProjectScript,
+  input: ProjectScriptInput,
+): StoredProjectActions {
+  const saved = stored.scripts.some((entry) => entry.id === script.id);
+  const scripts = stored.scripts.map((entry) =>
+    entry.id === script.id ? script : releaseClaimedRoles(entry, input),
+  );
+  const outgrown = file.filter(
+    (action) => standsInFor(script.id)(action) && !replacesFileScript(script, action.script),
+  );
+  return {
+    scripts: saved ? scripts : [...scripts, script],
+    disabledFileScripts:
+      outgrown.length === 0
+        ? stored.disabledFileScripts
+        : withDisabled(stored.disabledFileScripts, outgrown),
+  };
+}
+
+/** Removes an action for good: the file's version of it goes off, or it would take its place. */
+export function withoutAction(
+  stored: StoredProjectActions,
+  file: readonly ProjectFileAction[],
+  scriptId: string,
+): StoredProjectActions {
+  return {
+    scripts: stored.scripts.some((entry) => entry.id === scriptId)
+      ? stored.scripts.filter((entry) => entry.id !== scriptId)
+      : stored.scripts,
+    disabledFileScripts: withDisabled(
+      stored.disabledFileScripts,
+      file.filter(standsInFor(scriptId)),
+    ),
+  };
+}
+
+/** Turns the file's version of an action on, dropping saved copies that stand in for it. */
+export function withFileAction(
+  stored: StoredProjectActions,
+  action: ProjectFileAction,
+): StoredProjectActions {
+  const name = action.script.name.toLowerCase();
+  const scripts = stored.scripts.filter((entry) => !replacesFileScript(entry, action.script));
+  return {
+    scripts: scripts.length === stored.scripts.length ? stored.scripts : scripts,
+    disabledFileScripts: stored.disabledFileScripts.filter((entry) => entry.toLowerCase() !== name),
+  };
+}
+
+export function storedProjectActions(
+  settings: ServerSettings,
+  project: { id: ProjectId; scripts: readonly ProjectScript[] },
+): StoredProjectActions {
+  return {
+    scripts: savedProjectScripts(settings, project),
+    disabledFileScripts: settings.projectSettingsOverrides[project.id]?.disabledFileScripts ?? [],
+  };
+}
+
+/**
+ * The project's override entry holding `next`. A list `next` left alone is not written, so turning
+ * one of the file's actions off does not pin the environment's default actions to the project.
+ */
+export function projectActionOverridesForWrite(
+  settings: ServerSettings,
+  projectId: ProjectId,
+  stored: StoredProjectActions,
+  next: StoredProjectActions,
+): ProjectSettingsOverrides {
+  return {
+    ...projectSettingsOverridesForWrite(settings, projectId),
+    ...(next.scripts === stored.scripts ? {} : { defaultProjectScripts: next.scripts }),
+    ...(next.disabledFileScripts.length === 0 && stored.disabledFileScripts.length === 0
+      ? {}
+      : { disabledFileScripts: next.disabledFileScripts }),
+  };
 }
 
 export function primaryProjectScript(scripts: ReadonlyArray<ProjectScript>): ProjectScript | null {

@@ -3,7 +3,6 @@ import { splitsSurrogatePair } from "@supaterm/shared/assistantCitations";
 import {
   projectScriptRuntimeEnv,
   projectScriptTerminalInput,
-  resolveProjectScripts,
   doneProjectScript,
   setupProjectScript,
 } from "@supaterm/shared/projectScripts";
@@ -20,8 +19,8 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
-import * as ServerSettings from "../serverSettings.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
+import * as ProjectActions from "./ProjectActions.ts";
 import * as ProjectService from "./ProjectService.ts";
 import { graphemePrefix } from "@supaterm/shared/graphemes";
 
@@ -304,7 +303,7 @@ export const make = Effect.gen(function* () {
   const projects = yield* ProjectService.ProjectService;
   const threads = yield* ProjectionStore.ProjectionStoreV2;
   const terminalManager = yield* TerminalManager.TerminalManager;
-  const serverSettings = yield* ServerSettings.ServerSettingsService;
+  const projectActions = yield* ProjectActions.ProjectActions;
   const random = yield* SecureRandom.SecureRandom;
   const serviceScope = yield* Effect.scope;
 
@@ -541,7 +540,8 @@ export const make = Effect.gen(function* () {
       return yield* new ProjectSetupScriptProjectNotFoundError(errorContext);
     }
 
-    const settings = yield* serverSettings.getSettings.pipe(
+    const trigger = input.trigger ?? "setup";
+    const { scripts } = yield* projectActions.resolve(project).pipe(
       Effect.mapError(
         (cause) =>
           new ProjectSetupScriptOperationError({
@@ -551,8 +551,6 @@ export const make = Effect.gen(function* () {
           }),
       ),
     );
-    const trigger = input.trigger ?? "setup";
-    const scripts = resolveProjectScripts(settings, project);
     const script = trigger === "done" ? doneProjectScript(scripts) : setupProjectScript(scripts);
     if (!script) {
       return {
@@ -799,4 +797,6 @@ export const make = Effect.gen(function* () {
   return ProjectSetupScriptRunner.of({ runForThread });
 });
 
-export const layer = Layer.effect(ProjectSetupScriptRunner, make);
+export const layer = Layer.effect(ProjectSetupScriptRunner, make).pipe(
+  Layer.provideMerge(ProjectActions.layer),
+);

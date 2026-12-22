@@ -59,6 +59,7 @@ import * as WindowsProcessTable from "../process/windowsProcessTable.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ProjectEnrichmentService from "../project/ProjectEnrichmentService.ts";
 import * as ProjectFaviconResolver from "../project/ProjectFaviconResolver.ts";
+import * as ProjectActions from "../project/ProjectActions.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import * as SupatermProjectFileLoader from "../project/SupatermProjectFileLoader.ts";
@@ -1641,6 +1642,7 @@ it.layer(
               Layer.provide(ServerConfig.layerTest(baseDir, baseDir)),
             ),
             ServerSettings.layerTest(),
+            ProjectActions.layer.pipe(Layer.provide(ServerSettings.layerTest())),
           ),
         );
         const runner = yield* ProjectSetupScriptRunner.make.pipe(

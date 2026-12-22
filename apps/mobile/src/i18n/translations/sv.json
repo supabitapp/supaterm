@@ -11525,6 +11525,8 @@
   "4e7c2a355bae7758": ["Subagent till ", ["title"]],
   "6dc6e15aee107fc5": ["Från ", ["origin"]],
   "41205c2f80ac7c09": "Kunde inte återuppta tråden",
+  "2817628c222fafc8": "Action not found",
+  "1a0561e557c5cba6": ["“", ["name"], "” is no longer in supaterm.json."],
   "d775066d1e25943a": "Kunde inte återställa utkastet",
   "db2eeccf47a34fa3": "Stoppa agenten?",
   "fac83bd7643624dd": ["Stoppa ", ["label"], "?"],

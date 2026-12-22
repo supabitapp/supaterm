@@ -10968,6 +10968,8 @@
   "4e7c2a355bae7758": [["title"], " のサブエージェント"],
   "6dc6e15aee107fc5": [["origin"], " から"],
   "41205c2f80ac7c09": "スレッドを再開できませんでした",
+  "2817628c222fafc8": "Action not found",
+  "1a0561e557c5cba6": ["“", ["name"], "” is no longer in supaterm.json."],
   "d775066d1e25943a": "下書きを復元できませんでした",
   "db2eeccf47a34fa3": "エージェントを停止しますか？",
   "fac83bd7643624dd": [["label"], " を停止しますか？"],

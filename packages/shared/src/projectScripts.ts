@@ -1,23 +1,156 @@
-import type { ProjectId, ProjectScript, ServerSettings } from "@supaterm/contracts";
+import {
+  isManagedSettingPath,
+  type ManagedPolicySummary,
+  MAX_SCRIPT_ID_LENGTH,
+  type ProjectId,
+  type ProjectScript,
+  type ServerSettings,
+  type SupatermProjectFile,
+  type SupatermProjectFileScript,
+} from "@supaterm/contracts";
 
 type ProjectScriptSettings = Pick<
   ServerSettings,
   "defaultProjectScripts" | "projectSettingsOverrides" | "projectSettingsFolded"
 >;
 
+interface ProjectScriptOwner {
+  readonly id: ProjectId;
+  readonly scripts: readonly ProjectScript[];
+}
+
 /**
  * The project's override wins, then environment defaults. Until the project
  * aggregate's own scripts have been folded into `projectSettingsOverrides`,
  * they still count.
  */
-export function resolveProjectScripts(
+export function savedProjectScripts(
   settings: ProjectScriptSettings,
-  project: { id: ProjectId; scripts: readonly ProjectScript[] },
+  project: ProjectScriptOwner,
 ): readonly ProjectScript[] {
   const override = settings.projectSettingsOverrides[project.id]?.defaultProjectScripts;
   if (override !== undefined) return override;
   if (settings.projectSettingsFolded) return settings.defaultProjectScripts;
   return project.scripts.length > 0 ? project.scripts : settings.defaultProjectScripts;
+}
+
+const UNNAMED_SCRIPT_ID = "script";
+
+function normalizeScriptId(value: string): string {
+  const cleaned = value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  if (cleaned.length <= MAX_SCRIPT_ID_LENGTH) return cleaned || UNNAMED_SCRIPT_ID;
+  return cleaned.slice(0, MAX_SCRIPT_ID_LENGTH).replace(/-+$/g, "") || UNNAMED_SCRIPT_ID;
+}
+
+export function nextProjectScriptId(name: string, existingIds: Iterable<string>): string {
+  const taken = new Set(existingIds);
+  const baseId = normalizeScriptId(name);
+  if (!taken.has(baseId)) return baseId;
+
+  for (let suffix = 2; ; suffix += 1) {
+    const base = baseId.slice(0, MAX_SCRIPT_ID_LENGTH - String(suffix).length - 1);
+    const candidate = `${base}-${suffix}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+}
+
+const sameName = (left: string, right: string) => left.toLowerCase() === right.toLowerCase();
+
+/**
+ * Whether a saved action stands in for one the file declares. An import kept its id when its name
+ * and command were edited later, so the id counts too, unless other names shorten to the same one.
+ */
+export function replacesFileScript(
+  saved: Pick<ProjectScript, "id" | "name" | "command">,
+  fileScript: Pick<SupatermProjectFileScript, "name" | "command">,
+): boolean {
+  if (saved.command === fileScript.command || sameName(saved.name, fileScript.name)) return true;
+  const id = normalizeScriptId(fileScript.name);
+  return id !== UNNAMED_SCRIPT_ID && id.length < MAX_SCRIPT_ID_LENGTH && saved.id === id;
+}
+
+const fromFile = (id: string, script: SupatermProjectFileScript): ProjectScript => ({
+  id,
+  name: script.name,
+  command: script.command,
+  icon: script.icon ?? "play",
+  runOnWorktreeCreate: script.runOnWorktreeCreate ?? false,
+  ...(script.runOnWorktreeCreate && script.async === false ? { async: false } : {}),
+  ...(script.runOnDone ? { runOnDone: true } : {}),
+  ...(script.stopOnDone ? { stopOnDone: true } : {}),
+  ...(script.previewUrl === undefined
+    ? {}
+    : { previewUrl: script.previewUrl, autoOpenPreview: script.autoOpenPreview ?? false }),
+});
+
+export type ProjectFileAction = { readonly script: ProjectScript } & (
+  | { readonly status: "on" | "off" }
+  | { readonly status: "replaced"; readonly savedId: string }
+);
+
+export interface ProjectActions {
+  readonly saved: readonly ProjectScript[];
+  /** Every action `supaterm.json` declares, in file order. */
+  readonly file: readonly ProjectFileAction[];
+  /** The actions in effect: the saved ones, then the file's that are on. */
+  readonly scripts: readonly ProjectScript[];
+}
+
+/**
+ * A project's saved actions plus those its `supaterm.json` declares. `projectFile` is the one in
+ * the project's checkout, never a thread's worktree: a branch under review or an agent working in
+ * the worktree must not choose what the host runs. A policy that locks project scripts names the
+ * whole list, so the file adds nothing to it.
+ */
+export function resolveProjectActions(input: {
+  readonly settings: ProjectScriptSettings;
+  readonly project: ProjectScriptOwner;
+  readonly projectFile: Pick<SupatermProjectFile, "scripts"> | null;
+  readonly policy: Pick<ManagedPolicySummary, "lockedSettings"> | undefined;
+}): ProjectActions {
+  const saved = savedProjectScripts(input.settings, input.project);
+  const declared = isManagedSettingPath(input.policy, "defaultProjectScripts")
+    ? []
+    : (input.projectFile?.scripts ?? []);
+  if (declared.length === 0) return { saved, file: [], scripts: saved };
+
+  const disabled =
+    input.settings.projectSettingsOverrides[input.project.id]?.disabledFileScripts ?? [];
+  const ids = new Set(saved.map((script) => script.id));
+  // A project has one setup and one done action; the first to claim a role keeps it.
+  let setupClaimed = setupProjectScript(saved) !== null;
+  let doneClaimed = doneProjectScript(saved) !== null;
+  const file = declared.map((fileScript): ProjectFileAction => {
+    const replacement = saved.find((script) => replacesFileScript(script, fileScript));
+    if (replacement !== undefined) {
+      return {
+        script: fromFile(replacement.id, fileScript),
+        status: "replaced",
+        savedId: replacement.id,
+      };
+    }
+    const id = nextProjectScriptId(fileScript.name, ids);
+    ids.add(id);
+    const script = fromFile(id, fileScript);
+    if (disabled.some((name) => sameName(name, fileScript.name))) return { script, status: "off" };
+    const runOnWorktreeCreate = script.runOnWorktreeCreate && !setupClaimed;
+    const runOnDone = script.runOnDone === true && !doneClaimed;
+    setupClaimed ||= runOnWorktreeCreate;
+    doneClaimed ||= runOnDone;
+    return { script: { ...script, runOnWorktreeCreate, runOnDone }, status: "on" };
+  });
+  return {
+    saved,
+    file,
+    scripts: [
+      ...saved,
+      ...file.flatMap((action) => (action.status === "on" ? [action.script] : [])),
+    ],
+  };
 }
 
 interface ProjectScriptRuntimeEnvInput {

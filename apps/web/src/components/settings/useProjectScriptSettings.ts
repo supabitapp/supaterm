@@ -13,11 +13,13 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@supaterm/client-runtime/state/runtime";
-import { resolveProjectScripts } from "@supaterm/shared/projectScripts";
 import {
-  clearProjectSettingsOverrides,
-  projectSettingsOverridesForWrite,
-} from "@supaterm/shared/projectSettings";
+  nextProjectScriptId,
+  type ProjectActions,
+  type ProjectFileAction,
+  savedProjectScripts,
+} from "@supaterm/shared/projectScripts";
+import { clearProjectSettingsOverrides } from "@supaterm/shared/projectSettings";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { useRef, useState } from "react";
@@ -29,8 +31,12 @@ import {
 import {
   buildProjectScript,
   commandForProjectScript,
-  nextProjectScriptId,
-  releaseClaimedRoles,
+  projectActionOverridesForWrite,
+  type StoredProjectActions,
+  storedProjectActions,
+  withFileAction,
+  withoutAction,
+  withSavedAction,
 } from "../../projectScripts";
 import { useProjects } from "../../state/entities";
 import { serverEnvironment } from "../../state/server";
@@ -58,6 +64,7 @@ export function useProjectScriptSettings(
     keybindings: ResolvedKeybindingsConfig;
     project?: { id: ProjectId; scripts: readonly ProjectScript[] };
   }[],
+  fileActions: ProjectActions["file"],
 ) {
   const m = useMessages();
   const projects = useProjects();
@@ -74,7 +81,7 @@ export function useProjectScriptSettings(
   );
 
   async function persist(
-    transform: (current: readonly ProjectScript[]) => readonly ProjectScript[] | null,
+    transform: (current: StoredProjectActions) => StoredProjectActions | null,
     scriptId?: string,
     keybinding?: string | null,
     onSettingsSaved?: () => void,
@@ -114,7 +121,7 @@ export function useProjectScriptSettings(
   }
 
   async function writeTargets(
-    transform: (current: readonly ProjectScript[]) => readonly ProjectScript[] | null,
+    transform: (current: StoredProjectActions) => StoredProjectActions | null,
     scriptId: string | undefined,
     keybinding: string | null | undefined,
     onSettingsSaved: (() => void) | undefined,
@@ -122,11 +129,18 @@ export function useProjectScriptSettings(
     const savedSettings = new Map<EnvironmentId, ServerSettings>();
     for (const { environmentId, keybindings, project, settings: snapshot } of targets) {
       let settings = savedSettings.get(environmentId) ?? snapshot;
-      const current = project
-        ? resolveProjectScripts(settings, project)
-        : settings.defaultProjectScripts;
-      const nextScripts = transform(current);
+      const stored = project
+        ? storedProjectActions(settings, project)
+        : { scripts: settings.defaultProjectScripts, disabledFileScripts: [] };
+      const current = stored.scripts;
+      const next = transform(stored);
+      const nextScripts = next?.scripts;
       const effectiveScripts = nextScripts ?? settings.defaultProjectScripts;
+      // The file's actions keep the ids their saved copies had, so shortcuts carry over.
+      const remainingIds = new Set([
+        ...effectiveScripts.map((script) => script.id),
+        ...fileActions.map((action) => nextProjectScriptId(action.script.name, [])),
+      ]);
       const result = await updateSettings({
         environmentId,
         input: {
@@ -134,14 +148,11 @@ export function useProjectScriptSettings(
             ? {
                 projectSettingsOverrides: {
                   [project.id]:
-                    nextScripts === null
+                    next === null
                       ? clearProjectSettingsOverrides(settings, project.id, [
                           "defaultProjectScripts",
                         ])
-                      : {
-                          ...projectSettingsOverridesForWrite(settings, project.id),
-                          defaultProjectScripts: nextScripts,
-                        },
+                      : projectActionOverridesForWrite(settings, project.id, stored, next),
                 },
               }
             : { defaultProjectScripts: nextScripts ?? [] },
@@ -153,19 +164,15 @@ export function useProjectScriptSettings(
       onSettingsSaved?.();
       const changedIds = scriptId
         ? [scriptId]
-        : current
-            .filter((script) => !effectiveScripts.some((next) => next.id === script.id))
-            .map((script) => script.id);
+        : current.filter((script) => !remainingIds.has(script.id)).map((script) => script.id);
       for (const id of changedIds) {
-        if (keybinding === undefined && effectiveScripts.some((script) => script.id === id)) {
-          continue;
-        }
+        if (keybinding === undefined && remainingIds.has(id)) continue;
         const command = commandForProjectScript(id);
         const previousValue = keybindingValueForCommand(keybindings, command);
         const previous = previousValue
           ? decodeProjectScriptKeybindingRule({ keybinding: previousValue, command })
           : null;
-        const next = decodeProjectScriptKeybindingRule({ keybinding, command });
+        const rule = decodeProjectScriptKeybindingRule({ keybinding, command });
         const retainedElsewhere =
           !nextScripts?.some((script) => script.id === id) &&
           ((project && settings.defaultProjectScripts.some((script) => script.id === id)) ||
@@ -178,12 +185,12 @@ export function useProjectScriptSettings(
               (other) =>
                 other.environmentId === environmentId &&
                 other.id !== project?.id &&
-                resolveProjectScripts(settings, other).some((script) => script.id === id),
+                savedProjectScripts(settings, other).some((script) => script.id === id),
             ));
-        const bindingResult = next
+        const bindingResult = rule
           ? await upsertKeybinding({
               environmentId,
-              input: previous && previous.key !== next.key ? { ...next, replace: previous } : next,
+              input: previous && previous.key !== rule.key ? { ...rule, replace: previous } : rule,
             })
           : previous && !retainedElsewhere
             ? await removeKeybinding({ environmentId, input: previous })
@@ -201,6 +208,7 @@ export function useProjectScriptSettings(
     retryingCreation = false,
   ) {
     const existingIds = [
+      ...fileActions.map((action) => action.script.id),
       ...projects.flatMap((project) => project.scripts.map((script) => script.id)),
       ...targets.flatMap(({ settings, project }) =>
         [
@@ -218,11 +226,12 @@ export function useProjectScriptSettings(
     // Another window may have deleted the action since the editor opened.
     const missing =
       !creating &&
+      !fileActions.some((action) => action.status === "on" && action.script.id === id) &&
       targets.some(
         ({ settings, project }) =>
-          !(
-            project ? resolveProjectScripts(settings, project) : settings.defaultProjectScripts
-          ).some((script) => script.id === id),
+          !(project ? savedProjectScripts(settings, project) : settings.defaultProjectScripts).some(
+            (script) => script.id === id,
+          ),
       );
     if (missing) {
       return Promise.resolve(
@@ -233,20 +242,33 @@ export function useProjectScriptSettings(
       );
     }
     return persist(
-      (current) => {
-        const updated = current.map((script) =>
-          script.id === id ? next : releaseClaimedRoles(script, input),
-        );
-        // A retried creation may have reached only some targets before failing.
-        return creating && !current.some((script) => script.id === id)
-          ? [...updated, next]
-          : updated;
-      },
+      (stored) => withSavedAction(stored, fileActions, next, input),
       id,
       input.keybinding,
       creating ? () => onActionCreated?.(id) : undefined,
     );
   }
 
-  return { saving, persist, submit };
+  function remove(scriptId: string) {
+    const saved = targets.some(({ settings, project }) =>
+      (project ? savedProjectScripts(settings, project) : settings.defaultProjectScripts).some(
+        (script) => script.id === scriptId,
+      ),
+    );
+    return persist(
+      (stored) => withoutAction(stored, fileActions, scriptId),
+      scriptId,
+      // Turning one of the file's actions back on brings its shortcut with it.
+      saved ? null : undefined,
+    );
+  }
+
+  return {
+    saving,
+    submit,
+    remove,
+    /** Follows the project's saved list no more: the environment's defaults apply again. */
+    reset: () => persist(() => null),
+    turnOn: (action: ProjectFileAction) => persist((stored) => withFileAction(stored, action)),
+  };
 }

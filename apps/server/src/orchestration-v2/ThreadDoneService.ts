@@ -2,7 +2,7 @@ import {
   backgroundWorkHoldsCompletion,
   turnItemUpdateCanEndBackgroundWork,
 } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
-import { resolveProjectScripts, doneProjectScript } from "@supaterm/shared/projectScripts";
+import { doneProjectScript } from "@supaterm/shared/projectScripts";
 import { resolveProjectSettings } from "@supaterm/shared/projectSettings";
 import { visibleThreadPullRequests } from "@supaterm/shared/threadPullRequests";
 import {
@@ -34,6 +34,7 @@ import * as Stream from "effect/Stream";
 import * as Struct from "effect/Struct";
 
 import * as GitManager from "../git/GitManager.ts";
+import * as ProjectActions from "../project/ProjectActions.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
@@ -407,6 +408,7 @@ export const make = Effect.gen(function* () {
     quietOpenReadAt.clear();
   });
   const terminals = yield* TerminalManager.TerminalManager;
+  const projectActions = yield* ProjectActions.ProjectActions;
   const projectScripts = yield* ProjectSetupScriptRunner.ProjectSetupScriptRunner;
   // Marking a done thread done again re-emits thread.marked-done with the same doneAt,
   // so this keeps the done action to one run per completion.
@@ -929,7 +931,7 @@ export const make = Effect.gen(function* () {
         const project = Option.getOrUndefined(yield* projectStore.getShell(queued.projectId));
         if (
           project !== undefined &&
-          doneProjectScript(resolveProjectScripts(yield* settingsService.getSettings, project))
+          doneProjectScript((yield* projectActions.resolve(project)).scripts)
         ) {
           yield* Effect.logWarning("done script skipped: the thread's worktree no longer exists", {
             threadId,

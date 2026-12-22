@@ -332,6 +332,7 @@ const OVERRIDE_KEYS_OLDER_CLIENTS_OMIT = [
   "speechProjectCustomWords",
   "mcpServers",
   "disabledSkills",
+  "disabledFileScripts",
 ] as const;
 
 function withStoredWorktreeRules(

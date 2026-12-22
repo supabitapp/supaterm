@@ -27,6 +27,7 @@ import * as ThreadMessageIntake from "../../../orchestration-v2/ThreadMessageInt
 import * as Claims from "../../../orchestration-v2/AttachmentClaims.ts";
 import * as Project from "../../../project/ProjectService.ts";
 import * as ProjectCloneTracker from "../../../project/ProjectCloneTracker.ts";
+import * as ProjectActions from "../../../project/ProjectActions.ts";
 import { mutateProjectWithClone } from "../../../project/ProjectMutation.ts";
 import * as ManagedProjectFolders from "../../../project/ManagedProjectFolders.ts";
 import * as Repositories from "../../../sourceControl/SourceControlRepositoryService.ts";
@@ -39,7 +40,7 @@ import {
   resolveProjectFileBackedSetting,
   resolveProjectSettings,
 } from "@supaterm/shared/projectSettings";
-import { resolveProjectScripts } from "@supaterm/shared/projectScripts";
+import { savedProjectScripts } from "@supaterm/shared/projectScripts";
 import { parseSupatermProjectFile } from "@supaterm/shared/supatermProjectFile";
 import {
   providerOptionDescriptors,
@@ -217,7 +218,7 @@ const withSavedProjectSettings = Effect.gen(function* () {
         resolved.sources.defaultModelSelection === "project"
           ? resolved.settings.defaultModelSelection
           : null,
-      scripts: resolveProjectScripts(settings, project),
+      scripts: savedProjectScripts(settings, project),
       autoPull: resolved.settings.defaultAutoPull,
     };
   };
@@ -821,7 +822,15 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
           code: "invalid_request",
           message: "The project was not found.",
         });
-      return (yield* withSavedProjectSettings)(result.value);
+      const project = (yield* withSavedProjectSettings)(result.value);
+      const actions = yield* ProjectActions.ProjectActions;
+      const { file } = yield* actions.resolve(result.value).pipe(Effect.mapError(unavailable));
+      return file.length === 0
+        ? project
+        : {
+            ...project,
+            fileScripts: file.map(({ script, status }) => ({ ...script, status })),
+          };
     }),
   ),
   supaterm_project_create: McpToolAccess.writesEnvironment(

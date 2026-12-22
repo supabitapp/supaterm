@@ -1,18 +1,10 @@
 import { projectScriptMenuLabel } from "@supaterm/shared/projectScriptsCopy";
 import { ThreadDetailsControl } from "./chat/ThreadDetailsControl";
-import {
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  type ProjectScript,
-  type SupatermProjectFileScript,
-} from "@supaterm/contracts";
+import type { ProjectActions } from "@supaterm/shared/projectScripts";
+import type { EnvironmentId, ProjectScript } from "@supaterm/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@supaterm/shared/keybindings";
-import {
-  isAtomCommandInterrupted,
-  squashAtomCommandFailure,
-} from "@supaterm/client-runtime/state/runtime";
-import { ChevronDownIcon, DownloadIcon, PlusIcon, SettingsIcon, WrenchIcon } from "@supaterm/icons";
+import { ChevronDownIcon, PlusIcon, SettingsIcon, WrenchIcon } from "@supaterm/icons";
 import React, { useState } from "react";
 
 import { commandForProjectScript, primaryProjectScript } from "~/projectScripts";
@@ -21,7 +13,6 @@ import { shortcutLabelForCommand } from "~/keybindings";
 import { serverEnvironment } from "~/state/server";
 import { useManagedPolicy } from "~/state/managedPolicy";
 import { managedSettingDenial } from "@supaterm/client-runtime/managed-policy";
-import { readEnvironmentScope } from "~/state/session";
 import {
   EMPTY_PROJECT_SCRIPT_INPUT,
   editorRequestForScript,
@@ -33,18 +24,8 @@ import {
   type ProjectScriptEditorRequest,
 } from "./projectScriptEditor";
 import { Button } from "./ui/button";
-import {
-  Menu,
-  MenuGroup,
-  MenuGroupLabel,
-  MenuItem,
-  MenuItemLabel,
-  MenuPopup,
-  MenuSeparator,
-  MenuShortcut,
-  MenuTrigger,
-} from "./ui/menu";
-import { stackedThreadToast, toastManager } from "./ui/toast";
+import { Menu, MenuItem, MenuItemLabel, MenuPopup, MenuShortcut, MenuTrigger } from "./ui/menu";
+import { toastManager } from "./ui/toast";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 import { TooltipShortcutLabel } from "./ui/tooltip";
 import {
@@ -57,12 +38,9 @@ import { T, useMessages, useGT } from "gt-react";
 
 export type { NewProjectScriptInput, ProjectScriptActionResult };
 
-const NO_FILE_SCRIPTS: ReadonlyArray<SupatermProjectFileScript> = [];
-
 interface ProjectScriptsControlProps {
   environmentId: EnvironmentId;
-  scripts: ReadonlyArray<ProjectScript>;
-  fileScripts?: ReadonlyArray<SupatermProjectFileScript>;
+  actions: ProjectActions;
   onActionsMenuOpen?: () => void;
   preferredScriptId?: string | null;
   onRunScript?: ((script: ProjectScript) => void) | undefined;
@@ -80,8 +58,7 @@ interface ProjectScriptsControlProps {
 
 export default function ProjectScriptsControl({
   environmentId,
-  scripts,
-  fileScripts = NO_FILE_SCRIPTS,
+  actions,
   onActionsMenuOpen,
   preferredScriptId = null,
   onRunScript,
@@ -89,6 +66,7 @@ export default function ProjectScriptsControl({
   onUpdateScript,
   onDeleteScript,
 }: ProjectScriptsControlProps) {
+  const { scripts } = actions;
   const gt = useGT();
   const messages = useMessages();
   const panelAnchorRef = React.useRef<HTMLDivElement | null>(null);
@@ -97,10 +75,10 @@ export default function ProjectScriptsControl({
       serverEnvironment.configValueAtom(environmentId),
       (config) => config?.keybindings,
     ) ?? DEFAULT_RESOLVED_KEYBINDINGS;
-  const [actionsMenuOpen, setActionsMenuOpen] = useState({ scripts: false, imports: false });
-  const openActionsMenu = (menus: { scripts: boolean; imports: boolean }) => {
-    if (menus.scripts || menus.imports) onActionsMenuOpen?.();
-    setActionsMenuOpen(menus);
+  const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
+  const openActionsMenu = (open: boolean) => {
+    if (open) onActionsMenuOpen?.();
+    setActionsMenuOpen(open);
   };
   const [editorRequest, setEditorRequest] = useState<ProjectScriptEditorRequest | null>(null);
   const editorRequestIdRef = React.useRef(0);
@@ -111,15 +89,6 @@ export default function ProjectScriptsControl({
   const primaryScriptShortcut = primaryScript
     ? shortcutLabelForCommand(keybindings, commandForProjectScript(primaryScript.id))
     : null;
-  const importableScripts = fileScripts.filter(
-    (fileScript) =>
-      !scripts.some(
-        (script) =>
-          script.command === fileScript.command ||
-          script.name.toLowerCase() === fileScript.name.toLowerCase(),
-      ),
-  );
-
   // A policy that locks project scripts refuses every edit, so say so before the editor opens.
   const scriptsDenial = managedSettingDenial(
     [useManagedPolicy(environmentId)],
@@ -145,77 +114,14 @@ export default function ProjectScriptsControl({
   const openEditDialog = (script: ProjectScript) => {
     if (refusedByPolicy()) return;
     editorRequestIdRef.current += 1;
-    setActionsMenuOpen({ scripts: false, imports: false });
-    setEditorRequest(editorRequestForScript(script, keybindings));
+    setActionsMenuOpen(false);
+    setEditorRequest(editorRequestForScript(script, keybindings, actions));
   };
 
   const submitScript: ProjectScriptSubmit = (scriptId, input, onActionCreated, retryingCreation) =>
     scriptId === null
       ? onAddScript(input, onActionCreated)
       : onUpdateScript(scriptId, input, retryingCreation);
-
-  const importFileScript = async (fileScript: SupatermProjectFileScript) => {
-    if (refusedByPolicy()) return;
-    const requestId = ++editorRequestIdRef.current;
-    const payload: NewProjectScriptInput = {
-      name: fileScript.name,
-      command: fileScript.command,
-      icon: fileScript.icon ?? "play",
-      runOnWorktreeCreate: fileScript.runOnWorktreeCreate ?? false,
-      waitForSetup: fileScript.runOnWorktreeCreate === true && fileScript.async === false,
-      runOnDone: fileScript.runOnDone ?? false,
-      stopOnDone: fileScript.stopOnDone ?? false,
-      ...(readEnvironmentScope(environmentId, AuthSettingsWriteScope) ? { keybinding: null } : {}),
-      previewUrl: fileScript.previewUrl ?? null,
-      autoOpenPreview: fileScript.previewUrl ? (fileScript.autoOpenPreview ?? false) : false,
-    };
-    const result = await onAddScript(payload);
-    if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
-
-    const error = squashAtomCommandFailure(result);
-    const message = error instanceof Error ? error.message : undefined;
-    if (requestId !== editorRequestIdRef.current) {
-      toastManager.add(
-        stackedThreadToast({
-          type: "error",
-          title: gt`Failed to import ${{ name: fileScript.name }}.`,
-          ...(message ? { description: message } : {}),
-        }),
-      );
-      return;
-    }
-    setEditorRequest({
-      scriptId: null,
-      initial: payload,
-      error: message ?? gt`Failed to import action.`,
-    });
-  };
-
-  const importMenuItems = importableScripts.length > 0 && (
-    <>
-      {scripts.length > 0 && <MenuSeparator />}
-      <MenuGroup>
-        <MenuGroupLabel>
-          <T>From supaterm.json</T>
-        </MenuGroupLabel>
-        {importableScripts.map((fileScript) => (
-          <MenuItem
-            key={`${fileScript.name} ${fileScript.command}`}
-            onClick={() => void importFileScript(fileScript)}
-          >
-            <ScriptIcon icon={fileScript.icon ?? "play"} className="size-4" />
-            <MenuItemLabel dir={textDirection(fileScript.name)}>{fileScript.name}</MenuItemLabel>
-            <MenuShortcut>
-              <DownloadIcon
-                className="size-3.5"
-                aria-label={gt({ context: "verb, import an action from supaterm.json" })`Import`}
-              />
-            </MenuShortcut>
-          </MenuItem>
-        ))}
-      </MenuGroup>
-    </>
-  );
 
   const scriptItems = (
     <>
@@ -271,7 +177,6 @@ export default function ProjectScriptsControl({
           </MenuItem>
         );
       })}
-      {importMenuItems}
       <MenuItem onClick={openAddDialog}>
         <PlusIcon className="size-4" />
         <MenuItemLabel>{gt`Add project script`}</MenuItemLabel>
@@ -319,10 +224,7 @@ export default function ProjectScriptsControl({
             </span>
           </SharedTooltipTrigger>
           <span aria-hidden="true" className={THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS} />
-          <Menu
-            open={actionsMenuOpen.scripts}
-            onOpenChange={(open) => openActionsMenu({ scripts: open, imports: false })}
-          >
+          <Menu open={actionsMenuOpen} onOpenChange={openActionsMenu}>
             <SharedTooltipTrigger
               render={
                 <MenuTrigger
@@ -351,7 +253,7 @@ export default function ProjectScriptsControl({
             </MenuPopup>
           </Menu>
         </div>
-      ) : scripts.length > 0 || importableScripts.length > 0 ? (
+      ) : scripts.length > 0 ? (
         <div
           role="group"
           aria-label={gt`Project actions`}
@@ -363,7 +265,7 @@ export default function ProjectScriptsControl({
             variant="ghost"
             part="primary"
             aria-label={gt`Project actions`}
-            onClick={() => openActionsMenu({ scripts: false, imports: true })}
+            onClick={() => openActionsMenu(true)}
           >
             <WrenchIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} />
             <span className="min-w-0 truncate">
@@ -371,11 +273,7 @@ export default function ProjectScriptsControl({
             </span>
           </ThreadDetailsControl>
           <span aria-hidden="true" className={THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS} />
-          <Menu
-            highlightItemOnHover={false}
-            open={actionsMenuOpen.imports}
-            onOpenChange={(open) => openActionsMenu({ scripts: false, imports: open })}
-          >
+          <Menu highlightItemOnHover={false} open={actionsMenuOpen} onOpenChange={openActionsMenu}>
             <MenuTrigger
               render={
                 <ThreadDetailsControl

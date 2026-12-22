@@ -11,7 +11,7 @@ import {
   SUPATERM_PROJECT_FILE_NAME,
 } from "@supaterm/contracts";
 import * as NodeSqliteClient from "@supaterm/shared/nodeSqliteClient";
-import { resolveProjectScripts } from "@supaterm/shared/projectScripts";
+import { savedProjectScripts } from "@supaterm/shared/projectScripts";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -1063,7 +1063,7 @@ it.effect(
       // 3) Retrying the same commandId succeeds: beforeCommit still observes 1, then post-commit bumps to 2.
       const moved = yield* service.update(moveWithScripts);
       assert.equal(moved.workspaceRoot, "/work/before-commit-b");
-      assert.deepEqual(resolveProjectScripts(yield* settings.getSettings, moved), scripts);
+      assert.deepEqual(savedProjectScripts(yield* settings.getSettings, moved), scripts);
       assert.deepEqual(observedDuringBeforeCommit, [1, 1]);
       assert.equal(yield* service.topologyRevision, 2);
 

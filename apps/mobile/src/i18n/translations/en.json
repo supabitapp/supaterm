@@ -11469,6 +11469,8 @@
   "4e7c2a355bae7758": ["Subagent of ", ["title"]],
   "6dc6e15aee107fc5": ["From ", ["origin"]],
   "41205c2f80ac7c09": "Could not resume thread",
+  "2817628c222fafc8": "Action not found",
+  "1a0561e557c5cba6": ["“", ["name"], "” is no longer in supaterm.json."],
   "d775066d1e25943a": "Could not restore draft",
   "db2eeccf47a34fa3": "Stop agent?",
   "fac83bd7643624dd": ["Stop ", ["label"], "?"],

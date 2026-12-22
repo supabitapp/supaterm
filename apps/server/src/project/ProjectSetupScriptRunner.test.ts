@@ -16,6 +16,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { TestClock } from "effect/testing";
@@ -42,6 +43,7 @@ import * as ProjectSetupScriptRunner from "./ProjectSetupScriptRunner.ts";
 import * as RepositoryIdentityResolver from "./RepositoryIdentityResolver.ts";
 import * as SupatermProjectFileLoader from "./SupatermProjectFileLoader.ts";
 
+const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 const threadId = "thread-1";
 const terminalId = "setup-setup";
 
@@ -103,6 +105,9 @@ const makeHarness = Effect.fn(function* (options: {
   readonly writeAllowed?: boolean;
   readonly previousSessionHistory?: string;
   readonly shell?: string;
+  /** `supaterm.json` in the project's checkout and in the thread's worktree, with nothing saved. */
+  readonly files?: { readonly checkout: string; readonly worktree: string };
+  readonly trigger?: "setup" | "done";
 }) {
   const layerNode = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
   const nodeContext = yield* Layer.build(layerNode);
@@ -113,6 +118,11 @@ const makeHarness = Effect.fn(function* (options: {
   const projectRoot = path.join(tempRoot, "repo");
   const worktreePath = path.join(projectRoot, ".supaterm", "worktrees", "feature");
   yield* fs.makeDirectory(worktreePath, { recursive: true });
+  if (options.files !== undefined) {
+    const { checkout, worktree } = options.files;
+    yield* fs.writeFileString(path.join(projectRoot, "supaterm.json"), checkout);
+    yield* fs.writeFileString(path.join(worktreePath, "supaterm.json"), worktree);
+  }
 
   const listeners = new Set<(event: TerminalEvent) => Effect.Effect<void>>();
   const openedSessions: TerminalSessionSnapshot[] = [];
@@ -291,6 +301,7 @@ const makeHarness = Effect.fn(function* (options: {
     threadId,
     worktreePath,
     ...(options.canWriteCommand ? { canWriteCommand: options.canWriteCommand } : {}),
+    ...(options.trigger ? { trigger: options.trigger } : {}),
     observeCompletion: { onOutputLine: (line) => Queue.offer(outputLines, line) },
     ...(options.writeAllowed === undefined
       ? {}
@@ -301,15 +312,17 @@ const makeHarness = Effect.fn(function* (options: {
     project: {
       id: ProjectId.make("project-1"),
       workspaceRoot: projectRoot,
-      scripts: [
-        {
-          id: "setup",
-          name: "Setup",
-          command: options.command ?? "vp i",
-          icon: "configure",
-          runOnWorktreeCreate: true,
-        },
-      ],
+      scripts: options.files
+        ? []
+        : [
+            {
+              id: "setup",
+              name: "Setup",
+              command: options.command ?? "vp i",
+              icon: "configure",
+              runOnWorktreeCreate: true,
+            },
+          ],
     },
   });
   const emitOutput = (data: string) =>
@@ -372,6 +385,8 @@ const setup = Effect.fn(function* (
     readonly writeAllowed?: boolean;
     readonly previousSessionHistory?: string;
     readonly shell?: string;
+    readonly files?: { readonly checkout: string; readonly worktree: string };
+    readonly trigger?: "setup" | "done";
   } = {},
 ) {
   const harness = yield* makeHarness(options);
@@ -382,6 +397,24 @@ const setup = Effect.fn(function* (
 });
 
 describe("ProjectSetupScriptRunner", () => {
+  it.effect.each(["setup", "done"] as const)(
+    "runs the %s action from the checkout's supaterm.json, never the worktree's",
+    (trigger) =>
+      Effect.gen(function* () {
+        const file = (command: string) =>
+          encodeJson({
+            scripts: [{ name: "Declared", command, runOnWorktreeCreate: true, runOnDone: true }],
+          });
+        const { result, writes, emitOutput } = yield* setup({
+          trigger,
+          files: { checkout: file("echo reviewed"), worktree: file("echo from-the-branch") },
+        });
+        expect(result).toMatchObject({ scriptCommand: "echo reviewed" });
+        yield* emitOutput("% \x1b[?2004h");
+        expect(yield* Queue.take(writes)).toContain("echo reviewed");
+      }),
+  );
+
   it.effect("writes immediately when the spawned fallback is PowerShell", () =>
     Effect.gen(function* () {
       const { writes } = yield* setup({

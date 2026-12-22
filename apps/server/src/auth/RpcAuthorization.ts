@@ -13,6 +13,8 @@ import {
   type SavedProjectScripts,
   requiredScopesForProjectMutation,
   ProjectMutation,
+  ProjectWriteFileInput,
+  SUPATERM_PROJECT_FILE_NAME,
   SecretRequestAnswerInput,
   SecretStorePastedInput,
   AuthSettingsWriteScope,
@@ -305,6 +307,7 @@ const requiredScopesForSettingsUpdate = (
 };
 
 const decodeProjectMutation = Schema.decodeUnknownSync(ProjectMutation);
+const decodeProjectWriteFile = Schema.decodeUnknownSync(ProjectWriteFileInput);
 const decodeSecretRequestAnswer = Schema.decodeUnknownSync(SecretRequestAnswerInput);
 const decodeSecretStorePasted = Schema.decodeUnknownSync(SecretStorePastedInput);
 
@@ -370,6 +373,17 @@ const requiredScopesForRpcCall = (
   }
   if (method === WS_METHODS.secretsStorePasted && "reference" in decodeSecretStorePasted(payload)) {
     return [AuthOrchestrationOperateScope, AuthProvidersManageScope];
+  }
+  // The host runs what a project's file declares, so writing one is saving project scripts. Any path
+  // that could name it counts: folding is the file system's to decide.
+  if (
+    method === WS_METHODS.projectsWriteFile &&
+    decodeProjectWriteFile(payload)
+      .relativePath.normalize("NFKC")
+      .toLowerCase()
+      .includes(SUPATERM_PROJECT_FILE_NAME)
+  ) {
+    return [AuthFilesystemWriteScope, AuthOrchestrationOperateScope];
   }
   if (method === WS_METHODS.projectsMutate) {
     return requiredScopesForProjectMutation(decodeProjectMutation(payload));

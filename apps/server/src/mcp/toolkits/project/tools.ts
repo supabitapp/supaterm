@@ -14,6 +14,7 @@ import {
   RuntimeMode,
   Project,
   ProjectCreatePayload,
+  ProjectScript,
   ProjectUpdatePayload,
   ProjectId,
   OrchestratorMcpClientRequestId,
@@ -37,6 +38,7 @@ import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Schema from "effect/Schema";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as ProjectActions from "../../../project/ProjectActions.ts";
 import * as ProjectService from "../../../project/ProjectService.ts";
 import * as ProjectCloneTracker from "../../../project/ProjectCloneTracker.ts";
 import * as ManagedProjectFolders from "../../../project/ManagedProjectFolders.ts";
@@ -74,11 +76,24 @@ const ProjectListTool = Tool.make("supaterm_project_list", {
   .annotate(Tool.Destructive, false);
 const ProjectReadTool = Tool.make("supaterm_project_read", {
   ...shared,
-  description: "Read one project: workspace and saved scripts.",
+  description:
+    "Read one project: workspace, saved `scripts`, and `fileScripts` its `supaterm.json` declares. `on` ones run without saving a copy.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     projectId: ProjectId,
   }),
+  success: Schema.Struct({
+    ...Project.fields,
+    fileScripts: Schema.optional(
+      Schema.Array(
+        Schema.Struct({
+          ...ProjectScript.fields,
+          status: Schema.Literals(["on", "off", "replaced"]),
+        }),
+      ),
+    ),
+  }),
+  dependencies: [...shared.dependencies, ProjectActions.ProjectActions],
 })
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false);
