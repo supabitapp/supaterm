@@ -734,13 +734,9 @@ function GuestComposer({
           <ComposerControlIcon icon={PaperclipIcon} />
         </ComposerControl>
         <GuestModelLabel model={model} />
-        {error !== null ? (
+        {error === null ? null : (
           <p role="alert" className={cn(COMPOSER_NOTE, "text-destructive")}>
             {error}
-          </p>
-        ) : (
-          <p className={cn(COMPOSER_NOTE, "truncate text-muted-foreground")}>
-            <T>Messages go straight to the agent</T>
           </p>
         )}
         <div className="ms-auto flex shrink-0 items-center gap-3">

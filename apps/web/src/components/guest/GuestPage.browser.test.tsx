@@ -453,7 +453,7 @@ describe("GuestSession", () => {
     using socket = vi.spyOn(window, "WebSocket");
     await using screen = await render(host.page);
 
-    await expect.element(screen.getByText("Messages go straight to the agent")).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Stop generation" })).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Stop generation" }));
     await vi.waitFor(async () => expect(await host.posted("stop")).toEqual([{ runId: "run-1" }]));
 
