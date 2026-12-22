@@ -124,7 +124,7 @@ function restartWorkKind(task: OrchestrationV2PendingBackgroundTask): Work["kind
 }
 
 export function cancelledRosterTaskWork(task: OrchestrationV2PendingBackgroundTask): Work {
-  if (task.parentTaskId !== undefined) {
+  if (task.parentTaskId !== undefined && task.kind !== "subagent") {
     return {
       kind: "subagent",
       label: labelWithId(task.description, "background task", ` (subagent ${task.parentTaskId})`),

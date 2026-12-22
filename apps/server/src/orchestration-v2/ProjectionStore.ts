@@ -1687,11 +1687,13 @@ type ShellPendingTurnItemRow = PayloadRow & {
   readonly thread_id: string;
   readonly owning_provider_instance_id: string | null;
   readonly owed_delivery: number;
+  readonly running_workflow_agents: number;
 };
 
 type ShellPendingTurnItem = OrchestrationV2TurnItem & {
   readonly owningProviderInstanceId?: ProviderInstanceId;
   readonly owedDelivery?: boolean;
+  readonly runningWorkflowAgents?: number;
 };
 
 type ShellThreadRow = {
@@ -2442,10 +2444,21 @@ export function threadShellFromProjection(
     runs,
     pullRequests: projection.thread.pullRequests,
   });
+  const runningWorkflowAgents = new Map(
+    projection.subagents.flatMap((task) =>
+      task.workflow === undefined
+        ? []
+        : [[task.id, task.workflow.agents.filter((agent) => agent.state === "running").length]],
+    ),
+  );
   const runningSubagentCount = deriveRunningSubagentCount({
     latestRun,
     providerThreads: projection.providerThreads,
-    turnItems: projection.turnItems,
+    turnItems: projection.turnItems.map((item) =>
+      item.type === "subagent"
+        ? { ...item, runningWorkflowAgents: runningWorkflowAgents.get(item.subagentId) ?? 0 }
+        : item,
+    ),
     activeProviderThreadId: projection.thread.activeProviderThreadId,
     runs,
   });
@@ -12853,11 +12866,22 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           `;
 
     const selectShellPendingTurnItemRows = (
-      threadIds?: ReadonlyArray<ThreadId>,
-      activeRunIds: ReadonlyArray<string> = [],
+      threadIds: ReadonlyArray<ThreadId>,
+      shell?: { readonly activeRunIds: ReadonlyArray<string> },
     ) => sql<ShellPendingTurnItemRow>`
       SELECT i.thread_id, i.payload_json, p.provider_instance_id AS owning_provider_instance_id,
-        0 AS owed_delivery
+        0 AS owed_delivery,
+        ${
+          shell === undefined
+            ? sql`0`
+            : sql`CASE WHEN i.type = 'subagent' THEN (
+          SELECT COUNT(*)
+          FROM orchestration_v2_projection_subagents workflow,
+            json_each(workflow.payload_json, '$.workflow.agents') agent
+          WHERE workflow.subagent_id = i.node_id
+            AND json_extract(agent.value, '$.state') = 'running'
+        ) ELSE 0 END`
+        } AS running_workflow_agents
       FROM orchestration_v2_projection_turn_items i
         INDEXED BY orchestration_v2_projection_turn_items_shell_pending_idx
       LEFT JOIN orchestration_v2_projection_provider_threads p
@@ -12875,7 +12899,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       UNION ALL
       SELECT i.thread_id, json_set(i.payload_json, '$.status', 'waiting') AS payload_json,
         NULL AS owning_provider_instance_id,
-        1 AS owed_delivery
+        1 AS owed_delivery, 0 AS running_workflow_agents
       -- Pinned: without stats the planner walks every turn item of the thread instead.
       FROM orchestration_v2_projection_subagents task
         INDEXED BY orchestration_v2_projection_subagents_settled_idx
@@ -12892,7 +12916,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         AND json_extract(r.payload_json, '$.delegatedCompletion.disposition') = 'open'
         AND json_extract(r.payload_json, '$.delegatedCompletion.delivery.messageId') IS NOT NULL
       ${
-        activeRunIds.length === 0
+        shell === undefined || shell.activeRunIds.length === 0
           ? sql``
           : sql`
         -- Preserve the pending-item partial index; read other work only from running runs.
@@ -12900,8 +12924,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         -- walking every settled item of the run. Its status IN term must match the index exactly.
         UNION ALL
         SELECT i.thread_id, i.payload_json, NULL AS owning_provider_instance_id,
-          0 AS owed_delivery
-        FROM (SELECT DISTINCT value FROM json_each(${encodeIdList(activeRunIds)})) active
+          0 AS owed_delivery, 0 AS running_workflow_agents
+        FROM (SELECT DISTINCT value FROM json_each(${encodeIdList(shell.activeRunIds)})) active
         CROSS JOIN orchestration_v2_projection_runs active_run ON active_run.run_id = active.value
         CROSS JOIN orchestration_v2_projection_turn_items i
           INDEXED BY orchestration_v2_projection_turn_items_active_run_idx
@@ -12977,6 +13001,9 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 owningProviderInstanceId: ProviderInstanceId.make(row.owning_provider_instance_id),
               }),
           ...(row.owed_delivery === 1 ? { owedDelivery: true } : {}),
+          ...(row.running_workflow_agents > 0
+            ? { runningWorkflowAgents: row.running_workflow_agents }
+            : {}),
         };
         const threadId = ThreadId.make(row.thread_id);
         const existing = pendingTurnItemsByThreadId.get(threadId) ?? [];
@@ -13586,7 +13613,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         workSessionRows: yield* selectShellRunWorkSessionRows(threadIds),
         shellItemCountRows: yield* selectShellItemCounts(threadIds),
         providerThreadRows: yield* selectShellProviderThreadRows(threadIds),
-        pendingTurnItemRows: yield* selectShellPendingTurnItemRows(threadIds, activeRunIds),
+        pendingTurnItemRows: yield* selectShellPendingTurnItemRows(threadIds, { activeRunIds }),
       };
     });
 

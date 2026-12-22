@@ -599,7 +599,8 @@ export function shouldPublishShellApplicationEvent(
     return true;
   }
   if (
-    (event.type === "turn-item.updated" && turnItemCanChangeUserWait(event.payload)) ||
+    (event.type === "turn-item.updated" &&
+      (event.payload.type === "subagent" || turnItemCanChangeUserWait(event.payload))) ||
     (event.type === "node.updated" &&
       event.payload.kind === "root_turn" &&
       event.payload.runId === null)

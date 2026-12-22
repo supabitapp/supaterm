@@ -1277,6 +1277,62 @@ describe("v2 thread shell lists", () => {
 });
 
 describe("runningSubagentCount", () => {
+  it("counts the subagents a thread's subagents run, on each thread above them", () => {
+    const linkedEnvironmentId = EnvironmentId.make("environment-linked");
+    const { registry, snapshotAtom, threads } = makeHarness([environmentId, linkedEnvironmentId]);
+    registry.set(snapshotAtom(linkedEnvironmentId), { ...v2ShellSnapshot, threads: [] });
+    const rootId = v2ThreadShell.id;
+    const childId = ThreadId.make("thread-child");
+    const grandchildId = ThreadId.make("thread-grandchild");
+    const subagentOf = (
+      id: ThreadId,
+      parentThreadId: ThreadId,
+      runningSubagentCount?: number,
+    ): OrchestrationV2ThreadShell => ({
+      ...v2ThreadShell,
+      id,
+      lineage: { parentThreadId, relationshipToParent: "subagent", rootThreadId: rootId },
+      ...(runningSubagentCount === undefined ? {} : { runningSubagentCount }),
+    });
+    const root = { ...v2ThreadShell, runningSubagentCount: 1 };
+    const grandchild = subagentOf(grandchildId, childId, 3);
+    registry.set(snapshotAtom(environmentId), {
+      ...v2ShellSnapshot,
+      threads: [root, subagentOf(childId, rootId, 1), grandchild],
+    });
+    const disposeList = registry.mount(threads.navigationThreadShellsAtom);
+    const listedCount = () =>
+      registry.get(threads.navigationThreadShellsAtom).find((thread) => thread.id === rootId)
+        ?.runningSubagentCount;
+    const countOf = (threadId: ThreadId) =>
+      registry.get(threads.threadShellAtom({ environmentId, threadId }))?.runningSubagentCount;
+
+    expect(listedCount()).toBe(5);
+    expect([rootId, childId, grandchildId].map(countOf)).toEqual([5, 4, 3]);
+
+    registry.set(snapshotAtom(environmentId), {
+      ...v2ShellSnapshot,
+      threads: [root, subagentOf(childId, rootId), subagentOf(grandchildId, childId)],
+    });
+    expect(listedCount()).toBe(1);
+
+    registry.set(snapshotAtom(linkedEnvironmentId), {
+      ...v2ShellSnapshot,
+      threads: [
+        {
+          ...v2ThreadShell,
+          id: ThreadId.make("thread-linked"),
+          delegatedFrom: { environmentId, threadId: rootId, title: root.title },
+          runningSubagentCount: 2,
+        },
+      ],
+    });
+    expect(listedCount()).toBe(3);
+
+    disposeList();
+    registry.dispose();
+  });
+
   it("propagates live count changes while streaming and falls back for older servers", () => {
     const { registry, snapshotAtom, threads } = makeHarness();
     const runId = RunId.make("run-streaming");
