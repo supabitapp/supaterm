@@ -266,24 +266,24 @@ describe("resolveInitialServerAuthGateState", () => {
     expect(testApi.calls.browserSession).toEqual([{ credential: "desktop-bootstrap-token" }]);
   });
 
-  it("opens cached threads before the desktop server answers, until it refuses the session", async () => {
-    const testApi = await installAuthApi({
-      session: () => unauthenticatedSession(DESKTOP_AUTH),
-    });
-    const serverStarted = createSignal();
-    __setPrimaryHttpRunnerForTests((effect) =>
-      serverStarted.promise.then(() => testApi.run(effect)),
-    );
-
+  const installReturningDesktop = (serverVersion: string) => {
     const testWindow = installTestBrowser("http://localhost/");
     testWindow.localStorage = {
-      getItem: () =>
-        JSON.stringify({ environmentId: "machine", label: "Machine", serverVersion: APP_VERSION }),
+      getItem: () => JSON.stringify({ environmentId: "machine", label: "Machine", serverVersion }),
     };
     testWindow.desktopBridge = {
       getHostEnvironmentId: () => Promise.resolve("machine"),
       getLocalEnvironmentBootstraps: () => [],
     } as unknown as DesktopBridge;
+  };
+
+  it("opens cached threads before the desktop server answers, until it refuses the session", async () => {
+    const testApi = await installAuthApi({ session: () => unauthenticatedSession(DESKTOP_AUTH) });
+    const serverStarted = createSignal();
+    __setPrimaryHttpRunnerForTests((effect) =>
+      serverStarted.promise.then(() => testApi.run(effect)),
+    );
+    installReturningDesktop(APP_VERSION);
 
     const { resolveInitialServerAuthGateState, setCachedOpenRejectedHandler } =
       await import("./environments/primary");
@@ -293,6 +293,16 @@ describe("resolveInitialServerAuthGateState", () => {
     await expect(resolveInitialServerAuthGateState()).resolves.toEqual({ status: "authenticated" });
     serverStarted.resolve();
     await rejected.promise;
+    await expect(resolveInitialServerAuthGateState()).resolves.toEqual({
+      status: "requires-auth",
+      auth: DESKTOP_AUTH,
+    });
+  });
+
+  it("keeps the boot screen after an update, when the server may migrate its database", async () => {
+    await installAuthApi({ session: () => unauthenticatedSession(DESKTOP_AUTH) });
+    installReturningDesktop("0.0.0-previous");
+    const { resolveInitialServerAuthGateState } = await import("./environments/primary");
     await expect(resolveInitialServerAuthGateState()).resolves.toEqual({
       status: "requires-auth",
       auth: DESKTOP_AUTH,
