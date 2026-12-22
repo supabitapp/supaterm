@@ -11,7 +11,6 @@ import * as CliError from "effect/cli/CliError";
 import { awaitServiceLauncherStop } from "../service/serviceLauncherClient.ts";
 import * as ServerConfig from "../config.ts";
 import { stopOnLauncherLoss } from "../launcherWatch.ts";
-import { limitMallocRetention } from "../process/mallocLimits.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as AutomaticPort from "./automaticPort.ts";
 import {
@@ -41,8 +40,6 @@ const runServerCommand = Effect.fnUntraced(function* (
     readonly rejectRunningServer?: boolean;
   },
 ) {
-  // Before the server's modules load, so the threads that compile them share arenas.
-  yield* limitMallocRetention;
   // Before config resolution, which claims a port and creates directories.
   const [{ runServer }, DatabaseMaintenance] = yield* Effect.promise(() =>
     Promise.all([import("../server.ts"), import("../persistence/DatabaseMaintenance.ts")]),

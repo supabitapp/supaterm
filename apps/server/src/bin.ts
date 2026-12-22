@@ -6,6 +6,7 @@ import * as NodeURL from "node:url";
 import * as NodeV8 from "node:v8";
 
 import { isEntrypoint } from "./entrypoint.ts";
+import { limitMallocRetention } from "./process/mallocLimits.ts";
 
 // Loads the CLI outside the launcher's module graph. Packaged builds embed it as a raw asset.
 async function loadCliMain(): Promise<typeof import("./binMain.ts")> {
@@ -60,6 +61,8 @@ if (
     try {
       NodeFS.writeFileSync("/proc/self/comm", "supaterm");
     } catch {}
+    // Loading FFI costs short commands 8 ms, so only the ones that run a server pay it.
+    if (["serve", "start", undefined].includes(process.argv[2])) limitMallocRetention();
   }
 
   // Logs go to stdout and stderr, which may be a closed desktop launcher pipe or a log file on
