@@ -86,7 +86,8 @@ export function ThreadOutboxControl({
   const open = useThreadOutboxVisibility(
     scope,
     exits.items.length > 0,
-    props.editingMessageId !== null ||
+    !deliverable ||
+      props.editingMessageId !== null ||
       pending.some((entry) => entry.status === "failed" || entry.error !== null),
   );
 

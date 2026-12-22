@@ -15,7 +15,7 @@ const StoredPrimaryEnvironment = Schema.NullOr(RememberedPrimaryEnvironment);
 
 let remembered: Promise<RememberedPrimaryEnvironment | null> | undefined;
 
-export function rememberPrimaryEnvironment(environment: RememberedPrimaryEnvironment | null): void {
+export function rememberPrimaryEnvironment(environment: RememberedPrimaryEnvironment): void {
   writeLocalStorageValue(STORAGE_KEY, environment, null, StoredPrimaryEnvironment);
 }
 
