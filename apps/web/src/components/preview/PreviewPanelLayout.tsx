@@ -8,6 +8,7 @@ import {
   useCollapsiblePanel,
 } from "~/components/ui/resizable";
 import { cn } from "~/lib/utils";
+import { usePanelAnimationSettings } from "~/panelAnimations";
 
 const PREVIEW_PANEL_DEFAULT_WIDTH = 540;
 const PREVIEW_PANEL_MIN_WIDTH = 360;
@@ -69,13 +70,14 @@ export function PreviewPanelInline(props: {
 }) {
   const gt = useGT();
   const maximized = use(MaximizedContext);
+  const { active: animated } = usePanelAnimationSettings();
   const { panelProps, handleProps } = useCollapsiblePanel({
     storageKey: props.widthStorageKey ?? "supaterm:preview-panel-width",
     defaultWidth: props.defaultWidth ?? PREVIEW_PANEL_DEFAULT_WIDTH,
     minWidth: PREVIEW_PANEL_MIN_WIDTH,
     maxWidth: PREVIEW_PANEL_MAX_WIDTH,
     open: props.open,
-    animateMount: true,
+    animateMount: animated,
     onCollapse: props.onCollapse,
   });
   return (

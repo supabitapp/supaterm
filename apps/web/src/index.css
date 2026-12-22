@@ -30,6 +30,14 @@
   transition: flex-grow var(--panel-animation-duration) var(--ease-drawer);
 }
 
+[data-panel][data-panel-mounting] {
+  flex: 0 0 auto !important;
+}
+
+[data-panel][data-panel-mounting] > * {
+  width: var(--resizable-panel-mount-width) !important;
+}
+
 [data-panel][data-panel-toggling] > * {
   --resizable-panel-width: inherit;
 }

@@ -29,6 +29,13 @@ import { cn } from "~/lib/utils";
 /** Last expanded width, so collapsing content keeps its width while the panel animates closed. */
 const PANEL_WIDTH_PROPERTY = "--resizable-panel-width";
 const PANEL_TOGGLING_ATTRIBUTE = "data-panel-toggling";
+/**
+ * Holds a panel at its width until the group registers it. The library lays an unregistered panel
+ * out near zero, so its siblings would measure their content at the wrong width and start over.
+ */
+const PANEL_MOUNTING_ATTRIBUTE = "data-panel-mounting";
+/** On the panel's content: the library's `style` prop lands there, not on the panel itself. */
+const PANEL_MOUNT_WIDTH_PROPERTY = "--resizable-panel-mount-width";
 const GROUP_ANIMATING_ATTRIBUTE = "data-panels-animating";
 
 interface ResizablePanelGroupContextValue {
@@ -163,8 +170,9 @@ function useCollapsiblePanel(options: ResizablePanelWidthOptions) {
     readWidth,
     readWidth,
   );
+  const [mountWidth] = React.useState(() => (open && !animateMount ? width : null));
   // Changing defaultSize re-registers the panel, so it is fixed at mount.
-  const [defaultSize] = React.useState(defaultWidth);
+  const [defaultSize] = React.useState(mountWidth ?? defaultWidth);
 
   const latest = React.useRef({ ...options, width });
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- mirrors the latest options into a ref read by deferred frame and group layout callbacks
@@ -189,6 +197,7 @@ function useCollapsiblePanel(options: ResizablePanelWidthOptions) {
       queueMicrotask(() => {
         if (!pending) return;
         pending = false;
+        element.removeAttribute(PANEL_MOUNTING_ATTRIBUTE);
         if (!open) {
           panel.collapse();
         } else if (animateMount) {
@@ -280,6 +289,12 @@ function useCollapsiblePanel(options: ResizablePanelWidthOptions) {
       collapsedSize: 0,
       groupResizeBehavior: "preserve-pixel-size",
       onResize,
+      ...(mountWidth === null
+        ? {}
+        : {
+            [PANEL_MOUNTING_ATTRIBUTE]: "",
+            style: { [PANEL_MOUNT_WIDTH_PROPERTY]: `${mountWidth}px` } as React.CSSProperties,
+          }),
     } satisfies PanelProps,
     handleProps: {
       disabled: !open,
