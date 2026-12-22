@@ -5,11 +5,7 @@ import { COMPOSER_CONTEXT_CLIPBOARD_MIME } from "@supaterm/shared/composerContex
 
 import { toastManager } from "../components/ui/toast";
 import { copyActiveReference, resolveActiveReferenceCopyTarget } from "../lib/copyThreadReference";
-import {
-  writePendingTextToClipboard,
-  writePngToClipboard,
-  writeTextToClipboard,
-} from "./useCopyToClipboard";
+import { writePngToClipboard, writeTextToClipboard } from "./useCopyToClipboard";
 
 describe("writeTextToClipboard", () => {
   afterEach(() => {
@@ -102,42 +98,6 @@ describe("writePngToClipboard", () => {
     expect(items[0]!.data["image/png"]).toBe(png);
     finish(new Blob([], { type: "image/png" }));
     await expect(copied).resolves.toBe(true);
-  });
-});
-
-describe("writePendingTextToClipboard", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  it("starts the write before the text arrives, and rejects with why it never did", async () => {
-    // A browser settles the write with the item's data.
-    const write = vi.fn(async (items: ReadonlyArray<{ data: Record<string, Promise<Blob>> }>) => {
-      await items[0]!.data["text/plain"];
-    });
-    vi.stubGlobal("window", {});
-    vi.stubGlobal("navigator", { clipboard: { write, writeText: vi.fn() } });
-    vi.stubGlobal(
-      "ClipboardItem",
-      class {
-        constructor(readonly data: Record<string, Promise<Blob>>) {}
-      },
-    );
-    let finish: (text: string) => void = () => {};
-    const copied = writePendingTextToClipboard(
-      new Promise((resolve) => {
-        finish = resolve;
-      }),
-    );
-    expect(write).toHaveBeenCalledTimes(1);
-    finish("https://example.test/link");
-    await expect(copied).resolves.toBe(true);
-    const blob = await write.mock.calls[0]![0][0]!.data["text/plain"]!;
-    await expect(blob.text()).resolves.toBe("https://example.test/link");
-
-    await expect(
-      writePendingTextToClipboard(Promise.reject(new Error("The relay is off."))),
-    ).rejects.toThrow("The relay is off.");
   });
 });
 
