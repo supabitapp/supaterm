@@ -142,7 +142,7 @@ export function GuestPage() {
     <div className="flex h-dvh flex-col bg-background text-foreground">
       {connection === null ? (
         <Notice
-          unlit
+          state="dead"
           title={gt`This link is not complete`}
           detail={gt`Copy the whole link and open it again.`}
         />
@@ -243,7 +243,7 @@ export function GuestSession({ connection }: { readonly connection: GuestConnect
   if (stream.ended || status === "refused") {
     return (
       <Notice
-        unlit
+        state="dead"
         title={gt`This link has ended`}
         detail={gt`It expired or was turned off. Create a new link from the thread.`}
       />
@@ -265,28 +265,29 @@ export function GuestSession({ connection }: { readonly connection: GuestConnect
   if (status === "lost") {
     return (
       <Notice
+        state="unreachable"
         title={gt`Can't reach your computer`}
         detail={gt`It may be asleep or offline, or the link may have ended. This page keeps trying.`}
       />
     );
   }
-  return <Notice striking title={gt`Connecting…`} />;
+  return <Notice state="connecting" title={gt`Connecting…`} />;
 }
 
+const NOTICE_BOLT = { connecting: "striking", unreachable: "lit", dead: "unlit" } as const;
+
 function Notice({
-  striking = false,
-  unlit = false,
+  state,
   title,
   detail,
 }: {
-  readonly striking?: boolean;
-  readonly unlit?: boolean;
+  readonly state: keyof typeof NOTICE_BOLT;
   readonly title: string;
   readonly detail?: string;
 }) {
   return (
-    <main className="m-auto">
-      <BootCard striking={striking} unlit={unlit}>
+    <main className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto scrollbar-gutter-both">
+      <BootCard bolt={NOTICE_BOLT[state]}>
         <div role="status">
           <div
             key={title}
@@ -296,7 +297,7 @@ function Notice({
             {detail ? <p className="text-xs text-balance text-muted-foreground">{detail}</p> : null}
           </div>
         </div>
-        {unlit ? (
+        {state === "dead" ? (
           <div className="mt-3">
             <GetSupatermLink />
           </div>

@@ -38,7 +38,7 @@ const router = createRouter({
   routeTree: createRootRoute({ component: SharePage, notFoundComponent: SharePage }),
 });
 
-void whenLocaleReady().then(() =>
+export const startup = whenLocaleReady().then(() =>
   ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     <React.StrictMode>
       <I18nProvider>

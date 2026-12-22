@@ -33,19 +33,17 @@ export function AppIcon({
 
 /** The boot screen's icon, where the static splash draws it, with `children` as its caption. */
 export function BootCard({
-  striking = false,
-  unlit = false,
+  bolt,
   children,
 }: {
-  readonly striking?: boolean;
-  readonly unlit?: boolean;
+  readonly bolt: "striking" | "lit" | "unlit";
   readonly children: ReactNode;
 }) {
   return (
     <div className="relative flex size-[96px] items-center justify-center">
       <div className="relative size-[64px]">
-        <AppIcon unlit={unlit} className="size-full" />
-        {striking ? (
+        <AppIcon unlit={bolt === "unlit"} className="size-full" />
+        {bolt === "striking" ? (
           <canvas
             ref={strikeWhileShown}
             aria-hidden

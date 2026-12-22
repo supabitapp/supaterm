@@ -64,13 +64,14 @@ export function GuestHtmlRender({
       .request(`${GUEST_RENDER_ROUTE}?item=${encodeURIComponent(itemId)}`, { signal: abort.signal })
       .then((response) => (response.ok ? response.text() : null))
       .catch(() => null);
+    void html.then((content) => {
+      if (content === null && !abort.signal.aborted) setFailed(true);
+    });
     const onMessage = async (event: MessageEvent) => {
       const frame = frameRef.current?.contentWindow;
       if (!frame || event.source !== frame || event.data?.supatermGuestRenderReady !== true) return;
       const content = await html;
-      if (abort.signal.aborted) return;
-      if (content === null) setFailed(true);
-      else frame.postMessage({ supatermGuestRender: content }, "*");
+      if (content !== null) frame.postMessage({ supatermGuestRender: content }, "*");
     };
     window.addEventListener("message", onMessage);
     return () => {

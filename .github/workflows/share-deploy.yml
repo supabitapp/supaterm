@@ -17,8 +17,11 @@ on:
       - apps/web/public/share-home.js
       - apps/web/src/share*
       - apps/web/src/components/guest/**
+      - apps/web/src/components/BootCard.tsx
       - apps/web/cloudflare/share*
       - apps/web/scripts/build-share-site.ts
+      - assets/prod/**
+      - scripts/lib/brand-assets.ts
       - native/iroh-guest/**
       - .github/workflows/share-deploy.yml
   workflow_dispatch:
