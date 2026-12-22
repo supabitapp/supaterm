@@ -16,8 +16,8 @@ import {
 } from "@supaterm/shared/databaseMigrationLog";
 
 /**
- * Entries from 137 on carry upstream's id and name, and upstream skips keep an
- * empty entry. Never edit, renumber, or remove a shipped entry. The migrator
+ * Entries from 137 on carry upstream's id and name, except 173 and 174, and
+ * upstream skips keep an empty entry. Never edit, renumber, or remove a shipped entry. The migrator
  * skips every id up to the highest one a database recorded.
  */
 const migrationEntries = [
@@ -217,6 +217,7 @@ const migrationEntries = [
   ],
   [173, "PeerLinkIrohRelays", () => import("./Migrations/173_PeerLinkIrohRelays.ts")],
   [174, "DropPeerLinkRelayUrl", () => import("./Migrations/174_DropPeerLinkRelayUrl.ts")],
+  [175, "RunProviderInstanceIndex", () => import("./Migrations/175_RunProviderInstanceIndex.ts")],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
