@@ -654,6 +654,12 @@ export class VoiceInputController {
   }
 
   handleRecorderStatus(status: VoiceRecorderStatus): Promise<void> | void {
+    // A recorder that fails while it still listens after Stop has lost the recording.
+    if (this.endInputTail && status.hasError) {
+      this.invalidateOperation();
+      this.setError(msg("Voice recording was interrupted."), "retry", "interrupted");
+      return;
+    }
     if (this.state.phase !== "recording") return;
     if (status.url && this.recordingUri && status.url !== this.recordingUri) return;
     if (status.hasError) {
