@@ -7,6 +7,8 @@ import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 
+import { resolveWebIconOverrides } from "../../../scripts/lib/brand-assets.ts";
+
 const webDir = NodeURL.fileURLToPath(new URL("../", import.meta.url));
 const crateDir = NodePath.resolve(webDir, "../../native/iroh-guest");
 const outDir = NodePath.join(webDir, "dist-share");
@@ -20,6 +22,12 @@ const run = (command: string, args: ReadonlyArray<string>, env: NodeJS.ProcessEn
   });
 
 run("vp", ["build"], { SUPATERM_WEB_TARGET: "share", SUPATERM_WEB_SOURCEMAP: "false" });
+for (const icon of resolveWebIconOverrides("production", outDir)) {
+  NodeFS.copyFileSync(
+    NodePath.resolve(webDir, "../..", icon.sourceRelativePath),
+    icon.targetRelativePath,
+  );
+}
 NodeFS.renameSync(NodePath.join(outDir, "share.html"), NodePath.join(outDir, "index.html"));
 NodeFS.copyFileSync(
   NodePath.join(webDir, "cloudflare/share-headers.txt"),

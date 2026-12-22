@@ -1,4 +1,4 @@
-import { APP_DISPLAY_NAME } from "~/branding";
+import { APP_DISPLAY_NAME, WEBSITE_URL } from "~/branding";
 import { useBroadcastModeEnabled } from "~/hooks/useBroadcastMode";
 import {
   GUEST_MESSAGE_MAX_LENGTH,
@@ -66,6 +66,7 @@ import {
 import { createGuestFiles, type GuestFileUrls } from "./guestFiles";
 import { guestRefusal, postGuest, postGuestRoute } from "./guestHttp";
 import { GuestQuestionCard } from "./GuestQuestionCard";
+import { AppIcon, BootCard } from "../BootCard";
 import { Button } from "../ui/button";
 import {
   applyGuestStreamEvent,
@@ -141,6 +142,7 @@ export function GuestPage() {
     <div className="flex h-dvh flex-col bg-background text-foreground">
       {connection === null ? (
         <Notice
+          state="dead"
           title={gt`This link is not complete`}
           detail={gt`Copy the whole link and open it again.`}
         />
@@ -241,6 +243,7 @@ export function GuestSession({ connection }: { readonly connection: GuestConnect
   if (stream.ended || status === "refused") {
     return (
       <Notice
+        state="dead"
         title={gt`This link has ended`}
         detail={gt`It expired or was turned off. Create a new link from the thread.`}
       />
@@ -248,33 +251,71 @@ export function GuestSession({ connection }: { readonly connection: GuestConnect
   }
   if (stream.view !== null && stream.projection !== null) {
     return (
-      <GuestThread
-        connection={connection}
-        view={stream.view}
-        projection={stream.projection}
-        reconnecting={status === "lost"}
-        historyControls={historyControls}
-      />
+      <div className="flex min-h-0 flex-1 flex-col transition-opacity duration-200 ease-out starting:opacity-0">
+        <GuestThread
+          connection={connection}
+          view={stream.view}
+          projection={stream.projection}
+          reconnecting={status === "lost"}
+          historyControls={historyControls}
+        />
+      </div>
     );
   }
   if (status === "lost") {
     return (
       <Notice
+        state="unreachable"
         title={gt`Can't reach your computer`}
         detail={gt`It may be asleep or offline, or the link may have ended. This page keeps trying.`}
       />
     );
   }
-  return <Notice title={gt`Connecting…`} />;
+  return <Notice state="connecting" title={gt`Connecting…`} />;
 }
 
-function Notice({ title, detail }: { readonly title: string; readonly detail?: string }) {
+const NOTICE_BOLT = { connecting: "striking", unreachable: "lit", dead: "unlit" } as const;
+
+function Notice({
+  state,
+  title,
+  detail,
+}: {
+  readonly state: keyof typeof NOTICE_BOLT;
+  readonly title: string;
+  readonly detail?: string;
+}) {
   return (
-    <main className="m-auto flex max-w-sm flex-col gap-1 p-6 text-center" role="status">
-      <p className="mb-3 text-xs text-muted-foreground">{APP_DISPLAY_NAME}</p>
-      <h1 className="text-sm font-medium text-balance">{title}</h1>
-      {detail ? <p className="text-xs text-pretty text-muted-foreground">{detail}</p> : null}
+    <main className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto scrollbar-gutter-both">
+      <BootCard bolt={NOTICE_BOLT[state]}>
+        <div role="status">
+          <div
+            key={title}
+            className="flex flex-col gap-1 transition-opacity duration-200 ease-out starting:opacity-0"
+          >
+            <h1 className="text-sm font-medium text-balance">{title}</h1>
+            {detail ? <p className="text-xs text-balance text-muted-foreground">{detail}</p> : null}
+          </div>
+        </div>
+        {state === "dead" ? (
+          <div className="mt-3">
+            <GetSupatermLink />
+          </div>
+        ) : null}
+      </BootCard>
     </main>
+  );
+}
+
+function GetSupatermLink() {
+  return (
+    <Button
+      size="xs"
+      variant="outline"
+      render={<a href={`${WEBSITE_URL}/download`} target="_blank" rel="noopener noreferrer" />}
+    >
+      <T>Get Supaterm</T>
+    </Button>
   );
 }
 
@@ -356,22 +397,26 @@ function GuestThread({
       })`From the app`}
     >
       <header className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-2.5">
-        <h1 className="min-w-0 flex-1 truncate text-sm font-medium" dir={textDirection(title)}>
-          {title}
-        </h1>
-        <p
-          className="shrink-0 text-xs text-muted-foreground tabular-nums"
-          role={reconnecting ? "status" : undefined}
-        >
-          {reconnecting ? (
-            gt`Reconnecting…`
-          ) : (
-            <>
-              {canSend ? null : <>{gt`View only`} · </>}
-              <ExpiryLabel expiresAt={expiresAt} />
-            </>
-          )}
-        </p>
+        <AppIcon unlit={reconnecting} className="size-5" />
+        <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">
+          <h1 className="min-w-0 truncate sm:flex-1 text-sm font-medium" dir={textDirection(title)}>
+            {title}
+          </h1>
+          <p
+            className="shrink-0 text-xs text-muted-foreground tabular-nums"
+            role={reconnecting ? "status" : undefined}
+          >
+            {reconnecting ? (
+              gt`Reconnecting…`
+            ) : (
+              <>
+                {canSend ? null : <>{gt`View only`} · </>}
+                <ExpiryLabel expiresAt={expiresAt} />
+              </>
+            )}
+          </p>
+        </div>
+        <GetSupatermLink />
       </header>
       <OwnGuestMessagesContext value={sentIds}>
         <ReadOnlyThreadTimeline
