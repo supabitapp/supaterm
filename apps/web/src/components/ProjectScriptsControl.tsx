@@ -81,7 +81,6 @@ export default function ProjectScriptsControl({
     setActionsMenuOpen(open);
   };
   const [editorRequest, setEditorRequest] = useState<ProjectScriptEditorRequest | null>(null);
-  const editorRequestIdRef = React.useRef(0);
 
   const primaryScript =
     (preferredScriptId ? scripts.find((script) => script.id === preferredScriptId) : undefined) ??
@@ -89,6 +88,7 @@ export default function ProjectScriptsControl({
   const primaryScriptShortcut = primaryScript
     ? shortcutLabelForCommand(keybindings, commandForProjectScript(primaryScript.id))
     : null;
+
   // A policy that locks project scripts refuses every edit, so say so before the editor opens.
   const scriptsDenial = managedSettingDenial(
     [useManagedPolicy(environmentId)],
@@ -107,13 +107,11 @@ export default function ProjectScriptsControl({
 
   const openAddDialog = () => {
     if (refusedByPolicy()) return;
-    editorRequestIdRef.current += 1;
     setEditorRequest({ scriptId: null, initial: EMPTY_PROJECT_SCRIPT_INPUT });
   };
 
   const openEditDialog = (script: ProjectScript) => {
     if (refusedByPolicy()) return;
-    editorRequestIdRef.current += 1;
     setActionsMenuOpen(false);
     setEditorRequest(editorRequestForScript(script, keybindings, actions));
   };

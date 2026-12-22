@@ -201,6 +201,13 @@ export function useProjectScriptSettings(
     return AsyncResult.success(undefined);
   }
 
+  const saves =
+    (scriptId: string) =>
+    ({ settings, project }: (typeof targets)[number]) =>
+      (project ? savedProjectScripts(settings, project) : settings.defaultProjectScripts).some(
+        (script) => script.id === scriptId,
+      );
+
   function submit(
     scriptId: string | null,
     input: NewProjectScriptInput,
@@ -227,12 +234,7 @@ export function useProjectScriptSettings(
     const missing =
       !creating &&
       !fileActions.some((action) => action.status === "on" && action.script.id === id) &&
-      targets.some(
-        ({ settings, project }) =>
-          !(project ? savedProjectScripts(settings, project) : settings.defaultProjectScripts).some(
-            (script) => script.id === id,
-          ),
-      );
+      !targets.every(saves(id));
     if (missing) {
       return Promise.resolve(
         reportScriptFailure(
@@ -250,16 +252,11 @@ export function useProjectScriptSettings(
   }
 
   function remove(scriptId: string) {
-    const saved = targets.some(({ settings, project }) =>
-      (project ? savedProjectScripts(settings, project) : settings.defaultProjectScripts).some(
-        (script) => script.id === scriptId,
-      ),
-    );
     return persist(
       (stored) => withoutAction(stored, fileActions, scriptId),
       scriptId,
       // Turning one of the file's actions back on brings its shortcut with it.
-      saved ? null : undefined,
+      targets.some(saves(scriptId)) ? null : undefined,
     );
   }
 
@@ -267,7 +264,6 @@ export function useProjectScriptSettings(
     saving,
     submit,
     remove,
-    /** Follows the project's saved list no more: the environment's defaults apply again. */
     reset: () => persist(() => null),
     turnOn: (action: ProjectFileAction) => persist((stored) => withFileAction(stored, action)),
   };
