@@ -41,6 +41,8 @@ test("supaterm.json actions run without being imported", WEB, async ({ supaterm,
   await app.screenshot("thread-details");
   expect(await exists(`${projection.worktreePath}/setup-ran`)).toBe(true);
   await screen.getByRole("button", "Run Dev").waitFor();
+  // The row shows its buttons on hover.
+  await screen.getByRole("navigation", "Threads").getByText("Start", { exact: true }).hover();
   await screen.getByRole("button", "Mark thread as Done").tap();
   await expect.poll(() => exists(`${project}/clean-ran`)).toBe(true);
 });
