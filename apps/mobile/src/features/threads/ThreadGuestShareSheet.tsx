@@ -3,6 +3,8 @@ import { useNavigation, type StaticScreenProps } from "@react-navigation/native"
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import {
   GUEST_ACCESS_COPY,
+  GUEST_DURATION_COPY,
+  GUEST_DURATIONS,
   GUEST_FULL_ACCESS_WARNING,
   isCreatedGuestShareLive,
   resolveGuestShareChoice,
@@ -15,6 +17,7 @@ import { threadErrorText } from "@supaterm/client-runtime/state/threads";
 import {
   type EnvironmentId,
   type GuestShareAccess,
+  type GuestShareDuration,
   type ThreadGuestShare,
   type ThreadId,
 } from "@supaterm/contracts";
@@ -31,6 +34,7 @@ import * as Dialog from "../../components/ui/Dialog";
 import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
 import { ListSection } from "../../components/ui/ListSection";
 import { ScreenContent } from "../../components/ui/ScreenContent";
+import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { useDeadlinePassed } from "../../lib/clock";
 import { tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
@@ -39,7 +43,7 @@ import { serverEnvironment } from "../../state/server";
 import { environmentThreadDetails } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useThreadGuestShare } from "./ThreadGuestShareBar";
-import { useGuestShareLevels } from "./useCanShareWithGuest";
+import { useGuestLinkDurations, useGuestShareLevels } from "./useCanShareWithGuest";
 
 const TITLE = msg("Open on another device");
 const COPY_FEEDBACK_DURATION_MS = 1200;
@@ -77,9 +81,12 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
   const threadLoadError = useAtomValue(environmentThreadDetails.errorAtom(threadRef));
   const levels = useGuestShareLevels(environmentId);
   const [picked, setPicked] = useState<GuestShareAccess | null>(null);
-  const { access, replaces } = resolveGuestShareChoice({
+  const [pickedDuration, setPickedDuration] = useState<GuestShareDuration | null>(null);
+  const picksDuration = useGuestLinkDurations(environmentId);
+  const { access, duration, replaces } = resolveGuestShareChoice({
     share: activeShare,
     picked,
+    pickedDuration,
     levels,
   });
   const createGuestShare = useAtomCommand(serverEnvironment.createGuestShare, {
@@ -98,7 +105,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
     setState({ status: "creating" });
     const result = await createGuestShare({
       environmentId,
-      input: { threadId, access },
+      input: { threadId, access, ...(picksDuration ? { duration } : {}) },
     });
     if (result._tag === "Success") {
       setState({ status: "created", url: result.value.url, share: result.value.share });
@@ -159,7 +166,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
               </Text>
             </View>
             <Text className="px-1 text-xs text-foreground-muted">
-              <T>Works for 24 hours, while your computer is on.</T>
+              <T>Works while your computer is on.</T>
             </Text>
           </View>
           <View className="flex-row gap-3">
@@ -211,6 +218,24 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
               ))}
             </ListSection>
           </View>
+          {picksDuration ? (
+            <View className="gap-2">
+              <Text className="px-1 text-sm text-foreground-secondary">
+                <T>Expires after</T>
+              </Text>
+              <SegmentedControl
+                role="button"
+                options={GUEST_DURATIONS.map((option) => ({
+                  value: option,
+                  label: m(GUEST_DURATION_COPY[option]),
+                }))}
+                selected={duration}
+                onSelect={(option) => {
+                  if (!creating) setPickedDuration(option);
+                }}
+              />
+            </View>
+          ) : null}
           <View className="gap-1.5">
             {access === "send" && thread?.projection.thread.runtimeMode === "full-access" ? (
               <Text className="text-sm text-warning-foreground">
@@ -226,7 +251,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
                     : gt`Checking for an active link…`
                 : replaces
                   ? gt`A new link ends the current one.`
-                  : gt`The link works for 24 hours, while your computer is on.`}
+                  : gt`The link works while your computer is on.`}
             </Text>
             {state.status === "failed" ? (
               <Text accessibilityRole="alert" className="text-sm text-danger-foreground">

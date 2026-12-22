@@ -227,6 +227,7 @@ const make = Effect.fn("ServerEnvironment.make")(function* <R>(
       fileAttachments: { maxUploadBytes: PROVIDER_SEND_TURN_MAX_FILE_BYTES },
       threadStop: true,
       guestLinksForMany: true,
+      guestLinkDurations: true,
       issues: true,
       linkedThreadRefreshes: true,
       issueLinkedThreads: true,

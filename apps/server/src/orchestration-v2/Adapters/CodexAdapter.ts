@@ -82,6 +82,7 @@ import { appendMissingImageEmbeds } from "@supaterm/shared/markdownImageEmbeds";
 import { getModelSelectionStringOptionValue, modelSelectionsEqual } from "@supaterm/shared/model";
 import { parseSemver } from "@supaterm/shared/semver";
 import { quoteGitPatchPath } from "@supaterm/shared/gitPatchPath";
+import { approvalDiff } from "./approvalDiff.ts";
 import { resolveSpawnCommand } from "@supaterm/shared/shell";
 import { mcpToolResultOutput } from "@supaterm/shared/toolOutput";
 import { terminalOutputPlainText } from "@supaterm/shared/terminalOutput";
@@ -251,6 +252,17 @@ function quotedPatchPath(path: string): string {
 }
 
 // Diff parsers split at Git headers once one exists, so each file of a multi-file patch needs its own.
+function codexFileChangeDiff(changes: Parameters<typeof codexFileChangePatch>[0]): string {
+  const [first] = changes;
+  // A lone added or deleted file's contents can themselves look like a patch.
+  return changes.length > 1 ||
+    (first !== undefined &&
+      ((first.kind.type !== "update" && first.diff.length > 0) ||
+        (first.kind.type === "update" && Boolean(first.kind.move_path))))
+    ? codexFileChangePatch(changes)
+    : (first?.diff ?? "");
+}
+
 function codexFileChangePatch(
   changes: ReadonlyArray<CodexSchema.V2ItemCompletedNotification__FileUpdateChange>,
 ): string {
@@ -5286,13 +5298,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               ...(item.status === "declined" ? { toolNonExecutionKind: "declined" } : {}),
               type: "file_change",
               fileName: firstChange.path,
-              // A lone added or deleted file's contents can themselves look like a patch.
-              diffStr:
-                item.changes.length > 1 ||
-                (firstChange.kind.type !== "update" && firstChange.diff.length > 0) ||
-                (firstChange.kind.type === "update" && Boolean(firstChange.kind.move_path))
-                  ? codexFileChangePatch(item.changes)
-                  : firstChange.diff,
+              diffStr: codexFileChangeDiff(item.changes),
               changes: item.changes.map((change) => {
                 const movePath = change.kind.type === "update" ? change.kind.move_path : undefined;
                 return movePath
@@ -5649,6 +5655,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           readonly appName?: string;
           readonly pushHooks?: ProviderApprovalPushHooks | undefined;
           readonly options?: ReadonlyArray<ProviderApprovalOption>;
+          readonly proposedDiff?: string | undefined;
           readonly ownerOnly?: true;
         }) {
           const createdAt = yield* DateTime.now;
@@ -5733,6 +5740,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             ...(input.prompt === null || input.prompt === undefined
               ? {}
               : { prompt: input.prompt }),
+            ...(input.proposedDiff === undefined ? {} : { proposedDiff: input.proposedDiff }),
             ...(reason === undefined ? {} : { reason }),
             ...(input.appName === undefined ? {} : { appName: input.appName }),
             ...(input.pushHooks === undefined ? {} : { pushHooks: input.pushHooks }),
@@ -7100,6 +7108,11 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                   ...payload,
                   fileChanges: context.fileChangeKindsByItem.get(payload.itemId) ?? {},
                 }) ?? null,
+              proposedDiff: approvalDiff(
+                codexFileChangePatch(
+                  context.runningFileChangeItems.get(payload.itemId)?.changes ?? [],
+                ),
+              ),
               reason: payload.reason,
             });
             const decision = yield* Deferred.make<ProviderApprovalDecision, never>();

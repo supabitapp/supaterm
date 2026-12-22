@@ -5237,6 +5237,22 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     yield* cancelEndedGuestSends(command, events, thread.guestShare, decided.success.guestShare);
   });
 
+  // A steer the agent did not take is sent again as a turn of its own. It stays the guest's by the
+  // stored message, since a command cannot claim that.
+  const withRequeuedGuest = Effect.fn("orchestrationV2.dispatch.withRequeuedGuest")(function* (
+    command: Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>,
+  ) {
+    const plain = withoutGuestAttribution(command);
+    if (command.steerFollowUpOfRunId === undefined || command.context?.guest === undefined) {
+      return plain;
+    }
+    const stored = yield* projectionStore
+      .getMessagesById(command.threadId, [command.messageId])
+      .pipe(mapDispatchError(command));
+    const guest = stored.get(command.messageId)?.context?.guest;
+    return guest === undefined ? plain : { ...command, context: { ...command.context, guest } };
+  });
+
   // Emitted before the message so both commit together and `dispatchMessage`, which reads pending
   // events, keeps the share's new file total.
   const admitGuestSend = Effect.fn("orchestrationV2.dispatch.admitGuestSend")(function* (
@@ -19288,7 +19304,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               );
         const dispatched =
           guestSend === undefined
-            ? withoutGuestAttribution(command)
+            ? yield* withRequeuedGuest(command)
             : {
                 ...command,
                 text: guestSend.text,

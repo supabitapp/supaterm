@@ -187,6 +187,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   /** Share links open for everyone who has them, over the relay. Older servers make a link for one
       named person on the tailnet, whatever a client asks for. */
   guestLinksForMany: Schema.optionalKey(Schema.Boolean),
+  /** A share link can last an hour, a day or a week. Older servers make every link last a day. */
+  guestLinkDurations: Schema.optionalKey(Schema.Boolean),
   /** Serves a thread's stream, history pages and item detail to a link's session
       (`PEER_LINK_THREAD_STREAM_ROUTE`), so a client of the linking environment can read it. */
   linkThreadStream: Schema.optionalKey(Schema.Boolean),

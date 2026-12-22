@@ -39,7 +39,7 @@ vi.mock("../../state/server", () => ({
         "test",
         {
           environment: { capabilities: { guestLinksForMany: true } },
-          settings: { guestSharingEnabled: true },
+          settings: { guestSharingEnabled: true, publicRelayEnabled: true },
         },
       ],
     ]),
@@ -78,6 +78,7 @@ vi.mock("../../components/ui/Button", () => ({
 }));
 vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
 vi.mock("../../components/ui/AppBar", () => ({ AppBar: () => null }));
+vi.mock("../../components/ui/SegmentedControl", () => ({ SegmentedControl: () => null }));
 vi.mock("../../components/ui/SheetHeader", () => ({ SheetHeader: () => null }));
 vi.mock("../../components/ui/ScreenContent", () => ({ ScreenContent: Slot }));
 vi.mock("../../components/ui/Dialog", () => ({}));

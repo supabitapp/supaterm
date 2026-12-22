@@ -113,6 +113,7 @@ import * as HostProcess from "@supaterm/shared/HostProcess";
 import { applyClaudePromptEffortPrefix } from "@supaterm/shared/model";
 import { SLASH_COMMAND_PATTERN } from "@supaterm/shared/messageText";
 import { quoteGitPatchPath } from "@supaterm/shared/gitPatchPath";
+import { approvalDiff } from "./approvalDiff.ts";
 import { compareSemverVersions, parseSemver } from "@supaterm/shared/semver";
 import {
   CLAUDE_RESUME_COMPACTION_COMPACT_ANSWER,
@@ -4817,6 +4818,56 @@ function claudeFileChangeText(output: ClaudeNativeToolOutput): string {
           },
           FILE_HEADERS_ONLY,
         );
+}
+
+const decodeClaudeMultiEdits = Schema.decodeUnknownOption(
+  Schema.Array(Schema.Struct({ old_string: Schema.String, new_string: Schema.String })),
+);
+
+/** What an edit tool's input asks to change. The file is not read, so an edit's lines count from 1. */
+function claudeProposedDiff(tool: string, input: ClaudeNativeToolInput): string | undefined {
+  const path = inputRecordValue(input, "file_path");
+  if (typeof path !== "string") return undefined;
+  const edits =
+    tool === "write"
+      ? [{ before: "", after: inputRecordValue(input, "content") }]
+      : tool === "edit"
+        ? [
+            {
+              before: inputRecordValue(input, "old_string"),
+              after: inputRecordValue(input, "new_string"),
+            },
+          ]
+        : Option.getOrElse(decodeClaudeMultiEdits(inputRecordValue(input, "edits")), () => []).map(
+            ({ old_string: before, new_string: after }) => ({ before, after }),
+          );
+  // An edit names part of a file, so its text ending without a line break says nothing of the file's.
+  const wholeLines = (part: string) =>
+    tool === "write" || part === "" || part.endsWith("\n") ? part : `${part}\n`;
+  const name = quoteGitPatchPath(path);
+  const hunks = edits.flatMap(({ before, after }) =>
+    typeof before !== "string" || typeof after !== "string"
+      ? []
+      : (structuredPatch(name, name, wholeLines(before), wholeLines(after), undefined, undefined, {
+          context: 3,
+          // A new file has nothing to compare, so its length costs nothing.
+          ...(before === "" ? {} : { maxEditLength: 1_000 }),
+        })?.hunks ?? []),
+  );
+  return hunks.length === 0
+    ? undefined
+    : approvalDiff(
+        formatPatch(
+          {
+            oldFileName: name,
+            newFileName: name,
+            oldHeader: undefined,
+            newHeader: undefined,
+            hunks,
+          },
+          FILE_HEADERS_ONLY,
+        ),
+      );
 }
 
 function claudeCommandOutputText(output: ClaudeNativeToolOutput): string {
@@ -10809,6 +10860,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           readonly parentNodeId?: OrchestrationV2ExecutionNode["id"];
           readonly requestKind: OrchestrationV2RuntimeRequest["kind"];
           readonly prompt?: string;
+          readonly proposedDiff?: string | undefined;
           readonly appName?: string;
           readonly pushHooks?: ProviderApprovalPushHooks | undefined;
           readonly options?: ReadonlyArray<ProviderApprovalOption>;
@@ -10918,6 +10970,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                   requestId,
                   requestKind: input.requestKind as ProviderRequestKind,
                   ...(input.prompt === undefined ? {} : { prompt: input.prompt }),
+                  ...(input.proposedDiff === undefined ? {} : { proposedDiff: input.proposedDiff }),
                   ...(input.appName === undefined ? {} : { appName: input.appName }),
                   ...(input.pushHooks === undefined ? {} : { pushHooks: input.pushHooks }),
                   ...(input.options === undefined ? {} : { options: input.options }),
@@ -15056,6 +15109,14 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             ownerOnly: callbackOptions.agentID !== undefined,
             requestKind,
             prompt,
+            ...(requestKind === "file-change"
+              ? {
+                  proposedDiff: claudeProposedDiff(
+                    classifyClaudeNativeTool(toolName).normalizedName,
+                    nativeToolInput,
+                  ),
+                }
+              : {}),
             presentation: claudeApprovalPresentation({
               prompt,
               callbackOptions,

@@ -13,11 +13,12 @@ Open one thread in a browser on your phone or another computer with a link. The 
 2. Choose what the link allows:
    - **View only**: follow the thread live. Nothing can be sent.
    - **View and control**: also send messages, stop the agent, and answer its approvals and questions.
-3. Copy the link and open it on the other device.
+3. Choose when it expires: after 1 hour, 24 hours or 7 days.
+4. Copy the link and open it on the other device.
 
 Anyone who has the link can use it and pass it on, and you cannot see who opened it. **View and control** messages run in the thread's current permission mode, like yours. On a thread with **Full access**, that lets anyone who has the link have the agent run commands on your computer, so keep that link to yourself.
 
-A link works for 24 hours, and only while your computer is on and connected. To get the same link again, select **Link on** in the thread's header, or above the composer on mobile. Changing what the link allows creates a new link and ends the old one.
+A link works until it expires, and only while your computer is on and connected. To get the same link again, select **Link on** in the thread's header, or above the composer on mobile. Changing what the link allows or how long it lasts creates a new link and ends the old one.
 
 ## Turn off the link
 
@@ -25,17 +26,20 @@ Choose **Turn off link** on the thread to end the link at once, everywhere it is
 
 When a **View and control** link ends or expires, messages sent through it that have not started are cancelled. A turn that is already running keeps running.
 
-Turning off the Encrypted Relay pauses every link. They resume if it comes back before they expire.
+Turning off the Encrypted Relay pauses every link, and the thread shows **Link paused**. They resume if it comes back before they expire.
 
 ## What the link shows and allows
 
 - **Shows**: the thread's messages, attachments, agent replies, images, reasoning, plans, questions and command output, as you see them. The top of the page names the project, branch and machine. Anything the agent printed is visible, so make links only for threads you are comfortable showing.
-- **Leaves out**: diffs or the text of file changes, the file browser, the terminal, forking, reverting, or any other thread. The page shows the thread's model and cannot change it or the permission mode.
+- **File changes**: a **View and control** link shows what each edit changes, including one waiting for approval. A **View only** link names the changed files and leaves out the text.
+- **Leaves out**: the file browser, the terminal, forking, reverting, or any other thread. The page shows the thread's model and cannot change it or the permission mode.
 - **Answers**: with **View and control**, approve or decline one command, file read, file change or permission request, and answer the agent's questions, on Claude and Codex threads. A choice that lasts beyond the one request, and any request a subagent raised, stays in the app.
-- **Messages**: with **View and control**, a message sent while the agent is working [steers](./composer.md#send-while-the-agent-is-working) the running turn when the agent supports it. Otherwise it waits for the turn to end. The follow-up setting in the app does not apply to the link.
+- **Messages**: with **View and control**, a message sent while the agent is working [steers](./composer.md#send-while-the-agent-is-working) the running turn when the agent supports it. Otherwise it waits for the turn to end. The follow-up setting in the app does not apply to the link. You can cancel your own message until it starts.
+- **Skills**: with **View and control**, type `$` to pick one of the skills you have in the app.
+- **Alerts**: the browser tab counts the requests waiting for you. On a computer, select the bell to also get a notification.
 - **Attachments**: up to 4 files and 10 MB per message, and 100 MB in total per link.
 
-In the app, these messages are labeled **Via link**. The agent is told they came through a link and not from you, even when you sent them.
+In the app, these messages are labeled **Via link**. The agent is told they came through the thread's link, not who sent them.
 
 ## Privacy
 

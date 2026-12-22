@@ -7,14 +7,20 @@ const environment = { capabilities: { guestLinksForMany: true } };
 
 describe("canShareWithGuest", () => {
   it("requires permission, the beta and a server that has these links, and respects the environment's remote client policy", () => {
-    const enabled = { environment, settings: { guestSharingEnabled: true } };
+    const enabled = {
+      environment,
+      settings: { guestSharingEnabled: true, publicRelayEnabled: true },
+    };
     expect(canShareWithGuest(true, enabled)).toBe(true);
     expect(canShareWithGuest(false, enabled)).toBe(false);
     expect(canShareWithGuest(true, undefined)).toBe(false);
     expect(canShareWithGuest(true, { ...enabled, environment: { capabilities: {} } })).toBe(false);
-    expect(canShareWithGuest(true, { environment, settings: { guestSharingEnabled: false } })).toBe(
-      false,
-    );
+    expect(
+      canShareWithGuest(true, {
+        environment,
+        settings: { guestSharingEnabled: false, publicRelayEnabled: true },
+      }),
+    ).toBe(false);
     expect(
       canShareWithGuest(true, {
         ...enabled,
@@ -36,7 +42,10 @@ describe("canShareWithGuest", () => {
 
 describe("guestShareLevels", () => {
   it("offers View and control only to a user who may run the thread", () => {
-    const enabled = { environment, settings: { guestSharingEnabled: true } };
+    const enabled = {
+      environment,
+      settings: { guestSharingEnabled: true, publicRelayEnabled: true },
+    };
     expect(guestShareLevels(true, true, enabled)).toEqual(["view", "send"]);
     expect(guestShareLevels(true, false, enabled)).toEqual(["view"]);
     expect(guestShareLevels(false, true, enabled)).toEqual([]);
@@ -59,10 +68,16 @@ describe("resolveGuestShareChoice", () => {
       picked: "view" | "send" | null,
       levels: ReadonlyArray<"view" | "send"> = both,
       live: ThreadGuestShare | null = share,
-    ) => resolveGuestShareChoice({ share: live, picked, levels });
-    expect(choose(null)).toEqual({ access: "send", replaces: false });
-    expect(choose("view")).toEqual({ access: "view", replaces: true });
-    expect(choose(null, ["view"])).toEqual({ access: "view", replaces: true });
-    expect(choose(null, both, null)).toEqual({ access: "view", replaces: false });
+      pickedDuration: "hour" | "day" | "week" | null = null,
+    ) => resolveGuestShareChoice({ share: live, picked, pickedDuration, levels });
+    expect(choose(null)).toEqual({ access: "send", duration: "day", replaces: false });
+    expect(choose("view")).toEqual({ access: "view", duration: "day", replaces: true });
+    expect(choose(null, ["view"])).toEqual({ access: "view", duration: "day", replaces: true });
+    expect(choose(null, both, null)).toEqual({ access: "view", duration: "day", replaces: false });
+    expect(choose(null, both, share, "week")).toEqual({
+      access: "send",
+      duration: "week",
+      replaces: true,
+    });
   });
 });

@@ -32,6 +32,8 @@ export const GuestShareView = Schema.Struct({
   /** Where the thread runs. Optional: the page can be newer than the host it opens. */
   projectName: Schema.optional(TrimmedNonEmptyString),
   machineName: Schema.optional(TrimmedNonEmptyString),
+  /** The folder paths in the thread are shown relative to. */
+  workspaceRoot: Schema.optional(TrimmedNonEmptyString),
 });
 export type GuestShareView = typeof GuestShareView.Type;
 
@@ -40,6 +42,16 @@ export type GuestShareView = typeof GuestShareView.Type;
  * owner's thread subscription sends, starting with a snapshot on every (re)connect. `view` is the
  * share itself, sent first and again when it changes.
  */
+/** A skill as the link page lists it: the host's file path stays on the host. */
+export const GuestSkill = Schema.Struct({
+  name: TrimmedNonEmptyString,
+  displayName: Schema.optional(TrimmedNonEmptyString),
+  description: Schema.optional(TrimmedNonEmptyString),
+  scope: Schema.optional(TrimmedNonEmptyString),
+});
+export type GuestSkill = typeof GuestSkill.Type;
+export const GuestSkills = Schema.Struct({ skills: Schema.Array(GuestSkill) });
+
 export const GuestStreamEvent = Schema.Union([
   Schema.Struct({ type: Schema.Literal("view"), view: GuestShareView }),
   Schema.Struct({ type: Schema.Literal("thread"), item: OrchestrationV2ThreadStreamItem }),

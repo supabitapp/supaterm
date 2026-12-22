@@ -67,6 +67,8 @@ export interface ThreadPendingApproval {
   readonly requestKind: ProviderRequestKind;
   readonly createdAt: string;
   readonly detail?: string;
+  /** The edit a file change asks to make, as a patch. */
+  readonly proposedDiff?: string;
   readonly reason?: string;
   readonly appName?: string;
   /** Set when Supaterm itself asks to run a repository's push hooks; `detail` is the same in one sentence. */
@@ -589,6 +591,9 @@ export function derivePendingThreadRequests(
       requestKind: request.kind,
       createdAt: DateTime.formatIso(request.createdAt),
       ...(item?.type === "approval_request" && item.prompt ? { detail: item.prompt } : {}),
+      ...(item?.type === "approval_request" && item.proposedDiff
+        ? { proposedDiff: item.proposedDiff }
+        : {}),
       ...(item?.type === "approval_request" && item.reason ? { reason: item.reason } : {}),
       ...(item?.type === "approval_request" && item.appName ? { appName: item.appName } : {}),
       ...(item?.type === "approval_request" && item.pushHooks ? { pushHooks: item.pushHooks } : {}),

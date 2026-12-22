@@ -42,7 +42,7 @@ const COMPACT_SUBAGENT_RESULT_PREVIEW_CHARS = 320;
 // Same link shape clients strip from subagent card text. It also matches brackets that are no link,
 // with no destination group, because retrying from each `[` is quadratic.
 const MARKDOWN_LINK = /!?\[([^\]]+)(?:$|\](\((?:\\.|[^\\()]|\((?:\\.|[^\\()])*\))*\))?)/g;
-const TRUNCATION_MARKER = "\n… output truncated for transport";
+export const TRUNCATION_MARKER = "\n… output truncated for transport";
 const TRUNCATION_MARKER_BYTES = Buffer.byteLength(TRUNCATION_MARKER, "utf8");
 
 interface WireProjectionOptions {
@@ -525,11 +525,18 @@ function projectTurnItemForWireBase(item: OrchestrationV2TurnItem): Orchestratio
   }
 }
 
+/** An approval's patch is for deciding, so an answered one leaves it behind. */
+function withoutAnsweredDiff(item: OrchestrationV2TurnItem): OrchestrationV2TurnItem {
+  if (item.type !== "approval_request" || item.status === "waiting") return item;
+  const { proposedDiff: _proposed, ...answered } = item;
+  return answered;
+}
+
 export function projectTurnItemForWire(
   item: OrchestrationV2TurnItem,
   options?: WireProjectionOptions,
 ): OrchestrationV2TurnItem {
-  const projected = projectTurnItemForWireBase(item);
+  const projected = projectTurnItemForWireBase(withoutAnsweredDiff(item));
   return options?.compactItemBodies === true ? compactTurnItemBodyForWire(projected) : projected;
 }
 

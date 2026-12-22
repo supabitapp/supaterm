@@ -1,6 +1,7 @@
 import {
   type CommandId,
   GUEST_REQUEST_NODE_DEPTH,
+  type GuestCancelRequest,
   type GuestHoldRequest,
   guestRequestAction,
   type GuestRespondRequest,
@@ -180,5 +181,32 @@ export function makeGuestActions({
     }).pipe(Effect.provideService(GuestDispatch, { shareId: share.id }));
   });
 
-  return { authorizeSender, spendAllowance, stop, respond, holdQuestion };
+  const cancel = Effect.fn("GuestShareService.cancel")(function* (
+    token: string,
+    request: GuestCancelRequest,
+  ) {
+    const { thread, share } = yield* authorizeAction(token);
+    const { runs } = yield* orchestrator
+      .getThreadRecords(thread.id, ["runs"], { runStatuses: ["queued"] })
+      .pipe(Effect.mapError(() => unavailable));
+    const { messages } = yield* orchestrator
+      .getThreadRecords(thread.id, ["messages"], {
+        messageIds: runs.map((run) => run.userMessageId),
+      })
+      .pipe(Effect.mapError(() => unavailable));
+    const message = messages.find(({ context }) => {
+      const guest = context?.guest;
+      return guest?.shareId === share.id && guest.guestMessageId === request.messageId;
+    });
+    const run = runs.find(({ userMessageId }) => userMessageId === message?.id);
+    if (run === undefined || message === undefined) return;
+    yield* dispatch({
+      type: "queued-run.cancel",
+      commandId: yield* commandId("cancel"),
+      threadId: thread.id,
+      runId: run.id,
+    }).pipe(Effect.provideService(GuestDispatch, { shareId: share.id }));
+  });
+
+  return { authorizeSender, cancel, spendAllowance, stop, respond, holdQuestion };
 }

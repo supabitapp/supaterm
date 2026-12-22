@@ -3220,6 +3220,9 @@
       }
     ]
   ],
+  "5d83dbcbd571203d": "Votre organisation a désactivé les liens.",
+  "52acd0cef6489be9": "Activez « Ouvrir sur un autre appareil » dans Réglages > Labs pour le rétablir.",
+  "cc20c71260e02b6d": "Activez « Relais chiffré » dans Réglages > Partage et accès pour le rétablir.",
   "018da47056d4c860": "Peut envoyer des messages, arrêter l’agent et répondre à ses approbations et questions.",
   "12ebc88b678d7a97": "Les tickets de cet hôte ne peuvent pas encore être consultés.",
   "bee6095ec0820dd2": "Non connecté. Ajoutez votre clé d’API personnelle pour lister ses tickets.",
@@ -7526,6 +7529,8 @@
   "48fd5559566d388a": "Masquer l’avis",
   "0f504cbe523e5f00": "Jusqu’à résolution",
   "51bc0e376d49308f": "1 heure",
+  "c02262bdf4551355": "24 heures",
+  "31d67745f32ff01e": "7 jours",
   "8331636ba4228be0": [["agent"], " (partagé)"],
   "c1063e828b48acfd": "Impossible de forcer l’arrêt de l’agent",
   "b7a6a8d6c37949f6": ["Déplacer ", ["name"], " vers une autre machine"],
@@ -13184,10 +13189,11 @@
   "6a46665bf291e113": "Partager",
   "1074b03709914a69": "Recherche d'un lien actif…",
   "738d62a1279097dd": "Un nouveau lien remplace le lien actuel.",
-  "c9b3c2e459ca5675": "Le lien fonctionne pendant 24 heures, tant que votre ordinateur est allumé.",
+  "d68f8f35e111dd76": "Le lien fonctionne tant que votre ordinateur est allumé.",
   "6c334e6bf0ceb470": "Création du lien…",
   "ec5e89ce54bc1048": "Créer un lien",
   "0c92979a2d103ef5": "Obtenir le lien",
+  "9d4cd7aa72dc4154": "Fonctionne tant que votre ordinateur est allumé.",
   "a7176246592abe76": "Lecture seule",
   "3e1bdfd2eb1f7595": "Suivre le fil en direct, sans rien pouvoir envoyer.",
   "987c8451ddd60f81": "Voir et contrôler",
@@ -13203,9 +13209,10 @@
   "3b0414fc242d4b9e": "Impossible de désactiver le lien",
   "5042b26f45802645": "Ouvre le lien pour le copier ou l’envoyer",
   "f5597a1137d32a3f": "Lien expiré",
+  "616eb813b363a674": "Lien suspendu",
   "7414b98c3429cc2a": ["Lien actif : ", ["access"]],
   "3de3d24aea1bc732": "Impossible de créer le lien.",
   "8892e97171c02120": "Ce que le lien permet",
-  "dedb8d261eb66c08": "Fonctionne pendant 24 heures, tant que votre ordinateur est allumé.",
-  "c50e37dea7e5738e": "Utilisez ce lien pour ouvrir le fil dans un navigateur sur votre téléphone ou un autre ordinateur. Toute personne disposant du lien voit le fil entier, y compris la sortie des commandes et le raisonnement de l’agent."
+  "c50e37dea7e5738e": "Utilisez ce lien pour ouvrir le fil dans un navigateur sur votre téléphone ou un autre ordinateur. Toute personne disposant du lien voit le fil entier, y compris la sortie des commandes et le raisonnement de l’agent.",
+  "3c489c60ebc61c43": "Expire après"
 }

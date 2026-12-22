@@ -64,6 +64,11 @@ import { OwnerMessageAuthorContext } from "../chat/TimelineRowParts";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { getDisplayModelName, getTriggerDisplayModelName } from "../chat/providerIconUtils";
 import type { TimelineRow } from "../chat/timelineRowContext";
+import { flushSync } from "react-dom";
+import { ComposerCommandMenu, composerSuggestionOptionId } from "../chat/ComposerCommandMenu";
+import { DeferredComposerCommandMenuLayer } from "../chat/ComposerCommandMenuLayer";
+import { GuestAlerts } from "./GuestAlerts";
+import { useGuestSkillMenu } from "./useGuestSkillMenu";
 import { GuestHtmlRender } from "./GuestHtmlRender";
 import {
   followGuestEvents,
@@ -75,7 +80,7 @@ import { createGuestFiles, type GuestFileUrls } from "./guestFiles";
 import { guestRefusal, postGuest, postGuestRoute } from "./guestHttp";
 import { GuestQuestionCard } from "./GuestQuestionCard";
 import { AppIcon, BootCard } from "../BootCard";
-import { Button } from "../ui/button";
+import { Button, InlineButton } from "../ui/button";
 import {
   applyGuestStreamEvent,
   createGuestRequestsProjector,
@@ -221,12 +226,6 @@ export function GuestSession({ connection }: { readonly connection: GuestConnect
           onLoadEarlier,
         };
 
-  const broadcasting = useBroadcastModeEnabled();
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- sets document.title to the shared thread's title
-  useEffect(() => {
-    if (stream.view) document.title = broadcasting ? APP_DISPLAY_NAME : stream.view.title;
-  }, [broadcasting, stream.view]);
-
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- follows the thread's event stream and stops on cleanup
   useEffect(() => {
     const stop = followGuestEvents(connection, STREAM_PATH, {
@@ -370,6 +369,7 @@ function GuestThread({
     },
   );
   const gt = useGT();
+  const broadcasting = useBroadcastModeEnabled();
   const [files] = useState(() => createGuestFiles(connection));
   const fileUrls = useSyncExternalStore(files.subscribe, files.getSnapshot);
   const [projectAttachmentUrls] = useState(createGuestAttachmentUrls);
@@ -404,26 +404,34 @@ function GuestThread({
         context: "author of messages sent from Supaterm, on the page a thread link opens",
       })`From the app`}
     >
-      <header className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-2 text-xs text-muted-foreground">
-        <AppIcon unlit={reconnecting} className="size-5" />
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <div className="flex items-baseline justify-between gap-4">
-            <h1
-              className="min-w-0 truncate text-sm font-medium text-foreground"
-              dir={textDirection(title)}
-            >
-              {title}
-            </h1>
-            <p className="shrink-0 tabular-nums" role={reconnecting ? "status" : undefined}>
-              {reconnecting ? gt`Reconnecting…` : <ExpiryLabel expiresAt={expiresAt} />}
-            </p>
-          </div>
-          <div className="flex items-center justify-between gap-4">
-            <GuestThreadLocation view={view} branch={projection.thread.branch} />
-            {canSend ? null : <p className="ms-auto shrink-0">{gt`View only`}</p>}
-          </div>
+      <header className="flex shrink-0 flex-col gap-0.5 border-b border-border px-4 py-2 text-xs text-muted-foreground">
+        <div className="flex items-center gap-2">
+          <AppIcon unlit={reconnecting} className="size-5" />
+          <h1
+            className="min-w-0 flex-1 truncate text-sm font-medium text-foreground"
+            dir={textDirection(title)}
+          >
+            {title}
+          </h1>
+          {canSend ? (
+            <GuestAlerts
+              title={broadcasting ? APP_DISPLAY_NAME : title}
+              waiting={[
+                ...requests.approvals.map((approval) => approval.requestId),
+                ...(question === null ? [] : [question.requestId]),
+              ]}
+            />
+          ) : (
+            <span className="shrink-0">{gt`View only`}</span>
+          )}
+          <GetSupatermLink />
         </div>
-        <GetSupatermLink />
+        <div className="flex items-center justify-between gap-4">
+          <GuestThreadLocation view={view} branch={projection.thread.branch} />
+          <p className="ms-auto shrink-0 tabular-nums" role={reconnecting ? "status" : undefined}>
+            {reconnecting ? gt`Reconnecting…` : <ExpiryLabel expiresAt={expiresAt} />}
+          </p>
+        </div>
       </header>
       <OwnGuestMessagesContext value={sentIds}>
         <ReadOnlyThreadTimeline
@@ -431,6 +439,7 @@ function GuestThread({
           threadKey={`guest-${shareId}`}
           projection={projection}
           historyControls={historyControls}
+          workspaceRoot={view.workspaceRoot}
           turnItemSource={turnItemSource}
           attachmentUrls={attachmentUrls}
           onImageExpand={openExpandedImage}
@@ -444,7 +453,17 @@ function GuestThread({
               <ol className="chat-content-lane flex flex-col gap-4 pb-4">
                 {queued.map((message) => (
                   <li key={message.id}>
-                    <QueuedMessage files={fileUrls} message={message} onFileOpen={openFile} />
+                    <QueuedMessage
+                      files={fileUrls}
+                      message={message}
+                      onFileOpen={openFile}
+                      {...(canSend && sentIds.has(message.id)
+                        ? {
+                            onCancel: () =>
+                              postGuest(connection, "cancel", { messageId: message.id }),
+                          }
+                        : {})}
+                    />
                   </li>
                 ))}
               </ol>
@@ -555,11 +574,17 @@ function QueuedMessage({
   files,
   message,
   onFileOpen,
+  onCancel,
 }: {
   readonly files: GuestFileUrls;
   readonly message: QueuedGuestMessage;
   readonly onFileOpen: (file: { readonly id: string; readonly name: string }) => void;
+  /** Set for this device's own messages. Resolves to why the host refused, or null. */
+  readonly onCancel?: () => Promise<string | null>;
 }) {
+  const gt = useGT();
+  const [canceling, setCanceling] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const url = (attachment: { readonly id: string }) =>
     files.url(guestAttachmentPath(attachment.id));
   return (
@@ -577,9 +602,34 @@ function QueuedMessage({
         />
         {message.text ? <span>{message.text}</span> : null}
       </div>
-      <p className="me-1 text-2xs text-muted-foreground">
-        <T>Queued</T>
-      </p>
+      <div className="me-1 flex items-center gap-2 text-2xs text-muted-foreground">
+        {error === null ? (
+          <T>Queued</T>
+        ) : (
+          <span role="alert" className="text-destructive">
+            {error}
+          </span>
+        )}
+        {onCancel === undefined ? null : (
+          <InlineButton
+            tone="muted"
+            touchTarget="padded"
+            disabled={canceling}
+            aria-label={gt`Cancel this message`}
+            onClick={async () => {
+              setCanceling(true);
+              setError(null);
+              const failure = await onCancel();
+              // Done, the message leaves with the stream's next event.
+              if (failure === null) return;
+              setCanceling(false);
+              setError(failure);
+            }}
+          >
+            <T>Cancel</T>
+          </InlineButton>
+        )}
+      </div>
     </div>
   );
 }
@@ -649,7 +699,26 @@ function GuestComposer({
   const gt = useGT();
   const m = useMessages();
   const locale = useFormattingLocale();
-  const [text, setText] = useState("");
+  const draftKey = `supaterm:guest-draft:${connection.shareId}`;
+  const [text, setDraft] = useState(() => sessionStorage.getItem(draftKey) ?? "");
+  const setText = (next: string) => {
+    setDraft(next);
+    if (next === "") sessionStorage.removeItem(draftKey);
+    else sessionStorage.setItem(draftKey, next);
+  };
+  const formRef = useRef<HTMLFormElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const [form, setForm] = useState<HTMLFormElement | null>(null);
+  const skillMenu = useGuestSkillMenu({
+    connection,
+    inputRef,
+    text,
+    onPick: (next, caret) => {
+      textEdits.current += 1;
+      flushSync(() => setText(next));
+      inputRef.current?.setSelectionRange(caret, caret);
+    },
+  });
   const [files, setFiles] = useState<ReadonlyArray<StagedFile>>([]);
   const [sending, setSending] = useState(false);
   const [stopping, setStopping] = useState(false);
@@ -715,6 +784,7 @@ function GuestComposer({
     setError(failure);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (skillMenu.onKeyDown(event)) return;
     // Same as the app composer: Enter sends, Shift/Alt+Enter and IME composition are left alone.
     if (
       event.key === "Enter" &&
@@ -738,7 +808,12 @@ function GuestComposer({
   };
   return (
     <form
-      className="flex flex-col gap-2 rounded-3xl border border-border bg-card px-4 pt-3 pb-2.5 shadow-composer dark:shadow-composer-dark"
+      ref={(node) => {
+        formRef.current = node;
+        setForm(node);
+      }}
+      data-chat-composer-form="true"
+      className="relative flex flex-col gap-2 rounded-3xl border border-border bg-card px-4 pt-3 pb-2.5 shadow-composer [--chat-composer-drawer-inset:1rem] dark:shadow-composer-dark"
       onSubmit={(event) => {
         event.preventDefault();
         void send();
@@ -789,7 +864,30 @@ function GuestComposer({
           ))}
         </ul>
       ) : null}
+      <DeferredComposerCommandMenuLayer open={skillMenu.open} anchor={form}>
+        <ComposerCommandMenu
+          listId={skillMenu.listId}
+          composerFormRef={formRef}
+          items={skillMenu.items}
+          resolvedTheme={resolvedTheme}
+          isLoading={skillMenu.loading}
+          triggerKind="skill"
+          activeItemId={skillMenu.activeId}
+          onHighlightedItemChange={skillMenu.highlight}
+          onSelect={skillMenu.pick}
+          onDismiss={skillMenu.dismiss}
+        />
+      </DeferredComposerCommandMenuLayer>
       <textarea
+        ref={inputRef}
+        aria-autocomplete="list"
+        aria-haspopup="listbox"
+        aria-controls={skillMenu.open ? skillMenu.listId : undefined}
+        aria-activedescendant={
+          skillMenu.open && skillMenu.activeId !== null
+            ? composerSuggestionOptionId(skillMenu.listId, skillMenu.activeId)
+            : undefined
+        }
         aria-label={gt({ context: "message input" })`Message`}
         placeholder={gt({ context: "message input" })`Message`}
         rows={2}
@@ -799,7 +897,11 @@ function GuestComposer({
         onChange={(event) => {
           textEdits.current += 1;
           setText(event.target.value);
+          skillMenu.track(event.target.value, event.target.selectionStart);
         }}
+        onSelect={(event) =>
+          skillMenu.track(event.currentTarget.value, event.currentTarget.selectionStart)
+        }
         onKeyDown={onKeyDown}
         onPaste={onPaste}
         className="max-h-60 min-h-12 w-full resize-none bg-transparent text-base outline-none field-sizing-content placeholder:text-placeholder pointer-fine:text-sm"
