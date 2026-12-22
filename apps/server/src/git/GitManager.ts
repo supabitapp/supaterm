@@ -99,6 +99,7 @@ import { extractBranchNameFromRemoteRef } from "./remoteRefs.ts";
 import { detachStackFrame } from "./detachStackFrame.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { GitManagerServiceError } from "@supaterm/contracts";
+import { detachString } from "@supaterm/shared/detachString";
 import { graphemePrefix } from "@supaterm/shared/graphemes";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import { isAliasOfUpstreamHead } from "../vcs/GitVcsDriverCore.ts";
@@ -391,7 +392,8 @@ function parseRemoteNames(stdout: string): ReadonlyArray<string> {
 // Git fetches from the first configured URL; from Git 2.46 an empty value clears the ones before it.
 function configuredFetchUrl(urls: readonly string[], emptyResets: boolean): string | null {
   const start = emptyResets ? urls.lastIndexOf("") + 1 : 0;
-  return urls[start]?.split("\n", 1)[0]?.trim() || null;
+  const url = urls[start]?.split("\n", 1)[0]?.trim();
+  return url ? detachString(url) : null;
 }
 
 const gitResetsRemoteUrls = (versionOutput: string): boolean => {
@@ -2148,7 +2150,10 @@ export const make = Effect.gen(function* () {
         const remote = trimAsciiWhitespace(
           entries.findLast(([key]) => key === branchKey)?.[1] ?? "",
         );
-        reads.configValues.set(branchKey, { readAtMs, value: remote || null });
+        reads.configValues.set(branchKey, {
+          readAtMs,
+          value: remote ? detachString(remote) : null,
+        });
         for (const name of new Set([remote || "origin", "origin"])) {
           const urlKey = `remote.${name}.url`;
           const urls = entries.filter(([key]) => key === urlKey).map(([, value]) => value ?? "");

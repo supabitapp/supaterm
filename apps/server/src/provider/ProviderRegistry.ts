@@ -234,6 +234,25 @@ const retainSelectDefaults = (
 
 const MAX_WORKSPACE_SNAPSHOTS_PER_PROVIDER = 16;
 
+/** Every folder and every health check repeats the same entries, so equal ones stay one object. */
+function shareCatalogEntries<Entry extends { readonly name: string }>(
+  scanned: ReadonlyArray<Entry>,
+  held: ReadonlyArray<ReadonlyArray<Entry>>,
+): ReadonlyArray<Entry> {
+  const heldByName = Map.groupBy(new Set(held.flat()), ({ name }) => name);
+  const shared = scanned.map(
+    (entry) =>
+      heldByName.get(entry.name)?.find((candidate) => Equal.equals(candidate, entry)) ?? entry,
+  );
+  return (
+    held.find(
+      (entries) =>
+        entries.length === shared.length &&
+        entries.every((entry, index) => entry === shared[index]),
+    ) ?? shared
+  );
+}
+
 function dropProviderWorkspaceSnapshot(provider: ServerProvider, cwd: string): ServerProvider {
   return provider.workspaceSnapshots?.some((snapshot) => snapshot.cwd === cwd)
     ? {
@@ -257,15 +276,22 @@ export function upsertProviderWorkspaceSnapshot(
   const models = scopedSnapshot.workspaceModelsPending
     ? previousSnapshot?.models
     : scopedSnapshot.workspaceModels;
+  const heldSnapshots = provider.workspaceSnapshots ?? [];
   const workspaceSnapshot = {
     cwd,
     ...(fallbackCwd === undefined ? {} : { fallbackCwd }),
     checkedAt: scopedSnapshot.checkedAt,
-    slashCommands: scopedSnapshot.slashCommandsPending
-      ? (previousSnapshot?.slashCommands ?? scopedSnapshot.slashCommands)
-      : scopedSnapshot.slashCommands,
+    slashCommands: shareCatalogEntries(
+      scopedSnapshot.slashCommandsPending
+        ? (previousSnapshot?.slashCommands ?? scopedSnapshot.slashCommands)
+        : scopedSnapshot.slashCommands,
+      [provider.slashCommands, ...heldSnapshots.map(({ slashCommands }) => slashCommands)],
+    ),
     ...(scopedSnapshot.slashCommandsPending ? { slashCommandsPending: true } : {}),
-    skills: scopedSnapshot.skills,
+    skills: shareCatalogEntries(scopedSnapshot.skills, [
+      provider.skills,
+      ...heldSnapshots.map(({ skills }) => skills),
+    ]),
     ...(optionDescriptors === undefined ? {} : { optionDescriptors }),
     ...(models === undefined ? {} : { models }),
     ...(scopedSnapshot.workspaceModelsPending ? { modelsPending: true } : {}),
@@ -273,7 +299,7 @@ export function upsertProviderWorkspaceSnapshot(
   return {
     ...provider,
     workspaceSnapshots: [
-      ...(provider.workspaceSnapshots ?? []).filter((snapshot) => snapshot.cwd !== cwd),
+      ...heldSnapshots.filter((snapshot) => snapshot.cwd !== cwd),
       workspaceSnapshot,
     ].slice(-MAX_WORKSPACE_SNAPSHOTS_PER_PROVIDER),
   };
@@ -490,6 +516,10 @@ export const mergeProviderSnapshot = (
     ...(savedAccount?.status === "ready" ? nextWithoutMessage : nextProvider),
     ...savedAccount,
     models,
+    slashCommands: shareCatalogEntries(nextProvider.slashCommands, [
+      previousProvider.slashCommands,
+    ]),
+    skills: shareCatalogEntries(nextProvider.skills, [previousProvider.skills]),
     ...(retainsReadyCatalog(
       previousProvider,
       nextProvider,

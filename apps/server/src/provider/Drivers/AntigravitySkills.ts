@@ -1,4 +1,5 @@
 import type { ServerProviderSkill } from "@supaterm/contracts";
+import { detachString } from "@supaterm/shared/detachString";
 import { compareEntryNames, resolveEntryType } from "@supaterm/shared/directoryEntries";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -164,7 +165,10 @@ function parseSkillFrontmatter(
     const description = frontmatter.description?.trim();
     // Native names are not trimmed. Do not rename one to fit the picker contract.
     if (!name || name !== name.trim()) return undefined;
-    return { name, ...(description ? { description } : {}) };
+    return {
+      name: detachString(name),
+      ...(description ? { description: detachString(description) } : {}),
+    };
   } catch {
     return undefined;
   }

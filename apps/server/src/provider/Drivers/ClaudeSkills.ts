@@ -1,5 +1,6 @@
 import { expandHomePath } from "@supaterm/provider-core/server/pathExpansion";
 import type { ClaudeSettings, ServerProviderSkill } from "@supaterm/contracts";
+import { detachString } from "@supaterm/shared/detachString";
 import { directoryCandidateNames } from "@supaterm/shared/directoryEntries";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -96,8 +97,8 @@ function parseSkillFrontmatter(
   const description = typeof record.description === "string" ? record.description.trim() : "";
   return {
     kind: "parsed",
-    ...(name ? { name } : {}),
-    ...(description ? { description } : {}),
+    ...(name ? { name: detachString(name) } : {}),
+    ...(description ? { description: detachString(description) } : {}),
     ...(parseFrontmatterBoolean(record["disable-model-invocation"]) === true
       ? { userInvocationOnly: true }
       : {}),

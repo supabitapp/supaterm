@@ -6,6 +6,7 @@
  * @module provider-fx/server/skills
  */
 import type { ServerProviderSkill } from "@supaterm/contracts";
+import { detachString } from "@supaterm/shared/detachString";
 import { resolveEntryType } from "@supaterm/shared/directoryEntries";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -187,7 +188,10 @@ function parseSkillMetadata(
     }
   }
   if (name === undefined || !validSkillName(name)) return undefined;
-  return { name, ...(description ? { description } : {}) };
+  return {
+    name: detachString(name),
+    ...(description ? { description: detachString(description) } : {}),
+  };
 }
 
 /**
