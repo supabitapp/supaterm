@@ -103,7 +103,7 @@ export function SideChatHeaderActions(props: {
     });
     setBusy(false);
     if (result._tag === "Success") {
-      useChatPaneStore.getState().unlinkSideChat({ kind: "server", threadRef });
+      useChatPaneStore.getState().promoteSideChat(threadRef);
     } else if (!isAtomCommandInterrupted(result)) {
       failureToast(gt`Could not promote the side chat`, result);
     }
