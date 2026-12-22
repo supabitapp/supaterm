@@ -8,7 +8,7 @@ import {
 import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@supaterm/contracts";
 import { Link } from "@tanstack/react-router";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { canMoveComposerDraft } from "~/composerDraftStore";
 import { useOwnerWindow } from "~/lib/ownerWindow";
@@ -48,6 +48,20 @@ export function ThreadHandoffDialogHost() {
   );
 }
 
+const findMachineToFocus = (root: HTMLElement | null) =>
+  root?.querySelector<HTMLElement>('[data-slot="radio"][data-checked]') ??
+  root?.querySelector<HTMLElement>('[data-slot="radio"]:not([data-disabled])');
+
+function focusLoadedMachines(group: HTMLDivElement | null) {
+  // Base UI indexes radios after refs attach; focusing one sooner breaks its arrow keys.
+  queueMicrotask(() => {
+    const popup = group?.closest('[data-slot="dialog-popup"]');
+    const active = group?.ownerDocument.activeElement ?? null;
+    if (active !== popup && popup?.contains(active)) return;
+    findMachineToFocus(group)?.focus();
+  });
+}
+
 function ThreadHandoffDialog({
   threadRef,
   onClose,
@@ -58,6 +72,7 @@ function ThreadHandoffDialog({
   const gt = useGT();
   const m = useMessages();
   const view = useOwnerWindow();
+  const popupRef = useRef<HTMLDivElement>(null);
   const machines = useEnvironmentMachines();
   const targets = useEnvironmentQuery(
     threadHandoffEnvironment.options({
@@ -77,6 +92,9 @@ function ThreadHandoffDialog({
     false,
     chosen?.projectChoices,
   );
+  const canMove =
+    chosen !== undefined &&
+    (!needsProject || project.projectId !== undefined || project.clone !== undefined);
 
   const move = (projectId?: ProjectId) => {
     if (chosen === undefined) return;
@@ -108,6 +126,11 @@ function ThreadHandoffDialog({
       );
     });
   };
+  const submit = () => {
+    if (!canMove) return;
+    if (project.clone) project.clone(move);
+    else move(project.projectId);
+  };
 
   return (
     <Dialog
@@ -116,7 +139,11 @@ function ThreadHandoffDialog({
         if (!open) onClose();
       }}
     >
-      <DialogPopup className="max-w-lg">
+      <DialogPopup
+        ref={popupRef}
+        className="max-w-lg"
+        initialFocus={() => findMachineToFocus(popupRef.current) ?? popupRef.current}
+      >
         <DialogHeader>
           <DialogTitle>
             <T>Continue on another machine</T>
@@ -154,6 +181,7 @@ function ThreadHandoffDialog({
             </p>
           ) : (
             <RadioGroup
+              ref={focusLoadedMachines}
               aria-label={gt`Machine to continue on`}
               value={chosen?.environmentId ?? ""}
               onValueChange={(value) => setPicked(value as EnvironmentId)}
@@ -167,6 +195,11 @@ function ThreadHandoffDialog({
                     className="mt-0.5"
                     value={option.environmentId}
                     disabled={option.reason !== null && !option.projectSelectionRequired}
+                    onKeyDown={(event) => {
+                      if (event.key !== "Enter" || event.repeat) return;
+                      if (option.environmentId === chosen?.environmentId) submit();
+                      else setPicked(option.environmentId);
+                    }}
                   />
                   <span className="flex min-w-0 flex-col gap-0.5">
                     <span className="flex min-w-0 items-center gap-1.5 font-medium">
@@ -192,16 +225,7 @@ function ThreadHandoffDialog({
           <Button variant="outline" size="sm" onClick={onClose}>
             <T>Cancel</T>
           </Button>
-          <Button
-            size="sm"
-            onClick={() => {
-              if (project.clone) project.clone(move);
-              else move(project.projectId);
-            }}
-            disabled={
-              chosen === undefined || (needsProject && !project.projectId && !project.clone)
-            }
-          >
+          <Button size="sm" onClick={submit} disabled={!canMove}>
             {project.clone
               ? gt`Add project and move`
               : chosen === undefined
