@@ -44,7 +44,7 @@ import * as ProjectService from "./project/ProjectService.ts";
 import * as GitVcsDriver from "./vcs/GitVcsDriver.ts";
 import * as GitWorkflowService from "./git/GitWorkflowService.ts";
 import { VcsAutomaticFetchInterval } from "./vcs/VcsAutomaticFetchInterval.ts";
-import { remoteRefreshFailureDelay } from "./vcs/VcsStatusBroadcaster.ts";
+import { idlePollIntervals, remoteRefreshFailureDelay } from "./vcs/VcsStatusBroadcaster.ts";
 import * as ProjectionStore from "./orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
 import * as ServerLifecycleEvents from "./serverLifecycleEvents.ts";
@@ -166,7 +166,15 @@ const AUTO_PULL_MAX_PACING_DELAY = Duration.minutes(15);
 
 export interface AutoPullPacing {
   readonly interval: Duration.Duration;
-  readonly roots: Map<string, { readonly consecutiveFailures: number; readonly retryAtMs: number }>;
+  readonly roots: Map<
+    string,
+    {
+      readonly consecutiveFailures: number;
+      /** Checks in a row that left the checkout where it was. */
+      readonly idleStreak: number;
+      readonly retryAtMs: number;
+    }
+  >;
 }
 
 export const autoPullProjects = Effect.fn("autoPullProjects")(function* (
@@ -176,19 +184,15 @@ export const autoPullProjects = Effect.fn("autoPullProjects")(function* (
 ) {
   const git = yield* GitVcsDriver.GitVcsDriver;
   const workflow = yield* GitWorkflowService.GitWorkflowService;
-  const workspaceRoots = [
-    ...new Set(
-      projects.flatMap((project) =>
-        resolveProjectSettings(settings, project.id).settings.defaultAutoPull
-          ? [project.workspaceRoot]
-          : [],
-      ),
-    ),
-  ];
   const passStartedAtMs = yield* Clock.currentTimeMillis;
-  const dueRoots = pacing
-    ? workspaceRoots.filter((cwd) => (pacing.roots.get(cwd)?.retryAtMs ?? 0) <= passStartedAtMs)
-    : workspaceRoots;
+  const dueRoots = new Set(
+    projects.flatMap((project) =>
+      resolveProjectSettings(settings, project.id).settings.defaultAutoPull &&
+      (pacing?.roots.get(project.workspaceRoot)?.retryAtMs ?? 0) <= passStartedAtMs
+        ? [project.workspaceRoot]
+        : [],
+    ),
+  );
 
   yield* Effect.forEach(
     dueRoots,
@@ -198,26 +202,22 @@ export const autoPullProjects = Effect.fn("autoPullProjects")(function* (
         // The driver reports a missing or non-Git folder as a successful non-repository status,
         // so it backs off like a failure without being logged as one.
         let notARepository = false;
+        let pulled = false;
         const failure = yield* Effect.gen(function* () {
-          // Startup checks once, so it waits for the fetch rather than reading the old references.
-          // The remote status is cheap; the working-tree scan runs only for a checkout that is behind.
-          const remote = yield* git
-            .statusDetailsRemote(cwd, { includeAheadOfDefault: false })
-            .pipe(Effect.provideService(GitVcsDriver.AwaitStatusFetch, true));
+          // The fetch and ref reads are cheap; the working-tree scan runs only for a checkout
+          // that is behind.
+          const upstream = yield* git.fetchDefaultBranchStatus(cwd);
           const skip = (reason: string) =>
             Effect.logDebug("Skipped automatic project pull", { cwd, reason });
-          if (!remote.isRepo) {
-            notARepository = true;
-            return yield* skip("not-a-repository");
+          if (upstream.status === "current") return;
+          if (upstream.status !== "behind") {
+            notARepository = upstream.status === "not-a-repository";
+            return yield* skip(upstream.status);
           }
-          if (!remote.isDefaultBranch || remote.branch === null)
-            return yield* skip("not-on-default-branch");
-          if (!remote.hasUpstream) return yield* skip("no-upstream");
-          if (remote.aheadCount > 0) return yield* skip("local-commits");
-          if (remote.behindCount <= 0) return;
 
-          const result = yield* workflow.autoPullDefaultBranch(cwd, remote.branch);
+          const result = yield* workflow.autoPullDefaultBranch(cwd, upstream.branch);
           if (typeof result === "string") return yield* skip(result);
+          pulled = result.status === "pulled";
           yield* Effect.logDebug("Automatic project pull completed", {
             cwd,
             status: result.status,
@@ -234,9 +234,9 @@ export const autoPullProjects = Effect.fn("autoPullProjects")(function* (
         }
         const finishedAtMs = yield* Clock.currentTimeMillis;
         const backOff = failure !== undefined || notARepository;
-        const consecutiveFailures = backOff
-          ? (pacing.roots.get(cwd)?.consecutiveFailures ?? 0) + 1
-          : 0;
+        const previous = pacing.roots.get(cwd);
+        const consecutiveFailures = backOff ? (previous?.consecutiveFailures ?? 0) + 1 : 0;
+        const idleStreak = backOff || pulled ? 0 : (previous?.idleStreak ?? 0) + 1;
         const nextDelayMs = Math.max(
           Math.min(
             (finishedAtMs - startedAtMs) * AUTO_PULL_DURATION_PACING_FACTOR,
@@ -244,9 +244,13 @@ export const autoPullProjects = Effect.fn("autoPullProjects")(function* (
           ),
           backOff
             ? Duration.toMillis(remoteRefreshFailureDelay(consecutiveFailures, pacing.interval))
-            : 0,
+            : Duration.toMillis(pacing.interval) * idlePollIntervals(idleStreak, pacing.interval),
         );
-        pacing.roots.set(cwd, { consecutiveFailures, retryAtMs: finishedAtMs + nextDelayMs });
+        pacing.roots.set(cwd, {
+          consecutiveFailures,
+          idleStreak,
+          retryAtMs: finishedAtMs + nextDelayMs,
+        });
         if (failure) {
           yield* Effect.logWarning("Automatic project pull failed", {
             cwd,

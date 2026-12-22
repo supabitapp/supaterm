@@ -274,28 +274,28 @@ it.effect("automatic pull only updates enabled, behind, clean default-branch che
   Effect.gen(function* () {
     const pulled: string[] = [];
     const workingTreeReads: string[] = [];
-    const facts = (cwd: string) => ({
-      isRepo: true,
-      branch: cwd === "/feature" ? "feature" : "main",
-      isDefaultBranch: cwd !== "/feature",
-      hasUpstream: true,
-      aheadCount: cwd === "/ahead" ? 1 : 0,
-      behindCount: cwd === "/current" ? 0 : 1,
-    });
     const git = Layer.mock(GitVcsDriver.GitVcsDriver)({
-      statusDetailsRemote: (cwd: string) =>
-        Effect.gen(function* () {
-          // Ahead/behind must come from the fetch this pass waits for, not old references.
-          assert.isTrue(yield* GitVcsDriver.AwaitStatusFetch);
-          return facts(cwd) as never;
-        }),
+      fetchDefaultBranchStatus: (cwd: string) =>
+        Effect.succeed(
+          cwd === "/feature"
+            ? { status: "not-on-default-branch" as const }
+            : cwd === "/ahead"
+              ? { status: "local-commits" as const }
+              : cwd === "/current"
+                ? { status: "current" as const }
+                : { status: "behind" as const, branch: "main" },
+        ),
       // The working-tree scan is the expensive part, so only a behind checkout may pay for it.
       statusDetailsLocal: (cwd: string) =>
         Effect.sync(() => {
           workingTreeReads.push(cwd);
           return {
-            ...facts(cwd),
-            ...(cwd === "/switched" ? { branch: "feature", isDefaultBranch: false } : {}),
+            isRepo: true,
+            branch: cwd === "/switched" ? "feature" : "main",
+            isDefaultBranch: cwd !== "/switched",
+            hasUpstream: true,
+            aheadCount: 0,
+            behindCount: 1,
             hasWorkingTreeChanges: cwd === "/dirty",
           } as never;
         }),
@@ -363,11 +363,14 @@ it.effect("automatic pull only updates enabled, behind, clean default-branch che
 );
 
 const autoPullLayers = (
-  statusDetailsRemote: GitVcsDriver.GitVcsDriver["Service"]["statusDetailsRemote"],
+  fetchDefaultBranchStatus: GitVcsDriver.GitVcsDriver["Service"]["fetchDefaultBranchStatus"],
 ) =>
   Layer.merge(
-    Layer.mock(GitVcsDriver.GitVcsDriver)({ statusDetailsRemote }),
-    Layer.mock(GitWorkflowService.GitWorkflowService)({}),
+    Layer.mock(GitVcsDriver.GitVcsDriver)({ fetchDefaultBranchStatus }),
+    Layer.mock(GitWorkflowService.GitWorkflowService)({
+      autoPullDefaultBranch: (_cwd, refName) =>
+        Effect.succeed({ status: "pulled", refName, upstreamRef: `origin/${refName}` }),
+    }),
   );
 
 it.effect("parks automatic pull until activation without delaying command readiness", () =>
@@ -456,7 +459,9 @@ it.effect("parks automatic pull until activation without delaying command readin
       Layer.mock(ServerLifecycleEvents.ServerLifecycleEvents)({
         publish: (event) => Effect.succeed({ ...event, sequence: 1 }),
       }),
-      Layer.mock(BackgroundPolicy.BackgroundPolicy)({}),
+      Layer.mock(BackgroundPolicy.BackgroundPolicy)({
+        snapshot: Effect.succeed({ leases: [] } as never),
+      }),
       Layer.mock(ServerSettings.ServerSettingsService)({
         start: Effect.void,
         getSettings: Effect.succeed({ ...DEFAULT_SERVER_SETTINGS, defaultAutoPull: true }),
@@ -542,10 +547,11 @@ it.effect("parks automatic pull until activation without delaying command readin
   }),
 );
 
-it.effect("automatic pull backs off failing checkouts and paces slow ones", () =>
+it.effect("automatic pull backs off failing and quiet checkouts and paces slow ones", () =>
   Effect.gen(function* () {
     const attempts: string[] = [];
     let failing = true;
+    let behind = true;
     let scanDuration = Duration.seconds(20);
     const git = autoPullLayers((cwd) =>
       Effect.gen(function* () {
@@ -558,18 +564,9 @@ it.effect("automatic pull backs off failing checkouts and paces slow ones", () =
             cwd,
             detail: "Git command timed out.",
           });
-        return {
-          isRepo: true,
-          hasPrimaryRemote: true,
-          defaultBranch: "main",
-          branch: "main",
-          isDefaultBranch: true,
-          hasUpstream: true,
-          upstreamRef: "origin/main",
-          aheadCount: 0,
-          behindCount: 0,
-          aheadOfDefaultCount: 0,
-        };
+        return behind
+          ? { status: "behind" as const, branch: "main" }
+          : { status: "current" as const };
       }),
     );
     const pacing: ServerRuntimeStartup.AutoPullPacing = {
@@ -603,6 +600,18 @@ it.effect("automatic pull backs off failing checkouts and paces slow ones", () =
     expect(yield* passAfter(30, ["/slow"])).toEqual([]);
     expect(yield* passAfter(30, ["/slow"])).toEqual(["/slow"]);
     expect(yield* passAfter(30, ["/slow"])).toEqual(["/slow"]);
+
+    // Each check that finds nothing doubles the wait, up to five minutes, and a pull ends it.
+    behind = false;
+    expect(yield* passAfter(30, ["/fast"])).toEqual(["/fast"]);
+    expect(yield* passAfter(30, ["/fast"])).toEqual([]);
+    expect(yield* passAfter(30, ["/fast"])).toEqual(["/fast"]);
+    expect(yield* passAfter(120, ["/fast"])).toEqual(["/fast"]);
+    expect(yield* passAfter(240, ["/fast"])).toEqual(["/fast"]);
+    expect(yield* passAfter(270, ["/fast"])).toEqual([]);
+    behind = true;
+    expect(yield* passAfter(30, ["/fast"])).toEqual(["/fast"]);
+    expect(yield* passAfter(30, ["/fast"])).toEqual(["/fast"]);
   }),
 );
 
@@ -613,18 +622,7 @@ it.effect("automatic pull backs off a project folder that is gone or not a repos
     const git = autoPullLayers((cwd) =>
       Effect.sync(() => {
         attempts.push(cwd);
-        return {
-          isRepo: false,
-          hasPrimaryRemote: false,
-          defaultBranch: null,
-          branch: null,
-          isDefaultBranch: false,
-          hasUpstream: false,
-          upstreamRef: null,
-          aheadCount: 0,
-          behindCount: 0,
-          aheadOfDefaultCount: 0,
-        };
+        return { status: "not-a-repository" as const };
       }),
     );
     const pacing: ServerRuntimeStartup.AutoPullPacing = {

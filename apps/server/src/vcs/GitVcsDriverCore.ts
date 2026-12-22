@@ -3567,6 +3567,18 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     Effect.orElseSucceed(() => null),
   );
 
+  // Resolves to the shared fetch when it outlives the wait for it.
+  const refreshStatusRemote = Effect.fnUntraced(function* (cwd: string, remoteName: string) {
+    // Empty means no upstream; `.` means the upstream is a local branch.
+    if (remoteName.length === 0 || remoteName === ".") return undefined;
+    const gitCommonDir = yield* resolveGitCommonDir(cwd);
+    yield* Cache.get(
+      statusRemoteRefreshCache,
+      new StatusRemoteRefreshCacheKey({ gitCommonDir, remoteName }),
+    ).pipe(Effect.ignore);
+    return statusFetches.get(`${gitCommonDir}\0${remoteName}`)?.fiber;
+  });
+
   // Returns the upstream remote name it read, or undefined when it did not read one.
   const refreshStatusUpstreamIfStale = Effect.fn("refreshStatusUpstreamIfStale")(function* (
     cwd: string,
@@ -3590,17 +3602,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     );
     if (upstreamRemote.exitCode !== 0) return undefined;
     const remoteName = trimAsciiWhitespace(upstreamRemote.stdout);
-    // Empty means no upstream; `.` means the upstream is a local branch.
-    if (remoteName.length === 0 || remoteName === ".") return remoteName;
-    const gitCommonDir = yield* resolveGitCommonDir(cwd);
-    yield* Cache.get(
-      statusRemoteRefreshCache,
-      new StatusRemoteRefreshCacheKey({ gitCommonDir, remoteName }),
-    ).pipe(Effect.ignore);
-    if (!(yield* GitVcsDriver.AwaitStatusFetch)) return;
-    // The cache returns after five seconds while the fetch keeps running.
-    const pending = statusFetches.get(`${gitCommonDir}\0${remoteName}`);
-    if (pending) yield* Fiber.await(pending.fiber);
+    yield* refreshStatusRemote(cwd, remoteName);
     return remoteName;
   });
 
@@ -4415,6 +4417,65 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       aheadOfDefaultCount,
     };
   });
+
+  // `for-each-ref` leaves out an unborn branch and a remote HEAD that points at a deleted branch.
+  const readBranchTracking = Effect.fnUntraced(function* (cwd: string, branch: string) {
+    const { stdout } = yield* executeGit("GitVcsDriver.fetchDefaultBranchStatus.tracking", cwd, [
+      "for-each-ref",
+      "--format=%(refname)%00%(symref)%00%(upstream:track)",
+      `refs/heads/${branch}`,
+      "refs/remotes/origin/HEAD",
+    ]);
+    const rows = stdout.split("\n").map((line) => line.split("\0"));
+    const track = rows.find(([refName]) => refName === `refs/heads/${branch}`)?.[2] ?? "";
+    const originHead = rows.find(([refName]) => refName === "refs/remotes/origin/HEAD")?.[1];
+    return {
+      upstreamGone: track === "[gone]",
+      ahead: /\bahead \d/.test(track),
+      behind: /\bbehind \d/.test(track),
+      originDefault:
+        originHead === undefined ? null : parseDefaultBranchFromRemoteHeadRef(originHead, "origin"),
+    };
+  });
+
+  const fetchDefaultBranchStatus = Effect.fn("fetchDefaultBranchStatus")(
+    function* (
+      cwd: string,
+    ): Effect.fn.Return<GitVcsDriver.GitDefaultBranchStatus, GitCommandError> {
+      const repository = yield* resolveCheckoutRepositoryPaths(cwd);
+      if (repository === null) return { status: "not-a-repository" };
+      const branch = yield* readLiveCurrentBranch(
+        "GitVcsDriver.fetchDefaultBranchStatus.branch",
+        cwd,
+        repository,
+      );
+      if (branch === null) return { status: "not-on-default-branch" };
+      const upstreamRemote = yield* executeGit(
+        "GitVcsDriver.fetchDefaultBranchStatus.upstreamRemote",
+        cwd,
+        ["for-each-ref", "--format=%(upstream:remotename)", `refs/heads/${branch}`],
+      );
+      const remoteName = trimAsciiWhitespace(upstreamRemote.stdout);
+      if (remoteName === "") return { status: "no-upstream" };
+      if (!Duration.isZero(yield* automaticFetchInterval)) {
+        const pending = yield* refreshStatusRemote(cwd, remoteName);
+        if (pending) yield* Fiber.await(pending);
+      }
+      // Read after the fetch, which also learns when the remote changed its default branch.
+      const tracking = yield* readBranchTracking(cwd, branch);
+      const defaultBranch = yield* resolvePrimaryDefaultBranchName(cwd, [], tracking.originDefault);
+      if (!isDefaultRefName(branch, defaultBranch)) return { status: "not-on-default-branch" };
+      if (tracking.upstreamGone) return { status: "no-upstream" };
+      if (tracking.ahead) return { status: "local-commits" };
+      return tracking.behind ? { status: "behind", branch } : { status: "current" };
+    },
+    Effect.catchTags({
+      GitCommandError: (error) =>
+        isMissingGitCwdError(error)
+          ? Effect.succeed({ status: "not-a-repository" as const })
+          : Effect.fail(error),
+    }),
+  );
 
   const encodeStatusInputs = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
   const readStatusInputs = Effect.fn("GitVcsDriver.readStatusInputs")(
@@ -12162,6 +12223,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     readNonDefaultBranch,
     statusDetailsLocal,
     statusDetailsRemote,
+    fetchDefaultBranchStatus,
     readStatusPoll,
     readStatusRefreshRefs: Effect.fnUntraced(function* (cwd) {
       const refs = yield* readBranchPickerRefs(cwd);

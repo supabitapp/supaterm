@@ -258,6 +258,15 @@ export const layerAutoPullPolicy = Layer.effect(
   }),
 );
 
+/** How many poll intervals to wait after this many polls in a row found nothing new. */
+export function idlePollIntervals(idleStreak: number, interval: Duration.Duration) {
+  const maxIntervals = Math.max(
+    1,
+    Math.floor(Duration.toMillis(VCS_STATUS_IDLE_POLL_MAX_DELAY) / Duration.toMillis(interval)),
+  );
+  return Math.min(2 ** Math.min(idleStreak, 30), maxIntervals);
+}
+
 export function remoteRefreshFailureDelay(
   consecutiveFailures: number,
   configuredInterval: Duration.Duration,
@@ -1019,16 +1028,10 @@ export const make = Effect.gen(function* () {
         ...state,
         ticks: state.ticks + 1,
       }));
-      const maxIdleTicks = Math.max(
-        1,
-        Math.floor(
-          Duration.toMillis(VCS_STATUS_IDLE_POLL_MAX_DELAY) / Duration.toMillis(activeInterval),
-        ),
-      );
       if (
         !needsInitialRefresh &&
         activity.changes === idle.activity &&
-        idle.ticks < Math.min(2 ** idle.streak, maxIdleTicks)
+        idle.ticks < idlePollIntervals(idle.streak, activeInterval)
       ) {
         return activeInterval;
       }
@@ -1059,7 +1062,7 @@ export const make = Effect.gen(function* () {
         yield* Ref.set(needsInitialRefreshRef, false);
         yield* Ref.set(consecutiveFailuresRef, 0);
         yield* Ref.set(idleRef, {
-          streak: changes === idle.activity ? Math.min(idle.streak + 1, 30) : 0,
+          streak: changes === idle.activity ? idle.streak + 1 : 0,
           ticks: 0,
           activity: changes,
         });

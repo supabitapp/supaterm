@@ -387,14 +387,17 @@ export interface GitRemoteStatusOptions {
   readonly includeAheadOfDefault?: boolean;
 }
 
-/**
- * Set by a one-time reader, such as the startup automatic pull, that has no later poll to see a
- * slow status fetch land. Its status read waits for a running fetch instead of using the last
- * fetched references after five seconds. The fetch keeps its own safety limit.
- */
-export const AwaitStatusFetch = Context.Reference<boolean>("supaterm/vcs/AwaitStatusFetch", {
-  defaultValue: () => false,
-});
+/** Whether a checkout is on its default branch and can fast-forward to its upstream. */
+export type GitDefaultBranchStatus =
+  | {
+      readonly status:
+        | "not-a-repository"
+        | "not-on-default-branch"
+        | "no-upstream"
+        | "local-commits"
+        | "current";
+    }
+  | { readonly status: "behind"; readonly branch: string };
 
 /**
  * The hooks Git would run for a push from a checkout, and a digest of what the named files hold.
@@ -468,6 +471,13 @@ export class GitVcsDriver extends Context.Service<
       cwd: string,
       options?: GitRemoteStatusOptions,
     ) => Effect.Effect<GitRemoteStatusDetails, GitCommandError>;
+    /**
+     * Fetches only for a checkout on a branch with an upstream, and waits for that fetch instead of
+     * reading the last fetched references after five seconds.
+     */
+    readonly fetchDefaultBranchStatus: (
+      cwd: string,
+    ) => Effect.Effect<GitDefaultBranchStatus, GitCommandError>;
     /** Refs used by an explicit refresh and its branch-picker digest. */
     readonly readStatusRefreshRefs: (cwd: string) => Effect.Effect<string | null>;
     readonly readStatusPoll: (
