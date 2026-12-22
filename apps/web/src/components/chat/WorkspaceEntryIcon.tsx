@@ -5,14 +5,28 @@ import { useMessages } from "gt-react";
 
 import { useFileMetadata } from "../../hooks/useFileMetadata";
 import { TooltipPath } from "../ui/tooltip";
+import { ProjectPathIcon } from "./MentionedProjectIcon";
 import { PierreEntryIcon } from "./PierreEntryIcon";
 
-export function WorkspaceEntryIcon(props: {
+interface WorkspaceEntryIconProps {
   path: string;
   environmentId?: EnvironmentId | null | undefined;
   cwd?: string | undefined;
   theme: "light" | "dark";
-}) {
+}
+
+export function WorkspaceEntryIcon(props: WorkspaceEntryIconProps) {
+  return (
+    <ProjectPathIcon
+      path={props.path}
+      environmentId={props.environmentId}
+      cwd={props.cwd}
+      fallback={<FileMetadataIcon {...props} />}
+    />
+  );
+}
+
+function FileMetadataIcon(props: WorkspaceEntryIconProps) {
   const metadata = useFileMetadata(props.environmentId, props.path, props.cwd);
   return (
     <PierreEntryIcon

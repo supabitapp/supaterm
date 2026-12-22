@@ -34,12 +34,14 @@ import {
   type RefObject,
 } from "react";
 
+import type { EnvironmentProject } from "@supaterm/client-runtime/state/models";
 import type { ComposerSlashCommand, ComposerTriggerKind } from "@supaterm/shared/composerTrigger";
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 import { Badge } from "../ui/badge";
 import { Command, CommandGroup, CommandItem, CommandList } from "../ui/command";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { MentionedProjectIcon } from "./MentionedProjectIcon";
 import { PierreEntryIcon } from "./PierreEntryIcon";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
@@ -53,6 +55,7 @@ export type ComposerCommandItem =
       path: string;
       pathKind: ProjectEntry["kind"];
       searchTarget: ComposerPathSearchTarget;
+      project?: EnvironmentProject;
       label: string;
       description: string;
     }
@@ -346,13 +349,15 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
         props.onSelect(props.item);
       }}
     >
-      {props.item.type === "path" ? (
+      {props.item.type !== "path" ? null : props.item.project ? (
+        <MentionedProjectIcon project={props.item.project} className="size-4" />
+      ) : (
         <PierreEntryIcon
           pathValue={props.item.path}
           kind={props.item.pathKind}
           theme={props.resolvedTheme}
         />
-      ) : null}
+      )}
       {props.item.type === "thread" ? (
         <MessagesSquareIcon aria-hidden="true" className="size-4 shrink-0 text-secondary-label" />
       ) : null}
