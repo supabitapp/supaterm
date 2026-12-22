@@ -6,6 +6,8 @@ import {
   GUEST_MEDIA_ROUTE,
   GUEST_RENDER_ROUTE,
   GUEST_ROUTE_PREFIX,
+  GUEST_SKILLS_ROUTE,
+  GuestCancelRequest,
   GUEST_MESSAGE_MAX_ATTACHMENT_BYTES,
   GUEST_MESSAGE_MAX_ATTACHMENTS,
   GUEST_MESSAGE_MAX_LENGTH,
@@ -209,6 +211,19 @@ const stopRoute = actionRoute("stop", GuestStopRequest, (guestShares, token, bod
 const respondRoute = actionRoute("respond", GuestRespondRequest, (guestShares, token, body) =>
   guestShares.respond(token, body),
 );
+const cancelRoute = actionRoute("cancel", GuestCancelRequest, (guestShares, token, body) =>
+  guestShares.cancel(token, body),
+);
+const skillsRoute = HttpRouter.add(
+  "GET",
+  GUEST_SKILLS_ROUTE,
+  Effect.gen(function* () {
+    const guestShares = yield* GuestShareService;
+    return yield* HttpServerResponse.json(yield* guestShares.skills(yield* linkToken), {
+      headers: NO_STORE,
+    });
+  }).pipe(Effect.catchTags({ GuestShareAccessError: errorResponse })),
+);
 const holdRoute = actionRoute("hold", GuestHoldRequest, (guestShares, token, body) =>
   guestShares.holdQuestion(token, body),
 );
@@ -356,6 +371,8 @@ export const layerRoutes = Layer.mergeAll(
   stopRoute,
   respondRoute,
   holdRoute,
+  cancelRoute,
+  skillsRoute,
   streamRoute,
   renderRoute,
   itemRoute,

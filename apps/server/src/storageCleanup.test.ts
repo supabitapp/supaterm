@@ -2374,6 +2374,8 @@ describe("subagent worktree ownership", () => {
     "missing-parent",
     "cycle",
     "two-tops",
+    "two-tops-done",
+    "two-tops-recent-done",
     "wrong-root",
     "running",
     "pending",
@@ -2400,7 +2402,10 @@ describe("subagent worktree ownership", () => {
       const root = shell({
         branch: ["branchless", "branchless-running"].includes(scenario) ? null : "feature",
         worktreePath: fixture.worktree,
-        doneAt: scenario === "child-done-only" ? null : at(-20 * DAY_MS),
+        doneAt:
+          scenario === "child-done-only" || scenario === "two-tops"
+            ? null
+            : at((scenario === "two-tops-recent-done" ? -2 : -20) * DAY_MS),
         ...(scenario === "isolated-owner" || scenario === "fork-owner"
           ? {
               lineage: {
@@ -2427,7 +2432,7 @@ describe("subagent worktree ownership", () => {
               ? ThreadId.make("missing")
               : scenario === "cycle"
                 ? ThreadId.make("child")
-                : scenario === "two-tops"
+                : scenario.startsWith("two-tops")
                   ? null
                   : root.id,
           rootThreadId:
@@ -2448,7 +2453,10 @@ describe("subagent worktree ownership", () => {
             : scenario === "recent-grace"
               ? at(-30_000)
               : null,
-        doneAt: scenario === "child-done-only" ? at(-20 * DAY_MS) : null,
+        doneAt:
+          scenario === "child-done-only" || scenario.startsWith("two-tops")
+            ? at(-20 * DAY_MS)
+            : null,
       });
       const grandchild = {
         ...child,
@@ -2472,15 +2480,22 @@ describe("subagent worktree ownership", () => {
           root,
         ]);
       const report = yield* fixture.service.runNow;
-      const removed = ["idle", "grandchild", "isolated-owner", "fork-owner", "side-chat"].includes(
-        scenario,
-      );
+      const removed = [
+        "idle",
+        "grandchild",
+        "isolated-owner",
+        "fork-owner",
+        "side-chat",
+        "two-tops-done",
+      ].includes(scenario);
       const shared = [
         "unrelated",
         "fork",
         "missing-parent",
         "cycle",
         "two-tops",
+        "two-tops-done",
+        "two-tops-recent-done",
         "wrong-root",
       ].includes(scenario);
       expect(yield* fixture.fs.exists(fixture.worktree)).toBe(!removed);
@@ -2491,21 +2506,67 @@ describe("subagent worktree ownership", () => {
           ? "Done for 20 days"
           : ["running", "pending", "branchless-running"].includes(scenario)
             ? "Thread is running or has pending work"
-            : shared
-              ? "Shared by 2 threads"
-              : scenario === "null-branch" || scenario === "stale-branch"
-                ? "A subagent thread's branch differs from this worktree's branch"
-                : scenario === "recent-activity"
-                  ? "Done for 2 of 8 days"
-                  : scenario === "recent-inactive"
-                    ? "Inactive for 2 of 8 days"
-                    : ["recent-grace", "recent-done", "child-done-now"].includes(scenario)
-                      ? "Marked done moments ago"
-                      : scenario === "branchless"
-                        ? "Thread has no branch"
-                        : "Not done",
+            : scenario === "null-branch" || scenario === "stale-branch"
+              ? "A subagent thread's branch differs from this worktree's branch"
+              : scenario === "recent-activity" || scenario === "two-tops-recent-done"
+                ? "Done for 2 of 8 days"
+                : scenario === "recent-inactive"
+                  ? "Inactive for 2 of 8 days"
+                  : ["recent-grace", "recent-done", "child-done-now"].includes(scenario)
+                    ? "Marked done moments ago"
+                    : scenario === "branchless"
+                      ? "Thread has no branch"
+                      : "Not done",
       });
     }).pipe(Effect.provide(cleanupTestLayer)),
+  );
+
+  it.effect.each(["same-project", "cross-project", "unchanged", "unchanged-one-done"] as const)(
+    "removes a worktree shared by top-level threads once every one is eligible (%s)",
+    (scenario) =>
+      Effect.gen(function* () {
+        yield* TestClock.setTime(NOW_MS);
+        const fixture = yield* cleanupFixture();
+        const unchanged = scenario.startsWith("unchanged");
+        fixture.setSettings({
+          storageCleanup: {
+            ...cleanupWithoutDefaultRules,
+            ...(unchanged ? { worktreeUnchanged: true } : { worktreeAfterDays: 8 }),
+          },
+          ...(scenario === "cross-project"
+            ? {
+                projectSettingsOverrides: {
+                  [ProjectId.make("project-2")]: { worktreeCleanup: { mode: "off" } },
+                },
+              }
+            : {}),
+        });
+        const first = shell({
+          branch: "feature",
+          worktreePath: fixture.worktree,
+          latestRunCompletedAt: at(-20 * DAY_MS),
+          doneAt: unchanged ? at(-20 * DAY_MS) : null,
+        });
+        const second = shell({
+          ...first,
+          id: ThreadId.make("thread-2"),
+          projectId: ProjectId.make(scenario === "cross-project" ? "project-2" : "project-1"),
+          lineage: { ...first.lineage, rootThreadId: ThreadId.make("thread-2") },
+          latestRunCompletedAt: at(-15 * DAY_MS),
+          doneAt: null,
+          archivedAt: scenario === "unchanged" ? at(-15 * DAY_MS) : null,
+        });
+        fixture.setThreads([first, second]);
+        const report = yield* fixture.service.runNow;
+        const expected = {
+          "same-project": { outcome: "removed", reason: "Inactive for 15 days" },
+          "cross-project": { outcome: "kept", reason: "Shared by 2 threads" },
+          unchanged: { outcome: "removed", reason: "No commits beyond the project branch" },
+          "unchanged-one-done": { outcome: "kept", reason: "Not done" },
+        }[scenario];
+        expect(report.entries[0]).toMatchObject(expected);
+        expect(yield* fixture.fs.exists(fixture.worktree)).toBe(expected.outcome === "kept");
+      }).pipe(Effect.provide(cleanupTestLayer)),
   );
 
   it.effect.each([
@@ -2515,22 +2576,32 @@ describe("subagent worktree ownership", () => {
     "unrelated",
     "marked-done",
     "remarked-done",
+    "unarchived",
     "null-branch",
     "stale-branch",
   ] as const)("cancels removal when a child changes during measurement (%s)", (change) =>
     runCleanupTest(
       Effect.gen(function* () {
         yield* TestClock.setTime(NOW_MS);
-        const fixture = yield* pausedMeasurementFixture();
-        const root = shell({ branch: "feature", worktreePath: fixture.worktree });
+        // Only the unchanged rule reads the archive state, and only for independent sharers.
+        const unarchived = change === "unarchived";
+        const fixture = yield* pausedMeasurementFixture(
+          unarchived ? { ...cleanupWithoutDefaultRules, worktreeUnchanged: true } : undefined,
+        );
+        const root = shell({
+          branch: "feature",
+          worktreePath: fixture.worktree,
+          doneAt: unarchived ? at(-20 * DAY_MS) : null,
+        });
         const child = {
           ...root,
           id: ThreadId.make("child"),
           doneAt: change === "remarked-done" ? at(-20 * DAY_MS) : null,
+          archivedAt: unarchived ? at(-20 * DAY_MS) : null,
           lineage: {
-            parentThreadId: root.id,
+            parentThreadId: unarchived ? null : root.id,
             rootThreadId: root.id,
-            relationshipToParent: "subagent" as const,
+            relationshipToParent: unarchived ? null : ("subagent" as const),
           },
         };
         fixture.setThreads([child, root]);
@@ -2547,6 +2618,7 @@ describe("subagent worktree ownership", () => {
                   ? "supaterm/15a6e5ae"
                   : child.branch,
             doneAt: change === "marked-done" ? at(-20 * DAY_MS) : child.doneAt,
+            archivedAt: null,
             updatedAt:
               change === "marked-done" || change === "remarked-done" ? at(0) : child.updatedAt,
             status: change === "running" ? "running" : "idle",

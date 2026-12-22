@@ -29,8 +29,25 @@ export const GuestShareView = Schema.Struct({
   expiresAt: IsoDateTime,
   model: GuestThreadModel,
   access: GuestShareAccess,
+  /** Where the thread runs. Optional: the page can be newer than the host it opens. */
+  projectName: Schema.optional(TrimmedNonEmptyString),
+  machineName: Schema.optional(TrimmedNonEmptyString),
+  /** The folder paths in the thread are shown relative to. */
+  workspaceRoot: Schema.optional(TrimmedNonEmptyString),
+  /** Set by hosts that take back a waiting message. */
+  canCancel: Schema.optional(Schema.Boolean),
 });
 export type GuestShareView = typeof GuestShareView.Type;
+
+/** A skill as the link page lists it: the host's file path stays on the host. */
+export const GuestSkill = Schema.Struct({
+  name: TrimmedNonEmptyString,
+  displayName: Schema.optional(TrimmedNonEmptyString),
+  description: Schema.optional(TrimmedNonEmptyString),
+  scope: Schema.optional(TrimmedNonEmptyString),
+});
+export type GuestSkill = typeof GuestSkill.Type;
+export const GuestSkills = Schema.Struct({ skills: Schema.Array(GuestSkill) });
 
 /**
  * The shared thread as the owner's client gets it: `thread` carries the same stream items the

@@ -3180,6 +3180,9 @@
       }
     ]
   ],
+  "5d83dbcbd571203d": "Din organisation har stängt av länkar.",
+  "52acd0cef6489be9": "Slå på ”Öppna på en annan enhet” i Inställningar > Labs för att återuppta den.",
+  "cc20c71260e02b6d": "Slå på ”Encrypted Relay” i Inställningar > Delning och åtkomst för att återuppta den.",
   "018da47056d4c860": "Kan skicka meddelanden, stoppa agenten och svara på dess godkännanden och frågor.",
   "12ebc88b678d7a97": "Det går inte att bläddra bland ärenden för den här värden än.",
   "bee6095ec0820dd2": "Inte ansluten. Lägg till din personliga API-nyckel för att lista dess ärenden.",
@@ -7469,6 +7472,8 @@
   "48fd5559566d388a": "Avfärda meddelandet",
   "0f504cbe523e5f00": "Tills det släpper",
   "51bc0e376d49308f": "1 timme",
+  "c02262bdf4551355": "24 timmar",
+  "31d67745f32ff01e": "7 dagar",
   "8331636ba4228be0": [["agent"], " (delad)"],
   "c1063e828b48acfd": "Kunde inte tvångsstoppa agenten",
   "b7a6a8d6c37949f6": ["Flytta ", ["name"], " till en annan dator"],
@@ -13048,10 +13053,11 @@
   "6a46665bf291e113": "Dela",
   "1074b03709914a69": "Söker efter en aktiv länk…",
   "738d62a1279097dd": "En ny länk avslutar den nuvarande.",
-  "c9b3c2e459ca5675": "Länken fungerar i 24 timmar, så länge din dator är på.",
+  "d68f8f35e111dd76": "Länken fungerar så länge din dator är på.",
   "6c334e6bf0ceb470": "Skapar länk…",
   "ec5e89ce54bc1048": "Skapa länk",
   "0c92979a2d103ef5": "Hämta länk",
+  "9d4cd7aa72dc4154": "Fungerar så länge din dator är på.",
   "a7176246592abe76": "Endast visning",
   "3e1bdfd2eb1f7595": "Följ tråden live. Inget kan skickas.",
   "987c8451ddd60f81": "Visa och styra",
@@ -13067,9 +13073,10 @@
   "3b0414fc242d4b9e": "Kunde inte stänga av länken",
   "5042b26f45802645": "Öppnar länken så att du kan kopiera eller skicka den",
   "f5597a1137d32a3f": "Länken har gått ut",
+  "616eb813b363a674": "Länken är pausad",
   "7414b98c3429cc2a": ["Länk på: ", ["access"]],
   "3de3d24aea1bc732": "Det gick inte att skapa länken.",
   "8892e97171c02120": "Vad länken tillåter",
-  "dedb8d261eb66c08": "Fungerar i 24 timmar, så länge din dator är på.",
-  "c50e37dea7e5738e": "Använd den här länken för att öppna tråden i en webbläsare på din telefon eller en annan dator. Alla med länken ser hela tråden, inklusive kommandoutdata och agentens resonemang."
+  "c50e37dea7e5738e": "Använd den här länken för att öppna tråden i en webbläsare på din telefon eller en annan dator. Alla med länken ser hela tråden, inklusive kommandoutdata och agentens resonemang.",
+  "3c489c60ebc61c43": "Går ut efter"
 }

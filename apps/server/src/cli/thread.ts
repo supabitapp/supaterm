@@ -31,6 +31,7 @@ import { Argument, Command, Flag } from "effect/cli";
 
 import { isNativeMaintenanceCommand } from "../orchestration-v2/CommandPolicy.ts";
 import { projectLocationFlags } from "./config.ts";
+import { jsonFlag, printJson } from "./json.ts";
 import {
   reportExpectedErrors,
   resolveProject,
@@ -99,9 +100,6 @@ const ThreadCliError = Schema.Union([
   ThreadRunEndedError,
 ]);
 export const reportThreadErrors = reportExpectedErrors(Schema.is(ThreadCliError));
-
-const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
-export const printJson = (value: unknown) => Console.log(encodeJson(value));
 
 const ThreadLaunchResult = Schema.Struct({
   threadId: ThreadId,
@@ -585,19 +583,15 @@ export const launchModelSelection = Effect.fn("cli.thread.launchModelSelection")
   };
 });
 
-export const jsonFlag = Flag.Boolean("json").pipe(
-  Flag.withDescription("Print JSON instead of text."),
-  Flag.withDefault(false),
-);
 const waitFlag = Flag.Boolean("wait").pipe(
   Flag.withDescription(
-    "Wait for the agent to finish and print its reply. Exits 1 if the run fails and 2 if it waits for an answer.",
+    "Wait for the reply and print it. Exits 1 if the run fails, or 2 if the agent asks a question.",
   ),
   Flag.withDefault(false),
 );
 const outputSchemaFlag = Flag.String("output-schema").pipe(
   Flag.withDescription(
-    "File holding a JSON Schema. The agent must return data matching it; --wait --json prints it as `output`.",
+    "File with a JSON Schema that the agent's answer must match. --wait --json prints the answer as `output`.",
   ),
   Flag.optional,
 );
@@ -622,12 +616,12 @@ const messageArgument = Argument.String("message").pipe(
 const threadArgument = Argument.String("thread").pipe(Argument.withDescription("Thread id."));
 
 const providerFlag = Flag.String("provider").pipe(
-  Flag.withDescription("Provider instance id. Pass with --model."),
+  Flag.withDescription("Provider to use, by its instance id. Pass with --model."),
   Flag.optional,
 );
 const modelOptionFlag = Flag.String("option").pipe(
   Flag.withDescription(
-    "Model option as id=value (Codex: reasoningEffort=high; Claude: effort=high). Ids depend on the model. Repeat for more. Needs --provider and --model.",
+    "Model option as id=value, such as reasoningEffort=high for Codex or effort=high for Claude. Repeat for more. Needs --provider and --model.",
   ),
   Flag.atLeast(0),
 );
@@ -644,7 +638,7 @@ const decodeThreadId = (value: string) =>
 const threadListCommand = Command.make("list", {
   ...projectLocationFlags,
   project: Flag.String("project").pipe(
-    Flag.withDescription("Project id or a path inside the project. Defaults to this directory."),
+    Flag.withDescription("Project id or a path inside it. Defaults to the current folder."),
     Flag.withDefault("."),
   ),
   json: jsonFlag,
@@ -685,7 +679,7 @@ const threadListCommand = Command.make("list", {
 const threadStartCommand = Command.make("start", {
   ...projectLocationFlags,
   project: Argument.String("project").pipe(
-    Argument.withDescription("Project id or a path inside the project, such as ."),
+    Argument.withDescription("Project id or a path inside it, such as ."),
   ),
   message: messageArgument,
   title: Flag.String("title").pipe(
@@ -694,20 +688,18 @@ const threadStartCommand = Command.make("start", {
   ),
   generateTitle: Flag.Boolean("generate-title").pipe(
     Flag.withDescription(
-      "Generate the thread's title from the message. Until it's ready, the thread shows --title or the first line.",
+      "Write a title from the message. Shows --title or the first line until it's ready.",
     ),
     Flag.withDefault(false),
   ),
   provider: providerFlag,
   model: Flag.String("model").pipe(
-    Flag.withDescription("Model slug. Defaults to the project's default model."),
+    Flag.withDescription("Model to use. Defaults to the project's default."),
     Flag.optional,
   ),
   option: modelOptionFlag,
   worktree: Flag.String("worktree").pipe(
-    Flag.withDescription(
-      "Run in a new git worktree based on this branch, tag, or commit, instead of the project folder.",
-    ),
+    Flag.withDescription("Work in a new git worktree made from this branch, tag, or commit."),
     Flag.optional,
   ),
   branch: Flag.String("branch").pipe(
@@ -719,6 +711,13 @@ const threadStartCommand = Command.make("start", {
   json: jsonFlag,
 }).pipe(
   Command.withDescription("Start a thread in a project and print its id."),
+  Command.withExamples([
+    { command: 'supaterm thread start . "Fix the failing tests"' },
+    {
+      command: 'supaterm thread start . "Fix the failing tests" --wait',
+      description: "Wait for the reply and print it",
+    },
+  ]),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
       const message = yield* readMessageArgument(flags.message);
@@ -862,7 +861,7 @@ const threadSendCommand = Command.make("send", {
   json: jsonFlag,
 }).pipe(
   Command.withDescription(
-    "Send a message to a thread. A busy thread gets it as its next turn; nothing is interrupted. A thread waiting on a question gets it as the answer.",
+    "Send a message to a thread. If the thread is busy, the message waits its turn. If it asked a question, the message is the answer.",
   ),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
@@ -918,7 +917,7 @@ const threadShowCommand = Command.make("show", {
   thread: threadArgument,
   messages: Flag.Int("messages").pipe(
     Flag.withSchema(NonNegativeInt),
-    Flag.withDescription("How many of the latest messages to print."),
+    Flag.withDescription("How many of the latest messages to show."),
     Flag.withDefault(10),
   ),
   json: jsonFlag,
@@ -984,7 +983,7 @@ const threadConfigureCommand = Command.make("configure", {
   thread: threadArgument,
   provider: providerFlag,
   model: Flag.String("model").pipe(
-    Flag.withDescription("Model slug. Pass with --provider."),
+    Flag.withDescription("Model to use. Pass with --provider."),
     Flag.optional,
   ),
   option: modelOptionFlag,
@@ -1029,7 +1028,7 @@ const threadConfigureCommand = Command.make("configure", {
 );
 
 export const threadCommand = Command.make("thread").pipe(
-  Command.withDescription("Start, message, and read threads on the running server."),
+  Command.withDescription("Start threads, send messages, and read replies."),
   Command.withSubcommands([
     threadListCommand,
     threadStartCommand,

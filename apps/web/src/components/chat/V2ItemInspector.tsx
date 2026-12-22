@@ -32,6 +32,8 @@ import { orchestrationEnvironment } from "../../state/orchestration";
 import { useTurnItemDetail } from "../../state/queries";
 import { Button } from "../ui/button";
 import ChatMarkdown from "../ChatMarkdown";
+import { formatWorkspaceRelativePath } from "../../filePathDisplay";
+import { InlineDiff } from "./InlineDiff";
 import { ChatMarkdownAssetImage } from "./ChatMarkdownMedia";
 import { RenderErrorBoundary } from "../RenderErrorBoundary";
 import { FileReadResult } from "./FileReadResult";
@@ -173,6 +175,44 @@ function useFetchedTurnItem(
       empty: fetches && item !== wireItem,
     },
   };
+}
+
+/** The change itself, where no diff panel opens it. A link for viewing gets the file's name alone. */
+function InlineFileChange({
+  projectedItem,
+  environmentId,
+  source,
+  filePath,
+  workspaceRoot,
+}: {
+  readonly projectedItem: OrchestrationV2ProjectedTurnItem;
+  readonly environmentId: EnvironmentId;
+  readonly source: TurnItemSource | undefined;
+  readonly filePath: string | null;
+  readonly workspaceRoot: string | undefined;
+}) {
+  const detail = useTurnItemDetail(
+    {
+      environmentId,
+      threadId: projectedItem.sourceThreadId,
+      itemId: projectedItem.sourceItemId,
+      revision: turnItemDetailRevision(projectedItem.item),
+    },
+    source?.detail,
+  );
+  const change = detail.data?.item;
+  return (
+    <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-background empty:hidden">
+      {filePath === null ? null : (
+        <div className="px-2.5 py-2 text-muted-foreground wrap-anywhere">
+          {formatWorkspaceRelativePath(filePath, workspaceRoot)}
+        </div>
+      )}
+      {change?.type === "file_change" ? (
+        <InlineDiff change={change} workspaceRoot={workspaceRoot} />
+      ) : null}
+    </div>
+  );
 }
 
 interface ToolOutputState {
@@ -465,6 +505,7 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
             </ul>
           ) : null}
           {filePaths.filePath &&
+          props.onOpenToolDiff &&
           !(rowNamesFile && (showFileChangeCounts || props.onOpenToolDiff)) ? (
             <div className={cn("wrap-anywhere text-foreground", monoClassName)}>
               {filePaths.filePath}
@@ -504,7 +545,15 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
           ) : null}
           {item.status === "failed" && item.diffStr?.trim() ? (
             <StructuredValue value={item.diffStr} />
-          ) : null}
+          ) : props.onOpenToolDiff ? null : (
+            <InlineFileChange
+              projectedItem={props.projectedItem}
+              environmentId={props.environmentId}
+              source={props.source}
+              filePath={filePaths.filePath}
+              workspaceRoot={props.workspaceRoot}
+            />
+          )}
         </div>
       ) : null}
 

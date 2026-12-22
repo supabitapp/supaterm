@@ -178,7 +178,7 @@ export function queuedGuestMessages(
   });
 }
 
-/** "23h left" or "5m left", rounded down but never below "1m left" before expiry. */
+/** The nearest day, then hours and minutes rounded down but never below one minute before expiry. */
 export function formatGuestExpiry(
   expiresAt: string,
   nowMs: number,
@@ -187,9 +187,11 @@ export function formatGuestExpiry(
   const remainingMs = Date.parse(expiresAt) - nowMs;
   if (remainingMs <= 0) return resolve(msg("Expired"));
   const minutes = Math.max(1, Math.floor(remainingMs / 60_000));
+  if (minutes >= 48 * 60)
+    return resolve(msg`Link expires in ${{ days: Math.round(minutes / 1440) }}d`);
   return minutes >= 60
-    ? resolve(msg`${{ hours: Math.floor(minutes / 60) }}h left`)
-    : resolve(msg`${{ minutes }}m left`);
+    ? resolve(msg`Link expires in ${{ hours: Math.floor(minutes / 60) }}h`)
+    : resolve(msg`Link expires in ${{ minutes }}m`);
 }
 
 /** Where the guest page loads a file of the shared thread. */

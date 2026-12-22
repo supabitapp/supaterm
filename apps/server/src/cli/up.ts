@@ -19,6 +19,7 @@ import { configuredRelayEnabled } from "../serverSettings.ts";
 import * as ServerConfig from "../config.ts";
 import * as ManagedLimits from "../policy/managedLimits.ts";
 import { projectLocationFlags, resolveCliAuthConfig, resolveCliWorktreeHome } from "./config.ts";
+import { jsonFlag } from "./json.ts";
 import { resolveHostCliHint } from "./invocation.ts";
 import { readInstalledPolicy } from "./policy.ts";
 import {
@@ -348,28 +349,33 @@ const runSetupCommand = Effect.fn("cli.up.run")(function* <A, E, R>(
 export const upCommand = Command.make("up", {
   ...projectLocationFlags,
   relay: Flag.Boolean("relay").pipe(
-    Flag.withDescription("Enable Encrypted Relay. Turn off with --no-relay."),
+    Flag.withDescription("Turn on Encrypted Relay. --no-relay turns it off."),
     Flag.optional,
   ),
   lan: Flag.Boolean("lan").pipe(
-    Flag.withDescription("Allow LAN and tailnet access over plain HTTP. Turn off with --no-lan."),
+    Flag.withDescription("Allow LAN and tailnet access over plain HTTP. --no-lan turns it off."),
     Flag.optional,
   ),
   noInput: Flag.Boolean("no-input").pipe(
     Flag.withoutNegation,
-    Flag.withDescription("Never prompt. Fail if a choice or restart confirmation is needed."),
+    Flag.withDescription("Never ask. Fails if it needs an answer."),
     Flag.withDefault(false),
   ),
   yes: Flag.Boolean("yes").pipe(
     Flag.withAlias("y"),
     Flag.withDescription(
-      "Skip prompts and keep unspecified settings. Restarts interrupt running turns.",
+      "Don't ask, and keep the settings you didn't pass. A restart stops running turns.",
     ),
     Flag.withDefault(false),
   ),
 }).pipe(
-  Command.withShortDescription("Set up remote access and the Supaterm background service."),
+  Command.withShortDescription("Set up remote access and keep Supaterm running in the background."),
   Command.withDescription(upDescription),
+  Command.withExamples([
+    { command: "supaterm up", description: "Choose step by step" },
+    { command: "supaterm up --relay --no-lan", description: "Use only Encrypted Relay" },
+    { command: "supaterm up --lan", description: "Also allow your local network" },
+  ]),
   Command.withHandler((flags) =>
     runSetupCommand(flags, (baseDir) => setUp({ ...flags, baseDir })).pipe(
       Effect.tapErrorTag("QuitError", () => Console.warn("\nNothing changed.")),
@@ -379,13 +385,14 @@ export const upCommand = Command.make("up", {
 
 export const statusCommand = Command.make("status", {
   ...projectLocationFlags,
-  json: Flag.Boolean("json").pipe(
-    Flag.withDescription("Print settings as JSON without testing connections."),
-    Flag.withDefault(false),
-  ),
+  json: jsonFlag,
 }).pipe(
-  Command.withShortDescription("Show service setup and remote access settings."),
+  Command.withShortDescription("Show remote access and background service settings."),
   Command.withDescription(statusDescription),
+  Command.withExamples([
+    { command: "supaterm status" },
+    { command: "supaterm service status", description: "Check that the service works" },
+  ]),
   Command.withHandler((flags) =>
     runSetupCommand(flags, (baseDir) =>
       Effect.gen(function* () {

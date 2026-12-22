@@ -2,6 +2,7 @@ import * as Schema from "effect/Schema";
 
 import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "./chatAttachment.ts";
 import {
+  GuestMessageId,
   GuestShareId,
   IsoDateTime,
   RunId,
@@ -16,7 +17,13 @@ import {
  * projection holds this public state; the token in the link is derived from the share id with a
  * server key and never stored.
  */
-export const GUEST_SHARE_TTL_MS = 24 * 60 * 60 * 1000;
+export const GuestShareDuration = Schema.Literals(["hour", "day", "week"]);
+export type GuestShareDuration = typeof GuestShareDuration.Type;
+export const GUEST_SHARE_TTL_MS = {
+  hour: 60 * 60 * 1000,
+  day: 24 * 60 * 60 * 1000,
+  week: 7 * 24 * 60 * 60 * 1000,
+} as const satisfies Record<GuestShareDuration, number>;
 /** The owner's limit, less room for the line that tells the agent a guest wrote it. */
 export const GUEST_MESSAGE_MAX_LENGTH = PROVIDER_SEND_TURN_MAX_INPUT_CHARS - 200;
 export const GUEST_NAME_MAX_LENGTH = 40;
@@ -60,9 +67,20 @@ export const guestShareAccess = (
   share: Pick<ThreadGuestShare, "access"> | null | undefined,
 ): GuestShareAccess => (share?.access === "send" ? "send" : "view");
 
+/** How long the link was made to last, whatever is left of it. */
+export function guestShareDuration(
+  share: Pick<ThreadGuestShare, "createdAt" | "expiresAt">,
+): GuestShareDuration {
+  const lastsMs = Date.parse(share.expiresAt) - Date.parse(share.createdAt);
+  if (lastsMs < GUEST_SHARE_TTL_MS.day / 2) return "hour";
+  return lastsMs < GUEST_SHARE_TTL_MS.week / 2 ? "day" : "week";
+}
+
 export const GuestShareCreateInput = Schema.Struct({
   threadId: ThreadId,
   access: Schema.optional(GuestShareAccess),
+  /** Unset, the live link keeps its own and a new one lasts a day. */
+  duration: Schema.optional(GuestShareDuration),
   /** Asks for this link alone. One that ended or changed fails with `changed`, and none is made. */
   shareId: Schema.optional(GuestShareId),
 });
@@ -116,6 +134,10 @@ export const GuestSubmitRequest = Schema.Struct({
   submissionId: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9-]{8,64}$/)),
 });
 export type GuestSubmitRequest = typeof GuestSubmitRequest.Type;
+
+/** Withdraws a message this link sent that has not started. One that started makes it a no-op. */
+export const GuestCancelRequest = Schema.Struct({ messageId: GuestMessageId });
+export type GuestCancelRequest = typeof GuestCancelRequest.Type;
 
 /** Stops the run the page shows as active. A run that already ended makes it a no-op. */
 export const GuestStopRequest = Schema.Struct({ runId: RunId });
@@ -179,6 +201,8 @@ export function guestLinkShareId(token: string): string | null {
 
 /** Serves one HTML render in the shared thread: `?item=<turn item id>`. */
 export const GUEST_RENDER_ROUTE = `${GUEST_ROUTE_PREFIX}/render`;
+/** The skills a message can name, for a link that lets its guests send. */
+export const GUEST_SKILLS_ROUTE = `${GUEST_ROUTE_PREFIX}/skills`;
 /** One item of the shared thread, as an expanded row loads it: `?item=<id>`. */
 export const GUEST_ITEM_ROUTE = `${GUEST_ROUTE_PREFIX}/item`;
 /**

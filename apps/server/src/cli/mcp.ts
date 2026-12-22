@@ -11,14 +11,15 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as References from "effect/References";
-import { Command, Flag, GlobalFlag } from "effect/cli";
+import { Command, GlobalFlag } from "effect/cli";
 import * as CliError from "effect/cli/CliError";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
 
 import { readLiveServerRuntimeState } from "../serverRuntimeState.ts";
 import { projectLocationFlags, resolveCliAuthConfig, resolveCliWorktreeHome } from "./config.ts";
-import { printJson } from "./thread.ts";
+import { jsonFlag, printJson } from "./json.ts";
+import { failServerNotRunning } from "./serverNotRunning.ts";
 
 const LIVE_SERVER_TIMEOUT = Duration.seconds(5);
 
@@ -48,12 +49,9 @@ const findServeOrigin = Effect.fn("cli.mcp.findServeOrigin")(
 
 const mcpUrlCommand = Command.make("url", {
   ...projectLocationFlags,
-  json: Flag.Boolean("json").pipe(
-    Flag.withDescription("Emit JSON instead of human-readable output."),
-    Flag.withDefault(false),
-  ),
+  json: jsonFlag,
 }).pipe(
-  Command.withDescription("Print the MCP URL of the running server on this machine."),
+  Command.withDescription("Print the MCP address of the server on this machine."),
   Command.withHandler(
     Effect.fn("cli.mcp.url")(function* (flags) {
       const worktreeHome = yield* resolveCliWorktreeHome(flags.baseDir);
@@ -66,9 +64,10 @@ const mcpUrlCommand = Command.make("url", {
         Effect.provideService(References.MinimumLogLevel, "None"),
       );
       if (Option.isNone(running)) {
-        return yield* new CliError.UserError({
-          cause: "server-not-running",
-          userMessage: `No running Supaterm server uses ${config.baseDir}. Start Supaterm, then retry.`,
+        return yield* failServerNotRunning({
+          baseDir: config.baseDir,
+          explicitBaseDir: flags.baseDir,
+          inLinkedWorktree: worktreeHome !== undefined,
         });
       }
       const { origin } = running.value;
@@ -112,6 +111,6 @@ const mcpUrlCommand = Command.make("url", {
 );
 
 export const mcpCommand = Command.make("mcp").pipe(
-  Command.withDescription("Connect outside agents to this environment over MCP."),
+  Command.withDescription("Connect other agents to Supaterm over MCP."),
   Command.withSubcommands([mcpUrlCommand]),
 );

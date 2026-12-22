@@ -21,7 +21,7 @@ import { useDeadlinePassed } from "../../lib/clock";
 import { cn } from "../../lib/cn";
 import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { useGuestShareLevels } from "./useCanShareWithGuest";
+import { useGuestLinkPause, useGuestShareLevels } from "./useCanShareWithGuest";
 
 const NO_GUEST_SHARE_ATOM = Atom.make<ThreadGuestShare | null>(null);
 
@@ -65,6 +65,7 @@ export function ThreadGuestShareBar(props: {
   const navigation = useNavigation();
   const share = useThreadGuestShare(threadRef);
   const levels = useGuestShareLevels(threadRef?.environmentId ?? null);
+  const pause = useGuestLinkPause(threadRef?.environmentId ?? null);
   const closeGuestShare = useAtomCommand(threadEnvironment.closeGuestShare, "stop guest sharing");
   const [busy, setBusy] = useState(false);
   // The server keeps an expired link until the owner clears it.
@@ -74,8 +75,11 @@ export function ThreadGuestShareBar(props: {
   const access = guestShareAccess(share);
   const status = expired
     ? gt`Link expired`
-    : gt`Link on: ${{ access: m(GUEST_ACCESS_COPY[access].label) }}`;
-  const opensSheet = !expired && levels.includes(access);
+    : pause !== null
+      ? gt`Link paused`
+      : gt`Link on: ${{ access: m(GUEST_ACCESS_COPY[access].label) }}`;
+  const paused = !expired && pause !== null;
+  const opensSheet = !expired && pause === null && levels.includes(access);
   const disabled = busy || !props.canOperateThread;
   const stopSharing = () =>
     Dialog.confirm({
@@ -105,10 +109,15 @@ export function ThreadGuestShareBar(props: {
     >
       <Pressable
         accessibilityLabel={status}
-        accessibilityRole={opensSheet ? "button" : "text"}
-        accessibilityHint={opensSheet ? gt`Opens the link to copy or send` : undefined}
-        disabled={!opensSheet}
-        onPress={() => navigation.navigate("ThreadGuestShare", threadRef)}
+        accessibilityRole={opensSheet || paused ? "button" : "text"}
+        accessibilityHint={
+          opensSheet ? gt`Opens the link to copy or send` : paused ? m(pause) : undefined
+        }
+        disabled={!opensSheet && !paused}
+        onPress={() => {
+          if (paused) Dialog.alert(status, m(pause ?? status));
+          else navigation.navigate("ThreadGuestShare", threadRef);
+        }}
         className="min-h-[44px] min-w-0 flex-1 flex-row items-center gap-2 active:opacity-70 android:min-h-[48px]"
       >
         <SymbolView

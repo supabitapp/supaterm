@@ -11,7 +11,7 @@ import {
   makePersistedServerRuntimeState,
   PersistedServerRuntimeState,
 } from "../serverRuntimeState.ts";
-import { describeRunningServer } from "./policy.ts";
+import { readRunningServerPolicy } from "./policy.ts";
 
 const encodeState = Schema.encodeEffect(Schema.fromJsonString(PersistedServerRuntimeState));
 
@@ -38,19 +38,19 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))((it) => {
             ...(managedPolicy === undefined ? {} : { managedPolicy }),
           });
           yield* fs.writeFileString(statePath, yield* encodeState(state));
-          return yield* describeRunningServer(statePath, current);
+          return yield* readRunningServerPolicy(statePath, current);
         });
 
-      assert.include(yield* describeRunningServer(statePath, installed), "No Supaterm server");
-      assert.include(yield* running(installed), "loaded this policy.");
-      assert.include(
-        yield* running(yield* loaded("Other Corp")),
-        "loaded Other Corp's policy from /etc/supaterm/policy.json",
-      );
-      assert.include(yield* running(null), "loaded no policy. Restart Supaterm");
-      assert.include(yield* running(installed, null), "Restart Supaterm to apply");
-      assert.include(yield* running(null, null), "runs without a policy, as installed");
-      assert.include(yield* running(undefined), "does not report which policy it loaded");
+      const other = yield* loaded("Other Corp");
+      assert.include(yield* readRunningServerPolicy(statePath, installed), {
+        status: "not-running",
+      });
+      assert.include(yield* running(installed), { status: "current" });
+      assert.deepInclude(yield* running(other), { status: "outdated", loaded: other });
+      assert.include(yield* running(null), { status: "outdated", loaded: null });
+      assert.include(yield* running(installed, null), { status: "outdated" });
+      assert.include(yield* running(null, null), { status: "current", loaded: null });
+      assert.include(yield* running(undefined), { status: "not-reported" });
     }),
   );
 });

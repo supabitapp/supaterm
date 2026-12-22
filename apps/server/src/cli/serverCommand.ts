@@ -19,6 +19,7 @@ import {
   resolveServerConfig,
   sharedServerCommandFlags,
 } from "./config.ts";
+import { closestCommand } from "./closestCommand.ts";
 import { markServerRunning } from "./serverStop.ts";
 
 class IncompatibleDatabaseError extends Schema.TaggedError<IncompatibleDatabaseError>()(
@@ -73,7 +74,10 @@ const runServerCommand = Effect.fnUntraced(function* (
 
 const encodeCommand = Schema.encodeEffect(Schema.fromJsonString(Schema.String));
 
-export const runDefaultServerCommand = Effect.fnUntraced(function* (flags: CliServerFlags) {
+export const runDefaultServerCommand = Effect.fnUntraced(function* (
+  flags: CliServerFlags,
+  commandNames: ReadonlyArray<string>,
+) {
   if (Option.isSome(flags.cwd)) {
     const cwd = yield* normalizeServerCwdArgument(flags.cwd.value);
     const fs = yield* FileSystem.FileSystem;
@@ -85,9 +89,14 @@ export const runDefaultServerCommand = Effect.fnUntraced(function* (flags: CliSe
       /[/\\]/.test(cwd) ||
       (platform === "win32" && /^[a-z]:/i.test(cwd));
     if (!explicitPath && (!(yield* fs.exists(cwd)) || (yield* fs.stat(cwd)).type !== "Directory")) {
+      const closest = closestCommand(cwd, commandNames);
       return yield* new CliError.UserError({
         cause: cwd,
-        userMessage: `Unknown command ${yield* encodeCommand(cwd)}. Use "supaterm --help" for commands or an explicit path such as "supaterm ./my-project" for a new directory.`,
+        userMessage: [
+          `Unknown command ${yield* encodeCommand(cwd)}.`,
+          ...(closest === undefined ? [] : [`Did you mean \`supaterm ${closest}\`?`]),
+          "Run `supaterm --help` to see all commands. To open a new folder, write its path as `supaterm ./my-project`.",
+        ].join("\n  "),
       });
     }
   }
@@ -95,7 +104,7 @@ export const runDefaultServerCommand = Effect.fnUntraced(function* (flags: CliSe
 });
 
 export const startCommand = Command.make("start", { ...sharedServerCommandFlags }).pipe(
-  Command.withDescription("Run the Supaterm server."),
+  Command.withDescription("Start Supaterm here and open the web app. Same as plain `supaterm`."),
   Command.withHandler((flags) => runServerCommand(flags, { rejectRunningServer: true })),
 );
 
@@ -104,8 +113,12 @@ const { autoBootstrapProjectFromCwd: _, ...serveCommandFlags } = sharedServerCom
 
 export const serveCommand = Command.make("serve", serveCommandFlags).pipe(
   Command.withDescription(
-    "Run Supaterm in this terminal without opening a browser, and print pairing details. The background service runs this too, without printing them: pair with `supaterm pair`.",
+    "Start Supaterm in this terminal and print how to connect. Doesn't open a browser.",
   ),
+  Command.withExamples([
+    { command: "supaterm serve" },
+    { command: "supaterm serve --lan", description: "Let devices on your network connect" },
+  ]),
   Command.withHandler((flags) =>
     runServerCommand(
       { ...flags, autoBootstrapProjectFromCwd: Option.none() },

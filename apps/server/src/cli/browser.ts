@@ -34,7 +34,7 @@ import {
 } from "./config.ts";
 import { resolveRootCliCommand } from "./invocation.ts";
 import { serverClient } from "./runningServer.ts";
-import { CliServerNotRunningError } from "./serverTools.ts";
+import { failServerNotRunning } from "./serverNotRunning.ts";
 
 export class BrowserSetupStepError extends Schema.TaggedError<BrowserSetupStepError>()(
   "BrowserSetupStepError",
@@ -147,7 +147,7 @@ const FONT_PACKAGES = ["fontconfig", "fonts-liberation"];
 
 const browserSetupCommand = Command.make("setup", { baseDir: baseDirFlag }).pipe(
   Command.withDescription(
-    "Set up this Linux host for Supaterm's browser: allow Chrome's sandbox and install its libraries and fonts.",
+    "Set up Supaterm's browser on this Linux machine. Allows Chrome's sandbox and installs its libraries and fonts.",
   ),
   Command.withHandler(({ baseDir }) =>
     Effect.gen(function* () {
@@ -360,8 +360,9 @@ const openInThread = Effect.fn("cli.browser.openInThread")(function* (
     Effect.provideService(References.MinimumLogLevel, "Error"),
   );
   if (Option.isNone(runtimeState)) {
-    return yield* new CliServerNotRunningError({
+    return yield* failServerNotRunning({
       baseDir: config.baseDir,
+      explicitBaseDir: flags.baseDir,
       inLinkedWorktree: false,
     });
   }
@@ -384,10 +385,10 @@ const openInThread = Effect.fn("cli.browser.openInThread")(function* (
 
 const browserOpenCommand = Command.make("open", {
   ...authLocationFlags,
-  url: Argument.String("url").pipe(Argument.withDescription("The page to open.")),
+  url: Argument.String("url").pipe(Argument.withDescription("Page to open.")),
 }).pipe(
   Command.withDescription(
-    "Open a URL in the browser of the thread whose terminal runs this, or else in this host's browser.",
+    "Open a page. Uses the thread's browser when run in a thread's terminal, or this machine's browser otherwise.",
   ),
   Command.withHandler(({ url, ...flags }) =>
     Effect.gen(function* () {
@@ -402,6 +403,6 @@ const browserOpenCommand = Command.make("open", {
 );
 
 export const browserCommand = Command.make("browser").pipe(
-  Command.withDescription("Open pages in Supaterm's browser and set it up on this host."),
+  Command.withDescription("Open pages in Supaterm's browser, or set it up on this machine."),
   Command.withSubcommands([browserSetupCommand, browserOpenCommand]),
 );

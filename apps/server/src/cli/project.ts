@@ -1,4 +1,5 @@
 import {
+  AuthOrchestrationReadScope,
   AuthStandardClientScopes,
   CommandId,
   EnvironmentHttpCommonError,
@@ -10,6 +11,7 @@ import {
 } from "@supaterm/contracts";
 import { expandHomePath } from "@supaterm/provider-core/server/pathExpansion";
 import * as HostProcess from "@supaterm/shared/HostProcess";
+import * as NodeSqliteClient from "@supaterm/shared/nodeSqliteClient";
 import { normalizeFileMetadataPath } from "@supaterm/shared/path";
 import * as Console from "effect/Console";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -28,6 +30,7 @@ import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 
 import * as ServerConfig from "../config.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import type * as RuntimeLayer from "../orchestration-v2/runtimeLayer.ts";
 import * as ProjectEnrichmentService from "../project/ProjectEnrichmentService.ts";
 import * as ProjectFaviconResolver from "../project/ProjectFaviconResolver.ts";
@@ -36,11 +39,13 @@ import * as ProjectService from "../project/ProjectService.ts";
 import { graphemePrefix } from "@supaterm/shared/graphemes";
 import { projectMutationOperation } from "../project/ProjectMutation.ts";
 import * as SupatermProjectFileLoader from "../project/SupatermProjectFileLoader.ts";
+import { readLiveServerRuntimeState } from "../serverRuntimeState.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { discoverFolders, mergeProjectFolders } from "../workspace/WorkspaceFolders.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import { type CliAuthLocationFlags, projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
+import { jsonFlag, printJson } from "./json.ts";
 import * as RunningServer from "./runningServer.ts";
 
 type ProjectMutationTarget = {
@@ -128,7 +133,7 @@ export class ProjectNotFoundError extends Schema.TaggedError<ProjectNotFoundErro
   },
 ) {
   override get message(): string {
-    return `No active project found for '${this.identifier}'.`;
+    return `No project matches '${this.identifier}'. Run \`supaterm project list\` to see them.`;
   }
 }
 
@@ -479,20 +484,88 @@ const runProjectMutation = Effect.fn("runProjectMutation")(function* (
   );
 });
 
+class ProjectListError extends Schema.TaggedError<ProjectListError>()("ProjectListError", {
+  cause: Schema.Defect(),
+}) {
+  override get message(): string {
+    return "Could not read the projects. Start Supaterm, then try again.";
+  }
+}
+
+// Reads without the mutation path's lock and migrations, so listing never changes the data folder.
+const readProjects = Effect.fn("cli.project.readProjects")(
+  function* (config: ServerConfig.ServerConfig["Service"]) {
+    const running = yield* readLiveServerRuntimeState(config.serverRuntimeStatePath);
+    if (Option.isSome(running)) {
+      const { projects } = yield* RunningServer.serverClient(running.value.origin, [
+        AuthOrchestrationReadScope,
+      ]).pipe(
+        Effect.flatMap((client) => client.projects.snapshot({ headers: {} })),
+        Effect.scoped,
+        Effect.provide(
+          EnvironmentAuth.layerRuntime.pipe(Layer.provide(ServerConfig.layer(config))),
+        ),
+      );
+      return projects.filter((project) => project.deletedAt === null);
+    }
+    const fs = yield* FileSystem.FileSystem;
+    if (!(yield* fs.exists(config.dbPath))) return [];
+    return yield* ProjectStore.ProjectStoreV2.pipe(
+      Effect.flatMap((store) => store.listShells()),
+      Effect.provide(
+        ProjectStore.layer.pipe(
+          Layer.provide(NodeSqliteClient.layer({ filename: config.dbPath, readonly: true })),
+        ),
+      ),
+    );
+  },
+  Effect.timeout("30 seconds"),
+  Effect.mapError((cause) => new ProjectListError({ cause })),
+);
+
+const projectListCommand = Command.make("list", { ...projectLocationFlags, json: jsonFlag }).pipe(
+  Command.withDescription("List projects."),
+  Command.withHandler(
+    Effect.fn("cli.project.list")(function* (flags) {
+      const config = yield* resolveCliAuthConfig(flags, yield* GlobalFlag.LogLevel, {
+        quietLogs: true,
+        prepareDirectories: false,
+      });
+      const projects = (yield* readProjects(config)).map(
+        ({ id, title, workspaceRoot, archivedAt }) => ({
+          id,
+          title,
+          workspaceRoot,
+          archived: archivedAt != null,
+        }),
+      );
+      if (flags.json) return yield* printJson(projects);
+      if (projects.length === 0) {
+        return yield* Console.error("No projects yet. Add one with `supaterm project add <path>`.");
+      }
+      for (const { id, title, workspaceRoot, archived } of projects) {
+        yield* Console.log(`${id}  ${workspaceRoot}  ${title}${archived ? " (archived)" : ""}`);
+      }
+    }),
+  ),
+);
+
 const projectAddCommand = Command.make("add", {
   ...projectLocationFlags,
-  workspaceRoot: Argument.String("path").pipe(
-    Argument.withDescription("Workspace root to add as a project."),
+  workspaceRoot: Argument.String("path").pipe(Argument.withDescription("Project folder.")),
+  title: Flag.String("title").pipe(
+    Flag.withDescription("Project title. Defaults to the folder name."),
+    Flag.optional,
   ),
-  title: Flag.String("title").pipe(Flag.withDescription("Optional project title."), Flag.optional),
   track: Flag.String("track").pipe(
     Flag.withDescription(
-      "A folder outside the path that the project also works in. Repositories inside the path are found on their own. Repeat for more.",
+      "Another folder the project uses, outside its own. Repeat for more. Repositories inside the project are found for you.",
     ),
     Flag.atLeast(0),
   ),
 }).pipe(
   Command.withDescription("Add a project."),
+  Command.withExamples([{ command: "supaterm project add ." }]),
   Command.withHandler((flags) => {
     // path.resolve("") is the current folder, which the user did not name.
     if (flags.workspaceRoot.trim().length === 0) {
@@ -607,10 +680,10 @@ const projectAddCommand = Command.make("add", {
 const projectRemoveCommand = Command.make("remove", {
   ...projectLocationFlags,
   project: Argument.String("project").pipe(
-    Argument.withDescription("Project id or workspace root to remove."),
+    Argument.withDescription("Project id from `supaterm project list`, or its folder."),
   ),
   force: Flag.Boolean("force").pipe(
-    Flag.withDescription("Delete the project and all of its threads."),
+    Flag.withDescription("Delete all of its threads too."),
     Flag.withDefault(false),
   ),
 }).pipe(
@@ -656,9 +729,9 @@ const projectRemoveCommand = Command.make("remove", {
 const projectRenameCommand = Command.make("rename", {
   ...projectLocationFlags,
   project: Argument.String("project").pipe(
-    Argument.withDescription("Project id or workspace root to rename."),
+    Argument.withDescription("Project id from `supaterm project list`, or its folder."),
   ),
-  title: Argument.String("title").pipe(Argument.withDescription("New project title.")),
+  title: Argument.String("title").pipe(Argument.withDescription("New title.")),
 }).pipe(
   Command.withDescription("Rename a project."),
   Command.withHandler((flags) =>
@@ -695,6 +768,11 @@ const projectRenameCommand = Command.make("rename", {
 );
 
 export const projectCommand = Command.make("project").pipe(
-  Command.withDescription("Manage projects."),
-  Command.withSubcommands([projectAddCommand, projectRemoveCommand, projectRenameCommand]),
+  Command.withDescription("List, add, rename, and remove projects."),
+  Command.withSubcommands([
+    projectListCommand,
+    projectAddCommand,
+    projectRemoveCommand,
+    projectRenameCommand,
+  ]),
 );

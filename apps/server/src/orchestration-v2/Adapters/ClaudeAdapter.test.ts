@@ -11489,3 +11489,51 @@ describe("ClaudeAdapter subagents, workflows & native goals", () => {
     );
   });
 });
+
+describe("claudeProposedDiff", () => {
+  it.effect("shows an edit against the file as it is, or not at all", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const services = { fileSystem: fs, path: yield* Path.Path };
+      const path = NodePath.join(yield* fs.makeTempDirectoryScoped(), "cart.js");
+      yield* fs.writeFileString(path, "one\ntotal\nthree\ntotal\n");
+      const changed = (tool: string, input: Record<string, unknown>) =>
+        ClaudeAdapter.claudeProposedDiff(services, tool, {
+          type: "record",
+          value: { file_path: path, ...input },
+        }).pipe(
+          Effect.map((diff) => diff?.split("\n").filter((line) => /^[-+@](?![-+])/.test(line))),
+        );
+      const edit = { old_string: "total", new_string: "sum" };
+
+      assert.deepEqual(yield* changed("write", { content: "one\ntotal\n" }), [
+        "@@ -1,4 +1,2 @@",
+        "-three",
+        "-total",
+      ]);
+      assert.deepEqual(yield* changed("edit", edit), ["@@ -1,4 +1,4 @@", "-total", "+sum"]);
+      assert.deepEqual(yield* changed("edit", { ...edit, replace_all: true }), [
+        "@@ -1,4 +1,4 @@",
+        "-total",
+        "+sum",
+        "-total",
+        "+sum",
+      ]);
+      // One edit that no longer applies leaves the rest unshown too.
+      assert.isUndefined(
+        yield* changed("multiedit", { edits: [edit, { old_string: "gone", new_string: "x" }] }),
+      );
+      assert.isUndefined(yield* changed("notebookedit", { new_source: "x" }));
+      yield* fs.writeFileString(path, "x".repeat(900_000));
+      assert.isUndefined(
+        yield* changed("edit", {
+          old_string: "x",
+          new_string: "y".repeat(1_000),
+          replace_all: true,
+        }),
+      );
+      yield* fs.remove(path);
+      assert.deepEqual(yield* changed("write", { content: "new\n" }), ["@@ -0,0 +1,1 @@", "+new"]);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+});

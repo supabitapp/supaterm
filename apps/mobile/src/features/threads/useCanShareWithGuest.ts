@@ -1,5 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
-import { canShareWithGuest, guestShareLevels } from "@supaterm/client-runtime/state/guest-share";
+import {
+  canShareWithGuest,
+  guestLinkPause,
+  guestShareLevels,
+} from "@supaterm/client-runtime/state/guest-share";
 import { AuthOrchestrationOperateScope, type EnvironmentId } from "@supaterm/contracts";
 
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
@@ -17,11 +21,22 @@ export function useCanShareWithGuest(environmentId: EnvironmentId | null): boole
   );
 }
 
+function useGuestShareConfig(environmentId: EnvironmentId | null) {
+  return useAtomValue(environmentServerConfigsAtom, (configs) =>
+    environmentId === null ? undefined : configs.get(environmentId),
+  );
+}
+
+/** Why the environment's links do not work now, or null. */
+export const useGuestLinkPause = (environmentId: EnvironmentId | null) =>
+  guestLinkPause(useGuestShareConfig(environmentId));
+
+export const useGuestLinkDurations = (environmentId: EnvironmentId | null) =>
+  useGuestShareConfig(environmentId)?.environment.capabilities.guestLinkDurations === true;
+
 export function useGuestShareLevels(environmentId: EnvironmentId | null) {
   const canCreate = useAtomValue(serverEnvironment.createGuestShare.permissionAtom(environmentId));
   const mayOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
-  const config = useAtomValue(environmentServerConfigsAtom, (configs) =>
-    environmentId === null ? undefined : configs.get(environmentId),
-  );
+  const config = useGuestShareConfig(environmentId);
   return guestShareLevels(canCreate, mayOperate, config);
 }

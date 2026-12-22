@@ -23,7 +23,15 @@ import {
   nextEarlierHistoryContinuationBudget,
 } from "@supaterm/client-runtime/state/thread-history-merge";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
-import { ArrowUpIcon, PaperclipIcon, SquareIcon, XIcon } from "@supaterm/icons";
+import {
+  ArrowUpIcon,
+  FolderIcon,
+  GitBranchIcon,
+  MonitorIcon,
+  PaperclipIcon,
+  SquareIcon,
+  XIcon,
+} from "@supaterm/icons";
 import {
   useEffect,
   useReducer,
@@ -56,6 +64,11 @@ import { OwnerMessageAuthorContext } from "../chat/TimelineRowParts";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { getDisplayModelName, getTriggerDisplayModelName } from "../chat/providerIconUtils";
 import type { TimelineRow } from "../chat/timelineRowContext";
+import { flushSync } from "react-dom";
+import { ComposerCommandMenu, composerSuggestionOptionId } from "../chat/ComposerCommandMenu";
+import { DeferredComposerCommandMenuLayer } from "../chat/ComposerCommandMenuLayer";
+import { GuestAlerts, useGuestTabTitle } from "./GuestAlerts";
+import { useGuestSkillMenu } from "./useGuestSkillMenu";
 import { GuestHtmlRender } from "./GuestHtmlRender";
 import {
   followGuestEvents,
@@ -67,7 +80,7 @@ import { createGuestFiles, type GuestFileUrls } from "./guestFiles";
 import { guestRefusal, postGuest, postGuestRoute } from "./guestHttp";
 import { GuestQuestionCard } from "./GuestQuestionCard";
 import { AppIcon, BootCard } from "../BootCard";
-import { Button } from "../ui/button";
+import { Button, InlineButton } from "../ui/button";
 import {
   applyGuestStreamEvent,
   createGuestRequestsProjector,
@@ -83,6 +96,16 @@ import {
   type QueuedGuestMessage,
 } from "./guestStream.logic";
 import { guestTurnItemSource } from "./guestTurnItemSource";
+
+/**
+ * A send that got no answer. It keeps its id, over a reload too, so sending the same draft again
+ * cannot run it twice.
+ */
+const UnansweredSend = Schema.fromJsonString(
+  Schema.Struct({ id: Schema.String, text: Schema.String }),
+);
+const decodeUnansweredSend = Schema.decodeUnknownOption(UnansweredSend);
+const encodeUnansweredSend = Schema.encodeSync(UnansweredSend);
 
 /** This device's own messages, so the page can say "You" for them. A reload keeps them. */
 const SENT_KEY = "supaterm:guest-sent";
@@ -212,12 +235,6 @@ export function GuestSession({ connection }: { readonly connection: GuestConnect
           error: historyError,
           onLoadEarlier,
         };
-
-  const broadcasting = useBroadcastModeEnabled();
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- sets document.title to the shared thread's title
-  useEffect(() => {
-    if (stream.view) document.title = broadcasting ? APP_DISPLAY_NAME : stream.view.title;
-  }, [broadcasting, stream.view]);
 
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- follows the thread's event stream and stops on cleanup
   useEffect(() => {
@@ -362,6 +379,7 @@ function GuestThread({
     },
   );
   const gt = useGT();
+  const broadcasting = useBroadcastModeEnabled();
   const [files] = useState(() => createGuestFiles(connection));
   const fileUrls = useSyncExternalStore(files.subscribe, files.getSnapshot);
   const [projectAttachmentUrls] = useState(createGuestAttachmentUrls);
@@ -387,6 +405,12 @@ function GuestThread({
   );
   const requests = canSend ? projectRequests(projection, locale, m) : NO_GUEST_REQUESTS;
   const { question } = requests;
+  const waiting = [
+    ...requests.approvals.map((approval) => approval.requestId),
+    ...(question === null ? [] : [question.requestId]),
+  ];
+  const tabTitle = broadcasting ? APP_DISPLAY_NAME : title;
+  useGuestTabTitle(tabTitle, waiting.length);
   const approvals = canSend
     ? { pending: requests.approvals, answers: approvalAnswers, onRespond: respondToApproval }
     : undefined;
@@ -396,27 +420,28 @@ function GuestThread({
         context: "author of messages sent from Supaterm, on the page a thread link opens",
       })`From the app`}
     >
-      <header className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-2.5">
-        <AppIcon unlit={reconnecting} className="size-5" />
-        <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">
-          <h1 className="min-w-0 truncate sm:flex-1 text-sm font-medium" dir={textDirection(title)}>
+      <header className="flex shrink-0 flex-col gap-0.5 border-b border-border px-4 py-2 text-xs text-muted-foreground">
+        <div className="flex items-center gap-2">
+          <AppIcon unlit={reconnecting} className="size-5" />
+          <h1
+            className="min-w-0 flex-1 truncate text-sm font-medium text-foreground"
+            dir={textDirection(title)}
+          >
             {title}
           </h1>
-          <p
-            className="shrink-0 text-xs text-muted-foreground tabular-nums"
-            role={reconnecting ? "status" : undefined}
-          >
-            {reconnecting ? (
-              gt`Reconnecting…`
-            ) : (
-              <>
-                {canSend ? null : <>{gt`View only`} · </>}
-                <ExpiryLabel expiresAt={expiresAt} />
-              </>
-            )}
+          {canSend ? (
+            <GuestAlerts title={tabTitle} waiting={waiting} />
+          ) : (
+            <span className="shrink-0">{gt`View only`}</span>
+          )}
+          <GetSupatermLink />
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <GuestThreadLocation view={view} branch={projection.thread.branch} />
+          <p className="ms-auto shrink-0 tabular-nums" role={reconnecting ? "status" : undefined}>
+            {reconnecting ? gt`Reconnecting…` : <ExpiryLabel expiresAt={expiresAt} />}
           </p>
         </div>
-        <GetSupatermLink />
       </header>
       <OwnGuestMessagesContext value={sentIds}>
         <ReadOnlyThreadTimeline
@@ -424,6 +449,7 @@ function GuestThread({
           threadKey={`guest-${shareId}`}
           projection={projection}
           historyControls={historyControls}
+          workspaceRoot={view.workspaceRoot}
           turnItemSource={turnItemSource}
           attachmentUrls={attachmentUrls}
           onImageExpand={openExpandedImage}
@@ -437,7 +463,17 @@ function GuestThread({
               <ol className="chat-content-lane flex flex-col gap-4 pb-4">
                 {queued.map((message) => (
                   <li key={message.id}>
-                    <QueuedMessage files={fileUrls} message={message} onFileOpen={openFile} />
+                    <QueuedMessage
+                      files={fileUrls}
+                      message={message}
+                      onFileOpen={openFile}
+                      {...(canSend && view.canCancel === true && sentIds.has(message.id)
+                        ? {
+                            onCancel: () =>
+                              postGuest(connection, "cancel", { messageId: message.id }),
+                          }
+                        : {})}
+                    />
                   </li>
                 ))}
               </ol>
@@ -482,6 +518,46 @@ function GuestThread({
   );
 }
 
+/** Short on room, the branch gives way first: it runs longest and still reads when cut. */
+function GuestThreadLocation({
+  view: { projectName, machineName },
+  branch,
+}: {
+  readonly view: GuestShareView;
+  readonly branch: string | null;
+}) {
+  const gt = useGT();
+  const places = [
+    {
+      key: "project",
+      label: gt`Project`,
+      name: projectName,
+      icon: FolderIcon,
+      width: "shrink-0 max-w-2/5",
+    },
+    { key: "branch", label: gt`Branch`, name: branch, icon: GitBranchIcon, width: "shrink" },
+    {
+      key: "machine",
+      label: gt`Machine`,
+      name: machineName,
+      icon: MonitorIcon,
+      width: "shrink-0 max-w-1/3",
+    },
+  ].filter((place) => place.name);
+  if (places.length === 0) return null;
+  return (
+    <ul className="flex min-w-0 flex-1 items-center gap-3">
+      {places.map(({ key, label, name, icon: Icon, width }) => (
+        <li key={key} className={cn("flex min-w-0 items-center gap-1", width)}>
+          <Icon aria-hidden className="size-3 shrink-0" />
+          <span className="sr-only">{label}</span>
+          <span className="truncate">{name}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function ExpiryLabel({ expiresAt }: { readonly expiresAt: string }) {
   const expired = useDeadlinePassed(Date.parse(expiresAt));
   const nowMinute = useNowMinute();
@@ -508,11 +584,17 @@ function QueuedMessage({
   files,
   message,
   onFileOpen,
+  onCancel,
 }: {
   readonly files: GuestFileUrls;
   readonly message: QueuedGuestMessage;
   readonly onFileOpen: (file: { readonly id: string; readonly name: string }) => void;
+  /** Set for this device's own messages. Resolves to why the host refused, or null. */
+  readonly onCancel?: () => Promise<string | null>;
 }) {
+  const gt = useGT();
+  const [canceling, setCanceling] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const url = (attachment: { readonly id: string }) =>
     files.url(guestAttachmentPath(attachment.id));
   return (
@@ -530,9 +612,34 @@ function QueuedMessage({
         />
         {message.text ? <span>{message.text}</span> : null}
       </div>
-      <p className="me-1 text-2xs text-muted-foreground">
-        <T>Queued</T>
-      </p>
+      <div className="me-1 flex items-center gap-2 text-2xs text-muted-foreground">
+        {error === null ? (
+          <T>Queued</T>
+        ) : (
+          <span role="alert" className="text-destructive">
+            {error}
+          </span>
+        )}
+        {onCancel === undefined ? null : (
+          <InlineButton
+            tone="muted"
+            touchTarget="padded"
+            disabled={canceling}
+            aria-label={gt`Cancel this message`}
+            onClick={async () => {
+              setCanceling(true);
+              setError(null);
+              const failure = await onCancel();
+              // Done, the message leaves with the stream's next event.
+              if (failure === null) return;
+              setCanceling(false);
+              setError(failure);
+            }}
+          >
+            <T>Cancel</T>
+          </InlineButton>
+        )}
+      </div>
     </div>
   );
 }
@@ -602,7 +709,25 @@ function GuestComposer({
   const gt = useGT();
   const m = useMessages();
   const locale = useFormattingLocale();
-  const [text, setText] = useState("");
+  const draftKey = `supaterm:guest-draft:${connection.shareId}`;
+  const [text, setDraft] = useState(() => sessionStorage.getItem(draftKey) ?? "");
+  const setText = (next: string) => {
+    setDraft(next);
+    if (next === "") sessionStorage.removeItem(draftKey);
+    else sessionStorage.setItem(draftKey, next);
+  };
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const [form, setForm] = useState<HTMLFormElement | null>(null);
+  const skillMenu = useGuestSkillMenu({
+    connection,
+    inputRef,
+    text,
+    onPick: (next, caret) => {
+      textEdits.current += 1;
+      flushSync(() => setText(next));
+      inputRef.current?.setSelectionRange(caret, caret);
+    },
+  });
   const [files, setFiles] = useState<ReadonlyArray<StagedFile>>([]);
   const [sending, setSending] = useState(false);
   const [stopping, setStopping] = useState(false);
@@ -610,12 +735,8 @@ function GuestComposer({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const nextFileKey = useRef(0);
   const textEdits = useRef(0);
-  // A send that got no answer keeps its id, so sending the same draft again cannot run it twice.
-  const unansweredSend = useRef<{
-    readonly id: string;
-    readonly text: string;
-    readonly files: ReadonlyArray<StagedFile>;
-  } | null>(null);
+  const unansweredKey = `supaterm:guest-unanswered:${connection.shareId}`;
+  const unansweredFiles = useRef(files);
   const { resolvedTheme } = useTheme();
   const addFiles = (added: ReadonlyArray<File>) => {
     if (added.length === 0) return;
@@ -636,21 +757,23 @@ function GuestComposer({
     setSending(true);
     const sentFiles = files;
     const sentTextEdit = textEdits.current;
-    const retried = unansweredSend.current;
+    const retried = Option.getOrNull(decodeUnansweredSend(sessionStorage.getItem(unansweredKey)));
     const submissionId =
-      retried !== null && retried.text === trimmed && retried.files === sentFiles
+      retried?.text === trimmed && unansweredFiles.current === sentFiles
         ? retried.id
         : randomUUID();
+    sessionStorage.setItem(
+      unansweredKey,
+      encodeUnansweredSend({ id: submissionId, text: trimmed }),
+    );
+    unansweredFiles.current = sentFiles;
     const form = new FormData();
     form.append("submissionId", submissionId);
     form.append("text", trimmed);
     for (const staged of sentFiles) form.append("file", staged.file, staged.file.name);
     const outcome = await postGuestRoute(connection, "messages", { body: form });
     const failure = outcome.status === "done" ? null : outcome.message;
-    unansweredSend.current =
-      outcome.status === "unanswered"
-        ? { id: submissionId, text: trimmed, files: sentFiles }
-        : null;
+    if (outcome.status !== "unanswered") sessionStorage.removeItem(unansweredKey);
     setSending(false);
     setError(failure);
     // Keep anything typed or attached while the request was in flight.
@@ -668,6 +791,7 @@ function GuestComposer({
     setError(failure);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (skillMenu.onKeyDown(event)) return;
     // Same as the app composer: Enter sends, Shift/Alt+Enter and IME composition are left alone.
     if (
       event.key === "Enter" &&
@@ -691,7 +815,9 @@ function GuestComposer({
   };
   return (
     <form
-      className="flex flex-col gap-2 rounded-3xl border border-border bg-card px-4 pt-3 pb-2.5 shadow-composer dark:shadow-composer-dark"
+      ref={setForm}
+      data-chat-composer-form="true"
+      className="relative flex flex-col gap-2 rounded-3xl border border-border bg-card px-4 pt-3 pb-2.5 shadow-composer [--chat-composer-drawer-inset:1rem] dark:shadow-composer-dark"
       onSubmit={(event) => {
         event.preventDefault();
         void send();
@@ -742,7 +868,30 @@ function GuestComposer({
           ))}
         </ul>
       ) : null}
+      <DeferredComposerCommandMenuLayer open={skillMenu.open} anchor={form}>
+        <ComposerCommandMenu
+          listId={skillMenu.listId}
+          composerFormRef={{ current: form }}
+          items={skillMenu.items}
+          resolvedTheme={resolvedTheme}
+          isLoading={skillMenu.loading}
+          triggerKind="skill"
+          activeItemId={skillMenu.activeId}
+          onHighlightedItemChange={skillMenu.highlight}
+          onSelect={skillMenu.pick}
+          onDismiss={skillMenu.dismiss}
+        />
+      </DeferredComposerCommandMenuLayer>
       <textarea
+        ref={inputRef}
+        aria-autocomplete="list"
+        aria-haspopup="listbox"
+        aria-controls={skillMenu.open ? skillMenu.listId : undefined}
+        aria-activedescendant={
+          skillMenu.open && skillMenu.activeId !== null
+            ? composerSuggestionOptionId(skillMenu.listId, skillMenu.activeId)
+            : undefined
+        }
         aria-label={gt({ context: "message input" })`Message`}
         placeholder={gt({ context: "message input" })`Message`}
         rows={2}
@@ -752,7 +901,11 @@ function GuestComposer({
         onChange={(event) => {
           textEdits.current += 1;
           setText(event.target.value);
+          skillMenu.track(event.target.value, event.target.selectionStart);
         }}
+        onSelect={(event) =>
+          skillMenu.track(event.currentTarget.value, event.currentTarget.selectionStart)
+        }
         onKeyDown={onKeyDown}
         onPaste={onPaste}
         className="max-h-60 min-h-12 w-full resize-none bg-transparent text-base outline-none field-sizing-content placeholder:text-placeholder pointer-fine:text-sm"

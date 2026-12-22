@@ -65,7 +65,8 @@ import {
   requireMatchingServerVersion,
   resolveCliWorktreeHome,
 } from "./config.ts";
-import { resolveHostCliCommand, resolveHostCliHint } from "./invocation.ts";
+import { resolveHostCliHint } from "./invocation.ts";
+import { failServerNotRunning } from "./serverNotRunning.ts";
 
 const WELL_KNOWN_ENVIRONMENT_PATH = "/.well-known/supaterm/environment";
 const PAIR_PROBE_TIMEOUT = Duration.millis(2_500);
@@ -79,26 +80,6 @@ export type PairStateVariant = "userdata" | "dev";
 // deriveServerPaths only checks devUrl for undefined-ness when picking the
 // dev-vs-userdata state directory; the value itself is not used.
 const DEV_VARIANT_PLACEHOLDER_URL = new URL("http://localhost");
-
-export class NoRunningServerError extends Schema.TaggedError<NoRunningServerError>()(
-  "NoRunningServerError",
-  {
-    checkedStatePaths: Schema.Array(Schema.String),
-    inLinkedWorktree: Schema.Boolean,
-    serveCommand: Schema.String,
-  },
-) {
-  override get message(): string {
-    return [
-      "No running Supaterm server found.",
-      ...this.checkedStatePaths.map((statePath) => `  checked ${statePath}`),
-      ...(this.inLinkedWorktree
-        ? ["In a linked worktree, pass --base-dir to pair with a server outside it."]
-        : []),
-      `Start one with \`${this.serveCommand}\`.`,
-    ].join("\n");
-  }
-}
 
 export class TailscaleUnavailableError extends Schema.TaggedError<TailscaleUnavailableError>()(
   "TailscaleUnavailableError",
@@ -311,55 +292,44 @@ interface DiscoveredPairTarget {
 const discoverPairTarget = Effect.fn("pair.discoverPairTarget")(function* (
   explicitBaseDir: string | undefined,
 ) {
-  const bases: Array<string> = [];
   const hasExplicitBaseDir = explicitBaseDir !== undefined && explicitBaseDir.trim().length > 0;
   const worktreeHome = yield* resolveCliWorktreeHome(Option.fromUndefinedOr(explicitBaseDir));
-  if (worktreeHome !== undefined) {
-    bases.push(worktreeHome);
-  } else if (hasExplicitBaseDir) {
-    bases.push(yield* resolveBaseDir(explicitBaseDir));
-  } else {
-    const envHome = yield* Config.String("SUPATERM_HOME").pipe(Config.option);
-    bases.push(yield* resolveBaseDir(Option.getOrUndefined(envHome)));
-  }
+  const envHome = yield* Config.String("SUPATERM_HOME").pipe(Config.option);
+  const baseDir =
+    worktreeHome ??
+    (yield* resolveBaseDir(hasExplicitBaseDir ? explicitBaseDir : Option.getOrUndefined(envHome)));
 
-  const checkedStatePaths: Array<string> = [];
-  for (const baseDir of new Set(bases)) {
-    for (const variant of ["userdata", "dev"] as const) {
-      const derivedPaths = yield* ServerConfig.deriveServerPaths(
-        baseDir,
-        variant === "dev" ? DEV_VARIANT_PLACEHOLDER_URL : undefined,
-        {},
-      );
-      const statePath = derivedPaths.serverRuntimeStatePath;
-      checkedStatePaths.push(statePath);
-      const state = yield* readPersistedServerRuntimeState(statePath);
-      if (Option.isNone(state)) {
-        continue;
-      }
-      // The pid check guards against a dead server's state file whose port
-      // was since reused by a different server: pairing would then mint a
-      // token in the old database while the QR code points at the new server.
-      if (!isProcessAlive(state.value.pid)) {
-        continue;
-      }
-      const probed = yield* probeEnvironmentDescriptor(state.value.origin);
-      if (probed._tag !== "descriptor") {
-        continue;
-      }
-      return {
-        baseDir,
-        variant,
-        state: state.value,
-        descriptor: probed.descriptor,
-      } satisfies DiscoveredPairTarget;
+  for (const variant of ["userdata", "dev"] as const) {
+    const derivedPaths = yield* ServerConfig.deriveServerPaths(
+      baseDir,
+      variant === "dev" ? DEV_VARIANT_PLACEHOLDER_URL : undefined,
+      {},
+    );
+    const state = yield* readPersistedServerRuntimeState(derivedPaths.serverRuntimeStatePath);
+    if (Option.isNone(state)) {
+      continue;
     }
+    // The pid check guards against a dead server's state file whose port
+    // was since reused by a different server: pairing would then mint a
+    // token in the old database while the QR code points at the new server.
+    if (!isProcessAlive(state.value.pid)) {
+      continue;
+    }
+    const probed = yield* probeEnvironmentDescriptor(state.value.origin);
+    if (probed._tag !== "descriptor") {
+      continue;
+    }
+    return {
+      baseDir,
+      variant,
+      state: state.value,
+      descriptor: probed.descriptor,
+    } satisfies DiscoveredPairTarget;
   }
-  const baseDirArgs = hasExplicitBaseDir ? ["--base-dir", explicitBaseDir] : [];
-  return yield* new NoRunningServerError({
-    checkedStatePaths,
+  return yield* failServerNotRunning({
+    baseDir,
+    explicitBaseDir: Option.fromUndefinedOr(explicitBaseDir),
     inLinkedWorktree: worktreeHome !== undefined,
-    serveCommand: (yield* resolveHostCliCommand("serve", baseDirArgs)).command,
   });
 });
 
@@ -602,40 +572,38 @@ const prepareRelayInvitation = Effect.fn("pair.askServer")(function* (
 const ttlFlag = Flag.String("ttl").pipe(
   Flag.withSchema(DurationFromString),
   Flag.withDescription(
-    "Token TTL, for example `5m`, `1h`, or `15 minutes`. Defaults to 5 minutes.",
+    "How long the code works, such as `15m` or `1h`. Defaults to 5 minutes. Setting it leaves out the four words.",
   ),
   Flag.optional,
 );
 
 const labelFlag = Flag.String("label").pipe(
-  Flag.withDescription("Optional label shown in the server's connections list."),
+  Flag.withDescription("Name to show in the server's list of connections."),
   Flag.optional,
 );
 
 const tailscaleFlag = Flag.Boolean("tailscale").pipe(
-  Flag.withDescription(
-    "Publish the server over Tailscale Serve HTTPS and pair through the tailnet URL.",
-  ),
+  Flag.withDescription("Connect over your tailnet. Turns on Tailscale Serve."),
   Flag.withDefault(false),
 );
 
 const noRelayFlag = Flag.Boolean("no-relay").pipe(
   Flag.withDescription(
-    "Pair directly instead of through Encrypted Relay; --tailscale takes precedence. Without either flag, pairing activates Encrypted Relay, which must be enabled in server settings.",
+    "Connect directly instead of through Encrypted Relay. --tailscale wins if you pass both.",
   ),
   Flag.withDefault(false),
 );
 
 const wordsFlag = Flag.Boolean("words").pipe(
   Flag.withDescription(
-    "Show four pairing words instead of a link, for typing into Connect an environment on the other device. The words last five minutes and need Encrypted Relay.",
+    "Show only the four words, to type on the other device. They last 5 minutes and need Encrypted Relay.",
   ),
   Flag.withDefault(false),
 );
 
 const tailscaleServePortFlag = Flag.Int("tailscale-serve-port").pipe(
   Flag.withSchema(PortSchema),
-  Flag.withDescription("HTTPS port for Tailscale Serve when --tailscale is enabled."),
+  Flag.withDescription("HTTPS port for --tailscale."),
   Flag.withDefault(DEFAULT_TAILSCALE_SERVE_PORT),
 );
 
@@ -649,9 +617,12 @@ export const pairCommand = Command.make("pair", {
   noRelay: noRelayFlag,
   words: wordsFlag,
 }).pipe(
-  Command.withDescription(
-    "Show a one-time QR code, link, and four words when available. A custom --ttl skips words.",
-  ),
+  Command.withDescription("Connect another device with a QR code, a link, or four words."),
+  Command.withExamples([
+    { command: "supaterm pair" },
+    { command: "supaterm pair --tailscale", description: "Connect over your tailnet" },
+    { command: "supaterm pair --words", description: "Show four words to type instead" },
+  ]),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
       const cliLogLevel = yield* GlobalFlag.LogLevel;

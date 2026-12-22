@@ -565,7 +565,7 @@ describe("supaterm pair", () => {
       const rendered = String(
         typeof error === "object" && error !== null && "cause" in error ? error.cause : error,
       );
-      assert.include(rendered, "No running Supaterm server found.");
+      assert.include(rendered, "Supaterm isn't running");
       assert.include(rendered, `serve --base-dir ${baseDir}`);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
@@ -636,9 +636,9 @@ describe("supaterm pair", () => {
         const rendered = String(
           typeof error === "object" && error !== null && "cause" in error ? error.cause : error,
         );
-        assert.include(rendered, "No running Supaterm server found.");
+        assert.include(rendered, "Supaterm isn't running");
         const { command } = yield* resolveHostCliCommand("serve", ["--base-dir", baseDir]);
-        assert.include(rendered, `Start one with \`${command}\`.`);
+        assert.include(rendered, `\`${command}\` to run it in this terminal`);
       }),
     ).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
@@ -681,7 +681,7 @@ describe("supaterm pair", () => {
           ),
         );
 
-        assert.include(String(error), "No running Supaterm server found.");
+        assert.include(String(error), "Supaterm isn't running");
         assert.include(String(error), "pass --base-dir");
         assert.notInclude(String(error), sharedHome);
         assert.deepEqual(NodeFS.readdirSync(NodePath.join(sharedHome, "userdata")), [

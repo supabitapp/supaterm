@@ -24,6 +24,7 @@ import * as Layer from "effect/Layer";
 import * as References from "effect/References";
 import * as Stream from "effect/Stream";
 import { FetchHttpClient } from "effect/http";
+import * as TestConsole from "effect/testing/TestConsole";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import { layerCliRuntime, runCliWith } from "../binCli.ts";
@@ -257,11 +258,16 @@ it.effect("renames and removes a project added through a symlink by its real fol
 
     // A shell inside the link reports the real folder, so `.` arrives as realRoot.
     yield* runCli(["project", "rename", realRoot, "Beta", "--base-dir", baseDir]);
-    assert.equal((yield* readProjects(baseDir)).projects[0]?.title, "Beta");
+    const [renamed] = (yield* readProjects(baseDir)).projects;
+    assert.equal(renamed?.title, "Beta");
+    yield* runCli(["project", "list", "--json", "--base-dir", baseDir]);
+    assert.deepEqual(JSON.parse(String((yield* TestConsole.logLines).at(-1))), [
+      { id: renamed?.id, title: "Beta", workspaceRoot: linkRoot, archived: false },
+    ]);
 
     yield* runCli(["project", "remove", realRoot, "--base-dir", baseDir]);
     assert.deepEqual((yield* readProjects(baseDir)).projects, []);
-  }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+  }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, TestConsole.layer))),
 );
 
 it.effect("does not send a token to whatever took over a dead server's port", () =>

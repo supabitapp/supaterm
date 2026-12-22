@@ -60,11 +60,11 @@ export function decideGuestShareCommand(input: {
 }
 
 /**
- * What the agent reads for a guest's message. It marks the words as a guest's so the agent does
- * not mistake them for the owner's, and so a guest cannot start a slash command.
+ * What the agent reads for a guest's message. The line keeps a guest from starting a slash
+ * command. It says how the message came, not who sent it: told it was not the owner, agents
+ * refused ordinary work.
  */
-export const guestMessageForAgent = (text: string) =>
-  `Message sent through a share link, not by the owner:\n\n${text}`;
+export const guestMessageForAgent = (text: string) => `Sent through this thread's link:\n\n${text}`;
 
 /** Whether `shareId` is the thread's live link and lets its guests act. */
 export function guestMaySend(

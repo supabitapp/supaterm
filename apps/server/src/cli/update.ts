@@ -346,34 +346,30 @@ export const findWindowsShim = (executablePath: string, versionsDir?: string) =>
 const updateFlags = {
   ...projectLocationFlags,
   channel: Flag.Literals("channel", CLI_RELEASE_CHANNELS).pipe(
-    Flag.withDescription(
-      "Release channel to follow. Defaults to the channel this Supaterm was published on.",
-    ),
+    Flag.withDescription("Release channel. Defaults to the one this version came from."),
     Flag.optional,
   ),
   allowDowngrade: Flag.Boolean("allow-downgrade").pipe(
-    Flag.withDescription("Allow moving to an older version than the one running."),
+    Flag.withDescription("Allow an older version."),
     Flag.withDefault(false),
   ),
   yes: Flag.Boolean("yes").pipe(
     Flag.withAlias("y"),
     Flag.withDescription(
-      "Restart the background service without asking. Required to restart it from a script, where there is no prompt.",
+      "Restart the background service without asking. Scripts need this to restart it.",
     ),
     Flag.withDefault(false),
   ),
   githubToken: Flag.String("github-token").pipe(
     Flag.withDescription(
-      "GitHub token for listing and downloading unlisted preview releases. Defaults to GH_TOKEN or GITHUB_TOKEN.",
+      "GitHub token for preview releases. Defaults to GH_TOKEN or GITHUB_TOKEN.",
     ),
     Flag.optional,
   ),
 };
 
 const versionArgument = Argument.String("version").pipe(
-  Argument.withDescription(
-    "Exact version to install. Defaults to the newest release on the channel.",
-  ),
+  Argument.withDescription("Version to install. Defaults to the newest."),
   Argument.optional,
 );
 
@@ -381,9 +377,7 @@ export const updateCommand = Command.make("update", {
   ...updateFlags,
   version: versionArgument,
 }).pipe(
-  Command.withDescription(
-    "Download a newer Supaterm and switch this machine to it, including the background service when one is installed.",
-  ),
+  Command.withDescription("Update Supaterm and its background service."),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
       const logLevel = yield* GlobalFlag.LogLevel;

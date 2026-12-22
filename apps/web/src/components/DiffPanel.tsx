@@ -43,6 +43,7 @@ import {
   openDiffFilePrimaryAction,
   resolveDiffPathForWorkspace,
 } from "../diffFileActions";
+import { RecordedFileContent } from "./chat/RecordedFileContent";
 import { toolCallDiff } from "../lib/toolCallDiff";
 import { useCheckpointDiff, useTurnItemDetail } from "~/state/queries";
 import {
@@ -2029,22 +2030,7 @@ export default function DiffPanel({
             )}
             {!renderablePatch && toolCallPreview && toolCallPreview.content.length > 0 ? (
               <div className="min-h-0 flex-1 space-y-3 overflow-auto p-3 text-xs">
-                <p className="text-muted-foreground">
-                  <T>The provider recorded file content without a diff.</T>
-                </p>
-                {toolCallPreview.content.map(({ label, text }) => (
-                  <div key={label} className="space-y-1">
-                    <p className="text-muted-foreground">{label}</p>
-                    <pre
-                      className={cn(
-                        "overflow-auto font-mono text-2xs",
-                        wordWrap && "whitespace-pre-wrap wrap-break-word",
-                      )}
-                    >
-                      {text === "" ? gt`Empty content.` : text}
-                    </pre>
-                  </div>
-                ))}
+                <RecordedFileContent content={toolCallPreview.content} wordWrap={wordWrap} />
               </div>
             ) : !renderablePatch && !lazySource ? (
               isLoadingSelectedPatch ? (

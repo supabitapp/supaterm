@@ -82,6 +82,7 @@ import { appendMissingImageEmbeds } from "@supaterm/shared/markdownImageEmbeds";
 import { getModelSelectionStringOptionValue, modelSelectionsEqual } from "@supaterm/shared/model";
 import { parseSemver } from "@supaterm/shared/semver";
 import { quoteGitPatchPath } from "@supaterm/shared/gitPatchPath";
+import { approvalDiff } from "./approvalDiff.ts";
 import { resolveSpawnCommand } from "@supaterm/shared/shell";
 import { mcpToolResultOutput } from "@supaterm/shared/toolOutput";
 import { terminalOutputPlainText } from "@supaterm/shared/terminalOutput";
@@ -5649,6 +5650,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           readonly appName?: string;
           readonly pushHooks?: ProviderApprovalPushHooks | undefined;
           readonly options?: ReadonlyArray<ProviderApprovalOption>;
+          readonly proposedDiff?: string | undefined;
           readonly ownerOnly?: true;
         }) {
           const createdAt = yield* DateTime.now;
@@ -5733,6 +5735,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             ...(input.prompt === null || input.prompt === undefined
               ? {}
               : { prompt: input.prompt }),
+            ...(input.proposedDiff === undefined ? {} : { proposedDiff: input.proposedDiff }),
             ...(reason === undefined ? {} : { reason }),
             ...(input.appName === undefined ? {} : { appName: input.appName }),
             ...(input.pushHooks === undefined ? {} : { pushHooks: input.pushHooks }),
@@ -7100,6 +7103,11 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                   ...payload,
                   fileChanges: context.fileChangeKindsByItem.get(payload.itemId) ?? {},
                 }) ?? null,
+              proposedDiff: approvalDiff(
+                codexFileChangePatch(
+                  context.runningFileChangeItems.get(payload.itemId)?.changes ?? [],
+                ),
+              ),
               reason: payload.reason,
             });
             const decision = yield* Deferred.make<ProviderApprovalDecision, never>();
