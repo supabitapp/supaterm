@@ -301,13 +301,11 @@ const runUsage = Effect.fn("cli.usage")(
 );
 
 export const usageCommand = Command.make("usage").pipe(
-  Command.withDescription(
-    "Read usage and subscription limits as JSON from the running local server.",
-  ),
+  Command.withDescription("Print token usage, cost, and subscription limits as JSON."),
   Command.withSubcommands([
     Command.make("limits", { baseDir: baseDirFlag }).pipe(
       Command.withDescription(
-        "Read cached subscription limits, including their checked/reset times. Never consumes resets.",
+        "Print your subscription limits as of the last check. Never uses up a reset.",
       ),
       Command.withHandler((flags) => runUsage("limits", flags)),
     ),
@@ -316,19 +314,19 @@ export const usageCommand = Command.make("usage").pipe(
         baseDir: baseDirFlag,
         since: Flag.String("since").pipe(
           Flag.withSchema(CalendarDay),
-          Flag.withDescription("Inclusive first UTC day (YYYY-MM-DD). Defaults to today."),
+          Flag.withDescription("First day, as YYYY-MM-DD in UTC. Defaults to today."),
           Flag.optional,
         ),
         until: Flag.String("until").pipe(
           Flag.withSchema(CalendarDay),
-          Flag.withDescription("Inclusive last UTC day (YYYY-MM-DD). Defaults to today."),
+          Flag.withDescription("Last day, as YYYY-MM-DD in UTC. Defaults to today."),
           Flag.optional,
         ),
       }).pipe(
         Command.withDescription(
           name === "tokens"
-            ? "Read token totals and per-model daily buckets."
-            : "Read estimated API-equivalent cost, not subscription charges.",
+            ? "Print token totals by day and model."
+            : "Print what the usage would cost at API prices, not what your subscription charges.",
         ),
         Command.withHandler((flags) => runUsage(name, flags)),
       ),

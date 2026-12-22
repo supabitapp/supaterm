@@ -602,40 +602,36 @@ const prepareRelayInvitation = Effect.fn("pair.askServer")(function* (
 const ttlFlag = Flag.String("ttl").pipe(
   Flag.withSchema(DurationFromString),
   Flag.withDescription(
-    "Token TTL, for example `5m`, `1h`, or `15 minutes`. Defaults to 5 minutes.",
+    "How long the code works, such as `15m` or `1h`. Defaults to 5 minutes. Setting it leaves out the four words.",
   ),
   Flag.optional,
 );
 
 const labelFlag = Flag.String("label").pipe(
-  Flag.withDescription("Optional label shown in the server's connections list."),
+  Flag.withDescription("Name to show in the server's list of connections."),
   Flag.optional,
 );
 
 const tailscaleFlag = Flag.Boolean("tailscale").pipe(
-  Flag.withDescription(
-    "Publish the server over Tailscale Serve HTTPS and pair through the tailnet URL.",
-  ),
+  Flag.withDescription("Connect over your tailnet. Turns on Tailscale Serve."),
   Flag.withDefault(false),
 );
 
 const noRelayFlag = Flag.Boolean("no-relay").pipe(
-  Flag.withDescription(
-    "Pair directly instead of through Encrypted Relay; --tailscale takes precedence. Without either flag, pairing activates Encrypted Relay, which must be enabled in server settings.",
-  ),
+  Flag.withDescription("Connect directly instead of through Encrypted Relay."),
   Flag.withDefault(false),
 );
 
 const wordsFlag = Flag.Boolean("words").pipe(
   Flag.withDescription(
-    "Show four pairing words instead of a link, for typing into Connect an environment on the other device. The words last five minutes and need Encrypted Relay.",
+    "Show only the four words, to type on the other device. They last 5 minutes and need Encrypted Relay.",
   ),
   Flag.withDefault(false),
 );
 
 const tailscaleServePortFlag = Flag.Int("tailscale-serve-port").pipe(
   Flag.withSchema(PortSchema),
-  Flag.withDescription("HTTPS port for Tailscale Serve when --tailscale is enabled."),
+  Flag.withDescription("HTTPS port for --tailscale."),
   Flag.withDefault(DEFAULT_TAILSCALE_SERVE_PORT),
 );
 
@@ -649,9 +645,12 @@ export const pairCommand = Command.make("pair", {
   noRelay: noRelayFlag,
   words: wordsFlag,
 }).pipe(
-  Command.withDescription(
-    "Show a one-time QR code, link, and four words when available. A custom --ttl skips words.",
-  ),
+  Command.withDescription("Connect another device with a QR code, a link, or four words."),
+  Command.withExamples([
+    { command: "supaterm pair" },
+    { command: "supaterm pair --tailscale", description: "Connect over your tailnet" },
+    { command: "supaterm pair --words", description: "Show four words to type instead" },
+  ]),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
       const cliLogLevel = yield* GlobalFlag.LogLevel;

@@ -208,16 +208,16 @@ const traceSummaryCommand = Command.make("summary", {
   baseDir: baseDirFlag,
   since: Flag.String("since").pipe(
     Flag.withSchema(DurationFromString),
-    Flag.withDescription("Only count spans that ended in this window, for example 30m or 2h."),
+    Flag.withDescription("How far back to look, such as 30m or 2h."),
     Flag.optional,
   ),
   limit: Flag.Int("limit").pipe(
     Flag.withSchema(PositiveInt),
-    Flag.withDescription("Number of span names to show, busiest first."),
+    Flag.withDescription("How many operations to show, busiest first."),
     Flag.withDefault(25),
   ),
 }).pipe(
-  Command.withDescription("Summarize the local server trace file: counts, rates, and latency."),
+  Command.withDescription("Show how often operations run and fail, and how long they take."),
   Command.withHandler(
     Effect.fn("cli.trace.summary")(function* (flags) {
       const fs = yield* FileSystem.FileSystem;
@@ -260,6 +260,6 @@ const traceSummaryCommand = Command.make("summary", {
 );
 
 export const traceCommand = Command.make("trace").pipe(
-  Command.withDescription("Inspect the local server trace file."),
+  Command.withDescription("See how the server is performing."),
   Command.withSubcommands([traceSummaryCommand]),
 );

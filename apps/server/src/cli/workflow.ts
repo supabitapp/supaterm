@@ -81,17 +81,18 @@ const startCommand = Command.make("start", {
   ...projectLocationFlags,
   workflow: Argument.String("workflow").pipe(Argument.withDescription("Workflow name.")),
   input: Flag.String("input").pipe(
-    Flag.withDescription("The run's payload, as JSON. Defaults to {}."),
+    Flag.withDescription("Input for the run, as JSON. Defaults to {}."),
     Flag.withDefault("{}"),
   ),
   key: Flag.String("key").pipe(
     Flag.withDescription(
-      "Required. Names this run: starting again with the same key is the same run, not a second one.",
+      "Required. A name for this run. Using it again returns the same run instead of starting another.",
     ),
   ),
   json: jsonFlag,
 }).pipe(
-  Command.withDescription("Start a workflow run and print it."),
+  Command.withDescription("Start a workflow run."),
+  Command.withExamples([{ command: "supaterm workflow start triage --key issue-42" }]),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
       const input = yield* jsonArgument(flags.input, "--input");
@@ -117,25 +118,24 @@ const listCommand = Command.make("list", {
   ...projectLocationFlags,
   status: Flag.Literals("status", WorkflowRunStatus.literals).pipe(
     Flag.withDescription(
-      "Only runs in this state. A skipped run is listed only with `skipped`, unless another run invoked it.",
+      "Only runs in this state. Skipped runs are left out unless you pass `skipped`, or another run started them.",
     ),
     Flag.optional,
   ),
-  tag: Flag.String("tag").pipe(
-    Flag.withDescription("Only runs their workflow tagged with this."),
-    Flag.optional,
-  ),
+  tag: Flag.String("tag").pipe(Flag.withDescription("Only runs with this tag."), Flag.optional),
   subject: Flag.String("subject").pipe(
-    Flag.withDescription("Only runs about this: the web address of their subject, or a thread id."),
+    Flag.withDescription("Only runs about this web address or thread id."),
     Flag.optional,
   ),
   limit: Flag.Int("limit").pipe(
     Flag.withSchema(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 500 }))),
-    Flag.withDescription("List at most this many runs, 1 to 500. Says on stderr when more follow."),
+    Flag.withDescription("How many runs to list, from 1 to 500."),
     Flag.optional,
   ),
   before: Flag.String("before").pipe(
-    Flag.withDescription("Only runs listed after this run id: pass the last run of a page."),
+    Flag.withDescription(
+      "Only runs after this run id in the list. Pass the last id to get the next page.",
+    ),
     Flag.optional,
   ),
   json: jsonFlag,
@@ -229,7 +229,7 @@ const resumeCommand = Command.make("resume", {
   run: runArgument,
   json: jsonFlag,
 }).pipe(
-  Command.withDescription("Run a paused run's failed step again."),
+  Command.withDescription("Retry the failed step of a paused run."),
   Command.withHandler((flags) =>
     withWorkflowTools(flags, (tools) =>
       steer(tools, "resume", { ...flags, reason: Option.none() }),
@@ -241,7 +241,7 @@ const cancelCommand = Command.make("cancel", {
   ...projectLocationFlags,
   run: runArgument,
   reason: Flag.String("reason").pipe(
-    Flag.withDescription("Why, kept as the run's detail."),
+    Flag.withDescription("Why you cancelled it. Saved with the run."),
     Flag.optional,
   ),
   json: jsonFlag,
@@ -255,27 +255,24 @@ const cancelCommand = Command.make("cancel", {
 const signalCommand = Command.make("signal", {
   ...projectLocationFlags,
   value: Argument.String("value").pipe(
-    Argument.withDescription('What the wait receives, as JSON. A question takes {"choice": ...}.'),
+    Argument.withDescription('Value to send, as JSON. To answer a question, pass {"choice": ...}.'),
   ),
-  run: Flag.String("run").pipe(
-    Flag.withDescription("Run id. Pass with --wait, not with --workflow and --channel."),
-    Flag.optional,
-  ),
+  run: Flag.String("run").pipe(Flag.withDescription("Run id. Pass with --wait."), Flag.optional),
   wait: Flag.String("wait").pipe(
-    Flag.withDescription("The wait's or question's name in that run."),
+    Flag.withDescription("Name of the wait or question in that run."),
     Flag.optional,
   ),
   workflow: Flag.String("workflow").pipe(
-    Flag.withDescription("Workflow name. Pass with --channel when the run is not known."),
+    Flag.withDescription("Workflow name, if you don't know the run id. Pass with --channel."),
     Flag.optional,
   ),
   channel: Flag.String("channel").pipe(
-    Flag.withDescription("The channel the wait opened with."),
+    Flag.withDescription("The channel the run is waiting on."),
     Flag.optional,
   ),
   id: Flag.String("id").pipe(
     Flag.withDescription(
-      "Names this signal: sending it again with the same id is the same signal.",
+      "A name for this signal. Sending it again with the same id has no effect.",
     ),
     Flag.optional,
   ),
@@ -347,15 +344,15 @@ const signalCommand = Command.make("signal", {
 const withdrawCommand = Command.make("withdraw", {
   ...projectLocationFlags,
   run: Flag.String("run").pipe(Flag.withDescription("Run id.")),
-  wait: Flag.String("wait").pipe(Flag.withDescription("The question's name in that run.")),
+  wait: Flag.String("wait").pipe(Flag.withDescription("Name of the question in that run.")),
   reason: Flag.String("reason").pipe(
-    Flag.withDescription("Why, kept on the question's step."),
+    Flag.withDescription("Why you withdrew it. Saved with the question."),
     Flag.optional,
   ),
   json: jsonFlag,
 }).pipe(
   Command.withDescription(
-    "End a run's open question unanswered. The run goes on as if the question timed out.",
+    "Drop a run's open question. The run continues as if the question timed out.",
   ),
   Command.withHandler((flags) =>
     withWorkflowTools(
@@ -386,12 +383,12 @@ const withdrawCommand = Command.make("withdraw", {
 const questionsCommand = Command.make("questions", {
   ...projectLocationFlags,
   kind: Flag.String("kind").pipe(
-    Flag.withDescription("Only questions of this kind, as their workflow's `asks` names it."),
+    Flag.withDescription("Only questions of this kind, from the workflow's `asks`."),
     Flag.optional,
   ),
   json: jsonFlag,
 }).pipe(
-  Command.withDescription("List the questions runs are waiting on a person to answer."),
+  Command.withDescription("List the questions waiting for a person."),
   Command.withHandler((flags) =>
     withWorkflowTools(
       flags,
@@ -418,7 +415,7 @@ const hooksCommand = Command.make("hooks", {
   json: jsonFlag,
 }).pipe(
   Command.withDescription(
-    "List the URL paths that start runs. Each holds its hook's secret; add the server's origin.",
+    "List the paths that start runs. Add them to the server's address. They contain secrets, so don't share them.",
   ),
   Command.withHandler((flags) =>
     withWorkflowTools(
@@ -437,7 +434,7 @@ const hooksCommand = Command.make("hooks", {
 const StoreResult = Schema.Struct({
   entries: Schema.Array(Schema.Struct({ key: Schema.String, value: Schema.Json })),
 });
-const keyArgument = Argument.String("key").pipe(Argument.withDescription("The key in the store."));
+const keyArgument = Argument.String("key").pipe(Argument.withDescription("Key in the store."));
 
 const storeListCommand = Command.make("list", {
   ...projectLocationFlags,
@@ -472,7 +469,7 @@ const storeSetCommand = Command.make("set", {
   key: keyArgument,
   value: Argument.String("value").pipe(Argument.withDescription("The value, as JSON.")),
 }).pipe(
-  Command.withDescription("Set a key of the store, as a person flipping a switch does."),
+  Command.withDescription("Set a key in the store."),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
       const value = yield* jsonArgument(flags.value, "The value");
@@ -495,7 +492,7 @@ const storeDeleteCommand = Command.make("delete", {
   ...projectLocationFlags,
   key: keyArgument,
 }).pipe(
-  Command.withDescription("Delete a key of the store."),
+  Command.withDescription("Delete a key from the store."),
   Command.withHandler((flags) =>
     withWorkflowTools(
       { ...flags, json: false },
@@ -517,7 +514,7 @@ const storeCommand = Command.make("store").pipe(
 );
 
 export const workflowCommand = Command.make("workflow").pipe(
-  Command.withDescription("Start, inspect and steer durable workflow runs on the running server."),
+  Command.withDescription("Start and manage workflow runs."),
   Command.withSubcommands([
     startCommand,
     listCommand,

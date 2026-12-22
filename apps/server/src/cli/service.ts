@@ -236,13 +236,13 @@ const runServiceCommand = Effect.fn("cli.service.run")(function* <A, E, R>(
 const serviceReconcileFlags = {
   ...projectLocationFlags,
   allowDowngrade: Flag.Boolean("allow-downgrade").pipe(
-    Flag.withDescription("Allow replacing a newer installed service with this older CLI version."),
+    Flag.withDescription("Replace a newer service with this older version."),
     Flag.withDefault(false),
   ),
 };
 
 const serviceInstallCommand = Command.make("install", serviceReconcileFlags).pipe(
-  Command.withDescription("Install Supaterm as a background service for this user."),
+  Command.withDescription("Install the background service for this user."),
   Command.withHandler((flags) =>
     runServiceCommand(
       flags,
@@ -266,7 +266,7 @@ const serviceInstallCommand = Command.make("install", serviceReconcileFlags).pip
 
 const serviceRestartCommand = Command.make("restart", projectLocationFlags).pipe(
   Command.withDescription(
-    "Restart the background service. Picks up a version installed by `supaterm update` that was not restarted at the time.",
+    "Restart the background service. Also finishes an update that is waiting for a restart.",
   ),
   Command.withHandler((flags) =>
     runServiceCommand(
@@ -294,7 +294,7 @@ const serviceRestartCommand = Command.make("restart", projectLocationFlags).pipe
 );
 
 const serviceUninstallCommand = Command.make("uninstall", projectLocationFlags).pipe(
-  Command.withDescription("Stop and remove the Supaterm background service."),
+  Command.withDescription("Stop and remove the background service."),
   Command.withHandler((flags) =>
     runServiceCommand(
       flags,
@@ -321,7 +321,7 @@ const serviceUninstallCommand = Command.make("uninstall", projectLocationFlags).
 );
 
 const serviceStatusCommand = Command.make("status", projectLocationFlags).pipe(
-  Command.withDescription("Show whether the Supaterm background service is installed."),
+  Command.withDescription("Show whether the background service works, and where its logs are."),
   Command.withHandler((flags) =>
     runServiceCommand(
       flags,
@@ -359,16 +359,16 @@ const confirm = (yes: boolean, message: string) =>
 const serviceProtectCommand = Command.make("protect", {
   ...projectLocationFlags,
   undo: Flag.Boolean("undo").pipe(
-    Flag.withDescription("Remove the protection this command set up."),
+    Flag.withDescription("Remove the protection."),
     Flag.withDefault(false),
   ),
   yes: Flag.Boolean("yes").pipe(
-    Flag.withDescription("Answer yes to every question, including SSH and Tailscale."),
+    Flag.withDescription("Don't ask. Also protects SSH and Tailscale."),
     Flag.withDefault(false),
   ),
 }).pipe(
   Command.withDescription(
-    "Protect the Supaterm server from agents under memory pressure (Linux with systemd). Asks for sudo.",
+    "Keep Supaterm running when agents use up the memory. Needs Linux with systemd, and asks for sudo.",
   ),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
@@ -465,7 +465,7 @@ const serviceProtectCommand = Command.make("protect", {
 );
 
 export const serviceCommand = Command.make("service").pipe(
-  Command.withDescription("Manage the Supaterm background service."),
+  Command.withDescription("Manage the background service."),
   Command.withSubcommands([
     serviceInstallCommand,
     serviceRestartCommand,

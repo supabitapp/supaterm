@@ -207,8 +207,12 @@ const decodeSettingPatch = Effect.fn(function* (setting: SettingName, rawValue: 
   return patch;
 });
 
+const settingArgument = Argument.String("setting").pipe(
+  Argument.withDescription("Setting name, from `supaterm settings list`."),
+);
+
 const settingsListCommand = Command.make("list", {}).pipe(
-  Command.withDescription("List server settings that can be changed from the CLI."),
+  Command.withDescription("List the settings you can change here."),
   Command.withHandler(() =>
     Console.log(
       settingNames()
@@ -220,9 +224,9 @@ const settingsListCommand = Command.make("list", {}).pipe(
 
 const settingsGetCommand = Command.make("get", {
   baseDir: baseDirFlag,
-  setting: Argument.String("setting"),
+  setting: settingArgument,
 }).pipe(
-  Command.withDescription("Read a server setting."),
+  Command.withDescription("Show a setting."),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
       const setting = yield* requireSettingName(flags.setting);
@@ -256,10 +260,11 @@ const settingsGetCommand = Command.make("get", {
 
 const settingsSetCommand = Command.make("set", {
   baseDir: baseDirFlag,
-  setting: Argument.String("setting"),
-  value: Argument.String("value"),
+  setting: settingArgument,
+  value: Argument.String("value").pipe(Argument.withDescription("New value.")),
 }).pipe(
-  Command.withDescription("Change a server setting."),
+  Command.withDescription("Change a setting."),
+  Command.withExamples([{ command: "supaterm settings set publicRelayEnabled false" }]),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
       const setting = yield* requireSettingName(flags.setting);
@@ -294,6 +299,6 @@ const settingsSetCommand = Command.make("set", {
 );
 
 export const settingsCommand = Command.make("settings").pipe(
-  Command.withDescription("Inspect and change server settings."),
+  Command.withDescription("Read and change server settings."),
   Command.withSubcommands([settingsListCommand, settingsGetCommand, settingsSetCommand]),
 );

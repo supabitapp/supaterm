@@ -61,22 +61,22 @@ const changeAccess = <A, E, R, E2, R2>(change: {
 
 const ttlFlag = Flag.String("ttl").pipe(
   Flag.withSchema(DurationFromString),
-  Flag.withDescription("TTL, for example `5m`, `1h`, `30d`, or `15 minutes`."),
+  Flag.withDescription("How long it lasts, such as `5m`, `1h`, or `30d`."),
   Flag.optional,
 );
 
 const jsonFlag = Flag.Boolean("json").pipe(
-  Flag.withDescription("Emit JSON instead of human-readable output."),
+  Flag.withDescription("Print JSON."),
   Flag.withDefault(false),
 );
 
 const labelFlag = Flag.String("label").pipe(
-  Flag.withDescription("Optional human-readable label."),
+  Flag.withDescription("A name to recognize it by."),
   Flag.optional,
 );
 
 const subjectFlag = Flag.String("subject").pipe(
-  Flag.withDescription("Optional session subject."),
+  Flag.withDescription("Who or what the session is for."),
   Flag.optional,
 );
 
@@ -90,12 +90,12 @@ const baseUrlFlag = Flag.String("base-url").pipe(
       ),
     ),
   ),
-  Flag.withDescription("Optional public base URL used to print a ready `/pair#token=...` link."),
+  Flag.withDescription("Server address. Prints a pairing link for it."),
   Flag.optional,
 );
 
 const tokenOnlyFlag = Flag.Boolean("token-only").pipe(
-  Flag.withDescription("Print only the issued bearer token."),
+  Flag.withDescription("Print only the token."),
   Flag.withDefault(false),
 );
 
@@ -107,7 +107,7 @@ const pairingCreateCommand = Command.make("create", {
   baseUrl: baseUrlFlag,
   json: jsonFlag,
 }).pipe(
-  Command.withDescription("Issue a new client pairing token."),
+  Command.withDescription("Create a one-time pairing token."),
   Command.withHandler((flags) =>
     runWithEnvironmentAuth(
       flags,
@@ -136,7 +136,7 @@ const pairingListCommand = Command.make("list", {
   ...authLocationFlags,
   json: jsonFlag,
 }).pipe(
-  Command.withDescription("List active client pairing tokens without revealing their secrets."),
+  Command.withDescription("List active pairing tokens. Doesn't show the secrets."),
   Command.withHandler((flags) =>
     runWithEnvironmentAuth(
       flags,
@@ -157,12 +157,12 @@ const pairingListCommand = Command.make("list", {
 const pairingRevokeCommand = Command.make("revoke", {
   ...authLocationFlags,
   id: Argument.String("id").pipe(
-    Argument.withDescription("Pairing credential id to revoke."),
+    Argument.withDescription("Token id, from `supaterm auth pairing list`."),
     // Same schema the server applies, so both paths revoke the same id.
     Argument.withSchema(AuthRevokePairingLinkInput.fields.id),
   ),
 }).pipe(
-  Command.withDescription("Revoke an active client pairing token."),
+  Command.withDescription("Revoke a pairing token."),
   Command.withHandler((flags) =>
     runWithEnvironmentAuth(flags, (environmentAuth) =>
       Effect.gen(function* () {
@@ -184,7 +184,7 @@ const pairingRevokeCommand = Command.make("revoke", {
 );
 
 const pairingCommand = Command.make("pairing").pipe(
-  Command.withDescription("Manage one-time client pairing tokens."),
+  Command.withDescription("Manage one-time pairing tokens."),
   Command.withSubcommands([pairingCreateCommand, pairingListCommand, pairingRevokeCommand]),
 );
 
@@ -197,7 +197,7 @@ const sessionIssueCommand = Command.make("issue", {
   tokenOnly: tokenOnlyFlag,
   json: jsonFlag,
 }).pipe(
-  Command.withDescription("Issue a scoped bearer access token for headless or remote clients."),
+  Command.withDescription("Create an access token for a script or remote client."),
   Command.withHandler((flags) =>
     runWithEnvironmentAuth(
       flags,
@@ -227,7 +227,7 @@ const sessionListCommand = Command.make("list", {
   ...authLocationFlags,
   json: jsonFlag,
 }).pipe(
-  Command.withDescription("List active sessions without revealing bearer tokens."),
+  Command.withDescription("List active sessions. Doesn't show the tokens."),
   Command.withHandler((flags) =>
     runWithEnvironmentAuth(
       flags,
@@ -246,11 +246,11 @@ const sessionListCommand = Command.make("list", {
 const sessionRevokeCommand = Command.make("revoke", {
   ...authLocationFlags,
   sessionId: Argument.String("session-id").pipe(
-    Argument.withDescription("Session id to revoke."),
+    Argument.withDescription("Session id, from `supaterm auth session list`."),
     Argument.withSchema(AuthSessionId),
   ),
 }).pipe(
-  Command.withDescription("Revoke an active session."),
+  Command.withDescription("Revoke a session and its access token."),
   Command.withHandler((flags) =>
     runWithEnvironmentAuth(flags, (environmentAuth) =>
       Effect.gen(function* () {
@@ -272,11 +272,11 @@ const sessionRevokeCommand = Command.make("revoke", {
 );
 
 const sessionCommand = Command.make("session").pipe(
-  Command.withDescription("Manage bearer sessions."),
+  Command.withDescription("Manage access tokens and their sessions."),
   Command.withSubcommands([sessionIssueCommand, sessionListCommand, sessionRevokeCommand]),
 );
 
 export const authCommand = Command.make("auth").pipe(
-  Command.withDescription("Manage the local auth control plane for headless deployments."),
+  Command.withDescription("Manage pairing tokens and access tokens."),
   Command.withSubcommands([pairingCommand, sessionCommand]),
 );

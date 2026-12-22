@@ -393,17 +393,17 @@ const resolvableThemeIds = Effect.fn(function* (themesDir: string) {
 const themeSetCommand = Command.make("set", {
   baseDir: baseDirFlag,
   id: Flag.String("id").pipe(
-    Flag.withDescription("Theme id to publish a file under, instead of its filename."),
+    Flag.withDescription("Id to publish a theme file under. Defaults to its filename."),
     Flag.optional,
   ),
   theme: Argument.String("theme").pipe(
     Argument.withDescription(
-      'A theme id (a built-in, or one this machine publishes, where themes/nightfall.json is "nightfall"), or a path to a theme JSON file to publish and set in one step.',
+      "A theme id from `supaterm theme show`, or a theme JSON file to publish and use.",
     ),
   ),
 }).pipe(
   Command.withDescription(
-    "Set the environment's theme. The web app this server serves and the desktop app on this machine switch to it; a desktop app connected from another machine does not.",
+    "Set this environment's theme. Changes its web app and the desktop app on this machine, but not desktop apps elsewhere.",
   ),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
@@ -479,7 +479,7 @@ const themeSetCommand = Command.make("set", {
 );
 
 const themeClearCommand = Command.make("clear", { baseDir: baseDirFlag }).pipe(
-  Command.withDescription("Remove the environment's theme; clients keep what they have."),
+  Command.withDescription("Remove this environment's theme. Apps keep the theme they have."),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
       const paths = yield* resolveThemePaths(flags.baseDir);
@@ -491,7 +491,7 @@ const themeClearCommand = Command.make("clear", { baseDir: baseDirFlag }).pipe(
 );
 
 const themeShowCommand = Command.make("show", { baseDir: baseDirFlag }).pipe(
-  Command.withDescription("Show the environment's theme and its published themes."),
+  Command.withDescription("Show this environment's theme and the ones it publishes."),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
       const paths = yield* resolveThemePaths(flags.baseDir);
@@ -520,6 +520,6 @@ const themeShowCommand = Command.make("show", { baseDir: baseDirFlag }).pipe(
 );
 
 export const themeCommand = Command.make("theme").pipe(
-  Command.withDescription("Inspect and set environment-wide theme defaults."),
+  Command.withDescription("Show or set this environment's theme."),
   Command.withSubcommands([themeSetCommand, themeClearCommand, themeShowCommand]),
 );

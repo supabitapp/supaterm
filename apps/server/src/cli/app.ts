@@ -374,11 +374,11 @@ const addConnectionCommand = Command.make("add", {
   baseDir: baseDirFlag,
   invitation: Argument.String("invitation").pipe(
     Argument.withDescription(
-      "Full pairing URL or four words in quotes from Settings → Sharing & access → Pair a device or `supaterm pair`.",
+      "A pairing link, or four words in quotes. Get one from `supaterm pair`, or Settings → Sharing & access → Pair a device.",
     ),
   ),
 }).pipe(
-  Command.withDescription("Pair and save a connection in the running local desktop app."),
+  Command.withDescription("Connect the desktop app to another machine."),
   Command.withHandler(
     Effect.fn("cli.app.connection.add")(function* (flags) {
       const invitation = flags.invitation.trim();
@@ -431,18 +431,20 @@ const addConnectionCommand = Command.make("add", {
 );
 
 const connectionCommand = Command.make("connection").pipe(
-  Command.withDescription("Manage connections in the running local desktop app."),
+  Command.withDescription("Manage the desktop app's connections."),
   Command.withSubcommands([addConnectionCommand]),
 );
 
 export const appCommand = Command.make("app", {
   baseDir: baseDirFlag,
   workspaceRoot: Argument.String("path").pipe(
-    Argument.withDescription("Project directory. Default: current directory."),
+    Argument.withDescription("Folder to open. Defaults to the current folder."),
     Argument.optional,
   ),
 }).pipe(
-  Command.withDescription("Open a project or manage connections in the running local desktop app."),
+  Command.withDescription(
+    "Open a folder in the desktop app, or connect the app to another machine.",
+  ),
   Command.withHandler(runAppCommand),
   Command.withSubcommands([connectionCommand]),
 );

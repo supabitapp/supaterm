@@ -48,12 +48,9 @@ const findServeOrigin = Effect.fn("cli.mcp.findServeOrigin")(
 
 const mcpUrlCommand = Command.make("url", {
   ...projectLocationFlags,
-  json: Flag.Boolean("json").pipe(
-    Flag.withDescription("Emit JSON instead of human-readable output."),
-    Flag.withDefault(false),
-  ),
+  json: Flag.Boolean("json").pipe(Flag.withDescription("Print JSON."), Flag.withDefault(false)),
 }).pipe(
-  Command.withDescription("Print the MCP URL of the running server on this machine."),
+  Command.withDescription("Print the MCP address of the server on this machine."),
   Command.withHandler(
     Effect.fn("cli.mcp.url")(function* (flags) {
       const worktreeHome = yield* resolveCliWorktreeHome(flags.baseDir);
@@ -112,6 +109,6 @@ const mcpUrlCommand = Command.make("url", {
 );
 
 export const mcpCommand = Command.make("mcp").pipe(
-  Command.withDescription("Connect outside agents to this environment over MCP."),
+  Command.withDescription("Connect other agents to Supaterm over MCP."),
   Command.withSubcommands([mcpUrlCommand]),
 );

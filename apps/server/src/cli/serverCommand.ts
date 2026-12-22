@@ -95,7 +95,7 @@ export const runDefaultServerCommand = Effect.fnUntraced(function* (flags: CliSe
 });
 
 export const startCommand = Command.make("start", { ...sharedServerCommandFlags }).pipe(
-  Command.withDescription("Run the Supaterm server."),
+  Command.withDescription("Start Supaterm here and open the web app. Same as plain `supaterm`."),
   Command.withHandler((flags) => runServerCommand(flags, { rejectRunningServer: true })),
 );
 
@@ -104,8 +104,12 @@ const { autoBootstrapProjectFromCwd: _, ...serveCommandFlags } = sharedServerCom
 
 export const serveCommand = Command.make("serve", serveCommandFlags).pipe(
   Command.withDescription(
-    "Run Supaterm in this terminal without opening a browser, and print pairing details. The background service runs this too, without printing them: pair with `supaterm pair`.",
+    "Start Supaterm in this terminal and print how to connect. Doesn't open a browser.",
   ),
+  Command.withExamples([
+    { command: "supaterm serve" },
+    { command: "supaterm serve --lan", description: "Let devices on your network connect" },
+  ]),
   Command.withHandler((flags) =>
     runServerCommand(
       { ...flags, autoBootstrapProjectFromCwd: Option.none() },

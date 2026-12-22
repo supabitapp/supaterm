@@ -76,9 +76,7 @@ export const readInstalledPolicy = ManagedPolicy.ManagedPolicy.pipe(
 );
 
 const showCommand = Command.make("show", projectLocationFlags).pipe(
-  Command.withDescription(
-    "Show the policy installed on this machine, and whether the running server loaded it.",
-  ),
+  Command.withDescription("Show this machine's policy, and whether the running server uses it."),
   Command.withHandler(
     Effect.fn("cli.policy.show")(function* (flags) {
       const policy = yield* readInstalledPolicy;
@@ -91,9 +89,9 @@ const showCommand = Command.make("show", projectLocationFlags).pipe(
 );
 
 const checkCommand = Command.make("check", {
-  file: Argument.String("file").pipe(Argument.withDescription("Policy file to validate.")),
+  file: Argument.String("file").pipe(Argument.withDescription("Policy file to check.")),
 }).pipe(
-  Command.withDescription("Validate a policy file before deploying it."),
+  Command.withDescription("Check a policy file before you deploy it."),
   Command.withHandler(
     Effect.fn("cli.policy.check")(function* ({ file }) {
       const policyFile = yield* expandHomePath(file);
@@ -117,17 +115,13 @@ const SAMPLE_POLICY: ManagedPolicyDocument = {
 };
 
 const templatesCommand = Command.make("templates", {
-  directory: Argument.String("directory").pipe(
-    Argument.withDescription("Directory to write the templates to."),
-  ),
+  directory: Argument.String("directory").pipe(Argument.withDescription("Folder to write to.")),
   policy: Flag.String("policy").pipe(
-    Flag.withDescription("Policy file to put in the macOS profile. Default: a small sample."),
+    Flag.withDescription("Policy file to put in the macOS profile. Defaults to a small sample."),
     Flag.optional,
   ),
 }).pipe(
-  Command.withDescription(
-    "Write the Windows Group Policy template and a macOS configuration profile.",
-  ),
+  Command.withDescription("Write a Windows Group Policy template and a macOS profile."),
   Command.withHandler(
     Effect.fn("cli.policy.templates")(function* ({ directory, policy }) {
       // path.join("", ...) writes into the current folder, which the user did not name.
@@ -183,11 +177,11 @@ const describeManageableSettings = () =>
     .join("\n");
 
 const settingsCommand = Command.make("settings").pipe(
-  Command.withDescription("List the settings a policy can manage, with their defaults."),
+  Command.withDescription("List the settings a policy can control, with their defaults."),
   Command.withHandler(() => Console.log(describeManageableSettings())),
 );
 
 export const policyCommand = Command.make("policy").pipe(
-  Command.withDescription("Inspect the administrator's managed policy."),
+  Command.withDescription("Show and check your organization's policy."),
   Command.withSubcommands([showCommand, checkCommand, settingsCommand, templatesCommand]),
 );
