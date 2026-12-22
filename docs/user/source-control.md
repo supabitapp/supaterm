@@ -85,7 +85,7 @@ A thread can link several pull requests, including ones from another repository 
 
 - **Agent pull request tools**: Agents can read, open, update, reply on, and merge pull requests in the thread's repository with your configured sign-in. A merge is refused if someone pushed since the agent last read the pull request.
 - **Watch a pull request**: Ask the agent to watch or babysit a pull request, or turn it on in **Linked items**. The server checks every 2 minutes. For hosts such as Forgejo that report check results separately without live updates, it also polls running checks every 30 seconds. It wakes the agent on failed checks, passing required checks, comments or reviews from someone else, conflicts, a merge-queue drop on github.com, or a merge or close. A successful merge by the watching agent itself skips the wake-up.
-  - A watched thread stays in **Working** while checks run, then returns to your active threads, because a person moves the pull request next. The agent keeps watching and wakes on a review. The thread is never marked Done automatically.
+  - A watched thread stays in **Working** while checks run, or until the pull request merges or closes when you asked the agent to act on it. It is never marked Done automatically.
   - Watching ends on merge or close, when you press Stop, when you mark the thread Done or archive it, after 10 comment-only wakes in a row, or after 8 failed reads in a row. In the thread details card, click the eye on a watched pull request to stop watching. Subagents cannot watch pull requests; the thread that delegated to them does.
 
 ## GitHub stacks
