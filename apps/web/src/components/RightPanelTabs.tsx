@@ -1033,6 +1033,10 @@ function RightPanelTab(
   const messages = useMessages();
   const subagentsTabState =
     surface.kind === "subagents" && props.subagentsStatus ? props.subagentsStatus : null;
+  const tabLabel =
+    subagentsTabState === null
+      ? title
+      : gt`${{ title }}, ${{ state: messages(SUBAGENTS_TAB_STATE_LABELS[subagentsTabState]) }}`;
   const content = (
     <>
       <PanelTabCloseButton
@@ -1119,12 +1123,8 @@ function RightPanelTab(
                 "cursor-pointer flex min-w-0 items-center before:absolute before:inset-0 before:-z-10 before:rounded-md",
                 isPreviewFileSurface(surface) && "italic",
               )}
-              aria-pressed={props.active || props.selected}
-              aria-label={
-                subagentsTabState === null
-                  ? undefined
-                  : gt`${{ title }}, ${{ state: messages(SUBAGENTS_TAB_STATE_LABELS[subagentsTabState]) }}`
-              }
+              aria-pressed={props.tabProps ? undefined : props.active || props.selected}
+              aria-label={props.tabProps ? undefined : tabLabel}
               onPointerEnter={
                 props.active ? undefined : () => preloadRightPanelSurface(surface.kind)
               }
@@ -1169,6 +1169,7 @@ function RightPanelTab(
   return (
     <div
       {...props.tabProps}
+      aria-label={props.tabProps ? tabLabel : undefined}
       data-active-tab={props.active}
       data-selected-tab={props.selected || undefined}
       onClick={(event) => {

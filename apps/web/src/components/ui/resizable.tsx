@@ -181,47 +181,37 @@ function useCollapsiblePanel(options: ResizablePanelWidthOptions) {
   const applied = React.useRef<{ open: boolean; width: number } | null>(null);
   const endToggle = React.useRef<(() => void) | null>(null);
   const mountFrame = React.useRef(0);
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- drives the imperative panel handle's resize and collapse and the DOM width property before paint
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- apply size after the parent group registers its panels, including when a split changes the sibling's minimum width
   React.useLayoutEffect(() => {
     const element = elementRef.current;
     if (!panel || !element) return;
     element.style.setProperty(PANEL_WIDTH_PROPERTY, `${width}px`);
-    const previous = applied.current;
-    applied.current = { open, width };
-    if (previous === null) {
-      // This hook runs inside the group, so its effects precede the group's
-      // registration of the panel; the first sync waits for the commit to finish.
-      let pending = true;
-      queueMicrotask(() => {
-        if (!pending) return;
-        pending = false;
-        if (!open) {
-          panel.collapse();
-        } else if (animateMount) {
-          panel.collapse();
-          // Paint the collapsed frame first so the open has somewhere to animate from.
-          mountFrame.current = requestAnimationFrame(() => {
-            const current = latest.current;
-            if (!current.open) return;
-            endToggle.current = animateToggle(element);
-            panel.resize(current.width);
-          });
-        } else {
-          panel.resize(width);
-        }
-      });
-      return () => {
-        if (pending) applied.current = null;
-        pending = false;
-      };
-    }
-    if (previous.open === open && previous.width === width) return;
-    if (previous.open !== open) {
-      endToggle.current?.();
-      endToggle.current = animateToggle(element);
-    }
-    if (open) panel.resize(width);
-    else panel.collapse();
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      const previous = applied.current;
+      if (previous?.open === open && previous.width === width) return;
+      applied.current = { open, width };
+      if (!previous && open && animateMount) {
+        panel.collapse();
+        mountFrame.current = requestAnimationFrame(() => {
+          const current = latest.current;
+          if (!current.open) return;
+          endToggle.current = animateToggle(element);
+          panel.resize(current.width);
+        });
+        return;
+      }
+      if (previous && previous.open !== open) {
+        endToggle.current?.();
+        endToggle.current = animateToggle(element);
+      }
+      if (open) panel.resize(width);
+      else panel.collapse();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [animateMount, open, panel, width]);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- cancels the pending mount frame and toggle animation on unmount
   React.useEffect(
