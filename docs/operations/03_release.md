@@ -23,7 +23,15 @@ Set these repository variables to pause automation, for example before switching
 - `IOS_PREVIEW_HOLD` and `MACOS_PREVIEW_HOLD` pause iOS PR builds and macOS PR previews.
 - `PUSH_DEPLOY_HOLD` pauses automatic [push gateway](./05_push.md) deploys. Dispatch **Push Gateway Deploy** from `main` with an explicit `staging` or `production` target for a controlled deploy.
 
-Apple signing defaults to SUPABIT (`9ZLSJ2GN2B`). `MACOS_SIGNING_TEAM_ID`, `MACOS_PREVIEW_SIGNING_TEAM_ID`, `IOS_SIGNING_TEAM_ID`, and `IOS_PREVIEW_SIGNING_TEAM_ID` switch one path to SUPATERM LIMITED (`48P5P2982K`). Before switching, dispatch **Apple Credential Access** from `main` and confirm both jobs pass. For iOS, also update the Expo signing pin and install each extension's profile in EAS. Downloaded Mac installers and existing updaters still trust SUPABIT, so Release refuses any other macOS team for stable and nightly. Test new credentials with a verification preview.
+Apple signing defaults to SUPABIT (`9ZLSJ2GN2B`). `MACOS_SIGNING_TEAM_ID`, `MACOS_PREVIEW_SIGNING_TEAM_ID`, `IOS_SIGNING_TEAM_ID`, and `IOS_PREVIEW_SIGNING_TEAM_ID` switch one path to SUPATERM LIMITED (`48P5P2982K`). Before switching, dispatch **Apple Credential Access** from `main` and confirm both jobs pass. For iOS, also update the Expo signing pin and install each extension's profile in EAS. Release refuses any other macOS team for stable and nightly until the steps below are done. Test new credentials with a verification preview.
+
+### Switch the macOS signing team
+
+The Mac updater installs a build only if it satisfies the running app's designated requirement. [`sign-macos.ts`](../../scripts/sign-macos.ts) makes that requirement accept both teams. Apps released before it accept only SUPABIT, so they must install a SUPABIT build that has it before any SUPATERM LIMITED build.
+
+- **Route older apps through the last SUPABIT build.** Stable 26.12.4 and earlier, nightlies before the CDN feed, and the retired installer read `latest-mac.yml` or `nightly-mac.yml` straight from the newest GitHub release. After the switch, those files on every release must keep describing the last SUPABIT build, with each `url` as `../v<version>/<file>`. Publish the new build's manifest under another name for the CDN Worker, and have the Worker serve the last SUPABIT build to any older `X-Supaterm-Version`.
+- **Expect to lose Keychain access.** macOS ties the key behind saved connections to the team that created it. A SUPATERM LIMITED build cannot read it silently, whatever access list the SUPABIT build sets. If the user refuses the Keychain prompt, the app backs up the saved connections and starts with none.
+- **Keep the two-team requirement after the switch.** It is what lets a SUPABIT build replace a bad SUPATERM LIMITED one.
 
 ## Critical release invariants
 

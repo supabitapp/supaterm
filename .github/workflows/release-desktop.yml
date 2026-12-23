@@ -364,7 +364,7 @@ jobs:
             git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
             git restore --source FETCH_HEAD -- .github/fnox.toml .github/actions/load-release-secrets \
               .github/scripts/apple-team.cjs .github/scripts/load-release-secrets.mjs \
-              .github/scripts/verify-macos-signing.sh
+              .github/scripts/verify-macos-signing.sh scripts/sign-macos.ts
           fi
 
       - &load_apple_credentials
