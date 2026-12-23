@@ -154,7 +154,7 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 
 - location: `apps/server/src/git/GitWorkflowService.ts`, `apps/server/src/vcs/VcsStatusBroadcaster.ts`
 - reason: Automatic pull is on by default here, so a skipped checkout goes stale unnoticed. It pulls past local changes the upstream commits do not touch, never stashes, and reports the files that block it. Upstream skips every checkout with local changes. Keep `autoPullBlock` when porting pull or status changes.
-- decided: PR_NUMBER
+- decided: #1306
 - revisit: Upstream pulls past local changes that do not overlap.
 
 ### workflow-schema
