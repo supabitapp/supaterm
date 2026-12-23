@@ -52,7 +52,7 @@
     "test": "vp test run --config ../../vite.config.ts --dir ."
   },
   "dependencies": {
-    "@cursor/sdk": "1.5.5",
+    "@cursor/sdk": "1.7.0",
     "@supaterm/contracts": "workspace:*",
     "@supaterm/provider-core": "workspace:*",
     "@supaterm/shared": "workspace:*",

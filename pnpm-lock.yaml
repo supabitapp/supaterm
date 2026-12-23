@@ -291,7 +291,7 @@ overrides:
   expo-audio: 58.0.12
   '@expo/ui': 58.0.29
   expo-network: 58.0.5
-  '@cursor/sdk': 1.5.5
+  '@cursor/sdk': 1.7.0
   expo-sharing: 58.0.23
   expo-video: 58.0.14
   expo-widgets: 58.0.29
@@ -356,7 +356,7 @@ packageExtensionsChecksum: sha256-LivyfuzJikoE+4HAYdi8yx6QxQrRVdsisuxMtAN8sdk=
 pnpmfileChecksum: sha256-a56FB/lnIE999fWv18EACQlvQL9oEI8OID0YiG108Ck=
 
 patchedDependencies:
-  '@cursor/sdk@1.5.5': 7cb886b7dfb28d74032f86533b1b1ff9bd5f5ce62c749c40369116d6a372a21e
+  '@cursor/sdk@1.7.0': 1bfc998a89fe3660e12f57d9d5e313d38294b0ebf22733aa588b3eb57ec4a884
   '@effect/platform-node-shared@4.2.0': 393050df0c8016bd28dd54bd330bd658ad48bc1a7b0fc25c007d772fc430f987
   '@electron-webauthn/macos@1.3.1': cfa83f4c518e00964bddb1e020b9b6bc439716b12695f2b922b814f38f70b56b
   '@exodus/bytes@1.15.1': ceab67463db8cb74dcb2ced48eff4cc8ae9de925ae4cd2173a59a0dfba667bd8
@@ -885,8 +885,8 @@ importers:
         specifier: 0.3.355
         version: 0.3.355(@anthropic-ai/sdk@0.129.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(supports-color@8.1.1)(zod@4.6.7))(zod@4.6.7)
       '@cursor/sdk':
-        specifier: 1.5.5
-        version: 1.5.5(patch_hash=7cb886b7dfb28d74032f86533b1b1ff9bd5f5ce62c749c40369116d6a372a21e)(zod@4.6.7)
+        specifier: 1.7.0
+        version: 1.7.0(patch_hash=1bfc998a89fe3660e12f57d9d5e313d38294b0ebf22733aa588b3eb57ec4a884)(zod@4.6.7)
       '@effect/platform-node':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca))(redis@6.2.1)
@@ -1849,8 +1849,8 @@ importers:
   packages/provider-cursor:
     dependencies:
       '@cursor/sdk':
-        specifier: 1.5.5
-        version: 1.5.5(patch_hash=7cb886b7dfb28d74032f86533b1b1ff9bd5f5ce62c749c40369116d6a372a21e)(zod@4.6.7)
+        specifier: 1.7.0
+        version: 1.7.0(patch_hash=1bfc998a89fe3660e12f57d9d5e313d38294b0ebf22733aa588b3eb57ec4a884)(zod@4.6.7)
       '@supaterm/contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -3597,38 +3597,38 @@ packages:
     resolution: {integrity: sha512-bPlN9S9O1A0euCpEWE4qnvB5YDuyYVsUTrxSgmAM1Is0j4tICHoVyOVAXfWMP/kS9ZrjvyIXWV2PmomiAXXqOw==}
     engines: {node: '>=20.19.0'}
 
-  '@cursor/sdk-darwin-arm64@1.5.5':
-    resolution: {integrity: sha512-orJJ1j6mvCMylOijWil0TeRarGacPHriBzlmw7wXqtYiCA6T/oAfnF2m1OLuwDVP8oDRgDcZj+NwlgstFmVXdw==}
+  '@cursor/sdk-darwin-arm64@1.7.0':
+    resolution: {integrity: sha512-LNPveqfN+F+kti1qEkMAY2hpnWRSjEPDnocV+EZl5ItM6ZpYgMNGnJFvuTENzjg/OhSKmn3GIQMptz6danwZHw==}
     cpu: [arm64]
     os: [darwin]
     hasBin: true
 
-  '@cursor/sdk-darwin-x64@1.5.5':
-    resolution: {integrity: sha512-M6kOazyQmZI/mjbFC35GejyW/smtd1vmTBhViFUjjigYU4MdUd0wfdm41ELSLO9JoRh4WsWZ+TYUIwMFokgImg==}
+  '@cursor/sdk-darwin-x64@1.7.0':
+    resolution: {integrity: sha512-3dGn/gh3tnE/NGnuv1jvqmUWONXdC+Rn/cMAmAP7rTXJkWK42Duh+KZC91Vw9m+LQtHb4+HURJGzZrgdnFm6uA==}
     cpu: [x64]
     os: [darwin]
     hasBin: true
 
-  '@cursor/sdk-linux-arm64@1.5.5':
-    resolution: {integrity: sha512-3AK6jO1p2fYWr11zKs/gwHF/BlQ4tRt5lFFFCXJCUl5TtqjpE7PuDMx1WPYnvUYZKHZ74ELhMJr/yv+qWbUetw==}
+  '@cursor/sdk-linux-arm64@1.7.0':
+    resolution: {integrity: sha512-iSNMTlUNm/Ibh82WA8bpYMHgFqJ36ZGLhgmYkiwUzort6IOn0oMOljvwyyh7zoQVOtcogqe+PZZQdZz0zvWZNQ==}
     cpu: [arm64]
     os: [linux]
     hasBin: true
 
-  '@cursor/sdk-linux-x64@1.5.5':
-    resolution: {integrity: sha512-F4Lf/AjZUiM01RR3OieIgRVGdprXNYzO5ZpNImQYETaR38FeUFS+CLmntvpJDgGTCR3/a7YOIWeVcP1Ag1HECw==}
+  '@cursor/sdk-linux-x64@1.7.0':
+    resolution: {integrity: sha512-zEVKicGNLAEDbeAKXMbX8NFOzQHaxEHLQkCuIe8oq49rh6AeAZNCfMqGcbaEqzI51Z4suPDVLGV4B2UHn2k7pw==}
     cpu: [x64]
     os: [linux]
     hasBin: true
 
-  '@cursor/sdk-win32-x64@1.5.5':
-    resolution: {integrity: sha512-XyyDjB48Pq5Y78Albq7uNSL43uUI+7AYY141wsnYsVT67p1YZvJmJvErQq9MCEGQDtSMPCbIDVf1uqTzYo2TeQ==}
+  '@cursor/sdk-win32-x64@1.7.0':
+    resolution: {integrity: sha512-U78RlHlKYe0fqXnAav0G33tgKrw+SNb4bbRJYOMXy62wHB76m4d6tQjFrceZAwYd62ESNXFNLNy2lRpKpCgavQ==}
     cpu: [x64]
     os: [win32]
     hasBin: true
 
-  '@cursor/sdk@1.5.5':
-    resolution: {integrity: sha512-V2lMLr9RJYcOoes94o7w00b52fO8EZJVJDs4vb22nNjizQVt1Dgj93qMdYLUy2ING4Ls5UAtTUWkxREhssjvJA==}
+  '@cursor/sdk@1.7.0':
+    resolution: {integrity: sha512-Okn8tzugWVbHpGp3FQSr/uQ2UInG7GN/aZeACIttKdYHUutRRCKxPH+Jqn45OuZWOYkibN448ycFibzuQRa8Dw==}
     engines: {node: '>=22.13'}
     peerDependencies:
       zod: ^3.25.0 || ^4.0.0
@@ -14683,31 +14683,31 @@ snapshots:
 
   '@csstools/css-tokenizer@4.0.1': {}
 
-  '@cursor/sdk-darwin-arm64@1.5.5':
+  '@cursor/sdk-darwin-arm64@1.7.0':
     optional: true
 
-  '@cursor/sdk-darwin-x64@1.5.5':
+  '@cursor/sdk-darwin-x64@1.7.0':
     optional: true
 
-  '@cursor/sdk-linux-arm64@1.5.5':
+  '@cursor/sdk-linux-arm64@1.7.0':
     optional: true
 
-  '@cursor/sdk-linux-x64@1.5.5':
+  '@cursor/sdk-linux-x64@1.7.0':
     optional: true
 
-  '@cursor/sdk-win32-x64@1.5.5':
+  '@cursor/sdk-win32-x64@1.7.0':
     optional: true
 
-  '@cursor/sdk@1.5.5(patch_hash=7cb886b7dfb28d74032f86533b1b1ff9bd5f5ce62c749c40369116d6a372a21e)(zod@4.6.7)':
+  '@cursor/sdk@1.7.0(patch_hash=1bfc998a89fe3660e12f57d9d5e313d38294b0ebf22733aa588b3eb57ec4a884)(zod@4.6.7)':
     dependencies:
       '@statsig/js-client': 3.31.0
       zod: 4.6.7
     optionalDependencies:
-      '@cursor/sdk-darwin-arm64': 1.5.5
-      '@cursor/sdk-darwin-x64': 1.5.5
-      '@cursor/sdk-linux-arm64': 1.5.5
-      '@cursor/sdk-linux-x64': 1.5.5
-      '@cursor/sdk-win32-x64': 1.5.5
+      '@cursor/sdk-darwin-arm64': 1.7.0
+      '@cursor/sdk-darwin-x64': 1.7.0
+      '@cursor/sdk-linux-arm64': 1.7.0
+      '@cursor/sdk-linux-x64': 1.7.0
+      '@cursor/sdk-win32-x64': 1.7.0
 
   '@date-fns/tz@1.5.0': {}
 
