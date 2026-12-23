@@ -2,10 +2,12 @@ import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { errorDisplayMessage, thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
+  isQueuedMessageAlreadyNext,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import {
   deriveThreadQueueWorkflowState,
+  QUEUED_MESSAGE_ALREADY_NEXT,
   queuedRunMoves,
 } from "@supaterm/client-runtime/state/thread-workflows";
 import {
@@ -210,6 +212,15 @@ export function QueuedRunsControl({
     setBusyRunId(null);
     if (result?._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
+      if (isQueuedMessageAlreadyNext(error)) {
+        toastManager.add({
+          id: `queued-message-next:${queuedRunId}`,
+          type: "info",
+          title: messages(QUEUED_MESSAGE_ALREADY_NEXT.title),
+          description: messages(QUEUED_MESSAGE_ALREADY_NEXT.description),
+        });
+        return;
+      }
       toastManager.add({
         type: "error",
         title: messages(msg("Could not send queued message")),

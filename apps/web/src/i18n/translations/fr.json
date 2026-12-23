@@ -976,6 +976,8 @@
   "82e06f1c9780e8ed": [["days"], " j"],
   "714fc58594f960e9": [["seconds"], " s"],
   "87bf9917a9349f91": [["hours"], " h ", ["minutes"], " min"],
+  "eaa5179af33038f2": "Ce message est le prochain",
+  "83054aaead6ee317": "Les skills et les commandes ont besoin de leur propre tour. Il démarrera à la fin du tour en cours.",
   "5b853cb8f48ee8b4": ["Le prochain message inclura « ", ["title"], " »"],
   "f864e9247ecd48fb": "Votre prochain message inclura le contexte d’un autre fil",
   "e45dcf348dd8213e": "Cette connexion ne peut pas modifier les fils.",

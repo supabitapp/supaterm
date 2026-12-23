@@ -1,3 +1,7 @@
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- stands in for the ChildProcess the SDK spawns.
+import type * as NodeChildProcess from "node:child_process";
+import * as NodeEvents from "node:events";
+
 import type { ProcessExit } from "@muse-code/sdk";
 import {
   type ModelSelection,
@@ -80,7 +84,7 @@ export const makeFakeMuse = Effect.fn("FakeMuse.make")(function* (options: FakeM
   let activeTurnId: string | undefined;
   let closeCount = 0;
   let closeGate: Promise<void> | undefined;
-  let onProcessExit: MuseSdkHostOptions["onProcessExit"];
+  const child = new NodeEvents.EventEmitter() as NodeChildProcess.ChildProcess;
   let history: ReadonlyArray<MuseItem> = [];
   const responses = new Map<
     string,
@@ -185,10 +189,8 @@ export const makeFakeMuse = Effect.fn("FakeMuse.make")(function* (options: FakeM
     sessionId: () => sessionId,
     closeCount: () => closeCount,
     closing: closing.promise,
-    observeProcessExit: (callback: MuseSdkHostOptions["onProcessExit"]) => {
-      onProcessExit = callback;
-    },
-    exitProcess: () => Effect.sync(() => onProcessExit?.({ code: 1, signal: null })),
+    spawned: (onSpawn: MuseSdkHostOptions["onSpawn"]) => onSpawn?.(child),
+    exitProcess: () => Effect.sync(() => void child.emit("exit", 1, null)),
     holdClose: (gate: Promise<void>) => {
       closeGate = gate;
     },
@@ -263,7 +265,7 @@ export const openMuseHarness = Effect.fn("MuseTest.openHarness")(function* (
     environment: { PATH: "/fake/bin" },
     createHost: async (hostOptions) => {
       const selected = hostCount++ === 0 ? fake : (options.replacement ?? fake);
-      selected.observeProcessExit(hostOptions.onProcessExit);
+      selected.spawned(hostOptions.onSpawn);
       return selected.host;
     },
     ...options.adapterOverrides,

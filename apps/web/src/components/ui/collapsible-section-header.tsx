@@ -39,7 +39,7 @@ export function CollapsibleSectionHeader({
       : "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
     variant === "panel"
       ? "ps-[calc(--spacing(2)+1px)] pe-1.5 text-2xs text-muted-foreground"
-      : "px-2 text-xs text-sidebar-muted-foreground",
+      : "px-2.5 text-xs text-sidebar-muted-foreground",
     variant === "default" && expanded !== undefined && "hover:text-sidebar-foreground",
     quiet ? "font-normal" : "font-medium",
     size === "sm" && "h-6 pointer-coarse:h-11 focus-visible:ring-muted-foreground/50",

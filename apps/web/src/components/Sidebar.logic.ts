@@ -233,7 +233,7 @@ export type SidebarListMarker =
   | "pinned-header"
   | "active-placeholder"
   | "done-placeholder"
-  | "pinned-divider"
+  | "active-header"
   | "working-header"
   | "snoozed-header"
   | "done-header";
@@ -298,7 +298,7 @@ function sectionAtSidebarSlot(items: readonly SidebarListItem[], index: number):
   for (let i = 0; i < index && i < items.length; i += 1) {
     const item = items[i]!;
     if (item.kind !== "marker") continue;
-    if (item.marker === "pinned-divider") section = "active";
+    if (item.marker === "active-header") section = "active";
     else if (item.marker === "working-header") section = "working";
     else if (item.marker === "snoozed-header") section = "snoozed";
     else if (item.marker === "done-header") section = "done";
@@ -423,7 +423,7 @@ export function resolveSidebarDropTarget(
   let currentSection: SidebarSection = "pinned";
   for (const item of moved) {
     if (item.kind === "marker") {
-      if (item.marker === "pinned-divider") currentSection = "active";
+      if (item.marker === "active-header") currentSection = "active";
       else if (
         item.marker === "working-header" ||
         item.marker === "snoozed-header" ||

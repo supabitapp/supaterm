@@ -45,7 +45,7 @@ Shortcuts while a turn is running:
 - **Send oldest queued message now**: `Ctrl+Enter` outside the terminal and other text inputs (in the composer, while typing on macOS or when empty on Windows/Linux), or `Cmd+Shift+Enter` (macOS) / `Ctrl+Shift+Enter` (Windows/Linux) from anywhere outside the terminal. Your draft stays intact. Remap `thread.steerQueuedMessage` in **Settings → Keybindings**.
 - **Edit most recently queued message**: `ArrowUp` in an empty composer, or `Option+Up` (macOS) / `Alt+Up` (Windows/Linux) at the start of a non-empty one (`thread.editQueuedMessage`).
 
-Slash commands such as `/compact` or `/context` wait for the current turn to finish rather than steering into it. [Goal](#goals) commands are the exception.
+Slash commands such as `/compact` or `/context` wait for the current turn to finish rather than steering into it. [Goal](#goals) commands are the exception. Skills steer into it, except Claude skills set to `disable-model-invocation`, which wait.
 
 ## Queue messages offline
 

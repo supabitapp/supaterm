@@ -992,6 +992,8 @@
   "82e06f1c9780e8ed": [["days"], " d"],
   "714fc58594f960e9": [["seconds"], " s"],
   "87bf9917a9349f91": [["hours"], " h ", ["minutes"], " min"],
+  "eaa5179af33038f2": "Det här meddelandet körs härnäst",
+  "83054aaead6ee317": "Skills och kommandon behöver en egen omgång, så det startar när den aktuella är klar.",
   "5b853cb8f48ee8b4": ["Nästa meddelande innehåller ”", ["title"], "”"],
   "f864e9247ecd48fb": "Ditt nästa meddelande innehåller kontext från en annan tråd",
   "e45dcf348dd8213e": "Den här anslutningen kan inte ändra trådar.",

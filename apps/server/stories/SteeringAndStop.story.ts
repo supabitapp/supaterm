@@ -356,6 +356,23 @@ describe("Spec: Steering & Completion Races", () => {
     },
   );
 
+  it.effect("says a held command waits for the queue instead of running next", () => {
+    const t1 = Thread.ref("promote-held-command");
+    return story(
+      Story.runningTurn(t1, "first"),
+      Story.when(Thread.queue(t1, "/review changes")),
+      Story.when(Thread.promoteQueued(t1, 0)),
+      Story.rejected("OrchestratorDispatchError", /will run next/),
+      Story.emit(Provider.turnFailed(t1, { message: "transient 502" })),
+      Story.runs(t1, ["failed", "queued:held"]),
+
+      Story.when(Thread.send(t1, "tick", { createdBy: "agent", creationSource: "server" })),
+      Story.turnStarts(t1, "tick"),
+      Story.when(Thread.promoteQueued(t1, 0)),
+      Story.rejected("OrchestratorDispatchError", /queue is paused/),
+    );
+  });
+
   it.effect(
     "delivers approval decline with feedback to the provider and rejects responses to expired requests",
     () => {

@@ -40,7 +40,7 @@ export function SidebarGroupHeader({
       data-testid={`sidebar-group-${item.key}`}
       className={cn(
         // The gap above is padding: the drag preview measures the row and ignores margins.
-        "mx-0.5 h-9 list-none rounded-md pt-1 data-thread-move-over:bg-sidebar-row-hover data-thread-move-over:ring-1 data-thread-move-over:ring-inset data-thread-move-over:ring-primary/70",
+        "h-9 list-none rounded-md pt-1 data-thread-move-over:bg-sidebar-row-hover data-thread-move-over:ring-1 data-thread-move-over:ring-inset data-thread-move-over:ring-primary/70",
         isDragging &&
           "relative z-10 rounded-md bg-sidebar bg-linear-to-b from-sidebar-row-active to-sidebar-row-active shadow-lg",
       )}

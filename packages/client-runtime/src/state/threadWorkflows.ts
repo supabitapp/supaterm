@@ -105,6 +105,13 @@ export function resolvePendingMergeBackSourceId(projection: Projection | null) {
   );
 }
 
+export const QUEUED_MESSAGE_ALREADY_NEXT = {
+  title: msg("This message runs next"),
+  description: msg(
+    "Skills and commands need their own turn, so it starts when the current one ends.",
+  ),
+};
+
 export function pendingMergeBackMessage(title: string | null, resolve: M) {
   return title
     ? resolve(msg`Next message includes “${{ title }}”`)

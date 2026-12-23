@@ -215,6 +215,7 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
   const fileSystem = yield* FileSystem.FileSystem;
   const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
   const agentScope = yield* AgentScope;
+  const runFork = Effect.runForkWith(yield* Effect.context<never>());
 
   const protocolError = (detail: string, payload?: unknown) =>
     new ProviderAdapter.ProviderAdapterProtocolError({
@@ -1751,17 +1752,10 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
           env: environment,
         });
         // Finalizers run in reverse order: reap detached work after closing the host.
-        const scopeUnit = launch.unit;
-        const stopper = createScopeStopper(agentScope, scopeUnit);
+        const unit = launch.unit;
+        const stopper = createScopeStopper(agentScope, unit);
         yield* Scope.addFinalizer(scope, stopper.stop());
-        const runSync = Effect.runSyncWith(yield* Effect.context<never>());
         const processExited = yield* Deferred.make<ProcessExit>();
-        let stopAfterExit = stopper.stop();
-        // Observe raw exit before acquisition: inherited stdout can also block startup cleanup.
-        yield* Deferred.await(processExited).pipe(
-          Effect.andThen(Effect.suspend(() => stopAfterExit)),
-          Effect.forkIn(scope),
-        );
         const created = yield* Effect.acquireRelease(
           createMuseSdkHostEffect(
             {
@@ -1770,16 +1764,19 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
               cwd,
               environment,
               runtimeMode: input.runtimePolicy.runtimeMode,
-              onProcessExit: (exit) => {
-                stopAfterExit = stopper.stop(exit.signal === "SIGKILL");
-                Deferred.doneUnsafe(processExited, Effect.succeed(exit));
+              onSpawn: (child) => {
+                // The session can outlive a crashed host and relaunch it.
+                child.once("exit", (code, signal) => {
+                  runFork(stopper.stop(signal === "SIGKILL"));
+                  Deferred.doneUnsafe(processExited, Effect.succeed({ code, signal }));
+                });
+                if (child.pid === undefined) return;
+                runFork(
+                  unit === undefined
+                    ? trackAgentProcess(agentScope, scope, child.pid, "muse", input.threadId)
+                    : agentScope.hold(unit, child.pid),
+                );
               },
-              onProcessSpawn: (pid) =>
-                runSync(
-                  scopeUnit === undefined
-                    ? trackAgentProcess(agentScope, scope, pid, "muse", input.threadId)
-                    : agentScope.hold(scopeUnit, pid),
-                ),
             },
             options.createHost,
           ).pipe(
@@ -1806,7 +1803,7 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
               // SDK shutdown sends SIGKILL after 10s + 2s, but inherited pipes can
               // keep its close promise pending. Let the scope reap those holders.
               yield* (
-                scopeUnit === undefined
+                unit === undefined
                   ? close
                   : close.pipe(Effect.interruptible, Effect.timeoutOption("13 seconds"))
               ).pipe(Effect.ignore);

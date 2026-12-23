@@ -61,3 +61,21 @@ export function planClaudeSkillDispatch(
     commandText: `/${last.name}${commandSeparator}${trailing}`.trimEnd(),
   };
 }
+
+/**
+ * Text that lets the model load the mentioned skills itself during a running turn, or `undefined`
+ * when one is user-only: Claude's Skill tool refuses those, so the message needs its own turn.
+ */
+export function planClaudeSkillSteer(
+  prompt: string,
+  skills: ReadonlyMap<string, ClaudeSkillTarget>,
+): string | undefined {
+  let needsOwnTurn = false;
+  const text = prompt.replace(SKILL_MENTION_PATTERN, (mention, prefix: string, name: string) => {
+    const skill = skills.get(name);
+    if (!skill) return mention;
+    needsOwnTurn ||= skill.userInvocationOnly === true;
+    return `${prefix}/${name}`;
+  });
+  return needsOwnTurn ? undefined : text;
+}

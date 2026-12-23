@@ -37,7 +37,13 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
   const running = new Map<HTMLElement, { animation: Animation; offset: number }>();
   const entering = new Map<HTMLElement, { animation: Animation; travel: number }>();
   const exiting = new Map<HTMLElement, Animation>();
-  let released: { tops: Map<HTMLElement, number>; scrollTop: number } | null = null;
+  let released: {
+    tops: Map<HTMLElement, number>;
+    /** Where each row but the dragged one sits without its drag transform. */
+    homes: Map<HTMLElement, number>;
+    scrollTop: number;
+    pickupScrollTop: number | undefined;
+  } | null = null;
   let keyboardMotionSuppressedUntil = 0;
   const suppressKeyboardMotion = (event: KeyboardEvent) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
@@ -184,6 +190,19 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
         return;
       }
       if (released !== null && scroller !== null) {
+        // A section the drag opened folds back. Hold the first row in view, or else the heading
+        // above it. A drag that put the scroll back already has the offset for the folded list.
+        if (shelfToggled && preparedViewport && released.scrollTop !== released.pickupScrollTop) {
+          const top = preparedViewport.bounds.top - preparedViewport.origin;
+          const bottom = preparedViewport.bounds.bottom - preparedViewport.origin;
+          const kept = [...released.homes].filter(
+            ([node]) => node.isConnected && node.offsetHeight > 0,
+          );
+          const inView = kept.find(([, home]) => home >= top && home < bottom);
+          const above = kept.findLast(([, home]) => home < top);
+          if (inView) released.scrollTop += inView[0].offsetTop - inView[1];
+          else if (above) released.scrollTop += above[0].offsetTop - top;
+        }
         // Removing drag-only overflow can clamp the viewport. Keep only the space the release
         // position needs; scrolling back up removes it without moving any visible row.
         const missing = released.scrollTop - (scroller.scrollHeight - scroller.clientHeight);
@@ -334,7 +353,10 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
         if (!reducedMotion?.matches) {
           for (const [node, position] of next) {
             const top = released.tops.get(node);
-            if (top !== undefined) move(node, top - position.top);
+            if (top === undefined) continue;
+            if (!shelfToggled) move(node, top - position.top);
+            else if (visible({ ...position, top }, 0, previousViewport))
+              move(node, top - position.top + originDelta);
           }
         }
         released = null;
@@ -342,18 +364,20 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
       positions = next;
       if (scroller !== null) scrollTop = scroller.scrollTop;
     },
-    release() {
+    release(dragged?: Element | null, pickupScrollTop?: number) {
       suspend();
+      preparedViewport = readViewport();
       const origin = parent.getBoundingClientRect().top;
+      const rows = Array.from(parent.children).filter(
+        (node): node is HTMLElement => node instanceof HTMLElement && !exiting.has(node),
+      );
       released = {
-        tops: new Map(
-          Array.from(parent.children)
-            .filter(
-              (node): node is HTMLElement => node instanceof HTMLElement && !exiting.has(node),
-            )
-            .map((node) => [node, node.getBoundingClientRect().top - origin]),
+        tops: new Map(rows.map((node) => [node, node.getBoundingClientRect().top - origin])),
+        homes: new Map(
+          rows.filter((node) => node !== dragged).map((node) => [node, node.offsetTop]),
         ),
         scrollTop: scroller?.scrollTop ?? 0,
+        pickupScrollTop,
       };
     },
     suspend,

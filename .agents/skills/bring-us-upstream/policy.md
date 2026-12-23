@@ -134,6 +134,12 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 - reason: Keep workflow and scheduled task deliveries on the same direct endpoint. Route by hook prefix before handing other requests to the scheduler. Agent launches use this fork’s runtime modes. Clients check the server’s workflows capability before offering Labs controls or subscribing to runs.
 - revisit: Upstream and Supaterm share the same webhook transport, agent modes and capability negotiation.
 
+### skill-steers
+
+- location: `planClaudeSkillSteer` in `apps/server/src/provider/Drivers/ClaudeSkillDispatch.ts`
+- reason: A skill sent mid-turn joins the running turn as text and the model loads it, as in the Codex CLI. Upstream queues it for its own turn on Claude and Codex (upstream #48547, #64005). Only Claude skills the model may not load itself still wait.
+- revisit: Upstream stops queueing skills the model can load.
+
 ### terminal-path-punctuation
 
 - location: `packages/terminal-ghostty/src/links.ts`

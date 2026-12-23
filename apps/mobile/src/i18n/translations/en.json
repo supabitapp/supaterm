@@ -1007,6 +1007,8 @@
   "82e06f1c9780e8ed": [["days"], "d"],
   "714fc58594f960e9": [["seconds"], "s"],
   "87bf9917a9349f91": [["hours"], "h ", ["minutes"], "m"],
+  "eaa5179af33038f2": "This message runs next",
+  "83054aaead6ee317": "Skills and commands need their own turn, so it starts when the current one ends.",
   "5b853cb8f48ee8b4": ["Next message includes “", ["title"], "”"],
   "f864e9247ecd48fb": "Your next message includes context from another thread",
   "e45dcf348dd8213e": "This connection cannot change threads.",

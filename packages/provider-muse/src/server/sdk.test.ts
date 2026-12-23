@@ -1,5 +1,3 @@
-// oxlint-disable-next-line effecttsgo/node-builtin-import -- the host spawns through Node, whose child_process channel reports it.
-import * as NodeChildProcess from "node:child_process";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Mock native realpath to exercise macOS case correction on every platform.
 import * as NodeFSP from "node:fs/promises";
 import { spawnMspConnection, type MspHandshake, type SpawnedMspConnection } from "@muse-code/sdk";
@@ -62,35 +60,6 @@ afterEach(() => {
 });
 
 describe("Muse SDK host", () => {
-  it("reports the host process's pid and exit even when its handshake never settles", async () => {
-    const { closing } = mockSpawn();
-    const handshake = vi.mocked(spawnMspConnection)({} as never);
-    const child = pending<number | undefined>();
-    vi.mocked(spawnMspConnection).mockImplementation(() => {
-      const { pid } = NodeChildProcess.spawn(process.execPath, [
-        "-e",
-        "process.kill(process.pid, 'SIGKILL')",
-      ]);
-      child.resolve(pid);
-      return handshake;
-    });
-    const spawned = vi.fn();
-    const exited = pending<{ code: number | null; signal: NodeJS.Signals | null }>();
-    const abort = new AbortController();
-    void createMuseSdkHost({
-      binaryPath: "muse",
-      signal: abort.signal,
-      onProcessSpawn: spawned,
-      onProcessExit: exited.resolve,
-    }).catch(() => {});
-    expect(spawned).toHaveBeenCalledExactlyOnceWith(await child.promise);
-    const exit = await exited.promise;
-    if (HostProcess.Platform.defaultValue() !== "win32")
-      expect(exit).toEqual({ code: null, signal: "SIGKILL" });
-    abort.abort();
-    await closing.promise;
-  });
-
   it.each(["META_API_KEY"])(
     "excludes %s without reading its value or mutating the supplied environment",
     (key) => {
