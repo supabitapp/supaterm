@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+// The component imports this on demand. Loading it here keeps its compile time out of the wait below.
+import "react-native-svg/css";
 import { expect, it, vi } from "vite-plus/test";
 
 type HandlerProps = Record<string, ((event: unknown) => void) | undefined>;
