@@ -81,16 +81,14 @@ class SupatermKeyboardCommandsView(
     if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount != 0 || !event.isCtrlPressed) {
       return null
     }
-    return when {
-      event.keyCode == KeyEvent.KEYCODE_F && event.isAltPressed && !event.isShiftPressed ->
-        "forkThread"
-      event.keyCode == KeyEvent.KEYCODE_C && event.isShiftPressed && !event.isAltPressed ->
-        "copyThreadReference"
-      event.keyCode == KeyEvent.KEYCODE_H && event.isShiftPressed && !event.isAltPressed ->
-        "cycleHost"
-      event.keyCode in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 &&
-        !event.isShiftPressed && !event.isAltPressed ->
+    if (event.isAltPressed && event.isShiftPressed) return null
+    return when (event.keyCode) {
+      KeyEvent.KEYCODE_F -> "forkThread".takeIf { event.isAltPressed }
+      KeyEvent.KEYCODE_C -> "copyThreadReference".takeIf { event.isShiftPressed }
+      KeyEvent.KEYCODE_H -> "cycleHost".takeIf { event.isShiftPressed }
+      in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 ->
         "thread.jump.${event.keyCode - KeyEvent.KEYCODE_1 + 1}"
+          .takeIf { !event.isAltPressed && !event.isShiftPressed }
       else -> null
     }
   }
