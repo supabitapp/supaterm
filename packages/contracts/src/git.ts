@@ -248,11 +248,20 @@ const VcsStatusLocalShape = {
   ),
 };
 
+const VcsAutoPullBlock = Schema.Struct({
+  /** The first few of `fileCount` locally changed files that the upstream commits also change. */
+  paths: Schema.Array(GitFilePath),
+  fileCount: PositiveInt,
+});
+export type VcsAutoPullBlock = typeof VcsAutoPullBlock.Type;
+
 const VcsStatusRemoteShape = {
   hasUpstream: Schema.Boolean,
   aheadCount: NonNegativeInt,
   behindCount: NonNegativeInt,
   aheadOfDefaultCount: Schema.optional(NonNegativeInt),
+  // Present while automatic pull waits because it would overwrite these local changes.
+  autoPullBlock: Schema.optional(VcsAutoPullBlock),
   pr: Schema.NullOr(VcsStatusChangeRequest),
   // Changes when the server sees the repository's refs move, including by a background fetch.
   refsRevision: Schema.optional(NonNegativeInt),

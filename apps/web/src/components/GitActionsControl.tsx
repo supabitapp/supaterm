@@ -133,11 +133,12 @@ import {
 } from "./chat/threadDetailsPanelStyles";
 import { getSourceControlPresentation, sourceControlIcon } from "~/sourceControlPresentation";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
+import { autoPullBlockMessage } from "@supaterm/client-runtime/state/vcs";
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { ChangeBreakdownGrid } from "./pullRequest/ChangeBreakdownGrid";
 import { useOpenLink } from "~/browser/useOpenLink";
-import { mSource, msg, T, useGT, useMessages, Var, select } from "gt-react";
+import { mSource, msg, T, useGT, useLocale, useMessages, Var, select } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
 import { changeRequestTermKind } from "./pullRequest/changeRequestTerm";
 
@@ -946,6 +947,7 @@ function CheckoutGitActionsControl({
   const formatDiffCount = new Intl.NumberFormat(useFormattingLocale()).format;
   const formatDiffTotal = useDiffTotalFormat();
   const messages = useMessages();
+  const locale = useLocale();
   const progressLabelId = useId();
   const gitCwd = target?.cwd ?? null;
   const panelAnchorRef = useRef<HTMLDivElement | null>(null);
@@ -1810,6 +1812,12 @@ function CheckoutGitActionsControl({
             </TooltipPopup>
           ) : null}
         </Tooltip>
+      ) : null}
+
+      {gitStatus?.autoPullBlock ? (
+        <p className="pt-0.5 pb-1.5 ps-7.75 pe-2 text-xs text-pretty text-warning wrap-anywhere">
+          {autoPullBlockMessage(gitStatus.autoPullBlock, locale, messages)}
+        </p>
       ) : null}
 
       <Dialog
