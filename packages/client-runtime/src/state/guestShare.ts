@@ -137,7 +137,6 @@ export const GUEST_DURATION_COPY = {
   week: msg("7 days"),
 } as const satisfies Record<GuestShareDuration, unknown>;
 
-/** What an edit link hands out on a thread whose agent runs commands without asking. */
-export const GUEST_FULL_ACCESS_WARNING = msg(
-  "This thread has Full access. Anyone who has this link can have the agent run commands on your computer.",
+export const GUEST_CONTROL_WARNING = msg(
+  "Anyone with this link will be able to control the agent and run commands on this computer.",
 );

@@ -6,7 +6,7 @@ import {
 } from "@supaterm/client-runtime/state/runtime";
 import {
   GUEST_ACCESS_COPY,
-  GUEST_FULL_ACCESS_WARNING,
+  GUEST_CONTROL_WARNING,
   GUEST_DURATION_COPY,
   GUEST_DURATIONS,
   guestLinkPause,
@@ -253,10 +253,10 @@ function GuestShareDialog({
                   </ToggleGroup>
                 </div>
               ) : null}
-              {access === "send" && thread?.runtimeMode === "full-access" ? (
+              {access === "send" ? (
                 <Alert variant="warning">
                   <TriangleAlertIcon />
-                  <AlertDescription>{m(GUEST_FULL_ACCESS_WARNING)}</AlertDescription>
+                  <AlertDescription>{m(GUEST_CONTROL_WARNING)}</AlertDescription>
                 </Alert>
               ) : null}
               {state.status === "created" ? (

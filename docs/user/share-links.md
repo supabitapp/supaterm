@@ -16,7 +16,7 @@ Open one thread in a browser on your phone or another computer with a link. The 
 3. Choose when it expires: after 1 hour, 24 hours or 7 days.
 4. Copy the link and open it on the other device.
 
-Anyone who has the link can use it and pass it on, and you cannot see who opened it. **View and control** messages run in the thread's current permission mode, like yours. On a thread with **Full access**, that lets anyone who has the link have the agent run commands on your computer, so keep that link to yourself.
+Anyone who has the link can use it and pass it on, and you cannot see who opened it. **View and control** messages run in the thread's current permission mode, like yours. Whatever the mode, anyone who has a **View and control** link can control the agent and run commands on your computer, so keep that link to yourself.
 
 A link works until it expires, and only while your computer is on and connected. To get the same link again, select **Link on** in the thread's header, or above the composer on mobile. Changing what the link allows or how long it lasts creates a new link and ends the old one.
 

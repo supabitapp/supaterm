@@ -5,7 +5,7 @@ import {
   GUEST_ACCESS_COPY,
   GUEST_DURATION_COPY,
   GUEST_DURATIONS,
-  GUEST_FULL_ACCESS_WARNING,
+  GUEST_CONTROL_WARNING,
   isCreatedGuestShareLive,
   resolveGuestShareChoice,
 } from "@supaterm/client-runtime/state/guest-share";
@@ -237,10 +237,8 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
             </View>
           ) : null}
           <View className="gap-1.5">
-            {access === "send" && thread?.projection.thread.runtimeMode === "full-access" ? (
-              <Text className="text-sm text-warning-foreground">
-                {m(GUEST_FULL_ACCESS_WARNING)}
-              </Text>
+            {access === "send" ? (
+              <Text className="text-sm text-warning-foreground">{m(GUEST_CONTROL_WARNING)}</Text>
             ) : null}
             <Text className="text-sm text-foreground-muted">
               {!threadLoaded
