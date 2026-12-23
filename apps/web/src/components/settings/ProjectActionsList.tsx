@@ -3,7 +3,7 @@ import type { ProjectActions, ProjectFileAction } from "@supaterm/shared/project
 import { SettingsIcon } from "@supaterm/icons";
 import type { ReactNode } from "react";
 import { shortcutLabelForCommand } from "../../keybindings";
-import { commandForProjectScript } from "../../projectScripts";
+import { commandForProjectScript, projectScriptTriggers } from "../../projectScripts";
 import { textDirection } from "../../textDirection";
 import { ScriptIcon } from "../projectScriptEditor";
 import { Badge } from "../ui/badge";
@@ -40,10 +40,7 @@ function ProjectActionRow({
     ? null
     : shortcutLabelForCommand(keybindings, commandForProjectScript(script.id));
   const m = useMessages();
-  const runsWhen = [
-    ...(script.runOnWorktreeCreate ? (["setup"] as const) : []),
-    ...(script.runOnDone ? (["done"] as const) : []),
-  ];
+  const runsWhen = projectScriptTriggers(script);
   return (
     <SettingsRow
       className="py-2"

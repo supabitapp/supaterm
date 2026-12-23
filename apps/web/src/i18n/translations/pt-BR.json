@@ -5887,7 +5887,7 @@
   "7ed26b9d8bbcd20a": "Unicórnio",
   "55f0ea2207e185b2": "Polvo",
   "cef63eba7dc7839b": "Muda",
-  "4633078c564bc2d9": ["Desativadas em ", ["project"]],
+  "4633078c564bc2d9": ["Desativado em ", ["project"]],
   "9b717507015b1a28": [["names"], ". Você pode mudar isso em Configurações → Projetos."],
   "9a8dda489915918e": ["imagem ", ["index"], " (não salva antes de recarregar)"],
   "16a8f79402aa42c5": "Não foi possível concluir o login no ChatGPT",

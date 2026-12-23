@@ -3,6 +3,7 @@ import {
   type KeybindingCommand,
   type ProjectId,
   type ProjectScript,
+  type ProjectScriptTrigger,
   type ProjectSettingsOverrides,
   type ServerSettings,
 } from "@supaterm/contracts";
@@ -63,6 +64,12 @@ export function releaseClaimedRoles(
     ...(releaseDone ? { runOnDone: false } : {}),
   };
 }
+
+/** When a script runs with nobody asking. */
+export const projectScriptTriggers = (script: ProjectScript): readonly ProjectScriptTrigger[] => [
+  ...(script.runOnWorktreeCreate ? (["setup"] as const) : []),
+  ...(script.runOnDone ? (["done"] as const) : []),
+];
 
 export function commandForProjectScript(scriptId: string): KeybindingCommand | null {
   const command = `script.${scriptId}.run`;

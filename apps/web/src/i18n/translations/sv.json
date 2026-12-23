@@ -5862,7 +5862,7 @@
   "7ed26b9d8bbcd20a": "Enhörning",
   "55f0ea2207e185b2": "Bläckfisk",
   "cef63eba7dc7839b": "Grodd",
-  "4633078c564bc2d9": ["Avstängda i ", ["project"]],
+  "4633078c564bc2d9": ["Avstängt i ", ["project"]],
   "9b717507015b1a28": [["names"], ". Du kan ändra detta i Inställningar → Projekt."],
   "9a8dda489915918e": ["bild ", ["index"], " (sparades inte före omladdning)"],
   "16a8f79402aa42c5": "ChatGPT-inloggningen kunde inte slutföras",

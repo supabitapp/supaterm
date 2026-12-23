@@ -5914,7 +5914,7 @@
   "7ed26b9d8bbcd20a": "Licorne",
   "55f0ea2207e185b2": "Pieuvre",
   "cef63eba7dc7839b": "Pousse",
-  "4633078c564bc2d9": ["Désactivées dans ", ["project"]],
+  "4633078c564bc2d9": ["Désactivé dans ", ["project"]],
   "9b717507015b1a28": [["names"], ". Vous pouvez modifier ce choix dans Paramètres → Projets."],
   "9a8dda489915918e": ["image ", ["index"], " (non enregistrée avant le rechargement)"],
   "16a8f79402aa42c5": "La connexion à ChatGPT n’a pas pu aboutir",

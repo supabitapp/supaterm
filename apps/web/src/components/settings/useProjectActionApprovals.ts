@@ -2,7 +2,6 @@ import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
 import { revisionedQuery } from "@supaterm/client-runtime/state/revisionedQuery";
 import {
-  AuthFilesystemReadScope,
   AuthTerminalOperateScope,
   EnvironmentId,
   ProjectId,
@@ -11,6 +10,7 @@ import {
 import type { ProjectFileAction } from "@supaterm/shared/projectScripts";
 import { AsyncResult, Atom } from "effect/reactivity";
 
+import { projectScriptTriggers } from "../../projectScripts";
 import { ensureProjectScriptsApproved } from "../../projectScriptsApproval";
 import { filesystemEnvironment } from "../../state/filesystem";
 import { useEnvironmentsWithScope } from "../../state/session";
@@ -42,53 +42,65 @@ const approvalsAtom = Atom.family((key: string) => {
 
 /** Whether a person approved the actions that `supaterm.json` runs by itself in these checkouts. */
 export function useProjectActionApprovals(checkouts: readonly ActionCheckout[]) {
-  const readable = useEnvironmentsWithScope(checkouts, AuthFilesystemReadScope);
   const approvable = useEnvironmentsWithScope(checkouts, AuthTerminalOperateScope);
-  const read = checkouts.filter(({ environmentId }) => readable.has(environmentId));
-  // The declared text decides what is approved, so an edit to the file reads the approvals again.
+  const asked = checkouts.flatMap(({ environmentId, projectId, file }) => {
+    const runs = file.flatMap(({ status, script }) =>
+      status === "on"
+        ? projectScriptTriggers(script).map((kind) => ({
+            kind,
+            name: script.name.toLowerCase(),
+            command: script.command,
+          }))
+        : [],
+    );
+    return runs.length > 0 ? [{ environmentId, projectId, runs }] : [];
+  });
+  // What runs decides what needs approval, so a change to it reads the approvals again.
   const atom = approvalsAtom(
     JSON.stringify(
-      read.map(({ environmentId, projectId, file }) => [
+      asked.map(({ environmentId, projectId, runs }) => [
         environmentId,
         projectId,
-        JSON.stringify(file),
+        JSON.stringify(runs),
       ]),
     ),
   );
-  const results = useAtomValue(atom).map((result) => ({
-    scripts: AsyncResult.getOrElse(result, () => null),
-    waiting: result.waiting,
-    failed: result._tag === "Failure",
-  }));
+  const results = useAtomValue(atom);
   const refresh = useAtomRefresh(atom);
-  const pending = results.map(({ scripts }) =>
-    (scripts?.projectScripts ?? []).filter((script) => !script.approved),
-  );
-  const waitingCheckouts = read.filter((_, index) => pending[index]!.length > 0);
+  const runs = asked.flatMap((checkout, index) => {
+    const result = results[index]!;
+    const answers = AsyncResult.isSuccess(result) ? result.value.projectScripts : undefined;
+    return checkout.runs.map(({ kind, name, command }) => {
+      const answer = answers?.find((entry) => entry.kind === kind && entry.command === command);
+      const approval: ActionApproval = answer
+        ? answer.approved
+          ? "approved"
+          : "needed"
+        : AsyncResult.isInitial(result) || result.waiting
+          ? "checking"
+          : "unknown";
+      return { checkout, name, approval };
+    });
+  });
+  const needed = runs.filter((run) => run.approval === "needed");
 
   return {
     /** One action can wait twice, once for each trigger, and in more than one checkout. */
-    pendingCount: new Set(pending.flat().map((script) => script.name)).size,
-    loading: results.some(({ scripts, failed }) => scripts === null && !failed),
-    failed: results.some(({ failed }) => failed),
-    canApprove: waitingCheckouts.some(({ environmentId }) => approvable.has(environmentId)),
+    pendingCount: new Set(needed.map((run) => run.name)).size,
+    loading: results.length > 0 && results.every(AsyncResult.isInitial),
+    failed: runs.some((run) => run.approval === "unknown"),
+    canApprove: needed.some(({ checkout }) => approvable.has(checkout.environmentId)),
     refresh,
     approvalOf(script: ProjectScript): ActionApproval {
-      if (pending.flat().some(({ name }) => name === script.name)) return "needed";
-      if (!script.runOnWorktreeCreate && !script.runOnDone) return "approved";
-      const unanswered = results.filter(
-        ({ scripts }) =>
-          scripts === null ||
-          (scripts.projectScripts !== undefined &&
-            !scripts.projectScripts.some(
-              ({ name, command }) => name === script.name && command === script.command,
-            )),
+      const name = script.name.toLowerCase();
+      return (
+        (["needed", "unknown", "checking"] as const).find((approval) =>
+          runs.some((run) => run.name === name && run.approval === approval),
+        ) ?? "approved"
       );
-      if (unanswered.some(({ failed }) => failed)) return "unknown";
-      return unanswered.some(({ waiting }) => waiting) ? "checking" : "approved";
     },
     async review() {
-      for (const { environmentId, projectId } of waitingCheckouts) {
+      for (const { environmentId, projectId } of new Set(needed.map((run) => run.checkout))) {
         await ensureProjectScriptsApproved(scopeProjectRef(environmentId, projectId));
       }
       refresh();

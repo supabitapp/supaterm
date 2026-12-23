@@ -62,11 +62,12 @@ async function askAboutProjectScripts(project: ScopedProjectRef): Promise<void> 
   const disabled = readDisabledScripts(project);
   // Undo takes back only what this answer turned off.
   const names = [...new Set(scripts.map((script) => script.name))].filter(
-    (name) => !disabled.includes(name),
+    (name) => !disabled.some((other) => other.toLowerCase() === name.toLowerCase()),
   );
   if (names.length === 0) return;
   if (!(await writeDisabledScripts(project, [...disabled, ...names]))) return;
   const m = await getMessages();
+  let undoing = false;
   const toastId = toastManager.add(
     stackedThreadToast({
       type: "success",
@@ -78,10 +79,14 @@ async function askAboutProjectScripts(project: ScopedProjectRef): Promise<void> 
       actionProps: {
         children: m(msg("Undo")),
         onClick: () => {
+          // A second write would queue this list behind whatever was saved meanwhile.
+          if (undoing) return;
+          undoing = true;
           void writeDisabledScripts(
             project,
             readDisabledScripts(project).filter((name) => !names.includes(name)),
           ).then((saved) => {
+            undoing = false;
             if (saved) toastManager.close(toastId);
           });
         },

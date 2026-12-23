@@ -92,7 +92,9 @@ export function ProjectActionsSettings() {
   // Until the approvals load, the switches would say that unapproved actions run.
   const showsFileSection =
     fileStatus === "invalid" ||
-    (!approvals.loading && (showsFileActions || approvals.pendingCount > 0));
+    approvals.pendingCount > 0 ||
+    approvals.failed ||
+    (showsFileActions && !approvals.loading);
   return (
     <>
       {showsFileSection ? (
