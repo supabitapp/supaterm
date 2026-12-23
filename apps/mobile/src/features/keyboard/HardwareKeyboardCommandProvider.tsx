@@ -124,8 +124,9 @@ export function HardwareKeyboardCommandProvider({
     const commands = new Set<HardwareKeyboardCommand>(registeredCommands);
     commands.add("newTask");
     commands.add("commandPalette");
+    const onTerminal = pathname.split("/")[4] === "terminal";
     // Android jumps with Ctrl and a digit, which a terminal needs as a control code.
-    const terminalTakesDigits = Platform.OS === "android" && pathname.split("/")[4] === "terminal";
+    const terminalTakesDigits = Platform.OS === "android" && onTerminal;
     if ((pathname !== "/" && !pathname.startsWith("/threads/")) || terminalTakesDigits) {
       for (const command of commands) {
         if (command.startsWith("thread.jump.")) commands.delete(command);
@@ -137,8 +138,8 @@ export function HardwareKeyboardCommandProvider({
       commands.add("agents");
       commands.add("terminal");
       commands.add("review");
-      if (pathname.split("/")[4] !== "terminal") commands.add("copyThreadReference");
-      if (canFork && pathname.split("/")[4] !== "terminal") commands.add("forkThread");
+      if (!onTerminal) commands.add("copyThreadReference");
+      if (canFork && !onTerminal) commands.add("forkThread");
     }
     return [...commands];
   }, [activeThreadRef, canFork, pathname, registeredCommands, navigation]);
