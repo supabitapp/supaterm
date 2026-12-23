@@ -20,6 +20,7 @@ const commands = vi.hoisted(() => ({
   removeKeybinding: vi.fn(),
 }));
 const mocked = vi.hoisted(() => ({
+  denied: new Set<string>(),
   projects: [] as readonly {
     environmentId: EnvironmentId;
     id: ProjectId;
@@ -29,7 +30,7 @@ const mocked = vi.hoisted(() => ({
 
 vi.mock(import("../../state/session"), async (original) => ({
   ...(await original()),
-  readEnvironmentScope: () => true,
+  readEnvironmentScope: (id, scope) => !mocked.denied.has(`${id} ${scope}`),
 }));
 vi.mock(import("../../state/entities"), async (original) => ({
   ...(await original()),
@@ -141,6 +142,7 @@ async function submitInAct(
 function setup() {
   vi.clearAllMocks();
   mocked.projects = [];
+  mocked.denied.clear();
   for (const command of Object.values(commands))
     command.mockResolvedValue(AsyncResult.success(undefined));
 }
@@ -212,6 +214,29 @@ describe("useProjectScriptSettings", () => {
       });
     },
   );
+
+  it("saves nothing anywhere when one environment would refuse the change", async () => {
+    setup();
+    const limited = EnvironmentId.make("limited");
+    mocked.denied.add(`${limited} orchestration:operate`);
+    let hook: ProjectScriptSettings | undefined;
+    await using _screen = await render(
+      <Probe
+        targets={[environmentId, limited].map((id) => ({
+          environmentId: id,
+          settings: DEFAULT_SERVER_SETTINGS,
+          keybindings: [],
+          project: { id: ProjectId.make("project"), scripts: [lint] },
+        }))}
+        onResult={(next) => (hook = next)}
+      />,
+    );
+
+    const result = await act(async () => hook!.remove(lint.id));
+
+    expect(result._tag).toBe("Failure");
+    expect(commands.updateSettings).not.toHaveBeenCalled();
+  });
 
   it.each([
     { name: "a folded project's stale scripts", folded: true, removesShortcut: true },
