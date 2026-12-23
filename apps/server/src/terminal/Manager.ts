@@ -1732,8 +1732,8 @@ function snapshotHistory(session: TerminalSessionState, supportsSnapshotSequence
 // concatenated string makes V8 flatten it.
 class HeldString {
   private readonly chunks: string[];
-  private readonly isOsc: boolean;
-  private lastCodeUnit: string;
+  readonly isOsc: boolean;
+  lastCodeUnit: string;
   length: number;
 
   private constructor(held: string) {

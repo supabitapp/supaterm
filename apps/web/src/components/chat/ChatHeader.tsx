@@ -178,6 +178,7 @@ export const ChatHeader = memo(function ChatHeader({
       list.ownerDocument.fonts.removeEventListener("loadingdone", measure);
       stopObserving();
     };
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Each value changes the breadcrumb's width without resizing the list, so it is measured again.
   }, [parentThreadLink, activeProjectName, activeThreadTitle, interfaceFont, isRenamingTitle]);
   const renameCommittedRef = useRef(false);
   const titleButtonRef = useRef<HTMLButtonElement>(null);

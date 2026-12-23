@@ -20,11 +20,11 @@ import {
   resolveOfficialAcpRegistryIconUrl,
 } from "../settings/AcpRegistryIcon";
 
-const PROVIDER_ICON_BY_PROVIDER = new Map<ProviderDriverKind, Icon>([
-  [ProviderDriverKind.make("codex"), OpenAI],
-  [ProviderDriverKind.make("claudeAgent"), ClaudeAI],
-  [ProviderDriverKind.make("antigravity"), AntigravityIcon],
-]);
+const PROVIDER_ICON_BY_PROVIDER: Partial<Record<string, Icon>> = {
+  codex: OpenAI,
+  claudeAgent: ClaudeAI,
+  antigravity: AntigravityIcon,
+};
 
 const PROVIDER_TEXT_COLOR_BY_PROVIDER = new Map<ProviderDriverKind, string>([
   [ProviderDriverKind.make("codex"), "text-black dark:text-white"],
@@ -83,7 +83,7 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
   handoffCount?: number;
 }) {
   const tintFilterId = useId();
-  const Icon = PROVIDER_ICON_BY_PROVIDER.get(props.driverKind) ?? null;
+  const Icon = PROVIDER_ICON_BY_PROVIDER[props.driverKind];
   const packageIcon = providerClients.get(props.driverKind)?.icon;
   const indicatorBackground = props.indicatorBackground ?? "var(--card)";
   const accentColor = normalizeProviderAccentColor(props.accentColor);
