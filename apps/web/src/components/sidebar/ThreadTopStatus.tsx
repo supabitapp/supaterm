@@ -4,7 +4,6 @@ import { workingDurationShownMs } from "@supaterm/client-runtime/state/thread-ti
 import type { EnvironmentId } from "@supaterm/contracts";
 import {
   CircleAlertIcon,
-  CircleCheckIcon,
   CircleDashedIcon,
   CircleFilledIcon,
   ClockIcon,
@@ -13,7 +12,6 @@ import {
   CloudOffIcon,
   MessageCircleQuestionIcon,
   ShieldAlertIcon,
-  UserCircleIcon,
   UserIcon,
 } from "@supaterm/icons";
 import { useGT, useMessages } from "gt-react";
@@ -98,31 +96,8 @@ function WorkingDurationLabel(props: {
   );
 }
 
-const TOP_STATUS_ICONS = {
-  working: CircleDashedIcon,
-  input: MessageCircleQuestionIcon,
-  action: UserIcon,
-  request: UserCircleIcon,
-  approval: ShieldAlertIcon,
-  failed: CircleAlertIcon,
-  done: CircleCheckIcon,
-  woke: ClockSnoozeIcon,
-} as const;
-
-function TopStatusIcon(props: {
-  icon: keyof typeof TOP_STATUS_ICONS;
-  className?: string | undefined;
-}) {
-  const Icon = TOP_STATUS_ICONS[props.icon];
-  // Icons center on the line box; Inter's caps sit half a pixel above its middle.
-  return (
-    <Icon aria-hidden className={cn("size-3.5 shrink-0 -translate-y-[0.5px]", props.className)} />
-  );
-}
-
-// Status hues follow the system-wide convention set by sidebar v1 and the
-// mobile widgets (amber approval, indigo input, sky working) so a thread
-// reads the same color everywhere it surfaces.
+// Color means the thread has something for the user: amber approval, indigo input, blue unread.
+// Running and waiting threads take the tone of the text around them.
 export function resolveThreadStatusPresentation(
   gt: ReturnType<typeof useGT>,
   input: {
@@ -133,64 +108,64 @@ export function resolveThreadStatusPresentation(
 ) {
   return input.kind === "working"
     ? {
+        kind: input.kind,
         label: input.preparing
           ? gt`Setting up`
           : input.goal
             ? gt({ context: "thread status: working on a goal" })`Goal`
             : gt({ context: "thread status" })`Working`,
-        icon: "working" as const,
-        className: "text-info-foreground",
+        className: undefined,
       }
     : input.kind === "waiting"
       ? {
+          kind: input.kind,
           label: gt({ context: "thread status" })`Waiting`,
-          icon: null,
-          className: "text-muted-foreground",
+          className: undefined,
         }
       : input.kind === "approval"
         ? {
+            kind: input.kind,
             label: gt({ context: "thread status: needs approval" })`Approval`,
-            icon: "approval" as const,
             className: "text-warning-foreground",
           }
         : input.kind === "input"
           ? {
+              kind: input.kind,
               label: gt({ context: "thread status: needs user input" })`Input`,
-              icon: "input" as const,
               className: "text-indigo-600 dark:text-indigo-300",
             }
           : input.kind === "action"
             ? {
+                kind: input.kind,
                 label: gt({
                   context:
                     "thread status: the agent waits until the user does something outside the thread",
                 })`Needs you`,
-                icon: "action" as const,
                 className: "text-indigo-600 dark:text-indigo-300",
               }
             : input.kind === "limited"
               ? {
+                  kind: input.kind,
                   label: gt({ context: "thread status: usage limited" })`Limited`,
-                  icon: "failed" as const,
                   className: "text-warning-foreground",
                 }
               : input.kind === "failed"
                 ? {
+                    kind: input.kind,
                     label: gt({ context: "thread status" })`Failed`,
-                    icon: "failed" as const,
                     className: "text-error-foreground",
                   }
                 : input.kind === "woke"
                   ? {
+                      kind: input.kind,
                       label: gt({ context: "thread status: woke from snooze" })`Woke`,
-                      icon: "woke" as const,
                       className: "text-info-foreground",
                     }
                   : input.kind === "ready"
                     ? {
+                        kind: input.kind,
                         label: gt({ context: "thread status" })`Ready`,
-                        icon: "done" as const,
-                        className: "text-success-foreground",
+                        className: "text-info-foreground",
                       }
                     : null;
 }
@@ -223,10 +198,18 @@ const STATUS_GLYPHS = {
   ready: { Icon: CircleFilledIcon, weight: "fill" },
 } as const;
 
+function StatusGlyph({ kind }: { kind: SidebarTopStatusKind }) {
+  const { Icon, weight } = STATUS_GLYPHS[kind];
+  return (
+    <span aria-hidden className="flex size-3.5 shrink-0 items-center justify-center">
+      <Icon weight={weight} className={kind === "ready" ? "size-2" : "size-3.5"} />
+    </span>
+  );
+}
+
 /** One status at a row's end, where rows line their statuses up to be scanned. */
 export function SidebarStatusGlyph({ kind }: { kind: SidebarTopStatusKind }) {
   const gt = useGT();
-  const { Icon, weight } = STATUS_GLYPHS[kind];
   const presentation = resolveThreadStatusPresentation(gt, {
     kind,
     preparing: false,
@@ -236,14 +219,9 @@ export function SidebarStatusGlyph({ kind }: { kind: SidebarTopStatusKind }) {
     <span
       role="img"
       aria-label={connectionStatusLabel(gt, kind) ?? presentation?.label}
-      className={cn(
-        "flex size-3.5 shrink-0 items-center justify-center",
-        kind === "ready"
-          ? "text-info-foreground"
-          : kind !== "working" && kind !== "waiting" && presentation?.className,
-      )}
+      className={cn("flex shrink-0", presentation?.className)}
     >
-      <Icon aria-hidden weight={weight} className={kind === "ready" ? "size-2" : "size-3.5"} />
+      <StatusGlyph kind={kind} />
     </span>
   );
 }
@@ -271,12 +249,8 @@ export function resolveSidebarThreadStatus(
   const topStatusKind = resolveSidebarV2TopStatus({ status, isUnread, isWoke });
   const connectionLabel = connectionStatusLabel(gt, topStatusKind);
   const topStatus =
-    connectionLabel !== null
-      ? {
-          label: connectionLabel,
-          icon: null,
-          className: "text-secondary-label",
-        }
+    topStatusKind !== null && connectionLabel !== null
+      ? { kind: topStatusKind, label: connectionLabel, className: undefined }
       : resolveThreadStatusPresentation(gt, {
           kind: topStatusKind,
           preparing: status === "preparing",
@@ -293,7 +267,7 @@ export function ThreadTopStatusLabel(props: {
   const { topStatus, status, thread } = props;
   return (
     <span className={cn("inline-flex items-center gap-1 font-medium", topStatus.className)}>
-      {topStatus.icon ? <TopStatusIcon icon={topStatus.icon} /> : null}
+      <StatusGlyph kind={topStatus.kind} />
       {topStatus.label}
       {shouldShowSidebarV2Duration(status) ? (
         <span aria-hidden>

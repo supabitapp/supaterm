@@ -96,7 +96,7 @@ export function ThreadRelationshipIcon({
             status === "in_progress" ||
             status === "pending" ||
             status === "waiting"
-            ? "bg-info"
+            ? "bg-muted-foreground"
             : status === "failed" || status === "error"
               ? "bg-destructive"
               : status === "completed"

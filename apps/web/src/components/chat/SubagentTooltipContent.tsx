@@ -162,13 +162,11 @@ export function SubagentTooltipContent(props: {
         <span
           className={cn(
             "inline-flex items-center gap-1 rounded-sm font-medium capitalize",
-            working
-              ? "text-info"
-              : failed
-                ? "text-error"
-                : props.status === "completed"
-                  ? "text-success"
-                  : "text-muted-foreground",
+            failed
+              ? "text-error"
+              : props.status === "completed"
+                ? "text-success"
+                : "text-muted-foreground",
           )}
         >
           <StatusIcon aria-hidden className="size-3 shrink-0" />
