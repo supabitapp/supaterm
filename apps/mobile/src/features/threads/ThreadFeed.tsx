@@ -2786,8 +2786,13 @@ function renderFeedEntry(
         className="shrink"
         {...(props.motionEnabled ? { entering: FadeIn.delay(150).duration(300) } : {})}
       >
-        <Text className="text-right font-supaterm-medium text-xs text-foreground-secondary">
-          {props.resolve(msg("Waiting for the current step"))}
+        <Text
+          accessibilityHint={props.resolve(
+            msg("The agent reads messages between steps, after a running command finishes."),
+          )}
+          className="text-right font-supaterm-medium text-xs text-foreground-secondary"
+        >
+          {props.resolve(msg("Waiting to be read"))}
         </Text>
       </Animated.View>
     ) : null;

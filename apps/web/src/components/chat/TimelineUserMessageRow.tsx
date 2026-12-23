@@ -401,6 +401,7 @@ function UserVideoAttachment({
 }
 
 export function UserMessageRow({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
+  const gt = useGT();
   const ctx = use(TimelineRowCtx);
   const { onOpenThread } = ctx;
   const item = row.projectedItem?.item;
@@ -409,9 +410,14 @@ export function UserMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mes
   const note =
     modelSwitchNote ??
     (row.waitingForStep ? (
-      <span className="min-w-0 text-end text-xs text-muted-foreground transition-opacity delay-150 duration-300 starting:opacity-0">
-        <T>Waiting for the current step</T>
-      </span>
+      <SharedTooltipTrigger
+        render={
+          <span className="min-w-0 text-end text-xs text-muted-foreground transition-opacity delay-150 duration-300 starting:opacity-0" />
+        }
+        label={gt`The agent reads messages between steps, after a running command finishes.`}
+      >
+        <T>Waiting to be read</T>
+      </SharedTooltipTrigger>
     ) : null);
   const specialRow =
     ctx.workflowOpening?.messageId === row.message.id ? (
