@@ -46,6 +46,10 @@ verify_app() {
     return 1
   }
   verify_code "$release_signer" --deep "${apps[0]}"
+  [[ "$(codesign -d -r- "${apps[0]}" 2>/dev/null)" == "$(csreq -r .github/macos-designated-requirement.txt -t)" ]] || {
+    echo "The app does not carry .github/macos-designated-requirement.txt." >&2
+    return 1
+  }
   verify_native_files "${apps[0]}"
 }
 
