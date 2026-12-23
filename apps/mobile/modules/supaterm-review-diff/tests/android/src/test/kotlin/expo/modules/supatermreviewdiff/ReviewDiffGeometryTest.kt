@@ -18,11 +18,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], manifest = Config.NONE)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ReviewDiffGeometryTest {
   @Test
   fun geometryChangesKeepTheVisibleRowAndClampWithinShortenedRows() {
@@ -177,22 +175,29 @@ class ReviewDiffGeometryTest {
     val content = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ" +
       "[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
     val row = row("ascii", content)
-    for (weight in listOf("regular", "medium", "bold")) {
-      val style = DiffStyle.defaults(1f).copy(codeFontWeight = weight, codeFontSizePx = 17f)
-      for (fontStyle in 0..7) {
-        drawing.configureCodePaint(Color.RED, fontStyle, style)
-        val expected = ceil(
-          style.changeBarWidthPx + style.gutterWidthPx + style.codePaddingPx * 2f +
-            drawing.textPaint.measureText(content),
-        ).toInt()
-        val tokens = mapOf(row.id to listOf(DiffToken(content, Color.RED, fontStyle)))
-        assertEquals(
-          "weight=$weight style=$fontStyle",
-          expected,
-          drawing.contentWidth(listOf(row), tokens, style)
+    for (family in listOf("JetBrainsMono", "MesloLGS-NF-Regular", "monospace")) {
+      for (weight in listOf("regular", "medium", "bold")) {
+        val style = DiffStyle.defaults(1f).copy(
+          codeFontFamily = family,
+          codeFontWeight = weight,
+          codeFontSizePx = 17f,
         )
-        val recolored = mapOf(row.id to listOf(DiffToken(content, Color.BLUE, fontStyle xor 4)))
-        assertEquals(false, drawing.tokensChangeWidth(tokens, recolored, style))
+        drawing.applyFonts(style)
+        for (fontStyle in 0..7) {
+          drawing.configureCodePaint(Color.RED, fontStyle, style)
+          val expected = ceil(
+            style.changeBarWidthPx + style.gutterWidthPx + style.codePaddingPx * 2f +
+              drawing.textPaint.measureText(content),
+          ).toInt()
+          val tokens = mapOf(row.id to listOf(DiffToken(content, Color.RED, fontStyle)))
+          assertEquals(
+            "family=$family weight=$weight style=$fontStyle",
+            expected,
+            drawing.contentWidth(listOf(row), tokens, style)
+          )
+          val recolored = mapOf(row.id to listOf(DiffToken(content, Color.BLUE, fontStyle xor 4)))
+          assertEquals(false, drawing.tokensChangeWidth(tokens, recolored, style))
+        }
       }
     }
   }
@@ -229,7 +234,13 @@ class ReviewDiffGeometryTest {
     }
     val lines = CodeLines(intArrayOf(0), 0)
     for (weight in listOf("medium", "regular")) {
-      val style = DiffStyle.defaults(1f).copy(codeFontWeight = weight, codeFontSizePx = 17f)
+      // Android's medium system monospace is proportional, so its glyphs kern.
+      val style = DiffStyle.defaults(1f).copy(
+        codeFontFamily = "monospace",
+        codeFontWeight = weight,
+        codeFontSizePx = 17f,
+      )
+      drawing.applyFonts(style)
       for (prefix in listOf("if ", "说明 ", "😀 ")) {
         val tokens = listOf(
           DiffToken(prefix, Color.RED, 2),
