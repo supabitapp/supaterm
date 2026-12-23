@@ -87,6 +87,7 @@ import { Kbd } from "~/components/ui/kbd";
 import {
   Menu,
   MenuItem,
+  MenuItemLabel,
   MenuPopup,
   MenuShortcut,
   MenuSub,
@@ -1663,10 +1664,10 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                 onClick={action.onClick}
               >
                 <Icon />
-                <span>
+                <MenuItemLabel>
                   {messages(action.label)}
                   {action.label === "Device" && props.deviceRunning ? <SurfaceRunningDot /> : null}
-                </span>
+                </MenuItemLabel>
               </SurfaceMenuItem>
             );
           })}
