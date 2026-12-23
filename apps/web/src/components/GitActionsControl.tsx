@@ -1815,7 +1815,7 @@ function CheckoutGitActionsControl({
       ) : null}
 
       {gitStatus?.autoPullBlock ? (
-        <p className="pt-0.5 pb-1.5 ps-[31px] pe-2 text-xs text-pretty text-warning wrap-anywhere">
+        <p className="pt-0.5 pb-1.5 ps-7.75 pe-2 text-xs text-pretty text-warning wrap-anywhere">
           {autoPullBlockMessage(gitStatus.autoPullBlock, locale, messages)}
         </p>
       ) : null}
