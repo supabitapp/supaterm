@@ -23,7 +23,7 @@ export function ReleasesBehindBadge({
   return (
     <span
       aria-hidden
-      className="pointer-events-none absolute -top-1 left-5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-sidebar px-0.75 text-3xs font-medium tabular-nums text-sidebar-muted-foreground ring-2 ring-sidebar"
+      className="pointer-events-none absolute -top-0.5 left-5 flex h-3 min-w-3 items-center justify-center rounded-full bg-sidebar bg-linear-to-b from-sidebar-muted-foreground/20 to-sidebar-muted-foreground/20 px-0.5 text-4xs font-medium tabular-nums text-sidebar-foreground/75 ring-2 ring-sidebar"
     >
       {atLeast ? `${count}+` : count}
     </span>
