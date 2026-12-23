@@ -67,8 +67,8 @@ catalog:
   tailwindcss: 4.3.3
   tldts: 7.4.2
   undici: 8.14.1
-  vite: npm:@voidzero-dev/vite-plus-core@8.4.0
-  vite-plus: 1.9.0
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
+  vite-plus: 1.11.1
   yaml: ^2.9.0
   # Markdown pipeline: the server counts find matches with the same parser the
   # web renders with, so both must resolve to one version.
@@ -87,6 +87,14 @@ catalog:
   remark-rehype: 11.1.2
   unified: 11.0.5
 
+minimumReleaseAgeExclude:
+  - "@cursor/sdk-darwin-arm64@1.7.0"
+  - "@cursor/sdk-darwin-x64@1.7.0"
+  - "@cursor/sdk-linux-arm64@1.7.0"
+  - "@cursor/sdk-linux-x64@1.7.0"
+  - "@cursor/sdk-win32-x64@1.7.0"
+  - "@cursor/sdk@1.7.0"
+
 overrides:
   "electron-webauthn>@electron-webauthn/macos": "catalog:"
   "@electron-webauthn/macos>objc-js": "catalog:"
@@ -104,7 +112,7 @@ overrides:
   expo-audio: 58.0.12
   "@expo/ui": 58.0.29
   expo-network: 58.0.5
-  "@cursor/sdk": 1.5.5
+  "@cursor/sdk": 1.7.0
   expo-sharing: 58.0.23
   expo-video: 58.0.14
   expo-widgets: 58.0.29
@@ -266,9 +274,9 @@ patchedDependencies:
   # Electron net requests never emit "socket", so upstream's idle timeout never fires and a
   # stalled update download hangs forever.
   electron-updater@6.8.9: patches/electron-updater@6.8.9.patch
-  # Preserve resume for runs saved before 1.5.4. Report startup phases and keep background
-  # shells alive for the host. Refresh model lists on a miss and clone marketplace caches sparsely.
-  "@cursor/sdk@1.5.5": patches/@cursor__sdk@1.5.5.patch
+  # Preserve resume for runs saved before 1.5.4. Report startup phases and background
+  # shells to the host. Refresh model lists on a miss and clone marketplace caches sparsely.
+  "@cursor/sdk@1.7.0": patches/@cursor__sdk@1.7.0.patch
   # Android: a marker orient other than "auto" or a number (auto-start-reverse) no longer throws.
   react-native-svg@15.16.1: patches/react-native-svg@15.16.1.patch
   # Android: double-tap zoom no longer cancels itself, and taps near a link open it.
@@ -292,8 +300,6 @@ peerDependencyRules:
     - vite
   allowedVersions:
     vite: "*"
-    # Vite+ 1.9 ships oxc-transform-react 0.156; plugin-react 6.1.2 still asks for ^0.152.
-    "@vitejs/plugin-react>oxc-transform-react": "0.156"
 
 # pnpm 12 links agent skills that dependencies ship into .claude/skills once
 # approved. We curate our own skills, so deny these to keep installs quiet.
