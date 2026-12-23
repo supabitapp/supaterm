@@ -79,6 +79,8 @@ You can also choose **Approve…** under **Settings → Projects → Actions fro
 
 An approval covers the command, not the files it runs. With `node scripts/setup.ts`, a pull request's worktree runs the pull request's `scripts/setup.ts`, so turn the setup action off before you check out one you don't trust.
 
+Supaterm runs them with `bash -c` (PowerShell on Windows), whichever shell you use, and they end with that process. They get the `PATH` from your login shell, but no aliases, functions or other variables from your shell's startup files, so set anything else a script needs in the script. A process it leaves in the background stops with it.
+
 ### Which file counts
 
 Supaterm reads the file in the project's main checkout, including changes you haven't committed. A copy on a thread's branch or worktree has no effect until it reaches that checkout.
