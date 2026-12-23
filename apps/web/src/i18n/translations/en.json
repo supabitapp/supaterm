@@ -5806,7 +5806,7 @@
   "55f0ea2207e185b2": "Octopus",
   "cef63eba7dc7839b": "Seedling",
   "4633078c564bc2d9": ["Turned off in ", ["project"]],
-  "f0467433c2f4eaf3": [["names"], ". You can turn them back on in Settings → Projects."],
+  "9b717507015b1a28": [["names"], ". You can change this in Settings → Projects."],
   "9a8dda489915918e": ["image ", ["index"], " (not saved before reload)"],
   "16a8f79402aa42c5": "ChatGPT sign-in couldn't finish",
   "c1301f048c3acc87": "The environment it was for isn't available on this device.",

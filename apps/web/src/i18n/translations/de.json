@@ -5941,10 +5941,7 @@
   "55f0ea2207e185b2": "Oktopus",
   "cef63eba7dc7839b": "Setzling",
   "4633078c564bc2d9": ["In ", ["project"], " ausgeschaltet"],
-  "f0467433c2f4eaf3": [
-    ["names"],
-    ". Du kannst sie unter Einstellungen → Projekte wieder einschalten."
-  ],
+  "9b717507015b1a28": [["names"], ". Du kannst das unter Einstellungen → Projekte ändern."],
   "9a8dda489915918e": ["Bild ", ["index"], " (vor dem Neuladen nicht gespeichert)"],
   "16a8f79402aa42c5": "ChatGPT-Anmeldung konnte nicht abgeschlossen werden",
   "c1301f048c3acc87": "Die Umgebung, für die sie bestimmt war, ist auf diesem Gerät nicht verfügbar.",

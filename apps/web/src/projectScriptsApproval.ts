@@ -72,7 +72,7 @@ async function askAboutProjectScripts(project: ScopedProjectRef): Promise<void> 
       type: "success",
       title: m(msg`Turned off in ${{ project: title }}`),
       description: m(
-        msg`${{ names: names.join(", ") }}. You can turn them back on in Settings → Projects.`,
+        msg`${{ names: names.join(", ") }}. You can change this in Settings → Projects.`,
       ),
       timeout: UNDO_TIMEOUT_MS,
       actionProps: {
