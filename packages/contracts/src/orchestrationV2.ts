@@ -5166,7 +5166,7 @@ export class OrchestrationV2DispatchCommandError extends Schema.TaggedError<Orch
     message: Schema.String,
     detail: Schema.optional(Schema.String),
     /** The message can't steer, but it is first in the queue and runs once the turn ends. */
-    alreadyNext: Schema.optional(Schema.Boolean),
+    alreadyNext: Schema.optional(Schema.Literal(true)),
     cause: Schema.optional(Schema.Defect()),
   },
 ) {}

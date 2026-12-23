@@ -111,6 +111,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
   const [previewFile, setPreviewFile] = useState<FilePreviewSource | null>(null);
   const busyRef = useRef(false);
   const queuedRuns = workflow?.queuedRuns ?? [];
+  const firstRun = queuedRuns[0]?.run;
   const movesFor = (index: number) => (canOperate ? queuedRunMoves(queuedRuns, index, m) : []);
   const canSendNow = !workspaceMissing && workflow?.canSendNow === true;
   const canSendQueuedMessages =
@@ -186,6 +187,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
     if (action === "steer" && workspaceMissing) return;
     busyRef.current = true;
     setBusyRunId(runId);
+    setAlreadyNextRunId(null);
     void Haptics.selectionAsync();
     const result =
       beforeRunId !== undefined
@@ -265,7 +267,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
           <SymbolView name="xmark" size={16} tintColorClassName="accent-foreground-muted" />
         </Pressable>
       </View>
-      {alreadyNextRunId !== null && queuedRuns[0]?.run.id === alreadyNextRunId ? (
+      {firstRun && firstRun.id === alreadyNextRunId && firstRun.queueHeld !== true ? (
         <View className="mb-3 px-5">
           <Toast
             icon="clock"
