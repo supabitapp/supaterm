@@ -276,7 +276,7 @@ export class TerminalManager extends Context.Service<
 
     /** Omit terminalId to close all sessions for the thread. */
     readonly close: (
-      /** A null `expectedPid` closes the terminal only once its process has ended. */
+      /** `expectedPid` also names the process a terminal had before it ended. */
       input: TerminalCloseInput & { readonly expectedPid?: number | null },
     ) => Effect.Effect<void, TerminalError>;
 
@@ -387,6 +387,7 @@ interface TerminalSessionState {
   shell: string | null;
   /** The command this terminal runs in place of an interactive shell. */
   command: string | null;
+  endedPid: number | null;
   unsubscribeData: (() => void) | null;
   unsubscribeExit: (() => void) | null;
   hasRunningSubprocess: boolean;
@@ -841,7 +842,7 @@ function commandCandidates(
   if (platform !== "win32") {
     return ["bash", "/bin/bash", "sh", "/bin/sh"].map((shell) => ({
       shell,
-      args: ["-c", command],
+      args: ["-c", command.replaceAll("\r\n", "\n")],
     }));
   }
   const args = powerShellCommandArgs(command);
@@ -3454,6 +3455,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
         session.process = null;
         releasePaste(process);
         finishOutput(session.history);
+        session.endedPid = session.pid;
         session.pid = null;
         session.hasRunningSubprocess = false;
         session.childCommandLabel = null;
@@ -4199,6 +4201,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
         process: null,
         shell: null,
         command,
+        endedPid: null,
         unsubscribeData: null,
         unsubscribeExit: null,
         hasRunningSubprocess: false,
@@ -4336,7 +4339,11 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
                 permitted
                   ? openWithWorkspaceLease(resolved, options.command).pipe(
                       Effect.scoped,
-                      Effect.map((session) => snapshot(session)),
+                      Effect.map((session) => ({
+                        ...snapshot(session),
+                        // A short command can have ended by now.
+                        pid: session.pid ?? session.endedPid,
+                      })),
                     )
                   : Effect.succeed(null),
               ),
@@ -5129,7 +5136,10 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
         if (input.terminalId) {
           if (input.expectedPid !== undefined) {
             const session = yield* getSession(input.threadId, input.terminalId);
-            if (Option.isNone(session) || session.value.pid !== input.expectedPid) {
+            if (
+              Option.isNone(session) ||
+              (session.value.pid ?? session.value.endedPid) !== input.expectedPid
+            ) {
               return;
             }
           }

@@ -380,8 +380,10 @@ export const make = Effect.gen(function* () {
       });
     }
 
-    const close = (expectedPid: number | null) =>
-      terminalManager.close({ threadId: input.threadId, terminalId, expectedPid }).pipe(
+    // A later run reuses a setup terminal's id, so only this run's own process counts.
+    const close = terminalManager
+      .close({ threadId: input.threadId, terminalId, expectedPid: terminal.pid })
+      .pipe(
         Effect.catch((error) =>
           Effect.logWarning("failed to close project script terminal", {
             ...errorContext,
@@ -391,10 +393,10 @@ export const make = Effect.gen(function* () {
         ),
       );
     const completion = observed.completion.pipe(
-      Effect.onInterrupt(() => close(terminal.pid)),
+      Effect.onInterrupt(() => close),
       Effect.ensuring(Effect.sync(observed.unsubscribe)),
       // A failed script's terminal stays, so its output can be read.
-      Effect.tap(({ exitCode }) => (exitCode === 0 ? close(null) : Effect.void)),
+      Effect.tap(({ exitCode }) => (exitCode === 0 ? close : Effect.void)),
     );
     if (input.observeCompletion === undefined) yield* Effect.forkIn(completion, serviceScope);
 

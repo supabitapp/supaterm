@@ -277,7 +277,7 @@ const makeHarness = Effect.fn(function* (options: {
             {
               id: "setup",
               name: "Setup",
-              command: "vp i",
+              command: "vp i\r\nvp run build",
               icon: "configure",
               runOnWorktreeCreate: true,
             },
@@ -361,7 +361,7 @@ describe("ProjectSetupScriptRunner", () => {
       const { completion, emitOutput, emitExit, manager, outputLines, processes, spawned } =
         yield* setup({ previousSession: true });
       expect(processes[0]?.killed).toBe(true);
-      expect(spawned.at(-1)).toMatchObject({ shell: "bash", args: ["-c", "vp i"] });
+      expect(spawned.at(-1)).toMatchObject({ shell: "bash", args: ["-c", "vp i\nvp run build"] });
 
       // Nothing runs below the script's own process, which must not make its terminal look idle.
       expect(yield* manager.hasActiveSubprocess({ threadId })).toBe(true);
@@ -407,14 +407,15 @@ describe("ProjectSetupScriptRunner", () => {
     }),
   );
 
-  it.effect("does not close a replacement setup terminal when an earlier run completes", () =>
+  it.effect("does not close a failed replacement when an earlier run completes", () =>
     Effect.gen(function* () {
-      const { completion, emitExit, processes, start } = yield* setup();
+      const { completion, emitExit, manager, processes, start } = yield* setup();
       yield* emitExit(0);
       yield* start;
-      expect(yield* completion).toMatchObject({ exitCode: 0 });
       expect(processes).toHaveLength(2);
-      expect(processes[1]?.killed).toBe(false);
+      yield* emitExit(1);
+      expect(yield* completion).toMatchObject({ exitCode: 0 });
+      expect(yield* manager.listMetadata).toMatchObject([{ terminalId, exitCode: 1 }]);
     }),
   );
 });
