@@ -36,7 +36,7 @@ type Layout = Parameters<SortingStrategy>[0];
 const isShelfHeader = (item: SidebarListItem | undefined) =>
   item?.kind === "marker" && (item.marker === "working-header" || item.marker === "done-header");
 // Heights at the default interface font size.
-const COMPACT_ROW_HEIGHT = 28;
+const COMPACT_ROW_HEIGHT = 32;
 const DETAILED_ROW_HEIGHT = 46;
 // The space above the first shelf's line is part of its header.
 const FIRST_SHELF_HEADER_HEIGHT = 40;

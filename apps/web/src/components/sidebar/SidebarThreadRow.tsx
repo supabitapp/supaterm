@@ -1268,7 +1268,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   // the 1px gap above the row. So a grouped row skips its surface, not the whole item.
   const skipOffscreenClassName =
     isParked || (props.layout.middle.length === 0 && props.layout.bottom.length === 0)
-      ? "[content-visibility:auto] [contain-intrinsic-size:auto_--spacing(7)]"
+      ? "[content-visibility:auto] [contain-intrinsic-size:auto_--spacing(8)]"
       : "[content-visibility:auto] [contain-intrinsic-size:auto_--spacing(11.5)]";
   const rowItemClassName = cn(
     "list-none",
@@ -1288,24 +1288,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         projectIconTintClassName(props.groupTint),
       ),
   );
-  const groupConnector =
-    grouped && props.dragInGroup !== false ? (
-      // One opacity group: the rail and the branch share pixels where they meet, and two
-      // translucent lines add up there. It ends at the row surface.
-      <span
-        aria-hidden
-        className={cn(
-          "pointer-events-none absolute start-3 -top-px bottom-0 w-2 text-sidebar-foreground",
-          props.activeGroup ? "opacity-40" : "opacity-20",
-        )}
-      >
-        {props.lastInGroup ? null : (
-          <span className="absolute inset-y-0 start-0 border-s border-current" />
-        )}
-        {/* Meets the middle of the title line at any interface font size. */}
-        <span className="absolute start-0 top-0 h-[calc(--spacing(3.5)+1px)] w-full rounded-es border-s border-b border-current" />
-      </span>
-    ) : null;
 
   const showsDestination = sortable?.isDragging === true || props.sweepAction !== null;
   const pinButton =
@@ -1580,6 +1562,30 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     keepLines: props.layout.keepLines,
     hasContent: (token) => nodes.get(token.key) != null,
   });
+  const hasOneLine = isParked || (!lines.middle && !lines.bottom);
+  const groupConnector =
+    grouped && props.dragInGroup !== false ? (
+      // One opacity group: the rail and the branch share pixels where they meet, and two
+      // translucent lines add up there. It ends at the row surface.
+      <span
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute start-3 -top-px bottom-0 w-2 text-sidebar-foreground",
+          props.activeGroup ? "opacity-40" : "opacity-20",
+        )}
+      >
+        {props.lastInGroup ? null : (
+          <span className="absolute inset-y-0 start-0 border-s border-current" />
+        )}
+        {/* Meets the middle of the title line at any interface font size. */}
+        <span
+          className={cn(
+            "absolute start-0 top-0 w-full rounded-es border-s border-b border-current",
+            hasOneLine ? "h-[calc(--spacing(4)+1px)]" : "h-[calc(--spacing(3.5)+1px)]",
+          )}
+        />
+      </span>
+    ) : null;
   // A leading icon gets its own column, so the lines under the title start where it does.
   const leadsWithIcon = isParked
     ? !hides("projectIcon")
