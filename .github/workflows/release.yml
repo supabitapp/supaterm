@@ -7,8 +7,7 @@ on:
       - "!v*-nightly.*"
       - "!v*-preview.*"
   schedule:
-    # GitHub drops many scheduled runs, so try often. shouldReleaseNightly enforces the gap.
-    - cron: "8,38 * * * *"
+    - cron: "8 */4 * * *"
   workflow_dispatch:
     inputs:
       channel:

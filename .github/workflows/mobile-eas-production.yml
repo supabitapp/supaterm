@@ -215,8 +215,7 @@ jobs:
       APP_VARIANT: production
       NODE_OPTIONS: --max-old-space-size=8192
       MOBILE_PLATFORM: ${{ matrix.platform }}
-      # Apple closes a version to new builds once it ships to the App Store. This one never ships there.
-      IOS_APP_VERSION: ${{ github.event_name == 'push' && '99.0.0' || '' }}
+      IOS_TESTFLIGHT: ${{ github.event_name == 'push' && '1' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

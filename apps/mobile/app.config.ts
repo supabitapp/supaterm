@@ -345,7 +345,6 @@ const config: ExpoConfig = {
     fallbackToCacheTimeout: 0,
   },
   ios: {
-    version: process.env.IOS_APP_VERSION || undefined,
     icon: variant.assets.iosIcon,
     supportsTablet: true,
     requireFullScreen: process.env.SUPATERM_SHOWCASE_CAPTURE_BUILD === "1",
@@ -602,5 +601,11 @@ const config: ExpoConfig = {
     reactCompiler: true,
   },
 };
+
+// Apple only takes builds newer than the live App Store version. Months end at 12, so YY.99.0 stays ahead.
+if (process.env.IOS_TESTFLIGHT === "1") {
+  const year = Math.max(27, Number.parseInt(config.version ?? "", 10));
+  config.ios = { ...config.ios, version: `${year}.99.0` };
+}
 
 export default config;
