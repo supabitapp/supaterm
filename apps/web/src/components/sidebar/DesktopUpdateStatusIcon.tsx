@@ -37,7 +37,7 @@ function DesktopUpdateAvailableIcon({ showMark }: { readonly showMark: boolean }
       {showMark ? (
         <span
           aria-hidden="true"
-          className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-current ring-2 ring-sidebar-control-surface"
+          className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-current ring-2 ring-sidebar"
         />
       ) : null}
     </span>
