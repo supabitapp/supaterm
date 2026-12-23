@@ -1829,14 +1829,13 @@ code,
   width: var(--app-scrollbar-width);
 }
 
-/* Unlike ::-webkit-scrollbar, these keep overlay scrollbars hidden at rest while dropping their wide hover track,
-   which a split pane's timeline shows whenever the pointer crosses the divider. */
-:where(:root.overlay-scrollbars [data-chat-pane][data-split="true"] .messages-timeline-scroll) {
+/* Unlike ::-webkit-scrollbar, these keep overlay scrollbars hidden at rest while dropping their wide hover track. */
+:where(:root.overlay-scrollbars .messages-timeline-scroll) {
   scrollbar-width: thin;
   scrollbar-color: var(--app-scrollbar-thumb) transparent;
 }
 
-:where(:root.overlay-scrollbars [data-chat-pane][data-split="true"] .messages-timeline-scroll *) {
+:where(:root.overlay-scrollbars .messages-timeline-scroll *) {
   scrollbar-color: auto;
 }
 
