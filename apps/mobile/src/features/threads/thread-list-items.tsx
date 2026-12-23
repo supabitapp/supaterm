@@ -2270,13 +2270,13 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         />
       ) : null}
       {sidebarPane ? (
-        <View className={cn(!environmentConnected && "opacity-50")}>{selectableCardContent}</View>
+        <View className={cn(!environmentConnected && "opacity-65")}>{selectableCardContent}</View>
       ) : (
         <View>
           <View
             className={cn(
               THREAD_LIST_ROW_CONTENT_CLASS_NAME,
-              !environmentConnected && "opacity-50",
+              !environmentConnected && "opacity-65",
             )}
           >
             {selectableCardContent}
