@@ -92,7 +92,7 @@
     "@effect/graphql-generator": "catalog:",
     "@effect/vitest": "catalog:",
     "@handy-computer/models": "0.5.0",
-    "@muse-code/sdk": "1.4.6",
+    "@muse-code/sdk": "1.5.1",
     "@supaterm/contracts": "workspace:*",
     "@supaterm/icons": "workspace:*",
     "@supaterm/provider-testing": "workspace:*",
