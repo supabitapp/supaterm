@@ -412,8 +412,7 @@ export const make = Effect.gen(function* () {
   const projectScripts = yield* ProjectSetupScriptRunner.ProjectSetupScriptRunner;
   // Marking a done thread done again re-emits thread.marked-done with the same doneAt,
   // so this keeps the done action to one run per completion.
-  // After a slot timeout several shells can cover the same Done mark. Zero means completed.
-  const doneActions = new Map<ThreadId, { at: number; pendingWrites: number; waiting: boolean }>();
+  const doneActions = new Map<ThreadId, number>();
   const noPullRequestRechecks = makeNoPullRequestRechecks();
   // A run seen completing, kept only until the thread's next targeted sweep. A quiet check is
   // marked done then or never, so a guard lifted later or a restart does not mark it done.
@@ -896,12 +895,9 @@ export const make = Effect.gen(function* () {
   // The done script skips the shared checkout, where other threads may still be working.
   const runDoneScript = Effect.fn("ThreadDoneServiceV2.runDoneScript")(
     function* (threadId: ThreadId, queuedAt: DateTime.Utc) {
-      const action = doneActions.get(threadId);
-      if (action?.at === DateTime.toEpochMillis(queuedAt)) {
-        if (action.pendingWrites > 0) {
-          action.waiting = true;
-        } else if (pendingDoneScripts.isQueued(threadId, queuedAt)) {
-          return yield* pendingDoneScripts.clear(threadId, queuedAt);
+      if (doneActions.get(threadId) === DateTime.toEpochMillis(queuedAt)) {
+        if (pendingDoneScripts.isQueued(threadId, queuedAt)) {
+          yield* pendingDoneScripts.clear(threadId, queuedAt);
         }
         return;
       }
@@ -947,8 +943,7 @@ export const make = Effect.gen(function* () {
       const doneAt = thread.doneAt;
       const doneAtMs = toMillis(doneAt);
       if (doneAt === null || doneAtMs === null) return yield* dequeue;
-      // The run that started this Done mark's script dequeues it once its command is written.
-      if (doneActions.get(threadId)?.at === doneAtMs) return;
+      if (doneActions.get(threadId) === doneAtMs) return;
       // The parent's worktree belongs to the parent; shared-worktree children
       // (subagents, forks, side chats) skip duplicate cleanup there.
       if (thread.lineage.parentThreadId !== null) {
@@ -965,117 +960,58 @@ export const make = Effect.gen(function* () {
         heldDoneScripts.set(threadId, { worktreePath, doneAt: queuedAt });
         return;
       }
-      const primary = { at: doneAtMs, pendingWrites: 1, waiting: false };
-      // A ready shell can check permission before runForThread returns.
-      doneActions.set(threadId, primary);
-      const run = yield* projectScripts
-        .runForThread({
-          threadId,
-          projectId: thread.projectId,
-          worktreePath,
-          trigger: "done",
-          observeCompletion: {},
-          // Terminal startup stays outside admission; only the final state check
-          // and write must exclude a concurrent run command.
-          withCommandWriteGuard: (writeCommand) =>
-            orchestrator.withThreadCommandLock(
-              threadId,
-              Effect.gen(function* () {
-                const current = yield* projections.getThread(threadId).pipe(
-                  Effect.mapError(
-                    (cause) =>
-                      new ProjectSetupScriptRunner.ProjectSetupScriptOperationError({
-                        threadId,
-                        projectId: thread.projectId,
-                        worktreePath,
-                        operation: "writeCommand",
-                        cause,
-                      }),
-                  ),
-                );
-                if (
-                  current.doneOverride !== "done" ||
-                  toMillis(current.doneAt) !== doneAtMs ||
-                  current.projectId !== thread.projectId ||
-                  current.worktreePath !== worktreePath
-                ) {
-                  return false;
-                }
-                // A newer Done mark can already be queued while this shell still holds the slot.
-                if (
-                  doneActions.get(threadId) !== primary ||
-                  primary.pendingWrites === 0 ||
-                  !pendingDoneScripts.isQueued(threadId, doneAt)
-                ) {
-                  return false;
-                }
-                yield* writeCommand;
-                return true;
+      const run = yield* projectScripts.runForThread({
+        threadId,
+        projectId: thread.projectId,
+        worktreePath,
+        trigger: "done",
+        observeCompletion: {},
+        // The script can wait for the worktree, and the thread can resume or be done again meanwhile.
+        canStart: Effect.suspend(() => projections.getThread(threadId)).pipe(
+          Effect.mapError(
+            (cause) =>
+              new ProjectSetupScriptRunner.ProjectSetupScriptOperationError({
+                threadId,
+                projectId: thread.projectId,
+                worktreePath,
+                operation: "checkThread",
+                cause,
               }),
-            ),
-        })
-        .pipe(
-          Effect.onError(() =>
-            Effect.sync(() => {
-              if (doneActions.get(threadId) === primary) doneActions.delete(threadId);
-            }),
           ),
-        );
+          Effect.map(
+            (current) =>
+              current.doneOverride === "done" &&
+              toMillis(current.doneAt) === doneAtMs &&
+              current.projectId === thread.projectId &&
+              current.worktreePath === worktreePath &&
+              pendingDoneScripts.isQueued(threadId, doneAt),
+          ),
+        ),
+      });
+      if (run.status === "refused") return;
+      doneActions.set(threadId, doneAtMs);
       // A link can be barred from running a script that another thread may run.
-      if (run.status !== "started") {
-        primary.pendingWrites = 0;
-        return yield* pendingDoneScripts.clear(threadId, doneAt);
-      }
-      // A newer Done mark can replace the map entry while the old shell still checks its action.
-      const covered = [{ id: threadId, doneAt, action: primary }];
+      if (run.status !== "started") return yield* pendingDoneScripts.clear(threadId, doneAt);
+      const covered = [{ id: threadId, doneAt }];
       // The snapshot can include a committed Done mark before its event reaches the queue.
-      // Claim those exact Done marks while holding the slot, even if the shell is still starting.
       for (const other of [...worktree.threads, ...worktree.archivedThreads]) {
         if (other.id === threadId || other.doneAt === null) continue;
         const at = DateTime.toEpochMillis(other.doneAt);
-        let action = doneActions.get(other.id);
-        if (action?.at !== at) {
-          action = { at, pendingWrites: 1, waiting: false };
-          doneActions.set(other.id, action);
-        } else if (action.pendingWrites > 0) {
-          action.pendingWrites++;
-        } else if (!pendingDoneScripts.isQueued(other.id, other.doneAt)) {
-          // Only retry a completed action's dequeue if its row survived the earlier attempts.
+        // Only retry a completed action's dequeue if its row survived the earlier attempts.
+        if (
+          doneActions.get(other.id) === at &&
+          !pendingDoneScripts.isQueued(other.id, other.doneAt)
+        ) {
           continue;
         }
-        covered.push({ id: other.id, doneAt: other.doneAt, action });
+        doneActions.set(other.id, at);
+        if (toMillis(heldDoneScripts.get(other.id)?.doneAt) === at)
+          heldDoneScripts.delete(other.id);
+        covered.push({ id: other.id, doneAt: other.doneAt });
       }
-      yield* (run.commandWritten ?? Effect.succeed(true)).pipe(
-        Effect.flatMap((written): Effect.Effect<void> => {
-          if (!written) {
-            // Release all claims before retrying only the siblings that yielded their turn.
-            // Retrying every claimed thread would bounce failed writes between siblings.
-            const waiting = covered.filter(({ id, action }) => {
-              if (doneActions.get(id) !== action || action.pendingWrites === 0) return false;
-              action.pendingWrites--;
-              if (action.pendingWrites > 0) return false;
-              doneActions.delete(id);
-              return id !== threadId && action.waiting;
-            });
-            return Effect.forEach(
-              waiting,
-              ({ id, doneAt }) => runDoneScript(id, doneAt).pipe(FiberSet.run(doneScriptRuns)),
-              { discard: true },
-            );
-          }
-          // A slower shell can fail during the first delete. Consume all claims before any I/O.
-          for (const { id, action } of covered) {
-            action.pendingWrites = 0;
-            if (toMillis(heldDoneScripts.get(id)?.doneAt) === action.at) {
-              heldDoneScripts.delete(id);
-            }
-          }
-          return Effect.forEach(covered, ({ id, doneAt }) => pendingDoneScripts.clear(id, doneAt), {
-            discard: true,
-          });
-        }),
-        FiberSet.run(doneScriptRuns),
-      );
+      yield* Effect.forEach(covered, (mark) => pendingDoneScripts.clear(mark.id, mark.doneAt), {
+        discard: true,
+      }).pipe(FiberSet.run(doneScriptRuns));
       if (run.completion) {
         // Interrupting the completion closes the script's terminal, so only the wait is bounded:
         // a script that never finishes keeps running but stops holding back later Done marks.
@@ -1117,7 +1053,6 @@ export const make = Effect.gen(function* () {
       const doneAt =
         done.worktreePath !== null &&
         done.doneAt !== null &&
-        // Even a claimed sibling needs a waiter in case the covering shell fails to write.
         // Marking it here keeps storage cleanup off the worktree while its terminals close.
         (yield* pendingDoneScripts.enqueue(threadId, done.doneAt))
           ? done.doneAt

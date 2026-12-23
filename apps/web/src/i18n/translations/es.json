@@ -5895,6 +5895,9 @@
   "7ed26b9d8bbcd20a": "Unicornio",
   "55f0ea2207e185b2": "Pulpo",
   "cef63eba7dc7839b": "Brote",
+  "b9970ad14b29409f": ["No se pudieron aprobar las acciones en ", ["project"]],
+  "4633078c564bc2d9": ["Desactivado en ", ["project"]],
+  "9b717507015b1a28": [["names"], ". Puedes cambiarlo en Ajustes → Proyectos."],
   "9a8dda489915918e": ["imagen ", ["index"], " (no guardada antes de recargar)"],
   "16a8f79402aa42c5": "No se pudo completar el inicio de sesión en ChatGPT",
   "c1301f048c3acc87": "El entorno al que iba dirigido no está disponible en este dispositivo.",
@@ -17757,25 +17760,22 @@
       "v": "v"
     }
   ],
-  "1a63f2163cf122a4": "configuración",
-  "edf0c4cdad30ed1c": "al terminar",
   "2a3c24c40150a506": ["Usar la versión de ", ["name"], " de supaterm.json"],
   "e22ae059d7276bd6": ["Usar ", ["name"], " en este proyecto"],
   "bb6cd3da051f9de8": "vista previa · solo escritorio",
   "b546d90ce53b38a4": "Usar supaterm.json",
   "53504c3ce6a2d7d3": "Acciones predeterminadas",
+  "6ea765e84e1c5aa4": "Tus acciones",
   "863dde9b86f04626": "Las heredan todos los proyectos de este entorno, salvo que las sobrescriban.",
   "ad1f1aefc728e522": "Acciones distintas entre checkouts",
   "05cca2c86b13b183": "Limita la selección de arriba a un checkout para editar su lista. Añadir una acción aquí la añade a todos los checkouts seleccionados.",
-  "e8f940e4613ff5fd": "Revisar acciones",
-  "6356cb2620299ba9": "Las acciones de preparación y de fin de supaterm.json no se ejecutan hasta que las apruebes.",
   "f551cf1d56d50a62": "Añadir acción",
   "eafd7a8385a152ce": "Se ejecuta en el checkout o el worktree de cada proyecto, con un atajo opcional.",
   "fc15ae821dce55c3": "Se ejecuta en este checkout o en su worktree, con un atajo opcional.",
   "35d8256c1b3e02ba": "Añadir",
+  "b697294955861021": "Aprobar…",
   "c1395c5ffcc31c11": "supaterm.json no es válido",
   "fc48de05bf1def24": "Existe un supaterm.json en este checkout, pero no se puede analizar, así que se ignoran todas las acciones e iconos que declara. Revisa la sintaxis JSON y los valores de los iconos.",
-  "0e8c882af8db963f": "Revisar",
   "cb07d6a2663a0d1d": "No hay acciones configuradas.",
   "7802c1a28d81ded4": "Este proveedor no está disponible en este entorno.",
   "ac497701853768ee": [["provider"], " está desactivado."],
@@ -17938,6 +17938,28 @@
   "8e73b883d41d4102": "Desactivado",
   "f6a91589456cca50": "Aprobado",
   "c92657bb7f2293ff": "Necesita aprobación",
+  "f19b56d89112622f": "Acciones de supaterm.json",
+  "b7c6ad808e5d251a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " acción necesita tu aprobación"],
+        "many": [["count"], " acciones necesitan tu aprobación"],
+        "other": [["count"], " acciones necesitan tu aprobación"]
+      }
+    ]
+  ],
+  "2654e6ce0dfce754": [
+    "Esta conexión no puede aprobar comandos en ",
+    ["environments"],
+    ". Usa un cliente que pueda usar su terminal."
+  ],
+  "5de988b6e93847f1": "Supaterm pregunta antes de que los comandos de un repositorio se ejecuten automáticamente.",
+  "fcd13812aa9d18d7": "No se pudo comprobar qué acciones están aprobadas",
+  "5a398edc05230fb8": ["No se puede leer supaterm.json en ", ["environments"]],
+  "15b7e203a3ff3783": "Esta conexión no tiene permiso para leer archivos allí. Selecciona un checkout arriba para editar sus acciones.",
+  "d2e04248a99e7f56": "Esta conexión no tiene permiso para leer archivos allí.",
   "f1e5c1be1ac92361": "Aprobar",
   "fcb5f3c4d4753326": "Esta conexión no puede aprobar comandos. Usa un cliente que pueda usar el terminal.",
   "8e312c92e9aaa529": "Elige un proyecto para gestionar su nombre, icono, checkouts y acciones.",

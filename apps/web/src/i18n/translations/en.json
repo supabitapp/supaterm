@@ -5805,6 +5805,9 @@
   "7ed26b9d8bbcd20a": "Unicorn",
   "55f0ea2207e185b2": "Octopus",
   "cef63eba7dc7839b": "Seedling",
+  "b9970ad14b29409f": ["Couldn't approve the actions in ", ["project"]],
+  "4633078c564bc2d9": ["Turned off in ", ["project"]],
+  "9b717507015b1a28": [["names"], ". You can change this in Settings → Projects."],
   "9a8dda489915918e": ["image ", ["index"], " (not saved before reload)"],
   "16a8f79402aa42c5": "ChatGPT sign-in couldn't finish",
   "c1301f048c3acc87": "The environment it was for isn't available on this device.",
@@ -17575,25 +17578,22 @@
       "v": "v"
     }
   ],
-  "1a63f2163cf122a4": "setup",
-  "edf0c4cdad30ed1c": "on Done",
   "2a3c24c40150a506": ["Use the supaterm.json version of ", ["name"]],
   "e22ae059d7276bd6": ["Use ", ["name"], " in this project"],
   "bb6cd3da051f9de8": "preview · desktop only",
   "b546d90ce53b38a4": "Use supaterm.json",
   "53504c3ce6a2d7d3": "Default actions",
+  "6ea765e84e1c5aa4": "Your actions",
   "863dde9b86f04626": "Inherited by every project on this environment unless overridden.",
   "ad1f1aefc728e522": "Different actions across checkouts",
   "05cca2c86b13b183": "Narrow the selection above to one checkout to edit its list. Adding an action here adds it to every selected checkout.",
-  "e8f940e4613ff5fd": "Review actions",
-  "6356cb2620299ba9": "Setup and done actions from supaterm.json won't run until you approve them.",
   "f551cf1d56d50a62": "Add action",
   "eafd7a8385a152ce": "Runs in each project's checkout or worktree, with an optional shortcut.",
   "fc15ae821dce55c3": "Runs in this checkout or its worktree, with an optional shortcut.",
   "35d8256c1b3e02ba": "Add",
+  "b697294955861021": "Approve…",
   "c1395c5ffcc31c11": "supaterm.json is invalid",
   "fc48de05bf1def24": "A supaterm.json exists in this checkout but fails to parse, so every action and icon it declares is ignored. Check the JSON syntax and icon values.",
-  "0e8c882af8db963f": "Review",
   "cb07d6a2663a0d1d": "No actions configured.",
   "7802c1a28d81ded4": "This provider is not available on this environment.",
   "ac497701853768ee": [["provider"], " is turned off."],
@@ -17755,6 +17755,27 @@
   "8e73b883d41d4102": "Off",
   "f6a91589456cca50": "Approved",
   "c92657bb7f2293ff": "Needs approval",
+  "f19b56d89112622f": "Actions from supaterm.json",
+  "b7c6ad808e5d251a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " action needs your approval"],
+        "other": [["count"], " actions need your approval"]
+      }
+    ]
+  ],
+  "2654e6ce0dfce754": [
+    "This connection cannot approve commands on ",
+    ["environments"],
+    ". Use a client that can use its terminal."
+  ],
+  "5de988b6e93847f1": "Supaterm asks before a repository's commands run automatically.",
+  "fcd13812aa9d18d7": "Couldn't check which actions are approved",
+  "5a398edc05230fb8": ["Can't read supaterm.json on ", ["environments"]],
+  "15b7e203a3ff3783": "This connection lacks permission to read files there. Select one checkout above to edit its actions.",
+  "d2e04248a99e7f56": "This connection lacks permission to read files there.",
   "f1e5c1be1ac92361": "Approve",
   "fcb5f3c4d4753326": "This connection cannot approve commands. Use a client that can use the terminal.",
   "8e312c92e9aaa529": "Choose a project to manage its name, icon, checkouts and actions.",
