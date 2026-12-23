@@ -1,7 +1,7 @@
 import { SettingsGroup } from "./SettingsGroup";
 import { textDirection } from "../../textDirection";
-import { AuthSettingsWriteScope } from "@supaterm/contracts";
-import type { ServerSettings } from "@supaterm/contracts";
+import { AuthOrchestrationOperateScope, AuthSettingsWriteScope } from "@supaterm/contracts";
+import type { EnvironmentId, ServerSettings } from "@supaterm/contracts";
 import { usePrimaryEnvironmentId, usePrimaryEnvironment } from "../../state/environments";
 import { useEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
 import { BuildingIcon, InfoIcon, UndoIcon } from "@supaterm/icons";
@@ -544,7 +544,7 @@ export function SettingsRow({
             ) : null}
           </div>
           {description ? (
-            <p className="order-last max-w-prose basis-full text-pretty text-xs leading-normal text-muted-foreground wrap-break-word">
+            <p className="order-last min-w-0 max-w-prose basis-full text-pretty text-xs leading-normal text-muted-foreground wrap-break-word">
               {description}
             </p>
           ) : null}
@@ -595,9 +595,16 @@ export function useSettingsControlLock({
     context?.connectedEnvironments ?? [],
     AuthSettingsWriteScope,
   );
+  // The host runs project actions, so changing or resetting them takes more than other settings.
+  const operableIds = useEnvironmentsWithScope(
+    settingKeys.includes("defaultProjectScripts") ? (context?.connectedEnvironments ?? []) : [],
+    AuthOrchestrationOperateScope,
+  );
+  const canWriteTo = ({ environmentId }: { readonly environmentId: EnvironmentId }) =>
+    writableIds.has(environmentId) &&
+    (!settingKeys.includes("defaultProjectScripts") || operableIds.has(environmentId));
   const canWriteSettings = context
-    ? context.connectedEnvironments.length > 0 &&
-      context.connectedEnvironments.every((target) => writableIds.has(target.environmentId))
+    ? context.connectedEnvironments.length > 0 && context.connectedEnvironments.every(canWriteTo)
     : primaryCanWrite;
   const scopedManagedReason = useManagedSettingDenial([...settingKeys, ...managedPaths]);
   const managedReason = managed ?? scopedManagedReason;
@@ -613,7 +620,7 @@ export function useSettingsControlLock({
   const lackingPermissionMessage = () => {
     const environments = context
       ? context.connectedEnvironments
-          .filter((target) => !writableIds.has(target.environmentId))
+          .filter((target) => !canWriteTo(target))
           .map((target) => target.label)
           .join(", ")
       : primaryEnvironment?.label;

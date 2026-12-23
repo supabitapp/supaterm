@@ -10447,6 +10447,11 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
         ProjectionStore.threadShellFromProjection(endedBeforeCancelProjection),
       ]) {
         assert.equal(shell.latestRunId, "run:clock:newer");
+        assert.equal(
+          shell.latestExecutedRunCompletedAt &&
+            DateTime.toEpochMillis(shell.latestExecutedRunCompletedAt),
+          DateTime.toEpochMillis(now),
+        );
       }
 
       yield* projectionStore.apply({

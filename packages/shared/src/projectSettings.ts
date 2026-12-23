@@ -267,32 +267,34 @@ export function resolveSendEnvMode(input: {
 }
 
 /**
- * The project's entry for a client to resend with other overrides changed. Provider switches are
- * left out: the server keeps them when an entry omits them, and sending them takes
- * `providers:manage`.
+ * The project's entry for a client to resend with other overrides changed. Provider switches and
+ * MCP servers are left out: the server keeps them when an entry omits them, and sending them can
+ * take `providers:manage`.
  */
 export function projectSettingsOverridesForWrite(
   settings: Pick<ServerSettings, "projectSettingsOverrides">,
   projectId: ProjectId,
 ): ProjectSettingsOverrides {
-  const { providerInstances: _kept, ...entry } = settings.projectSettingsOverrides[projectId] ?? {};
+  const {
+    providerInstances: _providers,
+    mcpServers: _servers,
+    ...entry
+  } = settings.projectSettingsOverrides[projectId] ?? {};
   return entry;
 }
 
 /**
- * The project's entry with `keys` removed; `null` when that leaves it empty. An entry whose
- * provider switches remain is sent empty instead, which keeps them.
+ * The project's entry with `keys` removed. One left empty is sent as `{}`, never `null`: servers
+ * drop it all the same, and `null` would take `providers:manage` for its provider switches.
  */
 export function clearProjectSettingsOverrides(
   settings: Pick<ServerSettings, "projectSettingsOverrides">,
   projectId: ProjectId,
   keys: readonly ProjectScopedServerSettingKey[],
-): ProjectSettingsOverrides | null {
-  const current = settings.projectSettingsOverrides[projectId];
-  if (current === undefined) return null;
+): ProjectSettingsOverrides {
   const next = projectSettingsOverridesForWrite(settings, projectId);
   for (const key of keys) delete next[key];
-  return Object.keys(next).length === 0 && current.providerInstances === undefined ? null : next;
+  return next;
 }
 
 export function resolveWorktreeCleanup(

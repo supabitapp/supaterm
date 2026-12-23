@@ -27,6 +27,7 @@ const thread = (key: string, section: SidebarSection): SidebarListItem => ({
 const marker = (marker: SidebarListMarker): SidebarListItem => ({ kind: "marker", marker });
 const pinnedHeader = marker("pinned-header");
 const divider = marker("pinned-divider");
+const snoozedHeader = marker("snoozed-header");
 const doneHeader = marker("done-header");
 const stationary = { x: 0, y: 0, scaleX: 1, scaleY: 1 };
 
@@ -328,13 +329,12 @@ describe("sidebar drag projection", () => {
         thread("a1", "active"),
         thread("a2", "active"),
         doneHeader,
-        thread("z", "snoozed"),
         marker("done-placeholder"),
         thread("s", "done"),
       ];
       const input = {
         items,
-        doneOrder: ["z", "s"],
+        doneOrder: ["s"],
         doneExpanded: true,
         boundaryLabelHeight: 24,
       };
@@ -520,9 +520,10 @@ describe("sidebar drag projection", () => {
       thread("p", "pinned"),
       divider,
       draft,
-      doneHeader,
+      snoozedHeader,
       thread("z1", "snoozed"),
       thread("z2", "snoozed"),
+      doneHeader,
       thread("s", "done"),
     ];
     for (const key of ["z1", "p"]) {
@@ -532,12 +533,30 @@ describe("sidebar drag projection", () => {
         // The order a drop on Done would give, with the dragged thread in it.
         doneOrder: key === "z1" ? ["z1", "s"] : ["s"],
         doneExpanded: true,
+        snoozedCount: 2,
         inbox: { active: null, other: [draft] },
       });
       for (let index = 0; index < items.length; index += 1) {
         expect(strategy({ ...args, index })).toEqual(stationary);
       }
     }
+  });
+
+  it.each([
+    [1, 0],
+    [2, 1],
+  ])("keeps the Snoozed heading while threads remain (%i snoozed)", (snoozedCount, scaleY) => {
+    const items = [
+      pinnedHeader,
+      divider,
+      thread("a", "active"),
+      snoozedHeader,
+      thread("z", "snoozed"),
+      doneHeader,
+      thread("s", "done"),
+    ];
+    const result = preview({ items, doneOrder: ["s"], doneExpanded: true, snoozedCount }, "z", "a");
+    expect(result.get(sidebarMarkerId("snoozed-header"))?.scaleY).toBe(scaleY);
   });
 
   it("uses the canonical done rank and the destination's slim height", () => {

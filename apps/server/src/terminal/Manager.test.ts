@@ -51,18 +51,17 @@ import { expect } from "vite-plus/test";
 import * as ServerConfig from "../config.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import * as ProjectEnrichmentService from "../project/ProjectEnrichmentService.ts";
+import * as ProjectFaviconResolver from "../project/ProjectFaviconResolver.ts";
+import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
+import * as SupatermProjectFileLoader from "../project/SupatermProjectFileLoader.ts";
+import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import * as RuntimeLayer from "../orchestration-v2/runtimeLayer.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as WindowsProcessTable from "../process/windowsProcessTable.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import * as ProjectEnrichmentService from "../project/ProjectEnrichmentService.ts";
-import * as ProjectFaviconResolver from "../project/ProjectFaviconResolver.ts";
-import * as ProjectActions from "../project/ProjectActions.ts";
-import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
-import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
-import * as SupatermProjectFileLoader from "../project/SupatermProjectFileLoader.ts";
 import * as TerminalManager from "./Manager.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
@@ -77,7 +76,6 @@ import {
 } from "../workspace/restoreMissingWorktree.ts";
 import * as TaskFolders from "../workspace/TaskFolders.ts";
 import * as TaskFolderStore from "../workspace/TaskFolderStore.ts";
-import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import { layerRealGit } from "../../testkit/ProviderTurnStartFixtures.ts";
 import { withWorkspaceLease } from "../workspace/workspaceLease.ts";
 
@@ -349,13 +347,6 @@ const layerProjectMetadata = ProjectEnrichmentService.layer.pipe(
   Layer.provide(RepositoryIdentityResolver.layer),
   Layer.provide(ProjectFaviconResolver.layer.pipe(Layer.provide(SupatermProjectFileLoader.layer))),
   Layer.provideMerge(WorkspacePaths.layer),
-);
-
-const layerProjectServices = RuntimeLayer.layerProjectService.pipe(
-  Layer.provide(layerProjectMetadata),
-  Layer.provideMerge(ProjectStore.layer),
-  Layer.provideMerge(ProjectionStore.layer),
-  Layer.provideMerge(SqlitePersistence.layerMemory),
 );
 
 const layerWithHostPlatform = (platform: NodeJS.Platform) =>
@@ -1600,103 +1591,6 @@ it.layer(
       expect(ptyAdapter.processes[0]!.killed).toBe(false);
       yield* manager.close({ threadId: "thread-1" });
     }).pipe(Effect.provide(TestClock.layer())),
-  );
-
-  it.effect(
-    "closes a successful zsh setup shell whose prompt redraw ends in a separate write",
-    () =>
-      Effect.gen(function* () {
-        const firstWrite = "\r\x1b[0m\x1b[27m\x1b[24m\x1b[J% \x1b[K";
-        const lastWrite = "\x1b[?1h\x1b=\x1b[?2004h";
-        // An idle check that starts before the last write sees it arrive during the check.
-        let duringCheck: Effect.Effect<void> = Effect.void;
-        const { manager, ptyAdapter, baseDir } = yield* createManager(5, {
-          shellResolver: () => "/bin/zsh",
-          subprocessPollIntervalMs: 60_000,
-          subprocessInspector: () =>
-            Effect.suspend(() => duringCheck).pipe(
-              Effect.as({ hasRunningSubprocess: false, childCommand: null, processIds: [] }),
-            ),
-        }).pipe(Effect.provide(layerWithHostPlatform("linux")));
-        const written = yield* Deferred.make<void>();
-        const redrawSeen = yield* Deferred.make<void>();
-        const unsubscribe = yield* manager.subscribe((event) =>
-          event.type === "output" && event.data === lastWrite
-            ? Deferred.succeed(redrawSeen, undefined).pipe(Effect.asVoid)
-            : Effect.void,
-        );
-        yield* Effect.addFinalizer(() => Effect.sync(unsubscribe));
-        const runnerContext = yield* Layer.build(
-          Layer.mergeAll(
-            Layer.succeed(
-              TerminalManager.TerminalManager,
-              TerminalManager.TerminalManager.of({
-                ...manager,
-                write: (input) =>
-                  manager.write(input).pipe(Effect.tap(() => Deferred.succeed(written, undefined))),
-              }),
-            ),
-            layerProjectServices.pipe(
-              Layer.provide(GitVcsDriver.layer.pipe(Layer.provide(VcsProcess.layer))),
-              Layer.provide(ServerSettings.layerTest()),
-              Layer.provide(ServerConfig.layerTest(baseDir, baseDir)),
-            ),
-            ServerSettings.layerTest(),
-            ProjectActions.layer.pipe(
-              Layer.provide(Layer.merge(ServerSettings.layerTest(), SqlitePersistence.layerMemory)),
-            ),
-          ),
-        );
-        const runner = yield* ProjectSetupScriptRunner.make.pipe(
-          Effect.provideContext(runnerContext),
-        );
-        const result = yield* runner.runForThread({
-          threadId: "thread-1",
-          worktreePath: baseDir,
-          project: {
-            id: ProjectId.make("project-setup"),
-            workspaceRoot: baseDir,
-            scripts: [
-              {
-                id: "setup",
-                name: "Setup",
-                command: "echo setup-ready",
-                icon: "play",
-                runOnWorktreeCreate: true,
-              },
-            ],
-          },
-          observeCompletion: {},
-        });
-        if (result.status !== "started" || !result.completion) {
-          return yield* Effect.die("setup did not start an observed run");
-        }
-        const shell = ptyAdapter.processes[0]!;
-        const killed = yield* Deferred.make<void>();
-        shell.onKill = () => {
-          shell.emitExit({ exitCode: 0, signal: 0 });
-          Deferred.doneUnsafe(killed, Effect.void);
-        };
-        shell.emitData(`${firstWrite}${lastWrite}`);
-        yield* Deferred.await(written);
-        const sentinel = String(shell.writes[0]).match(/__SUPATERM_SETUP_DONE___[a-f0-9]+:/)?.[0];
-        let redrawEnded = false;
-        const endRedraw = Effect.suspend(() => {
-          if (redrawEnded) return Effect.void;
-          redrawEnded = true;
-          shell.emitData(lastWrite);
-          return Deferred.await(redrawSeen);
-        });
-        duringCheck = endRedraw;
-        shell.emitData(`\x1b[?2004l\r\n\r\n${sentinel}0\r\n`);
-        shell.emitData(firstWrite);
-        const done = yield* result.completion.pipe(Effect.forkChild({ startImmediately: true }));
-        yield* TestClock.adjust("500 millis");
-        yield* endRedraw;
-
-        expect(yield* Fiber.join(done)).toMatchObject({ exitCode: 0 });
-        yield* Deferred.await(killed);
-      }).pipe(Effect.provide(TestClock.layer())),
   );
 
   it.effect("does not start a trace span for each output chunk", () =>

@@ -5862,6 +5862,9 @@
   "7ed26b9d8bbcd20a": "Enhörning",
   "55f0ea2207e185b2": "Bläckfisk",
   "cef63eba7dc7839b": "Grodd",
+  "b9970ad14b29409f": ["Det gick inte att godkänna åtgärderna i ", ["project"]],
+  "4633078c564bc2d9": ["Avstängt i ", ["project"]],
+  "9b717507015b1a28": [["names"], ". Du kan ändra detta i Inställningar → Projekt."],
   "9a8dda489915918e": ["bild ", ["index"], " (sparades inte före omladdning)"],
   "16a8f79402aa42c5": "ChatGPT-inloggningen kunde inte slutföras",
   "c1301f048c3acc87": "Miljön den var avsedd för är inte tillgänglig på den här enheten.",
@@ -7523,6 +7526,7 @@
   "5d43b696c498ec9b": "Visa alla miljöer",
   "1c8202dc72ed807c": "Fästa",
   "abfca5724188e907": "Arbetar",
+  "738ac7479292dfc6": "Snoozade",
   "05898f3af596d5b5": "Klara",
   "3fa8f2db539948b2": "Läser in",
   "b655b62eded46c1a": "Kunde inte läsa in äldre trådar. Försök igen",
@@ -17668,25 +17672,22 @@
       "v": "v"
     }
   ],
-  "1a63f2163cf122a4": "konfiguration",
-  "edf0c4cdad30ed1c": "vid klar",
   "2a3c24c40150a506": ["Använd versionen av ", ["name"], " från supaterm.json"],
   "e22ae059d7276bd6": ["Använd ", ["name"], " i det här projektet"],
   "bb6cd3da051f9de8": "förhandsvisning · endast skrivbord",
   "b546d90ce53b38a4": "Använd supaterm.json",
   "53504c3ce6a2d7d3": "Standardåtgärder",
+  "6ea765e84e1c5aa4": "Dina åtgärder",
   "863dde9b86f04626": "Ärvs av varje projekt i den här miljön om de inte åsidosätts.",
   "ad1f1aefc728e522": "Olika åtgärder i olika utcheckningar",
   "05cca2c86b13b183": "Begränsa urvalet ovan till en utcheckning för att redigera dess lista. Om du lägger till en åtgärd här läggs den till i varje vald utcheckning.",
-  "e8f940e4613ff5fd": "Granska åtgärder",
-  "6356cb2620299ba9": "Åtgärder för förberedelse och avslut i supaterm.json körs inte förrän du godkänner dem.",
   "f551cf1d56d50a62": "Lägg till åtgärd",
   "eafd7a8385a152ce": "Körs i varje projekts utcheckning eller worktree, med ett valfritt kortkommando.",
   "fc15ae821dce55c3": "Körs i den här utcheckningen eller dess worktree, med ett valfritt kortkommando.",
   "35d8256c1b3e02ba": "Lägg till",
+  "b697294955861021": "Godkänn…",
   "c1395c5ffcc31c11": "supaterm.json är ogiltig",
   "fc48de05bf1def24": "Det finns en supaterm.json i den här utcheckningen men den kan inte tolkas, så alla åtgärder och ikoner den deklarerar ignoreras. Kontrollera JSON-syntaxen och ikonvärdena.",
-  "0e8c882af8db963f": "Granska",
   "cb07d6a2663a0d1d": "Inga åtgärder konfigurerade.",
   "7802c1a28d81ded4": "Leverantören är inte tillgänglig i den här miljön.",
   "ac497701853768ee": [["provider"], " är avstängd."],
@@ -17853,6 +17854,27 @@
   "8e73b883d41d4102": "Av",
   "f6a91589456cca50": "Godkänt",
   "c92657bb7f2293ff": "Behöver godkännande",
+  "f19b56d89112622f": "Åtgärder från supaterm.json",
+  "b7c6ad808e5d251a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " åtgärd behöver ditt godkännande"],
+        "other": [["count"], " åtgärder behöver ditt godkännande"]
+      }
+    ]
+  ],
+  "2654e6ce0dfce754": [
+    "Den här anslutningen kan inte godkänna kommandon på ",
+    ["environments"],
+    ". Använd en klient som får använda terminalen där."
+  ],
+  "5de988b6e93847f1": "Supaterm frågar innan kommandon från ett repo körs automatiskt.",
+  "fcd13812aa9d18d7": "Det gick inte att kontrollera vilka åtgärder som är godkända",
+  "5a398edc05230fb8": ["Det går inte att läsa supaterm.json på ", ["environments"]],
+  "15b7e203a3ff3783": "Den här anslutningen saknar behörighet att läsa filer där. Välj en utcheckning ovan för att redigera dess åtgärder.",
+  "d2e04248a99e7f56": "Den här anslutningen saknar behörighet att läsa filer där.",
   "f1e5c1be1ac92361": "Godkänn",
   "fcb5f3c4d4753326": "Den här anslutningen kan inte godkänna kommandon. Använd en klient som får använda terminalen.",
   "8e312c92e9aaa529": "Välj ett projekt för att hantera dess namn, ikon, utcheckningar och åtgärder.",

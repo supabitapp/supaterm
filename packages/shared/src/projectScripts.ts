@@ -235,6 +235,18 @@ export const automaticProjectScript = (
   trigger: ProjectScriptTrigger,
 ) => (trigger === "done" ? doneProjectScript(scripts) : setupProjectScript(scripts));
 
+const AUTOMATIC_SCRIPT_TERMINAL_ID = /^(?:setup|done)-/;
+
+export const automaticScriptTerminalId = (
+  trigger: ProjectScriptTrigger,
+  scriptId: string,
+  run?: string,
+) => [trigger, scriptId, ...(run === undefined ? [] : [run])].join("-");
+
+/** Such a terminal ends with its script. Once it did, the output of a failed one stays to be read. */
+export const isAutomaticScriptTerminalId = (terminalId: string) =>
+  AUTOMATIC_SCRIPT_TERMINAL_ID.test(terminalId);
+
 export function projectScriptTerminalInput(command: string): string {
   return ` ${command.replace(/\r?\n/g, "\r")}\r`;
 }

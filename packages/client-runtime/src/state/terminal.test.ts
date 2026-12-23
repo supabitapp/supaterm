@@ -61,11 +61,11 @@ function run(events: ReadonlyArray<TerminalLifecycleEvent>) {
   return commands;
 }
 
-const status = (value: TerminalBufferState["status"], version = 1): TerminalLifecycleEvent => ({
-  type: "status",
-  status: value,
-  version,
-});
+const status = (
+  value: TerminalBufferState["status"],
+  version = 1,
+  terminalId = "term-1",
+): TerminalLifecycleEvent => ({ type: "status", status: value, version, terminalId });
 
 it("reopens an ended terminal on an explicit visit, once until it runs again", () => {
   expect(run([status("exited"), status("exited", 2)])).toEqual(["reopen"]);
@@ -77,6 +77,14 @@ it("reopens an ended terminal on an explicit visit, once until it runs again", (
     "reopen",
     "reopen",
   ]);
+});
+
+it("keeps the output of an ended setup or Done script until its terminal closes", () => {
+  const script = (value: TerminalBufferState["status"], version: number) =>
+    status(value, version, "setup-install");
+  expect(run([script("exited", 1)])).toEqual([]);
+  expect(run([script("running", 1), script("exited", 2)])).toEqual([]);
+  expect(run([script("running", 1), script("exited", 2), script("closed", 3)])).toEqual(["exit"]);
 });
 
 const environmentId = EnvironmentId.make("environment");

@@ -18,6 +18,8 @@ export function useThreadListShelfPreferences() {
   const activeShelfExpanded =
     !loaded || preferencesResult.value.threadListActiveShelfExpanded !== false;
   const doneShelfExpanded = loaded && preferencesResult.value.threadListDoneShelfExpanded === true;
+  const snoozedShelfExpanded =
+    loaded && preferencesResult.value.threadListSnoozedShelfExpanded === true;
   const workingShelfExpanded =
     loaded && preferencesResult.value.threadListWorkingShelfExpanded === true;
   const collapsedGroups =
@@ -46,6 +48,14 @@ export function useThreadListShelfPreferences() {
     void savePreferences({
       transform: (current) => ({
         threadListDoneShelfExpanded: current.threadListDoneShelfExpanded !== true,
+      }),
+    });
+  };
+  const toggleSnoozedShelf = () => {
+    if (!loaded) return;
+    void savePreferences({
+      transform: (current) => ({
+        threadListSnoozedShelfExpanded: current.threadListSnoozedShelfExpanded !== true,
       }),
     });
   };
@@ -86,6 +96,7 @@ export function useThreadListShelfPreferences() {
     pinnedShelfExpanded,
     activeShelfExpanded,
     doneShelfExpanded,
+    snoozedShelfExpanded,
     workingShelfExpanded,
     collapsedGroups,
     toggledGroupKeys,
@@ -93,6 +104,7 @@ export function useThreadListShelfPreferences() {
     togglePinnedShelf,
     toggleActiveShelf,
     toggleDoneShelf,
+    toggleSnoozedShelf,
     toggleWorkingShelf,
     toggleGroup,
   } as const;

@@ -1261,9 +1261,7 @@ const make = Effect.gen(function* () {
                 projectId: input.projectId,
                 projectCwd: project.workspaceRoot,
                 worktreePath,
-                canWriteCommand: projectCommandsNow.pipe(
-                  Effect.map((policy) => policy === "permitted"),
-                ),
+                canStart: projectCommandsNow.pipe(Effect.map((policy) => policy === "permitted")),
                 ...(tracked
                   ? {
                       observeCompletion: {
@@ -1294,10 +1292,6 @@ const make = Effect.gen(function* () {
         if (setup.completion) {
           const awaitCompletion = Effect.gen(function* () {
             const completion = yield* setup.completion!;
-            if (completion.skipped) {
-              yield* setupTracker.stageStatus(threadId, "setup-script", "skipped");
-              return;
-            }
             // A composer may have scanned the worktree before the script linked its skills.
             yield* providerRegistry.rescanWorkspace(setup.cwd);
             yield* setupTracker.stageStatus(

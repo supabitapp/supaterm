@@ -83,6 +83,7 @@ import {
   ThreadListPendingRow,
   ThreadListRow,
   ThreadListDoneShelfHeader,
+  ThreadListSnoozedShelfHeader,
   ThreadListShowMoreRow,
   ThreadListPinnedShelfHeader,
   ThreadListActiveShelfHeader,
@@ -491,10 +492,12 @@ export function HomeScreen(props: HomeScreenProps) {
     pinnedShelfExpanded,
     activeShelfExpanded,
     workingShelfExpanded,
+    snoozedShelfExpanded,
     collapsedGroups,
     toggledGroupKeys,
     toggleThreadGroup,
     toggleDoneShelf,
+    toggleSnoozedShelf,
     togglePinnedShelf,
     toggleActiveShelf,
     toggleWorkingShelf,
@@ -551,6 +554,7 @@ export function HomeScreen(props: HomeScreenProps) {
     pinnedShelfExpanded,
     activeShelfExpanded,
     workingShelfExpanded,
+    snoozedShelfExpanded,
     collapsedGroups,
     toggledGroupKeys,
     doneShelfExpanded,
@@ -726,6 +730,17 @@ export function HomeScreen(props: HomeScreenProps) {
           disabled={item.disabled}
           expanded={item.expanded}
           onToggle={toggleWorkingShelf}
+        />
+      );
+    }
+    if (item.type === "list-snoozed-shelf") {
+      return (
+        <ThreadListSnoozedShelfHeader
+          pane={listPane}
+          count={item.count}
+          disabled={item.disabled}
+          expanded={item.expanded}
+          onToggle={toggleSnoozedShelf}
         />
       );
     }

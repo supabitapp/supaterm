@@ -16,15 +16,14 @@ private struct StatusStyle {
     }
   }
   var tint: Color {
-    if status == "stale" { return .secondary }
-    return Color(uiColor: UIColor { traits in
+    Color(uiColor: UIColor { traits in
       let dark = traits.userInterfaceStyle == .dark
       switch status {
       case "approval": return dark ? UIColor(red: 0.99, green: 0.83, blue: 0.30, alpha: 1) : .systemOrange
       case "user_input": return dark ? UIColor(red: 0.65, green: 0.71, blue: 0.99, alpha: 1) : .systemIndigo
       case "completed": return dark ? UIColor(red: 0.43, green: 0.91, blue: 0.72, alpha: 1) : .systemGreen
       case "failed": return dark ? UIColor(red: 0.99, green: 0.65, blue: 0.65, alpha: 1) : .systemRed
-      default: return dark ? UIColor(red: 0.49, green: 0.83, blue: 0.99, alpha: 1) : .systemBlue
+      default: return .secondaryLabel
       }
     })
   }

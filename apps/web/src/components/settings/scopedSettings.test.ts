@@ -548,7 +548,7 @@ describe("scoped settings writes", () => {
         ["defaultAutoPull", "enableAgentBrowserAccess"],
       ).serverWrites[0]?.patch,
     ).toEqual({
-      projectSettingsOverrides: { [projectId]: null },
+      projectSettingsOverrides: { [projectId]: {} },
       projectSettingsOverrideRemovals: {
         [projectId]: ["defaultAutoPull", "enableAgentBrowserAccess"],
       },
