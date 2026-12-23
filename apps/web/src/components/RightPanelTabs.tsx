@@ -1768,7 +1768,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
         <>
           <div
             className={cn(
-              "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-1 pl-2 [[data-panel-animations=true]_&]:motion-safe:transition-[padding-left] [[data-panel-animations=true]_&]:motion-safe:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:motion-safe:ease-drawer",
+              "relative flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-1 pl-2 [[data-panel-animations=true]_&]:motion-safe:transition-[padding-left] [[data-panel-animations=true]_&]:motion-safe:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:motion-safe:ease-drawer",
               props.mode === "inline" && !props.layoutControls ? "pr-28" : "pr-3",
               ownsDesktopTitleBar && "drag-region",
               ownsDesktopTitleBar && "wco:pr-(--workspace-native-controls-inset)",
@@ -1812,7 +1812,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             {ownsDesktopTitleBar ? (
               <span
                 aria-hidden
-                className="pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] h-[var(--workspace-topbar-height)] w-28 [-webkit-app-region:no-drag]"
+                className="pointer-events-none absolute inset-y-0 right-(--workspace-controls-right) w-28 [-webkit-app-region:no-drag]"
               />
             ) : null}
           </div>

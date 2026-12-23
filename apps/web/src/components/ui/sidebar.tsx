@@ -326,10 +326,11 @@ function Sidebar({
   const handle = resizable ? (
     <ResizableHandle
       aria-label={gt`Resize sidebar`}
-      className={cn(
-        side === "left" &&
-          "after:inset-y-[calc(var(--workspace-inset)+var(--radius-lg))]! after:left-0! after:translate-x-0!",
-      )}
+      className={
+        side === "left"
+          ? "after:inset-y-[calc(var(--workspace-inset)+var(--radius-lg))]! after:left-0! after:translate-x-0!"
+          : undefined
+      }
       {...handleProps}
     />
   ) : null;
@@ -430,7 +431,7 @@ function SidebarInsetPanel({
       >
         <div
           className={cn(
-            "relative flex min-w-0 flex-1 md:overflow-hidden md:rounded-lg md:border md:border-workspace-edge md:shadow-workspace md:*:data-[slot=sidebar-inset]:h-full",
+            "relative flex min-w-0 flex-1 md:overflow-hidden md:rounded-lg md:border md:border-workspace-edge md:shadow-xs md:*:data-[slot=sidebar-inset]:h-full",
             "md:[--workspace-controls-top:0px] md:[--workspace-topbar-height:var(--inset-topbar-height)] md:[--workspace-titlebar-content-left:var(--inset-titlebar-content-left)]",
             "md:[--window-corner-bottom-radius:calc(var(--radius-lg)-1px)] md:[--window-corner-top-radius:calc(var(--radius-lg)-1px)]",
           )}
