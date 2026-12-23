@@ -9,4 +9,5 @@ pub mod runtime;
 pub mod tunnel;
 
 #[cfg(test)]
+#[path = "../tests/e2e/mod.rs"]
 mod e2e;
