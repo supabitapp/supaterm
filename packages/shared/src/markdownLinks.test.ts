@@ -80,6 +80,8 @@ describe("parseMarkdownFileLink", () => {
     ["it's.md", "it's.md"],
     ["a,b.md", "a,b.md"],
     ["hi!.md", "hi!.md"],
+    ["notes%EF%BC%88draft%EF%BC%89.md", "notes（draft）.md"],
+    ["docs/報告：第一版.md:3", "docs/報告：第一版.md"],
     ["odd/C%23.md", "odd/C#.md"],
     [".gitignore:3", ".gitignore"],
   ])("recognizes %s as a file", (href, path) => {

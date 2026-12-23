@@ -36,11 +36,16 @@ const ROOT_ONLY_PATH_PATTERN = /^(?:~\/|\.{1,2}\/|\/|[A-Za-z]:[\\/]|\\\\)$/;
 // Braces appear only around a TanStack Router param (`{-$locale}`, `{$}`), never `${dir}` or `${$x}`.
 const PARAM_MATCHER_ATOM = String.raw`(?:\[[\p{L}\p{M}\p{N}._-]+=[\p{L}\p{N}_]+\]|(?<!\$)\{-?\$[\p{L}\p{M}\p{N}_]*\})`;
 
+// Punctuation and symbols from CJK Symbols and Punctuation and from Halfwidth and Fullwidth Forms,
+// plus the Arabic-script comma, semicolon, question mark, and full stop.
+export const SCRIPT_PUNCTUATION = /(?=[　-〿＀-￯،؛؟۔])[\p{P}\p{S}]/u;
+
 // Names may use any script (`線性代數/考試.pdf`), routing punctuation (`posts.$id.tsx`,
-// `(group)/[id]/+page.svelte`, `@scope/pkg`) and `&',!` (`docs/R&D/notes.md`). A `#`, `%` or `?`
+// `(group)/[id]/+page.svelte`, `@scope/pkg`), `&',!` (`docs/R&D/notes.md`) and full-width
+// punctuation (`notes（draft）.md`). A `#`, `%` or `?`
 // here was percent-encoded in the link. The final segment is optional so an explicit
 // folder link may end in `/` (`patches/`, `docs/My Folder/`). A bare name with no slash still fails.
-const RELATIVE_PATH_NAME = String.raw`(?:[\p{L}\p{M}\p{N}._$+@()[\]&',!#%?-]|${PARAM_MATCHER_ATOM})+(?: +(?:[\p{L}\p{M}\p{N}._$+@()[\]&',!#%?-]|${PARAM_MATCHER_ATOM})+)*`;
+const RELATIVE_PATH_NAME = String.raw`(?:[\p{L}\p{M}\p{N}._$+@()[\]&',!#%?-]|${SCRIPT_PUNCTUATION.source}|${PARAM_MATCHER_ATOM})+(?: +(?:[\p{L}\p{M}\p{N}._$+@()[\]&',!#%?-]|${SCRIPT_PUNCTUATION.source}|${PARAM_MATCHER_ATOM})+)*`;
 const RELATIVE_FILE_PATH_PATTERN = new RegExp(
   String.raw`^(?:${RELATIVE_PATH_NAME}\/)+(?:${RELATIVE_PATH_NAME}(?::\d+(?::\d+|-\d+)?)?)?$`,
   "u",
@@ -51,7 +56,7 @@ const DOTFILE_NAME = String.raw`\.[\p{L}\p{N}][\p{L}\p{M}\p{N}_-]*`;
 const DOTFILE_NAME_PATTERN = new RegExp(`^${DOTFILE_NAME}$`, "u");
 
 // No `@` here: `me@example.com` is an address, not a file.
-const RELATIVE_FILE_NAME_WORD = String.raw`(?:[\p{L}\p{M}\p{N}._$+()[\]&',!#%?-]|${PARAM_MATCHER_ATOM})+`;
+const RELATIVE_FILE_NAME_WORD = String.raw`(?:[\p{L}\p{M}\p{N}._$+()[\]&',!#%?-]|${SCRIPT_PUNCTUATION.source}|${PARAM_MATCHER_ATOM})+`;
 const RELATIVE_FILE_NAME_PATTERN = new RegExp(
   String.raw`^${RELATIVE_FILE_NAME_WORD}(?: +${RELATIVE_FILE_NAME_WORD})*\.[\p{L}\p{M}\p{N}_-]+(?::\d+(?::\d+|-\d+)?)?$`,
   "u",
@@ -1241,10 +1246,6 @@ function resolveParsedFileLinkTarget(
 export function isWindowsDrivePathHref(href: string): boolean {
   return /^[A-Za-z]:[\\/]/.test(safeDecodeURIComponent(href));
 }
-
-// Punctuation and symbols from CJK Symbols and Punctuation and from Halfwidth and Fullwidth Forms,
-// plus the Arabic-script comma, semicolon, question mark, and full stop.
-export const SCRIPT_PUNCTUATION = /(?=[　-〿＀-￯،؛؟۔])[\p{P}\p{S}]/u;
 
 /** Where ASCII text runs into such a mark, or -1. Unicode before it may make the mark part of the text. */
 export function scriptPunctuationAfterAscii(text: string): number {
