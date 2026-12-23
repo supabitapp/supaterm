@@ -559,6 +559,8 @@ import { SunIcon as SunSource } from "@phosphor-icons/react/dist/csr/Sun";
 export const SunIcon = /* @__PURE__ */ withIconDefaults(SunSource);
 import { TableIcon as TableSource } from "@phosphor-icons/react/dist/csr/Table";
 export const TableIcon = /* @__PURE__ */ withIconDefaults(TableSource);
+import { DeviceTabletIcon as TabletSource } from "@phosphor-icons/react/dist/csr/DeviceTablet";
+export const TabletIcon = /* @__PURE__ */ withIconDefaults(TabletSource);
 import { TagIcon as TagSource } from "@phosphor-icons/react/dist/csr/Tag";
 export const TagIcon = /* @__PURE__ */ withIconDefaults(TagSource);
 import { TargetIcon as TargetSource } from "@phosphor-icons/react/dist/csr/Target";
