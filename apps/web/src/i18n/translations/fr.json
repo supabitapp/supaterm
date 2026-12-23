@@ -6354,6 +6354,7 @@
   "1a50da7907b4246c": "Cette connexion ne peut pas changer la branche du fil.",
   "b3b403f3da9bdafa": "Échec du changement de ref.",
   "ea8f9e590847b239": "Échec de la création de la ref et du basculement.",
+  "d75acd90f16377c3": ["Extraire dans ", ["project"]],
   "3a1281160260f88a": [
     "Vérification de la ",
     [
@@ -6394,7 +6395,6 @@
     ]
   ],
   "cfda2965d282afc2": ["Branche : ", ["branch"]],
-  "ae8a387c9e864398": "Pour l’extraire, ouvrez un projet pour ce dépôt.",
   "56e37d3423dd9ed7": [
     "Créer la ref « ",
     {

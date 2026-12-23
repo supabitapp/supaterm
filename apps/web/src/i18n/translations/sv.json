@@ -6294,6 +6294,7 @@
   "1a50da7907b4246c": "Den här anslutningen kan inte ändra trådens gren.",
   "b3b403f3da9bdafa": "Det gick inte att byta ref.",
   "ea8f9e590847b239": "Det gick inte att skapa och byta ref.",
+  "d75acd90f16377c3": ["Checka ut i ", ["project"]],
   "3a1281160260f88a": [
     "Kontrollerar ",
     [
@@ -6334,7 +6335,6 @@
     ]
   ],
   "cfda2965d282afc2": ["Gren: ", ["branch"]],
-  "ae8a387c9e864398": "Öppna ett projekt för det repot om du vill checka ut den.",
   "56e37d3423dd9ed7": [
     "Skapa ny ref ”",
     {
