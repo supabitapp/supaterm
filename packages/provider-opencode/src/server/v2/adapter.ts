@@ -4875,7 +4875,10 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
     const removeMcp = (mcp: ThreadState["userMcp"][number]) =>
       Effect.suspend(() => (mcp.start ? Fiber.interrupt(mcp.start.fiber) : Effect.void)).pipe(
         Effect.andThen(() =>
-          client.mcp.remove({ server: mcp.name, location: { directory: mcp.directory } }),
+          client.experimental.mcp.remove({
+            server: mcp.name,
+            location: { directory: mcp.directory },
+          }),
         ),
         Effect.catchTags({ McpServerNotFoundError: () => Effect.void }),
         Effect.timeout("5 seconds"),
@@ -4959,14 +4962,14 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
                     disabled: true,
                   });
             const target = { server: mcp.name, location: { directory } };
-            const fiber = yield* client.mcp.add({ ...target, config }).pipe(
+            const fiber = yield* client.experimental.mcp.add({ ...target, config }).pipe(
               Effect.andThen(client.mcp.list({ location: { directory } })),
               // The answer can get lost, and asking again changes nothing.
               Effect.retry({ times: 2 }),
               Effect.flatMap(({ data }) =>
                 // Re-adding an unchanged config keeps its connection. Connecting would restart it.
                 data.some(({ name, status }) => name === mcp.name && status.status === "disabled")
-                  ? client.mcp.connect(target)
+                  ? client.experimental.mcp.connect(target)
                   : Effect.void,
               ),
               // Longer than OpenCode tries: a connect cut short can leave the server pending.
@@ -5074,7 +5077,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
         .filter((part) => part !== undefined && part.length > 0)
         .join("\n\n");
       if (instructions !== state.instructions) {
-        yield* client.session.instructions.entry.put({
+        yield* client.experimental.session.instructions.entry.put({
           sessionID: Session.ID.make(sessionId),
           key: INSTRUCTIONS_KEY,
           value: instructions,
