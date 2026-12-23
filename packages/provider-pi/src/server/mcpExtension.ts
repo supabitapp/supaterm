@@ -622,6 +622,10 @@ export default async function supatermMcpExtension(pi: ExtensionAPI) {
       );
   };
 
+  pi.on("session_start", (_event, ctx) => {
+    ctx.ui.setStatus(piMcpConfig.LITERAL_TOOL_PATHS, piRewritesToolPaths() ? undefined : "1");
+  });
+
   pi.on("tool_call", async (event, ctx) => {
     const mode = runtimeMode();
     if (mode === "full-access") return;

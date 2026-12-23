@@ -365,7 +365,6 @@ describe("Pi tool discovery permissions", () => {
   it("auto-accepts only built-in edits with a verified workspace destination", async () => {
     const cwd = NodePath.resolve("fixture-workspace");
     const existing = NodePath.join(cwd, "existing file.ts");
-    const scoped = NodePath.join(cwd, "@existing\u00a0file.ts");
     const unverified = NodePath.join(cwd, "unverified.ts");
     const unresolved = NodePath.join(cwd, "unresolved.ts");
     const outside = NodePath.resolve("fixture-outside", "file.ts");
@@ -385,7 +384,7 @@ describe("Pi tool discovery permissions", () => {
           fs: {
             realpath: async (path: string) => {
               if (path === cwd || path === existing) return path;
-              if (path === unverified || path === scoped) return outside;
+              if (path === unverified) return outside;
               throw missing();
             },
             lstat: async (path) => {
@@ -410,18 +409,23 @@ describe("Pi tool discovery permissions", () => {
         },
       },
     };
-    const rewritten = { toolName: "edit", input: { path: "@existing\u00a0file.ts" } };
-    assert.isUndefined(await (await loadHook("1.10.0"))(rewritten, ctx));
+    const rewrittenBefore111 = ["@existing file.ts", "existing\u00a0file.ts"];
+    const oldHook = await loadHook("1.10.0");
+    for (const path of rewrittenBefore111) {
+      assert.isUndefined(await oldHook({ toolName: "edit", input: { path } }, ctx));
+    }
     assert.isUndefined(await hook({ toolName: "write", input: { path: "new/nested.ts" } }, ctx));
     assert.isUndefined(await hook({ toolName: "read", input: { path: existing } }, ctx));
     assert.equal(confirmations, 0);
-    assert.isTrue((await hook(rewritten, ctx))?.block);
+    for (const path of rewrittenBefore111) {
+      assert.isTrue((await hook({ toolName: "edit", input: { path } }, ctx))?.block);
+    }
     assert.isTrue((await hook({ toolName: "edit", input: { path: unverified } }, ctx))?.block);
     assert.isTrue((await hook({ toolName: "write", input: {} }, ctx))?.block);
     assert.isTrue((await hook({ toolName: "write", input: { path: unresolved } }, ctx))?.block);
     tools[0] = { name: "edit", sourceInfo: { source: "local", path: "replacement.ts" } };
     assert.isTrue((await hook({ toolName: "edit", input: { path: existing } }, ctx))?.block);
-    assert.equal(confirmations, 5);
+    assert.equal(confirmations, 6);
   });
 
   it.each(["approval-required", "auto-accept-edits"])(
