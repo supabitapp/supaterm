@@ -101,7 +101,6 @@ import { cn } from "../../lib/cn";
 import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { copyThreadReference } from "../../lib/copyThreadReference";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
-import { flattenThemeColor, themeColorWithAlpha } from "../../lib/mobileTheme";
 import { useControlTheme } from "../../components/ui/useControlTheme";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import {
@@ -339,6 +338,8 @@ function ThreadListSection(props: {
   /** Shown before the chevron. */
   readonly accessory?: ReactNode;
   readonly pane: "screen" | "sidebar";
+  /** For a label that recedes behind the rows under it. */
+  readonly quiet?: boolean;
   readonly expanded: boolean;
   readonly disabled?: boolean;
   readonly onToggle: () => void;
@@ -364,7 +365,8 @@ function ThreadListSection(props: {
       {props.icon}
       <Text
         className={cn(
-          "shrink text-xs font-supaterm-medium",
+          "shrink text-xs",
+          props.quiet ? "opacity-80" : "font-supaterm-medium",
           sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-tertiary",
         )}
         numberOfLines={1}
@@ -374,6 +376,7 @@ function ThreadListSection(props: {
       <Text
         className={cn(
           "flex-1 text-xs tabular-nums",
+          props.quiet && "opacity-80",
           sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-tertiary",
         )}
       >
@@ -447,6 +450,7 @@ function ThreadListShelfHeader(
       label={label}
       count={props.count}
       pane={props.pane}
+      quiet={props.kind !== "active"}
       expanded={props.expanded}
       disabled={props.disabled}
       onToggle={props.onToggle}
@@ -611,14 +615,7 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
   const sidebarPane = props.pane === "sidebar";
   const mutedText = sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-muted";
   const mutedTint = sidebarPane ? "accent-drawer-foreground-muted" : "accent-foreground-muted";
-  const { colors: theme } = useControlTheme();
-  const inactiveNameColor = flattenThemeColor(
-    themeColorWithAlpha(
-      theme[sidebarPane ? "--color-drawer-foreground" : "--color-foreground"],
-      0.25,
-    ),
-    theme[sidebarPane ? "--color-drawer-foreground-muted" : "--color-foreground-muted"],
-  );
+  const standsOut = heading.active || (heading.dot !== null && heading.dot !== "working");
   const countLabel = `${heading.count}${heading.partial ? "+" : ""}`;
   const pullRequestLabel = `${heading.pullRequestCount}${heading.partial ? "+" : ""}`;
   const done = heading.section === "done";
@@ -775,9 +772,8 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
           <Text
             className={cn(
               "min-w-0 flex-1 text-sm font-supaterm-medium",
-              heading.active && (sidebarPane ? "text-drawer-foreground" : "text-foreground"),
+              standsOut ? "text-foreground" : mutedText,
             )}
-            style={heading.active ? undefined : { color: inactiveNameColor }}
             numberOfLines={1}
           >
             {heading.group.name}
@@ -1015,14 +1011,18 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
     [handleDelete],
   );
 
+  const failed = !isDraft && pendingTask.message.failure !== undefined;
   const rowItemContent: ThreadRowItemContent = {
     environmentId: pendingTask.environmentId,
     title: pendingTask.title,
     titleClassName: cn(
       "text-base",
+      failed && "font-supaterm-medium",
       selected
         ? selectedThreadRowColors.foregroundClassName
-        : rowAppearance.mutedForegroundClassName,
+        : failed
+          ? "text-foreground"
+          : rowAppearance.mutedForegroundClassName,
     ),
     project: props.showProjectIcon ? props.project : null,
     keepsIconSpace: !props.showProjectIcon,
@@ -1051,7 +1051,6 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
     },
   };
   const oneLine = isOneLineLayout(rowLayout);
-  const failed = !isDraft && pendingTask.message.failure !== undefined;
   const pendingLabel = isDraft
     ? m(msg("unsent draft"))
     : failed

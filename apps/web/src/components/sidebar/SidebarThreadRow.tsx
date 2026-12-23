@@ -1261,15 +1261,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   ) : null;
 
   const grouped = props.inThreadGroup === true;
-  // content-visibility clips a box's contents to that box, and a grouped row's connector crosses
-  // the 1px gap above the row. So a grouped row skips its surface, not the whole item.
-  const skipOffscreenClassName =
-    isParked || (props.layout.middle.length === 0 && props.layout.bottom.length === 0)
-      ? "[content-visibility:auto] [contain-intrinsic-size:auto_--spacing(8)]"
-      : "[content-visibility:auto] [contain-intrinsic-size:auto_--spacing(11.5)]";
   const rowItemClassName = cn(
     "list-none",
-    !grouped && skipOffscreenClassName,
     sortable?.isDragging && "pointer-events-none relative z-20 **:pointer-events-none",
     props.followsGroupDrag && "z-20 bg-sidebar",
     // A dragged row sits at the depth the drop gives it.
@@ -1562,6 +1555,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     hasContent: (token) => nodes.get(token.key) != null,
   });
   const hasOneLine = isParked || (!lines.middle && !lines.bottom);
+  // content-visibility clips a box's contents to that box, and a grouped row's connector crosses
+  // the 1px gap above the row. So a grouped row skips its surface, not the whole item.
+  const skipOffscreenClassName = hasOneLine
+    ? "[content-visibility:auto] [contain-intrinsic-size:auto_--spacing(8)]"
+    : "[content-visibility:auto] [contain-intrinsic-size:auto_--spacing(11.5)]";
   const groupConnector =
     grouped && props.dragInGroup !== false ? (
       // One opacity group: the rail and the branch share pixels where they meet, and two
@@ -1595,7 +1593,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       data-sidebar-section={props.section}
       {...sortableRootProps}
       {...(fileDropHandlers ?? {})}
-      className={rowItemClassName}
+      className={cn(rowItemClassName, !grouped && skipOffscreenClassName)}
     >
       {groupConnector}
       <ThreadHoverCardTrigger

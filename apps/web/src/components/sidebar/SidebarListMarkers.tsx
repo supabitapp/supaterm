@@ -143,8 +143,8 @@ export function SidebarSectionHeader(props: {
         }}
         expanded={props.toggle.expanded}
         count={props.count}
-        weight="normal"
-        tone={props.isDropTarget ? "accent" : props.dragging ? "emphasized" : "quiet"}
+        quiet
+        tone={props.isDropTarget ? "accent" : props.dragging ? "emphasized" : "muted"}
         data-testid={`sidebar-${shelf}-shelf-toggle`}
       >
         {props.label}
