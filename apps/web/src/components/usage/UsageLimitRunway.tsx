@@ -103,7 +103,6 @@ function RunwayRowView({
   probe,
   onProbe,
   showMachine,
-  showCredits,
 }: {
   readonly row: RunwayRow;
   readonly lane: RunwayLane;
@@ -112,11 +111,10 @@ function RunwayRowView({
   readonly probe: number | null;
   readonly onProbe: (probe: number | null) => void;
   readonly showMachine: boolean;
-  readonly showCredits: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
-  const { entry, title, name, balance, verdict } = row;
+  const { entry, title, name, balance, verdict, showCredits } = row;
   const { account } = entry.row;
   const { outlook } = entry;
   const readings = account.readings;
@@ -143,7 +141,7 @@ function RunwayRowView({
     const box = event.currentTarget.getBoundingClientRect();
     onProbe(Math.max(0, Math.min(1, (event.clientX - box.left) / box.width)));
   };
-  const redeem = showCredits ? account.redeem : null;
+  const redeem = account.redeem;
   const credits = account.limits.resetCredits;
   return (
     <li
@@ -218,26 +216,28 @@ function RunwayRowView({
           </div>
         )}
       </div>
-      <div className="flex min-w-0 flex-col items-end gap-1.5 text-end @2xl/runway:items-start @2xl/runway:text-start">
-        <div className="text-xs text-muted-foreground tabular-nums">
-          <div className={cn("text-sm", TITLE_TONE[outlook.kind])}>{verdict.title}</div>
-          {verdict.detail}
-        </div>
-        {redeem && credits ? (
-          <ResetCredits
-            key={JSON.stringify(redeem)}
-            ledgerLabel={`${name} · ${ledgerSourceLabel(redeem.label)}`}
-            environmentId={redeem.environmentId}
-            input={redeem.input}
-            credits={credits}
-            now={now}
-          />
-        ) : showCredits && credits?.availableCount ? (
-          <span className="text-xs text-muted-foreground">
-            {gt`Reset credits`} · {credits.availableCount}
-          </span>
-        ) : null}
+      <div className="text-end text-xs text-muted-foreground tabular-nums @2xl/runway:text-start">
+        <div className={cn("text-sm", TITLE_TONE[outlook.kind])}>{verdict.title}</div>
+        {verdict.detail}
       </div>
+      {showCredits && credits?.availableCount ? (
+        <div className="order-last col-span-full justify-self-end text-xs text-muted-foreground @2xl/runway:col-span-1 @2xl/runway:col-start-3 @2xl/runway:justify-self-start">
+          {redeem ? (
+            <ResetCredits
+              key={JSON.stringify(redeem)}
+              ledgerLabel={`${name} · ${ledgerSourceLabel(redeem.label)}`}
+              environmentId={redeem.environmentId}
+              input={redeem.input}
+              credits={credits}
+              now={now}
+            />
+          ) : (
+            <>
+              {gt`Reset credits`} · {credits.availableCount}
+            </>
+          )}
+        </div>
+      ) : null}
     </li>
   );
 }
@@ -248,14 +248,12 @@ function RunwayLaneView({
   time,
   hour12,
   showMachine,
-  creditRows,
 }: {
   readonly lane: RunwayLane;
   readonly now: number;
   readonly time: (at: number) => string;
   readonly hour12: boolean;
   readonly showMachine: boolean;
-  readonly creditRows: ReadonlySet<string>;
 }) {
   const gt = useGT();
   const [probe, setProbe] = useState<number | null>(null);
@@ -305,7 +303,6 @@ function RunwayLaneView({
             probe={probe}
             onProbe={setProbe}
             showMachine={showMachine}
-            showCredits={creditRows.has(row.entry.key)}
           />
         ))}
       </ul>
@@ -334,13 +331,6 @@ export function UsageLimitRunway({
     { reveal: false, showUsed, time, providerLabel },
     m,
   );
-  // An account sits on several lanes, so its credits go on the first, where it runs out soonest.
-  const firstRows = new Map<string, string>();
-  for (const { entry } of lanes.flatMap((lane) => lane.rows)) {
-    const account = entry.row.account.key;
-    if (!firstRows.has(account)) firstRows.set(account, entry.key);
-  }
-  const creditRows = new Set(firstRows.values());
   return (
     <div className="@container/runway flex min-w-0 flex-col gap-8">
       <header className="flex flex-col gap-x-6 gap-y-3 @2xl/runway:flex-row @2xl/runway:items-start @2xl/runway:justify-between">
@@ -360,7 +350,6 @@ export function UsageLimitRunway({
           time={time}
           hour12={hour12}
           showMachine={showMachine}
-          creditRows={creditRows}
         />
       ))}
       {descriptions.length > 0 ? (

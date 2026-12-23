@@ -224,6 +224,8 @@ export function runwayDisplay(
         : [];
     }),
   );
+  const seen = new Set<string>();
+  const isFirst = (key: string) => !seen.has(key) && Boolean(seen.add(key));
   return {
     headline: headline(),
     detail,
@@ -240,6 +242,8 @@ export function runwayDisplay(
           name: names.get(entry.row.account.key)!,
           balance: ledgerBalance(entry.cell, showUsed, resolve),
           verdict: runwayVerdict(entry.outlook, now, time, resolve),
+          /** An account sits on several lanes. Its reset credits show on the soonest one. */
+          showCredits: isFirst(entry.row.account.key),
         };
       }),
     })),

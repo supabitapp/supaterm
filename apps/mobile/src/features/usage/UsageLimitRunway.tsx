@@ -106,7 +106,6 @@ function RunwayRowView({
   ticks,
   wide,
   first,
-  showCredits,
   onPress,
 }: {
   readonly row: RunwayRow;
@@ -115,12 +114,11 @@ function RunwayRowView({
   readonly ticks: ReturnType<typeof runwayTicks>;
   readonly wide: boolean;
   readonly first: boolean;
-  readonly showCredits: boolean;
   readonly onPress: () => void;
 }) {
   const gt = useGT();
   const colors = useProviderColors();
-  const { entry, title, name, balance, verdict } = row;
+  const { entry, title, name, balance, verdict, showCredits } = row;
   const { account } = entry.row;
   const credits = showCredits ? account.limits.resetCredits?.availableCount : 0;
   const creditsLabel = credits ? `${gt`Reset credits`} · ${credits}` : null;
@@ -211,13 +209,11 @@ function RunwayLaneView({
   lane,
   now,
   wide,
-  creditRows,
   onOpenAccount,
 }: {
   readonly lane: RunwayLane;
   readonly now: number;
   readonly wide: boolean;
-  readonly creditRows: ReadonlySet<string>;
   readonly onOpenAccount: (accountKey: string) => void;
 }) {
   const gt = useGT();
@@ -261,7 +257,6 @@ function RunwayLaneView({
             ticks={ticks}
             wide={wide}
             first={index === 0}
-            showCredits={creditRows.has(row.entry.key)}
             onPress={() => onOpenAccount(row.entry.row.account.key)}
           />
         ))}
@@ -321,13 +316,6 @@ export function UsageLimitRunway({
         return rows.length > 0 ? [{ ...lane, rows }] : [];
       })
     : lanes;
-  // An account sits on several lanes, so its credits go on the first, where it runs out soonest.
-  const firstRows = new Map<string, string>();
-  for (const { entry } of lanes.flatMap((lane) => lane.rows)) {
-    const account = entry.row.account.key;
-    if (!firstRows.has(account)) firstRows.set(account, entry.key);
-  }
-  const creditRows = new Set(firstRows.values());
   return (
     <View className="gap-6">
       <View className="gap-1 px-1 pt-3">
@@ -370,7 +358,6 @@ export function UsageLimitRunway({
           lane={lane}
           now={now}
           wide={wide}
-          creditRows={creditRows}
           onOpenAccount={(accountKey) =>
             navigation.navigate("SettingsUsageAccount", { accountKey, environmentIds })
           }
