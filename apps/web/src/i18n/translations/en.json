@@ -6403,6 +6403,7 @@
   "5fe8a6634a3529f6": "Sending feedback",
   "67a503b54c93e830": "Messages loading",
   "1d71de619ed453a1": "Preparing worktree",
+  "48d7aa2984603b97": "Waiting for the checkout",
   "14e47f82040ceff1": "Clipboard API is unavailable while copying command.",
   "fe23c9028563a843": "Failed to copy command to the clipboard.",
   "53aa3165c34a2082": "Copy command",
@@ -6769,6 +6770,8 @@
   "bc426d9d8f686f71": "No completed turns yet.",
   "2c7dd1701c1e4878": "The provider recorded file content without a diff.",
   "7af7238975f15a8f": "Loading code...",
+  "0b24b98d06a21b1d": ["Checking out #", ["number"]],
+  "5e447e7272744eb0": "Cancel checkout",
   "0b9f7b7a24d4faf3": ["Machine, ", ["label"]],
   "94721a21eac2e202": "Supaterm environment",
   "6f06b922ea9c03e7": "Machine not in this app",
@@ -13972,19 +13975,6 @@
   "c0ddf3d7c5c08ac1": "Could not open a thread",
   "6c94b1dc306cf78f": "Try again from the project, or open a thread first.",
   "a95055a8bc99c595": "Asked in a thread",
-  "7730aee3dee27102": [
-    "Preparing the ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " checkout..."
-  ],
   "8087afe43059f793": "Could not open a thread for the checkout",
   "d6d84e82fcee7616": [
     "Could not prepare the ",
@@ -13999,35 +13989,6 @@
     ],
     " checkout"
   ],
-  "22c11a0a71dcce05": "Checked out here",
-  "08fe3f80641d31db": "Checked out",
-  "24d1d792809b5562": [
-    "This repository is on the ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    "'s branch, with a thread open on it."
-  ],
-  "1692f005d2a22fd0": [
-    "The ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " is in its own worktree, with a thread open on it."
-  ],
-  "8c5f332ff347a550": "Checkout ready",
   "34bb5bc6948a02bf": [
     "Could not load ",
     [
