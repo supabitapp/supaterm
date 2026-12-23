@@ -5031,7 +5031,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       let mcpAvailable = false;
       if (wanted !== undefined) {
         const fresh = state.mcp === undefined;
-        mcpAvailable = yield* client.mcp
+        mcpAvailable = yield* client.experimental.mcp
           .add({
             server: name,
             location: { directory },
