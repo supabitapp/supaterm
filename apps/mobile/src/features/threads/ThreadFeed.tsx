@@ -449,6 +449,7 @@ import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspace
 import {
   THREAD_FEED_MAINTAIN_SCROLL_AT_END,
   THREAD_FEED_MAINTAIN_SCROLL_AT_END_THRESHOLD,
+  THREAD_FEED_MAINTAIN_VISIBLE_CONTENT_POSITION,
 } from "./threadFeedEndFollow";
 import { useMessageTimeFormatter } from "./useMessageTimeFormatter";
 import { T, useMessages, useGT, msg, part, plural, useLocale } from "gt-react-native";
@@ -5407,7 +5408,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               props.sendingWithKeyboard ? false : THREAD_FEED_MAINTAIN_SCROLL_AT_END
             }
             maintainScrollAtEndThreshold={THREAD_FEED_MAINTAIN_SCROLL_AT_END_THRESHOLD}
-            maintainVisibleContentPosition
+            maintainVisibleContentPosition={THREAD_FEED_MAINTAIN_VISIBLE_CONTENT_POSITION}
             data={groupedFeed}
             extraData={listExtraData}
             renderItem={renderItem}

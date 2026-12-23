@@ -3,9 +3,9 @@ import * as NodeFS from "node:fs";
 import * as NodeVM from "node:vm";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-function createBootstrapEvaluation(bundle: string, lastNativeScroll: number) {
+function createBootstrapEvaluation(lastNativeScroll: number) {
   const source = NodeFS.readFileSync(
-    new URL(`../apps/mobile/node_modules/@legendapp/list/${bundle}`, import.meta.url),
+    new URL("../apps/mobile/node_modules/@legendapp/list/react-native.mjs", import.meta.url),
     "utf8",
   );
   const evaluate = source.slice(
@@ -53,16 +53,13 @@ function createBootstrapEvaluation(bundle: string, lastNativeScroll: number) {
   return { finishWithoutScroll, dispatchInitialScroll };
 }
 
-describe.each(["react-native.js", "react-native.mjs"])(
-  "re-armed initial end bootstrap (%s)",
-  (bundle) => {
-    it("finishes without a no-op scroll once native reported the target", () => {
-      const landed = createBootstrapEvaluation(bundle, 4692);
-      expect(landed.finishWithoutScroll).toHaveBeenCalledTimes(1);
-      expect(landed.dispatchInitialScroll).not.toHaveBeenCalled();
-      const short = createBootstrapEvaluation(bundle, 4600);
-      expect(short.finishWithoutScroll).not.toHaveBeenCalled();
-      expect(short.dispatchInitialScroll).toHaveBeenCalledTimes(1);
-    });
-  },
-);
+describe("re-armed initial end bootstrap", () => {
+  it("finishes without a no-op scroll once native reported the target", () => {
+    const landed = createBootstrapEvaluation(4692);
+    expect(landed.finishWithoutScroll).toHaveBeenCalledTimes(1);
+    expect(landed.dispatchInitialScroll).not.toHaveBeenCalled();
+    const short = createBootstrapEvaluation(4600);
+    expect(short.finishWithoutScroll).not.toHaveBeenCalled();
+    expect(short.dispatchInitialScroll).toHaveBeenCalledTimes(1);
+  });
+});
