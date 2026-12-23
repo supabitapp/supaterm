@@ -32,7 +32,6 @@ import { resolveProjectActions } from "@supaterm/shared/projectScripts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Layer from "effect/Layer";
@@ -754,18 +753,10 @@ interface HarnessOptions {
   readonly onScriptRun?: (
     input: ProjectSetupScriptRunner.ProjectSetupScriptRunnerInput,
   ) => Effect.Effect<ProjectSetupScriptRunner.ProjectSetupScriptRunnerResult | void>;
-  /** Runs only when the mark-done command passes its admission guard. */
-  readonly onCommandWrite?: (
+  /** Runs only when the thread is still done as the script starts. */
+  readonly onCommandStart?: (
     input: ProjectSetupScriptRunner.ProjectSetupScriptRunnerInput,
   ) => Effect.Effect<void>;
-  /** Holds the command write until it completes, after the runner returned. */
-  readonly beforeCommandWrite?: (
-    input: ProjectSetupScriptRunner.ProjectSetupScriptRunnerInput,
-  ) => Effect.Effect<void>;
-  readonly onCommandGuard?: (
-    input: ProjectSetupScriptRunner.ProjectSetupScriptRunnerInput,
-    written: boolean,
-  ) => Effect.Effect<unknown>;
   /** Threads a done script finds in its worktree. */
   readonly worktreeThreads?: Effect.Effect<ReadonlyArray<OrchestrationV2ThreadShell>>;
   readonly onScriptRunnerReturn?: (
@@ -884,18 +875,11 @@ const makeHarness = Effect.fn("makeThreadDoneHarness")(function* (options: Harne
       Effect.gen(function* () {
         yield* Queue.offer(scriptRuns, input);
         const result = yield* options.onScriptRun?.(input) ?? Effect.void;
-        if (input.withCommandWriteGuard === undefined) return { status: "no-script" } as const;
-        const write = input
-          .withCommandWriteGuard(options.onCommandWrite?.(input) ?? Effect.void)
-          .pipe(Effect.tap((written) => options.onCommandGuard?.(input, written) ?? Effect.void));
-        const writer =
-          options.beforeCommandWrite === undefined
-            ? undefined
-            : yield* options
-                .beforeCommandWrite(input)
-                .pipe(Effect.andThen(write), Effect.orDie, Effect.forkDetach);
-        if (writer === undefined) yield* write;
+        if (input.canStart === undefined) return { status: "no-script" } as const;
+        const permitted = yield* input.canStart;
+        if (permitted) yield* options.onCommandStart?.(input) ?? Effect.void;
         yield* options.onScriptRunnerReturn?.(input) ?? Effect.void;
+        if (!permitted) return { status: "refused" } as const;
         return (
           result ??
           ({
@@ -906,7 +890,6 @@ const makeHarness = Effect.fn("makeThreadDoneHarness")(function* (options: Harne
             terminalId: "done-clean",
             cwd: input.worktreePath,
             async: true,
-            ...(writer === undefined ? {} : { commandWritten: Fiber.join(writer) }),
           } as const)
         );
       });
@@ -3035,7 +3018,7 @@ describe("ThreadDoneServiceV2 terminals", () => {
           Deferred.succeed(terminalOpened, undefined).pipe(
             Effect.andThen(Deferred.await(allowCommandCheck)),
           ),
-        onCommandWrite: () => Ref.update(order, (items) => [...items, "script-command-written"]),
+        onCommandStart: () => Ref.update(order, (items) => [...items, "script-started"]),
         onScriptRunnerReturn: () => Deferred.succeed(runnerReturned, undefined),
       });
 
@@ -3066,59 +3049,6 @@ describe("ThreadDoneServiceV2 terminals", () => {
         yield* Deferred.succeed(allowCommandCheck, undefined);
         yield* Deferred.await(runnerReturned);
         assert.deepStrictEqual(yield* Ref.get(order), ["user-run-admitted"]);
-        assert.strictEqual(currentThreads[0]?.doneOverride, "active");
-      }).pipe(Effect.provide(fixture.layer));
-    }),
-  );
-
-  it.effect("keeps run admission behind the done script command write", () =>
-    Effect.gen(function* () {
-      const done = appThread("done-write-admission", "done", "/worktrees/write-race");
-      const currentThreads: OrchestrationV2AppThread[] = [done];
-      const commandWriteStarted = yield* Deferred.make<void>();
-      const allowCommandWrite = yield* Deferred.make<void>();
-      const admissionAttempted = yield* Deferred.make<void>();
-      const runAdmitted = yield* Deferred.make<void>();
-      const order = yield* Ref.make<ReadonlyArray<string>>([]);
-      const fixture = yield* makeHarness({
-        snapshot: makeSnapshot([]),
-        currentThreads,
-        existingWorktreePaths: ["/worktrees/write-race"],
-        onCommandWrite: () =>
-          Deferred.succeed(commandWriteStarted, undefined).pipe(
-            Effect.andThen(Deferred.await(allowCommandWrite)),
-            Effect.andThen(Ref.update(order, (items) => [...items, "script-command-written"])),
-          ),
-      });
-
-      yield* Effect.gen(function* () {
-        const service = yield* ThreadDoneService.make;
-        yield* startHarness(service, fixture.activation, fixture.snapshotReads);
-        yield* fixture.publishEvent(doneEvent(done));
-        yield* Deferred.await(commandWriteStarted);
-
-        yield* Effect.gen(function* () {
-          yield* Deferred.succeed(admissionAttempted, undefined);
-          yield* fixture.withThreadCommandLock(
-            done.id,
-            Ref.update(order, (items) => [...items, "user-run-admitted"]).pipe(
-              Effect.andThen(
-                Effect.sync(() => {
-                  currentThreads[0] = { ...done, doneOverride: "active", doneAt: null };
-                }),
-              ),
-            ),
-          );
-          yield* Deferred.succeed(runAdmitted, undefined);
-        }).pipe(Effect.forkScoped);
-
-        yield* Deferred.await(admissionAttempted);
-        yield* Deferred.succeed(allowCommandWrite, undefined);
-        yield* Deferred.await(runAdmitted);
-        assert.deepStrictEqual(yield* Ref.get(order), [
-          "script-command-written",
-          "user-run-admitted",
-        ]);
         assert.strictEqual(currentThreads[0]?.doneOverride, "active");
       }).pipe(Effect.provide(fixture.layer));
     }),
@@ -3176,47 +3106,6 @@ describe("ThreadDoneServiceV2 terminals", () => {
         yield* fixture.publishEvent(doneEvent(marker));
         assert.strictEqual((yield* Queue.take(fixture.scriptRuns)).threadId, repeated.id);
         assert.strictEqual((yield* Queue.take(fixture.scriptRuns)).threadId, marker.id);
-      }).pipe(Effect.provide(fixture.layer));
-    }),
-  );
-
-  it.effect("keeps a slow shell from repeating a done script another thread already ran", () =>
-    Effect.gen(function* () {
-      const slow = appThread("slow-shell", "done", "/worktrees/shared");
-      const sibling = appThread("sibling", "done", "/worktrees/shared");
-      const worktreeThreads = yield* Ref.make<ReadonlyArray<OrchestrationV2ThreadShell>>([]);
-      const slowReady = yield* Deferred.make<void>();
-      const guards = yield* Queue.unbounded<readonly [ThreadId, boolean]>();
-      const fixture = yield* makeHarness({
-        snapshot: makeSnapshot([]),
-        currentThreads: [slow, sibling],
-        existingWorktreePaths: ["/worktrees/shared"],
-        worktreeThreads: Ref.get(worktreeThreads),
-        beforeCommandWrite: (input) =>
-          input.threadId === slow.id ? Deferred.await(slowReady) : Effect.void,
-        onCommandGuard: (input, written) =>
-          Queue.offer(guards, [ThreadId.make(input.threadId), written]),
-      });
-
-      yield* Effect.gen(function* () {
-        const service = yield* ThreadDoneService.make;
-        const pending = yield* PendingDoneScripts.PendingDoneScripts;
-        yield* startHarness(service, fixture.activation, fixture.snapshotReads);
-        yield* fixture.publishEvent(doneEvent(slow));
-        assert.strictEqual((yield* Queue.take(fixture.scriptRuns)).threadId, slow.id);
-
-        // The sibling starts a second shell that covers both threads while the first still opens.
-        yield* Ref.set(worktreeThreads, [
-          makeThread(slow.id, { doneOverride: "done", doneAt: slow.doneAt }),
-        ]);
-        yield* fixture.publishEvent(doneEvent(sibling));
-        assert.strictEqual((yield* Queue.take(fixture.scriptRuns)).threadId, sibling.id);
-        assert.deepStrictEqual(yield* Queue.take(guards), [sibling.id, true]);
-        yield* TestClock.adjust("0 seconds");
-
-        yield* Deferred.succeed(slowReady, undefined);
-        assert.deepStrictEqual(yield* Queue.take(guards), [slow.id, false]);
-        assert.isFalse(pending.has(slow.id));
       }).pipe(Effect.provide(fixture.layer));
     }),
   );

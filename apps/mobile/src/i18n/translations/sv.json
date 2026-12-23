@@ -11845,6 +11845,19 @@
   ],
   "ef26178bd63b5b75": "Fäller ihop de arbetande trådarna.",
   "59f956b4745a8a17": "Fäller ut de arbetande trådarna.",
+  "0cf13c0cce4c25bc": "Snoozade",
+  "e590a7ed65dffcee": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " snoozad tråd"],
+        "other": [["count"], " snoozade trådar"]
+      }
+    ]
+  ],
+  "5ddd049321f44c54": "Fäller ihop de snoozade trådarna.",
+  "bae3401c359f4e86": "Fäller ut de snoozade trådarna.",
   "9e17a94466ad8216": "Klara",
   "fcc46b37f286edd6": [
     [

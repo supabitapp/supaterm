@@ -3,6 +3,7 @@ import {
   type KeybindingCommand,
   type ProjectId,
   type ProjectScript,
+  type ProjectScriptTrigger,
   type ProjectSettingsOverrides,
   type ServerSettings,
 } from "@supaterm/contracts";
@@ -64,6 +65,12 @@ export function releaseClaimedRoles(
   };
 }
 
+/** When a script runs with nobody asking. */
+export const projectScriptTriggers = (script: ProjectScript): readonly ProjectScriptTrigger[] => [
+  ...(script.runOnWorktreeCreate ? (["setup"] as const) : []),
+  ...(script.runOnDone ? (["done"] as const) : []),
+];
+
 export function commandForProjectScript(scriptId: string): KeybindingCommand | null {
   const command = `script.${scriptId}.run`;
   return isScriptRunCommand(command) ? command : null;
@@ -100,9 +107,10 @@ export interface StoredProjectActions {
   readonly disabledFileScripts: readonly string[];
 }
 
-const withDisabled = (disabled: readonly string[], actions: readonly ProjectFileAction[]) => [
-  ...new Set([...disabled, ...actions.map((action) => action.script.name)]),
-];
+const withDisabled = (
+  disabled: readonly string[],
+  actions: readonly Pick<ProjectFileAction, "script">[],
+) => [...new Set([...disabled, ...actions.map((action) => action.script.name)])];
 
 const standsInFor = (scriptId: string) => (action: ProjectFileAction) =>
   action.status !== "off" && action.script.id === scriptId;
@@ -133,20 +141,24 @@ export function withSavedAction(
   };
 }
 
-/** Removes an action for good: the file's version of it goes off, or it would take its place. */
+/**
+ * Removes an action for good: the file's version of it goes off, or it would take its place. With
+ * a file this connection may not read (null), one by the same name is what it would replace.
+ */
 export function withoutAction(
   stored: StoredProjectActions,
-  file: readonly ProjectFileAction[],
+  file: readonly ProjectFileAction[] | null,
   scriptId: string,
 ): StoredProjectActions {
+  const replaced =
+    file === null
+      ? stored.scripts.filter((entry) => entry.id === scriptId).map((script) => ({ script }))
+      : file.filter(standsInFor(scriptId));
   return {
     scripts: stored.scripts.some((entry) => entry.id === scriptId)
       ? stored.scripts.filter((entry) => entry.id !== scriptId)
       : stored.scripts,
-    disabledFileScripts: withDisabled(
-      stored.disabledFileScripts,
-      file.filter(standsInFor(scriptId)),
-    ),
+    disabledFileScripts: withDisabled(stored.disabledFileScripts, replaced),
   };
 }
 

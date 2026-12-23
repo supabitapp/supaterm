@@ -63,7 +63,7 @@ internal class ActivityRow(val row: JSONObject, val metadata: JSONObject, stale:
     "user_input" -> if (dark) 0xffa5b4fc else 0xff4f46e5
     "failed" -> if (dark) 0xfffca5a5 else 0xffdc2626
     "completed" -> if (dark) 0xff6ee7b7 else 0xff047857
-    else -> if (dark) 0xff7dd3fc else 0xff0369a1
+    else -> if (dark) 0xffa1a1aa else 0xff52525b
   }.toInt()
 
   val priority = when (status) {

@@ -44,7 +44,7 @@ import { lastRunLabel, nextRunLabel, relativeLabel, scheduleSummary } from "./au
 
 const RUN_STATUS_BADGE = {
   failed: { Icon: CircleAlertIcon, variant: "error" },
-  running: { Icon: SendIcon, variant: "info" },
+  running: { Icon: SendIcon, variant: "secondary" },
 } as const;
 
 const WIDE_COLUMN = "hidden @4xl/automations:table-cell";

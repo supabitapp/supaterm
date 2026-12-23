@@ -85,9 +85,12 @@ describe("projectScripts helpers", () => {
       autoOpenPreview: false,
     };
 
-    it("deleting an imported copy does not bring the file's action back", () => {
+    it.each([
+      { file: "a file", fileActions: [replaced] },
+      { file: "a file this connection may not read", fileActions: null },
+    ])("deleting an imported copy does not bring back the action from $file", ({ fileActions }) => {
       expect(
-        withoutAction({ scripts: [clean], disabledFileScripts: [] }, [replaced], clean.id),
+        withoutAction({ scripts: [clean], disabledFileScripts: [] }, fileActions, clean.id),
       ).toEqual({ scripts: [], disabledFileScripts: ["Clean"] });
     });
 

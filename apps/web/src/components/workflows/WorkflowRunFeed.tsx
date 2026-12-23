@@ -182,7 +182,7 @@ export function WorkflowChip({ name }: { readonly name: string }) {
 const WORKFLOW_TONE_CLASS: Record<WorkflowRunTone, string> = {
   input: "text-warning-foreground",
   failed: "text-destructive",
-  working: "text-info-foreground",
+  working: "text-foreground",
   quiet: "text-muted-foreground",
   done: "text-success-foreground",
 };
@@ -198,7 +198,7 @@ export function WorkflowStateWord({ node }: { readonly node: WorkflowRunNode }) 
       )}
     >
       {state.tone === "working" ? (
-        <span aria-hidden className="size-1.5 rounded-full bg-info" />
+        <span aria-hidden className="size-1.5 rounded-full bg-foreground" />
       ) : state.tone === "done" ? (
         <CheckIcon aria-hidden className="size-3" />
       ) : null}
@@ -721,9 +721,8 @@ export function WorkflowRunFeed({
 
 type StepTone = "working" | "input" | "quiet" | "done" | "failed" | "ended";
 
-// Colour says what is live: blue for work under way, amber for a person's turn. Done is quiet.
 const RING: Record<StepTone, string> = {
-  working: "stroke-info",
+  working: "stroke-foreground",
   input: "stroke-warning",
   quiet: "stroke-muted-foreground/60",
   done: "stroke-muted-foreground/45",
@@ -732,7 +731,7 @@ const RING: Record<StepTone, string> = {
 };
 
 const VERB_TONE = {
-  working: "text-info-foreground",
+  working: "text-foreground",
   input: "text-warning-foreground",
   quiet: "text-muted-foreground",
   failed: "text-destructive",
@@ -760,7 +759,7 @@ function StepMark({
         <span
           className={cn(
             "absolute inset-0.5 rounded-full border-2 opacity-0 motion-safe:animate-step-ping",
-            tone === "input" ? "border-warning" : "border-info",
+            tone === "input" ? "border-warning" : "border-foreground",
           )}
         />
       ) : null}
@@ -783,7 +782,7 @@ function StepMark({
                 ? "fill-warning"
                 : tone === "quiet"
                   ? "fill-muted-foreground/60"
-                  : "fill-info"
+                  : "fill-foreground"
             }
           />
         ) : tone === "done" ? (
@@ -894,7 +893,7 @@ function TimelineRow({
                   : tone === "input"
                     ? "border-warning bg-warning"
                     : tone === "working"
-                      ? "border-info bg-info"
+                      ? "border-foreground bg-foreground"
                       : "border-muted-foreground/50 bg-background",
             )}
           />
@@ -1140,9 +1139,7 @@ function WorkflowTimeline({
                 {gt`${{ count: row.beats.length }} in parallel`}
               </span>
               {working ? (
-                <span className="text-xs text-info-foreground">
-                  {gt`${{ count: running }} running`}
-                </span>
+                <span className="text-xs text-foreground">{gt`${{ count: running }} running`}</span>
               ) : null}
               <span className="min-w-12 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
                 {workflowStepTime(
@@ -1759,7 +1756,7 @@ function WorkflowBeatCard({
         return (
           <FeedCard tone="quiet" label={beat.name}>
             <CardHead
-              mark={<span aria-hidden className="size-1.5 rounded-full bg-info" />}
+              mark={<span aria-hidden className="size-1.5 rounded-full bg-foreground" />}
               name={beat.name}
               sub={`${gt`running for ${{ duration: length }}`}${tries}`}
             />
@@ -1841,7 +1838,7 @@ function WorkflowAgentCard({
           provider === undefined ? (
             <BotIcon
               aria-hidden
-              className={cn("size-4", under ? "text-info-foreground" : "text-muted-foreground")}
+              className={cn("size-4", under ? "text-foreground" : "text-muted-foreground")}
             />
           ) : (
             <ProviderInstanceIcon

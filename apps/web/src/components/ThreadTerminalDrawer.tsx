@@ -38,6 +38,7 @@ import {
   type ScopedThreadRef,
   type ThreadId,
 } from "@supaterm/contracts";
+import { isAutomaticScriptTerminalId } from "@supaterm/shared/projectScripts";
 import * as Schema from "effect/Schema";
 import { AsyncResult } from "effect/reactivity";
 import {
@@ -505,10 +506,11 @@ export function shouldHandleTerminalExit(
   synchronized: TerminalSessionState["status"] | null,
   alreadyHandled: boolean,
   version: number,
+  terminalId: string,
 ): boolean {
   return (
     version > 0 &&
-    (current === "closed" || current === "exited") &&
+    (current === "closed" || (current === "exited" && !isAutomaticScriptTerminalId(terminalId))) &&
     current !== synchronized &&
     !alreadyHandled
   );
@@ -736,7 +738,13 @@ function TerminalSessionViewport({
       if (version > 0 && status === "running") {
         hasHandledExitRef.current = false;
       } else if (
-        shouldHandleTerminalExit(status, synchronized, hasHandledExitRef.current, version)
+        shouldHandleTerminalExit(
+          status,
+          synchronized,
+          hasHandledExitRef.current,
+          version,
+          terminalId,
+        )
       ) {
         hasHandledExitRef.current = true;
         writeSystemMessage(

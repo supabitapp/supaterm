@@ -23,6 +23,7 @@ import type {
   OrchestrationV2ThreadHistoryPage,
 } from "@supaterm/contracts";
 import {
+  latestExecutedRun,
   latestRootProviderFailure,
   latestUnheldRun,
   refusedContinuationRetryAt,
@@ -1706,6 +1707,7 @@ type ShellThreadRow = {
   readonly latest_run_requested_at: string | null;
   readonly latest_run_started_at: string | null;
   readonly latest_run_completed_at: string | null;
+  readonly latest_executed_run_completed_at: string | null;
   readonly latest_run_stop_requested: number;
   readonly latest_run_background_wake: number;
   readonly latest_run_quiet_tools_json: string | null;
@@ -2360,6 +2362,10 @@ export function threadShellFromProjection(
       projection.turnItems,
       providerSession?.lastError ?? null,
     ) ?? latestUnheldRun(runs);
+  const latestExecutedRunCompletedAt =
+    latestRun?.status === "cancelled" && latestRun.startedAt === null
+      ? latestExecutedRun(runs)?.completedAt
+      : null;
   const activeRun =
     runs
       .filter(isInterruptibleRunForShell)
@@ -2507,6 +2513,7 @@ export function threadShellFromProjection(
     latestRunRequestedAt: latestRun?.requestedAt ?? null,
     latestRunStartedAt: latestRun?.startedAt ?? null,
     latestRunCompletedAt: latestRun?.completedAt ?? null,
+    ...(latestExecutedRunCompletedAt == null ? {} : { latestExecutedRunCompletedAt }),
     latestRunStopRequested:
       latestRun != null &&
       projection.turnItems.some(
@@ -2759,6 +2766,7 @@ type ShellThreadState = {
   readonly latestRunRequestedAt: DateTime.Utc | null;
   readonly latestRunStartedAt: DateTime.Utc | null;
   readonly latestRunCompletedAt: DateTime.Utc | null;
+  readonly latestExecutedRunCompletedAt: DateTime.Utc | null;
   readonly latestRunStopRequested: boolean;
   readonly latestRunBackgroundWake: boolean;
   readonly latestRunQuiet: boolean;
@@ -2852,6 +2860,9 @@ function shellFromState(input: {
     latestRunRequestedAt: input.state.latestRunRequestedAt,
     latestRunStartedAt: input.state.latestRunStartedAt,
     latestRunCompletedAt: input.state.latestRunCompletedAt,
+    ...(input.state.latestExecutedRunCompletedAt === null
+      ? {}
+      : { latestExecutedRunCompletedAt: input.state.latestExecutedRunCompletedAt }),
     latestRunStopRequested: input.state.latestRunStopRequested,
     latestRunBackgroundWake: input.state.latestRunBackgroundWake,
     latestRunQuiet: input.state.latestRunQuiet,
@@ -12520,6 +12531,22 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         AND link.type = 'link_request' AND link.status = 'waiting'
     ) THEN ${latestUserAuthoredMessageAt} END`;
 
+    // Mirrors latestExecutedRun: the run that ended last (runRanAfter).
+    const executedShellRun = (column: "run_id" | "completed_at") => sql`(
+      SELECT candidate.${sql.literal(column)}
+      FROM orchestration_v2_projection_runs candidate
+      WHERE candidate.thread_id = t.thread_id
+        AND candidate.status <> 'queued'
+        AND NOT ${isSilentShellRun("candidate")}
+        AND NOT (
+          candidate.status = 'cancelled'
+          AND json_extract(candidate.payload_json, '$.startedAt') IS NULL
+        )
+      ORDER BY candidate.completed_at IS NULL DESC, candidate.completed_at DESC,
+        candidate.ordinal DESC, candidate.run_id DESC
+      LIMIT 1
+    )`;
+
     const selectShellThreadRows = (
       threadId?: ThreadId,
       {
@@ -12544,6 +12571,10 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               presented.requested_at AS latest_run_requested_at,
               json_extract(presented.payload_json, '$.startedAt') AS latest_run_started_at,
               presented.completed_at AS latest_run_completed_at,
+              CASE WHEN presented.status = 'cancelled'
+                AND json_extract(presented.payload_json, '$.startedAt') IS NULL
+                THEN ${executedShellRun("completed_at")}
+              END AS latest_executed_run_completed_at,
               EXISTS (
                 SELECT 1 FROM orchestration_v2_projection_turn_items stop_request
                   INDEXED BY orchestration_v2_projection_turn_items_run_interrupt_idx
@@ -12682,21 +12713,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             )
             LEFT JOIN orchestration_v2_projection_runs presented
               ON presented.run_id = ${presentedShellRunId(sql.literal("t.thread_id"))}
-            LEFT JOIN orchestration_v2_projection_runs blocked ON blocked.run_id = (
-              SELECT candidate.run_id
-              FROM orchestration_v2_projection_runs candidate
-              WHERE candidate.thread_id = t.thread_id
-                AND candidate.status <> 'queued'
-                AND NOT ${isSilentShellRun("candidate")}
-                AND NOT (
-                  candidate.status = 'cancelled'
-                  AND json_extract(candidate.payload_json, '$.startedAt') IS NULL
-                )
-              -- latestExecutedRun: the run that ended last (runRanAfter).
-              ORDER BY candidate.completed_at IS NULL DESC, candidate.completed_at DESC,
-                candidate.ordinal DESC, candidate.run_id DESC
-              LIMIT 1
-            ) AND blocked.status = 'failed'
+            LEFT JOIN orchestration_v2_projection_runs blocked
+              ON blocked.run_id = ${executedShellRun("run_id")} AND blocked.status = 'failed'
             WHERE t.deleted_at IS NULL${threadId === undefined ? sql`` : sql` AND t.thread_id = ${threadId}`}${
               projectId === undefined ? sql`` : sql` AND t.project_id = ${projectId}`
             }${
@@ -13437,6 +13455,10 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           row.latest_run_completed_at === null
             ? null
             : DateTime.makeUnsafe(row.latest_run_completed_at);
+        let latestExecutedRunCompletedAt =
+          row.latest_executed_run_completed_at === null
+            ? null
+            : DateTime.makeUnsafe(row.latest_executed_run_completed_at);
         let latestRunStopRequested = row.latest_run_stop_requested === 1;
         let latestRunBackgroundWake = row.latest_run_background_wake === 1;
         let latestRunQuiet = yield* quietRunFromToolsJson(row.latest_run_quiet_tools_json);
@@ -13468,6 +13490,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               row.blocking_run_completed_at === null
                 ? null
                 : DateTime.makeUnsafe(row.blocking_run_completed_at);
+            latestExecutedRunCompletedAt = null;
           }
         }
         const providerThreads = providerThreadsByThreadId.get(thread.id) ?? [];
@@ -13504,6 +13527,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           latestRunRequestedAt,
           latestRunStartedAt,
           latestRunCompletedAt,
+          latestExecutedRunCompletedAt,
           latestRunStopRequested,
           latestRunBackgroundWake,
           latestRunQuiet,

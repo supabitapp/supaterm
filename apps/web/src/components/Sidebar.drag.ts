@@ -34,12 +34,15 @@ type ThreadGroupItem = Extract<SidebarListItem, { kind: "thread-group" }>;
 type Row = ThreadItem | ThreadGroupItem;
 type Layout = Parameters<SortingStrategy>[0];
 const isShelfHeader = (item: SidebarListItem | undefined) =>
-  item?.kind === "marker" && (item.marker === "working-header" || item.marker === "done-header");
+  item?.kind === "marker" &&
+  (item.marker === "working-header" ||
+    item.marker === "snoozed-header" ||
+    item.marker === "done-header");
 // Heights at the default interface font size.
 const COMPACT_ROW_HEIGHT = 32;
 const DETAILED_ROW_HEIGHT = 46;
-// The space above the first shelf's line is part of its header, as is the space above Done while
-// Working is open.
+// The space above the first shelf's line is part of its header, as is the space above a shelf that
+// follows an open one.
 const FIRST_SHELF_HEADER_HEIGHT = 40;
 const SHELF_HEADER_HEIGHT = 32;
 const PROJECT_HEADING_HEIGHT = 36;
@@ -227,6 +230,7 @@ export function createSidebarCollisionDetection(
   const { items, activationY } = options;
   const dividerId = sidebarMarkerId("pinned-divider");
   const divider = items?.findIndex((item) => sidebarListItemId(item) === dividerId) ?? -1;
+  const doneId = sidebarMarkerId("done-header");
   const shelf = items?.findIndex(isShelfHeader) ?? -1;
   const shelfId = items && shelf >= 0 ? sidebarListItemId(items[shelf]!) : null;
   let previousY = activationY;
@@ -261,18 +265,21 @@ export function createSidebarCollisionDetection(
       if (delta < 0 && pointer.y <= boundary.bottom) section = "pinned";
       else if (delta > 0 && pointer.y >= boundary.top) section = "active";
 
-      const shelfTop =
-        shelfId === null
-          ? undefined
-          : args.droppableContainers
-              .find((container) => container.id === shelfId)
-              ?.node.current?.getBoundingClientRect().top;
+      const shownTop = (id: string | null) =>
+        args.droppableContainers
+          .find((container) => container.id === id)
+          ?.node.current?.getBoundingClientRect().top;
+      const shelfTop = shownTop(shelfId);
       // The divider itself is a slot on the far side of the source.
       const firstActive = divider + (source.section === "pinned" ? 0 : 1);
       const from = section === "pinned" ? 0 : firstActive;
       const fromShelf = source.section === "done" || source.section === "snoozed";
       const to = section === "pinned" ? firstActive : shelf + (fromShelf ? 1 : 0);
-      if (section === "pinned" || (shelfTop !== undefined && pointer.y < shelfTop)) {
+      // Pulling out the last snoozed row moves Done up, over the row's own measured place.
+      const doneTop = source.section === "snoozed" ? shownTop(doneId) : undefined;
+      if (doneTop !== undefined && pointer.y >= doneTop) {
+        nearest = doneId;
+      } else if (section === "pinned" || (shelfTop !== undefined && pointer.y < shelfTop)) {
         const y = collisionRect.top + collisionRect.height / 2;
         let distance = Infinity;
         for (let i = from; i < to; i++) {
@@ -305,6 +312,8 @@ export function createSidebarSortingStrategy(input: {
       }
     | undefined;
   doneExpanded: boolean;
+  /** Every snoozed thread, also while the shelf is folded. */
+  snoozedCount?: number;
   doneVisibleCount?: number;
   routeThreadKey?: string | null;
   /** Rows outside Done take two lines. */
@@ -394,8 +403,7 @@ export function createSidebarSortingStrategy(input: {
     if (active?.kind !== "thread" || !over || !rects[0] || input.inbox === undefined) return [];
     const target = resolveSidebarDropTarget(items, active.key, sidebarListItemId(over));
     if (!target) return [];
-    // A snoozed row lists in Done, so its own place there is no move.
-    const targetSection = target.stays ? active.section : target.section;
+    const targetSection = target.section;
     const groups: Record<"pinned" | "snoozed" | "done", Row[]> = {
       pinned: [],
       snoozed: [],
@@ -432,7 +440,7 @@ export function createSidebarSortingStrategy(input: {
             other.section === item.section,
         );
       if (
-        (item.key !== active.key || targetSection === "snoozed") &&
+        item.key !== active.key &&
         !emptied &&
         item.section !== "active" &&
         item.section !== "working"
@@ -512,8 +520,12 @@ export function createSidebarSortingStrategy(input: {
         marker: "active-placeholder",
       });
     }
+    // Snoozed is never a target, so a dragged snoozed row always leaves it.
+    if ((input.snoozedCount ?? 0) > (active.section === "snoozed" ? 1 : 0)) {
+      marker("snoozed-header");
+      projected.push(...groups.snoozed);
+    }
     marker("done-header");
-    projected.push(...groups.snoozed);
     section("done");
     const heights = projected.map((item, position) => {
       const next = projected[position + 1];
