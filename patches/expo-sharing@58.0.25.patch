@@ -30,7 +30,7 @@ index 1113a0adbb951081dea5214a711fe1dbb5a3e814..e89529a43258ae3bd6ec730c19453aed
  
  @OptimizedRecord
 diff --git a/android/src/main/java/expo/modules/sharing/dataParsers/SimpleShareIntentDataParser.kt b/android/src/main/java/expo/modules/sharing/dataParsers/SimpleShareIntentDataParser.kt
-index 3381c5fd207ebb4cd8e0301aac59d307939ff162..88984c7237751e3a859aa425a3dfe55ec6f7897e 100644
+index ebf1eb44a283d882912a43865aceff21497cd450..ab5e645735eff7f08221c32e659dc4dc6c9fd079 100644
 --- a/android/src/main/java/expo/modules/sharing/dataParsers/SimpleShareIntentDataParser.kt
 +++ b/android/src/main/java/expo/modules/sharing/dataParsers/SimpleShareIntentDataParser.kt
 @@ -3,6 +3,7 @@ package expo.modules.sharing
@@ -41,48 +41,7 @@ index 3381c5fd207ebb4cd8e0301aac59d307939ff162..88984c7237751e3a859aa425a3dfe55e
  
  internal class SimpleShareIntentDataParser {
    companion object {
-@@ -17,25 +18,26 @@ internal class SimpleShareIntentDataParser {
-     }
- 
-     private fun handleSendAction(context: Context, intent: Intent, type: String): List<SharePayload> {
--      return if (type == "text/plain") {
--        val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return emptyList()
--        val isUrl = android.util.Patterns.WEB_URL.matcher(text).matches()
--
--        listOf(
-+      val stream = intent.getParcelableExtraCompat<Uri>(Intent.EXTRA_STREAM)
-+      val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
-+      if (stream == null) {
-+        if (!type.startsWith("text/") || text == null) return emptyList()
-+        return listOf(
-           SharePayload().apply {
-             value = text
--            shareType = if (isUrl) {
--              ShareType.Url
--            } else {
--              ShareType.Text
--            }
--            mimeType = "text/plain"
-+            shareType = if (android.util.Patterns.WEB_URL.matcher(text).matches()) ShareType.Url else ShareType.Text
-+            mimeType = type
-           }
-         )
--      } else {
--        val uri = intent.getParcelableExtraCompat<Uri>(Intent.EXTRA_STREAM)
--        listOfNotNull(uri?.let { createUriPayload(context, it, type) })
-       }
-+      val filePayload = createUriPayload(context, stream, type)
-+      if (text.isNullOrBlank()) return listOf(filePayload)
-+      val textPayload = SharePayload().apply {
-+        value = text
-+        shareType = if (android.util.Patterns.WEB_URL.matcher(text).matches()) ShareType.Url else ShareType.Text
-+        mimeType = "text/plain"
-+      }
-+      return listOf(textPayload, filePayload)
-     }
- 
-     private fun handleSendMultipleAction(context: Context, intent: Intent, type: String): List<SharePayload> {
-@@ -45,10 +47,25 @@ internal class SimpleShareIntentDataParser {
+@@ -47,10 +48,25 @@ internal class SimpleShareIntentDataParser {
  
      private fun createUriPayload(context: Context, uri: Uri, defaultType: String): SharePayload {
        val specificType = context.contentResolver.getType(uri) ?: defaultType
@@ -110,7 +69,7 @@ index 3381c5fd207ebb4cd8e0301aac59d307939ff162..88984c7237751e3a859aa425a3dfe55e
      }
    }
 diff --git a/build/Sharing.types.d.ts b/build/Sharing.types.d.ts
-index 213447a18257338804e5adc911d8e035d5c10f23..ec6495189c7b14c00501ba8676899392dbe004b0 100644
+index 4e72578a9f28fe3ce8837970c1c28bae439207ef..4dc4c11419f6fc1005fe2c2cf078969f8380f387 100644
 --- a/build/Sharing.types.d.ts
 +++ b/build/Sharing.types.d.ts
 @@ -100,6 +100,11 @@ export type SharePayload = {
@@ -126,7 +85,7 @@ index 213447a18257338804e5adc911d8e035d5c10f23..ec6495189c7b14c00501ba8676899392
  export type BaseResolvedSharePayload = SharePayload & {
      /**
 diff --git a/plugin/build/ios/xcode/addPbxGroup.js b/plugin/build/ios/xcode/addPbxGroup.js
-index 0867938bdc6df7aeba560cb84dc9c9156c842d95..6ff5be15de702c79cc932def1af68e4c801db48e 100644
+index 0867938bdc6df7aeba560cb84dc9c9156c842d95..d8bd3d9a28418a64f4615f464f6dc444c3f114a3 100644
 --- a/plugin/build/ios/xcode/addPbxGroup.js
 +++ b/plugin/build/ios/xcode/addPbxGroup.js
 @@ -29,9 +29,21 @@ function addPbxGroup(xcodeProject, targetName, shareExtensionFiles, platformProj
@@ -154,7 +113,7 @@ index 0867938bdc6df7aeba560cb84dc9c9156c842d95..6ff5be15de702c79cc932def1af68e4c
      if (mainGroupUuid && sharedGroupUuid) {
          // @ts-expect-error: TODO(@kitten): This used to be untyped, and is failing now
 diff --git a/plugin/src/ios/xcode/addPbxGroup.ts b/plugin/src/ios/xcode/addPbxGroup.ts
-index 943c263c0cf58be595bfc9745c91827da81befec..3a99a1822beb25fea3835123b9a4ad7ac3b4f8d5 100644
+index 943c263c0cf58be595bfc9745c91827da81befec..edf8b9d6aeacb4ed2973298c4b8603d3210dc7aa 100644
 --- a/plugin/src/ios/xcode/addPbxGroup.ts
 +++ b/plugin/src/ios/xcode/addPbxGroup.ts
 @@ -19,14 +19,27 @@ export function addPbxGroup(
@@ -188,7 +147,7 @@ index 943c263c0cf58be595bfc9745c91827da81befec..3a99a1822beb25fea3835123b9a4ad7a
  
    if (mainGroupUuid && sharedGroupUuid) {
 diff --git a/src/Sharing.types.ts b/src/Sharing.types.ts
-index 1393ffaf5857bc2972f6138a1909b5ce294e4a8f..6a346f7bc6ef22aef0946d2da705ea629dec431d 100644
+index 5c7ee4412180ac7dd41985cf763a0edf7c5c7ffe..19ecb89c707d71c24772e00e75737cf4bedfa628 100644
 --- a/src/Sharing.types.ts
 +++ b/src/Sharing.types.ts
 @@ -108,6 +108,12 @@ export type SharePayload = {

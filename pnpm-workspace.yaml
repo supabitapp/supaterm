@@ -112,12 +112,11 @@ overrides:
   micromark-extension-gfm-footnote: 2.1.0
   mdast-util-to-hast: 13.2.1
   expo-audio: 58.0.12
-  "@expo/ui": 58.0.29
-  expo-network: 58.0.5
+  expo-network: 58.0.6
   "@cursor/sdk": 1.7.0
-  expo-sharing: 58.0.23
+  expo-sharing: 58.0.25
   expo-video: 58.0.14
-  expo-widgets: 58.0.29
+  expo-widgets: 58.0.35
   "@ff-labs/fff-node": 0.11.0
   "@legendapp/list": 3.10.0
   "@pierre/diffs": 1.7.0-beta.4
@@ -133,7 +132,7 @@ overrides:
   react-native-webview: 14.0.1
   react-native-svg: 15.16.1
   electron-updater: 6.8.9
-  expo-modules-core: 58.1.0
+  expo-modules-core: 58.2.4
   app-builder-lib: 26.17.0
   # Keep jsdom's optional peer consistent so Vite+ has one test-runner instance.
   "@exodus/bytes>@noble/hashes": "1.8.0"
@@ -160,8 +159,8 @@ overrides:
   "@effect/vitest": "catalog:"
   "@expo/dom-webview": 58.0.2
   expo-constants: 58.0.16
-  expo-router: 58.0.20
-  "expo-sharing>@expo/config-plugins": 58.0.13
+  expo-router: 58.1.2
+  "expo-sharing>@expo/config-plugins": 58.0.15
   "expo-sharing>@expo/config-types": 58.0.3
   # Resolve below remark-math so Vite, Metro and Node use the same tokenizer.
   "remark-math>micromark-extension-math": npm:micromark-extension-llm-math@3.1.1-20250610
@@ -196,7 +195,7 @@ overrides:
 packageExtensions:
   react-native-pdf-jsi@6.2.2:
     dependencies:
-      "@expo/config-plugins": 58.0.13
+      "@expo/config-plugins": 58.0.15
     peerDependencies:
       "@types/react": "*"
   # Legend List omits devDependencies, so types-fixer cannot infer this missing type peer.
@@ -206,8 +205,8 @@ packageExtensions:
   # Its config plugin requires @expo/config-plugins but declares it only as a devDependency.
   expo-quick-actions@*:
     dependencies:
-      "@expo/config-plugins": 58.0.13
-  expo-widgets@58.0.29:
+      "@expo/config-plugins": 58.0.15
+  expo-widgets@58.0.35:
     dependencies:
       "@expo/spawn-async": ^1.8.0
       resolve-workspace-root: ^2.0.0
@@ -233,17 +232,14 @@ patchedDependencies:
   micromark-extension-gfm-footnote@2.1.0: patches/micromark-extension-gfm-footnote@2.1.0.patch
   mdast-util-to-hast@13.2.1: patches/mdast-util-to-hast@13.2.1.patch
   expo-audio@58.0.12: patches/expo-audio@58.0.12.patch
-  expo-camera@58.0.14: patches/expo-camera@58.0.14.patch
+  expo-camera@58.0.15: patches/expo-camera@58.0.15.patch
   expo-video@58.0.14: patches/expo-video@58.0.14.patch
-  expo-network@58.0.5: patches/expo-network@58.0.5.patch
-  expo-sharing@58.0.23: patches/expo-sharing@58.0.23.patch
+  expo-network@58.0.6: patches/expo-network@58.0.6.patch
+  expo-sharing@58.0.25: patches/expo-sharing@58.0.25.patch
   # Android: a home-screen widget reads its current size (width and height in dp) from its environment.
   # iOS: the widget layout registry builds when the project sits under a symlinked folder, as an
   # EAS local build does on macOS. Fixed in expo-widgets 59; drop this hunk with the SDK 59 upgrade.
-  expo-widgets@58.0.29: patches/expo-widgets@58.0.29.patch
-  # Android: an RNHostView without a scrolling descendant (an app bar's buttons) is no longer the
-  # scroll target a Material bottom sheet picks, so sheet content can sit below its header.
-  "@expo/ui@58.0.29": patches/@expo__ui@58.0.29.patch
+  expo-widgets@58.0.35: patches/expo-widgets@58.0.35.patch
   "@ff-labs/fff-node@0.11.0": patches/@ff-labs__fff-node@0.11.0.patch
   # Patches only the builds our clients load: react.mjs (Vite) and react-native.mjs (Metro).
   # Web: a layout read that disagrees with the resize observer asks it for a fresh size, scrollToEnd()
@@ -273,7 +269,7 @@ patchedDependencies:
   react-native-enriched-markdown@1.2.0-supacode.23: patches/react-native-enriched-markdown@1.2.0-supacode.23.patch
   # Android: a Compose host that requests layout in a mount (a new screen's app bar) is laid out
   # before that frame is drawn, instead of a frame later.
-  expo-modules-core@58.1.0: patches/expo-modules-core@58.1.0.patch
+  expo-modules-core@58.2.4: patches/expo-modules-core@58.2.4.patch
   app-builder-lib@26.17.0: patches/app-builder-lib@26.17.0.patch
   # The spawner takes an injected spawn function (and uses it for taskkill) so Windows launches
   # can run on worker threads: apps/server/src/process/SpawnWorker.ts.
