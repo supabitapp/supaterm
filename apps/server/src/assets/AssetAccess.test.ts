@@ -1,3 +1,4 @@
+import * as NodeZlib from "node:zlib";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeHttpPlatform from "@effect/platform-node/NodeHttpPlatform";
@@ -201,6 +202,26 @@ const layerNoRepositoryIdentities = Layer.succeed(
     resolve: () => Effect.succeed(null),
   }),
 );
+
+/** A 2x1 image: one pixel of `color` beside a transparent one. */
+function transparentPng([red, green, blue]: readonly [number, number, number]) {
+  const chunk = (type: string, data: Uint8Array) => {
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const checksum = Buffer.alloc(4);
+    checksum.writeUInt32BE(NodeZlib.crc32(body));
+    return Buffer.concat([length, body, checksum]);
+  };
+  const header = Buffer.from([0, 0, 0, 2, 0, 0, 0, 1, 8, 6, 0, 0, 0]);
+  const pixels = Buffer.from([0, red, green, blue, 255, 0, 0, 0, 0]);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", header),
+    chunk("IDAT", NodeZlib.deflateSync(pixels)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
 
 const layerTest = Layer.mergeAll(
   TestClock.layer(),
@@ -1540,6 +1561,78 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
       expect(
         yield* resolveAsset(suffix.slice(0, separatorIndex), suffix.slice(separatorIndex + 1)),
       ).toEqual({ kind: "file", path: attachmentPath });
+    }).pipe(Effect.provide(layerTest)),
+  );
+  it.effect("issues the icon that shows in each theme, with a tile when none does", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const svg = (fill: string) =>
+        `<svg xmlns="http://www.w3.org/2000/svg"><path fill="${fill}" d="M0 0h9v9z"/></svg>`;
+      const adaptive = `<svg xmlns="http://www.w3.org/2000/svg"><style>@media (prefers-color-scheme: dark) { path { fill: #fff } }</style><path d="M0 0h9v9z"/></svg>`;
+      const cases: ReadonlyArray<{
+        readonly files: Readonly<Record<string, string | Uint8Array>>;
+        readonly picked?: string;
+        readonly shows: { readonly light: string; readonly dark: string };
+      }> = [
+        {
+          files: { "favicon.svg": svg("#111"), "favicon-dark.svg": svg("#eee") },
+          shows: { light: "favicon.svg", dark: "favicon-dark.svg" },
+        },
+        // Here "dark" names the logo's color, not the theme it is for.
+        {
+          files: { "favicon.svg": svg("#fff"), "favicon-dark.svg": svg("#000") },
+          shows: { light: "favicon-dark.svg", dark: "favicon.svg" },
+        },
+        {
+          files: { "favicon.svg": svg("#111"), "favicon-dark.svg": svg("#eee") },
+          picked: "favicon.svg",
+          shows: { light: "favicon.svg", dark: "favicon.svg on a tile" },
+        },
+        {
+          files: { "favicon.svg": adaptive, "favicon-dark.svg": svg("#eee") },
+          shows: { light: "favicon.svg", dark: "favicon.svg" },
+        },
+        {
+          files: { "favicon.png": transparentPng([0, 0, 0]) },
+          shows: { light: "favicon.png", dark: "favicon.png on a tile" },
+        },
+        {
+          files: { "favicon.svg": svg("#fff"), "favicon-dark.svg": svg("#e63c28") },
+          shows: { light: "favicon-dark.svg", dark: "favicon-dark.svg" },
+        },
+        {
+          files: { "favicon.png": transparentPng([230, 60, 40]) },
+          shows: { light: "favicon.png", dark: "favicon.png" },
+        },
+      ];
+      for (const { files, picked, shows } of cases) {
+        const root = yield* fileSystem.makeTempDirectoryScoped({
+          prefix: "supaterm-asset-themed-",
+        });
+        for (const [name, contents] of Object.entries(files)) {
+          yield* fileSystem.writeFile(
+            path.join(root, name),
+            typeof contents === "string" ? new TextEncoder().encode(contents) : contents,
+          );
+        }
+        const issued = yield* issueAssetUrl({
+          resource: { _tag: "project-favicon", cwd: root },
+          ...(picked ? { projectFaviconPath: picked } : {}),
+        });
+        // One image that serves both themes is sent once.
+        expect(issued.themed !== undefined).toBe(
+          shows.light !== shows.dark && !shows.dark.includes("tile"),
+        );
+        const shownIn = Effect.fnUntraced(function* (theme: "light" | "dark") {
+          const image = issued.themed?.[theme] ?? issued;
+          const [token = "", name = ""] = image.relativeUrl.split("/").slice(-2);
+          const asset = yield* resolveAsset(token, name);
+          const file = asset?.kind === "file" ? path.basename(asset.path) : null;
+          return image.tileIn === theme ? `${file} on a tile` : file;
+        });
+        expect({ light: yield* shownIn("light"), dark: yield* shownIn("dark") }).toEqual(shows);
+      }
     }).pipe(Effect.provide(layerTest)),
   );
   it.effect("issues project favicon capabilities with a signed fallback", () =>

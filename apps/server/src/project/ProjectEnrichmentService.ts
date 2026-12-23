@@ -141,7 +141,11 @@ export const make = Effect.fn("ProjectEnrichmentService.make")(function* (
     },
   );
   const faviconCache = yield* Cache.makeWith(
-    (workspaceRoot: string) => Effect.exit(faviconResolver.resolvePath(workspaceRoot)),
+    (workspaceRoot: string) =>
+      faviconResolver.resolveIcon(workspaceRoot).pipe(
+        Effect.map((icon) => icon?.path ?? null),
+        Effect.exit,
+      ),
     {
       capacity: cacheCapacity,
       timeToLive: Exit.match({

@@ -1,4 +1,4 @@
-import type { AssetResource, EnvironmentTheme } from "@supaterm/contracts";
+import type { AssetResource, EnvironmentTheme, ThemedAssetUrl } from "@supaterm/contracts";
 import {
   AssetAttachmentNotFoundError,
   AssetSourceControlMediaUrlValidationError,
@@ -33,6 +33,7 @@ import {
   PROJECT_FAVICON_FALLBACK_MARKER,
 } from "@supaterm/shared/projectFavicon";
 import { isNetworkPath } from "@supaterm/shared/path";
+import type { ThemeAppearance } from "@supaterm/shared/themePalettes";
 import { MAX_TOOL_OUTPUT_IMAGE_BASE64_LENGTH, toolOutputImages } from "@supaterm/shared/toolOutput";
 import * as Clock from "effect/Clock";
 import * as Digest from "effect/crypto/Digest";
@@ -61,6 +62,7 @@ import { toHostDrivePath } from "../workspace/hostDrivePath.ts";
 import * as NativeAppIconResolver from "./NativeAppIconResolver.ts";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
 import { extractIcnsPng } from "./icns.ts";
+import { MAX_INSPECTED_ICON_BYTES, projectIconVisibility } from "./projectIconVisibility.ts";
 import {
   HEADER_IMAGE_EXTENSIONS,
   mediaFileRevision,
@@ -641,6 +643,74 @@ const canonicalThemesDir = Effect.gen(function* () {
     .pipe(Effect.orElseSucceed(() => null));
 });
 
+interface ProjectIconImage {
+  /** Relative to the workspace, unless the icon is external. */
+  readonly filePath: string;
+  readonly canonicalPath: string;
+  /** Changes with the file's contents. */
+  readonly fileName: string;
+  readonly revision: string;
+  readonly hiddenIn: ThemeAppearance | null;
+  readonly isAdaptive: boolean;
+}
+
+const readProjectIcon = Effect.fn("AssetAccess.readProjectIcon")(function* (input: {
+  readonly resource: Extract<AssetResource, { readonly _tag: "project-favicon" }>;
+  readonly workspaceRoot: string;
+  /** Relative to the workspace, unless the icon is external. */
+  readonly filePath: string;
+  readonly isExternal: boolean;
+}) {
+  const { resource, filePath } = input;
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const digest = yield* Digest.Digest;
+  const inspectionFailed = (cause: unknown) =>
+    new AssetProjectFaviconInspectionError({ resource, cause });
+  if (!isProjectFaviconPath(filePath)) {
+    return yield* new AssetPreviewTypeValidationError({ resource });
+  }
+  const canonical = yield* (
+    input.isExternal
+      ? resolveCanonicalFile(filePath)
+      : resolveCanonicalWorkspaceFile({
+          workspaceRoot: input.workspaceRoot,
+          relativePath: filePath,
+        })
+  ).pipe(Effect.mapError(inspectionFailed));
+  if (!canonical) return yield* new AssetProjectFaviconNotFoundError({ resource });
+  // A favicon link must resolve to an image file.
+  if (!isProjectFaviconPath(canonical)) {
+    return yield* new AssetPreviewTypeValidationError({ resource });
+  }
+  const bytes = yield* fileSystem.readFile(canonical).pipe(Effect.mapError(inspectionFailed));
+  const revision = yield* digest
+    .digest(Digest.sha256, bytes)
+    .pipe(Effect.map(Hex.encode), Effect.mapError(inspectionFailed));
+  const visibility = yield* Effect.promise(() => projectIconVisibility(revision, bytes));
+  return {
+    filePath,
+    canonicalPath: canonical,
+    fileName: `${PROJECT_FAVICON_VERSION_PREFIX}${revision}-${path.basename(filePath)}`,
+    revision,
+    ...visibility,
+  } satisfies ProjectIconImage;
+});
+
+/**
+ * The version of a detected icon to show in `theme`. File names usually say which theme a version
+ * is for, but `logo-dark` can also mean the dark-colored logo, so a version its own theme would
+ * swallow gives way to one that shows.
+ */
+function pickThemedIcon(
+  theme: ThemeAppearance,
+  detected: ProjectIconImage,
+  [named, other]: readonly [ProjectIconImage | null, ProjectIconImage | null],
+): ProjectIconImage {
+  const shows = [named, detected, other].find((version) => version && version.hiddenIn !== theme);
+  return shows ?? named ?? detected;
+}
+
 export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (input: {
   readonly resource: AssetResource;
   readonly workspaceRoot?: string;
@@ -658,6 +728,8 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
   let sourcePath: string | undefined;
   let imageDimensions: ImageDimensions | null = null;
   let fileRevision: string | undefined;
+  let tileIn: ThemeAppearance | undefined;
+  let themedIcons: Readonly<Record<ThemeAppearance, ProjectIconImage>> | undefined;
 
   switch (input.resource._tag) {
     case "media-file": {
@@ -809,11 +881,12 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
       break;
     }
     case "project-favicon": {
-      const workspaceRoot = yield* workspacePaths.normalizeWorkspaceRoot(input.resource.cwd).pipe(
+      const { resource } = input;
+      const workspaceRoot = yield* workspacePaths.normalizeWorkspaceRoot(resource.cwd).pipe(
         Effect.mapError(
           (cause) =>
             new AssetWorkspaceRootNormalizationError({
-              resource: input.resource,
+              resource,
               cause,
             }),
         ),
@@ -822,62 +895,66 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
       // A lookup in a half-cloned checkout would cache a miss that outlives the clone.
       // Once it lands, a miss cached before (by enrichment) is stale too.
       if (input.projectCheckout === "cloned") yield* faviconResolver.invalidate(workspaceRoot);
-      const faviconPath =
+      const icon =
         input.projectCheckout === "pending"
           ? null
           : yield* faviconResolver
-              .resolvePath(workspaceRoot, input.projectFaviconPath ?? undefined)
+              .resolveIcon(workspaceRoot, input.projectFaviconPath ?? undefined)
               .pipe(
                 Effect.mapError(
                   (cause) =>
                     new AssetProjectFaviconResolutionError({
-                      resource: input.resource,
+                      resource,
                       cause,
                     }),
                 ),
               );
+      const faviconPath = icon?.path ?? null;
       const isExternalOverride =
         faviconPath !== null &&
         input.projectFaviconPath !== undefined &&
         path.isAbsolute(input.projectFaviconPath) &&
         path.normalize(faviconPath) === path.normalize(input.projectFaviconPath);
-      const relativePath =
-        faviconPath && !isExternalOverride ? path.relative(workspaceRoot, faviconPath) : null;
-      const sourceFaviconPath = isExternalOverride ? faviconPath : relativePath;
-      if (sourceFaviconPath && !isProjectFaviconPath(sourceFaviconPath)) {
-        return yield* new AssetPreviewTypeValidationError({ resource: input.resource });
-      }
-      sourcePath = sourceFaviconPath ?? undefined;
-      const canonicalFaviconPath = sourceFaviconPath
-        ? yield* (
-            isExternalOverride
-              ? resolveCanonicalFile(sourceFaviconPath)
-              : resolveCanonicalWorkspaceFile({ workspaceRoot, relativePath: sourceFaviconPath })
-          ).pipe(
-            Effect.mapError(
-              (cause) =>
-                new AssetProjectFaviconInspectionError({
-                  resource: input.resource,
-                  cause,
-                }),
-            ),
-          )
+      const detected = faviconPath
+        ? yield* readProjectIcon({
+            resource,
+            workspaceRoot,
+            filePath: isExternalOverride ? faviconPath : path.relative(workspaceRoot, faviconPath),
+            isExternal: isExternalOverride,
+          })
         : null;
-      if (sourceFaviconPath && !canonicalFaviconPath) {
-        return yield* new AssetProjectFaviconNotFoundError({
-          resource: input.resource,
-        });
+      let image = detected;
+      if (icon && detected && !detected.isAdaptive) {
+        const readVersion = (filePath: string | undefined) =>
+          filePath === undefined || filePath === icon.path
+            ? Effect.succeed(null)
+            : fileSystem.stat(filePath).pipe(
+                Effect.flatMap((info) =>
+                  info.size > MAX_INSPECTED_ICON_BYTES
+                    ? Effect.succeed(null)
+                    : readProjectIcon({
+                        resource,
+                        workspaceRoot,
+                        filePath: path.relative(workspaceRoot, filePath),
+                        isExternal: false,
+                      }),
+                ),
+                Effect.orElseSucceed(() => null),
+              );
+        const light = yield* readVersion(icon.light);
+        const dark = yield* readVersion(icon.dark);
+        const inLight = pickThemedIcon("light", detected, [light, dark]);
+        const inDark = pickThemedIcon("dark", detected, [dark, light]);
+        if (inLight.revision === inDark.revision) image = inLight;
+        else themedIcons = { light: inLight, dark: inDark };
       }
-      // A favicon link must resolve to an image file.
-      if (canonicalFaviconPath && !isProjectFaviconPath(canonicalFaviconPath)) {
-        return yield* new AssetPreviewTypeValidationError({ resource: input.resource });
-      }
+      sourcePath = image?.filePath;
       claims =
-        isExternalOverride && canonicalFaviconPath
+        isExternalOverride && image
           ? {
               version: 1,
               kind: "project-favicon-external",
-              filePath: canonicalFaviconPath,
+              filePath: image.canonicalPath,
               expiresAt,
             }
           : {
@@ -887,39 +964,16 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
                 Effect.mapError(
                   (cause) =>
                     new AssetWorkspaceResolutionError({
-                      resource: input.resource,
+                      resource,
                       cause,
                     }),
                 ),
               ),
-              relativePath,
+              relativePath: image?.filePath ?? null,
               expiresAt,
             };
-      if (sourceFaviconPath && canonicalFaviconPath) {
-        const digest = yield* Digest.Digest;
-        const faviconBytes = yield* fileSystem.readFile(canonicalFaviconPath).pipe(
-          Effect.mapError(
-            (cause) =>
-              new AssetProjectFaviconInspectionError({
-                resource: input.resource,
-                cause,
-              }),
-          ),
-        );
-        const revision = yield* digest.digest(Digest.sha256, faviconBytes).pipe(
-          Effect.map(Hex.encode),
-          Effect.mapError(
-            (cause) =>
-              new AssetProjectFaviconInspectionError({
-                resource: input.resource,
-                cause,
-              }),
-          ),
-        );
-        fileName = `${PROJECT_FAVICON_VERSION_PREFIX}${revision}-${path.basename(sourceFaviconPath)}`;
-      } else {
-        fileName = PROJECT_FAVICON_FALLBACK_MARKER;
-      }
+      fileName = image?.fileName ?? PROJECT_FAVICON_FALLBACK_MARKER;
+      if (image?.hiddenIn) tileIn = image.hiddenIn;
       break;
     }
     case "tool-output-image": {
@@ -1009,25 +1063,42 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
   }
   const encodedPayload = base64UrlEncode(encodeAssetClaims(claims));
   const signer = yield* AssetSigner.AssetSigner;
-  const signature = yield* signer
-    .sign(encodedPayload)
-    .pipe(
-      Effect.mapError((cause) => new AssetSigningKeyLoadError({ resource: input.resource, cause })),
+  const sign = (payload: string) =>
+    signer
+      .sign(payload)
+      .pipe(
+        Effect.mapError(
+          (cause) => new AssetSigningKeyLoadError({ resource: input.resource, cause }),
+        ),
+      );
+  const signedUrl = (payload: string, name: string) =>
+    Effect.map(
+      sign(payload),
+      (signature) => `${ASSET_ROUTE_PREFIX}/${payload}.${signature}/${encodeURIComponent(name)}`,
     );
-  const token = `${encodedPayload}.${signature}`;
   const mcpAppDocumentProof =
     claims.kind === "attachment" && claims.mcpAppDocumentId !== undefined
-      ? yield* signer
-          .sign(`mcp-app-document:${encodedPayload}`)
-          .pipe(
-            Effect.mapError(
-              (cause) => new AssetSigningKeyLoadError({ resource: input.resource, cause }),
-            ),
-          )
+      ? yield* sign(`mcp-app-document:${encodedPayload}`)
       : undefined;
+  const themed: Partial<Record<ThemeAppearance, ThemedAssetUrl>> = {};
+  if (claims.kind === "project-favicon") {
+    for (const theme of ["light", "dark"] as const) {
+      const image = themedIcons?.[theme];
+      if (!image || image.fileName === fileName) continue;
+      const payload = base64UrlEncode(
+        encodeAssetClaims({ ...claims, relativePath: image.filePath }),
+      );
+      themed[theme] = {
+        relativeUrl: yield* signedUrl(payload, image.fileName),
+        ...(image.hiddenIn === theme ? { tileIn: theme } : {}),
+      };
+    }
+  }
   return {
-    relativeUrl: `${ASSET_ROUTE_PREFIX}/${token}/${encodeURIComponent(fileName)}`,
+    relativeUrl: yield* signedUrl(encodedPayload, fileName),
     expiresAt,
+    ...(tileIn !== undefined ? { tileIn } : {}),
+    ...(themed.light || themed.dark ? { themed } : {}),
     ...(sourcePath !== undefined ? { sourcePath } : {}),
     ...(imageDimensions !== null ? { imageDimensions } : {}),
     ...(fileRevision !== undefined ? { fileRevision } : {}),

@@ -1,8 +1,8 @@
+import type { ProjectFaviconImage } from "@supaterm/client-runtime/project-favicon-cache";
 import { isScratchProject } from "@supaterm/client-runtime/state/projects";
 import type { ProjectIconColor, ProjectIconOverride } from "@supaterm/contracts";
 import type { IconNode } from "@supaterm/icons/nodes";
 import { resolveProjectIcon } from "@supaterm/icons/project";
-import { isProjectFaviconFallbackUrl } from "@supaterm/shared/projectFavicon";
 import { projectMonogram } from "@supaterm/shared/projectMonogram";
 
 export type ProjectIconGlyph =
@@ -39,7 +39,16 @@ export function resolveProjectIconGlyph(
   }
 }
 
-export type ProjectChipIcon = { readonly kind: "favicon"; readonly uri: string } | ProjectIconGlyph;
+export type ProjectChipIcon =
+  | { readonly kind: "favicon"; readonly uri: string; readonly tile: boolean }
+  | ProjectIconGlyph;
+
+/** The tile behind an icon that a theme's background would swallow; lengths are shares of it. */
+export const PROJECT_ICON_TILE = {
+  colors: { light: "#262626", dark: "#e5e5e5" },
+  inset: 0.08,
+  radius: 0.25,
+} as const;
 
 interface ProjectChipIconSource {
   readonly title: string;
@@ -50,7 +59,7 @@ interface ProjectChipIconSource {
 export function resolveProjectChipIcon<Project extends ProjectChipIconSource>(
   project: Project,
   scratchWorkspaceRoot: string | null | undefined,
-  faviconUrl: (source: Project) => string | null,
+  faviconImage: (source: Project) => ProjectFaviconImage | null,
   monogramColor: (projectTitle: string) => ProjectIconColor,
   fallbacks: ReadonlyArray<Project> = [],
 ): ProjectChipIcon | null {
@@ -58,8 +67,8 @@ export function resolveProjectChipIcon<Project extends ProjectChipIconSource>(
   for (const source of [project, ...fallbacks]) {
     const glyph = resolveProjectIconGlyph(source.projectIcon);
     if (glyph) return glyph;
-    const url = faviconUrl(source);
-    if (url && !isProjectFaviconFallbackUrl(url)) return { kind: "favicon", uri: url };
+    const favicon = faviconImage(source);
+    if (favicon) return { kind: "favicon", uri: favicon.url, tile: favicon.tile };
   }
   return projectAutoMonogram(project.title, monogramColor(project.title));
 }

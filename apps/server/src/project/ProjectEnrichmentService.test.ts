@@ -59,8 +59,8 @@ it.effect("publishes repository completion while favicon enrichment is still pen
       }),
       Layer.succeed(ProjectFaviconResolver.ProjectFaviconResolver, {
         invalidate: () => Effect.void,
-        resolvePath: (workspaceRoot) =>
-          Deferred.await(releaseFavicon).pipe(Effect.as(`${workspaceRoot}/favicon.svg`)),
+        resolveIcon: (workspaceRoot) =>
+          Deferred.await(releaseFavicon).pipe(Effect.as({ path: `${workspaceRoot}/favicon.svg` })),
       }),
     );
 
@@ -98,7 +98,7 @@ it.effect("deduplicates requests, bounds pending work, and reloads invalidated r
       }),
       Layer.succeed(ProjectFaviconResolver.ProjectFaviconResolver, {
         invalidate: () => Effect.void,
-        resolvePath: (workspaceRoot) => Effect.succeed(`${workspaceRoot}/favicon.svg`),
+        resolveIcon: (workspaceRoot) => Effect.succeed({ path: `${workspaceRoot}/favicon.svg` }),
       }),
     );
 
@@ -169,7 +169,7 @@ it.effect("keeps the last repository identity when Git times out on a later look
       }),
       Layer.succeed(ProjectFaviconResolver.ProjectFaviconResolver, {
         invalidate: () => Effect.void,
-        resolvePath: () => Effect.succeed(null),
+        resolveIcon: () => Effect.succeed(null),
       }),
     );
 
@@ -210,7 +210,7 @@ it.effect(
         }),
         Layer.succeed(ProjectFaviconResolver.ProjectFaviconResolver, {
           invalidate: () => Effect.void,
-          resolvePath: () => Effect.succeed(null),
+          resolveIcon: () => Effect.succeed(null),
         }),
       );
 

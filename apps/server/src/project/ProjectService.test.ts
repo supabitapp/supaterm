@@ -63,7 +63,7 @@ const layerMetadata = Layer.merge(
   }),
   Layer.succeed(ProjectFaviconResolver.ProjectFaviconResolver, {
     invalidate: () => Effect.void,
-    resolvePath: (workspaceRoot) => Effect.succeed(`${workspaceRoot}/favicon.svg`),
+    resolveIcon: (workspaceRoot) => Effect.succeed({ path: `${workspaceRoot}/favicon.svg` }),
   }),
 );
 
@@ -765,7 +765,7 @@ it.effect("keeps project snapshots available when optional metadata enrichment f
       }),
       Layer.succeed(ProjectFaviconResolver.ProjectFaviconResolver, {
         invalidate: () => Effect.void,
-        resolvePath: (workspaceRoot) =>
+        resolveIcon: (workspaceRoot) =>
           Effect.fail(
             new ProjectFaviconResolver.ProjectFaviconResolutionError({
               operation: "stat-candidate",
