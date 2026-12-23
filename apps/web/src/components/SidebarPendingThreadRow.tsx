@@ -32,7 +32,9 @@ export const SidebarPendingThreadRow = memo(function SidebarPendingThreadRow(pro
         aria-current={props.active ? "page" : undefined}
         className={cn(
           "block w-full cursor-pointer rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-          props.active ? "bg-sidebar-row-active" : "hover:bg-sidebar-row-hover",
+          props.active
+            ? "bg-sidebar-row-active text-sidebar-foreground"
+            : "text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
         )}
         onClick={() =>
           props.onNavigate(
@@ -49,7 +51,7 @@ export const SidebarPendingThreadRow = memo(function SidebarPendingThreadRow(pro
               className={cn(
                 "min-w-0 flex-1 truncate text-sm",
                 failed && "font-medium",
-                failed || props.active ? "text-foreground" : "text-sidebar-muted-foreground",
+                (failed || props.active) && "text-foreground",
               )}
             >
               {creation.title}

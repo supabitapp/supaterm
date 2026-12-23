@@ -1082,8 +1082,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         ? "bg-sidebar-row-active/50 text-sidebar-foreground hover:bg-sidebar-row-hover"
         : isSelected || props.sweepAction !== null
           ? "bg-sidebar-row-selected text-sidebar-foreground"
-          : "bg-transparent text-sidebar-foreground hover:bg-sidebar-row-hover",
-    status === "offline" && "opacity-75",
+          : "bg-transparent text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
+    status === "offline" && "opacity-85",
     isFileDragOver && "ring-1 ring-inset ring-primary/70",
     isFileDragOver && !props.isActive && !isSelected && "bg-sidebar-row-hover",
     props.sortable?.isDragging &&
@@ -1172,7 +1172,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           ? "relative text-muted-foreground"
           : standsOut || props.isActive || isSelected
             ? "text-foreground"
-            : "text-sidebar-muted-foreground group-focus-within/sidebar-row:text-foreground group-hover/sidebar-row:text-foreground",
+            : "group-focus-within/sidebar-row:text-foreground group-hover/sidebar-row:text-foreground",
       )}
       dir={textDirection(thread.title)}
     >
@@ -1349,7 +1349,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const rowEnd = showsDestination ? (
     dragDestination
   ) : (
-    <span className="group/sidebar-row-end flex h-5 shrink-0 items-center text-xs text-secondary-label">
+    <span className="group/sidebar-row-end flex h-5 shrink-0 items-center text-xs">
       <span
         className={cn(
           "flex items-center gap-1.5",
@@ -1387,6 +1387,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         ) : showsTime ? (
           // Done rows read how long ago the thread wrapped up, matching their sort key.
           <SidebarRelativeTime
+            className="text-inherit"
             timestamp={
               variantAction === "reopen"
                 ? resolveDoneThreadTimestamp(thread)

@@ -366,7 +366,7 @@ function ThreadListSection(props: {
       <Text
         className={cn(
           "shrink text-xs",
-          props.quiet ? "opacity-80" : "font-supaterm-medium",
+          !props.quiet && "font-supaterm-medium",
           sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-tertiary",
         )}
         numberOfLines={1}
@@ -376,7 +376,6 @@ function ThreadListSection(props: {
       <Text
         className={cn(
           "flex-1 text-xs tabular-nums",
-          props.quiet && "opacity-80",
           sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-tertiary",
         )}
       >
@@ -2270,13 +2269,13 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         />
       ) : null}
       {sidebarPane ? (
-        <View className={cn(!environmentConnected && "opacity-65")}>{selectableCardContent}</View>
+        <View className={cn(!environmentConnected && "opacity-85")}>{selectableCardContent}</View>
       ) : (
         <View>
           <View
             className={cn(
               THREAD_LIST_ROW_CONTENT_CLASS_NAME,
-              !environmentConnected && "opacity-65",
+              !environmentConnected && "opacity-85",
             )}
           >
             {selectableCardContent}

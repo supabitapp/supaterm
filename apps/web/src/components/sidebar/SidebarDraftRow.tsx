@@ -219,12 +219,12 @@ export const SidebarDraftRow = memo(function SidebarDraftRow(props: {
           aria-current={accessibility.current}
           data-testid="sidebar-draft-row"
           className={cn(
-            "group/sidebar-row relative w-full cursor-pointer overflow-hidden rounded-md text-left text-sidebar-foreground outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+            "group/sidebar-row relative w-full cursor-pointer overflow-hidden rounded-md text-left outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
             props.isActive
-              ? "bg-sidebar-row-active forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
+              ? "bg-sidebar-row-active text-sidebar-foreground forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
               : props.inOtherPane
-                ? "bg-sidebar-row-active/50 hover:bg-sidebar-row-hover"
-                : "bg-transparent hover:bg-sidebar-row-hover",
+                ? "bg-sidebar-row-active/50 text-sidebar-foreground hover:bg-sidebar-row-hover"
+                : "bg-transparent text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
             isFileDragOver && "ring-1 ring-inset ring-primary/70",
           )}
           {...fileDropHandlers}
@@ -259,7 +259,7 @@ export const SidebarDraftRow = memo(function SidebarDraftRow(props: {
               <span
                 className={cn(
                   "min-w-0 flex-1 truncate text-start text-sm group-hover/sidebar-row:text-foreground",
-                  props.isActive ? "text-foreground" : "text-sidebar-muted-foreground",
+                  props.isActive && "text-foreground",
                 )}
                 dir={markdownProseDirection(preview)}
               >
