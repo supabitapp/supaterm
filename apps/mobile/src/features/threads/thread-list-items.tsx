@@ -2386,7 +2386,7 @@ export interface ThreadRowItemContent {
   readonly projectIconFallbacks?: ComponentProps<typeof ProjectFavicon>["fallbackProjects"];
   /** Under a project heading, titles line up with the heading's name instead of its icon. */
   readonly keepsIconSpace?: boolean;
-  /** Finished work recedes. */
+  /** Finished and running work recedes. */
   readonly projectIconClassName?: string | undefined;
   readonly branch: string | null;
   readonly issues: ReadonlyArray<{ readonly displayKey: string }> | undefined;

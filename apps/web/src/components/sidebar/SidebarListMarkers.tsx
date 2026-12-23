@@ -98,8 +98,7 @@ export function SidebarDragBoundary(props: {
           className={cn(
             "sidebar-drag-boundary-label absolute inset-x-2 flex h-4 items-center gap-1.5 text-xs",
             persistent ? "bottom-2 font-medium" : "top-1",
-            !props.isDropTarget && "text-sidebar-muted-foreground",
-            props.isDropTarget && "text-primary",
+            props.isDropTarget ? "text-primary" : "text-sidebar-muted-foreground",
           )}
         >
           <span className="shrink-0">{props.label}</span>

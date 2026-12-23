@@ -78,7 +78,7 @@ function useSampleContent() {
   const full: ThreadRowItemContent = {
     environmentId: SAMPLE_ENVIRONMENT_ID,
     title,
-    titleClassName: "text-base text-foreground-secondary",
+    titleClassName: "text-base text-foreground-muted",
     project: {
       title: "supaterm",
       projectIcon: { kind: "monogram", text: "ST", color: "blue" },

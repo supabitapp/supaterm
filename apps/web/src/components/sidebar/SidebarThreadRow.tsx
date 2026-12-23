@@ -1443,13 +1443,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         className={cn(
           "flex",
           // Finished and running work recedes until the pointer or the open thread calls it back.
-          isParked &&
-            !props.isActive &&
-            "opacity-50 grayscale group-focus-within/sidebar-row:opacity-100 group-focus-within/sidebar-row:grayscale-0 group-hover/sidebar-row:opacity-100 group-hover/sidebar-row:grayscale-0",
-          showDuration &&
-            !isParked &&
-            !props.isActive &&
-            "opacity-60 group-focus-within/sidebar-row:opacity-100 group-hover/sidebar-row:opacity-100",
+          !props.isActive &&
+            (isParked
+              ? "opacity-50 grayscale group-focus-within/sidebar-row:opacity-100 group-focus-within/sidebar-row:grayscale-0 group-hover/sidebar-row:opacity-100 group-hover/sidebar-row:grayscale-0"
+              : showDuration &&
+                "opacity-60 group-focus-within/sidebar-row:opacity-100 group-hover/sidebar-row:opacity-100"),
         )}
       >
         <ProjectFavicon
