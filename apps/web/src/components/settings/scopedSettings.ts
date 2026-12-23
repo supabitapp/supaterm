@@ -255,10 +255,10 @@ interface ScopedServerWrite {
 function projectOverrideEntryPatch(
   existing: ServerSettingsPatch | undefined,
   projectId: ProjectId,
-  entry: ProjectSettingsOverrides | null,
+  entry: ProjectSettingsOverrides,
   removals: readonly ProjectScopedServerSettingKey[],
 ): ServerSettingsPatch {
-  const removed = entry === null ? removals : removals.filter((key) => !Object.hasOwn(entry, key));
+  const removed = removals.filter((key) => !Object.hasOwn(entry, key));
   const allRemovals = {
     ...existing?.projectSettingsOverrideRemovals,
     ...(removed.length > 0 ? { [projectId]: removed } : {}),
@@ -278,7 +278,7 @@ function projectOverrideWrites(
     current: ProjectSettingsOverrides,
     settings: ServerSettings,
     projectId: ProjectId,
-  ) => ProjectSettingsOverrides | null,
+  ) => ProjectSettingsOverrides,
   removals: readonly ProjectScopedServerSettingKey[] = [],
 ): ScopedServerWrite[] {
   const byId = new Map(environments.map((environment) => [environment.environmentId, environment]));
@@ -465,13 +465,10 @@ function clearProjectOverrideField(
   projectId: ProjectId,
   keys: readonly ProjectScopedServerSettingKey[],
   field: SettingField | undefined,
-): ProjectSettingsOverrides | null {
-  const current = settings.projectSettingsOverrides[projectId];
-  if (field === undefined || current === undefined) {
-    return clearProjectSettingsOverrides(settings, projectId, keys);
-  }
+): ProjectSettingsOverrides {
+  if (field === undefined) return clearProjectSettingsOverrides(settings, projectId, keys);
   const names = typeof field === "string" ? [field] : field;
-  const next: Record<string, unknown> = { ...current };
+  const next: Record<string, unknown> = projectSettingsOverridesForWrite(settings, projectId);
   for (const key of keys) {
     const override = next[key];
     const inherited: unknown = settings[key];
@@ -490,7 +487,7 @@ function clearProjectOverrideField(
     }
     delete next[key];
   }
-  return Object.keys(next).length === 0 ? null : (next as ProjectSettingsOverrides);
+  return next as ProjectSettingsOverrides;
 }
 
 export function planScopedSettingsClear(

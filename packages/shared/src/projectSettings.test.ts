@@ -1,6 +1,7 @@
 import {
   AuthSettingsWriteScope,
   DEFAULT_SERVER_SETTINGS,
+  McpServerName,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -277,10 +278,18 @@ describe("projectSettingsOverrides patches", () => {
     expect(hasProjectSettingsOverrides(DEFAULT_SERVER_SETTINGS)).toBe(false);
   });
 
-  it("edits a project's other overrides without its provider switches or their grant", () => {
+  it("edits a project's other overrides without its provider switches, MCP servers or their grant", () => {
     const providerInstances = { [ProviderInstanceId.make("codex_work")]: { enabled: false } };
+    const mcpServers = {
+      [McpServerName.make("docs")]: {
+        enabled: true,
+        transport: { type: "http" as const, url: "https://example.com/mcp", headers: [] },
+      },
+    };
     const settings = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
-      projectSettingsOverrides: { [projectId]: { defaultAutoPull: true, providerInstances } },
+      projectSettingsOverrides: {
+        [projectId]: { defaultAutoPull: true, providerInstances, mcpServers },
+      },
     });
     const edited = {
       ...projectSettingsOverridesForWrite(settings, projectId),
@@ -292,9 +301,8 @@ describe("projectSettingsOverrides patches", () => {
       const patch = { projectSettingsOverrides: { [projectId]: entry } };
       expect(requiredScopesForServerSettingsPatch(patch)).toEqual([AuthSettingsWriteScope]);
       expect(
-        applyServerSettingsPatch(settings, patch).projectSettingsOverrides[projectId]
-          ?.providerInstances,
-      ).toEqual(providerInstances);
+        applyServerSettingsPatch(settings, patch).projectSettingsOverrides[projectId],
+      ).toMatchObject({ providerInstances, mcpServers });
     }
   });
 });

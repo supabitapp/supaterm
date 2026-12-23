@@ -85,6 +85,7 @@ import {
   ThreadListPendingRow,
   ThreadListRow,
   ThreadListDoneShelfHeader,
+  ThreadListSnoozedShelfHeader,
   ThreadListShowMoreRow,
   ThreadListPinnedShelfHeader,
   ThreadListActiveShelfHeader,
@@ -324,10 +325,12 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     pinnedShelfExpanded,
     activeShelfExpanded,
     workingShelfExpanded,
+    snoozedShelfExpanded,
     collapsedGroups,
     toggledGroupKeys,
     toggleThreadGroup,
     toggleDoneShelf,
+    toggleSnoozedShelf,
     togglePinnedShelf,
     toggleActiveShelf,
     toggleWorkingShelf,
@@ -382,6 +385,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     pinnedShelfExpanded,
     activeShelfExpanded,
     workingShelfExpanded,
+    snoozedShelfExpanded,
     collapsedGroups,
     toggledGroupKeys,
     doneShelfExpanded,
@@ -690,6 +694,16 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             disabled={item.disabled}
             expanded={item.expanded}
             onToggle={toggleWorkingShelf}
+            pane="sidebar"
+          />
+        );
+      case "list-snoozed-shelf":
+        return (
+          <ThreadListSnoozedShelfHeader
+            count={item.count}
+            disabled={item.disabled}
+            expanded={item.expanded}
+            onToggle={toggleSnoozedShelf}
             pane="sidebar"
           />
         );

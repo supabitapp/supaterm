@@ -606,7 +606,9 @@ interface ThreadListShelves {
   readonly workingShelfHeaderIndex: number | null;
   /** The projects that need the user, which replace the Needs you section when grouping by project. */
   readonly inboxGroups: readonly ThreadListInboxGroup[] | null;
-  /** Snoozed and done threads in scope, including rows hidden by collapse/paging. */
+  readonly snoozedCount: number;
+  readonly snoozedShelfHeaderIndex: number | null;
+  /** Done threads in scope, including rows hidden by collapse/paging. */
   readonly doneCount: number;
   /** Index in `items` where the Done shelf header belongs. */
   readonly doneShelfHeaderIndex: number | null;
@@ -683,6 +685,14 @@ export interface ThreadListWorkingShelfListItem {
   readonly disabled: boolean;
 }
 
+export interface ThreadListSnoozedShelfListItem {
+  readonly type: "list-snoozed-shelf";
+  readonly key: "list-snoozed-shelf";
+  readonly count: number;
+  readonly expanded: boolean;
+  readonly disabled: boolean;
+}
+
 export interface ThreadListDoneShelfListItem {
   readonly type: "list-done-shelf";
   readonly key: "list-done-shelf";
@@ -716,6 +726,7 @@ export type ThreadListRowItem =
   | ThreadListPinnedShelfListItem
   | ThreadListActiveHeaderListItem
   | ThreadListWorkingShelfListItem
+  | ThreadListSnoozedShelfListItem
   | ThreadListDoneShelfListItem
   | ThreadListShowMoreListItem;
 
@@ -775,6 +786,7 @@ export function threadListRowsAreEqual(
     case "list-active-header":
     case "list-pinned-shelf":
     case "list-working-shelf":
+    case "list-snoozed-shelf":
     case "list-done-shelf":
       return (
         previous.type === item.type &&
@@ -844,6 +856,7 @@ interface ThreadListListOptions {
   readonly pinnedShelfExpanded?: boolean;
   readonly activeShelfExpanded?: boolean;
   readonly workingShelfExpanded?: boolean;
+  readonly snoozedShelfExpanded?: boolean;
   readonly doneShelfExpanded?: boolean;
   readonly olderDoneState?: "loading" | "failed";
   readonly snoozeLabelNow?: string;
@@ -920,19 +933,22 @@ function buildShelfListItems(
     activeCount,
     workingCount,
     workingShelfHeaderIndex,
+    snoozedCount,
+    snoozedShelfHeaderIndex,
     doneCount,
     doneShelfHeaderIndex,
     hiddenDoneCount,
   } = input;
-  const workingEnd = doneShelfHeaderIndex ?? threadItems.length;
+  const snoozedEnd = doneShelfHeaderIndex ?? threadItems.length;
+  const workingEnd = snoozedShelfHeaderIndex ?? snoozedEnd;
   const activeEnd = workingShelfHeaderIndex ?? workingEnd;
   const pinnedEnd = input.pinnedRowCount;
   const shelfDisabled = input.shelfPreferencesLoading === true;
   const result: ThreadListRowItem[] = [];
-  const appendSection = (shelves: readonly ThreadListShelf[], start: number, end: number) => {
+  const appendSection = (shelf: ThreadListShelf, start: number, end: number) => {
     let cursor = start;
     for (const { index, heading } of input.groupHeadings) {
-      if (!shelves.includes(heading.section)) continue;
+      if (heading.section !== shelf) continue;
       while (cursor < index) result.push(threadItems[cursor++]!);
       result.push({
         type: "list-group",
@@ -959,7 +975,7 @@ function buildShelfListItems(
       expanded: input.pinnedShelfExpanded !== false,
       disabled: shelfDisabled,
     });
-    appendSection(["pinned"], 0, pinnedEnd);
+    appendSection("pinned", 0, pinnedEnd);
   }
   if (input.inboxGroups !== null) {
     let index = pinnedEnd;
@@ -994,7 +1010,7 @@ function buildShelfListItems(
       disabled: shelfDisabled,
     });
     result.push(...pendingRows(input.pendingTasks, { expanded, showProjectIcon: true }));
-    appendSection(["active"], pinnedEnd, activeEnd);
+    appendSection("active", pinnedEnd, activeEnd);
   }
   if (workingShelfHeaderIndex !== null && workingCount > 0) {
     result.push({
@@ -1004,7 +1020,17 @@ function buildShelfListItems(
       expanded: input.workingShelfExpanded === true,
       disabled: shelfDisabled,
     });
-    appendSection(["working"], workingShelfHeaderIndex, workingEnd);
+    appendSection("working", workingShelfHeaderIndex, workingEnd);
+  }
+  if (snoozedShelfHeaderIndex !== null && snoozedCount > 0) {
+    result.push({
+      type: "list-snoozed-shelf",
+      key: "list-snoozed-shelf",
+      count: snoozedCount,
+      expanded: input.snoozedShelfExpanded === true,
+      disabled: shelfDisabled,
+    });
+    appendSection("snoozed", snoozedShelfHeaderIndex, snoozedEnd);
   }
   if (doneShelfHeaderIndex !== null && doneCount > 0) {
     result.push({
@@ -1014,7 +1040,7 @@ function buildShelfListItems(
       expanded: input.doneShelfExpanded !== false,
       disabled: shelfDisabled,
     });
-    appendSection(["snoozed", "done"], doneShelfHeaderIndex, threadItems.length);
+    appendSection("done", doneShelfHeaderIndex, threadItems.length);
     if (input.doneShelfExpanded !== false && hiddenDoneCount > 0) {
       result.push({
         type: "list-show-more",
@@ -1056,6 +1082,7 @@ interface ThreadListItemsInput {
   readonly pinnedShelfExpanded?: boolean;
   readonly activeShelfExpanded?: boolean;
   readonly workingShelfExpanded?: boolean;
+  readonly snoozedShelfExpanded?: boolean;
   /** Group keys collapsed to their header. The selected row stays visible. */
   readonly collapsedGroups?: readonly string[];
   readonly toggledGroupKeys?: ReadonlySet<string> | undefined;
@@ -1063,7 +1090,7 @@ interface ThreadListItemsInput {
       approval request mid-turn. */
   readonly isWorking?: (thread: EnvironmentThreadShell) => boolean;
   readonly inboxReturnAt?: (thread: EnvironmentThreadShell) => number | undefined;
-  /** Expands the done shelf, snoozed threads first, into rows. Expanded is the default. */
+  /** Expands the done shelf into rows. Expanded is the default. */
   readonly doneShelfExpanded?: boolean;
   readonly selectedThreadKey?: string | null;
   /** Thread keys (`environmentId:threadId`) with a message waiting in the
@@ -1379,9 +1406,9 @@ function buildThreadListShelfLayout(
   addRows("active", orderedInbox, groups !== null || input.activeShelfExpanded !== false);
   const workingShelfHeaderIndex = orderedWorking.length > 0 ? items.length : null;
   addRows("working", orderedWorking, input.workingShelfExpanded === true);
-  const doneCount = doneTotal + orderedSnoozed.length;
-  const doneShelfHeaderIndex = doneCount > 0 ? items.length : null;
-  addRows("snoozed", orderedSnoozed, input.doneShelfExpanded !== false);
+  const snoozedShelfHeaderIndex = orderedSnoozed.length > 0 ? items.length : null;
+  addRows("snoozed", orderedSnoozed, input.snoozedShelfExpanded === true);
+  const doneShelfHeaderIndex = doneTotal > 0 ? items.length : null;
   addRows("done", pagedDone, input.doneShelfExpanded !== false);
   return {
     kind: "shelves",
@@ -1397,7 +1424,9 @@ function buildThreadListShelfLayout(
     workingShelfHeaderIndex,
     inboxGroups:
       groups?.map(({ threads, ...group }) => ({ ...group, rowCount: threads.length })) ?? null,
-    doneCount,
+    snoozedCount: orderedSnoozed.length,
+    snoozedShelfHeaderIndex,
+    doneCount: doneTotal,
     doneShelfHeaderIndex,
     nextSnoozeWakeAt: soonestSnoozeWake(snoozed),
     contentOnlyThreadKeys: new Set(),

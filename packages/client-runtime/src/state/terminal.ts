@@ -13,6 +13,7 @@ import {
   type ThreadId,
   WS_METHODS,
 } from "@supaterm/contracts";
+import { isAutomaticScriptTerminalId } from "@supaterm/shared/projectScripts";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
@@ -343,6 +344,7 @@ export type TerminalLifecycleEvent =
       readonly type: "status";
       readonly status: TerminalBufferState["status"];
       readonly version: number;
+      readonly terminalId: string;
     }
   | { readonly type: "reopen-failed" };
 
@@ -373,6 +375,9 @@ export function transitionTerminalLifecycle(
         return { state: { ...state, wasRunning: true, reopened: false }, command: null };
       }
       if (event.status !== "closed" && event.status !== "exited") return { state, command: null };
+      if (event.status === "exited" && isAutomaticScriptTerminalId(event.terminalId)) {
+        return { state, command: null };
+      }
       if (state.wasRunning) {
         return { state: { ...state, wasRunning: false, reopened: true }, command: "exit" };
       }
@@ -614,7 +619,7 @@ export function createTerminalSession(
       sendResize();
     }
 
-    apply({ type: "status", status, version: buffer.version }, registry, input);
+    apply({ type: "status", status, version: buffer.version, terminalId }, registry, input);
   };
 
   const label = `terminal-session:${environmentId}:${threadId}:${terminalId}`;

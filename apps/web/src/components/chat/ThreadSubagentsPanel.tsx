@@ -193,11 +193,7 @@ function SubagentRowTrailing(props: {
     <span
       className={cn(
         "flex items-center gap-1",
-        props.attention || props.active
-          ? "text-info"
-          : failed
-            ? "text-destructive"
-            : "text-muted-foreground",
+        props.attention ? "text-info" : failed ? "text-destructive" : "text-muted-foreground",
       )}
     >
       {showLabel ? (

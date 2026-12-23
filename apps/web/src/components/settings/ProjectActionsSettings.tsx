@@ -1,17 +1,17 @@
 import { scopedSettingsTargetMember } from "./scopedSettings";
-import { useAtomValue } from "@effect/atom-react";
-import { scopeProjectRef } from "@supaterm/client-runtime/environment";
-import { ensureProjectScriptsApproved } from "../../projectScriptsApproval";
-import { revisionedQuery } from "@supaterm/client-runtime/state/revisionedQuery";
-import { AuthSettingsWriteScope, EnvironmentId } from "@supaterm/contracts";
+import {
+  AuthFilesystemReadScope,
+  AuthSettingsWriteScope,
+  EnvironmentId,
+  type ProjectScript,
+} from "@supaterm/contracts";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@supaterm/shared/keybindings";
 import { PlusIcon } from "@supaterm/icons";
 import { useState } from "react";
-import { resolveProjectActions } from "@supaterm/shared/projectScripts";
+import { type ProjectFileAction, resolveProjectActions } from "@supaterm/shared/projectScripts";
 import { useSupatermProjectFileState } from "../../hooks/useSupatermProjectFileScripts";
 import { useEnvironments } from "../../state/environments";
-import { filesystemEnvironment, useFilesystemReadAccess } from "../../state/filesystem";
-import { useEnvironmentQuery } from "../../state/query";
+import { useEnvironmentsDenyingScope } from "../../state/session";
 import {
   EMPTY_PROJECT_SCRIPT_INPUT,
   editorRequestForScript,
@@ -19,11 +19,12 @@ import {
   type ProjectScriptEditorRequest,
 } from "../projectScriptEditor";
 import { Button } from "../ui/button";
-import { ProjectActionsList } from "./ProjectActionsList";
+import { FileActionsList, SavedActionsList } from "./ProjectActionsList";
+import { useProjectActionApprovals } from "./useProjectActionApprovals";
 import { useProjectScriptSettings } from "./useProjectScriptSettings";
 import { SettingsRow, SettingsSection, useSettingsControlLock } from "./settingsLayout";
 import { useSettingsScope } from "./SettingsScopeContext";
-import { T, useGT } from "gt-react";
+import { part, plural, T, useGT } from "gt-react";
 
 const ACTION_SETTING_KEYS = ["defaultProjectScripts"] as const;
 
@@ -57,8 +58,17 @@ export function ProjectActionsSettings() {
   const shown = actionTargets.find(({ candidate }) => candidate === target) ?? actionTargets[0];
   const actions = shown?.actions ?? { saved: [], file: [], scripts: [] };
   const keybindings = shown?.config.keybindings ?? DEFAULT_RESOLVED_KEYBINDINGS;
+  const unreadableIds = useEnvironmentsDenyingScope(targets, AuthFilesystemReadScope);
+  const unreadable = [
+    ...new Set(
+      actionTargets.flatMap(({ candidate, member }) =>
+        member && unreadableIds.has(candidate.environmentId) ? [candidate.label] : [],
+      ),
+    ),
+  ].join(", ");
   const mixed = new Set(actionTargets.map((entry) => JSON.stringify(entry.actions))).size > 1;
-  const empty = !mixed && actions.scripts.length === 0 && actions.file.length === 0;
+  const showsFileActions = !mixed && actions.file.some((action) => action.status !== "replaced");
+  const empty = !mixed && !showsFileActions && actions.saved.length === 0;
   const [request, setRequest] = useState<ProjectScriptEditorRequest | null>(null);
   const { saving, reset, remove, submit, turnOn } = useProjectScriptSettings(
     actionTargets.map(({ candidate, config, member, actions: { file } }) => ({
@@ -66,7 +76,7 @@ export function ProjectActionsSettings() {
       settings: config.settings,
       keybindings: config.keybindings,
       ...(member ? { project: member } : {}),
-      fileActions: file,
+      fileActions: unreadableIds.has(candidate.environmentId) ? null : file,
     })),
   );
 
@@ -74,109 +84,150 @@ export function ProjectActionsSettings() {
     shown?.member?.environmentId ?? EnvironmentId.make("none"),
     shown?.member?.workspaceRoot ?? null,
   );
-  const approvalEnvironmentId = shown?.member?.environmentId ?? EnvironmentId.make("none");
-  const access = useFilesystemReadAccess(approvalEnvironmentId);
-  const canApprove = useAtomValue(
-    filesystemEnvironment.approveLayoutCommands.permissionAtom(approvalEnvironmentId),
+  const approvals = useProjectActionApprovals(
+    actionTargets.flatMap(({ candidate, member, actions: { file } }) =>
+      member
+        ? [
+            {
+              environmentId: candidate.environmentId,
+              label: candidate.label,
+              projectId: member.id,
+              file,
+            },
+          ]
+        : [],
+    ),
   );
-  // The declared text decides what is approved, so an edit to the file reads the approvals again.
-  const approvals = useEnvironmentQuery(
-    shown?.member && access.canReadFiles
-      ? revisionedQuery(
-          filesystemEnvironment.layoutCommands({
-            environmentId: approvalEnvironmentId,
-            input: { projectId: shown.member.id },
-          }),
-          JSON.stringify(actions.file),
-        )
-      : null,
-  );
-  const unapproved = (approvals.data?.projectScripts ?? []).filter((script) => !script.approved);
-  const reviewScripts = async () => {
-    for (const { candidate, member } of actionTargets) {
-      if (member) {
-        await ensureProjectScriptsApproved(scopeProjectRef(candidate.environmentId, member.id));
-      }
-    }
-    approvals.refresh();
-  };
   const isEnvironmentScope = scope.kind !== "project" && scope.kind !== "checkout";
   const actionsLock = useSettingsControlLock({
     serverScoped: true,
     settingKeys: ACTION_SETTING_KEYS,
   });
+  const listProps = {
+    actions,
+    keybindings,
+    disabled: saving,
+    lockedReason: actionsLock.reason,
+    onEdit: (script: ProjectScript) =>
+      setRequest(editorRequestForScript(script, keybindings, actions)),
+    onTurnOn: (action: ProjectFileAction) => void turnOn(action),
+  };
+  // Until the approvals load, the switches would say that unapproved actions run.
+  const showsFileSection =
+    fileStatus === "invalid" ||
+    unreadable !== "" ||
+    approvals.pendingCount > 0 ||
+    approvals.failed ||
+    (showsFileActions && !approvals.loading);
   return (
-    <SettingsSection
-      id="project-actions"
-      title={isEnvironmentScope ? gt`Default actions` : gt`Actions`}
-      description={
-        isEnvironmentScope
-          ? gt`Inherited by every project on this environment unless overridden.`
-          : undefined
-      }
-    >
-      {mixed ? (
+    <>
+      {showsFileSection ? (
+        <SettingsSection id="project-file-actions" title={gt`Actions from supaterm.json`}>
+          {approvals.pendingCount > 0 ? (
+            <SettingsRow
+              title={gt`${plural({ count: approvals.pendingCount }, { one: part`${{ count: approvals.pendingCount }} action needs your approval`, other: part`${{ count: approvals.pendingCount }} actions need your approval` })}`}
+              description={
+                approvals.blockedOn
+                  ? gt`This connection cannot approve commands on ${{ environments: approvals.blockedOn }}. Use a client that can use its terminal.`
+                  : gt`Supaterm asks before a repository's commands run automatically.`
+              }
+              control={
+                <Button
+                  size="sm"
+                  disabled={!approvals.canApprove}
+                  onClick={() => void approvals.review()}
+                >
+                  <T context="verb, opens the question whether a project's actions may run">
+                    Approve…
+                  </T>
+                </Button>
+              }
+            />
+          ) : null}
+          {approvals.failed ? (
+            <SettingsRow
+              title={gt`Couldn't check which actions are approved`}
+              control={
+                <Button size="sm" variant="outline" onClick={approvals.refresh}>
+                  <T>Retry</T>
+                </Button>
+              }
+            />
+          ) : null}
+          {showsFileActions ? (
+            <FileActionsList
+              {...listProps}
+              onTurnOff={(script) => void remove(script.id)}
+              approvalOf={approvals.approvalOf}
+            />
+          ) : null}
+          {unreadable ? (
+            <SettingsRow
+              title={gt`Can't read supaterm.json on ${{ environments: unreadable }}`}
+              description={
+                actionTargets.length > 1
+                  ? gt`This connection lacks permission to read files there. Select one checkout above to edit its actions.`
+                  : gt`This connection lacks permission to read files there.`
+              }
+            />
+          ) : null}
+          {fileStatus === "invalid" ? (
+            <SettingsRow
+              title={
+                <span className="text-warning-foreground">{gt`supaterm.json is invalid`}</span>
+              }
+              description={gt`A supaterm.json exists in this checkout but fails to parse, so every action and icon it declares is ignored. Check the JSON syntax and icon values.`}
+            />
+          ) : null}
+        </SettingsSection>
+      ) : null}
+      <SettingsSection
+        id="project-actions"
+        title={
+          isEnvironmentScope
+            ? gt`Default actions`
+            : showsFileSection
+              ? gt`Your actions`
+              : gt`Actions`
+        }
+        description={
+          isEnvironmentScope
+            ? gt`Inherited by every project on this environment unless overridden.`
+            : undefined
+        }
+      >
+        {mixed && unreadable ? null : mixed ? (
+          <SettingsRow
+            title={gt`Different actions across checkouts`}
+            description={gt`Narrow the selection above to one checkout to edit its list. Adding an action here adds it to every selected checkout.`}
+          />
+        ) : (
+          <SavedActionsList {...listProps} />
+        )}
         <SettingsRow
-          title={gt`Different actions across checkouts`}
-          description={gt`Narrow the selection above to one checkout to edit its list. Adding an action here adds it to every selected checkout.`}
-        />
-      ) : (
-        <ProjectActionsList
-          actions={actions}
-          keybindings={keybindings}
-          disabled={saving || actionsLock.reason !== undefined}
-          onEdit={(script) => setRequest(editorRequestForScript(script, keybindings, actions))}
-          onTurnOff={(script) => void remove(script.id)}
-          onTurnOn={(action) => void turnOn(action)}
-          unapproved={unapproved.map((script) => script.name)}
-        />
-      )}
-      {unapproved.length > 0 ? (
-        <SettingsRow
-          title={gt`Review actions`}
-          description={gt`Setup and done actions from supaterm.json won't run until you approve them.`}
+          serverScoped
+          settingKeys={ACTION_SETTING_KEYS}
+          mixed={mixed}
+          title={empty ? <T>No actions configured.</T> : gt`Add action`}
+          description={
+            isEnvironmentScope
+              ? gt`Runs in each project's checkout or worktree, with an optional shortcut.`
+              : gt`Runs in this checkout or its worktree, with an optional shortcut.`
+          }
+          onResetOverride={() => void reset()}
           control={
             <Button
               size="sm"
               variant="outline"
-              disabled={!canApprove}
-              onClick={() => void reviewScripts()}
+              disabled={saving || targets.length === 0}
+              onClick={() => setRequest({ scriptId: null, initial: EMPTY_PROJECT_SCRIPT_INPUT })}
             >
-              <T context="verb, opens the approval of a project's actions">Review</T>
+              <PlusIcon className="size-3.5" />
+              {empty ? gt`Add action` : gt({ context: "verb, adds a project action" })`Add`}
             </Button>
           }
         />
-      ) : null}
-      <SettingsRow
-        serverScoped
-        settingKeys={ACTION_SETTING_KEYS}
-        mixed={mixed}
-        title={empty ? <T>No actions configured.</T> : gt`Add action`}
-        description={
-          isEnvironmentScope
-            ? gt`Runs in each project's checkout or worktree, with an optional shortcut.`
-            : gt`Runs in this checkout or its worktree, with an optional shortcut.`
-        }
-        onResetOverride={() => void reset()}
-        control={
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={saving || actionsLock.reason !== undefined || targets.length === 0}
-            onClick={() => setRequest({ scriptId: null, initial: EMPTY_PROJECT_SCRIPT_INPUT })}
-          >
-            <PlusIcon className="size-3.5" />
-            {empty ? gt`Add action` : gt({ context: "verb, adds a project action" })`Add`}
-          </Button>
-        }
-      />
-      {fileStatus === "invalid" ? (
-        <SettingsRow
-          title={gt`supaterm.json is invalid`}
-          description={gt`A supaterm.json exists in this checkout but fails to parse, so every action and icon it declares is ignored. Check the JSON syntax and icon values.`}
-          className="text-warning"
-        />
-      ) : null}
+      </SettingsSection>
       {target && (
         <ProjectScriptEditorDialog
           environmentId={target.environmentId}
@@ -188,6 +239,6 @@ export function ProjectActionsSettings() {
           onClose={() => setRequest(null)}
         />
       )}
-    </SettingsSection>
+    </>
   );
 }
