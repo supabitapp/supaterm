@@ -1,6 +1,6 @@
 import * as NodeModule from "node:module";
 import * as NodeURL from "node:url";
-import { defineConfig, normalizePath, type Rolldown } from "vite-plus";
+import { defineConfig, normalizePath } from "vite-plus";
 import "vite-plus/test/config";
 
 const reactTests = [
@@ -68,12 +68,7 @@ const reactTests = [
 
 const sourceRoot = `${normalizePath(NodeURL.fileURLToPath(new URL("./src", import.meta.url)))}/`;
 const require = NodeModule.createRequire(import.meta.url);
-const babel: {
-  transformAsync: (
-    code: string,
-    options: Record<string, unknown>,
-  ) => Promise<{ code?: string | null; map?: Rolldown.SourceMapInput } | null>;
-} = require("@babel/core");
+const babel: typeof import("@babel/core") = require("@babel/core");
 const babelConfig = require("./babel.config.js")({ cache: () => {} });
 const testPlatform = process.env.MOBILE_TEST_PLATFORM === "android" ? "android" : "ios";
 

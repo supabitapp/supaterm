@@ -83,7 +83,9 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
   handoffCount?: number;
 }) {
   const tintFilterId = useId();
-  const Icon = PROVIDER_ICON_BY_PROVIDER[props.driverKind];
+  const Icon = Object.hasOwn(PROVIDER_ICON_BY_PROVIDER, props.driverKind)
+    ? PROVIDER_ICON_BY_PROVIDER[props.driverKind]
+    : undefined;
   const packageIcon = providerClients.get(props.driverKind)?.icon;
   const indicatorBackground = props.indicatorBackground ?? "var(--card)";
   const accentColor = normalizeProviderAccentColor(props.accentColor);
