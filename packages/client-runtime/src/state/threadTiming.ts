@@ -1,5 +1,6 @@
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
+import * as DateTime from "effect/DateTime";
 
 import { resolveThreadWorkingStartedAt, type EnvironmentThreadShell } from "./models.ts";
 
@@ -27,12 +28,19 @@ export function formatRowDuration(elapsedMs: number, resolve: M = mSource): stri
 }
 
 /** Working counts the whole wait for a response, across background wakes and
- * steers. Waiting counts only since the work parked on background tasks; a run
- * that never started, such as a cancelled queued message, never parked. */
+ * steers. Waiting counts only since the work parked on background tasks. A run
+ * that never started, such as a cancelled queued message, never parked, so the
+ * wait counts from the run before it. */
 export function resolveThreadListDurationStartedAt(
-  thread: Pick<EnvironmentThreadShell, "latestRun" | "runtime">,
+  thread: Pick<EnvironmentThreadShell, "latestRun" | "runtime"> & {
+    readonly source?:
+      | Pick<EnvironmentThreadShell["source"], "latestExecutedRunCompletedAt">
+      | undefined;
+  },
 ): string | null {
   if (thread.runtime?.status !== "idle") return resolveThreadWorkingStartedAt(thread);
+  const executedRunCompletedAt = thread.source?.latestExecutedRunCompletedAt;
+  if (executedRunCompletedAt !== undefined) return DateTime.formatIso(executedRunCompletedAt);
   const run = thread.latestRun;
   if (run?.startedAt == null || run.completedAt == null) return null;
   return Number.isFinite(Date.parse(run.completedAt)) ? run.completedAt : null;

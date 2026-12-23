@@ -246,6 +246,18 @@ describe("resolveSidebarV2DurationStartedAt", () => {
     ).toBeNull();
   });
 
+  it("counts a wait from the run that ran when a queued message was cancelled after it", () => {
+    expect(
+      resolveSidebarV2DurationStartedAt({
+        ...thread,
+        latestRun: makeLatestRun({ startedAt: null, completedAt: "2026-03-09T10:30:00.000Z" }),
+        source: {
+          latestExecutedRunCompletedAt: DateTime.makeUnsafe("2026-03-09T10:05:00.000Z"),
+        },
+      }),
+    ).toBe("2026-03-09T10:05:00.000Z");
+  });
+
   it("leaves a wait untimed when the latest run never started or has no valid completion", () => {
     expect(
       resolveSidebarV2DurationStartedAt({
