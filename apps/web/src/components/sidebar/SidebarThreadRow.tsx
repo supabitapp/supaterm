@@ -5,6 +5,7 @@ import {
 } from "./SidebarThreadHostPressure";
 import {
   resolveSidebarRowLines,
+  SIDEBAR_RESTING_ROW_CLASS_NAME,
   sidebarRowItemFlexClassName,
   type SidebarRowLayout,
   type SidebarRowToken,
@@ -876,6 +877,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const showDuration = shouldShowSidebarV2Duration(status);
   const parkedActionSupported = variantAction === "unsnooze" ? snoozeSupported : markDoneSupported;
   const standsOut = !isParked && threadRowStandsOut({ status, isUnread, isWoke });
+  // Otherwise the title and icon recede until the row is hovered.
+  const emphasized = standsOut || props.isActive || props.inOtherPane || isSelected;
 
   const branchMismatch = resolveLocalCheckoutBranchMismatch({
     effectiveEnvMode: thread.worktreePath === null ? "local" : "worktree",
@@ -1082,8 +1085,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         ? "bg-sidebar-row-active/50 text-sidebar-foreground hover:bg-sidebar-row-hover"
         : isSelected || props.sweepAction !== null
           ? "bg-sidebar-row-selected text-sidebar-foreground"
-          : "bg-transparent text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
-    status === "offline" && "opacity-85",
+          : SIDEBAR_RESTING_ROW_CLASS_NAME,
     isFileDragOver && "ring-1 ring-inset ring-primary/70",
     isFileDragOver && !props.isActive && !isSelected && "bg-sidebar-row-hover",
     props.sortable?.isDragging &&
@@ -1170,7 +1172,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         standsOut ? "font-medium" : "font-normal",
         isRegeneratingTitle
           ? "relative text-muted-foreground"
-          : standsOut || props.isActive || isSelected
+          : emphasized
             ? "text-foreground"
             : "group-focus-within/sidebar-row:text-foreground group-hover/sidebar-row:text-foreground",
       )}
@@ -1436,11 +1438,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       <span
         className={cn(
           "flex",
-          // Like its title, the icon recedes until the thread wants the user, is open, or is hovered.
-          !standsOut &&
-            !props.isActive &&
-            !isSelected &&
-            (isParked
+          !emphasized &&
+            (isParked || status === "offline"
               ? "opacity-50 grayscale group-focus-within/sidebar-row:opacity-100 group-focus-within/sidebar-row:grayscale-0 group-hover/sidebar-row:opacity-100 group-hover/sidebar-row:grayscale-0"
               : "opacity-60 group-focus-within/sidebar-row:opacity-100 group-hover/sidebar-row:opacity-100"),
         )}

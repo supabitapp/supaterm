@@ -349,6 +349,7 @@ export function SettingsThreadRowsRouteScreen() {
                       <ThreadRowStatus
                         environmentId={content.environmentId}
                         selected={false}
+                        textClassName={content.tone.text}
                         value={status}
                       />
                     ) : undefined

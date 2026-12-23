@@ -39,6 +39,7 @@ import { JumpHintBadge, SidebarDraftDiscardButton, draftPenClassName } from "./S
 import { useGT, useMessages, plural, part } from "gt-react";
 import { makeWorkspaceFileDropHandlers } from "../chat/workspaceFileDrop";
 import { SidebarRowContent, SidebarRowLine } from "./SidebarRowContent";
+import { SIDEBAR_RESTING_ROW_CLASS_NAME } from "./sidebarRowLayout";
 
 const EMPTY_COMPOSER_PARTS = {
   prompt: "",
@@ -224,7 +225,7 @@ export const SidebarDraftRow = memo(function SidebarDraftRow(props: {
               ? "bg-sidebar-row-active text-sidebar-foreground forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
               : props.inOtherPane
                 ? "bg-sidebar-row-active/50 text-sidebar-foreground hover:bg-sidebar-row-hover"
-                : "bg-transparent text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
+                : SIDEBAR_RESTING_ROW_CLASS_NAME,
             isFileDragOver && "ring-1 ring-inset ring-primary/70",
           )}
           {...fileDropHandlers}
@@ -253,6 +254,7 @@ export const SidebarDraftRow = memo(function SidebarDraftRow(props: {
                   className={cn(
                     "size-4",
                     !props.isActive &&
+                      !props.inOtherPane &&
                       "opacity-60 group-focus-within/sidebar-row:opacity-100 group-hover/sidebar-row:opacity-100",
                   )}
                 />
@@ -263,7 +265,7 @@ export const SidebarDraftRow = memo(function SidebarDraftRow(props: {
               <span
                 className={cn(
                   "min-w-0 flex-1 truncate text-start text-sm group-hover/sidebar-row:text-foreground",
-                  props.isActive && "text-foreground",
+                  (props.isActive || props.inOtherPane) && "text-foreground",
                 )}
                 dir={markdownProseDirection(preview)}
               >

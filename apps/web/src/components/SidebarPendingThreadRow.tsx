@@ -7,6 +7,7 @@ import { cn } from "../lib/utils";
 import type { PendingThreadTurn } from "../state/threadOutbox";
 import { useGT } from "gt-react";
 import { SidebarRowContent, SidebarRowLine } from "./sidebar/SidebarRowContent";
+import { SIDEBAR_RESTING_ROW_CLASS_NAME } from "./sidebar/sidebarRowLayout";
 
 export const SidebarPendingThreadRow = memo(function SidebarPendingThreadRow(props: {
   readonly entry: PendingThreadTurn;
@@ -34,7 +35,7 @@ export const SidebarPendingThreadRow = memo(function SidebarPendingThreadRow(pro
           "block w-full cursor-pointer rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
           props.active
             ? "bg-sidebar-row-active text-sidebar-foreground"
-            : "text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
+            : SIDEBAR_RESTING_ROW_CLASS_NAME,
         )}
         onClick={() =>
           props.onNavigate(
