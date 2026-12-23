@@ -1,4 +1,5 @@
 import { EnvironmentId, ThreadId } from "@supaterm/contracts";
+import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import { Atom, AtomRegistry } from "effect/reactivity";
@@ -22,6 +23,7 @@ interface Shell {
   readonly opens?: { readonly openedAt: number } | null;
   readonly latestRun: { readonly completedAt: string | null } | null;
   readonly wokeAt?: string | null;
+  readonly source?: { readonly pendingRuntimeRequest: { readonly createdAt: DateTime.Utc } | null };
 }
 
 function at(seconds: number) {
@@ -112,7 +114,7 @@ it("records the open once, then throttles streaming visits", () => {
   expect(t.visits.slice(1)).toEqual([{ threadId: t.ref.threadId, visitedAt: at(12) }]);
 });
 
-it("sends an unseen completion without waiting for the throttle", () => {
+it("sends an unseen completion or request without waiting for the throttle", () => {
   using t = setup("thread-completion", {
     updatedAt: at(10),
     lastVisitedAt: at(0),
@@ -121,6 +123,10 @@ it("sends an unseen completion without waiting for the throttle", () => {
   t.mount();
   t.update({ updatedAt: at(20), latestRun: { completedAt: at(20) } });
   expect(t.visits.slice(1)).toEqual([{ threadId: t.ref.threadId, visitedAt: at(20) }]);
+  const source = { pendingRuntimeRequest: { createdAt: DateTime.makeUnsafe(at(30)) } };
+  t.update({ updatedAt: at(30), latestRun: null, source });
+  t.update({ updatedAt: at(31), latestRun: null, source });
+  expect(t.visits.slice(2)).toEqual([{ threadId: t.ref.threadId, visitedAt: at(30) }]);
 });
 
 it("keeps a mark-unread on the open thread until new activity lands", () => {

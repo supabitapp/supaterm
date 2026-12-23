@@ -57,6 +57,7 @@ struct PushItem: Decodable {
 struct PushAlert: Decodable {
   let rows: [PushRow]?
   let items: [PushItem]?
+  let events: [String]?
   let version: Int
   let expiresAt: Int
   let at: Int?
@@ -126,7 +127,7 @@ struct PushEnvelope {
   let metadata: [String: String]
 
   enum Purpose {
-    case display, tap, activity(String)
+    case display, tap, clear, activity(String)
 
     var size: Int {
       if case .activity = self { return 508 }
@@ -162,6 +163,9 @@ struct PushEnvelope {
           alert.rows?.isEmpty == false && validCount(alert.working) && validCount(alert.waiting) &&
           validCount(alert.completed ?? 0) && validCount(alert.failed ?? 0)
       case .display: return alert.expiresAt > Int(Date().timeIntervalSince1970) && Purpose.tap.accepts(alert)
+      case .clear:
+        return alert.kind == "clear" && alert.events?.isEmpty == false &&
+          alert.expiresAt > Int(Date().timeIntervalSince1970)
       case .tap: return ["completed", "failed", "approval", "user_input", "test", "batch"].contains(alert.kind)
       }
     }

@@ -13,8 +13,11 @@ export const activityResultRetentionMs = 15 * 60_000;
 /** Phones at this revision decode batch alerts, starting rows, row times and day-long waits. */
 export const batchedPushRevision = 2;
 
-/** The revision current phones report. Revision 3 phones tell hosts whether they want alerts. */
+/** Reported by native builds that cannot remove single alerts. Tells hosts whether they want any. */
 export const pushClientRevision = 3;
+
+/** Phones at this revision remove the alerts a host names as read. */
+export const clearingPushRevision = 4;
 
 const utf8 = new TextEncoder();
 

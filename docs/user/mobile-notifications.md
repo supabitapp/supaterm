@@ -12,6 +12,8 @@ Set this up once per phone. Notifications apply to all compatible environments, 
 
 Turn on **Only when a thread needs you** to skip successful runs and keep approvals, questions, and failures. Each environment picks up changes when it connects. Supaterm skips banners for the thread you’re viewing on this phone. When several threads change at once, you get one notification that lists them.
 
+Reading a thread on any device removes its notifications from your phone, including requests that still need an answer. A notification that lists several threads goes away once you’ve read them all. If you read a thread before its alert is sent, your phone stays quiet. iOS can delay removal while Supaterm is in the background, and skips it if you force-quit the app. Opening Supaterm catches up.
+
 ## Live updates and widgets
 
 Live updates are on by default and separate from ordinary alerts. Each has its own switch in **Settings → Notifications**: **Live Activities** on iPhone, **Agent Live Updates** on Android 16 or later, or **Ongoing agent activity** on Android 8–15. Leave **Device notifications** off to follow progress without alerts. On Android, live updates still need notification permission.
@@ -38,6 +40,6 @@ Under **Paired environments**, check the status next to your environment.
 
 ## Privacy and turning off notifications
 
-Each environment encrypts thread names, projects, and models for your phone. Delivery services see routing and timing, including when live updates end. On iPhone, they also see which updates have high priority and whether an environment is waiting on you. Lock screen previews can reveal decrypted details. If decryption fails, iOS may show a generic alert.
+Each environment encrypts thread names, projects, and models for your phone. Delivery services see routing and timing, including when live updates end. They also see when Supaterm removes notifications you’ve read, but not which threads. On iPhone, they also see which updates have high priority and whether an environment is waiting on you. Lock screen previews can reveal decrypted details. If decryption fails, iOS may show a generic alert.
 
 Turn off **Device notifications** and live updates to stop delivery to this phone. If offline, reopen Supaterm when connected to finish turning off delivery. To disconnect your phone from one environment entirely, revoke its access under **Settings → Sharing & access → Authorized clients** on that computer.

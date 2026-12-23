@@ -2,7 +2,9 @@
 import * as NodeCrypto from "node:crypto";
 import * as NodeZlib from "node:zlib";
 import { type ActivityStatus, compactActivityRow } from "@supaterm/shared/mobileActivity";
+import { MobilePushError } from "@supaterm/contracts";
 import { batchedPushRevision, pushGateways, type pushKeys } from "@supaterm/shared/mobilePush";
+import * as Effect from "effect/Effect";
 
 export type AlertKind = "completed" | "failed" | "approval" | "user_input";
 export interface AlertItem {
@@ -42,6 +44,12 @@ export type LiveSnapshot =
       resultUntil?: number;
     });
 
+/** Names read alerts by event id. Never send it as an alert: iOS would show it. */
+interface ClearMessage {
+  readonly kind: "clear";
+  readonly events: ReadonlyArray<string>;
+}
+
 const activitySize = 464;
 const alertSize = 2048;
 
@@ -54,7 +62,7 @@ const clip = (value: string, size: number) =>
     .slice(0, size)
     .join("");
 
-function serializeAlert(alert: Alert, expiresAt: number) {
+function serializeAlert(alert: Alert | ClearMessage, expiresAt: number) {
   if (alert.kind !== "batch") return serialize(alert, expiresAt);
   const [top] = alert.items;
   for (const [count, size] of [
@@ -82,7 +90,11 @@ function serializeAlert(alert: Alert, expiresAt: number) {
   throw new Error("Batch alert is too large");
 }
 
-export function sealAlert(keys: ReturnType<typeof pushKeys>, alert: Alert, expiresAt: number) {
+export function sealAlert(
+  keys: ReturnType<typeof pushKeys>,
+  alert: Alert | ClearMessage,
+  expiresAt: number,
+) {
   return seal(keys, serializeAlert(alert, expiresAt), expiresAt, "supaterm-push-v1:", alertSize);
 }
 
@@ -211,23 +223,21 @@ function seal(
   return { eventId, expiresAt, ciphertext };
 }
 
-export async function postAlert(
+async function postPush(
   fetch: typeof globalThis.fetch,
+  path: "send" | "live" | "clear",
   target: { gateway: keyof typeof pushGateways; installation: string },
   sender: string,
   envelope: ReturnType<typeof sealAlert> & { urgent?: boolean },
   signal: AbortSignal,
 ) {
-  const response = await fetch(
-    pushGateways[target.gateway] + ("phase" in envelope ? "/v1/live" : "/v1/send"),
-    {
-      method: "POST",
-      headers: { Authorization: "Bearer " + sender, "Content-Type": "application/json" },
-      body: JSON.stringify({ installation: target.installation, ...envelope }),
-      signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
-      redirect: "error",
-    },
-  );
+  const response = await fetch(`${pushGateways[target.gateway]}/v1/${path}`, {
+    method: "POST",
+    headers: { Authorization: "Bearer " + sender, "Content-Type": "application/json" },
+    body: JSON.stringify({ installation: target.installation, ...envelope }),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
+    redirect: "error",
+  });
   await response.body?.cancel();
   const retryAfter = Number(response.headers.get("retry-after"));
   return {
@@ -235,3 +245,17 @@ export async function postAlert(
     ...(retryAfter > 0 && retryAfter <= 300 ? { retryAfter: retryAfter * 1000 } : {}),
   };
 }
+
+/** Posts to a phone's gateway; one that cannot be reached counts as a 503. */
+export const makePostPush =
+  (fetch: typeof globalThis.fetch) =>
+  (
+    path: Parameters<typeof postPush>[1],
+    target: Parameters<typeof postPush>[2],
+    sender: string,
+    envelope: Parameters<typeof postPush>[4],
+  ): Effect.Effect<Awaited<ReturnType<typeof postPush>>> =>
+    Effect.tryPromise({
+      try: (signal) => postPush(fetch, path, target, sender, envelope, signal),
+      catch: () => new MobilePushError({ reason: "delivery_failed" }),
+    }).pipe(Effect.orElseSucceed(() => ({ status: 503 })));

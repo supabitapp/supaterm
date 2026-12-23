@@ -249,13 +249,18 @@ export async function prepareDelivery(env: ProviderEnv, device: Device) {
     if (bearers.get(name)?.value === bearer) bearers.delete(name);
   };
 
-  return async (data: Payload, expiresAt: number, urgent = false): Promise<Result> => {
+  return async (
+    data: Payload,
+    expiresAt: number,
+    { urgent = false, silent = false } = {},
+  ): Promise<Result> => {
     const ttl = expiresAt - Math.floor(Date.now() / 1000);
     if (ttl <= 0) return "invalid";
     const headers = new Headers({
       "content-type": "application/json",
       authorization: (provider.platform === "ios" ? "bearer " : "Bearer ") + bearer,
     });
+    const background = silent || "challenge" in data;
     let url: string;
     let body: string;
     if (provider.platform === "ios") {
@@ -278,7 +283,7 @@ export async function prepareDelivery(env: ProviderEnv, device: Device) {
               : { "stale-date": data.staleAt }),
           },
         });
-      } else if ("challenge" in data) {
+      } else if (background) {
         headers.set("apns-push-type", "background");
         headers.set("apns-priority", "5");
         body = JSON.stringify({ aps: { "content-available": 1 }, ...data });
@@ -304,7 +309,7 @@ export async function prepareDelivery(env: ProviderEnv, device: Device) {
           token: device.token,
           data,
           android: {
-            priority: "challenge" in data ? "NORMAL" : "HIGH",
+            priority: background ? "NORMAL" : "HIGH",
             ttl: ttl + "s",
             restrictedPackageName: provider.packageName,
           },

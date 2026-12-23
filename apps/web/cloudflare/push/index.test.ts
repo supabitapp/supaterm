@@ -126,15 +126,28 @@ it("forwards only the encrypted envelope and stops retries after revocation", as
     eventId: event.eventId,
     ciphertext,
   });
+  const clear = { ...event, eventId: "r".repeat(43), expiresAt: now + 86400 };
+  expect((await call("send", clear, sender)).status).toBe(400);
+  expect((await call("clear", clear, sender)).status).toBe(204);
+  const silent = outbound.mock.lastCall?.[1];
+  expect(new Headers(silent?.headers).get("apns-push-type")).toBe("background");
+  expect(new Headers(silent?.headers).get("apns-priority")).toBe("5");
+  expect(JSON.parse(String(silent?.body))).toEqual({
+    aps: { "content-available": 1 },
+    eventId: clear.eventId,
+    ciphertext,
+  });
+  outbound.mockClear();
   expect((await call("grant", { installation, grant, alerts: false }, sender)).status).toBe(403);
   const mute = await call("grant", { installation, grant, alerts: false });
   expect(await mute.json()).toEqual({ alerts: false });
   const muted = { ...request, eventId: "m".repeat(43) };
   expect((await call("send", muted, sender)).status).toBe(204);
-  expect(outbound).toHaveBeenCalledTimes(2);
+  expect((await call("clear", { ...clear, eventId: "q".repeat(43) }, sender)).status).toBe(204);
+  expect(outbound).toHaveBeenCalledTimes(0);
   expect((await call("grant", { installation, grant })).status).toBe(200);
   expect((await call("send", muted, sender)).status).toBe(204);
-  expect(outbound).toHaveBeenCalledTimes(3);
+  expect(outbound).toHaveBeenCalledTimes(1);
   expect((await call("revoke", { installation, grant }, sender)).status).toBe(403);
   expect((await call("revoke", { installation, grant })).status).toBe(204);
   expect((await call("send", request, sender)).status).toBe(403);
