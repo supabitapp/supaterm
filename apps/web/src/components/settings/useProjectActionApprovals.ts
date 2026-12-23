@@ -23,6 +23,9 @@ interface ActionCheckout {
 
 export type ActionApproval = "approved" | "needed" | "checking" | "unknown";
 
+/** A person waits for this question, so a slow connection gets longer than starting a thread. */
+const REVIEW_TIMEOUT_MS = 30_000;
+
 const approvalsAtom = Atom.family((key: string) => {
   const queries = (JSON.parse(key) as ReadonlyArray<readonly [string, string, string]>).map(
     ([environmentId, projectId, declared]) =>
@@ -94,7 +97,11 @@ export function useProjectActionApprovals(checkouts: readonly ActionCheckout[]) 
     },
     async review() {
       for (const { environmentId, projectId } of new Set(needed.map((run) => run.checkout))) {
-        await ensureProjectScriptsApproved(scopeProjectRef(environmentId, projectId));
+        await ensureProjectScriptsApproved(
+          scopeProjectRef(environmentId, projectId),
+          undefined,
+          REVIEW_TIMEOUT_MS,
+        );
       }
       refresh();
     },

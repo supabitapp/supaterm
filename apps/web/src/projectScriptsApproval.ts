@@ -21,7 +21,13 @@ import { requestWorktreeLayoutApproval } from "./worktreeLayoutApproval";
 const READ_TIMEOUT_MS = 2_000;
 const UNDO_TIMEOUT_MS = 8_000;
 
-async function askAboutProjectScripts(project: ScopedProjectRef): Promise<void> {
+/** The toast that can still undo a project's last "Never run". */
+const undoToasts = new Map<string, string>();
+
+async function askAboutProjectScripts(
+  project: ScopedProjectRef,
+  readTimeoutMs: number,
+): Promise<void> {
   const { environmentId, projectId } = project;
   const can = (scope: Parameters<typeof readEnvironmentScope>[1]) =>
     readEnvironmentScope(environmentId, scope);
@@ -34,7 +40,7 @@ async function askAboutProjectScripts(project: ScopedProjectRef): Promise<void> 
       { reportFailure: false, reportDefect: false },
     ),
     // The host skips what nobody approved, so a stalled connection only costs the question.
-    new Promise<null>((resolve) => setTimeout(resolve, READ_TIMEOUT_MS, null)),
+    new Promise<null>((resolve) => setTimeout(resolve, readTimeoutMs, null)),
   ]);
   if (read?._tag !== "Success") return;
   // One answer covers them all, so a change to one shows the others beside it.
@@ -67,7 +73,9 @@ async function askAboutProjectScripts(project: ScopedProjectRef): Promise<void> 
   if (names.length === 0) return;
   if (!(await writeDisabledScripts(project, [...disabled, ...names]))) return;
   const m = await getMessages();
-  let undoing = false;
+  const key = scopedProjectKey(project);
+  const earlier = undoToasts.get(key);
+  if (earlier !== undefined) toastManager.close(earlier);
   const toastId = toastManager.add(
     stackedThreadToast({
       type: "success",
@@ -79,21 +87,22 @@ async function askAboutProjectScripts(project: ScopedProjectRef): Promise<void> 
       actionProps: {
         children: m(msg("Undo")),
         onClick: () => {
-          // A second write would queue this list behind whatever was saved meanwhile.
-          if (undoing) return;
-          undoing = true;
+          // A second click, or one after a newer answer, would undo what was saved since.
+          if (undoToasts.get(key) !== toastId) return;
+          undoToasts.delete(key);
           void writeDisabledScripts(
             project,
             readDisabledScripts(project).filter((name) => !names.includes(name)),
           ).then((saved) => {
-            undoing = false;
             if (saved) toastManager.close(toastId);
+            else if (!undoToasts.has(key)) undoToasts.set(key, toastId);
           });
         },
       },
       data: { hideCopyButton: true },
     }),
   );
+  undoToasts.set(key, toastId);
 }
 
 const readSettings = ({ environmentId }: ScopedProjectRef) =>
@@ -139,12 +148,13 @@ const asking = new Map<string, Promise<void>>();
 export function ensureProjectScriptsApproved(
   project: ScopedProjectRef,
   root?: string | null,
+  readTimeoutMs = READ_TIMEOUT_MS,
 ): Promise<void> {
   if (root !== undefined && readProject(project)?.workspaceRoot !== root) return Promise.resolve();
   const key = scopedProjectKey(project);
   const pending = asking.get(key);
   if (pending !== undefined) return pending;
-  const asked = askAboutProjectScripts(project).finally(() => asking.delete(key));
+  const asked = askAboutProjectScripts(project, readTimeoutMs).finally(() => asking.delete(key));
   asking.set(key, asked);
   return asked;
 }
