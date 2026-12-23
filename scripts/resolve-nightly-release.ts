@@ -130,9 +130,8 @@ export const resolveNightlyReleaseMetadata = (
   };
 };
 
-export const readDesktopBaseVersion = Effect.fn("readDesktopBaseVersion")(function* (
+export const readDesktopVersion = Effect.fn("readDesktopVersion")(function* (
   rootDir: string | undefined,
-  date: string,
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -158,7 +157,7 @@ export const readDesktopBaseVersion = Effect.fn("readDesktopBaseVersion")(functi
         }),
     ),
   );
-  return yield* resolveNightlyTargetVersion(packageJson.version, date);
+  return packageJson.version;
 });
 
 export const writeNightlyReleaseOutput = Effect.fn("writeNightlyReleaseOutput")(function* (
@@ -230,7 +229,8 @@ const command = Command.make(
     ),
   },
   ({ date, runNumber, sha, channel, githubOutput, root }) =>
-    readDesktopBaseVersion(Option.getOrUndefined(root), date).pipe(
+    readDesktopVersion(Option.getOrUndefined(root)).pipe(
+      Effect.flatMap((version) => resolveNightlyTargetVersion(version, date)),
       Effect.map((baseVersion) =>
         resolveNightlyReleaseMetadata(baseVersion, date, runNumber, sha, channel),
       ),
