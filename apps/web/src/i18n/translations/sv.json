@@ -17852,6 +17852,11 @@
   "8e73b883d41d4102": "Av",
   "f6a91589456cca50": "Godkänt",
   "c92657bb7f2293ff": "Behöver godkännande",
+  "40dc17fc20134922": [
+    "Den här anslutningen saknar behörighet att ändra projektåtgärder på ",
+    ["environments"],
+    "."
+  ],
   "f19b56d89112622f": "Åtgärder från supaterm.json",
   "b7c6ad808e5d251a": [
     [
@@ -17863,9 +17868,16 @@
       }
     ]
   ],
+  "2654e6ce0dfce754": [
+    "Den här anslutningen kan inte godkänna kommandon på ",
+    ["environments"],
+    ". Använd en klient som får använda terminalen där."
+  ],
   "5de988b6e93847f1": "Supaterm frågar innan kommandon från ett repo körs automatiskt.",
-  "6b361038608a1989": "Den här anslutningen kan inte godkänna kommandon. Använd en klient som får använda terminalen.",
   "fcd13812aa9d18d7": "Det gick inte att kontrollera vilka åtgärder som är godkända",
+  "5a398edc05230fb8": ["Det går inte att läsa supaterm.json på ", ["environments"]],
+  "15b7e203a3ff3783": "Den här anslutningen saknar behörighet att läsa filer där. Välj en utcheckning ovan för att redigera dess åtgärder.",
+  "d2e04248a99e7f56": "Den här anslutningen saknar behörighet att läsa filer där.",
   "f1e5c1be1ac92361": "Godkänn",
   "fcb5f3c4d4753326": "Den här anslutningen kan inte godkänna kommandon. Använd en klient som får använda terminalen.",
   "8e312c92e9aaa529": "Välj ett projekt för att hantera dess namn, ikon, utcheckningar och åtgärder.",

@@ -17956,6 +17956,11 @@
   "8e73b883d41d4102": "Desativado",
   "f6a91589456cca50": "Aprovado",
   "c92657bb7f2293ff": "Precisa de aprovação",
+  "40dc17fc20134922": [
+    "Esta conexão não tem permissão para alterar as ações do projeto em ",
+    ["environments"],
+    "."
+  ],
   "f19b56d89112622f": "Ações do supaterm.json",
   "b7c6ad808e5d251a": [
     [
@@ -17968,9 +17973,16 @@
       }
     ]
   ],
+  "2654e6ce0dfce754": [
+    "Esta conexão não pode aprovar comandos em ",
+    ["environments"],
+    ". Use um cliente que possa usar o terminal de lá."
+  ],
   "5de988b6e93847f1": "O Supaterm pergunta antes que os comandos de um repositório sejam executados automaticamente.",
-  "6b361038608a1989": "Esta conexão não pode aprovar comandos. Use um cliente que possa usar o terminal.",
   "fcd13812aa9d18d7": "Não foi possível verificar quais ações estão aprovadas",
+  "5a398edc05230fb8": ["Não é possível ler o supaterm.json em ", ["environments"]],
+  "15b7e203a3ff3783": "Esta conexão não tem permissão para ler arquivos lá. Selecione um checkout acima para editar as ações dele.",
+  "d2e04248a99e7f56": "Esta conexão não tem permissão para ler arquivos lá.",
   "f1e5c1be1ac92361": "Aprovar",
   "fcb5f3c4d4753326": "Esta conexão não pode aprovar comandos. Use um cliente que possa usar o terminal.",
   "8e312c92e9aaa529": "Escolha um projeto para gerenciar o nome, o ícone, os checkouts e as ações dele.",

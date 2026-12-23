@@ -1,4 +1,8 @@
-import { AuthSettingsWriteScope, EnvironmentAuthorizationError } from "@supaterm/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  AuthSettingsWriteScope,
+  EnvironmentAuthorizationError,
+} from "@supaterm/contracts";
 import {
   type EnvironmentId,
   type ProjectId,
@@ -44,6 +48,12 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import type { NewProjectScriptInput } from "../projectScriptEditor";
 import { toastManager } from "../ui/toast";
 import { msg, type M, useMessages } from "gt-react";
+
+/** The host runs project actions, so changing them takes more than changing settings. */
+const PROJECT_ACTION_WRITE_SCOPES = [
+  AuthSettingsWriteScope,
+  AuthOrchestrationOperateScope,
+] as const;
 
 function reportScriptFailure(result: AtomCommandResult<unknown, unknown>, m: M) {
   if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
@@ -106,16 +116,16 @@ export function useProjectScriptSettings(
       });
       return AsyncResult.failure(Cause.fail(new Error(message)));
     }
-    if (
-      targets.some(
-        ({ environmentId }) => !readEnvironmentScope(environmentId, AuthSettingsWriteScope),
-      )
-    ) {
+    // Asked of every target first: one refusing midway would leave the others changed.
+    const missingScope = PROJECT_ACTION_WRITE_SCOPES.find((scope) =>
+      targets.some(({ environmentId }) => !readEnvironmentScope(environmentId, scope)),
+    );
+    if (missingScope !== undefined) {
       return reportScriptFailure(
         AsyncResult.failure(
           Cause.fail(
             new EnvironmentAuthorizationError({
-              requiredScope: AuthSettingsWriteScope,
+              requiredScope: missingScope,
               message: m(msg("This connection cannot change environment settings.")),
             }),
           ),

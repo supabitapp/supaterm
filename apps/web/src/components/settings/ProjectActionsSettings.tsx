@@ -1,11 +1,18 @@
 import { scopedSettingsTargetMember } from "./scopedSettings";
-import { AuthSettingsWriteScope, EnvironmentId, type ProjectScript } from "@supaterm/contracts";
+import {
+  AuthFilesystemReadScope,
+  AuthOrchestrationOperateScope,
+  AuthSettingsWriteScope,
+  EnvironmentId,
+  type ProjectScript,
+} from "@supaterm/contracts";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@supaterm/shared/keybindings";
 import { PlusIcon } from "@supaterm/icons";
 import { useState } from "react";
 import { type ProjectFileAction, resolveProjectActions } from "@supaterm/shared/projectScripts";
 import { useSupatermProjectFileState } from "../../hooks/useSupatermProjectFileScripts";
 import { useEnvironments } from "../../state/environments";
+import { useEnvironmentsWithScope } from "../../state/session";
 import {
   EMPTY_PROJECT_SCRIPT_INPUT,
   editorRequestForScript,
@@ -16,7 +23,12 @@ import { Button } from "../ui/button";
 import { FileActionsList, SavedActionsList } from "./ProjectActionsList";
 import { useProjectActionApprovals } from "./useProjectActionApprovals";
 import { useProjectScriptSettings } from "./useProjectScriptSettings";
-import { SettingsRow, SettingsSection, useSettingsControlLock } from "./settingsLayout";
+import {
+  SettingsInertControl,
+  SettingsRow,
+  SettingsSection,
+  useSettingsControlLock,
+} from "./settingsLayout";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { part, plural, T, useGT } from "gt-react";
 
@@ -52,6 +64,16 @@ export function ProjectActionsSettings() {
   const shown = actionTargets.find(({ candidate }) => candidate === target) ?? actionTargets[0];
   const actions = shown?.actions ?? { saved: [], file: [], scripts: [] };
   const keybindings = shown?.config.keybindings ?? DEFAULT_RESOLVED_KEYBINDINGS;
+  const readable = useEnvironmentsWithScope(targets, AuthFilesystemReadScope);
+  const operable = useEnvironmentsWithScope(targets, AuthOrchestrationOperateScope);
+  const without = (granted: typeof readable) =>
+    [
+      ...new Set(
+        actionTargets.flatMap(({ candidate }) =>
+          granted.has(candidate.environmentId) ? [] : [candidate.label],
+        ),
+      ),
+    ].join(", ");
   const mixed = new Set(actionTargets.map((entry) => JSON.stringify(entry.actions))).size > 1;
   const showsFileActions = !mixed && actions.file.some((action) => action.status !== "replaced");
   const empty = !mixed && !showsFileActions && actions.saved.length === 0;
@@ -72,7 +94,16 @@ export function ProjectActionsSettings() {
   );
   const approvals = useProjectActionApprovals(
     actionTargets.flatMap(({ candidate, member, actions: { file } }) =>
-      member ? [{ environmentId: candidate.environmentId, projectId: member.id, file }] : [],
+      member
+        ? [
+            {
+              environmentId: candidate.environmentId,
+              label: candidate.label,
+              projectId: member.id,
+              file,
+            },
+          ]
+        : [],
     ),
   );
   const isEnvironmentScope = scope.kind !== "project" && scope.kind !== "checkout";
@@ -80,11 +111,17 @@ export function ProjectActionsSettings() {
     serverScoped: true,
     settingKeys: ACTION_SETTING_KEYS,
   });
-  const disabled = saving || actionsLock.reason !== undefined;
+  const unreadable = isEnvironmentScope ? "" : without(readable);
+  const inoperable = without(operable);
+  const operateReason = inoperable
+    ? gt`This connection lacks permission to change project actions on ${{ environments: inoperable }}.`
+    : undefined;
+  const lockedReason = actionsLock.reason ?? operateReason;
   const listProps = {
     actions,
     keybindings,
-    disabled,
+    disabled: saving,
+    lockedReason,
     onEdit: (script: ProjectScript) =>
       setRequest(editorRequestForScript(script, keybindings, actions)),
     onTurnOn: (action: ProjectFileAction) => void turnOn(action),
@@ -92,9 +129,21 @@ export function ProjectActionsSettings() {
   // Until the approvals load, the switches would say that unapproved actions run.
   const showsFileSection =
     fileStatus === "invalid" ||
+    unreadable !== "" ||
     approvals.pendingCount > 0 ||
     approvals.failed ||
     (showsFileActions && !approvals.loading);
+  const addButton = (
+    <Button
+      size="sm"
+      variant="outline"
+      disabled={saving || targets.length === 0}
+      onClick={() => setRequest({ scriptId: null, initial: EMPTY_PROJECT_SCRIPT_INPUT })}
+    >
+      <PlusIcon className="size-3.5" />
+      {empty ? gt`Add action` : gt({ context: "verb, adds a project action" })`Add`}
+    </Button>
+  );
   return (
     <>
       {showsFileSection ? (
@@ -103,9 +152,9 @@ export function ProjectActionsSettings() {
             <SettingsRow
               title={gt`${plural({ count: approvals.pendingCount }, { one: part`${{ count: approvals.pendingCount }} action needs your approval`, other: part`${{ count: approvals.pendingCount }} actions need your approval` })}`}
               description={
-                approvals.canApprove
-                  ? gt`Supaterm asks before a repository's commands run automatically.`
-                  : gt`This connection cannot approve commands. Use a client that can use the terminal.`
+                approvals.blockedOn
+                  ? gt`This connection cannot approve commands on ${{ environments: approvals.blockedOn }}. Use a client that can use its terminal.`
+                  : gt`Supaterm asks before a repository's commands run automatically.`
               }
               control={
                 <Button
@@ -137,6 +186,16 @@ export function ProjectActionsSettings() {
               approvalOf={approvals.approvalOf}
             />
           ) : null}
+          {unreadable ? (
+            <SettingsRow
+              title={gt`Can't read supaterm.json on ${{ environments: unreadable }}`}
+              description={
+                actionTargets.length > 1
+                  ? gt`This connection lacks permission to read files there. Select one checkout above to edit its actions.`
+                  : gt`This connection lacks permission to read files there.`
+              }
+            />
+          ) : null}
           {fileStatus === "invalid" ? (
             <SettingsRow
               title={
@@ -162,7 +221,7 @@ export function ProjectActionsSettings() {
             : undefined
         }
       >
-        {mixed ? (
+        {mixed && unreadable ? null : mixed ? (
           <SettingsRow
             title={gt`Different actions across checkouts`}
             description={gt`Narrow the selection above to one checkout to edit its list. Adding an action here adds it to every selected checkout.`}
@@ -182,15 +241,11 @@ export function ProjectActionsSettings() {
           }
           onResetOverride={() => void reset()}
           control={
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={disabled || targets.length === 0}
-              onClick={() => setRequest({ scriptId: null, initial: EMPTY_PROJECT_SCRIPT_INPUT })}
-            >
-              <PlusIcon className="size-3.5" />
-              {empty ? gt`Add action` : gt({ context: "verb, adds a project action" })`Add`}
-            </Button>
+            operateReason === undefined || actionsLock.reason !== undefined ? (
+              addButton
+            ) : (
+              <SettingsInertControl reason={operateReason}>{addButton}</SettingsInertControl>
+            )
           }
         />
       </SettingsSection>

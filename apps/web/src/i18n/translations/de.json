@@ -17982,6 +17982,11 @@
   "8e73b883d41d4102": "Aus",
   "f6a91589456cca50": "Genehmigt",
   "c92657bb7f2293ff": "Genehmigung nötig",
+  "40dc17fc20134922": [
+    "Dieser Verbindung fehlt die Berechtigung, Projektaktionen auf ",
+    ["environments"],
+    " zu ändern."
+  ],
   "f19b56d89112622f": "Aktionen aus supaterm.json",
   "b7c6ad808e5d251a": [
     [
@@ -17993,9 +17998,16 @@
       }
     ]
   ],
+  "2654e6ce0dfce754": [
+    "Über diese Verbindung lassen sich auf ",
+    ["environments"],
+    " keine Befehle genehmigen. Verwende einen Client, der das Terminal dort verwenden darf."
+  ],
   "5de988b6e93847f1": "Supaterm fragt, bevor Befehle aus einem Repository automatisch laufen.",
-  "6b361038608a1989": "Über diese Verbindung lassen sich keine Befehle genehmigen. Verwende einen Client, der das Terminal verwenden darf.",
   "fcd13812aa9d18d7": "Konnte nicht prüfen, welche Aktionen genehmigt sind",
+  "5a398edc05230fb8": ["supaterm.json auf ", ["environments"], " kann nicht gelesen werden"],
+  "15b7e203a3ff3783": "Dieser Verbindung fehlt die Berechtigung, dort Dateien zu lesen. Wähle oben einen Checkout aus, um dessen Aktionen zu bearbeiten.",
+  "d2e04248a99e7f56": "Dieser Verbindung fehlt die Berechtigung, dort Dateien zu lesen.",
   "f1e5c1be1ac92361": "Genehmigen",
   "fcb5f3c4d4753326": "Über diese Verbindung lassen sich keine Befehle genehmigen. Verwende einen Client, der das Terminal verwenden darf.",
   "8e312c92e9aaa529": "Wähle ein Projekt, um Name, Symbol, Checkouts und Aktionen zu verwalten.",

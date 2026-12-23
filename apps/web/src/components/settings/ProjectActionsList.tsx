@@ -11,7 +11,7 @@ import { Button } from "../ui/button";
 import { Kbd } from "../ui/kbd";
 import { Switch } from "../ui/switch";
 import { WORKTREE_LAYOUT_COMMAND_LABELS as AUTOMATIC_COMMAND_LABELS } from "../WorktreeLayoutApprovalDialogHost";
-import { SettingsRow } from "./settingsLayout";
+import { SettingsInertControl, SettingsRow } from "./settingsLayout";
 import type { ActionApproval } from "./useProjectActionApprovals";
 import { T, useGT, useMessages } from "gt-react";
 
@@ -19,6 +19,8 @@ interface ActionListProps {
   readonly actions: ProjectActions;
   readonly keybindings: ResolvedKeybindingsConfig;
   readonly disabled: boolean;
+  /** Why this connection cannot change the actions. */
+  readonly lockedReason: string | undefined;
   readonly onEdit: (script: ProjectScript) => void;
   readonly onTurnOn: (action: ProjectFileAction) => void;
 }
@@ -27,10 +29,11 @@ function ProjectActionRow({
   script,
   keybindings,
   disabled,
+  lockedReason,
   onEdit,
   off = false,
   children,
-}: Pick<ActionListProps, "keybindings" | "disabled" | "onEdit"> & {
+}: Pick<ActionListProps, "keybindings" | "disabled" | "lockedReason" | "onEdit"> & {
   readonly script: ProjectScript;
   readonly off?: boolean;
   readonly children: ReactNode;
@@ -41,6 +44,21 @@ function ProjectActionRow({
     : shortcutLabelForCommand(keybindings, commandForProjectScript(script.id));
   const m = useMessages();
   const runsWhen = projectScriptTriggers(script);
+  const control = (
+    <>
+      {shortcut ? <Kbd>{shortcut}</Kbd> : null}
+      {children}
+      <Button
+        size="icon-sm"
+        variant="ghost-muted"
+        aria-label={gt`Edit ${{ name: script.name }}`}
+        disabled={disabled || off}
+        onClick={() => onEdit(script)}
+      >
+        <SettingsIcon className="size-3.5" />
+      </Button>
+    </>
+  );
   return (
     <SettingsRow
       className="py-2"
@@ -66,19 +84,11 @@ function ProjectActionRow({
         </span>
       }
       control={
-        <>
-          {shortcut ? <Kbd>{shortcut}</Kbd> : null}
-          {children}
-          <Button
-            size="icon-sm"
-            variant="ghost-muted"
-            aria-label={gt`Edit ${{ name: script.name }}`}
-            disabled={disabled || off}
-            onClick={() => onEdit(script)}
-          >
-            <SettingsIcon className="size-3.5" />
-          </Button>
-        </>
+        lockedReason === undefined ? (
+          control
+        ) : (
+          <SettingsInertControl reason={lockedReason}>{control}</SettingsInertControl>
+        )
       }
     />
   );

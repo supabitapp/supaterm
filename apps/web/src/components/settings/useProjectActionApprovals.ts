@@ -17,6 +17,7 @@ import { useEnvironmentsWithScope } from "../../state/session";
 
 interface ActionCheckout {
   readonly environmentId: EnvironmentId;
+  readonly label: string;
   readonly projectId: ProjectId;
   readonly file: readonly ProjectFileAction[];
 }
@@ -86,6 +87,14 @@ export function useProjectActionApprovals(checkouts: readonly ActionCheckout[]) 
     loading: runs.length > 0 && results.every(AsyncResult.isInitial),
     failed: runs.some((run) => run.approval === "unknown"),
     canApprove: needed.some(({ checkout }) => approvable.has(checkout.environmentId)),
+    /** The environments where something waits that this connection may not approve. */
+    blockedOn: [
+      ...new Set(
+        needed.flatMap(({ checkout }) =>
+          approvable.has(checkout.environmentId) ? [] : [checkout.label],
+        ),
+      ),
+    ].join(", "),
     refresh,
     approvalOf(script: ProjectScript): ActionApproval {
       const name = script.name.toLowerCase();
