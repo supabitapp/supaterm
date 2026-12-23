@@ -12,16 +12,26 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Ref from "effect/Ref";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 
 import * as ElectronSafeStorage from "../electron/ElectronSafeStorage.ts";
+import * as MacSharedKey from "../electron/MacSharedKey.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 
 const EncryptedConnectionCatalogDocument = Schema.Struct({
   version: Schema.Literal(1),
   encryptedCatalog: Schema.String,
+  sharedKeyCatalog: Schema.optional(Schema.String),
 });
 type EncryptedConnectionCatalogDocument = typeof EncryptedConnectionCatalogDocument.Type;
+
+interface ConnectionCatalogSnapshot {
+  readonly document: EncryptedConnectionCatalogDocument;
+  readonly raw: string;
+}
 
 const EncryptedConnectionCatalogDocumentJson = fromLenientJson(EncryptedConnectionCatalogDocument);
 const decodeEncryptedConnectionCatalogDocumentJson = Schema.decodeEffect(
@@ -40,7 +50,7 @@ const DesktopConnectionCatalogStoreWriteOperation = Schema.Literals([
   "create-directory",
   "write-temporary-file",
   "replace-catalog-file",
-  "preserve-undecryptable-catalog",
+  "back-up-catalog",
   "keep-unreadable-catalog",
 ]);
 
@@ -237,7 +247,12 @@ export const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const safeStorage = yield* ElectronSafeStorage.ElectronSafeStorage;
+  const sharedKey = yield* MacSharedKey.MacSharedKey;
   const random = yield* SecureRandom.SecureRandom;
+  const access = yield* Semaphore.make(1);
+  // The file contents the interface has seen in full. Its next save builds on those, so a save
+  // that would replace anything else keeps a copy first.
+  const seen = yield* Ref.make<string | null>(null);
   const catalogPath = environment.connectionCatalogPath;
   const encryptionAvailable = safeStorage.isEncryptionAvailable.pipe(
     Effect.mapError(
@@ -268,11 +283,11 @@ export const make = Effect.gen(function* () {
     });
   });
 
-  const writeCatalog = Effect.fn("desktop.connectionCatalogStore.writeCatalog")(function* (
-    catalog: string,
-  ) {
-    const encryptedCatalog = Base64.encode(
-      yield* safeStorage.encryptString(catalog).pipe(
+  const encryptWithElectron = Effect.fn("desktop.connectionCatalogStore.encryptWithElectron")(
+    function* (catalog: string) {
+      if (!(yield* encryptionAvailable)) return Option.none<Uint8Array>();
+      return yield* safeStorage.encryptString(catalog).pipe(
+        Effect.asSome,
         Effect.mapError(
           (cause) =>
             new DesktopConnectionCatalogStoreProtectionError({
@@ -281,12 +296,14 @@ export const make = Effect.gen(function* () {
               cause,
             }),
         ),
-      ),
-    );
-    const encoded = yield* encodeEncryptedConnectionCatalogDocumentJson({
-      version: 1,
-      encryptedCatalog,
-    }).pipe(
+      );
+    },
+  );
+
+  const writeCatalog = Effect.fn("desktop.connectionCatalogStore.writeCatalog")(function* (
+    document: EncryptedConnectionCatalogDocument,
+  ) {
+    const encoded = yield* encodeEncryptedConnectionCatalogDocumentJson(document).pipe(
       Effect.mapError(
         (cause) =>
           new DesktopConnectionCatalogStoreWriteError({
@@ -297,105 +314,142 @@ export const make = Effect.gen(function* () {
       ),
     );
     const suffix = (yield* random.uuidV4()).replace(/-/g, "");
-    yield* writeDocument({
-      fileSystem,
-      path,
-      catalogPath,
-      contents: `${encoded}\n`,
-      suffix,
-    });
+    const contents = `${encoded}\n`;
+    yield* writeDocument({ fileSystem, path, catalogPath, contents, suffix });
+    return contents;
   });
 
-  // Electron regenerates its key when the OS keyring entry is lost, orphaning the catalog for
-  // good. Read it as empty so the user can reconnect, but keep a copy first: the catalog stays
-  // in place until the next save replaces it, and the content-derived name keeps repeated and
-  // concurrent reads to one backup.
-  const preserveUndecryptableCatalog = Effect.fn(
-    "desktop.connectionCatalogStore.preserveUndecryptableCatalog",
-  )(function* (
+  // The content-derived name keeps repeated and concurrent reads to one backup.
+  const backUpCatalog = Effect.fn("desktop.connectionCatalogStore.backUpCatalog")(function* (
     contents: string,
-    encryptedCatalog: Uint8Array,
-    decryptError: ElectronSafeStorage.ElectronSafeStorageDecryptError,
   ) {
-    const digest = NodeCrypto.createHash("sha256").update(encryptedCatalog).digest("hex");
-    const backupPath = `${catalogPath}.${digest}.undecryptable`;
-    const preserveError = (cause: unknown) =>
+    const digest = NodeCrypto.createHash("sha256").update(contents).digest("hex");
+    const backupPath = `${catalogPath}.${digest}.backup`;
+    const backupError = (cause: unknown) =>
       new DesktopConnectionCatalogStoreWriteError({
-        operation: "preserve-undecryptable-catalog",
+        operation: "back-up-catalog",
         path: backupPath,
         cause,
       });
-    if (!(yield* fileSystem.exists(backupPath).pipe(Effect.mapError(preserveError)))) {
-      const suffix = (yield* random.uuidV4()).replace(/-/g, "");
-      // Back up the document that failed to decrypt, not the file at `catalogPath`: a
-      // concurrent `set` may already have replaced it.
-      yield* writeDocument({ fileSystem, path, catalogPath: backupPath, contents, suffix }).pipe(
-        Effect.mapError(preserveError),
-      );
-      yield* Effect.logWarning(
-        "The desktop connection catalog can no longer be decrypted; starting a new one.",
-        { catalogPath, backupPath, reason: decryptError._tag },
-      );
-    }
+    if (yield* fileSystem.exists(backupPath).pipe(Effect.mapError(backupError))) return;
+    const suffix = (yield* random.uuidV4()).replace(/-/g, "");
+    yield* writeDocument({ fileSystem, path, catalogPath: backupPath, contents, suffix }).pipe(
+      Effect.mapError(backupError),
+    );
+    yield* Effect.logWarning("Backed up a desktop connection catalog this build could not show.", {
+      catalogPath,
+      backupPath,
+    });
   });
 
-  const decryptDocument = Effect.fn("desktop.connectionCatalogStore.decryptDocument")(
-    function* (snapshot: {
-      readonly document: EncryptedConnectionCatalogDocument;
-      readonly raw: string;
-    }) {
-      const encryptedCatalog = yield* decodeSecretBytes(
-        catalogPath,
-        snapshot.document.encryptedCatalog,
-      );
-      return yield* safeStorage.decryptString(encryptedCatalog).pipe(
-        Effect.asSome,
-        Effect.catchTags({
-          ElectronSafeStorageDecryptError: (error) =>
-            preserveUndecryptableCatalog(snapshot.raw, encryptedCatalog, error).pipe(
-              Effect.as(Option.none<string>()),
-            ),
-        }),
-      );
+  const decryptWithSharedKey = (encoded: string | undefined) =>
+    Option.fromNullishOr(encoded).pipe(
+      Option.flatMap((value) => Result.getSuccess(Base64.decode(value))),
+      Option.match({ onNone: () => Effect.succeedNone, onSome: sharedKey.decryptString }),
+    );
+
+  // The shared copy wins because builds without the shared key drop it whenever they save. A
+  // readable one also keeps Electron's key out of it: macOS asks the user for a password when
+  // another team created that key.
+  const openCatalog = Effect.fn("desktop.connectionCatalogStore.openCatalog")(function* (
+    document: EncryptedConnectionCatalogDocument,
+  ) {
+    const shared = yield* decryptWithSharedKey(document.sharedKeyCatalog);
+    if (Option.isSome(shared)) return { catalog: shared, state: "complete" } as const;
+    if (!(yield* encryptionAvailable)) {
+      return { catalog: Option.none<string>(), state: "unavailable" } as const;
+    }
+    const encrypted = yield* decodeSecretBytes(catalogPath, document.encryptedCatalog);
+    // Electron would decrypt an empty buffer to an empty catalog.
+    if (encrypted.length === 0) {
+      return { catalog: Option.none<string>(), state: "undecryptable" } as const;
+    }
+    const catalog = yield* safeStorage.decryptString(encrypted).pipe(Effect.option);
+    if (Option.isNone(catalog)) return { catalog, state: "undecryptable" } as const;
+    return {
+      catalog,
+      state: document.sharedKeyCatalog === undefined ? "complete" : "partial",
+    } as const;
+  });
+
+  // Adds the copy that outlives a change of signing team and leaves Electron's copy as it was.
+  const addSharedKeyCopy = Effect.fn("desktop.connectionCatalogStore.addSharedKeyCopy")(
+    function* (snapshot: ConnectionCatalogSnapshot, catalog: string) {
+      const shared = yield* sharedKey.encryptString(catalog);
+      if (Option.isNone(shared)) return snapshot.raw;
+      const current = yield* readDocument(fileSystem, catalogPath);
+      if (!Option.exists(current, ({ raw }) => raw === snapshot.raw)) return snapshot.raw;
+      return yield* writeCatalog({
+        ...snapshot.document,
+        sharedKeyCatalog: Base64.encode(shared.value),
+      });
     },
+    (effect, snapshot) =>
+      effect.pipe(
+        Effect.catch((error) =>
+          Effect.logWarning("Could not save the connection catalog with the shared key.", {
+            error,
+          }).pipe(Effect.as(snapshot.raw)),
+        ),
+      ),
   );
 
-  const keepUnreadableCatalog = readDocument(fileSystem, catalogPath).pipe(
-    Effect.flatMap(Option.match({ onNone: () => Effect.succeedNone, onSome: decryptDocument })),
-    Effect.flatMap(
-      Option.match({
-        onNone: () => Effect.void,
-        onSome: (catalog) =>
-          decodeRuntimeConnectionCatalogDocumentJson(catalog).pipe(Effect.asVoid),
-      }),
-    ),
+  // Returns the copy only Electron's key can read, so a save that skips that key can keep it.
+  const keepUnseenCatalog = Effect.gen(function* () {
+    const snapshot = yield* readDocument(fileSystem, catalogPath);
+    if (Option.isNone(snapshot)) return "";
+    if (snapshot.value.raw !== (yield* Ref.get(seen))) yield* backUpCatalog(snapshot.value.raw);
+    return snapshot.value.document.encryptedCatalog;
+  }).pipe(
     Effect.catchTags({
-      DesktopConnectionCatalogStoreReadError: () => keepUnreadableCatalogFile,
-      DesktopConnectionCatalogStoreDocumentDecodeError: () => keepUnreadableCatalogFile,
-      DesktopConnectionCatalogStoreDecodeError: () => keepUnreadableCatalogFile,
-      SchemaError: () => keepUnreadableCatalogFile,
+      DesktopConnectionCatalogStoreReadError: () => Effect.as(keepUnreadableCatalogFile, ""),
+      DesktopConnectionCatalogStoreDocumentDecodeError: () =>
+        Effect.as(keepUnreadableCatalogFile, ""),
     }),
   );
 
   return DesktopConnectionCatalogStore.of({
     get: Effect.gen(function* () {
-      const document = yield* readDocument(fileSystem, catalogPath);
-      if (Option.isNone(document)) {
+      yield* Ref.set(seen, null);
+      const snapshot = yield* readDocument(fileSystem, catalogPath);
+      if (Option.isNone(snapshot)) {
         return Option.none<string>();
       }
-      if (!(yield* encryptionAvailable)) {
-        return Option.none<string>();
-      }
-      return yield* decryptDocument(document.value);
-    }).pipe(Effect.withSpan("desktop.connectionCatalogStore.get")),
+      const { document, raw } = snapshot.value;
+      const { catalog, state } = yield* openCatalog(document);
+      if (state === "undecryptable") yield* backUpCatalog(raw);
+      if (Option.isNone(catalog) || state !== "complete") return catalog;
+      const contents =
+        document.sharedKeyCatalog === undefined
+          ? yield* addSharedKeyCopy(snapshot.value, catalog.value)
+          : raw;
+      const understood = yield* Effect.isSuccess(
+        decodeRuntimeConnectionCatalogDocumentJson(catalog.value),
+      );
+      if (understood) yield* Ref.set(seen, contents);
+      return catalog;
+    }).pipe(access.withPermits(1), Effect.withSpan("desktop.connectionCatalogStore.get")),
     set: Effect.fn("desktop.connectionCatalogStore.set")(function* (catalog) {
-      if (!(yield* encryptionAvailable)) {
+      const shared = yield* sharedKey.encryptString(catalog);
+      const electron =
+        Option.isNone(shared) || sharedKey.keepElectronCopy
+          ? yield* encryptWithElectron(catalog)
+          : Option.none<Uint8Array>();
+      if (Option.isNone(shared) && Option.isNone(electron)) {
         return false;
       }
-      yield* keepUnreadableCatalog;
-      yield* writeCatalog(catalog);
+      const previousElectronCopy = yield* keepUnseenCatalog;
+      const contents = yield* writeCatalog({
+        version: 1,
+        encryptedCatalog: Option.match(electron, {
+          onNone: () => previousElectronCopy,
+          onSome: Base64.encode,
+        }),
+        ...(Option.isSome(shared) ? { sharedKeyCatalog: Base64.encode(shared.value) } : {}),
+      });
+      yield* Ref.set(seen, contents);
       return true;
-    }),
+    }, access.withPermits(1)),
   });
 });
 
