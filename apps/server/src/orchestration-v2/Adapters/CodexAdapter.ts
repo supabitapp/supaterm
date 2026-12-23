@@ -1945,6 +1945,8 @@ function codexThreadRuntimeParams(input: {
   readonly mcpServerNames?: CodexMcpServerNames;
   readonly modelSelection?: { readonly model: string };
   readonly runtimePolicy?: ProviderAdapter.ProviderAdapterRuntimePolicy;
+  /** For a reload that keeps the thread's saved policy: only the workspace's variables. */
+  readonly environment?: ProviderAdapter.ProviderAdapterRuntimePolicy["environment"];
   readonly reasoningEffort?: string | undefined;
   readonly backgroundCompaction: boolean;
   readonly lateBackgroundCompaction: boolean;
@@ -2007,9 +2009,9 @@ function codexThreadRuntimeParams(input: {
             // The workspace's own variables, such as the GitHub login for its repository. Protocol
             // logging redacts keys that end in a secret's name, as `GH_TOKEN` does.
             ...Object.fromEntries(
-              Object.entries(ProviderAdapter.runtimePolicyEnvironment(input.runtimePolicy)).map(
-                ([name, value]) => [`shell_environment_policy.set.${name}`, value],
-              ),
+              Object.entries(
+                ProviderAdapter.runtimePolicyEnvironment(input.runtimePolicy ?? input),
+              ).map(([name, value]) => [`shell_environment_policy.set.${name}`, value]),
             ),
             // Codex starts the user's stdio MCP servers per thread, outside the shell policy.
             ...Object.fromEntries(
@@ -9146,6 +9148,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                   threadId: turnInput.threadId,
                   mcpSession,
                   mcpServerNames,
+                  environment: turnInput.runtimePolicy.environment,
                   reasoningEffort: codexReasoningEffort(models, turnInput.modelSelection),
                 }),
               }).pipe(withAppServerDeadline("thread/resume"));

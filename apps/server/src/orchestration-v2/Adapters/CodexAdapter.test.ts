@@ -56,6 +56,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Queue from "effect/Queue";
+import * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import { TestClock } from "effect/testing";
@@ -3472,6 +3473,32 @@ describe("CodexAdapter compaction, hooks, audio, effort & thread resume", () => 
         null,
         `resume for ${explicitThreadId}`,
         null,
+      ]);
+    }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect("keeps the workspace's variables when a settings change reloads the thread", () =>
+    Effect.gen(function* () {
+      const backgroundCompaction = yield* Ref.make(false);
+      const { thread, controller } = yield* openCodexHarness({
+        scenario: "codex-reload-environment",
+        backgroundCompaction: Ref.get(backgroundCompaction),
+        runtimePolicy: { environment: { GH_TOKEN: Redacted.make("workspace-login") } },
+      });
+      yield* thread.turn("Before the change.");
+      yield* Ref.set(backgroundCompaction, true);
+      yield* thread.turn("After the change.");
+
+      const loads = controller
+        .requests()
+        .filter((r) => r.method === "thread/start" || r.method === "thread/resume")
+        .map((r) => {
+          const { config } = r.params as { readonly config: Record<string, unknown> };
+          return [r.method, config["shell_environment_policy.set.GH_TOKEN"]];
+        });
+      assert.deepEqual(loads, [
+        ["thread/start", "workspace-login"],
+        ["thread/resume", "workspace-login"],
       ]);
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );

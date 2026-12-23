@@ -31,9 +31,10 @@ If you have multiple `gh` logins, choose one for an organization or repository o
 
 Supaterm uses these choices for its own GitHub reads and writes. A saved token or `GH_TOKEN` takes priority. Otherwise Supaterm tries the repository's login, the owner's login, the host default, then the active `gh` login. It skips logins you have signed out of. Git pushes still use your Git credentials.
 
-On github.com and GHE.com, agents use the login you chose too, so their `gh` commands act as that account. Four cases keep their own credentials:
+On github.com and GHE.com, agents use the login you chose too, so their `gh` commands act as that account. Five cases keep their own credentials:
 
 - Repositories where you chose no login, or the login is no longer signed in.
+- Hosts where Supaterm uses a saved token or `GH_TOKEN`.
 - Cursor and OpenCode, where one process serves several threads.
 - GitHub Enterprise Server, where agents use the `gh` login for that host.
 - A provider with its own `GH_TOKEN` or `GITHUB_TOKEN` in Settings.
