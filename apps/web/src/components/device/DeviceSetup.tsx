@@ -18,7 +18,7 @@ import { cn } from "~/lib/utils";
 import { T, useGT, msg, useMessages, mSource } from "gt-react";
 import { type MessageResolver } from "~/i18n/messages";
 
-const platformName = (platform: DevicePlatform) => (platform === "ios" ? "iOS" : "Android");
+export const platformName = (platform: DevicePlatform) => (platform === "ios" ? "iOS" : "Android");
 
 export const deviceHubDescription = msg(
   "Open simulators and emulators here or on a remote device host.",

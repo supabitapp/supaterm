@@ -31,6 +31,7 @@ import {
   deviceHubReadiness,
   incompleteListings,
   isAndroidDiscoveryUncertain,
+  platformName,
 } from "./DeviceSetup";
 import { DeviceWorkspace } from "./DeviceWorkspace";
 import { trackUserDeviceOpen } from "../preview/agentOpenedPreviews";
@@ -61,6 +62,7 @@ export function DevicePanel(props: {
   } | null>(null);
   const pendingDevice = operation?.scope === scope ? operation.pending : null;
   const operationError = operation?.scope === scope ? operation.error : null;
+  const [search, setSearch] = useState({ scope, query: "" });
   // Power-offs act on the environment, not the thread, so they outlive thread switches.
   const [stopping, setStopping] = useState<ReadonlySet<string>>(() => new Set());
   const [stopErrors, setStopErrors] = useState<Readonly<Record<string, string>>>({});
@@ -155,6 +157,7 @@ export function DevicePanel(props: {
           props.surface.id,
         );
       }
+      setSearch({ scope, query: "" });
       settleOperation(null);
     }
   };
@@ -245,17 +248,13 @@ export function DevicePanel(props: {
         ]
       : [];
   });
-  const unavailablePlatforms = state.hosts.flatMap((host) =>
-    host.platforms
-      .filter((platform) => !platform.available)
-      .map((platform) => ({ ...platform, hostId: host.id, hostLabel: host.label })),
-  );
-
   const androidHint =
     hostReady &&
     !isAndroidDiscoveryUncertain(state) &&
     !state.devices.some((device) => device.platform === "android") &&
-    !unavailablePlatforms.some((platform) => platform.platform === "android") ? (
+    !state.hosts.some((host) =>
+      host.platforms.some(({ platform, available }) => platform === "android" && !available),
+    ) ? (
       <p className="max-w-sm text-xs text-muted-foreground">
         <T>
           No Android virtual devices found. Create one in Android Studio's Device Manager, then
@@ -363,13 +362,14 @@ export function DevicePanel(props: {
               key={environmentId}
               devices={state.devices}
               hosts={state.hosts}
+              query={search.scope === scope ? search.query : ""}
+              onQueryChange={(query) => setSearch({ scope, query })}
               isStopping={isStopping}
               onSelect={(device) => void selectDevice(device)}
               onStop={(devices) => void stopDevices(devices)}
               onRefresh={refreshDevices}
-            >
-              {androidHint}
-            </DeviceList>
+              footer={androidHint}
+            />
           ) : (
             <div className="scrollbar-gutter-both flex size-full flex-col items-center justify-center-safe gap-6 overflow-y-auto px-5 py-8 text-center text-sm text-muted-foreground">
               {state.devices.length === 0 ? (
@@ -437,9 +437,7 @@ function DeviceDiscoveryWarning(props: {
   // A dismissal hides one occurrence; a cause that returns later shows again.
   if (dismissedCause !== null && dismissedCause !== cause) setDismissedCause(null);
   if (dismissedCause === cause) return null;
-  const platforms = props.incompletePlatforms.map((platform) =>
-    platform === "ios" ? "iOS" : "Android",
-  );
+  const platforms = props.incompletePlatforms.map(platformName);
   return (
     <div
       role="status"
