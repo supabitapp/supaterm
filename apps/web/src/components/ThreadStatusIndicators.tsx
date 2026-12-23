@@ -82,7 +82,7 @@ import {
 
 import type { SidebarThreadSummary } from "../types";
 import { formatWorktreePathForDisplay } from "../worktreeCleanup";
-import { ThreadStatusIcon } from "./sidebar/ThreadTopStatus";
+import { resolveThreadStatusPresentation, ThreadStatusIcon } from "./sidebar/ThreadTopStatus";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 import {
   PULL_REQUEST_STATE_PRESENTATION,
@@ -1223,19 +1223,25 @@ export function ThreadWorktreeIndicator({
 
 function ThreadStatusLabel({ status }: { status: ThreadStatusPill }) {
   const m = useMessages();
+  const gt = useGT();
   const label = m(status.label);
+  const { kind } = status;
+  const color = resolveThreadStatusPresentation(gt, { kind, preparing: false, goal: false });
   return (
     <SharedTooltipTrigger
       render={
         <span
           role="img"
           aria-label={label}
-          className={`inline-flex items-center gap-1 text-3xs ${status.colorClass}`}
+          className={cn(
+            "inline-flex items-center gap-1 text-3xs text-muted-foreground",
+            color?.className,
+          )}
         />
       }
       label={label}
     >
-      <ThreadStatusIcon kind={status.kind} />
+      <ThreadStatusIcon kind={kind} />
       <span className="hidden md:inline">{label}</span>
     </SharedTooltipTrigger>
   );

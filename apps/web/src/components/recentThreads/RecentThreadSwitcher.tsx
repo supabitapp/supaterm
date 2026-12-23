@@ -37,7 +37,7 @@ import { textDirection } from "~/textDirection";
 import { useProjectLookups } from "../CommandPaletteLookups";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { sidebarProviderEntriesAtom } from "../Sidebar";
-import { threadShortcutContext } from "../Sidebar.logic";
+import { resolveSidebarThreadSection, threadShortcutContext } from "../Sidebar.logic";
 import { SidebarThreadProviderIcon, type SidebarProviderEntry } from "../sidebar/SidebarThreadRow";
 import {
   resolveSidebarThreadStatus,
@@ -366,6 +366,7 @@ function RecentThreadRow(props: {
     thread.lastVisitedAt ?? undefined,
     threadWokeAt(thread, { now: view.now }),
     gt,
+    resolveSidebarThreadSection(thread, view.now),
   );
   const spoken = [
     thread.title,

@@ -718,6 +718,14 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
         other: part`${{ shown: countLabel }} threads`,
       },
     )}`,
+    ...(heading.status
+      ? [
+          resolveThreadListRowStatusLabel(
+            { status: heading.status, isUnread: true, goalActive: false },
+            m,
+          ),
+        ]
+      : []),
     ...(props.sharedWakeLabelText ? [props.sharedWakeLabelText] : []),
     ...(heading.pullRequestCount > 0 ? [gt`Pull requests: ${{ count: pullRequestLabel }}`] : []),
   ].join(", ");

@@ -36,6 +36,7 @@ import {
   resolveSidebarV2DurationStartedAt,
   resolveSidebarV2TopStatus,
   shouldShowSidebarV2Duration,
+  type SidebarSection,
   type SidebarTopStatusKind,
 } from "../Sidebar.logic";
 
@@ -236,12 +237,16 @@ export function SidebarStatusGlyph({ kind }: { kind: ThreadAttention | ThreadGro
   return status ? <ThreadStatusGlyph status={status} /> : null;
 }
 
-/** Resolves a thread row's status and top-right badge; null `topStatus` leaves the slot to time. */
+/**
+ * Resolves a thread row's status and top-right badge; null `topStatus` leaves the slot to time.
+ * In Snoozed and Done a thread's own status is old news, so only a lost connection still shows.
+ */
 export function resolveSidebarThreadStatus(
   thread: SidebarThreadSummary,
   lastVisitedAt: string | undefined,
   wokeAt: string | null,
   gt: ReturnType<typeof useGT>,
+  section?: SidebarSection,
 ) {
   // Never-visited threads count as read so historical threads do not light up
   // as unread on first load.
@@ -261,13 +266,17 @@ export function resolveSidebarThreadStatus(
   const topStatus: ShownThreadStatus | null =
     topStatusKind !== null && connectionLabel !== null
       ? { kind: topStatusKind, label: connectionLabel, className: undefined }
-      : resolveThreadStatusPresentation(gt, {
-          kind: topStatusKind,
-          preparing: status === "preparing",
-          starting: isThreadStarting(thread),
-          goal: thread.goal?.status === "active",
-        });
-  return { status, topStatus, connectionLabel, isWoke, isUnread };
+      : section === "snoozed"
+        ? { kind: "snoozed", label: gt`Snoozed`, className: undefined }
+        : section === "done"
+          ? null
+          : resolveThreadStatusPresentation(gt, {
+              kind: topStatusKind,
+              preparing: status === "preparing",
+              starting: isThreadStarting(thread),
+              goal: thread.goal?.status === "active",
+            });
+  return { status, topStatus, isWoke, isUnread };
 }
 
 export function ThreadTopStatusLabel(props: {

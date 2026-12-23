@@ -5,11 +5,7 @@ import {
   visibleThreadPullRequests,
 } from "../threadPullRequests.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
-import {
-  hasUnseenCompletion,
-  resolveThreadRowShownStatus,
-  type ThreadRowStatus,
-} from "./threadRowStatus.ts";
+import { threadsShownStatuses, type ThreadRowStatus } from "./threadRowStatus.ts";
 
 type Grouped = { readonly group?: ThreadGroup | null | undefined };
 
@@ -183,16 +179,11 @@ const HEADING_STATUSES = [
 
 export type ThreadGroupStatus = (typeof HEADING_STATUSES)[number];
 
-/** The most urgent status among a folded group's threads. Ready is a finished run not yet read. */
+/** The most urgent status among a folded group's threads. */
 function resolveThreadGroupStatus(
   threads: readonly EnvironmentThreadShell[],
 ): ThreadGroupStatus | null {
-  const statuses = new Set(
-    threads.flatMap((thread) => {
-      const status = resolveThreadRowShownStatus(thread);
-      return status !== "ready" || hasUnseenCompletion(thread) ? [status] : [];
-    }),
-  );
+  const statuses = threadsShownStatuses(threads);
   return HEADING_STATUSES.find((status) => statuses.has(status)) ?? null;
 }
 

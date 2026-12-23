@@ -870,21 +870,17 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const pr = linkedPullRequestStatus?.pr ?? null;
   const currentLinkedPr = resolveThreadCurrentPullRequestLink(thread.pullRequests);
 
-  const { status, topStatus, connectionLabel, isWoke, isUnread } = resolveSidebarThreadStatus(
+  const { status, topStatus, isWoke, isUnread } = resolveSidebarThreadStatus(
     thread,
     lastVisitedAt,
     props.wokeAt,
     gt,
+    variantAction === "unsnooze" ? "snoozed" : variantAction === "reopen" ? "done" : undefined,
   );
-  // The row, its hover card and its label for screen readers all say this. A parked thread's own
-  // status is old news: only a lost connection still shows.
+  // The row, its hover card and its label for screen readers all say this.
   const shownStatus: ShownThreadStatus | null = pendingSync
     ? { kind: "pending", label: gt`Pending`, className: undefined }
-    : !isParked || connectionLabel !== null
-      ? topStatus
-      : variantAction === "unsnooze"
-        ? { kind: "snoozed", label: gt`Snoozed`, className: undefined }
-        : null;
+    : topStatus;
   const showDuration = shownStatus !== null && shouldShowSidebarV2Duration(shownStatus.kind);
   const parkedActionSupported = variantAction === "unsnooze" ? snoozeSupported : markDoneSupported;
   const standsOut = !isParked && threadRowStandsOut({ status, isUnread, isWoke });

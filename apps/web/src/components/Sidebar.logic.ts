@@ -5,7 +5,6 @@ import {
   scopeThreadRef,
   scopedThreadKey,
 } from "@supaterm/client-runtime/environment";
-import { backgroundWorkHoldsCompletion } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import { threadPullRequestSearchTerms } from "@supaterm/shared/threadPullRequests";
 import * as React from "react";
 import { defaultAnimateLayoutChanges, type AnimateLayoutChanges } from "@dnd-kit/sortable";
@@ -31,7 +30,6 @@ import {
 } from "@supaterm/client-runtime/state/thread-row-status";
 import {
   effectiveSnoozed,
-  hasUnseenRunFailure,
   type ThreadSnoozeShell,
 } from "@supaterm/client-runtime/state/thread-snooze";
 import {
@@ -62,7 +60,7 @@ import { isModelPickerOpen } from "../modelPickerVisibility";
 import { shortcutModifierStore } from "../shortcutModifierState";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
-import { msg, type M, mSource } from "gt-react";
+import { msg, type M, type Msg, mSource } from "gt-react";
 import { type MessageResolver } from "../i18n/messages";
 import { shortcutHintsAvailable, subscribeToHintInputs } from "../shortcutHintState";
 
@@ -982,20 +980,23 @@ export function buildBulkUnpinContextMenuItem(
 }
 
 export interface ThreadStatusPill {
-  label:
-    | "Working"
-    | "Connecting"
-    | "Completed"
-    | "Failed"
-    | "Pending Approval"
-    | "Awaiting Input"
-    | "Needs you"
-    | "Waiting"
-    | "Reconnecting"
-    | "Offline";
-  kind: SidebarTopStatusKind;
-  colorClass: string;
+  readonly kind: Exclude<SidebarTopStatusKind, "woke">;
+  readonly label: string | Msg;
 }
+
+const PILL_LABELS: Record<ThreadStatusPill["kind"], string | Msg> = {
+  approval: msg("Pending Approval"),
+  input: msg("Awaiting Input"),
+  action: msg("Needs you"),
+  working: msg("Working"),
+  waiting: msg("Waiting"),
+  failed: msg("Failed"),
+  limited: msg({ context: "thread status: usage limited" })`Limited`,
+  ready: msg("Completed"),
+  connecting: msg("Connecting"),
+  reconnecting: msg("Reconnecting"),
+  offline: msg("Offline"),
+};
 
 type ThreadStatusInput = Pick<
   SidebarThreadSummary,
@@ -1270,88 +1271,18 @@ export function pullRequestMatchesSearchQuery(
   return normalizedQuery.split(" ").every((token) => haystack.includes(token));
 }
 
+/** The status a thread's row shows, in the command palette's words. */
 export function resolveThreadStatusPill(input: {
   thread: ThreadStatusInput;
 }): ThreadStatusPill | null {
   const { thread } = input;
-  const rowStatus = resolveThreadRowStatus(thread);
-
-  if (rowStatus === "approval") {
-    return {
-      label: msg("Pending Approval"),
-      kind: "approval",
-      colorClass: "text-amber-600 dark:text-amber-300/90",
-    };
-  }
-
-  if (rowStatus === "input" || rowStatus === "action") {
-    return {
-      label: rowStatus === "action" ? msg("Needs you") : msg("Awaiting Input"),
-      kind: rowStatus,
-      colorClass: "text-indigo-600 dark:text-indigo-300/90",
-    };
-  }
-
-  if (isThreadRowConnectionStatus(rowStatus)) {
-    return {
-      label:
-        rowStatus === "connecting"
-          ? msg("Connecting")
-          : rowStatus === "reconnecting"
-            ? msg("Reconnecting")
-            : msg("Offline"),
-      kind: rowStatus,
-      colorClass: "text-sidebar-muted-foreground",
-    };
-  }
-
-  if (
-    thread.remoteWorking ||
-    (thread.runtime?.status === "running" && thread.blockedOnThreadWait !== true) ||
-    thread.runtime?.status === "waiting"
-  ) {
-    return {
-      label: msg("Working"),
-      kind: "working",
-      colorClass: "text-muted-foreground",
-    };
-  }
-
-  if (isOrchestrationV2RunNotYetRunning(thread.runtime?.status)) {
-    return {
-      label: msg("Connecting"),
-      kind: "working",
-      colorClass: "text-muted-foreground",
-    };
-  }
-
-  const waiting: ThreadStatusPill = {
-    label: msg("Waiting"),
-    kind: "waiting",
-    colorClass: "text-muted-foreground",
-  };
-  if (thread.runtime?.status === "running" && thread.blockedOnThreadWait === true) return waiting;
-
-  // A failed run goes to the inbox even while background work holds the thread.
-  if (hasUnseenRunFailure(thread)) {
-    return {
-      label: msg("Failed"),
-      kind: "failed",
-      colorClass: "text-red-600 dark:text-red-300/90",
-    };
-  }
-
-  if (backgroundWorkHoldsCompletion(thread.pendingBackgroundTasks ?? [])) return waiting;
-
-  if (hasUnseenCompletion(thread)) {
-    return {
-      label: msg("Completed"),
-      kind: "ready",
-      colorClass: "text-success-foreground",
-    };
-  }
-
-  return null;
+  const kind = resolveThreadRowShownStatus(thread);
+  if (kind === "ready" && !hasUnseenCompletion(thread)) return null;
+  const connecting =
+    kind === "working" &&
+    !thread.remoteWorking &&
+    isOrchestrationV2RunNotYetRunning(thread.runtime?.status);
+  return { kind, label: connecting ? PILL_LABELS.connecting : PILL_LABELS[kind] };
 }
 
 export function getFallbackThreadIdAfterDelete<
