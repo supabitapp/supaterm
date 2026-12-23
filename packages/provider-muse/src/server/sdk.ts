@@ -1,10 +1,12 @@
 // oxlint-disable effecttsgo/global-timers -- the SDK handshake is Promise-based and its startup deadline runs before an Effect resource exists
-import * as NodeDiagnosticsChannel from "node:diagnostics_channel";
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- the SDK's spawnFn must return a Node ChildProcess.
+import * as NodeChildProcess from "node:child_process";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- FileSystem.realPath is Node's JS realpath; museCanonicalPath needs the native one.
 import * as NodeFSP from "node:fs/promises";
 
 import {
   spawnMspConnection,
+  type CommandOptions,
   type Connection,
   type ProcessExit,
   type SpawnedMspConnection,
@@ -14,7 +16,6 @@ import { envTrampoline, supportsEnvChdir } from "@supaterm/shared/envTrampoline"
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { SpawnExecutableResolution } from "@supaterm/shared/shell";
 import * as Effect from "effect/Effect";
-import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
 export class MuseSdkError extends Schema.TaggedError<MuseSdkError>()("MuseSdkError", {
@@ -29,18 +30,21 @@ export class MuseSdkError extends Schema.TaggedError<MuseSdkError>()("MuseSdkErr
 export interface MuseSdkHost {
   readonly connection: Pick<
     Connection,
-    | "command"
-    | "request"
-    | "mintCommandId"
-    | "onNotification"
-    | "onServerRequest"
-    | "onProtocolError"
-    | "closed"
-  >;
+    "mintCommandId" | "onNotification" | "onServerRequest" | "onProtocolError" | "closed"
+  > & {
+    readonly command: (
+      method: string,
+      params: Record<string, unknown>,
+      options?: CommandOptions,
+    ) => Promise<Record<string, unknown>>;
+    readonly request: (
+      method: string,
+      params?: Record<string, unknown>,
+    ) => Promise<Record<string, unknown>>;
+  };
   readonly initializeResult: Pick<SpawnedMspConnection["initializeResult"], "grantedCapabilities"> &
     Partial<Pick<SpawnedMspConnection["initializeResult"], "museHome">>;
   readonly exited: Promise<ProcessExit>;
-  readonly pid?: number;
   readonly stderrTail?: () => ReadonlyArray<string>;
   readonly close: () => Promise<void>;
 }
@@ -63,6 +67,7 @@ export interface MuseSdkHostOptions {
   readonly sessionLogging?: boolean;
   readonly signal?: AbortSignal;
   readonly startupTimeoutMs?: number;
+  readonly onSpawn?: (child: NodeChildProcess.ChildProcess) => void;
 }
 
 import { makeMuseEnvironment } from "./capabilities.ts";
@@ -166,41 +171,26 @@ export function museInitializeParams(readOnly = false) {
   };
 }
 
-// The SDK keeps its host's ChildProcess private. Node publishes each one on this channel
-// synchronously as it is constructed, before it has a pid.
-function spawnRecordingPid<A>(spawn: () => A): { readonly spawned: A; readonly pid?: number } {
-  let child: unknown;
-  const record = (message: unknown) => {
-    if (child === undefined && Predicate.hasProperty(message, "process")) child = message.process;
-  };
-  NodeDiagnosticsChannel.subscribe("child_process", record);
-  try {
-    const spawned = spawn();
-    return Predicate.hasProperty(child, "pid") && typeof child.pid === "number"
-      ? { spawned, pid: child.pid }
-      : { spawned };
-  } finally {
-    NodeDiagnosticsChannel.unsubscribe("child_process", record);
-  }
-}
-
 export async function createMuseSdkHost(
   options: MuseSdkHostOptions,
   spawn: typeof spawnMspConnection = spawnMspConnection,
 ): Promise<MuseSdkHost> {
   options.signal?.throwIfAborted();
   const launch = options.launch ?? { command: options.binaryPath, args: [] };
-  const { spawned: handshake, pid } = spawnRecordingPid(() =>
-    spawn({
-      command: launch.command,
-      args: [...launch.args, ...(options.launchArgs ?? []), ...museServeArgs(options)],
-      ...(options.cwd ? { cwd: options.cwd } : {}),
+  const handshake = spawn({
+    command: launch.command,
+    args: [...launch.args, ...(options.launchArgs ?? []), ...museServeArgs(options)],
+    ...(options.cwd ? { cwd: options.cwd } : {}),
 
-      env: options.environment ?? makeMuseEnvironment(),
+    env: options.environment ?? makeMuseEnvironment(),
 
-      shutdownTimeoutMs: 10_000,
-    }),
-  );
+    shutdownTimeoutMs: 10_000,
+    spawnFn: ((...args: Parameters<typeof NodeChildProcess.spawn>) => {
+      const child = NodeChildProcess.spawn(...args);
+      options.onSpawn?.(child);
+      return child;
+    }) as typeof NodeChildProcess.spawn,
+  });
   let closePromise: Promise<void> | undefined;
   const close = () => {
     options.signal?.removeEventListener("abort", onAbort);
@@ -234,7 +224,6 @@ export async function createMuseSdkHost(
       connection: host.connection,
       initializeResult: host.initializeResult,
       exited: host.exited,
-      ...(pid === undefined ? {} : { pid }),
       stderrTail: () => handshake.child.stderrTail,
       close,
     };

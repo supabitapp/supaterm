@@ -215,6 +215,7 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
   const fileSystem = yield* FileSystem.FileSystem;
   const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
   const agentScope = yield* AgentScope;
+  const runFork = Effect.runForkWith(yield* Effect.context<never>());
 
   const protocolError = (detail: string, payload?: unknown) =>
     new ProviderAdapter.ProviderAdapterProtocolError({
@@ -1750,6 +1751,11 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
           threadId: input.threadId,
           env: environment,
         });
+        // Finalizers run in reverse order: reap detached work after closing the host.
+        const unit = launch.unit;
+        const stopScope =
+          unit === undefined ? Effect.void : yield* Effect.cached(agentScope.stop(unit));
+        yield* Scope.addFinalizer(scope, stopScope);
         const created = yield* Effect.acquireRelease(
           createMuseSdkHostEffect(
             {
@@ -1758,6 +1764,16 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
               cwd,
               environment,
               runtimeMode: input.runtimePolicy.runtimeMode,
+              onSpawn: (child) => {
+                if (child.pid === undefined) return;
+                runFork(
+                  unit === undefined
+                    ? trackAgentProcess(agentScope, scope, child.pid, "muse", input.threadId)
+                    : agentScope.hold(unit, child.pid),
+                );
+                // The session can outlive a crashed host and relaunch it.
+                child.once("exit", () => runFork(stopScope));
+              },
             },
             options.createHost,
           ).pipe(
@@ -1783,9 +1799,6 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
             }),
           { interruptible: true },
         ).pipe(Effect.provideService(Scope.Scope, scope));
-        if (created.pid !== undefined) {
-          yield* trackAgentProcess(agentScope, scope, created.pid, "muse", input.threadId);
-        }
         host = created;
         created.connection.onNotification((notification) => {
           Queue.offerUnsafe(inbox, {

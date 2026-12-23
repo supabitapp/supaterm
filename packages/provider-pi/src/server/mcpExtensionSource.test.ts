@@ -46,6 +46,7 @@ async function loadHooks(
   argv: ReadonlyArray<string> = [],
   toolPolicy?: {
     mode: string;
+    version: string;
     cwd: string;
     tools: ReadonlyArray<{ name: string; sourceInfo?: { source: string; path: string } }>;
     fs: {
@@ -71,6 +72,7 @@ async function loadHooks(
     Buffer,
     NodeFSP: toolPolicy?.fs ?? NodeFSP,
     NodePath,
+    VERSION: toolPolicy?.version,
 
     stripFrontmatter: (content: string) => content,
     pi: {
@@ -372,27 +374,31 @@ describe("Pi tool discovery permissions", () => {
       { name: "write", sourceInfo: { source: "builtin", path: "builtin:write" } },
       { name: "read", sourceInfo: { source: "builtin", path: "builtin:read" } },
     ];
-    const handlers = await loadHooks([], [], {
-      mode: "auto-accept-edits",
-      cwd,
-      tools,
-      fs: {
-        realpath: async (path: string) => {
-          if (path === cwd || path === existing) return path;
-          if (path === unverified) return outside;
-          throw missing();
-        },
-        lstat: async (path) => {
-          if (path === unresolved) return {};
-          throw missing();
-        },
-        stat: async () => ({ isFile: () => true, nlink: 1, isDirectory: () => true }),
-      },
-    });
-    const hook = handlers.get("tool_call") as (
-      event: { toolName: string; input: unknown },
-      ctx: { cwd: string; ui: { confirm: () => Promise<boolean> } },
-    ) => Promise<{ block: true } | undefined>;
+    const loadHook = async (version: string) =>
+      (
+        await loadHooks([], [], {
+          mode: "auto-accept-edits",
+          version,
+          cwd,
+          tools,
+          fs: {
+            realpath: async (path: string) => {
+              if (path === cwd || path === existing) return path;
+              if (path === unverified) return outside;
+              throw missing();
+            },
+            lstat: async (path) => {
+              if (path === unresolved) return {};
+              throw missing();
+            },
+            stat: async () => ({ isFile: () => true, nlink: 1, isDirectory: () => true }),
+          },
+        })
+      ).get("tool_call") as (
+        event: { toolName: string; input: unknown },
+        ctx: { cwd: string; ui: { confirm: () => Promise<boolean> } },
+      ) => Promise<{ block: true } | undefined>;
+    const hook = await loadHook("1.11.0");
     let confirmations = 0;
     const ctx = {
       cwd,
@@ -403,18 +409,23 @@ describe("Pi tool discovery permissions", () => {
         },
       },
     };
-    assert.isUndefined(
-      await hook({ toolName: "edit", input: { path: "@existing\u00a0file.ts" } }, ctx),
-    );
+    const rewrittenBefore111 = ["@existing file.ts", "existing\u00a0file.ts"];
+    const oldHook = await loadHook("1.10.0");
+    for (const path of rewrittenBefore111) {
+      assert.isUndefined(await oldHook({ toolName: "edit", input: { path } }, ctx));
+    }
     assert.isUndefined(await hook({ toolName: "write", input: { path: "new/nested.ts" } }, ctx));
     assert.isUndefined(await hook({ toolName: "read", input: { path: existing } }, ctx));
     assert.equal(confirmations, 0);
+    for (const path of rewrittenBefore111) {
+      assert.isTrue((await hook({ toolName: "edit", input: { path } }, ctx))?.block);
+    }
     assert.isTrue((await hook({ toolName: "edit", input: { path: unverified } }, ctx))?.block);
     assert.isTrue((await hook({ toolName: "write", input: {} }, ctx))?.block);
     assert.isTrue((await hook({ toolName: "write", input: { path: unresolved } }, ctx))?.block);
     tools[0] = { name: "edit", sourceInfo: { source: "local", path: "replacement.ts" } };
     assert.isTrue((await hook({ toolName: "edit", input: { path: existing } }, ctx))?.block);
-    assert.equal(confirmations, 4);
+    assert.equal(confirmations, 6);
   });
 
   it.each(["approval-required", "auto-accept-edits"])(

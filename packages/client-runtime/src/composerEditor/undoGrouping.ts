@@ -24,7 +24,7 @@ export function markAsCompositionReplace(tr: Transaction): Transaction {
   return closeHistory(tr).setMeta(COMPOSITION_REPLACE_META, true);
 }
 
-function changeKindOf(tr: Transaction): ComposerChangeKind | null {
+export function changeKindOf(tr: Transaction): ComposerChangeKind | null {
   if (!tr.docChanged) return null;
   const uiEvent = tr.getMeta("uiEvent");
   if (uiEvent === "paste" || uiEvent === "drop" || uiEvent === "cut") return "other";

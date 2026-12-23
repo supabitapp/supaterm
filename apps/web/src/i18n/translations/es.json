@@ -2879,6 +2879,21 @@
   "fe15c45f769510aa": "El servidor Supaterm de este entorno elige las versiones de las herramientas del dispositivo para sí mismo y sus hosts SSH. Actualiza ese servidor para recibir versiones más recientes; actualizar solo el navegador o la app móvil no actualiza un servidor remoto.",
   "80f2e896f90df81a": "El entorno no está conectado.",
   "83297c79d5753217": "Este entorno no está conectado.",
+  "a7bda5b74327cc28": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " archivo más"],
+        "other": [["count"], " archivos más"]
+      }
+    ]
+  ],
+  "e7aa09b04932bbbf": [
+    "El pull automático está bloqueado por cambios locales en ",
+    ["files"],
+    ". Descártalos o guárdalos con stash para reanudarlo."
+  ],
   "e97081b544864b59": "Hacer commit",
   "e7b903477a595cf7": "Hacer push",
   "f6a09d428343a9b9": ["Ver ", ["shortLabel"]],
@@ -3555,6 +3570,8 @@
   "82e06f1c9780e8ed": [["days"], " d"],
   "714fc58594f960e9": [["seconds"], " s"],
   "87bf9917a9349f91": [["hours"], " h ", ["minutes"], " min"],
+  "eaa5179af33038f2": "Este mensaje es el siguiente",
+  "83054aaead6ee317": "Las skills y los comandos necesitan su propio turno, así que empezará cuando termine el actual.",
   "5b853cb8f48ee8b4": ["El próximo mensaje incluirá «", ["title"], "»"],
   "f864e9247ecd48fb": "Tu próximo mensaje incluirá contexto de otro hilo",
   "e45dcf348dd8213e": "Esta conexión no puede cambiar hilos.",
@@ -17800,7 +17817,7 @@
   "08dd6700d6a6bc4a": "permisos predeterminados",
   "87116d3aa4641da2": "Permisos predeterminados",
   "5dd232f61ab522d2": "Hacer pull automáticamente",
-  "e15de987a03177dc": "Avanzar la rama predeterminada (fast-forward) cuando el checkout está limpio.",
+  "0ddcc80808e899fb": "Avanzar la rama predeterminada (fast-forward) salvo que eso sobrescriba cambios locales.",
   "5120bb0ca2e845eb": "pull automático predeterminado",
   "4151c479194b4590": "Pull automático predeterminado",
   "fc331dd3b8ce0aa0": "Conserva a los coautores humanos. Incluye la fusión automática; omite las colas de fusión y las fusiones de pilas.",

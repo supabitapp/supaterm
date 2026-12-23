@@ -3051,6 +3051,21 @@
   "fe15c45f769510aa": "Der Supaterm-Server dieser Umgebung wählt die Versionen der Geräte-Tools für sich und seine SSH-Hosts selbst. Aktualisiere diesen Server, um neuere Tool-Versionen zu erhalten; ein Update nur deines Browsers oder der mobilen App aktualisiert keinen Remote-Server.",
   "80f2e896f90df81a": "Die Umgebung ist nicht verbunden.",
   "83297c79d5753217": "Diese Umgebung ist nicht verbunden.",
+  "a7bda5b74327cc28": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " weitere Datei"],
+        "other": [["count"], " weitere Dateien"]
+      }
+    ]
+  ],
+  "e7aa09b04932bbbf": [
+    "Automatisches Pullen wird durch lokale Änderungen an ",
+    ["files"],
+    " blockiert. Verwirf sie oder lege sie per Stash ab, damit es weitergeht."
+  ],
   "e97081b544864b59": "Committen",
   "e7b903477a595cf7": "Pushen",
   "f6a09d428343a9b9": [["shortLabel"], " anzeigen"],
@@ -3723,6 +3738,8 @@
   "82e06f1c9780e8ed": [["days"], " T."],
   "714fc58594f960e9": [["seconds"], " s"],
   "87bf9917a9349f91": [["hours"], " Std. ", ["minutes"], " Min."],
+  "eaa5179af33038f2": "Diese Nachricht läuft als Nächstes",
+  "83054aaead6ee317": "Skills und Befehle brauchen eine eigene Runde. Sie startet, sobald die aktuelle endet.",
   "5b853cb8f48ee8b4": ["Nächste Nachricht enthält „", ["title"], "“"],
   "f864e9247ecd48fb": "Deine nächste Nachricht enthält Kontext aus einem anderen Thread",
   "e45dcf348dd8213e": "Diese Verbindung kann keine Threads ändern.",
@@ -10229,7 +10246,7 @@
   "a3fb8ed4e97fd182": "Erkannte Agenten-Credits aus Merge- und Squash-Nachrichten entfernen, sofern der Host das unterstützt; menschliche Co-Autoren bleiben erhalten. Gilt auch für Auto-Merge. Ausgenommen sind Merge-Queues, Stack-Merges und bestehende Commits.",
   "35aeafc51ae40ad1": "Standard-Branch",
   "5dd232f61ab522d2": "Automatisch pullen",
-  "6c4bb78722352f63": "Den Standard-Branch aktuell halten, wenn es keine lokalen Änderungen gibt.",
+  "0ddcc80808e899fb": "Den Standard-Branch per Fast-Forward aktualisieren, sofern dabei keine lokalen Änderungen überschrieben würden.",
   "0515115a707117e7": "In Host-Ordner klonen",
   "d0e7baa9c0533d59": [
     "Klone landen unter ",

@@ -363,12 +363,14 @@ export function AppSidebarLayout({
             <ThreadSidebar routeReveal={sidebarRouteReveal} />
           </Sidebar>
         ) : null}
-        <SidebarInsetPanel minWidth={THREAD_MAIN_CONTENT_MIN_WIDTH}>
+        <SidebarInsetPanel minWidth={THREAD_MAIN_CONTENT_MIN_WIDTH} besideSidebar={showSidebar}>
           {showSidebar ? <SidebarHeaderWidthProbe onWidthChange={setHeaderWidth} /> : null}
           {children}
           <BackgroundThreadAnnouncer />
           <RecentThreadSwitcher />
           {isElectron ? <HistorySwipeNavigation /> : null}
+        </SidebarInsetPanel>
+        <div className="contents">
           {/* Electron applies app-region rects in DOM order, so the toggle's hole must follow the headers' drag rects. */}
           {isElectron && showSidebar ? (
             <span
@@ -376,7 +378,7 @@ export function AppSidebarLayout({
               className="pointer-events-none fixed top-[calc(var(--workspace-controls-top)+(var(--workspace-topbar-height)-var(--workspace-titlebar-control-size))/2)] left-[var(--workspace-controls-left)] size-[var(--workspace-titlebar-control-size)] [-webkit-app-region:no-drag]"
             />
           ) : null}
-        </SidebarInsetPanel>
+        </div>
       </SidebarProvider>
     </PanelAnimationSuppressionProvider>
   );

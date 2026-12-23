@@ -190,10 +190,11 @@ describe("composer list normalization", () => {
   });
 
   it.each([
-    ["+ ", "bulletList"],
-    ["1. ", "orderedList"],
-  ])("keeps the typed %j when Backspace follows its list shortcut", (marker, list) => {
-    const editor = createEditor("");
+    ["+ ", "bulletList", ""],
+    ["1. ", "orderedList", "text"],
+  ])("keeps a typed %j %s marker before %j on Backspace", (marker, list, rest) => {
+    const editor = createEditor(rest);
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.atStart(editor.state.doc)));
     for (const char of marker) {
       const { from, to } = editor.state.selection;
       const insert = () => editor.state.tr.insertText(char, from, to);
@@ -210,7 +211,7 @@ describe("composer list normalization", () => {
       ),
     ).toBe(true);
     expect(editor.state.doc.firstChild?.type.name).toBe("paragraph");
-    expect(editor.state.doc.textContent).toBe(marker);
+    expect(editor.state.doc.textContent).toBe(marker + rest);
   });
 
   it("forgets pending list positions when the editor switches to another draft", () => {

@@ -3013,6 +3013,21 @@
   "fe15c45f769510aa": "Den här miljöns Supaterm-server väljer versioner av enhetsverktygen för sig själv och sina SSH-värdar. Uppdatera den servern för att få nyare verktygsversioner; att bara uppdatera webbläsaren eller mobilappen uppdaterar inte en fjärrserver.",
   "80f2e896f90df81a": "Miljön är inte ansluten.",
   "83297c79d5753217": "Den här miljön är inte ansluten.",
+  "a7bda5b74327cc28": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil till"],
+        "other": [["count"], " filer till"]
+      }
+    ]
+  ],
+  "e7aa09b04932bbbf": [
+    "Automatisk pull blockeras av lokala ändringar i ",
+    ["files"],
+    ". Kasta dem eller lägg dem i en stash för att fortsätta."
+  ],
   "e97081b544864b59": "Committa",
   "e7b903477a595cf7": "Pusha",
   "f6a09d428343a9b9": ["Visa ", ["shortLabel"]],
@@ -3677,6 +3692,8 @@
   "82e06f1c9780e8ed": [["days"], " d"],
   "714fc58594f960e9": [["seconds"], " s"],
   "87bf9917a9349f91": [["hours"], " h ", ["minutes"], " min"],
+  "eaa5179af33038f2": "Det här meddelandet körs härnäst",
+  "83054aaead6ee317": "Skills och kommandon behöver en egen omgång, så det startar när den aktuella är klar.",
   "5b853cb8f48ee8b4": ["Nästa meddelande innehåller ”", ["title"], "”"],
   "f864e9247ecd48fb": "Ditt nästa meddelande innehåller kontext från en annan tråd",
   "e45dcf348dd8213e": "Den här anslutningen kan inte ändra trådar.",
@@ -10158,7 +10175,7 @@
   "a3fb8ed4e97fd182": "Ta bort igenkända agentmedförfattare från merge- och squash-meddelanden hos värdar som stöder det, och behåll mänskliga medförfattare. Gäller även automatisk merge. Gäller inte merge-köer, stack-merges och befintliga commits.",
   "35aeafc51ae40ad1": "Standardgren",
   "5dd232f61ab522d2": "Pulla automatiskt",
-  "6c4bb78722352f63": "Håll standardgrenen aktuell när det inte finns några lokala ändringar.",
+  "0ddcc80808e899fb": "Snabbspola standardgrenen om det inte skriver över lokala ändringar.",
   "0515115a707117e7": "Klona till värdmappar",
   "d0e7baa9c0533d59": [
     "Kloner hamnar i ",

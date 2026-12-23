@@ -2900,6 +2900,21 @@
   "fe15c45f769510aa": "Le serveur Supaterm de cet environnement choisit les versions des outils d’appareil pour lui-même et ses hôtes SSH. Mettez à jour ce serveur pour recevoir des versions plus récentes ; mettre à jour uniquement votre navigateur ou l’app mobile ne met pas à jour un serveur distant.",
   "80f2e896f90df81a": "L’environnement n’est pas connecté.",
   "83297c79d5753217": "Cet environnement n’est pas connecté.",
+  "a7bda5b74327cc28": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " autre fichier"],
+        "other": [["count"], " autres fichiers"]
+      }
+    ]
+  ],
+  "e7aa09b04932bbbf": [
+    "Le pull automatique est bloqué par des modifications locales dans ",
+    ["files"],
+    ". Abandonnez-les ou mettez-les dans un stash pour reprendre."
+  ],
   "e97081b544864b59": "Commiter",
   "e7b903477a595cf7": "Pousser",
   "f6a09d428343a9b9": ["Voir ", ["shortLabel"]],
@@ -3576,6 +3591,8 @@
   "82e06f1c9780e8ed": [["days"], " j"],
   "714fc58594f960e9": [["seconds"], " s"],
   "87bf9917a9349f91": [["hours"], " h ", ["minutes"], " min"],
+  "eaa5179af33038f2": "Ce message est le prochain",
+  "83054aaead6ee317": "Les skills et les commandes ont besoin de leur propre tour. Il démarrera à la fin du tour en cours.",
   "5b853cb8f48ee8b4": ["Le prochain message inclura « ", ["title"], " »"],
   "f864e9247ecd48fb": "Votre prochain message inclura le contexte d’un autre fil",
   "e45dcf348dd8213e": "Cette connexion ne peut pas modifier les fils.",
@@ -17871,7 +17888,7 @@
   "08dd6700d6a6bc4a": "les autorisations par défaut",
   "87116d3aa4641da2": "Autorisations par défaut",
   "5dd232f61ab522d2": "Pull automatique",
-  "e15de987a03177dc": "Avancer la branche par défaut en fast-forward quand le checkout est propre.",
+  "0ddcc80808e899fb": "Avancer la branche par défaut en fast-forward, sauf si cela écrase des modifications locales.",
   "5120bb0ca2e845eb": "le pull automatique par défaut",
   "4151c479194b4590": "Pull automatique par défaut",
   "fc331dd3b8ce0aa0": "Conserve les co-auteurs humains. Couvre la fusion automatique ; ignore les files de fusion et les fusions de piles.",

@@ -1230,7 +1230,7 @@ export function ThemeEditorPanel({
         // Popups opened from the editor are portaled outside it and handle their own Esc.
         if (event.key !== "Escape" || event.defaultPrevented) return;
         if (!event.currentTarget.contains(event.target as Node)) return;
-        // Base UI's document listener can dismiss on a bare IME Escape (keyCode 229).
+        // Base UI's document listener would also dismiss a dialog open behind this panel.
         event.stopPropagation();
         if (event.repeat || event.nativeEvent.isComposing || event.keyCode === 229) return;
         onOpenChange(false);

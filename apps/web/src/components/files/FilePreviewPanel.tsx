@@ -1328,7 +1328,7 @@ function EditableFileSurface({
     <EditProvider createEditor={createFileEditor}>
       <div ref={setSurfaceElement} className="flex min-h-0 flex-1">
         <Virtualizer
-          className="file-preview-virtualizer min-h-0 flex-1 overflow-auto"
+          className="file-preview-virtualizer min-h-0 flex-1 overflow-auto scrollbar-corner-inset"
           config={{
             overscrollSize: 600,
             intersectionObserverMargin: 1200,
@@ -2229,7 +2229,7 @@ function FilePreviewPanelContent({
             ) : relativePath && file.error && file.data === null ? (
               <div
                 role="alert"
-                className="scrollbar-gutter-both flex min-h-0 flex-1 flex-col overflow-auto"
+                className="scrollbar-gutter-both flex min-h-0 flex-1 flex-col overflow-auto scrollbar-corner-inset"
               >
                 <div className="my-auto flex shrink-0 flex-col gap-3 px-6 py-6 text-center text-xs leading-relaxed">
                   <p className="text-destructive">

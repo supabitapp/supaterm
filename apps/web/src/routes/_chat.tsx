@@ -17,7 +17,7 @@ function ChatRouteLayout() {
       {shownTarget ? (
         <ChatPaneWorkspace target={shownTarget} background={modalOpen} />
       ) : modalOpen ? (
-        <SidebarInset className="h-dvh" />
+        <SidebarInset />
       ) : (
         <Outlet />
       )}

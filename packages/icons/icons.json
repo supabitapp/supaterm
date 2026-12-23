@@ -55,12 +55,6 @@
     "ChevronsUpDown": "CaretUpDown",
     "Circle": "Circle",
     "CircleAlert": "WarningCircle",
-    "CircleAlertFilled": {
-      "icon": "WarningCircle",
-      "props": {
-        "weight": "fill"
-      }
-    },
     "CircleArrowDown": "ArrowCircleDown",
     "CircleArrowRight": "ArrowCircleRight",
     "CircleArrowUp": "ArrowCircleUp",
@@ -211,12 +205,6 @@
     "Menu": "List",
     "MessageCircle": "ChatCircle",
     "MessageCircleQuestion": "Question",
-    "MessageCircleQuestionFilled": {
-      "icon": "Question",
-      "props": {
-        "weight": "fill"
-      }
-    },
     "MessageSquare": "Chat",
     "MessageSquareMore": "ChatDots",
     "MessageSquareOff": "ChatSlash",
@@ -299,12 +287,6 @@
     "Share": "Share",
     "Shield": "Shield",
     "ShieldAlert": "ShieldWarning",
-    "ShieldAlertFilled": {
-      "icon": "ShieldWarning",
-      "props": {
-        "weight": "fill"
-      }
-    },
     "ShieldCheck": "ShieldCheck",
     "ShoppingBag": "ShoppingBag",
     "Shrink": "ArrowsInSimple",
@@ -364,12 +346,6 @@
     "Unlink": "LinkBreak",
     "Upload": "Upload",
     "User": "User",
-    "UserFilled": {
-      "icon": "User",
-      "props": {
-        "weight": "fill"
-      }
-    },
     "UserCheck": "UserCheck",
     "UserCircle": "UserCircle",
     "UserLock": "LockKey",

@@ -50,7 +50,7 @@ it("lists what needs the user by project, with Working and Done shared", () => {
   ).toEqual([
     "sidebar-marker-pinned-header",
     "env:p",
-    "sidebar-marker-pinned-divider",
+    "sidebar-marker-active-header",
     "sidebar-marker-active-placeholder",
     "sidebar-group:project:p",
     "env:a",

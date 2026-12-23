@@ -826,7 +826,7 @@ export function IssuesPage() {
   return (
     <SidebarInset
       {...workspaceAreaProps("issues", 1)}
-      className="h-dvh min-h-0 overflow-hidden overscroll-y-none"
+      className="min-h-0 overflow-hidden overscroll-y-none"
     >
       <div className="relative flex min-h-0 flex-1">
         {presence.present ? panelControls : null}
@@ -858,10 +858,10 @@ export function IssuesPage() {
                 )}
               </WorkspacePageHeader>
 
-              <div className="topbar-scroll-fade scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto">
+              <div className="topbar-scroll-fade scrollbar-gutter-both scrollbar-corner-inset min-h-0 flex-1 overflow-y-auto">
                 <WorkspacePageContainer width="expanded" className="min-h-full gap-4">
                   <div className="flex flex-wrap items-center gap-2">
-                    <div className="min-w-0 basis-full @lg/issue-list:min-w-48 @lg/issue-list:basis-0 @lg/issue-list:flex-1">
+                    <div className="min-w-0 flex-1 basis-[calc(100%-3rem)] @lg/issue-list:min-w-48 @lg/issue-list:basis-0">
                       <PullRequestSearchInput
                         value={search.q ?? ""}
                         label={gt`Search issues`}
@@ -873,6 +873,17 @@ export function IssuesPage() {
                         onChange={(q) => updateSearch({ q: q || undefined })}
                         onSubmit={(q) => updateSearch({ q: q || undefined })}
                       />
+                    </div>
+                    <div className="@lg/issue-list:order-last">
+                      <Button
+                        size="icon"
+                        variant="outline"
+                        aria-label={gt`Refresh issues`}
+                        onClick={list.refresh}
+                        disabled={list.isPending}
+                      >
+                        <RefreshIcon size="md" refreshing={list.isPending} />
+                      </Button>
                     </div>
                     <PullRequestCompactFilterMenu
                       label={gt`Sort issues`}
@@ -926,15 +937,6 @@ export function IssuesPage() {
                         onChange={(host) => updateSearch({ host: host || undefined })}
                       />
                     ) : null}
-                    <Button
-                      size="icon"
-                      variant="outline"
-                      aria-label={gt`Refresh issues`}
-                      onClick={list.refresh}
-                      disabled={list.isPending}
-                    >
-                      <RefreshIcon size="md" refreshing={list.isPending} />
-                    </Button>
                   </div>
                   {listBody}
                 </WorkspacePageContainer>

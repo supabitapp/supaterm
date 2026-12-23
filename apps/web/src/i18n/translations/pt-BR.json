@@ -2865,6 +2865,21 @@
   "fe15c45f769510aa": "O servidor Supaterm deste ambiente escolhe as versões das ferramentas de dispositivo para si e para seus hosts SSH. Atualize esse servidor para receber versões mais novas; atualizar só o navegador ou o app móvel não atualiza um servidor remoto.",
   "80f2e896f90df81a": "O ambiente não está conectado.",
   "83297c79d5753217": "Este ambiente não está conectado.",
+  "a7bda5b74327cc28": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["mais ", ["count"], " arquivo"],
+        "other": ["mais ", ["count"], " arquivos"]
+      }
+    ]
+  ],
+  "e7aa09b04932bbbf": [
+    "O pull automático está bloqueado por alterações locais em ",
+    ["files"],
+    ". Descarte-as ou guarde-as em um stash para retomar."
+  ],
   "e97081b544864b59": "Fazer commit",
   "e7b903477a595cf7": "Fazer push",
   "f6a09d428343a9b9": ["Ver ", ["shortLabel"]],
@@ -3553,6 +3568,8 @@
   "82e06f1c9780e8ed": [["days"], "d"],
   "714fc58594f960e9": [["seconds"], "s"],
   "87bf9917a9349f91": [["hours"], " h ", ["minutes"], " min"],
+  "eaa5179af33038f2": "Esta mensagem é a próxima",
+  "83054aaead6ee317": "Skills e comandos precisam de um turno próprio, então ela começa quando o atual terminar.",
   "5b853cb8f48ee8b4": ["A próxima mensagem incluirá “", ["title"], "”"],
   "f864e9247ecd48fb": "Sua próxima mensagem incluirá o contexto de outra conversa",
   "e45dcf348dd8213e": "Esta conexão não pode alterar threads.",
@@ -17818,7 +17835,7 @@
   "08dd6700d6a6bc4a": "permissões padrão",
   "87116d3aa4641da2": "Permissões padrão",
   "5dd232f61ab522d2": "Fazer pull automaticamente",
-  "e15de987a03177dc": "Fazer fast-forward do branch padrão quando o checkout estiver limpo.",
+  "0ddcc80808e899fb": "Fazer fast-forward do branch padrão, a menos que isso sobrescreva alterações locais.",
   "5120bb0ca2e845eb": "pull automático padrão",
   "4151c479194b4590": "Pull automático padrão",
   "fc331dd3b8ce0aa0": "Mantém coautores humanos. Inclui o merge automático; ignora filas de merge e merges de pilha.",

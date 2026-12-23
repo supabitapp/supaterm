@@ -159,7 +159,7 @@ interface AutoBootstrapWelcomeTargets {
   readonly bootstrapThreadCreated?: boolean;
 }
 
-// A slow scan that succeeds (e.g. a dirty checkout that stays behind) waits this many times its own
+// A slow scan that succeeds (e.g. a checkout whose local changes block the pull) waits this many times its own
 // duration, so a huge checkout cannot keep Git busy around the clock.
 const AUTO_PULL_DURATION_PACING_FACTOR = 4;
 const AUTO_PULL_MAX_PACING_DELAY = Duration.minutes(15);
@@ -217,6 +217,7 @@ export const autoPullProjects = Effect.fn("autoPullProjects")(function* (
 
           const result = yield* workflow.autoPullDefaultBranch(cwd, upstream.branch);
           if (typeof result === "string") return yield* skip(result);
+          if (result.status === "blocked") return yield* skip("working-tree-changes");
           pulled = result.status === "pulled";
           yield* Effect.logDebug("Automatic project pull completed", {
             cwd,

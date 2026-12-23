@@ -2,6 +2,7 @@ import * as Dialog from "../../../components/ui/Dialog";
 import { useOpenPullRequest } from "../../../native/useOpenPullRequest";
 import {
   type GitActionRequestInput,
+  autoPullBlockMessage,
   buildMenuItems,
   getGitActionDisabledReason,
   requiresDefaultBranchConfirmation,
@@ -53,7 +54,7 @@ import {
   useLinkedPullRequestLines,
 } from "../LinkedPullRequestList";
 import { useLinkedPullRequestActions } from "../useLinkedPullRequestActions";
-import { useGT, useMessages, plural, select, part } from "gt-react-native";
+import { useGT, useLocale, useMessages, plural, select, part } from "gt-react-native";
 
 import { changeRequestTermKind } from "../../../lib/changeRequestTerm";
 
@@ -80,6 +81,7 @@ export function GitOverviewSheet(props: GitOverviewSheetProps) {
 
 function GitOverviewSheetContent(props: GitOverviewSheetProps) {
   const m = useMessages();
+  const locale = useLocale();
   const gt = useGT();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
@@ -362,6 +364,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
   };
 
   const behindCount = gitStatus.data?.behindCount ?? 0;
+  const autoPullBlock = gitStatus.data?.autoPullBlock;
 
   const openRepository = (section: ThreadRepositorySection) => {
     const params = {
@@ -442,15 +445,17 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
               icon="arrow.down.circle"
               label={gt`Pull latest`}
               description={
-                canWriteSourceControl
-                  ? gt`${plural(
-                      { count: behindCount },
-                      {
-                        one: part`${{ count: behindCount }} commit behind upstream`,
-                        other: part`${{ count: behindCount }} commits behind upstream`,
-                      },
-                    )}`
-                  : gt`This connection cannot change source control.`
+                !canWriteSourceControl
+                  ? gt`This connection cannot change source control.`
+                  : autoPullBlock
+                    ? autoPullBlockMessage(autoPullBlock, locale, m)
+                    : gt`${plural(
+                        { count: behindCount },
+                        {
+                          one: part`${{ count: behindCount }} commit behind upstream`,
+                          other: part`${{ count: behindCount }} commits behind upstream`,
+                        },
+                      )}`
               }
               disabled={!canWriteSourceControl || busy || !isRepo}
               onPress={() => void gitActions.onPullSelectedThreadBranch()}

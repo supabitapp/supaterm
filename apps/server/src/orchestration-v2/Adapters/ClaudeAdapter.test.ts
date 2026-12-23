@@ -2578,15 +2578,14 @@ describe("ClaudeAdapter attachments, native fork & background compaction", () =>
           : [expectedImage, expectedDoc, textBlock];
         assert.deepEqual(h.claude.offers()[0]?.message.content, expectedContent);
 
-        const steerResult = h.steerTurn(turn, prompt, { attachments: [image, document] });
-        if (prompt.includes("$implement")) {
-          assert.equal((yield* Effect.flip(steerResult))._tag, "ProviderAdapterSteerDeclinedError");
-          assert.lengthOf(h.claude.offers(), 1);
-          return;
-        }
-        yield* steerResult;
+        yield* h.steerTurn(turn, prompt, { attachments: [image, document] });
         assert.equal(h.claude.offers()[1]?.priority, "next");
-        assert.deepEqual(h.claude.offers()[1]?.message.content, expectedContent);
+        assert.deepEqual(h.claude.offers()[1]?.message.content, [
+          expectedImage,
+          expectedDoc,
+          textBlock,
+        ]);
+        if (prompt.includes("$implement")) return;
 
         // PDF validation & fallback matrix on steer
         for (const scenario of [
@@ -3288,7 +3287,7 @@ describe("ClaudeAdapter attachments, native fork & background compaction", () =>
                       parentUuid: null,
                       logicalParentUuid: uuid(99),
                       compactMetadata: {
-                        preservedMessages: { uuids: [JSON.parse(copied[0]!).uuid] },
+                        preservedMessages: { uuids: [rows.find((row) => row.forkedFrom)?.uuid] },
                       },
                       sessionId: copyId,
                     },
@@ -3869,9 +3868,9 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 
-  // regression: #48542 #34393 installed skills decline steering and ignore handoff history
+  // regression: #48542 #34393 a steered skill must not sit unread, and handoff history stays inert
   it.effect(
-    "declines steering an installed skill and ignores skills inside inline handoff history",
+    "steers an installed skill as text, declines a user-only one and ignores inline handoff history",
     () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -3879,12 +3878,15 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
         const homePath = yield* fs.makeTempDirectoryScoped({
           prefix: "supaterm-claude-skill-steer-",
         });
-        for (const name of ["full-send", "review"]) {
+        for (const [name, userOnly] of [
+          ["full-send", true],
+          ["review", false],
+        ] as const) {
           const dir = path.join(homePath, "skills", name);
           yield* fs.makeDirectory(dir, { recursive: true });
           yield* fs.writeFileString(
             path.join(dir, "SKILL.md"),
-            `---\nname: ${name}\n---\nShip it.\n`,
+            `---\nname: ${name}\ndisable-model-invocation: ${userOnly}\n---\nShip it.\n`,
           );
         }
         const h = yield* makeClaudeHarness({
@@ -3907,7 +3909,7 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
         const needsOwnTurn = (prompt: string) =>
           h.adapter.needsOwnTurn!({ text: prompt, providerThreadId: h.providerThread.id });
         assert.isTrue(yield* needsOwnTurn("then fix it with $full-send . Ask it"));
-        assert.isFalse(yield* needsOwnTurn("also check $HOME/cache and $unknown-skill"));
+        assert.isFalse(yield* needsOwnTurn("$review and check $HOME/cache and $unknown-skill"));
 
         const declined = yield* h
           .steerTurn(turn, "then fix it with $full-send . Ask it")
@@ -3915,8 +3917,11 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
         assert.equal(declined._tag, "ProviderAdapterSteerDeclinedError");
         assert.lengthOf(h.claude.offers(), 1);
 
-        yield* h.steerTurn(turn, "also check $HOME/cache and $unknown-skill");
-        assert.equal(h.claude.offers()[1]?.priority, "next");
+        yield* h.steerTurn(turn, "$review and check $HOME/cache and $unknown-skill");
+        const steer = h.claude.offers()[1];
+        assert.equal(steer?.priority, "next");
+        assert.isTrue(steer?.client_composed);
+        assert.equal(steer?.message.content, "/review and check $HOME/cache and $unknown-skill");
       }).pipe(Effect.provide(layerAdapterTest)),
   );
 

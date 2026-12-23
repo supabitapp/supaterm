@@ -69,6 +69,21 @@ Build new UI the same way. Compose or extend a component instead of copying its 
 When a call site repeats a treatment another one already uses, make it a variant or a slot on the
 shared component. A new composer banner or notice uses the `ComposerBanner` slots.
 
+## Workspace card
+
+From `md` up, every route's `SidebarInset` sits in the rounded card that
+[`SidebarInsetPanel`](../../apps/web/src/components/ui/sidebar.tsx) draws, not at the window's
+edges. Inside it:
+
+- Size with `h-full` and position with `absolute`. A `fixed` element measures from the window, so
+  its offsets miss the card's inset and header height.
+- A sheet that belongs to the workspace mounts in `useWorkspaceOverlayContainer()`, or it covers the
+  card's edge.
+- Desktop web pages draw above the card, so `BrowserSurfaceSlot` rounds the corners they cover.
+- The macOS window buttons are native. Their offset in
+  [`DesktopWindow.ts`](../../apps/desktop/src/window/DesktopWindow.ts) repeats
+  `--workspace-controls-top` and the `md` breakpoint, so change them together.
+
 ## Chat panes
 
 The chat area is a [workspace of panes](../../apps/web/src/components/chatPanes/ChatPaneWorkspace.tsx)

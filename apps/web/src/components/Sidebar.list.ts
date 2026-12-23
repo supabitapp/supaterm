@@ -194,7 +194,7 @@ export function buildSidebarListItems(input: {
 }): readonly SidebarListItem[] {
   const layout = input.threadGroupLayout;
   const inbox: SidebarListItem[] = [
-    { kind: "marker", marker: "pinned-divider" },
+    { kind: "marker", marker: "active-header" },
     { kind: "marker", marker: "active-placeholder" },
     ...input.inboxItems,
   ];

@@ -1781,15 +1781,15 @@ function snapshotHistory(session: TerminalSessionState, supportsSnapshotSequence
 // Joining them on every chunk would copy all the held text each time, because reading a
 // concatenated string makes V8 flatten it.
 class HeldString {
-  private readonly chunks: string[];
-  private readonly isOsc: boolean;
-  private lastCodeUnit: string;
+  readonly #chunks: string[];
+  readonly #isOsc: boolean;
+  #lastCodeUnit: string;
   length: number;
 
   private constructor(held: string) {
-    this.chunks = [held];
-    this.isOsc = held.charCodeAt(1) === 0x5d;
-    this.lastCodeUnit = held.slice(-1);
+    this.#chunks = [held];
+    this.#isOsc = held.charCodeAt(1) === 0x5d;
+    this.#lastCodeUnit = held.slice(-1);
     this.length = held.length;
   }
 
@@ -1801,21 +1801,21 @@ class HeldString {
       string === null ||
       string.length + data.length > MAX_HELD_SEQUENCE_LENGTH ||
       // Only the held text's final code unit, an ESC or a high surrogate, can begin an end.
-      findStringEnd(string.lastCodeUnit + data, 0, string.isOsc) !== null
+      findStringEnd(string.#lastCodeUnit + data, 0, string.#isOsc) !== null
     ) {
       return undefined;
     }
     if (data.length > 0) {
-      string.chunks.push(data);
-      string.lastCodeUnit = data.slice(-1);
+      string.#chunks.push(data);
+      string.#lastCodeUnit = data.slice(-1);
       string.length += data.length;
     }
     return string;
   }
 
   toString(): string {
-    const text = this.chunks.join("");
-    this.chunks.splice(0, this.chunks.length, text);
+    const text = this.#chunks.join("");
+    this.#chunks.splice(0, this.#chunks.length, text);
     return text;
   }
 }

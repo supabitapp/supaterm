@@ -54,7 +54,10 @@ export function installSidebarTree(root: HTMLElement) {
     const rows = visibleRows();
     const target =
       rows.find((row) => row.dataset.sidebarRow === focusedId) ??
-      rows.find((row) => row.dataset.sidebarRow === focusedParent) ??
+      rows.find(
+        (row) =>
+          row.dataset.sidebarRow === focusedParent && row.getAttribute("aria-expanded") === "false",
+      ) ??
       rows[Math.min(Math.max(focusedIndex, 0), rows.length - 1)];
     // A done row moves to the bottom shelf; scrolling after it fights the route reveal.
     target?.focus({ preventScroll: true });

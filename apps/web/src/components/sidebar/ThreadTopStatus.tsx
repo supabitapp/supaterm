@@ -4,11 +4,13 @@ import {
   isThreadStarting,
   workingDurationShownMs,
 } from "@supaterm/client-runtime/state/thread-timing";
+import type { ThreadGroupStatus } from "@supaterm/client-runtime/state/thread-groups";
+import type { ThreadAttention } from "@supaterm/client-runtime/state/thread-row-status";
 import type { EnvironmentId } from "@supaterm/contracts";
 import {
   CircleAlertIcon,
+  CircleCheckIcon,
   CircleDashedIcon,
-  CircleFilledIcon,
   ClockIcon,
   ClockSnoozeIcon,
   CloudIcon,
@@ -34,7 +36,7 @@ import {
   resolveSidebarV2DurationStartedAt,
   resolveSidebarV2TopStatus,
   shouldShowSidebarV2Duration,
-  type SidebarThreadStatus,
+  type SidebarSection,
   type SidebarTopStatusKind,
 } from "../Sidebar.logic";
 
@@ -99,7 +101,7 @@ function WorkingDurationLabel(props: {
   );
 }
 
-// Color means the thread has something for the user: amber approval, indigo input, blue unread.
+// Color means the thread has something for the user: amber approval, indigo input, green unread.
 // Running and waiting threads take the tone of the text around them.
 export function resolveThreadStatusPresentation(
   gt: ReturnType<typeof useGT>,
@@ -171,7 +173,7 @@ export function resolveThreadStatusPresentation(
                     ? {
                         kind: input.kind,
                         label: gt({ context: "thread status" })`Ready`,
-                        className: "text-info-foreground",
+                        className: "text-success-foreground",
                       }
                     : null;
 }
@@ -189,55 +191,62 @@ function connectionStatusLabel(gt: ReturnType<typeof useGT>, kind: SidebarTopSta
   }
 }
 
-const STATUS_GLYPHS = {
-  connecting: { Icon: CloudIcon, weight: "regular" },
-  reconnecting: { Icon: CloudIcon, weight: "regular" },
-  offline: { Icon: CloudOffIcon, weight: "regular" },
-  working: { Icon: CircleDashedIcon, weight: "regular" },
-  waiting: { Icon: ClockIcon, weight: "regular" },
-  approval: { Icon: ShieldAlertIcon, weight: "fill" },
-  input: { Icon: MessageCircleQuestionIcon, weight: "fill" },
-  action: { Icon: UserIcon, weight: "fill" },
-  failed: { Icon: CircleAlertIcon, weight: "fill" },
-  limited: { Icon: CircleAlertIcon, weight: "fill" },
-  woke: { Icon: ClockSnoozeIcon, weight: "regular" },
-  ready: { Icon: CircleFilledIcon, weight: "fill" },
+const STATUS_ICONS = {
+  connecting: CloudIcon,
+  reconnecting: CloudIcon,
+  offline: CloudOffIcon,
+  working: CircleDashedIcon,
+  waiting: ClockIcon,
+  approval: ShieldAlertIcon,
+  input: MessageCircleQuestionIcon,
+  action: UserIcon,
+  failed: CircleAlertIcon,
+  limited: CircleAlertIcon,
+  woke: ClockSnoozeIcon,
+  ready: CircleCheckIcon,
+  snoozed: ClockSnoozeIcon,
+  pending: null,
 } as const;
 
-function StatusGlyph({ kind }: { kind: SidebarTopStatusKind }) {
-  const { Icon, weight } = STATUS_GLYPHS[kind];
-  return (
-    <span aria-hidden className="flex size-3.5 shrink-0 items-center justify-center">
-      <Icon weight={weight} className={kind === "ready" ? "size-2" : "size-3.5"} />
-    </span>
-  );
+/** What a row shows: a status, or that its thread is snoozed or not yet synced. */
+export interface ShownThreadStatus {
+  readonly kind: keyof typeof STATUS_ICONS;
+  readonly label: string;
+  readonly className: string | undefined;
+}
+
+export function ThreadStatusIcon({ kind }: Pick<ShownThreadStatus, "kind">) {
+  const Icon = STATUS_ICONS[kind];
+  // Pickers grey out icons that set no text color of their own.
+  return Icon ? <Icon aria-hidden className="size-3.5 shrink-0 text-inherit" /> : null;
 }
 
 /** One status at a row's end, where rows line their statuses up to be scanned. */
-export function SidebarStatusGlyph({ kind }: { kind: SidebarTopStatusKind }) {
-  const gt = useGT();
-  const presentation = resolveThreadStatusPresentation(gt, {
-    kind,
-    preparing: false,
-    goal: false,
-  });
+export function ThreadStatusGlyph({ status }: { status: ShownThreadStatus }) {
   return (
-    <span
-      role="img"
-      aria-label={connectionStatusLabel(gt, kind) ?? presentation?.label}
-      className={cn("flex shrink-0", presentation?.className)}
-    >
-      <StatusGlyph kind={kind} />
+    <span role="img" aria-label={status.label} className={cn("flex shrink-0", status.className)}>
+      <ThreadStatusIcon kind={status.kind} />
     </span>
   );
 }
 
-/** Resolves a thread row's status and top-right badge; null `topStatus` leaves the slot to time. */
+/** The glyph for a status on its own, on headings that hide their threads' rows. */
+export function SidebarStatusGlyph({ kind }: { kind: ThreadAttention | ThreadGroupStatus }) {
+  const gt = useGT();
+  const status = resolveThreadStatusPresentation(gt, { kind, preparing: false, goal: false });
+  return status ? <ThreadStatusGlyph status={status} /> : null;
+}
+
+/**
+ * Resolves a thread row's status and top-right badge; null `topStatus` leaves the slot to time.
+ * In Snoozed and Done a thread's own status is old news, so only a lost connection still shows.
+ */
 export function resolveSidebarThreadStatus(
   thread: SidebarThreadSummary,
   lastVisitedAt: string | undefined,
   wokeAt: string | null,
   gt: ReturnType<typeof useGT>,
+  section?: SidebarSection,
 ) {
   // Never-visited threads count as read so historical threads do not light up
   // as unread on first load.
@@ -254,29 +263,32 @@ export function resolveSidebarThreadStatus(
     thread.doneOverride !== "done";
   const topStatusKind = resolveSidebarV2TopStatus({ status, isUnread, isWoke });
   const connectionLabel = connectionStatusLabel(gt, topStatusKind);
-  const topStatus =
+  const topStatus: ShownThreadStatus | null =
     topStatusKind !== null && connectionLabel !== null
       ? { kind: topStatusKind, label: connectionLabel, className: undefined }
-      : resolveThreadStatusPresentation(gt, {
-          kind: topStatusKind,
-          preparing: status === "preparing",
-          starting: isThreadStarting(thread),
-          goal: thread.goal?.status === "active",
-        });
-  return { status, topStatus, topStatusKind, connectionLabel, isWoke, isUnread };
+      : section === "snoozed"
+        ? { kind: "snoozed", label: gt`Snoozed`, className: undefined }
+        : section === "done"
+          ? null
+          : resolveThreadStatusPresentation(gt, {
+              kind: topStatusKind,
+              preparing: status === "preparing",
+              starting: isThreadStarting(thread),
+              goal: thread.goal?.status === "active",
+            });
+  return { status, topStatus, isWoke, isUnread };
 }
 
 export function ThreadTopStatusLabel(props: {
-  topStatus: NonNullable<ReturnType<typeof resolveSidebarThreadStatus>["topStatus"]>;
-  status: SidebarThreadStatus;
+  topStatus: ShownThreadStatus;
   thread: SidebarThreadSummary;
 }) {
-  const { topStatus, status, thread } = props;
+  const { topStatus, thread } = props;
   return (
     <span className={cn("inline-flex items-center gap-1 font-medium", topStatus.className)}>
-      <StatusGlyph kind={topStatus.kind} />
+      <ThreadStatusIcon kind={topStatus.kind} />
       {topStatus.label}
-      {shouldShowSidebarV2Duration(status) ? (
+      {shouldShowSidebarV2Duration(topStatus.kind) ? (
         <span aria-hidden>
           <WorkingDuration
             environmentId={thread.environmentId}
