@@ -72,6 +72,7 @@ function withExtensionDisplayNameBuildSetting(config, displayName) {
       const buildConfiguration = buildConfigurations[reference.value];
       if (buildConfiguration?.buildSettings) {
         buildConfiguration.buildSettings.INFOPLIST_KEY_CFBundleDisplayName = `"${displayName}"`;
+        buildConfiguration.buildSettings.MARKETING_VERSION = cfg.ios?.version ?? cfg.version;
       }
     }
     return cfg;
