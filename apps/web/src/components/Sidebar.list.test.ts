@@ -119,8 +119,9 @@ it("previews an unpinned working thread in the Working shelf and preserves colla
   }
   const grouped = { ...returning, group: { id: "g", name: "Group" } };
   const waiting = makeThreadFixture({ id: ThreadId.make("waiting"), group: grouped.group });
-  const previewGrouped = (mode: "status" | "project") =>
-    previewDraggedInbox({
+  // Released outside its group, it goes to Working alone.
+  for (const mode of ["status", "project"] as const) {
+    const preview = previewDraggedInbox({
       ...input,
       mode,
       active: [waiting],
@@ -130,14 +131,9 @@ it("previews an unpinned working thread in the Working shelf and preserves colla
       inboxReturnAt: () => undefined,
       workingShelfExpanded: true,
       routeThreadKey: null,
-    })?.active;
-  // Its group needs the user, so by status it stays with it. By project it goes to Working alone.
-  expect(previewGrouped("status")).toBeNull();
-  expect(previewGrouped("project")?.at(-1)).toEqual({
-    kind: "thread",
-    key: activeKey,
-    section: "working",
-  });
+    });
+    expect(preview?.active?.at(-1)).toEqual({ kind: "thread", key: activeKey, section: "working" });
+  }
 });
 
 it("collapses a group to its header and the open thread, and counts what it hides", () => {

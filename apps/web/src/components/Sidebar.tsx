@@ -2295,7 +2295,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     });
   };
   const draftCount = sidebarDrafts.drafts.length;
-  // A group that needs the user also lists its running threads here, which the count leaves out.
+  // A group also lists its running threads here, which the count leaves out.
   const needsUserCount = threadsNeedingUser + draftCount;
   const needsUserRowCount = activeThreads.length + draftCount;
   // Thread shells update on every streamed event without moving rows. Keep the
@@ -4059,7 +4059,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             marker="pinned-divider"
                             label={needsYouLabel}
                             count={
-                              threadGrouping === "status" && needsUserCount > 0
+                              threadGrouping === "status" && needsUserRowCount > 0
                                 ? needsUserCount
                                 : undefined
                             }

@@ -62,8 +62,8 @@ export function placePinnedGroups<T extends Grouped>(pinned: T[], active: T[]) {
 }
 
 /**
- * Moves running threads from the inbox to Working. A group moves once none of its threads needs
- * the user, so it stays in one piece; `splitGroups` moves each running thread by itself.
+ * Moves running threads from the inbox to Working. A group stays in place while its threads run;
+ * `splitGroups` moves those too.
  */
 export function placeWorkingThreads<T extends Grouped>(
   active: T[],
@@ -71,15 +71,8 @@ export function placeWorkingThreads<T extends Grouped>(
   isWorking: (thread: T) => boolean,
   splitGroups: boolean,
 ) {
-  const staying = new Set<string>();
-  if (!splitGroups) {
-    for (const thread of active) {
-      if (thread.group && !isWorking(thread)) staying.add(thread.group.id);
-    }
-  }
   for (const thread of active.splice(0)) {
-    const stays = thread.group ? staying.has(thread.group.id) : false;
-    (isWorking(thread) && !stays ? working : active).push(thread);
+    (isWorking(thread) && (splitGroups || !thread.group) ? working : active).push(thread);
   }
 }
 

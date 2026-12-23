@@ -715,7 +715,7 @@ describe("Working shelf", () => {
     ).toBe(false);
   });
 
-  it("moves a group to Working once none of its threads needs the user", () => {
+  it("keeps a group in place while its threads run", () => {
     const thread = (id: string, group: string | null, running: boolean) => ({
       id,
       group: group === null ? null : { id: group, name: group },
@@ -735,8 +735,8 @@ describe("Working shelf", () => {
       return [active.map((entry) => entry.id), working.map((entry) => entry.id)];
     };
     expect(place(false)).toEqual([
-      ["mixed-running", "mixed-idle", "alone"],
-      ["busy-1", "busy-2", "running"],
+      ["mixed-running", "mixed-idle", "busy-1", "busy-2", "alone"],
+      ["running"],
     ]);
     expect(place(true)).toEqual([
       ["mixed-idle", "alone"],

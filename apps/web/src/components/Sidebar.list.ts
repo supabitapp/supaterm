@@ -7,7 +7,6 @@ import {
 } from "@supaterm/client-runtime/state/thread-grouping";
 import {
   adjacentGroupMembers,
-  placeWorkingThreads,
   threadGroupCollapseKey,
 } from "@supaterm/client-runtime/state/thread-groups";
 import {
@@ -243,16 +242,9 @@ export function previewDraggedInbox(
   const working = withoutDragged(input.working);
   const visibleWorking = withoutDragged(input.visibleWorking);
   const returning = applySidebarThreadDrop(dragged, "active", input.drag.occurredAt);
-  const landing: EnvironmentThreadShell[] = [];
-  placeWorkingThreads(
-    [...active, returning],
-    landing,
-    (thread) => thread === returning && isThreadWorking(returning),
-    input.mode === "project",
-  );
-  const returningIsWorking = landing.length > 0;
+  const returningIsWorking = isThreadWorking(returning);
   return {
-    // Ungrouped, an idle thread lands among the Active rows where it is dropped.
+    // By status, an idle thread lands among the Active rows where it is dropped.
     active:
       input.mode === "status" && !returningIsWorking
         ? null

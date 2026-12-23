@@ -299,7 +299,7 @@ export function createSidebarSortingStrategy(input: {
   doneOrder: readonly string[];
   inbox:
     | {
-        /** Null when a drop into Active lands where it is released, not by time. */
+        /** Null when a drop into Active lands where it is released. A drop into a group always does. */
         readonly active: readonly SidebarListItem[] | null;
         readonly other: readonly SidebarListItem[];
       }
@@ -495,7 +495,8 @@ export function createSidebarSortingStrategy(input: {
     const inbox = (
       targetSection !== "active"
         ? input.inbox.other
-        : (input.inbox.active ?? placeInActive(input.inbox.other, active, target.rows))
+        : ((target.threadGroup === null ? input.inbox.active : null) ??
+          placeInActive(input.inbox.other, active, target.rows))
     ).filter((item) => !isHiddenRow(item));
     projected.push(...inbox);
     if (
