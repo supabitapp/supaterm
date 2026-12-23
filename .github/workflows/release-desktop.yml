@@ -424,15 +424,24 @@ jobs:
           const { setTimeout: delay } = require("node:timers/promises");
           const { GITHUB_TOKEN, GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT, ARTIFACT, LINUX_JOB } = process.env;
           const run = `${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}`;
+          const request = (url, options) => fetch(url, {
+            headers: { Authorization: `Bearer ${GITHUB_TOKEN}`, Accept: "application/vnd.github+json" },
+            signal: AbortSignal.timeout(30_000),
+            ...options,
+          });
           const read = async (path) => {
-            const response = await fetch(`${run}/${path}`, {
-              headers: { Authorization: `Bearer ${GITHUB_TOKEN}`, Accept: "application/vnd.github+json" },
-              signal: AbortSignal.timeout(30_000),
-            });
+            const response = await request(`${run}/${path}`);
             if (!response.ok) throw new Error(`GitHub returned ${response.status}`);
             return response.json();
           };
-          const hasArchive = async () => (await read(`artifacts?name=${encodeURIComponent(ARTIFACT)}`)).total_count > 0;
+          const hasArchive = async () => {
+            const [archive] = (await read(`artifacts?name=${encodeURIComponent(ARTIFACT)}`)).artifacts;
+            if (!archive) return false;
+            // GitHub can list a new artifact while its download still returns 404.
+            const { status } = await request(archive.archive_download_url, { redirect: "manual" });
+            if (status !== 302) throw new Error(`${ARTIFACT} is listed, but its download returned ${status}`);
+            return true;
+          };
           async function waitForArchive() {
             let missingSince = null;
             while (true) {
