@@ -5914,6 +5914,8 @@
   "7ed26b9d8bbcd20a": "Licorne",
   "55f0ea2207e185b2": "Pieuvre",
   "cef63eba7dc7839b": "Pousse",
+  "4633078c564bc2d9": ["Désactivées dans ", ["project"]],
+  "f0467433c2f4eaf3": [["names"], ". Vous pouvez les réactiver dans Paramètres → Projets."],
   "9a8dda489915918e": ["image ", ["index"], " (non enregistrée avant le rechargement)"],
   "16a8f79402aa42c5": "La connexion à ChatGPT n’a pas pu aboutir",
   "c1301f048c3acc87": "L’environnement auquel elle était destinée n’est pas disponible sur cet appareil.",
@@ -17828,25 +17830,22 @@
       "v": "v"
     }
   ],
-  "1a63f2163cf122a4": "setup",
-  "edf0c4cdad30ed1c": "si terminé",
   "2a3c24c40150a506": ["Utiliser la version de ", ["name"], " de supaterm.json"],
   "e22ae059d7276bd6": ["Utiliser ", ["name"], " dans ce projet"],
   "bb6cd3da051f9de8": "aperçu · bureau uniquement",
   "b546d90ce53b38a4": "Utiliser supaterm.json",
   "53504c3ce6a2d7d3": "Actions par défaut",
+  "6ea765e84e1c5aa4": "Vos actions",
   "863dde9b86f04626": "Héritées par chaque projet de cet environnement, sauf si elles y sont remplacées.",
   "ad1f1aefc728e522": "Actions différentes selon les checkouts",
   "05cca2c86b13b183": "Réduisez la sélection ci-dessus à un seul checkout pour modifier sa liste. Ajouter une action ici l’ajoute à chaque checkout sélectionné.",
-  "e8f940e4613ff5fd": "Vérifier les actions",
-  "6356cb2620299ba9": "Les actions de préparation et de fin de supaterm.json ne s’exécutent pas tant que vous ne les avez pas approuvées.",
   "f551cf1d56d50a62": "Ajouter une action",
   "eafd7a8385a152ce": "S’exécute dans le checkout ou le worktree de chaque projet, avec un raccourci facultatif.",
   "fc15ae821dce55c3": "S’exécute dans ce checkout ou son worktree, avec un raccourci facultatif.",
   "35d8256c1b3e02ba": "Ajouter",
+  "b697294955861021": "Approuver…",
   "c1395c5ffcc31c11": "supaterm.json n’est pas valide",
   "fc48de05bf1def24": "Un fichier supaterm.json existe dans ce checkout mais son analyse échoue, donc toutes les actions et icônes qu’il déclare sont ignorées. Vérifiez la syntaxe JSON et les valeurs des icônes.",
-  "0e8c882af8db963f": "Examiner",
   "cb07d6a2663a0d1d": "Aucune action configurée.",
   "7802c1a28d81ded4": "Ce fournisseur n’est pas disponible dans cet environnement.",
   "ac497701853768ee": [["provider"], " est désactivé."],
@@ -18009,6 +18008,19 @@
   "8e73b883d41d4102": "Désactivé",
   "f6a91589456cca50": "Approuvée",
   "c92657bb7f2293ff": "Approbation requise",
+  "f19b56d89112622f": "Actions de supaterm.json",
+  "b7c6ad808e5d251a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " action nécessite votre approbation"],
+        "many": [["count"], " actions nécessitent votre approbation"],
+        "other": [["count"], " actions nécessitent votre approbation"]
+      }
+    ]
+  ],
+  "ba79f1ffbb599bd1": "Elles s’exécutent automatiquement, Supaterm demande donc d’abord.",
   "f1e5c1be1ac92361": "Approuver",
   "fcb5f3c4d4753326": "Cette connexion ne peut pas approuver de commandes. Utilisez un client qui peut utiliser le terminal.",
   "8e312c92e9aaa529": "Choisissez un projet pour gérer son nom, son icône, ses checkouts et ses actions.",

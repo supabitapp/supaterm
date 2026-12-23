@@ -8,7 +8,9 @@ import {
   type ScopedProjectRef,
 } from "@supaterm/contracts";
 import { projectSettingsOverridesForWrite } from "@supaterm/shared/projectSettings";
+import { getMessages, msg } from "gt-react";
 
+import { stackedThreadToast, toastManager } from "./components/ui/toast";
 import { appAtomRegistry } from "./rpc/atomRegistry";
 import { readProject } from "./state/entities";
 import { filesystemEnvironment } from "./state/filesystem";
@@ -17,6 +19,7 @@ import { readEnvironmentScope } from "./state/session";
 import { requestWorktreeLayoutApproval } from "./worktreeLayoutApproval";
 
 const READ_TIMEOUT_MS = 2_000;
+const UNDO_TIMEOUT_MS = 8_000;
 
 async function askAboutProjectScripts(project: ScopedProjectRef): Promise<void> {
   const { environmentId, projectId } = project;
@@ -38,9 +41,10 @@ async function askAboutProjectScripts(project: ScopedProjectRef): Promise<void> 
   const scripts = read.value.projectScripts ?? [];
   if (scripts.every((script) => script.approved)) return;
 
+  const title = readProject(project)?.title ?? "";
   const answer = await requestWorktreeLayoutApproval({
     key: `scripts:${scopedProjectKey(project)}`,
-    projectTitle: readProject(project)?.title ?? "",
+    projectTitle: title,
     machine:
       appAtomRegistry.get(serverEnvironment.configValueAtom(environmentId))?.environment.label ??
       "",
@@ -54,25 +58,57 @@ async function askAboutProjectScripts(project: ScopedProjectRef): Promise<void> 
     });
     return;
   }
-  // Read after the answer: another client may have changed the project while the question was open.
+  if (answer === "dismiss") return;
+  const names = scripts.map((script) => script.name);
+  const turnedOff = await updateDisabledScripts(project, (disabled) => [
+    ...new Set([...disabled, ...names]),
+  ]);
+  if (!turnedOff) return;
+  const m = await getMessages();
+  const toastId = toastManager.add(
+    stackedThreadToast({
+      type: "success",
+      title: m(msg`Turned off in ${{ project: title }}`),
+      description: m(
+        msg`${{ names: names.join(", ") }}. You can turn them back on in Settings → Projects.`,
+      ),
+      timeout: UNDO_TIMEOUT_MS,
+      actionProps: {
+        children: m(msg("Undo")),
+        onClick: () => {
+          toastManager.close(toastId);
+          void updateDisabledScripts(project, (disabled) =>
+            disabled.filter((name) => !names.includes(name)),
+          );
+        },
+      },
+      data: { hideCopyButton: true },
+    }),
+  );
+}
+
+/** Reads the project's settings as they are now: another client may have changed them meanwhile. */
+async function updateDisabledScripts(
+  { environmentId, projectId }: ScopedProjectRef,
+  update: (disabled: readonly string[]) => readonly string[],
+): Promise<boolean> {
   const settings = appAtomRegistry.get(serverEnvironment.settingsValueAtom(environmentId));
-  if (answer === "dismiss" || settings === null) return;
+  if (settings === null) return false;
   const disabled = settings.projectSettingsOverrides[projectId]?.disabledFileScripts ?? [];
-  await runAtomCommand(appAtomRegistry, serverEnvironment.updateSettings, {
+  const saved = await runAtomCommand(appAtomRegistry, serverEnvironment.updateSettings, {
     environmentId,
     input: {
       patch: {
         projectSettingsOverrides: {
           [projectId]: {
             ...projectSettingsOverridesForWrite(settings, projectId),
-            disabledFileScripts: [
-              ...new Set([...disabled, ...scripts.map((script) => script.name)]),
-            ],
+            disabledFileScripts: update(disabled),
           },
         },
       },
     },
   });
+  return saved._tag === "Success";
 }
 
 const asking = new Map<string, Promise<void>>();

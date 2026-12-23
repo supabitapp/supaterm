@@ -72,10 +72,10 @@ Actions in the file show up in every client without an import, and an edit appli
 Actions with `runOnWorktreeCreate` or `runOnDone` run with your account's permissions on the machine that holds the project, so Supaterm asks once per project, about all of them together, before the first one runs. It asks on web and desktop when you start a worktree thread, check out a pull request in a worktree, or mark a worktree thread Done:
 
 - **Always run** lets them run from then on, for everyone who uses the project on that environment. When the text of one changes, Supaterm asks about them all once more and marks that one **Changed**.
-- **Never run** turns them off for the project. Turn them back on in Settings.
+- **Never run** turns them off for the project. Choose **Undo** in the message that follows, or turn them back on in Settings.
 - **Not now** goes on without them and asks again next time.
 
-You can also choose **Review** under **Settings → Projects → Actions**. Approving needs a client that can use the terminal (`terminal:operate`). Until then, threads started from mobile, by an automation or by an agent start without the setup action. Actions you run yourself, and actions you saved in Settings, need no approval.
+You can also choose **Approve…** under **Settings → Projects → Actions from supaterm.json**. Approving needs a client that can use the terminal (`terminal:operate`). Until then, threads started from mobile, by an automation or by an agent start without the setup action. Actions you run yourself, and actions you saved in Settings, need no approval.
 
 An approval covers the command, not the files it runs. With `node scripts/setup.ts`, a pull request's worktree runs the pull request's `scripts/setup.ts`, so turn the setup action off before you check out one you don't trust.
 
@@ -85,7 +85,7 @@ Supaterm reads the file in the project's main checkout, including changes you ha
 
 ### Change or turn off an action
 
-In **Settings → Projects → Actions**, actions from the file carry a **supaterm.json** badge:
+Open the project in **Settings → Projects**. The file's actions are under **Actions from supaterm.json**, and the ones saved in Supaterm under **Your actions**:
 
 - **Turn one off** with its switch. This applies to the project on that environment, for everyone who uses it.
 - **Edit one** to save your own copy, which stops following the file. **Use supaterm.json** drops the copy again.

@@ -5887,6 +5887,8 @@
   "7ed26b9d8bbcd20a": "Unicórnio",
   "55f0ea2207e185b2": "Polvo",
   "cef63eba7dc7839b": "Muda",
+  "4633078c564bc2d9": ["Desativadas em ", ["project"]],
+  "f0467433c2f4eaf3": [["names"], ". Você pode reativá-las em Configurações → Projetos."],
   "9a8dda489915918e": ["imagem ", ["index"], " (não salva antes de recarregar)"],
   "16a8f79402aa42c5": "Não foi possível concluir o login no ChatGPT",
   "c1301f048c3acc87": "O ambiente de destino não está disponível neste dispositivo.",
@@ -17775,25 +17777,22 @@
       "v": "v"
     }
   ],
-  "1a63f2163cf122a4": "setup",
-  "edf0c4cdad30ed1c": "ao concluir",
   "2a3c24c40150a506": ["Usar a versão de ", ["name"], " do supaterm.json"],
   "e22ae059d7276bd6": ["Usar ", ["name"], " neste projeto"],
   "bb6cd3da051f9de8": "pré-visualização · só desktop",
   "b546d90ce53b38a4": "Usar supaterm.json",
   "53504c3ce6a2d7d3": "Ações padrão",
+  "6ea765e84e1c5aa4": "Suas ações",
   "863dde9b86f04626": "Herdadas por todo projeto deste ambiente, a menos que sejam substituídas.",
   "ad1f1aefc728e522": "Ações diferentes entre checkouts",
   "05cca2c86b13b183": "Restrinja a seleção acima a um checkout para editar a lista dele. Adicionar uma ação aqui a adiciona a todos os checkouts selecionados.",
-  "e8f940e4613ff5fd": "Revisar ações",
-  "6356cb2620299ba9": "As ações de preparação e de conclusão do supaterm.json só são executadas depois que você as aprovar.",
   "f551cf1d56d50a62": "Adicionar ação",
   "eafd7a8385a152ce": "Roda no checkout ou na worktree de cada projeto, com um atalho opcional.",
   "fc15ae821dce55c3": "Roda neste checkout ou na worktree dele, com um atalho opcional.",
   "35d8256c1b3e02ba": "Adicionar",
+  "b697294955861021": "Aprovar…",
   "c1395c5ffcc31c11": "supaterm.json é inválido",
   "fc48de05bf1def24": "Existe um supaterm.json neste checkout, mas ele não pode ser analisado, então todas as ações e ícones que ele declara são ignorados. Verifique a sintaxe JSON e os valores dos ícones.",
-  "0e8c882af8db963f": "Revisar",
   "cb07d6a2663a0d1d": "Nenhuma ação configurada.",
   "7802c1a28d81ded4": "Este provedor não está disponível neste ambiente.",
   "ac497701853768ee": [["provider"], " está desativado."],
@@ -17957,6 +17956,19 @@
   "8e73b883d41d4102": "Desativado",
   "f6a91589456cca50": "Aprovado",
   "c92657bb7f2293ff": "Precisa de aprovação",
+  "f19b56d89112622f": "Ações do supaterm.json",
+  "b7c6ad808e5d251a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ação precisa da sua aprovação"],
+        "many": [["count"], " ações precisam da sua aprovação"],
+        "other": [["count"], " ações precisam da sua aprovação"]
+      }
+    ]
+  ],
+  "ba79f1ffbb599bd1": "Elas são executadas automaticamente, então o Supaterm pergunta antes.",
   "f1e5c1be1ac92361": "Aprovar",
   "fcb5f3c4d4753326": "Esta conexão não pode aprovar comandos. Use um cliente que possa usar o terminal.",
   "8e312c92e9aaa529": "Escolha um projeto para gerenciar o nome, o ícone, os checkouts e as ações dele.",
