@@ -345,8 +345,6 @@ const config: ExpoConfig = {
     fallbackToCacheTimeout: 0,
   },
   ios: {
-    // Apple takes no new builds of a version once it ships, so TestFlight stays on the next major.
-    version: process.env.IOS_TESTFLIGHT === "1" ? "28.0.0" : undefined,
     icon: variant.assets.iosIcon,
     supportsTablet: true,
     requireFullScreen: process.env.SUPATERM_SHOWCASE_CAPTURE_BUILD === "1",
@@ -603,5 +601,10 @@ const config: ExpoConfig = {
     reactCompiler: true,
   },
 };
+
+// Apple only takes builds newer than the live App Store version. Months end at 12, so YY.99.0 stays ahead.
+if (process.env.IOS_TESTFLIGHT === "1") {
+  config.ios = { ...config.ios, version: config.version?.replace(/\..*/, ".99.0") };
+}
 
 export default config;
