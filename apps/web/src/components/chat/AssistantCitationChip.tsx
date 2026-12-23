@@ -67,9 +67,10 @@ function saveOffset(popup: HTMLElement | null) {
   if (!popup || !save) return null;
   const button = save.getBoundingClientRect();
   const bounds = popup.getBoundingClientRect();
+  const entranceScale = bounds.width / popup.offsetWidth;
   return {
-    x: bounds.right - button.left - button.width / 2,
-    y: bounds.bottom - button.top - button.height / 2,
+    x: (bounds.right - button.left - button.width / 2) / entranceScale,
+    y: (bounds.bottom - button.top - button.height / 2) / entranceScale,
   };
 }
 
