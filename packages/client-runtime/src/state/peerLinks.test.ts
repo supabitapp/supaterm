@@ -7,7 +7,7 @@ import {
   type PeerLinkSubscribeThreadInput,
   type PeerLinkSummary,
 } from "@supaterm/contracts";
-import { describe, expect, it } from "@effect/vitest";
+import { describe, expect, it, vi } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -171,6 +171,99 @@ const link = (overrides: Partial<PeerLinkSummary>): PeerLinkSummary => ({
   status: "reachable",
   ...overrides,
 });
+
+it.effect(
+  "lists links again only when a linked machine drops, returns, or the host reports a change",
+  () =>
+    Effect.gen(function* () {
+      const source = id("source");
+      const pushes = yield* Queue.unbounded<object>();
+      const reads = yield* Queue.unbounded<number>();
+      let count = 0;
+      const session = {
+        client: {
+          [WS_METHODS.peerLinksList]: () =>
+            Effect.sync(() => {
+              count += 1;
+              Queue.offerUnsafe(reads, count);
+              return { links: [link({})] };
+            }),
+          [WS_METHODS.peerLinksSubscribeChanges]: () => Stream.fromQueue(pushes),
+        },
+        initialConfig: Effect.succeed({ environment: { capabilities: { peerLinkChanges: true } } }),
+      };
+      const machine = Effect.fnUntraced(function* (environmentId: EnvironmentId) {
+        const state = yield* SubscriptionRef.make({ phase: "connected", lastFailure: null });
+        const service = EnvironmentSupervisor.of({
+          target: { environmentId, label: environmentId },
+          state,
+          session: yield* SubscriptionRef.make(Option.some(session)),
+          prepared: yield* SubscriptionRef.make(Option.none()),
+        } as unknown as EnvironmentSupervisor["Service"]);
+        return { state, service };
+      });
+      const machines = new Map([
+        [source, yield* machine(source)],
+        [vps, yield* machine(vps)],
+        [id("unlinked"), yield* machine(id("unlinked"))],
+      ]);
+      const environment = EnvironmentRegistry.of({
+        run: (environmentId, effect) =>
+          Effect.provideService(
+            effect,
+            EnvironmentSupervisor,
+            machines.get(environmentId)!.service,
+          ),
+        followStream: (environmentId, stream) =>
+          Stream.provideService(
+            stream,
+            EnvironmentSupervisor,
+            machines.get(environmentId)!.service,
+          ),
+      } as Pick<
+        EnvironmentRegistry["Service"],
+        "run" | "followStream"
+      > as EnvironmentRegistry["Service"]);
+      const links = createPeerLinkEnvironmentAtoms(
+        Atom.runtime(Layer.succeed(EnvironmentRegistry, environment)),
+      );
+      const registry = yield* Effect.acquireRelease(
+        Effect.sync(() => AtomRegistry.make()),
+        (registry) => Effect.sync(() => registry.dispose()),
+      );
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      yield* Effect.addFinalizer(() => Effect.sync(() => vi.useRealTimers()));
+      const list = links.list({ environmentId: source, input: {} });
+      const settle = Effect.promise(() => vi.advanceTimersByTimeAsync(1_000));
+      const setPhase = (environmentId: EnvironmentId, phase: string) =>
+        SubscriptionRef.set(machines.get(environmentId)!.state, { phase, lastFailure: null });
+
+      const leave = registry.mount(list);
+      expect(yield* Queue.take(reads)).toBe(1);
+      yield* setPhase(id("unlinked"), "backoff");
+      yield* settle;
+      expect(count).toBe(1);
+
+      yield* setPhase(vps, "backoff");
+      yield* settle;
+      expect(yield* Queue.take(reads)).toBe(2);
+      yield* Queue.offerAll(pushes, [{}, {}, {}]);
+      yield* setPhase(vps, "connected");
+      yield* settle;
+      expect(yield* Queue.take(reads)).toBe(3);
+
+      // A drop while nobody shows the list must not leave it fresh for whoever opens it next.
+      leave();
+      yield* setPhase(vps, "backoff");
+      const leaveAgain = registry.mount(list);
+      yield* settle;
+      expect(yield* Queue.take(reads)).toBe(4);
+      leaveAgain();
+      registry.mount(list);
+      yield* settle;
+      expect(count).toBe(4);
+    }).pipe(Effect.scoped),
+);
 
 describe("linkIntermediaries", () => {
   const host = (name: string, links: ReadonlyArray<PeerLinkSummary>) => ({
