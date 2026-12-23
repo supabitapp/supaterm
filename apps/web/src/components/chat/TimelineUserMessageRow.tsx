@@ -405,7 +405,14 @@ export function UserMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mes
   const { onOpenThread } = ctx;
   const item = row.projectedItem?.item;
   const modelSwitch = item?.type === "user_message" ? item.modelSwitch : undefined;
-  const note = useModelSwitchNote(ctx.activeThreadEnvironmentId, modelSwitch);
+  const modelSwitchNote = useModelSwitchNote(ctx.activeThreadEnvironmentId, modelSwitch);
+  const note =
+    modelSwitchNote ??
+    (row.waitingForStep ? (
+      <span className="min-w-0 text-end text-xs text-muted-foreground transition-opacity delay-150 duration-300 starting:opacity-0">
+        <T>Waiting for the current step</T>
+      </span>
+    ) : null);
   const specialRow =
     ctx.workflowOpening?.messageId === row.message.id ? (
       <WorkflowOpeningBlock
@@ -1113,8 +1120,7 @@ function UserTimelineRow({
     !folded || expanded ? (
       <div
         className={cn(
-          "flex justify-end",
-          note ? "max-w-full shrink-0" : "w-full max-w-[80%] pe-1",
+          "flex max-w-full shrink-0 justify-end",
           floatActions && "@min-[37rem]:hidden",
           actionsRevealClassName,
         )}
@@ -1351,14 +1357,18 @@ function UserTimelineRow({
           </div>
         ) : null}
       </div>
-      {note ? (
-        <div className="flex w-full max-w-[80%] min-w-0 flex-wrap-reverse items-center justify-end gap-x-2 pe-1">
+      {/* One wrapper with or without the note, so the actions stay mounted when it goes away. */}
+      {footerActions || note ? (
+        <div
+          className={cn(
+            "flex w-full min-w-0 flex-wrap-reverse items-center justify-end gap-x-2 pe-1",
+            floatActions && !note && "@min-[37rem]:hidden",
+          )}
+        >
           {footerActions}
           {note}
         </div>
-      ) : (
-        footerActions
-      )}
+      ) : null}
     </div>
   );
 }

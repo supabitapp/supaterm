@@ -2134,7 +2134,7 @@ function splitTrailingActivityGroup(entry: ThreadFeedActivityGroup) {
   return split;
 }
 
-function isPendingSteer(message: ThreadFeedMessage): boolean {
+export function isPendingSteer(message: ThreadFeedMessage): boolean {
   return message.projectedItem?.item.status === "pending" && isSteerMessage(message);
 }
 

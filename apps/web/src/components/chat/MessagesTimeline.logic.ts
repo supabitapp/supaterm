@@ -738,6 +738,8 @@ type MessagesTimelineRowContent =
       groupedWithNext?: boolean;
       /** Another of your messages sits directly above, so the joined corners tighten. */
       groupedWithPrevious?: boolean;
+      /** The last steer the agent has yet to read, which explains the wait for all of them. */
+      waitingForStep?: boolean;
     }
   | {
       kind: "assistant-meta";
@@ -2996,6 +2998,7 @@ export function deriveMessagesTimelineRows(
       showAssistantCopyButton: false,
       assistantCopyStreaming: false,
       revertTurnCount: revertTurnCountByUserMessageId.get(steer.message.id),
+      waitingForStep: steer === pendingSteers.at(-1),
     });
   }
   const result = attachTrailingToolGroupsToAssistant(
@@ -3548,7 +3551,8 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.assistantCopyStreaming === bm.assistantCopyStreaming &&
         a.revertTurnCount === bm.revertTurnCount &&
         a.groupedWithNext === bm.groupedWithNext &&
-        a.groupedWithPrevious === bm.groupedWithPrevious
+        a.groupedWithPrevious === bm.groupedWithPrevious &&
+        a.waitingForStep === bm.waitingForStep
       );
     }
   }
