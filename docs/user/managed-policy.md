@@ -67,7 +67,7 @@ Supaterm downloads the policy every time it starts. If it cannot download or use
 
 To start without restrictions in that case instead, add `"required": false` to `remote`. Do not use this when the policy is a security control: the saved copy is in the user's home folder, so a user who deletes it and blocks the URL gets around the policy.
 
-Supaterm also accepts any earlier policy you signed for the same URL. To retire one, sign with a new key and remove the old key from the pointer.
+Supaterm also accepts any earlier policy you signed for the same URL, including an old saved copy that a user puts back while blocking the URL. To retire one, sign with a new key and remove the old key from the pointer.
 
 To change the signing key, deploy both public keys in `publicKeys`, publish a policy signed with the new key, then remove the old one. Versions without remote policy support refuse to start with a pointer, so update Supaterm first.
 

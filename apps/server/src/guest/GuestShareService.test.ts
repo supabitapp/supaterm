@@ -3,6 +3,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
   ChatAttachmentId,
+  CheckpointScopeId,
   CommandId,
   EnvironmentId,
   EventId,
@@ -600,7 +601,57 @@ it.effect("gives the guest a failed edit without the text it tried to write", ()
   }).pipe(Effect.provide(layerTest)),
 );
 
-it.effect("names no other thread or host log file in anything a guest reads", () =>
+const remoteChild = {
+  environmentId: EnvironmentId.make("environment:PRIVATE-remoteChild"),
+  threadId: ThreadId.make("thread:PRIVATE-remoteChild"),
+  label: "PRIVATE-remoteChild",
+  title: "PRIVATE-remoteTitle",
+};
+const remoteSubagentItem = (nodeId: string) => ({
+  type: "subagent" as const,
+  subagentId: NodeId.make(nodeId),
+  origin: "app_owned" as const,
+  driver: ProviderDriverKind.make("codex"),
+  providerInstanceId: instanceId,
+  childThreadId: null,
+  remoteChild,
+  prompt: "Check the build",
+  result: "It passed",
+});
+const remoteSubagent = (nodeId: string, runId: RunId, now: DateTime.Utc) => ({
+  id: NodeId.make(nodeId),
+  threadId,
+  runId,
+  parentNodeId: NodeId.make("node:root"),
+  origin: "app_owned" as const,
+  createdBy: "agent" as const,
+  driver: ProviderDriverKind.make("codex"),
+  providerInstanceId: instanceId,
+  providerThreadId: null,
+  childThreadId: null,
+  remoteChild,
+  remoteLaunch: {
+    environmentId: EnvironmentId.make("environment:PRIVATE-remoteLaunch"),
+    label: "PRIVATE-remoteLaunch",
+    linkedAt: "2026-01-01T00:00:00.000Z",
+    requestNamespace: "namespace",
+    key: "key",
+    projectId: ProjectId.make("project:PRIVATE-remoteLaunch"),
+    title: "PRIVATE-remoteLaunchTitle",
+    completionWake: "always" as const,
+  },
+  nativeTaskRef: null,
+  prompt: "Check the build",
+  title: null,
+  model: null,
+  status: "completed" as const,
+  result: "It passed",
+  startedAt: now,
+  completedAt: now,
+  updatedAt: now,
+});
+
+it.effect("names no other thread, machine or host file in anything a guest reads", () =>
   Effect.gen(function* () {
     const { orchestrator, guestShares, token } = yield* shareThread;
     const eventSink = yield* EventSink.EventSinkV2;
@@ -670,6 +721,7 @@ it.effect("names no other thread or host log file in anything a guest reads", ()
           message: `Stopped ${label}`,
           stoppedBy: reference("stoppedBy"),
         },
+        remoteSubagentItem(`node:${label}`),
         {
           type: "command_execution",
           input: `ls ${label}`,
@@ -692,7 +744,51 @@ it.effect("names no other thread or host log file in anything a guest reads", ()
               ...eventBase,
               id: EventId.make(`event:thread:${label}`),
               type: "thread.metadata-updated",
-              payload: { ...thread, launchedFrom: reference("launchedFrom") },
+              payload: {
+                ...thread,
+                launchedFrom: reference("launchedFrom"),
+                delegatedFrom: reference("delegatedFrom"),
+                linkOrigin: { sessionId: "PRIVATE-session", label: "PRIVATE-linkOrigin" },
+                workflowRun: {
+                  environmentId: EnvironmentId.make("environment:PRIVATE-workflow"),
+                  runId: "PRIVATE-workflowRun",
+                  workflow: "PRIVATE-workflow",
+                  step: "step",
+                },
+                handoff: {
+                  state: "failed",
+                  handoffId: "handoff",
+                  environmentId: EnvironmentId.make("environment:PRIVATE-handoff"),
+                  label: "PRIVATE-handoff",
+                  lastError: "PRIVATE-handoffError",
+                },
+              },
+            },
+            {
+              ...eventBase,
+              id: EventId.make(`event:subagent:${label}`),
+              type: "subagent.updated",
+              payload: remoteSubagent(`node:${label}`, runId, now),
+            },
+            {
+              ...eventBase,
+              id: EventId.make(`event:scope:${label}`),
+              type: "checkpoint-scope.created",
+              payload: {
+                id: CheckpointScopeId.make(`scope:${label}`),
+                threadId,
+                runId,
+                nodeId: NodeId.make(`node:${label}`),
+                parentScopeId: null,
+                providerThreadId: null,
+                kind: "manual",
+                ordinalWithinParent: 0,
+                advancesAppRunCount: false,
+                cwd: "/home/PRIVATE-cwd",
+                repositoryPath: "/home/PRIVATE-repositoryPath",
+                label: "docs",
+                createdAt: now,
+              },
             },
             {
               ...eventBase,
@@ -706,7 +802,7 @@ it.effect("names no other thread or host log file in anything a guest reads", ()
                 role: "user",
                 createdBy: "agent",
                 creationSource: "mcp",
-                text: `Sent ${label}`,
+                text: `Your steer to thread PRIVATE-messageText was not read.`,
                 attachments: [],
                 streaming: false,
                 createdAt: now,
@@ -858,6 +954,16 @@ it.effect("pages the guest back through turns older than the stream's snapshot",
           fileName: "src/auth.ts",
           diffStr: "-const token = 1;\n+const token = 2;\n",
         }),
+        {
+          id: EventId.make("event:old-subagent"),
+          type: "subagent.updated" as const,
+          threadId,
+          driver: ProviderDriverKind.make("codex"),
+          providerInstanceId: instanceId,
+          occurredAt: now,
+          payload: remoteSubagent("node:old-subagent", runId, now),
+        },
+        turnItem("item:old-subagent", 0, remoteSubagentItem("node:old-subagent")),
         turnItem("item:old-image", 2, {
           type: "assistant_message",
           text: `![Old](${shot})`,
@@ -889,13 +995,17 @@ it.effect("pages the guest back through turns older than the stream's snapshot",
     assert.isNotNull(cursor);
 
     const older: Array<string> = [];
+    const subagents: Array<string> = [];
     while (cursor !== null) {
       const page: OrchestrationV2ThreadHistoryPage = yield* guestShares.history(token, cursor);
       older.push(...ids(page.items));
       for (const { item } of page.items) assert.notProperty(item, "diffStr");
+      subagents.push(...(page.subagents ?? []).map(({ id }) => id));
+      assert.notInclude(JSON.stringify(page), "PRIVATE-");
       cursor = page.hasMoreHistory ? page.nextCursor : null;
     }
-    assert.includeMembers(older, ["item:old-image", "item:old-edit"]);
+    assert.includeMembers(older, ["item:old-image", "item:old-edit", "item:old-subagent"]);
+    assert.include(subagents, "node:old-subagent");
   }).pipe(Effect.scoped, Effect.provide(layerTest)),
 );
 

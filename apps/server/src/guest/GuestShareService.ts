@@ -86,7 +86,14 @@ import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { makeGuestActions } from "./guestActions.ts";
 import { GuestRelay, type GuestRelayReach } from "./GuestRelay.ts";
-import { guestEvent, guestItem, guestMessage, guestThread } from "./guestItems.ts";
+import {
+  guestCheckpointScope,
+  guestEvent,
+  guestItem,
+  guestMessage,
+  guestSubagent,
+  guestThread,
+} from "./guestItems.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import { guestShareView, guestThreadModel } from "./guestView.ts";
@@ -641,6 +648,8 @@ const make = Effect.gen(function* () {
         ...snapshot.projection,
         thread: guestThread(snapshot.projection.thread),
         messages: snapshot.projection.messages.map(guestMessage),
+        subagents: snapshot.projection.subagents.map(guestSubagent),
+        checkpointScopes: snapshot.projection.checkpointScopes.map(guestCheckpointScope),
         turnItems: snapshot.projection.turnItems.map((item) => guestItem(item, access)),
         visibleTurnItems: snapshot.projection.visibleTurnItems.map(guestRow(access)),
       }),
@@ -754,6 +763,8 @@ const make = Effect.gen(function* () {
     return compactHistoryPageForWire({
       ...page,
       items: page.items.map(guestRow(guestShareAccess(share))),
+      ...(page.messages ? { messages: page.messages.map(guestMessage) } : {}),
+      ...(page.subagents ? { subagents: page.subagents.map(guestSubagent) } : {}),
     });
   });
 

@@ -1,9 +1,11 @@
 import type {
   GuestShareAccess,
   OrchestrationV2AppThread,
+  OrchestrationV2CheckpointScope,
   OrchestrationV2ConversationMessage,
   OrchestrationV2DomainEvent,
   OrchestrationV2NotificationSource,
+  OrchestrationV2Subagent,
   OrchestrationV2TurnItem,
 } from "@supaterm/contracts";
 
@@ -20,13 +22,36 @@ export function guestMessage(
   const { threads: _threads, ...notification } = shown.notification;
   return {
     ...shown,
+    // A notice's text is written for the agent and names the thread it is about.
+    text: notification.summary,
     notification: { ...notification, source: guestNotificationSource(notification.source) },
   };
 }
 
 export function guestThread(thread: OrchestrationV2AppThread): OrchestrationV2AppThread {
-  const { launchedFrom: _launchedFrom, ...shown } = thread;
+  const {
+    launchedFrom: _launchedFrom,
+    delegatedFrom: _delegatedFrom,
+    linkOrigin: _linkOrigin,
+    workflowRun: _workflowRun,
+    handoff: _handoff,
+    ...shown
+  } = thread;
   return shown;
+}
+
+export function guestSubagent(subagent: OrchestrationV2Subagent): OrchestrationV2Subagent {
+  const { remoteChild: _remoteChild, remoteLaunch: _remoteLaunch, ...shown } = subagent;
+  return shown;
+}
+
+/** A tracked folder can be anywhere on the host, so a guest sees its name in place of its path. */
+export function guestCheckpointScope(
+  scope: OrchestrationV2CheckpointScope,
+): OrchestrationV2CheckpointScope {
+  if (scope.repositoryPath === undefined) return scope;
+  const name = scope.label ?? "repository";
+  return { ...scope, cwd: name, repositoryPath: name };
 }
 
 export function guestEvent(
@@ -38,8 +63,12 @@ export function guestEvent(
       return { ...event, payload: guestItem(event.payload, access) };
     case "message.updated":
       return { ...event, payload: guestMessage(event.payload) };
+    case "subagent.updated":
+      return { ...event, payload: guestSubagent(event.payload) };
+    case "checkpoint-scope.created":
+      return { ...event, payload: guestCheckpointScope(event.payload) };
     default:
-      return "launchedFrom" in event.payload
+      return "lineage" in event.payload
         ? ({ ...event, payload: guestThread(event.payload) } as OrchestrationV2DomainEvent)
         : event;
   }
@@ -47,8 +76,8 @@ export function guestEvent(
 
 /**
  * The item as a guest may read it, without other threads or files on the host that its fields
- * name. A request card keeps its state and loses the addresses, machines and form fields. The switch has no default, so a new item type fails to
- * compile here until someone decides what a guest sees of it. A link that lets its guests send
+ * name. A request card keeps its state and loses the addresses, machines and form fields. The switch
+ * has no default, so a new item type fails to compile here until someone decides what a guest sees. A link that lets its guests send
  * answers approvals, so it shows what an edit changes; one for viewing never shows that text.
  */
 export function guestItem(
@@ -116,6 +145,10 @@ export function guestItem(
       const { stoppedBy: _stoppedBy, ...shown } = item;
       return shown;
     }
+    case "subagent": {
+      const { remoteChild: _remoteChild, ...shown } = item;
+      return shown;
+    }
     case "assistant_message":
     case "reasoning":
     case "todo_list":
@@ -126,7 +159,6 @@ export function guestItem(
     case "system_notice":
     case "error":
     case "compaction":
-    case "subagent":
     case "dynamic_tool":
     case "handoff":
     case "fork":
