@@ -1,5 +1,6 @@
 import { HStack, Image, Link, Spacer, Text, VStack } from "@expo/ui/swift-ui";
 import {
+  accessibilityHidden,
   accessibilityLabel,
   containerBackground,
   environment,
@@ -36,12 +37,14 @@ function AgentActivity(
       : undefined;
   const primary = palette?.foreground ?? "primary";
   const secondary = palette?.secondary ?? "secondary";
-  const dark = appearance === "dark";
-  const tints: Record<string, string> = {
-    approval: palette?.warning ?? (dark ? "#ffb900" : "#973c00"),
-    user_input: dark ? "#a5b4fc" : "#4f46e5",
-    failed: palette?.danger ?? (dark ? "#ff6467" : "#c10007"),
-    completed: dark ? "#00d492" : "#007a55",
+  // Without its card, the widget sits on the host's background instead of the app theme's.
+  const host = widgetEnvironment.colorScheme === "dark" ? "dark" : "light";
+  const colors = palette ?? props.theme?.[host];
+  const tints: Record<string, string | undefined> = {
+    approval: colors?.warning,
+    user_input: colors?.question,
+    failed: colors?.danger,
+    completed: colors?.success,
   };
   const tint = (status: string) => (monochrome ? primary : (tints[status] ?? secondary));
   const icons = {
@@ -77,12 +80,12 @@ function AgentActivity(
       {value}
     </Text>
   );
-  const statusIcon = ({ status, label }: (typeof rows)[number]) => (
+  const statusIcon = (status: keyof typeof icons, label?: string) => (
     <Image
       systemName={icons[status]}
       size={13}
       color={tint(status)}
-      modifiers={[accessibilityLabel(label)]}
+      modifiers={[label === undefined ? accessibilityHidden() : accessibilityLabel(label)]}
     />
   );
   const header = (
@@ -100,7 +103,7 @@ function AgentActivity(
           <VStack alignment="leading" spacing={4} modifiers={[privacySensitive()]}>
             {line(first.thread, 15, primary, "semibold")}
             <HStack spacing={4}>
-              {statusIcon(first)}
+              {statusIcon(first.status)}
               {line(first.label, 12, tint(first.status), "semibold")}
             </HStack>
           </VStack>
@@ -118,7 +121,7 @@ function AgentActivity(
             {line(row.thread, 13, primary, "semibold")}
             {line(row.project, 11, secondary)}
             <Spacer />
-            {statusIcon(row)}
+            {statusIcon(row.status, row.label)}
           </HStack>
         </Link>
       ))}

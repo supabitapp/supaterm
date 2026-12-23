@@ -32,7 +32,7 @@ import { getMessages, msg, part, plural, type M } from "gt-react-native";
 import { Platform } from "react-native";
 import { environmentCatalog } from "../../connection/catalog";
 import { connectionAtomRuntime } from "../../connection/runtime";
-import { activeAgents, agentsReady, needAttention } from "../../lib/agentCountCopy";
+import { activeAgents, agentsReady, needAttention, statusLabel } from "../../lib/agentCountCopy";
 import { logDiagnostic } from "../../lib/diagnosticLog";
 import { appAtomRegistry } from "../../state/atom-registry";
 
@@ -218,11 +218,11 @@ function pushMetadata(id: EnvironmentId, m: M) {
     channel: m(msg("Thread notifications")),
     live: m(msg("Live activity")),
     ...counts,
-    short_approval: m(msg("Approval")),
-    short_user_input: m(msg("Input")),
-    short_completed: m(msg({ context: "thread status, turn finished" })`Ready`),
-    short_failed: m(msg("Failed")),
-    short_starting: m(msg({ context: "thread status, the agent has not begun yet" })`Starting`),
+    short_approval: statusLabel("approval", m),
+    short_user_input: statusLabel("user_input", m),
+    short_completed: statusLabel("completed", m),
+    short_failed: statusLabel("failed", m),
+    short_starting: statusLabel("starting", m),
     short_stale: m(msg("Out of date")),
     as_of: m(msg("As of")),
     starting: m(msg("Connecting")),

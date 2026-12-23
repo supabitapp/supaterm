@@ -60,7 +60,7 @@ internal class ActivityRow(val row: JSONObject, val metadata: JSONObject, stale:
   }
   fun tint(dark: Boolean) = when (status) {
     "approval" -> if (dark) 0xffffb900 else 0xff973c00
-    "user_input" -> if (dark) 0xffa5b4fc else 0xff4f46e5
+    "user_input" -> if (dark) 0xffa3b3ff else 0xff4f39f6
     "failed" -> if (dark) 0xffff6467 else 0xffc10007
     "completed" -> if (dark) 0xff00d492 else 0xff007a55
     else -> if (dark) 0xffa1a1aa else 0xff52525b
@@ -175,7 +175,7 @@ internal fun Context.renderActivity(
       )
     }
     if (promoted) {
-      builder.setRequestPromotedOngoing(true).setShortCriticalText(hero.label.take(7))
+      builder.setRequestPromotedOngoing(true).setShortCriticalText(hero.label)
     }
   }
   manager.notify("activity", 1, builder.build())

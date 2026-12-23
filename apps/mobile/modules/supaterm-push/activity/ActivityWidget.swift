@@ -4,6 +4,8 @@ import WidgetKit
 
 private struct StatusStyle {
   let status: String
+  var waits: Bool { status == "approval" || status == "user_input" }
+  var glyph: some View { Image(systemName: icon).foregroundStyle(tint) }
   var icon: String {
     switch status {
     case "stale": return "icloud.slash"
@@ -19,7 +21,7 @@ private struct StatusStyle {
       let dark = traits.userInterfaceStyle == .dark
       switch status {
       case "approval": return UIColor(hex: dark ? 0xffb900 : 0x973c00)
-      case "user_input": return UIColor(hex: dark ? 0xa5b4fc : 0x4f46e5)
+      case "user_input": return UIColor(hex: dark ? 0xa3b3ff : 0x4f39f6)
       case "completed": return UIColor(hex: dark ? 0x00d492 : 0x007a55)
       case "failed": return UIColor(hex: dark ? 0xff6467 : 0xc10007)
       default: return .secondaryLabel
@@ -49,7 +51,6 @@ private struct Item: Identifiable, Equatable {
     default: return 3
     }
   }
-  var waits: Bool { row.status == "approval" || row.status == "user_input" }
   var outdated: Bool { asOf != nil && (row.status == "working" || row.status == "starting") }
   var id: String { (metadata["environmentId"] ?? "") + "/" + row.threadId }
   var label: String {
@@ -61,7 +62,6 @@ private struct Item: Identifiable, Equatable {
     return URL(string: "\(scheme)://threads")?.appending(path: environment).appending(path: row.threadId)
   }
   var style: StatusStyle { StatusStyle(status: outdated ? "stale" : row.status) }
-  var glyph: some View { Image(systemName: style.icon).foregroundStyle(style.tint) }
 }
 
 private struct Summary: Equatable {
@@ -128,7 +128,7 @@ private struct Summary: Equatable {
     more = context.state.more == true
     labels = sources.first?.metadata ?? (try? ActivityRecord.all(channel: context.attributes.channel).first?.record.recipient.metadata) ?? [:]
     ready = [
-      Count(status: items.first { $0.waits }?.row.status ?? "approval", value: waiting),
+      Count(status: items.first { $0.style.waits }?.row.status ?? "approval", value: waiting),
       Count(status: "failed", value: failed),
       Count(status: "completed", value: completed),
     ].filter { $0.value > 0 }
@@ -148,9 +148,9 @@ private struct Summary: Equatable {
       ForEach(counts) { count in
         let style = StatusStyle(status: count.status)
         let number = String(count.value) + (more ? "+" : "")
-        let label = ["approval", "user_input"].contains(count.status) ? "waiting" : "short_" + count.status
+        let label = style.waits ? "waiting" : "short_" + count.status
         HStack(spacing: 2) {
-          Image(systemName: style.icon).foregroundStyle(style.tint)
+          style.glyph
           Text(number).monospacedDigit()
         }
         .accessibilityElement(children: .ignore)
@@ -208,11 +208,11 @@ private struct Summary: Equatable {
       Text(item.row.thread).font(.system(size: 13, weight: .medium)).foregroundStyle(Color.primary)
       Spacer(minLength: 12)
       Text(item.row.project).font(.system(size: 12)).foregroundStyle(Color.secondary)
-      if item.waits, let asOf = item.asOf {
+      if item.style.waits, let asOf = item.asOf {
         (Text((labels["as_of"] ?? "As of") + " ") + Text(asOf, style: .time))
           .font(.system(size: 12)).monospacedDigit().foregroundStyle(Color.secondary)
       }
-      item.glyph.font(.system(size: 13, weight: .medium)).frame(width: 16)
+      item.style.glyph.font(.system(size: 13, weight: .medium)).frame(width: 16)
     }.lineLimit(1).padding(.vertical, 3).contentShape(Rectangle())
       .accessibilityElement(children: .combine).accessibilityValue(item.label)
   }
