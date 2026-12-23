@@ -27,7 +27,6 @@ import type { M } from "gt-i18n";
 
 import {
   usageLimitLedger,
-  usageLimitRows,
   type LedgerCell,
   type LedgerColumn,
   type LedgerRow,
@@ -279,7 +278,7 @@ export function ledgerSourceLabel(label: string) {
 
 type AccountIdentity = Pick<LimitAccount, "key" | "displayName" | "email">;
 
-function ledgerAccountNames(
+export function ledgerAccountNames(
   accounts: readonly AccountIdentity[],
   reveal: boolean,
   resolve: M = mSource,
@@ -330,25 +329,12 @@ function ledgerWindowLabel(
   return window.id.startsWith("seven_day_") ? window.label.replace(/^Weekly · /, "") : window.label;
 }
 
-function ledgerWindowCopy(window: LimitPoolWindow, pool: LimitPool, resolve: M) {
+export function ledgerWindowCopy(window: LimitPoolWindow, pool: LimitPool, resolve: M) {
   const details =
     pool.driver === "cursor" ? cursorUsageWindowDetails(window.id, pool, resolve) : null;
   return {
     label: details?.label ?? ledgerWindowLabel(window.members[0]!.reported, resolve),
     description: details?.description,
-  };
-}
-
-export function ledgerTable(pool: LimitPool, now: number, resolve: M = mSource) {
-  const { rows, windows } = usageLimitRows(pool, now);
-  return {
-    rows,
-    fields: windows.map((window, index) => ({
-      window,
-      index,
-      ...ledgerWindowCopy(window, pool, resolve),
-    })),
-    names: ledgerAccountNames(pool.accounts, false, resolve),
   };
 }
 

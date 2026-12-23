@@ -130,6 +130,7 @@ function limitCell(member: LimitPoolMember, row: ReturnType<typeof access>, now:
     remaining,
     locked,
     unlock,
+    scoped,
     low,
     overPace,
     uncertain:

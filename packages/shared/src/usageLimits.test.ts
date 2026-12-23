@@ -6,9 +6,11 @@ import {
   type ServerProvider,
   UsageLimitSourceId,
 } from "@supaterm/contracts";
+import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
 import { usageLimitLedger } from "./usageLimitLedger.ts";
+import { usageRunway } from "./usageLimitRunway.ts";
 import {
   type LimitAccount,
   collectProviderUsageLimits,
@@ -1035,6 +1037,41 @@ describe("pooled account columns", () => {
       [75, 25, 2],
       [100, 0, 2],
     ]);
+  });
+
+  it("forecasts a run-out only for quota that is usable and spent ahead of the clock", () => {
+    const day = 86_400_000;
+    const week = (usedPercent: number, resetsInDays: number) => ({
+      ...weekly,
+      usedPercent,
+      resetsAt: DateTime.formatIso(DateTime.makeUnsafe(now + resetsInDays * day)),
+    });
+    const session = { ...window, usedPercent: 10 };
+    const accounts = [
+      account("ahead", [session, week(80, 3.5)]),
+      account("early", [session, week(3, 6.9)]),
+      account("steady", [session, week(50, 3.5)]),
+      account("blocked", [{ ...window, usedPercent: 70 }, week(100, 1)]),
+      account("stale", [week(90, -1)]),
+    ];
+    const runway = usageRunway(collectLimitPools(accounts, now), now);
+    const outlooks = new Map(
+      runway.lanes.flatMap((lane) =>
+        lane.entries.map((entry) => [`${entry.row.account.key} ${lane.kind}`, entry.outlook]),
+      ),
+    );
+    expect(outlooks.get("ahead weekly")).toMatchObject({ kind: "short", at: now + 0.875 * day });
+    expect(outlooks.get("ahead session")?.kind).toBe("lasts");
+    expect(outlooks.get("early weekly")?.kind).toBe("lasts");
+    expect(outlooks.get("steady weekly")?.kind).toBe("lasts");
+    expect(outlooks.get("blocked weekly")).toEqual({ kind: "spent", until: now + day });
+    expect(outlooks.get("blocked session")).toEqual({ kind: "locked", until: now + day });
+    expect(outlooks.get("stale weekly")?.kind).toBe("stale");
+    expect(runway).toMatchObject({
+      ready: 3,
+      total: 5,
+      lead: { kind: "short", entry: { row: { account: { key: "ahead" } } } },
+    });
   });
 
   it("excludes weekly-blocked sessions from the pool without changing snapshots or model allowances", () => {

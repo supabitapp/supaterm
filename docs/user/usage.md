@@ -48,11 +48,16 @@ supaterm usage cost --since 2026-09-01 --until 2026-09-26
 
 ## Subscription limits
 
-On web and desktop, **Usage → Limits** shows all connected environments together, with one row per account for its balances and reset times. The same account signed in on several machines counts once. Filters in **Cost** and **Tokens** do not affect this view. Opening Limits checks the environments at most every five minutes; refresh to check again.
+**Usage → Limits** opens with the answer to "can I keep working?": which account runs out first, and when. Below it, every limit sits on a timeline for the next 5 hours, 7 days, or 30 days, with the most urgent at the top.
+
+- **Reading a timeline**: The filled shape is the quota you have left, falling at your average pace. The vertical line is the reset. A striped gap means the quota is used up, or is forecast to run out before it resets. On web and desktop, hover the timeline to see how much each account would have left at that time.
+- **Forecasts**: They assume you keep spending at your average pace since the window started, so one heavy hour can move them. Supaterm only warns about a run-out when you are clearly ahead of pace or nearly out.
+
+On web and desktop, Limits shows all connected environments together. The same account signed in on several machines counts once. Filters in **Cost** and **Tokens** do not affect this view. Opening Limits checks the environments at most every five minutes; refresh to check again.
 
 - **Several machines**: When several machines report the same account, Supaterm shows the latest reading once and names the machine that supplied it. Separate workspaces stay separate, even when they share an email.
 - **Locked and stale balances**: A **locked** balance becomes usable when the account's other limit clears, and its own refill can happen at a different time. **Last reported** means the reset time has passed; refresh to get the current balance.
-- **Show usage consumed**: In **Usage → Limits**, turn on **Show usage consumed** to see how much quota you have used. On mobile, tap **Quota left** to switch to **Quota used**.
+- **Show usage consumed**: In **Usage → Limits**, turn on **Show usage consumed** to see how much quota you have used. On mobile, tap **Quota left** to switch to **Quota used**, or **Reset time** to switch to countdowns. Tap an account for its machines and reset credits.
 - **In chat**: Run `/usage-limits` in the composer to see the current model's limits without running the agent, or turn on **Usage limits** in **Settings → Appearance → Thread details** on web and desktop. Drag an item on the thread details card to move it.
 - **Reset credits**: Codex and Claude accounts with banked reset credits offer **Use reset**; confirm to spend one. Claude resets are not available when the server runs on macOS, where Claude keeps its login in the Keychain.
 - **Provider notes**:

@@ -128,6 +128,8 @@
     "./usageMerge": "./src/usageMerge.ts",
     "./usageFormat": "./src/usageFormat.ts",
     "./usageLimitLedger": "./src/usageLimitLedger.ts",
+    "./usageLimitRunway": "./src/usageLimitRunway.ts",
+    "./usageLimitRunwayCopy": "./src/usageLimitRunwayCopy.ts",
     "./usageLimits": "./src/usageLimits.ts",
     "./desktopAppControl": "./src/desktopAppControl.ts",
     "./thirdPartyLicenses": "./src/thirdPartyLicenses.ts",

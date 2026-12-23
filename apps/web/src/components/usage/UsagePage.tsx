@@ -615,10 +615,7 @@ export function UsagePage() {
         </header>
 
         <ScrollArea className="min-h-0 flex-1" observeContent>
-          <WorkspacePageContainer
-            width="wide"
-            className={showingLimits ? "max-w-none px-3 pt-3 pb-5 sm:px-5 sm:pt-4" : undefined}
-          >
+          <WorkspacePageContainer width="wide">
             {selectedEnvironments.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 {environments.length === 0

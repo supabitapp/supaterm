@@ -1,7 +1,7 @@
 import { useAtomCommand } from "../../state/use-atom-command";
 import { saveMobilePreferences, usageLimitsShowUsedAtom } from "../../state/preferences";
 import { useAtomValue } from "@effect/atom-react";
-import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
+import type { StaticScreenProps } from "@react-navigation/native";
 import { EnvironmentId } from "@supaterm/contracts";
 import { providerClients } from "@supaterm/client-runtime/provider-clients";
 import { normalizeProviderAccentColor } from "@supaterm/client-runtime/state/provider-instance-display";
@@ -26,17 +26,18 @@ import {
   ledgerStatus,
   ledgerTotal,
 } from "@supaterm/shared/usageLimitsCopy";
-import { filterLedgerRows, type LedgerRow } from "@supaterm/shared/usageLimitLedger";
+import type { LedgerRow } from "@supaterm/shared/usageLimitLedger";
 import { T, useGT, useMessages, Var } from "gt-react-native";
 import { use, useState } from "react";
 import { Pressable, View } from "react-native";
+import { limitProviderLabel, UsageLimitRunway } from "./UsageLimitRunway";
 import { useNowMinuteMs } from "../../lib/clock";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
-import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
+import { AppText as Text } from "../../components/ui/AppText";
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { environmentPresentations } from "../../state/presentation";
@@ -54,8 +55,6 @@ function BalanceLines({
   used,
   clock,
   color,
-  detail = false,
-  wide = false,
 }: {
   readonly row: LedgerRow;
   readonly fields: Ledger["fields"];
@@ -63,17 +62,15 @@ function BalanceLines({
   readonly used: boolean;
   readonly clock: boolean;
   readonly color: string;
-  readonly detail?: boolean;
-  readonly wide?: boolean;
 }) {
   const m = useMessages();
   const gt = useGT();
   const accent = normalizeProviderAccentColor(row.account.accentColor) ?? color;
   return (
-    <View className={wide ? "flex-row flex-wrap gap-4" : detail ? "gap-5" : "gap-2.5"}>
+    <View className="gap-5">
       {ledgerLines(row, fields, now, used, clock, m).map(
         ({ key, cell, balance, label, stamp, fill, flag, tick }) => (
-          <View key={key} className={wide ? "min-w-40 flex-1 gap-1" : "gap-1"}>
+          <View key={key} className="gap-1">
             <View className="flex-row flex-wrap items-baseline gap-x-2 gap-y-0.5">
               <Text className="text-xs font-supaterm-medium text-foreground-muted">{label}</Text>
               <Text
@@ -122,7 +119,7 @@ function BalanceLines({
                   ) : null}
                 </View>
                 {cell.locked && <Text className="text-xs text-foreground-muted">{stamp}</Text>}
-                {detail && tick !== null ? (
+                {tick !== null ? (
                   <Text className="text-xs text-foreground-muted">
                     {used ? gt`Time elapsed` : gt`Time left`} · {tick}%
                   </Text>
@@ -136,43 +133,25 @@ function BalanceLines({
   );
 }
 
-function ProviderLedger({
+function PoolSummary({
   pool,
   now,
-  wide,
-  environmentIds,
   used,
   reveal,
-  clock,
 }: {
   readonly pool: LimitPool;
   readonly now: number;
-  readonly wide: boolean;
-  readonly environmentIds: readonly string[] | null;
   readonly used: boolean;
   readonly reveal: boolean;
-  readonly clock: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
-  const navigation = useNavigation();
-  const colors = useProviderColors();
   const [schedule, setSchedule] = useState(false);
   const [windowId, setWindowId] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
-  const [query, setQuery] = useState("");
-  const [low, setLow] = useState(false);
-  const [all, setAll] = useState(false);
   const { rows, fields, scheduled, names, next, summary } = ledgerDisplay(pool, now, reveal, m);
   const selected = scheduled.find((s) => s.window.id === windowId) ?? next;
-  const large = rows.length > 8;
-  const shown = filterLedgerRows(rows, large ? query : "", large && low);
-  const color =
-    pool.driver === "codex" ? "#78a9ed" : colors[usageProviderKind(pool.driver) ?? "codex"];
-  const provider =
-    pool.driver === "claudeAgent"
-      ? "Claude Code"
-      : (providerClients.get(pool.driver)?.label ?? pool.driver);
+  const provider = limitProviderLabel(pool.driver);
   const count = rows.length;
   const first = next?.steps[0];
   return (
@@ -180,7 +159,7 @@ function ProviderLedger({
       <View className="min-h-[46px] flex-row flex-wrap items-center gap-x-2">
         <ProviderIcon provider={pool.driver} size={18} />
         <Text className="text-base font-supaterm-medium text-foreground">{provider}</Text>
-        {count > 1 && <Text className="text-xs text-foreground-muted">{summary}</Text>}
+        <Text className="text-xs text-foreground-muted">{summary}</Text>
         {first && (
           <Pressable
             accessibilityRole="button"
@@ -199,7 +178,7 @@ function ProviderLedger({
           </Pressable>
         )}
       </View>
-      {next && first && !schedule && count > 1 && (
+      {next && first && !schedule && (
         <Text className="pb-2 text-xs text-foreground-muted">
           {gt`Next`} · {names.get(first.changes[0]!.account.key)} · {next.label} ·{" "}
           {ledgerCountdown(first.at, now, m)}
@@ -248,154 +227,40 @@ function ProviderLedger({
           ))}
         </View>
       )}
-      {count > 1 && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ expanded }}
-          className="min-h-[46px] justify-center gap-2 border-t border-border py-2 active:opacity-60"
-          onPress={() => setExpanded(!expanded)}
-        >
-          <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
-            <SymbolView
-              accessibilityLabel=""
-              name={expanded ? "chevron.down" : "chevron.right"}
-              size={11}
-              tintColorClassName="accent-foreground-muted"
-            />
-            <Text className="text-xs text-foreground-muted">{gt`Pool average`}</Text>
-            {!expanded &&
-              fields.map((field) => (
-                <Text
-                  key={field.window.id}
-                  className="text-xs font-supaterm-medium tabular-nums text-foreground"
-                >
-                  {field.label} {ledgerTotal(field, count, used, m).compact}
-                </Text>
-              ))}
-          </View>
-          {expanded &&
-            fields.map((field) => {
-              const total = ledgerTotal(field, count, used, m);
-              return (
-                <Text key={field.window.id} className="text-xs text-foreground">
-                  {[field.label, total.label, total.detail].filter(Boolean).join(" · ")}
-                </Text>
-              );
-            })}
-        </Pressable>
-      )}
-      {large && (
-        <View className="flex-row items-center gap-4 border-t border-border">
-          <AppTextInput
-            value={query}
-            onChangeText={setQuery}
-            autoCapitalize="none"
-            autoCorrect={false}
-            accessibilityLabel={gt`Find account`}
-            placeholder={gt`Find account`}
-            className="min-h-[46px] flex-1 text-sm text-foreground"
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
+        className="min-h-[46px] justify-center gap-2 border-t border-border py-2 active:opacity-60"
+        onPress={() => setExpanded(!expanded)}
+      >
+        <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
+          <SymbolView
+            accessibilityLabel=""
+            name={expanded ? "chevron.down" : "chevron.right"}
+            size={11}
+            tintColorClassName="accent-foreground-muted"
           />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ selected: low }}
-            onPress={() => setLow(!low)}
-            className="min-h-[46px] justify-center"
-          >
-            <Text
-              className={low ? "text-sm text-warning-foreground" : "text-sm text-foreground-muted"}
-            >
-              {gt`Low`} ≤10%
-            </Text>
-          </Pressable>
+          <Text className="text-xs text-foreground-muted">{gt`Pool average`}</Text>
+          {!expanded &&
+            fields.map((field) => (
+              <Text
+                key={field.window.id}
+                className="text-xs font-supaterm-medium tabular-nums text-foreground"
+              >
+                {field.label} {ledgerTotal(field, count, used, m).compact}
+              </Text>
+            ))}
         </View>
-      )}
-      {shown.slice(0, all ? undefined : 12).map((row) => {
-        const { account } = row;
-        return (
-          <Pressable
-            key={account.key}
-            accessibilityRole="button"
-            accessibilityHint={gt`Show account details`}
-            onPress={() =>
-              navigation.navigate("SettingsUsageAccount", {
-                accountKey: account.key,
-                environmentIds,
-              })
-            }
-            className="gap-2 border-t border-border py-3 active:opacity-60"
-          >
-            <View className="flex-row items-center gap-2">
-              <Text
-                numberOfLines={1}
-                className="min-w-0 flex-1 text-sm font-supaterm-bold text-foreground"
-              >
-                {names.get(account.key)}
+        {expanded &&
+          fields.map((field) => {
+            const total = ledgerTotal(field, count, used, m);
+            return (
+              <Text key={field.window.id} className="text-xs text-foreground">
+                {[field.label, total.label, total.detail].filter(Boolean).join(" · ")}
               </Text>
-              {row.ready && <View className="size-1.5 rounded-full bg-emerald-500" />}
-              <Text
-                className={
-                  row.status === "blocked"
-                    ? "max-w-[55%] text-xs text-danger-foreground"
-                    : "max-w-[55%] text-xs text-foreground-muted"
-                }
-              >
-                {ledgerStatus(row, m)}
-              </Text>
-              <SymbolView
-                accessibilityLabel=""
-                name="chevron.right"
-                size={11}
-                tintColorClassName="accent-foreground-muted"
-              />
-            </View>
-            {account.readings || account.limits.resetCredits?.availableCount ? (
-              <View className="flex-row flex-wrap gap-x-4">
-                {account.readings && (
-                  <Text className="text-xs text-foreground-muted">
-                    {gt`${{ count: account.readings.length }} machines`} ·{" "}
-                    {gt`Latest from ${{ machine: account.readings[0]!.label }}`}
-                  </Text>
-                )}
-                {account.limits.resetCredits?.availableCount ? (
-                  <Text className="text-xs text-foreground-muted">
-                    {gt`Reset credits`} · {account.limits.resetCredits.availableCount}
-                  </Text>
-                ) : null}
-              </View>
-            ) : null}
-            <BalanceLines
-              row={row}
-              fields={fields}
-              now={now}
-              used={used}
-              clock={clock}
-              wide={wide}
-              color={color}
-            />
-          </Pressable>
-        );
-      })}
-      {!shown.length && (
-        <Text className="py-4 text-sm text-foreground-muted">{gt`No matching accounts`}</Text>
-      )}
-      {shown.length > 12 && (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setAll(!all)}
-          className="min-h-[46px] justify-center border-t border-border"
-        >
-          <Text className="text-center text-sm text-primary">
-            {all ? gt`Show less` : gt`Show all ${{ count: shown.length }} accounts`}
-          </Text>
-        </Pressable>
-      )}
-      {fields.map((field) =>
-        field.description ? (
-          <Text key={field.window.id} className="pb-2 text-xs text-foreground-muted">
-            {field.description}
-          </Text>
-        ) : null,
-      )}
+            );
+          })}
+      </Pressable>
     </View>
   );
 }
@@ -415,7 +280,7 @@ export function UsageLimitsSection({
   const showUsed = usagePreference === true;
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const [reveal, setReveal] = useState(false);
-  const [clock, setClock] = useState(false);
+  const [clock, setClock] = useState(true);
   const presentations = useAtomValueWhileVisible(
     environmentPresentations.presentationsWithProvidersAtom,
     use(NativeWorkspaceTabActivityContext)?.active ?? true,
@@ -443,6 +308,17 @@ export function UsageLimitsSection({
             ? gt`Select an environment to see limits.`
             : gt`No provider on the selected environments reports subscription limits.`}
         </Text>
+      ) : null}
+      {pools.length > 0 ? (
+        <UsageLimitRunway
+          pools={pools}
+          now={now}
+          used={showUsed}
+          clock={clock}
+          reveal={reveal}
+          wide={wide}
+          environmentIds={selectedEnvironmentIds === null ? null : [...selectedEnvironmentIds]}
+        />
       ) : null}
       {hasLimitBalances(pools, quotaSources) && (
         <View className="-mb-1 flex-row flex-wrap items-center justify-between gap-x-4 px-1">
@@ -502,6 +378,11 @@ export function UsageLimitsSection({
           )}
         </View>
       )}
+      {pools
+        .filter((pool) => pool.accounts.length > 1)
+        .map((pool) => (
+          <PoolSummary key={pool.driver} pool={pool} now={now} used={showUsed} reveal={reveal} />
+        ))}
       {quotaSources.map((source) => (
         <View key={source.key} className="gap-3 rounded-2xl bg-grouped-card p-4">
           <Text className="text-base font-supaterm-medium text-foreground">{source.label}</Text>
@@ -526,18 +407,6 @@ export function UsageLimitsSection({
             </View>
           ))}
         </View>
-      ))}
-      {pools.map((pool) => (
-        <ProviderLedger
-          key={pool.driver}
-          pool={pool}
-          now={now}
-          used={showUsed}
-          clock={clock}
-          wide={wide}
-          reveal={reveal}
-          environmentIds={selectedEnvironmentIds === null ? null : [...selectedEnvironmentIds]}
-        />
       ))}
       {externalLinks.map((link) => (
         <View
@@ -679,12 +548,7 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
                 now={now}
                 used={showUsed}
                 clock
-                detail
-                color={
-                  account.driver === "codex"
-                    ? "#78a9ed"
-                    : colors[usageProviderKind(account.driver) ?? "codex"]
-                }
+                color={colors[usageProviderKind(account.driver) ?? "codex"]}
               />
             </View>
             <View className="gap-2 rounded-2xl border-continuous bg-grouped-card p-4">
