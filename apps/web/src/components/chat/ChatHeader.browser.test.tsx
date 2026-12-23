@@ -33,8 +33,9 @@ function header(title: string) {
         activeThreadTitle={title}
         isServerThread
         activeProject={null}
-        parentThreadLink={null}
-        onOpenThread={() => {}}
+        originTitle={null}
+        originDescription={null}
+        onOpenOrigin={() => {}}
         onNewThreadInProject={() => {}}
       />
       <div tabIndex={0}>Outside rename</div>

@@ -6,6 +6,7 @@ import type {
 import { ScrollTextIcon, TriangleAlertIcon } from "@supaterm/icons";
 import { useEffect, useEffectEvent } from "react";
 
+import type { ShortcutMatchContext } from "~/keybindings";
 import type { ReviewCommentContext } from "~/reviewCommentContext";
 
 import { Alert, AlertAction, AlertDescription } from "../ui/alert";
@@ -30,6 +31,7 @@ export function PullRequestGuideTab({
   title,
   workspaceRoot,
   active,
+  getShortcutContext,
   canComment,
   rangeComments,
   completionScope,
@@ -44,6 +46,7 @@ export function PullRequestGuideTab({
   title: string | null;
   workspaceRoot: string;
   active: boolean;
+  getShortcutContext: () => ShortcutMatchContext;
   canComment: boolean;
   rangeComments: boolean;
   completionScope: PullRequestCompletionScope | null;
@@ -175,6 +178,7 @@ export function PullRequestGuideTab({
         guide={guide}
         banner={banner}
         active={active}
+        getShortcutContext={getShortcutContext}
         commenting={commenting}
         onAsk={
           onAskAboutStop === null

@@ -23,5 +23,5 @@ regexes = ['''^[0-9a-f]{16}$''']
 description = "Recorded Claude transcripts carry API message ids, which read as generic API keys"
 targetRules = ["generic-api-key"]
 condition = "AND"
-paths = ['''apps/server/src/orchestration-v2/testkit/fixtures/[^/]+/claude_transcript\.ndjson''']
+paths = ['''apps/server/testkit/fixtures/[^/]+/claude_transcript\.ndjson''']
 regexes = ['''^msg_[0-9A-Za-z]+$''']

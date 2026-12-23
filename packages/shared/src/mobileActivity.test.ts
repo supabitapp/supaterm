@@ -104,6 +104,22 @@ describe("activityRows", () => {
       ],
       expected: [["parent", "approval"]],
     },
+    ...[
+      { runningSubagentCount: 1, expected: [["parent", "approval"]] },
+      { runningSubagentCount: 0, expected: [] },
+    ].map(({ runningSubagentCount, expected }) => ({
+      case: `an approval after the subagent's run ended, with ${runningSubagentCount} background agents`,
+      threads: [
+        parent,
+        shell("ended", {
+          ...child("ended", "subagent"),
+          ...asks("command", 1),
+          activityRunStatus: null,
+          runningSubagentCount,
+        }),
+      ],
+      expected,
+    })),
     {
       case: "a side chat question reaches the parent instead of its own row",
       threads: [parent, shell("side", { ...child("side", "sideChat"), ...asks("user_input", 1) })],

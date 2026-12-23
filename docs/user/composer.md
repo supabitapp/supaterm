@@ -179,6 +179,7 @@ When a preview asks for a file password, enter it and select **Unlock**. Supater
 Select an image or video attachment or link to preview it. Playback support depends on your browser or device.
 
 - **Web and desktop**: Right-click media to save it or copy its path or URL.
+- **Desktop**: Right-click media or any file link and choose **Copy file** to paste the file itself into Finder, Explorer, or another app. Supaterm downloads a file from a remote environment first. On Linux with Wayland, return to Supaterm if you switched away during the download; the copy finishes then.
 - **Mobile**: Long-press a thumbnail and choose **Save or share**.
 
 File links point to the file on the environment's machine, so moving or deleting the original breaks the preview. Save a copy if you need to keep it.

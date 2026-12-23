@@ -71,8 +71,11 @@ interface ChatHeaderProps {
   activeThreadLinkOrigin?: string | null | undefined;
   isServerThread: boolean;
   activeProject: EnvironmentProject | null;
-  parentThreadLink: { threadId: ThreadId; title: string } | null;
-  onOpenThread: (threadId: ThreadId) => void;
+  /** Where the thread came from: its parent, the thread it was forked from or that launched it. */
+  originTitle: string | null;
+  /** How it came from there, for the link's tooltip and accessible name. */
+  originDescription: string | null;
+  onOpenOrigin: () => void;
   onNewThreadInProject?: (() => void) | undefined;
   onOpenProjectSettings?: (() => void) | undefined;
   onFindInThread?: ((threadRef: ScopedThreadRef) => void) | undefined;
@@ -96,8 +99,9 @@ export const ChatHeader = memo(function ChatHeader({
   activeThreadLinkOrigin,
   isServerThread,
   activeProject,
-  parentThreadLink,
-  onOpenThread,
+  originTitle,
+  originDescription,
+  onOpenOrigin,
   onNewThreadInProject,
   onOpenProjectSettings,
   onFindInThread,
@@ -149,7 +153,7 @@ export const ChatHeader = memo(function ChatHeader({
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- measures the breadcrumb list DOM via ResizeObserver, a frame and font loads to collapse the parent title
   useEffect(() => {
     const list = breadcrumbContainerRef.current?.querySelector("ol");
-    if (!list || !parentThreadLink) return;
+    if (!list || originTitle === null) return;
     const measure = () => {
       const gap = Number.parseFloat(getComputedStyle(list).columnGap) || 0;
       const width = Array.from(list.children).reduce(
@@ -179,7 +183,7 @@ export const ChatHeader = memo(function ChatHeader({
       stopObserving();
     };
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Each value changes the breadcrumb's width without resizing the list, so it is measured again.
-  }, [parentThreadLink, activeProjectName, activeThreadTitle, interfaceFont, isRenamingTitle]);
+  }, [originTitle, activeProjectName, activeThreadTitle, interfaceFont, isRenamingTitle]);
   const renameCommittedRef = useRef(false);
   const titleButtonRef = useRef<HTMLButtonElement>(null);
   const startRename = useStableCallback(() => {
@@ -356,26 +360,26 @@ export const ChatHeader = memo(function ChatHeader({
             </WorkspaceBreadcrumbSeparator>
           </>
         ) : null}
-        {parentThreadLink ? (
+        {originTitle !== null ? (
           <>
             <WorkspaceBreadcrumbItem>
               <SharedTooltipTrigger
                 render={
                   <button
                     type="button"
-                    aria-label={gt`Open parent thread: ${{ title: parentThreadLink.title }}`}
-                    onClick={() => onOpenThread(parentThreadLink.threadId)}
+                    aria-label={originDescription ?? originTitle}
+                    onClick={onOpenOrigin}
                     className="inline-flex min-w-0 max-w-full cursor-pointer items-center rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                   />
                 }
-                label={parentThreadLink.title}
+                label={originDescription ?? originTitle}
               >
                 <WorkspaceBreadcrumbText
                   aria-hidden
-                  dir={textDirection(parentThreadLink.title)}
+                  dir={textDirection(originTitle)}
                   className={collapseParentTitle ? "w-0" : undefined}
                 >
-                  {parentThreadLink.title}
+                  {originTitle}
                 </WorkspaceBreadcrumbText>
                 {collapseParentTitle ? (
                   <span aria-hidden data-parent-breadcrumb-ellipsis>

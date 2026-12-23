@@ -91,10 +91,10 @@ export function CompactBrandTitle(
           <Text
             allowFontScaling={props.allowFontScaling}
             maxFontSizeMultiplier={BRAND_MAX_FONT_SCALE}
-            className="font-supaterm-bold text-foreground-muted uppercase"
+            className="font-supaterm-bold text-foreground-muted"
             style={{ fontSize: 9 * scale, letterSpacing: 0.9 * scale }}
           >
-            {messages(STAGE_LABELS[stageLabel])}
+            {messages(STAGE_LABELS[stageLabel]).toUpperCase()}
           </Text>
         </View>
       ) : null}

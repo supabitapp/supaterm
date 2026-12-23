@@ -1,4 +1,6 @@
 // oxlint-disable effecttsgo/global-timers -- the SDK handshake is Promise-based and its startup deadline runs before an Effect resource exists
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- the type of the SDK's own child, which it spawns through Node.
+import type * as NodeChildProcess from "node:child_process";
 import * as NodeDiagnosticsChannel from "node:diagnostics_channel";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- FileSystem.realPath is Node's JS realpath; museCanonicalPath needs the native one.
 import * as NodeFSP from "node:fs/promises";
@@ -40,7 +42,6 @@ export interface MuseSdkHost {
   readonly initializeResult: Pick<SpawnedMspConnection["initializeResult"], "grantedCapabilities"> &
     Partial<Pick<SpawnedMspConnection["initializeResult"], "museHome">>;
   readonly exited: Promise<ProcessExit>;
-  readonly pid?: number;
   readonly stderrTail?: () => ReadonlyArray<string>;
   readonly close: () => Promise<void>;
 }
@@ -63,6 +64,8 @@ export interface MuseSdkHostOptions {
   readonly sessionLogging?: boolean;
   readonly signal?: AbortSignal;
   readonly startupTimeoutMs?: number;
+  readonly onProcessExit?: (exit: ProcessExit) => void;
+  readonly onProcessSpawn?: (pid: number) => void;
 }
 
 import { makeMuseEnvironment } from "./capabilities.ts";
@@ -166,19 +169,25 @@ export function museInitializeParams(readOnly = false) {
   };
 }
 
-// The SDK keeps its host's ChildProcess private. Node publishes each one on this channel
-// synchronously as it is constructed, before it has a pid.
-function spawnRecordingPid<A>(spawn: () => A): { readonly spawned: A; readonly pid?: number } {
-  let child: unknown;
+// The SDK keeps its host's ChildProcess private and reports its exit only after the handshake.
+// Node publishes each one on this channel synchronously as it is constructed, before it has a pid.
+function observingProcess<A>(
+  { onProcessExit, onProcessSpawn }: Pick<MuseSdkHostOptions, "onProcessExit" | "onProcessSpawn">,
+  spawn: () => A,
+): A {
+  const started: Array<NodeChildProcess.ChildProcess> = [];
   const record = (message: unknown) => {
-    if (child === undefined && Predicate.hasProperty(message, "process")) child = message.process;
+    if (started.length > 0 || !Predicate.hasProperty(message, "process")) return;
+    const child = message.process as NodeChildProcess.ChildProcess;
+    started.push(child);
+    child.once("exit", (code, signal) => onProcessExit?.({ code, signal }));
   };
   NodeDiagnosticsChannel.subscribe("child_process", record);
   try {
     const spawned = spawn();
-    return Predicate.hasProperty(child, "pid") && typeof child.pid === "number"
-      ? { spawned, pid: child.pid }
-      : { spawned };
+    const pid = started[0]?.pid;
+    if (pid !== undefined) onProcessSpawn?.(pid);
+    return spawned;
   } finally {
     NodeDiagnosticsChannel.unsubscribe("child_process", record);
   }
@@ -190,7 +199,7 @@ export async function createMuseSdkHost(
 ): Promise<MuseSdkHost> {
   options.signal?.throwIfAborted();
   const launch = options.launch ?? { command: options.binaryPath, args: [] };
-  const { spawned: handshake, pid } = spawnRecordingPid(() =>
+  const handshake = observingProcess(options, () =>
     spawn({
       command: launch.command,
       args: [...launch.args, ...(options.launchArgs ?? []), ...museServeArgs(options)],
@@ -234,7 +243,6 @@ export async function createMuseSdkHost(
       connection: host.connection,
       initializeResult: host.initializeResult,
       exited: host.exited,
-      ...(pid === undefined ? {} : { pid }),
       stderrTail: () => handshake.child.stderrTail,
       close,
     };

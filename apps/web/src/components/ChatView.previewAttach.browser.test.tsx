@@ -1,25 +1,20 @@
 import appCss from "~/index.css?inline";
-import { createMemoryHistory } from "@tanstack/react-router";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
-import { DEFAULT_CLIENT_SETTINGS } from "@supaterm/contracts/settings";
 import type * as Context from "effect/Context";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
-import { AppRoot } from "~/AppRoot";
 // The route loads ChatView lazily; importing it here keeps its first transform out of the timeout.
 import "~/components/ChatView";
 import { useComposerDraftStore } from "~/composerDraftStore";
-import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { useRightPanelStore } from "~/rightPanelStore";
-import { getRouter } from "~/router";
 import {
   ENVIRONMENT_ID,
   installFakeEnvironment,
   threadWithHistory,
   type FakeDriver,
 } from "../../test/fakeEnvironment";
-import { render } from "../../test/render";
+import { openApp } from "../../test/openApp";
 
 // A 1x1 PNG: screenshots go through image intake, which decodes them.
 const PNG_BYTES = Uint8Array.from(
@@ -154,21 +149,13 @@ async function openThreadWithBrowser(threadIds: ReadonlyArray<string>) {
   stack.defer(() => style.remove());
   const threads = threadIds.map((id) => threadWithHistory(id, 1));
   stack.use(installFakeEnvironment(threads, { acceptCommands: true }));
-  __setClientSettingsForTests({
-    ...DEFAULT_CLIENT_SETTINGS,
-    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-  });
-  const router = getRouter(
-    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${threads[0]!.id}`] }),
-  );
-  await router.load();
-  stack.use(await render(<AppRoot router={router} />, { router: false }));
+  stack.use(await openApp(`/${ENVIRONMENT_ID}/${threads[0]!.id}`));
   await expect.element(page.getByText(`Answer 0 for ${threadIds[0]}.`)).toBeVisible();
   useRightPanelStore
     .getState()
     .openBrowser(scopeThreadRef(ENVIRONMENT_ID, threads[0]!.id), "tab-1");
   // Unmounts the app, then the fake environment, as the tests' own bindings did.
-  return { app: stack.move(), router, threads };
+  return { app: stack.move(), threads };
 }
 
 const draftOf = (threadId: string) =>

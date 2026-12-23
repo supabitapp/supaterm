@@ -13,6 +13,7 @@ import {
   OpenRouterSignInError,
   isOpenRouterCallback,
   EnvironmentInternalError,
+  EnvironmentRequestInvalidError,
   SPEECH_STREAM_PATH,
 } from "@supaterm/contracts";
 import type {
@@ -25,8 +26,10 @@ import type {
   SpeechTranscriptionOptions,
   SpeechPostProcessingOptions,
 } from "@supaterm/contracts";
+import { msg } from "gt-i18n";
 
 import type { PreparedConnection } from "../connection/model.ts";
+import { translatableError } from "../errors/translatable.ts";
 import {
   makeEnvironmentHttpApiGroupClient,
   makeEnvironmentHttpApiUrlBuilder,
@@ -36,6 +39,7 @@ import { VoiceTranscriptionError } from "./transcription.ts";
 
 const INFERENCE_OR_DOWNLOAD_TIMEOUT_MS = 30 * 60_000;
 const isEnvironmentInternalError = Schema.is(EnvironmentInternalError);
+const isEnvironmentRequestInvalidError = Schema.is(EnvironmentRequestInvalidError);
 export const isOpenRouterSignInError = Schema.is(OpenRouterSignInError);
 const isCloudSpeechError = Schema.is(CloudSpeechError);
 type EnvironmentApiClient<G extends "voice" | "auth"> = Effect.Success<
@@ -397,7 +401,17 @@ export const linkEnvironmentSpeechModels = (prepared: PreparedConnection, path: 
     // Hashing several multi-gigabyte files takes longer than an ordinary request.
     timeoutMs: INFERENCE_OR_DOWNLOAD_TIMEOUT_MS,
     run: ({ client, headers }) => client.linkModels({ headers, payload: { path } }),
-  });
+  }).pipe(
+    Effect.mapError((error) =>
+      isEnvironmentRequestInvalidError(error) && error.reason === "speech_model_unmatched"
+        ? translatableError(
+            msg(
+              "No file at that path matches a supported model variant that is not installed yet.",
+            ),
+          )
+        : error,
+    ),
+  );
 
 export const removeEnvironmentSpeechModel = (prepared: PreparedConnection, modelId: string) =>
   request({

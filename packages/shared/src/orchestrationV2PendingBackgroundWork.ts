@@ -186,15 +186,6 @@ function subagentChildKey(item: PendingBackgroundWorkTurnItem): string | null {
   return remote === undefined ? null : `${remote.environmentId}:${remote.threadId}`;
 }
 
-function isLatestRunSettledForBackgroundWait(
-  latestRun: PendingBackgroundWorkRun | null | undefined,
-): boolean {
-  if (latestRun === undefined || latestRun === null) {
-    return false;
-  }
-  return SETTLED_FOR_BACKGROUND_WAIT_RUN_STATUSES.has(latestRun.status);
-}
-
 function isPersistentDynamicToolInput(input: unknown): boolean {
   if (input === null || typeof input !== "object" || Array.isArray(input)) {
     return false;
@@ -343,7 +334,7 @@ export function derivePendingBackgroundWork(input: {
   if (input.latestRun == null || input.latestRun.status === "rolled_back") {
     return pullRequestWatchTasks(input.pullRequests);
   }
-  if (!isLatestRunSettledForBackgroundWait(input.latestRun)) {
+  if (!SETTLED_FOR_BACKGROUND_WAIT_RUN_STATUSES.has(input.latestRun.status)) {
     return [];
   }
 

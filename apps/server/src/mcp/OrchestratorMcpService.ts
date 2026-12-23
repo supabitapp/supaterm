@@ -71,6 +71,7 @@ import {
   isRemoteTask,
   isOrchestrationV2RunSettled,
   latestProviderTurnForAttempt,
+  orchestratorMcpThreadMovedTo,
   orchestratorMcpThreadReadOnly,
   resolveProjectProviderInstanceEnabled,
   liveQuestionRequestIds,
@@ -142,6 +143,7 @@ import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import {
+  callerThread,
   clientModeCeiling,
   type McpInvocationScope,
   type McpThreadInvocationScope,
@@ -159,6 +161,7 @@ import {
   isLiveCallerShell,
   launchCommandId,
   readableDelegatedTaskId,
+  targetRequired,
   threadNotFound,
   validateThreadWaitTimeoutMs,
 } from "./threadAccess.ts";
@@ -1127,6 +1130,7 @@ function listItemFromShell(
     parentThreadId: shell.lineage.parentThreadId,
     relationshipToParent: shell.lineage.relationshipToParent,
     ...orchestratorMcpThreadReadOnly(shell),
+    ...orchestratorMcpThreadMovedTo(shell),
     ...(shell.delegatedFrom == null ? {} : { delegatedFrom: shell.delegatedFrom }),
     ...(shell.archivedAt == null ? {} : { archivedAt: DateTime.formatIso(shell.archivedAt) }),
     itemCount: shell.visibleItemCount,
@@ -1212,6 +1216,7 @@ function threadDetail(
     parentThreadId: projection.thread.lineage.parentThreadId,
     relationshipToParent: projection.thread.lineage.relationshipToParent,
     ...orchestratorMcpThreadReadOnly(projection.thread),
+    ...orchestratorMcpThreadMovedTo(projection.thread),
     ...(projection.thread.delegatedFrom == null
       ? {}
       : { delegatedFrom: projection.thread.delegatedFrom }),
@@ -1388,6 +1393,7 @@ function turnItemText(item: OrchestrationV2TurnItem): string | null {
         toolName: item.toolName,
         input: withoutWebhookSigningSecret(item.input),
         output: item.output,
+        outputExpired: item.outputExpired,
       });
   }
 }
@@ -1691,15 +1697,16 @@ const make = Effect.gen(function* () {
   });
 
   const resolveProjectTarget = (
+    scope: McpInvocationScope,
     parent: Pick<OrchestrationV2ThreadProjection, "thread"> | undefined,
     projectId: ProjectId | undefined,
-    missingMessage = "Pass projectId: this MCP client is not running inside a Supaterm thread.",
+    missing = targetRequired(scope, "projectId"),
   ) =>
     projectId !== undefined
       ? Effect.succeed(projectId)
       : parent !== undefined
         ? Effect.succeed(parent.thread.projectId)
-        : Effect.fail(failure("target_required", missingMessage));
+        : Effect.fail(missing);
 
   const loadTargetThread = Effect.fn("OrchestratorMcpService.loadTargetThread")(function* (
     scope: McpInvocationScope,
@@ -2700,7 +2707,7 @@ const make = Effect.gen(function* () {
   return OrchestratorMcpService.of({
     scheduleTask: Effect.fn("OrchestratorMcpService.scheduleTask")(function* (scope, input) {
       const { parent, limits } = yield* loadCaller(scope, ["runs"]);
-      const projectId = yield* resolveProjectTarget(parent, input.projectId);
+      const projectId = yield* resolveProjectTarget(scope, parent, input.projectId);
       yield* assertLiveCallerForOtherProject(scope, parent, projectId);
       const project = yield* requireProject(projectId);
       const bindToCurrentThread =
@@ -2729,6 +2736,7 @@ const make = Effect.gen(function* () {
               requestKey: input.clientRequestId,
               operation: "schedule-task",
             });
+      const createdFrom = callerThread(scope);
       const upsertInput: ScheduledTaskUpsertInput = {
         title,
         prompt: input.prompt,
@@ -2747,6 +2755,7 @@ const make = Effect.gen(function* () {
         ...(input.sendMode === undefined ? {} : { sendMode: input.sendMode }),
         createdBy: "agent",
         creationSource: "mcp",
+        ...(createdFrom === undefined ? {} : { createdFrom }),
         ...(commandId === undefined ? {} : { commandId }),
       };
       // A replayed key rewrites the task it created, which its user may since have raised or
@@ -3554,6 +3563,7 @@ const make = Effect.gen(function* () {
           threadId: childThreadId,
           stopDelegatedTasks: false,
           reason,
+          stoppedBy: { threadId: scope.thread.threadId },
         };
         yield* threadManagement
           .cancelDelegatedTask({
@@ -3565,6 +3575,7 @@ const make = Effect.gen(function* () {
                 threadId: childThreadId,
                 commandId,
                 reason,
+                stoppedBy: command.stoppedBy,
                 remoteDispatch,
               }),
           })
@@ -3788,6 +3799,7 @@ const make = Effect.gen(function* () {
                   ...(parent.thread.linkOrigin === undefined
                     ? {}
                     : { linkOrigin: parent.thread.linkOrigin }),
+                  launchedFrom: { threadId: scope.thread.threadId },
                   ...(initialMessage === undefined ? {} : { initialMessage }),
                 })
                 .pipe(
@@ -3911,9 +3923,15 @@ const make = Effect.gen(function* () {
       const projectId = input.allProjects
         ? null
         : yield* resolveProjectTarget(
+            scope,
             parent,
             input.projectId,
-            "Pass projectId, or allProjects: true for every project. This MCP client is not running inside a Supaterm thread.",
+            failure(
+              "target_required",
+              scope.client?.linked === true
+                ? "Pass projectId, or allProjects: true for every project, explicitly for calls to a linked environment."
+                : "Pass projectId, or allProjects: true for every project. This MCP client is not running inside a Supaterm thread.",
+            ),
           );
       if (!input.allProjects && input.projectId !== undefined) {
         yield* requireProject(input.projectId);
@@ -3934,34 +3952,34 @@ const make = Effect.gen(function* () {
                 Effect.provideService(Digest.Digest, digest),
               ),
             );
-      const projectThreads = yield* threadManagement
-        .listProjectThreads({
-          threadId,
-          projectId: projectId ?? undefined,
-          includeSubagents: input.includeSubagents !== false,
-          archived,
-          // The index can rule out inactive threads. Shells still determine the exact status.
-          liveCandidatesOnly:
-            !archived &&
-            statuses !== null &&
-            [...statuses].every((status) => LIVE_LISTED_THREAD_STATUSES.has(status)),
-        })
-        .pipe(Effect.mapError(listFailure));
+      const cursor = input.cursor ?? 0;
+      const limit = input.limit ?? DEFAULT_THREAD_LIST_LIMIT;
+      const unfiltered =
+        !archived &&
+        threadId === undefined &&
+        input.includeSubagents !== false &&
+        input.titleContains === undefined &&
+        input.done === undefined &&
+        statuses === null &&
+        input.snoozed === undefined;
+      const listing = unfiltered
+        ? yield* threadManagement
+            .listActiveThreadPage({ projectId, cursor, limit })
+            .pipe(Effect.mapError(listFailure))
+        : yield* threadManagement
+            .listProjectThreads({
+              threadId,
+              projectId: projectId ?? undefined,
+              includeSubagents: input.includeSubagents !== false,
+              archived,
+              // The index can rule out inactive threads. Shells still determine the exact status.
+              liveCandidatesOnly:
+                !archived &&
+                statuses !== null &&
+                [...statuses].every((status) => LIVE_LISTED_THREAD_STATUSES.has(status)),
+            })
+            .pipe(Effect.mapError(listFailure));
       const nowMs = yield* Clock.currentTimeMillis;
-      const titleContains = input.titleContains?.normalize("NFC").toLocaleLowerCase();
-      const candidates = projectThreads
-        .filter((thread) => input.done === undefined || threadDone(thread).done === input.done)
-        .filter(
-          (thread) =>
-            titleContains === undefined ||
-            thread.title.normalize("NFC").toLocaleLowerCase().includes(titleContains),
-        )
-        // Only a snooze that ends later can hold, so the rest skip building a shell.
-        .filter(
-          (thread) =>
-            input.snoozed !== true ||
-            (thread.snoozedUntil != null && DateTime.toEpochMillis(thread.snoozedUntil) > nowMs),
-        );
       // Shells are the costly part, so build them only for the threads the page needs.
       const shellsOf = (threads: ReadonlyArray<{ readonly id: ThreadId }>) =>
         threads.length === 0
@@ -3979,26 +3997,44 @@ const make = Effect.gen(function* () {
                 }),
                 Effect.mapError(listFailure),
               );
-      const cursor = input.cursor ?? 0;
-      const limit = input.limit ?? DEFAULT_THREAD_LIST_LIMIT;
       let page: ReadonlyArray<OrchestrationV2ThreadShell>;
       // What `cursor` counts. A thread with no shell is in here and not in `page`.
       let counted: ReadonlyArray<{ readonly id: ThreadId }>;
       let total: number;
-      if (statuses === null && input.snoozed === undefined) {
-        total = candidates.length;
-        counted = candidates.slice(cursor, cursor + limit);
+      if ("total" in listing) {
+        total = listing.total;
+        counted = listing.threads;
         page = yield* shellsOf(counted);
       } else {
-        // Status and snooze state are derived from the shell.
-        const filtered = (yield* shellsOf(candidates))
-          .filter((thread) => statuses === null || statuses.has(threadStatus(thread)))
+        const titleContains =
+          input.titleContains === undefined ? undefined : foldSearchText(input.titleContains);
+        const candidates = listing
+          .filter((thread) => input.done === undefined || threadDone(thread).done === input.done)
           .filter(
-            (thread) => input.snoozed === undefined || isSnoozed(thread, nowMs) === input.snoozed,
+            (thread) =>
+              titleContains === undefined || foldSearchText(thread.title).includes(titleContains),
+          )
+          // Only a snooze that ends later can hold, so the rest skip building a shell.
+          .filter(
+            (thread) =>
+              input.snoozed !== true ||
+              (thread.snoozedUntil != null && DateTime.toEpochMillis(thread.snoozedUntil) > nowMs),
           );
-        total = filtered.length;
-        page = filtered.slice(cursor, cursor + limit);
-        counted = page;
+        if (statuses === null && input.snoozed === undefined) {
+          total = candidates.length;
+          counted = candidates.slice(cursor, cursor + limit);
+          page = yield* shellsOf(counted);
+        } else {
+          // Status and snooze state are derived from the shell.
+          const filtered = (yield* shellsOf(candidates))
+            .filter((thread) => statuses === null || statuses.has(threadStatus(thread)))
+            .filter(
+              (thread) => input.snoozed === undefined || isSnoozed(thread, nowMs) === input.snoozed,
+            );
+          total = filtered.length;
+          page = filtered.slice(cursor, cursor + limit);
+          counted = page;
+        }
       }
       const currentThreadId = parent?.thread.id ?? null;
       const rows = page.map((shell) => listItemFromShell(scope, shell, nowMs));
@@ -4308,6 +4344,7 @@ const make = Effect.gen(function* () {
       yield* assertLiveCallerForOtherThread(scope, parent, target);
       yield* assertTargetWithinLimits(limits, target.thread, scope.client);
       const key = yield* requestKey(input.clientRequestId);
+      const stoppedBy = callerThread(scope);
       if (input.stop === true) {
         const commandId = stableCommandId({ scope, requestKey: key, operation: "thread-stop" });
         const reason = agentStopReason(input.reason);
@@ -4332,12 +4369,14 @@ const make = Effect.gen(function* () {
             // Descendants are stopped below, under the same mode limit, not by the orchestrator.
             stopDelegatedTasks: false,
             reason,
+            ...(stoppedBy === undefined ? {} : { stoppedBy }),
           });
           // A retry with the same clientRequestId repeats only the stops that failed.
           yield* threadManagement.stopDelegatedTasks({
             threadId: input.threadId,
             commandId,
             reason,
+            stoppedBy,
           });
           return stopped;
         }).pipe(
@@ -4381,6 +4420,7 @@ const make = Effect.gen(function* () {
           threadId: input.threadId,
           ...(input.runId === undefined ? {} : { runId: input.runId }),
           reason: agentStopReason(input.reason),
+          ...(stoppedBy === undefined ? {} : { stoppedBy }),
         })
         .pipe(
           Effect.mapError((error) =>

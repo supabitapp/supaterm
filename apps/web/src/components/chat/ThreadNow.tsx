@@ -51,13 +51,10 @@ function ThreadNowLine({
   return (
     <>
       {hasText ? (
-        <div
-          role={announce ? "alert" : undefined}
-          className={cn(lineClassName, "items-baseline")}
-          data-thread-now-line="true"
-        >
+        <div className={cn(lineClassName, "items-baseline")} data-thread-now-line="true">
           <ThreadStatusIcon>{item.icon}</ThreadStatusIcon>
-          <span dir="auto" className="min-w-0 truncate">
+          {/* Actions stay outside the alert: their timer would be announced every second. */}
+          <span role={announce ? "alert" : undefined} dir="auto" className="min-w-0 truncate">
             {item.title}
             {item.description ? (
               <>

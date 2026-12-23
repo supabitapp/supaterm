@@ -267,8 +267,8 @@ export const ComposerCommandPopover = memo(function ComposerCommandPopover(
     >
       {label ? (
         <Animated.View style={headingStyle} className="px-3.5 pt-2.5 pb-1">
-          <Text className="text-3xs font-supaterm-bold tracking-[0.8px] uppercase text-foreground-muted">
-            {label}
+          <Text className="text-3xs font-supaterm-bold tracking-[0.8px] text-foreground-muted">
+            {label.toUpperCase()}
           </Text>
         </Animated.View>
       ) : null}

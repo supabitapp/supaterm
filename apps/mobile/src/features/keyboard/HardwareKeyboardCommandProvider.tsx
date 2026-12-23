@@ -33,12 +33,12 @@ import { readStartNewTaskDestination } from "../threads/use-start-new-task";
 import { CommandPalette } from "./CommandPalette";
 import {
   dispatchHardwareKeyboardCommand,
-  getHardwareKeyboardCommandRegistrationVersion,
   getRegisteredHardwareKeyboardCommands,
   parseActiveThreadPath,
   subscribeToHardwareKeyboardCommandRegistrations,
   type HardwareKeyboardCommand,
 } from "./hardwareKeyboardCommands";
+import { threadJumpHints } from "./threadKeyboardShortcuts";
 import { msg, useMessages } from "gt-react-native";
 
 const EMPTY_COPY_FEEDBACK: GitActionProgress = {
@@ -49,19 +49,6 @@ const EMPTY_COPY_FEEDBACK: GitActionProgress = {
 const COPY_FEEDBACK_DISMISS_MS = 3_000;
 
 const CommandPaletteContext = createContext<ReactNode>(null);
-
-let registeredCommandsSnapshot: {
-  readonly version: number;
-  readonly commands: ReadonlySet<HardwareKeyboardCommand>;
-} | null = null;
-
-function getRegisteredCommandsSnapshot(): ReadonlySet<HardwareKeyboardCommand> {
-  const version = getHardwareKeyboardCommandRegistrationVersion();
-  if (registeredCommandsSnapshot === null || registeredCommandsSnapshot.version !== version) {
-    registeredCommandsSnapshot = { version, commands: getRegisteredHardwareKeyboardCommands() };
-  }
-  return registeredCommandsSnapshot.commands;
-}
 
 /** Render inside the workspace so palette actions share its navigation and pane state. */
 export function HardwareKeyboardCommandOverlay() {
@@ -130,8 +117,8 @@ export function HardwareKeyboardCommandProvider({
   );
   const registeredCommands = useSyncExternalStore(
     subscribeToHardwareKeyboardCommandRegistrations,
-    getRegisteredCommandsSnapshot,
-    getRegisteredCommandsSnapshot,
+    getRegisteredHardwareKeyboardCommands,
+    getRegisteredHardwareKeyboardCommands,
   );
   const enabledCommands = useMemo(() => {
     const commands = new Set<HardwareKeyboardCommand>(registeredCommands);
@@ -156,6 +143,10 @@ export function HardwareKeyboardCommandProvider({
 
   const onCommand = useCallback(
     (command: HardwareKeyboardCommand) => {
+      if (command === "threadJumpHold" || command === "threadJumpRelease") {
+        threadJumpHints.setModifierHeld(command === "threadJumpHold");
+        return;
+      }
       suppressKeyboardMotion();
       if (command === "commandPalette") {
         setPaletteOpen(true);

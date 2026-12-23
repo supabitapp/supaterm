@@ -44,8 +44,9 @@ import { useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref 
 import { useAssetUrls } from "../../assets/assetUrls";
 import { AnimatedHeight } from "../AnimatedHeight";
 import { threadEnvironment } from "../../state/threads";
-import { useQuietThreadProjection, useQuietThreadShellSelector } from "../../state/entities";
-import { useEnvironmentLabel } from "../../state/environments";
+import { useQuietThreadProjection } from "../../state/entities";
+import { useThreadTitle } from "../../state/threadTitles";
+import { messageSenderReference, threadReferenceRef } from "@supaterm/client-runtime/thread-origin";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { isImageAttachment, type ChatImageAttachment } from "../../types";
 import { cn } from "~/lib/utils";
@@ -66,7 +67,6 @@ import { FoldedMessageHeader, useScheduledTaskTitle } from "./TimelineUserMessag
 import { buildExpandedImagePreview, type ExpandedImagePreview } from "./ExpandedImagePreview";
 import { useDiscardExits } from "./useDiscardExits";
 import { T, useGT, msg, useMessages, plural, part } from "gt-react";
-import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/models";
 
 export interface EditQueuedRunRequest {
   readonly runId: RunId;
@@ -77,9 +77,6 @@ export interface EditQueuedRunRequest {
 
 // A longer queue shows its first messages and a button that shows the rest.
 const QUEUE_VISIBLE_ROWS = 3;
-const selectShellTitle = (shell: EnvironmentThreadShell | null) =>
-  shell === null ? null : shell.title.trim();
-
 export interface QueuedRunsControlHandle {
   steerNext: (repeat: boolean) => boolean;
   editLatest: (repeat: boolean) => boolean;
@@ -576,20 +573,12 @@ function QueuedMessage(props: {
   const presentation = props.message ? resolveUserMessagePresentation(props.message) : null;
   const attribution = presentation?.attribution ?? null;
   const scheduledTaskId = presentation?.scheduledTaskId;
-  const senderThreadId = props.message?.senderThreadId;
-  // A linked environment's agent sent it from a thread there.
-  const senderRef =
-    props.message?.linkedSender ??
-    (senderThreadId === undefined ? null : scopeThreadRef(props.environmentId, senderThreadId));
+  const sender =
+    attribution === "agent" && props.message ? messageSenderReference(props.message) : null;
+  const senderRef = sender === null ? null : threadReferenceRef(sender, props.environmentId);
   const [expanded, setExpanded] = useState(false);
   const taskTitle = useScheduledTaskTitle(props.environmentId, scheduledTaskId);
-  const senderShellTitle = useQuietThreadShellSelector(
-    attribution === "agent" ? senderRef : null,
-    selectShellTitle,
-  );
-  const hasLinkedSenderEnvironment =
-    useEnvironmentLabel(props.message?.linkedSender?.environmentId ?? null) !== null;
-  const senderTitle = senderShellTitle || props.message?.linkedSender?.title.trim();
+  const senderTitle = useThreadTitle(senderRef, props.environmentId) || sender?.title?.trim();
   const summaryText =
     attribution === "automation" || attribution === "agent"
       ? assistantCitationsToPlainText(props.previewText).trim()
@@ -643,6 +632,11 @@ function QueuedMessage(props: {
             summary={fold.summary}
             expanded={expanded}
             onToggle={() => setExpanded((value) => !value)}
+            onOpenLabel={
+              senderRef === null
+                ? undefined
+                : () => props.onOpenThread(senderRef.threadId, senderRef.environmentId)
+            }
           />
         ) : null}
         {bodyVisible ? (
@@ -688,17 +682,6 @@ function QueuedMessage(props: {
       <div className="flex items-center gap-0.5 pe-1 text-xs text-muted-foreground">
         {props.message ? (
           <span className="me-1 flex items-center gap-2 px-1 opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover/queued:opacity-100">
-            {attribution === "agent" &&
-            senderRef &&
-            // Only an environment this client is connected to can open the sender's thread there.
-            (props.message?.linkedSender === undefined || hasLinkedSenderEnvironment) ? (
-              <InlineButton
-                tone="muted"
-                onClick={() => props.onOpenThread(senderRef.threadId, senderRef.environmentId)}
-              >
-                <T>Open thread</T>
-              </InlineButton>
-            ) : null}
             {scheduledTaskId ? (
               <InlineButton
                 tone="muted"

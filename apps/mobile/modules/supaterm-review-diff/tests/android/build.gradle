@@ -69,7 +69,7 @@ def sources = files(
   fileTree('stubs') { include '**/*.kt' },
   fileTree('src/test/kotlin') { include '**/*.kt' },
   fileTree("${moduleRoot}/android/src/test/java") { include '**/*.kt' },
-  fileTree("${moduleRoot}/android/src/main/java/expo/modules/t3reviewdiff") {
+  fileTree("${moduleRoot}/android/src/main/java/expo/modules/supatermreviewdiff") {
     include '**/*.kt'
     exclude '**/SupatermReviewDiffModule.kt', '**/SupatermReviewDiffView.kt'
   },

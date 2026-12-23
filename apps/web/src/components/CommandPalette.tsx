@@ -118,6 +118,7 @@ import {
 } from "react";
 import type { LegendListRef } from "@legendapp/list/react";
 import { useAtomValue } from "@effect/atom-react";
+import { useStore } from "zustand";
 
 import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
@@ -302,6 +303,7 @@ import {
 } from "./CommandPalettePortForwardItems";
 import {
   CommandPaletteVirtualizedResults,
+  createPaletteHighlight,
   scrollCommandPaletteRowIntoView,
 } from "./CommandPaletteResults";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
@@ -569,7 +571,8 @@ function OpenCommandPaletteDialog(props: {
   const setQuery = (query: string) => dispatchSearch({ type: "query", query });
   const deferredQuery = useDeferredValue(query);
   const isActionsOnly = deferredQuery.startsWith(">");
-  const [highlightedItemValue, setHighlightedItemValue] = useState<string | null>(null);
+  const [highlight] = useState(createPaletteHighlight);
+  const setHighlightedItemValue = (value: string | null) => highlight.setState({ value });
   const [interactedSearchQuery, setInteractedSearchQuery] = useState<string | null>(null);
   function highlightItem(value: string | null): void {
     setHighlightedItemValue(value);
@@ -744,6 +747,11 @@ function OpenCommandPaletteDialog(props: {
       setInteractedSearchQuery(null);
     }
   }
+  const markSearchInteracted = () => {
+    if (threadSearchQuery.length > 0 && interactedSearchQuery !== threadSearchQuery) {
+      setInteractedSearchQuery(threadSearchQuery);
+    }
+  };
   const [browseGeneration, setBrowseGeneration] = useState(0);
   const [browseNavigation] = useState(createBrowseNavigationCoordinator);
   // Back and submenu moves stay local, so the palette store alone cannot tell a view was left.
@@ -1329,6 +1337,7 @@ function OpenCommandPaletteDialog(props: {
   const {
     threadItems: allThreadItems,
     threadMessageItems,
+    leadingMessageValue,
     now: searchNow,
     isSearchPending: isThreadSearchPending,
     isSearchFailed: isThreadSearchFailed,
@@ -2534,6 +2543,7 @@ function OpenCommandPaletteDialog(props: {
             )
           : allThreadItems,
       threadMessageItems: isLinkedThreadSearch ? [] : threadMessageItems,
+      leadingMessageValue,
       now: searchNow,
     },
     messages,
@@ -3310,7 +3320,11 @@ function OpenCommandPaletteDialog(props: {
     return true;
   });
   useImperativeHandle(props.submenuEscapeRef, () => handleSubmenuEscape, [handleSubmenuEscape]);
-  const hasHighlightedBrowseItem = highlightedItemValue?.startsWith("browse:") ?? false;
+  // Subscribe only to what the input and footer show, so an ordinary move renders just its rows.
+  const hasHighlightedBrowseItem = useStore(
+    highlight,
+    ({ value }) => value?.startsWith("browse:") ?? false,
+  );
   const canWriteSourceControl = useEnvironmentScope(
     addProjectCloneFlow?.environmentId ?? null,
     AuthSourceControlWriteScope,
@@ -3349,7 +3363,14 @@ function OpenCommandPaletteDialog(props: {
           ? gt`Create & Add`
           : gt`Add`;
   const addShortcutLabel = hasHighlightedBrowseItem ? `${submitModifierLabel} Enter` : "Enter";
-  const hasHighlightedNewProjectItem = newProjectFlow !== null && highlightedItemValue !== null;
+  const hasHighlightedNewProjectItem = useStore(
+    highlight,
+    ({ value }) => newProjectFlow !== null && value !== null,
+  );
+  const isPublishToggleHighlighted = useStore(
+    highlight,
+    ({ value }) => newProjectFlow !== null && value === newProjectPublishToggleValue,
+  );
   const createShortcutLabel = hasHighlightedNewProjectItem
     ? `${submitModifierLabel} Enter`
     : "Enter";
@@ -3406,6 +3427,7 @@ function OpenCommandPaletteDialog(props: {
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
+    const highlightedItemValue = highlight.getState().value;
     if (event.key === "Enter" && isImeComposing(event)) {
       // Confirming an IME candidate must not submit a path or select a row.
       (event as typeof event & { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.();
@@ -3900,9 +3922,9 @@ function OpenCommandPaletteDialog(props: {
 
   const footerActionLabel =
     newProjectFlow !== null
-      ? highlightedItemValue === null
+      ? !hasHighlightedNewProjectItem
         ? gt`Create`
-        : highlightedItemValue === newProjectPublishToggleValue
+        : isPublishToggleHighlighted
           ? gt`Toggle`
           : gt`Select`
       : addProjectCloneFlow?.step === "repository"
@@ -3988,11 +4010,8 @@ function OpenCommandPaletteDialog(props: {
       virtualized
       onItemHighlighted={(value, eventDetails) => {
         highlightItem(typeof value === "string" ? value : null);
-        if (
-          (eventDetails.reason === "keyboard" || eventDetails.reason === "pointer") &&
-          threadSearchQuery.length > 0
-        ) {
-          setInteractedSearchQuery(threadSearchQuery);
+        if (eventDetails.reason === "keyboard" || eventDetails.reason === "pointer") {
+          markSearchInteracted();
         }
         const rowIndex = resultRows.rowIndexByItemIndex[eventDetails.index];
         if (eventDetails.reason === "keyboard" && rowIndex !== undefined) {
@@ -4044,15 +4063,15 @@ function OpenCommandPaletteDialog(props: {
         <CommandPaletteVirtualizedResults
           rows={resultRows.rows}
           listRef={resultListRef}
-          highlightedItemValue={highlightedItemValue}
+          highlight={highlight}
           pendingItemValue={pendingBrowseItemValue}
           isActionsOnly={isActionsOnly}
           keybindings={keybindings}
           onExecuteItem={executeItem}
           onHoverItem={(value) => {
-            if (highlightedItemValue !== null) return;
+            if (highlight.getState().value !== null) return;
             highlightItem(value);
-            if (threadSearchQuery.length > 0) setInteractedSearchQuery(threadSearchQuery);
+            markSearchInteracted();
           }}
           {...(addProjectCloneFlow?.step === "repository"
             ? {

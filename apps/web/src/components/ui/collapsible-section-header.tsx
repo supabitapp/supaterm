@@ -21,7 +21,8 @@ export function CollapsibleSectionHeader({
   count,
   ...buttonProps
 }: Omit<ComponentProps<"button">, "className" | "style" | "aria-expanded"> & {
-  expanded: boolean;
+  /** Left out for a header with nothing to toggle, which then is not a button. */
+  expanded?: boolean | undefined;
   count?: number | undefined;
   tone?: keyof typeof tones;
   size?: "default" | "sm";
@@ -31,21 +32,21 @@ export function CollapsibleSectionHeader({
   icon?: ReactNode;
   accessory?: ReactNode;
 }) {
-  return (
-    <button
-      {...buttonProps}
-      type="button"
-      aria-expanded={expanded}
-      className={cn(
-        "group/section-header flex h-8 w-full cursor-pointer items-center gap-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
-        variant === "panel"
-          ? "ps-[calc(--spacing(2)+1px)] pe-1.5 text-2xs text-muted-foreground"
-          : "px-2 text-xs text-sidebar-muted-foreground hover:text-sidebar-foreground",
-        quiet ? "font-normal" : "font-medium",
-        size === "sm" && "h-6 pointer-coarse:h-11 focus-visible:ring-muted-foreground/50",
-        tones[tone],
-      )}
-    >
+  const className = cn(
+    "group/section-header flex h-8 w-full items-center gap-2 rounded-md text-left",
+    expanded === undefined
+      ? "select-none"
+      : "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
+    variant === "panel"
+      ? "ps-[calc(--spacing(2)+1px)] pe-1.5 text-2xs text-muted-foreground"
+      : "px-2 text-xs text-sidebar-muted-foreground",
+    variant === "default" && expanded !== undefined && "hover:text-sidebar-foreground",
+    quiet ? "font-normal" : "font-medium",
+    size === "sm" && "h-6 pointer-coarse:h-11 focus-visible:ring-muted-foreground/50",
+    tones[tone],
+  );
+  const content = (
+    <>
       {icon}
       <span dir="auto" className="min-w-0 truncate">
         {children}
@@ -57,17 +58,25 @@ export function CollapsibleSectionHeader({
       )}
       <span aria-hidden className="min-w-2 flex-1" />
       {accessory}
-      <span
-        className={cn(
-          "flex",
-          // An open section says so by its rows, so its chevron waits for the pointer.
-          variant === "default" &&
-            expanded &&
-            "opacity-0 group-hover/section-header:opacity-100 group-focus-visible/section-header:opacity-100 pointer-coarse:opacity-100",
-        )}
-      >
-        <DisclosureChevron open={expanded} />
-      </span>
+      {expanded === undefined ? null : (
+        <span
+          className={cn(
+            "flex",
+            // An open section says so by its rows, so its chevron waits for the pointer.
+            variant === "default" &&
+              expanded &&
+              "opacity-0 group-hover/section-header:opacity-100 group-focus-visible/section-header:opacity-100 pointer-coarse:opacity-100",
+          )}
+        >
+          <DisclosureChevron open={expanded} />
+        </span>
+      )}
+    </>
+  );
+  if (expanded === undefined) return <div className={className}>{content}</div>;
+  return (
+    <button {...buttonProps} type="button" aria-expanded={expanded} className={className}>
+      {content}
     </button>
   );
 }

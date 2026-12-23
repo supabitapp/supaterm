@@ -182,7 +182,7 @@ function PullRequestBodySegmentView({
         {...(context ? { extraRehypePlugins: context.rehypePlugins } : {})}
         lineBreaks={lineBreaks}
         texDelimiters={false}
-        sourceControlMedia
+        sourceControlContent
         sourceControlMediaRepository={repository}
         onTaskListChange={
           onTaskListChange && segment.kind === "markdown"

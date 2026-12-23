@@ -1,8 +1,53 @@
-import type { GuestShareAccess, OrchestrationV2TurnItem } from "@supaterm/contracts";
+import type {
+  GuestShareAccess,
+  OrchestrationV2AppThread,
+  OrchestrationV2ConversationMessage,
+  OrchestrationV2DomainEvent,
+  OrchestrationV2NotificationSource,
+  OrchestrationV2TurnItem,
+} from "@supaterm/contracts";
+
+const guestNotificationSource = (
+  source: OrchestrationV2NotificationSource,
+): OrchestrationV2NotificationSource => (source.kind === "system" ? { kind: source.kind } : source);
+
+/** A message without the other threads that sent it or that its notice is about. */
+export function guestMessage(
+  message: OrchestrationV2ConversationMessage,
+): OrchestrationV2ConversationMessage {
+  const { senderThreadId: _senderThreadId, linkedSender: _linkedSender, ...shown } = message;
+  if (shown.notification === undefined) return shown;
+  const { threads: _threads, ...notification } = shown.notification;
+  return {
+    ...shown,
+    notification: { ...notification, source: guestNotificationSource(notification.source) },
+  };
+}
+
+export function guestThread(thread: OrchestrationV2AppThread): OrchestrationV2AppThread {
+  const { launchedFrom: _launchedFrom, ...shown } = thread;
+  return shown;
+}
+
+export function guestEvent(
+  event: OrchestrationV2DomainEvent,
+  access: GuestShareAccess,
+): OrchestrationV2DomainEvent {
+  switch (event.type) {
+    case "turn-item.updated":
+      return { ...event, payload: guestItem(event.payload, access) };
+    case "message.updated":
+      return { ...event, payload: guestMessage(event.payload) };
+    default:
+      return "launchedFrom" in event.payload
+        ? ({ ...event, payload: guestThread(event.payload) } as OrchestrationV2DomainEvent)
+        : event;
+  }
+}
 
 /**
- * The item as a guest may read it. A request card keeps its state and loses the addresses,
- * machines and form fields it names. The switch has no default, so a new item type fails to
+ * The item as a guest may read it, without other threads or files on the host that its fields
+ * name. A request card keeps its state and loses the addresses, machines and form fields. The switch has no default, so a new item type fails to
  * compile here until someone decides what a guest sees of it. A link that lets its guests send
  * answers approvals, so it shows what an edit changes; one for viewing never shows that text.
  */
@@ -52,17 +97,31 @@ export function guestItem(
       const { proposedDiff: _proposed, ...shown } = item;
       return shown;
     }
-    case "notification":
-    case "user_message":
+    case "command_execution":
+      // Null keeps the notice that the output was cut without naming a file on the host.
+      return item.savedOutputPath ? { ...item, savedOutputPath: null } : item;
+    case "notification": {
+      const { threads: _threads, ...shown } = item;
+      return { ...shown, source: guestNotificationSource(item.source) };
+    }
+    case "user_message": {
+      const { senderThreadId: _senderThreadId, linkedSender: _linkedSender, ...shown } = item;
+      return shown;
+    }
+    case "user_input_request": {
+      const { answeredBy: _answeredBy, ...shown } = item;
+      return shown;
+    }
+    case "run_interrupt_request": {
+      const { stoppedBy: _stoppedBy, ...shown } = item;
+      return shown;
+    }
     case "assistant_message":
     case "reasoning":
     case "todo_list":
-    case "user_input_request":
-    case "command_execution":
     case "file_search":
     case "web_search":
     case "checkpoint":
-    case "run_interrupt_request":
     case "run_interrupt_result":
     case "system_notice":
     case "error":

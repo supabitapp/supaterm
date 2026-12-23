@@ -6,9 +6,11 @@ import { nextPastedTextFileName } from "@supaterm/client-runtime/text-paste";
 import { imageMimeType } from "@supaterm/shared/image";
 import type { ComposerTextPaste } from "../native/SupatermComposerEditor.types";
 import {
+  convertPastedFilesToAttachments,
   convertPastedImagesToAttachments,
   createComposerFileAttachment,
   createPastedTextComposerAttachment,
+  isPastedFileUri,
   pickComposerFiles,
   pickComposerMedia,
   type ComposerMediaSource,
@@ -146,23 +148,30 @@ export function useComposerAttachmentActions(props: {
     const key = props.draftKey;
     if (!key || props.locked || !uris.length) return false;
     const insertion = captureComposerDraftInsertion(key);
+    const fileUris = uris.filter(isPastedFileUri);
+    const failureTitle = fileUris.length
+      ? m(msg("Could not attach file"))
+      : m(msg("Could not paste images"));
     return withDraftOperation(key, async (signal) => {
       try {
-        const result = await convertPastedImagesToAttachments({
-          uris,
+        const images = await convertPastedImagesToAttachments({
+          uris: uris.filter((uri) => !isPastedFileUri(uri)),
           resizeImages: await loadResizeImageAttachments(),
         });
-        const appended = await append(key, signal, result.attachments, insertion);
-        report(gt`Could not paste images`, result.error, appended);
+        const files = await convertPastedFilesToAttachments({
+          uris: fileUris,
+          maxBytes: maxUploadBytes,
+        });
+        const attachments = [...images.attachments, ...files.attachments];
+        const problems = [images.error, files.error].filter((problem) => problem !== null);
+        const appended = await append(key, signal, attachments, insertion);
+        report(failureTitle, problems.join("\n\n"), appended);
         if (signal.aborted) return false;
-        if (result.error) return false;
+        if (problems.length > 0) return false;
         if (appended.rejected > 0) return false;
-        return result.attachments.length > 0;
+        return attachments.length > 0;
       } catch (error) {
-        Dialog.alert(
-          m(msg("Could not paste images")),
-          error instanceof Error ? error.message : m(msg("Try again.")),
-        );
+        Dialog.alert(failureTitle, error instanceof Error ? error.message : m(msg("Try again.")));
         return false;
       }
     });

@@ -25,6 +25,7 @@ import {
 import { withComposerLinkTokens } from "@supaterm/shared/composerPromptTokens";
 import {
   collectComposerInlineTokens,
+  excludeOverlappingRanges,
   type ComposerInlineToken,
 } from "@supaterm/shared/composerInlineTokens";
 import { msg, type M, mSource } from "gt-react-native";
@@ -171,12 +172,9 @@ export function composerContextEditorTokens(
   const inlineTokens =
     secrets.length === 0
       ? tokens
-      : [
-          ...tokens.filter(
-            (token) => !secrets.some((ref) => token.start < ref.end && token.end > ref.start),
-          ),
-          ...secrets,
-        ].sort((left, right) => left.start - right.start);
+      : [...excludeOverlappingRanges(tokens, secrets), ...secrets].sort(
+          (left, right) => left.start - right.start,
+        );
   // `$HOME` and other `$name` text that is not one of the provider's skills stays prose.
   return withComposerLinkTokens<ComposerInlineToken | (typeof secrets)[number]>(
     text,

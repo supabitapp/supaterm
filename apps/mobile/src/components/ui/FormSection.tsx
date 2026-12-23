@@ -7,8 +7,8 @@ export type { FormFieldProps, FormSectionProps } from "./FormSection.types";
 export function FormSection(props: FormSectionProps) {
   return (
     <View className="gap-2 rounded-[18px] border border-border bg-card p-4">
-      <Text className="text-2xs font-supaterm-bold tracking-[1px] uppercase text-foreground-secondary">
-        {props.title}
+      <Text className="text-2xs font-supaterm-bold tracking-[1px] text-foreground-secondary">
+        {props.title.toUpperCase()}
       </Text>
       {props.children}
     </View>

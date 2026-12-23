@@ -35,12 +35,17 @@ export const StoredOrchestrationShellSnapshot = Schema.Struct({
   origin: Schema.optionalKey(ShellCacheOrigin),
 });
 
-// Version 3 can have missing thread groups that only a fresh snapshot will restore.
+/** Version 3 can have missing thread groups that only a fresh snapshot will restore. */
+export const legacyShellSnapshotFields = <Fields extends { readonly origin: unknown }>({
+  origin: _origin,
+  ...fields
+}: Fields) => ({
+  ...fields,
+  schemaVersion: Schema.Literal(3).transform(ORCHESTRATION_CACHE_SCHEMA_VERSION),
+});
+
 const LegacyOrchestrationShellSnapshot = StoredOrchestrationShellSnapshot.mapFields(
-  ({ origin: _origin, ...fields }) => ({
-    ...fields,
-    schemaVersion: Schema.Literal(3).transform(ORCHESTRATION_CACHE_SCHEMA_VERSION),
-  }),
+  legacyShellSnapshotFields,
 ).pipe(Schema.decodeTo(Schema.toType(StoredOrchestrationShellSnapshot)));
 
 export const ReadableOrchestrationShellSnapshot = Schema.Union([

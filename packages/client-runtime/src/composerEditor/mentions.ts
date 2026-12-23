@@ -6,6 +6,7 @@ import {
 } from "@supaterm/shared/composerContextReferences";
 import {
   collectComposerInlineTokens,
+  excludeOverlappingRanges,
   type ComposerInlineToken,
 } from "@supaterm/shared/composerInlineTokens";
 import { withComposerLinkTokens } from "@supaterm/shared/composerPromptTokens";
@@ -90,9 +91,7 @@ function withPastedSecretFiles(text: string, tokens: ReadonlyArray<ComposerInlin
   const files = pastedSecretReferenceFiles(text);
   if (files.length === 0) return tokens;
   return [
-    ...tokens.filter(
-      (token) => !files.some((file) => token.start < file.end && token.end > file.start),
-    ),
+    ...excludeOverlappingRanges(tokens, files),
     ...files.map((file) => ({
       type: "secret" as const,
       value: file.name,

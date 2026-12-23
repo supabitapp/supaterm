@@ -971,11 +971,25 @@
             `${formatElapsed(Math.max(0, Date.now() - reclaimStartedAt))} · ${copy.hint}`;
         };
         const render = (progress) => {
+          if (!migrationPanel.isConnected) return;
+          const connecting = migrationPanel.dataset.connecting;
+          const waiting = performance.now();
           cleanup.hidden = !progress?.cleanup;
-          migrationPanel.hidden = !progress || Boolean(progress.cleanup);
-          if (!progress) return;
-          if (progress.cleanup) {
+          migrationPanel.hidden = progress
+            ? Boolean(progress.cleanup)
+            : !connecting || waiting < 5000;
+          if (progress?.cleanup) {
             renderCleanup(progress);
+            return;
+          }
+          if (migrationPanel.hidden) return;
+          migrationPanel.toggleAttribute("data-waiting", !progress);
+          byId("title").hidden = !progress;
+          byId("track").hidden = !progress;
+          if (!progress) {
+            if (count.textContent !== connecting) count.textContent = connecting;
+            elapsedLabel.textContent = ` · ${formatElapsed(waiting)}`;
+            hint.hidden = true;
             return;
           }
           const key = `${progress.current}/${progress.total}`;

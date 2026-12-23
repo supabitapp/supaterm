@@ -292,6 +292,10 @@
       "value": false,
       "locked": true
     },
+    "deleteOldToolCalls": {
+      "value": false,
+      "locked": true
+    },
     "snoozePresets": {
       "value": [
         {

@@ -11,7 +11,7 @@ import { useParams, useRouter } from "@tanstack/react-router";
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { useComposerDraftStore } from "~/composerDraftStore";
 import { currentClientMetadata } from "~/connection/platform";
-import { pickTriageEnvironment } from "~/lib/triageTarget";
+import { pickTriageEnvironment } from "@supaterm/client-runtime/state/triage-target";
 import { useEnvironments, usePrimaryEnvironmentId } from "~/state/environments";
 import { projectEnvironment } from "~/state/projects";
 import { serverEnvironment } from "~/state/server";

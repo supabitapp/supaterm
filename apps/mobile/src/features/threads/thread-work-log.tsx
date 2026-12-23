@@ -7,7 +7,7 @@ import { DisclosureChevron } from "../../components/ui/DisclosureChevron";
 import { MotionPresence } from "../../components/ui/MotionPresence";
 import { useNoticeMotion } from "../../lib/useNoticeMotion";
 import { useForegroundMotion } from "../../lib/useForegroundMotion";
-import { ThreadWorkLogDetail } from "./thread-work-log-detail";
+import { ThreadWorkLogDetail, type ViewedImageRenderer } from "./thread-work-log-detail";
 import { threadWorkRowNeedsMeasurement } from "./thread-feed-item-size";
 import {
   WorkLogLabel,
@@ -92,7 +92,6 @@ import {
   toolGroupAction,
 } from "@supaterm/client-runtime/work-log/presentation";
 import { notificationChildThreadId } from "@supaterm/client-runtime/state/thread-execution";
-import type { MarkdownImageRenderer } from "../../native/SelectableMarkdownText";
 import type { FilePreviewSource } from "../../components/ui/FilePreviewModal";
 import Animated, {
   useAnimatedScrollHandler,
@@ -445,7 +444,7 @@ interface ThreadWorkLogProps {
   readonly themeAppearance: "light" | "dark";
   readonly onCopyRow: (request: WorkRowCopyRequest) => void;
   readonly onToggleRow: (rowId: string, anchorKey: string, groupId?: string) => void;
-  readonly renderImage: MarkdownImageRenderer;
+  readonly renderImage: ViewedImageRenderer;
   readonly renderReasoning: RenderReasoning;
   readonly onPressPreview: (source: FilePreviewSource) => void;
 }

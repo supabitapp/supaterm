@@ -12,6 +12,7 @@ import {
   isProviderNativeSubagentThread,
   type OrchestrationV2ThreadShell,
 } from "@supaterm/contracts";
+import { requestOutlivesRun } from "@supaterm/shared/mobileActivity";
 import { backgroundWorkNeedsUserAction } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
@@ -167,8 +168,7 @@ export function subagentRequest(thread: OrchestrationV2ThreadShell): PendingSuba
   ) {
     return null;
   }
-  // A card only the user can answer outlives the run that asked, as the server keeps it pending.
-  const cardIsLive = isChildRunLive(thread) || thread.pendingRuntimeRequest?.userOnly === true;
+  const cardIsLive = isChildRunLive(thread) || requestOutlivesRun(thread);
   return (cardIsLive ? requestOf(thread) : null) ?? (waitsOnUser(thread) ? "user_input" : null);
 }
 

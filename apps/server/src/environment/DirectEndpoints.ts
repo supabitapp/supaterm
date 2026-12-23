@@ -25,6 +25,7 @@ import * as NodeOS from "node:os";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import {
   formatHostForUrl,
+  isBenchmarkingAddressHost,
   isTailnetHost,
   isWildcardHost,
 } from "@supaterm/shared/hostClassification";
@@ -53,12 +54,12 @@ const isAdvertisableAddress = (address: string): boolean =>
   !isLoopbackHost(address) && isPrivateNetworkAddress(address);
 
 /**
- * Container, VM and Kubernetes networks have private addresses only this machine
- * reaches. Docker bridges are `br-` plus 12 hex digits of the network ID; host
- * bridges such as `br0`, `br-lan` or Proxmox's `vmbr0` carry the LAN address.
+ * Container, VM, Kubernetes and hotspot networks reach only this machine's guests. Docker bridges are
+ * `br-` plus 12 hex digits; host bridges such as `br0`, `br-lan` or Proxmox's `vmbr0` carry the LAN.
+ * Windows hotspot adapters are named `Local Area Connection* 2`, with the asterisk in every language.
  */
 const VIRTUAL_INTERFACE =
-  /^(docker|br-[0-9a-f]{12}$|veth|virbr|vmnet|vboxnet|vEthernet|podman|cni|flannel|cali|tunl|kube-ipvs|lxcbr|lxdbr|bridge[1-9]\d\d)/;
+  /^(docker|br-[0-9a-f]{12}$|veth|virbr|vmnet|vboxnet|vEthernet|podman|cni|flannel|cali|tunl|kube-ipvs|lxcbr|lxdbr|bridge[1-9]\d\d)|\* \d+$/;
 
 /**
  * systemd-nspawn's `ve-*`/`vz-*` and NixOS containers' `vb-*` name host-side
@@ -125,6 +126,8 @@ export function resolveBoundEndpoints(
             !entry.internal &&
             entry.family === "IPv4" &&
             isAdvertisableAddress(entry.address) &&
+            // VPN and proxy clients number their tunnels here, so it is never a LAN.
+            !isBenchmarkingAddressHost(entry.address) &&
             !(input.platform === "win32" && WINDOWS_HOST_ADAPTER_MAC.test(entry.mac)),
         )
         .map((entry) => entry.address)

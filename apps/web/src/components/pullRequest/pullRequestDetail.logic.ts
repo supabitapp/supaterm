@@ -13,6 +13,7 @@ import {
 import { markdownScriptNumber } from "~/lib/markdownScriptNumber";
 import { graphemeCutIndex, trimCutPrefix } from "@supaterm/shared/String";
 import { expandGithubEmojiAliases } from "@supaterm/client-runtime/pull-request-markdown";
+import { pullRequestReviewerEntries } from "@supaterm/client-runtime/pull-request-reviewers";
 import { orderByTime } from "@supaterm/client-runtime/time-order";
 import {
   allowedPullRequestMergeMethods,
@@ -467,57 +468,29 @@ function instant(iso: string): number {
   return Date.parse(iso);
 }
 
-export function newestPullRequestCommitAt(
-  commits: ReadonlyArray<PullRequestCommit>,
-): string | null {
-  let newest: string | null = null;
-  let newestAt = Number.NEGATIVE_INFINITY;
-  for (const commit of commits) {
-    const at = instant(commit.committedDate);
-    if (Number.isNaN(at) || at <= newestAt) continue;
-    newest = commit.committedDate;
-    newestAt = at;
-  }
-  return newest;
-}
-
-export function isPullRequestVerdictStale(at: string, newestCommitAt: string | null): boolean {
-  if (newestCommitAt === null) return false;
-  const verdictAt = instant(at);
-  const commitAt = instant(newestCommitAt);
-  return !Number.isNaN(verdictAt) && !Number.isNaN(commitAt) && verdictAt < commitAt;
-}
-
 interface PullRequestReviewOutcomeEntry {
   readonly key: string;
   readonly actor: PullRequestActor | null;
   readonly outcome: PullRequestReviewOutcome;
-  readonly at: string;
   readonly stale: boolean;
 }
 
 export function latestPullRequestReviewOutcomes(
-  comments: ReadonlyArray<PullRequestComment>,
-  commits: ReadonlyArray<PullRequestCommit> = [],
+  activity: Pick<PullRequestActivity, "comments" | "commits" | "currentApprovers">,
 ): ReadonlyArray<PullRequestReviewOutcomeEntry> {
-  const newestCommitAt = newestPullRequestCommitAt(commits);
-  const latest = new Map<string, PullRequestReviewOutcomeEntry>();
-  for (const comment of comments) {
-    const outcome = pullRequestReviewOutcome(comment.reviewState);
-    if (outcome === null) continue;
-    const login = comment.author?.login ?? `ghost:${comment.id}`;
-    const current = latest.get(login);
-    // Hosts can return reviews out of order.
-    if (current !== undefined && instant(current.at) > instant(comment.createdAt)) continue;
-    latest.set(login, {
-      key: login,
-      actor: comment.author,
-      outcome,
-      at: comment.createdAt,
-      stale: isPullRequestVerdictStale(comment.createdAt, newestCommitAt),
-    });
-  }
-  return [...latest.values()].filter((entry) => entry.outcome !== "dismissed");
+  return pullRequestReviewerEntries(activity).flatMap((review) => {
+    const outcome = pullRequestReviewOutcome(review.reviewState);
+    return outcome === null
+      ? []
+      : [
+          {
+            key: review.author?.login ?? `ghost:${review.id}`,
+            actor: review.author,
+            outcome,
+            stale: review.outdated,
+          },
+        ];
+  });
 }
 
 export function resolvePullRequestViewerReview(input: {
@@ -706,36 +679,43 @@ export function pullRequestConversationItemComments(
   return item.kind === "comment" ? [item.comment] : [item.root, ...item.replies];
 }
 
-export function isPullRequestCommentFinished(
+// GitLab records withdrawal as a separate event. Hiding it leaves the earlier approval visible.
+export function isGitLabApprovalWithdrawal(
   comment: PullRequestComment,
-  thread?: PullRequestConversationThread,
+  provider: PullRequestDetail["provider"] | undefined,
 ): boolean {
-  return (
-    thread?.isResolved === true || pullRequestReviewOutcome(comment.reviewState) === "dismissed"
-  );
+  return provider === "gitlab" && comment.kind === "review" && comment.reviewState === "DISMISSED";
 }
 
-function isPullRequestVerdict(reviewState: string | null): boolean {
-  const outcome = pullRequestReviewOutcome(reviewState);
-  return outcome === "approved" || outcome === "changes-requested";
+function matchesPullRequestCommentFilter(
+  comment: PullRequestComment,
+  filter: { readonly bots: boolean; readonly resolved: boolean },
+  provider: PullRequestDetail["provider"] | undefined,
+): boolean {
+  if (isGitLabApprovalWithdrawal(comment, provider)) return true;
+  const outcome = pullRequestReviewOutcome(comment.reviewState);
+  if (!filter.resolved && outcome === "dismissed") return false;
+  // A bot's approval or change request is a verdict, not chatter.
+  return (
+    filter.bots ||
+    comment.author?.isBot !== true ||
+    outcome === "approved" ||
+    outcome === "changes-requested"
+  );
 }
 
 export function filterPullRequestConversationItems(
   items: ReadonlyArray<PullRequestConversationItem>,
   filter: { readonly bots: boolean; readonly resolved: boolean },
+  provider?: PullRequestDetail["provider"],
 ): ReadonlyArray<PullRequestConversationItem> {
-  return items.filter((item) =>
+  return items.filter((item) => {
+    if (!filter.resolved && item.kind === "thread" && item.thread.isResolved) return false;
     // Matching any member keeps the finding beside a human reply to a bot.
-    pullRequestConversationItemComments(item).some(
-      (comment) =>
-        // A bot's approval or change request is a verdict, not chatter.
-        (filter.bots ||
-          comment.author?.isBot !== true ||
-          isPullRequestVerdict(comment.reviewState)) &&
-        (filter.resolved ||
-          !isPullRequestCommentFinished(comment, item.kind === "thread" ? item.thread : undefined)),
-    ),
-  );
+    return pullRequestConversationItemComments(item).some((comment) =>
+      matchesPullRequestCommentFilter(comment, filter, provider),
+    );
+  });
 }
 
 export function pagePullRequestConversationItems(
@@ -792,6 +772,7 @@ export type PullRequestLinkSubject =
       readonly author: PullRequestActor | null;
       readonly createdAt: string;
       readonly reviewState: string | null;
+      readonly approvalConfirmed: boolean | undefined;
       readonly excerpt: string | null;
       readonly direction: TextDirection | undefined;
     }
@@ -925,6 +906,7 @@ export function pullRequestLinkSubject(
     author: found.author,
     createdAt: found.createdAt,
     reviewState: comment?.reviewState ?? null,
+    approvalConfirmed: comment?.approvalConfirmed,
     ...markdownExcerpt(
       found.body,
       sourceControlClients.parseChangeRequestUrl(url)?.definition.githubEmoji ?? false,

@@ -1,4 +1,5 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
+import { foldSearchText } from "@supaterm/shared/path";
 import { cloudSpeechDisclosure } from "@supaterm/shared/speechCopy";
 import type { PreparedConnection } from "@supaterm/client-runtime/connection";
 import {
@@ -114,9 +115,14 @@ function ModelPicker({
       <Combobox
         items={[...names.keys()]}
         itemToStringLabel={nameOf}
-        filter={(modelId: string, query) =>
-          contains(nameOf(modelId), query) || contains(modelId, query)
-        }
+        filter={(modelId: string, query) => {
+          // The matcher compares in the system language, where Turkish keeps I and i apart.
+          const needle = foldSearchText(query);
+          return (
+            contains(foldSearchText(nameOf(modelId)), needle) ||
+            contains(foldSearchText(modelId), needle)
+          );
+        }}
         value={names.has(value) ? value : null}
         onValueChange={(modelId) => onChange(modelId ?? "")}
         autoHighlight

@@ -6,6 +6,8 @@ import {
   type OrchestrationMessageContext,
   type OrchestrationV2Actor,
   type OrchestrationV2CreationSource,
+  type OrchestrationV2TurnItem,
+  type OrchestrationV2UserMessageInputIntent,
   type ReviewCommentContextRecord,
   type ScheduledTaskId,
 } from "@supaterm/contracts";
@@ -135,6 +137,17 @@ export function resolveUserMessagePresentation(message: {
 }
 
 type GroupableUserMessage = Parameters<typeof resolveUserMessagePresentation>[0];
+
+/** The delivery problem a user message is labeled with, or null for none. */
+export function resolveUserMessageDelivery(input: {
+  readonly intent: OrchestrationV2UserMessageInputIntent | undefined;
+  readonly status: OrchestrationV2TurnItem["status"] | undefined;
+}): "failed" | "cancelled" | null {
+  // A queued message whose turn could not start is failed.
+  if (input.status === "failed") return "failed";
+  const isSteer = input.intent === "steer" || input.intent === "promoted_queued_to_steer";
+  return isSteer && input.status === "cancelled" ? "cancelled" : null;
+}
 
 export function resolveUserMessageGrouping(
   message: GroupableUserMessage | undefined,

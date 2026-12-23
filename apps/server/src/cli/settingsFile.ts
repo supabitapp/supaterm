@@ -1,6 +1,7 @@
 import { ServerSettingsError, type ServerSettings } from "@supaterm/contracts";
 import { writeFileStringAtomically } from "@supaterm/shared/atomicWrite";
 import { fromJsonStringPretty, fromLenientJson } from "@supaterm/shared/schemaJson";
+import { resolveSymlinkTarget } from "@supaterm/shared/symlink";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
@@ -8,6 +9,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
+import { lock } from "proper-lockfile";
 
 import * as ServerConfig from "../config.ts";
 import { resolveBaseDir } from "../os-jank.ts";
@@ -17,6 +19,8 @@ const SparseSettings = Schema.Record(Schema.String, Schema.Unknown);
 const decodeSettingsJson = Schema.decodeUnknownEffect(fromLenientJson(SparseSettings));
 const encodeSettingsJson = Schema.encodeEffect(fromJsonStringPretty(SparseSettings));
 const CONCURRENT_WRITE_ATTEMPTS = 5;
+const SETTINGS_LOCK_RETRIES = 20;
+const SETTINGS_LOCK_STALE_MS = 30_000;
 const DEV_VARIANT_PLACEHOLDER_URL = new URL("http://localhost");
 
 export class SettingsFileUnreadableError extends Schema.TaggedError<SettingsFileUnreadableError>()(
@@ -92,34 +96,82 @@ export const readSettingsObject = Effect.fnUntraced(function* (settingsPath: str
   return { raw, settings };
 });
 
+const isLockedError = (cause: unknown) =>
+  (cause as { readonly code?: unknown } | null)?.code === "ELOCKED";
+
+/**
+ * The lock serializes separate CLI processes, whose read-check-rename would otherwise each
+ * write back the keys they read and silently drop the other process's update.
+ */
 export const editSettingsObject = Effect.fnUntraced(function* (
   settingsPath: string,
   edit: (settings: Record<string, unknown>) => Record<string, unknown>,
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  yield* fs
-    .makeDirectory(path.dirname(settingsPath), { recursive: true })
-    .pipe(Effect.mapError((cause) => new SettingsWriteError({ settingsPath, cause })));
+  const writeFailed = (cause: unknown) => new SettingsWriteError({ settingsPath, cause });
+  const targetPath = yield* resolveSymlinkTarget(settingsPath).pipe(Effect.mapError(writeFailed));
+  const targetDirectory = path.dirname(targetPath);
+  yield* fs.makeDirectory(targetDirectory, { recursive: true }).pipe(Effect.mapError(writeFailed));
+  const canonicalDirectory = yield* fs.realPath(targetDirectory).pipe(Effect.mapError(writeFailed));
+  const lockTargetPath = path.join(canonicalDirectory, path.basename(targetPath));
+  const lockfilePath = path.join(canonicalDirectory, `.${path.basename(targetPath)}.lock`);
 
-  for (let attempt = 1; attempt <= CONCURRENT_WRITE_ATTEMPTS; attempt += 1) {
-    const previous = yield* readSettingsObject(settingsPath);
-    const contents = yield* encodeSettingsJson(edit(previous.settings)).pipe(
-      Effect.mapError((cause) => new SettingsWriteError({ settingsPath, cause })),
-    );
-    const current = yield* readSettingsObject(settingsPath);
-    if (current.raw !== previous.raw) continue;
-
-    yield* writeFileStringAtomically({ filePath: settingsPath, contents: `${contents}\n` }).pipe(
-      Effect.mapError((cause) => new SettingsWriteError({ settingsPath, cause })),
-    );
-    return;
-  }
-
-  return yield* new SettingsWriteBusyError({
-    settingsPath,
-    attempts: CONCURRENT_WRITE_ATTEMPTS,
+  const attemptEdit = Effect.gen(function* () {
+    const { raw, settings } = yield* readSettingsObject(settingsPath);
+    const contents = yield* encodeSettingsJson(edit(settings)).pipe(Effect.mapError(writeFailed));
+    yield* writeFileStringAtomically({
+      filePath: lockTargetPath,
+      contents: `${contents}\n`,
+      // The server does not take the lock, and a process suspended past its lease loses it, so
+      // the file can still change until the rename.
+      beforeRename: fs.readFileString(lockTargetPath).pipe(
+        Effect.orElseSucceed(() => undefined),
+        Effect.flatMap((current) =>
+          current === raw
+            ? Effect.void
+            : Effect.fail(
+                new SettingsWriteBusyError({ settingsPath, attempts: CONCURRENT_WRITE_ATTEMPTS }),
+              ),
+        ),
+      ),
+    }).pipe(Effect.catchTags({ PlatformError: (cause) => Effect.fail(writeFailed(cause)) }));
   });
+
+  yield* Effect.scoped(
+    Effect.acquireRelease(
+      Effect.tryPromise({
+        try: () =>
+          lock(lockTargetPath, {
+            realpath: false,
+            lockfilePath,
+            stale: SETTINGS_LOCK_STALE_MS,
+            retries: {
+              retries: SETTINGS_LOCK_RETRIES,
+              factor: 1.5,
+              minTimeout: 20,
+              maxTimeout: 200,
+            },
+            // The check before the rename covers a lost lease; the default handler throws.
+            onCompromised: () => {},
+          }),
+        catch: (cause) =>
+          isLockedError(cause)
+            ? new SettingsWriteBusyError({ settingsPath, attempts: SETTINGS_LOCK_RETRIES })
+            : writeFailed(cause),
+      }),
+      (release) => Effect.promise(() => release().catch(() => undefined)),
+    ).pipe(
+      Effect.andThen(
+        attemptEdit.pipe(
+          Effect.retry({
+            times: CONCURRENT_WRITE_ATTEMPTS - 1,
+            while: (error) => error._tag === "SettingsWriteBusyError",
+          }),
+        ),
+      ),
+    ),
+  );
 });
 
 type InstalledPolicy = Effect.Success<typeof readInstalledPolicy>;

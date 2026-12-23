@@ -39,7 +39,9 @@ describe("planThreadUndo", () => {
         doneOverride: "done",
         snoozedUntil: "2099-01-01T09:00:00.000Z",
       }),
-    ).toEqual([{ action: "snooze", snoozedUntil: "2099-01-01T09:00:00.000Z" }]);
+    ).toEqual([
+      { action: "snooze", snoozedUntil: "2099-01-01T09:00:00.000Z", clearedByDone: true },
+    ]);
   });
 
   it("re-pins before restoring the snooze that pinning clears", () => {
@@ -54,15 +56,11 @@ describe("planThreadUndo", () => {
 });
 
 describe("executeThreadUndo", () => {
-  it("skips an expired snooze and stops after a failed step", async () => {
+  it("runs every step and stops after a failed one", async () => {
     const executed: ThreadUndoStep[] = [];
     const run = (failing: ThreadUndoStep["action"] | null) =>
       executeThreadUndo(
-        [
-          { action: "reopen" },
-          { action: "snooze", snoozedUntil: "2000-01-01T00:00:00.000Z" },
-          { action: "pin" },
-        ],
+        [{ action: "reopen" }, { action: "pin" }],
         async (step) => {
           executed.push(step);
           return step.action !== failing;
@@ -74,19 +72,5 @@ describe("executeThreadUndo", () => {
     executed.length = 0;
     expect(await run("reopen")).toBe(false);
     expect(executed.map((step) => step.action)).toEqual(["reopen"]);
-  });
-
-  it("treats an expired snooze as the only restore as nothing to undo", async () => {
-    const executed: ThreadUndoStep[] = [];
-    const result = await executeThreadUndo(
-      [{ action: "snooze", snoozedUntil: "2000-01-01T00:00:00.000Z" }],
-      async (step) => {
-        executed.push(step);
-        return false;
-      },
-      (result) => result,
-    );
-    expect(result).toBeUndefined();
-    expect(executed).toEqual([]);
   });
 });

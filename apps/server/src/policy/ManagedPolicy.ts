@@ -15,6 +15,7 @@ import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Hex from "effect/encoding/Hex";
 import { pipe } from "effect/Function";
 import * as Layer from "effect/Layer";
@@ -29,6 +30,7 @@ import {
   layerWindowsRegistry,
   readManagedPolicy,
   readManagedPolicyFile,
+  resolveRemotePolicy,
 } from "@supaterm/shared/managedPolicyFile";
 
 import { telemetryChannel } from "../config.ts";
@@ -249,9 +251,14 @@ function summarizeLimits(
   };
 }
 
+const checkRemote = (document: ManagedPolicyDocument) => fromDocument("remote", document);
+
 /** Read and validate the policy at `path`; a missing file means no policy. */
 export const load = Effect.fn("ManagedPolicy.load")(function* (path: string) {
-  return yield* fromDocument(path, yield* readManagedPolicyFile(path));
+  const document = yield* readManagedPolicyFile(path);
+  if (document === undefined) return yield* fromDocument(path, undefined);
+  const found = yield* resolveRemotePolicy({ source: path, document }, checkRemote, false);
+  return yield* fromDocument(found.source, found.document);
 });
 
 const make = Effect.gen(function* () {
@@ -270,6 +277,7 @@ const make = Effect.gen(function* () {
       readManagedPolicy(
         platform,
         ManagedProviders.knownDriverLabels().map(({ driver }) => driver),
+        checkRemote,
       ).pipe(
         Effect.flatMap((found) =>
           fromDocument(found?.source ?? managedPolicyPath(platform), found?.document),
@@ -291,9 +299,10 @@ const make = Effect.gen(function* () {
 const requireForFfi = NodeModule.createRequire(import.meta.url);
 
 export const layer = Layer.effect(ManagedPolicy, make).pipe(
-  Layer.provide(
+  Layer.provide([
     layerWindowsRegistry(async () => requireForFfi("ffi-rs") as typeof import("ffi-rs")),
-  ),
+    FetchHttpClient.layer,
+  ]),
 );
 
 /** A policy for tests; `undefined` means unmanaged. */

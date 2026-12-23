@@ -111,6 +111,7 @@ overrides:
   mdast-util-to-hast: 13.2.1
   expo-audio: 58.0.12
   "@expo/ui": 58.0.29
+  expo-image-manipulator: 58.0.16
   expo-network: 58.0.5
   "@cursor/sdk": 1.7.0
   expo-sharing: 58.0.23
@@ -264,6 +265,7 @@ patchedDependencies:
   react-native-enriched-markdown@1.2.0-supacode.23: patches/react-native-enriched-markdown@1.2.0-supacode.23.patch
   # Android: a Compose host that requests layout in a mount (a new screen's app bar) is laid out
   # before that frame is drawn, instead of a frame later.
+  expo-image-manipulator@58.0.16: patches/expo-image-manipulator@58.0.16.patch
   expo-modules-core@58.1.0: patches/expo-modules-core@58.1.0.patch
   app-builder-lib@26.17.0: patches/app-builder-lib@26.17.0.patch
   # The spawner takes an injected spawn function (and uses it for taskkill) so Windows launches

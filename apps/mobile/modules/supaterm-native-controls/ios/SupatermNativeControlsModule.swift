@@ -79,6 +79,7 @@ public final class SupatermNativeControlsModule: Module {
       Events("onSelectionChange", "onCompose")
       Prop("tabs") { (view: SupatermSidebarTabBarView, value: [String]) in view.tabs = value }
       Prop("selectedTab") { (view: SupatermSidebarTabBarView, value: String) in view.selectedTab = value }
+      Prop("tabLabels") { (view: SupatermSidebarTabBarView, value: [String: String]) in view.tabLabels = value }
       Prop("selectedColor") { (view: SupatermSidebarTabBarView, value: UIColor) in view.selectedColor = value }
       Prop("showsCompose") { (view: SupatermSidebarTabBarView, value: Bool) in view.showsCompose = value }
       Prop("composeLabel") { (view: SupatermSidebarTabBarView, value: String) in view.composeLabel = value }
@@ -93,6 +94,14 @@ public final class SupatermNativeControlsModule: Module {
 
     View(SupatermScrollEdgeBleedView.self) {
       ViewName("ScrollEdgeBleed")
+    }
+
+    AsyncFunction("compressText") { (text: String) in
+      try (Data(text.utf8) as NSData).compressed(using: .lzfse) as Data
+    }
+
+    AsyncFunction("decompressText") { (data: Data) in
+      String(bytes: try (data as NSData).decompressed(using: .lzfse) as Data, encoding: .utf8)
     }
 
     AsyncFunction("presentVideo") { (url: URL, title: String, sourceIdentifier: String, identifier: String, promise: Promise) in

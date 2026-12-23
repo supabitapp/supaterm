@@ -18,7 +18,7 @@ import * as Schema from "effect/Schema";
 import { MuseSettings } from "../settings.ts";
 import { makeMuseAdapter, type MuseAdapterOptions } from "./adapter.ts";
 import type { MuseItem } from "./protocol.ts";
-import type { MuseSdkHost } from "./sdk.ts";
+import type { MuseSdkHost, MuseSdkHostOptions } from "./sdk.ts";
 
 export const MUSE_DRIVER = ProviderDriverKind.make("muse");
 export const ENABLED_MUSE_SETTINGS = Schema.decodeSync(MuseSettings)({ enabled: true });
@@ -71,6 +71,7 @@ export const makeFakeMuse = Effect.fn("FakeMuse.make")(function* (options: FakeM
   const requests = yield* Queue.unbounded<NativeMuseCall>();
   const calls: Array<NativeMuseCall> = [];
   const closed = pendingPromise<void>();
+  const closing = pendingPromise<void>();
   const exited = pendingPromise<ProcessExit>();
   const listeners = new Set<Parameters<MuseSdkHost["connection"]["onNotification"]>[0]>();
   let sequence = 0;
@@ -78,6 +79,8 @@ export const makeFakeMuse = Effect.fn("FakeMuse.make")(function* (options: FakeM
   let sessionId = "";
   let activeTurnId: string | undefined;
   let closeCount = 0;
+  let closeGate: Promise<void> | undefined;
+  let onProcessExit: MuseSdkHostOptions["onProcessExit"];
   let history: ReadonlyArray<MuseItem> = [];
   const responses = new Map<
     string,
@@ -169,6 +172,8 @@ export const makeFakeMuse = Effect.fn("FakeMuse.make")(function* (options: FakeM
     exited: exited.promise,
     close: async () => {
       closeCount += 1;
+      closing.resolve();
+      await closeGate;
       closed.resolve();
       exited.resolve({ code: 0, signal: null });
     },
@@ -179,6 +184,14 @@ export const makeFakeMuse = Effect.fn("FakeMuse.make")(function* (options: FakeM
     calls,
     sessionId: () => sessionId,
     closeCount: () => closeCount,
+    closing: closing.promise,
+    observeProcessExit: (callback: MuseSdkHostOptions["onProcessExit"]) => {
+      onProcessExit = callback;
+    },
+    exitProcess: () => Effect.sync(() => onProcessExit?.({ code: 1, signal: null })),
+    holdClose: (gate: Promise<void>) => {
+      closeGate = gate;
+    },
     disconnect: (exit: ProcessExit = { code: 1, signal: null }) =>
       Effect.sync(() => {
         closed.resolve();
@@ -248,7 +261,11 @@ export const openMuseHarness = Effect.fn("MuseTest.openHarness")(function* (
     instanceId,
     settings: ENABLED_MUSE_SETTINGS,
     environment: { PATH: "/fake/bin" },
-    createHost: async () => (hostCount++ === 0 ? fake : (options.replacement ?? fake)).host,
+    createHost: async (hostOptions) => {
+      const selected = hostCount++ === 0 ? fake : (options.replacement ?? fake);
+      selected.observeProcessExit(hostOptions.onProcessExit);
+      return selected.host;
+    },
     ...options.adapterOverrides,
   });
   const harness = yield* AdapterHarness.open(adapter, {

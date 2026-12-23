@@ -106,14 +106,19 @@ describe("environment voice input", () => {
     expect(controller.currentState.errorCode).toBe("no-speech");
   });
 
-  it("keeps failed audio available across a send and deletes it after a successful retry", async () => {
+  it.each([
+    ["batch audio", {}],
+    ["audio a live start left to the file", { start: async () => null }],
+  ])("keeps failed %s across a send and deletes it after a successful retry", async (_, live) => {
     const transcribe = vi
       .fn<PreparedVoiceTranscription["transcribe"]>()
       .mockRejectedValueOnce(new Error("inference failed"))
       .mockResolvedValueOnce("recovered text");
     const harness = createHarness({
       retryFailedRecording: true,
-      getTranscriber: () => ({ prepare: async () => preparedTranscription(transcribe) }),
+      getTranscriber: () => ({
+        prepare: async () => ({ ...preparedTranscription(transcribe), ...live }),
+      }),
     });
     await harness.controller.start();
     await harness.controller.stop();

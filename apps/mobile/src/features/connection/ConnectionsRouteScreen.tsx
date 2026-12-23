@@ -12,7 +12,7 @@ import { useRemoteConnections } from "../../state/use-remote-environment-registr
 import { LinkedEnvironmentsSections } from "./LinkedEnvironmentsSection";
 import { LocalEnvironmentList } from "./LocalEnvironmentList";
 import { PullRequestRoutingSettings } from "./PullRequestRoutingSettings";
-import { T, useGT } from "gt-react-native";
+import { useGT } from "gt-react-native";
 
 export function ConnectionsRouteScreen() {
   const gt = useGT();
@@ -73,8 +73,8 @@ export function ConnectionsRouteScreen() {
           {pinnedEnvironments.length > 0 ? (
             <View collapsable={false} className="gap-3">
               <View className="px-1">
-                <Text className="text-sm font-supaterm-bold uppercase text-foreground-muted">
-                  <T context="section heading for pinned environments">Pinned</T>
+                <Text className="text-sm font-supaterm-bold text-foreground-muted">
+                  {gt({ context: "section heading for pinned environments" })`Pinned`.toUpperCase()}
                 </Text>
               </View>
               <LocalEnvironmentList
@@ -98,8 +98,10 @@ export function ConnectionsRouteScreen() {
             >
               {pinnedEnvironments.length > 0 ? (
                 <View className="px-1">
-                  <Text className="text-sm font-supaterm-bold uppercase text-foreground-muted">
-                    <T context="section heading for unpinned environments">Other environments</T>
+                  <Text className="text-sm font-supaterm-bold text-foreground-muted">
+                    {gt({
+                      context: "section heading for unpinned environments",
+                    })`Other environments`.toUpperCase()}
                   </Text>
                 </View>
               ) : null}

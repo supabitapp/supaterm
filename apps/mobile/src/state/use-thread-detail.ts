@@ -12,12 +12,7 @@ import {
   type EnvironmentThreadState,
   type ThreadSyncError,
 } from "@supaterm/client-runtime/state/threads";
-import type {
-  EnvironmentId,
-  OrchestrationV2ThreadProjection,
-  ScopedThreadRef,
-  ThreadId,
-} from "@supaterm/contracts";
+import type { OrchestrationV2ThreadProjection, ScopedThreadRef } from "@supaterm/contracts";
 import * as Option from "effect/Option";
 import { Atom } from "effect/reactivity";
 
@@ -46,11 +41,6 @@ const EMPTY_THREAD_HISTORY_ATOM = Atom.make<EnvironmentThreadState["history"]>(
   EMPTY_ENVIRONMENT_THREAD_STATE.history,
 ).pipe(Atom.withLabel("mobile-thread-history:empty"));
 
-export interface ThreadDetailTarget {
-  readonly environmentId: EnvironmentId | null;
-  readonly threadId: ThreadId | null;
-}
-
 export function useSelectedThreadDetailStatus(): EnvironmentThreadState["status"] {
   const { selectedThreadRef } = useThreadSelection();
   return useAtomValue(
@@ -75,17 +65,6 @@ export function useSelectedThreadDetailHistory(): EnvironmentThreadState["histor
     selectedThreadRef === null
       ? EMPTY_THREAD_HISTORY_ATOM
       : environmentThreadDetails.historyAtom(selectedThreadRef),
-  );
-}
-
-function useThreadProjection(target: ThreadDetailTarget): EnvironmentThread | null {
-  return useAtomValue(
-    target.environmentId === null || target.threadId === null
-      ? EMPTY_THREAD_PROJECTION_ATOM
-      : environmentThreadDetails.threadAtom({
-          environmentId: target.environmentId,
-          threadId: target.threadId,
-        }),
   );
 }
 
@@ -115,10 +94,11 @@ export function useSelectedQuietThreadStructure(): EnvironmentThreadStructure | 
 
 export function useSelectedThreadProjection(): EnvironmentThread | null {
   const { selectedThreadRef } = useThreadSelection();
-  return useThreadProjection({
-    environmentId: selectedThreadRef?.environmentId ?? null,
-    threadId: selectedThreadRef?.threadId ?? null,
-  });
+  return useAtomValue(
+    selectedThreadRef === null
+      ? EMPTY_THREAD_PROJECTION_ATOM
+      : environmentThreadDetails.threadAtom(selectedThreadRef),
+  );
 }
 
 const selectReportedModelSelection = (thread: EnvironmentThread | null) =>

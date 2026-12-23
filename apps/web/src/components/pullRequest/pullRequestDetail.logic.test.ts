@@ -172,12 +172,19 @@ describe("review verdicts", () => {
       reviewState,
     });
 
-    const outcomes = latestPullRequestReviewOutcomes([
-      review("r3", "bilal", "APPROVED", "2026-07-03T00:00:00Z"),
-      review("r1", "bilal", "CHANGES_REQUESTED", "2026-07-01T00:00:00Z"),
-      review("r2", "octocat", "CHANGES_REQUESTED", "2026-07-02T00:00:00Z"),
-      review("r4", "octocat", "COMMENTED", "2026-07-04T00:00:00Z"),
-    ]);
+    const outcomes = latestPullRequestReviewOutcomes({
+      commits: [],
+      comments: [
+        {
+          ...review("reset", "sasha", "APPROVED", "2026-07-04T00:00:00Z"),
+          approvalConfirmed: false,
+        },
+        review("r3", "bilal", "APPROVED", "2026-07-03T00:00:00Z"),
+        review("r1", "bilal", "CHANGES_REQUESTED", "2026-07-01T00:00:00Z"),
+        review("r2", "octocat", "CHANGES_REQUESTED", "2026-07-02T00:00:00Z"),
+        review("r4", "octocat", "COMMENTED", "2026-07-04T00:00:00Z"),
+      ],
+    });
     expect(outcomes.map((entry) => [entry.actor?.login, entry.outcome])).toEqual([
       ["bilal", "approved"],
       ["octocat", "changes-requested"],
@@ -1428,9 +1435,9 @@ describe("pullRequestLinkSubject", () => {
   };
 
   it("expands GitHub emoji shortcodes in a linked comment's excerpt, as the comment shows them", () => {
-    expect(excerpt("Looks good :tada: but keep `:tada:` in code.")).toMatchObject({
+    expect(excerpt("Looks good :tada: :warning: but keep `:tada:` in code.")).toMatchObject({
       kind: "comment",
-      excerpt: "Looks good 🎉 but keep :tada: in code.",
+      excerpt: "Looks good 🎉 ⚠\u{fe0f} but keep :tada: in code.",
     });
     expect(excerpt(":tada: تم!")).toMatchObject({ excerpt: "🎉 تم!", direction: "rtl" });
   });

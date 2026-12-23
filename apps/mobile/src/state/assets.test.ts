@@ -41,6 +41,7 @@ vi.mock("./query", () => ({
   useEnvironmentQuery: () => ({ data: state.session, error: null }),
 }));
 vi.mock("./projectClones", () => ({ environmentProjectCloneListAtom: () => null }));
+vi.mock("../connection/catalog", () => ({ environmentCatalog: {} }));
 vi.mock("../connection/runtime", () => ({ connectionAtomRuntime: {} }));
 vi.mock("@supaterm/client-runtime/state/assets", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@supaterm/client-runtime/state/assets")>()),

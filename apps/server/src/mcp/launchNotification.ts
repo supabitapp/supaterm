@@ -78,6 +78,12 @@ export const notifyWhenLaunchEnds = Effect.fn("mcp.notifyWhenLaunchEnds")(
       text: `The thread you launched, ${launched.link ?? launched.threadId}, ended: ${status}. Read it with supaterm_thread_read threadId ${launched.threadId}${where}.`,
       notification: {
         source: { kind: "system", launchedThreadId: launched.threadId },
+        threads: [
+          {
+            threadId: launched.threadId,
+            ...(environmentId === undefined ? {} : { environmentId }),
+          },
+        ],
         outcome:
           status === "completed" || status === "failed"
             ? status

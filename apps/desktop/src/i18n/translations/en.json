@@ -2,21 +2,12 @@
   "d86ab3f1a9e8cecc": "Supaterm failed to start",
   "2a18120a7284dcde": "This Supaterm home is unavailable",
   "a296e790f9a214aa": ["Switch to ", ["requestedApp"], "?"],
-  "0ce4afa127b42905": [
-    "Switching will close ",
-    ["runningApp"],
-    ". Commands in local terminals will stop, and running agents may be interrupted."
-  ],
+  "0ce4afa127b42905": ["Switching will close ", ["runningApp"], ". Commands in local terminals will stop, and running agents may be interrupted."],
   "ca6445ddae9080f7": ["Switch to ", ["requestedApp"]],
   "744985ab3a0d1e4e": "Cancel",
   "a1f25b9eb19f653d": ["Can't switch to ", ["requestedApp"]],
   "e596d72661bcd5cc": "Check that the app is still installed and you have permission to open it.",
-  "bc6141a0927f0417": [
-    ["runningApp"],
-    " will close after this message. Open ",
-    ["requestedApp"],
-    " yourself to continue."
-  ],
+  "bc6141a0927f0417": [["runningApp"], " will close after this message. Open ", ["requestedApp"], " yourself to continue."],
   "0d4569fb5cff90e0": "Checking for a newer version…",
   "be924a534cb8ecc5": ["Version ", ["version"], " is available. It can contain a fix."],
   "72dea87608e4858d": ["Update to ", ["version"]],
@@ -26,12 +17,7 @@
   "c53bda742e62e95f": "Open releases",
   "3a33d313a15ab1ed": "Your organization's managed policy stopped Supaterm from starting. Send the details below to your IT administrator.",
   "4b99117c06a10209": ["Version ", ["version"], ". Logs: ", ["logDir"]],
-  "13dfcdf0f3f2ebe3": [
-    "Version ",
-    ["version"],
-    ". Supaterm tries again in the background. Logs: ",
-    ["logDir"]
-  ],
+  "13dfcdf0f3f2ebe3": ["Version ", ["version"], ". Supaterm tries again in the background. Logs: ", ["logDir"]],
   "12d2eb2469d3bca4": "Supaterm could not start",
   "2a1bb6d6e945a5e9": "Copy details",
   "36376190a4b2e0fa": "Quit",

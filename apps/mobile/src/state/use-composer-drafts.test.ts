@@ -209,6 +209,7 @@ import {
   mergeComposerDraftContent,
   mergeComposerDraftContentState,
   modelOptionMemoryAtom,
+  clearComposerDraftsEnvironment,
   releaseUnusedComposerAttachmentFiles,
   removeComposerDraftsForEnvironment,
   replaceComposerDraftAttachments,
@@ -1293,17 +1294,7 @@ describe("mobile composer drafts", () => {
     onTestFinished(() => outboxLoad.mockRestore());
     const environmentId = EnvironmentId.make("environment-1");
     await releaseUnusedComposerAttachmentFiles([
-      {
-        id: "photo",
-        type: "image",
-        name: "photo.png",
-        mimeType: "image/png",
-        sizeBytes: 3,
-        dataUrl: "data:image/png;base64,YWJj",
-        previewUri: "file:///photo.png",
-        uploadedAttachmentId: "pending-photo",
-        uploadEnvironmentId: environmentId,
-      },
+      { uploadedAttachmentId: "pending-photo", uploadEnvironmentId: environmentId },
     ]);
     expect(composerAttachmentCleanupMocks.releaseUploads).toHaveBeenCalledWith(environmentId, [
       "pending-photo",
@@ -1473,30 +1464,32 @@ describe("mobile composer drafts", () => {
     },
   );
 
-  it("rejects persisted images without image bytes or a file URI", () => {
-    expect(() =>
+  it("sets aside persisted images without image bytes or a file URI", () => {
+    const draft = {
+      text: "Saved image",
+      attachments: [
+        {
+          id: "image-1",
+          type: "image",
+          name: "photo.png",
+          mimeType: "image/png",
+          sizeBytes: 3,
+          previewUri: "file:///photo.png",
+        },
+      ],
+    };
+    expect(
       decodePersistedComposerState({
         schemaVersion: 1,
-        drafts: {
-          "environment-1:thread-1": {
-            text: "Saved image",
-            attachments: [
-              {
-                id: "image-1",
-                type: "image",
-                name: "photo.png",
-                mimeType: "image/png",
-                sizeBytes: 3,
-                previewUri: "file:///photo.png",
-              },
-            ],
-          },
-        },
+        drafts: { "environment-1:thread-1": draft },
       }),
-    ).toThrow();
+    ).toMatchObject({
+      drafts: {},
+      unreadableDrafts: [{ key: "environment-1:thread-1", draft }],
+    });
   });
 
-  it("keeps content-only drafts and rejects invalid selector state", () => {
+  it("keeps content-only drafts and sets aside invalid selector state", () => {
     expect(
       decodePersistedComposerState({
         schemaVersion: 1,
@@ -1508,17 +1501,16 @@ describe("mobile composer drafts", () => {
       "environment-1:thread-1": DRAFT,
     });
 
-    expect(() =>
+    const draft = { ...DRAFT, runtimeMode: "sometimes-safe" };
+    expect(
       decodePersistedComposerState({
         schemaVersion: 1,
-        drafts: {
-          "environment-1:thread-1": {
-            ...DRAFT,
-            runtimeMode: "sometimes-safe",
-          },
-        },
+        drafts: { "environment-1:thread-1": draft },
       }),
-    ).toThrow();
+    ).toMatchObject({
+      drafts: {},
+      unreadableDrafts: [{ key: "environment-1:thread-1", draft }],
+    });
   });
 
   it("keeps a freshly minted new-task draft bound until content arrives, then lists it per project", () => {
@@ -1800,6 +1792,61 @@ describe("mobile composer drafts", () => {
       expect(composerAttachmentCleanupMocks.remove).not.toHaveBeenCalled();
     },
   );
+
+  it("keeps an unreadable draft and its file through edits until its environment is removed", async () => {
+    const load = vi.spyOn(threadOutboxManager, "load").mockResolvedValue(true);
+    onTestFinished(() => load.mockRestore());
+    const environmentId = EnvironmentId.make("environment-1");
+    const key = `${environmentId}:thread-1`;
+    const readableKey = `${environmentId}:thread-2`;
+    const file = {
+      id: "newer-file",
+      type: "file" as const,
+      name: "plan.pdf",
+      mimeType: "application/pdf",
+      sizeBytes: 42,
+      fileUri: "file:///documents/supaterm-composer-attachments/plan.pdf",
+    };
+    const unreadable = {
+      text: "Saved by another build",
+      attachments: [file, { id: "malformed", fileUri: null }],
+      workspaceSelection: { mode: "unknown-mode", branch: null, worktreePath: null },
+    };
+    composerDraftFileMocks.setDocument({
+      schemaVersion: 1,
+      drafts: { [key]: unreadable, [readableKey]: DRAFT },
+      stickyNewTaskProject: { environmentId: 1 },
+    });
+    const savedDocument = () => JSON.parse(composerDraftFileMocks.getDocument());
+
+    await waitForComposerDraftsLoaded();
+    expect(getComposerDraftSnapshot(readableKey).text).toBe(DRAFT.text);
+    setComposerDraftText(key, "Typed over it");
+    await flushComposerDrafts();
+    expect(savedDocument()).toMatchObject({
+      drafts: { [key]: { text: "Typed over it" } },
+      unreadableDrafts: [{ key, draft: unreadable }],
+    });
+    await releaseUnusedComposerAttachmentFiles([file]);
+    expect(composerAttachmentCleanupMocks.remove).not.toHaveBeenCalled();
+
+    // A build that can read it merges it into the draft typed since.
+    const { workspaceSelection: _, ...readable } = { ...unreadable, attachments: [file] };
+    composerDraftFileMocks.setDocument({
+      ...savedDocument(),
+      unreadableDrafts: [{ key, draft: readable }],
+    });
+    appAtomRegistry.set(composerDraftsAtom, {});
+    resetComposerDraftsLoadState();
+    await waitForComposerDraftsLoaded();
+    expect(getComposerDraftSnapshot(key)).toMatchObject({
+      text: expect.stringMatching(/^Typed over it\n\nSaved by another build/),
+      attachments: [file],
+    });
+
+    await clearComposerDraftsEnvironment(environmentId);
+    expect(composerAttachmentCleanupMocks.remove).toHaveBeenCalledWith(file.fileUri);
+  });
 
   it("retries a failed debounced read on final flush without dropping saved drafts or new edits", async () => {
     vi.useFakeTimers();

@@ -76,6 +76,7 @@ import {
 import {
   compactHistoryPageForWire,
   compactThreadStreamItemForWire,
+  isToolOutputExpired,
   makeLiveBodyDeduper,
   projectThreadProjectionForWire,
   projectTurnItemForDetail,
@@ -85,7 +86,7 @@ import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { makeGuestActions } from "./guestActions.ts";
 import { GuestRelay, type GuestRelayReach } from "./GuestRelay.ts";
-import { guestItem } from "./guestItems.ts";
+import { guestEvent, guestItem, guestMessage, guestThread } from "./guestItems.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import { guestShareView, guestThreadModel } from "./guestView.ts";
@@ -625,9 +626,7 @@ const make = Effect.gen(function* () {
         ),
         Stream.map((item) => {
           if (endsShare(item.event)) return item;
-          return item.event.type === "turn-item.updated"
-            ? { ...item, event: { ...item.event, payload: guestItem(item.event.payload, access) } }
-            : item;
+          return { ...item, event: guestEvent(item.event, access) };
         }),
         // A failed read closes the response without `ended`: the browser reconnects, and
         // `authorize` decides whether the link still works.
@@ -640,6 +639,8 @@ const make = Effect.gen(function* () {
       snapshotSequence: snapshot.snapshotSequence,
       projection: projectThreadProjectionForWire({
         ...snapshot.projection,
+        thread: guestThread(snapshot.projection.thread),
+        messages: snapshot.projection.messages.map(guestMessage),
         turnItems: snapshot.projection.turnItems.map((item) => guestItem(item, access)),
         visibleTurnItems: snapshot.projection.visibleTurnItems.map(guestRow(access)),
       }),
@@ -738,6 +739,7 @@ const make = Effect.gen(function* () {
 
   const item = Effect.fn("GuestShareService.item")(function* (token: string, itemId: string) {
     const { item, share } = yield* threadItem(token, itemId);
+    if (isToolOutputExpired(item)) return yield* unavailable;
     const detail = projectTurnItemForDetail(guestItem(item, guestShareAccess(share)));
     observe?.("guestDetail", [detail]);
     return { item: detail };
@@ -779,6 +781,7 @@ const make = Effect.gen(function* () {
       Math.max(0, Date.parse(share.expiresAt) - DateTime.toEpochMillis(yield* DateTime.now)),
     );
     return commandOutputs.subscribe({ threadId: item.threadId, itemId: item.id }).pipe(
+      Stream.map((frame) => (frame.savedOutputPath ? { ...frame, savedOutputPath: null } : frame)),
       // A lost hub stream ends the output; the row reloads it when reopened.
       Stream.catchCause(() => Stream.empty),
       Stream.interruptWhen(Effect.raceAll([shareEnded, untilExpiry, untilRevoked(token)])),

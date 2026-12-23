@@ -8,6 +8,8 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import type { SQLiteDatabase } from "expo-sqlite";
 
+import { decompressText } from "../native/textCompression";
+
 const DATABASE_NAME = "supaterm-client.db";
 export const DATABASE_SCHEMA_VERSION = 1;
 
@@ -161,7 +163,7 @@ export class MobileDatabase extends Context.Service<
       kind: ClientCacheKind,
       cacheKey: string,
       schemaVersion: number,
-      payload: string,
+      payload: string | Uint8Array,
     ) => Effect.Effect<void, MobileDatabaseError>;
     readonly removeCache: (
       environmentId: EnvironmentId,
@@ -260,8 +262,8 @@ const makeLazy = Effect.gen(function* () {
     service: MobileDatabase.of({
       loadCache: Effect.fn("MobileDatabase.loadCache")(function* (environmentId, kind, cacheKey) {
         const now = yield* Clock.currentTimeMillis;
-        const row = yield* withDatabase("load-cache", (database) =>
-          database.getFirstAsync<{ readonly payload: string }>(
+        const payload = yield* withDatabase("load-cache", async (database) => {
+          const row = await database.getFirstAsync<{ readonly payload: string | Uint8Array }>(
             `SELECT payload
                    FROM client_cache
                    WHERE environment_id = ? AND kind = ? AND cache_key = ?
@@ -270,9 +272,10 @@ const makeLazy = Effect.gen(function* () {
             kind,
             cacheKey,
             now - 30 * 24 * 60 * 60_000,
-          ),
-        );
-        return Option.fromNullishOr(row?.payload);
+          );
+          return row?.payload instanceof Uint8Array ? decompressText(row.payload) : row?.payload;
+        });
+        return Option.fromNullishOr(payload);
       }),
       listCache: Effect.fn("MobileDatabase.listCache")((kind) =>
         withDatabase("list-cache", (database) =>
@@ -288,6 +291,7 @@ const makeLazy = Effect.gen(function* () {
             // Bound offline PR caches to 32 MiB and 256 responses per environment; reject huge diffs that would evict everything.
             if (
               kind === "pull-request" &&
+              typeof payload === "string" &&
               new TextEncoder().encode(payload).length > 4 * 1024 * 1024
             )
               return;

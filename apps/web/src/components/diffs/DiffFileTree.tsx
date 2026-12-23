@@ -23,9 +23,9 @@ import {
   buildDiffFileTreeUpdates,
   compareDiffFileTreeEntries,
   diffFileTreeModel,
+  diffFileTreePositions,
   type DiffFileTreeEntry,
 } from "./diffFileTree.logic";
-import { diffFileTreePositions } from "@supaterm/client-runtime/diff-file-order";
 import { T, useGT } from "gt-react";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 

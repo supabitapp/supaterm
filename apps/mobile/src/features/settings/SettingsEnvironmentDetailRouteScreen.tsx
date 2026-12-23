@@ -42,6 +42,7 @@ import {
 } from "./environment-maintenance";
 import { environmentReleaseCheckAtom, releaseCheckValue } from "./environmentUpdateCheck";
 import { T, useGT, useMessages, Var } from "gt-react-native";
+import { isProviderCheckPending } from "@supaterm/client-runtime/state/provider-instance-display";
 
 export function SettingsEnvironmentDetailRouteScreen({
   route,
@@ -390,7 +391,9 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                     const name = provider.displayName ?? provider.driver;
                     const installed = provider.installed
                       ? (provider.version ?? gt`Version unknown`)
-                      : gt`Not installed`;
+                      : provider.driver !== "acpRegistry" && isProviderCheckPending(provider)
+                        ? gt`Checking…`
+                        : gt`Not installed`;
                     const updating = updatingProviders.has(provider.instanceId);
                     return (
                       <ListRowLayout

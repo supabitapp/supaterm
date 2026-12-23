@@ -5,7 +5,6 @@ import {
   CommandId,
   EventId,
   NodeId,
-  type OrchestrationV2AppThread,
   ProjectId,
   ProviderInstanceId,
   RuntimeRequestId,
@@ -25,6 +24,7 @@ import * as ServerConfig from "../config.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as EventStore from "../orchestration-v2/EventStore.ts";
 import * as IdAllocator from "@supaterm/provider-core/server/IdAllocator";
+import { makeThread, threadCreatedEvent } from "../../testkit/PersistenceFixtures.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ThreadCommandExecutor from "../orchestration-v2/ThreadCommandExecutor.ts";
@@ -93,38 +93,14 @@ const seedProject = Effect.fn("ProjectDeletionTest.seedProject")(function* (proj
 });
 
 function nativeThreadCreated(projectId: ProjectId, threadId: ThreadId) {
-  const createdAt = DateTime.makeUnsafe("2026-01-01T00:00:00.000Z");
-  const providerInstanceId = ProviderInstanceId.make("codex");
-  const payload: OrchestrationV2AppThread = {
-    createdBy: "user",
-    creationSource: "web",
-    id: threadId,
-    projectId,
-    title: threadId,
-    providerInstanceId,
-    modelSelection: { instanceId: providerInstanceId, model: "gpt-5" },
-    runtimeMode: "full-access",
-    branch: null,
-    worktreePath: null,
-    activeProviderThreadId: null,
-    lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId },
-    forkedFrom: null,
-    createdAt,
-    updatedAt: createdAt,
-    archivedAt: null,
-    doneOverride: null,
-    doneAt: null,
-    lastVisitedAt: null,
-    deletedAt: null,
-  };
-  return {
-    id: EventId.make(`created:${threadId}`),
-    type: "thread.created" as const,
-    threadId,
-    providerInstanceId,
-    occurredAt: createdAt,
-    payload,
-  };
+  return threadCreatedEvent(
+    `created:${threadId}`,
+    makeThread(threadId, DateTime.makeUnsafe("2026-01-01T00:00:00.000Z"), {
+      projectId,
+      title: threadId,
+      modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5" },
+    }),
+  );
 }
 
 it.effect("retries a partial project deletion without repeating child events or cleanup", () =>

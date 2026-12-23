@@ -85,7 +85,7 @@ without extending the credential's lifetime.
 
 ## Machines that are often offline
 
-The server measures uptime locally because relay availability says little about direct or SSH access. Clients read the optional `alwaysOn` flag from cached server configuration, so it remains available while a machine sleeps. Only an explicit `false` lowers priority. Keep busy machines and those with missing resource readings as fallbacks.
+The server measures uptime locally because relay availability says little about direct or SSH access. Clients read the optional `alwaysOn` flag from cached server configuration, so it remains available while a machine sleeps. Only an explicit `false` lowers priority. Keep busy machines and those with missing resource readings as fallbacks. Automatic update downloads treat an absent value the other way: they run only on `true`, because a wrong guess spends a traveler's data.
 
 A workspace may stop waiting for a sleeping machine only when another eligible machine is connected or trying to connect. Keep retries, cached rows, explicitly opened threads and blocked connection errors independent of that decision.
 
@@ -97,6 +97,10 @@ A workspace may stop waiting for a sleeping machine only when another eligible m
 - Commit cached state and replay cursor together only after an update completes. Cancellation must
   not advance the cursor past applied data, and an old scope must not overwrite a newer scope's
   cache.
+- A replay cursor is a sequence number plus the `eventLogId` it came with. A database restored from
+  a backup hands out the same numbers again, so a number alone can name a history the server no
+  longer has. Keep, save and send the two together; the server answers a pair it does not hold
+  with a snapshot.
 - Loading a thread nobody is reading must not subscribe to it. The server counts each thread
   subscriber as a viewer and keeps that thread's provider session loaded for it, so a background
   load fetches the bounded snapshot over HTTP

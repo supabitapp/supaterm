@@ -45,7 +45,6 @@ import { NativeScrollViewMarker as ScrollViewMarker } from "../../native/NativeS
 import { GestureDetector, useNativeGesture } from "react-native-gesture-handler";
 import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
 import { cn } from "../../lib/cn";
 import {
   ANDROID_READING_MAX_WIDTH,
@@ -69,6 +68,7 @@ import { requestThreadMessageJump } from "../threads/threadMessageJump";
 import { useThreadListSearchMatches } from "../threads/useThreadListSearchMatches";
 import { useThreadListNow } from "../threads/use-thread-list-now";
 import { useSearchScrollRestoration } from "../layout/workspace/useSearchScrollRestoration";
+import { ThreadJumpHintBadge } from "../keyboard/ThreadJumpHintBadge";
 import { useThreadJumpShortcuts } from "../keyboard/threadKeyboardShortcuts";
 import { usePendingThreadOrder } from "../../state/thread-order";
 import { threadListEnvironmentsAtom } from "../../state/presentation";
@@ -441,6 +441,7 @@ export function HomeScreen(props: HomeScreenProps) {
     environmentIds: searchEnvironmentIds,
     projectRefs: scopedProjectGroup?.projectRefs ?? null,
     query: tabActivity?.active === false ? "" : props.searchQuery,
+    selectedThreadKey,
   });
   // Done threads stay in the live shell stream (done is not archived), so the partition works
   // directly off live shells with no snapshot merging or optimistic holds.
@@ -604,7 +605,12 @@ export function HomeScreen(props: HomeScreenProps) {
     scopedProjectGroup?.key ?? null,
     () => listRef.current?.getState(),
   );
-  useThreadJumpShortcuts(threadListItems, selectThread, props.onSelectPendingTask);
+  const jumpHintByKey = useThreadJumpShortcuts(
+    threadListItems,
+    props.visible && tabActivity?.active !== false,
+    selectThread,
+    props.onSelectPendingTask,
+  );
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- reads the list's visible range after commit to enable swipe gestures on those rows
   useEffect(() => {
     if (swipeEnabled) activateVisibleRows(threadListItems);
@@ -760,6 +766,14 @@ export function HomeScreen(props: HomeScreenProps) {
     }
     const thread = item.item.thread;
     const threadKey = scopedThreadKey(thread.environmentId, thread.id);
+    const searchMatchKey = threadSearchMatchKey({
+      environmentId: thread.environmentId,
+      threadId: thread.id,
+    });
+    // Only rows listed for their messages show one and open at it.
+    const searchMatch = contentOnlyThreadKeys.has(searchMatchKey)
+      ? threadSearchMatchByKey.get(searchMatchKey)
+      : undefined;
     const rowPermissions =
       rowPermissionsByEnvironmentId.get(thread.environmentId) ?? DEFAULT_THREAD_ROW_PERMISSIONS;
     return (
@@ -807,17 +821,10 @@ export function HomeScreen(props: HomeScreenProps) {
             : null
         }
         environmentMachine={machineByEnvironmentId.get(thread.environmentId)}
-        searchMatch={
-          // Only rows listed for their messages show one and open at it.
-          contentOnlyThreadKeys.has(
-            threadSearchMatchKey({ environmentId: thread.environmentId, threadId: thread.id }),
-          )
-            ? threadSearchMatchByKey.get(
-                threadSearchMatchKey({ environmentId: thread.environmentId, threadId: thread.id }),
-              )
-            : undefined
-        }
-        searchQuery={threadSearch.query}
+        searchMatch={searchMatch}
+        // Only rows that show the query get it, so a new one does not render the others.
+        searchQuery={searchMatch ? threadSearch.query : ""}
+        isSearching={hasSearchQuery}
         onSelectThread={selectThread}
         onOpenThreadPullRequests={handleOpenThreadPullRequests}
         onDeleteThread={handleDeleteThread}
@@ -846,22 +853,27 @@ export function HomeScreen(props: HomeScreenProps) {
     );
   };
   const keyExtractor = (item: ThreadListRowItem) => item.key;
-  const renderItem = (itemProps: Parameters<typeof renderItemContent>[0]) => (
-    <Animated.View
-      key={itemProps.item.key}
-      collapsable={false}
-      entering={listMotion.entering}
-      exiting={listMotion.exiting}
-    >
-      {renderItemContent(itemProps)}
-    </Animated.View>
-  );
+  const renderItem = (itemProps: Parameters<typeof renderItemContent>[0]) => {
+    const jumpHint = jumpHintByKey?.get(itemProps.item.key);
+    return (
+      <Animated.View
+        key={itemProps.item.key}
+        collapsable={false}
+        entering={listMotion.entering}
+        exiting={listMotion.exiting}
+      >
+        {renderItemContent(itemProps)}
+        {jumpHint ? <ThreadJumpHintBadge label={jumpHint} /> : null}
+      </Animated.View>
+    );
+  };
 
   // FlatList/LegendList treat a changed extraData identity as "re-render every
   // visible row", so an inline object literal would invalidate all rows on
   // every HomeScreen render. The snooze minute stays in the rows for the same
   // reason, and time labels are precomputed per item.
   const extraData = {
+    jumpHintByKey,
     listedThreadGroups,
     listPane,
     snoozeMenuLocale,

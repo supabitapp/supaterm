@@ -428,6 +428,7 @@ const make = Effect.gen(function* () {
       auth.type !== "apiKey" &&
       auth.type !== "customEndpoint" &&
       auth.type !== "bedrock" &&
+      auth.type !== "cloudProvider" &&
       auth.type !== "vertex" &&
       (auth.status === "unknown" || auth.email || auth.workspaceId || auth.profileId)
         ? shared

@@ -19,6 +19,7 @@ import {
   threadListInboxReturns,
   threadListLayoutTime,
   threadListMinute,
+  type ThreadListMessageMatches,
 } from "./threadList";
 
 /**
@@ -79,7 +80,7 @@ export function useThreadList(input: {
   readonly projectRefs: NonNullable<LayoutInput["projectRefs"]> | null;
   readonly searchQuery: string;
   /** Threads that match the search by content, keyed like `threadSearchMatchKey`. */
-  readonly searchMatches: ReadonlyMap<string, unknown>;
+  readonly searchMatches: ThreadListMessageMatches;
   readonly projectTitleByKey?: LayoutInput["projectTitleByKey"];
   readonly environmentLabelById?: LayoutInput["environmentLabelById"];
   readonly pendingOrder: LayoutInput["pendingOrder"];
@@ -174,7 +175,7 @@ export function useThreadList(input: {
         environmentId: input.environmentId,
         projectRefs: input.projectRefs,
         searchQuery: input.searchQuery,
-        matchedThreadKeys: new Set(input.searchMatches.keys()),
+        messageMatches: input.searchMatches,
         ...(input.projectTitleByKey === undefined
           ? {}
           : { projectTitleByKey: input.projectTitleByKey }),

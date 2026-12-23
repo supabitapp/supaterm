@@ -19,6 +19,7 @@ import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAd
 import type * as ProviderContinuationRequests from "@supaterm/provider-core/server/ProviderContinuationRequests";
 import type { ProviderUsageLimitsReport } from "@supaterm/provider-core/server/snapshot";
 import * as AdapterHarness from "@supaterm/provider-testing/adapterHarness";
+import { AgentScope } from "@supaterm/shared/AgentScope";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { symlinksSupported } from "@supaterm/shared/testing/symlinks";
 import * as DateTime from "effect/DateTime";
@@ -28,6 +29,7 @@ import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as TestClock from "effect/testing/TestClock";
 
 import { makeMuseAdapter } from "./adapter.ts";
 import {
@@ -348,7 +350,7 @@ describe("MuseAdapter", () => {
       assert.strictEqual(terminal.failure?.resetAt, "2026-10-08T13:19:17.000Z");
       assert.deepStrictEqual(
         reports.map((report) => [report.authLabel, report.windows[0]?.usedPercent]),
-        [["tier-1", 100]],
+        [[undefined, 100]],
       );
       assert.isTrue(
         harness
@@ -458,6 +460,114 @@ describe("MuseAdapter", () => {
       assert.isTrue(harness.requests().some((request) => request.status === "cancelled"));
       yield* startTurn(thread, fake);
     }).pipe(Effect.scoped, Effect.provide(MUSE_TEST_LAYER)),
+  );
+
+  it.effect.each(["normal", "inherited pipe"] as const)(
+    "closes its SDK host exactly once on session teardown with %s shutdown",
+    (shutdown) =>
+      Effect.gen(function* () {
+        const fake = yield* makeMuse();
+        const pipeClosed = pendingPromise<void>();
+        if (shutdown === "inherited pipe") fake.holdClose(pipeClosed.promise);
+        let hostExited = false;
+        void fake.host.exited.then(() => {
+          hostExited = true;
+        });
+        const stopped: Array<{ unit: string; hostExited: boolean }> = [];
+        const release = openMuse(fake).pipe(
+          Effect.scoped,
+          Effect.provideService(AgentScope, {
+            ...AgentScope.defaultValue(),
+            wrap: ({ command, args }) =>
+              Effect.succeed({ command, args, unit: "supaterm-muse-test.scope" }),
+            stop: (unit) =>
+              Effect.sync(() => {
+                stopped.push({ unit, hostExited });
+                pipeClosed.resolve();
+              }),
+          }),
+        );
+        if (shutdown === "inherited pipe") {
+          yield* Effect.gen(function* () {
+            const releasing = yield* release.pipe(Effect.forkChild({ startImmediately: true }));
+            yield* Effect.promise(() => fake.closing);
+            yield* TestClock.adjust("12999 millis");
+            assert.strictEqual(fake.closeCount(), 1);
+            assert.deepStrictEqual(stopped, []);
+            yield* TestClock.adjust("1 millis");
+            assert.deepStrictEqual(
+              [...stopped],
+              [{ unit: "supaterm-muse-test.scope", hostExited: false }],
+            );
+            yield* Fiber.join(releasing);
+          }).pipe(Effect.ensuring(Effect.sync(() => pipeClosed.resolve())));
+        } else {
+          yield* release;
+        }
+        assert.strictEqual(fake.closeCount(), 1);
+        assert.deepStrictEqual(stopped, [
+          { unit: "supaterm-muse-test.scope", hostExited: shutdown === "normal" },
+        ]);
+        yield* Effect.promise(() => fake.host.exited);
+        assert.isTrue(hostExited);
+      }).pipe(Effect.provide(MUSE_TEST_LAYER)),
+  );
+
+  it.effect(
+    "settles an active turn and reaps its scope on raw exit before inherited stdio closes",
+    () =>
+      Effect.gen(function* () {
+        const fake = yield* makeMuse();
+        const pipeClosed = pendingPromise<void>();
+        fake.holdClose(pipeClosed.promise);
+        const stopped = yield* Deferred.make<void>();
+        const units: Array<string> = [];
+        let hostExited = false;
+        let connectionClosed = false;
+        void fake.host.exited.then(() => {
+          hostExited = true;
+        });
+        void fake.host.connection.closed.then(() => {
+          connectionClosed = true;
+        });
+        yield* Effect.gen(function* () {
+          const { harness, thread } = yield* openMuse(fake);
+          const { turn, nativeId } = yield* startTurn(thread, fake);
+          yield* fake.emit("approval/requested", approval(nativeId));
+          yield* turn.awaitRequest();
+          yield* fake.exitProcess();
+          yield* Deferred.await(stopped);
+          assert.deepStrictEqual(units, ["supaterm-muse-exit.scope"]);
+          const terminal = yield* turn.awaitTerminal();
+          assert.strictEqual(terminal.status, "failed");
+          assert.strictEqual(terminal.threadDisposition, "broken");
+          assert.isFalse(hostExited);
+          assert.isFalse(connectionClosed);
+          assert.isTrue(harness.requests().some((request) => request.status === "cancelled"));
+          pipeClosed.resolve();
+          yield* fake.disconnect();
+          yield* harness.awaitStreamExit();
+          yield* assertFails(thread.startTurn("After exit"));
+          assert.lengthOf(harness.terminals(), 1);
+          assert.lengthOf(
+            fake.calls.filter((call) => call.method === "turn/start"),
+            1,
+          );
+        }).pipe(
+          Effect.ensuring(Effect.sync(() => pipeClosed.resolve())),
+          Effect.scoped,
+          Effect.provideService(AgentScope, {
+            ...AgentScope.defaultValue(),
+            wrap: ({ command, args }) =>
+              Effect.succeed({ command, args, unit: "supaterm-muse-exit.scope" }),
+            stop: (unit) =>
+              Effect.sync(() => units.push(unit)).pipe(
+                Effect.andThen(Deferred.succeed(stopped, undefined)),
+              ),
+          }),
+        );
+        assert.deepStrictEqual(units, ["supaterm-muse-exit.scope"]);
+      }).pipe(Effect.provide(MUSE_TEST_LAYER)),
   );
 
   it.effect("settles an active turn once when both the connection and host exit unexpectedly", () =>

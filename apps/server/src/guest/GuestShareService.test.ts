@@ -4,6 +4,7 @@ import { assert, it } from "@effect/vitest";
 import {
   ChatAttachmentId,
   CommandId,
+  EnvironmentId,
   EventId,
   GuestMessageId,
   GuestShareId,
@@ -53,6 +54,7 @@ import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ResourceCleanupService from "../orchestration-v2/ResourceCleanupService.ts";
+import { docxFixture, docxParagraph } from "../../testkit/docxFixture.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
@@ -440,7 +442,7 @@ const writeItem = (
   fields:
     | Pick<
         Extract<OrchestrationV2TurnItem, { type: "command_execution" }>,
-        "type" | "status" | "input" | "output"
+        "type" | "status" | "input" | "output" | "savedOutputPath"
       >
     | Pick<
         Extract<OrchestrationV2TurnItem, { type: "approval_request" }>,
@@ -498,10 +500,15 @@ it.effect("gives the guest a command's detail and output, but no file diffs", ()
       status: "completed",
       input: "ls /work/src",
       output: "/work/src/auth.ts\n",
+      savedOutputPath: "/home/private/tool-results/log.txt",
     });
 
     const detail = (yield* guestShares.item(token, command)).item;
-    assert.deepInclude(detail, { input: "ls /work/src", output: "/work/src/auth.ts\n" });
+    assert.deepInclude(detail, {
+      input: "ls /work/src",
+      output: "/work/src/auth.ts\n",
+      savedOutputPath: null,
+    });
     const edit = yield* writeItem("item:edit", {
       type: "file_change",
       status: "completed",
@@ -527,7 +534,13 @@ it.effect("gives the guest a command's detail and output, but no file diffs", ()
       yield* Stream.runCollect(yield* guestShares.commandOutput(token, command)),
     );
     assert.deepEqual(frames, [
-      { kind: "replace", text: "/work/src/auth.ts\n", truncated: false, running: false },
+      {
+        kind: "replace",
+        text: "/work/src/auth.ts\n",
+        savedOutputPath: null,
+        truncated: false,
+        running: false,
+      },
     ]);
     // Only with the link's token, and only for an item of this thread.
     const refused: ReadonlyArray<Effect.Effect<unknown, GuestShareService.GuestShareAccessError>> =
@@ -584,6 +597,190 @@ it.effect("gives the guest a failed edit without the text it tried to write", ()
       assert.deepInclude(change, { status: "failed", fileName: "src/auth.ts" });
       assert.doesNotHaveAnyKeys(change, ["diffStr", "oldStr", "newStr"]);
     }
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("names no other thread or host log file in anything a guest reads", () =>
+  Effect.gen(function* () {
+    const { orchestrator, guestShares, token } = yield* shareThread;
+    const eventSink = yield* EventSink.EventSinkV2;
+    const runId = yield* ownerRun;
+    const now = yield* DateTime.now;
+    const { thread } = yield* orchestrator.getThreadRecords(threadId, []);
+    const reference = (field: string) => ({
+      threadId: ThreadId.make(`thread:PRIVATE-${field}`),
+      environmentId: EnvironmentId.make(`environment:PRIVATE-${field}`),
+      title: `PRIVATE-${field}`,
+    });
+    const notification = (label: string) => ({
+      source: {
+        kind: "system" as const,
+        launchedThreadId: ThreadId.make("thread:PRIVATE-launchedThreadId"),
+      },
+      outcome: "completed" as const,
+      summary: `Notice ${label}`,
+      threads: [reference("threads")],
+    });
+    const sender = {
+      senderThreadId: ThreadId.make("thread:PRIVATE-senderThreadId"),
+      linkedSender: reference("linkedSender"),
+    };
+    const itemBase = {
+      threadId,
+      runId,
+      nodeId: null,
+      providerThreadId: null,
+      providerTurnId: null,
+      nativeItemRef: null,
+      parentItemId: null,
+      title: null,
+      status: "completed" as const,
+      startedAt: now,
+      completedAt: now,
+      updatedAt: now,
+    };
+    const write = (label: string, firstOrdinal: number) => {
+      const eventBase = {
+        threadId,
+        driver: ProviderDriverKind.make("codex"),
+        providerInstanceId: instanceId,
+        occurredAt: now,
+      };
+      const messageId = MessageId.make(`message:${label}`);
+      const items = [
+        {
+          type: "user_message",
+          messageId,
+          text: `Sent ${label}`,
+          createdBy: "agent",
+          creationSource: "mcp",
+          inputIntent: "turn_start",
+          attachments: [],
+          ...sender,
+        },
+        { type: "notification", ...notification(label) },
+        {
+          type: "user_input_request",
+          requestId: RuntimeRequestId.make(`request:${label}`),
+          questions: [],
+          answeredBy: reference("answeredBy"),
+        },
+        {
+          type: "run_interrupt_request",
+          message: `Stopped ${label}`,
+          stoppedBy: reference("stoppedBy"),
+        },
+        {
+          type: "command_execution",
+          input: `ls ${label}`,
+          output: "preview",
+          savedOutputPath: "/home/PRIVATE-savedOutputPath/log.txt",
+        },
+      ].map(
+        (fields, index) =>
+          ({
+            ...itemBase,
+            id: TurnItemId.make(`item:${label}:${fields.type}`),
+            ordinal: firstOrdinal + index,
+            ...fields,
+          }) as OrchestrationV2TurnItem,
+      );
+      return eventSink
+        .write({
+          events: [
+            {
+              ...eventBase,
+              id: EventId.make(`event:thread:${label}`),
+              type: "thread.metadata-updated",
+              payload: { ...thread, launchedFrom: reference("launchedFrom") },
+            },
+            {
+              ...eventBase,
+              id: EventId.make(`event:message:${label}`),
+              type: "message.updated",
+              payload: {
+                id: messageId,
+                threadId,
+                runId,
+                nodeId: null,
+                role: "user",
+                createdBy: "agent",
+                creationSource: "mcp",
+                text: `Sent ${label}`,
+                attachments: [],
+                streaming: false,
+                createdAt: now,
+                updatedAt: now,
+                notification: notification(label),
+                ...sender,
+              },
+            },
+            ...items.map((payload) => ({
+              ...eventBase,
+              id: EventId.make(`event:${payload.id}`),
+              type: "turn-item.updated" as const,
+              payload,
+            })),
+          ],
+        })
+        .pipe(Effect.as(items.map(({ id }) => id)));
+    };
+
+    const before = yield* write("before", 10);
+    const events = yield* guestShares.stream(token);
+    const during = yield* write("during", 20);
+    const details = yield* Effect.forEach([...before, ...during], (id) =>
+      guestShares.item(token, id),
+    );
+    const output = yield* Stream.runCollect(
+      yield* guestShares.commandOutput(token, before.at(-1)!),
+    );
+    yield* orchestrator.dispatch({
+      type: "thread.guest-share.close",
+      commandId: CommandId.make("close-after-private-fields"),
+      threadId,
+    });
+    const run = (yield* orchestrator.getThreadRecords(threadId, ["runs"])).runs[0]!;
+    yield* eventSink.write({
+      events: [
+        {
+          id: EventId.make("event:run-done"),
+          type: "run.updated",
+          threadId,
+          runId,
+          providerInstanceId: instanceId,
+          occurredAt: now,
+          payload: { ...run, status: "completed", completedAt: now },
+        },
+      ],
+    });
+    const forkId = ThreadId.make("thread:guest-share-fork");
+    yield* orchestrator.dispatch({
+      type: "thread.fork",
+      commandId: CommandId.make("fork"),
+      sourceThreadId: threadId,
+      targetThreadId: forkId,
+      sourcePoint: { type: "run", runId },
+      createdBy: "user",
+      creationSource: "web",
+    });
+    const fork = yield* guestShares.create({ threadId: forkId });
+    // Rows a fork inherits reach its guest only as visible items.
+    const inherited = JSON.stringify(
+      Array.from(
+        yield* Stream.runCollect(Stream.take(yield* guestShares.stream(tokenOf(fork.url)), 2)),
+      ),
+    );
+    for (const id of before) assert.include(inherited, id);
+
+    const received = JSON.stringify(Array.from(yield* Stream.runCollect(events)));
+    for (const id of [...before, ...during]) assert.include(received, id);
+    for (const label of ["before", "during"]) {
+      assert.include(received, `Notice ${label}`);
+      assert.include(received, `message:${label}`);
+    }
+    const read = `${received}${inherited}${JSON.stringify(details)}${JSON.stringify(Array.from(output))}`;
+    assert.deepEqual([...new Set(read.match(/PRIVATE-\w+/g) ?? [])], []);
   }).pipe(Effect.provide(layerTest)),
 );
 
@@ -842,6 +1039,8 @@ it.effect("refuses too many files, too many bytes, and images that are not what 
     assert.deepEqual(yield* storedFiles, before);
     yield* TestClock.adjust("1 minute");
 
+    const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    const notes = docxFixture(docxParagraph("Available"));
     yield* guestShares.submit(
       token,
       { submissionId: submissionId(), text: "" },
@@ -854,9 +1053,9 @@ it.effect("refuses too many files, too many bytes, and images that are not what 
           bytes: new TextEncoder().encode("<b>"),
         },
         {
-          name: "notes.rtf",
-          contentType: "application/rtf",
-          bytes: new TextEncoder().encode(String.raw`{\rtf1 Available}`),
+          name: "notes.docx",
+          contentType: DOCX_MIME,
+          bytes: notes,
         },
       ]),
     );
@@ -871,7 +1070,7 @@ it.effect("refuses too many files, too many bytes, and images that are not what 
       [
         { type: "image", name: "screen.png", mimeType: "image/png", sizeBytes: PNG.length },
         { type: "file", name: "notes_fdp.html", mimeType: "text/html", sizeBytes: 3 },
-        { type: "file", name: "notes.rtf", mimeType: "application/rtf", sizeBytes: 17 },
+        { type: "file", name: "notes.docx", mimeType: DOCX_MIME, sizeBytes: notes.length },
       ],
     );
     // Agents read a guest's documents through the same extracted text as the owner's uploads.
@@ -883,7 +1082,7 @@ it.effect("refuses too many files, too many bytes, and images that are not what 
     assert.isNotNull(document);
     const extracted = yield* DocumentText.resolveExtractedTextPath(document);
     assert.isDefined(extracted);
-    assert.equal(yield* (yield* FileSystem.FileSystem).readFileString(extracted), "Available");
+    assert.include(yield* (yield* FileSystem.FileSystem).readFileString(extracted), "Available");
   }).pipe(Effect.scoped, Effect.provide(layerTest)),
 );
 

@@ -27,6 +27,8 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`link machine`,
   ],
   SettingsAppearance: [
+    msg("Color scheme"),
+    msg("Themes"),
     msg({ context: "settings search keyword" })`theme`,
     msg({ context: "settings search keyword" })`dark mode`,
     msg({ context: "settings search keyword" })`light mode`,
@@ -82,6 +84,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`preferred microphone`,
     msg({ context: "settings search keyword" })`microphone order`,
     msg({ context: "settings search keyword" })`bluetooth`,
+    msg("Local model"),
   ],
   SettingsTools: [
     "mcp",
@@ -123,6 +126,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg("Compact idle Claude threads"),
     msg("Labs"),
     msg("Background compaction"),
+    msg("Delete old tool calls"),
     msg("Open on another device"),
     msg("MCP gateway"),
     msg({ context: "settings search keyword" })`another device`,

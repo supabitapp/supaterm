@@ -87,7 +87,12 @@ const setupOwnedDatabase = Effect.gen(function* () {
 // CLI commands open the server's database from another process; migrating behind its owner changes the schema it runs on.
 const setupCliDatabase = Effect.fn("SqlitePersistence.setupCliDatabase")(function* () {
   const { latest } = yield* checkMigrations();
-  if (latest === BUILD_MIGRATION_HEAD) return;
+  if (latest === BUILD_MIGRATION_HEAD) {
+    // A running server owns WAL checkpointing; avoid synchronous checkpoints on a large WAL.
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`PRAGMA wal_autocheckpoint = 0;`;
+    return;
+  }
 
   const { serverRuntimeStatePath } = yield* ServerConfig.ServerConfig;
   yield* ServerOwnership.holdServerOwnershipLock(serverRuntimeStatePath).pipe(
@@ -122,11 +127,15 @@ const makeLayerSetup = <E, R>(setupDatabase: Effect.Effect<void, E, R>) =>
 
 const layerSetup = makeLayerSetup(setupOwnedDatabase);
 
-const makeLayerFromPath = <E, R>(setup: Layer.Layer<never, E, R>) =>
+const makeLayerFromPath = <E, R>(
+  setup: Layer.Layer<never, E, R>,
+  options?: { readonly workers?: boolean },
+) =>
   Effect.fn("makeSqlitePersistenceLive")(function* (dbPath: string) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const sqliteClientLayer = yield* SqliteClientLayer;
+    const workers = options?.workers ?? true;
     yield* fs.makeDirectory(path.dirname(dbPath), { recursive: true });
 
     const openError = <A>(error: A) =>
@@ -154,9 +163,13 @@ const makeLayerFromPath = <E, R>(setup: Layer.Layer<never, E, R>) =>
       setup,
       sqliteClientLayer({
         filename: dbPath,
-        readerWorker: true,
-        // A slow disk then delays writes instead of freezing every client.
-        writerWorker: true,
+        ...(workers
+          ? {
+              readerWorker: true,
+              // A slow disk then delays writes instead of freezing every client.
+              writerWorker: true,
+            }
+          : {}),
         spanAttributes: {
           "db.name": path.basename(dbPath),
           "service.name": "supaterm-server",
@@ -190,5 +203,5 @@ export const layerConfig = makeLayerConfig(layerFromPath);
 
 /** For CLI commands: pending migrations run only while no server owns the Supaterm home. */
 export const layerCliConfig = makeLayerConfig(
-  makeLayerFromPath(makeLayerSetup(setupCliDatabase())),
+  makeLayerFromPath(makeLayerSetup(setupCliDatabase()), { workers: false }),
 );

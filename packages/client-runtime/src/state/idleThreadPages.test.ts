@@ -49,7 +49,7 @@ const ids = (result: ReturnType<typeof threadsThatWentIdle>) =>
   result.idle.map((ref) => ref.threadId);
 
 describe("threadsThatWentIdle", () => {
-  it("returns a thread only when it stops working after it was first seen", () => {
+  it("returns a thread that stopped working or appeared since its environment was first listed", () => {
     const first = threadsThatWentIdle(
       new Map(),
       [thread("a", "working"), thread("b", "idle")],
@@ -62,9 +62,17 @@ describe("threadsThatWentIdle", () => {
       [thread("a", "idle"), thread("b", "idle"), thread("new", "idle")],
       now,
     );
-    expect(ids(second)).toEqual(["a"]);
+    expect(ids(second)).toEqual(["a", "new"]);
 
     expect(ids(threadsThatWentIdle(second.seen, [thread("a", "idle")], now))).toEqual([]);
+  });
+
+  it("returns a thread that finished while it was off the list, and only then", () => {
+    const rows = [thread("a", "working"), thread("b", "idle")];
+    const first = threadsThatWentIdle(new Map(), rows, now);
+    const away = threadsThatWentIdle(first.seen, [], now);
+    const back = [thread("a", "idle"), thread("b", "idle")];
+    expect(ids(threadsThatWentIdle(away.seen, back, now))).toEqual(["a"]);
   });
 
   it("returns an idle thread whose run changed between updates", () => {
@@ -123,6 +131,28 @@ describe("threadsThatWentIdle", () => {
     });
     registry.set(threadsAtom, rows("idle", "connecting"));
     expect(saved).toEqual([]);
+    registry.set(threadsAtom, rows("idle", "connected"));
+    expect(saved).toEqual(["b"]);
+    stop();
+    registry.dispose();
+  });
+
+  it("cancels a waiting save when its row leaves the list", () => {
+    const registry = AtomRegistry.make();
+    const rows = (state: "working" | "idle", connectionPhase: "connecting" | "connected") =>
+      ["a", "b"].map((id) => ({ ...thread(id, state), connectionPhase }));
+    const threadsAtom = Atom.make(rows("working", "connected"));
+    const saved: string[] = [];
+    const stop = startIdleThreadPageSaver({
+      registry,
+      threadsAtom,
+      save: ({ threadId }) => {
+        saved.push(threadId);
+        return Promise.resolve(AsyncResult.success("saved" as const));
+      },
+    });
+    registry.set(threadsAtom, rows("idle", "connecting"));
+    registry.set(threadsAtom, rows("idle", "connecting").slice(1));
     registry.set(threadsAtom, rows("idle", "connected"));
     expect(saved).toEqual(["b"]);
     stop();

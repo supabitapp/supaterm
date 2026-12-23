@@ -96,6 +96,7 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
     <V2LifecycleRow
       environmentId={ctx.activeThreadEnvironmentId}
       item={item}
+      stoppedBy={row.stoppedBy}
       runs={ctx.runs}
       onOpenThread={ctx.onOpenThread}
       onRetryWorkspacePreparation={

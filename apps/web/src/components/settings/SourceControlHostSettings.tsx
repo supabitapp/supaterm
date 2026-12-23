@@ -74,7 +74,6 @@ export function SourceControlHostSettings({
         definition={formDefinition}
         value={saved ?? {}}
         idPrefix={`source-control-${definition.kind}-${environmentId}`}
-        variant="settings"
         environmentId={environmentId}
         managed={managed}
         onChange={(next) => {

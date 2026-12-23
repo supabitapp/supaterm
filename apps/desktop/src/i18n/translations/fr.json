@@ -2,28 +2,14 @@
   "d86ab3f1a9e8cecc": "Échec du démarrage de Supaterm",
   "2a18120a7284dcde": "Ce home Supaterm n’est pas disponible",
   "a296e790f9a214aa": ["Passer à ", ["requestedApp"], " ?"],
-  "0ce4afa127b42905": [
-    "Le changement fermera ",
-    ["runningApp"],
-    ". Les commandes des terminaux locaux s’arrêteront et les agents en cours d’exécution pourraient être interrompus."
-  ],
+  "0ce4afa127b42905": ["Le changement fermera ", ["runningApp"], ". Les commandes des terminaux locaux s’arrêteront et les agents en cours d’exécution pourraient être interrompus."],
   "ca6445ddae9080f7": ["Passer à ", ["requestedApp"]],
   "744985ab3a0d1e4e": "Annuler",
   "a1f25b9eb19f653d": ["Impossible de passer à ", ["requestedApp"]],
   "e596d72661bcd5cc": "Vérifiez que l’application est toujours installée et que vous avez l’autorisation de l’ouvrir.",
-  "bc6141a0927f0417": [
-    "Après ce message, ",
-    ["runningApp"],
-    " se fermera. Ouvrez ",
-    ["requestedApp"],
-    " vous-même pour continuer."
-  ],
+  "bc6141a0927f0417": ["Après ce message, ", ["runningApp"], " se fermera. Ouvrez ", ["requestedApp"], " vous-même pour continuer."],
   "0d4569fb5cff90e0": "Recherche d’une version plus récente…",
-  "be924a534cb8ecc5": [
-    "La version ",
-    ["version"],
-    " est disponible. Elle peut contenir un correctif."
-  ],
+  "be924a534cb8ecc5": ["La version ", ["version"], " est disponible. Elle peut contenir un correctif."],
   "72dea87608e4858d": ["Mettre à jour vers ", ["version"]],
   "6c20f0e321c37953": ["Téléchargement de ", ["version"], "."],
   "c94fd55a1205c79a": ["Téléchargement de ", ["version"], " (", ["percent"], " %)."],
@@ -31,12 +17,7 @@
   "c53bda742e62e95f": "Ouvrir les versions",
   "3a33d313a15ab1ed": "La politique gérée de votre organisation a empêché Supaterm de démarrer. Envoyez les détails ci-dessous à votre administrateur informatique.",
   "4b99117c06a10209": ["Version ", ["version"], ". Journaux : ", ["logDir"]],
-  "13dfcdf0f3f2ebe3": [
-    "Version ",
-    ["version"],
-    ". Supaterm réessaie en arrière-plan. Journaux : ",
-    ["logDir"]
-  ],
+  "13dfcdf0f3f2ebe3": ["Version ", ["version"], ". Supaterm réessaie en arrière-plan. Journaux : ", ["logDir"]],
   "12d2eb2469d3bca4": "Supaterm n’a pas pu démarrer",
   "2a1bb6d6e945a5e9": "Copier les détails",
   "36376190a4b2e0fa": "Quitter",
@@ -72,10 +53,7 @@
   "68efd8afc5acda41": "Autoriser",
   "b99b41c2bbd45a69": "Bloquer",
   "50f30c68d9047924": [["origin"], " souhaite connaître votre position"],
-  "d2531b5fc19c58b3": [
-    ["origin"],
-    " veut voir le texte et les images copiés dans le presse-papiers"
-  ],
+  "d2531b5fc19c58b3": [["origin"], " veut voir le texte et les images copiés dans le presse-papiers"],
   "e65bbe9fcd576a10": "OK",
   "fa2181ac1847e1ff": "Autorisez Supaterm dans Réglages Système › Confidentialité et sécurité, puis redémarrez Supaterm.",
   "3dc72d36f773ee32": "Quitter",

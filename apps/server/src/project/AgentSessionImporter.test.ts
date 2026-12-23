@@ -411,13 +411,17 @@ const makeImporter = Effect.fn(function* (
   };
 });
 
+const runtimeOf = Effect.fn(function* (threadId: ThreadId) {
+  const runtimes = yield* ProviderSessionRuntime.ProviderSessionRuntimeRepository;
+  return (yield* runtimes.list()).find((runtime) => runtime.threadId === threadId);
+});
+
 it.effect(
   "ignores owned sessions, including archived and deleted threads, but imports other instances and unowned sessions",
   () =>
     Effect.gen(function* () {
       const projections = yield* ProjectionStore.ProjectionStoreV2;
       const events = yield* EventStore.EventStoreV2;
-      const runtimes = yield* ProviderSessionRuntime.ProviderSessionRuntimeRepository;
       const active = candidate(CODEX_MODEL_SELECTION, "active");
       const archived = candidate(
         CLAUDE_MODEL_SELECTION,
@@ -459,7 +463,7 @@ it.effect(
         const threadId = importId(source);
         expect(yield* Effect.option(projections.getThread(threadId))).toEqual(Option.none());
         expect(yield* events.read({ threadId }).pipe(Stream.runCollect)).toEqual([]);
-        expect(yield* runtimes.getByThreadId({ threadId })).toEqual(Option.none());
+        expect(yield* runtimeOf(threadId)).toBeUndefined();
       }
       expect(
         yield* Effect.forEach(owners, (id) =>
@@ -499,7 +503,7 @@ it.effect(
         expect(records.thread.branch).toBe(source.worktree?.branch ?? null);
         expect(records.thread.activeProviderThreadId).toBe(records.providerThreads[0]?.id);
         expect(records.providerThreads[0]?.nativeThreadRef?.nativeId).toBe(nativeId(source));
-        expect(Option.getOrThrow(yield* runtimes.getByThreadId({ threadId }))).toMatchObject({
+        expect(yield* runtimeOf(threadId)).toMatchObject({
           providerInstanceId: source.source.providerInstanceId,
           resumeCursor:
             source.source.provider === "claudeAgent"
@@ -517,7 +521,6 @@ it.effect(
 it.effect("imports under a policy ceiling in the project's default, kept under the ceiling", () =>
   Effect.gen(function* () {
     const projections = yield* ProjectionStore.ProjectionStoreV2;
-    const runtimes = yield* ProviderSessionRuntime.ProviderSessionRuntimeRepository;
     const source = candidate(CODEX_MODEL_SELECTION, "ceiling");
     const threadId = importId(source);
     const importer = yield* makeImporter(
@@ -537,9 +540,7 @@ it.effect("imports under a policy ceiling in the project's default, kept under t
     );
     expect(yield* importer.run).toEqual({ importedCount: 1, skippedCount: 0 });
     expect((yield* projections.getThread(threadId)).runtimeMode).toBe("auto-accept-edits");
-    expect(Option.getOrThrow(yield* runtimes.getByThreadId({ threadId })).runtimeMode).toBe(
-      "auto-accept-edits",
-    );
+    expect((yield* runtimeOf(threadId))?.runtimeMode).toBe("auto-accept-edits");
   }).pipe(Effect.scoped, Effect.provide(persistence)),
 );
 
@@ -548,7 +549,6 @@ it.effect("tolerates a missing transcript owner but propagates failed ownership 
     const sql = yield* SqlClient.SqlClient;
     const runtimes = yield* ProviderSessionRuntime.ProviderSessionRuntimeRepository;
     const source = candidate(CODEX_MODEL_SELECTION, "ownership-read");
-    const threadId = importId(source);
     yield* runtimes.upsert({
       threadId: ThreadId.make("missing-owner"),
       providerName: "codex",
@@ -567,13 +567,12 @@ it.effect("tolerates a missing transcript owner but propagates failed ownership 
     const importer = yield* makeImporter([source]);
     expect(yield* importer.run).toEqual({ importedCount: 1, skippedCount: 0 });
 
-    yield* sql`UPDATE orchestration_v2_projection_threads SET payload_json = '{}' WHERE thread_id = ${threadId}`;
+    yield* sql`ALTER TABLE orchestration_v2_projection_threads RENAME TO unreadable_threads`;
     expect(yield* Effect.flip(importer.run)).toMatchObject({
       _tag: "AgentSessionScanError",
       operation: "read-projects",
       cause: {
         _tag: "OrchestratorProjectionError",
-        threadId,
         cause: { _tag: "ProjectionStoreReadError" },
       },
     });
@@ -648,7 +647,7 @@ it.effect(
           (message) => message.text,
         ),
       ).toEqual(["Fix it", "Fixed"]);
-      expect(Option.getOrThrow(yield* runtimes.getByThreadId({ threadId }))).toMatchObject({
+      expect(yield* runtimeOf(threadId)).toMatchObject({
         providerInstanceId: source.source.providerInstanceId,
         resumeCursor: { threadId: source.source.providerSessionId },
         runtimePayload: { importedTranscripts: [source.source] },
@@ -659,7 +658,6 @@ it.effect(
 it.effect("counts only new threads when re-importing cached and recovered transcripts", () =>
   Effect.gen(function* () {
     const events = yield* EventStore.EventStoreV2;
-    const runtimes = yield* ProviderSessionRuntime.ProviderSessionRuntimeRepository;
     const cached = candidate(
       CLAUDE_MODEL_SELECTION,
       "020e7f00-dce6-406b-8ec6-ed90498945d6",
@@ -691,9 +689,7 @@ it.effect("counts only new threads when re-importing cached and recovered transc
         repeated.published.flatMap((stored) => ("event" in stored ? [stored.event.threadId] : [])),
       ),
     ).toEqual(new Set([importId(fresh)]));
-    expect(
-      Option.getOrThrow(yield* runtimes.getByThreadId({ threadId: importId(recovered) })),
-    ).toMatchObject({
+    expect(yield* runtimeOf(importId(recovered))).toMatchObject({
       runtimePayload: { importedTranscripts: [recovered.source, duplicate] },
     });
   }).pipe(Effect.scoped, Effect.provide(persistence)),
@@ -727,7 +723,7 @@ it.effect("certifies new native history only with its messages after a partial i
         (message) => message.text,
       ),
     ).toEqual(["Fix it", "Fixed", "Continue outside Supaterm", "Native continuation"]);
-    expect(Option.getOrThrow(yield* runtimes.getByThreadId({ threadId }))).toMatchObject({
+    expect(yield* runtimeOf(threadId)).toMatchObject({
       runtimePayload: { importedTranscripts: [continued.source] },
     });
   }).pipe(Effect.scoped, Effect.provide(persistence)),
@@ -736,7 +732,6 @@ it.effect("certifies new native history only with its messages after a partial i
 it.effect("does not record a changed transcript as imported without its new messages", () =>
   Effect.gen(function* () {
     const projections = yield* ProjectionStore.ProjectionStoreV2;
-    const runtimes = yield* ProviderSessionRuntime.ProviderSessionRuntimeRepository;
     const first = candidate(
       CLAUDE_MODEL_SELECTION,
       "6f1c2a7e-3b4d-4e5f-9a8b-1c2d3e4f5a6b",
@@ -762,7 +757,7 @@ it.effect("does not record a changed transcript as imported without its new mess
     yield* (yield* makeImporter([continued])).run;
 
     const recorded = AgentSessionScanner.decodeImportedTranscriptPayload(
-      Option.getOrThrow(yield* runtimes.getByThreadId({ threadId })).runtimePayload,
+      (yield* runtimeOf(threadId))?.runtimePayload,
     ).pipe(Option.getOrThrow).importedTranscripts;
     const texts = (yield* projections.getThreadRecords(threadId, ["messages"])).messages.map(
       (message) => message.text,

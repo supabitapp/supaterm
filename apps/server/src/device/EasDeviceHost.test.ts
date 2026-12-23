@@ -4,7 +4,6 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { type EasDeviceHostConfig, SecretProviderId, ThreadId } from "@supaterm/contracts";
 import * as SecretResolver from "@supaterm/secret-provider-core/server/SecretResolver";
 import * as HostProcess from "@supaterm/shared/HostProcess";
-import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
@@ -32,29 +31,11 @@ const config = (overrides: Partial<EasDeviceHostConfig> = {}): EasDeviceHostConf
   ...overrides,
 });
 
-interface Gate {
-  readonly requested: Deferred.Deferred<void>;
-  readonly release: Deferred.Deferred<void>;
-}
-
 /** Expo's API and one session's preview host, recording what was asked of them. */
 const fakeExpo = (
   options: {
-    readonly status?: () => string;
-    readonly failCreate?: boolean;
-    /** Expo answers the create with GraphQL errors: a refusal. */
-    readonly rejectCreate?: boolean;
     readonly failStop?: () => boolean;
-    readonly failList?: () => boolean;
-    readonly active?: ReadonlyArray<{ id: string; status: string; name: string }>;
-    readonly previewGate?: Gate;
-    readonly createGate?: Gate;
-    /** Holds the first session read it answers with a gate. */
-    readonly sessionGate?: () => Gate | undefined;
-    readonly activeIncludesCreated?: boolean;
-    readonly failPreview?: boolean;
     readonly missingPreviewEndpoint?: boolean;
-    readonly omitCreatedFromActive?: boolean;
     /** The session's agent-device daemon answers with a server error. */
     readonly failAgent?: () => boolean;
   } = {},
@@ -64,22 +45,12 @@ const fakeExpo = (
   let created = 0;
   let createdName = "";
   const previews: string[] = [];
-  let previewFails = options.failPreview ?? false;
-  let createFails = options.failCreate ?? false;
-  let sessionGated = false;
   const http = HttpClient.make((request) =>
-    Effect.gen(function* () {
+    Effect.sync(() => {
       const url = new URL(request.url);
       if (url.origin === "https://preview.test") {
         previews.push(`${url.pathname}${url.search}`);
         expect(request.headers.authorization).toBe("Bearer preview-token");
-        if (options.previewGate) {
-          yield* Deferred.succeed(options.previewGate.requested, undefined);
-          yield* Deferred.await(options.previewGate.release);
-        }
-        if (previewFails) {
-          return HttpClientResponse.fromWeb(request, new Response("bad gateway", { status: 502 }));
-        }
         if (url.pathname.endsWith("/api/screenshot")) {
           return HttpClientResponse.fromWeb(request, new Response(Uint8Array.of(137, 80, 78, 71)));
         }
@@ -120,30 +91,8 @@ const fakeExpo = (
       calls.push({ operation, variables: body.variables });
       if (operation === "SupatermCreateEasSimulatorSession") {
         createdName = body.variables.input?.name ?? "";
-        if (options.createGate) {
-          yield* Deferred.succeed(options.createGate.requested, undefined);
-          yield* Deferred.await(options.createGate.release);
-        }
-        if (createFails)
-          return HttpClientResponse.fromWeb(request, new Response("bad gateway", { status: 502 }));
-        if (options.rejectCreate)
-          return HttpClientResponse.fromWeb(
-            request,
-            Response.json({
-              errors: [
-                {
-                  message: "Device run sessions are not enabled for this account.",
-                  extensions: { errorType: "USER" },
-                },
-              ],
-              data: null,
-            }),
-          );
       }
       if (operation === "SupatermStopEasSimulatorSession" && options.failStop?.()) {
-        return HttpClientResponse.fromWeb(request, new Response("bad gateway", { status: 502 }));
-      }
-      if (operation === "SupatermActiveEasSimulatorSessions" && options.failList?.()) {
         return HttpClientResponse.fromWeb(request, new Response("bad gateway", { status: 502 }));
       }
       // The account's feature gate is off, as for an Expo admin whom the create still admits.
@@ -164,13 +113,6 @@ const fakeExpo = (
           }),
         );
       }
-      const sessionGate =
-        operation === "SupatermEasSimulatorSession" ? options.sessionGate?.() : undefined;
-      if (sessionGate && !sessionGated) {
-        sessionGated = true;
-        yield* Deferred.succeed(sessionGate.requested, undefined);
-        yield* Deferred.await(sessionGate.release);
-      }
       const data =
         operation === "SupatermCreateEasSimulatorSession"
           ? { deviceRunSession: { createDeviceRunSession: { id: `session-${++created}` } } }
@@ -180,9 +122,7 @@ const fakeExpo = (
                   byId: {
                     deviceRunSessionsPaginated: {
                       edges: [
-                        ...(options.omitCreatedFromActive
-                          ? []
-                          : [{ node: { id: "orphan", status: "NEW", name: createdName } }]),
+                        { node: { id: "orphan", status: "NEW", name: createdName } },
                         {
                           node: {
                             id: "someone-else",
@@ -190,18 +130,6 @@ const fakeExpo = (
                             name: "Supaterm · Expo Simulators · 000000",
                           },
                         },
-                        ...(options.active ?? []).map((node) => ({ node })),
-                        ...(options.activeIncludesCreated && created > 0
-                          ? [
-                              {
-                                node: {
-                                  id: `session-${created}`,
-                                  status: "STARTING",
-                                  name: createdName,
-                                },
-                              },
-                            ]
-                          : []),
                       ],
                     },
                   },
@@ -212,7 +140,7 @@ const fakeExpo = (
                   deviceRunSessions: {
                     byId: {
                       id: body.variables.id,
-                      status: options.status?.() ?? "IN_PROGRESS",
+                      status: "IN_PROGRESS",
                       remoteConfig: {
                         __typename: "AgentDeviceRunSessionRemoteConfig",
                         agentDeviceRemoteSessionUrl: "https://agent.test",
@@ -235,13 +163,7 @@ const fakeExpo = (
   );
   const named = (operation: string) => calls.filter((call) => call.operation === operation);
   const stopped = () => named("SupatermStopEasSimulatorSession").map((call) => call.variables.id);
-  const allowPreview = () => {
-    previewFails = false;
-  };
-  const allowCreate = () => {
-    createFails = false;
-  };
-  return { http, named, stopped, allowPreview, allowCreate, releases, previews };
+  return { http, named, stopped, releases, previews };
 };
 
 const makeSecretResolver = (values: Record<string, string> = {}) =>
@@ -259,11 +181,7 @@ const layerWith = (secrets: Layer.Layer<SecretResolver.SecretResolver>) =>
     secrets,
   ).pipe(Layer.provideMerge(NodeServices.layer));
 
-const layer = Layer.mergeAll(
-  ProcessRunner.layer,
-  ServerConfig.layerTest(process.cwd(), { prefix: "supaterm-eas-host-" }),
-  makeSecretResolver(),
-).pipe(Layer.provideMerge(NodeServices.layer));
+const layer = layerWith(makeSecretResolver());
 
 const makeHost = (
   expo: ReturnType<typeof fakeExpo>,

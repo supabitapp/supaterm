@@ -49,13 +49,7 @@ export function ReactionPills(props: {
   const shown = applyPendingPullRequestReactions(props.reactions, values);
   const toggle = async (content: PullRequestReactionContent, reacted: boolean) => {
     void Haptics.selectionAsync();
-    const saved = await togglePullRequestReaction(
-      content,
-      reacted,
-      props.reactions,
-      props.onReact,
-      setPending,
-    );
+    const saved = await togglePullRequestReaction(content, reacted, props.onReact, setPending);
     if (!saved) {
       playOutcomeHaptic(false);
       Dialog.alert(gt`Couldn't save the reaction`, gt`Try again in a moment.`);

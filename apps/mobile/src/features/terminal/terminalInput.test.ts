@@ -7,6 +7,16 @@ const ESC = byte(0x1b);
 const CTRL_V = byte(0x16);
 
 describe("resolveModifiedTerminalInput", () => {
+  it.each([
+    ["/", "\u001f"],
+    ["6", "\u001e"],
+    ["25\r", "25\r"],
+  ])("sends ctrl+%j as %j", (data, expected) => {
+    expect(resolveModifiedTerminalInput({ data, modifier: "ctrl", hostPlatform: "linux" })).toEqual(
+      { kind: "write", data: expected },
+    );
+  });
+
   it.each(["A"])("encodes ctrl+arrow %s with the cursor modifier", (arrow) => {
     expect(
       resolveModifiedTerminalInput({

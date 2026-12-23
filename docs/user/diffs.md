@@ -21,7 +21,9 @@ A commit link from a supported code host opens in the Diff pane when the thread'
 
 ## Workspace files
 
-Open a file from an agent's file link, the file picker, or the Diff pane to read or edit it beside the conversation. Saving edits over a remote connection requires the `filesystem:write` scope.
+Open a file from an agent's file link, the file picker, or the Diff pane to read or edit it. Saving edits over a remote connection requires the `filesystem:write` scope.
+
+On web and desktop, a file link in the chat opens in a dialog, so the side panel keeps what it was showing. **Open in panel** moves the file beside the conversation, and folder links always open there. To open files in the panel every time, change **Settings → Chat → Open file links in**.
 
 - Select lines in a source file and choose **Quote** to include that excerpt and its location in your next message.
 - Code and JSON use syntax highlighting. Markdown, HTML, CSV, and TSV offer rendered and raw views. PDFs render as pages, and ZIP files open as a folder list.
