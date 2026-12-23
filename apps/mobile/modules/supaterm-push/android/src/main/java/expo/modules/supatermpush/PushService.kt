@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.util.Base64
 import com.google.firebase.messaging.RemoteMessage
 import expo.modules.notifications.notifications.presentation.builders.ExpoNotificationBuilder
@@ -22,6 +23,19 @@ import javax.crypto.spec.GCMParameterSpec
 internal fun threadAlertTag(environment: String, thread: String): String {
   val target = "${environment.length}:$environment$thread".toByteArray()
   return Base64.encodeToString(MessageDigest.getInstance("SHA-256").digest(target), ENCODING)
+}
+
+private const val EVENT_ID = "supaterm.eventId"
+
+internal fun Context.dismissAlerts(environment: String, events: Set<String>) {
+  val manager = getSystemService(NotificationManager::class.java)
+  val group = "threads.$environment"
+  val (read, unread) = manager.activeNotifications
+    .filter { it.id == 0 && it.notification.group == group }
+    .partition { it.notification.extras.getString(EVENT_ID) in events }
+  if (read.isEmpty()) return
+  read.forEach { manager.cancel(it.tag, it.id) }
+  if (unread.isEmpty()) manager.cancel(environment, 2)
 }
 
 internal fun openPush(
@@ -71,6 +85,12 @@ class PushService : ExpoFirebaseMessagingService() {
       recordActivity(id, channel, alert, eventId, ciphertext)
       return
     }
+    if (kind == "clear") {
+      val events = alert.getJSONArray("events")
+      val environment = metadata.getString("environmentId")
+      dismissAlerts(environment, (0 until events.length()).map(events::getString).toSet())
+      return
+    }
     require(kind in setOf("completed", "failed", "approval", "user_input", "test", "batch"))
     showAlert(id, metadata, alert, eventId)
   }
@@ -92,7 +112,7 @@ class PushService : ExpoFirebaseMessagingService() {
     if (suppress) {
       manager.cancel(tag, 0)
     } else {
-      manager.notify(tag, 0, buildNotification(manager, metadata, alert))
+      manager.notify(tag, 0, buildNotification(manager, metadata, alert, eventId))
       if (coversCard(manager, alert)) recordCoveredResult(id, alert)
     }
     if (thread.isNotEmpty()) updateSummary(manager, environment, metadata, tag, suppress)
@@ -126,7 +146,8 @@ class PushService : ExpoFirebaseMessagingService() {
   private fun buildNotification(
     manager: NotificationManager,
     metadata: JSONObject,
-    alert: JSONObject
+    alert: JSONObject,
+    eventId: String
   ): Notification {
     val kind = alert.getString("kind")
     val label = metadata.getString(kind)
@@ -174,6 +195,7 @@ class PushService : ExpoFirebaseMessagingService() {
       if (items == null) builder.addThreadAction(metadata, kind, tap)
     }
     return builder
+      .addExtras(Bundle().apply { putString(EVENT_ID, eventId) })
       .setStyle(Notification.BigTextStyle().bigText(body))
       .setSmallIcon(notificationIcon()).apply { notificationColor()?.let { setColor(it) } }
       .setContentTitle(title)

@@ -26,6 +26,7 @@ const events = {
   "push.gateway": "warn",
   "push.enrollment": "warn",
   "push.revocation": "warn",
+  "push.clear": "warn",
   "push.route": "warn",
   "push.tap": "warn",
   "app.started": "info",

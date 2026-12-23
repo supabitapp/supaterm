@@ -249,7 +249,12 @@ export async function prepareDelivery(env: ProviderEnv, device: Device) {
     if (bearers.get(name)?.value === bearer) bearers.delete(name);
   };
 
-  return async (data: Payload, expiresAt: number, urgent = false): Promise<Result> => {
+  return async (
+    data: Payload,
+    expiresAt: number,
+    urgent = false,
+    silent = "challenge" in data,
+  ): Promise<Result> => {
     const ttl = expiresAt - Math.floor(Date.now() / 1000);
     if (ttl <= 0) return "invalid";
     const headers = new Headers({
@@ -278,13 +283,13 @@ export async function prepareDelivery(env: ProviderEnv, device: Device) {
               : { "stale-date": data.staleAt }),
           },
         });
-      } else if ("challenge" in data) {
+      } else if (silent) {
         headers.set("apns-push-type", "background");
         headers.set("apns-priority", "5");
         body = JSON.stringify({ aps: { "content-available": 1 }, ...data });
       } else {
         headers.set("apns-push-type", "alert");
-        headers.set("apns-collapse-id", data.eventId);
+        if ("eventId" in data) headers.set("apns-collapse-id", data.eventId);
         body = JSON.stringify({
           aps: {
             alert: { title: "Supaterm", body: "You have an update" },
@@ -304,7 +309,7 @@ export async function prepareDelivery(env: ProviderEnv, device: Device) {
           token: device.token,
           data,
           android: {
-            priority: "challenge" in data ? "NORMAL" : "HIGH",
+            priority: silent ? "NORMAL" : "HIGH",
             ttl: ttl + "s",
             restrictedPackageName: provider.packageName,
           },

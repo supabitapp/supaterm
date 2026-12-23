@@ -151,6 +151,24 @@ it.effect(
   },
 );
 
+// Alert bookkeeping writes secrets mid-pass, and the test clock does not wait for a real disk.
+const memorySecrets = Layer.sync(ServerSecretStore.ServerSecretStore, () => {
+  const stored = new Map<string, Uint8Array>();
+  const set = (name: string, value: Uint8Array) => Effect.sync(() => void stored.set(name, value));
+  return {
+    get: (name) => Effect.sync(() => Option.fromUndefinedOr(stored.get(name))),
+    set,
+    create: set,
+    getOrCreateRandom: (name, bytes) =>
+      Effect.sync(() => {
+        const value = stored.get(name) ?? new Uint8Array(bytes).fill(9);
+        stored.set(name, value);
+        return value;
+      }),
+    remove: (name) => Effect.sync(() => void stored.delete(name)),
+  };
+});
+
 const seedWatchedRun = Effect.gen(function* () {
   const projects = yield* ProjectStore.ProjectStoreV2;
   const store = yield* ProjectionStore.ProjectionStoreV2;
@@ -869,4 +887,95 @@ it.effect.each([
       }),
     );
   }).pipe(Effect.provide(dependencies)),
+);
+
+it.effect("clears a phone's alerts once every thread they name is read", () =>
+  Effect.gen(function* () {
+    const { events, scene: s } = yield* scene;
+    const sent: Request[] = [];
+    const visit = (threadId: ThreadId) =>
+      Effect.gen(function* () {
+        const now = yield* DateTime.now;
+        yield* s.publish({
+          type: "thread.visit-recorded",
+          id: EventId.make(`visit:${threadId}:${DateTime.toEpochMillis(now)}`),
+          threadId,
+          occurredAt: now,
+          payload: { lastVisitedAt: now },
+        });
+      });
+    const push = layerFromEvents(Stream.fromPubSub(events)).pipe(
+      Layer.provide(
+        Layer.succeed(FetchHttpClient.Fetch, async (url, init) => {
+          sent.push(new Request(url, init));
+          return new Response(null, { status: 204 });
+        }),
+      ),
+    );
+    const phone = new Uint8Array(32).fill(6);
+    const installation = "bc".repeat(32);
+    const { sessionId } = yield* (yield* SessionStore.SessionStore).issue({
+      subject: "paired mobile",
+    });
+    const enable = {
+      action: "enable",
+      publicKey: pushPublicKey(phone),
+      gateway: "preview",
+      installation,
+      clientRevision: 4,
+    } as const;
+    const requests = (path: string) => sent.filter((request) => request.url.endsWith(path));
+    yield* Effect.gen(function* () {
+      const service = yield* MobilePush;
+      const { publicKey } = yield* service.configure(sessionId, enable);
+      const keys = pushKeys(phone, publicKey, installation);
+      const open = (request: Request) =>
+        Effect.promise(async () => {
+          const body = await request.clone().json();
+          return { eventId: body.eventId, alert: await decrypt(keys, body) };
+        });
+      const [first, second, watched] = [
+        yield* s.thread("first"),
+        yield* s.thread("second"),
+        yield* s.thread("watched"),
+      ];
+      yield* TestClock.adjust("2 seconds");
+      yield* s.run(first, "first", "failed");
+      yield* s.run(second, "second", "failed");
+      yield* s.run(watched, "watched", "completed");
+      yield* TestClock.adjust("2 seconds");
+      yield* visit(watched);
+      yield* TestClock.adjust("20 seconds");
+      assert.lengthOf(requests("/send"), 1);
+      const batch = yield* open(requests("/send")[0]!);
+      assert.strictEqual(batch.alert.count, 2);
+
+      yield* visit(first);
+      yield* TestClock.adjust("20 seconds");
+      assert.lengthOf(requests("/clear"), 0);
+      yield* visit(second);
+      yield* TestClock.adjust("20 seconds");
+      assert.lengthOf(requests("/clear"), 1);
+      const clear = yield* open(requests("/clear")[0]!);
+      assert.strictEqual(clear.alert.kind, "clear");
+      assert.deepStrictEqual(clear.alert.events, [batch.eventId]);
+
+      yield* s.run(first, "first", "failed");
+      yield* TestClock.adjust("20 seconds");
+      assert.lengthOf(requests("/send"), 2);
+      assert.deepStrictEqual(
+        (yield* service.configure(sessionId, { action: "status" })).readAlerts,
+        [batch.eventId],
+      );
+    }).pipe(Effect.provide(push));
+
+    yield* Effect.gen(function* () {
+      const service = yield* MobilePush;
+      yield* TestClock.adjust("2 seconds");
+      yield* visit(ThreadId.make("thread:first"));
+      yield* TestClock.adjust("20 seconds");
+      const { readAlerts } = yield* service.configure(sessionId, { action: "status" });
+      assert.lengthOf(readAlerts ?? [], 2);
+    }).pipe(Effect.provide(push));
+  }).pipe(Effect.provide(Layer.provideMerge(memorySecrets, dependencies))),
 );

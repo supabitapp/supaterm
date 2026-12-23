@@ -46,6 +46,7 @@ interface Limiter {
 }
 
 const maxDeliveryAge = 300;
+const maxClearAge = 86400;
 const clockSkew = 30;
 const challengeLifetime = 300;
 const challengeRetry = 60;
@@ -63,7 +64,7 @@ type Operation =
   | { type: "remove" }
   | { type: "activity"; grant: string; target: LiveTarget | null }
   | { type: "bindCard"; grant: string; channel: string; token: string; arm: boolean }
-  | ({ type: "send" } & Envelope)
+  | ({ type: "send" | "clear" } & Envelope)
   | ({
       type: "live";
       channel: string;
@@ -129,6 +130,7 @@ function parseOperation(path: string, body: Record<string, unknown>): Operation 
     case "/v1/remove":
       return { type: "remove" };
     case "/v1/live":
+    case "/v1/clear":
     case "/v1/send":
       if (
         isId(eventId) &&
@@ -137,7 +139,13 @@ function parseOperation(path: string, body: Record<string, unknown>): Operation 
         typeof expiresAt === "number" &&
         Number.isSafeInteger(expiresAt)
       ) {
-        if (path === "/v1/send") return { type: "send", eventId, ciphertext, expiresAt };
+        if (path !== "/v1/live")
+          return {
+            type: path === "/v1/clear" ? "clear" : "send",
+            eventId,
+            ciphertext,
+            expiresAt,
+          };
         const { channel, phase, urgent = false, attention = false } = body;
         if (typeof urgent !== "boolean" || typeof attention !== "boolean") return;
         if (isId(channel) && (phase === "update" || phase === "end"))
@@ -206,7 +214,9 @@ export default {
         }
       }
       const auth = await scopedDigest(
-        operation.type === "send" || operation.type === "live" ? "send" : "manage",
+        operation.type === "send" || operation.type === "clear" || operation.type === "live"
+          ? "send"
+          : "manage",
         bearer,
       );
       const command: Command = { installation: phoneId.toString(), auth, operation };
@@ -411,6 +421,7 @@ export class PushInstallation {
       case "confirm":
         return this.confirm(auth, op.challenge);
       case "live":
+      case "clear":
       case "send":
         return this.send(auth, op);
       case "activity":
@@ -563,13 +574,14 @@ export class PushInstallation {
     return true;
   }
 
-  private async send(sender: string, op: Extract<Operation, { type: "send" | "live" }>) {
+  private async send(sender: string, op: Extract<Operation, { type: "send" | "clear" | "live" }>) {
     const active = this.live("registration");
     if (!active?.grants.includes(sender)) return status(403);
-    if (op.type === "send" && active.muted?.includes(sender)) return status(204);
+    if (op.type !== "live" && active.muted?.includes(sender)) return status(204);
     const now = nowSeconds();
-    if (op.expiresAt <= now || op.expiresAt > now + maxDeliveryAge + clockSkew) return status(400);
-    const providerDeadline = Math.min(op.expiresAt, now + maxDeliveryAge);
+    const maxAge = op.type === "clear" ? maxClearAge : maxDeliveryAge;
+    if (op.expiresAt <= now || op.expiresAt > now + maxAge + clockSkew) return status(400);
+    const providerDeadline = Math.min(op.expiresAt, now + maxAge);
     const target = op.type === "live" ? liveTarget(active, sender) : undefined;
     if (op.type === "live" && target?.channel !== op.channel) return status(410);
     const grouped = target !== undefined && isCard(target);
@@ -599,7 +611,7 @@ export class PushInstallation {
     if (lease instanceof Response) return lease;
     const envelope = { eventId: op.eventId, ciphertext: op.ciphertext };
     const payload = () => {
-      if (op.type === "send") return envelope;
+      if (op.type !== "live") return envelope;
       if (!grouped || !current.card) return { ...envelope, phase: op.phase, channel: op.channel };
       const now = nowSeconds();
       current.card = applyLive(current.card, sender, op, now);
@@ -611,7 +623,12 @@ export class PushInstallation {
     const message = payload();
     const [result] = await Promise.all([
       message
-        ? push(message, providerDeadline, op.type === "live" && op.phase === "update" && op.urgent)
+        ? push(
+            message,
+            providerDeadline,
+            op.type === "live" && op.phase === "update" && op.urgent,
+            op.type === "clear",
+          )
         : ("accepted" as const),
       this.scheduleCleanup(),
     ]);

@@ -5,7 +5,8 @@ import {
 import { WS_METHODS, type EnvironmentId, type MobilePushInput } from "@supaterm/contracts";
 import native from "@supaterm/mobile-push";
 import {
-  pushClientRevision as clientRevision,
+  clearingPushRevision,
+  pushClientRevision,
   pushGateways,
   pushKeys,
   pushPublicKey,
@@ -35,6 +36,9 @@ import { connectionAtomRuntime } from "../../connection/runtime";
 import { activeAgents, agentsReady, needAttention, statusLabel } from "../../lib/agentCountCopy";
 import { logDiagnostic } from "../../lib/diagnosticLog";
 import { appAtomRegistry } from "../../state/atom-registry";
+
+// An over-the-air update can run on a native build that cannot remove single alerts.
+const clientRevision = native?.dismissAlerts ? clearingPushRevision : pushClientRevision;
 
 const build = Constants.expoConfig?.extra;
 const variant = build?.appVariant;
@@ -317,6 +321,8 @@ async function enroll(store: SubscriptionStore, id: EnvironmentId, previous?: En
   const token = await currentToken();
   const tokenHash = pushTokenHash(token);
   const status = await configure(id, { action: "status" });
+  if (status.readAlerts?.length)
+    void native?.dismissAlerts?.(id, status.readAlerts).catch(() => logDiagnostic("push.clear"));
   const metadata = pushMetadata(id, await getMessages());
   store.ensureCurrent();
   const saveKey = (keyId: string, key: Uint8Array) =>

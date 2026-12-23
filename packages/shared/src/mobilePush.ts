@@ -16,6 +16,9 @@ export const batchedPushRevision = 2;
 /** The revision current phones report. Revision 3 phones tell hosts whether they want alerts. */
 export const pushClientRevision = 3;
 
+/** Phones at this revision remove alerts the host says were read. Needs native support. */
+export const clearingPushRevision = 4;
+
 const utf8 = new TextEncoder();
 
 export function pushTokenHash(token: string) {

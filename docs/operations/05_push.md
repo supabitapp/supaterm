@@ -39,6 +39,14 @@ Removing a platform's credentials disables its sends. Before enabling clients, c
 - Each paired environment gets its own sender secret. The phone grants it by digest and hands it to that environment over the authenticated pairing channel. Encryption keys stay independent of both credentials.
 - Senders retry 409, 429 and 503 with the same event ID and deadline. A 410 retires the registration or live activity on the host. A 502 means the provider rejected the gateway's credentials, so check the gateway configuration before retrying. The phone still deduplicates events and rejects expired or unauthenticated content.
 
+## Clearing read alerts
+
+The host decides what was read and names the alerts to remove by event ID inside an encrypted `/v1/clear` message, because only the host knows every thread behind a combined alert. The gateway sends it as a background push and learns only that something was cleared. It must never travel over `/v1/send`, which always shows an alert on iOS.
+
+Apple drops background pushes sent more than a few times an hour and keeps only the newest one for an offline phone. The host therefore spaces them out and repeats the recent list in each. The phone also asks for that list when it connects, which covers a force-quit app.
+
+To verify on a signed build, lock the phone, let two threads finish at once, and read them one at a time on another device. The combined alert must stay after the first and go after the second.
+
 ## Verify ongoing activity
 
 Deploy the Worker before updating the hosts and the native app. The iOS app and Live Activity extension need matching App Group entitlements and provisioning profiles. An over-the-air JavaScript update cannot add the entitlement. The Apple key must allow the bundle's `.push-type.liveactivity` topic.

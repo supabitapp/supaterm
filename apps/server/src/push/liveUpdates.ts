@@ -15,6 +15,7 @@ import {
 import {
   activityResultRetentionMs,
   batchedPushRevision,
+  clearingPushRevision,
   pushKeys,
 } from "@supaterm/shared/mobilePush";
 import { turnItemUpdateCanEndBackgroundWork } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
@@ -38,6 +39,7 @@ import {
   sealAlert,
 } from "./delivery.ts";
 import { type makeRegistrations, type Registration, sameActivity } from "./registrations.ts";
+import type { makeSentAlerts, SentAlert } from "./sentAlerts.ts";
 
 const completionConfirmationMs = 5_000;
 const heartbeatMs = 300_000;
@@ -47,6 +49,14 @@ const emptyConfirmationMs = 5_000;
 const routineSpacingMs = 5_000;
 const cosmeticSpacingMs = 15_000;
 const slowLaneMs = 5_000;
+const readRetentionMs = 600_000;
+const clearLifetime = 86_400;
+const clearRetryMs = 60_000;
+const clearedPerPush = 40;
+// Apple throttles background pushes past two or three an hour, so three may go at once and then
+// one every 20 minutes. Each carries the recent list, so a dropped one is made up by the next.
+const clearSpacingMs = 20 * 60_000;
+const clearBurstMs = 2 * clearSpacingMs;
 const changes = new Set([
   "run.created",
   "run.updated",
@@ -313,6 +323,7 @@ function nextLiveDelivery(
 
 export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(function* (
   registrations: Effect.Success<typeof makeRegistrations>,
+  sentAlerts: Effect.Success<typeof makeSentAlerts>,
   privateKey: Effect.Effect<Uint8Array, MobilePushError>,
   authorized: (r: Registration) => Effect.Effect<boolean, MobilePushError>,
 ) {
@@ -330,6 +341,13 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
   let holds: Holds = new Map();
   const recent = new Map<ThreadId, number>();
   const announced = new Set<string>();
+  const reads = new Map<string, { readonly through: number; readonly seenAt: number }>();
+  const clears = new Map<
+    AuthSessionId,
+    { readonly latest: string | undefined; readonly budget: number; readonly retryAt: number }
+  >();
+  const isRead = ({ threadId, at }: SentAlert["threads"][number]) =>
+    (reads.get(threadId)?.through ?? 0) >= at;
   const live = new Map<AuthSessionId, { registration: Registration; delivery: LiveDelivery }>();
 
   const wake = (fast = true) =>
@@ -341,6 +359,18 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
     Effect.suspend(() => {
       if (event.type === "run.updated" && isOrchestrationV2RunSettled(event.payload.status))
         recent.set(event.threadId, DateTime.toEpochMillis(event.occurredAt));
+      if (event.type === "thread.marked-unread") reads.delete(event.threadId);
+      if (event.type === "thread.visit-recorded") {
+        const { lastVisitedAt, opens } = event.payload;
+        reads.set(event.threadId, {
+          through: Math.max(
+            reads.get(event.threadId)?.through ?? 0,
+            lastVisitedAt ? DateTime.toEpochMillis(lastVisitedAt) : 0,
+            opens?.openedAt ?? 0,
+          ),
+          seenAt: DateTime.toEpochMillis(event.occurredAt),
+        });
+      }
       return wake(changesQuickly(event));
     });
 
@@ -356,27 +386,26 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
     for (const delay of [0, 2000, 10000, 30000]) {
       if (delay) {
         yield* Effect.sleep(delay);
-        if (!current(registration)) return false;
+        if (!current(registration)) return;
       }
-      if ((yield* Clock.currentTimeMillis) >= expiresAt * 1000) return false;
+      if ((yield* Clock.currentTimeMillis) >= expiresAt * 1000) return;
       if (!(yield* authorized(registration))) {
         yield* registrations.removeIfCurrent(registration);
-        return false;
+        return;
       }
       const { status } = yield* Effect.tryPromise({
         try: (signal) => postAlert(fetch, registration, keys.sender, envelope, signal),
         catch: () => new MobilePushError({ reason: "delivery_failed" }),
       }).pipe(Effect.orElseSucceed(() => ({ status: 503 })));
-      if (status === 204) return true;
+      if (status === 204) return envelope.eventId;
       yield* Effect.logWarning("Push gateway refused delivery", {
         status,
         kind: alert.kind,
         gateway: registration.gateway,
       });
       if (status === 410 || status === 403) yield* registrations.removeIfCurrent(registration);
-      if (![409, 429, 503].includes(status) || alert.kind === "test") break;
+      if (![409, 429, 503].includes(status) || alert.kind === "test") return;
     }
-    return false;
   });
 
   const readThreads = Effect.fn("MobilePush.readActivityThreads")(function* (now: number) {
@@ -452,12 +481,20 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
             ? { kind: "batch", items: group.map(({ item }) => item) }
             : group[0]!.item;
         const occurredAt = Math.max(...group.map(({ item }) => item.occurredAt));
-        const current = () => group.every(({ id }) => present.has(id));
+        const threads = group.map(({ item }) => ({ threadId: item.threadId, at: item.occurredAt }));
+        const current = () => group.every(({ id }) => present.has(id)) && !threads.every(isRead);
         yield* alertDeliveries
           .withPermits(1)(
             deliver(registration, alert, Math.floor(occurredAt / 1000) + 180, current),
           )
           .pipe(
+            Effect.tap((eventId) =>
+              eventId === undefined || (registration.clientRevision ?? 1) < clearingPushRevision
+                ? Effect.void
+                : sentAlerts
+                    .record(registration.sessionId, { eventId, threads })
+                    .pipe(Effect.andThen(threads.every(isRead) ? wake(false) : Effect.void)),
+            ),
             Effect.catchCause(() =>
               Effect.logWarning("Mobile push recipient failed", {
                 gateway: registration.gateway,
@@ -468,6 +505,69 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
           );
       }
     }
+  });
+
+  const sendClear = Effect.fn("MobilePush.sendClear")(function* (
+    registration: Registration,
+    read: ReadonlyArray<string>,
+    now: number,
+  ) {
+    const { sessionId } = registration;
+    const latest = read.at(-1);
+    const prior = clears.get(sessionId) ?? { latest: undefined, budget: 0, retryAt: 0 };
+    if (latest === undefined || latest === prior.latest) return Infinity;
+    const openAt = Math.max(prior.retryAt, prior.budget - clearBurstMs);
+    if (now < openAt) return openAt;
+    if (!(yield* authorized(registration))) return Infinity;
+    const keys = pushKeys(yield* privateKey, registration.publicKey, registration.installation);
+    const envelope = sealAlert(
+      keys,
+      { kind: "clear", events: read.slice(-clearedPerPush) },
+      Math.floor(now / 1000) + clearLifetime,
+    );
+    const { status } = yield* Effect.tryPromise({
+      try: (signal) => postAlert(fetch, registration, keys.sender, envelope, signal, "clear"),
+      catch: () => new MobilePushError({ reason: "delivery_failed" }),
+    }).pipe(Effect.orElseSucceed(() => ({ status: 503 })));
+    if (status !== 204)
+      yield* Effect.logWarning("Clearing read mobile alerts failed", {
+        status,
+        gateway: registration.gateway,
+      });
+    if (status === 410 || status === 403) {
+      yield* registrations.removeIfCurrent(registration);
+      return Infinity;
+    }
+    if ([409, 429, 503].includes(status)) {
+      clears.set(sessionId, { ...prior, retryAt: now + clearRetryMs });
+      return now + clearRetryMs;
+    }
+    const budget = status === 204 ? Math.max(prior.budget, now) + clearSpacingMs : prior.budget;
+    clears.set(sessionId, { latest, budget, retryAt: 0 });
+    return Infinity;
+  });
+
+  const clearRead = Effect.fn("MobilePush.clearRead")(function* (
+    recipients: ReadonlyMap<AuthSessionId, Registration>,
+    now: number,
+  ) {
+    for (const id of clears.keys()) if (!recipients.has(id)) clears.delete(id);
+    const phones = yield* sentAlerts.settle(recipients, isRead);
+    for (const [id, { seenAt }] of reads) if (now - seenAt > readRetentionMs) reads.delete(id);
+    const waits = yield* Effect.forEach(
+      Array.from(recipients.values()).filter(
+        ({ alerts, clientRevision = 1 }) =>
+          alerts !== false && clientRevision >= clearingPushRevision,
+      ),
+      (registration) =>
+        sendClear(registration, phones.get(registration.sessionId)?.read ?? [], now).pipe(
+          Effect.catchCause(() =>
+            Effect.as(Effect.logWarning("Clearing read mobile alerts failed"), Infinity),
+          ),
+        ),
+      { concurrency: 4 },
+    );
+    return Math.min(Infinity, ...waits);
   });
 
   const sendCard = Effect.fn("MobilePush.sendCard")(function* (
@@ -498,7 +598,7 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
       ...(plan.urgent ? { urgent: true } : {}),
     };
     const response = yield* Effect.tryPromise({
-      try: (signal) => postAlert(fetch, registration, keys.sender, envelope, signal),
+      try: (signal) => postAlert(fetch, registration, keys.sender, envelope, signal, "live"),
       catch: () => new MobilePushError({ reason: "delivery_failed" }),
     }).pipe(Effect.orElseSucceed(() => ({ status: 503 })));
     if (response.status === 410 || response.status === 403) {
@@ -535,12 +635,16 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
     for (const id of announced) if (!present.has(id)) announced.delete(id);
     const fresh = alerts.fresh.filter(({ id }) => !announced.has(id));
     for (const { id } of fresh) announced.add(id);
-    yield* sendAlerts(recipients.values(), fresh);
+    yield* sendAlerts(
+      recipients.values(),
+      fresh.filter(({ item }) => !isRead({ threadId: item.threadId, at: item.occurredAt })),
+    );
+    const clearDue = yield* clearRead(recipients, now);
     const bound = Array.from(recipients.values()).flatMap((row) =>
       row.channel ? [{ ...row, channel: row.channel }] : [],
     );
     if (!bound.length) {
-      due = alerts.due;
+      due = Math.min(alerts.due, clearDue);
       return;
     }
     const card = cardSnapshot(rows, holds, serviceStart, now);
@@ -565,7 +669,7 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
         ),
       { concurrency: 4 },
     );
-    due = Math.min(alerts.due, card.due, ...waits);
+    due = Math.min(alerts.due, card.due, clearDue, ...waits);
   });
 
   yield* wake();

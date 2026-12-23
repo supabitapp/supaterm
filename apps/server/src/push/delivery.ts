@@ -16,6 +16,7 @@ export interface AlertItem {
 }
 export type Alert =
   | { readonly kind: "test" }
+  | { readonly kind: "clear"; readonly events: ReadonlyArray<string> }
   | AlertItem
   | { readonly kind: "batch"; readonly items: ReadonlyArray<AlertItem> };
 
@@ -217,17 +218,15 @@ export async function postAlert(
   sender: string,
   envelope: ReturnType<typeof sealAlert> & { urgent?: boolean },
   signal: AbortSignal,
+  path: "send" | "live" | "clear" = "send",
 ) {
-  const response = await fetch(
-    pushGateways[target.gateway] + ("phase" in envelope ? "/v1/live" : "/v1/send"),
-    {
-      method: "POST",
-      headers: { Authorization: "Bearer " + sender, "Content-Type": "application/json" },
-      body: JSON.stringify({ installation: target.installation, ...envelope }),
-      signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
-      redirect: "error",
-    },
-  );
+  const response = await fetch(`${pushGateways[target.gateway]}/v1/${path}`, {
+    method: "POST",
+    headers: { Authorization: "Bearer " + sender, "Content-Type": "application/json" },
+    body: JSON.stringify({ installation: target.installation, ...envelope }),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
+    redirect: "error",
+  });
   await response.body?.cancel();
   const retryAfter = Number(response.headers.get("retry-after"));
   return {
