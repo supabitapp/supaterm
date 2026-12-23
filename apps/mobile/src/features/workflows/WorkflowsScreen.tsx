@@ -58,7 +58,7 @@ const NOTHING: Record<WorkflowListTab, string> = {
 export const WORKFLOW_TONE_CLASS: Record<WorkflowRunTone, string> = {
   input: "text-warning-foreground",
   failed: "text-danger-foreground",
-  working: "text-primary",
+  working: "text-foreground",
   quiet: "text-foreground-muted",
   done: "text-foreground-muted",
 };

@@ -47,7 +47,7 @@ const colorOf = (
 /** The theme's colours for what is drawn rather than styled: marks and the branch. */
 function usePalette(): Palette {
   return {
-    working: colorOf(useResolveClassNames("text-primary"), "color"),
+    working: colorOf(useResolveClassNames("text-foreground"), "color"),
     input: colorOf(useResolveClassNames("text-warning-foreground"), "color"),
     muted: colorOf(useResolveClassNames("text-foreground-muted"), "color"),
     failed: colorOf(useResolveClassNames("text-danger-foreground"), "color"),
@@ -136,7 +136,7 @@ function StepDot(props: { readonly tone: StepTone; readonly palette: Palette }) 
 }
 
 const VERB_TONE = {
-  working: "text-primary",
+  working: "text-foreground",
   input: "text-warning-foreground",
   quiet: "text-foreground-muted",
 } as const;

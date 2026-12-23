@@ -11786,6 +11786,19 @@
   ],
   "ef26178bd63b5b75": "Collapses the working threads.",
   "59f956b4745a8a17": "Expands the working threads.",
+  "0cf13c0cce4c25bc": "Snoozed",
+  "e590a7ed65dffcee": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " snoozed thread"],
+        "other": [["count"], " snoozed threads"]
+      }
+    ]
+  ],
+  "5ddd049321f44c54": "Collapses the snoozed threads.",
+  "bae3401c359f4e86": "Expands the snoozed threads.",
   "9e17a94466ad8216": "Done",
   "fcc46b37f286edd6": [
     [

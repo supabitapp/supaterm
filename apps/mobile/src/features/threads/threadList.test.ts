@@ -465,7 +465,7 @@ describe("buildThreadListItems", () => {
     });
 
     expect(layout.items.map((item) => item.thread.id)).toEqual(["active", "woken"]);
-    expect(layout.doneCount).toBe(1);
+    expect([layout.snoozedCount, layout.doneCount]).toEqual([1, 0]);
   });
 
   it("places done pinned threads in the done shelf", () => {
@@ -600,6 +600,7 @@ describe("buildThreadListItems", () => {
       environmentId: null,
       searchQuery: "",
       now: "2026-06-02T00:01:07.500Z",
+      snoozedShelfExpanded: true,
     });
 
     expect(layout.items.map((item) => [item.thread.id, item.snoozed])).toEqual([
@@ -609,7 +610,7 @@ describe("buildThreadListItems", () => {
     expect(layout.nextSnoozeWakeAt).toBe("2026-06-02T09:00:00.000Z");
   });
 
-  it("leads Done with the snoozed threads", () => {
+  it("lists snoozed threads above Done, next to wake first", () => {
     const layout = buildShelfLayout({
       threads: [
         makeThread({ id: ThreadId.make("active"), title: "Active" }),
@@ -643,6 +644,7 @@ describe("buildThreadListItems", () => {
       environmentId: null,
       searchQuery: "",
       now: NOW,
+      snoozedShelfExpanded: true,
       toggledGroupKeys: new Set(["snoozed:g"]),
     });
 
@@ -660,8 +662,8 @@ describe("buildThreadListItems", () => {
     ]);
     expect(layout.nextSnoozeWakeAt).toBe("2026-06-02T09:00:00.000Z");
     expect(layout.items.map((item) => item.snoozed)).toEqual([false, true, true, true, false]);
-    expect(layout.doneShelfHeaderIndex).toBe(1);
-    expect(layout.doneCount).toBe(4);
+    expect([layout.snoozedShelfHeaderIndex, layout.doneShelfHeaderIndex]).toEqual([1, 4]);
+    expect([layout.snoozedCount, layout.doneCount]).toEqual([3, 1]);
   });
 
   it("partitions done threads into a slim shelf", () => {
@@ -1128,7 +1130,7 @@ function makeDraftTask(id: string): PendingNewTask {
 }
 
 describe("buildThreadListRowItems", () => {
-  it("orders all five sections and keeps paging inside Done", () => {
+  it("orders all sections and keeps paging inside Done", () => {
     const threads = [
       makeThread({ id: ThreadId.make("active"), title: "active" }),
       makeThread({ id: ThreadId.make("pinned"), title: "pinned", pinnedAt: NOW }),
@@ -1181,8 +1183,8 @@ describe("buildThreadListRowItems", () => {
       "list-thread",
       "list-working-shelf",
       "list-thread",
+      "list-snoozed-shelf",
       "list-done-shelf",
-      "list-thread",
       "list-thread",
       "list-show-more",
     ]);
@@ -1321,8 +1323,12 @@ describe("buildThreadListRowItems empty Active block", () => {
   };
 
   it("renders only the shelves when no threads need attention", () => {
-    expect(listTypes([working, snoozed, done])).toEqual(["list-working-shelf", "list-done-shelf"]);
-    expect(listTypes([snoozed])).toEqual(["list-done-shelf"]);
+    expect(listTypes([working, snoozed, done])).toEqual([
+      "list-working-shelf",
+      "list-snoozed-shelf",
+      "list-done-shelf",
+    ]);
+    expect(listTypes([snoozed])).toEqual(["list-snoozed-shelf"]);
   });
 
   it("keeps active rows, pins, queued tasks, and drafts alongside the shelves", () => {
@@ -1785,11 +1791,13 @@ function buildTickList(
     searchQuery: "",
     now,
     workingShelfExpanded: true,
+    snoozedShelfExpanded: true,
   });
   return buildThreadListRowItems({
     ...layout,
     pendingTasks,
     workingShelfExpanded: true,
+    snoozedShelfExpanded: true,
     snoozeLabelNow: now,
     ...(options?.queuedThreadKeys ? { queuedThreadKeys: options.queuedThreadKeys } : {}),
     ...(options?.shelfPreferencesLoading !== undefined

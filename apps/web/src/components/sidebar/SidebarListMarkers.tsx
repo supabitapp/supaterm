@@ -120,7 +120,7 @@ export function SidebarDragBoundary(props: {
 }
 
 export function SidebarSectionHeader(props: {
-  marker: "pinned-header" | "working-header" | "done-header";
+  marker: "pinned-header" | "working-header" | "snoozed-header" | "done-header";
   label: string;
   count: number;
   className?: string | undefined;

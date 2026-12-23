@@ -40,9 +40,9 @@ import type { MessageResolver } from "../../i18n/messages";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const STATUS_DOT_CLASS: Record<ReturnType<typeof reportedScheduledRunStatus>, string> = {
-  never: "bg-muted-foreground/40",
-  running: "bg-sky-500",
-  queued: "bg-amber-500",
+  never: "border border-muted-foreground/60",
+  running: "bg-muted-foreground",
+  queued: "bg-muted-foreground",
   succeeded: "bg-emerald-500",
   failed: "bg-destructive",
 };

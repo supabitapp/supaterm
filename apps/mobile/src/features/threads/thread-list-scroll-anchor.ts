@@ -16,11 +16,18 @@ interface AnchorSnapshot<ItemT extends ScrollAnchorItem> {
   readonly projectKey: string | null;
 }
 
-/** `next` only adds unpinned active rows to `prev`, above any shelf, and keeps the rest as is. */
+/**
+ * `next` only adds unpinned active rows to `prev`, above any shelf, and keeps the rest as is. The
+ * Snoozed heading leaves when its last thread wakes into those rows.
+ */
 export function isSimpleActiveInsertion<ItemT extends ScrollAnchorItem>(
-  prev: ReadonlyArray<ItemT>,
+  previous: ReadonlyArray<ItemT>,
   next: ReadonlyArray<ItemT>,
 ): boolean {
+  const isSnoozedHeading = (item: ItemT) => item.type === "list-snoozed-shelf";
+  const prev = next.some(isSnoozedHeading)
+    ? previous
+    : previous.filter((item) => !isSnoozedHeading(item));
   if (prev.length === 0 || next.length <= prev.length) return false;
   let i = 0;
   let seenShelf = false;

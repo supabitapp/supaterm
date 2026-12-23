@@ -91,6 +91,7 @@ export function useThreadList(input: {
   readonly pinnedShelfExpanded: boolean;
   readonly activeShelfExpanded: boolean;
   readonly workingShelfExpanded: boolean;
+  readonly snoozedShelfExpanded: boolean;
   readonly collapsedGroups: readonly string[];
   readonly toggledGroupKeys?: ReadonlySet<string>;
   readonly doneShelfExpanded: boolean;
@@ -198,6 +199,7 @@ export function useThreadList(input: {
         pinnedShelfExpanded: input.pinnedShelfExpanded,
         activeShelfExpanded: input.activeShelfExpanded,
         workingShelfExpanded: input.workingShelfExpanded,
+        snoozedShelfExpanded: input.snoozedShelfExpanded,
         collapsedGroups: input.collapsedGroups,
         toggledGroupKeys: input.toggledGroupKeys,
         inboxReturnAt: inbox.returnedAt,
@@ -226,6 +228,7 @@ export function useThreadList(input: {
       input.pinnedShelfExpanded,
       input.activeShelfExpanded,
       input.workingShelfExpanded,
+      input.snoozedShelfExpanded,
       input.collapsedGroups,
       input.toggledGroupKeys,
       inbox.returnedAt,
@@ -252,6 +255,7 @@ export function useThreadList(input: {
         pinnedShelfExpanded: input.pinnedShelfExpanded,
         activeShelfExpanded: input.activeShelfExpanded,
         workingShelfExpanded: input.workingShelfExpanded,
+        snoozedShelfExpanded: input.snoozedShelfExpanded,
         doneShelfExpanded: input.doneShelfExpanded,
         snoozeLabelNow: threadListMinute(input.now),
         queuedThreadKeys: input.queuedThreadKeys,
@@ -265,6 +269,7 @@ export function useThreadList(input: {
       input.pinnedShelfExpanded,
       input.activeShelfExpanded,
       input.workingShelfExpanded,
+      input.snoozedShelfExpanded,
       input.doneShelfExpanded,
       input.now,
       input.queuedThreadKeys,
