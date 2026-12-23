@@ -742,7 +742,6 @@ function useSidebarThreads(input: {
         scopeKey: current.scopeKey,
         count: current.count + DONE_TAIL_PAGE_COUNT,
       })),
-    pinnedShelfExpanded,
     pinnedShelfVisible,
     togglePinnedShelf: () => setPinnedShelfExpanded((value) => !value),
     activeShelfVisible,
@@ -1582,7 +1581,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     olderDoneFailed,
     hiddenDoneCount,
     showMoreDone,
-    pinnedShelfExpanded,
     pinnedShelfVisible,
     togglePinnedShelf,
     activeShelfVisible,
@@ -2365,7 +2363,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       0 &&
     (doneCount === 0 || scopeLabel !== null);
   // Hiding the empty state shifts offsets even for stationary rows.
-  const listMotionShelfState = `${pinnedShelfExpanded}:${activeShelfVisible}:${workingShelfExpanded}:${snoozedShelfExpanded}:${doneShelfExpanded}:${collapsedThreadGroups.join(",")}:${[...threadGroupLayout.collapsed].join(",")}:${showEmptyState}`;
+  const listMotionShelfState = `${pinnedShelfVisible}:${activeShelfVisible}:${workingShelfExpanded}:${snoozedShelfExpanded}:${doneShelfExpanded}:${collapsedThreadGroups.join(",")}:${[...threadGroupLayout.collapsed].join(",")}:${showEmptyState}`;
   const listMotionAnimate =
     dragState === null &&
     (sidebarHasThreadSections || sidebarDrafts.drafts.length > 0 || pendingThreads.length > 0);

@@ -37,7 +37,11 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
   const running = new Map<HTMLElement, { animation: Animation; offset: number }>();
   const entering = new Map<HTMLElement, { animation: Animation; travel: number }>();
   const exiting = new Map<HTMLElement, Animation>();
-  let released: { tops: Map<HTMLElement, number>; scrollTop: number } | null = null;
+  let released: {
+    tops: Map<HTMLElement, number>;
+    scrollTop: number;
+    view: { top: number; bottom: number };
+  } | null = null;
   let keyboardMotionSuppressedUntil = 0;
   const suppressKeyboardMotion = (event: KeyboardEvent) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
@@ -183,7 +187,19 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
         suspend();
         return;
       }
+      let releaseShift = 0;
       if (released !== null && scroller !== null) {
+        if (shelfToggled) {
+          // A section the drag opened folds back. Hold a row that stays, not the scroll offset.
+          const { tops, view } = released;
+          const held = [...tops].find(
+            ([node, top]) => node.isConnected && node.offsetHeight > 0 && top >= view.top,
+          );
+          if (held) releaseShift = held[0].offsetTop - held[1];
+          const scrolled = Math.max(0, released.scrollTop + releaseShift);
+          releaseShift = scrolled - released.scrollTop;
+          released.scrollTop = scrolled;
+        }
         // Removing drag-only overflow can clamp the viewport. Keep only the space the release
         // position needs; scrolling back up removes it without moving any visible row.
         const missing = released.scrollTop - (scroller.scrollHeight - scroller.clientHeight);
@@ -334,7 +350,10 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
         if (!reducedMotion?.matches) {
           for (const [node, position] of next) {
             const top = released.tops.get(node);
-            if (top !== undefined) move(node, top - position.top);
+            if (top === undefined) continue;
+            const { view } = released;
+            const wasInView = top + position.height > view.top && top < view.bottom;
+            if (!shelfToggled || wasInView) move(node, top - position.top + releaseShift);
           }
         }
         released = null;
@@ -345,6 +364,7 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
     release() {
       suspend();
       const origin = parent.getBoundingClientRect().top;
+      const bounds = scroller?.getBoundingClientRect();
       released = {
         tops: new Map(
           Array.from(parent.children)
@@ -354,6 +374,7 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
             .map((node) => [node, node.getBoundingClientRect().top - origin]),
         ),
         scrollTop: scroller?.scrollTop ?? 0,
+        view: { top: (bounds?.top ?? 0) - origin, bottom: (bounds?.bottom ?? 0) - origin },
       };
     },
     suspend,
