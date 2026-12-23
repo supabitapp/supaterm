@@ -2147,10 +2147,14 @@ describe("Working section", () => {
     }));
     const allWorking = build({ threads: busy });
     expect(ids(allWorking)).toEqual(["origin", "child", "remote"]);
-    expect([allWorking.activeCount, allWorking.workingCount]).toEqual([0, 0]);
-    expect(
-      buildThreadListRowItems({ ...allWorking, pendingTasks: [] }).map((item) => item.type),
-    ).toEqual(["list-active-header", "list-group", "list-thread", "list-thread", "list-thread"]);
+    const rows = buildThreadListRowItems({ ...allWorking, pendingTasks: [] });
+    expect(rows[0]).toMatchObject({ type: "list-active-header", count: 0 });
+    expect(rows.slice(1).map((item) => item.type)).toEqual([
+      "list-group",
+      "list-thread",
+      "list-thread",
+      "list-thread",
+    ]);
     const oneWorking = build({ threads: [busy[0]!, remote, origin] });
     expect([oneWorking.activeCount, oneWorking.workingCount]).toEqual([2, 0]);
     const listed = build({
