@@ -30,7 +30,7 @@ index 1113a0adbb951081dea5214a711fe1dbb5a3e814..e89529a43258ae3bd6ec730c19453aed
  
  @OptimizedRecord
 diff --git a/android/src/main/java/expo/modules/sharing/dataParsers/SimpleShareIntentDataParser.kt b/android/src/main/java/expo/modules/sharing/dataParsers/SimpleShareIntentDataParser.kt
-index ebf1eb44a283d882912a43865aceff21497cd450..ab5e645735eff7f08221c32e659dc4dc6c9fd079 100644
+index ebf1eb44a283d882912a43865aceff21497cd450..a1d6e31243ba0e91dc4d37b321c2054e0af62770 100644
 --- a/android/src/main/java/expo/modules/sharing/dataParsers/SimpleShareIntentDataParser.kt
 +++ b/android/src/main/java/expo/modules/sharing/dataParsers/SimpleShareIntentDataParser.kt
 @@ -3,6 +3,7 @@ package expo.modules.sharing
@@ -61,8 +61,7 @@ index ebf1eb44a283d882912a43865aceff21497cd450..ab5e645735eff7f08221c32e659dc4dc
 +      }.getOrNull()?.takeIf { it.isNotBlank() }
        return SharePayload().apply {
          value = uri.toString()
--        shareType = ShareType.fromMimeType(specificType)
-+        shareType = if (specificType.startsWith("text/")) ShareType.File else ShareType.fromMimeType(specificType)
+         shareType = ShareType.fromMimeType(specificType)
          mimeType = specificType
 +        originalName = displayName
        }
