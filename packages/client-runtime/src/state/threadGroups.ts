@@ -1,7 +1,6 @@
 import type { ThreadGroup } from "@supaterm/contracts";
 import {
   legacyThreadPullRequestKey,
-  resolveThreadCurrentPullRequestLink,
   threadPullRequestKeyOf,
   visibleThreadPullRequests,
 } from "../threadPullRequests.ts";

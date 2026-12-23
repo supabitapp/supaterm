@@ -22,7 +22,7 @@ import {
 import { EnvironmentId, ProviderDriverKind } from "@supaterm/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react-native";
-import { Fragment, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -335,24 +335,22 @@ export function SettingsThreadRowsRouteScreen() {
           }
         >
           <View pointerEvents="none">
-            {sample.rows.map(({ key, content, status }, index) => (
-              <Fragment key={key}>
-                <View className={THREAD_LIST_ROW_CONTENT_CLASS_NAME}>
-                  <ThreadRowLines
-                    content={content}
-                    layout={rowLayout}
-                    status={
-                      status ? (
-                        <ThreadRowStatus
-                          environmentId={content.environmentId}
-                          selected={false}
-                          value={status}
-                        />
-                      ) : undefined
-                    }
-                  />
-                </View>
-              </Fragment>
+            {sample.rows.map(({ key, content, status }) => (
+              <View key={key} className={THREAD_LIST_ROW_CONTENT_CLASS_NAME}>
+                <ThreadRowLines
+                  content={content}
+                  layout={rowLayout}
+                  status={
+                    status ? (
+                      <ThreadRowStatus
+                        environmentId={content.environmentId}
+                        selected={false}
+                        value={status}
+                      />
+                    ) : undefined
+                  }
+                />
+              </View>
             ))}
           </View>
         </SettingsSection>
