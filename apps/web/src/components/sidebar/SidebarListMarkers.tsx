@@ -133,14 +133,15 @@ export function SidebarSectionHeader(props: {
       marker={props.marker}
       data-testid={`sidebar-${props.marker}`}
       className={cn(
-        "relative mx-0.5",
+        // Above the next row, so the space a group brings still clicks as this heading.
+        "relative z-1",
         props.followsRow || props.firstShelf
           ? ["pt-2", props.leadsGroup ? "h-9" : "h-10"]
           : props.leadsGroup
             ? "h-7"
             : "h-8",
         props.firstShelf &&
-          "mt-auto before:absolute before:inset-x-2 before:top-2 before:border-t before:border-sidebar-border",
+          "mt-auto before:absolute before:inset-x-2.5 before:top-2 before:border-t before:border-sidebar-border",
       )}
     >
       <CollapsibleSectionHeader
