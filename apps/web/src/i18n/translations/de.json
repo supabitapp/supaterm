@@ -5466,7 +5466,7 @@
   "070389481f9e36c9": "Anhang wird gesendet",
   "26f6de51334196e1": ["Vorschau von ", ["label"]],
   "5c2603b05a2d3421": [["label"], " herunterladen"],
-  "b4f38168a7e6cbe5": "Der Agent liest Nachrichten zwischen den Schritten, nachdem ein laufender Befehl beendet ist.",
+  "50dc60d326a9aec9": "Der Agent liest neue Nachrichten zwischen den Schritten.",
   "a23adc330fb9a3a3": "Weniger anzeigen",
   "ff8499f923b0d7d6": "Thread verschoben von",
   "f58539dda26ef3a3": "Thread verschoben",

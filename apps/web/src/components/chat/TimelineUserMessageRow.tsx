@@ -412,9 +412,12 @@ export function UserMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mes
     (row.waitingForStep ? (
       <SharedTooltipTrigger
         render={
-          <span className="min-w-0 text-end text-xs text-muted-foreground transition-opacity delay-150 duration-300 starting:opacity-0" />
+          <span
+            tabIndex={0}
+            className="min-w-0 rounded-sm text-end text-xs text-muted-foreground outline-none transition-opacity delay-150 duration-300 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring starting:opacity-0"
+          />
         }
-        label={gt`The agent reads messages between steps, after a running command finishes.`}
+        label={gt`The agent reads new messages between steps.`}
       >
         <T>Waiting to be read</T>
       </SharedTooltipTrigger>

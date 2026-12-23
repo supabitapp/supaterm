@@ -5283,7 +5283,7 @@
   "070389481f9e36c9": "Enviando adjunto",
   "26f6de51334196e1": ["Vista previa de ", ["label"]],
   "5c2603b05a2d3421": ["Descargar ", ["label"]],
-  "b4f38168a7e6cbe5": "El agente lee los mensajes entre pasos, cuando termina un comando en ejecución.",
+  "50dc60d326a9aec9": "El agente lee los mensajes nuevos entre pasos.",
   "a23adc330fb9a3a3": "Mostrar menos",
   "ff8499f923b0d7d6": "Hilo movido desde",
   "f58539dda26ef3a3": "Hilo movido",

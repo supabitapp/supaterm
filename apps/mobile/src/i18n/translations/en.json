@@ -5158,7 +5158,7 @@
   "70e007bc58648755": "Cancelled",
   "f823c8f5542dedb9": "Sent by Supaterm",
   "d9fb5f81e4193e31": "Not sent",
-  "b4f38168a7e6cbe5": "The agent reads messages between steps, after a running command finishes.",
+  "50dc60d326a9aec9": "The agent reads new messages between steps.",
   "df424c8358afd852": "Waiting to be read",
   "c37f986818531665": "Edit pending message",
   "ded43a280aed9f20": "Open thread",

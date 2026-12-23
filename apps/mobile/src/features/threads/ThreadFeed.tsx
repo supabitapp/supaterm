@@ -2787,9 +2787,7 @@ function renderFeedEntry(
         {...(props.motionEnabled ? { entering: FadeIn.delay(150).duration(300) } : {})}
       >
         <Text
-          accessibilityHint={props.resolve(
-            msg("The agent reads messages between steps, after a running command finishes."),
-          )}
+          accessibilityHint={props.resolve(msg("The agent reads new messages between steps."))}
           className="text-right font-supaterm-medium text-xs text-foreground-secondary"
         >
           {props.resolve(msg("Waiting to be read"))}
