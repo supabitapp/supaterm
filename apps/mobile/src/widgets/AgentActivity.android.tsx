@@ -13,7 +13,7 @@ import {
   height,
   paddingAll,
   size,
-  weight,
+  width,
 } from "@expo/ui/jetpack-compose/modifiers";
 import { createWidget, type WidgetEnvironment } from "expo-widgets";
 
@@ -54,6 +54,8 @@ export function AgentActivity(
         ],
   );
   const headline = (props.headlines ?? []).filter(({ from }) => from <= Date.now()).pop();
+  // Widgets ignore weight, so the title takes a measured width to line the icons up at the end.
+  const titleWidth = Math.max(0, (environment.width ?? 250) - 28 - 22);
   const limit = Math.max(1, Math.min(5, Math.floor(((environment.height ?? 180) - 56) / 22)));
   return (
     // Android lacks widgetURL; one card Button routes taps to the app listener opening the top row.
@@ -69,10 +71,16 @@ export function AgentActivity(
         ) : null}
         <Spacer modifiers={[height(6)]} />
         {rows.slice(0, limit).map((row) => (
-          <Row key={row.id} modifiers={[fillMaxWidth(), height(22)]}>
-            <Text color={onSurface} maxLines={1} modifiers={[weight(1)]} style={{ fontSize: 13 }}>
+          <Row key={row.id} verticalAlignment="center" modifiers={[fillMaxWidth(), height(22)]}>
+            <Text
+              color={onSurface}
+              maxLines={1}
+              modifiers={[width(titleWidth)]}
+              style={{ fontSize: 13 }}
+            >
               {row.project ? `${row.thread} · ${row.project}` : row.thread}
             </Text>
+            <Spacer modifiers={[width(6)]} />
             <Image
               source={{
                 uri: `supaterm_widget_status_${row.status === "starting" ? "working" : row.status}`,
