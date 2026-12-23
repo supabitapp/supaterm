@@ -821,7 +821,9 @@ function ThreadRouteContent(
   const selectedThreadDetailWorktreePath = selectedThreadDetail?.thread.worktreePath ?? null;
   const selectedThreadDetailHasPreparingRun =
     selectedThreadDetail?.runs.some((run) => run.status === "preparing") ?? false;
-  const setupMessage = selectedThreadDetail?.messages.find((message) => message.role === "user");
+  // Skipping setup resends one prompt in a new thread, so a thread that holds more cannot offer it.
+  const userMessages = selectedThreadDetail?.messages.filter((message) => message.role === "user");
+  const setupMessage = userMessages?.length === 1 ? userMessages[0] : undefined;
   const { selectedThreadCwd } = useSelectedThreadWorktree();
   const missingWorkspace = useMissingWorkspace(selectedThread);
   const composer = useThreadComposerState({ workspaceMissing: missingWorkspace !== null });
@@ -1551,9 +1553,9 @@ function ThreadRouteContent(
       onConfirm: () => void stopConfirmedRun(stopTarget),
     });
   };
-  const startLocalThread = useAtomCommand(threadEnvironment.startTurn, "work locally");
+  const startLocalThread = useAtomCommand(threadEnvironment.startTurn, "skip worktree");
   const localResendBusy = useRef(false);
-  const handleWorkLocally = async () => {
+  const handleSkipWorktree = async () => {
     if (!selectedThread || !selectedThreadProject || !setupMessage || localResendBusy.current)
       return;
     localResendBusy.current = true;
@@ -1763,7 +1765,7 @@ function ThreadRouteContent(
                 snapshot: worktreeSetup,
                 turnStarted: setupTurnStartedAt !== null,
                 onCancel: () => void handleCancelWorktreeSetup(),
-                onWorkLocally: setupMessage && selectedThreadProject ? handleWorkLocally : null,
+                onSkipWorktree: setupMessage && selectedThreadProject ? handleSkipWorktree : null,
               }
             : null
         }

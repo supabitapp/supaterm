@@ -71,6 +71,7 @@ import { useComposerSend } from "./chat/useComposerSend";
 import { useSideChat, useSideChatBlockedReason } from "./chat/useSideChat";
 import { SideChatHeaderActions } from "./chat/SideChatHeaderActions";
 import { useComposerResume } from "./chat/useComposerResume";
+import { useSkipWorktree } from "./chat/useSkipWorktree";
 import { type TerminalLaunchContext, useChatTerminalActions } from "./chat/useChatTerminalActions";
 import { useDraftEnvironmentRouting } from "./chat/useDraftEnvironmentRouting";
 import { branchMismatchBannerItem, extensionStatusBannerItem } from "./chat/ThreadActivityBanners";
@@ -197,7 +198,6 @@ import {
   type SetStateAction,
   use,
   useEffect,
-  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -944,7 +944,6 @@ function ChatViewContent(props: ChatViewProps) {
       : null;
   });
   const setComposerDraftPrompt = useComposerDraftStore((store) => store.setPrompt);
-  const setDraftThreadContext = useComposerDraftStore((store) => store.setDraftThreadContext);
   const composerImagesRef = useRef<ComposerImageAttachment[]>([]);
   const composerFilesRef = useRef<ComposerFileAttachment[]>([]);
   const composerTerminalContextsRef = useRef<TerminalContextDraft[]>([]);
@@ -982,10 +981,6 @@ function ChatViewContent(props: ChatViewProps) {
     return accepted;
   });
   const [isWorkspaceFileDragActive, setIsWorkspaceFileDragActive] = useState(false);
-  const [workLocallyResendDraftId, setWorkLocallyResendDraftId] = useState<DraftId | null>(null);
-  if (workLocallyResendDraftId !== null && workLocallyResendDraftId !== draftId) {
-    setWorkLocallyResendDraftId(null);
-  }
   const [feedbackSubmissionsByThreadKey, setFeedbackSubmissionsByThreadKey] = useState<
     Record<string, ReadonlyArray<CodexFeedbackSubmission>>
   >({});
@@ -1041,7 +1036,6 @@ function ChatViewContent(props: ChatViewProps) {
   const [timelineOverflows, setTimelineOverflows] = useState(false);
   const fanoutSelectionsAtom = draftFanoutSelectionsAtom(routeThreadKey);
   const { sendInFlight: sendInFlightRef } = draftSendState(routeThreadKey);
-  const isSendInFlight = useEffectEvent(() => sendInFlightRef.current);
   const isSendInFlightStable = useStableCallback(() => sendInFlightRef.current);
   const multipleModelSelections = useAtomValue(fanoutSelectionsAtom);
   const setMultipleModelSelections = (
@@ -3753,15 +3747,13 @@ function ChatViewContent(props: ChatViewProps) {
     sideChatDraftParentRef: isServerThread ? null : sideChatParentRef,
   });
 
-  const onWorktreeSetupWorkLocally = () => {
-    if (!worktreeSetup || worktreeSetup.phase !== "running" || !draftId) {
-      return;
-    }
-    void cancelWorktreeSetup().then((cancelled) => {
-      if (cancelled) setWorkLocallyResendDraftId(draftId);
-    });
-  };
-  const onWorktreeSetupWorkLocallyStable = useStableCallback(onWorktreeSetupWorkLocally);
+  const skipWorktree = useSkipWorktree({
+    thread: canOperateThread && !isProviderSubagent ? serverThread : null,
+    turnItems: serverTimelineRows,
+    cancelWorktreeSetup,
+    setThreadError,
+  });
+  const onSkipWorktreeStable = useStableCallback(() => void skipWorktree?.());
   const onComposerSendStable = useStableCallback(onSend);
   const onComposerPrepareVoiceSendStable = useStableCallback(prepareVoiceSend);
   const sendPreviewAnnotation = (
@@ -3941,42 +3933,6 @@ function ChatViewContent(props: ChatViewProps) {
         ) : null}
       </>
     );
-  const workLocallyResendReady =
-    workLocallyResendDraftId !== null &&
-    workLocallyResendDraftId === draftId &&
-    isLocalDraftThread &&
-    !isRevertingCheckpoint &&
-    !threadDetailLoading &&
-    clientSettingsHydrated &&
-    !needsLoadBalancing &&
-    !activeEnvironmentUnavailable &&
-    !activePendingUserInput &&
-    !feedbackUploading;
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- switches the draft to local mode, then resends the waiting message once sending is idle
-  useEffect(() => {
-    if (
-      !workLocallyResendReady ||
-      isSendInFlight() ||
-      feedbackUploadsInFlightRef.current.has(routeThreadKey)
-    ) {
-      return;
-    }
-    if (sendEnvMode !== "local") {
-      setDraftThreadContext(composerDraftTarget, { envMode: "local", startFromOrigin: false });
-      return;
-    }
-    // oxlint-disable-next-line react/set-state-in-effect -- consumes the resend request before sending it
-    setWorkLocallyResendDraftId(null);
-    void onComposerSendStable();
-  }, [
-    composerDraftTarget,
-    feedbackUploadsInFlightRef,
-    onComposerSendStable,
-    routeThreadKey,
-    sendEnvMode,
-    setDraftThreadContext,
-    workLocallyResendReady,
-  ]);
 
   const pendingSidebarFileDrops = useSidebarPendingFileDropStore((state) => state.pending);
   const consumePendingFileDrop = useSidebarPendingFileDropStore(
@@ -4457,9 +4413,7 @@ function ChatViewContent(props: ChatViewProps) {
                   onCancelWorktreeSetup={onCancelWorktreeSetupStable}
                   retryableWorkspacePreparationRunIds={retryableWorkspacePreparationRunIds}
                   onRetryWorkspacePreparation={onRetryWorkspacePreparationStable}
-                  {...(draftId
-                    ? { onWorktreeSetupWorkLocally: onWorktreeSetupWorkLocallyStable }
-                    : {})}
+                  {...(skipWorktree ? { onSkipWorktree: onSkipWorktreeStable } : {})}
                   {...(onOpenWorktreeSetupTerminal ? { onOpenWorktreeSetupTerminal } : {})}
                   isPreparingWorktree={isPreparingWorktree}
                   footer={timelineFooter}

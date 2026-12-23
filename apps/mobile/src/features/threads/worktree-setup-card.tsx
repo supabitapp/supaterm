@@ -1,6 +1,10 @@
 import { formatDuration, formatLiveDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import { Button } from "../../components/ui/Button";
-import { WORKTREE_SETUP_STAGE_ORDER, type WorktreeSetupStage } from "@supaterm/contracts";
+import {
+  WORKTREE_SETUP_STAGE_ORDER,
+  type WorktreeSetupSnapshot,
+  type WorktreeSetupStage,
+} from "@supaterm/contracts";
 import { worktreeSetupStageLabel } from "@supaterm/client-runtime/contract-labels";
 import { worktreeSetupAgentStarted } from "@supaterm/client-runtime/worktree-setup";
 import { useEffect } from "react";
@@ -56,9 +60,7 @@ const icons: Record<WorktreeSetupStage["status"], AppSymbolName> = {
   warning: "exclamationmark.triangle",
 };
 
-/** The feed owns whether the details sheet is open, so it survives the card turning into a chip or summary. */
 interface SetupDetailsControl {
-  readonly detailsOpen: boolean;
   readonly onOpenDetails: () => void;
 }
 
@@ -110,9 +112,9 @@ function SetupCard(
   return mode === "card" ? <WorktreeSetupHeaderCard {...props} /> : null;
 }
 
-function WorktreeSetupHeaderCard(props: WorktreeSetupCardProps & SetupDetailsControl) {
+function WorktreeSetupHeaderCard(props: WorktreeSetupCardProps) {
   const gt = useGT();
-  const { snapshot, detailsOpen } = props;
+  const { snapshot, turnStarted, onCancel, onSkipWorktree } = props;
   const running = snapshot.phase === "running";
   const failed =
     snapshot.phase === "failed" || snapshot.stages.some((stage) => stage.status === "failed");
@@ -129,45 +131,65 @@ function WorktreeSetupHeaderCard(props: WorktreeSetupCardProps & SetupDetailsCon
   return (
     <View accessibilityLabel={gt`Worktree setup`} className="py-1">
       <View className="min-h-11 flex-row items-center gap-2 border-b border-border px-1">
-        <HeaderLabel label={label} active={running && !detailsOpen} failed={failed} />
+        <HeaderLabel label={label} active={running} failed={failed} />
         <Elapsed startedAt={snapshot.startedAt} endedAt={snapshot.endedAt} live={running} />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={gt`Worktree setup details`}
-          accessibilityState={{ expanded: detailsOpen }}
-          onPress={props.onOpenDetails}
-          className="min-h-11 max-w-[55%] justify-center px-2"
-        >
-          <View className="flex-row items-center gap-1">
-            {failed ? (
-              <SymbolView
-                name="exclamationmark.circle"
-                size={12}
-                tintColorClassName="accent-danger-foreground"
-              />
-            ) : null}
-            <Text numberOfLines={1} className="shrink text-2xs text-foreground-secondary">
-              <T>Details</T>
-            </Text>
-            <SymbolView name="chevron.right" size={10} tintColorClassName="accent-icon-muted" />
-          </View>
-        </Pressable>
       </View>
       <View className="pt-1 pb-2">
-        {snapshot.stages
-          .filter((stage) => stage.id !== "agent")
-          .map((stage) => (
+        <SetupStages snapshot={snapshot} compact />
+        {running && !turnStarted ? (
+          <View className="ml-8 flex-row flex-wrap gap-3 pt-2">
+            {onSkipWorktree ? (
+              <Button
+                label={gt`Skip worktree`}
+                accessibilityHint={gt`Runs the agent in the project folder instead`}
+                onPress={onSkipWorktree}
+              />
+            ) : null}
+            <Button
+              label={gt`Cancel setup`}
+              accessibilityLabel={gt`Cancel worktree setup`}
+              onPress={onCancel}
+            />
+          </View>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+function SetupStages({
+  snapshot,
+  compact = false,
+}: {
+  snapshot: WorktreeSetupSnapshot;
+  compact?: boolean;
+}) {
+  return (
+    <>
+      {snapshot.stages
+        .filter((stage) => stage.id !== "agent")
+        .map((stage) => (
+          <View key={stage.id}>
             <StageRow
-              key={stage.id}
               stage={stage}
               scriptName={snapshot.setupScript?.name ?? null}
               setupEndedAt={snapshot.endedAt}
-              compact
-              animate={!detailsOpen}
+              compact={compact}
             />
-          ))}
-      </View>
-    </View>
+            {stage.id === "setup-script" &&
+            (stage.status === "running" ||
+              stage.status === "failed" ||
+              (!compact && stage.tail.length > 0)) ? (
+              <OutputTail lines={stage.tail} failed={stage.status === "failed"} />
+            ) : null}
+          </View>
+        ))}
+      {snapshot.phase === "failed" && snapshot.error ? (
+        <Text selectable className="ml-8 mt-2 text-xs text-danger-foreground">
+          {snapshot.error}
+        </Text>
+      ) : null}
+    </>
   );
 }
 
@@ -299,14 +321,13 @@ function HeaderLabel({
 
 export function WorktreeSetupDetails({
   snapshot,
-  turnStarted,
-  onCancel,
-  onWorkLocally,
   onClose,
-}: WorktreeSetupCardProps & { readonly onClose: () => void }) {
+}: {
+  readonly snapshot: WorktreeSetupSnapshot;
+  readonly onClose: () => void;
+}) {
   const gt = useGT();
   const insets = useSafeAreaInsets();
-  const canCancel = snapshot.phase === "running" && !turnStarted;
   return (
     <Sheet title={gt`Worktree setup`} onClose={onClose}>
       <ScrollView
@@ -318,49 +339,7 @@ export function WorktreeSetupDetails({
           paddingBottom: Math.max(20, insets.bottom),
         }}
       >
-        {snapshot.stages
-          .filter((stage) => stage.id !== "agent")
-          .map((stage) => (
-            <View key={stage.id}>
-              <StageRow
-                stage={stage}
-                scriptName={snapshot.setupScript?.name ?? null}
-                setupEndedAt={snapshot.endedAt}
-              />
-              {stage.id === "setup-script" &&
-              (stage.status === "running" || stage.status === "failed" || stage.tail.length > 0) ? (
-                <OutputTail lines={stage.tail} failed={stage.status === "failed"} />
-              ) : null}
-            </View>
-          ))}
-        {snapshot.phase === "failed" && snapshot.error ? (
-          <Text selectable className="ml-8 mt-2 text-xs text-danger-foreground">
-            {snapshot.error}
-          </Text>
-        ) : null}
-        {canCancel ? (
-          <View className="mt-3 flex-row items-center justify-end gap-4 border-t border-border pt-1">
-            <Button
-              label={gt`Cancel setup`}
-              tone="danger"
-              accessibilityLabel={gt`Cancel worktree setup`}
-              onPress={() => {
-                onClose();
-                onCancel();
-              }}
-            />
-            {onWorkLocally ? (
-              <Button
-                label={gt`Work locally`}
-                tone="secondary"
-                onPress={() => {
-                  onClose();
-                  onWorkLocally();
-                }}
-              />
-            ) : null}
-          </View>
-        ) : null}
+        <SetupStages snapshot={snapshot} />
       </ScrollView>
     </Sheet>
   );
@@ -371,13 +350,11 @@ function StageRow({
   scriptName,
   setupEndedAt,
   compact = false,
-  animate = true,
 }: {
   stage: WorktreeSetupStage;
   scriptName: string | null;
   setupEndedAt: string | null;
   compact?: boolean;
-  animate?: boolean;
 }) {
   const m = useMessages();
   const label =
@@ -399,7 +376,7 @@ function StageRow({
       style={{ columnGap: 8, opacity: stage.status === "pending" ? 0.4 : 1 }}
     >
       <View className="w-6 items-center">
-        {stage.status === "running" && animate ? (
+        {stage.status === "running" ? (
           <AppActivityIndicator
             size="small"
             colorClassName="accent-icon-muted"
@@ -419,7 +396,7 @@ function StageRow({
           />
         )}
       </View>
-      {stage.status === "running" && animate ? (
+      {stage.status === "running" ? (
         <ShimmeringWorkContent
           icon="clock"
           iconSubtleColor="transparent"

@@ -2357,7 +2357,6 @@ function renderFeedEntry(
   > & {
     /** The fold row of the turn the worktree setup handed off to. */
     readonly setupFoldRowId: string | null;
-    readonly setupDetailsOpen: boolean;
     readonly onOpenSetupDetails: () => void;
     readonly pendingFoldMessageId: string | null;
     readonly formatMessageTime: (input: string) => string;
@@ -2481,7 +2480,6 @@ function renderFeedEntry(
         {props.worktreeSetup && entry.id === props.setupFoldRowId ? (
           <WorktreeSetupFoldChip
             {...props.worktreeSetup}
-            detailsOpen={props.setupDetailsOpen}
             onOpenDetails={props.onOpenSetupDetails}
           />
         ) : null}
@@ -4432,7 +4430,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             entry.message.runId === inProgressTurnId &&
             isPendingSteer(entry.message),
         )?.id ?? null);
-  // One sheet for the setup's card, chip, and summary row, so it stays open as setup moves between them.
+  // One sheet for the setup's chip and summary row, so it stays open as setup moves between them.
   const [setupDetailsThreadId, setSetupDetailsThreadId] = useState<string | null>(null);
   const setupDetailsOpen = setupDetailsThreadId === props.threadId && !!props.worktreeSetup;
   const openSetupDetails = () => setSetupDetailsThreadId(props.threadId);
@@ -4443,7 +4441,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     // Rows hold translated text, so a language switch has to invalidate them.
     locale,
     syncing: props.syncing,
-    setupDetailsOpen,
     formatMessageTime,
     worktreeSetup,
     preparingWorktree: props.preparingWorktree,
@@ -4532,7 +4529,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       {...worktreeSetup.card}
       exiting={worktreeSetup.exiting}
       chipCarried={setupFoldRowId !== null}
-      detailsOpen={setupDetailsOpen}
       onOpenDetails={openSetupDetails}
     />
   ) : null;
@@ -5319,7 +5315,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             pendingFoldMessageId,
             setupFoldRowId,
             worktreeSetup: props.worktreeSetup,
-            setupDetailsOpen,
             onOpenSetupDetails: openSetupDetails,
             onEditPendingMessage: props.onEditPendingMessage,
             onOpenAgents: props.onOpenAgents,
@@ -5585,7 +5580,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         />
         {setupDetailsOpen && props.worktreeSetup ? (
           <WorktreeSetupDetails
-            {...props.worktreeSetup}
+            snapshot={props.worktreeSetup.snapshot}
             onClose={() => setSetupDetailsThreadId(null)}
           />
         ) : null}
