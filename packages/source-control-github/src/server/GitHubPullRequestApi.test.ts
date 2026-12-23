@@ -720,7 +720,8 @@ it.effect(
         ),
       );
       const input = { cwd: "/repo", host: "github.com" };
-      const first = yield* cli.withVerifiedCredential(input, (identity) =>
+      yield* cli.withVerifiedCredential(
+        input,
         Effect.gen(function* () {
           activeToken = "restricted-credential";
           expect(yield* cli.getViewerLogin(input)).toBe("same-account");
@@ -730,14 +731,9 @@ it.effect(
             number: 1,
             body: "comment",
           });
-          return identity;
         }),
       );
-      const second = yield* cli.withVerifiedCredential(input, Effect.succeed);
-      expect(first.accountId).toBe(second.accountId);
-      expect(first.credentialFingerprint).not.toBe(second.credentialFingerprint);
-      expect(encodeJson([first, second])).not.toContain("broad-credential");
-      expect(encodeJson([first, second])).not.toContain("restricted-credential");
+      yield* cli.withVerifiedCredential(input, Effect.void);
       expect(
         requests.flatMap((request) =>
           request.url.endsWith("/graphql") ? [request.authorization] : [],
@@ -748,7 +744,6 @@ it.effect(
           request.url.endsWith("/user") ? [request.authorization] : [],
         ),
       ).toEqual(["Bearer broad-credential", "Bearer restricted-credential"]);
-      expect(yield* cli.getViewerLogin(input)).toBe("same-account");
     }),
 );
 
@@ -3191,7 +3186,6 @@ layer("GitHubPullRequestApi.layer", (it) => {
           expect(call.host).toBe(input.host);
           expect(call.authorization).toBe("Bearer original-token");
           expect(call.query).toMatch(/viewer\s*\{/);
-          expect(call.query).toContain("databaseId");
           expect(call.query).toContain("login");
           return output(
             '{"data":{"viewer":{"databaseId":789,"login":"acme-app[bot]"}}}',
@@ -3260,8 +3254,10 @@ layer("GitHubPullRequestApi.layer", (it) => {
       expect(String(failure)).not.toContain("test-credential-b");
       expect(mockedExecute).toHaveBeenCalledTimes(2);
 
-      mockedExecute.mockReturnValueOnce(Effect.succeed(output('{"id":456,"login":"maria-rcks"}')));
-      expect(yield* cli.getViewerLogin(input)).toBe("maria-rcks");
+      mockedExecute.mockReturnValueOnce(
+        Effect.succeed(output('{"id":456,"login":"replacement-account"}')),
+      );
+      expect(yield* cli.getViewerLogin(input)).toBe("replacement-account");
     }),
   );
 

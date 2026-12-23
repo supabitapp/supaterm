@@ -79,7 +79,7 @@ describe("Spec: Pull Requests Mutations, Optimistic State, Persistence, and Scop
         name: "pr-quick-merge-unsafe-guards",
         hosts: [ORIGIN_HOST],
       })(
-        ...connectOrigin({}),
+        ...connectOrigin(),
         PullRequests.openClient(),
 
         ...(["closed", "draft", "permission", "stack", "method"] as const).flatMap((reason) => [
@@ -291,7 +291,7 @@ describe("Spec: Pull Requests Mutations, Optimistic State, Persistence, and Scop
           ...connectOrigin({
             refreshStream: "silent",
             incrementObservedAtOnRead: true,
-            gate: "mutations",
+            gateMutations: true,
             runActionReply: "summary-reply",
           }),
 
@@ -315,7 +315,7 @@ describe("Spec: Pull Requests Mutations, Optimistic State, Persistence, and Scop
 
             return [
               PullRequests.configureHost(ORIGIN_HOST, {
-                gate: "mutations",
+                gateMutations: true,
                 summary: summaryFixture,
                 detail: makeDetail({
                   state: from,
@@ -401,7 +401,7 @@ describe("Spec: Pull Requests Mutations, Optimistic State, Persistence, and Scop
         ...connectOrigin({
           refreshStream: "silent",
           incrementObservedAtOnRead: true,
-          gate: "mutations",
+          gateMutations: true,
           detail: makeDetail({ state: "open", isDraft: false, observedAt: 100 }),
           listRow: makeListEntry({ state: "open", isDraft: false, observedAt: 100 }),
           failMutation: new PullRequestOperationError({
@@ -466,7 +466,7 @@ describe("Spec: Pull Requests Mutations, Optimistic State, Persistence, and Scop
           return [
             PullRequests.resetTraces(),
             PullRequests.configureHost(ORIGIN_HOST, {
-              gate: "mutations",
+              gateMutations: true,
               failMutation:
                 outcome === "refused"
                   ? new PullRequestOperationError({
@@ -560,7 +560,7 @@ describe("Spec: Pull Requests Mutations, Optimistic State, Persistence, and Scop
               outcome === "refused" ? [existingLabel] : [existingLabel, addedLabel];
             return [
               PullRequests.configureHost(ORIGIN_HOST, {
-                gate: "mutations",
+                gateMutations: true,
                 failMutation:
                   outcome === "refused"
                     ? new PullRequestOperationError({
@@ -616,7 +616,7 @@ describe("Spec: Pull Requests Mutations, Optimistic State, Persistence, and Scop
       })(
         ...connectOrigin({
           refreshStream: "silent",
-          gate: "mutations",
+          gateMutations: true,
           runActionReply: "summary-reply",
           hold: "checksAfterFirst",
           actionReply: { ...ACTION_REPLY, state: "closed" },
@@ -1103,7 +1103,7 @@ describe("Spec: Pull Requests Mutations, Optimistic State, Persistence, and Scop
     );
 
     it.effect(
-      "narrows standalone stack and activity readers once detail or preview reveals serving project",
+      "narrows standalone stack and activity readers once detail, preview, or a linked summary reveals serving project",
       () =>
         Story.make({
           name: "pr-standalone-reader-serving-project-narrowing",
@@ -1117,17 +1117,21 @@ describe("Spec: Pull Requests Mutations, Optimistic State, Persistence, and Scop
               previewTitle: "External OSS PR",
               previewUrl: "https://github.example.com/external/oss/pull/9",
             },
+            summary: makeSummary({ ...crossRef, projectId: p2, state: "open" }),
           }),
 
-          ...(["stack-detail", "activity-preview"] as const).flatMap((pair, index) => {
-            const isStack = pair === "stack-detail";
-            const standaloneKey = isStack ? "stack" : "activity";
-            const revealerKey = isStack ? "crossDetail" : "preview";
+          ...(
+            [
+              ["stack", "detail", "crossDetail"],
+              ["activity", "previewCard", "preview"],
+              ["activity", "linkedSummary", "summary"],
+            ] as const
+          ).flatMap(([standaloneKey, revealer, revealerKey], index) => {
             return [
               PullRequests.resetTraces(),
               PullRequests.openClient({ clearCache: true }),
               PullRequests.mount(ORIGIN_HOST, [
-                isStack
+                standaloneKey === "stack"
                   ? { kind: "stack", as: "standalone", input: crossRef, withRefreshes: true }
                   : { kind: "activity", as: "standalone", input: crossRef },
               ]),
@@ -1151,9 +1155,7 @@ describe("Spec: Pull Requests Mutations, Optimistic State, Persistence, and Scop
               PullRequests.expectHostStats(ORIGIN_HOST, { [standaloneKey]: 2 }),
 
               PullRequests.mount(ORIGIN_HOST, [
-                isStack
-                  ? { kind: "detail", as: "revealer", input: crossRef }
-                  : { kind: "previewCard", as: "revealer", input: crossRef },
+                { kind: revealer, as: "revealer", input: crossRef },
               ]),
               PullRequests.expectHostStats(ORIGIN_HOST, { [revealerKey]: 1 }),
 

@@ -928,7 +928,6 @@ export const make = Effect.gen(function* () {
             ],
             { concurrency: "unbounded", discard: true },
           );
-          return true;
         }),
       );
     },
@@ -942,13 +941,13 @@ export const make = Effect.gen(function* () {
       platformRegistrations.map((registration) => registration.target.environmentId),
     );
     const currentPlatformIds = yield* Ref.get(platformEnvironmentIds);
-    const removed = yield* Effect.forEach(currentPlatformIds, (environmentId) =>
-      desiredIds.has(environmentId)
-        ? Effect.succeed(true)
-        : removePlatformEnvironment(environmentId),
+    yield* Effect.forEach(
+      [...currentPlatformIds].filter((environmentId) => !desiredIds.has(environmentId)),
+      removePlatformEnvironment,
+      { discard: true },
     );
     const installed = yield* Effect.forEach(platformRegistrations, installPlatformRegistration);
-    return [...removed, ...installed].every(Boolean);
+    return installed.every(Boolean);
   });
 
   const reconcileLock = yield* Semaphore.make(1);

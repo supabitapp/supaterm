@@ -2815,7 +2815,7 @@ const make = Effect.gen(function* () {
                   host: project.host,
                   repository: project.repository,
                 },
-                () => operation.pipe(Effect.result),
+                operation.pipe(Effect.result),
               )
               .pipe(
                 Effect.mapError(toPullRequestError("runAction")),
@@ -3761,7 +3761,7 @@ const make = Effect.gen(function* () {
   };
 
   const persistedRead = Effect.fn("PullRequestService.persistedRead")(function* <A>(
-    input: CredentialRef,
+    input: PullRequestRef,
     operation: string,
     codec: Schema.Codec<A, string>,
     read: Effect.Effect<A, PullRequestError>,
@@ -3776,7 +3776,6 @@ const make = Effect.gen(function* () {
       project.project.workspaceRoot,
       project.credentialScope,
       String(input.number),
-      input[credentialNamespace] ?? "",
     ]
       .map(encodeURIComponent)
       .join(":");

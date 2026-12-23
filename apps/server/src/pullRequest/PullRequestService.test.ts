@@ -1219,9 +1219,9 @@ it.effect("runs branch deletion only when the host and viewer support it, never 
               return supported;
             },
           },
-          withVerifiedCredential: (ref, use) => {
+          withVerifiedCredential: (ref, operation) => {
             assert.strictEqual(ref.repository, "acme/web");
-            return use({ accountId: "101", viewer: "octocat", credentialFingerprint: "acme" });
+            return operation;
           },
           getViewerPermissions: () =>
             Effect.succeed({

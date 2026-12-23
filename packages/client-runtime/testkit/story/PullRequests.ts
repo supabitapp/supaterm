@@ -268,7 +268,7 @@ const defaultHostConfig = () => {
     failMutation: null as PullRequestOperationError | null,
     runActionReply: "null" as "null" | "summary-reply" | "update-state-and-push-refresh",
     actionReply: ACTION_REPLY,
-    gate: null as "mutations" | null,
+    gateMutations: false,
     gateDetailOnRead: null as number | null,
     hold: null as "stack" | "checksAfterFirst" | null,
     incrementObservedAtOnRead: false,
@@ -494,7 +494,7 @@ const applyHostOptions = (sim: HostSim, patch: HostSimOptions) => {
     if (value !== undefined) (sim.config as unknown as Record<string, unknown>)[key] = value;
   }
   if (patchDetail !== undefined) sim.config.detail = { ...sim.config.detail, ...patchDetail };
-  if (patch.gate !== undefined) Object.assign(sim.gates, makeGates());
+  if (patch.gateMutations !== undefined) Object.assign(sim.gates, makeGates());
   if (patch.gateDetailOnRead !== undefined && patch.gateDetailOnRead !== null) {
     sim.gates.detail = makeGate();
   }
@@ -661,7 +661,7 @@ const installHostHandlers = (host: FakeHost, sim: HostSim, trace: StoryTrace) =>
   host.setRpcHandler(WS_METHODS.pullRequestsRunAction, ({ socket, request }) =>
     Effect.gen(function* () {
       const payload = request.payload as PullRequestActionInput;
-      if (cfg.gate === "mutations") yield* waitMutationGate;
+      if (cfg.gateMutations) yield* waitMutationGate;
       trace.mutations.push({
         action: payload.action,
         expectedHeadSha: payload.expectedHeadSha,
@@ -699,7 +699,7 @@ const installHostHandlers = (host: FakeHost, sim: HostSim, trace: StoryTrace) =>
   for (const method of [WS_METHODS.pullRequestsUpdate, WS_METHODS.pullRequestsSetLabels] as const) {
     host.setRpcHandler(method, ({ socket, request }) =>
       Effect.gen(function* () {
-        if (cfg.gate === "mutations") yield* waitMutationGate;
+        if (cfg.gateMutations) yield* waitMutationGate;
         if (cfg.failMutation !== null) return failPr(socket, request.id, cfg.failMutation);
         if (method === WS_METHODS.pullRequestsUpdate) {
           const title = (request.payload as { readonly title?: string }).title;
@@ -721,7 +721,6 @@ const runOrFork = <A, E>(
   options?: {
     readonly fork?: string;
     readonly startImmediately?: boolean;
-    readonly allowFailure?: boolean;
   },
 ) =>
   Effect.gen(function* () {
@@ -739,7 +738,7 @@ const runOrFork = <A, E>(
     }
     const exit = yield* Effect.exit(effect);
     session.lastResult = exit;
-    if (options?.allowFailure !== true && Exit.isFailure(exit)) {
+    if (Exit.isFailure(exit)) {
       return yield* Effect.failCause(exit.cause);
     }
   });
@@ -1056,7 +1055,6 @@ export const PullRequests = {
     options?: {
       readonly fork?: string;
       readonly startImmediately?: boolean;
-      readonly allowFailure?: boolean;
       readonly client?: string;
     },
   ): StoryStep {

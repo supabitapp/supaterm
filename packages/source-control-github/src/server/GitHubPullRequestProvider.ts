@@ -461,11 +461,11 @@ export const make = Effect.gen(function* () {
     mergeMessageRewrite: removeAgentCredits,
     // Repositories read with one credential share a viewer and batched reads.
     credentialScope: ({ host, repository }) => policy.credentialScope(host, repository),
-    withVerifiedCredential: (input, use) =>
+    withVerifiedCredential: (input, operation) =>
       policy
         .withRepositoryAccount(
           asRepository(input),
-          cli.withVerifiedCredential(input, (identity) => use(identity).pipe(Effect.result)),
+          cli.withVerifiedCredential(input, operation.pipe(Effect.result)),
         )
         .pipe(Effect.mapError(fail("verifyCredential")), Effect.flatMap(Effect.fromResult)),
 

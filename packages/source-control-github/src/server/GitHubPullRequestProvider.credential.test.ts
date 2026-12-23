@@ -121,7 +121,8 @@ it.effect("keeps branch deletion on the credential that passed source repository
     );
     const reference = { cwd: "/a", repository: "acme/web", host: "github.com", number: 1 };
     assert.isDefined(provider.withVerifiedCredential);
-    yield* provider.withVerifiedCredential!(reference, () =>
+    yield* provider.withVerifiedCredential!(
+      reference,
       Effect.gen(function* () {
         const permissions = yield* provider.getViewerPermissions({
           ...reference,

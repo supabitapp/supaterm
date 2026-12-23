@@ -379,11 +379,7 @@ export interface ProviderArtifacts {
 export interface PullRequestProviderApi {
   readonly withVerifiedCredential?: <A, E, R>(
     input: { readonly cwd: string; readonly host: string; readonly repository?: string },
-    use: (identity: {
-      readonly accountId: string;
-      readonly viewer: string;
-      readonly credentialFingerprint: string;
-    }) => Effect.Effect<A, E, R>,
+    operation: Effect.Effect<A, E, R>,
   ) => Effect.Effect<A, E | PullRequestProviderError, R>;
   readonly kind: SourceControlProviderKind;
   readonly capabilities: PullRequestCapabilities;

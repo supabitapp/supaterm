@@ -377,7 +377,7 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
   );
 
   it.effect(
-    "keeps followStream alive across in-place updates and route replacement and reorder",
+    "keeps followStream alive across in-place updates, route replacement, and reorder",
     () => {
       const followBox = Story.Host.define("env-follow", {
         label: "Follow Box",

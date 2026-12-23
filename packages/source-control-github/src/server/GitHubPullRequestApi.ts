@@ -632,11 +632,7 @@ export class GitHubPullRequestApi extends Context.Service<
   {
     readonly withVerifiedCredential: <A, E, R>(
       input: { readonly cwd: string; readonly host: string },
-      use: (identity: {
-        readonly accountId: string;
-        readonly viewer: string;
-        readonly credentialFingerprint: string;
-      }) => Effect.Effect<A, E, R>,
+      operation: Effect.Effect<A, E, R>,
     ) => Effect.Effect<A, E | GitHubPullRequestApiError, R>;
     readonly getViewerLogin: (input: {
       readonly cwd: string;
@@ -1320,18 +1316,9 @@ export const make = Effect.gen(function* () {
   const client = yield* GraphQLClient.make(PullRequestGraphQLGroup).pipe(
     Effect.provide(GitHubGraphQlClient.layer),
   );
-  const viewerIdentities = new Map<
-    string,
-    {
-      at: number;
-      value: { accountId: string; viewer: string };
-    }
-  >();
+  const viewers = new Map<string, { readonly at: number; readonly viewer: string }>();
   const identityLocks = new Map<string, { gate: Semaphore.Semaphore; users: number }>();
-  const ViewerIdentity = Schema.Struct({
-    id: PositiveInt,
-    login: TrimmedNonEmptyString,
-  });
+  const ViewerIdentity = Schema.Struct({ login: TrimmedNonEmptyString });
   const decodeRestViewer = Schema.decodeUnknownEffect(Schema.fromJsonString(ViewerIdentity));
   const decodeGraphQlViewer = Schema.decodeUnknownEffect(ViewerIdentity);
   const captureVerifiedCredential = Effect.fn("GitHubPullRequestApi.captureVerifiedCredential")(
@@ -1356,11 +1343,11 @@ export const make = Effect.gen(function* () {
           lock.gate.withPermit(
             Effect.gen(function* () {
               const now = yield* Clock.currentTimeMillis;
-              const cached = viewerIdentities.get(key);
+              const cached = viewers.get(key);
               if (cached !== undefined && now - cached.at < 10 * 60_000)
-                return { ...credential, ...cached.value };
+                return { ...credential, viewer: cached.viewer };
               // Pin verification so an auth switch cannot poison its cache entry.
-              const identity = yield* api
+              const { login } = yield* api
                 .rest({ host, operation: "getViewerIdentity", path: "user", allowReserve: true })
                 .pipe(
                   Effect.flatMap((response) =>
@@ -1380,20 +1367,15 @@ export const make = Effect.gen(function* () {
                           GraphQLClientError: () => Effect.fail(unavailable()),
                         }),
                       );
-                      return yield* decodeGraphQlViewer({
-                        id: viewer.databaseId,
-                        login: viewer.login,
-                      }).pipe(Effect.mapError(unavailable));
+                      return yield* decodeGraphQlViewer(viewer).pipe(Effect.mapError(unavailable));
                     }),
                   }),
                   Effect.provideService(GitHubRequestPolicy.PinnedGitHubCredential, credential),
                   Effect.provideService(SourceControlRateLimit.CredentialScope, key),
                 );
-              const value = { accountId: String(identity.id), viewer: identity.login };
-              if (viewerIdentities.size >= 128)
-                viewerIdentities.delete(viewerIdentities.keys().next().value!);
-              viewerIdentities.set(key, { at: now, value });
-              return { ...credential, ...value };
+              if (viewers.size >= 128) viewers.delete(viewers.keys().next().value!);
+              viewers.set(key, { at: now, viewer: login });
+              return { ...credential, viewer: login };
             }),
           ),
         (lock) =>
@@ -1406,11 +1388,11 @@ export const make = Effect.gen(function* () {
   );
   const withVerifiedCredential: GitHubPullRequestApi["Service"]["withVerifiedCredential"] = (
     input,
-    use,
+    operation,
   ) =>
     captureVerifiedCredential(input).pipe(
-      Effect.flatMap(({ host, token, source, accountId, viewer, credentialFingerprint }) =>
-        use({ accountId, viewer, credentialFingerprint }).pipe(
+      Effect.flatMap(({ host, token, source, viewer, credentialFingerprint }) =>
+        operation.pipe(
           Effect.provideService(SourceControlRateLimit.CredentialScope, credentialFingerprint),
           Effect.provideService(GitHubRequestPolicy.PinnedGitHubCredential, {
             host,

@@ -66,7 +66,6 @@ import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import {
   EnvironmentRpcUnavailableError,
   getInitialServerConfig,
-  request,
   requestGuarded,
 } from "../rpc/client.ts";
 import { canPerformPullRequestAction } from "../pullRequestActions.ts";
@@ -1296,25 +1295,6 @@ function recordServingProject(
   }
 }
 
-/** Another project sharing the host may answer, and refresh events name that project. */
-const servingProjectRecorder =
-  (refreshes: PullRequestRefreshRevisionFamily) =>
-  <A extends { readonly projectId: ProjectId }, E, R>(
-    input: PullRequestRef,
-    read: Effect.Effect<A, E, R>,
-  ) =>
-    EnvironmentSupervisor.EnvironmentSupervisor.pipe(
-      Effect.flatMap(({ target }) =>
-        read.pipe(
-          Effect.tap(({ projectId }) =>
-            Effect.sync(() =>
-              recordServingProject(refreshes, target.environmentId, input, projectId),
-            ),
-          ),
-        ),
-      ),
-    );
-
 function refRefreshKey(environmentId: EnvironmentId, input: PullRequestRef): string {
   return JSON.stringify([
     environmentId,
@@ -1541,7 +1521,6 @@ export function createLinkedPullRequestSummaryAtomFamily<R, E>(
   refreshes = createPullRequestRefreshAtomFamily(runtime),
   onAnswer?: QueryAnswerHandler<PullRequestRef, PullRequestSummary>,
 ) {
-  const recordingProject = servingProjectRecorder(refreshes);
   const refRefreshTrigger = refRefreshTriggerFor(refreshes);
   const label = "environment-data:pull-requests:linked-summary";
   const persistence = persistQuery(PullRequestSummary);
@@ -1550,13 +1529,15 @@ export function createLinkedPullRequestSummaryAtomFamily<R, E>(
       label,
       persistence,
       tag: WS_METHODS.pullRequestsSummary,
-      execute: (input) => recordingProject(input, request(WS_METHODS.pullRequestsSummary, input)),
       staleTimeMs: 60_000,
       refreshIntervalMs: 60_000,
       idleTtlMs: LINKED_PULL_REQUEST_IDLE_TTL_MS,
       refreshTrigger: refRefreshTrigger,
       isFinal: (summary) => summary.state === "merged",
-      ...(onAnswer === undefined ? {} : { onAnswer }),
+      onAnswer: (target, value, registry) =>
+        Effect.sync(() =>
+          recordServingProject(refreshes, target.environmentId, target.input, value.projectId),
+        ).pipe(Effect.andThen(() => onAnswer?.(target, value, registry) ?? Effect.void)),
     }),
     {
       label,
@@ -1594,7 +1575,7 @@ export interface PullRequestAnswerHandlers {
   readonly filesViewed?: QueryAnswerHandler<PullRequestRef, PullRequestFilesViewedResult>;
   readonly checks?: QueryAnswerHandler<PullRequestRef, PullRequestChecks | null>;
   readonly reviewGuide?: QueryAnswerHandler<PullRequestRef, PullRequestReviewGuideResult>;
-  /** Once per action reply, after the loaded readers show it; unscoped references only. */
+  /** Once per action reply, after the loaded readers show it. */
   readonly actionReply?: QueryAnswerHandler<PullRequestRef, PullRequestSummary>;
   readonly acceptedEdit?: QueryAnswerHandler<PullRequestRef, PullRequestPendingEdit>;
 }
@@ -1689,7 +1670,6 @@ export function createPullRequestEnvironmentAtoms<R, E>(
     }).pipe(Atom.withEquality(sameData));
   });
   const commandScheduler = createAtomCommandScheduler();
-  const recordingProject = servingProjectRecorder(refreshes);
   const serialPerEnvironment = {
     mode: "serial",
     key: ({ environmentId }: { readonly environmentId: string }) => environmentId,
@@ -1729,7 +1709,6 @@ export function createPullRequestEnvironmentAtoms<R, E>(
         label: detailLabel,
         persistence: detailPersistence,
         tag: WS_METHODS.pullRequestsDetail,
-        execute: (input) => recordingProject(input, request(WS_METHODS.pullRequestsDetail, input)),
         staleTimeMs: 60_000,
         // No server event reports an edit made on the host, and never final: a merged pull
         // request's title and description stay editable. Longer than the server's 60 s detail
@@ -1738,6 +1717,7 @@ export function createPullRequestEnvironmentAtoms<R, E>(
         refreshTrigger: refRefreshTrigger,
         onAnswer: (target, value, registry) =>
           Effect.sync(() => {
+            recordServingProject(refreshes, target.environmentId, target.input, value.projectId);
             // Cache reads bypass onAnswer, and server freshness stays separate from local readbacks.
             registry.update(detailAnswers(target), (previous) => ({
               value,
@@ -1830,9 +1810,12 @@ export function createPullRequestEnvironmentAtoms<R, E>(
           label,
           persistence: previewPersistence,
           tag: WS_METHODS.pullRequestsPreview,
-          ...(onAnswer.preview === undefined ? {} : { onAnswer: onAnswer.preview }),
-          execute: (input) =>
-            recordingProject(input, request(WS_METHODS.pullRequestsPreview, input)),
+          onAnswer: (target, value, registry) =>
+            Effect.sync(() =>
+              recordServingProject(refreshes, target.environmentId, target.input, value.projectId),
+            ).pipe(
+              Effect.andThen(() => onAnswer.preview?.(target, value, registry) ?? Effect.void),
+            ),
           staleTimeMs: 60_000,
           refreshTrigger: refRefreshTrigger,
         }),
@@ -1950,10 +1933,7 @@ export function createPullRequestEnvironmentAtoms<R, E>(
     if (actionInput.action === "merge" && resolveMergeMethod !== undefined) {
       const { projectId, host, repository, number } = actionInput;
       const reference = { projectId, host, repository, number, allowStale: false };
-      const detail = yield* recordingProject(
-        reference,
-        request(WS_METHODS.pullRequestsDetail, reference),
-      );
+      const detail = yield* requestGuarded(WS_METHODS.pullRequestsDetail, reference);
       if (!canPerformPullRequestAction(detail, "merge")) {
         return yield* new PullRequestOperationError({
           operation: "runAction",
