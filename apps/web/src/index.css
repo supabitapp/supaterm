@@ -150,6 +150,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
   --workspace-topbar-height: 52px;
   --workspace-controls-top: 0px;
   --workspace-inset: 0px;
+  --workspace-card-radius: 0.75rem;
   --workspace-titlebar-control-size: 2rem;
   --workspace-titlebar-control-gap: 0.75rem;
   /* Center the 1rem trigger glyph on the sidebar's 1.5rem icon column (Search and footer). */
@@ -177,8 +178,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
   }
 
   @variant md {
-    --workspace-inset: 0.5rem;
-    --workspace-controls-top: calc(var(--workspace-inset) / 2);
+    --workspace-inset: 0.25rem;
   }
 
   @variant dark {
@@ -194,7 +194,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
 .wco {
   --native-titlebar-height: env(titlebar-area-height, 0px);
   --workspace-topbar-height: max(40px, env(titlebar-area-height, 52px));
-  --workspace-controls-top: calc(env(titlebar-area-y, 0px) + var(--workspace-inset) / 2);
+  --workspace-controls-top: env(titlebar-area-y, 0px);
   --workspace-controls-left: calc(env(titlebar-area-x, 0px) + var(--workspace-controls-left-inset));
   --workspace-controls-right: calc(
     100vw - env(titlebar-area-width, 100vw) - env(titlebar-area-x, 0px) + 0.75rem

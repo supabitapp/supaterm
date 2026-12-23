@@ -326,7 +326,7 @@ function Sidebar({
   const handle = resizable ? (
     <ResizableHandle
       aria-label={gt`Resize sidebar`}
-      className="after:inset-y-[calc(var(--workspace-inset)+var(--radius-lg))]! after:left-0! after:translate-x-0!"
+      className="after:inset-y-[calc(var(--workspace-inset)+var(--workspace-card-radius))]! after:left-0! after:translate-x-0!"
       {...handleProps}
     />
   ) : null;
@@ -419,16 +419,16 @@ function SidebarInsetPanel({
           ? "md:in-data-[sidebar-state=collapsed]:ps-(--workspace-inset)"
           : "md:ps-(--workspace-inset)",
         "[[data-panel-animations=true]_&]:motion-safe:transition-[padding] [[data-panel-animations=true]_&]:motion-safe:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:motion-safe:ease-drawer",
-        "[--inset-topbar-height:calc(var(--workspace-topbar-height)-var(--workspace-inset)-2px)] [--inset-titlebar-content-left:calc(var(--workspace-titlebar-content-left)-var(--workspace-inset)-1px)]",
+        "[--inset-topbar-height:calc(var(--workspace-topbar-height)-2*(var(--workspace-inset)+1px))] [--inset-titlebar-content-left:calc(var(--workspace-titlebar-content-left)-var(--workspace-inset)-1px)]",
       )}
       id="sidebar-inset"
       {...(minWidth !== undefined ? { minSize: minWidth } : {})}
     >
       <div
         className={cn(
-          "relative flex min-w-0 flex-1 md:overflow-hidden md:rounded-lg md:border md:border-workspace-edge md:shadow-xs",
-          "md:[--workspace-controls-top:0px] md:[--workspace-topbar-height:var(--inset-topbar-height)] md:[--workspace-titlebar-content-left:var(--inset-titlebar-content-left)]",
-          "md:[--window-corner-bottom-radius:calc(var(--radius-lg)-1px)] md:[--window-corner-top-radius:calc(var(--radius-lg)-1px)]",
+          "relative flex min-w-0 flex-1 md:overflow-hidden md:rounded-(--workspace-card-radius) md:border md:border-workspace-edge md:shadow-xs",
+          "md:[--workspace-topbar-height:var(--inset-topbar-height)] md:[--workspace-titlebar-content-left:var(--inset-titlebar-content-left)]",
+          "md:[--window-corner-bottom-radius:calc(var(--workspace-card-radius)-1px)] md:[--window-corner-top-radius:calc(var(--workspace-card-radius)-1px)]",
         )}
         data-slot="sidebar-inset-card"
       >

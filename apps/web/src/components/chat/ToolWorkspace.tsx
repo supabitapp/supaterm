@@ -138,7 +138,8 @@ export function ToolWorkspace({
             cn(
               "flex h-(--workspace-topbar-height) shrink-0 items-center gap-1 px-2",
               isElectron && (maximized || top.includes(group.id)) && "drag-region",
-              group.id === topRight && "pr-(--workspace-controls-right)",
+              group.id === topRight &&
+                "pr-(--workspace-controls-right) wco:mb-[calc(var(--workspace-inset)+1px)]",
               maximized && COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
             ),
           tabList:

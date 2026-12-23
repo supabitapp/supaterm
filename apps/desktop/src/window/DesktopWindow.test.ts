@@ -140,7 +140,6 @@ function makeFakeBrowserWindow() {
     setTitle: vi.fn(),
     setTitleBarOverlay: vi.fn(),
     setWindowButtonPosition: vi.fn(),
-    getContentSize: vi.fn(() => [1100, 780]),
     show: vi.fn(),
     unmaximize: vi.fn(),
     webContents,
