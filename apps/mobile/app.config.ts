@@ -604,7 +604,8 @@ const config: ExpoConfig = {
 
 // Apple only takes builds newer than the live App Store version. Months end at 12, so YY.99.0 stays ahead.
 if (process.env.IOS_TESTFLIGHT === "1") {
-  config.ios = { ...config.ios, version: config.version?.replace(/\..*/, ".99.0") };
+  const year = Math.max(27, Number.parseInt(config.version ?? "", 10));
+  config.ios = { ...config.ios, version: `${year}.99.0` };
 }
 
 export default config;
