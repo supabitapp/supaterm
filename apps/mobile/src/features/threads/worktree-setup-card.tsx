@@ -184,7 +184,7 @@ function SetupStages({
             ) : null}
           </View>
         ))}
-      {snapshot.phase === "failed" && snapshot.error ? (
+      {!compact && snapshot.phase === "failed" && snapshot.error ? (
         <Text selectable className="ml-8 mt-2 text-xs text-danger-foreground">
           {snapshot.error}
         </Text>
@@ -447,8 +447,8 @@ function OutputTail({ lines, failed }: { lines: ReadonlyArray<string>; failed: b
       {OUTPUT_TAIL_SLOTS.map((slot) => (
         <Text
           key={slot}
-          selectable
-          numberOfLines={1}
+          selectable={failed}
+          numberOfLines={failed ? undefined : 1}
           className={
             failed
               ? "text-2xs leading-5 text-danger-foreground font-mono"
