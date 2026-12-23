@@ -210,7 +210,14 @@ export class TerminalManager extends Context.Service<
       options?: { readonly closeOnInterrupt?: boolean },
     ) => Effect.Effect<TerminalSessionSnapshot, TerminalError>;
 
-    readonly getShell: (input: TerminalObserveInput) => Effect.Effect<string, TerminalError>;
+    /**
+     * Runs one command in a terminal of its own, which ends with it. `canStart` is asked right before
+     * the process starts, with no turn starting in the folder; null when it refuses.
+     */
+    readonly runCommand: <E = never>(
+      input: TerminalOpenInput,
+      options: { readonly command: string; readonly canStart?: Effect.Effect<boolean, E> },
+    ) => Effect.Effect<TerminalSessionSnapshot | null, TerminalError | E>;
 
     /**
      * Attached viewers share one PTY sized to the smallest of them, so a narrow client
@@ -269,7 +276,8 @@ export class TerminalManager extends Context.Service<
 
     /** Omit terminalId to close all sessions for the thread. */
     readonly close: (
-      input: TerminalCloseInput & { readonly expectedPid?: number },
+      /** A null `expectedPid` closes the terminal only once its process has ended. */
+      input: TerminalCloseInput & { readonly expectedPid?: number | null },
     ) => Effect.Effect<void, TerminalError>;
 
     readonly closeOnDone: (input: { readonly threadId: string }) => Effect.Effect<void>;
@@ -377,6 +385,8 @@ interface TerminalSessionState {
   rows: number;
   process: PtyAdapter.PtyProcess | null;
   shell: string | null;
+  /** The command this terminal runs in place of an interactive shell. */
+  command: string | null;
   unsubscribeData: (() => void) | null;
   unsubscribeExit: (() => void) | null;
   hasRunningSubprocess: boolean;
@@ -819,6 +829,45 @@ function shellCandidateFromCommand(
     return { shell: command, args: ["-l"] };
   }
   return { shell: command };
+}
+
+// The command goes to the shell as an argument: typing it into an interactive shell depends on
+// what the user's startup files turn that shell into.
+function commandCandidates(
+  command: string,
+  platform: NodeJS.Platform,
+  env: NodeJS.ProcessEnv,
+): ShellCandidate[] {
+  if (platform !== "win32") {
+    return ["bash", "/bin/bash", "sh", "/bin/sh"].map((shell) => ({
+      shell,
+      args: ["-c", command],
+    }));
+  }
+  const args = powerShellCommandArgs(command);
+  return ["pwsh.exe", windowsPowerShellPath(env), "powershell.exe"].map((shell) => ({
+    shell,
+    args,
+  }));
+}
+
+/** @internal - Exported for tests. */
+export function powerShellCommandArgs(command: string): string[] {
+  // PowerShell also reads typographic apostrophes as single quotes.
+  const script = `\n${command}\n`.replace(/['\u2018-\u201b]/g, "$&$&");
+  const encoded = Buffer.from(
+    [
+      POWERSHELL_UTF8_SETUP,
+      `$global:LASTEXITCODE = $null; $global:__supatermok = $null; $__supaterms = '${script}'`,
+      // Parse the script at run time, so a syntax error or a throw still sets the exit code.
+      // Only the script itself sees its `$?`: record it at the end of its last block, inside a named block's braces.
+      // A native success leaves `$LASTEXITCODE` at 0 through a later cmdlet failure, so a zero code defers to `$?`.
+      "try { $__supaterma = [scriptblock]::Create($__supaterms).Ast; $__supaterme = @($__supaterma.EndBlock, $__supaterma.ProcessBlock, $__supaterma.BeginBlock) | Where-Object { $_ } | Select-Object -First 1; if ($__supaterme) { $__supaterms = $__supaterms.Insert($__supaterme.Extent.EndOffset - [int](-not $__supaterme.Unnamed), [char]10 + '$global:__supatermok = $?' + [char]10) }; & ([scriptblock]::Create($__supaterms)); $__supatermc = if ($LASTEXITCODE) { $LASTEXITCODE } elseif ($false -eq $__supatermok) { 1 } else { 0 } } catch { $_ | Out-Host; $__supatermc = 1 }",
+      "exit $__supatermc",
+    ].join("; "),
+    "utf16le",
+  ).toString("base64");
+  return ["-NoLogo", "-NoProfile", "-EncodedCommand", encoded];
 }
 
 function windowsSystemRoot(env: NodeJS.ProcessEnv): string {
@@ -3636,7 +3685,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
       session.rows = input.rows;
       session.exitCode = null;
       session.exitSignal = null;
-      session.hasRunningSubprocess = false;
+      session.hasRunningSubprocess = session.command !== null;
       session.childCommandLabel = null;
       session.pendingProcessEvents = [];
       session.pendingProcessEventIndex = 0;
@@ -3652,15 +3701,18 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
       increment(terminalSessionsTotal, { lifecycle: eventType }).pipe(
         Effect.andThen(
           Effect.gen(function* () {
-            const shellCandidates = yield* resolveShellCandidates(
-              shellResolver,
-              platform,
-              baseEnv,
-              session.runtimeEnv?.SUPATERM_TERMINAL_SHELL ?? baseEnv.SUPATERM_TERMINAL_SHELL,
-            ).pipe(
-              Effect.provideService(FileSystem.FileSystem, fileSystem),
-              withShellPreparationTimeout,
-            );
+            const shellCandidates =
+              session.command === null
+                ? yield* resolveShellCandidates(
+                    shellResolver,
+                    platform,
+                    baseEnv,
+                    session.runtimeEnv?.SUPATERM_TERMINAL_SHELL ?? baseEnv.SUPATERM_TERMINAL_SHELL,
+                  ).pipe(
+                    Effect.provideService(FileSystem.FileSystem, fileSystem),
+                    withShellPreparationTimeout,
+                  )
+                : commandCandidates(session.command, platform, baseEnv);
             const terminalEnv = createTerminalSpawnEnv(
               baseEnv,
               session.runtimeEnv,
@@ -3941,7 +3993,11 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
         return;
       }
 
-      const next = inspectResult.value;
+      const next = {
+        ...inspectResult.value,
+        // The command can be the terminal's own process, with nothing below it to find.
+        hasRunningSubprocess: inspectResult.value.hasRunningSubprocess || session.command !== null,
+      };
       yield* registerTerminalProcesses({
         threadId: session.threadId,
         terminalId: session.terminalId,
@@ -4077,6 +4133,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
 
   const openWithWorkspaceLease = Effect.fn("terminal.openLocked")(function* (
     requestedInput: TerminalOpenInput & LaunchEnvironmentUnset,
+    command: string | null = null,
   ) {
     const terminalId = requestedInput.terminalId;
     yield* assertValidCwd(requestedInput.cwd);
@@ -4141,6 +4198,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
         rows,
         process: null,
         shell: null,
+        command,
         unsubscribeData: null,
         unsubscribeExit: null,
         hasRunningSubprocess: false,
@@ -4220,6 +4278,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
     }
 
     if (!liveSession.process) {
+      liveSession.command = command;
       yield* startSession(
         liveSession,
         {
@@ -4265,13 +4324,30 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
       ),
     );
 
-  const getShell = Effect.fn("terminal.getShell")(function* (input: TerminalObserveInput) {
-    const session = yield* requireSession(input.threadId, input.terminalId);
-    if (session.status !== "running" || session.shell === null) {
-      return yield* new TerminalNotRunningError(input);
-    }
-    return session.shell;
-  });
+  const runCommand: TerminalManager["Service"]["runCommand"] = (input, options) =>
+    withThreadLock(
+      input.threadId,
+      resolveLaunchInputEnvironment(input).pipe(
+        Effect.flatMap((resolved) =>
+          withTerminalLease(
+            path.resolve(input.worktreePath ?? input.cwd),
+            (options.canStart ?? Effect.succeed(true)).pipe(
+              Effect.flatMap((permitted) =>
+                permitted
+                  ? openWithWorkspaceLease(resolved, options.command).pipe(
+                      Effect.scoped,
+                      Effect.map((session) => snapshot(session)),
+                    )
+                  : Effect.succeed(null),
+              ),
+            ),
+          ),
+        ),
+        Effect.onInterrupt(() =>
+          closeSession(input.threadId, input.terminalId, false).pipe(Effect.ignore),
+        ),
+      ),
+    );
 
   const openOrAttachForStream = Effect.fnUntraced(function* (requestedInput: TerminalAttachInput) {
     const terminalId = requestedInput.terminalId;
@@ -5094,6 +5170,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
         const running = (yield* sessionsForThread(input.threadId)).filter(
           (session): session is TerminalSessionState & { pid: number } =>
             session.status === "running" &&
+            session.command === null &&
             Number.isInteger(session.pid) &&
             (input.terminalId === undefined || session.terminalId === input.terminalId) &&
             (input.expectedPid === undefined || session.pid === input.expectedPid),
@@ -5156,6 +5233,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
         session.status === "running" && Number.isInteger(session.pid) && !session.stopOnDone,
     );
     if (running.length === 0) return false;
+    if (running.some((session) => session.command !== null)) return true;
     const { inspector } = yield* acquireSubprocessInspector(
       platform === "win32" ? CLOSE_IDLE_QUERY_TIMEOUT.win32 : CLOSE_IDLE_QUERY_TIMEOUT.posix,
     );
@@ -5172,7 +5250,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
 
   return TerminalManager.of({
     open,
-    getShell,
+    runCommand,
     attachStream,
     attachOutputStream,
     observeStream,

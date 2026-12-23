@@ -4,8 +4,7 @@ import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, expect, it } from "@effect/vitest";
-import { ProjectId, type TerminalEvent, type TerminalSessionSnapshot } from "@supaterm/contracts";
-import * as HostProcess from "@supaterm/shared/HostProcess";
+import { ProjectId, type TerminalEvent } from "@supaterm/contracts";
 import * as PtyAdapter from "@supaterm/shared/PtyAdapter";
 import { SpawnExecutableResolution } from "@supaterm/shared/shell";
 import * as Context from "effect/Context";
@@ -19,7 +18,6 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import { TestClock } from "effect/testing";
 
 import * as IdAllocator from "@supaterm/provider-core/server/IdAllocator";
 import * as ServerConfig from "../config.ts";
@@ -50,19 +48,15 @@ const terminalId = "setup-setup";
 
 class FakePtyProcess implements PtyAdapter.PtyProcess {
   readonly pid: number;
-  private readonly writes: Queue.Queue<string>;
   private readonly dataListeners = new Set<(data: string) => void>();
   private readonly exitListeners = new Set<(event: PtyAdapter.PtyExitEvent) => void>();
   killed = false;
 
-  constructor(pid: number, writes: Queue.Queue<string>) {
+  constructor(pid: number) {
     this.pid = pid;
-    this.writes = writes;
   }
 
-  write(data: string | Buffer): void {
-    Queue.offerUnsafe(this.writes, typeof data === "string" ? data : data.toString("utf8"));
-  }
+  write(): void {}
 
   resize(): void {}
 
@@ -100,12 +94,8 @@ class FakePtyProcess implements PtyAdapter.PtyProcess {
 }
 
 const makeHarness = Effect.fn(function* (options: {
-  readonly canWriteCommand?: Effect.Effect<boolean>;
-  readonly command?: string;
-  readonly opening?: Deferred.Deferred<void>;
-  readonly writeAllowed?: boolean;
-  readonly previousSessionHistory?: string;
-  readonly shell?: string;
+  readonly canStart?: Effect.Effect<boolean>;
+  readonly previousSession?: boolean;
   /** `supaterm.json` in the project's checkout and in the thread's worktree, with nothing saved. */
   readonly files?: { readonly checkout: string; readonly worktree: string };
   readonly trigger?: "setup" | "done";
@@ -126,25 +116,15 @@ const makeHarness = Effect.fn(function* (options: {
   }
 
   const listeners = new Set<(event: TerminalEvent) => Effect.Effect<void>>();
-  const openedSessions: TerminalSessionSnapshot[] = [];
+  const spawned: PtyAdapter.PtySpawnInput[] = [];
   const processes: FakePtyProcess[] = [];
   let nextPid = 9000;
-  let subprocessState: {
-    readonly hasRunningSubprocess: boolean;
-    readonly childCommand: string | null;
-    readonly processIds: ReadonlyArray<number>;
-  } = {
-    hasRunningSubprocess: false,
-    childCommand: null,
-    processIds: [],
-  };
-  const writes = yield* Queue.unbounded<string>();
   const outputLines = yield* Queue.unbounded<string>();
-  const closed = yield* Queue.unbounded<string | undefined>();
   const ptyAdapter: PtyAdapter.PtyAdapter["Service"] = {
-    spawn: () =>
+    spawn: (input) =>
       Effect.sync(() => {
-        const proc = new FakePtyProcess(nextPid++, writes);
+        spawned.push(input);
+        const proc = new FakePtyProcess(nextPid++);
         processes.push(proc);
         return proc;
       }),
@@ -153,8 +133,9 @@ const makeHarness = Effect.fn(function* (options: {
   const realManager = yield* TerminalManager.makeWithOptions({
     logsDir,
     ptyAdapter,
-    shellResolver: () => options.shell ?? "/bin/zsh",
-    subprocessInspector: () => Effect.succeed(subprocessState),
+    shellResolver: () => "/usr/bin/fish",
+    subprocessInspector: () =>
+      Effect.succeed({ hasRunningSubprocess: false, childCommand: null, processIds: [] }),
     foregroundProcessGroup: (pid) => Effect.succeed(pid),
     canonicalInput: () => Effect.succeed(false),
     processKillGraceMs: 1,
@@ -185,35 +166,14 @@ const makeHarness = Effect.fn(function* (options: {
       );
     });
 
-  if (options.previousSessionHistory !== undefined) {
+  if (options.previousSession) {
     yield* realManager.open({ threadId, terminalId, cwd: worktreePath });
-    const previousProc = processes.at(-1)!;
-    yield* waitForTerminalEvent(
-      (terminalEvent): terminalEvent is Extract<TerminalEvent, { type: "output" }> =>
-        terminalEvent.type === "output" && terminalEvent.data === options.previousSessionHistory,
-      Effect.sync(() => {
-        previousProc.emitData(options.previousSessionHistory!);
-      }),
-    );
   }
 
   const terminals = Layer.succeed(
     TerminalManager.TerminalManager,
     TerminalManager.TerminalManager.of({
       ...realManager,
-      open: (input, openOptions) =>
-        (options.opening
-          ? Deferred.succeed(options.opening, undefined).pipe(Effect.andThen(Effect.never))
-          : realManager.open(input, openOptions)
-        ).pipe(
-          Effect.tap((snapshot) =>
-            Effect.sync(() => {
-              openedSessions.push(snapshot);
-            }),
-          ),
-        ),
-      closeIdle: (input) =>
-        realManager.closeIdle(input).pipe(Effect.tap(() => Queue.offer(closed, input.terminalId))),
       subscribe: (listener) =>
         realManager.subscribe(listener).pipe(
           Effect.map((unsubscribe) => {
@@ -305,15 +265,9 @@ const makeHarness = Effect.fn(function* (options: {
   const start = runner.runForThread({
     threadId,
     worktreePath,
-    ...(options.canWriteCommand ? { canWriteCommand: options.canWriteCommand } : {}),
+    ...(options.canStart ? { canStart: options.canStart } : {}),
     ...(options.trigger ? { trigger: options.trigger } : {}),
     observeCompletion: { onOutputLine: (line) => Queue.offer(outputLines, line) },
-    ...(options.writeAllowed === undefined
-      ? {}
-      : {
-          withCommandWriteGuard: (writeCommand) =>
-            options.writeAllowed ? writeCommand.pipe(Effect.as(true)) : Effect.succeed(false),
-        }),
     project: {
       id: ProjectId.make("project-1"),
       workspaceRoot: projectRoot,
@@ -323,7 +277,7 @@ const makeHarness = Effect.fn(function* (options: {
             {
               id: "setup",
               name: "Setup",
-              command: options.command ?? "vp i",
+              command: "vp i",
               icon: "configure",
               runOnWorktreeCreate: true,
             },
@@ -342,57 +296,29 @@ const makeHarness = Effect.fn(function* (options: {
         }),
       ).pipe(Effect.asVoid);
     });
-  const emitExit = (exitCode: number) =>
+  const emitExit = (exitCode: number, signal = 0) =>
     Effect.suspend(() => {
-      const proc = processes.at(-1);
-      if (!proc) return Effect.void;
+      const proc = processes.at(-1)!;
       return waitForTerminalEvent(
         (terminalEvent): terminalEvent is Extract<TerminalEvent, { type: "exited" }> =>
           terminalEvent.type === "exited" && terminalEvent.exitCode === exitCode,
-        Effect.sync(() => {
-          proc.emitExit({ exitCode, signal: 0 });
-        }),
+        Effect.sync(() => proc.emitExit({ exitCode, signal })),
       ).pipe(Effect.asVoid);
     });
-  const emitActivity = (hasRunningSubprocess: boolean, childCommand: string | null) =>
-    waitForTerminalEvent(
-      (terminalEvent): terminalEvent is Extract<TerminalEvent, { type: "activity" }> =>
-        terminalEvent.type === "activity" &&
-        terminalEvent.hasRunningSubprocess === hasRunningSubprocess,
-      Effect.sync(() => {
-        subprocessState = {
-          hasRunningSubprocess,
-          childCommand,
-          processIds: hasRunningSubprocess ? [1234] : [],
-        };
-      }).pipe(Effect.andThen(TestClock.adjust("1 second"))),
-    ).pipe(Effect.asVoid);
-  const emitClosed = () => realManager.close({ threadId, terminalId }).pipe(Effect.asVoid);
   return {
     start,
     approve,
-    closed,
     listeners,
-    writes,
     outputLines,
     emitOutput,
     emitExit,
-    emitActivity,
-    emitClosed,
-    openedSessions,
+    manager: realManager,
+    spawned,
     processes,
   };
 });
 
-const setup = Effect.fn(function* (
-  options: {
-    readonly canWriteCommand?: Effect.Effect<boolean>;
-    readonly command?: string;
-    readonly writeAllowed?: boolean;
-    readonly previousSessionHistory?: string;
-    readonly shell?: string;
-  } = {},
-) {
+const setup = Effect.fn(function* (options: { readonly previousSession?: boolean } = {}) {
   const harness = yield* makeHarness(options);
   const result = yield* harness.start;
   const completion = result.status === "started" ? result.completion : undefined;
@@ -409,7 +335,7 @@ describe("ProjectSetupScriptRunner", () => {
           encodeJson({
             scripts: [{ name: "Declared", command, runOnWorktreeCreate: true, runOnDone: true }],
           });
-        const { approve, start, openedSessions, writes, emitOutput } = yield* makeHarness({
+        const { approve, start, spawned } = yield* makeHarness({
           trigger,
           files: { checkout: file("echo reviewed"), worktree: file("echo from-the-branch") },
         });
@@ -422,298 +348,92 @@ describe("ProjectSetupScriptRunner", () => {
           yield* approval;
           expect(yield* start).toEqual({ status: "needs-approval" });
         }
-        expect(openedSessions).toEqual([]);
+        expect(spawned).toEqual([]);
 
         yield* approve(trigger, "echo reviewed");
         expect(yield* start).toMatchObject({ scriptCommand: "echo reviewed" });
-        yield* emitOutput("% \x1b[?2004h");
-        expect(yield* Queue.take(writes)).toContain("echo reviewed");
+        expect(spawned).toMatchObject([{ args: ["-c", "echo reviewed"] }]);
       }),
   );
 
-  it.effect("writes immediately when the spawned fallback is PowerShell", () =>
+  it.effect("runs setup as its terminal's process, whatever the user's shell is", () =>
     Effect.gen(function* () {
-      const { writes } = yield* setup({
-        shell: "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
-      });
-      const submitted = yield* Queue.take(writes);
-      expect(submitted).toContain("$global:LASTEXITCODE");
-      expect(submitted).not.toContain("\x1b[200~");
-    }),
-  );
-
-  it.effect("refuses completion in a cmd.exe fallback and closes its shell", () =>
-    Effect.gen(function* () {
-      const { start, closed, writes } = yield* makeHarness({
-        shell: "C:\\Windows\\System32\\cmd.exe",
-      });
-      expect(yield* Effect.flip(start)).toMatchObject({
-        _tag: "ProjectSetupScriptUnsupportedShellError",
-      });
-      expect(yield* Queue.take(closed)).toBe(terminalId);
-      expect(yield* Queue.size(writes)).toBe(0);
-    }),
-  );
-
-  it.effect("replaces a surviving setup shell and types only once the line editor starts", () =>
-    Effect.gen(function* () {
-      const {
-        result,
-        completion,
-        openedSessions,
-        processes,
-        writes,
-        outputLines,
-        emitOutput,
-        emitActivity,
-      } = yield* setup({
-        previousSessionHistory: "previous setup in the deleted checkout",
-      });
-      expect(result).toMatchObject({ status: "started", terminalId });
-      expect(processes).toHaveLength(2);
+      const { completion, emitOutput, emitExit, manager, outputLines, processes, spawned } =
+        yield* setup({ previousSession: true });
       expect(processes[0]?.killed).toBe(true);
-      expect(openedSessions).toHaveLength(1);
-      expect(openedSessions[0]).toMatchObject({
-        threadId,
-        terminalId,
-        status: "running",
-        pid: processes[1]?.pid,
-      });
-      if (result.status !== "started" || result.commandWritten === undefined) {
-        return yield* Effect.die("the run reports no command write");
-      }
-      const written = yield* Effect.forkChild(result.commandWritten);
+      expect(spawned.at(-1)).toMatchObject({ shell: "bash", args: ["-c", "vp i"] });
 
-      yield* emitOutput("Missing Node.\r\nInstall it? [y/N]: ");
-      yield* emitActivity(true, "fnm");
-      yield* TestClock.adjust("1 minute");
-      expect(yield* Queue.size(writes)).toBe(0);
-      expect(written.pollUnsafe()).toBeUndefined();
-      expect(yield* Queue.takeAll(outputLines)).toEqual(["Missing Node.", "Install it? [y/N]:"]);
+      // Nothing runs below the script's own process, which must not make its terminal look idle.
+      expect(yield* manager.hasActiveSubprocess({ threadId })).toBe(true);
+      yield* manager.closeIdle({ threadId });
+      expect(processes[1]?.killed).toBe(false);
 
-      yield* emitActivity(false, null);
-      yield* emitOutput("\r\n% \x1b[?2004h");
-      const command = yield* Queue.take(writes);
-      expect(command).toContain("vp i");
-      expect(yield* Fiber.join(written)).toBe(true);
-      const sentinel = command.match(/__SUPATERM_SETUP_DONE___[a-f0-9]+:/)?.[0];
-      expect(sentinel).toBeDefined();
-      yield* emitOutput(`${sentinel}0\r\n% `);
+      yield* emitOutput("\x1b[32mresolved\x1b[0m\r\ninstalled");
+      yield* emitExit(0);
       expect(yield* completion).toMatchObject({ exitCode: 0 });
+      expect(yield* Queue.takeAll(outputLines)).toEqual(["resolved", "installed"]);
+      expect(yield* manager.listMetadata).toEqual([]);
     }),
   );
 
-  it.effect("pastes a one-line command so line-editor plugins cannot edit it", () =>
+  it.effect.each([
+    { ends: "fails", exitCode: 7, signal: 0, reported: 7 },
+    { ends: "is killed", exitCode: 0, signal: 9, reported: 137 },
+  ])("keeps the terminal of a script that $ends", ({ exitCode, signal, reported }) =>
     Effect.gen(function* () {
-      const { writes, emitOutput } = yield* setup({ command: "skillshare sync -p" });
-      yield* emitOutput("% \x1b[?2004h");
-      const submitted = yield* Queue.take(writes);
-      expect(submitted).toContain("skillshare sync -p");
-      expect(submitted.startsWith("\x1b[200~")).toBe(true);
+      const { completion, emitExit, manager } = yield* setup();
+      yield* emitExit(exitCode, signal);
+      expect(yield* completion).toMatchObject({ exitCode: reported });
+      expect(yield* manager.listMetadata).toMatchObject([{ terminalId, status: "exited" }]);
     }),
   );
 
-  it.effect("skips the setup command if permission changes while the shell starts", () =>
+  it.effect("starts nothing once the script is no longer permitted", () =>
     Effect.gen(function* () {
-      let permitted = true;
-      const { result, completion, writes, emitOutput } = yield* setup({
-        canWriteCommand: Effect.sync(() => permitted),
-      });
-      if (result.status !== "started" || result.commandWritten === undefined) {
-        return yield* Effect.die("the run reports no command write");
-      }
-
-      permitted = false;
-      yield* emitOutput("% \x1b[?2004h");
-
-      expect(yield* result.commandWritten).toBe(false);
-      expect(yield* completion).toMatchObject({ exitCode: null, skipped: true });
-      expect(yield* Queue.size(writes)).toBe(0);
+      const { start, spawned, listeners } = yield* makeHarness({ canStart: Effect.succeed(false) });
+      expect(yield* start).toEqual({ status: "refused" });
+      expect(spawned).toEqual([]);
+      expect(listeners.size).toBe(0);
     }),
   );
 
-  it.effect("types into a quiet shell that has no line editor and completes at its prompt", () =>
+  it.effect("stops a running script when its wait is cancelled", () =>
     Effect.gen(function* () {
-      const { writes, emitOutput, completion } = yield* setup({
-        command: "printf '%s\\n' 'setup-ready'\n".repeat(120),
-      });
-      yield* TestClock.adjust("3 seconds");
-      const submitted = yield* Queue.take(writes);
-      expect(submitted).toContain("setup-ready");
-      expect(submitted).not.toContain("\x1b[200~");
-
-      // A program the script ran left bracketed paste off; this shell's prompt never turns it on.
-      const sentinel = submitted.match(/__SUPATERM_SETUP_DONE___[a-f0-9]+:/)?.[0];
-      yield* emitOutput(`\x1b[?2004h\x1b[?2004l\r\n${sentinel}0\r\n$ `);
-      const done = yield* completion.pipe(Effect.forkChild({ startImmediately: true }));
-      // Short of the 1-second prompt fallback, so only the prompt can end the wait. Closing the
-      // idle terminal still writes its history to disk, so wait on the real clock, not a poll.
-      yield* TestClock.adjust("999 millis");
-      const completed = yield* Fiber.join(done).pipe(
-        Effect.timeout("5 seconds"),
-        TestClock.withLive,
-      );
-      expect(completed).toMatchObject({ exitCode: 0 });
-    }),
-  );
-
-  it.effect.each(["opening", "completion"] as const)(
-    "stops pending setup when cancelled during %s",
-    (phase) =>
-      Effect.gen(function* () {
-        const opening = yield* Deferred.make<void>();
-        const { start, listeners, writes, emitOutput } = yield* makeHarness(
-          phase === "opening" ? { opening } : {},
-        );
-        const pending =
-          phase === "opening"
-            ? start.pipe(Effect.asVoid)
-            : yield* start.pipe(
-                Effect.map((result) =>
-                  result.status === "started" && result.completion
-                    ? result.completion.pipe(Effect.asVoid)
-                    : Effect.die("setup did not start"),
-                ),
-              );
-        const fiber = yield* pending.pipe(Effect.forkChild({ startImmediately: true }));
-        if (phase === "opening") yield* Deferred.await(opening);
-        expect(listeners.size).toBe(2);
-        yield* Fiber.interrupt(fiber);
-        expect(listeners.size).toBe(0);
-        yield* emitOutput("\r\n% \x1b[?2004h");
-        expect(yield* Queue.size(writes)).toBe(0);
-      }),
-  );
-
-  it.effect("closes the unused shell when the write guard refuses once the shell is ready", () =>
-    Effect.gen(function* () {
-      const { completion, writes, closed, emitOutput } = yield* setup({ writeAllowed: false });
-      yield* emitOutput("% \x1b[?2004h");
-      expect(yield* completion).toMatchObject({ exitCode: null });
-      expect(yield* Queue.take(closed)).toBe(terminalId);
-      expect(yield* Queue.size(writes)).toBe(0);
-    }),
-  );
-
-  it.effect("does not type into a shell that exits during startup", () =>
-    Effect.gen(function* () {
-      const { result, completion, writes, emitExit, listeners } = yield* setup();
-      yield* emitExit(1);
-      expect(yield* completion).toMatchObject({ exitCode: null });
-      expect(result.status === "started" && (yield* result.commandWritten!)).toBe(false);
-      yield* TestClock.adjust("1 minute");
-      expect(yield* Queue.size(writes)).toBe(0);
+      const { completion, listeners, processes } = yield* setup();
+      const fiber = yield* completion.pipe(Effect.forkChild({ startImmediately: true }));
+      yield* Fiber.interrupt(fiber);
+      expect(processes[0]?.killed).toBe(true);
       expect(listeners.size).toBe(0);
     }),
   );
 
   it.effect("does not close a replacement setup terminal when an earlier run completes", () =>
     Effect.gen(function* () {
-      const harness = yield* makeHarness({});
-      const run1 = yield* harness.start;
-      if (run1.status !== "started" || !run1.completion) return yield* Effect.die("no run1");
-      yield* harness.emitOutput("% \x1b[?2004h");
-      const sentinel = (yield* Queue.take(harness.writes)).match(
-        /__SUPATERM_SETUP_DONE___[a-f0-9]+:/,
-      )?.[0];
-      yield* harness.emitOutput(`${sentinel}0\r\n% `);
-      yield* harness.start;
-      expect(harness.processes).toHaveLength(2);
-      expect(yield* run1.completion).toMatchObject({ exitCode: 0 });
-      expect(harness.processes[1]?.killed).toBe(false);
-    }),
-  );
-});
-
-const runObservedSetup = Effect.fnUntraced(function* (
-  command: string,
-  shell: "bash" | "pwsh" = "bash",
-) {
-  const { writes, outputLines, emitOutput, emitClosed, completion } = yield* setup({
-    command,
-    ...(shell === "pwsh" ? { shell: "pwsh" } : {}),
-  });
-  yield* emitOutput("\x1b[?2004h");
-  const submitted = yield* Queue.take(writes);
-  const shellInput = submitted.replace("\x1b[200~", "").replace("\x1b[201~", "");
-  const cwd = yield* HostProcess.WorkingDirectory;
-  const env = yield* HostProcess.Environment;
-
-  // Enter becomes a newline at the terminal boundary; transport assertions below
-  // cover line-editor submissions and canonical TTY limits that bash -c bypasses.
-  const child = yield* Effect.gen(function* () {
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const handle = yield* spawner.spawn(
-      ChildProcess.make(
-        shell === "pwsh" ? "pwsh" : "/bin/bash",
-        shell === "pwsh"
-          ? [
-              "-NoLogo",
-              "-NoProfile",
-              "-NonInteractive",
-              "-Command",
-              shellInput.replaceAll("\r", "\n"),
-            ]
-          : ["--noprofile", "--norc", "-c", shellInput.replaceAll("\r", "\n")],
-        {
-          cwd,
-          env: { PATH: env.PATH },
-        },
-      ),
-    );
-    return yield* Effect.all(
-      {
-        stdout: handle.stdout.pipe(Stream.decodeText(), Stream.mkString),
-        stderr: handle.stderr.pipe(Stream.decodeText(), Stream.mkString),
-        exitCode: handle.exitCode,
-      },
-      { concurrency: "unbounded" },
-    );
-  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
-  yield* emitOutput(submitted + "\n");
-  yield* emitOutput(child.stdout + child.stderr);
-  yield* emitClosed();
-  return {
-    submitted,
-    lines: yield* Queue.clear(outputLines),
-    exitCode: (yield* completion).exitCode,
-  };
-});
-
-describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("POSIX setup completion", () => {
-  it.live("submits one line while preserving multiline shell syntax and literal text", () =>
-    Effect.gen(function* () {
-      const result = yield* runObservedSetup(
-        [
-          "printf '%s\\n' \"it's ready\" 'literal \\n $(printf wrong) `printf wrong` café'",
-          "cat <<'END'",
-          "$literal \\path 雪",
-          "END",
-          "printf '%s\\n' done # trailing comment",
-        ].join("\r\n"),
-      );
-      assert.equal(result.submitted.at(-1), "\r");
-      assert.notMatch(result.submitted.slice(0, -1), /[\r\n]/);
-      assert.deepEqual(result.lines, [
-        "it's ready",
-        "literal \\n $(printf wrong) `printf wrong` café",
-        "$literal \\path 雪",
-        "done",
-      ]);
-      assert.equal(result.exitCode, 0);
-    }),
-  );
-
-  it.live("reports a nonzero completion for an explicit exit", () =>
-    Effect.gen(function* () {
-      const result = yield* runObservedSetup("exit 7");
-      assert.equal(result.exitCode, 7);
+      const { completion, emitExit, processes, start } = yield* setup();
+      yield* emitExit(0);
+      yield* start;
+      expect(yield* completion).toMatchObject({ exitCode: 0 });
+      expect(processes).toHaveLength(2);
+      expect(processes[1]?.killed).toBe(false);
     }),
   );
 });
 
 const pwshAvailable =
   NodeChildProcess.spawnSync("pwsh", ["-NoProfile", "-Command", "exit 0"]).status === 0;
+
+const runPowerShell = (command: string) =>
+  Effect.gen(function* () {
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const handle = yield* spawner.spawn(
+      ChildProcess.make("pwsh", TerminalManager.powerShellCommandArgs(command)),
+    );
+    const [stdout, exitCode] = yield* Effect.all(
+      [handle.stdout.pipe(Stream.decodeText(), Stream.mkString), handle.exitCode],
+      { concurrency: "unbounded" },
+    );
+    return { exitCode: Number(exitCode), lines: stdout.split(/\r?\n/).filter(Boolean) };
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
 
 describe.skipIf(!pwshAvailable)("PowerShell setup completion", () => {
   it.live.each([
@@ -739,20 +459,16 @@ describe.skipIf(!pwshAvailable)("PowerShell setup completion", () => {
     },
     { name: "a script of named blocks", command: "end {\r\n  Write-Output ok\r\n}", exitCode: 0 },
   ])("reports $exitCode for $name", ({ command, exitCode }) =>
-    Effect.gen(function* () {
-      const result = yield* runObservedSetup(command, "pwsh");
-      assert.equal(result.exitCode, exitCode);
-    }),
+    runPowerShell(command).pipe(Effect.map((result) => assert.equal(result.exitCode, exitCode))),
   );
 
   it.live("runs a multiline script with literal apostrophes", () =>
-    Effect.gen(function* () {
-      const result = yield* runObservedSetup(
-        ['Write-Output "it\'s ready"', "Write-Output 'it\u2019\u2019s $literal'"].join("\r\n"),
-        "pwsh",
-      );
-      assert.deepEqual(result.lines, ["it's ready", "it\u2019s $literal"]);
-      assert.equal(result.exitCode, 0);
-    }),
+    runPowerShell(
+      ['Write-Output "it\'s ready"', "Write-Output 'it\u2019\u2019s $literal'"].join("\r\n"),
+    ).pipe(
+      Effect.map((result) =>
+        assert.deepEqual(result, { exitCode: 0, lines: ["it's ready", "it\u2019s $literal"] }),
+      ),
+    ),
   );
 });
