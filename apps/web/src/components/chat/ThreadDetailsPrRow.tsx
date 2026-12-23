@@ -87,6 +87,7 @@ import {
   type ThreadPr,
 } from "../ThreadStatusIndicators";
 import { InlineConfirmLabel, InlineConfirmTooltip } from "../InlineConfirm";
+import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
@@ -596,7 +597,7 @@ export function ThreadDetailsPrRow({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  part={trailingAction ? "secondary" : "icon"}
+                  part="icon"
                   aria-label={gt`More ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })} actions`}
                 />
               }
@@ -668,7 +669,7 @@ export function ThreadDetailsPrRow({
       {detail ? (
         <div
           ref={rowRef}
-          className={cn(THREAD_DETAILS_PANEL_LINK_SPLIT_GROUP_CLASS, "flex-col items-stretch")}
+          className={cn(THREAD_DETAILS_PANEL_LINK_SPLIT_GROUP_CLASS, "flex-col items-stretch pb-1")}
         >
           <SharedTooltipTrigger
             {...rowTooltip}
@@ -715,31 +716,25 @@ export function ThreadDetailsPrRow({
               />
             ) : null}
             {watchControl}
-            <div className="ms-auto flex shrink-0 items-center">
+            <div className="ms-auto flex shrink-0 items-center gap-0.5">
               {trailingAction ? (
-                <>
-                  <InlineConfirmTooltip
-                    armed={confirm.armed === rowAction}
-                    required={rowAction === "merge" || rowAction === "enable-auto-merge"}
-                    tip={trailingAction.tooltip}
-                    armedTip={trailingAction.armedTooltip}
-                    render={
-                      <ThreadDetailsControl
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        part="action"
-                        tone={trailingAction.destructive ? "destructive" : "default"}
-                        disabled={actionPending || handoff !== null}
-                        {...trailingAction.controlProps}
-                      />
-                    }
-                  >
-                    {trailingAction.pending ? trailingAction.pendingLabel : trailingAction.label}
-                    {trailingAction.suffix}
-                  </InlineConfirmTooltip>
-                  <span aria-hidden="true" className={THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS} />
-                </>
+                <InlineConfirmTooltip
+                  armed={confirm.armed === rowAction}
+                  required={rowAction === "merge" || rowAction === "enable-auto-merge"}
+                  tip={trailingAction.tooltip}
+                  armedTip={trailingAction.armedTooltip}
+                  render={
+                    <Button
+                      size="micro"
+                      variant={trailingAction.destructive ? "destructive-outline" : "outline"}
+                      disabled={actionPending || handoff !== null}
+                      {...trailingAction.controlProps}
+                    />
+                  }
+                >
+                  {trailingAction.pending ? trailingAction.pendingLabel : trailingAction.label}
+                  {trailingAction.suffix}
+                </InlineConfirmTooltip>
               ) : null}
               {actionsMenu}
             </div>
