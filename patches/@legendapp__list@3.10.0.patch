@@ -46,7 +46,7 @@ index e08638d5b594400ad803438a2a964a72308af96a..f65014bd7d5fb184cfbfc7ae374f55e1
      if (IS_DEV && measuredLength === 0) {
        warnDevOnce(
 diff --git a/react.mjs b/react.mjs
-index 638ba0da4d649861f3d85b5246afd4c2af0ce7f8..c703666177a2574c4b91649ba39b2fb45da960d8 100644
+index 638ba0da4d649861f3d85b5246afd4c2af0ce7f8..c38763ab4c6651c422312bb320b891f47c8fcd3c 100644
 --- a/react.mjs
 +++ b/react.mjs
 @@ -5700,7 +5700,7 @@ function runOrScheduleMVCPRecalculate(ctx, isFollowingEnd) {
@@ -76,9 +76,9 @@ index 638ba0da4d649861f3d85b5246afd4c2af0ce7f8..c703666177a2574c4b91649ba39b2fb4
 +// the baseline asks for a fresh report. Otherwise a size seen for one commit could stay cached.
 +function moveLayoutBaseline(element, size) {
 +  const previous = getContainerLayoutBaseline(element);
++  if (previous && Math.round(previous.height) === Math.round(size.height) && Math.round(previous.width) === Math.round(size.width)) return false;
 +  setContainerLayoutBaseline(element, size);
-+  if (!previous || Math.round(previous.height) === Math.round(size.height) && Math.round(previous.width) === Math.round(size.width)) return false;
-+  if (callbackMap.has(element)) {
++  if (previous && callbackMap.has(element)) {
 +    const observer = getGlobalResizeObserver();
 +    observer.unobserve(element);
 +    observer.observe(element, { box: "border-box" });

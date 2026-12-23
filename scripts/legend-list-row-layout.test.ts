@@ -70,6 +70,7 @@ function createMeasurements(initialHeight: number) {
                 },
               ];
             });
+            deliveries += entries.length;
             if (entries.length) callback(entries);
           };
         }
@@ -105,7 +106,6 @@ function createMeasurements(initialHeight: number) {
     measureInLayoutEffect: false,
     onLayoutChange: (size) => {
       cachedHeight = size.height;
-      deliveries++;
     },
   });
   deliver();
@@ -138,7 +138,7 @@ describe("observed row measurement", () => {
     row.cleanup();
   });
 
-  it("does not deliver an extra observation when the layout stays unchanged", () => {
+  it("does not ask for another observation when the layout stays unchanged", () => {
     const row = createMeasurements(300);
     row.layout(300);
     row.deliver();
