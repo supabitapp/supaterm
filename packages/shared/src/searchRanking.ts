@@ -1,4 +1,4 @@
-import { foldWholeLatinLetters } from "./path.ts";
+import { foldLatinDiacritics } from "./path.ts";
 
 export type RankedSearchResult<T> = {
   item: T;
@@ -18,8 +18,7 @@ export function normalizeSearchText(value: string): string {
     return value.toLowerCase().replace(/\s+/g, " ").trim();
   }
   return (
-    foldWholeLatinLetters(value)
-      .normalize("NFKD")
+    foldLatinDiacritics(value)
       // Fold accents, presentation selectors and optional Arabic marks, not vowel signs that distinguish words.
       .replace(/(?=\p{M})[\p{Diacritic}\p{Variation_Selector}\p{scx=Arabic}]/gu, "")
       .toLowerCase()

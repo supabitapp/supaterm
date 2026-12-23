@@ -33,6 +33,7 @@ describe("inlineCodeFilePathCandidate", () => {
     // punctuation that names a file in a link destination is syntax in code
     ["!dist/index.js", null],
     ["src/a.ts,src/b.ts", null],
+    ["src/a.ts、src/b.ts", null],
     ["make&&./run.sh", null],
     ["docs/R&D/notes.md", null],
     ["odd/C%23.md", null],
