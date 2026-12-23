@@ -1080,28 +1080,37 @@ async function setIosFoldPose(udid: string, pose: NonNullable<ShowcaseIosDevice[
     NodeProcess.env.AGENT_DEVICE_PATH ??
     NodePath.join(REPO_ROOT, "scripts/node_modules/.bin/agent-device");
   const target = ["--platform", "ios", "--udid", udid, "--session", `showcase-${udid}`];
-  // agent-device reads the panel table with a 5s devicectl timeout, which a cold CoreDevice misses.
+  // agent-device reads the panel table with a 5s devicectl timeout, which a cold or busy CoreDevice misses.
   await runCommand("xcrun", ["devicectl", "device", "info", "displays", "--device", udid], {
     timeout: 120_000,
   });
   await runCommand(command, ["open", ...target]);
   try {
     const fold = ["fold", pose, ...target, "--json"];
-    await commandOutput(command, fold).catch(async (error: unknown) => {
-      if (
-        !(error instanceof Error) ||
-        !("stdout" in error) ||
-        typeof error.stdout !== "string" ||
-        !error.stdout
-      ) {
-        throw error;
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        await commandOutput(command, fold);
+        break;
+      } catch (error) {
+        if (
+          !(error instanceof Error) ||
+          !("stdout" in error) ||
+          typeof error.stdout !== "string" ||
+          !error.stdout
+        ) {
+          throw error;
+        }
+        NodeProcess.stderr.write(error.stdout);
+        const result = JSON.parse(error.stdout) as {
+          error?: { message?: string; details?: { reason?: string } };
+        };
+        const retryable =
+          result.error?.details?.reason === "fold-pose-dispatched-unverified" ||
+          result.error?.message === "The simulator reported no panel table";
+        if (!retryable || attempt === 3) throw error;
+        NodeProcess.stderr.write(`Retrying the ${pose} pose.\n`);
       }
-      NodeProcess.stderr.write(error.stdout);
-      const result = JSON.parse(error.stdout) as { error?: { details?: { reason?: string } } };
-      if (result.error?.details?.reason !== "fold-pose-dispatched-unverified") throw error;
-      NodeProcess.stderr.write(`Retrying the ${pose} pose once.\n`);
-      await runCommand(command, fold);
-    });
+    }
   } finally {
     await runCommand(command, ["close", ...target]);
   }
