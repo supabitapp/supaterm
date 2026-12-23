@@ -5,7 +5,7 @@
   "scripts": [
     {
       "name": "Setup Worktree",
-      "command": "node scripts/setup-worktree.ts",
+      "command": "mise exec node -- node scripts/setup-worktree.ts",
       "icon": "configure",
       "runOnWorktreeCreate": true,
       "async": false
