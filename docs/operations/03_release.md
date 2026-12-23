@@ -29,16 +29,17 @@ Apple signing defaults to SUPABIT (`9ZLSJ2GN2B`). `MACOS_SIGNING_TEAM_ID`, `MACO
 
 The Mac updater installs a build only if it satisfies the running app's designated requirement. Releases carry [one that accepts both teams](../../.github/macos-designated-requirement.txt). Apps released before it accept only SUPABIT, so they must install a SUPABIT build that has it before any SUPATERM LIMITED build.
 
-1. Release a SUPABIT build with the two-team requirement on stable and on nightly. The updater refuses a stable build on the nightly channel. The same build must carry the shared key below, so apps copy their saved connections while SUPABIT still signs them.
+1. Release a SUPABIT build with the two-team requirement on stable and on nightly. The updater refuses a stable build on the nightly channel. Both need a `MACOS_PROVISIONING_PROFILE` that grants the shared key below; packaging succeeds without it. Install each build over an app with saved connections and confirm that `connection-catalog.json` gains a `sharedKeyCatalog` before changing any feed.
 2. Route older apps through the last SUPABIT build of their channel. Stable 26.12.4 and earlier, nightlies before the CDN feed, and the retired installer read `latest-mac.yml` or `nightly-mac.yml` straight from the newest GitHub release. Those files on every later release must keep describing that SUPABIT build, with each `url` as `../v<version>/<file>`. Publish the new build's manifest under another name for the CDN Worker, and have the Worker serve the SUPABIT build to any older `X-Supaterm-Version`.
-3. Move `group.com.supaterm.desktop.credentials` and the `com.supaterm.desktop` App ID to SUPATERM LIMITED: delete both from SUPABIT, register them again, assign the group to the App ID, and put a new Developer ID profile in `MACOS_PROVISIONING_PROFILE`. Installed apps keep their access in between.
+3. Move `group.com.supaterm.desktop.credentials` and the `com.supaterm.desktop` App ID to SUPATERM LIMITED: delete both from SUPABIT, register them again, assign the group to the App ID, and put a new Developer ID profile in `MACOS_PROVISIONING_PROFILE`. Apple invalidates the SUPABIT profile when its App ID goes. Installed apps kept working in tests on macOS 27.2, but also download the last SUPABIT build on a Mac that never ran it and confirm it opens, because step 2 sends older apps there.
 4. Remove the team check in `resolve_commit` in [`release.yml`](../../.github/workflows/release.yml), then set `MACOS_SIGNING_TEAM_ID`.
 
 Keep the two-team requirement afterward, so a SUPABIT build can still replace a bad SUPATERM LIMITED one.
 
-**Saved connections.** macOS ties Electron's Keychain key to the team that created it, whatever access list that team sets. An App Group can move between teams, so [`MacSharedKey`](../../apps/desktop/src/electron/MacSharedKey.ts) keeps a second key in one, and saved connections carry a copy encrypted with each key. SUPATERM LIMITED builds stop writing Electron's copy, because reading that key makes macOS ask for the user's password. A user who never ran a SUPABIT build with the shared key still gets that prompt once. If they deny it, the app starts with no saved connections and keeps the encrypted file when they save new ones.
+**Saved connections.** macOS ties Electron's Keychain key to the team that created it, whatever access list that team sets. An App Group can move between teams, so [`MacSharedKey`](../../apps/desktop/src/electron/MacSharedKey.ts) keeps a second key in one, and SUPABIT builds save connections encrypted with both. SUPATERM LIMITED builds save with the shared key only, because touching Electron's key makes macOS ask for the user's password. Two cases remain:
 
-The shared key works only in builds whose embedded profile grants the group. Without the profile, the app falls back to Electron's key.
+- A user who never ran a SUPABIT build with the shared key gets that prompt once. If they deny it, the app starts with no saved connections and backs up the old file when they save new ones.
+- A build without the shared key, such as an old release or one without the profile, sees connections as the last SUPABIT build saved them.
 
 ## Critical release invariants
 

@@ -27,6 +27,8 @@ function layerSafeStorageFor(available: boolean, key: Ref.Ref<string> | null = n
       prefix.pipe(Effect.map((current) => textEncoder.encode(`${current}${value}`))),
     decryptString: (value) => {
       return Effect.gen(function* () {
+        // Electron returns an empty string for an empty buffer instead of failing.
+        if (value.length === 0) return "";
         const decoded = textDecoder.decode(value);
         const current = yield* prefix;
         if (!decoded.startsWith(current)) {
@@ -57,13 +59,21 @@ function layerSharedKeyFor(key: Uint8Array | null, keepElectronCopy: boolean) {
   } satisfies MacSharedKey.MacSharedKey["Service"]);
 }
 
+// Any use of Electron's key makes macOS prompt once another team signs the app.
+const layerPromptingSafeStorage = Layer.succeed(ElectronSafeStorage.ElectronSafeStorage, {
+  isEncryptionAvailable: Effect.die("prompted for the Keychain password"),
+  encryptString: () => Effect.die("prompted for the Keychain password"),
+  decryptString: () => Effect.die("prompted for the Keychain password"),
+  selectedStorageBackend: Effect.succeedNone,
+} satisfies ElectronSafeStorage.ElectronSafeStorage["Service"]);
+
 function layerFor(
   baseDir: string,
   encryptionAvailable = true,
   key: Ref.Ref<string> | null = null,
   fileSystemLayer: Layer.Layer<FileSystem.FileSystem> = NodeServices.layer,
-  sharedKey: Uint8Array | null = null,
-  keepElectronCopy = true,
+  layerSharedKey = layerSharedKeyFor(null, true),
+  layerSafeStorage = layerSafeStorageFor(encryptionAvailable, key),
 ) {
   const layerEnvironment = DesktopEnvironment.layer({
     dirname: "/repo/apps/desktop/src",
@@ -80,11 +90,10 @@ function layerFor(
       Layer.mergeAll(NodeServices.layer, DesktopConfig.layerTest({ SUPATERM_HOME: baseDir })),
     ),
   );
-  const layerSafeStorage = layerSafeStorageFor(encryptionAvailable, key);
   const layerDependencies = Layer.mergeAll(
     layerEnvironment,
     layerSafeStorage,
-    layerSharedKeyFor(sharedKey, keepElectronCopy),
+    layerSharedKey,
     NodeServices.layer,
     NodeCrypto.layer,
     fileSystemLayer,
@@ -207,52 +216,90 @@ describe("DesktopConnectionCatalogStore", () => {
     ),
   );
 
-  it.effect("keeps saved connections readable after the signing team changes", () =>
+  const connectionsA = emptyCatalog.replace(
+    '"pinnedEnvironmentIds":[]',
+    '"pinnedEnvironmentIds":["a"]',
+  );
+  const connectionsB = emptyCatalog.replace(
+    '"pinnedEnvironmentIds":[]',
+    '"pinnedEnvironmentIds":["b"]',
+  );
+  const openStores = Effect.fn(function* (baseDir: string) {
+    const electronKey = yield* Ref.make("old-team");
+    const open = (sharedKey?: Uint8Array) =>
+      DesktopConnectionCatalogStore.DesktopConnectionCatalogStore.pipe(
+        Effect.provide(
+          layerFor(
+            baseDir,
+            true,
+            electronKey,
+            NodeServices.layer,
+            layerSharedKeyFor(sharedKey ?? null, true),
+          ),
+        ),
+      );
+    const openNewTeam = (sharedKey: Uint8Array, safeStorage = layerPromptingSafeStorage) =>
+      DesktopConnectionCatalogStore.DesktopConnectionCatalogStore.pipe(
+        Effect.provide(
+          layerFor(
+            baseDir,
+            true,
+            null,
+            NodeServices.layer,
+            layerSharedKeyFor(sharedKey, false),
+            safeStorage,
+          ),
+        ),
+      );
+    return { open, openNewTeam };
+  });
+  const makeBaseDir = Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    return yield* fileSystem.makeTempDirectoryScoped({
+      prefix: "supaterm-desktop-connection-catalog-test-",
+    });
+  });
+
+  it.effect("carries saved connections across a change of signing team without a prompt", () =>
+    Effect.gen(function* () {
+      const { open, openNewTeam } = yield* openStores(yield* makeBaseDir);
+      const sharedKey = new Uint8Array(32).fill(7);
+      const released = yield* open();
+      const bridge = yield* open(sharedKey);
+      const newTeam = yield* openNewTeam(sharedKey);
+
+      assert.isTrue(yield* released.set(connectionsA));
+      assert.deepStrictEqual(yield* bridge.get, Option.some(connectionsA));
+      assert.deepStrictEqual(yield* newTeam.get, Option.some(connectionsA));
+
+      assert.isTrue(yield* bridge.set(connectionsB));
+      assert.deepStrictEqual(yield* released.get, Option.some(connectionsB));
+
+      assert.isTrue(yield* newTeam.set(connectionsA));
+      assert.deepStrictEqual(yield* newTeam.get, Option.some(connectionsA));
+      assert.deepStrictEqual(yield* bridge.get, Option.some(connectionsA));
+      assert.deepStrictEqual(yield* released.get, Option.some(connectionsB));
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("keeps the saved file when the shared key is lost", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
-      const baseDir = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "supaterm-desktop-connection-catalog-test-",
-      });
-      const shared = new Uint8Array(32).fill(7);
-      const open = (input: {
-        readonly electronKey: string | null;
-        readonly shared?: Uint8Array;
-        readonly keepElectronCopy?: boolean;
-      }) =>
-        Effect.gen(function* () {
-          const key = yield* Ref.make(input.electronKey ?? "");
-          return yield* DesktopConnectionCatalogStore.DesktopConnectionCatalogStore.pipe(
-            Effect.provide(
-              layerFor(
-                baseDir,
-                input.electronKey !== null,
-                key,
-                NodeServices.layer,
-                input.shared ?? null,
-                input.keepElectronCopy ?? true,
-              ),
-            ),
-          );
-        });
+      const path = yield* Path.Path;
+      const baseDir = yield* makeBaseDir;
+      const stateDir = path.join(baseDir, "userdata");
+      const catalogPath = path.join(stateDir, "connection-catalog.json");
+      const { openNewTeam } = yield* openStores(baseDir);
+      const newTeam = yield* openNewTeam(new Uint8Array(32).fill(7));
+      assert.isTrue(yield* newTeam.set(connectionsA));
+      const original = yield* fileSystem.readFileString(catalogPath);
 
-      const released = yield* open({ electronKey: "old-team" });
-      assert.isTrue(yield* released.set(emptyCatalog));
+      const lostKey = yield* openNewTeam(new Uint8Array(32).fill(8), layerSafeStorageFor(true));
+      assert.deepStrictEqual(yield* lostKey.get, Option.none());
+      assert.equal(yield* fileSystem.readFileString(catalogPath), original);
 
-      const bridge = yield* open({ electronKey: "old-team", shared });
-      assert.deepStrictEqual(yield* bridge.get, Option.some(emptyCatalog));
-
-      const newTeam = yield* open({ electronKey: null, shared, keepElectronCopy: false });
-      assert.deepStrictEqual(yield* newTeam.get, Option.some(emptyCatalog));
-
-      const changed = emptyCatalog.replace("[]", '["changed"]');
-      assert.isTrue(yield* bridge.set(changed));
-      assert.deepStrictEqual(yield* released.get, Option.some(changed));
-      assert.isTrue(yield* released.set(emptyCatalog));
-      assert.deepStrictEqual(yield* bridge.get, Option.some(emptyCatalog));
-
-      assert.isTrue(yield* newTeam.set(changed));
-      assert.deepStrictEqual(yield* newTeam.get, Option.some(changed));
-      assert.deepStrictEqual(yield* bridge.get, Option.some(changed));
+      assert.isTrue(yield* lostKey.set(connectionsB));
+      assert.isNotEmpty(yield* savedFilesHolding(stateDir, original));
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

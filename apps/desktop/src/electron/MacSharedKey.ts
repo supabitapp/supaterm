@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
@@ -69,10 +70,14 @@ const readKey = async (library: string, accessGroup: string) => {
   const sharedKey = koffi
     .load(library)
     .func("int32_t SupatermSharedKey(const char *accessGroup, _Out_ uint8_t *key)");
-  const key = Buffer.alloc(KEY_BYTES);
-  const status: number = sharedKey(accessGroup, key);
+  const key = new Uint8Array(KEY_BYTES);
+  const status = await new Promise<number>((resolve, reject) => {
+    sharedKey.async(accessGroup, key, (error: unknown, result: number) =>
+      error ? reject(error) : resolve(result),
+    );
+  });
   if (status !== 0) throw new Error(`Keychain status ${status}`);
-  return new Uint8Array(key);
+  return key;
 };
 
 const make = Effect.gen(function* () {
@@ -100,18 +105,21 @@ const make = Effect.gen(function* () {
       catch: (cause) => new MacSharedKeyUnavailableError({ accessGroup, cause }),
     });
   });
-  const key = yield* Effect.cached(
-    metadata === undefined
-      ? Effect.succeedNone
-      : loadKey(metadata.accessGroup).pipe(
-          Effect.asSome,
-          Effect.catch((error) =>
-            Effect.logWarning(error.message, { cause: error.cause }).pipe(
-              Effect.as(Option.none<Uint8Array>()),
-            ),
-          ),
+  const loaded = yield* Ref.make(Option.none<Uint8Array>());
+  const key = Effect.gen(function* () {
+    const current = yield* Ref.get(loaded);
+    if (metadata === undefined || Option.isSome(current)) return current;
+    const next = yield* loadKey(metadata.accessGroup).pipe(
+      Effect.asSome,
+      Effect.catch((error) =>
+        Effect.logWarning(error.message, { cause: error.cause }).pipe(
+          Effect.as(Option.none<Uint8Array>()),
         ),
-  );
+      ),
+    );
+    yield* Ref.set(loaded, next);
+    return next;
+  });
 
   return MacSharedKey.of({
     keepElectronCopy: metadata?.keepElectronCopy ?? true,

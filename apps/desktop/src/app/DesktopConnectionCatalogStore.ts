@@ -27,6 +27,11 @@ const EncryptedConnectionCatalogDocument = Schema.Struct({
 });
 type EncryptedConnectionCatalogDocument = typeof EncryptedConnectionCatalogDocument.Type;
 
+interface ConnectionCatalogSnapshot {
+  readonly document: EncryptedConnectionCatalogDocument;
+  readonly raw: string;
+}
+
 const EncryptedConnectionCatalogDocumentJson = fromLenientJson(EncryptedConnectionCatalogDocument);
 const decodeEncryptedConnectionCatalogDocumentJson = Schema.decodeEffect(
   EncryptedConnectionCatalogDocumentJson,
@@ -291,26 +296,6 @@ export const make = Effect.gen(function* () {
     },
   );
 
-  // Once the shared key works, a build that drops Electron's copy must not touch Electron's key:
-  // macOS asks the user for a password when another team created it.
-  const encryptDocument = Effect.fn("desktop.connectionCatalogStore.encryptDocument")(function* (
-    catalog: string,
-  ) {
-    const shared = yield* sharedKey.encryptString(catalog);
-    const electron =
-      Option.isNone(shared) || sharedKey.keepElectronCopy
-        ? yield* encryptWithElectron(catalog)
-        : Option.none<Uint8Array>();
-    if (Option.isNone(shared) && Option.isNone(electron)) {
-      return Option.none<EncryptedConnectionCatalogDocument>();
-    }
-    return Option.some<EncryptedConnectionCatalogDocument>({
-      version: 1,
-      encryptedCatalog: Option.match(electron, { onNone: () => "", onSome: Base64.encode }),
-      ...(Option.isSome(shared) ? { sharedKeyCatalog: Base64.encode(shared.value) } : {}),
-    });
-  });
-
   const writeCatalog = Effect.fn("desktop.connectionCatalogStore.writeCatalog")(function* (
     document: EncryptedConnectionCatalogDocument,
   ) {
@@ -340,12 +325,8 @@ export const make = Effect.gen(function* () {
   // concurrent reads to one backup.
   const preserveUndecryptableCatalog = Effect.fn(
     "desktop.connectionCatalogStore.preserveUndecryptableCatalog",
-  )(function* (
-    contents: string,
-    encryptedCatalog: Uint8Array,
-    decryptError: ElectronSafeStorage.ElectronSafeStorageDecryptError,
-  ) {
-    const digest = NodeCrypto.createHash("sha256").update(encryptedCatalog).digest("hex");
+  )(function* (contents: string) {
+    const digest = NodeCrypto.createHash("sha256").update(contents).digest("hex");
     const backupPath = `${catalogPath}.${digest}.undecryptable`;
     const preserveError = (cause: unknown) =>
       new DesktopConnectionCatalogStoreWriteError({
@@ -361,64 +342,70 @@ export const make = Effect.gen(function* () {
         Effect.mapError(preserveError),
       );
       yield* Effect.logWarning(
-        "The desktop connection catalog can no longer be decrypted; starting a new one.",
-        { catalogPath, backupPath, reason: decryptError._tag },
+        "Part of the desktop connection catalog can no longer be decrypted.",
+        {
+          catalogPath,
+          backupPath,
+        },
       );
     }
   });
 
-  const decryptWithSharedKey = (document: EncryptedConnectionCatalogDocument) =>
-    Option.fromNullishOr(document.sharedKeyCatalog).pipe(
-      Option.flatMap((encoded) => Result.getSuccess(Base64.decode(encoded))),
-      Option.match({
-        onNone: () => Effect.succeedNone,
-        onSome: sharedKey.decryptString,
-      }),
+  const decryptWithSharedKey = (encoded: string | undefined) =>
+    Option.fromNullishOr(encoded).pipe(
+      Option.flatMap((value) => Result.getSuccess(Base64.decode(value))),
+      Option.match({ onNone: () => Effect.succeedNone, onSome: sharedKey.decryptString }),
     );
 
-  const decryptWithElectron = Effect.fn("desktop.connectionCatalogStore.decryptWithElectron")(
-    function* (snapshot: {
-      readonly document: EncryptedConnectionCatalogDocument;
-      readonly raw: string;
-    }) {
-      const encryptedCatalog = yield* decodeSecretBytes(
-        catalogPath,
-        snapshot.document.encryptedCatalog,
-      );
-      return yield* safeStorage.decryptString(encryptedCatalog).pipe(
-        Effect.asSome,
-        Effect.catchTags({
-          ElectronSafeStorageDecryptError: (error) =>
-            preserveUndecryptableCatalog(snapshot.raw, encryptedCatalog, error).pipe(
-              Effect.as(Option.none<string>()),
-            ),
-        }),
-      );
-    },
-  );
+  // The shared copy wins because builds without the shared key drop it whenever they save. A
+  // readable one also keeps Electron's key out of it: macOS asks the user for a password when
+  // another team created that key.
+  const openCatalog = Effect.fn("desktop.connectionCatalogStore.openCatalog")(function* (
+    document: EncryptedConnectionCatalogDocument,
+  ) {
+    const shared = yield* decryptWithSharedKey(document.sharedKeyCatalog);
+    if (Option.isSome(shared)) return { catalog: shared, state: "read" } as const;
+    if (document.encryptedCatalog === "") {
+      return { catalog: Option.none<string>(), state: "undecryptable" } as const;
+    }
+    if (!(yield* encryptionAvailable)) {
+      return { catalog: Option.none<string>(), state: "unavailable" } as const;
+    }
+    const encrypted = yield* decodeSecretBytes(catalogPath, document.encryptedCatalog);
+    const catalog = yield* safeStorage.decryptString(encrypted).pipe(Effect.option);
+    const complete = Option.isSome(catalog) && document.sharedKeyCatalog === undefined;
+    return { catalog, state: complete ? "read" : "undecryptable" } as const;
+  });
 
+  // Returns the copy only Electron's key can read, so a save that skips that key can keep it.
   const keepUnreadableCatalog = Effect.gen(function* () {
     const snapshot = yield* readDocument(fileSystem, catalogPath);
-    if (Option.isNone(snapshot)) return;
-    const shared = yield* decryptWithSharedKey(snapshot.value.document);
-    const catalog = Option.isSome(shared) ? shared : yield* decryptWithElectron(snapshot.value);
+    if (Option.isNone(snapshot)) return "";
+    const { catalog, state } = yield* openCatalog(snapshot.value.document);
+    if (state !== "read") yield* preserveUndecryptableCatalog(snapshot.value.raw);
     if (Option.isSome(catalog)) yield* decodeRuntimeConnectionCatalogDocumentJson(catalog.value);
+    return snapshot.value.document.encryptedCatalog;
   }).pipe(
     Effect.catchTags({
-      DesktopConnectionCatalogStoreReadError: () => keepUnreadableCatalogFile,
-      DesktopConnectionCatalogStoreDocumentDecodeError: () => keepUnreadableCatalogFile,
-      DesktopConnectionCatalogStoreDecodeError: () => keepUnreadableCatalogFile,
-      SchemaError: () => keepUnreadableCatalogFile,
+      DesktopConnectionCatalogStoreReadError: () => Effect.as(keepUnreadableCatalogFile, ""),
+      DesktopConnectionCatalogStoreDocumentDecodeError: () =>
+        Effect.as(keepUnreadableCatalogFile, ""),
+      DesktopConnectionCatalogStoreDecodeError: () => Effect.as(keepUnreadableCatalogFile, ""),
+      SchemaError: () => Effect.as(keepUnreadableCatalogFile, ""),
     }),
   );
 
-  // Gives a catalog only Electron's key can read a copy that outlives a change of signing team.
+  // Adds the copy that outlives a change of signing team and leaves Electron's copy as it was.
   const addSharedKeyCopy = Effect.fn("desktop.connectionCatalogStore.addSharedKeyCopy")(
-    function* (catalog: string) {
-      const document = yield* encryptDocument(catalog);
-      if (Option.isSome(document) && document.value.sharedKeyCatalog !== undefined) {
-        yield* writeCatalog(document.value);
-      }
+    function* (snapshot: ConnectionCatalogSnapshot, catalog: string) {
+      const shared = yield* sharedKey.encryptString(catalog);
+      if (Option.isNone(shared)) return;
+      const current = yield* readDocument(fileSystem, catalogPath);
+      if (!Option.exists(current, ({ raw }) => raw === snapshot.raw)) return;
+      yield* writeCatalog({
+        ...snapshot.document,
+        sharedKeyCatalog: Base64.encode(shared.value),
+      });
     },
     Effect.catch((error) =>
       Effect.logWarning("Could not save the connection catalog with the shared key.", { error }),
@@ -427,30 +414,36 @@ export const make = Effect.gen(function* () {
 
   return DesktopConnectionCatalogStore.of({
     get: Effect.gen(function* () {
-      const document = yield* readDocument(fileSystem, catalogPath);
-      if (Option.isNone(document)) {
+      const snapshot = yield* readDocument(fileSystem, catalogPath);
+      if (Option.isNone(snapshot)) {
         return Option.none<string>();
       }
-      const shared = yield* decryptWithSharedKey(document.value.document);
-      if (Option.isSome(shared)) {
-        return shared;
-      }
-      if (!(yield* encryptionAvailable)) {
-        return Option.none<string>();
-      }
-      const catalog = yield* decryptWithElectron(document.value);
-      if (Option.isSome(catalog)) {
-        yield* addSharedKeyCopy(catalog.value);
+      const { document, raw } = snapshot.value;
+      const { catalog, state } = yield* openCatalog(document);
+      if (state === "undecryptable") yield* preserveUndecryptableCatalog(raw);
+      if (Option.isSome(catalog) && document.sharedKeyCatalog === undefined) {
+        yield* addSharedKeyCopy(snapshot.value, catalog.value);
       }
       return catalog;
     }).pipe(access.withPermits(1), Effect.withSpan("desktop.connectionCatalogStore.get")),
     set: Effect.fn("desktop.connectionCatalogStore.set")(function* (catalog) {
-      const document = yield* encryptDocument(catalog);
-      if (Option.isNone(document)) {
+      const shared = yield* sharedKey.encryptString(catalog);
+      const electron =
+        Option.isNone(shared) || sharedKey.keepElectronCopy
+          ? yield* encryptWithElectron(catalog)
+          : Option.none<Uint8Array>();
+      if (Option.isNone(shared) && Option.isNone(electron)) {
         return false;
       }
-      yield* keepUnreadableCatalog;
-      yield* writeCatalog(document.value);
+      const previousElectronCopy = yield* keepUnreadableCatalog;
+      yield* writeCatalog({
+        version: 1,
+        encryptedCatalog: Option.match(electron, {
+          onNone: () => previousElectronCopy,
+          onSome: Base64.encode,
+        }),
+        ...(Option.isSome(shared) ? { sharedKeyCatalog: Base64.encode(shared.value) } : {}),
+      });
       return true;
     }, access.withPermits(1)),
   });
