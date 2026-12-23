@@ -149,6 +149,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
   --desktop-window-right-resize-inset: 0px;
   --workspace-topbar-height: 52px;
   --workspace-controls-top: 0px;
+  --workspace-inset: 0px;
   --workspace-titlebar-control-size: 2rem;
   --workspace-titlebar-control-gap: 0.75rem;
   /* Center the 1rem trigger glyph on the sidebar's 1.5rem icon column (Search and footer). */
@@ -173,6 +174,11 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
   @variant sm {
     --workspace-gutter: 1.25rem;
     --workspace-titlebar-control-size: 1.75rem;
+  }
+
+  @variant md {
+    --workspace-inset: 0.5rem;
+    --workspace-controls-top: calc(var(--workspace-inset) / 2);
   }
 
   @variant dark {
@@ -228,6 +234,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   /* The composer's elevation: a soft drop pulled in under the surface, shared
      by the composer, its context strip and attached banners. */
+  --shadow-workspace: var(--workspace-edge);
   --shadow-composer: 0 12px 28px -18px rgb(0 0 0 / 40%);
   --shadow-composer-dark: 0 14px 32px -18px rgb(0 0 0 / 75%);
   /* Overlap the lower toolbar backdrop by one pixel to cover the composer seam. */
@@ -322,6 +329,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
   --color-message-action: var(--message-action);
   --color-message-action-foreground: var(--message-action-foreground);
   --color-message-action-hover: var(--message-action-hover);
+  --color-workspace-shell: var(--workspace-shell);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--contrast-sidebar-foreground);
   --color-sidebar-muted-foreground: var(--contrast-sidebar-muted-foreground);
@@ -1079,6 +1087,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
   --update-foreground: var(--primary);
   /* Keep every sidebar primitive on the same light surface hierarchy, including
      portaled mobile sheets and settings navigation outside the app sidebar. */
+  --workspace-shell: var(--color-zinc-50);
+  --workspace-edge: 0 0 0 1px rgb(0 0 0 / 8%), 0 1px 2px rgb(0 0 0 / 4%);
   --sidebar: var(--color-zinc-50);
   --sidebar-foreground: var(--foreground);
   --sidebar-muted-foreground: var(--muted-foreground);
@@ -1127,6 +1137,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
     --warning-surface: color-mix(in srgb, var(--warning) 16%, transparent);
     --update-foreground: var(--color-blue-400);
     --icon-tile: var(--color-neutral-200);
+    --workspace-shell: #000;
+    --workspace-edge: 0 0 0 1px rgb(255 255 255 / 8%);
     --sidebar: var(--card);
     --sidebar-control-surface: var(--muted);
     --sidebar-row-hover: var(--accent);
@@ -1245,6 +1257,7 @@ html[data-theme-id]:not([data-theme-id=""]) {
   --border: var(--app-theme-border);
   --input: var(--app-theme-input);
   --ring: var(--app-theme-focus);
+  --workspace-shell: var(--app-theme-sidebar);
   --sidebar: var(--app-theme-sidebar);
   --sidebar-foreground: var(--app-theme-sidebar-foreground);
   --sidebar-muted-foreground: var(--app-theme-sidebar-muted-foreground);

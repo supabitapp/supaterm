@@ -308,7 +308,7 @@ function Sidebar({
         data-state={state}
       >
         <div
-          className={cn("flex h-full w-full", side === "left" ? "border-r" : "border-l", className)}
+          className={cn("flex h-full w-full", side === "right" && "border-l", className)}
           data-slot="sidebar-container"
           {...props}
         >
@@ -389,7 +389,7 @@ function SidebarInput({ className, ...props }: Omit<InputProps, "unstyled" | "va
 }
 
 /**
- * The panel beside the sidebar. Mount it once around every route's
+ * The rounded card beside the sidebar. Mount it once around every route's
  * `SidebarInset`; the library treats all of the provider's children as layout items.
  */
 function SidebarInsetPanel({
@@ -401,11 +401,27 @@ function SidebarInsetPanel({
 }) {
   return (
     <ResizablePanel
-      className="flex"
+      className="flex bg-workspace-shell surface-grain"
       id="sidebar-inset"
       {...(minWidth !== undefined ? { minSize: minWidth } : {})}
     >
-      {children}
+      <div
+        className={cn(
+          "flex min-w-0 flex-1 md:py-(--workspace-inset) md:pe-(--workspace-inset) md:ps-px md:in-data-[sidebar-state=collapsed]:ps-(--workspace-inset)",
+          "[--inset-topbar-height:calc(var(--workspace-topbar-height)-var(--workspace-inset))] [--inset-titlebar-content-left:calc(var(--workspace-titlebar-content-left)-var(--workspace-inset))]",
+        )}
+      >
+        <div
+          className={cn(
+            "relative flex min-w-0 flex-1 md:overflow-hidden md:rounded-lg md:shadow-workspace md:*:data-[slot=sidebar-inset]:h-full",
+            "md:[--workspace-controls-top:0px] md:[--workspace-topbar-height:var(--inset-topbar-height)] md:[--workspace-titlebar-content-left:var(--inset-titlebar-content-left)]",
+            "md:[--window-corner-bottom-radius:var(--radius-lg)] md:[--window-corner-top-radius:var(--radius-lg)]",
+          )}
+          data-slot="sidebar-inset-card"
+        >
+          {children}
+        </div>
+      </div>
     </ResizablePanel>
   );
 }
