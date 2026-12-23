@@ -45,7 +45,6 @@ import {
   hasUnseenCompletion,
   isThreadRowConnectionStatus,
   resolveThreadRowShownStatus,
-  resolveThreadRowStatus,
   threadRowStandsOut,
   type ThreadAttention,
   type ThreadRowStatus as ThreadStatus,
@@ -1342,7 +1341,6 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const hasUnsentDraft = useThreadHasUnsentDraft(threadKey) && !selected;
   const isRegeneratingTitle = thread.titleRegeneration != null;
 
-  const rawStatus = resolveThreadRowStatus(thread);
   const status = resolveThreadRowShownStatus(thread);
   const showsConnection = isThreadRowConnectionStatus(status);
   const isUnread = status === "ready" && hasUnseenCompletion(thread);
@@ -2080,7 +2078,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   };
   const showsError =
     layout !== COMPACT_THREAD_ROW_LAYOUT &&
-    (rawStatus === "failed" || rawStatus === "limited") &&
+    (status === "failed" || status === "limited") &&
     Boolean(thread.runtime?.lastError);
   const replacesProjectIcon =
     selectionMode &&
