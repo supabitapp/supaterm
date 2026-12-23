@@ -1,6 +1,3 @@
-// A nightly publishes about 25 minutes after it starts, so this starts them about 4 hours apart.
-const MINIMUM_RELEASE_GAP_MS = 3.5 * 60 * 60 * 1000;
-
 function repositoryDefaultBranch(context) {
   const branch = context.payload.repository?.default_branch;
   if (!branch) {
@@ -76,9 +73,7 @@ async function findLatestNightly({ github, context, isDone = () => false }) {
 }
 
 async function shouldReleaseNightly({ github, context, core }) {
-  const isInGap = (release) =>
-    Date.now() - Date.parse(release.publishedAt) < MINIMUM_RELEASE_GAP_MS;
-  const lastNightly = await findLatestNightly({ github, context, isDone: isInGap });
+  const lastNightly = await findLatestNightly({ github, context });
 
   if (!lastNightly) {
     core.info("No published nightly found. Proceeding with release.");
@@ -86,11 +81,6 @@ async function shouldReleaseNightly({ github, context, core }) {
   }
 
   const tag = lastNightly.tagName;
-  if (isInGap(lastNightly)) {
-    core.info(`${tag} was published too recently, at ${lastNightly.publishedAt}. Skipping.`);
-    return false;
-  }
-
   const { data: comparison } = await github.rest.repos.compareCommitsWithBasehead({
     ...context.repo,
     basehead: `${tag}...${context.sha}`,
