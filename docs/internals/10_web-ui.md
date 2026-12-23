@@ -80,8 +80,9 @@ edges. Inside it:
 - A sheet that belongs to the workspace mounts in `useWorkspaceOverlayContainer()`, or it covers the
   card's edge.
 - Desktop web pages draw above the card, so `BrowserSurfaceSlot` rounds the corners they cover.
-- The card's header gives up the card's inset and border at both ends, so its controls stay centred
-  on the sidebar's and on the native window buttons, which don't know about the card.
+- The card's header is shorter than the top bar by the card's inset and border at both ends. That
+  keeps its controls centred on the sidebar's and on the native window buttons, which are placed for
+  the full top bar.
 
 ## Chat panes
 

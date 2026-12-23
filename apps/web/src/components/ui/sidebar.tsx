@@ -414,7 +414,7 @@ function SidebarInsetPanel({
   return (
     <ResizablePanel
       className={cn(
-        "flex bg-workspace-shell surface-grain md:py-(--workspace-inset) md:pe-[max(0px,var(--workspace-inset)-var(--desktop-window-right-resize-inset))]",
+        "flex bg-workspace-shell surface-grain md:py-(--workspace-inset) md:pe-[calc(var(--workspace-inset)-var(--desktop-window-right-resize-inset))]",
         besideSidebar
           ? "md:in-data-[sidebar-state=collapsed]:ps-(--workspace-inset)"
           : "md:ps-(--workspace-inset)",
@@ -427,7 +427,7 @@ function SidebarInsetPanel({
       <div
         className={cn(
           "relative flex min-w-0 flex-1 md:overflow-hidden md:rounded-(--workspace-card-radius) md:border md:border-workspace-edge md:shadow-xs",
-          "md:[--workspace-controls-top:0px] md:[--workspace-topbar-height:var(--inset-topbar-height)] md:[--workspace-titlebar-content-left:var(--inset-titlebar-content-left)]",
+          "md:[--workspace-topbar-height:var(--inset-topbar-height)] md:[--workspace-titlebar-content-left:var(--inset-titlebar-content-left)]",
           "md:[--window-corner-bottom-radius:calc(var(--workspace-card-radius)-1px)] md:[--window-corner-top-radius:calc(var(--workspace-card-radius)-1px)]",
         )}
         data-slot="sidebar-inset-card"

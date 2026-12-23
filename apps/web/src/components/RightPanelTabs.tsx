@@ -1755,7 +1755,8 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
               "relative flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-1 pl-2 [[data-panel-animations=true]_&]:motion-safe:transition-[padding-left] [[data-panel-animations=true]_&]:motion-safe:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:motion-safe:ease-drawer",
               props.mode === "inline" && !props.layoutControls ? "pr-28" : "pr-3",
               ownsDesktopTitleBar && "drag-region",
-              ownsDesktopTitleBar && "wco:pr-(--workspace-native-controls-inset)",
+              ownsDesktopTitleBar &&
+                "wco:mb-[calc(var(--workspace-inset)+1px)] wco:pr-(--workspace-native-controls-inset)",
               props.mode === "inline" && props.maximized && COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
             )}
             data-right-panel-tabbar
