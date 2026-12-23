@@ -1094,10 +1094,12 @@ export function createEnvironmentRpcQueryAtomFamily<
     readonly staleTimeMs?: number;
     readonly idleTtlMs?: number;
     readonly refreshIntervalMs?: number;
-    readonly refreshTrigger?: (target: {
-      readonly environmentId: EnvironmentIdType;
-      readonly input: EnvironmentRpcInput<TTag>;
-    }) => Atom.Atom<unknown> | undefined;
+    readonly refreshTrigger?: EnvironmentQueryAtomOptions<
+      EnvironmentRpcInput<TTag>,
+      EnvironmentRpcSuccess<TTag>,
+      unknown,
+      unknown
+    >["refreshTrigger"];
     readonly isFinal?: (value: EnvironmentRpcSuccess<TTag>) => boolean;
     readonly onAnswer?: QueryAnswerHandler<EnvironmentRpcInput<TTag>, EnvironmentRpcSuccess<TTag>>;
   },

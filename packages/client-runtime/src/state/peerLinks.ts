@@ -16,6 +16,7 @@ import {
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 
@@ -36,9 +37,11 @@ import { type EnvironmentThreadShell, threadRuntimeIsUnsettled } from "./models.
 import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
+  createEnvironmentRpcSubscriptionAtomFamily,
+  environmentConnectionAtom,
   followStreamInEnvironment,
 } from "./runtime.ts";
-import { sessionDeniesScope } from "./session.ts";
+import { createEnvironmentSessionAtoms, sessionDeniesScope } from "./session.ts";
 import { isRelayAddress } from "@supaterm/shared/relay/protocol";
 import { normalizeSearchText, rankByName } from "@supaterm/shared/searchRanking";
 import { mSource, msg, plural, part } from "gt-i18n";
@@ -56,12 +59,48 @@ const threadViewKey = ({ environmentId, input }: LinkedThreadViewTarget) =>
     input: { environmentId: input.environmentId, threadId: input.threadId },
   });
 
+// Each list probes every linked machine, so a batch of links or a wake from sleep rereads it once.
+const LIST_CHANGES_SETTLE = "1 second";
+
 export function createPeerLinkEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
 ) {
+  const { initialConfigValueAtom } = createEnvironmentSessionAtoms(runtime);
+  let pushes = 0;
+  const changes = createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+    label: "environment-data:peer-links:changes",
+    tag: WS_METHODS.peerLinksSubscribeChanges,
+    idleTtlMs: 0,
+    transform: Stream.map(() => (pushes += 1)),
+  });
   const list = createEnvironmentRpcQueryAtomFamily(runtime, {
     label: "environment-data:peer-links:list",
     tag: WS_METHODS.peerLinksList,
+    // A linked machine that drops from this app, or comes back to it, likely did for its peers too.
+    refreshTrigger: ({ environmentId }, query) => {
+      // Held outside the atom, which goes with its last reader while the list stays cached.
+      const connected = new Map<EnvironmentId, boolean>();
+      let flips = 0;
+      let lastPush = 0;
+      return Atom.make((get) => {
+        for (const link of Option.getOrUndefined(AsyncResult.value(get(query)))?.links ?? []) {
+          const connection = AsyncResult.getOrElse(
+            get(environmentConnectionAtom(runtime, link.environmentId)),
+            () => null,
+          );
+          if (connection === null) continue;
+          const up = connection[0].phase === "connected";
+          if ((connected.get(link.environmentId) ?? up) !== up) flips += 1;
+          connected.set(link.environmentId, up);
+        }
+        const config = get(initialConfigValueAtom(environmentId));
+        if (config?.environment.capabilities.peerLinkChanges === true) {
+          const pushed = get(changes({ environmentId, input: {} }));
+          lastPush = AsyncResult.getOrElse(pushed, () => lastPush);
+        }
+        return `${flips}:${lastPush}`;
+      }).pipe(Atom.debounce(LIST_CHANGES_SETTLE));
+    },
     // Listing probes every linked environment, so a list stays fresh briefly.
     staleTimeMs: 10_000,
   });
@@ -143,8 +182,8 @@ export function createPeerLinkEnvironmentAtoms<R, E>(
     names,
     /**
      * Rereads `environmentId`'s link names when they lack one of `wanted`, however fresh they
-     * are. Links made elsewhere (the CLI, another client, a batch) are not pushed, so a reader
-     * that meets a machine the names lack asks once more; a read under way already answers it.
+     * are. Pushes reread the list, not the names, so a reader that meets a machine the names lack
+     * asks once more; a read under way already answers it.
      */
     refreshNamesLacking: (
       registry: AtomRegistry.AtomRegistry,
