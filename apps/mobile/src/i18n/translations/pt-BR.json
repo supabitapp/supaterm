@@ -982,7 +982,7 @@
   "b194c0c461e28712": ["Feedback enviado para a OpenAI.\n\nID da thread: `", ["feedbackId"], "`"],
   "a1dbcb6bfbe48af8": ["Não foi possível enviar o feedback para a OpenAI.\n\n", ["errorMessage"]],
   "4f6f8b15315d1da7": "Ocorreu um erro.",
-  "91d70b265e27ccfc": "Status",
+  "da64bbdbdc545abd": "Nenhum",
   "bfe26ebd9eb97d4f": "Padrão",
   "ade9e61c4ba82bd0": "Projeto",
   "89e97f6ce9412b22": "Outros projetos",

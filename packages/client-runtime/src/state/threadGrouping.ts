@@ -7,7 +7,7 @@ import type { ProjectGroup } from "./projectGrouping.ts";
 import { toSortableTimestamp } from "./threadSort.ts";
 
 export const THREAD_GROUPING_OPTIONS = [
-  { value: "status", label: msg({ context: "group threads by their status" })`Status` },
+  { value: "status", label: msg({ context: "thread list grouping: no grouping" })`None` },
   { value: "project", label: msg("Project") },
 ] as const satisfies ReadonlyArray<{ value: SidebarThreadGrouping; label: string | Msg }>;
 

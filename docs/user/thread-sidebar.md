@@ -69,7 +69,7 @@ Select a section's name to fold or open it. **Working**, **Snoozed**, and **Done
 
 On web and desktop, **Settings → Appearance → Sidebar** brings together navigation visibility, thread and project grouping, project order, and row layout.
 
-Use **Thread list options → Group by** to choose **Status** or **Project**. **Project** splits **Needs you** into collapsible projects, most recent activity first. Pinned, Working, Snoozed, and Done stay shared, and a folded project shows what its threads want from you. On web and desktop, drag a project's header to reorder projects. To move an idle thread, drop it on another project on the same machine and confirm **Move to project**.
+Use **Thread list options → Group by** to choose **None** or **Project**. **None** lists the sections above as they are. **Project** splits **Needs you** into collapsible projects, most recent activity first. Pinned, Working, Snoozed, and Done stay shared, and a folded project shows what its threads want from you. On web and desktop, drag a project's header to reorder projects. To move an idle thread, drop it on another project on the same machine and confirm **Move to project**.
 
 ### Thread groups (beta)
 
