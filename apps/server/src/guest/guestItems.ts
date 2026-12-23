@@ -5,6 +5,7 @@ import type {
   OrchestrationV2ConversationMessage,
   OrchestrationV2DomainEvent,
   OrchestrationV2Notification,
+  OrchestrationV2ProviderSession,
   OrchestrationV2Run,
   OrchestrationV2Subagent,
   OrchestrationV2ThreadHistoryPage,
@@ -94,7 +95,7 @@ const THREAD_FIELDS = {
   tags: "show",
   group: "show",
   lastVisitedAt: "show",
-  opens: "show",
+  opens: "hide",
   titleRegeneration: "show",
   lastTitleRegeneration: "show",
   titleRenamed: "show",
@@ -195,6 +196,11 @@ function guestCheckpointScope(
   return { ...scope, cwd: name, repositoryPath: name };
 }
 
+/** Threads can share a session, whose folder is then the one of whichever thread opened it. */
+const guestProviderSession = (
+  session: OrchestrationV2ProviderSession,
+): OrchestrationV2ProviderSession => ({ ...session, cwd: "workspace" });
+
 export function guestEvent(
   event: OrchestrationV2DomainEvent,
   access: GuestShareAccess,
@@ -239,15 +245,19 @@ export function guestEvent(
     case "thread.provider-switched":
     case "thread.guest-share-updated":
       return { ...event, payload: guestThread(event.payload) };
+    case "thread.visit-recorded": {
+      const { opens: _opens, ...payload } = event.payload;
+      return { ...event, payload };
+    }
+    case "provider-session.attached":
+    case "provider-session.updated":
+      return { ...event, payload: guestProviderSession(event.payload) };
     case "thread.pull-request-link-updated":
-    case "thread.visit-recorded":
     case "run.background-work-cancelled":
     case "run.output-submitted":
     case "run-attempt.created":
     case "run-attempt.updated":
     case "node.updated":
-    case "provider-session.attached":
-    case "provider-session.updated":
     case "provider-session.detached":
     case "provider-thread.updated":
     case "provider-turn.updated":
@@ -277,6 +287,7 @@ export function guestProjection(
     ...projection,
     thread: guestThread(projection.thread),
     runs: projection.runs.map(guestRun),
+    providerSessions: projection.providerSessions.map(guestProviderSession),
     messages: projection.messages.map(guestMessage),
     subagents: projection.subagents.map(guestSubagent),
     checkpointScopes: projection.checkpointScopes.map(guestCheckpointScope),

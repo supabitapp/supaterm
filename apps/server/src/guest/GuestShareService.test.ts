@@ -663,7 +663,10 @@ it.effect("names no other thread, machine or host file in anything a guest reads
     const eventSink = yield* EventSink.EventSinkV2;
     const runId = yield* ownerRun;
     const now = yield* DateTime.now;
-    const { thread, runs } = yield* orchestrator.getThreadRecords(threadId, ["runs"]);
+    const { thread, runs, providerThreads } = yield* orchestrator.getThreadRecords(threadId, [
+      "runs",
+      "providerThreads",
+    ]);
     const run = runs[0]!;
     const reference = (field: string) => ({
       threadId: ThreadId.make(`thread:PRIVATE-${field}`),
@@ -680,6 +683,7 @@ it.effect("names no other thread, machine or host file in anything a guest reads
       machine: "PRIVATE-machine",
       threads: [reference("threads")],
     });
+    const opens = { openedAt: 1, score: 1, picks: [{ query: "PRIVATE-search", at: 1 }] };
     const sender = {
       senderThreadId: ThreadId.make("thread:PRIVATE-senderThreadId"),
       linkedSender: reference("linkedSender"),
@@ -756,6 +760,7 @@ it.effect("names no other thread, machine or host file in anything a guest reads
                 ...thread,
                 launchedFrom: reference("launchedFrom"),
                 movedSubagentBranches: [GitRefName.make("PRIVATE-branch")],
+                opens,
                 delegatedFrom: reference("delegatedFrom"),
                 linkOrigin: { sessionId: "PRIVATE-session", label: "PRIVATE-linkOrigin" },
                 workflowRun: {
@@ -771,6 +776,30 @@ it.effect("names no other thread, machine or host file in anything a guest reads
                   label: "PRIVATE-handoff",
                   lastError: "PRIVATE-handoffError",
                 },
+              },
+            },
+            {
+              ...eventBase,
+              id: EventId.make(`event:visit:${label}`),
+              type: "thread.visit-recorded",
+              payload: { lastVisitedAt: now, opens },
+            },
+            {
+              ...eventBase,
+              id: EventId.make(`event:session:${label}`),
+              type: "provider-session.attached",
+              payload: {
+                id: providerThreads[0]!.providerSessionId!,
+                driver: eventBase.driver,
+                providerInstanceId: instanceId,
+                status: "ready",
+                cwd: "/home/PRIVATE-sessionFolder",
+                model: null,
+                capabilities: CodexProviderCapabilities,
+                extensionStatuses: [],
+                createdAt: now,
+                updatedAt: now,
+                lastError: null,
               },
             },
             {
@@ -898,6 +927,7 @@ it.effect("names no other thread, machine or host file in anything a guest reads
       assert.include(received, `Linked another machine for ${label}`);
       assert.include(received, `message:${label}`);
     }
+    assert.include(received, '"cwd":"workspace"');
     const read = `${received}${inherited}${JSON.stringify(details)}${JSON.stringify(Array.from(output))}`;
     assert.deepEqual([...new Set(read.match(/PRIVATE-\w+/g) ?? [])], []);
   }).pipe(Effect.provide(layerTest)),
