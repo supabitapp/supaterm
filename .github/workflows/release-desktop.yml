@@ -364,7 +364,7 @@ jobs:
             git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
             git restore --source FETCH_HEAD -- .github/fnox.toml .github/actions/load-release-secrets \
               .github/scripts/apple-team.cjs .github/scripts/load-release-secrets.mjs \
-              .github/scripts/verify-macos-signing.sh
+              .github/scripts/verify-macos-signing.sh .github/macos-designated-requirement.txt scripts/sign-macos.ts
           fi
 
       - &load_apple_credentials
@@ -506,6 +506,7 @@ jobs:
           # Commits from before the transport helper read these names.
           SUPATERM_DESKTOP_REUSE_RESOURCE_MONITOR: true
           SUPATERM_DESKTOP_UNTRUSTED_BUNDLE: ${{ inputs.untrusted_bundle }}
+          SUPATERM_MACOS_DESIGNATED_REQUIREMENT: ${{ github.workspace }}/.github/macos-designated-requirement.txt
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
           AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
@@ -1006,7 +1007,7 @@ jobs:
     if: >-
       github.repository == 'supabitapp/supaterm' && github.event_name == 'push' &&
       github.ref == 'refs/heads/main' && !inputs.platform
-    runs-on: depot-macos-27
+    runs-on: xcode-27
     timeout-minutes: 20
     permissions:
       contents: read
