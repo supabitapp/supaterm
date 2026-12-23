@@ -1480,6 +1480,15 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           });
         });
 
+      // Before 1.11, Pi dropped a leading @ from tool paths. RPC reports no version, so look for the file.
+      const usedToolPath = Effect.fnUntraced(function* (rawPath: string | undefined) {
+        if (!rawPath?.startsWith("@")) return rawPath;
+        const usedAsWritten = yield* fileSystem
+          .exists(path.resolve(cwd, rawPath))
+          .pipe(Effect.orElseSucceed(() => false));
+        return usedAsWritten ? rawPath : rawPath.slice(1);
+      });
+
       const emitToolItem = Effect.fnUntraced(function* (
         turn: ActivePiTurn,
         event: PiRpcRecord,
@@ -1556,14 +1565,10 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           return;
         }
         if (toolName === "edit" || toolName === "write") {
-          // Pi strips one leading @ before opening the file but echoes it in both patch headers.
+          // Patch headers echo the path as written, even when Pi dropped its leading @.
           const rawPath = recordString(args, "path") ?? recordString(args, "file_path");
-          const strippedPath = rawPath?.replace(/^@/, "");
-          const fileName = strippedPath?.trim()
-            ? strippedPath
-            : phase === "stream"
-              ? "file"
-              : undefined;
+          const usedPath = yield* usedToolPath(rawPath);
+          const fileName = usedPath?.trim() ? usedPath : phase === "stream" ? "file" : undefined;
           if (fileName) {
             const patch = recordString(recordField(resultRecord, "details"), "patch");
             const header =
@@ -1592,14 +1597,11 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           }
         }
         const output = piToolOutput(resultRecord, toolName);
-        // Pi strips @ only at the start of the raw argument, before preview trimming.
         const readPath =
           toolName === "read"
-            ? (recordString(args, "path") ?? recordString(args, "file_path"))
-                ?.replace(/^@/, "")
-                .trim()
+            ? yield* usedToolPath(recordString(args, "path") ?? recordString(args, "file_path"))
             : undefined;
-        const viewedImagePath = viewedImagePreviewPath(readPath);
+        const viewedImagePath = viewedImagePreviewPath(readPath?.trim());
         yield* emit({
           type: "turn_item.updated",
           driver: PI_PROVIDER,
