@@ -194,19 +194,25 @@ jobs:
         run: echo "AGENT_DEVICE_PATH=$PWD/scripts/node_modules/.bin/agent-device" >> "$GITHUB_ENV"
 
       # A fresh macOS VM swaps its iOS runtime images shortly after boot, and
-      # booting during the swap takes CoreSimulatorService down mid-boot.
+      # booting during the swap takes CoreSimulatorService down mid-boot. Some VMs
+      # keep an unusable duplicate for good; their swaps come nine minutes apart,
+      # so ten quiet minutes mean the swapping is over.
       - name: Wait for iOS simulator runtimes to settle
         shell: bash
         env:
           DEVICE_TYPE: ${{ matrix.deviceType }}
         run: |
           last=""
-          stable=0
+          changed=$SECONDS
           while (( SECONDS < 35 * 60 )); do
             if runtimes="$(xcrun simctl runtime list -j)" && available="$(xcrun simctl list runtimes -j)"; then
               ios='[.[] | select(.platformIdentifier == "com.apple.platform.iphonesimulator")]'
               images="$(jq -r "$ios"' | map("\(.version) \(.identifier) \(.state)") | sort | join(", ")' <<< "$runtimes")"
-              ready="$(jq -r "$ios"' | length > 0 and all(.state == "Ready")' <<< "$runtimes")"
+              quiet="$(jq -r "$ios"' |
+                if length > 0 and all(.state == "Ready") then 60
+                elif length > 0 and (group_by(.build) | all(any(.state == "Ready"))) then 600
+                else empty end
+              ' <<< "$runtimes")"
               compatible="$(jq -r --arg type "$DEVICE_TYPE" '
                 [.runtimes[] | select(.isAvailable and any(.supportedDeviceTypes[]?; .identifier == $type)) | .identifier]
                 | sort | join(", ")
@@ -215,15 +221,12 @@ jobs:
               if [ "$current" != "$last" ]; then
                 echo "$(date -u +%H:%M:%S) $current"
                 last="$current"
-                stable=0
-              elif [ "$ready" = true ] && [ -n "$compatible" ]; then
-                stable=$((stable + 1))
-                if [ "$stable" -ge 12 ]; then
-                  exit 0
-                fi
+                changed=$SECONDS
+              elif [ -n "$quiet" ] && [ -n "$compatible" ] && (( SECONDS - changed >= quiet )); then
+                exit 0
               fi
             else
-              stable=0
+              changed=$SECONDS
             fi
             sleep 5
           done
