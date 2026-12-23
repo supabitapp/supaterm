@@ -1052,6 +1052,11 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
   };
   const oneLine = isOneLineLayout(rowLayout);
   const failed = !isDraft && pendingTask.message.failure !== undefined;
+  const pendingLabel = isDraft
+    ? m(msg("unsent draft"))
+    : failed
+      ? m(msg("Not sent"))
+      : gt`Sends on reconnect`;
   const rowContent = (
     <ThreadRowLines
       content={rowItemContent}
@@ -1066,7 +1071,14 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
             }
             type="monochrome"
           />
+        ) : failed ? (
+          <ThreadStatusGlyph status="failed" selected={selected} />
         ) : (
+          <QueuedMessageIcon selected={selected} />
+        )
+      }
+      belowTitle={
+        isDraft || oneLine ? null : (
           <Text
             className={cn(
               "text-xs",
@@ -1076,9 +1088,8 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
                   ? "text-danger-foreground"
                   : rowAppearance.tertiaryForegroundClassName,
             )}
-            numberOfLines={1}
           >
-            {failed ? m(msg("Not sent")) : gt`Sends on reconnect`}
+            {pendingLabel}
           </Text>
         )
       }
@@ -1105,9 +1116,7 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
               ? gt`Not sent. Opens the task to retry. Swipe left to delete.`
               : gt`Sends when the environment reconnects. Opens the task for editing. Swipe left to delete.`
         }
-        accessibilityLabel={
-          isDraft ? `${pendingTask.title}, ${m(msg("unsent draft"))}` : pendingTask.title
-        }
+        accessibilityLabel={`${pendingTask.title}, ${pendingLabel}`}
         accessibilityRole="button"
         accessibilityState={{ selected: props.selected ?? false }}
         key={pendingTask.key}
@@ -1369,7 +1378,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
               m,
             ),
       timeLabel,
-      snoozed: snoozedRow,
+      snoozed: snoozedRow && !pendingSync,
       snoozeWakeLabel: snoozeWakeLabelText,
       providerNameLabel,
       hasUnsentDraft,
@@ -2055,7 +2064,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     },
   };
   const showsError =
-    !oneLine &&
+    layout !== COMPACT_THREAD_ROW_LAYOUT &&
     (rawStatus === "failed" || rawStatus === "limited") &&
     Boolean(thread.runtime?.lastError);
   const replacesProjectIcon =

@@ -155,8 +155,12 @@ export function useThreadList(input: {
         (searchQuery.length === 0 || foldSearchText(pendingTask.title).includes(searchQuery)),
     );
   }, [input.projectRefs, input.searchQuery, input.pendingTasks, input.environmentId]);
-  // Typing in a draft changes the tasks, so the layout only follows them where it places them.
-  const groupedPendingTasks = input.grouping === "project" ? pendingTasks : NO_PENDING_TASKS;
+  // Typing in a draft changes the tasks, so the layout only follows them where it places them:
+  // under projects, outside a search.
+  const groupedPendingTasks =
+    input.grouping === "project" && input.searchQuery.trim().length === 0
+      ? pendingTasks
+      : NO_PENDING_TASKS;
   // Done threads remain live shells; archived threads stay hidden.
   const layout = useMemo(
     () =>

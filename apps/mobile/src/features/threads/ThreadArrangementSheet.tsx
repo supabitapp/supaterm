@@ -245,7 +245,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
       done: sortDoneThreads(parked.filter((thread) => !effectiveSnoozed(thread, { now }))),
     };
   }, [threads, now, queuedThreadKeys, pendingOrder]);
-  // Only Pinned has slots. The inbox is time-ordered, so a drop into Active
+  // Only Pinned has slots. The inbox is time-ordered, so a drop into it
   // only changes lifecycle (see canMoveThreadToActive).
   const pinnedPlanner = useMemo(
     () =>
@@ -438,6 +438,12 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
     ? targetRow.offset +
       (!targetRow.thread || destination?.placement === "after" ? targetRow.height : 0)
     : sourceRow?.offset;
+  const sectionLabels: Record<Section, string> = {
+    pinned: gt({ context: "thread list section" })`Pinned`,
+    active: gt`Needs you and Working`,
+    snoozed: gt({ context: "thread status" })`Snoozed`,
+    done: gt({ context: "thread list section" })`Done`,
+  };
   return (
     <Modal
       visible
@@ -608,7 +614,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
                             }}
                           >
                             <Text className="text-sm font-supaterm-semibold text-foreground-muted">
-                              {item.section[0]!.toUpperCase() + item.section.slice(1)} (
+                              {sectionLabels[item.section]} (
                               {item.section === "done" ? doneCount : sections[item.section].length})
                             </Text>
                           </Pressable>

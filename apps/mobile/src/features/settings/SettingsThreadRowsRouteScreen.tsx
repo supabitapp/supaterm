@@ -278,6 +278,8 @@ export function SettingsThreadRowsRouteScreen() {
   const edit = (change: (current: SidebarRowLayout) => SidebarRowLayout) => {
     void save({
       transform: (current) => ({
+        // Chosen outright, so an arrangement edited back to the stock one stays on Detailed.
+        threadRows: "detailed",
         threadRowLayout: storedSidebarRowLayout(
           change(
             resolveSidebarRowLayout(current.threadRowLayout ?? {}, MOBILE_DEFAULT_STORED_LAYOUT),
@@ -423,7 +425,6 @@ export function SettingsThreadRowsRouteScreen() {
                 onPress={() => {
                   void save({
                     transform: (current) => ({
-                      // Chosen outright, so resetting the arrangement does not fall back to Compact.
                       threadRows: "detailed",
                       threadRowLayout: {},
                       threadRowLayoutSetAt: threadRowLayoutEditedAt(current),

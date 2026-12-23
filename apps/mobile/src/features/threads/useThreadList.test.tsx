@@ -14,6 +14,7 @@ import { makeRawThreadShell } from "../../test-fixtures";
 import { useThreadRowProviderInstanceResolver } from "./thread-provider-instance";
 import { buildThreadListRowItems, threadListRowsAreEqual, type ThreadListItem } from "./threadList";
 import { isSimpleActiveInsertion } from "./thread-list-scroll-anchor";
+import { pendingDraftTask } from "../../state/pending-new-tasks-model";
 import { useThreadList, useThreadListSnoozePresets } from "./useThreadList";
 
 vi.mock("../../state/threads", () => ({
@@ -170,6 +171,26 @@ it("reuses a large thread list across tab renders and updates when its inputs ch
   );
   expect(seen.at(-1)!.layout).not.toBe(search.layout);
   expect(seen.at(-1)!.layout.items.map((item) => item.thread.title)).toEqual(["Updated title"]);
+
+  // A search never ranks unsent tasks, so typing in a draft must not run it again.
+  const projectSearch = {
+    ...nextMinute,
+    threads: updatedThreads,
+    searchQuery: "Updated title",
+    grouping: "project" as const,
+  };
+  await act(async () => root.render(<Probe input={projectSearch} tab="chats" />));
+  const beforeDraft = seen.at(-1)!;
+  const draft = pendingDraftTask("new-task:draft", {
+    text: "Updated title",
+    attachments: [],
+    project: { environmentId, projectId: threads[0]!.projectId, createdAt: input.now },
+  });
+  await act(async () =>
+    root.render(<Probe input={{ ...projectSearch, pendingTasks: [draft!] }} tab="chats" />),
+  );
+  expect(seen.at(-1)!.items.map((item) => item.type)).toEqual(["list-pending", "list-thread"]);
+  expect(seen.at(-1)!.layout).toBe(beforeDraft.layout);
 
   const clockThreads = threads.map((thread) =>
     thread.id === "thread-0" ? { ...thread, snoozedUntil: "2026-01-02T00:00:30.000Z" } : thread,
