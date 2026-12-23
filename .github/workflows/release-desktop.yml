@@ -434,20 +434,19 @@ jobs:
             if (!response.ok) throw new Error(`GitHub returned ${response.status}`);
             return response.json();
           };
-          const findArchive = async () => (await read(`artifacts?name=${encodeURIComponent(ARTIFACT)}`)).artifacts[0];
+          const hasArchive = async () => {
+            const [archive] = (await read(`artifacts?name=${encodeURIComponent(ARTIFACT)}`)).artifacts;
+            if (!archive) return false;
+            // GitHub can list a new artifact while its download still returns 404.
+            const { status } = await request(archive.archive_download_url, { redirect: "manual" });
+            if (status !== 302) throw new Error(`${ARTIFACT} is listed, but its download returned ${status}`);
+            return true;
+          };
           async function waitForArchive() {
             let missingSince = null;
             while (true) {
               try {
-                const archive = await findArchive();
-                if (archive) {
-                  // GitHub can list a new artifact while its download still returns 404.
-                  const { status } = await request(archive.archive_download_url, { redirect: "manual" });
-                  if (status === 302) return console.log(`${ARTIFACT} is ready.`);
-                  console.log(`${ARTIFACT} is listed, but its download returned ${status}.`);
-                  await delay(5_000);
-                  continue;
-                }
+                if (await hasArchive()) return console.log(`${ARTIFACT} is ready.`);
                 const { jobs } = await read(`attempts/${GITHUB_RUN_ATTEMPT}/jobs?per_page=100`);
                 const linux = jobs.find((job) => job.name.endsWith(LINUX_JOB));
                 if (!linux) {
@@ -458,7 +457,7 @@ jobs:
                     return;
                   }
                 } else if (linux.conclusion) {
-                  if (await findArchive()) continue;
+                  if (await hasArchive()) return console.log(`${ARTIFACT} is ready.`);
                   console.error(`::error::${LINUX_JOB} ended (${linux.conclusion}) without uploading ${ARTIFACT}.`);
                   process.exitCode = 1;
                   return;
