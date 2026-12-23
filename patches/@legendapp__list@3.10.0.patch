@@ -46,7 +46,7 @@ index e08638d5b594400ad803438a2a964a72308af96a..f65014bd7d5fb184cfbfc7ae374f55e1
      if (IS_DEV && measuredLength === 0) {
        warnDevOnce(
 diff --git a/react.mjs b/react.mjs
-index 638ba0da4d649861f3d85b5246afd4c2af0ce7f8..6632b2b103da29a392d19362156a32aa6935d7b0 100644
+index 638ba0da4d649861f3d85b5246afd4c2af0ce7f8..c703666177a2574c4b91649ba39b2fb45da960d8 100644
 --- a/react.mjs
 +++ b/react.mjs
 @@ -5700,7 +5700,7 @@ function runOrScheduleMVCPRecalculate(ctx, isFollowingEnd) {
@@ -132,8 +132,8 @@ index 638ba0da4d649861f3d85b5246afd4c2af0ce7f8..6632b2b103da29a392d19362156a32aa
 +  // scroll to the end right after a commit that changed them (a thread switch) used the previous sizes.
 +  useLayoutEffect(() => {
 +    const measure = () => {
-+      const rect = ref.current.getBoundingClientRect();
-+      if ((rect.height || rect.width) && moveLayoutBaseline(ref.current, rect)) onLayoutChange(toLayout(rect), true);
++      const size = measureContainerLayoutSize(ref.current);
++      if (size && moveLayoutBaseline(ref.current, size)) onLayoutChange(toLayout(size), true);
 +    };
 +    (ctx.layoutViews ||= new Set()).add(measure);
 +    return () => ctx.layoutViews.delete(measure);
