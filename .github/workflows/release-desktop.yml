@@ -1006,7 +1006,7 @@ jobs:
     if: >-
       github.repository == 'supabitapp/supaterm' && github.event_name == 'push' &&
       github.ref == 'refs/heads/main' && !inputs.platform
-    runs-on: depot-macos-27
+    runs-on: xcode-27
     timeout-minutes: 20
     permissions:
       contents: read
