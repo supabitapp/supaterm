@@ -245,32 +245,32 @@ export function PullRequestsColumn({
 
       <div
         ref={scrollRef}
-        className="topbar-scroll-fade scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto"
+        className="topbar-scroll-fade scrollbar-gutter-both scrollbar-corner-inset min-h-0 flex-1 overflow-y-auto"
       >
         <WorkspacePageContainer width="expanded" className="min-h-full gap-4">
           <div className="flex flex-col gap-3">
             <div ref={inFlowSearchRef} className="flex flex-wrap items-center gap-2">
-              <div className="min-w-0 basis-full @lg/pr-list:min-w-48 @lg/pr-list:basis-0 @lg/pr-list:flex-1">
+              <div className="min-w-0 flex-1 basis-[calc(100%-3rem)] @lg/pr-list:min-w-48 @lg/pr-list:basis-0">
                 {searchInput}
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {sortMenu}
-                {filtersMenu}
-                {savedViewsMenu}
-                <PullRequestCompactFilterMenu
-                  label={gt`Filter by provider`}
-                  outlined
-                  iconOnly={host !== undefined}
-                  triggerIcon={<PlugIcon aria-hidden className="size-4" />}
-                  triggerLabel={gt({ context: "all providers" })`All`}
-                  value={host ?? ""}
-                  options={hostMenuOptions}
-                  onChange={(next) => onHost(next === "" ? undefined : next)}
-                />
-                <div className={cn("flex", condensed && "invisible")}>
+              {!condensed ? (
+                <div className="@lg/pr-list:order-last">
                   <PullRequestRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
                 </div>
-              </div>
+              ) : null}
+              {sortMenu}
+              {filtersMenu}
+              {savedViewsMenu}
+              <PullRequestCompactFilterMenu
+                label={gt`Filter by provider`}
+                outlined
+                iconOnly={host !== undefined}
+                triggerIcon={<PlugIcon aria-hidden className="size-4" />}
+                triggerLabel={gt({ context: "all providers" })`All`}
+                value={host ?? ""}
+                options={hostMenuOptions}
+                onChange={(next) => onHost(next === "" ? undefined : next)}
+              />
             </div>
             <div ref={markerRef} aria-hidden className="-mt-3 h-px w-full" />
           </div>

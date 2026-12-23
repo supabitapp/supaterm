@@ -68,7 +68,7 @@ it.each(Object.keys(START_FROM) as Array<keyof typeof START_FROM>)(
       onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
     });
     // Narrow enough that both chats still fit at the width where the tools become a sheet.
-    localStorage.setItem(THREAD_SIDEBAR_WIDTH_STORAGE_KEY, "256");
+    localStorage.setItem(THREAD_SIDEBAR_WIDTH_STORAGE_KEY, "240");
     using _sidebarWidth = {
       [Symbol.dispose]: () => localStorage.removeItem(THREAD_SIDEBAR_WIDTH_STORAGE_KEY),
     };

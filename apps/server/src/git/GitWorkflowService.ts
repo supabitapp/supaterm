@@ -19,6 +19,7 @@ import {
   type GitPreparePullRequestThreadInput,
   type GitPreparePullRequestThreadResult,
   type GitPullRequestRefInput,
+  type VcsAutoPullBlock,
   type VcsPullResult,
   type GitResolvePullRequestResult,
   type GitRunStackedActionInput,
@@ -34,6 +35,9 @@ import * as GitManager from "./GitManager.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
 import { withGitActionLease, withGitCheckoutLease } from "../workspace/workspaceLease.ts";
+
+const UPSTREAM_CHANGES_MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
+const AUTO_PULL_BLOCK_MAX_PATHS = 3;
 
 export interface GitWorkflowCheckoutOptions {
   /** Runs inside the checkout lease before changing HEAD. */
@@ -86,7 +90,10 @@ export class GitWorkflowService extends Context.Service<
       cwd: string,
       expectedBranch: string,
     ) => Effect.Effect<
-      VcsPullResult | "checkout-changed" | "not-on-default-branch" | "working-tree-changes",
+      | VcsPullResult
+      | "checkout-changed"
+      | "not-on-default-branch"
+      | { readonly status: "blocked"; readonly block: VcsAutoPullBlock },
       GitCommandError
     >;
     readonly runStackedAction: (
@@ -285,6 +292,54 @@ const makeWithGitManager = Effect.fn("GitWorkflowService.makeWithGitManager")(fu
     ensureGitCommand(operation, cwd).pipe(
       Effect.flatMap(({ repository }) => withCheckoutLease(repository.rootPath, pull)),
     );
+
+  // Git overwrites an ignored file that upstream starts tracking, so existing files count here too.
+  const readAutoPullBlock = Effect.fn("GitWorkflowService.readAutoPullBlock")(function* (
+    cwd: string,
+    workingTree: GitVcsDriver.GitStatusDetails["workingTree"],
+  ) {
+    const { stdout } = yield* git.execute({
+      operation: "GitWorkflowService.readAutoPullBlock",
+      cwd,
+      args: ["diff-tree", "-r", "-z", "HEAD", "@{upstream}"],
+      maxOutputBytes: UPSTREAM_CHANGES_MAX_OUTPUT_BYTES,
+    });
+    // A moved submodule pointer leaves the submodule's own files alone.
+    const changes = [...stdout.matchAll(/:\d+ (\d+) \w+ \w+ (\w)\0([^\0]+)\0/g)].flatMap(
+      ([, mode, status, path]) => (mode === "160000" ? [] : [{ status: status!, path: path! }]),
+    );
+    const localPaths = new Set(workingTree.files.map((file) => file.path));
+    const deletedPaths = changes.flatMap(({ status, path }) =>
+      status === "D" ? [path.toLowerCase()] : [],
+    );
+    // A case-only rename, or a link or file swapped for a folder, finds its old self on disk.
+    const replacesDeletedPath = (path: string) => {
+      const added = path.toLowerCase();
+      return deletedPaths.some(
+        (deleted) =>
+          added === deleted || added.startsWith(`${deleted}/`) || deleted.startsWith(`${added}/`),
+      );
+    };
+    const root = workingTree.rootPath ?? cwd;
+    const blocking = yield* Effect.filter(
+      changes,
+      Effect.fnUntraced(function* ({ status, path }) {
+        if (localPaths.has(path)) return true;
+        if (status !== "A") return false;
+        const exists = yield* fileSystem
+          .exists(`${root}/${path}`)
+          .pipe(Effect.orElseSucceed(() => false));
+        return exists && !replacesDeletedPath(path);
+      }),
+      { concurrency: 16 },
+    );
+    return blocking.length === 0
+      ? null
+      : {
+          paths: blocking.slice(0, AUTO_PULL_BLOCK_MAX_PATHS).map(({ path }) => path),
+          fileCount: blocking.length,
+        };
+  });
 
   const detectGitRepositoryForStatus = Effect.fn("GitWorkflowService.detectGitRepositoryForStatus")(
     function* (operation: string, cwd: string) {
@@ -490,8 +545,11 @@ const makeWithGitManager = Effect.fn("GitWorkflowService.makeWithGitManager")(fu
             )
               return "checkout-changed" as const;
             if (!local.isDefaultBranch) return "not-on-default-branch" as const;
-            if (local.hasWorkingTreeChanges) return "working-tree-changes" as const;
-            return yield* git.pullCurrentBranch(cwd);
+            const block = yield* readAutoPullBlock(cwd, local.workingTree);
+            if (block !== null) return { status: "blocked" as const, block };
+            return yield* git.pullCurrentBranch(cwd, {
+              keepLocalChanges: local.hasWorkingTreeChanges,
+            });
           }),
         );
       },

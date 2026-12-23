@@ -163,6 +163,13 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 - reason: Supaterm recorded the timeline indexes and its legacy cleanup together in migration 161 (upstream `180b54c5c5`). Keep the cleanup call when porting timeline reads. It converts stored plans, drops the retired columns and installs four indexes that earlier builds created outside the ledger. Migration 168 also installs the scheduled task webhook schema skipped in 57, 58, 67 and 151. Keep that call when porting turn planning changes.
 - revisit: A later migration rebuilds the affected tables or changes these reads.
 
+### auto-pull-local-changes
+
+- location: `apps/server/src/git/GitWorkflowService.ts`, `apps/server/src/vcs/VcsStatusBroadcaster.ts`
+- reason: Automatic pull is on by default here, so a skipped checkout goes stale unnoticed. It pulls past local changes the upstream commits do not touch, never stashes, and reports the files that block it. Upstream skips every checkout with local changes. Keep `autoPullBlock` when porting pull or status changes.
+- decided: #1306
+- revisit: Upstream pulls past local changes that do not overlap.
+
 ### workflow-schema
 
 - paths: `apps/server/src/persistence/Migrations/169_LiveWindowReadIndexes.ts`

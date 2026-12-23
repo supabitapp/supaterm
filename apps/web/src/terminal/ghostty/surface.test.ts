@@ -133,10 +133,10 @@ describe("GhosttyTerminalSurface visibility", () => {
       private readonly captures = new Set<number>();
       private text = "";
       private isHidden = false;
-      private layoutHeight = 104;
+      private layoutHeight = 116;
 
       get clientWidth() {
-        return readLayout(168);
+        return readLayout(180);
       }
       get clientHeight() {
         return readLayout(this.layoutHeight);
@@ -196,7 +196,7 @@ describe("GhosttyTerminalSurface visibility", () => {
         this.captures.delete(pointerId);
       }
       getBoundingClientRect() {
-        return readLayout({ left: 0, top: 0, right: 168, bottom: 104, width: 168, height: 104 });
+        return readLayout({ left: 0, top: 0, right: 180, bottom: 116, width: 180, height: 116 });
       }
     }
 
@@ -242,7 +242,7 @@ describe("GhosttyTerminalSurface visibility", () => {
       Object.defineProperty(
         Object.assign(new EventTarget(), {
           devicePixelRatio: 1,
-          innerHeight: 104,
+          innerHeight: 116,
           requestAnimationFrame: requestFrame,
           cancelAnimationFrame: (id: number) => frames.delete(id),
           setTimeout,
@@ -308,7 +308,7 @@ describe("GhosttyTerminalSurface visibility", () => {
         buttons: number,
         modifiers: boolean | Partial<Pick<MouseEvent, "ctrlKey" | "metaKey" | "shiftKey">> = {},
         button = 0,
-        clientY = 5,
+        clientY = 11,
       ) {
         canvas.dispatchEvent(
           Object.assign(
@@ -576,7 +576,7 @@ describe("GhosttyTerminalSurface visibility", () => {
     surface.input.dispatchEvent(new Event("input"));
     harness.flushFrame();
     expect(input.style.opacity).toBe("1");
-    expect(input.style.left).toBe(`${4 + 2 * 8}px`);
+    expect(input.style.left).toBe(`${10 + 2 * 8}px`);
     expect(input.style.width).toBe("17px");
     expect(harness.onData).not.toHaveBeenCalled();
 
@@ -672,8 +672,8 @@ describe("GhosttyTerminalSurface visibility", () => {
     surface.setSharedGrid({ cols: 10, rows: 4 });
     surface.write("\x1b[?1000h\x1b[?1006h");
     harness.flushFrame();
-    harness.pointer("pointerdown", 125, 1);
-    harness.pointer("pointerup", 125, 0);
+    harness.pointer("pointerdown", 131, 1);
+    harness.pointer("pointerup", 131, 0);
     expect(harness.onData.mock.calls).toEqual([["\x1b[<0;10;1M"], ["\x1b[<0;10;1m"]]);
   });
 
@@ -876,9 +876,9 @@ describe("GhosttyTerminalSurface visibility", () => {
     const surface = await harness.create();
     surface.write("\x1b[?1003h\x1b[?1006hhello world");
     harness.flushFrame();
-    harness.pointer("pointerdown", 5, 1, true);
-    harness.pointer("pointermove", 37, 1, false);
-    harness.pointer("pointerup", 37, 0, false);
+    harness.pointer("pointerdown", 11, 1, true);
+    harness.pointer("pointermove", 43, 1, false);
+    harness.pointer("pointerup", 43, 0, false);
     expect(harness.onData).not.toHaveBeenCalled();
     expect(surface.getSelection()).toBe("hello");
   });
@@ -913,18 +913,18 @@ describe("GhosttyTerminalSurface visibility", () => {
     });
     surface.write("hello world");
     harness.flushFrame();
-    dispatch(harness.canvas, "pointerdown", { ...mouse, clientX: 5, clientY: 5, buttons: 1 });
-    dispatch(harness.canvas, "pointermove", { ...move, clientX: 37, clientY: 5, buttons: 1 });
-    dispatch(harness.canvas, "pointerup", { ...mouse, clientX: 37, clientY: 5, buttons: 0 });
+    dispatch(harness.canvas, "pointerdown", { ...mouse, clientX: 11, clientY: 11, buttons: 1 });
+    dispatch(harness.canvas, "pointermove", { ...move, clientX: 43, clientY: 11, buttons: 1 });
+    dispatch(harness.canvas, "pointerup", { ...mouse, clientX: 43, clientY: 11, buttons: 0 });
     expect(surface.getSelection()).toBe("hello");
 
     // Dragging across a link cancels activation and selects text instead.
     surface.clearSelection();
     surface.write("\r\x1b[2Ksrc/main.ts");
     harness.flushFrame();
-    dispatch(harness.canvas, "pointerdown", { ...mouse, clientX: 5, clientY: 5, buttons: 1 });
-    dispatch(harness.canvas, "pointermove", { ...move, clientX: 45, clientY: 5, buttons: 1 });
-    dispatch(harness.canvas, "pointerup", { ...mouse, clientX: 5, clientY: 5, buttons: 0 });
+    dispatch(harness.canvas, "pointerdown", { ...mouse, clientX: 11, clientY: 11, buttons: 1 });
+    dispatch(harness.canvas, "pointermove", { ...move, clientX: 51, clientY: 11, buttons: 1 });
+    dispatch(harness.canvas, "pointerup", { ...mouse, clientX: 11, clientY: 11, buttons: 0 });
     expect(onLinkActivate).not.toHaveBeenCalled();
     expect(surface.getSelection()).not.toBe("");
 
@@ -942,9 +942,9 @@ describe("GhosttyTerminalSurface visibility", () => {
     harness.onData.mockClear();
     surface.write("\x1b[?1002h\x1b[?1006h");
     harness.flushFrame();
-    dispatch(harness.canvas, "pointerdown", { ...mouse, clientX: 5, clientY: 5, buttons: 1 });
-    dispatch(harness.canvas, "pointermove", { ...move, clientX: 37, clientY: 5, buttons: 1 });
-    dispatch(harness.canvas, "pointerup", { ...mouse, clientX: 37, clientY: 5, buttons: 0 });
+    dispatch(harness.canvas, "pointerdown", { ...mouse, clientX: 11, clientY: 11, buttons: 1 });
+    dispatch(harness.canvas, "pointermove", { ...move, clientX: 43, clientY: 11, buttons: 1 });
+    dispatch(harness.canvas, "pointerup", { ...mouse, clientX: 43, clientY: 11, buttons: 0 });
     expect(harness.onData.mock.calls.map(([data]) => data)).toContain("\x1b[<32;5;1M");
   }
 
@@ -977,9 +977,9 @@ describe("GhosttyTerminalSurface visibility", () => {
     });
     let cursor = synchronizeTerminalSession(surface, seed, state, INITIAL_TERMINAL_OUTPUT_CURSOR);
     harness.flushFrame();
-    harness.pointer("pointerdown", 5, 1);
-    harness.pointer("pointermove", 85, 1);
-    harness.pointer("pointerup", 85, 0);
+    harness.pointer("pointerdown", 11, 1);
+    harness.pointer("pointermove", 91, 1);
+    harness.pointer("pointerup", 91, 0);
     expect(surface.getSelection()).toBe("* Working |");
 
     // A TUI repaints its spinner line in place, the way Claude Code redraws.
@@ -1030,30 +1030,30 @@ describe("GhosttyTerminalSurface visibility", () => {
     const surface = await harness.create();
     surface.write("hello world");
     harness.flushFrame();
-    harness.pointer("pointerdown", 5, 1);
-    harness.pointer("pointermove", 37, 1);
-    harness.pointer("pointerup", 37, 0);
+    harness.pointer("pointerdown", 11, 1);
+    harness.pointer("pointermove", 43, 1);
+    harness.pointer("pointerup", 43, 0);
     expect(surface.getSelection()).toBe("hello");
-    harness.pointer("pointerdown", 5, 1);
-    harness.pointer("pointerup", 5, 0);
+    harness.pointer("pointerdown", 11, 1);
+    harness.pointer("pointerup", 11, 0);
     expect(surface.hasSelection()).toBe(false);
-    harness.pointer("pointerdown", 5, 1);
-    harness.pointer("pointermove", 6, 1);
-    harness.pointer("pointerup", 5, 0);
+    harness.pointer("pointerdown", 11, 1);
+    harness.pointer("pointermove", 12, 1);
+    harness.pointer("pointerup", 11, 0);
     expect(surface.getSelection()).toBe("hello");
-    harness.pointer("pointerdown", 5, 1);
-    harness.pointer("pointerup", 5, 0);
+    harness.pointer("pointerdown", 11, 1);
+    harness.pointer("pointerup", 11, 0);
     expect(surface.getSelection().trimEnd()).toBe("hello world");
 
     // A drag ending on the selected word's last cell leaves the selection as it was.
-    harness.pointer("pointerdown", 5, 1);
-    harness.pointer("pointerup", 5, 0);
-    harness.pointer("pointerdown", 5, 1);
-    harness.pointer("pointermove", 37, 1);
-    harness.pointer("pointerup", 37, 0);
+    harness.pointer("pointerdown", 11, 1);
+    harness.pointer("pointerup", 11, 0);
+    harness.pointer("pointerdown", 11, 1);
+    harness.pointer("pointermove", 43, 1);
+    harness.pointer("pointerup", 43, 0);
     expect(surface.getSelection()).toBe("hello");
-    harness.pointer("pointerdown", 5, 1);
-    harness.pointer("pointerup", 5, 0);
+    harness.pointer("pointerdown", 11, 1);
+    harness.pointer("pointerup", 11, 0);
     expect(surface.hasSelection()).toBe(false);
   });
 
@@ -1062,13 +1062,13 @@ describe("GhosttyTerminalSurface visibility", () => {
     const surface = await harness.create();
     surface.write(Array.from({ length: 30 }, (_, index) => `row ${index}`).join("\r\n"));
     harness.flushFrame();
-    harness.pointer("pointerdown", 5, 1);
-    harness.pointer("pointermove", 5, 1, {}, 0, -10);
+    harness.pointer("pointerdown", 11, 1);
+    harness.pointer("pointermove", 11, 1, {}, 0, -10);
     await vi.advanceTimersByTimeAsync(80);
-    harness.pointer("pointerup", 5, 0, {}, 0, -10);
+    harness.pointer("pointerup", 11, 0, {}, 0, -10);
     expect(surface.hasSelection()).toBe(true);
-    harness.pointer("pointerdown", 5, 1);
-    harness.pointer("pointerup", 5, 0);
+    harness.pointer("pointerdown", 11, 1);
+    harness.pointer("pointerup", 11, 0);
     expect(surface.hasSelection()).toBe(false);
   });
 
@@ -1078,13 +1078,13 @@ describe("GhosttyTerminalSurface visibility", () => {
     const rows = Array.from({ length: 10 }, (_, index) => `row ${index}`);
     surface.write(`\x1b[?1049h\x1b[H${rows.join("\r\n")}`);
     harness.flushFrame();
-    harness.pointer("pointerdown", 5, 1, {}, 0, 50);
-    harness.pointer("pointermove", 45, 1, {}, 0, 50);
+    harness.pointer("pointerdown", 11, 1, {}, 0, 56);
+    harness.pointer("pointermove", 51, 1, {}, 0, 56);
     expect(surface.getSelection()).toBe("row 6");
 
     // The pointer stays over the row that output scrolls "row 8" into.
     surface.write("\r\nrow 10\r\nrow 11");
-    harness.pointer("pointermove", 53, 1, {}, 0, 50);
+    harness.pointer("pointermove", 59, 1, {}, 0, 56);
     expect(surface.getSelection()).toBe("row 6\nrow 7\nrow 8");
   });
 
@@ -1095,29 +1095,29 @@ describe("GhosttyTerminalSurface visibility", () => {
     surface.write(link("terminal link"));
     harness.flushFrame();
     const lookup = vi.spyOn(GhosttyTerminalCore.prototype, "hyperlinkAt");
-    harness.pointer("pointermove", 5, 0);
+    harness.pointer("pointermove", 11, 0);
     lookup.mockClear();
-    harness.pointer("pointermove", 21, 0);
+    harness.pointer("pointermove", 27, 0);
     expect(lookup).toHaveBeenCalledTimes(1);
 
     // Still the same URI and pointer cell, but the output shortened its range.
     surface.write("\r\x1b[2K" + link("short"));
     lookup.mockClear();
-    harness.pointer("pointermove", 21, 0);
+    harness.pointer("pointermove", 27, 0);
     expect(lookup.mock.calls.length).toBeGreaterThan(1);
     harness.flushFrame();
-    harness.pointer("pointermove", 85, 0);
+    harness.pointer("pointermove", 91, 0);
     expect(harness.canvas.style.cursor).toBe("");
 
-    harness.pointer("pointermove", 5, 0);
+    harness.pointer("pointermove", 11, 0);
     lookup.mockClear();
-    harness.pointer("pointermove", 21, 0);
+    harness.pointer("pointermove", 27, 0);
     expect(lookup).toHaveBeenCalledTimes(1);
   });
 
   // The harness grid is 20 columns of 8px by 6 rows of 16px inside 4px of padding.
   const hoverCell = (harness: ReturnType<typeof createHarness>, column: number, row = 0) =>
-    harness.pointer("pointermove", 9 + column * 8, 0, {}, 0, 9 + row * 16);
+    harness.pointer("pointermove", 15 + column * 8, 0, {}, 0, 15 + row * 16);
 
   it("parses a hovered line's links once across pointer moves and unrelated repaints", async () => {
     const hovers: (string | null)[] = [];
@@ -1237,8 +1237,8 @@ describe("GhosttyTerminalSurface visibility", () => {
       Object.assign(new Event("wheel", { cancelable: true }), {
         deltaY: -3,
         deltaMode: 1,
-        clientX: 5,
-        clientY: 5,
+        clientX: 11,
+        clientY: 11,
         buttons: 0,
       }),
     );
@@ -1250,10 +1250,10 @@ describe("GhosttyTerminalSurface visibility", () => {
     const surface = await harness.create();
     surface.write("\x1b[?1000h\x1b[?1006h");
     harness.flushFrame();
-    harness.pointer("pointerdown", 5, 8, {}, 3);
-    harness.pointer("pointerup", 5, 0, {}, 3);
-    harness.pointer("pointerdown", 5, 16, {}, 4);
-    harness.pointer("pointerup", 5, 0, {}, 4);
+    harness.pointer("pointerdown", 11, 8, {}, 3);
+    harness.pointer("pointerup", 11, 0, {}, 3);
+    harness.pointer("pointerdown", 11, 16, {}, 4);
+    harness.pointer("pointerup", 11, 0, {}, 4);
     expect(harness.onData.mock.calls).toEqual([
       ["\x1b[<128;1;1M"],
       ["\x1b[<128;1;1m"],
@@ -1276,8 +1276,8 @@ describe("GhosttyTerminalSurface visibility", () => {
     });
     surface.write("  /build my dir/a.xyz:3: error");
     harness.flushFrame();
-    harness.pointer("pointerdown", 108, 1);
-    harness.pointer("pointerup", 108, 0);
+    harness.pointer("pointerdown", 114, 1);
+    harness.pointer("pointerup", 114, 0);
     expect(await opened.promise).toBe(target);
     expect(validateLink.mock.calls.map(([path]) => path)).toEqual(candidates);
   });
@@ -1307,16 +1307,16 @@ describe("GhosttyTerminalSurface visibility", () => {
       harness.flushFrame();
       surface.selectAll();
       expect(surface.getSelection()).toBe("src/main.ts");
-      harness.pointer("pointerdown", 5, 1);
+      harness.pointer("pointerdown", 11, 1);
       expect(validateLink).toHaveBeenCalledWith("src/main.ts");
-      if (scenario === "dragged") harness.pointer("pointermove", 45, 1);
-      harness.pointer("pointerup", 5, 0);
+      if (scenario === "dragged") harness.pointer("pointermove", 51, 1);
+      harness.pointer("pointerup", 11, 0);
       expect(onLinkActivate).not.toHaveBeenCalled();
       if (scenario === "replaced") {
         surface.write("\r\x1b[2Ksrc/other.ts");
         harness.flushFrame();
       }
-      if (scenario === "superseded") harness.pointer("pointerdown", 5, 1);
+      if (scenario === "superseded") harness.pointer("pointerdown", 11, 1);
       if (scenario === "hidden") {
         surface.setVisible(false);
         surface.setVisible(true);

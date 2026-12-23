@@ -601,6 +601,7 @@ function toRemoteStatusPart(status: VcsStatusResult): VcsStatusRemoteResult {
     ...(status.aheadOfDefaultCount === undefined
       ? {}
       : { aheadOfDefaultCount: status.aheadOfDefaultCount }),
+    ...(status.autoPullBlock === undefined ? {} : { autoPullBlock: status.autoPullBlock }),
     pr: status.pr,
     ...(status.refsRevision === undefined ? {} : { refsRevision: status.refsRevision }),
   };

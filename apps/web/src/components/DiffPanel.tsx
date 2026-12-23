@@ -2110,7 +2110,7 @@ export default function DiffPanel({
                       viewerRef={attachCodeView}
                       onScroll={codeViewScroll.onScroll}
                       codeViewKey={codeViewMountKey}
-                      className="h-full min-h-0 overflow-auto"
+                      className="h-full min-h-0 overflow-auto scrollbar-corner-inset"
                       files={codeViewFiles}
                       pendingFiles={pendingFiles}
                       renderCodeViewFooter={renderLoadingBoundary}

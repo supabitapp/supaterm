@@ -643,7 +643,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     label={gt`Automatically pull`}
                     subtitle={managedSubtitle(
                       "defaultAutoPull",
-                      gt`Keep the default branch current when there are no local changes.`,
+                      gt`Fast-forward the default branch unless that would overwrite local changes.`,
                     )}
                     value={uniform("defaultAutoPull")}
                     disabled={disabledFor("defaultAutoPull")}

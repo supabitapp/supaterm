@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 
 import { Button } from "../components/ui/button";
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "../components/ui/empty";
+import { useWorkspaceOverlayContainer } from "../components/ui/sidebar";
 import { useOwnerWindow } from "../lib/ownerWindow";
 import { useReturnToMainWindow } from "../threadPopoutActions";
 
@@ -56,8 +57,19 @@ function BrowserInMainWindow({ className }: { readonly className?: string | unde
   );
 }
 
+/** A desktop page draws over the workspace card, so it rounds the card corners it covers itself. */
+function coveredCardCorners(card: HTMLElement, rect: DOMRect) {
+  const box = card.getBoundingClientRect();
+  if (rect.bottom < box.bottom - 1) return "";
+  const radius = getComputedStyle(card).borderBottomRightRadius;
+  const right = rect.right >= box.right - 1 ? radius : "0px";
+  const left = rect.left <= box.left + 1 ? radius : "0px";
+  return `0px 0px ${right} ${left}`;
+}
+
 function MainWindowBrowserSurfaceSlot(props: BrowserSurfaceSlotProps) {
   const layer = use(BrowserSurfaceLayer);
+  const card = useWorkspaceOverlayContainer();
   const {
     tabId,
     visible,
@@ -70,7 +82,7 @@ function MainWindowBrowserSurfaceSlot(props: BrowserSurfaceSlotProps) {
   // A pane moving to another spot in a split can keep its size, which no resize observer reports.
   const paneLayoutVersion = usePaneLayoutVersion();
   const layoutVersion = `${props.layoutVersion ?? ""}:${paneLayoutVersion ?? ""}`;
-  const presentationRef = useRef({ visible, cornerRadius, zIndex, layoutVersion });
+  const presentationRef = useRef({ visible, cornerRadius, card, zIndex, layoutVersion });
   const updateRef = useRef<(() => void) | null>(null);
   const [lifted, setLifted] = useState<Element | null>(null);
   const liftedRect = useBrowserSurfaceStore((state) =>
@@ -85,10 +97,16 @@ function MainWindowBrowserSurfaceSlot(props: BrowserSurfaceSlotProps) {
     const sheet = element.closest('[data-slot="sheet-viewport"]');
     const portal = sheet?.parentElement;
     // A split pane holds its sheet in a stacking context under the page, so they go past it.
-    if (portal) setLifted(portal.parentElement === document.body ? portal : document.body);
+    const host = portal?.parentElement;
+    if (portal) setLifted(host === document.body || host === card ? portal : document.body);
     const update = () => {
       const rect = element.getBoundingClientRect();
       const presentation = presentationRef.current;
+      const corners = presentation.cornerRadius
+        ? `${presentation.cornerRadius}px`
+        : presentation.card
+          ? coveredCardCorners(presentation.card, rect)
+          : "";
       const presented = lease.present(
         {
           x: Math.round(rect.x),
@@ -97,7 +115,7 @@ function MainWindowBrowserSurfaceSlot(props: BrowserSurfaceSlotProps) {
           height: Math.max(1, Math.round(rect.height)),
         },
         presentation.visible && rect.width > 0 && rect.height > 0,
-        presentation.cornerRadius,
+        corners,
         presentation.zIndex,
       );
       if (presentation.visible && !presented) {
@@ -111,7 +129,7 @@ function MainWindowBrowserSurfaceSlot(props: BrowserSurfaceSlotProps) {
             height: Math.max(1, Math.round(rect.height)),
           },
           rect.width > 0 && rect.height > 0,
-          presentation.cornerRadius,
+          corners,
           presentation.zIndex,
         );
       }
@@ -142,9 +160,9 @@ function MainWindowBrowserSurfaceSlot(props: BrowserSurfaceSlotProps) {
 
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- pushes visibility, radius and stacking to the desktop browser surface after layout
   useLayoutEffect(() => {
-    presentationRef.current = { visible, cornerRadius, zIndex, layoutVersion };
+    presentationRef.current = { visible, cornerRadius, card, zIndex, layoutVersion };
     updateRef.current?.();
-  }, [cornerRadius, layoutVersion, visible, zIndex]);
+  }, [card, cornerRadius, layoutVersion, visible, zIndex]);
 
   return (
     <>

@@ -308,7 +308,7 @@ function Sidebar({
         data-state={state}
       >
         <div
-          className={cn("flex h-full w-full", side === "left" ? "border-r" : "border-l", className)}
+          className={cn("flex h-full w-full", side === "right" && "border-l", className)}
           data-slot="sidebar-container"
           {...props}
         >
@@ -324,7 +324,11 @@ function Sidebar({
     </ResizablePanel>
   );
   const handle = resizable ? (
-    <ResizableHandle aria-label={gt`Resize sidebar`} {...handleProps} />
+    <ResizableHandle
+      aria-label={gt`Resize sidebar`}
+      className="after:inset-y-[calc(var(--workspace-inset)+var(--radius-lg))]! after:left-0! after:translate-x-0!"
+      {...handleProps}
+    />
   ) : null;
   return side === "left" ? (
     <>
@@ -388,24 +392,52 @@ function SidebarInput({ className, ...props }: Omit<InputProps, "unstyled" | "va
   );
 }
 
+/** The card's inner box. Undefined outside a `SidebarInsetPanel`, null until it mounts. */
+const WorkspaceOverlayContext = React.createContext<HTMLElement | null | undefined>(undefined);
+
+const useWorkspaceOverlayContainer = () => React.use(WorkspaceOverlayContext);
+
 /**
- * The panel beside the sidebar. Mount it once around every route's
+ * The rounded card beside the sidebar. Mount it once around every route's
  * `SidebarInset`; the library treats all of the provider's children as layout items.
  */
 function SidebarInsetPanel({
   minWidth,
+  besideSidebar = true,
   children,
 }: {
   minWidth?: number;
+  besideSidebar?: boolean;
   children: React.ReactNode;
 }) {
+  const [overlayContainer, setOverlayContainer] = React.useState<HTMLElement | null>(null);
   return (
     <ResizablePanel
-      className="flex"
+      className={cn(
+        "flex bg-workspace-shell surface-grain md:py-(--workspace-inset) md:pe-[calc(var(--workspace-inset)-var(--desktop-window-right-resize-inset))]",
+        besideSidebar
+          ? "md:in-data-[sidebar-state=collapsed]:ps-(--workspace-inset)"
+          : "md:ps-(--workspace-inset)",
+        "[[data-panel-animations=true]_&]:motion-safe:transition-[padding] [[data-panel-animations=true]_&]:motion-safe:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:motion-safe:ease-drawer",
+        "[--inset-topbar-height:calc(var(--workspace-topbar-height)-var(--workspace-inset)-2px)] [--inset-titlebar-content-left:calc(var(--workspace-titlebar-content-left)-var(--workspace-inset)-1px)]",
+      )}
       id="sidebar-inset"
       {...(minWidth !== undefined ? { minSize: minWidth } : {})}
     >
-      {children}
+      <div
+        className={cn(
+          "relative flex min-w-0 flex-1 md:overflow-hidden md:rounded-lg md:border md:border-workspace-edge md:shadow-xs",
+          "md:[--workspace-controls-top:0px] md:[--workspace-topbar-height:var(--inset-topbar-height)] md:[--workspace-titlebar-content-left:var(--inset-titlebar-content-left)]",
+          "md:[--window-corner-bottom-radius:calc(var(--radius-lg)-1px)] md:[--window-corner-top-radius:calc(var(--radius-lg)-1px)]",
+        )}
+        data-slot="sidebar-inset-card"
+      >
+        <WorkspaceOverlayContext value={overlayContainer}>{children}</WorkspaceOverlayContext>
+        <div
+          ref={setOverlayContainer}
+          className="pointer-events-none absolute inset-0 rounded-b-(--window-corner-bottom-radius) *:pointer-events-auto"
+        />
+      </div>
     </ResizablePanel>
   );
 }
@@ -414,7 +446,7 @@ function SidebarInset({ className, ...props }: React.ComponentProps<"main">) {
   return (
     <main
       className={cn(
-        "relative flex min-w-0 w-full flex-1 flex-col bg-background surface-grain",
+        "relative flex h-full min-w-0 w-full flex-1 flex-col bg-background surface-grain",
         className,
       )}
       data-slot="sidebar-inset"
@@ -683,4 +715,5 @@ export {
   useSidebar,
   useSidebarMobile,
   useSidebarVisibility,
+  useWorkspaceOverlayContainer,
 };

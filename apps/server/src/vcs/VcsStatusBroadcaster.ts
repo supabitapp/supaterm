@@ -24,6 +24,7 @@ import type {
   VcsStatusInput,
   VcsBranchStatus,
   VcsStatusLocalResult,
+  VcsAutoPullBlock,
   VcsStatusRemoteResult,
   VcsRefreshStatusResult,
   VcsStatusResult,
@@ -483,6 +484,26 @@ export const make = Effect.gen(function* () {
   const upstreamReads = new Map<string, GitVcsDriver.GitRemoteStatusDetails>();
   // Belongs to the repository, so it outlives the cached remote a checkout clears.
   const polledRefsRevisions = new Map<string, number>();
+  // The last automatic pull's outcome, kept through the remote reads that do not retry it.
+  const autoPullBlocks = new Map<
+    string,
+    { readonly branch: string; readonly block: VcsAutoPullBlock }
+  >();
+  const withAutoPullBlock = (
+    cwd: string,
+    remote: CachedRemoteStatus | null,
+  ): CachedRemoteStatus | null => {
+    if (!remote?.value) return remote;
+    const { autoPullBlock: previous, ...rest } = remote.value;
+    const held = autoPullBlocks.get(cwd);
+    const block =
+      held?.branch === remote.branch && rest.behindCount > 0 && rest.aheadCount === 0
+        ? held.block
+        : undefined;
+    if (previous === undefined && block === undefined) return remote;
+    const value = block === undefined ? rest : { ...rest, autoPullBlock: block };
+    return { ...remote, value, fingerprint: fingerprintStatusPart(value) };
+  };
   const localRefreshResults = new Map<
     string,
     {
@@ -508,6 +529,7 @@ export const make = Effect.gen(function* () {
       localRefreshResults.delete(candidate);
       upstreamReads.delete(candidate);
       polledRefsRevisions.delete(candidate);
+      autoPullBlocks.delete(candidate);
     }
     return cache;
   };
@@ -601,7 +623,8 @@ export const make = Effect.gen(function* () {
       upstreamReads.delete(cwd);
       const [changed, value] = yield* Ref.modify(cacheRef, (cache) => {
         const previous = cache.get(cwd) ?? { local: null, remote: null };
-        const next = remote?.branch === previous.local?.value.refName ? remote : null;
+        const next =
+          remote?.branch === previous.local?.value.refName ? withAutoPullBlock(cwd, remote) : null;
         return [
           [previous.remote?.fingerprint !== next?.fingerprint, next?.value ?? null],
           retainCachedStatus(cache, cwd, { ...previous, remote: next }),
@@ -848,14 +871,22 @@ export const make = Effect.gen(function* () {
     const enabled = (yield* Effect.forEach(policyCwds, autoPullPolicy.isEnabled, {
       concurrency: "unbounded",
     })).some(Boolean);
-    if (!enabled) return null;
+    if (!enabled) {
+      autoPullBlocks.delete(cwd);
+      return null;
+    }
 
     const expectedBranch = remoteRead.branch;
     return yield* Effect.gen(function* () {
       const result = yield* withoutRoutineSpans(
         workflow.autoPullDefaultBranch(cwd, expectedBranch),
       );
-      if (typeof result === "string" && result !== "checkout-changed") return null;
+      if (typeof result !== "string" && result.status === "blocked") {
+        autoPullBlocks.set(cwd, { branch: expectedBranch, block: result.block });
+        return null;
+      }
+      autoPullBlocks.delete(cwd);
+      if (result === "not-on-default-branch") return null;
       yield* workflow.invalidateStatus(cwd);
       yield* refreshLocalStatusCore(cwd);
       const { remote: refreshedRemote } = yield* readRemoteStatus(
@@ -875,6 +906,7 @@ export const make = Effect.gen(function* () {
           // A pull or its follow-up reads can fail after local state has changed.
           // Let a failed reconciliation reach the caller instead of publishing old status.
           yield* refreshLocalStatusCore(cwd);
+          autoPullBlocks.delete(cwd);
           yield* updateCachedRemoteStatus(cwd, remoteRead, { publish: true });
           return yield* getStatusParts(cwd);
         }),
@@ -938,6 +970,7 @@ export const make = Effect.gen(function* () {
             localReady,
           );
           // Without a fetch, the cached behind count cannot justify an automatic pull.
+          if (!refreshUpstream) autoPullBlocks.delete(cwd);
           const refreshedStatus = refreshUpstream
             ? yield* maybeAutoPull(cwd, remoteRead, [policyCwd])
             : null;

@@ -67,6 +67,9 @@ class ContextMenuImageCopyError extends Schema.TaggedError<ContextMenuImageCopyE
 // buttons are 14 points tall and do not scale with the renderer's zoom.
 const WORKSPACE_TOPBAR_HEIGHT = 52;
 const MACOS_WINDOW_BUTTON_RADIUS = 7;
+// Match --workspace-controls-top in apps/web/src/index.css, which applies from its md breakpoint.
+const WORKSPACE_CARD_CONTROLS_TOP = 4;
+const WORKSPACE_CARD_MIN_WIDTH = 768;
 
 function parseMailtoAddress(rawUrl: string): Option.Option<string> {
   let url: URL;
@@ -83,15 +86,22 @@ function parseMailtoAddress(rawUrl: string): Option.Option<string> {
   }
 }
 
-function syncMacosWindowButtons(window: Electron.BrowserWindow): void {
+function syncMacosWindowButtons(window: Electron.BrowserWindow, controlsTop = 0): void {
   if (window.isDestroyed() || window.isFullScreen()) return;
   window.setWindowButtonPosition({
     x: 16,
     y: Math.round(
-      (WORKSPACE_TOPBAR_HEIGHT * window.webContents.getZoomFactor()) / 2 -
+      (WORKSPACE_TOPBAR_HEIGHT / 2 + controlsTop) * window.webContents.getZoomFactor() -
         MACOS_WINDOW_BUTTON_RADIUS,
     ),
   });
+}
+
+function syncMacosMainWindowButtons(window: Electron.BrowserWindow): void {
+  if (window.isDestroyed()) return;
+  const [width = 0] = window.getContentSize();
+  const showsCard = width / window.webContents.getZoomFactor() >= WORKSPACE_CARD_MIN_WIDTH;
+  syncMacosWindowButtons(window, showsCard ? WORKSPACE_CARD_CONTROLS_TOP : 0);
 }
 
 const TITLEBAR_COLOR = "#01000000"; // #00000000 does not work correctly on Linux
@@ -535,7 +545,7 @@ export const make = Effect.gen(function* () {
     webContents.setZoomLevel(
       direction === "reset" ? 0 : webContents.getZoomLevel() + (direction === "in" ? 0.5 : -0.5),
     );
-    if (environment.platform === "darwin") syncMacosWindowButtons(window);
+    if (environment.platform === "darwin") syncMacosMainWindowButtons(window);
     for (const popout of threadPopouts.values()) {
       popout.webContents.setZoomLevel(webContents.getZoomLevel());
       if (environment.platform === "darwin") syncMacosWindowButtons(popout);
@@ -1079,8 +1089,9 @@ export const make = Effect.gen(function* () {
       window.on("enter-full-screen", () => {
         window.webContents.send(WINDOW_FULLSCREEN_STATE_CHANNEL, true);
       });
+      window.on("resize", () => syncMacosMainWindowButtons(window));
       window.on("leave-full-screen", () => {
-        syncMacosWindowButtons(window);
+        syncMacosMainWindowButtons(window);
         window.webContents.send(WINDOW_FULLSCREEN_STATE_CHANNEL, false);
       });
     }
@@ -1140,7 +1151,7 @@ export const make = Effect.gen(function* () {
       }
       clearDevelopmentLoadRetry();
       developmentLoadRetryIndex = 0;
-      if (environment.platform === "darwin") syncMacosWindowButtons(window);
+      if (environment.platform === "darwin") syncMacosMainWindowButtons(window);
     });
     window.webContents.on(
       "did-fail-load",

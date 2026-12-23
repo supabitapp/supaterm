@@ -96,7 +96,9 @@ it.for(["main", "panel"] as const)(
     await page.viewport(1600, 900);
     const workspace = (shell: typeof source) => (
       <SourceShell value={shell}>
-        <RouterProvider router={router} />
+        <div className="h-dvh">
+          <RouterProvider router={router} />
+        </div>
       </SourceShell>
     );
     // Both thread routes must reconcile their URL and search into the workspace.
