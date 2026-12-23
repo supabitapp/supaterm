@@ -160,7 +160,8 @@ jobs:
   ios:
     name: iOS ${{ matrix.device }}
     needs: ios-build
-    runs-on: xcode-27
+    # The iPhone Duo simulator exhausts the 3-core, 7 GB GitHub runner.
+    runs-on: ${{ startsWith(matrix.device, 'iphone-duo-') && 'depot-macos-27' || 'xcode-27' }}
     timeout-minutes: ${{ inputs.theme == 'all' && 180 || 60 }}
     strategy:
       fail-fast: false
