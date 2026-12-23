@@ -6335,6 +6335,33 @@
   "1a50da7907b4246c": "Esta conexión no puede cambiar la rama del hilo.",
   "b3b403f3da9bdafa": "No se pudo cambiar de ref.",
   "ea8f9e590847b239": "No se pudo crear la ref y cambiar a ella.",
+  "3a1281160260f88a": [
+    "Comprobando la ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "solicitud de cambios",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    "…"
+  ],
+  "5211108f81659cde": [
+    "Esta ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "solicitud de cambios",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    " es de ",
+    ["repository"]
+  ],
   "a4a93c4de965adfb": [
     [
       "term",
@@ -6347,6 +6374,7 @@
     ]
   ],
   "cfda2965d282afc2": ["Rama: ", ["branch"]],
+  "ae8a387c9e864398": "Para hacer checkout, abre un proyecto de ese repositorio.",
   "56e37d3423dd9ed7": [
     "Crear la ref \"",
     {

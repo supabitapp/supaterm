@@ -12,6 +12,7 @@ import {
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
+  GitManagerError,
   trimAsciiWhitespace,
   type ContextMenuItem,
   type EnvironmentId,
@@ -21,6 +22,7 @@ import {
   type ThreadId,
 } from "@supaterm/contracts";
 import { GitBranchIcon } from "@supaterm/icons";
+import * as Schema from "effect/Schema";
 import {
   useEffect,
   useEffectEvent,
@@ -46,6 +48,7 @@ import { useEnvironmentQuery } from "../state/query";
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
 import { threadEnvironment, useBranchPullRequestLinkedElsewhere } from "../state/threads";
 import { useAtomCommand } from "../state/use-atom-command";
+import { gitEnvironment } from "../state/git";
 import { vcsEnvironment } from "../state/vcs";
 import { cn } from "../lib/utils";
 import { THREAD_DETAILS_PANEL_ICON_CLASS } from "./chat/threadDetailsPanelStyles";
@@ -59,6 +62,7 @@ import {
   deriveLocalBranchNameFromRemoteRef,
   isBranchHoldCurrent,
   isWorktreeChangeBlocked,
+  pullRequestLinkOutsideProject,
   resolveBranchTriggerLabel,
   resolveBranchToolbarPrBranch,
   resolveBranchSelectionTarget,
@@ -113,6 +117,8 @@ interface BranchToolbarBranchSelectorProps {
   ) => void;
   onComposerFocusRequest?: () => void;
 }
+
+const isGitManagerError = Schema.is(GitManagerError);
 
 const WORKTREE_CHANGE_BLOCKED_MESSAGE = msg("Stop the current turn to switch worktrees.");
 
@@ -323,6 +329,26 @@ export function BranchToolbarBranchSelector({
   const branchByName = new Map(refs.map((refName) => [refName.name, refName] as const));
   const normalizedBranchQuery = trimmedBranchQuery.toLowerCase();
   const prReference = parsePullRequestReference(trimmedBranchQuery);
+  const canCheckoutPullRequest =
+    canChangeThreadBranch && prReference !== null && onCheckoutPullRequestRequest !== undefined;
+  const outsidePullRequest = canCheckoutPullRequest
+    ? pullRequestLinkOutsideProject(prReference, activeProject?.repositoryIdentity)
+    : null;
+  const outsidePullRequestQuery = useEnvironmentQuery(
+    outsidePullRequest !== null && prReference !== null && activeProjectCwd !== null
+      ? gitEnvironment.pullRequestResolution({
+          environmentId,
+          input: { cwd: activeProjectCwd, reference: prReference },
+        })
+      : null,
+  );
+  const isPullRequestForeign =
+    isGitManagerError(outsidePullRequestQuery.failure) &&
+    outsidePullRequestQuery.failure.reason === "foreign_repository";
+  const isCheckingPullRequest =
+    outsidePullRequestQuery.isPending &&
+    outsidePullRequestQuery.data === null &&
+    outsidePullRequestQuery.failure === null;
   const isSelectingWorktreeBase =
     effectiveEnvMode === "worktree" && !envLocked && !activeWorktreePath;
   const isWorktreeChangeBlockedForRef = (refName: VcsRef) =>
@@ -340,11 +366,15 @@ export function BranchToolbarBranchSelector({
           }).nextWorktreePath,
     });
   const checkoutPullRequestItemValue =
-    canChangeThreadBranch && prReference && onCheckoutPullRequestRequest
+    canCheckoutPullRequest && !isPullRequestForeign && !isCheckingPullRequest
       ? `__checkout_pull_request__:${prReference}`
       : null;
   const canCreateBranch =
-    canChangeThreadBranch && !isSelectingWorktreeBase && trimmedBranchQuery.length > 0;
+    canChangeThreadBranch &&
+    !isSelectingWorktreeBase &&
+    trimmedBranchQuery.length > 0 &&
+    // Git allows no colon in a ref name, so a pasted URL never becomes one.
+    !trimmedBranchQuery.includes(":");
   const newRefName = sanitizeNewRefName(trimmedBranchQuery);
   const hasExactBranchMatch = branchByName.has(newRefName);
   const createBranchItemValue = canCreateBranch
@@ -858,6 +888,25 @@ export function BranchToolbarBranchSelector({
     );
   }
 
+  function renderOutsidePullRequestMessage() {
+    if (outsidePullRequest === null) return undefined;
+    const term = changeRequestTermKind(outsidePullRequest.definition.changeRequest);
+    if (isCheckingPullRequest) {
+      return gt`Checking ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })}…`;
+    }
+    if (!isPullRequestForeign) return undefined;
+    return (
+      <div className="flex flex-col gap-1 px-2 pt-3 text-balance">
+        <span className="font-medium text-foreground wrap-anywhere">
+          {gt`This ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })} is from ${{ repository: outsidePullRequest.link.repository }}`}
+        </span>
+        <span className="text-xs">
+          <T>To check it out, open a project for that repository.</T>
+        </span>
+      </div>
+    );
+  }
+
   function renderPickerItem(itemValue: string, index: number, jumpLabel: string | null) {
     if (checkoutPullRequestItemValue && itemValue === checkoutPullRequestItemValue) {
       return (
@@ -936,7 +985,8 @@ export function BranchToolbarBranchSelector({
       isFetchingNextPage={isFetchingNextPage}
       onLoadNext={branchRefState.loadNext}
       statusText={branchStatusText}
-      isLoadingRefs={branchRefState.isLoadingFirstPage}
+      isLoadingRefs={branchRefState.isLoadingFirstPage || isCheckingPullRequest}
+      emptyMessage={renderOutsidePullRequestMessage()}
       notice={
         refs.some((refName) => isWorktreeChangeBlockedForRef(refName))
           ? messages(WORKTREE_CHANGE_BLOCKED_MESSAGE)

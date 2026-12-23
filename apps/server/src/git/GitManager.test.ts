@@ -5059,6 +5059,49 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       }),
   );
 
+  it.effect("refuses a pull request link from a repository no remote names", () =>
+    Effect.gen(function* () {
+      const repoDir = yield* makeTempDir("supaterm-git-manager-");
+      yield* initRepo(repoDir);
+      yield* runGit(repoDir, ["remote", "add", "origin", "git@github-work:me/web.git"]);
+      yield* runGit(repoDir, ["remote", "add", "upstream", "https://github.com/acme/web.git"]);
+      yield* runGit(repoDir, ["branch", "fix-typo"]);
+      const pullRequest = {
+        number: 5,
+        title: "Fix typo",
+        url: "https://github.com/acme/other/pull/5",
+        baseRefName: "main",
+        headRefName: "fix-typo",
+        state: "open" as const,
+        isCrossRepository: false,
+        headRepositoryNameWithOwner: "acme/other",
+        headRepositoryOwnerLogin: "acme",
+      };
+      const { manager, providerCalls } = yield* makeManager({ providerScenario: { pullRequest } });
+      const config = (yield* runGit(repoDir, ["config", "--local", "--list"])).stdout;
+
+      for (const mode of ["worktree", "local"] as const) {
+        const error = yield* preparePullRequestThread(manager, {
+          cwd: repoDir,
+          reference: pullRequest.url,
+          mode,
+        }).pipe(Effect.flip);
+        expect(error).toMatchObject({ _tag: "GitManagerError", reason: "foreign_repository" });
+      }
+      expect((yield* runGit(repoDir, ["config", "--local", "--list"])).stdout).toBe(config);
+      expect(providerCalls).toEqual([]);
+
+      for (const reference of [
+        "https://github.com/me/web/pull/5",
+        "https://github.com/Acme/Web/pull/5/files",
+        "5",
+      ]) {
+        const resolved = yield* manager.resolvePullRequest({ cwd: repoDir, reference });
+        expect(resolved.pullRequest.number).toBe(5);
+      }
+    }),
+  );
+
   it.effect("prepares a worktree from the head branch when the host has no pull ref", () =>
     Effect.gen(function* () {
       const repoDir = yield* makeTempDir("supaterm-git-manager-");

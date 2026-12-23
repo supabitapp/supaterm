@@ -6327,6 +6327,32 @@
   "1a50da7907b4246c": "Esta conexão não pode mudar o branch da thread.",
   "b3b403f3da9bdafa": "Falha ao trocar de ref.",
   "ea8f9e590847b239": "Falha ao criar e trocar de ref.",
+  "3a1281160260f88a": [
+    "Verificando ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "a solicitação de alteração",
+        "mr": "o merge request",
+        "other": "o pull request"
+      }
+    ],
+    "…"
+  ],
+  "5211108f81659cde": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Esta solicitação de alteração",
+        "mr": "Este merge request",
+        "other": "Este pull request"
+      }
+    ],
+    " é de ",
+    ["repository"]
+  ],
   "a4a93c4de965adfb": [
     "Fazer checkout ",
     [
@@ -6340,6 +6366,7 @@
     ]
   ],
   "cfda2965d282afc2": ["Branch: ", ["branch"]],
+  "ae8a387c9e864398": "Para fazer checkout, abra um projeto desse repositório.",
   "56e37d3423dd9ed7": [
     "Criar nova ref \"",
     {

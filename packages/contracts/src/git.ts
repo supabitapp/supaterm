@@ -450,6 +450,7 @@ export class TextGenerationError extends Schema.TaggedError<TextGenerationError>
 export class GitManagerError extends Schema.TaggedError<GitManagerError>()("GitManagerError", {
   operation: Schema.String,
   cwd: Schema.String,
+  reason: ForwardCompatibleOptional(Schema.Literals(["foreign_repository"])),
   detail: Schema.String,
   cause: Schema.optional(Schema.Defect()),
 }) {

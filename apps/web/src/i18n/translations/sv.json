@@ -6294,6 +6294,33 @@
   "1a50da7907b4246c": "Den här anslutningen kan inte ändra trådens gren.",
   "b3b403f3da9bdafa": "Det gick inte att byta ref.",
   "ea8f9e590847b239": "Det gick inte att skapa och byta ref.",
+  "3a1281160260f88a": [
+    "Kontrollerar ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "ändringsbegäran",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    "…"
+  ],
+  "5211108f81659cde": [
+    "Denna ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "ändringsbegäran",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    " kommer från ",
+    ["repository"]
+  ],
   "a4a93c4de965adfb": [
     "Checka ut ",
     [
@@ -6307,6 +6334,7 @@
     ]
   ],
   "cfda2965d282afc2": ["Gren: ", ["branch"]],
+  "ae8a387c9e864398": "Öppna ett projekt för det repot om du vill checka ut den.",
   "56e37d3423dd9ed7": [
     "Skapa ny ref ”",
     {

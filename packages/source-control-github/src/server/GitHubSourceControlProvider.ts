@@ -189,7 +189,12 @@ const RawRepositorySchema = Schema.Struct({
   default_branch: Schema.optional(Schema.NullOr(Schema.String)),
 });
 const decodeRawRepository = decodeJsonResult(RawRepositorySchema);
-const decodeRepositoryId = decodeJsonResult(Schema.Struct({ id: Schema.Number }));
+const decodeRepositoryIds = decodeJsonResult(
+  Schema.Struct({
+    id: Schema.Number,
+    source: Schema.optional(Schema.NullOr(Schema.Struct({ id: Schema.Number }))),
+  }),
+);
 
 function repositoryCloneUrls(
   raw: typeof RawRepositorySchema.Type,
@@ -608,16 +613,22 @@ export const make = Effect.gen(function* () {
   const repositoryIds = yield* Cache.makeWith(
     (key: string) => {
       const [host = "", owner = "", name = ""] = key.split("/");
-      return rest({
-        host,
-        operation: "getRepository",
-        path: `repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`,
-        allowReserve: true,
-      }).pipe(
+      return asAccountOf(
+        { host, owner, name },
+        rest({
+          host,
+          operation: "getRepository",
+          path: `repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`,
+          allowReserve: true,
+        }),
+      ).pipe(
         Effect.flatMap((response) => {
-          const decoded = decodeRepositoryId(response.body);
+          const decoded = decodeRepositoryIds(response.body);
           return Result.isSuccess(decoded)
-            ? Effect.succeed(decoded.success.id)
+            ? Effect.succeed({
+                id: decoded.success.id,
+                networkId: decoded.success.source?.id ?? decoded.success.id,
+              })
             : Effect.fail(failure("GitHub returned an invalid repository.", decoded.failure));
         }),
       );
@@ -632,8 +643,16 @@ export const make = Effect.gen(function* () {
       Cache.get(repositoryIds, `${host}/${left}`),
       Cache.get(repositoryIds, `${host}/${right}`),
     ]).pipe(
-      Effect.map(([a, b]) => a === b),
+      Effect.map(([a, b]) => a.id === b.id),
       Effect.orElseSucceed(() => false),
+    );
+  const repositoryNetworkId = (host: string, repository: string) =>
+    Cache.get(repositoryIds, `${host}/${repository}`).pipe(
+      Effect.map(({ networkId }) => networkId),
+      Effect.catchIf(
+        (error) => isGitHubApiNotFoundError(error.cause),
+        () => Effect.succeed(null),
+      ),
     );
 
   const readViewerLogin = Effect.fn("GitHubSourceControlProvider.readViewerLogin")(function* (
@@ -924,6 +943,24 @@ export const make = Effect.gen(function* () {
         });
         return locator === null || `${locator.owner}/${locator.name}`.toLowerCase() === target;
       },
+    ),
+    sharesRepositoryNetwork: Effect.fn("GitHubSourceControlProvider.sharesRepositoryNetwork")(
+      function* ({ host, repository, others }) {
+        const network = yield* repositoryNetworkId(host, repository);
+        if (network === null) return false;
+        const otherNetworks = yield* Effect.forEach(
+          others,
+          (other) => repositoryNetworkId(host, other),
+          { concurrency: 4 },
+        );
+        return otherNetworks.includes(network);
+      },
+      (effect, input) =>
+        effect.pipe(
+          Effect.mapError(
+            providerError("sharesRepositoryNetwork", input.cwd, { repository: input.repository }),
+          ),
+        ),
     ),
     // `gh pr create` run in the checkout, as an agent in a Supaterm worktree often does, takes its base
     // from this key.
