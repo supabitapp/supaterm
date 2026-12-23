@@ -78,8 +78,6 @@
   "883d489d2c10e9c0": ["Accepted for ", ["machine"]],
   "9438f05ee269d191": "Declined",
   "d507ee6caf81d7fd": "Closed",
-  "aeb534381710c3bd": "macOS can include local agents and their tools in Supaterm’s memory total.",
-  "dcc2836366ce75b2": ["Local agents and their tools use about ", ["usage"], ". macOS can include this in Supaterm’s memory total."],
   "cd1f04ec5213bc69": ["closed this as ", ["reason"]],
   "37e7b53aa3d58048": "closed this",
   "1dde5015333c008e": "reopened this",

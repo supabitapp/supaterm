@@ -78,8 +78,6 @@
   "883d489d2c10e9c0": ["Aceito para ", ["machine"]],
   "9438f05ee269d191": "Recusado",
   "d507ee6caf81d7fd": "Fechado",
-  "aeb534381710c3bd": "O macOS pode incluir os agentes locais e suas ferramentas no total de memória do Supaterm.",
-  "dcc2836366ce75b2": ["Os agentes locais e suas ferramentas usam cerca de ", ["usage"], ". O macOS pode incluir isso no total de memória do Supaterm."],
   "cd1f04ec5213bc69": ["fechou esta issue como ", ["reason"]],
   "37e7b53aa3d58048": "fechou esta issue",
   "1dde5015333c008e": "reabriu esta issue",

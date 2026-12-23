@@ -47,7 +47,7 @@ export function hostPressureExplanation(
 ) {
   switch (kind) {
     case "memory":
-      if (pressure?.macOSMemory) return macOSMemoryMessage(pressure.macOSMemory, formatBytes);
+      if (pressure?.macOSMemory) return null;
       return msg(
         "Agents keep waiting while the system frees up memory, so they may stop responding. Stopping the largest agent helps the rest.",
       );
@@ -60,15 +60,6 @@ export function hostPressureExplanation(
     case "io":
       return msg("Some tasks are waiting for disk reads or writes.");
   }
-}
-
-export function macOSMemoryMessage(
-  memory: NonNullable<HostPressure["macOSMemory"]>,
-  formatBytes: (bytes: number) => string,
-) {
-  return memory.agentBytes === null
-    ? msg("macOS can include local agents and their tools in Supaterm’s memory total.")
-    : msg`Local agents and their tools use about ${{ usage: formatBytes(memory.agentBytes) }}. macOS can include this in Supaterm’s memory total.`;
 }
 
 export const HostPressureDismissal = Schema.Struct({

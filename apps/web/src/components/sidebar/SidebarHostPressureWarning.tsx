@@ -12,7 +12,6 @@ import {
   hostPressureExplanation,
   hostPressureSummary,
   hostPressureTitle,
-  macOSMemoryMessage,
   shownHostPressureKinds,
 } from "@supaterm/client-runtime/host-pressure-dismissals";
 import {
@@ -246,11 +245,6 @@ function MachinesDetails({
               {kinds.length > 1 ? (
                 <p className="text-xs text-muted-foreground">
                   {entry.kinds.map((kind) => m(hostPressureTitle(kind, null))).join(" · ")}
-                </p>
-              ) : null}
-              {entry.kinds.includes("memory") && entry.pressure.macOSMemory ? (
-                <p className="text-xs text-muted-foreground">
-                  {m(macOSMemoryMessage(entry.pressure.macOSMemory, formatBytes))}
                 </p>
               ) : null}
               <AgentList environmentId={entry.environmentId} pressure={entry.pressure} />
