@@ -133,11 +133,12 @@ import {
 } from "./chat/threadDetailsPanelStyles";
 import { getSourceControlPresentation, sourceControlIcon } from "~/sourceControlPresentation";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
+import { autoPullBlockMessage } from "@supaterm/client-runtime/state/vcs";
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { ChangeBreakdownGrid } from "./pullRequest/ChangeBreakdownGrid";
 import { useOpenLink } from "~/browser/useOpenLink";
-import { mSource, msg, T, useGT, useMessages, Var, select } from "gt-react";
+import { mSource, msg, T, useGT, useLocale, useMessages, Var, select } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
 import { changeRequestTermKind } from "./pullRequest/changeRequestTerm";
 
@@ -946,6 +947,7 @@ function CheckoutGitActionsControl({
   const formatDiffCount = new Intl.NumberFormat(useFormattingLocale()).format;
   const formatDiffTotal = useDiffTotalFormat();
   const messages = useMessages();
+  const locale = useLocale();
   const progressLabelId = useId();
   const gitCwd = target?.cwd ?? null;
   const panelAnchorRef = useRef<HTMLDivElement | null>(null);
@@ -1446,11 +1448,13 @@ function CheckoutGitActionsControl({
     !gitStatusForActions.hasWorkingTreeChanges &&
     gitStatusForActions.behindCount > 0 &&
     gitStatusForActions.aheadCount === 0;
+  const autoPullBlock = gitStatusForActions?.autoPullBlock;
   const hasGitMenuContent = hasUsableGitMenuContent({
     menuItems: gitActionMenuItems,
     canWriteSourceControl,
     canPublishRepository,
-    hasNotice: isDetachedHead || isCleanAndBehind || Boolean(gitStatusError),
+    hasNotice:
+      isDetachedHead || isCleanAndBehind || autoPullBlock !== undefined || Boolean(gitStatusError),
   });
 
   // A disabled menu cannot refresh on open, and terminal edits or commits publish no status.
@@ -1547,6 +1551,11 @@ function CheckoutGitActionsControl({
       {isCleanAndBehind && (
         <p className="px-2 py-1.5 text-xs text-warning">
           <T>Behind upstream. Pull/rebase first.</T>
+        </p>
+      )}
+      {autoPullBlock && (
+        <p className="px-2 py-1.5 text-xs text-warning wrap-anywhere">
+          {autoPullBlockMessage(autoPullBlock, locale, messages)}
         </p>
       )}
       {gitStatusError && (

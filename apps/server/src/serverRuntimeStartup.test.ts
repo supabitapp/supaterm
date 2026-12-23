@@ -270,7 +270,7 @@ it.effect("queues commands until startup signals readiness", () =>
   }),
 );
 
-it.effect("automatic pull only updates enabled, behind, clean default-branch checkouts", () =>
+it.effect("automatic pull only updates enabled, behind, unblocked default-branch checkouts", () =>
   Effect.gen(function* () {
     const pulled: string[] = [];
     const workingTreeReads: string[] = [];
@@ -297,8 +297,10 @@ it.effect("automatic pull only updates enabled, behind, clean default-branch che
             aheadCount: 0,
             behindCount: 1,
             hasWorkingTreeChanges: cwd === "/dirty",
+            workingTree: { files: [{ path: "edited.txt" }] },
           } as never;
         }),
+      execute: () => Effect.succeed({ stdout: "edited.txt\0" } as never),
       pullCurrentBranch: (cwd) =>
         Effect.sync(() => {
           pulled.push(cwd);

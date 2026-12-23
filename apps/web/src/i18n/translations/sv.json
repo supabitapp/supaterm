@@ -2868,6 +2868,21 @@
   "fe15c45f769510aa": "Den här miljöns Supaterm-server väljer versioner av enhetsverktygen för sig själv och sina SSH-värdar. Uppdatera den servern för att få nyare verktygsversioner; att bara uppdatera webbläsaren eller mobilappen uppdaterar inte en fjärrserver.",
   "80f2e896f90df81a": "Miljön är inte ansluten.",
   "83297c79d5753217": "Den här miljön är inte ansluten.",
+  "a7bda5b74327cc28": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil till"],
+        "other": [["count"], " filer till"]
+      }
+    ]
+  ],
+  "e7aa09b04932bbbf": [
+    "Automatisk pull blockeras av lokala ändringar i ",
+    ["files"],
+    ". Kasta dem eller lägg dem i en stash för att fortsätta."
+  ],
   "e97081b544864b59": "Committa",
   "e7b903477a595cf7": "Pusha",
   "f6a09d428343a9b9": ["Visa ", ["shortLabel"]],
@@ -17713,7 +17728,7 @@
   "08dd6700d6a6bc4a": "standardbehörigheter",
   "87116d3aa4641da2": "Standardbehörigheter",
   "5dd232f61ab522d2": "Pulla automatiskt",
-  "e15de987a03177dc": "Snabbspola standardgrenen när utcheckningen är ren.",
+  "0ddcc80808e899fb": "Snabbspola standardgrenen om det inte skriver över lokala ändringar.",
   "5120bb0ca2e845eb": "automatisk standard-pull",
   "4151c479194b4590": "Automatisk pull som standard",
   "fc331dd3b8ce0aa0": "Behåller mänskliga medförfattare. Gäller automatisk merge; hoppar över merge-köer och stackmerges.",

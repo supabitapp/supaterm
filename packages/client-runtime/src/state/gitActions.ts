@@ -1,15 +1,32 @@
 import type {
   GitRunStackedActionInput,
   GitStackedAction,
+  VcsAutoPullBlock,
   VcsStatusResult,
 } from "@supaterm/contracts";
 import { type ChangeRequestTerminology, sourceControlClients } from "../sourceControlClients.ts";
-import { mSource, msg, select, part } from "gt-i18n";
+import { mSource, msg, plural, select, part } from "gt-i18n";
 import type { M } from "gt-i18n";
+import { formatConjunctionList } from "../listFormat.ts";
 
 export type GitActionIconName = "commit" | "push" | "pr";
 
 export type GitDialogAction = "commit" | "push" | "create_pr";
+
+export function autoPullBlockMessage(
+  { paths, fileCount }: VcsAutoPullBlock,
+  locale: string,
+  resolve: M,
+): string {
+  const count = fileCount - paths.length;
+  const more = resolve(
+    msg`${plural({ count }, { one: part`${{ count }} more file`, other: part`${{ count }} more files` })}`,
+  );
+  const files = formatConjunctionList(count > 0 ? [...paths, more] : paths, locale, resolve);
+  return resolve(
+    msg`Automatic pull is blocked by local changes to ${{ files }}. Discard or stash them to resume.`,
+  );
+}
 
 export interface GitActionMenuItem {
   id: "commit" | "push" | "pr";

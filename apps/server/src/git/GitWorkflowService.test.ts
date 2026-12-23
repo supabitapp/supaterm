@@ -57,6 +57,70 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("GitWorkflowServi
   );
 
   // Status polls on a WSL drive mount relax the stat check while the index refresh runs.
+  it.effect.each([
+    { local: "an untracked file", file: "notes/local.txt", staged: false, blocked: false },
+    { local: "an unstaged edit", file: "edited.txt", staged: false, blocked: false },
+    { local: "a staged edit", file: "edited.txt", staged: true, blocked: false },
+    { local: "an edit upstream also made", file: "shared.txt", staged: false, blocked: true },
+    { local: "an untracked file upstream adds", file: "new/a.txt", staged: false, blocked: true },
+  ])("automatic pull keeps $local in place", ({ file, staged, blocked }) =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const driver = yield* GitVcsDriver.GitVcsDriver;
+      const workflow = yield* GitWorkflowService.GitWorkflowService;
+      const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "supaterm-auto-pull-" });
+      const remote = path.join(root, "remote");
+      const cwd = path.join(root, "checkout");
+      const git = (cwd: string, ...args: ReadonlyArray<string>) =>
+        driver
+          .execute({
+            operation: "test.setupRepo",
+            cwd,
+            args: ["-c", "user.email=t@t", "-c", "user.name=t", ...args],
+          })
+          .pipe(Effect.map((result) => result.stdout.trimEnd()));
+      const write = (repo: string, name: string, text: string) =>
+        fileSystem
+          .makeDirectory(path.dirname(path.join(repo, name)), { recursive: true })
+          .pipe(Effect.andThen(fileSystem.writeFileString(path.join(repo, name), text)));
+
+      yield* git(root, "init", "-b", "main", remote);
+      yield* write(remote, "edited.txt", "base\n");
+      yield* write(remote, "shared.txt", "base\n");
+      yield* git(remote, "add", ".");
+      yield* git(remote, "commit", "-m", "base");
+      yield* git(root, "clone", remote, cwd);
+      for (const key of ["pull.rebase", "merge.autoStash", "rebase.autoStash"]) {
+        yield* git(cwd, "config", key, "true");
+      }
+      yield* write(remote, "shared.txt", "upstream\n");
+      yield* write(remote, "new/a.txt", "upstream\n");
+      yield* git(remote, "add", ".");
+      yield* git(remote, "commit", "-m", "upstream");
+      yield* git(cwd, "fetch");
+      yield* write(cwd, file, "mine\n");
+      if (staged) yield* git(cwd, "add", file);
+      const statusBefore = yield* git(cwd, "status", "--porcelain");
+      const headBefore = yield* git(cwd, "rev-parse", "HEAD");
+
+      const result = yield* workflow.autoPullDefaultBranch(cwd, "main");
+
+      assert.deepStrictEqual(
+        result,
+        blocked
+          ? { status: "blocked", block: { paths: [file], fileCount: 1 } }
+          : { status: "pulled", refName: "main", upstreamRef: "origin/main" },
+      );
+      assert.equal(
+        yield* git(cwd, "rev-parse", "HEAD"),
+        blocked ? headBefore : yield* git(remote, "rev-parse", "HEAD"),
+      );
+      assert.equal(yield* git(cwd, "status", "--porcelain"), statusBefore);
+      assert.equal(yield* fileSystem.readFileString(path.join(cwd, file)), "mine\n");
+    }).pipe(Effect.scoped, Effect.provide(layerGitWorkflow())),
+  );
+
   it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
     "shows a WSL drive checkout's hidden edit once a slow refresh finishes, and never pulls over it",
     () =>
@@ -145,9 +209,12 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("GitWorkflowServi
           yield* git(cwd, ["add", "."]);
           yield* git(cwd, ["commit", "-m", "asset"]);
           yield* git(cwd, ["remote", "add", "origin", remote]);
-          yield* git(cwd, ["commit", "--allow-empty", "-m", "upstream"]);
+          yield* fileSystem.writeFileString(assetPath, "upstream\n");
+          yield* git(cwd, ["commit", "-am", "upstream"]);
           yield* git(cwd, ["push", "-u", "origin", "main"]);
           yield* git(cwd, ["reset", "--keep", "HEAD~1"]);
+          yield* fileSystem.utimes(assetPath, 1, 1);
+          yield* git(cwd, ["update-index", "--really-refresh"]);
           const head = yield* git(cwd, ["rev-parse", "HEAD"]);
           // Same size and mtime, new inode and contents.
           yield* fileSystem.writeFileString(`${assetPath}.copy`, "modified\n");
@@ -161,7 +228,10 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("GitWorkflowServi
           yield* TestClock.adjust("3 seconds");
           assert.isFalse((yield* Fiber.join(poll)).hasWorkingTreeChanges);
 
-          assert.equal(yield* workflow.autoPullDefaultBranch(cwd, "main"), "working-tree-changes");
+          assert.deepStrictEqual(yield* workflow.autoPullDefaultBranch(cwd, "main"), {
+            status: "blocked",
+            block: { paths: ["asset.txt"], fileCount: 1 },
+          });
           assert.equal(yield* git(cwd, ["rev-parse", "HEAD"]), head);
 
           // The refresh leaves the dirty entry stale, so the index stays byte for byte the same.

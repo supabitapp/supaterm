@@ -3045,6 +3045,21 @@
   "fe15c45f769510aa": "Le serveur Supaterm de cet environnement choisit les versions des outils d’appareil pour lui-même et ses hôtes SSH. Mettez à jour ce serveur pour recevoir des versions plus récentes ; mettre à jour uniquement votre navigateur ou l’app mobile ne met pas à jour un serveur distant.",
   "80f2e896f90df81a": "L’environnement n’est pas connecté.",
   "83297c79d5753217": "Cet environnement n’est pas connecté.",
+  "a7bda5b74327cc28": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " autre fichier"],
+        "other": [["count"], " autres fichiers"]
+      }
+    ]
+  ],
+  "e7aa09b04932bbbf": [
+    "Le pull automatique est bloqué par des modifications locales dans ",
+    ["files"],
+    ". Abandonnez-les ou mettez-les dans un stash pour reprendre."
+  ],
   "e97081b544864b59": "Commiter",
   "e7b903477a595cf7": "Pousser",
   "f6a09d428343a9b9": ["Voir ", ["shortLabel"]],
@@ -10265,7 +10280,7 @@
   "a3fb8ed4e97fd182": "Retire les crédits d’agent reconnus des messages de fusion et de squash sur les hébergeurs qui le permettent, en gardant les co-auteurs humains. Inclut la fusion automatique. Exclut les files de fusion, les fusions de pile et les commits existants.",
   "35aeafc51ae40ad1": "Branche par défaut",
   "5dd232f61ab522d2": "Pull automatique",
-  "6c4bb78722352f63": "Maintient la branche par défaut à jour quand il n’y a pas de modifications locales.",
+  "0ddcc80808e899fb": "Avancer la branche par défaut en fast-forward, sauf si cela écrase des modifications locales.",
   "0515115a707117e7": "Cloner dans des dossiers par hôte",
   "d0e7baa9c0533d59": [
     "Les clones vont dans ",

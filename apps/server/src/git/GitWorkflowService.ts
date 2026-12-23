@@ -19,6 +19,7 @@ import {
   type GitPreparePullRequestThreadInput,
   type GitPreparePullRequestThreadResult,
   type GitPullRequestRefInput,
+  type VcsAutoPullBlock,
   type VcsPullResult,
   type GitResolvePullRequestResult,
   type GitRunStackedActionInput,
@@ -34,6 +35,9 @@ import * as GitManager from "./GitManager.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
 import { withGitActionLease, withGitCheckoutLease } from "../workspace/workspaceLease.ts";
+
+const UPSTREAM_CHANGES_MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
+const AUTO_PULL_BLOCK_MAX_PATHS = 3;
 
 export interface GitWorkflowCheckoutOptions {
   /** Runs inside the checkout lease before changing HEAD. */
@@ -86,7 +90,10 @@ export class GitWorkflowService extends Context.Service<
       cwd: string,
       expectedBranch: string,
     ) => Effect.Effect<
-      VcsPullResult | "checkout-changed" | "not-on-default-branch" | "working-tree-changes",
+      | VcsPullResult
+      | "checkout-changed"
+      | "not-on-default-branch"
+      | { readonly status: "blocked"; readonly block: VcsAutoPullBlock },
       GitCommandError
     >;
     readonly runStackedAction: (
@@ -285,6 +292,35 @@ const makeWithGitManager = Effect.fn("GitWorkflowService.makeWithGitManager")(fu
     ensureGitCommand(operation, cwd).pipe(
       Effect.flatMap(({ repository }) => withCheckoutLease(repository.rootPath, pull)),
     );
+
+  // Git refuses these files too, but only after `git pull` has fetched again.
+  const readAutoPullBlock = Effect.fn("GitWorkflowService.readAutoPullBlock")(function* (
+    cwd: string,
+    workingTree: GitVcsDriver.GitStatusDetails["workingTree"],
+  ) {
+    const upstreamChanges = yield* git.execute({
+      operation: "GitWorkflowService.readAutoPullBlock",
+      cwd,
+      args: ["diff-tree", "-r", "-z", "--name-only", "HEAD", "@{upstream}"],
+      maxOutputBytes: UPSTREAM_CHANGES_MAX_OUTPUT_BYTES,
+    });
+    const localPaths = new Set(workingTree.files.map((file) => file.path));
+    // Git status lists a folder with only untracked files as `folder/`.
+    const untrackedFolders = [...localPaths].filter((localPath) => localPath.endsWith("/"));
+    const root = workingTree.rootPath ?? cwd;
+    const paths = yield* Effect.filter(
+      upstreamChanges.stdout.split("\0").filter(Boolean),
+      (changedPath) =>
+        localPaths.has(changedPath)
+          ? Effect.succeed(true)
+          : untrackedFolders.some((folder) => changedPath.startsWith(folder))
+            ? fileSystem.exists(`${root}/${changedPath}`).pipe(Effect.orElseSucceed(() => false))
+            : Effect.succeed(false),
+    );
+    return paths.length === 0
+      ? null
+      : { paths: paths.slice(0, AUTO_PULL_BLOCK_MAX_PATHS), fileCount: paths.length };
+  });
 
   const detectGitRepositoryForStatus = Effect.fn("GitWorkflowService.detectGitRepositoryForStatus")(
     function* (operation: string, cwd: string) {
@@ -490,8 +526,11 @@ const makeWithGitManager = Effect.fn("GitWorkflowService.makeWithGitManager")(fu
             )
               return "checkout-changed" as const;
             if (!local.isDefaultBranch) return "not-on-default-branch" as const;
-            if (local.hasWorkingTreeChanges) return "working-tree-changes" as const;
-            return yield* git.pullCurrentBranch(cwd);
+            const block = local.hasWorkingTreeChanges
+              ? yield* readAutoPullBlock(cwd, local.workingTree)
+              : null;
+            if (block !== null) return { status: "blocked" as const, block };
+            return yield* git.pullCurrentBranch(cwd, { ignoreAutostash: true });
           }),
         );
       },

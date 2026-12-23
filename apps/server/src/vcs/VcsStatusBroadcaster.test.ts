@@ -1182,6 +1182,43 @@ describe("VcsStatusBroadcaster", () => {
     }).pipe(Effect.provide(layerTest));
   });
 
+  it.effect("reports what blocks an automatic pull until a pull gets through", () => {
+    const block = { paths: ["mise.lock"], fileCount: 1 };
+    const behind = { ...baseRemoteStatus, behindCount: 1 };
+    let blocked = true;
+    const state: Parameters<typeof layerTestFor>[0] = {
+      currentLocalStatus: { ...baseLocalStatus, isDefaultRef: true },
+      currentRemoteStatus: behind,
+      localStatusCalls: 0,
+      remoteStatusCalls: 0,
+      localInvalidationCalls: 0,
+      remoteInvalidationCalls: 0,
+      autoPullDefaultBranch: () =>
+        Effect.sync(() => {
+          if (blocked) return { status: "blocked" as const, block };
+          state.currentRemoteStatus = baseRemoteStatus;
+          return { status: "pulled" as const, refName: "main", upstreamRef: "origin/main" };
+        }),
+    };
+    const layerTest = layerTestFor(state).pipe(
+      Layer.provide(
+        Layer.succeed(VcsStatusBroadcaster.VcsAutoPullPolicy, {
+          isEnabled: () => Effect.succeed(true),
+        }),
+      ),
+    );
+
+    return Effect.gen(function* () {
+      const broadcaster = yield* VcsStatusBroadcaster.VcsStatusBroadcaster;
+      assert.deepStrictEqual((yield* broadcaster.refreshStatus("/repo")).autoPullBlock, block);
+      // This read fetches nothing, so it never retries the pull.
+      yield* broadcaster.refreshPullRequestStatus("/repo");
+      assert.deepStrictEqual((yield* broadcaster.getStatus({ cwd: "/repo" })).autoPullBlock, block);
+      blocked = false;
+      assert.isUndefined((yield* broadcaster.refreshStatus("/repo")).autoPullBlock);
+    }).pipe(Effect.provide(layerTest));
+  });
+
   it.effect("a remote poll that moves no ref does not re-read local status", () => {
     const state: Parameters<typeof layerTestFor>[0] = {
       currentLocalStatus: baseLocalStatus,

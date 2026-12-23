@@ -24,6 +24,7 @@ import type {
   VcsStatusInput,
   VcsBranchStatus,
   VcsStatusLocalResult,
+  VcsAutoPullBlock,
   VcsStatusRemoteResult,
   VcsRefreshStatusResult,
   VcsStatusResult,
@@ -377,6 +378,16 @@ function projectStatusEventForSubscriber(
       return event;
   }
 }
+
+const withAutoPullBlock = (
+  remote: CachedRemoteStatus | null,
+  autoPullBlock: VcsAutoPullBlock | undefined,
+): CachedRemoteStatus | null => {
+  if (!remote?.value || remote.value.autoPullBlock === autoPullBlock) return remote;
+  const { autoPullBlock: _, ...rest } = remote.value;
+  const value = autoPullBlock === undefined ? rest : { ...rest, autoPullBlock };
+  return { ...remote, value, fingerprint: fingerprintStatusPart(value) };
+};
 
 const normalizeCwd = (cwd: string) =>
   Effect.service(FileSystem.FileSystem).pipe(
@@ -780,6 +791,12 @@ export const make = Effect.gen(function* () {
       remote?.hasUpstream && latest?.remote !== previousRemote && latest?.remote?.branch === branch
         ? yield* workflow.upstreamDivergence(cwd)
         : null;
+    const behindCount = refreshed?.refName === branch ? refreshed.behindCount : remote?.behindCount;
+    // Only a read that fetches retries the pull, so the reads between keep its last outcome.
+    const autoPullBlock =
+      behindCount && previousRemote?.branch === branch
+        ? previousRemote.value?.autoPullBlock
+        : undefined;
     // Lets open branch pickers reload once a background fetch or pull has moved refs.
     const refsRevision = poll?.refsGeneration ?? previousRemote?.value?.refsRevision;
     const value =
@@ -790,6 +807,7 @@ export const make = Effect.gen(function* () {
             ...(refreshed?.refName === branch
               ? { aheadCount: refreshed.aheadCount, behindCount: refreshed.behindCount }
               : {}),
+            ...(autoPullBlock === undefined ? {} : { autoPullBlock }),
             ...(refsRevision === undefined ? {} : { refsRevision }),
           };
     const currentBranch = yield* workflow.currentBranch(cwd);
@@ -816,6 +834,7 @@ export const make = Effect.gen(function* () {
     remoteRead: CachedRemoteStatus | null,
     policyCwds: ReadonlyArray<string>,
   ) {
+    const unblocked = withAutoPullBlock(remoteRead, undefined);
     const remote = remoteRead?.value;
     if (
       !remoteRead?.branch ||
@@ -823,19 +842,22 @@ export const make = Effect.gen(function* () {
       remote.aheadCount > 0 ||
       remote.behindCount <= 0
     ) {
-      return null;
+      return { status: null, remote: unblocked };
     }
     const enabled = (yield* Effect.forEach(policyCwds, autoPullPolicy.isEnabled, {
       concurrency: "unbounded",
     })).some(Boolean);
-    if (!enabled) return null;
+    if (!enabled) return { status: null, remote: unblocked };
 
     const expectedBranch = remoteRead.branch;
     return yield* Effect.gen(function* () {
       const result = yield* withoutRoutineSpans(
         workflow.autoPullDefaultBranch(cwd, expectedBranch),
       );
-      if (typeof result === "string" && result !== "checkout-changed") return null;
+      if (result === "not-on-default-branch") return { status: null, remote: unblocked };
+      if (typeof result !== "string" && result.status === "blocked") {
+        return { status: null, remote: withAutoPullBlock(remoteRead, result.block) };
+      }
       yield* workflow.invalidateStatus(cwd);
       yield* refreshLocalStatusCore(cwd);
       const { remote: refreshedRemote } = yield* readRemoteStatus(
@@ -844,7 +866,7 @@ export const make = Effect.gen(function* () {
         true,
       );
       yield* updateCachedRemoteStatus(cwd, refreshedRemote, { publish: true });
-      return yield* getStatusParts(cwd);
+      return { status: yield* getStatusParts(cwd), remote: refreshedRemote };
     }).pipe(
       Effect.catch((error) =>
         Effect.gen(function* () {
@@ -855,8 +877,8 @@ export const make = Effect.gen(function* () {
           // A pull or its follow-up reads can fail after local state has changed.
           // Let a failed reconciliation reach the caller instead of publishing old status.
           yield* refreshLocalStatusCore(cwd);
-          yield* updateCachedRemoteStatus(cwd, remoteRead, { publish: true });
-          return yield* getStatusParts(cwd);
+          yield* updateCachedRemoteStatus(cwd, unblocked, { publish: true });
+          return { status: yield* getStatusParts(cwd), remote: unblocked };
         }),
       ),
     );
@@ -880,13 +902,13 @@ export const make = Effect.gen(function* () {
           inputStamp,
           refreshedLocal,
         } = yield* readRemoteStatus(cwd, options, inputsAtLocalRead !== undefined);
-        const refreshedStatus =
+        const autoPull =
           options?.refreshUpstream === false
-            ? null
+            ? { status: null, remote: remoteRead }
             : yield* maybeAutoPull(cwd, remoteRead, options?.policyCwds ?? [cwd]);
-        if (refreshedStatus !== null) {
+        if (autoPull.status !== null) {
           if (inputsAtLocalRead !== undefined) yield* Ref.set(inputsAtLocalRead, null);
-          return refreshedStatus.remote;
+          return autoPull.status.remote;
         }
         // Base refs and merge bases can move without changing divergence counts.
         if (inputsAtLocalRead === undefined) {
@@ -896,7 +918,7 @@ export const make = Effect.gen(function* () {
           if (!refreshedLocal) yield* refreshLocalStatusCore(cwd);
           yield* Ref.set(inputsAtLocalRead, inputStamp);
         }
-        return yield* updateCachedRemoteStatus(cwd, remoteRead, { publish: true });
+        return yield* updateCachedRemoteStatus(cwd, autoPull.remote, { publish: true });
       }),
     );
   });
@@ -911,16 +933,16 @@ export const make = Effect.gen(function* () {
           yield* workflow.invalidateStatus(cwd);
           const { remote: remoteRead } = yield* readRemoteStatus(cwd, { refreshUpstream });
           // Without a fetch, the cached behind count cannot justify an automatic pull.
-          const refreshedStatus = refreshUpstream
+          const autoPull = refreshUpstream
             ? yield* maybeAutoPull(cwd, remoteRead, [policyCwd])
-            : null;
-          if (refreshedStatus !== null) {
+            : { status: null, remote: remoteRead };
+          if (autoPull.status !== null) {
             return {
-              status: mergeGitStatusParts(refreshedStatus.local, refreshedStatus.remote),
+              status: mergeGitStatusParts(autoPull.status.local, autoPull.status.remote),
               refs: null,
             };
           }
-          yield* updateCachedRemoteStatus(cwd, remoteRead, { publish: true });
+          yield* updateCachedRemoteStatus(cwd, autoPull.remote, { publish: true });
           // A fetch, ours or not, can move the base used for local Changes totals.
           const refs =
             refsBeforeLocalRead === null ? null : yield* workflow.readStatusRefreshRefs(cwd);
