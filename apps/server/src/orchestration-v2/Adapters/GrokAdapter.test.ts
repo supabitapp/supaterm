@@ -40,6 +40,7 @@ import * as IdAllocator from "@supaterm/provider-core/server/IdAllocator";
 import * as McpProviderSessions from "@supaterm/provider-core/server/McpProviderSessions";
 import * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
 import * as RuntimePolicy from "../RuntimePolicy.ts";
+import * as AgentSourceControlEnvironment from "../../sourceControl/AgentSourceControlEnvironment.ts";
 import * as WorkspaceFolders from "../../workspace/WorkspaceFolders.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import { acpPermissionDisposition } from "@supaterm/provider-acp/server/clientPolicy";
@@ -348,6 +349,7 @@ describe("Grok launch permission mode", () => {
         Effect.provide(
           RuntimePolicy.layerFromProjectStore.pipe(
             Layer.provide(ServerSettings.layerTest()),
+            Layer.provide(AgentSourceControlEnvironment.layerNone),
             Layer.provide(
               Layer.mock(WorkspaceFolders.WorkspaceFolders)({
                 forThread: () => Effect.succeed({ folders: [], extraRoots: [] }),

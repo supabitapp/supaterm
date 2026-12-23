@@ -29,7 +29,16 @@ Install Git and sign in on the machine running your Supaterm server (for a remot
 
 If you have multiple `gh` logins, choose one for an organization or repository owner in **Settings → Source control & issues → GitHub**. To override that choice for one repository, open the project's **Source control** settings on web or desktop.
 
-Supaterm uses these choices for its own GitHub reads and writes. A saved token or `GH_TOKEN` takes priority. Otherwise Supaterm tries the repository's login, the owner's login, the host default, then the active `gh` login. It skips logins you have signed out of. Agent commands keep their existing credentials, such as `GH_TOKEN` or the active `gh` login. Git pushes still use your Git credentials.
+Supaterm uses these choices for its own GitHub reads and writes. A saved token or `GH_TOKEN` takes priority. Otherwise Supaterm tries the repository's login, the owner's login, the host default, then the active `gh` login. It skips logins you have signed out of. Git pushes still use your Git credentials.
+
+On github.com and GHE.com, agents use the login you chose too, so their `gh` commands act as that account. Four cases keep their own credentials:
+
+- Repositories where you chose no login, or the login is no longer signed in.
+- Cursor and OpenCode, where one process serves several threads.
+- GitHub Enterprise Server, where agents use the `gh` login for that host.
+- A provider with its own `GH_TOKEN` or `GITHUB_TOKEN` in Settings.
+
+After you change a login, Claude uses it from its next turn. Other agents keep the old one until their session restarts, so stop the thread first.
 
 To set owner and repository rules, update the server and the client you use to edit them. On an updated server, changing the host default from an older client keeps those rules in place.
 
