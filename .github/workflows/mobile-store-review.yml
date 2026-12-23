@@ -156,6 +156,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      deployments: write
       pull-requests: read
     strategy:
       fail-fast: false
@@ -265,6 +266,15 @@ jobs:
             echo "::warning::No store notes generated. Using the existing $MOBILE_PLATFORM fallback."
           fi
           bundle exec fastlane "$MOBILE_PLATFORM" review
+      - name: Record the version sent for App Store review
+        if: matrix.platform == 'ios'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { recordAppStoreReview } = require('./.github/scripts/mobile-build-history.cjs');
+            await recordAppStoreReview({
+              github, context, version: process.env.MOBILE_VERSION, sha: process.env.MOBILE_SOURCE_SHA,
+            });
       - name: Remove Google Play credentials
         if: always() && matrix.platform == 'android'
         run: rm -f "$GOOGLE_PLAY_JSON_KEY_PATH"

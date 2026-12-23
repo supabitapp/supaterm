@@ -257,7 +257,7 @@ function withExtension(config, widget) {
         GENERATE_INFOPLIST_FILE: "NO",
         INFOPLIST_FILE: `"${targetName}/Info.plist"`,
         IPHONEOS_DEPLOYMENT_TARGET: "18.0",
-        MARKETING_VERSION: `"${modConfig.ios?.version ?? modConfig.version}"`,
+        MARKETING_VERSION: `"${modConfig.version}"`,
         PRODUCT_BUNDLE_IDENTIFIER: `"${extensionBundleIdentifier}"`,
         PRODUCT_NAME: `"${targetName}"`,
         SKIP_INSTALL: "YES",
