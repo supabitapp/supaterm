@@ -4425,7 +4425,7 @@ export function claudeEffectiveQueryPolicyKey(
     readonly allowedTools?: ReadonlyArray<string>;
     readonly mcpServers?: ClaudeQueryOptions["mcpServers"];
     readonly sdkSettings?: ClaudeSdkSettings;
-    /** `runtimePolicyEnvironmentKey`: a process keeps the variables it started with. */
+    /** Identifies the workspace variables: a process keeps the ones it started with. */
     readonly environmentKey?: string;
   },
   // Folders are fixed when a query starts, so a changed list needs a new one.
@@ -6263,7 +6263,8 @@ interface ClaudeLiveQueryContext {
   readonly launchArgSettings: ClaudeSdkSettings | undefined;
   readonly query: ClaudeAgentSdkQuerySession;
   readonly queryPolicyKey: string;
-  readonly queryPolicyKeyWithoutWorkspace: string;
+  /** Leaves out what may change without ending background work: folders and renewed tokens. */
+  readonly backgroundWorkPolicyKey: string;
   readonly mcpTools: McpProviderSession.McpProviderSessionTools | undefined;
   selection: CompiledClaudeModelSelection;
   // A model change made during a turn; applied when the turn settles, before a wake can start.
@@ -16044,9 +16045,11 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             fastModeBlocked: yield* adapterOptions.fastModeBlocked ?? Effect.succeed(false),
             customModels: adapterOptions.settings.customModels,
           };
-          const queryPolicyKeyWithoutWorkspace = claudeEffectiveQueryPolicyKey(queryPolicy, {
+          const backgroundWorkPolicyKey = claudeEffectiveQueryPolicyKey(queryPolicy, {
             ...mcpOverrides,
-            environmentKey,
+            environmentKey: ProviderAdapter.runtimePolicyEnvironmentAccountKey(
+              turnInput.runtimePolicy,
+            ),
           });
           const resumeSessionAt = yield* getNativeConversationHeadId(turnInput.providerThread);
           const existing = yield* Ref.get(queryContext);
@@ -16090,15 +16093,15 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 turnInput.runtimePolicy.workspace,
               ) &&
             (yield* existing.query.hasListeningServer);
-          // A changed folder list alone must not end background work, including a finished task
-          // whose notification has not arrived yet; a later process picks the folders up.
+          // A changed folder list or a renewed token alone must not end background work, including a
+          // finished task whose notification has not arrived yet; a later process picks them up.
           const queryPolicyKey =
             existing !== null &&
             existing.nativeThreadId === nativeThreadId &&
             !existing.stopping &&
             existing.queryPolicyKey !== openedQueryPolicyKey &&
             (addedToolsWait ||
-              (existing.queryPolicyKeyWithoutWorkspace === queryPolicyKeyWithoutWorkspace &&
+              (existing.backgroundWorkPolicyKey === backgroundWorkPolicyKey &&
                 ((yield* liveProcessRunsBackgroundWork(existing)) ||
                   (yield* owedWakeTasksForNativeThread(nativeThreadId)).length > 0)))
               ? existing.queryPolicyKey
@@ -16491,7 +16494,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             launchArgSettings,
             query: querySession,
             queryPolicyKey: openedQueryPolicyKey,
-            queryPolicyKeyWithoutWorkspace,
+            backgroundWorkPolicyKey,
             mcpTools: mcpSession?.tools,
             selection: compiledSelection,
             pendingSelection: undefined,

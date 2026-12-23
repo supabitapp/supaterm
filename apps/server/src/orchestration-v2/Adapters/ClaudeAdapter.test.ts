@@ -74,6 +74,7 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
+import * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
@@ -4582,6 +4583,41 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
         assert.strictEqual(h.claude.latestOptions(), originalOpts);
         assert.lengthOf(h.claude.offers(), 2);
       }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  // regression: #63514 a renewed GH_TOKEN must not fail as a model/setting change
+  it.effect("keeps background shell work when the repository's GitHub token is renewed", () =>
+    Effect.gen(function* () {
+      const h = yield* makeClaudeHarness();
+      const withToken = (token: string, label?: string) => ({
+        runtimePolicy: { environment: { GH_TOKEN: Redacted.make(token, { label }) } },
+      });
+      yield* h.startTurn("Request 1", withToken("first-token", "github.com/work"));
+      const originalOpts = h.claude.latestOptions();
+      yield* h.claude.emitAndWait(wakeTaskStarted);
+      yield* h.finishTurn();
+
+      yield* h.startTurn("Request 2", withToken("renewed-token", "github.com/work"));
+      yield* h.finishTurn("Understood.");
+      assert.deepEqual(
+        h.publishedRoster().map((t) => t.taskId),
+        [WAKE_TASK_ID],
+      );
+      assert.strictEqual(h.claude.latestOptions(), originalOpts);
+      assert.lengthOf(h.claude.offers(), 2);
+
+      // Another login, or a token whose login is unknown, must not run as the old one.
+      for (const label of ["github.com/other", undefined]) {
+        const switched = yield* h
+          .startTurn("Request 3", withToken("other-token", label))
+          .pipe(Effect.flip);
+        assert.instanceOf(
+          switched.cause,
+          ClaudeAdapter.ClaudeBackgroundWorkBlocksQueryReplacementError,
+        );
+      }
+      assert.lengthOf(h.claude.offers(), 2);
+    }).pipe(Effect.provide(layerAdapterTest)),
   );
 
   // regression: #34549 #45785 model changes sent with a steer or during a turn before a wake
