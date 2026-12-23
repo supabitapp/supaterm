@@ -1023,8 +1023,8 @@ importers:
         specifier: 3.7.0
         version: 3.7.0
       tar:
-        specifier: 7.5.22
-        version: 7.5.22
+        specifier: 8.1.12
+        version: 8.1.12
       tldts:
         specifier: 'catalog:'
         version: 7.4.2
@@ -2726,8 +2726,8 @@ importers:
         specifier: 0.35.5
         version: 0.35.5(@types/node@24.12.4)
       tar:
-        specifier: 7.5.22
-        version: 7.5.22
+        specifier: 8.1.12
+        version: 8.1.12
     devDependencies:
       '@effect/vitest':
         specifier: 4.2.0
@@ -12709,6 +12709,10 @@ packages:
   tar@7.5.22:
     resolution: {integrity: sha512-MFO/QzvtAOmJbkhOaCTvbGcFN9L9b+JunIsDwaKljSOdcLMea3NJ1k9Usz/rjdfSXTq4dfzfeS7W4p4YOAAHeA==}
     engines: {node: '>=18'}
+
+  tar@8.1.12:
+    resolution: {integrity: sha512-4XjYPYgLAbjmPxcXv/3CNUO3aNJ17yVhYGbGLlI7ZUnT9BU8Jy24Vs1+6IhLzx3DGPdTom1SNkuvvXblX4CH2w==}
+    engines: {node: '>=22'}
 
   temp-file@3.4.0:
     resolution: {integrity: sha512-C5tjlC/HCtVUOi3KWVokd4vHVViOmGjtLwIh4MuzPo/nMYTV/p1urt3RnMz2IWXDdKEGJH3k5+KPxtqRsUYGtg==}
@@ -24712,6 +24716,8 @@ snapshots:
       minipass: 7.1.3
       minizlib: 3.1.0
       yallist: 5.0.0
+
+  tar@8.1.12: {}
 
   temp-file@3.4.0:
     dependencies:
