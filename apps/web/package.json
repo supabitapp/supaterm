@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@anaarsonist/ruido": "0.1.0",
-    "@base-ui/react": "^1.9.0",
+    "@base-ui/react": "^1.10.0",
     "@betteroffice/docx": "0.7.1",
     "@betteroffice/fonts": "0.6.0",
     "@betteroffice/pptx": "0.7.1",
