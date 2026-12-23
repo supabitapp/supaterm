@@ -264,6 +264,7 @@ export type SidebarListItem =
       readonly key: string;
       readonly label: string;
       readonly projectKey: string | null;
+      readonly environmentId: EnvironmentId | null;
       readonly count: number;
       readonly collapsed: boolean;
       /** What the threads a collapsed group hides want from the user, most urgent first. */

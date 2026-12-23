@@ -56,8 +56,9 @@ it("reuses a large thread list across tab renders and updates when its inputs ch
   );
   const environmentIds = new Set([environmentId, otherEnvironmentId]);
   const input: Parameters<typeof useThreadList>[0] = {
-    grouping: "status",
+    grouping: "none",
     groupingProjects: [],
+    groupingEnvironmentLabels: new Map(),
     threads,
     hideOfflineEnvironments: false,
     pendingTasks: [],
@@ -339,6 +340,7 @@ it("keeps list layout, resolvers, and rows stable across 12 hosts becoming ready
   const queuedThreadKeys = new Set<string>();
   const collapsedGroups: ReadonlyArray<string> = [];
   const groupingProjects: Parameters<typeof useThreadList>[0]["groupingProjects"] = [];
+  const groupingEnvironmentLabels = new Map();
   const now = "2026-01-02T00:00:00.000Z";
 
   interface Seen {
@@ -358,8 +360,9 @@ it("keeps list layout, resolvers, and rows stable across 12 hosts becoming ready
     const providerResolver = useThreadRowProviderInstanceResolver(envs.providersByEnvironmentId);
     const firstProvider = providerResolver(threads[0]!);
     const list = useThreadList({
-      grouping: "status",
+      grouping: "none",
       groupingProjects,
+      groupingEnvironmentLabels,
       threads,
       hideOfflineEnvironments: false,
       pendingTasks,

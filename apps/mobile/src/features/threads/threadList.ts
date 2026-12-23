@@ -1,6 +1,6 @@
 import {
-  groupInboxThreadsByProject,
-  type ThreadGroupingProject,
+  groupInboxThreads,
+  type InboxGrouping,
 } from "@supaterm/client-runtime/state/thread-grouping";
 import {
   adjacentGroupMembers,
@@ -65,7 +65,6 @@ import {
   resolveThreadActivityTimestamp,
   sortSnoozedThreads,
 } from "@supaterm/client-runtime/state/thread-sort";
-import type { SidebarThreadGrouping } from "@supaterm/contracts";
 import {
   isListedThreadLineage,
   sameThreadGroup,
@@ -582,6 +581,7 @@ export interface ThreadListInboxGroup {
   readonly key: string;
   readonly label: string;
   readonly projectKey: string | null;
+  readonly environmentId: EnvironmentId | null;
   /** Threads and unsent tasks in the group, including rows hidden by collapse. */
   readonly count: number;
   readonly collapsed: boolean;
@@ -609,7 +609,7 @@ interface ThreadListShelves {
   /** Working threads folded into the Working shelf. */
   readonly workingCount: number;
   readonly workingShelfHeaderIndex: number | null;
-  /** The projects that need the user, which replace the Needs you section when grouping by project. */
+  /** The groups that need the user, which replace the Needs you section. */
   readonly inboxGroups: readonly ThreadListInboxGroup[] | null;
   readonly snoozedCount: number;
   readonly snoozedShelfHeaderIndex: number | null;
@@ -717,6 +717,7 @@ export interface ThreadListGroupHeaderListItem {
   readonly groupKey: string;
   readonly label: string;
   readonly projectKey: string | null;
+  readonly environmentId: EnvironmentId | null;
   readonly count: number;
   readonly attention: readonly ThreadAttention[];
   readonly expanded: boolean;
@@ -991,6 +992,7 @@ function buildShelfListItems(
         groupKey: group.key,
         label: group.label,
         projectKey: group.projectKey,
+        environmentId: group.environmentId,
         count: group.count,
         attention: group.attention,
         expanded: !group.collapsed,
@@ -1066,9 +1068,8 @@ export type ThreadListMessageMatches = ReadonlyMap<string, { readonly leads?: bo
 const NO_MESSAGE_MATCHES: ThreadListMessageMatches = new Map();
 
 interface ThreadListItemsInput {
-  readonly grouping?: SidebarThreadGrouping;
-  readonly groupingProjects?: readonly ThreadGroupingProject[];
-  /** Unsent tasks in scope, which list under their projects when grouping by project. */
+  readonly grouping?: InboxGrouping | null;
+  /** Unsent tasks in scope, which list in their groups. */
   readonly pendingTasks?: ReadonlyArray<PendingNewTask>;
   readonly pendingOrder?: PendingThreadOrder | null;
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
@@ -1277,34 +1278,30 @@ function buildThreadListSearchLayout(
   };
 }
 
-/** The projects with a thread that needs the user or an unsent task, and the rows each lists. */
-function groupNeedsYouByProject(
-  input: Pick<
-    ThreadListItemsInput,
-    "pendingTasks" | "groupingProjects" | "collapsedGroups" | "resolve"
-  > & {
+/** The groups with a thread that needs the user or an unsent task, and the rows each lists. */
+function groupNeedsYou(
+  input: Pick<ThreadListItemsInput, "pendingTasks" | "collapsedGroups" | "resolve"> & {
+    readonly grouping: InboxGrouping;
     readonly active: ReadonlyArray<EnvironmentThreadShell>;
     readonly isSelected: (thread: EnvironmentThreadShell) => boolean;
   },
 ) {
   const collapsedKeys = new Set(input.collapsedGroups);
-  return groupInboxThreadsByProject(
-    {
-      threads: [
-        ...(input.pendingTasks ?? []).map((task) => ({
-          task,
-          id: ThreadId.make(task.key),
-          environmentId: task.environmentId,
-          projectId: task.projectId,
-          createdAt: task.createdAt,
-          reopenedAt: null,
-          latestUserMessageAt: null,
-          latestRun: null,
-        })),
-        ...input.active,
-      ],
-      projects: input.groupingProjects ?? [],
-    },
+  return groupInboxThreads(
+    [
+      ...(input.pendingTasks ?? []).map((task) => ({
+        task,
+        id: ThreadId.make(task.key),
+        environmentId: task.environmentId,
+        projectId: task.projectId,
+        createdAt: task.createdAt,
+        reopenedAt: null,
+        latestUserMessageAt: null,
+        latestRun: null,
+      })),
+      ...input.active,
+    ],
+    input.grouping,
     input.resolve ?? mSource,
   ).map(({ threads: rows, ...group }) => {
     const threads = rows.flatMap((row) => ("task" in row ? [] : [row]));
@@ -1339,10 +1336,10 @@ function buildThreadListShelfLayout(
     shelves[shelf === "working" ? "active" : shelf].push(thread);
   }
   const { pinned, active, working, snoozed, done } = shelves;
-  const grouping = input.grouping ?? "status";
+  const grouping = input.grouping ?? null;
   const isWorking = input.isWorking ?? isThreadWorking;
   placePinnedGroups(pinned, active);
-  placeWorkingThreads(active, working, isWorking, grouping === "project");
+  placeWorkingThreads(active, working, isWorking, grouping !== null);
   const pending =
     input.pendingOrder == null
       ? null
@@ -1361,7 +1358,7 @@ function buildThreadListShelfLayout(
   const isSelected = (thread: EnvironmentThreadShell) =>
     `${thread.environmentId}:${thread.id}` === selectedThreadKey;
   const groups =
-    grouping === "status" ? null : groupNeedsYouByProject({ ...input, active, isSelected });
+    grouping === null ? null : groupNeedsYou({ ...input, grouping, active, isSelected });
   const orderedInbox =
     groups === null
       ? adjacentGroupMembers(

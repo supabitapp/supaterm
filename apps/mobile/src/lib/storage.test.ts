@@ -450,16 +450,16 @@ describe("mobile storage", () => {
     }).pipe(Effect.provide(PreferencesLayer)),
   );
 
-  it.effect.each(["status", "project"] as const)("persists %s thread grouping", (threadGrouping) =>
+  it.effect("persists thread grouping", () =>
     Effect.gen(function* () {
-      yield* savePreferencesPatch({ threadGrouping });
-      expect(yield* loadPreferences).toEqual({ threadGrouping });
+      yield* savePreferencesPatch({ threadGrouping: "none" });
+      expect(yield* loadPreferences).toEqual({ threadGrouping: "none" });
     }).pipe(Effect.provide(PreferencesLayer)),
   );
 
-  it.effect("drops invalid thread grouping without discarding other preferences", () =>
+  it.effect("drops a retired thread grouping without discarding other preferences", () =>
     Effect.gen(function* () {
-      mocks.setPreferencesJson(JSON.stringify({ threadGrouping: "unknown", baseFontSize: 17 }), 10);
+      mocks.setPreferencesJson(JSON.stringify({ threadGrouping: "status", baseFontSize: 17 }), 10);
       expect(yield* loadPreferences).toEqual({ baseFontSize: 17 });
     }).pipe(Effect.provide(PreferencesLayer)),
   );

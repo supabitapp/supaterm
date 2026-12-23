@@ -2,7 +2,8 @@ import { EnvironmentId, ProjectId, RunId, ThreadId } from "@supaterm/contracts";
 import { describe, expect, it } from "vite-plus/test";
 import {
   collapseThreadGroups,
-  groupInboxThreadsByProject,
+  groupInboxThreads,
+  localDayStartMs,
   resolveThreadActivityAt,
   toggleCollapsedThreadGroup,
 } from "./threadGrouping.ts";
@@ -12,6 +13,12 @@ const projectId = ProjectId.make("project-1");
 const at = (day: number) => `2026-03-${String(day).padStart(2, "0")}T12:00:00.000Z`;
 const now = at(10);
 const projects = [{ key: "one", label: "One", memberProjectRefs: [{ environmentId, projectId }] }];
+const byProject = {
+  by: "project",
+  projects,
+  environmentLabels: new Map<EnvironmentId, string>(),
+  todayStartMs: 0,
+} as const;
 function thread(id: string, activityAt = now) {
   return {
     id: ThreadId.make(id),
@@ -49,7 +56,7 @@ describe("thread grouping", () => {
       { ...thread("second"), projectId: ProjectId.make("project-2") },
       { ...thread("missing"), environmentId: remote },
     ];
-    const groups = groupInboxThreadsByProject({ projects, threads });
+    const groups = groupInboxThreads(threads, { ...byProject, projects });
     expect(
       groups.map((group) => [group.label, group.projectKey, group.threads.map((row) => row.id)]),
     ).toEqual([
@@ -59,14 +66,35 @@ describe("thread grouping", () => {
     ]);
   });
 
+  it("groups by the local day of the last activity", () => {
+    // Timestamps without a zone read as local time.
+    const groups = groupInboxThreads(
+      [
+        thread("before-yesterday", "2026-03-07T23:59:00"),
+        thread("yesterday", "2026-03-08T00:00:00"),
+        thread("today", "2026-03-09T00:00:00"),
+        { ...thread("reopened-today", "2026-03-01T12:00:00"), reopenedAt: "2026-03-09T01:00:00" },
+      ],
+      {
+        ...byProject,
+        by: "date",
+        todayStartMs: localDayStartMs(Date.parse("2026-03-09T15:00:00")),
+      },
+    );
+    expect(groups.map((group) => [group.label, group.threads.map((row) => row.id)])).toEqual([
+      ["Today", ["reopened-today", "today"]],
+      ["Yesterday", ["yesterday"]],
+      ["Older", ["before-yesterday"]],
+    ]);
+  });
+
   it("orders by durable activity and ignores streaming metadata", () => {
     const older = { ...thread("older", at(3)), updatedAt: now };
     const newer = thread("newer", at(9));
-    expect(
-      groupInboxThreadsByProject({ projects, threads: [older, newer] })[0]?.threads.map(
-        (row) => row.id,
-      ),
-    ).toEqual(["newer", "older"]);
+    expect(groupInboxThreads([older, newer], byProject)[0]?.threads.map((row) => row.id)).toEqual([
+      "newer",
+      "older",
+    ]);
     expect(resolveThreadActivityAt({ ...older, reopenedAt: now })).toBe(Date.parse(now));
     expect(resolveThreadActivityAt({ ...older, latestUserMessageAt: now })).toBe(
       Date.parse(older.createdAt),
@@ -109,20 +137,20 @@ describe("thread grouping", () => {
   });
 
   it("omits empty groups and deterministically orders ties", () => {
-    expect(groupInboxThreadsByProject({ projects, threads: [] })).toEqual([]);
-    const groups = groupInboxThreadsByProject({ projects, threads: [thread("z"), thread("a")] });
+    expect(groupInboxThreads([], byProject)).toEqual([]);
+    const groups = groupInboxThreads([thread("z"), thread("a")], byProject);
     expect(groups[0]?.threads.map((row) => row.id)).toEqual(["a", "z"]);
   });
 
   it("collapses groups to the threads that must stay visible and keeps their full count", () => {
-    const groups = groupInboxThreadsByProject({
-      projects,
-      threads: [
+    const groups = groupInboxThreads(
+      [
         thread("open"),
         thread("other"),
         { ...thread("elsewhere"), projectId: ProjectId.make("missing") },
       ],
-    });
+      byProject,
+    );
     const collapsed = collapseThreadGroups(
       groups,
       new Set(["project:one", "project:unavailable"]),

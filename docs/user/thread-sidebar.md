@@ -69,7 +69,14 @@ Select a section's name to fold or open it. **Working**, **Snoozed**, and **Done
 
 On web and desktop, **Settings → Appearance → Sidebar** brings together navigation visibility, thread and project grouping, project order, and row layout.
 
-Use **Thread list options → Group by** to choose **Status** or **Project**. **Project** splits **Needs you** into collapsible projects, most recent activity first. Pinned, Working, Snoozed, and Done stay shared, and a folded project shows what its threads want from you. On web and desktop, drag a project's header to reorder projects. To move an idle thread, drop it on another project on the same machine and confirm **Move to project**.
+Use **Thread list options → Group by** to choose how **Needs you** is split into collapsible groups. Pinned, Working, Snoozed, and Done stay shared. Each group lists its most recent activity first, and a folded group shows what its threads want from you.
+
+- **Project** (default): One group per project.
+- **Date**: **Today**, **Yesterday**, and **Older**, by when each thread was last active.
+- **Environment**: One group per machine.
+- **None**: One **Needs you** list.
+
+With **Project** on web and desktop, drag a project's header to reorder projects. To move an idle thread, drop it on another project on the same machine and confirm **Move to project**.
 
 ### Thread groups (beta)
 
@@ -81,7 +88,7 @@ Thread groups are off by default. Turn on **Settings → Labs → Thread groups*
 - **Collapse a group** by tapping or clicking its heading. Snoozed and done groups start collapsed. Outside **Snoozed** and **Done**, a collapsed group shows its most urgent thread status beside its name or count. Working and waiting threads take priority over unread results. The group's name stands out when the status shown needs you. The open thread stays visible. Each device remembers which groups you opened or closed.
 - **Start a thread in a group** (web/desktop): Choose **New thread in group** in the group's **⋯** menu. It opens a draft that joins the group when you send it. When the group spans projects or machines, pick where the thread starts.
 - **Drag** (web/desktop): In **Pinned** and **Needs you**, drop a thread between a group's threads or on its collapsed heading to add it, or drag it out to remove it. Drag the heading to move the whole group. Groups appear above ungrouped threads in **Needs you**.
-- **While a group works**: A group stays in place, even when all its threads are running. The number beside **Needs you** leaves running threads out, so it can show 0. With **Group by → Project**, projects list their threads without group headings, and each running thread moves to **Working** by itself.
+- **While a group works**: A group stays in place, even when all its threads are running. The number beside **Needs you** leaves running threads out, so it can show 0. This needs **Group by → None**: the other options list **Needs you** without thread group headings, and each running thread moves to **Working** by itself.
 - **Act on the group**: Right-click the heading or open its **⋯** menu (web/desktop), or long press the heading or tap its **⋯** (mobile). You can pin, mark Done, reopen, snooze, wake, or ungroup, or choose **Edit group** to change its name and icon. Pin, Done, reopen, snooze, and wake apply to the threads under that heading. A group with threads in several sections has a heading in each. **Unpin group** in **Pinned** unpins every pinned thread in the group, also those hidden by filters or snoozed. Edit and ungroup reach all of the group's loaded, unarchived threads. A group snoozes only when every thread under the heading can.
 - **Threads an agent starts**: A thread started by another thread joins its group; if the first thread has no group, both join a new group named after it. A fork joins the group of the thread you forked. Subagents, side chats, and delegated tasks do not join groups. A thread you take out of a group stays out.
 - **Ask an agent**: Agents can read each thread's group and add or remove threads, on this machine and on linked machines. Agents can also choose an icon for a group.
