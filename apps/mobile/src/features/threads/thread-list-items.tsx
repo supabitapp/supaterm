@@ -40,7 +40,10 @@ import type {
   ProjectIconColor,
   ThreadGroup,
 } from "@supaterm/contracts";
-import { resolveThreadListDurationStartedAt } from "@supaterm/client-runtime/state/thread-timing";
+import {
+  isThreadStarting,
+  resolveThreadListDurationStartedAt,
+} from "@supaterm/client-runtime/state/thread-timing";
 import {
   hasUnseenCompletion,
   isThreadRowConnectionStatus,
@@ -1370,6 +1373,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
               {
                 status: shownStatus,
                 isUnread: showsUnread,
+                starting: isThreadStarting(thread),
                 goalActive: thread.goal?.status === "active",
               },
               m,

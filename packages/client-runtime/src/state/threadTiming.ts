@@ -38,6 +38,20 @@ export function resolveThreadListDurationStartedAt(
   return Number.isFinite(Date.parse(run.completedAt)) ? run.completedAt : null;
 }
 
+/** The row's timer counts a wait for the agent, not work. A wake or steer keeps
+ * the start of the work it continues, so its timer starts apart from its request. */
+export function isThreadStarting(
+  thread: Pick<EnvironmentThreadShell, "latestRun" | "runtime">,
+): boolean {
+  const { latestRun, runtime } = thread;
+  if (runtime?.status !== "starting") return false;
+  // A message queued behind the starting run is the latest run, and hides that run's request.
+  return (
+    latestRun?.runId !== runtime.activeRunId ||
+    resolveThreadWorkingStartedAt(thread) === latestRun.requestedAt
+  );
+}
+
 export function resolveThreadTotalWorkMs(
   thread: Pick<EnvironmentThreadShell, "completedWorkMs" | "latestRun" | "runtime">,
   nowMs: number,

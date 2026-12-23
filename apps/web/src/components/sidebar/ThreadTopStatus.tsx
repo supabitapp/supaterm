@@ -1,6 +1,9 @@
 import { secondTick, toServerClock } from "@supaterm/client-runtime/clock";
 import { formatCompactRelativeTime } from "@supaterm/client-runtime/relative-time";
-import { workingDurationShownMs } from "@supaterm/client-runtime/state/thread-timing";
+import {
+  isThreadStarting,
+  workingDurationShownMs,
+} from "@supaterm/client-runtime/state/thread-timing";
 import type { EnvironmentId } from "@supaterm/contracts";
 import {
   CircleAlertIcon,
@@ -103,6 +106,7 @@ export function resolveThreadStatusPresentation(
   input: {
     readonly kind: SidebarTopStatusKind | null;
     readonly preparing: boolean;
+    readonly starting?: boolean;
     readonly goal: boolean;
   },
 ) {
@@ -111,9 +115,11 @@ export function resolveThreadStatusPresentation(
         kind: input.kind,
         label: input.preparing
           ? gt`Setting up`
-          : input.goal
-            ? gt({ context: "thread status: working on a goal" })`Goal`
-            : gt({ context: "thread status" })`Working`,
+          : input.starting
+            ? gt({ context: "thread status: the agent has not begun yet" })`Starting`
+            : input.goal
+              ? gt({ context: "thread status: working on a goal" })`Goal`
+              : gt({ context: "thread status" })`Working`,
         className: undefined,
       }
     : input.kind === "waiting"
@@ -254,6 +260,7 @@ export function resolveSidebarThreadStatus(
       : resolveThreadStatusPresentation(gt, {
           kind: topStatusKind,
           preparing: status === "preparing",
+          starting: isThreadStarting(thread),
           goal: thread.goal?.status === "active",
         });
   return { status, topStatus, topStatusKind, connectionLabel, isWoke, isUnread };
