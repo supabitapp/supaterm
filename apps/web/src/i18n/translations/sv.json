@@ -5862,6 +5862,7 @@
   "7ed26b9d8bbcd20a": "Enhörning",
   "55f0ea2207e185b2": "Bläckfisk",
   "cef63eba7dc7839b": "Grodd",
+  "b9970ad14b29409f": ["Det gick inte att godkänna åtgärderna i ", ["project"]],
   "4633078c564bc2d9": ["Avstängt i ", ["project"]],
   "9b717507015b1a28": [["names"], ". Du kan ändra detta i Inställningar → Projekt."],
   "9a8dda489915918e": ["bild ", ["index"], " (sparades inte före omladdning)"],
@@ -17852,11 +17853,6 @@
   "8e73b883d41d4102": "Av",
   "f6a91589456cca50": "Godkänt",
   "c92657bb7f2293ff": "Behöver godkännande",
-  "40dc17fc20134922": [
-    "Den här anslutningen saknar behörighet att ändra projektåtgärder på ",
-    ["environments"],
-    "."
-  ],
   "f19b56d89112622f": "Åtgärder från supaterm.json",
   "b7c6ad808e5d251a": [
     [

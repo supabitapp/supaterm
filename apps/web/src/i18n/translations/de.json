@@ -5940,6 +5940,7 @@
   "7ed26b9d8bbcd20a": "Einhorn",
   "55f0ea2207e185b2": "Oktopus",
   "cef63eba7dc7839b": "Setzling",
+  "b9970ad14b29409f": ["Aktionen in ", ["project"], " konnten nicht genehmigt werden"],
   "4633078c564bc2d9": ["In ", ["project"], " ausgeschaltet"],
   "9b717507015b1a28": [["names"], ". Du kannst das unter Einstellungen → Projekte ändern."],
   "9a8dda489915918e": ["Bild ", ["index"], " (vor dem Neuladen nicht gespeichert)"],
@@ -17982,11 +17983,6 @@
   "8e73b883d41d4102": "Aus",
   "f6a91589456cca50": "Genehmigt",
   "c92657bb7f2293ff": "Genehmigung nötig",
-  "40dc17fc20134922": [
-    "Dieser Verbindung fehlt die Berechtigung, Projektaktionen auf ",
-    ["environments"],
-    " zu ändern."
-  ],
   "f19b56d89112622f": "Aktionen aus supaterm.json",
   "b7c6ad808e5d251a": [
     [

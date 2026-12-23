@@ -58,9 +58,19 @@ async function askAboutProjectScripts(
     canTurnOff: can(AuthSettingsWriteScope) && can(AuthOrchestrationOperateScope),
   });
   if (answer === "approve") {
-    await runAtomCommand(appAtomRegistry, filesystemEnvironment.approveLayoutCommands, {
-      environmentId,
-      input: { projectId, approvals: scripts.map(({ kind, command }) => ({ kind, command })) },
+    const approved = await runAtomCommand(
+      appAtomRegistry,
+      filesystemEnvironment.approveLayoutCommands,
+      {
+        environmentId,
+        input: { projectId, approvals: scripts.map(({ kind, command }) => ({ kind, command })) },
+      },
+    );
+    if (approved._tag === "Success") return;
+    const m = await getMessages();
+    toastManager.add({
+      type: "error",
+      title: m(msg`Couldn't approve the actions in ${{ project: title }}`),
     });
     return;
   }

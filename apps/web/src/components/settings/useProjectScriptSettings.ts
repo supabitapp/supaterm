@@ -1,7 +1,7 @@
 import {
-  AuthOrchestrationOperateScope,
-  AuthSettingsWriteScope,
   EnvironmentAuthorizationError,
+  requiredScopesForServerSettingsPatch,
+  type ServerSettingsPatch,
 } from "@supaterm/contracts";
 import {
   type EnvironmentId,
@@ -23,7 +23,6 @@ import {
   type ProjectFileAction,
   savedProjectScripts,
 } from "@supaterm/shared/projectScripts";
-import { clearProjectSettingsOverrides } from "@supaterm/shared/projectSettings";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { useRef, useState } from "react";
@@ -49,12 +48,6 @@ import type { NewProjectScriptInput } from "../projectScriptEditor";
 import { toastManager } from "../ui/toast";
 import { msg, type M, useMessages } from "gt-react";
 
-/** The host runs project actions, so changing them takes more than changing settings. */
-const PROJECT_ACTION_WRITE_SCOPES = [
-  AuthSettingsWriteScope,
-  AuthOrchestrationOperateScope,
-] as const;
-
 function reportScriptFailure(result: AtomCommandResult<unknown, unknown>, m: M) {
   if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
     const error = squashAtomCommandFailure(result);
@@ -67,10 +60,40 @@ function reportScriptFailure(result: AtomCommandResult<unknown, unknown>, m: M) 
   return mapAtomCommandResult(result, () => undefined);
 }
 
+interface ActionsTarget {
+  environmentId: EnvironmentId;
+  settings: ServerSettings;
+  keybindings: ResolvedKeybindingsConfig;
+  project?: { id: ProjectId; scripts: readonly ProjectScript[] };
+  /** What this target's own checkout declares; null when this connection may not read it. */
+  fileActions: ProjectActions["file"] | null;
+}
+
 type ActionsTransform = (
   stored: StoredProjectActions,
-  file: ProjectActions["file"],
+  file: ProjectActions["file"] | null,
 ) => StoredProjectActions | null;
+
+function planTarget(
+  { project, fileActions }: ActionsTarget,
+  settings: ServerSettings,
+  transform: ActionsTransform,
+) {
+  const stored = project
+    ? storedProjectActions(settings, project)
+    : { scripts: settings.defaultProjectScripts, disabledFileScripts: [] };
+  const next = transform(stored, fileActions);
+  const patch: ServerSettingsPatch = !project
+    ? { defaultProjectScripts: next?.scripts ?? [] }
+    : next === null
+      ? { projectSettingsOverrideRemovals: { [project.id]: ["defaultProjectScripts"] } }
+      : {
+          projectSettingsOverrides: {
+            [project.id]: projectActionOverridesForWrite(settings, project.id, stored, next),
+          },
+        };
+  return { current: stored.scripts, nextScripts: next?.scripts, patch };
+}
 
 /** `prune` drops the shortcuts of actions that are gone; an undefined `keybinding` was not edited. */
 type ShortcutChange =
@@ -78,16 +101,7 @@ type ShortcutChange =
   | "prune"
   | { readonly scriptId: string; readonly keybinding: string | null | undefined };
 
-export function useProjectScriptSettings(
-  targets: readonly {
-    environmentId: EnvironmentId;
-    settings: ServerSettings;
-    keybindings: ResolvedKeybindingsConfig;
-    project?: { id: ProjectId; scripts: readonly ProjectScript[] };
-    /** What this target's own checkout declares. */
-    fileActions: ProjectActions["file"];
-  }[],
-) {
+export function useProjectScriptSettings(targets: readonly ActionsTarget[]) {
   const m = useMessages();
   const projects = useProjects();
   const [saving, setSaving] = useState(false);
@@ -117,8 +131,11 @@ export function useProjectScriptSettings(
       return AsyncResult.failure(Cause.fail(new Error(message)));
     }
     // Asked of every target first: one refusing midway would leave the others changed.
-    const missingScope = PROJECT_ACTION_WRITE_SCOPES.find((scope) =>
-      targets.some(({ environmentId }) => !readEnvironmentScope(environmentId, scope)),
+    const [missingScope] = targets.flatMap((target) =>
+      requiredScopesForServerSettingsPatch(
+        planTarget(target, target.settings, transform).patch,
+        target.settings,
+      ).filter((scope) => !readEnvironmentScope(target.environmentId, scope)),
     );
     if (missingScope !== undefined) {
       return reportScriptFailure(
@@ -147,38 +164,12 @@ export function useProjectScriptSettings(
     onSettingsSaved: (() => void) | undefined,
   ): Promise<AtomCommandResult<void, unknown>> {
     const savedSettings = new Map<EnvironmentId, ServerSettings>();
-    for (const {
-      environmentId,
-      fileActions,
-      keybindings,
-      project,
-      settings: snapshot,
-    } of targets) {
-      let settings = savedSettings.get(environmentId) ?? snapshot;
-      const stored = project
-        ? storedProjectActions(settings, project)
-        : { scripts: settings.defaultProjectScripts, disabledFileScripts: [] };
-      const current = stored.scripts;
-      const next = transform(stored, fileActions);
-      const nextScripts = next?.scripts;
+    for (const target of targets) {
+      const { environmentId, fileActions, keybindings, project } = target;
+      let settings = savedSettings.get(environmentId) ?? target.settings;
+      const { current, nextScripts, patch } = planTarget(target, settings, transform);
       const effectiveScripts = nextScripts ?? settings.defaultProjectScripts;
-      const result = await updateSettings({
-        environmentId,
-        input: {
-          patch: project
-            ? {
-                projectSettingsOverrides: {
-                  [project.id]:
-                    next === null
-                      ? clearProjectSettingsOverrides(settings, project.id, [
-                          "defaultProjectScripts",
-                        ])
-                      : projectActionOverridesForWrite(settings, project.id, stored, next),
-                },
-              }
-            : { defaultProjectScripts: nextScripts ?? [] },
-        },
-      });
+      const result = await updateSettings({ environmentId, input: { patch } });
       if (result._tag === "Failure") return reportScriptFailure(result, m);
       settings = result.value;
       savedSettings.set(environmentId, settings);
@@ -190,7 +181,7 @@ export function useProjectScriptSettings(
               .filter(
                 (script) =>
                   !effectiveScripts.some((next) => next.id === script.id) &&
-                  !fileActions.some(
+                  !fileActions?.some(
                     (action) => action.status === "replaced" && action.savedId === script.id,
                   ),
               )
@@ -248,7 +239,9 @@ export function useProjectScriptSettings(
     retryingCreation = false,
   ) {
     const existingIds = [
-      ...targets.flatMap(({ fileActions }) => fileActions.map((action) => action.script.id)),
+      ...targets.flatMap(({ fileActions }) =>
+        (fileActions ?? []).map((action) => action.script.id),
+      ),
       ...projects.flatMap((project) => project.scripts.map((script) => script.id)),
       ...targets.flatMap(({ settings, project }) =>
         [
@@ -269,7 +262,7 @@ export function useProjectScriptSettings(
       !targets.every(
         (target) =>
           saves(id)(target) ||
-          target.fileActions.some((action) => action.status === "on" && action.script.id === id),
+          target.fileActions?.some((action) => action.status === "on" && action.script.id === id),
       );
     if (missing) {
       return Promise.resolve(
@@ -280,7 +273,7 @@ export function useProjectScriptSettings(
       );
     }
     return persist(
-      (stored, file) => withSavedAction(stored, file, next, input),
+      (stored, file) => withSavedAction(stored, file ?? [], next, input),
       { scriptId: id, keybinding: input.keybinding },
       creating ? () => onActionCreated?.(id) : undefined,
     );
@@ -300,6 +293,6 @@ export function useProjectScriptSettings(
     remove,
     reset: () => persist(() => null, "prune"),
     turnOn: (action: ProjectFileAction) =>
-      persist((stored, file) => withFileAction(stored, file, action.script.name), "keep"),
+      persist((stored, file) => withFileAction(stored, file ?? [], action.script.name), "keep"),
   };
 }

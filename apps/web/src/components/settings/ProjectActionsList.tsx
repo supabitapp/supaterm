@@ -1,7 +1,7 @@
 import type { ProjectScript, ResolvedKeybindingsConfig } from "@supaterm/contracts";
 import type { ProjectActions, ProjectFileAction } from "@supaterm/shared/projectScripts";
 import { SettingsIcon } from "@supaterm/icons";
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 import { shortcutLabelForCommand } from "../../keybindings";
 import { commandForProjectScript, projectScriptTriggers } from "../../projectScripts";
 import { textDirection } from "../../textDirection";
@@ -32,10 +32,13 @@ function ProjectActionRow({
   lockedReason,
   onEdit,
   off = false,
+  status,
   children,
 }: Pick<ActionListProps, "keybindings" | "disabled" | "lockedReason" | "onEdit"> & {
   readonly script: ProjectScript;
   readonly off?: boolean;
+  /** Shown beside the controls, so it stays readable while they are locked. */
+  readonly status?: ReactNode;
   readonly children: ReactNode;
 }) {
   const gt = useGT();
@@ -44,9 +47,9 @@ function ProjectActionRow({
     : shortcutLabelForCommand(keybindings, commandForProjectScript(script.id));
   const m = useMessages();
   const runsWhen = projectScriptTriggers(script);
-  const control = (
+  const nameId = useId();
+  const controls = (
     <>
-      {shortcut ? <Kbd>{shortcut}</Kbd> : null}
       {children}
       <Button
         size="icon-sm"
@@ -65,7 +68,7 @@ function ProjectActionRow({
       title={
         <span className="flex min-w-0 items-center gap-2">
           <ScriptIcon icon={script.icon} className="size-4 shrink-0 text-muted-foreground" />
-          <span dir={textDirection(script.name)} className="min-w-0 truncate">
+          <span id={nameId} dir={textDirection(script.name)} className="min-w-0 truncate">
             {script.name}
           </span>
           {script.previewUrl ? (
@@ -84,11 +87,17 @@ function ProjectActionRow({
         </span>
       }
       control={
-        lockedReason === undefined ? (
-          control
-        ) : (
-          <SettingsInertControl reason={lockedReason}>{control}</SettingsInertControl>
-        )
+        <>
+          {shortcut ? <Kbd>{shortcut}</Kbd> : null}
+          {status}
+          {lockedReason === undefined ? (
+            controls
+          ) : (
+            <SettingsInertControl reason={lockedReason} labelledBy={nameId}>
+              {controls}
+            </SettingsInertControl>
+          )}
+        </>
       }
     />
   );
@@ -135,13 +144,21 @@ export function FileActionsList({
     const off = action.status === "off";
     const approval = off ? "approved" : approvalOf(script);
     return (
-      <ProjectActionRow key={script.id} script={script} off={off} {...row}>
+      <ProjectActionRow
+        key={script.id}
+        script={script}
+        off={off}
+        status={
+          approval === "needed" ? (
+            <Badge size="sm" variant="warning">
+              <T>Needs approval</T>
+            </Badge>
+          ) : null
+        }
+        {...row}
+      >
         {/* A switch that is on would say the action runs. */}
-        {approval === "needed" ? (
-          <Badge size="sm" variant="warning">
-            <T>Needs approval</T>
-          </Badge>
-        ) : approval === "unknown" ? null : (
+        {approval === "needed" || approval === "unknown" ? null : (
           <Switch
             checked={!off}
             disabled={row.disabled || approval === "checking"}

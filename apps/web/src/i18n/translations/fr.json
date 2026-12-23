@@ -5914,6 +5914,7 @@
   "7ed26b9d8bbcd20a": "Licorne",
   "55f0ea2207e185b2": "Pieuvre",
   "cef63eba7dc7839b": "Pousse",
+  "b9970ad14b29409f": ["Impossible d’approuver les actions dans ", ["project"]],
   "4633078c564bc2d9": ["Désactivé dans ", ["project"]],
   "9b717507015b1a28": [["names"], ". Vous pouvez modifier ce choix dans Paramètres → Projets."],
   "9a8dda489915918e": ["image ", ["index"], " (non enregistrée avant le rechargement)"],
@@ -18008,11 +18009,6 @@
   "8e73b883d41d4102": "Désactivé",
   "f6a91589456cca50": "Approuvée",
   "c92657bb7f2293ff": "Approbation requise",
-  "40dc17fc20134922": [
-    "Cette connexion n’a pas l’autorisation de modifier les actions du projet sur ",
-    ["environments"],
-    "."
-  ],
   "f19b56d89112622f": "Actions de supaterm.json",
   "b7c6ad808e5d251a": [
     [

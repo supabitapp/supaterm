@@ -5887,6 +5887,7 @@
   "7ed26b9d8bbcd20a": "Unicórnio",
   "55f0ea2207e185b2": "Polvo",
   "cef63eba7dc7839b": "Muda",
+  "b9970ad14b29409f": ["Não foi possível aprovar as ações em ", ["project"]],
   "4633078c564bc2d9": ["Desativado em ", ["project"]],
   "9b717507015b1a28": [["names"], ". Você pode mudar isso em Configurações → Projetos."],
   "9a8dda489915918e": ["imagem ", ["index"], " (não salva antes de recarregar)"],
@@ -17956,11 +17957,6 @@
   "8e73b883d41d4102": "Desativado",
   "f6a91589456cca50": "Aprovado",
   "c92657bb7f2293ff": "Precisa de aprovação",
-  "40dc17fc20134922": [
-    "Esta conexão não tem permissão para alterar as ações do projeto em ",
-    ["environments"],
-    "."
-  ],
   "f19b56d89112622f": "Ações do supaterm.json",
   "b7c6ad808e5d251a": [
     [
