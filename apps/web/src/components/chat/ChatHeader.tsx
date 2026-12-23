@@ -46,6 +46,12 @@ import { primaryServerKeybindingsAtom } from "../../state/server";
 import { useAtomValue } from "@effect/atom-react";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
+import {
+  useEnvironmentIdentities,
+  useEnvironmentLabel,
+  useEnvironmentMachine,
+} from "../../state/environments";
+import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { ProjectFavicon } from "../ProjectFavicon";
 import {
   WorkspaceBreadcrumb,
@@ -112,6 +118,11 @@ export const ChatHeader = memo(function ChatHeader({
     ? (scratchProjectDefaultLabel(activeProject, m) ??
       resolveProjectDisplayTitle(activeProject, projects, projectGroupingSettings))
     : undefined;
+  const hasSeveralMachines = useEnvironmentIdentities().length > 1;
+  const machineLabel = useEnvironmentLabel(
+    isServerThread && hasSeveralMachines ? activeThreadEnvironmentId : null,
+  );
+  const machineKind = useEnvironmentMachine(activeThreadEnvironmentId);
   const newThreadShortcut = useShortcutLabel("chat.newLocal");
   const interfaceFont = useClientSettings((settings) => settings.fontFamilySans);
   const breadcrumbContainerRef = useRef<HTMLDivElement>(null);
@@ -178,8 +189,15 @@ export const ChatHeader = memo(function ChatHeader({
       list.ownerDocument.fonts.removeEventListener("loadingdone", measure);
       stopObserving();
     };
+  }, [
+    parentThreadLink,
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Each value changes the breadcrumb's width without resizing the list, so it is measured again.
-  }, [parentThreadLink, activeProjectName, activeThreadTitle, interfaceFont, isRenamingTitle]);
+    activeProjectName,
+    machineLabel,
+    activeThreadTitle,
+    interfaceFont,
+    isRenamingTitle,
+  ]);
   const renameCommittedRef = useRef(false);
   const titleButtonRef = useRef<HTMLButtonElement>(null);
   const startRename = useStableCallback(() => {
@@ -351,6 +369,22 @@ export const ChatHeader = memo(function ChatHeader({
                 </SharedTooltipTrigger>
               )}
             </WorkspaceBreadcrumbItem>
+            {machineLabel ? (
+              <WorkspaceBreadcrumbItem>
+                <SharedTooltipTrigger
+                  render={
+                    <span
+                      role="img"
+                      aria-label={gt`Machine, ${{ label: machineLabel }}`}
+                      className="relative inline-flex before:absolute before:-inset-1.5 before:[-webkit-app-region:no-drag]"
+                    />
+                  }
+                  label={<div dir={textDirection(machineLabel)}>{machineLabel}</div>}
+                >
+                  <EnvironmentMachineIcon kind={machineKind} aria-hidden className="size-3.5" />
+                </SharedTooltipTrigger>
+              </WorkspaceBreadcrumbItem>
+            ) : null}
             <WorkspaceBreadcrumbSeparator>
               <WorkspaceBreadcrumbText>/</WorkspaceBreadcrumbText>
             </WorkspaceBreadcrumbSeparator>
