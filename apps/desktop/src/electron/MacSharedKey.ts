@@ -6,7 +6,6 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
@@ -105,26 +104,27 @@ const make = Effect.gen(function* () {
       catch: (cause) => new MacSharedKeyUnavailableError({ accessGroup, cause }),
     });
   });
-  const loaded = yield* Ref.make(Option.none<Uint8Array>());
-  const key = Effect.gen(function* () {
-    const current = yield* Ref.get(loaded);
-    if (metadata === undefined || Option.isSome(current)) return current;
-    const next = yield* loadKey(metadata.accessGroup).pipe(
-      Effect.asSome,
-      Effect.catch((error) =>
-        Effect.logWarning(error.message, { cause: error.cause }).pipe(
-          Effect.as(Option.none<Uint8Array>()),
+  // One answer per launch: a key that appears halfway would change which copy a save trusts.
+  const key = yield* Effect.cached(
+    metadata === undefined
+      ? Effect.succeed(Option.none<Uint8Array>())
+      : loadKey(metadata.accessGroup).pipe(
+          Effect.asSome,
+          Effect.catch((error) =>
+            Effect.logWarning(error.message, { cause: error.cause }).pipe(
+              Effect.as(Option.none<Uint8Array>()),
+            ),
+          ),
         ),
-      ),
-    );
-    yield* Ref.set(loaded, next);
-    return next;
-  });
+  );
 
   return MacSharedKey.of({
     keepElectronCopy: metadata?.keepElectronCopy ?? true,
     encryptString: Effect.fn("MacSharedKey.encryptString")(function* (value) {
-      return Option.map(yield* key, (current) => encryptWithKey(current, value));
+      return Option.flatMap(
+        yield* key,
+        Option.liftThrowable((current) => encryptWithKey(current, value)),
+      );
     }),
     decryptString: Effect.fn("MacSharedKey.decryptString")(function* (value) {
       return Option.flatMap(

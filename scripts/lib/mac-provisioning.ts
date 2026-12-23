@@ -67,7 +67,12 @@ export const prepareMacProvisioning = Effect.fn("prepareMacProvisioning")(functi
           ? keychainGroup.startsWith(group.slice(0, -1))
           : group === keychainGroup,
       );
-    const sharedKey = (profile.Entitlements[appGroupsEntitlement] ?? []).includes(sharedKeyGroup);
+    // A pull request's bundle must never reach the key for saved connections.
+    const untrusted = yield* Config.Boolean("SUPATERM_DESKTOP_UNTRUSTED_BUNDLE").pipe(
+      Config.withDefault(false),
+    );
+    const sharedKey =
+      !untrusted && (profile.Entitlements[appGroupsEntitlement] ?? []).includes(sharedKeyGroup);
     const browserPasskeys = profile.Entitlements[browserEntitlement] === true;
     if (authorized || browserPasskeys || sharedKey) {
       const entitlementsPath = path.join(input.stageAppDir, "entitlements.mac.plist");

@@ -302,4 +302,43 @@ describe("DesktopConnectionCatalogStore", () => {
       assert.isNotEmpty(yield* savedFilesHolding(stateDir, original));
     }).pipe(Effect.provide(NodeServices.layer)),
   );
+
+  it.effect("backs up connections it could not show before a save replaces them", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const baseDir = yield* makeBaseDir;
+      const stateDir = path.join(baseDir, "userdata");
+      const storage = yield* ElectronSafeStorage.ElectronSafeStorage.pipe(
+        Effect.provide(layerSafeStorageFor(true)),
+      );
+      const available = yield* Ref.make(true);
+      const store = yield* DesktopConnectionCatalogStore.DesktopConnectionCatalogStore.pipe(
+        Effect.provide(
+          layerFor(
+            baseDir,
+            true,
+            null,
+            NodeServices.layer,
+            layerSharedKeyFor(null, true),
+            Layer.succeed(ElectronSafeStorage.ElectronSafeStorage, {
+              ...storage,
+              isEncryptionAvailable: Ref.get(available),
+            }),
+          ),
+        ),
+      );
+      assert.isTrue(yield* store.set(connectionsA));
+      const original = yield* fileSystem.readFileString(
+        path.join(stateDir, "connection-catalog.json"),
+      );
+
+      yield* Ref.set(available, false);
+      assert.deepStrictEqual(yield* store.get, Option.none());
+      yield* Ref.set(available, true);
+      assert.isTrue(yield* store.set(connectionsB));
+
+      assert.isNotEmpty(yield* savedFilesHolding(stateDir, original));
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
 });
