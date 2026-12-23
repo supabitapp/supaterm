@@ -353,13 +353,13 @@ function ThreadListSection(props: {
       accessibilityRole="button"
       accessibilityState={{ disabled: props.disabled, expanded: props.expanded }}
       className={cn(
-        "flex-row items-center gap-2",
+        "min-h-[44px] flex-row items-center gap-2 android:min-h-[48px]",
         sidebarPane ? THREAD_LIST_SIDEBAR_INSET_CLASS_NAME : THREAD_LIST_SCREEN_INSET_CLASS_NAME,
         sidebarPane && "ios:pr-[10px]",
       )}
       disabled={props.disabled}
       onPress={props.onToggle}
-      style={({ pressed }) => ({ minHeight: 44, opacity: pressed ? 0.6 : 1 })}
+      style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
     >
       {props.icon}
       <Text
