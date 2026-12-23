@@ -242,12 +242,12 @@ patchedDependencies:
   "@expo/ui@58.0.29": patches/@expo__ui@58.0.29.patch
   "@ff-labs/fff-node@0.11.0": patches/@ff-labs__fff-node@0.11.0.patch
   # Patches only the builds our clients load: react.mjs (Vite) and react-native.mjs (Metro).
-  # Web: a layout read that disagrees with the resize observer asks it for a fresh size, a scroll to
-  # the end measures the header and footer first, rows below an anchored row move with it in the same
-  # frame, and getState() reads the scroll offset only when asked for the distance from the end.
+  # Web: a layout read that disagrees with the resize observer asks it for a fresh size, scrollToEnd()
+  # measures the header and footer first, rows below an anchored row move with it in the same frame,
+  # and getState() reads the scroll offset only when asked for the distance from the end.
   # Native: a top inset counts when checking that content fits, a scroll event at the target finishes
-  # a re-armed initial scroll on iOS, a prepend refreshes the size estimates of unmeasured rows, and
-  # rows can narrow again after an iOS column shrinks.
+  # a re-armed initial scroll on iOS, a prepend replaces cached default estimates, and rows can narrow
+  # again after an iOS column shrinks.
   "@legendapp/list@3.10.0": patches/@legendapp__list@3.10.0.patch
   # Exports the dependency-light subpaths mobile and the web diff parser import, re-measures
   # editor carets when the code font changes, stops the find bar reclaiming focus from the file,
