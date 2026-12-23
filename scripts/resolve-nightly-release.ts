@@ -85,16 +85,24 @@ const decodeDesktopPackageJson = Schema.decodeUnknownEffect(
 
 export const resolveNightlyBaseVersion = (version: string) => version.replace(/[-+].*$/, "");
 
-export const resolveNightlyTargetVersion = (version: string) => {
+export const resolveNightlyTargetVersion = Effect.fn("resolveNightlyTargetVersion")(function* (
+  version: string,
+  date: string,
+) {
   const stableCore = resolveNightlyBaseVersion(version);
   const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(stableCore);
   if (!match) {
-    return Effect.fail(new InvalidDesktopPackageVersionError({ version }));
+    return yield* new InvalidDesktopPackageVersionError({ version });
   }
 
-  const [, major, minor, patch] = match;
-  return Effect.succeed(`${major}.${minor}.${Number(patch) + 1}`);
-};
+  const major = Number(match[1]);
+  const minor = Number(match[2]);
+  const patch = Number(match[3]);
+  const year = Number(date.slice(2, 4));
+  const month = Number(date.slice(4, 6));
+  const isNewMonth = year > major || (year === major && month > minor);
+  return isNewMonth ? `${year}.${month}.0` : `${major}.${minor}.${patch + 1}`;
+});
 
 export const PrereleaseChannel = Schema.Literals(["nightly", "preview"]);
 export type PrereleaseChannel = typeof PrereleaseChannel.Type;
@@ -122,7 +130,7 @@ export const resolveNightlyReleaseMetadata = (
   };
 };
 
-export const readDesktopBaseVersion = Effect.fn("readDesktopBaseVersion")(function* (
+export const readDesktopVersion = Effect.fn("readDesktopVersion")(function* (
   rootDir: string | undefined,
 ) {
   const fs = yield* FileSystem.FileSystem;
@@ -149,7 +157,7 @@ export const readDesktopBaseVersion = Effect.fn("readDesktopBaseVersion")(functi
         }),
     ),
   );
-  return yield* resolveNightlyTargetVersion(packageJson.version);
+  return packageJson.version;
 });
 
 export const writeNightlyReleaseOutput = Effect.fn("writeNightlyReleaseOutput")(function* (
@@ -221,7 +229,8 @@ const command = Command.make(
     ),
   },
   ({ date, runNumber, sha, channel, githubOutput, root }) =>
-    readDesktopBaseVersion(Option.getOrUndefined(root)).pipe(
+    readDesktopVersion(Option.getOrUndefined(root)).pipe(
+      Effect.flatMap((version) => resolveNightlyTargetVersion(version, date)),
       Effect.map((baseVersion) =>
         resolveNightlyReleaseMetadata(baseVersion, date, runNumber, sha, channel),
       ),
