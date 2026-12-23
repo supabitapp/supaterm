@@ -7,8 +7,8 @@ import {
 import type { EnvironmentId } from "@supaterm/contracts";
 import {
   CircleAlertIcon,
+  CircleCheckIcon,
   CircleDashedIcon,
-  CircleFilledIcon,
   ClockIcon,
   ClockSnoozeIcon,
   CloudIcon,
@@ -99,7 +99,7 @@ function WorkingDurationLabel(props: {
   );
 }
 
-// Color means the thread has something for the user: amber approval, indigo input, blue unread.
+// Color means the thread has something for the user: amber approval, indigo input, green unread.
 // Running and waiting threads take the tone of the text around them.
 export function resolveThreadStatusPresentation(
   gt: ReturnType<typeof useGT>,
@@ -171,7 +171,7 @@ export function resolveThreadStatusPresentation(
                     ? {
                         kind: input.kind,
                         label: gt({ context: "thread status" })`Ready`,
-                        className: "text-info-foreground",
+                        className: "text-success-foreground",
                       }
                     : null;
 }
@@ -189,28 +189,24 @@ function connectionStatusLabel(gt: ReturnType<typeof useGT>, kind: SidebarTopSta
   }
 }
 
-const STATUS_GLYPHS = {
-  connecting: { Icon: CloudIcon, weight: "regular" },
-  reconnecting: { Icon: CloudIcon, weight: "regular" },
-  offline: { Icon: CloudOffIcon, weight: "regular" },
-  working: { Icon: CircleDashedIcon, weight: "regular" },
-  waiting: { Icon: ClockIcon, weight: "regular" },
-  approval: { Icon: ShieldAlertIcon, weight: "fill" },
-  input: { Icon: MessageCircleQuestionIcon, weight: "fill" },
-  action: { Icon: UserIcon, weight: "fill" },
-  failed: { Icon: CircleAlertIcon, weight: "fill" },
-  limited: { Icon: CircleAlertIcon, weight: "fill" },
-  woke: { Icon: ClockSnoozeIcon, weight: "regular" },
-  ready: { Icon: CircleFilledIcon, weight: "fill" },
+const STATUS_ICONS = {
+  connecting: CloudIcon,
+  reconnecting: CloudIcon,
+  offline: CloudOffIcon,
+  working: CircleDashedIcon,
+  waiting: ClockIcon,
+  approval: ShieldAlertIcon,
+  input: MessageCircleQuestionIcon,
+  action: UserIcon,
+  failed: CircleAlertIcon,
+  limited: CircleAlertIcon,
+  woke: ClockSnoozeIcon,
+  ready: CircleCheckIcon,
 } as const;
 
 function StatusGlyph({ kind }: { kind: SidebarTopStatusKind }) {
-  const { Icon, weight } = STATUS_GLYPHS[kind];
-  return (
-    <span aria-hidden className="flex size-3.5 shrink-0 items-center justify-center">
-      <Icon weight={weight} className={kind === "ready" ? "size-2" : "size-3.5"} />
-    </span>
-  );
+  const Icon = STATUS_ICONS[kind];
+  return <Icon aria-hidden className="size-3.5 shrink-0" />;
 }
 
 /** One status at a row's end, where rows line their statuses up to be scanned. */

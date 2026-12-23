@@ -58,7 +58,7 @@ If a turn fails because its workspace folder is missing, Supaterm pauses sending
 The thread list sorts threads by what they want from you:
 
 - **Pinned**: Threads you keep at the top.
-- **Needs you**: Threads that stopped and wait for you to answer, read, or continue, and your unsent drafts. A blue dot marks a result you have not read.
+- **Needs you**: Threads that stopped and wait for you to answer, read, or continue, and your unsent drafts. A green check marks a result you have not read.
 - **Working**: Threads that are running, or waiting on subagents, watched PRs, or monitors. Threads in a [group](#thread-groups-beta) stay with their group instead. A dashed circle means the agent is running, and a clock means it is waiting. The time beside it counts from your message, or from when the wait began. Threads return to **Needs you** when they finish, fail, or need input. A dev server the agent left running does not keep a thread here.
 - **Snoozed**: Threads you put off, with the time left until they wake. It shows only while something is snoozed.
 - **Done**: Threads you finished.

@@ -109,7 +109,6 @@ import {
   resolveSidebarV2DurationStartedAt,
   resolveThreadTotalWorkMs,
   shouldShowSidebarV2Duration,
-  type SidebarThreadStatus,
   useRetainedValue,
   withoutRemovedCheckout,
   useSidebarRowSubscriptionLease,
@@ -138,6 +137,7 @@ import { useThreadRunningTerminalIds } from "../../state/terminalSessions";
 import { InlineButton } from "../ui/button";
 import {
   resolveSidebarThreadStatus,
+  resolveThreadStatusPresentation,
   SidebarRelativeTime,
   SidebarStatusGlyph,
   ThreadTopStatusLabel,
@@ -290,8 +290,7 @@ function providerDisplayNames(
 
 function SidebarThreadTooltip({
   thread,
-  status,
-  topStatus,
+  statusLine,
   project,
   projectIconFallbacks,
   projectDisplayName,
@@ -307,8 +306,7 @@ function SidebarThreadTooltip({
   terminalProcessCount,
 }: {
   thread: SidebarThreadSummary;
-  status: SidebarThreadStatus;
-  topStatus: ReturnType<typeof resolveSidebarThreadStatus>["topStatus"];
+  statusLine: ReactNode;
   project: ProjectFaviconProject | null;
   projectIconFallbacks: ReadonlyArray<ProjectFaviconProject>;
   projectDisplayName: string | null;
@@ -359,11 +357,7 @@ function SidebarThreadTooltip({
         ) : null
       }
     >
-      {topStatus ? (
-        <div className="flex">
-          <ThreadTopStatusLabel topStatus={topStatus} status={status} thread={thread} />
-        </div>
-      ) : null}
+      {statusLine ? <div className="flex">{statusLine}</div> : null}
       {projectDisplayName ? (
         <div className="flex min-w-0 items-start gap-2">
           {project ? (
@@ -874,6 +868,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
 
   const { status, topStatus, topStatusKind, connectionLabel, isWoke, isUnread } =
     resolveSidebarThreadStatus(thread, lastVisitedAt, props.wokeAt, gt);
+  // A parked thread's own status is old news: only a wake or a lost connection still shows.
+  const shownStatus =
+    isParked && connectionLabel === null ? (isWoke ? ("woke" as const) : null) : topStatusKind;
+  const shownTopStatus =
+    shownStatus === topStatusKind
+      ? topStatus
+      : resolveThreadStatusPresentation(gt, { kind: shownStatus, preparing: false, goal: false });
   const showDuration = shouldShowSidebarV2Duration(status);
   const parkedActionSupported = variantAction === "unsnooze" ? snoozeSupported : markDoneSupported;
   const standsOut = !isParked && threadRowStandsOut({ status, isUnread, isWoke });
@@ -907,8 +908,18 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const detailsTooltip = (
     <SidebarThreadTooltip
       thread={checkoutThread}
-      status={status}
-      topStatus={topStatus}
+      statusLine={
+        pendingSync ? (
+          <span className="font-medium">{gt`Pending`}</span>
+        ) : shownTopStatus ? (
+          <ThreadTopStatusLabel topStatus={shownTopStatus} status={status} thread={thread} />
+        ) : variantAction === "unsnooze" ? (
+          <span className="inline-flex items-center gap-1 font-medium">
+            <ClockSnoozeIcon aria-hidden className="size-3.5 shrink-0" />
+            {gt`Snoozed`}
+          </span>
+        ) : null
+      }
       project={props.project}
       projectIconFallbacks={projectIconFallbacks}
       projectDisplayName={props.projectDisplayName}
@@ -1125,16 +1136,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       </span>
     ) : null;
 
-  // A parked thread's own status is old news: only a wake or a lost connection still shows.
-  const shownStatus =
-    isParked && connectionLabel === null ? (isWoke ? ("woke" as const) : null) : topStatusKind;
   const accessibility = resolveSidebarRowAccessibility({
     title: thread.title,
     statusLabel: pendingSync
       ? gt`Pending`
       : shownStatus === null && variantAction === "unsnooze"
         ? gt`Snoozed`
-        : (topStatus?.label ?? null),
+        : (shownTopStatus?.label ?? null),
     projectDisplayName: props.projectDisplayName,
     isActive: props.isActive,
   });
