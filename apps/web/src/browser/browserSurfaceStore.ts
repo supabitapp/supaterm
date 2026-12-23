@@ -14,7 +14,7 @@ export interface BrowserSurfacePresentation {
   readonly content: BrowserSurfaceContentPresentation | null;
   readonly fittedSourceContent: BrowserSurfaceContentPresentation | null;
   readonly fitSourceContent: boolean;
-  readonly cornerRadius: number;
+  readonly cornerRadius: string;
   readonly updatedAt: number;
   readonly owner: symbol | null;
 }
@@ -39,7 +39,7 @@ interface BrowserSurfaceStoreState {
     owner: symbol,
     rect: BrowserSurfaceRect,
     visible: boolean,
-    cornerRadius: number,
+    cornerRadius: string,
     zIndex: number,
   ) => void;
   readonly presentContent: (tabId: string, content: BrowserSurfaceContentPresentation) => void;
@@ -50,7 +50,7 @@ export interface BrowserSurfaceLease {
   readonly present: (
     rect: BrowserSurfaceRect,
     visible: boolean,
-    cornerRadius?: number,
+    cornerRadius?: string,
     zIndex?: number,
   ) => boolean;
   readonly release: () => void;
@@ -112,7 +112,7 @@ export const useBrowserSurfaceStore = create<BrowserSurfaceStoreState>()((set) =
             content: current?.content ?? null,
             fittedSourceContent: fitSourceContent ? (current?.content ?? null) : null,
             fitSourceContent,
-            cornerRadius: current?.cornerRadius ?? 0,
+            cornerRadius: current?.cornerRadius ?? "",
             updatedAt: Date.now(),
             owner,
           },
@@ -153,7 +153,7 @@ export const useBrowserSurfaceStore = create<BrowserSurfaceStoreState>()((set) =
               content,
               fittedSourceContent: null,
               fitSourceContent: false,
-              cornerRadius: 0,
+              cornerRadius: "",
               updatedAt: Date.now(),
               owner: null,
             },
@@ -220,7 +220,7 @@ export function acquireBrowserSurface(
   useBrowserSurfaceStore.getState().claim(tabId, owner, fitSourceContent);
 
   return {
-    present: (rect, visible, cornerRadius = 0, zIndex = 30) => {
+    present: (rect, visible, cornerRadius = "", zIndex = 30) => {
       if (released) return false;
       if (useBrowserSurfaceStore.getState().byTabId[tabId]?.owner !== owner) return false;
       useBrowserSurfaceStore.getState().present(tabId, owner, rect, visible, cornerRadius, zIndex);

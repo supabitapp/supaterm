@@ -549,7 +549,7 @@ export function SettingsRow({
             </p>
           ) : null}
           {status ? (
-            <div className="order-last basis-full pt-0.5 text-xs text-muted-foreground wrap-anywhere">
+            <div className="order-last basis-full pt-0.5 text-xs text-muted-foreground wrap-anywhere empty:hidden">
               {status}
             </div>
           ) : null}

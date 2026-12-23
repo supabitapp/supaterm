@@ -1,9 +1,11 @@
 import { useEnvironmentProvidersIgnoringCheckedAt } from "../../state/environments";
 import {
   DEFAULT_SERVER_SETTINGS,
+  type EnvironmentId,
   type ModelSelection,
   type WorktreeSubmodules,
 } from "@supaterm/contracts";
+import { autoPullBlockMessage } from "@supaterm/client-runtime/state/vcs";
 import { managedRuntimeModeDenial } from "@supaterm/client-runtime/contract-labels";
 import { createModelSelection, pickModelSelection } from "@supaterm/shared/model";
 import { resolveProjectSettings } from "@supaterm/shared/projectSettings";
@@ -17,7 +19,9 @@ import {
 import { providerInstanceEntriesFor } from "../../providerInstances";
 import { useEnvironments } from "../../state/environments";
 import { firstManagedDenial } from "@supaterm/client-runtime/managed-policy";
+import { useEnvironmentQuery } from "../../state/query";
 import { EMPTY_SERVER_PROVIDERS } from "../../state/server";
+import { vcsEnvironment } from "../../state/vcs";
 import { resolveEnvModeLabel, WORKTREE_SUBMODULES_LABELS } from "../BranchToolbar.logic";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import { runtimeModeConfig, runtimeModeOptions } from "../chat/runtimeModeConfig";
@@ -45,11 +49,33 @@ import {
   useScopedSettingSource,
   useUpdateScopedSettings,
 } from "./useScopedSettings";
-import { T, useGT, useMessages } from "gt-react";
+import { T, useGT, useLocale, useMessages } from "gt-react";
 
 const WORKTREE_SUBMODULES_OPTIONS = ["recursive", "top-level", "none"] as const;
 function isWorktreeSubmodules(value: string | null): value is WorktreeSubmodules {
   return value !== null && (WORKTREE_SUBMODULES_OPTIONS as readonly string[]).includes(value);
+}
+
+function AutoPullBlockStatus({
+  environmentId,
+  cwd,
+  environmentLabel,
+}: {
+  environmentId: EnvironmentId;
+  cwd: string;
+  environmentLabel: string | null;
+}) {
+  const messages = useMessages();
+  const locale = useLocale();
+  const block = useEnvironmentQuery(vcsEnvironment.status({ environmentId, input: { cwd } })).data
+    ?.autoPullBlock;
+  if (!block) return null;
+  const message = autoPullBlockMessage(block, locale, messages);
+  return (
+    <span className="block text-warning wrap-anywhere">
+      {environmentLabel === null ? message : `${environmentLabel}: ${message}`}
+    </span>
+  );
 }
 
 export function ProjectDefaultsSettings({ category }: { category: ProjectSettingsCategory }) {
@@ -456,7 +482,20 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
             mixed={mixedAutoPull}
             id="automatic-pull"
             title={gt`Automatically pull`}
-            description={gt`Fast-forward the default branch when the checkout is clean.`}
+            description={gt`Fast-forward the default branch unless that would overwrite local changes.`}
+            status={
+              (settings.defaultAutoPull || mixedAutoPull) &&
+              (scope.kind === "project" || scope.kind === "checkout")
+                ? scope.members.map((member) => (
+                    <AutoPullBlockStatus
+                      key={member.physicalProjectKey}
+                      environmentId={member.environmentId}
+                      cwd={member.workspaceRoot}
+                      environmentLabel={scope.members.length > 1 ? member.environmentLabel : null}
+                    />
+                  ))
+                : null
+            }
             resetAction={
               settings.defaultAutoPull !== DEFAULT_SERVER_SETTINGS.defaultAutoPull ? (
                 <SettingResetButton

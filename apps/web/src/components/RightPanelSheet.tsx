@@ -2,6 +2,7 @@ import { type ReactNode } from "react";
 
 import { BrowserSurfaceLayer } from "../browser/BrowserSurfaceSlot";
 import { Sheet, SheetHeader, SheetPopup, SheetTitle } from "./ui/sheet";
+import { useWorkspaceOverlayContainer } from "./ui/sidebar";
 import { T } from "gt-react";
 
 // Over --z-sheet (46), under dialogs (50).
@@ -15,6 +16,7 @@ export function RightPanelSheet(props: {
   /** A chat pane in a split keeps the sheet inside itself. */
   container?: HTMLElement | null | undefined;
 }) {
+  const workspace = useWorkspaceOverlayContainer();
   return (
     <Sheet
       open={props.open}
@@ -32,7 +34,7 @@ export function RightPanelSheet(props: {
         side="right"
         showCloseButton={false}
         keepMounted
-        container={props.container}
+        container={props.container ?? workspace}
         className="w-[min(42vw,28rem)] min-w-80 max-w-[28rem] max-[760px]:w-[min(88vw,24rem)] max-[760px]:min-w-0 wco:mt-(--workspace-topbar-height) wco:h-[calc(100%-var(--workspace-topbar-height))] wco:max-h-[calc(100%-var(--workspace-topbar-height))]"
       >
         <SheetHeader className="sr-only">

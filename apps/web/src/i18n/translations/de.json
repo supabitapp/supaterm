@@ -2906,6 +2906,21 @@
   "fe15c45f769510aa": "Der Supaterm-Server dieser Umgebung wählt die Versionen der Geräte-Tools für sich und seine SSH-Hosts selbst. Aktualisiere diesen Server, um neuere Tool-Versionen zu erhalten; ein Update nur deines Browsers oder der mobilen App aktualisiert keinen Remote-Server.",
   "80f2e896f90df81a": "Die Umgebung ist nicht verbunden.",
   "83297c79d5753217": "Diese Umgebung ist nicht verbunden.",
+  "a7bda5b74327cc28": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " weitere Datei"],
+        "other": [["count"], " weitere Dateien"]
+      }
+    ]
+  ],
+  "e7aa09b04932bbbf": [
+    "Automatisches Pullen wird durch lokale Änderungen an ",
+    ["files"],
+    " blockiert. Verwirf sie oder lege sie per Stash ab, damit es weitergeht."
+  ],
   "e97081b544864b59": "Committen",
   "e7b903477a595cf7": "Pushen",
   "f6a09d428343a9b9": [["shortLabel"], " anzeigen"],
@@ -17843,7 +17858,7 @@
   "08dd6700d6a6bc4a": "Standardberechtigungen",
   "87116d3aa4641da2": "Standardberechtigungen",
   "5dd232f61ab522d2": "Automatisch pullen",
-  "e15de987a03177dc": "Den Standard-Branch per Fast-Forward aktualisieren, wenn der Checkout sauber ist.",
+  "0ddcc80808e899fb": "Den Standard-Branch per Fast-Forward aktualisieren, sofern dabei keine lokalen Änderungen überschrieben würden.",
   "5120bb0ca2e845eb": "Automatischer Pull standardmäßig",
   "4151c479194b4590": "Standard für automatisches Pullen",
   "fc331dd3b8ce0aa0": "Behält menschliche Co-Autoren. Gilt auch für Auto-Merge; überspringt Merge-Queues und Stack-Merges.",

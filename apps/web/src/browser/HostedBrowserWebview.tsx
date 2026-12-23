@@ -102,7 +102,7 @@ export function HostedBrowserWebview(props: {
       const current = state.byTabId[runtimeTabId];
       return {
         content: current?.content ?? null,
-        cornerRadius: current?.cornerRadius ?? 0,
+        cornerRadius: current?.cornerRadius ?? "",
         fitSourceContent: current?.fitSourceContent ?? false,
         fittedSourceContent: current?.fittedSourceContent ?? null,
         rect: resolveBrowserSurfacePanelRect(state.byTabId, runtimeTabId),
