@@ -1,3 +1,4 @@
+import type { InboxGrouping } from "@supaterm/client-runtime/state/thread-grouping";
 import {
   areAllVisibleThreadsSelected,
   beginThreadSelectionDelete,
@@ -2318,6 +2319,13 @@ describe("Working section", () => {
 });
 
 describe("grouped inbox", () => {
+  const byProject = (projects: InboxGrouping["projects"]): InboxGrouping => ({
+    by: "project",
+    projects,
+    environmentLabels: new Map(),
+    todayStartMs: 0,
+  });
+
   it("lists only what needs the user under a project, with its unsent tasks first", () => {
     const active = makeThread({ id: ThreadId.make("active"), title: "Active", createdAt: NOW });
     const working = makeThread({
@@ -2336,18 +2344,17 @@ describe("grouped inbox", () => {
     const done = makeThread({ id: ThreadId.make("done"), title: "Done", doneOverride: "done" });
     const pinned = makeThread({ id: ThreadId.make("pinned"), title: "Pinned", pinnedAt: NOW });
     const input = {
-      grouping: "project" as const,
-      threads: [active, working, done, pinned],
-      environmentId: null,
-      searchQuery: "",
-      now: NOW,
-      groupingProjects: [
+      grouping: byProject([
         {
           key: "project",
           label: "Project",
           memberProjectRefs: [{ environmentId, projectId: active.projectId }],
         },
-      ],
+      ]),
+      threads: [active, working, done, pinned],
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
     };
     const pendingTasks = [makePendingTask("queued"), makeDraftTask("draft")].map((task) => ({
       ...task,
@@ -2398,19 +2405,18 @@ describe("grouped inbox", () => {
       makeThread({ id: ThreadId.make(id), title: id, createdAt: NOW }),
     );
     const input = {
-      grouping: "project" as const,
-      threads,
-      environmentId: null,
-      searchQuery: "",
-      now: NOW,
-      selectedThreadKey: `${environmentId}:b`,
-      groupingProjects: [
+      grouping: byProject([
         {
           key: "project",
           label: "Project",
           memberProjectRefs: [{ environmentId, projectId: threads[0]!.projectId }],
         },
-      ],
+      ]),
+      threads,
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
+      selectedThreadKey: `${environmentId}:b`,
     };
     const headers = (collapsedGroups: readonly string[]) => {
       const layout = buildThreadListItems({ ...input, collapsedGroups });
@@ -2446,7 +2452,14 @@ describe("grouped inbox", () => {
     });
     const pinned = makeThread({ id: ThreadId.make("pinned"), title: "pinned", pinnedAt: NOW });
     const done = makeThread({ id: ThreadId.make("done"), title: "done", doneOverride: "done" });
-    const rows = (grouping: "none" | "project") =>
+    const grouping = byProject([
+      {
+        key: "project",
+        label: "Project",
+        memberProjectRefs: [{ environmentId, projectId: grouped.projectId }],
+      },
+    ]);
+    const rows = (grouping: InboxGrouping | null) =>
       buildThreadListRowItems({
         ...buildThreadListItems({
           grouping,
@@ -2454,13 +2467,6 @@ describe("grouped inbox", () => {
           environmentId: null,
           searchQuery: "",
           now: NOW,
-          groupingProjects: [
-            {
-              key: "project",
-              label: "Project",
-              memberProjectRefs: [{ environmentId, projectId: grouped.projectId }],
-            },
-          ],
         }),
         pendingTasks: [],
       }).flatMap((row): Array<readonly [string, string | boolean | null]> =>
@@ -2470,7 +2476,7 @@ describe("grouped inbox", () => {
             ? [[row.item.thread.id, row.showProjectIcon]]
             : [],
       );
-    expect(rows("project")).toEqual([
+    expect(rows(grouping)).toEqual([
       ["pinned", true],
       ["Project", "project"],
       ["grouped", false],
@@ -2478,7 +2484,7 @@ describe("grouped inbox", () => {
       ["other", true],
       ["done", true],
     ]);
-    expect(rows("none").every((row) => row[1] === true)).toBe(true);
+    expect(rows(null).every((row) => row[1] === true)).toBe(true);
   });
 });
 

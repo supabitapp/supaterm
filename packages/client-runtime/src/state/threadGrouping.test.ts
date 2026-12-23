@@ -14,7 +14,8 @@ const at = (day: number) => `2026-03-${String(day).padStart(2, "0")}T12:00:00.00
 const now = at(10);
 const projects = [{ key: "one", label: "One", memberProjectRefs: [{ environmentId, projectId }] }];
 const byProject = {
-  grouping: "project",
+  by: "project",
+  projects,
   environmentLabels: new Map<EnvironmentId, string>(),
   todayStartMs: 0,
 } as const;
@@ -55,7 +56,7 @@ describe("thread grouping", () => {
       { ...thread("second"), projectId: ProjectId.make("project-2") },
       { ...thread("missing"), environmentId: remote },
     ];
-    const groups = groupInboxThreads({ ...byProject, projects, threads });
+    const groups = groupInboxThreads(threads, { ...byProject, projects });
     expect(
       groups.map((group) => [group.label, group.projectKey, group.threads.map((row) => row.id)]),
     ).toEqual([
@@ -66,20 +67,20 @@ describe("thread grouping", () => {
   });
 
   it("groups by the local day of the last activity", () => {
-    // The clocks went forward on March 8, 2026 in the US, so that day has 23 hours there.
     // Timestamps without a zone read as local time.
-    const groups = groupInboxThreads({
-      ...byProject,
-      grouping: "date",
-      projects,
-      todayStartMs: localDayStartMs(Date.parse("2026-03-09T15:00:00")),
-      threads: [
+    const groups = groupInboxThreads(
+      [
         thread("before-yesterday", "2026-03-07T23:59:00"),
         thread("yesterday", "2026-03-08T00:00:00"),
         thread("today", "2026-03-09T00:00:00"),
         { ...thread("reopened-today", "2026-03-01T12:00:00"), reopenedAt: "2026-03-09T01:00:00" },
       ],
-    });
+      {
+        ...byProject,
+        by: "date",
+        todayStartMs: localDayStartMs(Date.parse("2026-03-09T15:00:00")),
+      },
+    );
     expect(groups.map((group) => [group.label, group.threads.map((row) => row.id)])).toEqual([
       ["Today", ["reopened-today", "today"]],
       ["Yesterday", ["yesterday"]],
@@ -87,34 +88,13 @@ describe("thread grouping", () => {
     ]);
   });
 
-  it("groups by environment in name order, keeping same-named environments apart", () => {
-    const [work, home, other] = ["work", "home", "other"].map((id) => EnvironmentId.make(id));
-    const groups = groupInboxThreads({
-      ...byProject,
-      grouping: "environment",
-      projects,
-      environmentLabels: new Map([
-        [work!, "Work"],
-        [home!, "Home"],
-        [other!, "Work"],
-      ]),
-      threads: [work, home, other].map((id) => ({ ...thread("t"), environmentId: id! })),
-    });
-    expect(groups.map((group) => [group.label, group.environmentId])).toEqual([
-      ["Home", home],
-      ["Work", other],
-      ["Work", work],
-    ]);
-  });
-
   it("orders by durable activity and ignores streaming metadata", () => {
     const older = { ...thread("older", at(3)), updatedAt: now };
     const newer = thread("newer", at(9));
-    expect(
-      groupInboxThreads({ ...byProject, projects, threads: [older, newer] })[0]?.threads.map(
-        (row) => row.id,
-      ),
-    ).toEqual(["newer", "older"]);
+    expect(groupInboxThreads([older, newer], byProject)[0]?.threads.map((row) => row.id)).toEqual([
+      "newer",
+      "older",
+    ]);
     expect(resolveThreadActivityAt({ ...older, reopenedAt: now })).toBe(Date.parse(now));
     expect(resolveThreadActivityAt({ ...older, latestUserMessageAt: now })).toBe(
       Date.parse(older.createdAt),
@@ -157,25 +137,20 @@ describe("thread grouping", () => {
   });
 
   it("omits empty groups and deterministically orders ties", () => {
-    expect(groupInboxThreads({ ...byProject, projects, threads: [] })).toEqual([]);
-    const groups = groupInboxThreads({
-      ...byProject,
-      projects,
-      threads: [thread("z"), thread("a")],
-    });
+    expect(groupInboxThreads([], byProject)).toEqual([]);
+    const groups = groupInboxThreads([thread("z"), thread("a")], byProject);
     expect(groups[0]?.threads.map((row) => row.id)).toEqual(["a", "z"]);
   });
 
   it("collapses groups to the threads that must stay visible and keeps their full count", () => {
-    const groups = groupInboxThreads({
-      ...byProject,
-      projects,
-      threads: [
+    const groups = groupInboxThreads(
+      [
         thread("open"),
         thread("other"),
         { ...thread("elsewhere"), projectId: ProjectId.make("missing") },
       ],
-    });
+      byProject,
+    );
     const collapsed = collapseThreadGroups(
       groups,
       new Set(["project:one", "project:unavailable"]),

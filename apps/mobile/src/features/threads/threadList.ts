@@ -1,7 +1,6 @@
 import {
   groupInboxThreads,
-  localDayStartMs,
-  type ThreadGroupingProject,
+  type InboxGrouping,
 } from "@supaterm/client-runtime/state/thread-grouping";
 import {
   adjacentGroupMembers,
@@ -66,7 +65,6 @@ import {
   resolveThreadActivityTimestamp,
   sortSnoozedThreads,
 } from "@supaterm/client-runtime/state/thread-sort";
-import type { SidebarThreadGrouping } from "@supaterm/contracts";
 import {
   isListedThreadLineage,
   sameThreadGroup,
@@ -1070,11 +1068,7 @@ export type ThreadListMessageMatches = ReadonlyMap<string, { readonly leads?: bo
 const NO_MESSAGE_MATCHES: ThreadListMessageMatches = new Map();
 
 interface ThreadListItemsInput {
-  readonly grouping?: SidebarThreadGrouping;
-  readonly groupingProjects?: readonly ThreadGroupingProject[];
-  readonly groupingEnvironmentLabels?: ReadonlyMap<EnvironmentId, string>;
-  /** Local midnight that began today, since `now` can lag behind it. */
-  readonly todayStartMs?: number;
+  readonly grouping?: InboxGrouping | null;
   /** Unsent tasks in scope, which list in their groups. */
   readonly pendingTasks?: ReadonlyArray<PendingNewTask>;
   readonly pendingOrder?: PendingThreadOrder | null;
@@ -1286,42 +1280,28 @@ function buildThreadListSearchLayout(
 
 /** The groups with a thread that needs the user or an unsent task, and the rows each lists. */
 function groupNeedsYou(
-  input: Pick<
-    ThreadListItemsInput,
-    | "pendingTasks"
-    | "groupingProjects"
-    | "groupingEnvironmentLabels"
-    | "todayStartMs"
-    | "now"
-    | "collapsedGroups"
-    | "resolve"
-  > & {
-    readonly grouping: Exclude<SidebarThreadGrouping, "none">;
+  input: Pick<ThreadListItemsInput, "pendingTasks" | "collapsedGroups" | "resolve"> & {
+    readonly grouping: InboxGrouping;
     readonly active: ReadonlyArray<EnvironmentThreadShell>;
     readonly isSelected: (thread: EnvironmentThreadShell) => boolean;
   },
 ) {
   const collapsedKeys = new Set(input.collapsedGroups);
   return groupInboxThreads(
-    {
-      grouping: input.grouping,
-      threads: [
-        ...(input.pendingTasks ?? []).map((task) => ({
-          task,
-          id: ThreadId.make(task.key),
-          environmentId: task.environmentId,
-          projectId: task.projectId,
-          createdAt: task.createdAt,
-          reopenedAt: null,
-          latestUserMessageAt: null,
-          latestRun: null,
-        })),
-        ...input.active,
-      ],
-      projects: input.groupingProjects ?? [],
-      environmentLabels: input.groupingEnvironmentLabels ?? new Map(),
-      todayStartMs: input.todayStartMs ?? localDayStartMs(Date.parse(input.now)),
-    },
+    [
+      ...(input.pendingTasks ?? []).map((task) => ({
+        task,
+        id: ThreadId.make(task.key),
+        environmentId: task.environmentId,
+        projectId: task.projectId,
+        createdAt: task.createdAt,
+        reopenedAt: null,
+        latestUserMessageAt: null,
+        latestRun: null,
+      })),
+      ...input.active,
+    ],
+    input.grouping,
     input.resolve ?? mSource,
   ).map(({ threads: rows, ...group }) => {
     const threads = rows.flatMap((row) => ("task" in row ? [] : [row]));
@@ -1356,10 +1336,10 @@ function buildThreadListShelfLayout(
     shelves[shelf === "working" ? "active" : shelf].push(thread);
   }
   const { pinned, active, working, snoozed, done } = shelves;
-  const grouping = input.grouping ?? "none";
+  const grouping = input.grouping ?? null;
   const isWorking = input.isWorking ?? isThreadWorking;
   placePinnedGroups(pinned, active);
-  placeWorkingThreads(active, working, isWorking, grouping !== "none");
+  placeWorkingThreads(active, working, isWorking, grouping !== null);
   const pending =
     input.pendingOrder == null
       ? null
@@ -1378,7 +1358,7 @@ function buildThreadListShelfLayout(
   const isSelected = (thread: EnvironmentThreadShell) =>
     `${thread.environmentId}:${thread.id}` === selectedThreadKey;
   const groups =
-    grouping === "none" ? null : groupNeedsYou({ ...input, grouping, active, isSelected });
+    grouping === null ? null : groupNeedsYou({ ...input, grouping, active, isSelected });
   const orderedInbox =
     groups === null
       ? adjacentGroupMembers(

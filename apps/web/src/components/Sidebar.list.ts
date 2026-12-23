@@ -3,7 +3,7 @@ import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shel
 import {
   collapseThreadGroups,
   groupInboxThreads,
-  type InboxThreadGroups,
+  type InboxGrouping,
 } from "@supaterm/client-runtime/state/thread-grouping";
 import {
   adjacentGroupMembers,
@@ -16,7 +16,6 @@ import {
 } from "@supaterm/client-runtime/state/thread-inbox";
 import { threadsAttention } from "@supaterm/client-runtime/state/thread-row-status";
 import { ThreadId, type EnvironmentId, type ProjectId } from "@supaterm/contracts";
-import type { SidebarThreadGrouping } from "@supaterm/contracts/settings";
 import type { DraftId } from "../draftId";
 import {
   applySidebarThreadDrop,
@@ -95,8 +94,8 @@ export interface SidebarListedDraft {
   readonly open: boolean;
 }
 
-interface SidebarInboxInput extends InboxThreadGroups {
-  readonly mode: SidebarThreadGrouping;
+interface SidebarInboxInput {
+  readonly grouping: InboxGrouping | null;
   /** Newest first. */
   readonly drafts: readonly SidebarListedDraft[];
   readonly active: readonly EnvironmentThreadShell[];
@@ -116,7 +115,7 @@ const draftItem = ({ draftId }: SidebarListedDraft): SidebarListItem => ({
 /** Each group's drafts and waiting threads, newest first. */
 function groupedInboxItems(
   input: SidebarInboxInput,
-  grouping: Exclude<SidebarThreadGrouping, "none">,
+  grouping: InboxGrouping,
   resolve: MessageResolver,
 ): SidebarListItem[] {
   const drafts = new Map(input.drafts.map((draft) => [draftRowKey(draft.draftId), draft]));
@@ -124,23 +123,20 @@ function groupedInboxItems(
   const keyOf = (row: SidebarListedDraft | EnvironmentThreadShell) =>
     "draftId" in row ? draftRowKey(row.draftId) : threadShellKey(row);
   const groups = groupInboxThreads(
-    {
-      ...input,
-      grouping,
-      threads: [
-        ...input.drafts.map((draft) => ({
-          key: keyOf(draft),
-          id: ThreadId.make(draft.draftId),
-          environmentId: draft.environmentId,
-          projectId: draft.projectId,
-          createdAt: draft.createdAt,
-          reopenedAt: null,
-          latestUserMessageAt: null,
-          latestRun: null,
-        })),
-        ...input.active.map((thread) => ({ ...thread, key: keyOf(thread) })),
-      ],
-    },
+    [
+      ...input.drafts.map((draft) => ({
+        key: keyOf(draft),
+        id: ThreadId.make(draft.draftId),
+        environmentId: draft.environmentId,
+        projectId: draft.projectId,
+        createdAt: draft.createdAt,
+        reopenedAt: null,
+        latestUserMessageAt: null,
+        latestRun: null,
+      })),
+      ...input.active.map((thread) => ({ ...thread, key: keyOf(thread) })),
+    ],
+    grouping,
     resolve,
   );
   return collapseThreadGroups(
@@ -175,9 +171,9 @@ export function buildSidebarInboxItems(
   resolve: MessageResolver = mSource,
 ): SidebarListItem[] {
   return [
-    ...(input.mode === "none"
+    ...(input.grouping === null
       ? [...input.drafts.map(draftItem), ...rowsOf(input.active, "active", input.threadGroupLayout)]
-      : groupedInboxItems(input, input.mode, resolve)),
+      : groupedInboxItems(input, input.grouping, resolve)),
     ...(input.working.length === 0
       ? []
       : [
@@ -258,7 +254,7 @@ export function previewDraggedInbox(
   return {
     // Ungrouped, an idle thread lands among the Active rows where it is dropped.
     active:
-      input.mode === "none" && !returningIsWorking
+      input.grouping === null && !returningIsWorking
         ? null
         : buildSidebarInboxItems(
             {

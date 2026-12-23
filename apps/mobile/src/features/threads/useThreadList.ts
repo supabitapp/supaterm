@@ -1,10 +1,13 @@
 import { foldSearchText } from "@supaterm/shared/path";
 import { useAtomValue } from "@effect/atom-react";
-import { localDayStartMs } from "@supaterm/client-runtime/state/thread-grouping";
+import {
+  localDayStartMs,
+  type InboxGrouping,
+} from "@supaterm/client-runtime/state/thread-grouping";
 import { withoutOfflineEnvironmentThreads } from "@supaterm/client-runtime/state/presentation";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import type { OlderDoneScope } from "@supaterm/client-runtime/state/threads";
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId, SidebarThreadGrouping } from "@supaterm/contracts";
 import type { SnoozePresetSetting } from "@supaterm/contracts/settings";
 import { useLocale, useMessages } from "gt-react-native";
 import { useMemo, useSyncExternalStore } from "react";
@@ -72,9 +75,9 @@ function observeInbox(
  * boundary to preserve the list's identity during unrelated navigation renders.
  */
 export function useThreadList(input: {
-  readonly grouping: NonNullable<LayoutInput["grouping"]>;
-  readonly groupingProjects: NonNullable<LayoutInput["groupingProjects"]>;
-  readonly groupingEnvironmentLabels: NonNullable<LayoutInput["groupingEnvironmentLabels"]>;
+  readonly grouping: SidebarThreadGrouping;
+  readonly groupingProjects: InboxGrouping["projects"];
+  readonly groupingEnvironmentLabels: InboxGrouping["environmentLabels"];
   readonly threads: LayoutInput["threads"];
   readonly hideOfflineEnvironments: boolean;
   readonly pendingTasks: ReadonlyArray<PendingNewTask>;
@@ -170,10 +173,15 @@ export function useThreadList(input: {
   const layout = useMemo(
     () =>
       buildThreadListItems({
-        grouping: input.grouping,
-        groupingProjects: input.groupingProjects,
-        groupingEnvironmentLabels: input.groupingEnvironmentLabels,
-        todayStartMs,
+        grouping:
+          input.grouping === "none"
+            ? null
+            : {
+                by: input.grouping,
+                projects: input.groupingProjects,
+                environmentLabels: input.groupingEnvironmentLabels,
+                todayStartMs,
+              },
         pendingTasks: groupedPendingTasks,
         pendingOrder: input.pendingOrder,
         threads: listedThreads.filter((thread) => thread.archivedAt === null),

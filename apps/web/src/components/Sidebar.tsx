@@ -20,9 +20,8 @@ import {
 import {
   toggleCollapsedThreadGroup,
   localDayStartMs,
-  type InboxThreadGroups,
+  type InboxGrouping,
 } from "@supaterm/client-runtime/state/thread-grouping";
-import type { SidebarThreadGrouping } from "@supaterm/contracts/settings";
 import { SidebarPendingThreadRow } from "./SidebarPendingThreadRow";
 import { publishThreadJumpTargets } from "./sidebar/threadJumpTargets";
 import { useThreadOutbox } from "../state/threadOutbox";
@@ -421,7 +420,7 @@ type SidebarOptimisticDrop = {
 };
 
 interface SidebarThreadPartitionInput {
-  readonly grouping: SidebarThreadGrouping;
+  readonly grouped: boolean;
   readonly threads: readonly EnvironmentThreadShell[];
   readonly scope: SidebarScope;
   /** Tasks linked environments run for a listed thread; they show under it. */
@@ -526,9 +525,8 @@ function useSidebarThreads(input: {
   readonly threads: readonly EnvironmentThreadShell[];
   readonly routeRowThreadKey: string | null;
   readonly dragging: boolean;
-  readonly grouping: SidebarThreadGrouping;
+  readonly grouping: InboxGrouping | null;
   readonly drafts: readonly SidebarListedDraft[];
-  readonly inboxGroups: InboxThreadGroups;
   readonly departingThreadKey: string | null;
 }) {
   const m = useMessages();
@@ -598,7 +596,7 @@ function useSidebarThreads(input: {
 
   const serverThreadKeys = new Set(serverThreadRefs.map(scopedThreadKey));
   const partition = partitionSidebarThreads({
-    grouping: input.grouping,
+    grouped: input.grouping !== null,
     threads,
     scope,
     delegatedUnderParent,
@@ -659,7 +657,7 @@ function useSidebarThreads(input: {
     ? pinnedThreads
     : routeThreadOnly(pinnedThreads, routeRowThreadKey);
   // With a grouping, the groups fold instead of the section.
-  const activeShelfVisible = activeShelfExpanded || input.dragging || input.grouping !== "none";
+  const activeShelfVisible = activeShelfExpanded || input.dragging || input.grouping !== null;
   const visibleActiveThreads = activeShelfVisible
     ? activeThreads
     : routeThreadOnly(activeThreads, routeRowThreadKey);
@@ -676,7 +674,7 @@ function useSidebarThreads(input: {
   // Collapsed shelves show only the open thread, which lists without its group heading.
   const outlinedSections: SidebarSection[] = [
     ...(pinnedShelfVisible ? (["pinned"] as const) : []),
-    ...(input.grouping === "none" && activeShelfVisible ? (["active"] as const) : []),
+    ...(input.grouping === null && activeShelfVisible ? (["active"] as const) : []),
     ...(workingShelfExpanded ? (["working"] as const) : []),
     ...(snoozedShelfExpanded ? (["snoozed"] as const) : []),
     ...(doneShelfExpanded ? (["done"] as const) : []),
@@ -702,12 +700,11 @@ function useSidebarThreads(input: {
   };
   const inboxItems = buildSidebarInboxItems(
     {
-      mode: input.grouping,
+      grouping: input.grouping,
       drafts: activeShelfVisible ? input.drafts : input.drafts.filter((draft) => draft.open),
       active: visibleActiveThreads,
       working: workingThreads,
       visibleWorking: visibleWorkingThreads,
-      ...input.inboxGroups,
       collapsedGroups: collapsedThreadGroupKeys,
       routeThreadKey: routeRowThreadKey,
       threadGroupLayout,
@@ -878,7 +875,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     }
   }
   placePinnedGroups(pinned, active);
-  placeWorkingThreads(active, working, isWorking, input.grouping !== "none");
+  placeWorkingThreads(active, working, isWorking, input.grouped);
   const sortedPinned = sortPinnedThreadsForSidebar(pinned);
   const sortedActive = sortInboxThreadsByReturn(active, inboxObservation.returnedAt, visible);
   // A pending reorder can split a group, so its members are put back together.
@@ -1151,15 +1148,19 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     : NO_HIDDEN_ENVIRONMENTS;
   const projectSortOrder = useClientSettings((s) => s.sidebarProjectSortOrder);
   const todayStartMs = useSyncExternalStore(minuteTick.subscribe, readTodayStartMs);
-  const inboxGroups: InboxThreadGroups = {
-    projects: projectGroups.map((group) => ({
-      key: group.projectKey,
-      label: group.displayName,
-      memberProjectRefs: group.memberProjectRefs,
-    })),
-    environmentLabels: environmentLabelById,
-    todayStartMs,
-  };
+  const inboxGrouping: InboxGrouping | null =
+    threadGrouping === "none"
+      ? null
+      : {
+          by: threadGrouping,
+          projects: projectGroups.map((group) => ({
+            key: group.projectKey,
+            label: group.displayName,
+            memberProjectRefs: group.memberProjectRefs,
+          })),
+          environmentLabels: environmentLabelById,
+          todayStartMs,
+        };
   const threadPopoutWindowsEnabled = useClientSettings((s) => s.threadPopoutWindowsEnabled);
   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
   const {
@@ -1620,9 +1621,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     pinnedKeys,
     activeKeys,
   } = useSidebarThreads({
-    grouping: threadGrouping,
+    grouping: inboxGrouping,
     drafts: sidebarDrafts.drafts,
-    inboxGroups,
     scopeKey,
     scope: sidebarScope,
     serverConfigs,
@@ -2428,7 +2428,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     () =>
       previewDraggedInbox(
         {
-          mode: threadGrouping,
+          grouping: inboxGrouping,
           drafts: sidebarDrafts.drafts,
           drag: dragState,
           threadByKey,
@@ -2438,7 +2438,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           inboxReturnAt: inboxReturns.returnedAt,
           workingShelfExpanded,
           routeThreadKey: routeRowThreadKey,
-          ...inboxGroups,
           collapsedGroups: collapsedThreadGroupKeys,
           threadGroupLayout,
         },
@@ -2446,7 +2445,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       ),
     [
       messages,
-      threadGrouping,
+      inboxGrouping,
       sidebarDrafts.drafts,
       dragState,
       threadByKey,
@@ -2455,7 +2454,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       visibleWorkingThreads,
       workingShelfExpanded,
       routeRowThreadKey,
-      inboxGroups,
       collapsedThreadGroupKeys,
       threadGroupLayout,
     ],

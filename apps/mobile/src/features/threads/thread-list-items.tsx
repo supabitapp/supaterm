@@ -466,8 +466,8 @@ function ThreadListShelfHeader(
 export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: {
   readonly groupKey: string;
   readonly label: string;
-  readonly project?: EnvironmentProject | null;
-  readonly machine?: EnvironmentMachineKind | null;
+  readonly project: EnvironmentProject | null;
+  readonly machine: EnvironmentMachineKind | null;
   readonly count: number;
   /** What the threads it hides want from the user. */
   readonly attention: readonly ThreadAttention[];
