@@ -117,15 +117,12 @@ export function SubagentTooltipContent(props: {
   const entries = deriveProviderInstanceEntries(props.providers ?? []);
   const entry = entries.find((candidate) => candidate.instanceId === props.provider?.instanceId);
   const showInstanceBadge = entry !== undefined && shouldShowInstanceBadge(entry, entries);
-  const working = ["running", "in_progress", "pending", "waiting"].includes(props.status);
   const failed = ["failed", "error"].includes(props.status);
-  const StatusIcon = working
-    ? CircleDashedIcon
-    : failed
-      ? CircleXIcon
-      : props.status === "completed"
-        ? CheckIcon
-        : CircleDashedIcon;
+  const StatusIcon = failed
+    ? CircleXIcon
+    : props.status === "completed"
+      ? CheckIcon
+      : CircleDashedIcon;
   return (
     <ThreadHoverCard title={props.title}>
       <div className="flex min-w-0 items-center gap-2">

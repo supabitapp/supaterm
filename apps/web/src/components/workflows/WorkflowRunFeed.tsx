@@ -721,7 +721,6 @@ export function WorkflowRunFeed({
 
 type StepTone = "working" | "input" | "quiet" | "done" | "failed" | "ended";
 
-// Work under way is dark and amber is a person's turn. Done is quiet.
 const RING: Record<StepTone, string> = {
   working: "stroke-foreground",
   input: "stroke-warning",

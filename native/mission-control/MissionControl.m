@@ -215,8 +215,7 @@ static void drawStatus(int count, NSString *label, NSColor *color, StatusPositio
             [[NSColor colorWithWhite:0.28 alpha:1] setFill];
             for (NSInteger x = -20; x < 60; x += 2) NSRectFill(NSMakeRect(x - 0.32, -0.32, 0.64, 0.64));
         }
-        NSColor *working = [NSColor colorWithSRGBRed:0.49 green:0.83 blue:0.99 alpha:1];
-        if (self.working) drawStatus(self.working, self.workingLabel, working, both ? StatusTop : StatusOnly);
+        if (self.working) drawStatus(self.working, self.workingLabel, NSColor.lightGrayColor, both ? StatusTop : StatusOnly);
         if (self.secondaryCount) {
             drawStatus(self.secondaryCount, self.secondaryLabel, self.secondaryColor,
                        both ? StatusBottom : StatusOnly);

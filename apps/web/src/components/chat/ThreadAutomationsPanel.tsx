@@ -42,7 +42,7 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 const STATUS_DOT_CLASS: Record<ReturnType<typeof reportedScheduledRunStatus>, string> = {
   never: "bg-muted-foreground/40",
   running: "bg-muted-foreground",
-  queued: "bg-amber-500",
+  queued: "bg-muted-foreground",
   succeeded: "bg-emerald-500",
   failed: "bg-destructive",
 };
