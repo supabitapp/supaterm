@@ -285,6 +285,8 @@ export function buildClaudeCapabilitiesProbeQueryOptions(input: {
     // but must not run the user's hooks: it fires every few minutes, so
     // SessionStart hooks would run on every health check.
     settings: input.settingsFile ?? CLAUDE_CAPABILITIES_PROBE_SETTINGS,
+    // "initialize" needs Claude Code 2.1.327, and the user's own can be older.
+    settingsDelivery: "argv",
     allowedTools: [],
     // Ignore MCP definitions from every filesystem setting source above. The
     // SDK combines this empty explicit map with --strict-mcp-config, which

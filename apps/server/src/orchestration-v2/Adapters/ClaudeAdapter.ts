@@ -1764,10 +1764,9 @@ export const makeClaudeQueryRunner = (
         ),
         Stream.toAsyncIterable,
       );
-      // The SDK would pass `mcpServers` as an inline `--mcp-config` argument,
-      // which every local user can read. They go over the CLI's stdin control
-      // channel instead, so header credentials stay out of its argv and out
-      // of the environment every command the agent runs inherits.
+      // Servers are registered over the CLI's stdin control channel. The SDK's own stdin
+      // delivery needs Claude Code 2.1.326, and its argv delivery shows header credentials
+      // to every local user.
       const { mcpServers: originalServers, ...sdkOptions } = input.options;
       // Jobs the agent starts inherit the thread, so port discovery can attribute their servers.
       let resumeSessionAt = sdkOptions.resumeSessionAt;
@@ -2984,6 +2983,8 @@ export function makeClaudeQueryOptions(input: {
       : effectiveQuerySettings === undefined
         ? {}
         : { settings: effectiveQuerySettings }),
+    // "initialize" needs Claude Code 2.1.327, and the user's own can be older.
+    settingsDelivery: "argv",
     ...(input.onUserDialog === undefined ? {} : { onUserDialog: input.onUserDialog }),
     ...(input.onElicitation === undefined ? {} : { onElicitation: input.onElicitation }),
     ...(input.supportedDialogKinds === undefined
