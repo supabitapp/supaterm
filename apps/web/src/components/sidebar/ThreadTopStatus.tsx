@@ -109,7 +109,7 @@ const TOP_STATUS_ICONS = {
   woke: ClockSnoozeIcon,
 } as const;
 
-export function TopStatusIcon(props: {
+function TopStatusIcon(props: {
   icon: keyof typeof TOP_STATUS_ICONS;
   className?: string | undefined;
 }) {

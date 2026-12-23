@@ -14,6 +14,7 @@ export function CollapsibleSectionHeader({
   expanded,
   tone = "muted",
   size = "default",
+  quiet = false,
   variant = "default",
   icon,
   accessory,
@@ -24,6 +25,8 @@ export function CollapsibleSectionHeader({
   count?: number | undefined;
   tone?: keyof typeof tones;
   size?: "default" | "sm";
+  /** For a label that recedes behind the rows under it. */
+  quiet?: boolean;
   variant?: "default" | "panel";
   icon?: ReactNode;
   accessory?: ReactNode;
@@ -34,10 +37,11 @@ export function CollapsibleSectionHeader({
       type="button"
       aria-expanded={expanded}
       className={cn(
-        "group/section-header flex h-8 w-full cursor-pointer items-center gap-2 rounded-md text-left font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
+        "group/section-header flex h-8 w-full cursor-pointer items-center gap-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
         variant === "panel"
           ? "ps-[calc(--spacing(2)+1px)] pe-1.5 text-2xs text-muted-foreground"
           : "px-2 text-xs text-sidebar-muted-foreground hover:text-sidebar-foreground",
+        quiet ? "font-normal text-sidebar-muted-foreground/80" : "font-medium",
         size === "sm" && "h-6 pointer-coarse:h-11 focus-visible:ring-muted-foreground/50",
         tones[tone],
       )}
@@ -47,7 +51,7 @@ export function CollapsibleSectionHeader({
         {children}
       </span>
       {count === undefined ? null : (
-        <span className="-ms-0.5 shrink-0 font-normal tabular-nums opacity-75">
+        <span className={cn("-ms-0.5 shrink-0 font-normal tabular-nums", !quiet && "opacity-75")}>
           {/* The space separates the two when read out. */ ` ${count.toLocaleString()}`}
         </span>
       )}

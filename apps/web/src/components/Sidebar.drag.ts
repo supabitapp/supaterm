@@ -36,9 +36,10 @@ type Layout = Parameters<SortingStrategy>[0];
 const isShelfHeader = (item: SidebarListItem | undefined) =>
   item?.kind === "marker" && (item.marker === "working-header" || item.marker === "done-header");
 // Heights at the default interface font size.
-const COMPACT_ROW_HEIGHT = 28;
+const COMPACT_ROW_HEIGHT = 32;
 const DETAILED_ROW_HEIGHT = 46;
-// The space above the first shelf's line is part of its header.
+// The space above the first shelf's line is part of its header, as is the space above Done while
+// Working is open.
 const FIRST_SHELF_HEADER_HEIGHT = 40;
 const SHELF_HEADER_HEIGHT = 32;
 const PROJECT_HEADING_HEIGHT = 36;
@@ -513,14 +514,17 @@ export function createSidebarSortingStrategy(input: {
     marker("done-header");
     projected.push(...groups.snoozed);
     section("done");
-    const heights = projected.map((item) => {
+    const heights = projected.map((item, position) => {
+      const next = projected[position + 1];
       const index = indices.get(sidebarListItemId(item));
       const rect = index === undefined ? undefined : rects[index];
       const fallback =
         item.kind === "group"
           ? PROJECT_HEADING_HEIGHT * scale
           : isShelfHeader(item)
-            ? SHELF_HEADER_HEIGHT * scale
+            ? (next && "section" in next && next.section === "working"
+                ? FIRST_SHELF_HEADER_HEIGHT
+                : SHELF_HEADER_HEIGHT) * scale
             : item.kind === "thread" &&
                 (item.section === "pinned" ||
                   item.section === "active" ||

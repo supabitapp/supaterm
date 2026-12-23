@@ -8,11 +8,11 @@ import { cn } from "~/lib/utils";
  */
 export function SidebarRowContent({ icon, children }: { icon?: ReactNode; children: ReactNode }) {
   return (
-    <div className="flex min-w-0 gap-2 px-2.5 py-1">
+    <div className="grid min-h-8 min-w-0 grid-cols-[auto_minmax(0,1fr)] content-center gap-x-2 px-2.5 py-1">
       {icon === undefined ? null : (
         <span className="flex h-5 w-4 shrink-0 items-center justify-center">{icon}</span>
       )}
-      <div className="min-w-0 flex-1">{children}</div>
+      <div className={cn("min-w-0", icon === undefined && "col-span-full")}>{children}</div>
     </div>
   );
 }

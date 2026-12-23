@@ -47,7 +47,7 @@ function layout(
           : item.kind === "thread"
             ? (item.section === "pinned" || item.section === "active" || item.section === "working"
                 ? cardHeight
-                : 28) * scale
+                : 32) * scale
             : item.kind === "group"
               ? 36 * scale
               : item.marker === "pinned-header" || item.marker === "pinned-divider"
@@ -551,9 +551,9 @@ describe("sidebar drag projection", () => {
       thread("s2", "done"),
     ];
     const result = preview({ items, doneOrder: ["s1", "a", "s2"], doneExpanded: true }, "a", "s2");
-    expect(result.get(sidebarMarkerId("done-header"))?.y).toBe(-18);
-    expect(result.get("s1")?.y).toBe(-18);
-    expect(result.get("s2")?.y).toBe(11);
+    expect(result.get(sidebarMarkerId("done-header"))?.y).toBe(-14);
+    expect(result.get("s1")?.y).toBe(-14);
+    expect(result.get("s2")?.y).toBe(19);
   });
 
   it.each([["a1", 47]] as const)(

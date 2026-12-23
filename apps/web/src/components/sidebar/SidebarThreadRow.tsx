@@ -1083,7 +1083,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         : isSelected || props.sweepAction !== null
           ? "bg-sidebar-row-selected text-sidebar-foreground"
           : "bg-transparent text-sidebar-foreground hover:bg-sidebar-row-hover",
-    status === "offline" && "opacity-60",
+    status === "offline" && "opacity-75",
     isFileDragOver && "ring-1 ring-inset ring-primary/70",
     isFileDragOver && !props.isActive && !isSelected && "bg-sidebar-row-hover",
     props.sortable?.isDragging &&
@@ -1172,10 +1172,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           ? "relative text-muted-foreground"
           : standsOut || props.isActive || isSelected
             ? "text-foreground"
-            : cn(
-                "group-focus-within/sidebar-row:text-foreground group-hover/sidebar-row:text-foreground",
-                isParked ? "text-secondary-label" : "text-sidebar-foreground",
-              ),
+            : "text-sidebar-muted-foreground group-focus-within/sidebar-row:text-foreground group-hover/sidebar-row:text-foreground",
       )}
       dir={textDirection(thread.title)}
     >
@@ -1264,19 +1261,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   ) : null;
 
   const grouped = props.inThreadGroup === true;
-  // content-visibility clips a box's contents to that box, and a grouped row's connector crosses
-  // the 1px gap above the row. So a grouped row skips its surface, not the whole item.
-  const skipOffscreenClassName =
-    isParked || (props.layout.middle.length === 0 && props.layout.bottom.length === 0)
-      ? "[content-visibility:auto] [contain-intrinsic-size:auto_--spacing(7)]"
-      : "[content-visibility:auto] [contain-intrinsic-size:auto_--spacing(11.5)]";
   const rowItemClassName = cn(
     "list-none",
-    !grouped && skipOffscreenClassName,
     sortable?.isDragging && "pointer-events-none relative z-20 **:pointer-events-none",
     props.followsGroupDrag && "z-20 bg-sidebar",
     // A dragged row sits at the depth the drop gives it.
-    (props.dragInGroup ?? grouped) && "ps-5",
+    (props.dragInGroup ?? grouped) && "ps-6",
     grouped && "relative",
     // A thread dragged on its own can land in another group, so it drops its tint.
     grouped &&
@@ -1288,24 +1278,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         projectIconTintClassName(props.groupTint),
       ),
   );
-  const groupConnector =
-    grouped && props.dragInGroup !== false ? (
-      // One opacity group: the rail and the branch share pixels where they meet, and two
-      // translucent lines add up there. It ends at the row surface.
-      <span
-        aria-hidden
-        className={cn(
-          "pointer-events-none absolute start-3 -top-px bottom-0 w-2 text-sidebar-foreground",
-          props.activeGroup ? "opacity-40" : "opacity-20",
-        )}
-      >
-        {props.lastInGroup ? null : (
-          <span className="absolute inset-y-0 start-0 border-s border-current" />
-        )}
-        {/* Meets the middle of the title line at any interface font size. */}
-        <span className="absolute start-0 top-0 h-[calc(--spacing(3.5)+1px)] w-full rounded-es border-s border-b border-current" />
-      </span>
-    ) : null;
 
   const showsDestination = sortable?.isDragging === true || props.sweepAction !== null;
   const pinButton =
@@ -1395,7 +1367,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         ) : shownStatus !== null ? (
           <>
             {showDuration && showsTime ? (
-              <span aria-hidden className={cn(status !== "waiting" && "text-sidebar-foreground")}>
+              <span aria-hidden>
                 <WorkingDuration
                   short
                   environmentId={thread.environmentId}
@@ -1463,10 +1435,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       <span
         className={cn(
           "flex",
-          // Finished work recedes until the pointer or the open thread calls it back.
-          isParked &&
-            !props.isActive &&
-            "opacity-50 grayscale group-focus-within/sidebar-row:opacity-100 group-focus-within/sidebar-row:grayscale-0 group-hover/sidebar-row:opacity-100 group-hover/sidebar-row:grayscale-0",
+          // Finished and running work recedes until the pointer or the open thread calls it back.
+          !props.isActive &&
+            (isParked
+              ? "opacity-50 grayscale group-focus-within/sidebar-row:opacity-100 group-focus-within/sidebar-row:grayscale-0 group-hover/sidebar-row:opacity-100 group-hover/sidebar-row:grayscale-0"
+              : showDuration &&
+                "opacity-60 group-focus-within/sidebar-row:opacity-100 group-hover/sidebar-row:opacity-100"),
         )}
       >
         <ProjectFavicon
@@ -1580,6 +1554,35 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     keepLines: props.layout.keepLines,
     hasContent: (token) => nodes.get(token.key) != null,
   });
+  const hasOneLine = isParked || (!lines.middle && !lines.bottom);
+  // content-visibility clips a box's contents to that box, and a grouped row's connector crosses
+  // the 1px gap above the row. So a grouped row skips its surface, not the whole item.
+  const skipOffscreenClassName = hasOneLine
+    ? "[content-visibility:auto] [contain-intrinsic-size:auto_--spacing(8)]"
+    : "[content-visibility:auto] [contain-intrinsic-size:auto_--spacing(11.5)]";
+  const groupConnector =
+    grouped && props.dragInGroup !== false ? (
+      // One opacity group: the rail and the branch share pixels where they meet, and two
+      // translucent lines add up there. It ends at the row surface.
+      <span
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute start-4.5 -top-px bottom-0 w-3 text-sidebar-foreground",
+          props.activeGroup ? "opacity-40" : "opacity-20",
+        )}
+      >
+        {props.lastInGroup ? null : (
+          <span className="absolute inset-y-0 start-0 border-s border-current" />
+        )}
+        {/* Meets the middle of the title line at any interface font size. */}
+        <span
+          className={cn(
+            "absolute start-0 top-0 w-full rounded-es border-s border-b border-current",
+            hasOneLine ? "h-[calc(--spacing(4)+1px)]" : "h-[calc(--spacing(3.5)+1px)]",
+          )}
+        />
+      </span>
+    ) : null;
   // A leading icon gets its own column, so the lines under the title start where it does.
   const leadsWithIcon = isParked
     ? !hides("projectIcon")
@@ -1590,7 +1593,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       data-sidebar-section={props.section}
       {...sortableRootProps}
       {...(fileDropHandlers ?? {})}
-      className={rowItemClassName}
+      className={cn(rowItemClassName, !grouped && skipOffscreenClassName)}
     >
       {groupConnector}
       <ThreadHoverCardTrigger
