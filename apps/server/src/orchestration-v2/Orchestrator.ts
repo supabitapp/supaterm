@@ -14605,7 +14605,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                 alreadyNext: true,
                 cause: isCommand
                   ? "Commands can't be sent into a running turn; it will run next."
-                  : "Skills can't join a running turn; this message will run when the turn ends.",
+                  : "This skill can't join a running turn; this message will run when the turn ends.",
               }),
         });
       }
