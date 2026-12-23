@@ -20,8 +20,8 @@ type Rgb = readonly [red: number, green: number, blue: number];
 const isDark = ([red, green, blue]: Rgb) => Math.max(red, green, blue * 0.6) < 92;
 const isLight = ([red, green, blue]: Rgb) => Math.min(red, green, blue) > 200;
 
-/** Reads the pixel at `offset`, the pixel's index in its row, from the row starting at `row`. */
-type ReadPixel = (row: number, offset: number) => readonly [color: Rgb, alpha: number];
+/** Reads pixel `x` of the row that starts at byte `row`. */
+type ReadPixel = (row: number, x: number) => readonly [color: Rgb, alpha: number];
 
 function rasterHiddenIn(input: {
   readonly width: number;
@@ -178,8 +178,6 @@ function parseColor(value: string): Rgb | null {
   return rgb ? [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])] : null;
 }
 
-const STYLE_RE = /<style\b[^>]*>([\s\S]*?)<\/style>/gi;
-const CSS_RULE_RE = /([^{}]+)\{([^{}]*)\}/g;
 const SIMPLE_SELECTOR_RE = /^(?:\*|[.#]?[\w-]+)$/;
 const SHAPES = new Set([
   "path",
@@ -215,16 +213,24 @@ function parseDeclarations(css: string): Paint {
   return paint;
 }
 
-/** Rules by selector, or null when one needs more than an element's own name, class and id. */
+/**
+ * Rules by selector, or null when one needs more than an element's own name, class and id. Splits
+ * instead of matching: a hostile file would make a pattern rescan the rest of it at every step.
+ */
 function parseStylesheet(svg: string): ReadonlyMap<string, Paint> | null {
   const rules = new Map<string, Paint>();
-  for (const [, css = ""] of svg.matchAll(STYLE_RE)) {
+  for (const part of svg.split(/<\/style>/i).slice(0, -1)) {
+    const opening = part.search(/<style\b/i);
+    if (opening === -1) return null;
+    const css = part.slice(part.indexOf(">", opening) + 1).replace("<![CDATA[", "");
     if (css.includes("@")) return null;
-    for (const [, selectors = "", body = ""] of css.matchAll(CSS_RULE_RE)) {
-      for (const item of selectors.replace("<![CDATA[", "").split(",")) {
+    for (const rule of css.split("}").slice(0, -1)) {
+      const [selectors = "", body = ""] = rule.split("{");
+      const paint = parseDeclarations(body);
+      for (const item of selectors.split(",")) {
         const selector = item.trim().replace(/^:root$/, "svg");
         if (!SIMPLE_SELECTOR_RE.test(selector)) return null;
-        rules.set(selector, { ...rules.get(selector), ...parseDeclarations(body) });
+        rules.set(selector, { ...rules.get(selector), ...paint });
       }
     }
   }
