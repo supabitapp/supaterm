@@ -32,6 +32,8 @@ import {
 import { BranchToolbarEnvironmentSelector } from "./BranchToolbarEnvironmentSelector";
 import { openAddProjectToMachine } from "./AddProjectToMachineDialog";
 import { BranchToolbarEnvModeSelector } from "./BranchToolbarEnvModeSelector";
+import { DraftCheckoutStatus } from "./DraftCheckoutStatus";
+import { usePendingDraftCheckout } from "~/lib/newDraftWorkspace";
 import { WorktreeRepositoriesControl } from "./WorktreeRepositoriesControl";
 import { useWorktreeBaseBranch } from "../worktreeRepositoryChoiceStore";
 import { ComposerSurface } from "./chat/ComposerSurface";
@@ -356,7 +358,9 @@ export const BranchToolbar = memo(function BranchToolbar({
     currentGitBranch: workspaceStatus.data?.refName ?? null,
   });
 
-  const canUsePreviousWorktree = !isServerThread && !envModeLocked && !forceNewWorktree;
+  const pendingCheckout = usePendingDraftCheckout(draftId);
+  const canUsePreviousWorktree =
+    !isServerThread && !envModeLocked && !forceNewWorktree && pendingCheckout === null;
   const previousWorktreeSeed = useAtomValue(
     canUsePreviousWorktree
       ? previousWorktreeSeedAtomFamily(
@@ -412,6 +416,7 @@ export const BranchToolbar = memo(function BranchToolbar({
   const startsNewWorktree =
     showGitControls && effectiveEnvMode === "worktree" && activeWorktreePath === null;
   const offersRepositoryChoice =
+    pendingCheckout === null &&
     startsNewWorktree &&
     !isServerThread &&
     !envModeLocked &&
@@ -482,7 +487,12 @@ export const BranchToolbar = memo(function BranchToolbar({
           offersBaseBranch={!showBranchControls}
         />
       ) : null}
-      {!showGitControls ? null : !showBranchControls ? (
+      {pendingCheckout ? (
+        <DraftCheckoutStatus
+          checkout={pendingCheckout}
+          {...(onComposerFocusRequest ? { onCancelled: onComposerFocusRequest } : {})}
+        />
+      ) : !showGitControls ? null : !showBranchControls ? (
         startsNewWorktree ? (
           <span
             className="min-w-0 flex-initial truncate px-1.75 @xl/composer-surface:ml-auto"
@@ -512,7 +522,7 @@ export const BranchToolbar = memo(function BranchToolbar({
           {...(onComposerFocusRequest ? { onComposerFocusRequest } : {})}
         />
       )}
-      {showGitControls ? (
+      {showGitControls && pendingCheckout === null ? (
         <BranchToolbarEnvModeSelector
           forceNewWorktree={forceNewWorktree}
           envLocked={envModeLocked}

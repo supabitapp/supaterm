@@ -6870,6 +6870,20 @@
   "bc426d9d8f686f71": "Aún no hay turnos completados.",
   "2c7dd1701c1e4878": "El proveedor registró el contenido del archivo sin un diff.",
   "7af7238975f15a8f": "Cargando código...",
+  "363ed36e0ba02cbb": [
+    "Haciendo checkout de la ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "solicitud de cambios",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ]
+  ],
+  "0b24b98d06a21b1d": ["Haciendo checkout de #", ["number"]],
+  "5e447e7272744eb0": "Cancelar checkout",
   "0b9f7b7a24d4faf3": ["Máquina, ", ["label"]],
   "94721a21eac2e202": "Entorno de Supaterm",
   "6f06b922ea9c03e7": "Máquina que no está en esta app",
@@ -14121,19 +14135,6 @@
   "c0ddf3d7c5c08ac1": "No se pudo abrir un hilo",
   "6c94b1dc306cf78f": "Vuelve a intentarlo desde el proyecto o abre primero un hilo.",
   "a95055a8bc99c595": "Preguntado en un hilo",
-  "7730aee3dee27102": [
-    "Preparando el checkout de la ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "solicitud de cambios",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    "..."
-  ],
   "8087afe43059f793": "No se pudo abrir un hilo para el checkout",
   "d6d84e82fcee7616": [
     "No se pudo preparar el checkout de la ",
@@ -14147,35 +14148,6 @@
       }
     ]
   ],
-  "22c11a0a71dcce05": "Checkout hecho aquí",
-  "08fe3f80641d31db": "Checkout hecho",
-  "24d1d792809b5562": [
-    "Este repositorio está en la rama de la ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "solicitud de cambios",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    ", con un hilo abierto en ella."
-  ],
-  "1692f005d2a22fd0": [
-    "La ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "solicitud de cambios",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " está en su propio worktree, con un hilo abierto en ella."
-  ],
-  "8c5f332ff347a550": "Checkout listo",
   "34bb5bc6948a02bf": [
     "No se pudo cargar la actividad de la ",
     [

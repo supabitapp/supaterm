@@ -7,7 +7,8 @@ import { userEvent } from "vite-plus/test/browser";
 import "~/index.css";
 import { act, render } from "../../../test/render";
 import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
-import { readPendingWorkspaceDefault } from "~/lib/newDraftWorkspace";
+import { readPendingWorkspaceDefault, usePendingDraftCheckout } from "~/lib/newDraftWorkspace";
+import { DraftCheckoutStatus } from "../DraftCheckoutStatus";
 import { ToastProvider } from "../ui/toast";
 import { SharedTooltipProvider } from "../ui/shared-tooltip";
 import { PullRequestSpeedActions, PullRequestSpeedModeProvider } from "./PullRequestSpeedActions";
@@ -179,15 +180,17 @@ function FixChecksButton({ mode = "worktree" }: { mode?: "worktree" | "local" })
   );
 }
 
-it.each([
-  ["button", "worktree"],
-  ["button", "local"],
-] as const)(
-  "stops a pull request handoff when its loading toast is dismissed via %s (%s)",
-  async (dismissVia, mode) => {
+function CheckoutStatus({ draftId }: { draftId: DraftId }) {
+  const checkout = usePendingDraftCheckout(draftId);
+  return checkout ? <DraftCheckoutStatus checkout={checkout} /> : null;
+}
+
+it.each(["worktree", "local"] as const)(
+  "stops a worktree checkout from the draft's strip and waits out a local one (%s)",
+  async (mode) => {
     setup();
-    const draftId = DraftId.make(`draft-dismiss-${dismissVia}-${mode}`);
-    const threadId = ThreadId.make(`thread-dismiss-${dismissVia}-${mode}`);
+    const draftId = DraftId.make(`draft-cancel-${mode}`);
+    const threadId = ThreadId.make(`thread-cancel-${mode}`);
     const prepared = deferred<{
       _tag: "Success";
       value: {
@@ -208,35 +211,34 @@ it.each([
     state.prepareThread.mockReturnValueOnce(prepared.promise);
     await using screen = await render(
       <ToastProvider>
-        <FixChecksButton mode={mode} />
+        <SharedTooltipProvider>
+          <FixChecksButton mode={mode} />
+          <CheckoutStatus draftId={draftId} />
+        </SharedTooltipProvider>
       </ToastProvider>,
     );
 
     const fixButton = screen.getByRole("button", { name: "Fix" });
     await userEvent.click(fixButton);
-    const toast = screen.getByRole("dialog", { name: "Preparing the pull request checkout..." });
-    await expect.element(toast).toBeVisible();
+    const status = screen.getByText("Checking out #1");
+    await expect.element(status).toBeVisible();
     await vi.waitFor(() => {
       expect(state.prepareThread).toHaveBeenCalledTimes(1);
     });
     const waitingSend = readPendingWorkspaceDefault(draftId);
     expect(waitingSend).not.toBeNull();
-    if (dismissVia === "button") {
-      await userEvent.click(toast.getByRole("button", { name: "Dismiss notification" }));
-    } else {
-      await userEvent.click(toast.getByText("Preparing the pull request checkout..."));
-      await expect.element(toast).toHaveFocus();
-      await userEvent.keyboard("{Escape}");
-    }
-    await expect.element(toast).not.toBeInTheDocument();
-    await expect.element(fixButton).toBeDisabled();
+    const cancel = screen.getByRole("button", { name: "Cancel checkout" });
     if (mode === "worktree") {
+      await userEvent.click(cancel);
+      await expect.element(status).not.toBeInTheDocument();
       await expect(waitingSend).resolves.toBe(false);
       expect(readPendingWorkspaceDefault(draftId)).toBeNull();
     } else {
-      // A local checkout still moves the project's ref, so the draft's send keeps waiting.
+      // A local checkout moves the project's ref either way, so there is nothing to cancel.
+      await expect.element(cancel).not.toBeInTheDocument();
       expect(readPendingWorkspaceDefault(draftId)).toBe(waitingSend);
     }
+    await expect.element(fixButton).toBeDisabled();
 
     await act(async () => {
       prepared.resolve({
@@ -252,11 +254,13 @@ it.each([
     });
 
     await expect.element(fixButton).toBeEnabled();
-    await expect(waitingSend).resolves.toBe(false);
-    await vi.waitFor(() => {
-      expect(useComposerDraftStore.getState().getDraftSession(draftId)?.branch ?? null).toBeNull();
-      expect(useComposerDraftStore.getState().getComposerDraft(draftId)?.prompt ?? "").toBe("");
-    });
+    await expect(waitingSend).resolves.toBe(mode === "local");
+    await expect.element(status).not.toBeInTheDocument();
+    const store = useComposerDraftStore.getState();
+    expect(store.getDraftSession(draftId)?.branch ?? null).toBe(mode === "local" ? "pr-1" : null);
+    expect(store.getComposerDraft(draftId)?.prompt ?? "").toBe(
+      mode === "local" ? "Fix the checks" : "",
+    );
   },
 );
 
@@ -341,7 +345,7 @@ it("moves the draft the user typed into during a checkout onto the checkout", as
     });
     await prepared.promise;
   });
-  await expect.element(screen.getByRole("dialog", { name: "Checked out" })).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Check out" })).toBeEnabled();
 
   expect(useComposerDraftStore.getState().getComposerDraft(opened)?.prompt).toBe(
     "Review this pull request",
