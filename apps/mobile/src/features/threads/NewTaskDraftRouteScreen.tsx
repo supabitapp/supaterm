@@ -1,5 +1,5 @@
 import * as Dialog from "../../components/ui/Dialog";
-import { gitCommandErrorDetail } from "@supaterm/client-runtime/errors";
+import { errorDisplayMessage, gitCommandErrorDetail } from "@supaterm/client-runtime/errors";
 import {
   CommonActions,
   useRoute,
@@ -73,9 +73,8 @@ const branchCheckouts = makeNewTaskBranchCheckouts({
         Dialog.alert(
           m(msg("Could not switch branch")),
           gitCommandErrorDetail(error) ??
-            (error instanceof Error
-              ? error.message
-              : m(msg("The branch could not be checked out."))),
+            errorDisplayMessage(error, m) ??
+            m(msg("The branch could not be checked out.")),
         ),
       );
     }

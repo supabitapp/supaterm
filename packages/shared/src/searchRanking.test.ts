@@ -87,4 +87,12 @@ describe("rankByName", () => {
     const names = ["Buildbox staging", "build-box-01", "build-box-02", "minim5", "Build Box"];
     expect(rankByName(names, query, (name) => name)[0]).toBe(expected);
   });
+
+  it.each([
+    ["platnosci", "Płatności"],
+    ["strasse", "Straße"],
+    ["sok", "Søk"],
+  ])("finds a name typed as %s without its accents", (query, expected) => {
+    expect(rankByName(["Release", expected], query, (name) => name)).toEqual([expected]);
+  });
 });

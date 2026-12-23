@@ -36,12 +36,12 @@ const filePreviewDialogAtom = makeThreadOverlayAtom<{
 let lastRevealRequestId = 0;
 
 interface Opener {
-  readonly element: Element | null;
+  readonly element: HTMLElement | null;
   readonly focusVisible: boolean;
 }
 
 function readOpener(doc: Document): Opener {
-  const element = doc.activeElement;
+  const element = doc.activeElement as HTMLElement | null;
   return { element, focusVisible: element?.matches(":focus-visible") ?? false };
 }
 
@@ -52,8 +52,7 @@ function readOpener(doc: Document): Opener {
 function refocusOpener({ element, focusVisible }: Opener): false {
   // Opening the file in the panel can have moved focus there already.
   if (
-    element instanceof HTMLElement &&
-    element.isConnected &&
+    element?.isConnected &&
     element.ownerDocument.activeElement?.matches(
       "body, [data-slot=dialog-popup], [data-slot=dialog-popup] *",
     ) !== false

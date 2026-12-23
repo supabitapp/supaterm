@@ -124,7 +124,9 @@ export function HardwareKeyboardCommandProvider({
     const commands = new Set<HardwareKeyboardCommand>(registeredCommands);
     commands.add("newTask");
     commands.add("commandPalette");
-    if (pathname !== "/" && !pathname.startsWith("/threads/")) {
+    // Android jumps with Ctrl and a digit, which a terminal needs as a control code.
+    const terminalTakesDigits = Platform.OS === "android" && pathname.split("/")[4] === "terminal";
+    if ((pathname !== "/" && !pathname.startsWith("/threads/")) || terminalTakesDigits) {
       for (const command of commands) {
         if (command.startsWith("thread.jump.")) commands.delete(command);
       }

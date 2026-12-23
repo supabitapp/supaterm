@@ -9,4 +9,11 @@ object ReactFontManager {
 
   fun getTypeface(fontFamilyName: String, style: Int, ignored: AssetManager?): Typeface =
     Typeface.create(fontFamilyName, style)
+
+  fun getTypeface(
+    fontFamilyName: String,
+    style: Int,
+    ignoredWeight: Int,
+    ignored: AssetManager?,
+  ): Typeface = Typeface.create(fontFamilyName, style)
 }

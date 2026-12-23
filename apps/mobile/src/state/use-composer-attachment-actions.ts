@@ -1,6 +1,7 @@
 import * as Dialog from "../components/ui/Dialog";
 import { useRef } from "react";
 import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS, type ServerConfig } from "@supaterm/contracts";
+import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import { clampFileAttachmentUploadBytes } from "@supaterm/client-runtime/state/attachments";
 import { nextPastedTextFileName } from "@supaterm/client-runtime/text-paste";
 import { imageMimeType } from "@supaterm/shared/image";
@@ -171,7 +172,7 @@ export function useComposerAttachmentActions(props: {
         if (appended.rejected > 0) return false;
         return attachments.length > 0;
       } catch (error) {
-        Dialog.alert(failureTitle, error instanceof Error ? error.message : m(msg("Try again.")));
+        Dialog.alert(failureTitle, errorDisplayMessage(error, m) ?? m(msg("Try again.")));
         return false;
       }
     });
@@ -244,7 +245,7 @@ export function useComposerAttachmentActions(props: {
       } catch (error) {
         Dialog.alert(
           m(msg("Could not attach pasted text")),
-          error instanceof Error ? error.message : m(msg("Try again.")),
+          errorDisplayMessage(error, m) ?? m(msg("Try again.")),
         );
         return false;
       }

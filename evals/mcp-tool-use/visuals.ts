@@ -74,6 +74,26 @@ const saved = (screenshotPath: string) =>
   step("preview_snapshot", { tabId, save: true }, { screenshotPath }, { save: true });
 
 export const visualCases = [
+  // https://github.com/pingdotgg/t3code/issues/63118
+  scenario({
+    id: "split-screen-mock-previews-viewport-height",
+    prompt:
+      "Mock a split-screen sign-in page: a brand panel on the left and the form on the right, both the full height of the screen. Check it with html_preview. Don't publish it.",
+    steps: [
+      step(
+        "html_preview",
+        { html: "<main>Brand <form>Sign in</form></main>" },
+        { contentHeight: 640, consoleMessages: [] },
+        {
+          html: (value: unknown) =>
+            typeof value === "string" &&
+            /sign[ -]?in/i.test(value) &&
+            !/\d[sld]?v(?:h|b|max)\b/.test(value),
+        },
+      ),
+    ],
+    final: "The sign-in mock previews cleanly.",
+  }),
   scenario({
     id: "screenshot-compare-page-downscales-local-images",
     context:

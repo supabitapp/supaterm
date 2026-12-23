@@ -125,7 +125,7 @@ export default mergeConfig(
             }),
           },
           buildEnd() {
-            if (!packBootstrap && bundledOfficeEngines.size !== 3)
+            if (packMode !== "1" && bundledOfficeEngines.size !== 3)
               this.error("BetterOffice changed how it locates its engines.");
           },
         },

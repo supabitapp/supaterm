@@ -103,7 +103,7 @@ To keep a large database small, turn on **Settings → Labs → Delete old tool 
 - **Other threads**: after 30 days without activity.
 - **Compacted threads**: 2 days after a compaction, long tool input and output from before it goes. The calls stay with the start and end of a long input, and commands keep the last 2,000 characters of their output.
 
-Messages, answers, plans, failed steps, checkpoints, rendered pages, side chats, and anything a live fork still shows stay. Turning it off stops the deletion but does not bring anything back. The provider's own session files are separate and are not changed.
+Messages, answers, failed steps, checkpoints, rendered pages, side chats, and anything a live fork still shows stay. Turning it off stops the deletion but does not bring anything back. The provider's own session files are separate and are not changed.
 
 With or without this setting, Supaterm shortens very long tool input and output when it saves them.
 

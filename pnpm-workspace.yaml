@@ -263,9 +263,9 @@ patchedDependencies:
   react-native-webview@14.0.1: patches/react-native-webview@14.0.1.patch
   # Code blocks start with their lines wrapped; the header toggle unwraps a block.
   react-native-enriched-markdown@1.2.0-supacode.23: patches/react-native-enriched-markdown@1.2.0-supacode.23.patch
+  expo-image-manipulator@58.0.16: patches/expo-image-manipulator@58.0.16.patch
   # Android: a Compose host that requests layout in a mount (a new screen's app bar) is laid out
   # before that frame is drawn, instead of a frame later.
-  expo-image-manipulator@58.0.16: patches/expo-image-manipulator@58.0.16.patch
   expo-modules-core@58.1.0: patches/expo-modules-core@58.1.0.patch
   app-builder-lib@26.17.0: patches/app-builder-lib@26.17.0.patch
   # The spawner takes an injected spawn function (and uses it for taskkill) so Windows launches

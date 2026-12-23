@@ -16,7 +16,7 @@ const NO_ENVIRONMENT = Atom.make(null);
 
 /**
  * A thread's title, asked of its environment when the shells leave the thread out, as they do for
- * archived, older settled and idle child threads. Null until it is known, and for a thread this
+ * archived, older done and idle child threads. Null until it is known, and for a thread this
  * client cannot reach or that was deleted. `environmentId` is the one the title is shown in.
  */
 export function useThreadTitle(

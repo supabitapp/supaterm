@@ -173,7 +173,6 @@ export async function restoreSnooze<Result extends AsyncResult.AsyncResult<unkno
     : result;
 }
 
-/** Resolves to undefined when every step was an expired snooze, leaving nothing to restore. */
 export async function executeThreadUndo<Result>(
   plan: ThreadUndoPlan,
   execute: (step: ThreadUndoStep) => Promise<Result>,

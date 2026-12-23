@@ -116,11 +116,15 @@ const LATIN_FOLDS: Record<string, string> = {
 };
 const LATIN_FOLD_PATTERN = new RegExp(`[${Object.keys(LATIN_FOLDS).join("")}]`, "g");
 
+/** Folds only the letters NFKD leaves whole ("Płatności" -> "Platności"). */
+export function foldWholeLatinLetters(text: string): string {
+  return text.replace(LATIN_FOLD_PATTERN, (letter) => LATIN_FOLDS[letter] ?? letter);
+}
+
 /** Folds accented Latin letters to ASCII ("tìm" -> "tim"); other scripts pass through. */
 export function foldLatinDiacritics(text: string): string {
   if (!/[^\x00-\x7f]/.test(text)) return text;
-  return text
-    .replace(LATIN_FOLD_PATTERN, (letter) => LATIN_FOLDS[letter] ?? letter)
+  return foldWholeLatinLetters(text)
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "");
 }

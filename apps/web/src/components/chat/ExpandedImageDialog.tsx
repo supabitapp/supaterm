@@ -140,8 +140,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   const editButtonRef = useRef<HTMLButtonElement>(null);
   const view = useOwnerWindow();
   const [returnFocus] = useState(() => {
-    const active = view.document.activeElement;
-    const target = active instanceof HTMLElement ? active : null;
+    const target = view.document.activeElement as HTMLElement | null;
     return { target, focusVisible: target?.matches(":focus-visible") ?? false };
   });
   // The host unmounts the dialog outright, so Base UI never runs finalFocus. Without
