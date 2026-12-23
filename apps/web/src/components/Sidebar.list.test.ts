@@ -10,6 +10,12 @@ import {
 import { makeThreadFixture } from "../test-fixtures";
 import { resolveSidebarDropTarget, sidebarListItemId, type SidebarSection } from "./Sidebar.logic";
 
+const noGroups = {
+  projects: [],
+  environmentLabels: new Map<EnvironmentId, string>(),
+  todayStartMs: 0,
+};
+
 const noThreadGroups = {
   sections: new Set<SidebarSection>(),
   collapsed: new Set<string>(),
@@ -25,6 +31,7 @@ it("lists what needs the user by project, with Working and Done shared", () => {
     active: [row("a")],
     working: [row("w")],
     visibleWorking: [row("w")],
+    ...noGroups,
     projects: [
       {
         key: "p",
@@ -87,12 +94,12 @@ it("previews an unpinned working thread in the Working shelf and preserves colla
   });
   const activeKey = `${returning.environmentId}:${returning.id}`;
   const input = {
-    mode: "status" as const,
+    mode: "none" as const,
     drafts: [],
     active: [],
     working: [returning],
     visibleWorking: [],
-    projects: [],
+    ...noGroups,
     collapsedGroups: new Set<string>(),
     threadGroupLayout: noThreadGroups,
   };
@@ -122,7 +129,7 @@ it("previews an unpinned working thread in the Working shelf and preserves colla
   const grouped = { ...returning, group: { id: "g", name: "Group" } };
   const waiting = makeThreadFixture({ id: ThreadId.make("waiting"), group: grouped.group });
   // Released outside its group, it goes to Working alone.
-  for (const mode of ["status", "project"] as const) {
+  for (const mode of ["none", "project"] as const) {
     const preview = previewDraggedInbox({
       ...input,
       mode,
@@ -148,6 +155,7 @@ it("collapses a group to its header and the open thread, and counts what it hide
     active: threads,
     working: [],
     visibleWorking: [],
+    ...noGroups,
     projects: [
       {
         key: "p",
@@ -167,6 +175,7 @@ it("collapses a group to its header and the open thread, and counts what it hide
       key: "project:p",
       label: "Project",
       projectKey: "p",
+      environmentId: null,
       count: 3,
       collapsed: true,
       attention: [],
@@ -199,13 +208,13 @@ it("lists a thread group under one heading per section, and folds its rows", () 
       // Done lists no group headings here, so its grouped row stays a plain row.
       done: [row("d", launch)],
       inboxItems: buildSidebarInboxItems({
-        mode: "status",
+        mode: "none",
         drafts: [],
         // Members of a group list together under its heading, at its first member's place.
         active: [row("a1", launch), row("b"), row("a2", launch)],
         working: [],
         visibleWorking: [],
-        projects: [],
+        ...noGroups,
         collapsedGroups: new Set(),
         routeThreadKey: null,
         threadGroupLayout: layout(collapsed, routeThreadKey),
@@ -264,6 +273,7 @@ it("lists drafts with the threads that need the user, under their project when g
     active: [waiting],
     working: [],
     visibleWorking: [],
+    ...noGroups,
     projects: [project("p", waiting.projectId), project("q", other)],
     collapsedGroups: new Set<string>(),
     routeThreadKey: null,
@@ -272,7 +282,7 @@ it("lists drafts with the threads that need the user, under their project when g
   const keys = (items: ReturnType<typeof buildSidebarInboxItems>) =>
     items.map((item) => ("key" in item ? item.key : ""));
 
-  expect(keys(buildSidebarInboxItems({ ...input, mode: "status" }))).toEqual([
+  expect(keys(buildSidebarInboxItems({ ...input, mode: "none" }))).toEqual([
     "draft:d1",
     "draft:d2",
     "draft:d3",

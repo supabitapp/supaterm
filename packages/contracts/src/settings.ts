@@ -94,8 +94,9 @@ export const SidebarProjectSortOrder = Schema.Literals(["updated_at", "created_a
 export type SidebarProjectSortOrder = typeof SidebarProjectSortOrder.Type;
 export const DEFAULT_SIDEBAR_PROJECT_SORT_ORDER: SidebarProjectSortOrder = "updated_at";
 
-export const SidebarThreadGrouping = Schema.Literals(["status", "project"]);
+export const SidebarThreadGrouping = Schema.Literals(["project", "date", "environment", "none"]);
 export type SidebarThreadGrouping = typeof SidebarThreadGrouping.Type;
+export const DEFAULT_SIDEBAR_THREAD_GROUPING: SidebarThreadGrouping = "project";
 
 export const SidebarThreadRows = Schema.Literals(["compact", "detailed"]);
 export type SidebarThreadRows = typeof SidebarThreadRows.Type;
@@ -506,10 +507,11 @@ export const ClientSettingsSchema = Schema.Struct({
   sidebarThreadSortOrder: SidebarThreadSortOrder.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_THREAD_SORT_ORDER)),
   ),
-  // An unknown grouping falls back to Default instead of failing the whole settings document.
+  // An unknown grouping falls back to the default instead of failing the whole settings document.
+  // So does "status", which clients saved as the old default whether or not the user chose it.
   sidebarThreadGrouping: SidebarThreadGrouping.pipe(
-    Schema.catchDecoding(() => Effect.succeedSome("status" as const)),
-    Schema.withDecodingDefault(Effect.succeed("status" as const)),
+    Schema.catchDecoding(() => Effect.succeedSome(DEFAULT_SIDEBAR_THREAD_GROUPING)),
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_THREAD_GROUPING)),
   ),
   sidebarHideOfflineEnvironments: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(false)),

@@ -15,7 +15,7 @@ describe("buildHomeListFilterMenu", () => {
     const onResetScope = vi.fn();
     const onRowsChange = vi.fn();
     const input = {
-      grouping: "status",
+      grouping: "project",
       onGroupingChange: vi.fn(),
       rows: "compact",
       onRowsChange,
@@ -129,7 +129,7 @@ it("offers only switched-on environments, sorted by label", () => {
 it("filters to an environment whose ID is all instead of resetting on Android", () => {
   const changes: (EnvironmentId | null)[] = [];
   const items = buildHomeListFilterMenuItems({
-    grouping: "status",
+    grouping: "project",
     onGroupingChange: () => {},
     rows: "compact",
     onRowsChange: () => {},

@@ -1,4 +1,5 @@
 import { providersByEnvironmentIgnoringCheckedAtAtom } from "../state/server";
+import { minuteTick } from "@supaterm/client-runtime/clock";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { attachSidebarTree } from "../lib/sidebarTree";
 import {
@@ -18,7 +19,8 @@ import {
 } from "./Sidebar.list";
 import {
   toggleCollapsedThreadGroup,
-  type ThreadGroupingProject,
+  localDayStartMs,
+  type InboxThreadGroups,
 } from "@supaterm/client-runtime/state/thread-grouping";
 import type { SidebarThreadGrouping } from "@supaterm/contracts/settings";
 import { SidebarPendingThreadRow } from "./SidebarPendingThreadRow";
@@ -526,7 +528,7 @@ function useSidebarThreads(input: {
   readonly dragging: boolean;
   readonly grouping: SidebarThreadGrouping;
   readonly drafts: readonly SidebarListedDraft[];
-  readonly groupingProjects: readonly ThreadGroupingProject[];
+  readonly inboxGroups: InboxThreadGroups;
   readonly departingThreadKey: string | null;
 }) {
   const m = useMessages();
@@ -656,8 +658,8 @@ function useSidebarThreads(input: {
   const visiblePinnedThreads = pinnedShelfVisible
     ? pinnedThreads
     : routeThreadOnly(pinnedThreads, routeRowThreadKey);
-  // Grouped by project, the projects fold instead of the section.
-  const activeShelfVisible = activeShelfExpanded || input.dragging || input.grouping === "project";
+  // With a grouping, the groups fold instead of the section.
+  const activeShelfVisible = activeShelfExpanded || input.dragging || input.grouping !== "none";
   const visibleActiveThreads = activeShelfVisible
     ? activeThreads
     : routeThreadOnly(activeThreads, routeRowThreadKey);
@@ -674,7 +676,7 @@ function useSidebarThreads(input: {
   // Collapsed shelves show only the open thread, which lists without its group heading.
   const outlinedSections: SidebarSection[] = [
     ...(pinnedShelfVisible ? (["pinned"] as const) : []),
-    ...(input.grouping === "status" && activeShelfVisible ? (["active"] as const) : []),
+    ...(input.grouping === "none" && activeShelfVisible ? (["active"] as const) : []),
     ...(workingShelfExpanded ? (["working"] as const) : []),
     ...(snoozedShelfExpanded ? (["snoozed"] as const) : []),
     ...(doneShelfExpanded ? (["done"] as const) : []),
@@ -705,7 +707,7 @@ function useSidebarThreads(input: {
       active: visibleActiveThreads,
       working: workingThreads,
       visibleWorking: visibleWorkingThreads,
-      projects: input.groupingProjects,
+      ...input.inboxGroups,
       collapsedGroups: collapsedThreadGroupKeys,
       routeThreadKey: routeRowThreadKey,
       threadGroupLayout,
@@ -876,7 +878,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     }
   }
   placePinnedGroups(pinned, active);
-  placeWorkingThreads(active, working, isWorking, input.grouping === "project");
+  placeWorkingThreads(active, working, isWorking, input.grouping !== "none");
   const sortedPinned = sortPinnedThreadsForSidebar(pinned);
   const sortedActive = sortInboxThreadsByReturn(active, inboxObservation.returnedAt, visible);
   // A pending reorder can split a group, so its members are put back together.
@@ -1072,6 +1074,8 @@ function checkThreadOperations(
   return false;
 }
 
+const readTodayStartMs = () => localDayStartMs(Date.now());
+
 const SIDEBAR_DRAG_DISTANCE = 6;
 
 // dnd-kit's 20% edge zone at full speed runs the list away while the pointer rests near the bottom.
@@ -1146,11 +1150,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     ? offlineEnvironmentIds
     : NO_HIDDEN_ENVIRONMENTS;
   const projectSortOrder = useClientSettings((s) => s.sidebarProjectSortOrder);
-  const groupingProjects = projectGroups.map((group) => ({
-    key: group.projectKey,
-    label: group.displayName,
-    memberProjectRefs: group.memberProjectRefs,
-  }));
+  const todayStartMs = useSyncExternalStore(minuteTick.subscribe, readTodayStartMs);
+  const inboxGroups: InboxThreadGroups = {
+    projects: projectGroups.map((group) => ({
+      key: group.projectKey,
+      label: group.displayName,
+      memberProjectRefs: group.memberProjectRefs,
+    })),
+    environmentLabels: environmentLabelById,
+    todayStartMs,
+  };
   const threadPopoutWindowsEnabled = useClientSettings((s) => s.threadPopoutWindowsEnabled);
   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
   const {
@@ -1613,7 +1622,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   } = useSidebarThreads({
     grouping: threadGrouping,
     drafts: sidebarDrafts.drafts,
-    groupingProjects,
+    inboxGroups,
     scopeKey,
     scope: sidebarScope,
     serverConfigs,
@@ -2045,7 +2054,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   };
   // The folder a lone thread would move to, opened in the menu's "Move to project" dialog.
   const resolveFolderMove = (point: { x: number; y: number }) => {
-    if (threadGrouping === "status") return null;
+    if (threadGrouping !== "project") return null;
     const row = document
       .elementFromPoint(point.x, point.y)
       ?.closest<HTMLElement>("[data-project-folder]");
@@ -2326,7 +2335,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // A group also lists its running threads here, which the count leaves out.
   const needsUserCount = threadsNeedingUser + draftCount;
   const needsUserRowCount = activeThreads.length + draftCount;
-  const showsNeedsYouHeader = threadGrouping === "status" && needsUserRowCount > 0;
+  const showsNeedsYouHeader = threadGrouping === "none" && needsUserRowCount > 0;
   // Thread shells update on every streamed event without moving rows. Keep the
   // list's identity until its order changes, so the sorting strategy, the
   // sortable context and every sortable row stay memoized meanwhile.
@@ -2408,7 +2417,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const sortableIds = sidebarListItems.map(sidebarListItemId);
   // Outside a drag the orders are constants, so the strategy, and with it
   // every sortable row, keeps its identity while thread shells stream in.
-  // A project-grouped inbox is time-ordered, so its preview shows the slot a
+  // A grouped inbox is time-ordered, so its preview shows the slot a
   // drop will land in, not the slot under the pointer.
   const draggedDoneOrder =
     dragState === null
@@ -2429,7 +2438,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           inboxReturnAt: inboxReturns.returnedAt,
           workingShelfExpanded,
           routeThreadKey: routeRowThreadKey,
-          projects: groupingProjects,
+          ...inboxGroups,
           collapsedGroups: collapsedThreadGroupKeys,
           threadGroupLayout,
         },
@@ -2446,7 +2455,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       visibleWorkingThreads,
       workingShelfExpanded,
       routeRowThreadKey,
-      groupingProjects,
+      inboxGroups,
       collapsedThreadGroupKeys,
       threadGroupLayout,
     ],
@@ -2533,7 +2542,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       reorderableKeys,
       activeOrder: activeKeys,
       activeKeysById,
-      activeTimeOrdered: threadGrouping !== "status",
+      activeTimeOrdered: threadGrouping !== "none",
     });
     // A pin with no key goes to the top of Pinned, and the thread's group would go with it.
     if (
@@ -4036,6 +4045,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             item.projectKey === null
                               ? null
                               : (projectGroupByScopeKey.get(item.projectKey) ?? null)
+                          }
+                          machine={
+                            item.environmentId === null
+                              ? null
+                              : (environmentMachineById.get(item.environmentId) ?? "server")
                           }
                           onToggle={toggleThreadGroup}
                           prepare={prepareShelfMotion}

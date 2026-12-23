@@ -2446,7 +2446,7 @@ describe("grouped inbox", () => {
     });
     const pinned = makeThread({ id: ThreadId.make("pinned"), title: "pinned", pinnedAt: NOW });
     const done = makeThread({ id: ThreadId.make("done"), title: "done", doneOverride: "done" });
-    const rows = (grouping: "status" | "project") =>
+    const rows = (grouping: "none" | "project") =>
       buildThreadListRowItems({
         ...buildThreadListItems({
           grouping,
@@ -2478,7 +2478,7 @@ describe("grouped inbox", () => {
       ["other", true],
       ["done", true],
     ]);
-    expect(rows("status").every((row) => row[1] === true)).toBe(true);
+    expect(rows("none").every((row) => row[1] === true)).toBe(true);
   });
 });
 

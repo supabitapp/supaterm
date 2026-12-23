@@ -729,7 +729,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "thread-grouping",
     title: msg("Thread grouping"),
     to: "/settings/appearance",
-    searchTerms: [msg("sidebar default status project inbox")],
+    searchTerms: [msg("sidebar group by project date environment none inbox")],
   },
   {
     id: "project-grouping",

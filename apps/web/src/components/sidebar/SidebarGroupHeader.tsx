@@ -1,9 +1,11 @@
 import { textDirection } from "~/textDirection";
+import type { EnvironmentMachineKind } from "@supaterm/contracts";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useState } from "react";
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
+import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import {
   animateSidebarLayoutChanges,
@@ -18,11 +20,13 @@ import { SidebarStatusGlyph } from "./ThreadTopStatus";
 export function SidebarGroupHeader({
   item,
   project,
+  machine,
   onToggle,
   prepare,
 }: {
   item: Extract<SidebarListItem, { kind: "group" }>;
   project: ProjectFaviconProject | null;
+  machine: EnvironmentMachineKind | null;
   onToggle: (key: string) => void;
   prepare: () => void;
 }) {
@@ -58,7 +62,13 @@ export function SidebarGroupHeader({
         }}
         expanded={!item.collapsed}
         tone={isDragging ? "emphasized" : "muted"}
-        icon={project ? <ProjectFavicon project={project} className="size-4 shrink-0" /> : null}
+        icon={
+          project ? (
+            <ProjectFavicon project={project} className="size-4 shrink-0" />
+          ) : machine ? (
+            <EnvironmentMachineIcon aria-hidden kind={machine} className="size-4 shrink-0" />
+          ) : null
+        }
         data-testid={`sidebar-group-toggle-${item.key}`}
         count={item.count}
         accessory={

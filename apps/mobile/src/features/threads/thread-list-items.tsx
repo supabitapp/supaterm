@@ -88,6 +88,7 @@ import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSw
 
 import type { ThreadListProvider } from "../../state/thread-list-environments";
 import { environmentPresentations } from "../../state/presentation";
+import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/environmentMachineSymbols";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Menu } from "../../components/ui/Menu";
@@ -466,6 +467,7 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
   readonly groupKey: string;
   readonly label: string;
   readonly project?: EnvironmentProject | null;
+  readonly machine?: EnvironmentMachineKind | null;
   readonly count: number;
   /** What the threads it hides want from the user. */
   readonly attention: readonly ThreadAttention[];
@@ -477,7 +479,7 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
   const gt = useGT();
   const m = useMessages();
   const { projectIconSize } = useThreadRowMetrics();
-  const { attention, groupKey, onToggle, project } = props;
+  const { attention, groupKey, machine, onToggle, project } = props;
   return (
     <ThreadListSection
       label={props.label}
@@ -491,6 +493,17 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
             size={projectIconSize}
             projectTitle={project.title}
             workspaceRoot={project.workspaceRoot}
+          />
+        ) : machine ? (
+          <SymbolView
+            name={ENVIRONMENT_MACHINE_SYMBOLS[machine]}
+            size={projectIconSize}
+            tintColorClassName={
+              props.pane === "sidebar"
+                ? "accent-drawer-foreground-muted"
+                : "accent-foreground-muted"
+            }
+            type="monochrome"
           />
         ) : undefined
       }

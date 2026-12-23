@@ -367,6 +367,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
       label: scope.title,
       memberProjectRefs: scope.projectRefs,
     })),
+    groupingEnvironmentLabels: environmentLabelsById,
     threads: launchingThreads,
     hideOfflineEnvironments: options.hideOfflineEnvironments,
     pendingTasks,
@@ -665,6 +666,11 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             groupKey={item.groupKey}
             label={item.label}
             project={findHomeProjectScope(projectScopes, item.projectKey)?.representative ?? null}
+            machine={
+              item.environmentId === null
+                ? null
+                : (machineByEnvironmentId.get(item.environmentId) ?? "server")
+            }
             count={item.count}
             attention={item.attention}
             disabled={item.disabled}

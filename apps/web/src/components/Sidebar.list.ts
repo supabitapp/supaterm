@@ -2,8 +2,8 @@ import { scopeThreadRef, scopedThreadKey } from "@supaterm/client-runtime/enviro
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import {
   collapseThreadGroups,
-  groupInboxThreadsByProject,
-  type ThreadGroupingProject,
+  groupInboxThreads,
+  type InboxThreadGroups,
 } from "@supaterm/client-runtime/state/thread-grouping";
 import {
   adjacentGroupMembers,
@@ -91,18 +91,17 @@ export interface SidebarListedDraft {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
   readonly createdAt: string;
-  /** Open in a pane, so a collapsed project still shows it. */
+  /** Open in a pane, so a collapsed group still shows it. */
   readonly open: boolean;
 }
 
-interface SidebarInboxInput {
+interface SidebarInboxInput extends InboxThreadGroups {
   readonly mode: SidebarThreadGrouping;
   /** Newest first. */
   readonly drafts: readonly SidebarListedDraft[];
   readonly active: readonly EnvironmentThreadShell[];
   readonly working: readonly EnvironmentThreadShell[];
   readonly visibleWorking: readonly EnvironmentThreadShell[];
-  readonly projects: readonly ThreadGroupingProject[];
   readonly collapsedGroups: ReadonlySet<string>;
   readonly routeThreadKey: string | null;
   readonly threadGroupLayout: SidebarThreadGroupLayout;
@@ -114,14 +113,20 @@ const draftItem = ({ draftId }: SidebarListedDraft): SidebarListItem => ({
   draftId,
 });
 
-/** Each project's drafts and waiting threads, newest first. */
-function projectGroupItems(input: SidebarInboxInput, resolve: MessageResolver): SidebarListItem[] {
+/** Each group's drafts and waiting threads, newest first. */
+function groupedInboxItems(
+  input: SidebarInboxInput,
+  grouping: Exclude<SidebarThreadGrouping, "none">,
+  resolve: MessageResolver,
+): SidebarListItem[] {
   const drafts = new Map(input.drafts.map((draft) => [draftRowKey(draft.draftId), draft]));
   const threads = new Map(input.active.map((thread) => [threadShellKey(thread), thread]));
   const keyOf = (row: SidebarListedDraft | EnvironmentThreadShell) =>
     "draftId" in row ? draftRowKey(row.draftId) : threadShellKey(row);
-  const groups = groupInboxThreadsByProject(
+  const groups = groupInboxThreads(
     {
+      ...input,
+      grouping,
       threads: [
         ...input.drafts.map((draft) => ({
           key: keyOf(draft),
@@ -135,7 +140,6 @@ function projectGroupItems(input: SidebarInboxInput, resolve: MessageResolver): 
         })),
         ...input.active.map((thread) => ({ ...thread, key: keyOf(thread) })),
       ],
-      projects: input.projects,
     },
     resolve,
   );
@@ -152,6 +156,7 @@ function projectGroupItems(input: SidebarInboxInput, resolve: MessageResolver): 
         key: group.key,
         label: group.label,
         projectKey: group.projectKey,
+        environmentId: group.environmentId,
         count: group.count,
         collapsed: group.collapsed,
         attention: threadsAttention(hidden.flatMap(({ key }) => threads.get(key) ?? [])),
@@ -164,15 +169,15 @@ function projectGroupItems(input: SidebarInboxInput, resolve: MessageResolver): 
   });
 }
 
-/** What needs the user, in one list or by project, then the Working shelf. */
+/** What needs the user, in one list or in groups, then the Working shelf. */
 export function buildSidebarInboxItems(
   input: SidebarInboxInput,
   resolve: MessageResolver = mSource,
 ): SidebarListItem[] {
   return [
-    ...(input.mode === "status"
+    ...(input.mode === "none"
       ? [...input.drafts.map(draftItem), ...rowsOf(input.active, "active", input.threadGroupLayout)]
-      : projectGroupItems(input, resolve)),
+      : groupedInboxItems(input, input.mode, resolve)),
     ...(input.working.length === 0
       ? []
       : [
@@ -251,9 +256,9 @@ export function previewDraggedInbox(
   const returning = applySidebarThreadDrop(dragged, "active", input.drag.occurredAt);
   const returningIsWorking = isThreadWorking(returning);
   return {
-    // By status, an idle thread lands among the Active rows where it is dropped.
+    // Ungrouped, an idle thread lands among the Active rows where it is dropped.
     active:
-      input.mode === "status" && !returningIsWorking
+      input.mode === "none" && !returningIsWorking
         ? null
         : buildSidebarInboxItems(
             {

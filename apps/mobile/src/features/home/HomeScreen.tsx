@@ -535,6 +535,7 @@ export function HomeScreen(props: HomeScreenProps) {
       label: scope.title,
       memberProjectRefs: scope.projectRefs,
     })),
+    groupingEnvironmentLabels: environmentLabelsById,
     threads: props.threads,
     hideOfflineEnvironments: props.hideOfflineEnvironments,
     pendingTasks: props.pendingTasks,
@@ -688,6 +689,11 @@ export function HomeScreen(props: HomeScreenProps) {
           groupKey={item.groupKey}
           label={item.label}
           project={findHomeProjectScope(projectScopes, item.projectKey)?.representative ?? null}
+          machine={
+            item.environmentId === null
+              ? null
+              : (machineByEnvironmentId.get(item.environmentId) ?? "server")
+          }
           count={item.count}
           attention={item.attention}
           disabled={item.disabled}

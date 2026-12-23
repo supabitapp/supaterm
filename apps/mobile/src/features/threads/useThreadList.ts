@@ -1,5 +1,6 @@
 import { foldSearchText } from "@supaterm/shared/path";
 import { useAtomValue } from "@effect/atom-react";
+import { localDayStartMs } from "@supaterm/client-runtime/state/thread-grouping";
 import { withoutOfflineEnvironmentThreads } from "@supaterm/client-runtime/state/presentation";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import type { OlderDoneScope } from "@supaterm/client-runtime/state/threads";
@@ -73,6 +74,7 @@ function observeInbox(
 export function useThreadList(input: {
   readonly grouping: NonNullable<LayoutInput["grouping"]>;
   readonly groupingProjects: NonNullable<LayoutInput["groupingProjects"]>;
+  readonly groupingEnvironmentLabels: NonNullable<LayoutInput["groupingEnvironmentLabels"]>;
   readonly threads: LayoutInput["threads"];
   readonly hideOfflineEnvironments: boolean;
   readonly pendingTasks: ReadonlyArray<PendingNewTask>;
@@ -158,17 +160,20 @@ export function useThreadList(input: {
     );
   }, [input.projectRefs, input.searchQuery, input.pendingTasks, input.environmentId]);
   // Typing in a draft changes the tasks, so the layout only follows them where it places them:
-  // under projects, outside a search.
+  // in groups, outside a search.
   const groupedPendingTasks =
-    input.grouping === "project" && input.searchQuery.trim().length === 0
+    input.grouping !== "none" && input.searchQuery.trim().length === 0
       ? pendingTasks
       : NO_PENDING_TASKS;
+  const todayStartMs = localDayStartMs(Date.parse(input.now));
   // Done threads remain live shells; archived threads stay hidden.
   const layout = useMemo(
     () =>
       buildThreadListItems({
         grouping: input.grouping,
         groupingProjects: input.groupingProjects,
+        groupingEnvironmentLabels: input.groupingEnvironmentLabels,
+        todayStartMs,
         pendingTasks: groupedPendingTasks,
         pendingOrder: input.pendingOrder,
         threads: listedThreads.filter((thread) => thread.archivedAt === null),
@@ -211,6 +216,8 @@ export function useThreadList(input: {
     [
       input.grouping,
       input.groupingProjects,
+      input.groupingEnvironmentLabels,
+      todayStartMs,
       groupedPendingTasks,
       input.pendingOrder,
       listedThreads,
