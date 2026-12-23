@@ -1829,8 +1829,7 @@ code,
   width: var(--app-scrollbar-width);
 }
 
-/* Unlike ::-webkit-scrollbar, these keep overlay scrollbars hidden at rest while dropping their wide hover track,
-   which the timeline shows whenever the pointer crosses into the panel beside it. */
+/* Unlike ::-webkit-scrollbar, these keep overlay scrollbars hidden at rest while dropping their wide hover track. */
 :where(:root.overlay-scrollbars .messages-timeline-scroll) {
   scrollbar-width: thin;
   scrollbar-color: var(--app-scrollbar-thumb) transparent;
