@@ -101,7 +101,6 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "ctrl+alt+[", command: "terminal.previous", when: "terminalFocus && !isMac" },
   { key: "ctrl+alt+]", command: "terminal.next", when: "terminalFocus && !isMac" },
   { key: "mod+w", command: "rightPanel.close", when: "!terminalFocus" },
-  // After the right panel's rule so it wins only while the panel is closed and panes are split.
   { key: "mod+w", command: "pane.close", when: "paneClosable && !terminalFocus" },
   { key: "mod+shift+t", command: "view.reopenClosed" },
   { key: "mod+d", command: "diff.toggle", when: "!terminalFocus" },

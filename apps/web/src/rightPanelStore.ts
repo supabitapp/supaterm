@@ -1,3 +1,12 @@
+import { normalizeWorkspaceModel } from "react-resizable-panels";
+import {
+  groupForTab,
+  groupTabs,
+  orderedTools,
+  toolGroups,
+  toolLayout,
+  type ToolLayout,
+} from "./toolLayout";
 import {
   parseScopedThreadKey,
   scopedThreadKey,
@@ -127,6 +136,7 @@ const isPullRequestsPanelKey = (threadKey: string) =>
   threadKey.endsWith(":pull-requests-panel") || threadKey.endsWith(":issues-panel");
 
 interface StoredPanelState {
+  layout?: ToolLayout | undefined;
   isOpen: boolean;
   activeSurfaceId: string | null;
   surfaces: RightPanelSurface[];
@@ -148,6 +158,8 @@ const resolvePanelState = ({
   isOpen && maximized ? { ...rest, isOpen, maximized } : { ...rest, isOpen };
 
 interface RightPanelStoreState {
+  setToolLayout: (key: string, layout: ToolLayout, activeId: string | undefined) => void;
+  syncWindowPanel: (threadKey: string, open: boolean) => void;
   pendingMaximizeThreadKey: string | null;
   requestMaximize: (ref: ScopedThreadRef) => void;
   consumeMaximizeRequest: (ref: ScopedThreadRef) => boolean;
@@ -491,7 +503,20 @@ const updateThreadStateMap = (
   updater: (current: ThreadRightPanelState) => ThreadRightPanelState,
 ): Record<string, ThreadRightPanelState> => {
   const current = byThreadKey[threadKey] ?? EMPTY_THREAD_STATE;
-  const next = updater(current);
+  let next = updater(current);
+  if (
+    current.layout &&
+    current.layout === next.layout &&
+    (current.surfaces !== next.surfaces || current.activeSurfaceId !== next.activeSurfaceId)
+  ) {
+    const layout = toolLayout(
+      next.surfaces,
+      next.activeSurfaceId,
+      current.layout,
+      current.activeSurfaceId,
+    );
+    next = { ...next, ...orderedTools(next.surfaces, layout) };
+  }
   if (
     !next.isOpen &&
     next.activeSurfaceId === null &&
@@ -619,7 +644,13 @@ const withoutSurfaces = (
     const fallbackIndex = current.surfaces
       .slice(0, activeIndex)
       .filter((surface) => !closing.has(surface.id)).length;
-    activeSurfaceId = surfaces[Math.min(fallbackIndex, surfaces.length - 1)]?.id ?? null;
+    const group = current.layout && groupForTab(current.layout, activeSurfaceId);
+    const peers = group?.tabs.filter((tab) => !closing.has(tab.id));
+    const index = group?.tabs.findIndex((tab) => tab.id === activeSurfaceId) ?? 0;
+    activeSurfaceId =
+      peers?.[Math.min(index, peers.length - 1)]?.id ??
+      surfaces[Math.min(fallbackIndex, surfaces.length - 1)]?.id ??
+      null;
   }
   return resolvePanelState({
     ...current,
@@ -1170,30 +1201,27 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
       closeOtherSurfaces: (ref, surfaceId) =>
         set((state) =>
           closeAction(state, scopedThreadKey(ref), (current) => {
-            const surface = current.surfaces.find((entry) => entry.id === surfaceId);
-            if (!surface || current.surfaces.length === 1) return current;
+            const group = groupTabs(current.surfaces, current.layout, surfaceId);
+            if (!group.some((surface) => surface.id === surfaceId)) return current;
+            const closing = group.filter((surface) => surface.id !== surfaceId);
+            if (!closing.length) return current;
             return {
-              ...current,
+              ...withoutSurfaces(current, new Set(closing.map((surface) => surface.id))),
               isOpen: true,
-              surfaces: [surface],
-              activeSurfaceId: surface.id,
+              activeSurfaceId: surfaceId,
             };
           }),
         ),
       closeSurfacesToRight: (ref, surfaceId) =>
         set((state) =>
           closeAction(state, scopedThreadKey(ref), (current) => {
-            const index = current.surfaces.findIndex((surface) => surface.id === surfaceId);
-            if (index < 0 || index === current.surfaces.length - 1) return current;
-            const surfaces = current.surfaces.slice(0, index + 1);
-            const activeStillExists = surfaces.some(
-              (surface) => surface.id === current.activeSurfaceId,
+            const group = groupTabs(current.surfaces, current.layout, surfaceId);
+            const index = group.findIndex((surface) => surface.id === surfaceId);
+            if (index < 0) return current;
+            return withoutSurfaces(
+              current,
+              new Set(group.slice(index + 1).map((surface) => surface.id)),
             );
-            return {
-              ...current,
-              surfaces,
-              activeSurfaceId: activeStillExists ? current.activeSurfaceId : surfaceId,
-            };
           }),
         ),
       closeAllSurfaces: (ref) =>
@@ -1356,6 +1384,37 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
               : { ...otherObservations, [threadKey]: { ids: observedIds, snapshotId } },
         });
       },
+      setToolLayout: (key, layout, activeId) =>
+        set((state) =>
+          updateThread(state, key, (current) => {
+            const ids = new Set(
+              toolGroups(layout.root).flatMap((group) => group.tabs.map((tab) => tab.id)),
+            );
+            const missing = current.surfaces.filter((surface) => !ids.has(surface.id));
+            if (
+              missing.some((surface) => !isConversationSurface(surface)) ||
+              ids.size + missing.length !== current.surfaces.length
+            )
+              return current;
+            const selected = activeId && ids.has(activeId) ? activeId : current.activeSurfaceId;
+            const complete = missing.length
+              ? toolLayout(current.surfaces, selected, layout)
+              : layout;
+            return {
+              ...current,
+              ...orderedTools(current.surfaces, complete),
+              activeSurfaceId: selected,
+            };
+          }),
+        ),
+      syncWindowPanel: (key, open) =>
+        set((state) => {
+          const panel = state.byThreadKey[key] ?? EMPTY_THREAD_STATE;
+          if (panel.isOpen === open) return state;
+          return updateThread(state, key, ({ maximized: _maximized, ...current }) =>
+            resolvePanelState({ ...current, isOpen: open }),
+          );
+        }),
       show: (ref) =>
         set((state) =>
           userAction(state, scopedThreadKey(ref), (current) =>
@@ -1462,9 +1521,22 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
         return {
           ...current,
           byThreadKey: Object.fromEntries(
-            Object.entries(byThreadKey).flatMap(([threadKey, panel]) =>
-              panel ? [[threadKey, resolvePanelState(withOnePreviewFileSurface(panel))]] : [],
-            ),
+            Object.entries(byThreadKey).flatMap(([threadKey, panel]) => {
+              if (!panel) return [];
+              const restored = withOnePreviewFileSurface(panel);
+              const saved = normalizeWorkspaceModel<null>(restored.layout);
+              const layout =
+                saved && toolLayout(restored.surfaces, restored.activeSurfaceId, saved);
+              return [
+                [
+                  threadKey,
+                  resolvePanelState({
+                    ...restored,
+                    ...(layout ? orderedTools(restored.surfaces, layout) : { layout: undefined }),
+                  }),
+                ],
+              ];
+            }),
           ),
         };
       },
@@ -1527,14 +1599,12 @@ function isConversationSurface(surface: RightPanelSurface) {
 export function withoutConversationSurfaces(state: ThreadRightPanelState): ThreadRightPanelState {
   const surfaces = state.surfaces.filter((surface) => !isConversationSurface(surface));
   if (surfaces.length === state.surfaces.length) return state;
-  if (
-    state.activeSurfaceId === null ||
-    surfaces.some((surface) => surface.id === state.activeSurfaceId)
-  ) {
-    return { ...state, surfaces };
-  }
-  const fallback = surfaces[0];
-  return fallback ? { ...state, surfaces, activeSurfaceId: fallback.id } : EMPTY_THREAD_STATE;
+  if (!surfaces.length) return EMPTY_THREAD_STATE;
+  const activeSurfaceId = surfaces.some((surface) => surface.id === state.activeSurfaceId)
+    ? state.activeSurfaceId
+    : surfaces[0]!.id;
+  const layout = toolLayout(surfaces, activeSurfaceId, state.layout);
+  return { ...state, activeSurfaceId, ...orderedTools(surfaces, layout) };
 }
 
 export function selectThreadRightPanelState(

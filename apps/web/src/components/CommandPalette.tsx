@@ -1890,7 +1890,7 @@ function OpenCommandPaletteDialog(props: {
         searchTerms: ["pane", "close", "split"],
         icon: <XIcon className={ITEM_ICON_CLASS} />,
         shortcutCommand: "pane.close",
-        shortcutContext: { paneClosable: !activePanel },
+        shortcutContext: { paneClosable: true },
         run: async () => {
           const layout = panes().layout;
           if (layout) panes().close(layout.focusedPaneId);

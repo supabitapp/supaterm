@@ -76,10 +76,14 @@ const HANDLE_CLASS_NAME =
  * `before` strip gives double-click a real element to land on. The library's
  * double-click resets to a percentage, so it is off and callers pass their own.
  */
-function ResizableHandle({ className, ...props }: Omit<SeparatorProps, "disableDoubleClick">) {
+function ResizableHandle({
+  className,
+  divider,
+  ...props
+}: Omit<SeparatorProps, "disableDoubleClick"> & { divider?: boolean }) {
   return (
     <Separator
-      className={cn(HANDLE_CLASS_NAME, className)}
+      className={cn(HANDLE_CLASS_NAME, divider && "after:bg-border", className)}
       data-slot="resizable-handle"
       disableDoubleClick
       {...props}
@@ -118,7 +122,9 @@ function ResizableGridline({ className, label, ...props }: GridlineProps & { lab
 interface ResizablePanelWidthOptions {
   /** localStorage key for the user's width; null keeps it per mount. */
   readonly storageKey: string | null;
+  readonly onWidthChange?: ((width: number) => void) | undefined;
   readonly defaultWidth: number;
+  readonly initialWidth?: number | undefined;
   readonly minWidth: number;
   readonly maxWidth?: number | string | undefined;
   readonly open: boolean;
@@ -128,7 +134,7 @@ interface ResizablePanelWidthOptions {
   readonly onCollapse?: (() => void) | undefined;
 }
 
-function readStoredWidth(storageKey: string | null, defaultWidth: number, minWidth: number) {
+export function readStoredWidth(storageKey: string | null, defaultWidth: number, minWidth: number) {
   if (storageKey === null || typeof window === "undefined") return defaultWidth;
   try {
     return Math.max(minWidth, getLocalStorageItem(storageKey, Schema.Finite) ?? defaultWidth);
@@ -155,7 +161,7 @@ function useCollapsiblePanel(options: ResizablePanelWidthOptions) {
   // A callback ref re-runs the sync effect whenever the panel remounts.
   const [panel, setPanel] = usePanelCallbackRef();
   const elementRef = React.useRef<HTMLDivElement | null>(null);
-  const [localWidth, setLocalWidth] = React.useState(defaultWidth);
+  const [localWidth, setLocalWidth] = React.useState(options.initialWidth ?? defaultWidth);
   const readWidth = () =>
     storageKey === null ? localWidth : readStoredWidth(storageKey, defaultWidth, minWidth);
   const width = React.useSyncExternalStore(
@@ -164,7 +170,7 @@ function useCollapsiblePanel(options: ResizablePanelWidthOptions) {
     readWidth,
   );
   // Changing defaultSize re-registers the panel, so it is fixed at mount.
-  const [defaultSize] = React.useState(defaultWidth);
+  const [defaultSize] = React.useState(options.initialWidth ?? defaultWidth);
 
   const latest = React.useRef({ ...options, width });
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- mirrors the latest options into a ref read by deferred frame and group layout callbacks
@@ -175,47 +181,37 @@ function useCollapsiblePanel(options: ResizablePanelWidthOptions) {
   const applied = React.useRef<{ open: boolean; width: number } | null>(null);
   const endToggle = React.useRef<(() => void) | null>(null);
   const mountFrame = React.useRef(0);
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- drives the imperative panel handle's resize and collapse and the DOM width property before paint
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- apply size after the parent group registers its panels, including when a split changes the sibling's minimum width
   React.useLayoutEffect(() => {
     const element = elementRef.current;
     if (!panel || !element) return;
     element.style.setProperty(PANEL_WIDTH_PROPERTY, `${width}px`);
-    const previous = applied.current;
-    applied.current = { open, width };
-    if (previous === null) {
-      // This hook runs inside the group, so its effects precede the group's
-      // registration of the panel; the first sync waits for the commit to finish.
-      let pending = true;
-      queueMicrotask(() => {
-        if (!pending) return;
-        pending = false;
-        if (!open) {
-          panel.collapse();
-        } else if (animateMount) {
-          panel.collapse();
-          // Paint the collapsed frame first so the open has somewhere to animate from.
-          mountFrame.current = requestAnimationFrame(() => {
-            const current = latest.current;
-            if (!current.open) return;
-            endToggle.current = animateToggle(element);
-            panel.resize(current.width);
-          });
-        } else {
-          panel.resize(width);
-        }
-      });
-      return () => {
-        if (pending) applied.current = null;
-        pending = false;
-      };
-    }
-    if (previous.open === open && previous.width === width) return;
-    if (previous.open !== open) {
-      endToggle.current?.();
-      endToggle.current = animateToggle(element);
-    }
-    if (open) panel.resize(width);
-    else panel.collapse();
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      const previous = applied.current;
+      if (previous?.open === open && previous.width === width) return;
+      applied.current = { open, width };
+      if (!previous && open && animateMount) {
+        panel.collapse();
+        mountFrame.current = requestAnimationFrame(() => {
+          const current = latest.current;
+          if (!current.open) return;
+          endToggle.current = animateToggle(element);
+          panel.resize(current.width);
+        });
+        return;
+      }
+      if (previous && previous.open !== open) {
+        endToggle.current?.();
+        endToggle.current = animateToggle(element);
+      }
+      if (open) panel.resize(width);
+      else panel.collapse();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [animateMount, open, panel, width]);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- cancels the pending mount frame and toggle animation on unmount
   React.useEffect(
@@ -243,6 +239,7 @@ function useCollapsiblePanel(options: ResizablePanelWidthOptions) {
         if (nextWidth === current.width) return;
         applied.current = { open: true, width: nextWidth };
         if (current.storageKey === null) setLocalWidth(nextWidth);
+        current.onWidthChange?.(nextWidth);
         writeStoredWidth(current.storageKey, nextWidth);
       }),
     [panel, subscribe],
@@ -263,6 +260,7 @@ function useCollapsiblePanel(options: ResizablePanelWidthOptions) {
 
   const reset = () => {
     const current = latest.current;
+    current.onWidthChange?.(current.defaultWidth);
     writeStoredWidth(current.storageKey, null);
     applied.current = { open: current.open, width: current.defaultWidth };
     if (current.storageKey === null) setLocalWidth(current.defaultWidth);

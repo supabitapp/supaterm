@@ -8,7 +8,7 @@ type FileSurface = Extract<RightPanelSurface, { kind: "file" }>;
 const KEPT_DOCUMENT_LIMIT = 3;
 
 /** A file tab the Office viewer draws, from the workspace or a chat attachment. */
-export function isOfficeDocumentSurface(surface: RightPanelSurface): surface is FileSurface {
+function isOfficeDocumentSurface(surface: RightPanelSurface): surface is FileSurface {
   if (surface.kind !== "file") return false;
   return (
     officePreviewKind(

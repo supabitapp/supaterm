@@ -14,8 +14,7 @@ export interface PaneScope {
   readonly target: ThreadRouteTarget;
   /** Changes whenever the pane moves or resizes, for surfaces positioned in window coordinates. */
   readonly layoutVersion: string;
-  /** The pane is narrower than the right panel's inline layout needs. */
-  readonly narrow: boolean;
+  readonly topRight: boolean;
   /** The workspace is too small for the split, so only this, the focused pane, shows. */
   readonly collapsed: boolean;
   /** Whether another pane fits on that side; false at the pane limit or without room. */

@@ -54,7 +54,6 @@ import {
   WorkspaceBreadcrumbText,
 } from "../WorkspaceBreadcrumb";
 import { observeResize } from "~/lib/observeResize";
-import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { subscribeThreadRename } from "./threadRenameActionBus";
 import { useClientSettings } from "../../hooks/useSettings";
@@ -63,8 +62,6 @@ import { isImeComposing } from "~/lib/imeComposition";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { scratchProjectDefaultLabel } from "@supaterm/client-runtime/state/scratch-project-title";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-
-const TRAILING_CONTROLS_PADDING = { 0: "pr-2", 1: "pr-10", 3: "pr-24", 4: "pr-33" } as const;
 
 interface ChatHeaderProps {
   activeThreadEnvironmentId: EnvironmentId;
@@ -76,8 +73,6 @@ interface ChatHeaderProps {
   activeProject: EnvironmentProject | null;
   parentThreadLink: { threadId: ThreadId; title: string } | null;
   onOpenThread: (threadId: ThreadId) => void;
-  /** How many fixed controls overlap the header's right end, to keep the title clear of them. */
-  trailingControls: keyof typeof TRAILING_CONTROLS_PADDING;
   onNewThreadInProject?: (() => void) | undefined;
   onOpenProjectSettings?: (() => void) | undefined;
   onFindInThread?: ((threadRef: ScopedThreadRef) => void) | undefined;
@@ -103,7 +98,6 @@ export const ChatHeader = memo(function ChatHeader({
   activeProject,
   parentThreadLink,
   onOpenThread,
-  trailingControls,
   onNewThreadInProject,
   onOpenProjectSettings,
   onFindInThread,
@@ -315,10 +309,7 @@ export const ChatHeader = memo(function ChatHeader({
   return (
     <div
       ref={breadcrumbContainerRef}
-      className={cn(
-        "@container/chat-header flex min-w-0 flex-1 items-center gap-2 sm:gap-3",
-        TRAILING_CONTROLS_PADDING[trailingControls],
-      )}
+      className="@container/chat-header flex min-w-0 flex-1 items-center gap-2 pr-2 sm:gap-3"
       onContextMenu={handleHeaderContextMenu}
     >
       <WorkspaceBreadcrumb

@@ -7,6 +7,7 @@ import {
   canSplitPane,
   focusedPane,
   isSplit,
+  minimumExtent,
   paneGridlines,
   paneLayoutFits,
   paneRouteKey,
@@ -22,12 +23,12 @@ import { showSideChatNoRoom } from "../../chatPanes/sideChatFeedback";
 import { ComposerHandleContext } from "../../composerHandleContext";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { observeResize } from "../../lib/observeResize";
-import { RIGHT_PANEL_SHEET_MAX_WIDTH } from "../../rightPanelLayout";
 import { threadRouteLocation, type ThreadRouteTarget } from "../../threadRoutes";
 import type { ChatComposerHandle } from "../chat/ChatComposer";
 import { ThreadRouteView } from "../ThreadRouteView";
 import { SidebarInset } from "../ui/sidebar";
 import { ResizableGrid, ResizableGridCell, ResizableGridline, useGridRef } from "../ui/resizable";
+import { ChatToolsLayout } from "./ChatToolsLayout";
 import { ChatPaneDropOverlay } from "./ChatPaneDropOverlay";
 import { LinkPullRequestDialogHost } from "../pullRequest/LinkPullRequestDialog";
 import { cn } from "~/lib/utils";
@@ -130,9 +131,21 @@ export function ChatPaneWorkspace({
       inert={background}
     >
       <BackgroundThreadContext value={background}>
-        <div ref={containerRef} className="isolate flex min-h-0 min-w-0 flex-1 bg-background">
+        <div
+          data-chat-workspace
+          ref={containerRef}
+          className="isolate flex min-h-0 min-w-0 flex-1 bg-background"
+        >
           {layout && size ? (
-            <PaneGrid layout={layout} size={size} windowEdges={windowEdges} />
+            <ChatToolsLayout
+              target={focusedPane(layout).target}
+              width={size.width}
+              minChatWidth={Math.min(size.width, minimumExtent(layout, "column"))}
+            >
+              <div className="flex h-full min-h-0 min-w-0">
+                <PaneGrid layout={layout} size={size} windowEdges={windowEdges} />
+              </div>
+            </ChatToolsLayout>
           ) : null}
         </div>
         <LinkPullRequestDialogHost />
@@ -329,17 +342,6 @@ function ChatPaneFrame(props: {
   useEffect(() => registerPaneComposer(cell.id, composerRef), [cell.id, composerRef]);
 
   const [frame, setFrame] = useState<HTMLDivElement | null>(null);
-  const [narrow, setNarrow] = useState(false);
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- measures the pane frame and observes its resizes before paint to choose the narrow layout
-  useLayoutEffect(() => {
-    const element = frame;
-    if (!element) return;
-    const measure = () =>
-      setNarrow(element.getBoundingClientRect().width <= RIGHT_PANEL_SHEET_MAX_WIDTH);
-    measure();
-    return observeResize([element], measure);
-  }, [frame]);
-
   const layoutVersion = split
     ? [
         trackOffset(layout.columns, cell.column),
@@ -352,7 +354,7 @@ function ChatPaneFrame(props: {
     paneId: cell.id,
     target: cell.target,
     layoutVersion,
-    narrow,
+    topRight: !split || (cell.row === 0 && cell.column + cell.columnSpan === layout.columns.length),
     collapsed,
     canSplitRight: canSplitPane(layout, cell.id, "right", size),
     canSplitDown: canSplitPane(layout, cell.id, "bottom", size),

@@ -509,7 +509,7 @@ export function trackMinimumSize(layout: PaneLayout, axis: PaneAxis, index: numb
   return hasSingleTrackPane(layout, axis, index) ? minimum : 0;
 }
 
-function minimumExtent(layout: PaneLayout, axis: PaneAxis): number {
+export function minimumExtent(layout: PaneLayout, axis: PaneAxis): number {
   return axisTracks(layout, axis).reduce(
     (sum, _track, index) => sum + trackMinimumSize(layout, axis, index),
     0,

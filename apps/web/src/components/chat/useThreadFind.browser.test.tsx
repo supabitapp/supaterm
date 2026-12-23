@@ -770,7 +770,7 @@ const paneScope = (paneId: string, environmentId: EnvironmentId) => ({
   paneId,
   target: paneTarget(environmentId),
   layoutVersion: paneId,
-  narrow: false,
+  topRight: true,
   collapsed: false,
   canSplitRight: true,
   canSplitDown: true,

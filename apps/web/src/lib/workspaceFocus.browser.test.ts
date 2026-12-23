@@ -207,26 +207,20 @@ describe("workspace area focus", () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(composer.button));
   });
 
-  it("waits for the selected tab's content while a kept document panel stays mounted", () => {
+  it("waits for the active group rather than focusing another visible tool", () => {
     using fixture = setup();
     const panel = fixture.area("panel", 3);
-    const content = document.createElement("div");
-    content.setAttribute("data-right-panel-surface-content", "");
-    const kept = document.createElement("div");
-    kept.setAttribute("data-right-panel-kept-surface", "");
-    kept.inert = true;
-    kept.append(document.createElement("button"));
-    // A file panel still loading its chunk has a wrapper and nothing in it.
-    const loading = document.createElement("div");
-    loading.setAttribute("data-right-panel-kept-surface", "");
-    content.append(kept, loading);
-    panel.element.append(content);
+    const other = document.createElement("div");
+    other.setAttribute("data-right-panel-surface-content", "visible");
+    other.append(document.createElement("button"));
+    const selected = document.createElement("div");
+    selected.setAttribute("data-right-panel-surface-content", "active");
+    panel.element.append(other, selected);
     expect(fixture.controller.focus("panel")).toBe(false);
-    expect(document.activeElement).toBe(document.body);
     const loaded = document.createElement("button");
-    loading.append(loaded);
+    selected.append(loaded);
     expect(fixture.controller.focus("panel")).toBe(true);
-    expect(kept.contains(document.activeElement)).toBe(false);
+    expect(document.activeElement).toBe(loaded);
   });
 
   it("leaves lost focus to a requested panel that is still loading", async () => {

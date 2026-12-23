@@ -58,7 +58,7 @@ const scope = (paneId: string, threadId: string, layoutVersion = paneId) => ({
   paneId,
   target: thread(threadId),
   layoutVersion,
-  narrow: false,
+  topRight: true,
   collapsed: false,
   canSplitRight: true,
   canSplitDown: true,

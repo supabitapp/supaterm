@@ -3,14 +3,10 @@ import type { ScopedThreadRef } from "@supaterm/contracts";
 import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 
 import { isSplit } from "../chatPanes/layout";
-import { workspaceSize } from "../chatPanes/paneDrop";
 import { useChatPaneStore } from "../chatPanes/store";
 import { type ThreadRightPanelState, useRightPanelStore } from "../rightPanelStore";
 import { useOwnerWindow } from "../lib/ownerWindow";
-import {
-  RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY,
-  RIGHT_PANEL_SHEET_MAX_WIDTH,
-} from "../rightPanelLayout";
+import { RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY } from "../rightPanelLayout";
 import { threadPopoutWindow } from "../threadPopoutStore";
 
 // Element fullscreen grows the viewport to the screen. Switching layout then would remount
@@ -53,8 +49,7 @@ export function readRightPanelSheetShown(threadRef: ScopedThreadRef): boolean {
   if (popout) return readRightPanelSheetLayout(popout);
   // A thread that opens in a split keeps its sheet hidden, as `useRightPanelVisibility` does.
   if (isSplit(useChatPaneStore.getState().layout)) return false;
-  const width = workspaceSize()?.width ?? Number.POSITIVE_INFINITY;
-  return width <= RIGHT_PANEL_SHEET_MAX_WIDTH || readRightPanelSheetLayout(window);
+  return readRightPanelSheetLayout(window);
 }
 
 export function useRightPanelVisibility(
