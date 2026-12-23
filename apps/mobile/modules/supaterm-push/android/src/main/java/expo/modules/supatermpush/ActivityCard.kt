@@ -59,10 +59,10 @@ internal class ActivityRow(val row: JSONObject, val metadata: JSONObject, stale:
     metadata.optString("short_$status", metadata.optString(status))
   }
   fun tint(dark: Boolean) = when (status) {
-    "approval" -> if (dark) 0xfffcd34d else 0xffb45309
+    "approval" -> if (dark) 0xffffb900 else 0xff973c00
     "user_input" -> if (dark) 0xffa5b4fc else 0xff4f46e5
-    "failed" -> if (dark) 0xfffca5a5 else 0xffdc2626
-    "completed" -> if (dark) 0xff6ee7b7 else 0xff047857
+    "failed" -> if (dark) 0xffff6467 else 0xffc10007
+    "completed" -> if (dark) 0xff00d492 else 0xff007a55
     else -> if (dark) 0xffa1a1aa else 0xff52525b
   }.toInt()
 

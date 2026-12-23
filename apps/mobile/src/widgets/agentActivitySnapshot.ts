@@ -44,7 +44,10 @@ export interface AgentActivitySnapshot {
   stale: string;
 }
 
-export type AgentActivityEntry = Omit<AgentActivitySnapshot, "headlines"> & AgentActivityHeadline;
+export type AgentActivityEntry = Omit<AgentActivitySnapshot, "headlines" | "rows"> &
+  AgentActivityHeadline & {
+    rows: Array<Omit<AgentActivityRow, "status"> & { status: ActivityStatus | "stale" }>;
+  };
 
 export interface AgentActivitySource {
   environmentId: EnvironmentId;
@@ -92,11 +95,11 @@ function statusLabel(status: ActivityStatus, resolve: MessageResolver) {
     case "user_input":
       return resolve(msg("Input"));
     case "completed":
-      return resolve(msg("Done"));
+      return resolve(msg({ context: "thread status, turn finished" })`Ready`);
     case "failed":
       return resolve(msg("Failed"));
     case "starting":
-      return resolve(msg("Connecting"));
+      return resolve(msg({ context: "thread status, the agent has not begun yet" })`Starting`);
     case "working":
       return resolve(msg("Working"));
   }
@@ -184,7 +187,7 @@ export function agentActivityTimeline(
       .slice(0, shownRows)
       .map((row) =>
         date >= staleAt && (row.status === "working" || row.status === "starting")
-          ? { ...row, label: snapshot.stale }
+          ? { ...row, status: "stale" as const, label: snapshot.stale }
           : row,
       );
     return { date: new Date(date), props: { ...snapshot, title, detail, rows } };

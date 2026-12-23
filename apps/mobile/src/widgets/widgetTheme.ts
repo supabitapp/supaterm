@@ -11,6 +11,7 @@ export interface WidgetPalette {
   secondary: string;
   track: string;
   danger: string;
+  warning?: string;
   heat: string[];
 }
 
@@ -36,6 +37,7 @@ export function createWidgetTheme(
       variables["--color-card"],
     ),
     danger: variables["--color-danger-foreground"],
+    warning: variables["--color-warning-foreground"],
     heat: HEAT_ALPHA.map((alpha) =>
       flattenThemeColor(
         themeColorWithAlpha(variables["--color-foreground"], alpha),

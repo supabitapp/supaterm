@@ -1,5 +1,6 @@
-import { HStack, Link, Spacer, Text, VStack } from "@expo/ui/swift-ui";
+import { HStack, Image, Link, Spacer, Text, VStack } from "@expo/ui/swift-ui";
 import {
+  accessibilityLabel,
   containerBackground,
   environment,
   font,
@@ -35,12 +36,22 @@ function AgentActivity(
       : undefined;
   const primary = palette?.foreground ?? "primary";
   const secondary = palette?.secondary ?? "secondary";
+  const dark = appearance === "dark";
   const tints: Record<string, string> = {
-    approval: "orange",
-    user_input: "indigo",
-    failed: "red",
-    completed: "green",
+    approval: palette?.warning ?? (dark ? "#ffb900" : "#973c00"),
+    user_input: dark ? "#a5b4fc" : "#4f46e5",
+    failed: palette?.danger ?? (dark ? "#ff6467" : "#c10007"),
+    completed: dark ? "#00d492" : "#007a55",
   };
+  const icons = {
+    approval: "exclamationmark.shield",
+    user_input: "questionmark.circle",
+    failed: "exclamationmark.circle",
+    completed: "checkmark.circle",
+    starting: "circle.dashed",
+    working: "circle.dashed",
+    stale: "icloud.slash",
+  } as const;
   const rows = props.rows ?? [];
   const small = family === "systemSmall" || family === "accessoryRectangular";
   const limit = family === "systemLarge" || family === "systemExtraLarge" ? 5 : 3;
@@ -65,6 +76,14 @@ function AgentActivity(
       {value}
     </Text>
   );
+  const statusIcon = ({ status, label }: (typeof rows)[number]) => (
+    <Image
+      systemName={icons[status]}
+      size={13}
+      color={tints[status] ?? secondary}
+      modifiers={[accessibilityLabel(label)]}
+    />
+  );
   const header = (
     <HStack spacing={6}>
       {line(props.title ?? "", 13, primary, "semibold")}
@@ -79,7 +98,10 @@ function AgentActivity(
         {first ? (
           <VStack alignment="leading" spacing={4} modifiers={[privacySensitive()]}>
             {line(first.thread, 15, primary, "semibold")}
-            {line(first.label, 12, tints[first.status] ?? secondary, "semibold")}
+            <HStack spacing={4}>
+              {statusIcon(first)}
+              {line(first.label, 12, tints[first.status] ?? secondary, "semibold")}
+            </HStack>
           </VStack>
         ) : null}
         <Spacer />
@@ -95,7 +117,7 @@ function AgentActivity(
             {line(row.thread, 13, primary, "semibold")}
             {line(row.project, 11, secondary)}
             <Spacer />
-            {line(row.label, 11, tints[row.status] ?? secondary, "semibold")}
+            {statusIcon(row)}
           </HStack>
         </Link>
       ))}
