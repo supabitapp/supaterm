@@ -155,7 +155,10 @@ export const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(McpAppRequests.McpAppRequests)({}),
   Layer.mock(McpSignIn.McpSignIn)({}),
   Layer.mock(ModelManifest.ModelManifest)({}),
-  Layer.mock(OrchestrationEventStore.OrchestrationEventStore)({}),
+  Layer.mock(OrchestrationEventStore.OrchestrationEventStore)({
+    eventLogId: "event-log-test",
+    holdsCursor: () => true,
+  }),
   Layer.mock(Orchestrator.OrchestratorV2)({}),
   Layer.mock(OtlpEndpointCheck.OtlpEndpointCheck)({}),
   Layer.mock(PairingGrantStore.PairingGrantStore)({}),

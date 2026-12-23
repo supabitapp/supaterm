@@ -174,6 +174,8 @@ export function useReviewDiffData(input: {
         threadKey,
         sectionId: selectedSection?.id ?? null,
         diff: selectedSection?.diff,
+        resolve: messages,
+        locale,
       });
   const repositoryFolder = input.repositoryFilter?.folder ?? null;
   const repositoryFolders = input.repositoryFilter?.folders ?? "";

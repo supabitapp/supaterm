@@ -8,10 +8,12 @@ import {
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
+  RunId,
   ThreadId,
   TurnItemId,
 } from "@supaterm/contracts";
 import * as DateTime from "effect/DateTime";
+import { mSource } from "gt-react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { pullRequestWatchTaskId } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
@@ -24,7 +26,7 @@ vi.mock(import("./CommandOutputPanel"), () => ({
 import { render } from "../../../test/render";
 import { PopoverCreateHandle } from "../ui/popover";
 import type { BackgroundTaskOutputTarget } from "./BackgroundWork";
-import { backgroundWorkNowItems } from "./ThreadActivityBanners";
+import { backgroundWorkNowItems, runStopNowItem } from "./ThreadActivityBanners";
 
 it("opens each listed task from the background work line while a subagent reports progress", async () => {
   const audit = "python3 audit.py -j 6\n> scratch/audit.log 2>&1";
@@ -193,4 +195,34 @@ it("keeps Stop visible and reveals the remaining watches and command output as s
   await screen.rerender(line(730));
   await expect.element(screen.getByRole("button", { name: "Check workspace" })).toBeVisible();
   await expect.element(more).not.toBeInTheDocument();
+});
+
+it("keeps the ticking timer out of the alert that says the agent ignored Stop", async () => {
+  await using screen = await render(
+    <ThreadNow
+      attention={runStopNowItem({
+        threadId: ThreadId.make("thread"),
+        stop: {
+          runId: RunId.make("run"),
+          state: "unresponsive",
+          requestedAt: "2026-11-09T00:00:00Z",
+          background: false,
+        },
+        resolve: mSource,
+        locale: "en",
+        canForceStop: false,
+        forceStopping: false,
+        onForceStop: () => {},
+      })}
+      work={null}
+      goal={null}
+    />,
+  );
+  const alert = screen.getByRole("alert");
+  await expect.element(alert).toBeVisible();
+  expect(alert.element().textContent).toContain("Agent not responding to Stop");
+  const timer = screen.getByText(/^\d.*[dhms]$/);
+  await expect.element(timer).toBeVisible();
+  // Every tick inside an alert is announced again.
+  expect(timer.element().closest("[role=alert]")).toBeNull();
 });

@@ -72,6 +72,7 @@ import * as TurnItemPositionStore from "./TurnItemPositionStore.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
+import * as AgentSourceControlEnvironment from "../sourceControl/AgentSourceControlEnvironment.ts";
 import * as TaskFolderStore from "../workspace/TaskFolderStore.ts";
 
 export const layerEventInfrastructure = Layer.mergeAll(
@@ -85,6 +86,7 @@ const layerWorkspaceFoldersProvided = WorkspaceFolders.layer.pipe(
 
 const layerRuntimePolicyProvided = RuntimePolicy.layerFromProjectStore.pipe(
   Layer.provide(layerWorkspaceFoldersProvided),
+  Layer.provide(AgentSourceControlEnvironment.layer),
   Layer.provide(ProjectStore.layer),
 );
 
@@ -333,7 +335,9 @@ const layerThreadWorkspaceServiceProvided = ThreadWorkspaceService.layer.pipe(
   ),
 );
 const layerProviderContinuationWorkerProvided = ProviderContinuationService.layer.pipe(
-  Layer.provide(Layer.merge(layerThreadManagementProvided, IdAllocator.layer)),
+  Layer.provide(
+    Layer.mergeAll(layerThreadManagementProvided, IdAllocator.layer, EffectOutbox.layer),
+  ),
 );
 const layerThreadTitleRegenerationProvided = ThreadTitleRegenerationService.layer.pipe(
   Layer.provide(Layer.merge(layerThreadManagementProvided, ProjectStore.layer)),

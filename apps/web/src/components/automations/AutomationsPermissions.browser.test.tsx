@@ -70,6 +70,8 @@ vi.mock(import("../../state/entities"), async (original) => ({
   useProjects: (() => state.projects) as never,
   useQuietThreadShellSelector: ((_ref: unknown, select: (shell: null) => unknown) =>
     select(null)) as never,
+  useThreadModelSelection: (ref) =>
+    threadFamilyRead.threads.find((thread) => thread.id === ref?.threadId)?.modelSelection ?? null,
   useDestinationThreadShells: (() => [
     {
       id: ThreadId.make("another-thread"),

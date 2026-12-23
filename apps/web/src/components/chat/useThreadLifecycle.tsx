@@ -1,3 +1,4 @@
+import { gitCommandErrorDetail } from "@supaterm/client-runtime/errors";
 import { hasUnseenCompletion } from "../Sidebar.logic";
 import { threadRuntimeCanArchive } from "@supaterm/client-runtime/state/models";
 import { canMarkLatestRunUnread } from "../threadActionMenu.logic";
@@ -56,6 +57,9 @@ import { popOutThread, useReturnToMainWindow } from "../../threadPopoutActions";
 import { threadPopoutsSupported } from "../../threadPopoutStore";
 import { composerDraftHasUserContent, useComposerDraftStore } from "../../composerDraftStore";
 import { useEnvironmentScope, useEnvironmentScopeDenied } from "~/state/session";
+import { readLinkedThreadOpen } from "../../state/linkedThreadView";
+import { threadTitlesRead } from "../../state/orchestration";
+import { linkedThreadRouteParams } from "../../linkedThreadSurface";
 import { threadEnvironment } from "../../state/threads";
 import { enqueueThreadOutboxTurns } from "../../state/threadOutbox";
 import { vcsEnvironment } from "../../state/vcs";
@@ -373,11 +377,12 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     if (checkoutResult._tag === "Failure") {
       finishRestore();
       if (!isAtomCommandInterrupted(checkoutResult)) {
+        const error = squashAtomCommandFailure(checkoutResult);
         toastManager.add(
           stackedThreadToast({
             type: "error",
             title: messages(msg("Failed to switch checkout")),
-            description: chatActionErrorMessage(squashAtomCommandFailure(checkoutResult), messages),
+            description: gitCommandErrorDetail(error) ?? chatActionErrorMessage(error, messages),
           }),
         );
       }
@@ -473,7 +478,10 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
   const handleStopBackgroundWorkStable = useStableCallback(handleStopBackgroundWork);
   const openRelatedThreadGenerationRef = useRef(0);
   const subagentChildren = useSubagentChildTitles(threadDetailRef);
+  const readThreadTitles = useAtomCommand(threadTitlesRead, { reportFailure: false });
   // A task delegated to a linked environment opens there; the default is this thread's own.
+  // Without an `intent` the link leads to any thread, such as where a message came from, which may
+  // be out of reach or gone.
   const onOpenRelatedThread = async (
     threadId: ThreadId,
     threadEnvironmentId: EnvironmentId = environmentId,
@@ -481,6 +489,22 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
   ) => {
     const generation = ++openRelatedThreadGenerationRef.current;
     const threadRef = scopeThreadRef(threadEnvironmentId, threadId);
+    const location = router.latestLocation;
+    const superseded = () =>
+      generation !== openRelatedThreadGenerationRef.current ||
+      currentRouteThreadKeyRef.current !== routeThreadKey ||
+      (view === window && router.latestLocation !== location);
+    if (intent === undefined) {
+      const open = await readLinkedThreadOpen(environmentId, threadEnvironmentId);
+      if (superseded()) return;
+      if (open === "linked") {
+        void navigate({
+          to: "/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId",
+          params: linkedThreadRouteParams({ viaEnvironmentId: environmentId, ...threadRef }),
+        });
+        return;
+      }
+    }
     const isEnvironmentLive = () =>
       appAtomRegistry.get(environmentShell.stateValueAtom(threadEnvironmentId)).status === "live";
     // The shell can leave idle subagent children out, so absence is not deletion there: the
@@ -492,18 +516,23 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       )?.shellThreadFamilies === true;
     // A just-launched child can reach this timeline before its shell syncs.
     if (!shellOmitsChildren && isEnvironmentLive() && readThreadShell(threadRef) === null) {
-      const location = router.latestLocation;
       await waitForThreadShell(threadRef, RELATED_THREAD_SHELL_WAIT_MS);
-      if (
-        generation !== openRelatedThreadGenerationRef.current ||
-        currentRouteThreadKeyRef.current !== routeThreadKey ||
-        (view === window && router.latestLocation !== location)
-      ) {
-        return;
-      }
+      if (superseded()) return;
     }
     const shell = readThreadShell(threadRef);
-    if (shell === null ? !shellOmitsChildren && isEnvironmentLive() : shell.deletedAt != null) {
+    let missing =
+      shell === null ? !shellOmitsChildren && isEnvironmentLive() : shell.deletedAt != null;
+    // Shells leave archived threads out too, so any thread they lack is asked for.
+    if (shell === null && intent === undefined && isEnvironmentLive()) {
+      const titles = await readThreadTitles({
+        environmentId: threadEnvironmentId,
+        input: { threadIds: [threadId] },
+      });
+      if (superseded()) return;
+      // Deleted and unknown threads are absent from the titles; a failed read says nothing.
+      missing = titles._tag === "Success" && titles.value[threadId] === undefined;
+    }
+    if (missing) {
       toastManager.add({
         type: "info",
         title: messages(msg("This thread is no longer available")),

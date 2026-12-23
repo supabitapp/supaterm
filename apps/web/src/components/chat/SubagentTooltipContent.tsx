@@ -59,7 +59,13 @@ export function SubagentTooltipContent(props: {
     modelLabel,
     modelSlug,
     workspace: metadata,
-  } = resolveSubagentMetadata({ ...props, modelSelection: childSelection }, messages);
+  } = resolveSubagentMetadata(
+    {
+      ...props,
+      modelSelection: props.model?.trim() ? props.modelSelection : childSelection,
+    },
+    messages,
+  );
   const preview = subagentCardPreview(props);
   const providerModel = props.provider?.models.find((candidate) => candidate.slug === modelSlug);
   const childModel = props.provider

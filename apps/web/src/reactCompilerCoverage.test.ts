@@ -38,9 +38,9 @@ const compile = async (file: string) => {
 const listWideValues = {
   "apps/web/src/components/chat/MessagesTimeline.tsx": ["sharedState", "renderItem"],
   "apps/web/src/components/pullRequest/PullRequestCodeTab.tsx": [
-    "fileViewedToggle",
     "renderHeaderPrefix",
     "renderHeaderMetadata",
+    "renderAnnotation",
     "diffViewOptions",
   ],
 };

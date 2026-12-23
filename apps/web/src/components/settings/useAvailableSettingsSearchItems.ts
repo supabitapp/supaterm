@@ -43,6 +43,11 @@ export function useAvailableSettingsSearchItems() {
         environment.connection.phase === "connected" &&
         environment.serverConfig?.environment.capabilities.fastWorktreeCheckout === true,
     ) === true;
+  const hasDeleteOldToolCallsEnvironment = environments.some(
+    (environment) =>
+      environment.connection.phase === "connected" &&
+      environment.serverConfig?.environment.capabilities.deleteOldToolCalls === true,
+  );
   const hasPeerLinkHost = usePeerLinkHosts().length > 0;
   const hasSecretProvidersEnvironment = useHasSecretProvidersEnvironment();
   const hasThreadAutoMarkDone =
@@ -66,6 +71,7 @@ export function useAvailableSettingsSearchItems() {
     isWslSettingsRowVisible: wslSettingsRowVisible,
     hasThreadAutoMarkDone,
     hasFastWorktreeCheckoutEnvironment,
+    hasDeleteOldToolCallsEnvironment,
     hasPeerLinkHost,
     hasToolApprovals: environments.some(
       (environment) => environment.serverConfig?.settings.codexMcpToolApprovals.length,

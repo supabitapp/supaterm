@@ -304,6 +304,17 @@ describe("pull request body segmentation", () => {
       const media = splitPullRequestBody(body).filter((segment) => segment.kind === "attachment");
       expect(media, JSON.stringify(eol)).toEqual([]);
     }
+    const item = `- a\n  <div>x</div>\n- Example <!--\n${old}\n-->\n`;
+    // The lookup keeps an item's HTML open to the blank line. Ending it with the item would spend
+    // the parse budget on short pieces, or leave the comment in a piece too long to parse.
+    expect(splitPullRequestBody(`${item.repeat(33)}\n${"x".repeat(15_000)}`)).toHaveLength(1);
+    for (const html of ["<div>x</div>", "<div>"]) {
+      const fence = `~~~text\n\n${"x".repeat(17_000)}\n~~~`;
+      expect(
+        splitPullRequestBody(`- a\n  ${html}\n- Example <!--\n${old}\n-->\n${fence}`),
+        html,
+      ).toHaveLength(1);
+    }
   });
 
   it("settles a comment without spending the parse budget of a later code span", () => {
@@ -528,6 +539,11 @@ describe("change request media urls", () => {
       "merge_requests/7",
       "/-/project/42/uploads/x/a.png",
       "https://gitlab.example.com/-/project/42/uploads/x/a.png",
+    ],
+    [
+      "merge_requests/7",
+      "https://gitlab.example.com/group/Sub/app/-/issues/12+",
+      "https://gitlab.example.com/group/Sub/app/-/issues/12",
     ],
     [
       "issues/3",

@@ -6,6 +6,7 @@ import {
   PreviewAutomationUnavailableError,
   type OrchestrationV2LinkedSender,
   type ProviderInstanceId,
+  type OrchestrationV2ThreadReference,
   type RuntimeMode,
   type ThreadId,
 } from "@supaterm/contracts";
@@ -171,6 +172,12 @@ export interface McpInvocationScope {
   /** Set from `supaterm-tool-exposure` when an ACP client defers optional Supaterm MCP tools. */
   readonly toolExposure?: McpToolExposureMode | undefined;
 }
+
+/** The thread whose agent is calling: one here, or a linked environment's calling through its link. */
+export const callerThread = (
+  scope: Pick<McpInvocationScope, "thread" | "client">,
+): OrchestrationV2ThreadReference | undefined =>
+  scope.thread === undefined ? scope.client?.senderThread : { threadId: scope.thread.threadId };
 
 /**
  * Supaterm renders `supaterm-thread://` links as thread chips. Other MCP clients cannot open them, so

@@ -185,6 +185,7 @@ describe("command dispatcher", () => {
   it.each([
     { layer: { "data-slot": "menu-popup", "data-open": "" }, blocked: allGuarded },
     { layer: { "data-slot": "dialog-popup", "data-open": "" }, blocked: allGuarded },
+    { layer: { "data-slot": "media-dialog-popup", "data-open": "" }, blocked: allGuarded },
     { layer: { "data-slot": "menu-popup" }, blocked: new Set<KeybindingCommand>() },
     { layer: { "data-slot": "sheet-popup", "data-open": "" }, blocked: viewBehindSheet },
   ])("leaves the view behind an open layer alone: $layer", ({ layer, blocked }) => {

@@ -8,12 +8,16 @@ import {
 import type { AsyncResult, Atom } from "effect/reactivity";
 import { TERMINAL_PALETTES, terminalOutputSpans } from "@supaterm/shared/terminalOutput";
 import type React from "react";
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ScrollView, View, useWindowDimensions } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, { clamp, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 
 import { AppText as Text } from "../../components/ui/AppText";
+import { Button } from "../../components/ui/Button";
+import * as Dialog from "../../components/ui/Dialog";
+import { tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
+import { useDeadlinePassed } from "../../lib/clock";
 import { cn } from "../../lib/cn";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useEnvironmentQuery } from "../../state/query";
@@ -66,7 +70,7 @@ export function ThreadCommandOutput(props: {
     () => terminalOutputSpans(text, TERMINAL_PALETTES[props.themeAppearance]),
     [text, props.themeAppearance],
   );
-  if (text.length === 0) {
+  if (text.length === 0 && data?.savedOutputPath === undefined) {
     const message = error
       ? gt`Couldn't load output: ${{ error }}`
       : data === null
@@ -127,10 +131,38 @@ export function ThreadCommandOutput(props: {
       </Text>
     </ScrollView>
   );
-  return props.resizeLabel ? (
-    <ResizableOutput label={props.resizeLabel}>{output}</ResizableOutput>
-  ) : (
-    <View className="pt-1.5">{output}</View>
+  return (
+    <>
+      {props.resizeLabel ? (
+        <ResizableOutput label={props.resizeLabel}>{output}</ResizableOutput>
+      ) : (
+        <View className="pt-1.5">{output}</View>
+      )}
+      {data?.savedOutputPath !== undefined ? (
+        <CommandOutputNotice path={data.savedOutputPath} />
+      ) : null}
+    </>
+  );
+}
+
+export function CommandOutputNotice({ path }: { path: string | null }) {
+  const gt = useGT();
+  const [until, setUntil] = useState<number | null>(null);
+  const expired = useDeadlinePassed(until);
+  return (
+    <View className="flex-row flex-wrap items-center">
+      <Text className="text-xs text-foreground-muted">{gt`Output truncated`}</Text>
+      {path ? (
+        <Button
+          tone="text"
+          label={until !== null && !expired ? gt`Copied` : gt`Copy log path`}
+          onPress={async () => {
+            if (await tryCopyTextWithHaptic(path)) setUntil(Date.now() + 1500);
+            else Dialog.alert(gt`Could not copy`, gt`Try again.`);
+          }}
+        />
+      ) : null}
+    </View>
   );
 }
 

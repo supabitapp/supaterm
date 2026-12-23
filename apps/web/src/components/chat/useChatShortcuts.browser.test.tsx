@@ -1,7 +1,7 @@
 import { EnvironmentId, MessageId, ThreadId } from "@supaterm/contracts";
 import { DEFAULT_RESOLVED_KEYBINDINGS, isMacPlatform } from "@supaterm/shared/keybindings";
 import { useEffect } from "react";
-import { expect, it } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
 import { useThreadSelectionStore } from "~/threadSelectionStore";
@@ -283,6 +283,7 @@ it("consumes bare Escape when dismissing a live citation before stopping the run
 });
 
 it("steps an open find before the branch picker even after focus leaves the input", async () => {
+  using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
   const branchOpens: string[] = [];
   const steps: number[] = [];
   const mod = isMacPlatform(navigator.platform) ? "Meta" : "Control";

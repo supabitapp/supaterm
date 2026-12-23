@@ -14,7 +14,6 @@ import {
   type ServerProviderSlashCommand,
 } from "@supaterm/contracts";
 import { AcpRegistrySettings } from "../settings.ts";
-import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -422,7 +421,7 @@ const discoverAcpRegistryModelOptions = Effect.fn("AcpRegistryProbe.discoverMode
   function* (
     runtime: AcpSessionRuntime.AcpSessionRuntime["Service"],
     originalModelId: string | null,
-    result: AcpRegistryConfigurationProbeResult,
+    readResult: Effect.Effect<AcpRegistryConfigurationProbeResult>,
     discovery: AcpRegistryModelDiscovery,
   ) {
     const modelOption = findModelConfigOption(yield* runtime.getConfigOptions);
@@ -433,7 +432,7 @@ const discoverAcpRegistryModelOptions = Effect.fn("AcpRegistryProbe.discoverMode
       // Each answer is a bounded batch; asking again after it publishes progress and
       // continues, and every model is tried at most once per probe.
       while (true) {
-        const modelIds = (yield* discovery.onProbed(result))
+        const modelIds = (yield* discovery.onProbed(yield* readResult))
           .filter((modelId) => !attempted.has(modelId) && offered.has(modelId))
           .slice(0, MODEL_DISCOVERY_BATCH_SIZE);
         if (modelIds.length === 0) return;
@@ -517,7 +516,6 @@ export const probeAcpRegistryConfiguration = Effect.fn("AcpRegistryProbe.probeCo
       input.environment,
     );
     const childProcessSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const random = yield* SecureRandom.SecureRandom;
     const pty = yield* Effect.serviceOption(PtyAdapter.PtyAdapter);
 
     // Downloads and package installs have their own bounded timeouts inside AcpRegistryCatalog.
@@ -546,7 +544,8 @@ export const probeAcpRegistryConfiguration = Effect.fn("AcpRegistryProbe.probeCo
       );
       const runtimeContext = yield* Layer.build(
         AcpSessionRuntime.layer({
-          spawn,
+          // Kilo persists session/new immediately and does not advertise session/delete.
+          spawn: { ...spawn, env: { ...(spawn.env ?? input.environment), KILO_DB: ":memory:" } },
           cwd: input.cwd,
           clientCapabilities: {
             auth: { terminal: Option.isSome(pty) },
@@ -567,10 +566,7 @@ export const probeAcpRegistryConfiguration = Effect.fn("AcpRegistryProbe.probeCo
           ...(input.settings.authMethodId ? { authMethodId: input.settings.authMethodId } : {}),
         }).pipe(
           Layer.provide(
-            Layer.mergeAll(
-              Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, childProcessSpawner),
-              Layer.succeed(SecureRandom.SecureRandom, random),
-            ),
+            Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, childProcessSpawner),
           ),
         ),
       );
@@ -679,7 +675,7 @@ export const probeAcpRegistryConfiguration = Effect.fn("AcpRegistryProbe.probeCo
       return {
         resolved,
         started,
-        commands: yield* Ref.get(commandsRef),
+        commandsRef,
         liveConfiguration,
         runtime,
       };
@@ -697,7 +693,7 @@ export const probeAcpRegistryConfiguration = Effect.fn("AcpRegistryProbe.probeCo
     );
     return yield* Effect.gen(function* () {
       const session = yield* openSession;
-      const result: AcpRegistryConfigurationProbeResult = {
+      const result = {
         probe: acpRegistryProbeResult(
           input.instanceId,
           session.started,
@@ -708,20 +704,21 @@ export const probeAcpRegistryConfiguration = Effect.fn("AcpRegistryProbe.probeCo
           },
           session.liveConfiguration,
         ),
-        slashCommands: session.commands.slashCommands,
-        skills: session.commands.skills,
         modelsFromModelSelect: session.liveConfiguration.modelsFromModelSelect === true,
       };
+      const readResult = Ref.get(session.commandsRef).pipe(
+        Effect.map((commands) => ({ ...result, ...commands })),
+      );
       // Runs in the probe session before it is deleted, outside the setup deadline.
       if (input.modelDiscovery !== undefined) {
         yield* discoverAcpRegistryModelOptions(
           session.runtime,
           session.liveConfiguration.currentModelId,
-          result,
+          readResult,
           input.modelDiscovery,
         );
       }
-      return result;
+      return yield* readResult;
     }).pipe(
       Effect.mapError((error) =>
         error._tag === "AcpRegistryOperationError" ? error : acpRegistryProbeFailure(error),
@@ -737,7 +734,6 @@ export const makeAcpRegistryManagementRuntime = Effect.fn("AcpRegistryProbe.make
   function* (input: AcpRegistryManagementInput) {
     const catalog = yield* AcpRegistrySupport.AcpRegistryCatalog;
     const childProcessSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const random = yield* SecureRandom.SecureRandom;
     const runtimeCoordinator = yield* Effect.serviceOption(
       AcpRegistryRuntimeCoordinator.AcpRegistryRuntimeCoordinator,
     );
@@ -758,12 +754,7 @@ export const makeAcpRegistryManagementRuntime = Effect.fn("AcpRegistryProbe.make
         authenticateOnAuthRequired: false,
         ...(input.settings.authMethodId ? { authMethodId: input.settings.authMethodId } : {}),
       }).pipe(
-        Layer.provide(
-          Layer.mergeAll(
-            Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, childProcessSpawner),
-            Layer.succeed(SecureRandom.SecureRandom, random),
-          ),
-        ),
+        Layer.provide(Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, childProcessSpawner)),
       ),
     );
     const runtime = yield* Effect.service(AcpSessionRuntime.AcpSessionRuntime).pipe(

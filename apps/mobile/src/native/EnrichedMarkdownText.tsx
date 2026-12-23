@@ -269,19 +269,19 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
     }),
     [gt],
   );
-  const { windowsDrivePaths } = props;
+  const { windowsDrivePaths, localFileLinks = true } = props;
   const {
     markdown,
     sources: mermaidSources,
     fileHrefs,
   } = useMemo(() => {
     const native = nativeMarkdown(props.markdown, {
-      fileLink: inlineCodeFileLinkRegexFor(windowsDrivePaths),
+      fileLink: localFileLinks ? inlineCodeFileLinkRegexFor(windowsDrivePaths) : undefined,
       math: mathEnabled,
       fileEmbedLabel,
     });
     return { ...markdownMermaidMedia(native.markdown), fileHrefs: native.fileHrefs };
-  }, [props.markdown, fileEmbedLabel, mathEnabled, windowsDrivePaths]);
+  }, [props.markdown, fileEmbedLabel, mathEnabled, windowsDrivePaths, localFileLinks]);
   const [parsedLinks, setParsedLinks] = useState(NO_PARSED_LINKS);
   const onLinksChange = (links: MarkdownLinkOccurrence[]) => {
     const urls = [...new Set(links.map((link) => link.url))];

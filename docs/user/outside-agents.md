@@ -49,6 +49,7 @@ On the server machine itself, drive threads directly without a sign-in:
 ```sh
 id=$(supaterm thread start . "Find why the tests are slow")
 supaterm thread send "$id" "Now fix it" --wait
+supaterm thread send "$id" "Start over: review the diff" --fresh
 supaterm thread show "$id"
 supaterm thread configure "$id" --provider codex --model gpt-5.5
 supaterm thread list
@@ -58,6 +59,7 @@ supaterm thread list
 - Pass `--worktree <base-branch>`, `--title` or `--generate-title`, `--provider <instance-id> --model <slug>`, and `--option id=value` (for example `reasoningEffort=high` for Codex, `effort=high` for Claude).
 - `--wait` prints the reply and exits `1` when the run fails or stops, or `2` when the agent waits for input. Add `--json` for structured output including the thread id, and `--output-schema <file>` to request a validated JSON result.
 - `supaterm thread list` shows a thread that asked a question as `needs input`; `supaterm thread send` answers that question instead of queuing a new turn.
+- Pass `--fresh` to `supaterm thread send` to start a new provider session in the same thread. It exits with an error while the thread waits on a question. The composer's `/clear` does not work here: the provider receives it as ordinary text.
 - `supaterm thread configure <id>` shows the current provider and model. Pass `--provider` and `--model` together to change them, with optional `--option id=value` settings. A running turn keeps its model. Wait for it to finish before switching providers.
 - The CLI must come from the same Supaterm release as the running server.
 

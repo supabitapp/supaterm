@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from "react";
 import { ScrollView, Text as RNText, View } from "react-native";
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { AssetImageDimensions, EnvironmentId } from "@supaterm/contracts";
 import { withOccurrenceKeys } from "@supaterm/shared/occurrenceKeys";
 import {
   isJsonToolText,
@@ -11,6 +11,7 @@ import {
 } from "@supaterm/client-runtime/work-log/item-detail";
 import {
   toolGroupAction,
+  workEntryViewedImageDimensions,
   workEntryViewedImagePath,
 } from "@supaterm/client-runtime/work-log/presentation";
 import {
@@ -21,7 +22,6 @@ import type { getQuestionAnswerHistory } from "@supaterm/client-runtime/work-log
 
 import { AppText as Text, type AppTextProps } from "../../components/ui/AppText";
 import type { FilePreviewSource } from "../../components/ui/FilePreviewModal";
-import type { MarkdownImageRenderer } from "../../native/SelectableMarkdownText";
 import { cn } from "../../lib/cn";
 import { highlightCommand, type HighlightedLines, withTokenStarts } from "../../lib/highlights";
 import { formatItemFullDetail, type ThreadFeedActivity } from "../../lib/threadActivity";
@@ -29,7 +29,11 @@ import { orchestrationEnvironment } from "../../state/orchestration";
 import { useTurnItemDetail } from "../../state/queries";
 import { useMarkdownCodeHighlight } from "./markdownCodeHighlightState";
 import { QuestionAnswerHistory } from "./QuestionAnswerHistory";
-import { ThreadCommandOutput, useCommandOutputStreaming } from "./thread-command-output";
+import {
+  CommandOutputNotice,
+  ThreadCommandOutput,
+  useCommandOutputStreaming,
+} from "./thread-command-output";
 import { ThreadMarkdownImage } from "./ThreadMarkdownImage";
 import { useGT } from "gt-react-native";
 
@@ -91,12 +95,19 @@ function HighlightedCodeText({
   );
 }
 
+export type ViewedImageRenderer = (
+  path: string,
+  storedSize: AssetImageDimensions | undefined,
+  /** Defaults to the feed's content width, which an expanded row spans. */
+  availableWidth?: number,
+) => ReactNode;
+
 /** Mounted by MotionPresence, so fetched output survives a closing or reversed fade. */
 export function ThreadWorkLogDetail(props: {
   readonly row: ThreadFeedActivity;
   readonly answerEntries: ReturnType<typeof getQuestionAnswerHistory>["entries"] | undefined;
   readonly environmentId: EnvironmentId;
-  readonly renderImage: MarkdownImageRenderer;
+  readonly renderImage: ViewedImageRenderer;
   readonly renderReasoning: (text: string) => ReactNode;
   readonly onPressPreview: (source: FilePreviewSource) => void;
   readonly themeAppearance: "light" | "dark";
@@ -187,7 +198,7 @@ export function ThreadWorkLogDetail(props: {
       ) : null}
       {viewedImagePath ? (
         <View className="pb-1.5">
-          {props.renderImage({ href: viewedImagePath, alt: null, title: null })}
+          {props.renderImage(viewedImagePath, workEntryViewedImageDimensions(row.workEntry))}
         </View>
       ) : null}
       {outputImages.map((resource) => (
@@ -293,6 +304,11 @@ export function ThreadWorkLogDetail(props: {
         ) : null}
         {streamsOutput ? null : exitLine}
       </ScrollView>
+      {!streamsOutput &&
+      shownItem.type === "command_execution" &&
+      shownItem.savedOutputPath !== undefined ? (
+        <CommandOutputNotice path={shownItem.savedOutputPath} />
+      ) : null}
       {streamsOutput ? (
         <>
           <ThreadCommandOutput

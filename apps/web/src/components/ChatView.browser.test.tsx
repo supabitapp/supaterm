@@ -52,6 +52,7 @@ import { writeHandoffToComposer } from "~/components/pullRequest/usePullRequestA
 import { openThreadPopout, threadPopoutWindow } from "~/threadPopoutStore";
 import {
   CLAUDE_PROVIDER,
+  CODEX_PROVIDER,
   ENVIRONMENT_ID,
   PROJECT_ID,
   answerRpc,
@@ -63,6 +64,7 @@ import {
   threadWithHistory,
   type FakeDriver,
 } from "../../test/fakeEnvironment";
+import { openApp } from "../../test/openApp";
 import { act, render, stubGlobal } from "../../test/render";
 
 // The socket is the only fake layer.
@@ -112,22 +114,13 @@ const insertText = (text: string) => cdp().send("Input.insertText", { text });
 it("a new draft does not load its reserved thread before the server lists it", async () => {
   using _environment = installFakeEnvironment([]);
   using fetchSpy = vi.spyOn(globalThis, "fetch");
-  __setClientSettingsForTests({
-    ...DEFAULT_CLIENT_SETTINGS,
-    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-  });
   const draftId = DraftId.make("draft-27443");
   const threadId = ThreadId.make("thread-27443");
   useComposerDraftStore
     .getState()
     .setProjectDraftThreadId(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID), draftId, { threadId });
 
-  const router = getRouter(createMemoryHistory({ initialEntries: [`/draft/${draftId}`] }));
-  await router.load();
-  await using _app = await render(<AppRoot router={router} />, {
-    // AppRoot brings its own router.
-    router: false,
-  });
+  await using _app = await openApp(`/draft/${draftId}`);
   await expect.element(page.getByTestId("composer-editor")).toBeVisible();
   // The shell snapshot has arrived once the sidebar lists the project, so the connection is up.
   await expect.element(page.getByText("render", { exact: true }).first()).toBeVisible();
@@ -176,18 +169,7 @@ it("the approve shortcut answers the approval the timeline shows first", async (
       compileResolvedKeybindingsConfig([{ key: "ctrl+y", command: "thread.approve" }]),
     ),
   });
-  __setClientSettingsForTests({
-    ...DEFAULT_CLIENT_SETTINGS,
-    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-  });
-  const router = getRouter(
-    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
-  );
-  await router.load();
-  await using _app = await render(<AppRoot router={router} />, {
-    // AppRoot brings its own router.
-    router: false,
-  });
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
   const approvals = page.getByRole("group", { name: "Command approval" });
   await expect.element(approvals.nth(1)).toBeVisible();
   expect(approvals.first().element().textContent).toContain("pnpm test");
@@ -213,22 +195,11 @@ it("a queued message sending on one thread leaves the next thread's queue usable
   const first = withQueuedRun("queue-first");
   const second = withQueuedRun("queue-second");
   using _environment = installFakeEnvironment([first, second]);
-  __setClientSettingsForTests({
-    ...DEFAULT_CLIENT_SETTINGS,
-    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-  });
-  const router = getRouter(
-    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${second.id}`] }),
-  );
-  await router.load();
   using consoleError = vi.spyOn(console, "error");
-  await using _app = await render(<AppRoot router={router} />, {
-    // AppRoot brings its own router.
-    router: false,
-  });
+  await using app = await openApp(`/${ENVIRONMENT_ID}/${second.id}`);
   const open = async (threadId: ThreadId) => {
     await act(() =>
-      router.navigate({
+      app.router.navigate({
         to: "/$environmentId/$threadId",
         params: { environmentId: ENVIRONMENT_ID, threadId },
       }),
@@ -250,22 +221,13 @@ it("a queued message sending on one thread leaves the next thread's queue usable
 
 it("a stashed prompt ending in a file chip restores with the chip", async () => {
   using _environment = installFakeEnvironment([]);
-  __setClientSettingsForTests({
-    ...DEFAULT_CLIENT_SETTINGS,
-    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-  });
   const draftId = DraftId.make("draft-28338");
   const drafts = useComposerDraftStore.getState();
   drafts.setProjectDraftThreadId(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID), draftId, {
     threadId: ThreadId.make("thread-28338"),
   });
   drafts.setPrompt(draftId, "Check [package.json](package.json) ");
-  const router = getRouter(createMemoryHistory({ initialEntries: [`/draft/${draftId}`] }));
-  await router.load();
-  await using _app = await render(<AppRoot router={router} />, {
-    // AppRoot brings its own router.
-    router: false,
-  });
+  await using _app = await openApp(`/draft/${draftId}`);
   const chip = page.getByRole("button", { name: "Preview package.json" });
   await expect.element(chip).toBeVisible();
   // The stash shortcut is a no-op until the shell snapshot lists the project.
@@ -285,16 +247,7 @@ it("a stashed prompt ending in a file chip restores with the chip", async () => 
 // regression: #52584 "Ask a question" left the caret before the pull request chip, so `/` opened no menu
 it("a draft opened with a pull request chip starts with the caret after the chip", async () => {
   using _environment = installFakeEnvironment([]);
-  __setClientSettingsForTests({
-    ...DEFAULT_CLIENT_SETTINGS,
-    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-  });
-  const router = getRouter(createMemoryHistory({ initialEntries: ["/"] }));
-  await router.load();
-  await using _app = await render(<AppRoot router={router} />, {
-    // AppRoot brings its own router.
-    router: false,
-  });
+  await using app = await openApp("/");
   await expect.element(page.getByText("render", { exact: true }).first()).toBeVisible();
 
   // Mirrors "Ask a question": open a new draft, then write the handoff once navigation resolves.
@@ -305,7 +258,7 @@ it("a draft opened with a pull request chip starts with the caret after the chip
       threadId: ThreadId.make("thread-52584"),
     });
   await act(async () => {
-    await router.navigate({ to: "/draft/$draftId", params: { draftId } });
+    await app.router.navigate({ to: "/draft/$draftId", params: { draftId } });
     writeHandoffToComposer(
       draftId,
       buildAskAboutPullRequestHandoff({
@@ -341,18 +294,7 @@ it("a send leaves a queued message alone that was opened for an edit before it e
   };
   const thread = { ...history, runs: [...history.runs, queuedRun] };
   using _environment = installFakeEnvironment([thread], { acceptCommands: true });
-  __setClientSettingsForTests({
-    ...DEFAULT_CLIENT_SETTINGS,
-    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-  });
-  const router = getRouter(
-    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
-  );
-  await router.load();
-  await using _app = await render(<AppRoot router={router} />, {
-    // AppRoot brings its own router.
-    router: false,
-  });
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
   const editor = page.getByTestId("composer-editor");
   await userEvent.click(editor);
   await userEvent.keyboard("Sent prompt");
@@ -383,18 +325,7 @@ it("Enter on an empty prompt resumes an interrupted thread", async () => {
   const interruptedRun = { ...history.runs[0]!, status: "interrupted" as const };
   const thread = { ...history, runs: [interruptedRun] };
   using _environment = installFakeEnvironment([thread], { acceptCommands: true });
-  __setClientSettingsForTests({
-    ...DEFAULT_CLIENT_SETTINGS,
-    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-  });
-  const router = getRouter(
-    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
-  );
-  await router.load();
-  await using _app = await render(<AppRoot router={router} />, {
-    // AppRoot brings its own router.
-    router: false,
-  });
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
   await expect.element(page.getByRole("button", { name: "Resume thread" })).toBeVisible();
 
   await userEvent.click(page.getByTestId("composer-editor"));
@@ -412,18 +343,7 @@ it("Escape in the empty composer shows Stop as Stopping, like a click", async ()
   const runningRun = { ...history.runs[0]!, status: "running" as const, completedAt: null };
   const thread = { ...history, runs: [runningRun] };
   using _environment = installFakeEnvironment([thread], { acceptCommands: true });
-  __setClientSettingsForTests({
-    ...DEFAULT_CLIENT_SETTINGS,
-    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-  });
-  const router = getRouter(
-    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
-  );
-  await router.load();
-  await using _app = await render(<AppRoot router={router} />, {
-    // AppRoot brings its own router.
-    router: false,
-  });
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
   await expect.element(page.getByRole("button", { name: "Stop generation" })).toBeVisible();
 
   await userEvent.click(page.getByTestId("composer-editor"));
@@ -445,15 +365,7 @@ it("/compact stays in the slash menu while a turn runs, since a typed command qu
     model: "claude-opus-4-6",
   });
   using _environment = installFakeEnvironment([history], { providers: [CLAUDE_PROVIDER] });
-  __setClientSettingsForTests({
-    ...DEFAULT_CLIENT_SETTINGS,
-    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-  });
-  const router = getRouter(
-    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${history.id}`] }),
-  );
-  await router.load();
-  await using _app = await render(<AppRoot router={router} />, { router: false });
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${history.id}`);
   await expect.element(page.getByText(`Answer 1 for ${history.id}.`)).toBeVisible();
   const compact = page.getByRole("option", { name: /^\/compact/ });
 
@@ -470,18 +382,7 @@ it("/fork from the command menu leaves a draft with an image alone, as sending /
   await page.viewport(1400, 900);
   const thread = threadWithHistory("fork-attachments", 1);
   using _environment = installFakeEnvironment([thread], { acceptCommands: true });
-  __setClientSettingsForTests({
-    ...DEFAULT_CLIENT_SETTINGS,
-    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-  });
-  const router = getRouter(
-    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
-  );
-  await router.load();
-  await using _app = await render(<AppRoot router={router} />, {
-    // AppRoot brings its own router.
-    router: false,
-  });
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
   using _uploads = acceptAttachmentUploads();
   await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
 
@@ -683,6 +584,13 @@ it("copies selected Markdown and user context chips in a thread pop-out", async 
   );
 
   expect(userClipboardData.getData("text/plain")).toBe(userMessageText);
+  // Chips are buttons, which the rich text copy drops as controls.
+  const pasted = new DOMParser().parseFromString(
+    userClipboardData.getData("text/html"),
+    "text/html",
+  );
+  expect(pasted.body.textContent).toBe(`Check ${terminalRecord.label} please`);
+  expect(pasted.querySelector("button, svg")).toBeNull();
   expect(
     decodeComposerContextFragment(userClipboardData.getData(COMPOSER_CONTEXT_CLIPBOARD_MIME))
       ?.records,
@@ -703,18 +611,7 @@ it("accepts a suggested prompt when clicking the Tab hint", async () => {
     ),
   );
   await page.viewport(1280, 800);
-  __setClientSettingsForTests({
-    ...DEFAULT_CLIENT_SETTINGS,
-    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-  });
-  const router = getRouter(
-    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
-  );
-  await router.load();
-  await using _app = await render(<AppRoot router={router} />, {
-    // AppRoot brings its own router.
-    router: false,
-  });
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
   await page.getByRole("button", { name: "Use suggested prompt" }).click();
   const editor = page.getByTestId("composer-editor");
   await expect.element(editor).toHaveFocus();
@@ -751,18 +648,7 @@ it("shows and accepts a suggested prompt on touch-only iPad and collapsed phone 
     return realMatchMedia(query);
   });
   await page.viewport(390, 844);
-  __setClientSettingsForTests({
-    ...DEFAULT_CLIENT_SETTINGS,
-    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-  });
-  const router = getRouter(
-    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
-  );
-  await router.load();
-  await using _app = await render(<AppRoot router={router} />, {
-    // AppRoot brings its own router.
-    router: false,
-  });
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
 
   await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
   // Collapsed phone composer surfaces the suggestion before expanding.
@@ -787,18 +673,7 @@ it("shows and accepts a suggested prompt on touch-only iPad and collapsed phone 
 it("pastes oversized local files as path chips in full access and keeps the limit error otherwise", async () => {
   const thread = threadWithHistory("oversized-local-paste", 1);
   using _environment = installFakeEnvironment([thread], { acceptCommands: true });
-  __setClientSettingsForTests({
-    ...DEFAULT_CLIENT_SETTINGS,
-    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-  });
-  const router = getRouter(
-    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
-  );
-  await router.load();
-  await using _app = await render(<AppRoot router={router} />, {
-    // AppRoot brings its own router.
-    router: false,
-  });
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
   await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
   const editor = page.getByRole("textbox", { name: `Message ${thread.title}`, exact: true });
   await userEvent.click(editor);
@@ -972,27 +847,18 @@ it("opening the diff keeps the chat in its own window until the user brings it b
 it("leaves a deleted thread's link when the environment has no other threads", async () => {
   const deleted = { ...threadWithHistory("thread-deleted", 1), deleted: true as const };
   using _environment = installFakeEnvironment([deleted]);
-  __setClientSettingsForTests({
-    ...DEFAULT_CLIENT_SETTINGS,
-    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-  });
   await page.viewport(1400, 900);
   const deletedPath = `/${ENVIRONMENT_ID}/${deleted.id}`;
-  const router = getRouter(createMemoryHistory({ initialEntries: [deletedPath] }));
-  await router.load();
-  const leftDeletedThread = new Promise<string>((resolve) => {
-    const unsubscribe = router.history.subscribe(() => {
-      if (router.history.location.pathname === deletedPath) return;
+  const leftDeletedThread = Promise.withResolvers<string>();
+  await using _app = await openApp(deletedPath, ({ history }) => {
+    const unsubscribe = history.subscribe(() => {
+      if (history.location.pathname === deletedPath) return;
       unsubscribe();
-      resolve(router.history.location.pathname);
+      leftDeletedThread.resolve(history.location.pathname);
     });
   });
-  await using _app = await render(<AppRoot router={router} />, {
-    // AppRoot brings its own router.
-    router: false,
-  });
 
-  expect(await leftDeletedThread).toBe("/");
+  expect(await leftDeletedThread.promise).toBe("/");
 });
 
 it("a delegated thread names its source by the environment's current name in both places", async () => {
@@ -1011,19 +877,8 @@ it("a delegated thread names its source by the environment's current name in bot
     },
   } as const;
   using _environment = installFakeEnvironment([delegated]);
-  __setClientSettingsForTests({
-    ...DEFAULT_CLIENT_SETTINGS,
-    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-  });
   await page.viewport(1400, 900);
-  const router = getRouter(
-    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${delegated.id}`] }),
-  );
-  await router.load();
-  await using _app = await render(<AppRoot router={router} />, {
-    // AppRoot brings its own router.
-    router: false,
-  });
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${delegated.id}`);
 
   await expect.element(page.getByText("Subagent of")).toBeVisible();
   await expect
@@ -1035,18 +890,7 @@ it("a send saves the prompt and file in the outbox before clearing the draft", a
   const thread = threadWithHistory("thread-56383", 1);
   const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
   using _environment = installFakeEnvironment([thread], { acceptCommands: true });
-  __setClientSettingsForTests({
-    ...DEFAULT_CLIENT_SETTINGS,
-    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-  });
-  const router = getRouter(
-    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
-  );
-  await router.load();
-  await using _app = await render(<AppRoot router={router} />, {
-    // AppRoot brings its own router.
-    router: false,
-  });
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
   using _mint = answerRpc(WS_METHODS.attachmentsCreateUploadUrl, () =>
     Effect.succeed({ attachmentId: "upload-1", relativeUrl: "/upload", expiresAt: 0 }),
   );
@@ -1093,18 +937,7 @@ it("clicking the open thread's sidebar row again keeps the composer ready to typ
   const alpha = threadWithHistory("refocus-alpha", 1);
   const beta = threadWithHistory("refocus-beta", 1);
   using _environment = installFakeEnvironment([alpha, beta]);
-  __setClientSettingsForTests({
-    ...DEFAULT_CLIENT_SETTINGS,
-    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-  });
-  const router = getRouter(
-    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${alpha.id}`] }),
-  );
-  await router.load();
-  await using _app = await render(<AppRoot router={router} />, {
-    // AppRoot brings its own router.
-    router: false,
-  });
+  await using app = await openApp(`/${ENVIRONMENT_ID}/${alpha.id}`);
   const betaKey = scopedThreadKey(scopeThreadRef(ENVIRONMENT_ID, beta.id));
   const betaRow = page.elementLocator(
     await vi.waitFor(() => {
@@ -1118,7 +951,7 @@ it("clicking the open thread's sidebar row again keeps the composer ready to typ
   await expect.element(betaRow).toBeVisible();
 
   await userEvent.click(betaRow);
-  await vi.waitFor(() => expect(router.state.location.pathname).toContain(beta.id));
+  await vi.waitFor(() => expect(app.router.state.location.pathname).toContain(beta.id));
   const editor = page.getByTestId("composer-editor");
   await expect.element(editor).toHaveFocus();
 
@@ -1132,18 +965,7 @@ it("F2 right after clicking the open thread's sidebar row still starts its renam
   const alpha = threadWithHistory("rename-alpha", 1);
   const beta = threadWithHistory("rename-beta", 1);
   using _environment = installFakeEnvironment([alpha, beta]);
-  __setClientSettingsForTests({
-    ...DEFAULT_CLIENT_SETTINGS,
-    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-  });
-  const router = getRouter(
-    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${beta.id}`] }),
-  );
-  await router.load();
-  await using _app = await render(<AppRoot router={router} />, {
-    // AppRoot brings its own router.
-    router: false,
-  });
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${beta.id}`);
   const betaKey = scopedThreadKey(scopeThreadRef(ENVIRONMENT_ID, beta.id));
   const betaRow = page.elementLocator(
     await vi.waitFor(() => {
@@ -1181,18 +1003,7 @@ it("a confirmed sidebar rename shows the new title while the server is saving it
     acceptCommands: true,
     holdCommand: (command) => command.type === "thread.metadata.update",
   });
-  __setClientSettingsForTests({
-    ...DEFAULT_CLIENT_SETTINGS,
-    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-  });
-  const router = getRouter(
-    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
-  );
-  await router.load();
-  await using _app = await render(<AppRoot router={router} />, {
-    // AppRoot brings its own router.
-    router: false,
-  });
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
   const threadKey = scopedThreadKey(scopeThreadRef(ENVIRONMENT_ID, thread.id));
   const row = await vi.waitFor(() => {
     const element = document.querySelector<HTMLElement>(
@@ -1225,4 +1036,103 @@ it("a confirmed sidebar rename shows the new title while the server is saving it
   expect(document.querySelector(`[data-sidebar-row="${threadKey}"]`)?.textContent).not.toContain(
     thread.title,
   );
+});
+
+it("a model picked for an existing thread reaches the server before any message is sent", async () => {
+  const stored = {
+    instanceId: ProviderInstanceId.make("codex"),
+    model: "gpt-5.4",
+    options: [{ id: "reasoningEffort", value: "high" }],
+  };
+  const thread = { ...threadWithHistory("thread-model-pick", 1), modelSelection: stored };
+  const aliasThread = {
+    ...threadWithHistory("thread-model-alias", 1),
+    modelSelection: { ...stored, model: "gpt-5-codex" },
+  };
+  using _environment = installFakeEnvironment([thread, aliasThread], { acceptCommands: true });
+  await using app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+  await expect.element(page.getByText("Answer 0 for thread-model-pick.")).toBeVisible();
+
+  const modelSets = () =>
+    dispatchedCommands().filter((command) => command.type === "thread.model-selection.set");
+
+  await page.getByRole("button", { name: "GPT-5.4", exact: true }).click();
+  await page.getByRole("option", { name: /GPT-5\.5/ }).click();
+  await vi.waitFor(() =>
+    expect(modelSets()).toEqual([
+      expect.objectContaining({
+        threadId: thread.id,
+        modelSelection: { instanceId: "codex", model: "gpt-5.5" },
+      }),
+    ]),
+  );
+
+  // A thread stored under an alias keeps its options when its canonical model is picked.
+  await userEvent.keyboard("{Escape}");
+  await app.router.navigate({ href: `/${ENVIRONMENT_ID}/${aliasThread.id}` });
+  await expect.element(page.getByText("Answer 0 for thread-model-alias.")).toBeVisible();
+  await page.getByRole("button", { name: "GPT-5.4", exact: true }).click();
+  await page.getByRole("option", { name: /GPT-5\.4/ }).click();
+  await vi.waitFor(() =>
+    expect(modelSets().at(-1)).toEqual(
+      expect.objectContaining({ threadId: aliasThread.id, modelSelection: stored }),
+    ),
+  );
+});
+
+async function openBootstrapThread(codex: Record<string, unknown>) {
+  const thread = { ...threadWithHistory("thread-bootstrap", 0), title: "New thread" };
+  await using stack = new AsyncDisposableStack();
+  stack.use(
+    installFakeEnvironment([thread], { providers: [codex, CLAUDE_PROVIDER], acceptCommands: true }),
+  );
+  stack.use(await openApp(`/${ENVIRONMENT_ID}/${thread.id}`));
+  return stack.move();
+}
+
+// `supaterm` in a folder makes one empty thread there on Codex, whether or not Codex is installed.
+it("the empty thread the server made on Codex uses the agent that is set up", async () => {
+  await using _app = await openBootstrapThread({
+    ...CODEX_PROVIDER,
+    installed: false,
+    version: null,
+    status: "error",
+    auth: { status: "unknown" },
+    message: "Codex CLI (`codex`) is not installed or not on PATH.",
+    setup: { canAuthenticate: true, canInstall: true },
+  });
+
+  await expect.element(page.getByRole("button", { name: /Opus 4\.6/ })).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "GPT-5.4", exact: true }))
+    .not.toBeInTheDocument();
+  await expect.element(page.getByText(/Codex is not set up/)).not.toBeInTheDocument();
+
+  // The first message goes to the agent the composer shows.
+  const editor = page.getByTestId("composer-editor");
+  // The send needs the project, which arrives with the shell snapshot.
+  await expect.element(page.getByText("render", { exact: true }).first()).toBeVisible();
+  await userEvent.click(editor);
+  await userEvent.keyboard("hello{Enter}");
+  await vi.waitFor(() =>
+    expect(dispatchedCommands()).toContainEqual(
+      expect.objectContaining({
+        type: "message.dispatch",
+        modelSelection: expect.objectContaining({ instanceId: CLAUDE_PROVIDER.instanceId }),
+      }),
+    ),
+  );
+});
+
+it("keeps Codex while it is still being checked", async () => {
+  // The first status before a check reads as not installed, but is not known yet.
+  await using _app = await openBootstrapThread({
+    ...CODEX_PROVIDER,
+    installed: false,
+    version: null,
+    status: "warning",
+    auth: { status: "unknown" },
+  });
+
+  await expect.element(page.getByRole("button", { name: "GPT-5.4", exact: true })).toBeVisible();
 });

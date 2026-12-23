@@ -1,4 +1,9 @@
-import { decodeFilePreviewText, FILE_TEXT_PREVIEW_MAX_BYTES } from "@supaterm/shared/filePreview";
+import * as Effect from "effect/Effect";
+import {
+  decodeFilePreviewText,
+  FILE_TEXT_PREVIEW_MAX_BYTES,
+  isFilePreviewDecodeError,
+} from "@supaterm/shared/filePreview";
 
 export function filePreviewResponseSize(
   response: Pick<Response, "ok" | "status" | "headers">,
@@ -29,15 +34,68 @@ export async function readFilePreviewSize(
   }
 }
 
+const RETRY_DELAY_MS = 2_000;
+
+const refusals = new WeakSet<Error>();
+
+/**
+ * Marks `error` when the host refused the file, so `downloadWithRetry` asks again only at a new
+ * address. A 5xx is not that: a tunnel answers with one while its host is away.
+ */
+export function downloadError<E extends Error>(
+  response: { readonly status?: number | undefined },
+  error: E,
+): E {
+  const { status = 0 } = response;
+  if (status >= 400 && status < 500) refusals.add(error);
+  return error;
+}
+
+/**
+ * Runs `download` once more when it fails, after a wait: at once, the connection is still down.
+ * The second try gets a new address, or null when an app that is connecting cannot get one in time.
+ */
+export async function downloadWithRetry<T>(
+  download: (newUrl: string | null, isRetry: boolean) => Promise<T>,
+  options: {
+    readonly signal: AbortSignal;
+    readonly canRetry?: (cause: unknown) => boolean;
+    readonly refresh?: () => Promise<string | null>;
+  },
+): Promise<T> {
+  const { signal, canRetry = () => true, refresh } = options;
+  let refusal: Error | null = null;
+  try {
+    return await download(null, false);
+  } catch (cause) {
+    if (signal.aborted || isFilePreviewDecodeError(cause) || !canRetry(cause)) throw cause;
+    if (cause instanceof Error && refusals.has(cause)) refusal = cause;
+    if (refusal !== null && refresh === undefined) throw refusal;
+  }
+  const newUrl = await Effect.runPromise(
+    Effect.promise(async () => refresh?.().catch(() => null) ?? null).pipe(
+      Effect.timeoutOrElse({ duration: RETRY_DELAY_MS, orElse: () => Effect.succeed(null) }),
+      Effect.delay(RETRY_DELAY_MS),
+    ),
+    { signal },
+  );
+  if (refusal !== null && newUrl === null) throw refusal;
+  return download(newUrl, true);
+}
+
 /** Consume only a bounded prefix, even when a host ignores the requested HTTP range. */
 export async function readFilePreviewResponse(
-  response: Pick<Response, "ok" | "body">,
+  response: Pick<Response, "ok" | "body"> & Partial<Pick<Response, "status">>,
   signal: AbortSignal,
+  sizeBytes = 0,
 ) {
   if (!response.ok) {
     // A streamed error body holds the connection open until GC otherwise.
     void response.body?.cancel().catch(() => undefined);
-    throw new Error("The file could not be loaded. Reconnect and try again.");
+    throw downloadError(
+      response,
+      new Error("The file could not be loaded. Reconnect and try again."),
+    );
   }
   if (signal.aborted) throw new Error("Preview cancelled.");
   const limit = FILE_TEXT_PREVIEW_MAX_BYTES + 1;
@@ -63,6 +121,9 @@ export async function readFilePreviewResponse(
     await reader.cancel();
   }
   if (signal.aborted) throw new Error("Preview cancelled.");
+  // React Native ends the body of a dropped connection without an error.
+  if (length < Math.min(sizeBytes, limit))
+    throw new Error("The file could not be loaded. Reconnect and try again.");
   const bytes = new Uint8Array(length);
   let offset = 0;
   for (const chunk of chunks) {

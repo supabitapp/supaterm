@@ -310,6 +310,7 @@ const make = Effect.gen(function* () {
           source: { kind: "background_task" },
           outcome: "failed",
           summary: `Could not move to ${failed.label}`,
+          machine: failed.label,
         },
         attachments: [],
         dispatchMode: { type: "queue_after_active" },

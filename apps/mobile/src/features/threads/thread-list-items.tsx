@@ -1264,6 +1264,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   readonly activationKey?: string;
   readonly searchMatch?: EnvironmentThreadSearchMatch;
   readonly searchQuery?: string;
+  readonly isSearching: boolean;
   readonly simultaneousSwipeGesture?: ComponentProps<typeof ThreadSwipeable>["simultaneousWith"];
 }) {
   const gt = useGT();
@@ -2121,7 +2122,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     hasUnsentDraft && <UnsentDraftIcon key="draft" />,
     props.hasQueuedMessages && <QueuedMessageIcon key="queued" selected={selected} />,
     // Search mixes the sections, so there a pin says where the thread lists.
-    pinnedRow && props.searchQuery && (
+    pinnedRow && props.isSearching && (
       <SymbolView
         key="pin"
         name="pin"

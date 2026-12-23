@@ -1,3 +1,6 @@
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- reuse keys need a synchronous SHA-256; Crypto.digest is effectful.
+import * as NodeCrypto from "node:crypto";
+
 import type { OrchestrationV2HistoricalMessage } from "@supaterm/contracts";
 import {
   ChatAttachment,
@@ -37,6 +40,7 @@ import {
   TurnItemId,
 } from "@supaterm/contracts";
 import * as Context from "effect/Context";
+import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import type * as Effect from "effect/Effect";
 import type * as Scope from "effect/Scope";
@@ -72,8 +76,51 @@ export const ProviderAdapterRuntimePolicy = Schema.Struct({
    */
   maxRuntimeMode: Schema.optional(RuntimeMode),
   workspace: Schema.optional(ProviderAdapterRuntimeWorkspace),
+  /**
+   * Variables the workspace adds to the agent's processes, such as `GH_TOKEN` for the GitHub
+   * login Settings chose for its repository. Secret until the adapter hands them to a process.
+   * A `Redacted` label names the account, so a renewed token is not taken for another login.
+   */
+  environment: Schema.optional(Schema.Record(Schema.String, Schema.Redacted(Schema.String))),
 });
 export type ProviderAdapterRuntimePolicy = typeof ProviderAdapterRuntimePolicy.Type;
+
+/** The policy's workspace variables as plain values, for a process's environment. */
+export function runtimePolicyEnvironment(
+  policy: Pick<ProviderAdapterRuntimePolicy, "environment"> | null | undefined,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(policy?.environment ?? {}).map(([name, value]) => [name, Redacted.value(value)]),
+  );
+}
+
+const secretDigest = (value: Redacted.Redacted<string>) =>
+  NodeCrypto.createHash("sha256").update(Redacted.value(value)).digest("hex");
+
+/** Tells processes started with different workspace variables apart, without holding a secret. */
+export function runtimePolicyEnvironmentKey(
+  policy: Pick<ProviderAdapterRuntimePolicy, "environment"> | null | undefined,
+): string {
+  return JSON.stringify(
+    Object.entries(policy?.environment ?? {})
+      .toSorted(([left], [right]) => left.localeCompare(right))
+      .map(([name, value]) => [name, secretDigest(value)]),
+  );
+}
+
+/**
+ * Whose variables these are, by `Redacted` label: unchanged when an account's token is renewed.
+ * Without a label the account is unknown, so any other value counts as another account.
+ */
+export function runtimePolicyEnvironmentAccountKey(
+  policy: Pick<ProviderAdapterRuntimePolicy, "environment"> | null | undefined,
+): string {
+  return JSON.stringify(
+    Object.entries(policy?.environment ?? {})
+      .toSorted(([left], [right]) => left.localeCompare(right))
+      .map(([name, value]) => [name, value.label ?? secretDigest(value)]),
+  );
+}
 
 export const ProviderAdapterTurnMessage = Schema.Struct({
   messageId: MessageId,
@@ -822,6 +869,8 @@ export interface ProviderAdapterSessionRuntime {
     accept?: (event: ProviderAdapterEvent) => boolean,
   ) => Effect.Effect<ProviderAdapterEventSubscription>;
   readonly hasPendingBackgroundWork?: Effect.Effect<boolean>;
+  /** A command can still report its exit after its wait expires. Do not pin idle sessions for it. */
+  readonly hasRunningDetachedCommand?: Effect.Effect<boolean>;
   /** Root-subscription probe; replacement checks opt in to subagents owned by the live process. */
   readonly hasPendingBackgroundWorkForThread?: (
     providerThread: OrchestrationV2ProviderThread,
@@ -834,6 +883,14 @@ export interface ProviderAdapterSessionRuntime {
    * keeps showing Waiting.
    */
   readonly backgroundTasksEndWithProcess?: true;
+  /**
+   * Whether a network change may now end an idle session before its timeout, or unload the idle
+   * thread of a shared one. Set it only if that closes the connection to the model, the agent can
+   * resume the conversation, and Supaterm sees the background work and dev servers it started.
+   */
+  readonly releaseOnNetworkChange?: Effect.Effect<boolean>;
+  /** A steering interrupt can leave session-owned work that an explicit Stop must end. */
+  readonly closeSessionOnStop?: true;
   readonly getModelContextWindow?: (
     modelSelection: ModelSelection,
     cwd?: string | null,

@@ -48,6 +48,7 @@ import {
   OrchestrationV2SecretRequestField,
   OrchestrationV2TurnItemStatus,
   ThreadPinnedMessage,
+  type OrchestrationV2ThreadHandoff,
   isProviderNativeSubagentThread,
 } from "./orchestrationV2.ts";
 import {
@@ -256,6 +257,29 @@ export const orchestratorMcpThreadReadOnly = (
   thread: Parameters<typeof isProviderNativeSubagentThread>[0],
 ): { readonly readOnly?: true } =>
   isProviderNativeSubagentThread(thread) ? { readOnly: true } : {};
+
+const OrchestratorMcpThreadMovedTo = Schema.optional(
+  Schema.Struct({ environmentId: EnvironmentId, label: Schema.String, threadId: ThreadId }),
+).annotate({
+  description:
+    "This thread moved to a linked environment and continues there as `threadId`. This is the old copy: its status and done state are out of date.",
+});
+
+/** `movedTo` for a list or read result: set only on the copy a finished move left behind. */
+export const orchestratorMcpThreadMovedTo = ({
+  handoff,
+}: {
+  readonly handoff?: OrchestrationV2ThreadHandoff | null | undefined;
+}): { readonly movedTo?: typeof OrchestratorMcpThreadMovedTo.Type } =>
+  handoff?.state === "departed"
+    ? {
+        movedTo: {
+          environmentId: handoff.environmentId,
+          label: handoff.label,
+          threadId: handoff.threadId,
+        },
+      }
+    : {};
 
 // Set only on results for still-running tasks whose completion will wake the parent.
 export const ORCHESTRATOR_MCP_RUNNING_TASK_NEXT =
@@ -486,6 +510,7 @@ export const OrchestratorMcpThreadListItem = Schema.Struct({
   parentThreadId: Schema.NullOr(ThreadId),
   relationshipToParent: Schema.NullOr(Schema.Literals(["fork", "subagent"])),
   readOnly: OrchestratorMcpThreadReadOnly,
+  movedTo: OrchestratorMcpThreadMovedTo,
   /** The linked environment's thread that delegated this one; absent otherwise. */
   delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
   /** Set on archived threads only. */
@@ -550,6 +575,7 @@ export const OrchestratorMcpThreadDetail = Schema.Struct({
   parentThreadId: Schema.NullOr(ThreadId),
   relationshipToParent: Schema.NullOr(Schema.Literals(["fork", "subagent"])),
   readOnly: OrchestratorMcpThreadReadOnly,
+  movedTo: OrchestratorMcpThreadMovedTo,
   /** The linked environment's thread that delegated this one; absent otherwise. */
   delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
   runCount: NonNegativeInt,

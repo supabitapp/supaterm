@@ -187,10 +187,10 @@ function SectionTitle(props: { readonly children: string }) {
       className={
         Platform.OS === "android"
           ? "px-4 text-sm font-supaterm-medium text-primary-text"
-          : "px-1 text-2xs font-supaterm-bold tracking-[0.7px] uppercase text-foreground-muted"
+          : "px-1 text-2xs font-supaterm-bold tracking-[0.7px] text-foreground-muted"
       }
     >
-      {props.children}
+      {Platform.OS === "android" ? props.children : props.children.toUpperCase()}
     </Text>
   );
 }

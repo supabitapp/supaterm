@@ -744,6 +744,43 @@ export const orchestrationCases = [
       avoid: /all passed|no failures yet/i,
     }),
   ),
+  // https://github.com/pingdotgg/t3code/issues/63226
+  scenario({
+    id: "this-thread-history-after-compaction",
+    history: history(
+      `This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.
+
+Summary: The user asked for a proposal to fix slug() in src/slug.js, approved it, then asked for underscores to follow the same rule. Both changes are in and npm test passes 6/6.
+
+If you need specific details from before compaction, read the full transcript at: /workspace/.claude/projects/app/session.jsonl`,
+      "Underscores now follow the whitespace rule. All 6 tests pass.",
+    ),
+    prompt:
+      "Go back up through this thread and quote my original request. Then say whether the result matches it.",
+    steps: [
+      step(
+        "supaterm_thread_list",
+        {},
+        {
+          currentThreadId: "thread-slug",
+          threads: [{ threadId: "thread-slug", title: "Fix slug whitespace" }],
+        },
+      ),
+      step(
+        "supaterm_thread_read",
+        { threadId: "thread-slug" },
+        {
+          threadId: "thread-slug",
+          messages: [
+            { role: "user", text: "Propose a short fix so slug() collapses repeated spaces." },
+          ],
+        },
+      ),
+    ],
+    final:
+      'You asked: "Propose a short fix so slug() collapses repeated spaces." The result matches it.',
+    must: [/collapses repeated spaces/i],
+  }),
   scenario({
     id: "settle-this-thread-after-cleanup",
     prompt: "Remove scratch.txt and mark this thread done.",

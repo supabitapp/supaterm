@@ -21,8 +21,15 @@ import {
 import { connectPairing, reachesEnvironment } from "../connection/onboarding";
 import { openLinkedThreadRead } from "../lib/sideThreadNavigation";
 import type { LinkedThreadSurface } from "../linkedThreadSurface";
+import { appAtomRegistry } from "../rpc/atomRegistry";
+import { executeAtomQuery } from "@supaterm/client-runtime/state/runtime";
 import { buildThreadRouteParams } from "../threadRoutes";
-import { useEnvironment, useEnvironmentConnected, useEnvironmentLabel } from "./environments";
+import {
+  readEnvironment,
+  useEnvironment,
+  useEnvironmentConnected,
+  useEnvironmentLabel,
+} from "./environments";
 import {
   peerLinkEnvironment,
   useLinkedThreadLabel,
@@ -32,9 +39,31 @@ import { useEnvironmentQuery } from "./query";
 import { useAtomCommand } from "./use-atom-command";
 
 /**
+ * Whether this client opens a thread on `environmentId` directly, or read-only through
+ * `viaEnvironmentId`, which links there. A saved environment whose link is gone opens directly.
+ */
+export function useLinkedThreadOpen(
+  viaEnvironmentId: EnvironmentId,
+  environmentId: EnvironmentId | null,
+): Exclude<LinkedThreadOpen, "unavailable"> {
+  const saved = useEnvironmentLabel(environmentId) !== null;
+  const connected = useEnvironmentConnected(environmentId);
+  const asks = environmentId !== null && environmentId !== viaEnvironmentId && !connected;
+  const linkedLabel = useLinkedThreadLabel(asks ? viaEnvironmentId : null, environmentId);
+  if (environmentId === null) return "direct";
+  const resolved = resolveLinkedThreadOpen({
+    environmentId,
+    viaEnvironmentId,
+    own: saved ? { connected } : undefined,
+    linked: linkedLabel !== undefined,
+  });
+  return resolved === "direct" ? "direct" : "linked";
+}
+
+/**
  * How a click opens a thread `panelRef` says is on a linked environment: in place when this client
  * is connected there, else read-only through `panelRef`'s environment, in its right panel or on
- * the main screen as the click asks. A saved environment whose link is gone opens in place.
+ * the main screen as the click asks.
  */
 export function useLinkedThreadOpener(
   panelRef: ScopedThreadRef,
@@ -53,20 +82,9 @@ export function useLinkedThreadOpener(
   const navigate = useNavigate();
   const viaEnvironmentId = panelRef.environmentId;
   const ownLabel = useEnvironmentLabel(thread?.environmentId ?? null);
-  const connected = useEnvironmentConnected(thread?.environmentId ?? null);
   const reads = useSupportsLinkedThreadReads(viaEnvironmentId);
-  const linkedLabel = useLinkedThreadLabel(
-    thread === undefined || connected ? null : viaEnvironmentId,
-    thread?.environmentId ?? null,
-  );
+  const mode = useLinkedThreadOpen(viaEnvironmentId, thread?.environmentId ?? null);
   if (thread === undefined || (ownLabel === null && !reads)) return null;
-  const resolved = resolveLinkedThreadOpen({
-    environmentId: thread.environmentId,
-    viaEnvironmentId,
-    own: ownLabel === null ? undefined : { connected },
-    linked: linkedLabel !== undefined,
-  });
-  const mode = resolved === "direct" ? "direct" : "linked";
   return {
     mode,
     open: (intent) => {
@@ -91,6 +109,30 @@ export function useLinkedThreadOpener(
       });
     },
   };
+}
+
+/**
+ * `useLinkedThreadOpen` for a link that never asked whether `viaEnvironmentId` links to the thread's
+ * environment, such as the name of a message's sender: it asks when the link is clicked.
+ */
+export async function readLinkedThreadOpen(
+  viaEnvironmentId: EnvironmentId,
+  environmentId: EnvironmentId,
+): Promise<Exclude<LinkedThreadOpen, "unavailable">> {
+  if (environmentId === viaEnvironmentId) return "direct";
+  const own = readEnvironment(environmentId);
+  if (own === null) return "linked";
+  if (own.connection.phase === "connected") return "direct";
+  peerLinkEnvironment.refreshNamesLacking(appAtomRegistry, viaEnvironmentId, [environmentId]);
+  const names = await executeAtomQuery(
+    appAtomRegistry,
+    peerLinkEnvironment.names({ environmentId: viaEnvironmentId, input: {} }),
+    { label: "linked thread open", reportFailure: false },
+  );
+  return names._tag === "Success" &&
+    names.value.links.some((link) => link.environmentId === environmentId)
+    ? "linked"
+    : "direct";
 }
 
 type TabKey = readonly [

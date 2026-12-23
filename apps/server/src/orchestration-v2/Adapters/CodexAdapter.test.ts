@@ -56,6 +56,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Queue from "effect/Queue";
+import * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import { TestClock } from "effect/testing";
@@ -3476,6 +3477,32 @@ describe("CodexAdapter compaction, hooks, audio, effort & thread resume", () => 
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
+  it.effect("keeps the workspace's variables when a settings change reloads the thread", () =>
+    Effect.gen(function* () {
+      const backgroundCompaction = yield* Ref.make(false);
+      const { thread, controller } = yield* openCodexHarness({
+        scenario: "codex-reload-environment",
+        backgroundCompaction: Ref.get(backgroundCompaction),
+        runtimePolicy: { environment: { GH_TOKEN: Redacted.make("workspace-login") } },
+      });
+      yield* thread.turn("Before the change.");
+      yield* Ref.set(backgroundCompaction, true);
+      yield* thread.turn("After the change.");
+
+      const loads = controller
+        .requests()
+        .filter((r) => r.method === "thread/start" || r.method === "thread/resume")
+        .map((r) => {
+          const { config } = r.params as { readonly config: Record<string, unknown> };
+          return [r.method, config["shell_environment_policy.set.GH_TOKEN"]];
+        });
+      assert.deepEqual(loads, [
+        ["thread/start", "workspace-login"],
+        ["thread/resume", "workspace-login"],
+      ]);
+    }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
   // regression: a thread loaded without its effort ignored a higher turn/start effort
   it.effect("resumes and forks a thread at the selected reasoning effort", () =>
     Effect.gen(function* () {
@@ -5255,10 +5282,7 @@ describe("CodexAdapter retries, failure classification, reasoning & media", () =
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
-  type GeneratedImage = Extract<
-    CodexSchema.V2ItemCompletedNotification__ThreadItem,
-    { readonly type: "imageGeneration" }
-  >;
+  type GeneratedImage = Extract<CodexSchema.V2ThreadItem, { readonly type: "imageGeneration" }>;
   const imageCases: ReadonlyArray<{
     readonly label: string;
     readonly replies: ReadonlyArray<string>;
@@ -6700,6 +6724,68 @@ describe("CodexAdapter subagents, rollback, fork & unconfirmed Stop", () => {
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
+  it.effect("does not leave a finished child running when a fresh session only messages it", () =>
+    Effect.gen(function* () {
+      const { harness, thread } = yield* openCodexHarness({
+        scenario: "codex-message-finished-child-after-restart",
+        client: {
+          onTurnStart: ({ threadId, turnId, controller }) =>
+            Effect.gen(function* () {
+              for (const phase of ["started", "completed"] as const) {
+                yield* controller.emitItem({
+                  phase,
+                  threadId,
+                  turnId,
+                  item: {
+                    type: "subAgentActivity",
+                    id: "message-after-restart",
+                    kind: "interacted",
+                    agentThreadId: childThreadId,
+                    agentPath: "/root/worker",
+                  },
+                });
+              }
+              yield* controller.completeTurn({ threadId, turnId, status: "completed" });
+            }),
+        },
+      });
+      yield* thread.turn("Message the finished worker.");
+      assert.notEqual(harness.subagents().at(-1)?.status, "running");
+    }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect("interrupts a messaged child that wakes after Stop without recording it", () =>
+    Effect.gen(function* () {
+      const interruptedTurn = yield* Deferred.make<string>();
+      const { harness, thread, controller } = yield* openCodexHarness({
+        scenario: "codex-messaged-child-wakes-after-stop",
+        client: {
+          onTurnInterrupt: ({ turnId }) => Deferred.succeed(interruptedTurn, turnId),
+          onTurnStart: ({ threadId, turnId, controller }) =>
+            Effect.gen(function* () {
+              yield* controller.emitItem({
+                phase: "started",
+                threadId,
+                turnId,
+                item: {
+                  type: "subAgentActivity",
+                  id: "message-before-stop",
+                  kind: "interacted",
+                  agentThreadId: childThreadId,
+                  agentPath: "/root/worker",
+                },
+              });
+              yield* controller.completeTurn({ threadId, turnId, status: "interrupted" });
+            }),
+        },
+      });
+      yield* thread.turn("Message the finished worker.");
+      yield* controller.emitTurnStarted({ threadId: childThreadId, turnId: "late-child-turn" });
+      assert.equal(yield* Deferred.await(interruptedTurn), "late-child-turn");
+      assert.lengthOf(harness.subagents(), 0);
+    }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
   it.effect.each([
     { mode: "shutdown" as const, expectedStatus: "cancelled" as const },
     { mode: "stale-running" as const, expectedStatus: "completed" as const },
@@ -6783,6 +6869,10 @@ describe("CodexAdapter subagents, rollback, fork & unconfirmed Stop", () => {
           },
         });
         yield* thread.turn("Spawn.");
+        const parentStillWorks = harness.session.hasPendingBackgroundWorkForThread!(
+          thread.currentProviderThread(),
+        );
+        assert.isTrue(yield* parentStillWorks);
         const rootTurn = makeSourceTurn({
           id: "provider-turn-root",
           ordinal: 1,
@@ -6810,6 +6900,7 @@ describe("CodexAdapter subagents, rollback, fork & unconfirmed Stop", () => {
             e.providerTurn.status === "interrupted",
         );
         assert.equal(interruptedChild.providerTurn.status, "interrupted");
+        assert.isFalse(yield* parentStillWorks);
       }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
@@ -7823,7 +7914,7 @@ describe("CodexAdapter native goals", () => {
 });
 
 describe("CodexAdapter file-change approval paths", () => {
-  type FileUpdateChange = CodexSchema.V2ItemStartedNotification__FileUpdateChange;
+  type FileUpdateChange = CodexSchema.V2FileUpdateChange;
   const addA: FileUpdateChange = { path: "/w/a.ts", kind: { type: "add" }, diff: "export {};" };
   const updateB: FileUpdateChange = {
     path: "/w/b.ts",

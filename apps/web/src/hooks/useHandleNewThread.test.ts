@@ -212,7 +212,8 @@ vi.mock("@tanstack/react-router", () => ({
   useRouter: () => testState.router,
 }));
 vi.mock("react-dom", () => ({ flushSync: (update: () => void) => update() }));
-vi.mock("react", () => ({
+vi.mock("react", async (original) => ({
+  ...(await original<typeof import("react")>()),
   useCallback: <T>(callback: T) => callback,
   useMemo: <T>(factory: () => T) => factory(),
 }));

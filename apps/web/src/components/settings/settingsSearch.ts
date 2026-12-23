@@ -74,6 +74,7 @@ export interface SettingsSearchItem {
   readonly primaryEnvironmentOnly?: boolean;
   readonly wslAvailableOnly?: boolean;
   readonly fastWorktreeCheckoutOnly?: boolean;
+  readonly deleteOldToolCallsOnly?: boolean;
   readonly peerLinksOnly?: boolean;
   readonly requiresToolApprovals?: boolean;
   readonly requiresAgentMcpServerUpdates?: boolean;
@@ -92,6 +93,7 @@ export interface SettingsSearchAvailability {
   readonly isWslSettingsRowVisible: boolean;
   readonly hasThreadAutoMarkDone: boolean;
   readonly hasFastWorktreeCheckoutEnvironment?: boolean;
+  readonly hasDeleteOldToolCallsEnvironment?: boolean;
   readonly hasPeerLinkHost?: boolean;
   readonly hasToolApprovals?: boolean;
   readonly hasPrimaryEnvironment?: boolean;
@@ -652,6 +654,14 @@ const SETTINGS_SEARCH_ITEMS = [
     desktopOnly: true,
   },
   {
+    id: "delete-old-tool-calls",
+    title: msg("Delete old tool calls"),
+    to: "/settings/labs",
+    scope: "environment-defaults",
+    deleteOldToolCallsOnly: true,
+    searchTerms: [msg("beta database size disk storage cleanup retention tool output reasoning")],
+  },
+  {
     id: "open-threads-at-last-user-message",
     title: msg("Open threads at your last message"),
     to: "/settings/chat",
@@ -978,6 +988,12 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "file-link-open-target",
+    title: msg("Open file links in"),
+    to: "/settings/chat",
+    searchTerms: [msg("click file path chip preview dialog popup modal right panel side panel")],
+  },
+  {
     id: "provider-update-checks",
     title: msg("Provider update checks"),
     to: "/settings/maintenance",
@@ -1076,6 +1092,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Themes"),
     to: "/settings/appearance",
     searchTerms: [
+      msg("Colors & themes"),
       msg("appearance colors palette custom import light dark"),
       BUILT_IN_THEMES.map((theme) => theme.label).join(" "),
     ],
@@ -1815,6 +1832,7 @@ export function filterAvailableSettingsSearchItems(
       (!item.requiresToolApprovals || availability.hasToolApprovals === true) &&
       (!item.peerLinksOnly || availability.hasPeerLinkHost === true) &&
       (!item.requiresMcpGateway || availability.hasMcpGateway === true) &&
+      (!item.deleteOldToolCallsOnly || availability.hasDeleteOldToolCallsEnvironment === true) &&
       (!item.requiresAgentMcpServerUpdates || availability.hasAgentMcpServerUpdates === true) &&
       (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true),
   );

@@ -30,13 +30,17 @@ import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shel
 import { canMarkThreadUnread } from "@supaterm/client-runtime/state/thread-selection";
 import {
   filterSearchableThreads,
+  insertLead,
   threadSearchMatchKey,
   threadSearchSubject,
+  type EnvironmentThreadSearchMatch,
 } from "@supaterm/client-runtime/state/thread-search";
 import {
   foldSearchQuery,
+  isMessageWordMatch,
   rankSearchItems,
   scoreThreadSearch,
+  type ThreadSearchSubject,
 } from "@supaterm/shared/paletteSearch";
 import {
   createInboxReturnTracker,
@@ -75,6 +79,7 @@ import { msg, plural, part as gtPart, mSource, type M } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";
 
+import { scopedThreadKey } from "../../lib/scopedEntities";
 import {
   DEFAULT_THREAD_SWIPES,
   hasDefaultThreadSwipes,
@@ -1055,6 +1060,11 @@ function buildShelfListItems(
 
 const sortDoneThreadsReusingLast = createMemoizedDoneThreadSorter<EnvironmentThreadShell>();
 
+/** Message matches by `threadSearchMatchKey`, best first; `leads` marks `leadFor`. */
+export type ThreadListMessageMatches = ReadonlyMap<string, { readonly leads?: boolean }>;
+
+const NO_MESSAGE_MATCHES: ThreadListMessageMatches = new Map();
+
 interface ThreadListItemsInput {
   readonly grouping?: SidebarThreadGrouping;
   readonly groupingProjects?: readonly ThreadGroupingProject[];
@@ -1068,7 +1078,7 @@ interface ThreadListItemsInput {
     readonly projectId: ProjectId;
   }> | null;
   readonly searchQuery: string;
-  readonly matchedThreadKeys?: ReadonlySet<string>;
+  readonly messageMatches?: ThreadListMessageMatches;
   readonly projectTitleByKey?: ReadonlyMap<string, string>;
   readonly environmentLabelById?: ReadonlyMap<EnvironmentId, string>;
   /** Max done rows to render; the rest are counted, not built. */
@@ -1172,8 +1182,30 @@ export function buildThreadListItems(input: ThreadListItemsInput): ThreadListLay
 }
 
 /**
+ * Whether a message match may lead the list (`nextShownOrder`'s `canLead`): not one for the
+ * open thread, nor for a thread the list already shows for its title, links, project or environment.
+ */
+export function canLeadThreadList(input: {
+  readonly match: EnvironmentThreadSearchMatch | undefined;
+  readonly subject: ThreadSearchSubject | undefined;
+  readonly openThreadKey: string | null;
+  readonly query: string;
+  readonly now: number;
+}): boolean {
+  const { match, subject } = input;
+  return (
+    match !== undefined &&
+    subject !== undefined &&
+    isMessageWordMatch(match.quality) &&
+    scopedThreadKey(match.environmentId, match.threadId) !== input.openThreadKey &&
+    scoreThreadSearch(foldSearchQuery(input.query), subject, input.now, { picks: false }) === null
+  );
+}
+
+/**
  * Lists every match by rank across shelves, as the palette does, then threads
- * listed for their messages in the server's order. Each row keeps its shelf's look.
+ * listed for their messages in the server's order. The one that leads goes above threads matched
+ * only by project or environment name. Each row keeps its shelf's look.
  */
 function buildThreadListSearchLayout(
   input: ThreadListItemsInput,
@@ -1198,21 +1230,38 @@ function buildThreadListSearchLayout(
         picks: false,
       },
     ),
-  ).map(({ item }) => item);
-  const rankedThreads = new Set(rankedMatches);
+  );
+  const rankedThreads = new Set(rankedMatches.map(({ item }) => item));
+  const threadByKey = new Map(
+    searchableThreads.map((thread) => [
+      threadSearchMatchKey({ environmentId: thread.environmentId, threadId: thread.id }),
+      thread,
+    ]),
+  );
   // Threads listed only because their messages match; only their rows show
   // the message and open at it.
-  const contentOnlyByKey = new Map<string, EnvironmentThreadShell>();
-  for (const thread of searchableThreads) {
+  const contentOnlyThreadKeys = new Set<string>();
+  const contentOnly: EnvironmentThreadShell[] = [];
+  let lead: { readonly key: string; readonly thread: EnvironmentThreadShell } | undefined;
+  for (const [key, { leads }] of input.messageMatches ?? NO_MESSAGE_MATCHES) {
+    const thread = threadByKey.get(key);
+    if (thread === undefined) continue;
+    if (leads) lead = { key, thread };
     if (rankedThreads.has(thread)) continue;
-    const key = threadSearchMatchKey({ environmentId: thread.environmentId, threadId: thread.id });
-    if (input.matchedThreadKeys?.has(key) === true) contentOnlyByKey.set(key, thread);
+    contentOnlyThreadKeys.add(key);
+    contentOnly.push(thread);
   }
-  const contentOnly = [...(input.matchedThreadKeys ?? [])].flatMap((key) => {
-    const thread = contentOnlyByKey.get(key);
-    return thread ? [thread] : [];
-  });
-  const results = [...rankedMatches, ...contentOnly].map((thread) => ({
+  let rows: ReadonlyArray<EnvironmentThreadShell> = [...rankedThreads, ...contentOnly];
+  if (lead !== undefined) {
+    const byName = new Set(
+      rankedMatches.flatMap(({ item, match }) => (match.contextOnly ? [item] : [])),
+    );
+    const led = insertLead(rows, lead.thread, (thread) => byName.has(thread));
+    // A title one typo away lists the lead too. Moved up for its messages, it shows one.
+    if (led !== rows) contentOnlyThreadKeys.add(lead.key);
+    rows = led;
+  }
+  const results = rows.map((thread) => ({
     thread,
     shelf: resolveThreadListShelf(thread, input),
   }));
@@ -1224,7 +1273,7 @@ function buildThreadListSearchLayout(
     nextSnoozeWakeAt: soonestSnoozeWake(
       results.flatMap(({ thread, shelf }) => (shelf === "snoozed" ? [thread] : [])),
     ),
-    contentOnlyThreadKeys: new Set(contentOnlyByKey.keys()),
+    contentOnlyThreadKeys,
   };
 }
 

@@ -99,6 +99,7 @@ export function resolvePendingMergeBackSourceId(projection: Projection | null) {
       (transfer) =>
         transfer.type === "merge_back" &&
         transfer.status === "pending" &&
+        transfer.error === null &&
         transfer.targetThreadId === projection.thread.id,
     )?.sourceThreadId ?? null
   );

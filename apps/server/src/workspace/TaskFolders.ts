@@ -1356,7 +1356,7 @@ const make = Effect.gen(function* () {
               layout.command,
               empty,
               branch,
-              input.baseBranch,
+              baseBranch,
               taskPlan.repositories.map((repository) => repository.path),
               branchNames(checkedOutFrom).pipe(
                 Effect.mapError(listFailed),

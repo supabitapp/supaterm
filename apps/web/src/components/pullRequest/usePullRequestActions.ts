@@ -484,56 +484,6 @@ export function usePullRequestHandoffs({
     ).changeRequest;
   const terminology = terminologyFor(detail?.url, detail?.provider);
 
-  /**
-   * Nothing is checked out: asking a question is not a reason to move somebody's working tree
-   * or to make a worktree they did not ask for.
-   */
-  const openThreadWithTask = async (
-    projectRef: ReturnType<typeof scopeProjectRef>,
-    task: PullRequestThreadTask,
-  ): Promise<{ draftId: DraftId } | null> => {
-    const session = await newThread(projectRef).then(
-      (result) => result,
-      () => null,
-    );
-    if (session === null) return null;
-    writeHandoffToComposer(session.draftId, task);
-    return session;
-  };
-
-  const startAsk = async (kind: string, task: PullRequestThreadTask) => {
-    if (!detail || handoff !== null) return;
-    setHandoff(kind);
-    const projectRef = scopeProjectRef(environmentId, detail.projectId);
-    const opened = await openThreadWithTask(projectRef, task);
-    setHandoff(null);
-    if (opened === null) {
-      toastManager.add({
-        type: "error",
-        title: m(msg("Could not open a thread")),
-        description: m(msg("Try again from the project, or open a thread first.")),
-      });
-      return;
-    }
-    toastManager.add({
-      type: "success",
-      title: m(msg("Asked in a thread")),
-      description:
-        task.prompt.length > 0
-          ? m(msg("The question is in the composer. Read it over, then send."))
-          : m(
-              msg`The ${select(
-                { term: changeRequestTermKind(terminology) },
-                {
-                  mr: "merge request",
-                  cr: "change request",
-                  other: "pull request",
-                },
-              )} is in the composer. Type your question, then send.`,
-            ),
-    });
-  };
-
   const runHandoff = async (input: {
     kind: string;
     task: PullRequestThreadTask | null;
@@ -611,7 +561,6 @@ export function usePullRequestHandoffs({
 
   return {
     handoff,
-    startAsk,
     startHandoff,
     checkoutIntoDraft,
     canPrepare: prepareThread.isAllowed && !prepareThread.isPending && handoff === null,

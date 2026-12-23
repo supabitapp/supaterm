@@ -1,4 +1,5 @@
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
+import { isProviderCheckPending } from "@supaterm/client-runtime/state/provider-instance-display";
 import * as Dialog from "../../components/ui/Dialog";
 import {
   isAtomCommandInterrupted,
@@ -275,6 +276,7 @@ function ProviderAccount({
   function accountDescription() {
     if (active) return state.message;
     if (!provider.enabled) return gt`Enable in web or desktop Settings → Providers.`;
+    if (provider.driver !== "acpRegistry" && isProviderCheckPending(provider)) return gt`Checking…`;
     if (!provider.installed)
       return gt`Install on this environment in web or desktop Settings → Providers.`;
     if (auth.error) return gt`Couldn’t load account status.`;

@@ -57,6 +57,7 @@ import {
   useDestinationThreadShells,
   useProjects,
   useQuietThreadShellSelector,
+  useThreadModelSelection,
 } from "../../state/entities";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
@@ -406,10 +407,6 @@ const THREAD_MODE_LABELS: Record<ScheduledTaskThreadMode, string> = {
 
 const selectShellTitle = (shell: EnvironmentThreadShell | null) =>
   shell === null ? null : shell.title.trim();
-const selectShellModelInstanceId = (shell: EnvironmentThreadShell | null) =>
-  shell === null ? null : shell.modelSelection.instanceId;
-const selectShellModel = (shell: EnvironmentThreadShell | null) =>
-  shell === null ? null : shell.modelSelection.model;
 
 function useScheduledTaskThreadTitle(
   environmentId: EnvironmentId,
@@ -426,25 +423,6 @@ function useScheduledTaskThreadTitle(
   return (
     shellTitle ?? family.data?.threads.find((row) => row.id === threadId)?.title.trim() ?? null
   );
-}
-
-function useScheduledTaskThreadModelSelection(
-  environmentId: EnvironmentId,
-  threadId: ThreadId | null,
-): { readonly instanceId: ProviderInstanceId; readonly model: string } | null {
-  const ref = threadId === null ? null : scopeThreadRef(environmentId, threadId);
-  const shellInstanceId = useQuietThreadShellSelector(ref, selectShellModelInstanceId);
-  const shellModel = useQuietThreadShellSelector(ref, selectShellModel);
-  // The shell can omit older done threads; their family read still carries the row.
-  const family = useEnvironmentQuery(
-    ref !== null && shellInstanceId === null
-      ? threadFamilies.familyAtom(environmentId, ref.threadId)
-      : null,
-  );
-  if (shellInstanceId !== null && shellModel !== null) {
-    return { instanceId: shellInstanceId, model: shellModel };
-  }
-  return family.data?.threads.find((row) => row.id === threadId)?.modelSelection ?? null;
 }
 
 function ScheduledTaskDestination({
@@ -720,9 +698,8 @@ export function AutomationEditorDialog({
     activeSelection?.instanceId ?? firstInstance?.instanceId ?? ("" as ProviderInstanceId);
   const activeModel = activeSelection?.model ?? "";
   const activeEntry = instanceEntries.find((entry) => entry.instanceId === activeInstanceId);
-  const boundModelSelection = useScheduledTaskThreadModelSelection(
-    environmentId,
-    draft.threadId ? (draft.threadId as ThreadId) : null,
+  const boundModelSelection = useThreadModelSelection(
+    draft.threadId ? scopeThreadRef(environmentId, draft.threadId as ThreadId) : null,
   );
   // Bound runs use the thread's current model, so the locked picker shows that one.
   const shownSelection = draft.threadId

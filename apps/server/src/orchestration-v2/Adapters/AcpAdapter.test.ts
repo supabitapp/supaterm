@@ -4159,6 +4159,7 @@ describe("AcpAdapter", () => {
         runtime: (index) => ({
           onPrompt: Effect.fn("rollback.onPrompt")(function* (_p, _o, ctrl) {
             if (index === 0) yield* Deferred.await(promptGate);
+            yield* ctrl.emitAvailableCommands([]);
             yield* ctrl.emitText("done");
             return END_TURN;
           }),
@@ -4700,7 +4701,6 @@ describe("AcpAdapter", () => {
           restartRuntimeAfterInterrupt: true,
           ...(preserve
             ? {
-                restartRuntimeOnEveryInterrupt: true,
                 terminateRuntimeProcessGroupOnInterrupt: true,
                 preserveRuntimeOnSettledInterrupt: true,
               }
@@ -4968,7 +4968,6 @@ describe("AcpAdapter", () => {
         const acp = yield* openAcpHarness({
           flavor: {
             restartRuntimeAfterInterrupt: true,
-            restartRuntimeOnEveryInterrupt: true,
             terminateRuntimeProcessGroupOnInterrupt: true,
             preserveRuntimeOnSettledInterrupt: true,
           },
@@ -4977,7 +4976,7 @@ describe("AcpAdapter", () => {
         const t1 = yield* acp.thread.startTurn("turn 1");
         yield* t1.awaitStarted();
         for (const eff of [
-          t1.interrupt(),
+          t1.interrupt({ requestRuntimeRestart: true }),
           acp.thread.startTurn("turn 2"),
           acp.harness.session.resumeThread({
             providerThread: acp.thread.currentProviderThread(),
@@ -5045,6 +5044,62 @@ describe("AcpAdapter", () => {
         assert.equal((yield* (yield* Fiber.join(startFiber)).awaitTerminal()).status, "completed");
         assert.equal(acp.spawnCount(), 2);
         assert.equal(resumeCalls, 1);
+      }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect.each(["joined", "abandoned"] as const)(
+    "a stalled Stop holds the next turn when its caller %s",
+    (mode) =>
+      Effect.gen(function* () {
+        const cancelStarted = yield* Deferred.make<void>();
+        const releaseCancel = yield* Deferred.make<void>();
+        const promptGate = yield* Deferred.make<EffectAcpSchema.PromptResponse>();
+        let promptCount = 0;
+        let resumeCalls = 0;
+        const onReopen = (id: string) => {
+          resumeCalls += 1;
+          return Effect.succeed(acpStartResult(id));
+        };
+        const acp = yield* openAcpHarness({
+          flavor: { restartRuntimeAfterInterrupt: true },
+          runtime: (index) => ({
+            sessionId: `mock-session-${index + 1}`,
+            onCancel: () =>
+              Deferred.succeed(cancelStarted, undefined).pipe(
+                Effect.andThen(Deferred.await(releaseCancel)),
+                Effect.uninterruptible,
+              ),
+            onLoadSession: onReopen,
+            onResumeSession: onReopen,
+            onPrompt: () =>
+              promptCount++ === 0 ? Deferred.await(promptGate) : Effect.succeed(END_TURN),
+          }),
+        });
+        const t1 = yield* acp.thread.startTurn("turn 1");
+        yield* t1.awaitStarted();
+        const interruptFiber = yield* t1
+          .interrupt({ requestRuntimeRestart: true })
+          .pipe(Effect.forkScoped);
+        yield* Deferred.await(cancelStarted);
+
+        if (mode === "abandoned") yield* Fiber.interrupt(interruptFiber);
+        yield* Deferred.succeed(promptGate, { stopReason: "cancelled" });
+        assert.equal((yield* t1.awaitTerminal()).status, "interrupted");
+        // Runs turn 2 inside the fork until it suspends: at the barrier, or finished without one.
+        const startFiber = yield* acp.thread
+          .startTurn("turn 2")
+          .pipe(Effect.forkScoped({ startImmediately: true }));
+        const startedDuringStop = startFiber.pollUnsafe() !== undefined;
+        const spawnsDuringStop = acp.spawnCount();
+        yield* Deferred.succeed(releaseCancel, undefined);
+        assert.isFalse(startedDuringStop);
+        assert.equal(spawnsDuringStop, 1);
+        if (mode === "joined") yield* Fiber.join(interruptFiber);
+        assert.equal((yield* (yield* Fiber.join(startFiber)).awaitTerminal()).status, "completed");
+        if (mode === "joined") {
+          assert.equal(acp.spawnCount(), 2);
+          assert.equal(resumeCalls, 1);
+        }
       }).pipe(Effect.provide(layerTest)),
   );
 

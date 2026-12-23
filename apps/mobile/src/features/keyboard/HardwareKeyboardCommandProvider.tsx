@@ -33,12 +33,12 @@ import { readStartNewTaskDestination } from "../threads/use-start-new-task";
 import { CommandPalette } from "./CommandPalette";
 import {
   dispatchHardwareKeyboardCommand,
-  getHardwareKeyboardCommandRegistrationVersion,
   getRegisteredHardwareKeyboardCommands,
   parseActiveThreadPath,
   subscribeToHardwareKeyboardCommandRegistrations,
   type HardwareKeyboardCommand,
 } from "./hardwareKeyboardCommands";
+import { threadJumpHints } from "./threadKeyboardShortcuts";
 import { msg, useMessages } from "gt-react-native";
 
 const EMPTY_COPY_FEEDBACK: GitActionProgress = {
@@ -49,19 +49,6 @@ const EMPTY_COPY_FEEDBACK: GitActionProgress = {
 const COPY_FEEDBACK_DISMISS_MS = 3_000;
 
 const CommandPaletteContext = createContext<ReactNode>(null);
-
-let registeredCommandsSnapshot: {
-  readonly version: number;
-  readonly commands: ReadonlySet<HardwareKeyboardCommand>;
-} | null = null;
-
-function getRegisteredCommandsSnapshot(): ReadonlySet<HardwareKeyboardCommand> {
-  const version = getHardwareKeyboardCommandRegistrationVersion();
-  if (registeredCommandsSnapshot === null || registeredCommandsSnapshot.version !== version) {
-    registeredCommandsSnapshot = { version, commands: getRegisteredHardwareKeyboardCommands() };
-  }
-  return registeredCommandsSnapshot.commands;
-}
 
 /** Render inside the workspace so palette actions share its navigation and pane state. */
 export function HardwareKeyboardCommandOverlay() {
@@ -130,14 +117,17 @@ export function HardwareKeyboardCommandProvider({
   );
   const registeredCommands = useSyncExternalStore(
     subscribeToHardwareKeyboardCommandRegistrations,
-    getRegisteredCommandsSnapshot,
-    getRegisteredCommandsSnapshot,
+    getRegisteredHardwareKeyboardCommands,
+    getRegisteredHardwareKeyboardCommands,
   );
   const enabledCommands = useMemo(() => {
     const commands = new Set<HardwareKeyboardCommand>(registeredCommands);
     commands.add("newTask");
     commands.add("commandPalette");
-    if (pathname !== "/" && !pathname.startsWith("/threads/")) {
+    const onTerminal = pathname.split("/")[4] === "terminal";
+    // Android jumps with Ctrl and a digit, which a terminal needs as a control code.
+    const terminalTakesDigits = Platform.OS === "android" && onTerminal;
+    if ((pathname !== "/" && !pathname.startsWith("/threads/")) || terminalTakesDigits) {
       for (const command of commands) {
         if (command.startsWith("thread.jump.")) commands.delete(command);
       }
@@ -148,14 +138,18 @@ export function HardwareKeyboardCommandProvider({
       commands.add("agents");
       commands.add("terminal");
       commands.add("review");
-      if (pathname.split("/")[4] !== "terminal") commands.add("copyThreadReference");
-      if (canFork && pathname.split("/")[4] !== "terminal") commands.add("forkThread");
+      if (!onTerminal) commands.add("copyThreadReference");
+      if (canFork && !onTerminal) commands.add("forkThread");
     }
     return [...commands];
   }, [activeThreadRef, canFork, pathname, registeredCommands, navigation]);
 
   const onCommand = useCallback(
     (command: HardwareKeyboardCommand) => {
+      if (command === "threadJumpHold" || command === "threadJumpRelease") {
+        threadJumpHints.setModifierHeld(command === "threadJumpHold");
+        return;
+      }
       suppressKeyboardMotion();
       if (command === "commandPalette") {
         setPaletteOpen(true);

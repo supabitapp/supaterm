@@ -44,6 +44,33 @@ Use **one** source per machine (having both a native policy and a policy file pr
 - **Windows GPO**: Generate `windows/supaterm.admx` and `windows/en-US/supaterm.adml` with `supaterm policy templates <dir>`, import into `PolicyDefinitions`/Intune under **Computer Configuration → Administrative Templates → Supaterm**, set **Organization**, run `gpupdate /target:computer /force`, and restart Supaterm.
 - **Windows registry**: Set `Policy` (`REG_SZ`) to single-line JSON (do not mix with GPO template values).
 
+## Host the policy remotely
+
+Deploy a pointer once, then change the policy by replacing one file on a web server:
+
+1. Create a signing key: `openssl genpkey -algorithm ed25519 -out key.pem`, then `openssl pkey -in key.pem -pubout`. Keep `key.pem` private.
+2. Sign the policy and publish the result at an `https` URL that needs no sign-in and does not redirect: `supaterm policy sign policy.json --key key.pem --url https://it.example.com/supaterm.jwt > supaterm.jwt`.
+3. Deploy this pointer in any location above, except the Windows GPO template: use the registry `Policy` value or the policy file there. It cannot hold `settings` or `limits` of its own. `supaterm policy check` on the pointer confirms that the published policy works.
+
+```json
+{
+  "schemaVersion": 1,
+  "organization": "Example Corp",
+  "remote": {
+    "url": "https://it.example.com/supaterm.jwt",
+    "publicKeys": ["-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----"]
+  }
+}
+```
+
+Supaterm downloads the policy every time it starts. If it cannot download or use it, it applies the last copy that worked. With no such copy, it **refuses to start**, so make sure each machine can reach the URL the first time.
+
+To start without restrictions in that case instead, add `"required": false` to `remote`. Do not use this when the policy is a security control: the saved copy is in the user's home folder, so a user who deletes it and blocks the URL gets around the policy.
+
+Supaterm also accepts any earlier policy you signed for the same URL, including an old saved copy that a user puts back while blocking the URL. To retire one, sign with a new key and remove the old key from the pointer.
+
+To change the signing key, deploy both public keys in `publicKeys`, publish a policy signed with the new key, then remove the old one. Versions without remote policy support refuse to start with a pointer, so update Supaterm first.
+
 ## Check what the server loaded
 
 Run `supaterm policy show` as the user running Supaterm to inspect the installed policy, fingerprint, and whether the running server has loaded it. In a script, use `supaterm policy show --json` and check `server.status`: `current`, `outdated` (restart to apply the policy), `not-running`, or `not-reported` (a server too old to say). After any policy change or removal, restart the desktop app, run `supaterm service restart`, or restart a server you run with `supaterm serve`. Removing a policy restores the user's own saved settings.

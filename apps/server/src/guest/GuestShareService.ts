@@ -11,7 +11,6 @@ import {
   GuestShareId,
   type GuestCancelRequest,
   type GuestHoldRequest,
-  type GuestShareAccess,
   guestShareDuration,
   type GuestSkills,
   type GuestRespondRequest,
@@ -27,7 +26,6 @@ import {
   type OrchestrationV2GetTurnItemResult,
   type OrchestrationV2ThreadHistoryPage,
   type OrchestrationV2ThreadStreamItem,
-  type OrchestrationV2TurnItem,
   publishesIrohHomeRelay,
   type ThreadGuestShare,
   ThreadId,
@@ -76,6 +74,7 @@ import {
 import {
   compactHistoryPageForWire,
   compactThreadStreamItemForWire,
+  isToolOutputExpired,
   makeLiveBodyDeduper,
   projectThreadProjectionForWire,
   projectTurnItemForDetail,
@@ -85,7 +84,7 @@ import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { makeGuestActions } from "./guestActions.ts";
 import { GuestRelay, type GuestRelayReach } from "./GuestRelay.ts";
-import { guestItem } from "./guestItems.ts";
+import { guestEvent, guestHistoryPage, guestItem, guestProjection } from "./guestItems.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import { guestShareView, guestThreadModel } from "./guestView.ts";
@@ -251,13 +250,6 @@ const threadOf = (event: OrchestrationV2DomainEvent): OrchestrationV2AppThread |
 
 /** A machine nobody named goes by its hostname, which can be its address, as on a cloud server. */
 const HOST_ADDRESS = /\d+(?:[.-]\d+){3}|\S\.[a-z]{2,}/i;
-
-const guestRow =
-  (access: GuestShareAccess) =>
-  <Row extends { readonly item: OrchestrationV2TurnItem }>(row: Row): Row => ({
-    ...row,
-    item: guestItem(row.item, access),
-  });
 
 const make = Effect.gen(function* () {
   const observe = yield* HistoryReads.HistoryReads;
@@ -625,9 +617,7 @@ const make = Effect.gen(function* () {
         ),
         Stream.map((item) => {
           if (endsShare(item.event)) return item;
-          return item.event.type === "turn-item.updated"
-            ? { ...item, event: { ...item.event, payload: guestItem(item.event.payload, access) } }
-            : item;
+          return { ...item, event: guestEvent(item.event, access) };
         }),
         // A failed read closes the response without `ended`: the browser reconnects, and
         // `authorize` decides whether the link still works.
@@ -638,11 +628,7 @@ const make = Effect.gen(function* () {
     );
     const bounded = buildBoundedThreadProjection({
       snapshotSequence: snapshot.snapshotSequence,
-      projection: projectThreadProjectionForWire({
-        ...snapshot.projection,
-        turnItems: snapshot.projection.turnItems.map((item) => guestItem(item, access)),
-        visibleTurnItems: snapshot.projection.visibleTurnItems.map(guestRow(access)),
-      }),
+      projection: projectThreadProjectionForWire(guestProjection(snapshot.projection, access)),
       pruneOffWindowMessages: true,
     });
     const openingSnapshot: OrchestrationV2ThreadStreamItem = {
@@ -738,6 +724,7 @@ const make = Effect.gen(function* () {
 
   const item = Effect.fn("GuestShareService.item")(function* (token: string, itemId: string) {
     const { item, share } = yield* threadItem(token, itemId);
+    if (isToolOutputExpired(item)) return yield* unavailable;
     const detail = projectTurnItemForDetail(guestItem(item, guestShareAccess(share)));
     observe?.("guestDetail", [detail]);
     return { item: detail };
@@ -749,10 +736,7 @@ const make = Effect.gen(function* () {
       .getThreadHistoryPage(thread.id, cursor)
       .pipe(Effect.mapError(() => unavailable));
     observe?.("guestHistory", page.items);
-    return compactHistoryPageForWire({
-      ...page,
-      items: page.items.map(guestRow(guestShareAccess(share))),
-    });
+    return compactHistoryPageForWire(guestHistoryPage(page, guestShareAccess(share)));
   });
 
   const commandOutput = Effect.fn("GuestShareService.commandOutput")(function* (
@@ -779,6 +763,7 @@ const make = Effect.gen(function* () {
       Math.max(0, Date.parse(share.expiresAt) - DateTime.toEpochMillis(yield* DateTime.now)),
     );
     return commandOutputs.subscribe({ threadId: item.threadId, itemId: item.id }).pipe(
+      Stream.map((frame) => (frame.savedOutputPath ? { ...frame, savedOutputPath: null } : frame)),
       // A lost hub stream ends the output; the row reloads it when reopened.
       Stream.catchCause(() => Stream.empty),
       Stream.interruptWhen(Effect.raceAll([shareEnded, untilExpiry, untilRevoked(token)])),

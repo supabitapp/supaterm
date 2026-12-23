@@ -50,11 +50,13 @@ type ShellDelta = Extract<OrchestrationV2ShellStreamItem, { readonly sequence: n
 const canResumeShellFrom = Effect.fnUntraced(function* (
   events: Pick<
     OrchestrationEventStore.OrchestrationEventStore["Service"],
-    "readChangedApplicationAggregates"
+    "readChangedApplicationAggregates" | "holdsCursor"
   >,
   afterSequence: number,
   headSequence: number,
+  eventLogId?: string,
 ) {
+  if (!events.holdsCursor({ sequence: afterSequence, eventLogId })) return false;
   return Option.isSome(
     yield* readShellResumeChanges({
       afterSequence,
@@ -71,9 +73,10 @@ const canResumeShellFrom = Effect.fnUntraced(function* (
 export const loadShellUnlessResumable = Effect.fnUntraced(function* <A, E, R>(input: {
   readonly events: Pick<
     OrchestrationEventStore.OrchestrationEventStore["Service"],
-    "readChangedApplicationAggregates" | "latestApplicationSequence"
+    "readChangedApplicationAggregates" | "holdsCursor" | "latestApplicationSequence"
   >;
   readonly resumeFrom: number | undefined;
+  readonly eventLogId: string | undefined;
   readonly loadSnapshot: Effect.Effect<A, E, R>;
 }) {
   if (
@@ -82,6 +85,7 @@ export const loadShellUnlessResumable = Effect.fnUntraced(function* <A, E, R>(in
       input.events,
       input.resumeFrom,
       yield* input.events.latestApplicationSequence,
+      input.eventLogId,
     ))
   ) {
     return { resumable: true as const };

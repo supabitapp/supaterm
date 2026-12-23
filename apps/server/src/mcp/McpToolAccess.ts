@@ -23,6 +23,7 @@ import {
   DispatchModeLimit,
   type DispatchModeRefusal,
 } from "../orchestration-v2/DispatchModeLimit.ts";
+import * as ProviderContinuationRequests from "@supaterm/provider-core/server/ProviderContinuationRequests";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import {
   assertFullAccessNamingLink,
@@ -134,10 +135,31 @@ const refuseReadOnlyClient = McpInvocationContext.McpInvocationContext.pipe(
   ),
 );
 
-const writingCaller = refuseReadOnlyClient.pipe(
-  Effect.andThen(loadCaller()),
-  Effect.tap(assertLiveCaller),
-);
+/**
+ * An agent can start a turn on its own and call a tool before the run that shows the turn is
+ * active, so wait for that run. It needs the thread's lock to start: never wait under one.
+ */
+const liveCaller = Effect.fn("McpToolAccess.liveCaller")(function* <E, R>(
+  load: Effect.Effect<Caller, E, R>,
+) {
+  const wakes = yield* ProviderContinuationRequests.ProviderContinuationRequests;
+  const { thread } = yield* McpInvocationContext.McpInvocationContext;
+  const loadActive = Effect.gen(function* () {
+    while (true) {
+      // Taken before the read, so a run that starts during it is not missed.
+      const nextRun = thread === undefined ? undefined : wakes.settled?.(thread.threadId);
+      const current = yield* load;
+      if (nextRun === undefined || current.caller?.activeRunId !== null) return current;
+      yield* nextRun;
+    }
+  });
+  const current = yield* loadActive.pipe(
+    Effect.timeoutOption("60 seconds"),
+    Effect.flatMap(Option.match({ onNone: () => load, onSome: Effect.succeed })),
+  );
+  yield* assertLiveCaller(current);
+  return current;
+});
 
 /** A side chat is the user's aside: it reads the main thread, but steers and starts nothing. */
 const sideChatDenied = new OrchestratorMcpFailure({
@@ -149,9 +171,10 @@ const sideChatDenied = new OrchestratorMcpFailure({
 const refuseSideChat = (caller: Caller) =>
   caller.caller?.lineage.sideChat === true ? Effect.fail(sideChatDenied) : Effect.void;
 
+const writingCaller = refuseReadOnlyClient.pipe(Effect.andThen(liveCaller(loadCaller())));
+
 const orchestratingCaller = refuseReadOnlyClient.pipe(
-  Effect.andThen(readCaller()),
-  Effect.tap(assertLiveCaller),
+  Effect.andThen(liveCaller(readCaller())),
   Effect.tap(refuseSideChat),
 );
 
@@ -429,18 +452,25 @@ export const writesEnvironment = <P, A, E, R>(
     readonly linkedCallers?: "allowed";
   },
 ) => {
-  const check = orchestratingCaller.pipe(
-    Effect.tap((caller) =>
-      options?.linkedCallers === "allowed"
-        ? Effect.void
-        : assertNotLinked(caller, changesEnvironment),
-    ),
-    Effect.tap((caller) =>
-      assertFullAccessNamingLink(caller, fullAccessRequired, changesEnvironment),
-    ),
+  const allow = (caller: Caller) =>
+    (options?.linkedCallers === "allowed"
+      ? Effect.void
+      : assertNotLinked(caller, changesEnvironment)
+    ).pipe(
+      Effect.andThen(assertFullAccessNamingLink(caller, fullAccessRequired, changesEnvironment)),
+    );
+  // Handlers check again under a thread lock, where nothing may wait for a wake's run.
+  const recheck = readCaller().pipe(
+    Effect.tap(assertLiveCaller),
+    Effect.tap(refuseSideChat),
+    Effect.tap(allow),
   );
   return declare(
-    (params: P) => check.pipe(Effect.flatMap(() => handle(params, check))),
+    (params: P) =>
+      orchestratingCaller.pipe(
+        Effect.tap(allow),
+        Effect.flatMap(() => handle(params, recheck)),
+      ),
     // Linked work never reaches a link at all; that is checked as the call goes.
     () =>
       orchestratingCaller.pipe(

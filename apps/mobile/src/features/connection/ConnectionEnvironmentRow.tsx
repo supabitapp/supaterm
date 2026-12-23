@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { environmentActionLabelsAtom, relayLabelsAtom } from "../../state/presentation";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
+import { useGT, useMessages } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import { ConnectionTraceId } from "./ConnectionTraceId";
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -27,7 +28,6 @@ import { ConnectionDiagnosisDetails } from "./ConnectionDiagnosisDetails";
 import { ConnectionFormField } from "./ConnectionFormField";
 import { ConnectionStatusDot } from "./ConnectionStatusDot";
 import { DisclosureChevron } from "../../components/ui/DisclosureChevron";
-import { T, useGT, useMessages } from "gt-react-native";
 import { useEnvironmentConnection, useEnvironmentRename } from "./useEnvironmentConnection";
 
 export function ConnectionEnvironmentRow(props: {
@@ -327,8 +327,8 @@ export function ConnectionEnvironmentRow(props: {
                   tintColorClassName="accent-primary-foreground"
                   type="monochrome"
                 />
-                <Text className="text-xs font-supaterm-bold tracking-[0.8px] uppercase text-primary-foreground">
-                  <T>Save</T>
+                <Text className="text-xs font-supaterm-bold tracking-[0.8px] text-primary-foreground">
+                  {gt`Save`.toUpperCase()}
                 </Text>
               </Pressable>
 

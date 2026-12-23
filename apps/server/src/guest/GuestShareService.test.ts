@@ -3,9 +3,12 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
   ChatAttachmentId,
+  CheckpointScopeId,
   CommandId,
+  EnvironmentId,
   EventId,
   GuestMessageId,
+  GitRefName,
   GuestShareId,
   GUEST_SHARE_TTL_MS,
   guestShareDuration,
@@ -53,6 +56,7 @@ import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ResourceCleanupService from "../orchestration-v2/ResourceCleanupService.ts";
+import { docxFixture, docxParagraph } from "../../testkit/docxFixture.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
@@ -440,7 +444,7 @@ const writeItem = (
   fields:
     | Pick<
         Extract<OrchestrationV2TurnItem, { type: "command_execution" }>,
-        "type" | "status" | "input" | "output"
+        "type" | "status" | "input" | "output" | "savedOutputPath"
       >
     | Pick<
         Extract<OrchestrationV2TurnItem, { type: "approval_request" }>,
@@ -498,10 +502,15 @@ it.effect("gives the guest a command's detail and output, but no file diffs", ()
       status: "completed",
       input: "ls /work/src",
       output: "/work/src/auth.ts\n",
+      savedOutputPath: "/home/private/tool-results/log.txt",
     });
 
     const detail = (yield* guestShares.item(token, command)).item;
-    assert.deepInclude(detail, { input: "ls /work/src", output: "/work/src/auth.ts\n" });
+    assert.deepInclude(detail, {
+      input: "ls /work/src",
+      output: "/work/src/auth.ts\n",
+      savedOutputPath: null,
+    });
     const edit = yield* writeItem("item:edit", {
       type: "file_change",
       status: "completed",
@@ -527,7 +536,13 @@ it.effect("gives the guest a command's detail and output, but no file diffs", ()
       yield* Stream.runCollect(yield* guestShares.commandOutput(token, command)),
     );
     assert.deepEqual(frames, [
-      { kind: "replace", text: "/work/src/auth.ts\n", truncated: false, running: false },
+      {
+        kind: "replace",
+        text: "/work/src/auth.ts\n",
+        savedOutputPath: null,
+        truncated: false,
+        running: false,
+      },
     ]);
     // Only with the link's token, and only for an item of this thread.
     const refused: ReadonlyArray<Effect.Effect<unknown, GuestShareService.GuestShareAccessError>> =
@@ -584,6 +599,337 @@ it.effect("gives the guest a failed edit without the text it tried to write", ()
       assert.deepInclude(change, { status: "failed", fileName: "src/auth.ts" });
       assert.doesNotHaveAnyKeys(change, ["diffStr", "oldStr", "newStr"]);
     }
+  }).pipe(Effect.provide(layerTest)),
+);
+
+const remoteChild = {
+  environmentId: EnvironmentId.make("environment:PRIVATE-remoteChild"),
+  threadId: ThreadId.make("thread:PRIVATE-remoteChild"),
+  label: "PRIVATE-remoteChild",
+  title: "PRIVATE-remoteTitle",
+};
+const remoteSubagentItem = (nodeId: string) => ({
+  type: "subagent" as const,
+  subagentId: NodeId.make(nodeId),
+  origin: "app_owned" as const,
+  driver: ProviderDriverKind.make("codex"),
+  providerInstanceId: instanceId,
+  childThreadId: null,
+  remoteChild,
+  prompt: "Check the build",
+  result: "It passed",
+});
+const remoteSubagent = (nodeId: string, runId: RunId, now: DateTime.Utc) => ({
+  id: NodeId.make(nodeId),
+  threadId,
+  runId,
+  parentNodeId: NodeId.make("node:root"),
+  origin: "app_owned" as const,
+  createdBy: "agent" as const,
+  driver: ProviderDriverKind.make("codex"),
+  providerInstanceId: instanceId,
+  providerThreadId: null,
+  childThreadId: null,
+  remoteChild,
+  remoteLaunch: {
+    environmentId: EnvironmentId.make("environment:PRIVATE-remoteLaunch"),
+    label: "PRIVATE-remoteLaunch",
+    linkedAt: "2026-01-01T00:00:00.000Z",
+    requestNamespace: "namespace",
+    key: "key",
+    projectId: ProjectId.make("project:PRIVATE-remoteLaunch"),
+    title: "PRIVATE-remoteLaunchTitle",
+    completionWake: "always" as const,
+  },
+  workflow: {
+    runHandles: { transcriptDir: "/home/PRIVATE-transcripts", scriptPath: "/home/PRIVATE-script" },
+    phases: [],
+    agents: [],
+  },
+  nativeTaskRef: null,
+  prompt: "Check the build",
+  title: null,
+  model: null,
+  status: "completed" as const,
+  result: "It passed",
+  startedAt: now,
+  completedAt: now,
+  updatedAt: now,
+});
+
+it.effect("names no other thread, machine or host file in anything a guest reads", () =>
+  Effect.gen(function* () {
+    const { orchestrator, guestShares, token } = yield* shareThread;
+    const eventSink = yield* EventSink.EventSinkV2;
+    const runId = yield* ownerRun;
+    const now = yield* DateTime.now;
+    const { thread, runs, providerThreads } = yield* orchestrator.getThreadRecords(threadId, [
+      "runs",
+      "providerThreads",
+    ]);
+    const run = runs[0]!;
+    const reference = (field: string) => ({
+      threadId: ThreadId.make(`thread:PRIVATE-${field}`),
+      environmentId: EnvironmentId.make(`environment:PRIVATE-${field}`),
+      title: `PRIVATE-${field}`,
+    });
+    const notification = (label: string) => ({
+      source: {
+        kind: "system" as const,
+        launchedThreadId: ThreadId.make("thread:PRIVATE-launchedThreadId"),
+      },
+      outcome: "completed" as const,
+      summary: `Linked PRIVATE-machine for ${label}`,
+      machine: "PRIVATE-machine",
+      threads: [reference("threads")],
+    });
+    const opens = { openedAt: 1, score: 1, picks: [{ query: "PRIVATE-search", at: 1 }] };
+    const sender = {
+      senderThreadId: ThreadId.make("thread:PRIVATE-senderThreadId"),
+      linkedSender: reference("linkedSender"),
+    };
+    const itemBase = {
+      threadId,
+      runId,
+      nodeId: null,
+      providerThreadId: null,
+      providerTurnId: null,
+      nativeItemRef: null,
+      parentItemId: null,
+      title: null,
+      status: "completed" as const,
+      startedAt: now,
+      completedAt: now,
+      updatedAt: now,
+    };
+    const write = (label: string, firstOrdinal: number) => {
+      const eventBase = {
+        threadId,
+        driver: ProviderDriverKind.make("codex"),
+        providerInstanceId: instanceId,
+        occurredAt: now,
+      };
+      const messageId = MessageId.make(`message:${label}`);
+      const items = [
+        {
+          type: "user_message",
+          messageId,
+          text: `Sent ${label}`,
+          createdBy: "agent",
+          creationSource: "mcp",
+          inputIntent: "turn_start",
+          attachments: [],
+          ...sender,
+        },
+        { type: "notification", ...notification(label) },
+        {
+          type: "user_input_request",
+          requestId: RuntimeRequestId.make(`request:${label}`),
+          questions: [],
+          answeredBy: reference("answeredBy"),
+        },
+        {
+          type: "run_interrupt_request",
+          message: `Stopped ${label}`,
+          stoppedBy: reference("stoppedBy"),
+        },
+        remoteSubagentItem(`node:${label}`),
+        {
+          type: "command_execution",
+          input: `ls ${label}`,
+          output: "preview",
+          savedOutputPath: "/home/PRIVATE-savedOutputPath/log.txt",
+        },
+      ].map(
+        (fields, index) =>
+          ({
+            ...itemBase,
+            id: TurnItemId.make(`item:${label}:${fields.type}`),
+            ordinal: firstOrdinal + index,
+            ...fields,
+          }) as OrchestrationV2TurnItem,
+      );
+      return eventSink
+        .write({
+          events: [
+            {
+              ...eventBase,
+              id: EventId.make(`event:thread:${label}`),
+              type: "thread.metadata-updated",
+              payload: {
+                ...thread,
+                launchedFrom: reference("launchedFrom"),
+                movedSubagentBranches: [GitRefName.make("PRIVATE-branch")],
+                opens,
+                delegatedFrom: reference("delegatedFrom"),
+                linkOrigin: { sessionId: "PRIVATE-session", label: "PRIVATE-linkOrigin" },
+                workflowRun: {
+                  environmentId: EnvironmentId.make("environment:PRIVATE-workflow"),
+                  runId: "PRIVATE-workflowRun",
+                  workflow: "PRIVATE-workflow",
+                  step: "step",
+                },
+                handoff: {
+                  state: "failed",
+                  handoffId: "handoff",
+                  environmentId: EnvironmentId.make("environment:PRIVATE-handoff"),
+                  label: "PRIVATE-handoff",
+                  lastError: "PRIVATE-handoffError",
+                },
+              },
+            },
+            {
+              ...eventBase,
+              id: EventId.make(`event:visit:${label}`),
+              type: "thread.visit-recorded",
+              payload: { lastVisitedAt: now, opens },
+            },
+            {
+              ...eventBase,
+              id: EventId.make(`event:session:${label}`),
+              type: "provider-session.attached",
+              payload: {
+                id: providerThreads[0]!.providerSessionId!,
+                driver: eventBase.driver,
+                providerInstanceId: instanceId,
+                status: "ready",
+                cwd: "/home/PRIVATE-sessionFolder",
+                model: null,
+                capabilities: CodexProviderCapabilities,
+                extensionStatuses: [],
+                createdAt: now,
+                updatedAt: now,
+                lastError: null,
+              },
+            },
+            {
+              ...eventBase,
+              id: EventId.make(`event:run:${label}`),
+              type: "run.updated",
+              runId,
+              payload: {
+                ...run,
+                workspacePreparation: {
+                  type: "worktree",
+                  baseRef: "main",
+                  repositories: [{ path: "/home/PRIVATE-repository" }],
+                },
+              },
+            },
+            {
+              ...eventBase,
+              id: EventId.make(`event:subagent:${label}`),
+              type: "subagent.updated",
+              payload: remoteSubagent(`node:${label}`, runId, now),
+            },
+            {
+              ...eventBase,
+              id: EventId.make(`event:scope:${label}`),
+              type: "checkpoint-scope.created",
+              payload: {
+                id: CheckpointScopeId.make(`scope:${label}`),
+                threadId,
+                runId,
+                nodeId: NodeId.make(`node:${label}`),
+                parentScopeId: null,
+                providerThreadId: null,
+                kind: "manual",
+                ordinalWithinParent: 0,
+                advancesAppRunCount: false,
+                cwd: "/home/PRIVATE-cwd",
+                repositoryPath: "/home/PRIVATE-repositoryPath",
+                label: "docs",
+                createdAt: now,
+              },
+            },
+            {
+              ...eventBase,
+              id: EventId.make(`event:message:${label}`),
+              type: "message.updated",
+              payload: {
+                id: messageId,
+                threadId,
+                runId,
+                nodeId: null,
+                role: "user",
+                createdBy: "agent",
+                creationSource: "mcp",
+                text: `Your steer to thread PRIVATE-messageText was not read.`,
+                attachments: [],
+                streaming: false,
+                createdAt: now,
+                updatedAt: now,
+                notification: notification(label),
+                ...sender,
+              },
+            },
+            ...items.map((payload) => ({
+              ...eventBase,
+              id: EventId.make(`event:${payload.id}`),
+              type: "turn-item.updated" as const,
+              payload,
+            })),
+          ],
+        })
+        .pipe(Effect.as(items.map(({ id }) => id)));
+    };
+
+    const before = yield* write("before", 10);
+    const events = yield* guestShares.stream(token);
+    const during = yield* write("during", 20);
+    const details = yield* Effect.forEach([...before, ...during], (id) =>
+      guestShares.item(token, id),
+    );
+    const output = yield* Stream.runCollect(
+      yield* guestShares.commandOutput(token, before.at(-1)!),
+    );
+    yield* orchestrator.dispatch({
+      type: "thread.guest-share.close",
+      commandId: CommandId.make("close-after-private-fields"),
+      threadId,
+    });
+
+    yield* eventSink.write({
+      events: [
+        {
+          id: EventId.make("event:run-done"),
+          type: "run.updated",
+          threadId,
+          runId,
+          providerInstanceId: instanceId,
+          occurredAt: now,
+          payload: { ...run, status: "completed", completedAt: now },
+        },
+      ],
+    });
+    const forkId = ThreadId.make("thread:guest-share-fork");
+    yield* orchestrator.dispatch({
+      type: "thread.fork",
+      commandId: CommandId.make("fork"),
+      sourceThreadId: threadId,
+      targetThreadId: forkId,
+      sourcePoint: { type: "run", runId },
+      createdBy: "user",
+      creationSource: "web",
+    });
+    const fork = yield* guestShares.create({ threadId: forkId });
+    // Rows a fork inherits reach its guest only as visible items.
+    const inherited = JSON.stringify(
+      Array.from(
+        yield* Stream.runCollect(Stream.take(yield* guestShares.stream(tokenOf(fork.url)), 2)),
+      ),
+    );
+    for (const id of before) assert.include(inherited, id);
+
+    const received = JSON.stringify(Array.from(yield* Stream.runCollect(events)));
+    for (const id of [...before, ...during]) assert.include(received, id);
+    for (const label of ["before", "during"]) {
+      assert.include(received, `Linked another machine for ${label}`);
+      assert.include(received, `message:${label}`);
+    }
+    assert.include(received, '"cwd":"workspace"');
+    const read = `${received}${inherited}${JSON.stringify(details)}${JSON.stringify(Array.from(output))}`;
+    assert.deepEqual([...new Set(read.match(/PRIVATE-\w+/g) ?? [])], []);
   }).pipe(Effect.provide(layerTest)),
 );
 
@@ -661,6 +1007,16 @@ it.effect("pages the guest back through turns older than the stream's snapshot",
           fileName: "src/auth.ts",
           diffStr: "-const token = 1;\n+const token = 2;\n",
         }),
+        {
+          id: EventId.make("event:old-subagent"),
+          type: "subagent.updated" as const,
+          threadId,
+          driver: ProviderDriverKind.make("codex"),
+          providerInstanceId: instanceId,
+          occurredAt: now,
+          payload: remoteSubagent("node:old-subagent", runId, now),
+        },
+        turnItem("item:old-subagent", 0, remoteSubagentItem("node:old-subagent")),
         turnItem("item:old-image", 2, {
           type: "assistant_message",
           text: `![Old](${shot})`,
@@ -692,13 +1048,17 @@ it.effect("pages the guest back through turns older than the stream's snapshot",
     assert.isNotNull(cursor);
 
     const older: Array<string> = [];
+    const subagents: Array<string> = [];
     while (cursor !== null) {
       const page: OrchestrationV2ThreadHistoryPage = yield* guestShares.history(token, cursor);
       older.push(...ids(page.items));
       for (const { item } of page.items) assert.notProperty(item, "diffStr");
+      subagents.push(...(page.subagents ?? []).map(({ id }) => id));
+      assert.notInclude(JSON.stringify(page), "PRIVATE-");
       cursor = page.hasMoreHistory ? page.nextCursor : null;
     }
-    assert.includeMembers(older, ["item:old-image", "item:old-edit"]);
+    assert.includeMembers(older, ["item:old-image", "item:old-edit", "item:old-subagent"]);
+    assert.include(subagents, "node:old-subagent");
   }).pipe(Effect.scoped, Effect.provide(layerTest)),
 );
 
@@ -842,6 +1202,8 @@ it.effect("refuses too many files, too many bytes, and images that are not what 
     assert.deepEqual(yield* storedFiles, before);
     yield* TestClock.adjust("1 minute");
 
+    const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    const notes = docxFixture(docxParagraph("Available"));
     yield* guestShares.submit(
       token,
       { submissionId: submissionId(), text: "" },
@@ -854,9 +1216,9 @@ it.effect("refuses too many files, too many bytes, and images that are not what 
           bytes: new TextEncoder().encode("<b>"),
         },
         {
-          name: "notes.rtf",
-          contentType: "application/rtf",
-          bytes: new TextEncoder().encode(String.raw`{\rtf1 Available}`),
+          name: "notes.docx",
+          contentType: DOCX_MIME,
+          bytes: notes,
         },
       ]),
     );
@@ -871,7 +1233,7 @@ it.effect("refuses too many files, too many bytes, and images that are not what 
       [
         { type: "image", name: "screen.png", mimeType: "image/png", sizeBytes: PNG.length },
         { type: "file", name: "notes_fdp.html", mimeType: "text/html", sizeBytes: 3 },
-        { type: "file", name: "notes.rtf", mimeType: "application/rtf", sizeBytes: 17 },
+        { type: "file", name: "notes.docx", mimeType: DOCX_MIME, sizeBytes: notes.length },
       ],
     );
     // Agents read a guest's documents through the same extracted text as the owner's uploads.
@@ -883,7 +1245,7 @@ it.effect("refuses too many files, too many bytes, and images that are not what 
     assert.isNotNull(document);
     const extracted = yield* DocumentText.resolveExtractedTextPath(document);
     assert.isDefined(extracted);
-    assert.equal(yield* (yield* FileSystem.FileSystem).readFileString(extracted), "Available");
+    assert.include(yield* (yield* FileSystem.FileSystem).readFileString(extracted), "Available");
   }).pipe(Effect.scoped, Effect.provide(layerTest)),
 );
 

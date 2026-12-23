@@ -1,4 +1,4 @@
-import { MspError, type SendUserTurnOptions } from "@muse-code/sdk";
+import { MspError, type ProcessExit, type SendUserTurnOptions } from "@muse-code/sdk";
 import {
   MUSE_DEFAULT_MODEL,
   ProviderDriverKind,
@@ -25,7 +25,7 @@ import {
 } from "@supaterm/contracts";
 import type { MuseSettings } from "../settings.ts";
 import { imageMimeTypeFromBytes } from "@supaterm/shared/image";
-import { trackAgentProcess, AgentScope } from "@supaterm/shared/AgentScope";
+import { trackAgentProcess, AgentScope, createScopeStopper } from "@supaterm/shared/AgentScope";
 import { getModelSelectionStringOptionValue } from "@supaterm/shared/model";
 import { formatDuration } from "@supaterm/shared/orchestrationTiming";
 import * as Cause from "effect/Cause";
@@ -1739,6 +1739,7 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
         const environment = McpProviderSession.withAgentDeviceEnvironment(
           {
             ...options.environment,
+            ...ProviderAdapter.runtimePolicyEnvironment(input.runtimePolicy),
             // PortScanner.AGENT_THREAD_ENV, as a literal because this package cannot reach apps/server.
             SUPATERM_THREAD_ID: input.threadId,
           },
@@ -1753,9 +1754,9 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
         });
         // Finalizers run in reverse order: reap detached work after closing the host.
         const unit = launch.unit;
-        const stopScope =
-          unit === undefined ? Effect.void : yield* Effect.cached(agentScope.stop(unit));
-        yield* Scope.addFinalizer(scope, stopScope);
+        const stopper = createScopeStopper(agentScope, unit);
+        yield* Scope.addFinalizer(scope, stopper.stop());
+        const processExited = yield* Deferred.make<ProcessExit>();
         const created = yield* Effect.acquireRelease(
           createMuseSdkHostEffect(
             {
@@ -1765,14 +1766,17 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
               environment,
               runtimeMode: input.runtimePolicy.runtimeMode,
               onSpawn: (child) => {
+                // The session can outlive a crashed host and relaunch it.
+                child.once("exit", (code, signal) => {
+                  runFork(stopper.stop(signal === "SIGKILL"));
+                  Deferred.doneUnsafe(processExited, Effect.succeed({ code, signal }));
+                });
                 if (child.pid === undefined) return;
                 runFork(
                   unit === undefined
                     ? trackAgentProcess(agentScope, scope, child.pid, "muse", input.threadId)
                     : agentScope.hold(unit, child.pid),
                 );
-                // The session can outlive a crashed host and relaunch it.
-                child.once("exit", () => runFork(stopScope));
               },
             },
             options.createHost,
@@ -1792,10 +1796,18 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
                 closed = true;
                 hostEpoch++;
               }
-              yield* Effect.tryPromise({
+              stopper.beginTeardown();
+              const close = Effect.tryPromise({
                 try: () => created.close(),
                 catch: (cause) => new MuseSdkError({ operation: "close", cause }),
-              }).pipe(Effect.ignore);
+              });
+              // SDK shutdown sends SIGKILL after 10s + 2s, but inherited pipes can
+              // keep its close promise pending. Let the scope reap those holders.
+              yield* (
+                unit === undefined
+                  ? close
+                  : close.pipe(Effect.interruptible, Effect.timeoutOption("13 seconds"))
+              ).pipe(Effect.ignore);
             }),
           { interruptible: true },
         ).pipe(Effect.provideService(Scope.Scope, scope));
@@ -1825,7 +1837,7 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
               epoch,
             });
         });
-        void created.exited.then((exit) => {
+        const reportExit = (exit: ProcessExit) => {
           if (!closed && epoch === hostEpoch) {
             const reason = created
               .stderrTail?.()
@@ -1839,7 +1851,12 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
               epoch,
             });
           }
-        });
+        };
+        void created.exited.then(reportExit);
+        yield* Deferred.await(processExited).pipe(
+          Effect.tap((exit) => Effect.sync(() => reportExit(exit))),
+          Effect.forkIn(scope),
+        );
       });
       yield* Effect.addFinalizer(() =>
         Effect.gen(function* () {

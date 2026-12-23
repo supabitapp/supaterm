@@ -2,22 +2,12 @@
   "d86ab3f1a9e8cecc": "O Supaterm não conseguiu iniciar",
   "2a18120a7284dcde": "Este Supaterm home não está disponível",
   "a296e790f9a214aa": ["Mudar para ", ["requestedApp"], "?"],
-  "0ce4afa127b42905": [
-    "Ao mudar, ",
-    ["runningApp"],
-    " será fechado. Os comandos nos terminais locais vão parar, e os agentes em execução podem ser interrompidos."
-  ],
+  "0ce4afa127b42905": ["Ao mudar, ", ["runningApp"], " será fechado. Os comandos nos terminais locais vão parar, e os agentes em execução podem ser interrompidos."],
   "ca6445ddae9080f7": ["Mudar para ", ["requestedApp"]],
   "744985ab3a0d1e4e": "Cancelar",
   "a1f25b9eb19f653d": ["Não é possível mudar para ", ["requestedApp"]],
   "e596d72661bcd5cc": "Verifique se o aplicativo ainda está instalado e se você tem permissão para abri-lo.",
-  "bc6141a0927f0417": [
-    "Depois desta mensagem, ",
-    ["runningApp"],
-    " será fechado. Abra ",
-    ["requestedApp"],
-    " manualmente para continuar."
-  ],
+  "bc6141a0927f0417": ["Depois desta mensagem, ", ["runningApp"], " será fechado. Abra ", ["requestedApp"], " manualmente para continuar."],
   "0d4569fb5cff90e0": "Verificando se há uma versão mais recente…",
   "be924a534cb8ecc5": ["A versão ", ["version"], " está disponível. Ela pode conter uma correção."],
   "72dea87608e4858d": ["Atualizar para ", ["version"]],
@@ -27,12 +17,7 @@
   "c53bda742e62e95f": "Abrir versões",
   "3a33d313a15ab1ed": "A política gerenciada da sua organização impediu o Supaterm de iniciar. Envie os detalhes abaixo para o administrador de TI.",
   "4b99117c06a10209": ["Versão ", ["version"], ". Logs: ", ["logDir"]],
-  "13dfcdf0f3f2ebe3": [
-    "Versão ",
-    ["version"],
-    ". O Supaterm tenta novamente em segundo plano. Logs: ",
-    ["logDir"]
-  ],
+  "13dfcdf0f3f2ebe3": ["Versão ", ["version"], ". O Supaterm tenta novamente em segundo plano. Logs: ", ["logDir"]],
   "12d2eb2469d3bca4": "O Supaterm não pôde iniciar",
   "2a1bb6d6e945a5e9": "Copiar detalhes",
   "36376190a4b2e0fa": "Sair",
@@ -68,10 +53,7 @@
   "68efd8afc5acda41": "Permitir",
   "b99b41c2bbd45a69": "Bloquear",
   "50f30c68d9047924": [["origin"], " quer saber sua localização"],
-  "d2531b5fc19c58b3": [
-    ["origin"],
-    " quer ver textos e imagens copiados para a área de transferência"
-  ],
+  "d2531b5fc19c58b3": [["origin"], " quer ver textos e imagens copiados para a área de transferência"],
   "e65bbe9fcd576a10": "OK",
   "fa2181ac1847e1ff": "Permita o Supaterm em Ajustes do Sistema › Privacidade e Segurança e reinicie o Supaterm.",
   "3dc72d36f773ee32": "Sair",

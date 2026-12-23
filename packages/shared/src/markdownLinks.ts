@@ -36,11 +36,17 @@ const ROOT_ONLY_PATH_PATTERN = /^(?:~\/|\.{1,2}\/|\/|[A-Za-z]:[\\/]|\\\\)$/;
 // Braces appear only around a TanStack Router param (`{-$locale}`, `{$}`), never `${dir}` or `${$x}`.
 const PARAM_MATCHER_ATOM = String.raw`(?:\[[\p{L}\p{M}\p{N}._-]+=[\p{L}\p{N}_]+\]|(?<!\$)\{-?\$[\p{L}\p{M}\p{N}_]*\})`;
 
-// Names may use any script (`線性代數/考試.pdf`), routing punctuation (`posts.$id.tsx`,
-// `(group)/[id]/+page.svelte`, `@scope/pkg`) and `&',!` (`docs/R&D/notes.md`). A `#`, `%` or `?`
-// here was percent-encoded in the link. The final segment is optional so an explicit
-// folder link may end in `/` (`patches/`, `docs/My Folder/`). A bare name with no slash still fails.
-const RELATIVE_PATH_NAME = String.raw`(?:[\p{L}\p{M}\p{N}._$+@()[\]&',!#%?-]|${PARAM_MATCHER_ATOM})+(?: +(?:[\p{L}\p{M}\p{N}._$+@()[\]&',!#%?-]|${PARAM_MATCHER_ATOM})+)*`;
+// Punctuation and symbols from CJK Symbols and Punctuation and from Halfwidth and Fullwidth Forms,
+// plus the Arabic-script comma, semicolon, question mark, and full stop.
+export const SCRIPT_PUNCTUATION = /(?=[　-〿＀-￯،؛؟۔])[\p{P}\p{S}]/u;
+
+const NAME_ATOM = `${SCRIPT_PUNCTUATION.source}|${PARAM_MATCHER_ATOM}`;
+
+// Names may use any script (`線性代數/考試.pdf`), full-width marks (`notes（draft）.md`), routing
+// punctuation (`(group)/[id]/$x.tsx`, `@scope/pkg`) and `&',!`. A `#`, `%` or `?` here was
+// percent-encoded in the link. The final segment is optional so an explicit folder link may end
+// in `/` (`docs/My Folder/`). A bare name with no slash still fails.
+const RELATIVE_PATH_NAME = String.raw`(?:[\p{L}\p{M}\p{N}._$+@()[\]&',!#%?-]|${NAME_ATOM})+(?: +(?:[\p{L}\p{M}\p{N}._$+@()[\]&',!#%?-]|${NAME_ATOM})+)*`;
 const RELATIVE_FILE_PATH_PATTERN = new RegExp(
   String.raw`^(?:${RELATIVE_PATH_NAME}\/)+(?:${RELATIVE_PATH_NAME}(?::\d+(?::\d+|-\d+)?)?)?$`,
   "u",
@@ -51,7 +57,7 @@ const DOTFILE_NAME = String.raw`\.[\p{L}\p{N}][\p{L}\p{M}\p{N}_-]*`;
 const DOTFILE_NAME_PATTERN = new RegExp(`^${DOTFILE_NAME}$`, "u");
 
 // No `@` here: `me@example.com` is an address, not a file.
-const RELATIVE_FILE_NAME_WORD = String.raw`(?:[\p{L}\p{M}\p{N}._$+()[\]&',!#%?-]|${PARAM_MATCHER_ATOM})+`;
+const RELATIVE_FILE_NAME_WORD = String.raw`(?:[\p{L}\p{M}\p{N}._$+()[\]&',!#%?-]|${NAME_ATOM})+`;
 const RELATIVE_FILE_NAME_PATTERN = new RegExp(
   String.raw`^${RELATIVE_FILE_NAME_WORD}(?: +${RELATIVE_FILE_NAME_WORD})*\.[\p{L}\p{M}\p{N}_-]+(?::\d+(?::\d+|-\d+)?)?$`,
   "u",
@@ -324,11 +330,11 @@ export function inlineCodeFilePathCandidate(codeText: string): string | null {
     // file-shaped final segment, so a trailing slash stays plain code.
     if (withoutPosition.endsWith("/")) return null;
     // Link destinations allow these in a name; in code they are `!dist/a.js`, `a.ts,b.ts`,
-    // `make&&./run.sh`. Tested decoded, so `docs/My%20File.md` is still a file.
+    // `make&&./run.sh`, `a.ts、b.ts`. Tested decoded, so `docs/My%20File.md` is still a file.
     const decodedPath = safeDecodeURIComponent(
       splitMarkdownLinkSearchAndHash(withoutPosition).path,
     );
-    if (/[&',!#%?]/.test(decodedPath)) return null;
+    if (/[&',!#%?，、；]/.test(decodedPath)) return null;
     const firstSegment = withoutPosition.split("/", 1)[0] ?? withoutPosition;
     if (looksLikeHostname(firstSegment, hasPosition)) return null;
     const path = withoutPosition.replace(/[/\\]+$/, "");
@@ -478,6 +484,14 @@ export function classifyMarkdownImageSource(
   if (!workspaceRoot) return { _tag: "Blocked" };
 
   return { _tag: "WorkspaceFile", path: joinWorkspacePath(workspaceRoot, path), relative: true };
+}
+
+/**
+ * A tool reports the literal path it read, not a markdown destination. Escape what markdown
+ * resolution would decode or split off, so a name like Grok's `sessions/%2FUsers...` survives.
+ */
+export function viewedImageMarkdownSource(path: string): string {
+  return /^file:/i.test(path) ? path : path.replace(/[%#?]/g, encodeURIComponent);
 }
 
 export function shouldRenderMarkdownImageAsFileLink(
@@ -1233,10 +1247,6 @@ function resolveParsedFileLinkTarget(
 export function isWindowsDrivePathHref(href: string): boolean {
   return /^[A-Za-z]:[\\/]/.test(safeDecodeURIComponent(href));
 }
-
-// Punctuation and symbols from CJK Symbols and Punctuation and from Halfwidth and Fullwidth Forms,
-// plus the Arabic-script comma, semicolon, question mark, and full stop.
-export const SCRIPT_PUNCTUATION = /(?=[　-〿＀-￯،؛؟۔])[\p{P}\p{S}]/u;
 
 /** Where ASCII text runs into such a mark, or -1. Unicode before it may make the mark part of the text. */
 export function scriptPunctuationAfterAscii(text: string): number {

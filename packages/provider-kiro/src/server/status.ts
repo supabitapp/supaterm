@@ -11,7 +11,6 @@ import type { KiroSettings } from "../settings.ts";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { createModelCapabilities } from "@supaterm/shared/model";
 import { resolveSpawnCommand } from "@supaterm/shared/shell";
-import type * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -356,11 +355,7 @@ const probeKiroAgents = Effect.fn("KiroProvider.probeKiroAgents")(function* (
 export const checkKiroProviderStatus = Effect.fn("checkKiroProviderStatus")(function* (
   settings: KiroSettings,
   environment: NodeJS.ProcessEnv,
-): Effect.fn.Return<
-  ServerProviderDraft,
-  never,
-  ChildProcessSpawner.ChildProcessSpawner | SecureRandom.SecureRandom
-> {
+): Effect.fn.Return<ServerProviderDraft, never, ChildProcessSpawner.ChildProcessSpawner> {
   const checkedAt = DateTime.formatIso(yield* DateTime.now);
   if (!settings.enabled) {
     return snapshot(settings, checkedAt, {

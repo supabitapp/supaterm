@@ -130,13 +130,28 @@ export function threadActivity(thread: OrchestrationV2ThreadShell): ThreadActivi
     : { kind: "result", result };
 }
 
+/**
+ * A link card still asks the user after the run that posted it ends. So does a background agent
+ * that waits for an approval.
+ */
+export function requestOutlivesRun(
+  thread: Pick<OrchestrationV2ThreadShell, "pendingRuntimeRequest" | "runningSubagentCount">,
+): boolean {
+  const request = thread.pendingRuntimeRequest;
+  if (request === null) return false;
+  return (
+    request.userOnly === true ||
+    (request.kind !== "user_input" && (thread.runningSubagentCount ?? 0) > 0)
+  );
+}
+
 function childActivity(child: OrchestrationV2ThreadShell): ThreadActivity | null {
   if (isProviderNativeSubagentThread(child)) return null;
   const activity = threadActivity(child);
   if (activity?.kind === "held" || activity?.kind === "result") return null;
   if (activity?.kind !== "wait" || child.lineage.sideChat === true) return activity;
   const request = child.pendingRuntimeRequest;
-  if (!request || request.userOnly === true) return activity;
+  if (!request || requestOutlivesRun(child)) return activity;
   if (request.kind === "user_input" || child.activityRunStatus == null) return null;
   return activity;
 }

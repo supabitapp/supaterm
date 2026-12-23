@@ -303,6 +303,7 @@ const make = Effect.fn("ServerEnvironment.make")(function* <R>(
       shellOlderDone: true,
       htmlPreviewTheme: true,
       wsAckWindow: MAX_SOCKET_ACK_WINDOW,
+      deleteOldToolCalls: true,
     },
   };
 

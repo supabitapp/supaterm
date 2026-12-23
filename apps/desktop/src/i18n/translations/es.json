@@ -2,28 +2,14 @@
   "d86ab3f1a9e8cecc": "Supaterm no pudo iniciarse",
   "2a18120a7284dcde": "Este directorio de Supaterm no está disponible",
   "a296e790f9a214aa": ["¿Cambiar a ", ["requestedApp"], "?"],
-  "0ce4afa127b42905": [
-    "Al cambiar, se cerrará ",
-    ["runningApp"],
-    ". Los comandos de los terminales locales se detendrán y los agentes en ejecución podrían interrumpirse."
-  ],
+  "0ce4afa127b42905": ["Al cambiar, se cerrará ", ["runningApp"], ". Los comandos de los terminales locales se detendrán y los agentes en ejecución podrían interrumpirse."],
   "ca6445ddae9080f7": ["Cambiar a ", ["requestedApp"]],
   "744985ab3a0d1e4e": "Cancelar",
   "a1f25b9eb19f653d": ["No se puede cambiar a ", ["requestedApp"]],
   "e596d72661bcd5cc": "Comprueba que la aplicación siga instalada y que tengas permiso para abrirla.",
-  "bc6141a0927f0417": [
-    "Después de este mensaje, se cerrará ",
-    ["runningApp"],
-    ". Abre ",
-    ["requestedApp"],
-    " manualmente para continuar."
-  ],
+  "bc6141a0927f0417": ["Después de este mensaje, se cerrará ", ["runningApp"], ". Abre ", ["requestedApp"], " manualmente para continuar."],
   "0d4569fb5cff90e0": "Buscando una versión más reciente…",
-  "be924a534cb8ecc5": [
-    "La versión ",
-    ["version"],
-    " está disponible. Puede incluir una corrección."
-  ],
+  "be924a534cb8ecc5": ["La versión ", ["version"], " está disponible. Puede incluir una corrección."],
   "72dea87608e4858d": ["Actualizar a ", ["version"]],
   "6c20f0e321c37953": ["Descargando ", ["version"], "."],
   "c94fd55a1205c79a": ["Descargando ", ["version"], " (", ["percent"], " %)."],
@@ -31,12 +17,7 @@
   "c53bda742e62e95f": "Abrir versiones",
   "3a33d313a15ab1ed": "La política gestionada de tu organización impidió que Supaterm se iniciara. Envía los detalles de abajo a tu administrador de TI.",
   "4b99117c06a10209": ["Versión ", ["version"], ". Registros: ", ["logDir"]],
-  "13dfcdf0f3f2ebe3": [
-    "Versión ",
-    ["version"],
-    ". Supaterm lo vuelve a intentar en segundo plano. Registros: ",
-    ["logDir"]
-  ],
+  "13dfcdf0f3f2ebe3": ["Versión ", ["version"], ". Supaterm lo vuelve a intentar en segundo plano. Registros: ", ["logDir"]],
   "12d2eb2469d3bca4": "Supaterm no pudo iniciarse",
   "2a1bb6d6e945a5e9": "Copiar detalles",
   "36376190a4b2e0fa": "Salir",

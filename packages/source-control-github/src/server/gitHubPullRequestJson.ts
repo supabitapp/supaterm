@@ -47,27 +47,32 @@ import type { ProviderChangeRequestSummary } from "@supaterm/source-control-core
 
 import type * as GitHubSchema from "../../schema/github.graphql.ts";
 import type {
-  PullRequestSummaryFields,
+  PullRequestSummaryFieldsBase,
   PullRequestWatchFingerprintRepositoryPullRequestPullRequest as WatchedPullRequest,
 } from "./pullRequestBatches.graphql.ts";
 import {
   PageInfo as ListingPageInfo,
   PullRequestList,
   PullRequestRow,
+  PullRequestRowLegacy,
+  PullRequestListLegacy,
+  PullRequestSearchLegacy,
   PullRequestRowChecks,
   PullRequestRowDotCom,
   PullRequestSearch,
   PullRequestSearchMoved,
   PullRequestSearchWithStacks,
 } from "./pullRequestListings.graphql.ts";
-import type { PullRequestActionSummary } from "./pullRequestMutations.graphql.ts";
+import type { PullRequestActionSummaryBase } from "./pullRequestMutations.graphql.ts";
 import type {
   CheckContext,
   LabelCandidates,
   PullRequestActivity,
+  PullRequestActivityLegacy,
   PullRequestCommitStats,
   PullRequestCheckContexts,
   PullRequestCore,
+  PullRequestCoreLegacy,
   PullRequestFilesViewed,
   PullRequestFileStats,
   PullRequestHeads,
@@ -80,6 +85,7 @@ import type {
   RepositoryReferences,
   ReferenceCandidate,
   ReviewerCandidates,
+  ReviewerCandidatesLegacy,
   ViewerPermissions,
 } from "./pullRequestReads.graphql.ts";
 import type {
@@ -87,6 +93,7 @@ import type {
   ConversationThreads,
   ConversationThreadComments,
   PullRequestConversation,
+  PullRequestConversationLegacy,
   Reactions,
   Reactors,
   ReactorNames,
@@ -95,6 +102,7 @@ import type {
   ReviewThreadPage,
   ReviewThreadPages,
   ReviewThreads,
+  ReviewThreadsLegacy,
   ThreadComment,
 } from "./pullRequestReviews.graphql.ts";
 
@@ -628,7 +636,7 @@ function autoMergeFields(
 }
 
 export function toPullRequestActionSummary(
-  raw: PullRequestActionSummary | null | undefined,
+  raw: PullRequestActionSummaryBase | null | undefined,
 ): ProviderChangeRequestSummary | undefined {
   if (raw == null) return undefined;
   return {
@@ -837,7 +845,7 @@ interface RemarkFields {
   readonly author: ActorFields | null;
   readonly body: string;
   readonly url: string | null;
-  readonly isMinimized: boolean;
+  readonly isMinimized?: boolean;
 }
 
 // Hidden (minimized) remarks are left out, as github.com collapses them: a maintainer marked them
@@ -954,6 +962,7 @@ const decodeUnknownList = decodeJsonResult(Schema.Array(Schema.Unknown));
 const decodeWorkflowRuns = decodeJsonResult(RawWorkflowRunsSchema);
 const decodeFileEntry = Schema.decodeUnknownExit(RawPullRequestFileSchema);
 const decodeRow = Schema.decodeUnknownExit(PullRequestRow);
+const decodeLegacyRow = Schema.decodeUnknownExit(PullRequestRowLegacy);
 const decodeRowDotCom = Schema.decodeUnknownExit(PullRequestRowDotCom);
 const decodeRowChecks = Schema.decodeUnknownExit(PullRequestRowChecks);
 
@@ -971,6 +980,12 @@ const LenientRows = Schema.Struct({
 export const LenientPullRequestSearch = GraphQL.query(PullRequestSearch.name, {
   document: PullRequestSearch.document,
   variables: PullRequestSearch.variables,
+  result: Schema.Struct({ search: LenientRows }),
+});
+
+export const LenientPullRequestSearchLegacy = GraphQL.query(PullRequestSearchLegacy.name, {
+  document: PullRequestSearchLegacy.document,
+  variables: PullRequestSearchLegacy.variables,
   result: Schema.Struct({ search: LenientRows }),
 });
 
@@ -998,6 +1013,14 @@ export const LenientPullRequestList = GraphQL.query(PullRequestList.name, {
   }),
 });
 
+export const LenientPullRequestListLegacy = GraphQL.query(PullRequestListLegacy.name, {
+  document: PullRequestListLegacy.document,
+  variables: PullRequestListLegacy.variables,
+  result: Schema.Struct({
+    repository: Schema.NullOr(Schema.Struct({ pullRequests: LenientRows })),
+  }),
+});
+
 type DecodeFailure = Cause.Cause<Schema.SchemaError>;
 
 /**
@@ -1010,6 +1033,7 @@ export function toPullRequestRows(
     | { readonly pageInfo: PageInfoFields; readonly nodes: ReadonlyArray<unknown> | null }
     | null
     | undefined,
+  legacy = false,
 ): {
   readonly rows: ReadonlyArray<{
     readonly item: GitHubPullRequestListItem;
@@ -1021,7 +1045,7 @@ export function toPullRequestRows(
 } {
   const nodes = connection?.nodes ?? [];
   return {
-    rows: nodes.flatMap((entry) => toRow(entry) ?? []),
+    rows: nodes.flatMap((entry) => toRow(entry, legacy) ?? []),
     rawCount: nodes.length,
     hasNextPage: connection?.pageInfo.hasNextPage === true,
     endCursor: nextCursorOf(connection?.pageInfo),
@@ -1030,8 +1054,9 @@ export function toPullRequestRows(
 
 function toRow(
   entry: unknown,
+  legacy: boolean,
 ): { readonly item: GitHubPullRequestListItem; readonly repository: string | null } | null {
-  const decodedNode = decodeRow(entry);
+  const decodedNode = legacy ? decodeLegacyRow(entry) : decodeRow(entry);
   if (!Exit.isSuccess(decodedNode)) return null;
   const node = decodedNode.value;
   const dotCom = decodeRowDotCom(entry);
@@ -1155,7 +1180,7 @@ export interface GitHubPullRequestSummary {
 
 /** The summary a linked thread keeps current, from one slice of the batched read. */
 export function toPullRequestSummary(
-  pr: PullRequestSummaryFields & Parameters<typeof toStackMembership>[0],
+  pr: PullRequestSummaryFieldsBase & Parameters<typeof toStackMembership>[0],
 ): GitHubPullRequestSummary {
   return {
     number: pr.number,
@@ -1240,9 +1265,11 @@ export interface GitHubPullRequestCore extends GitHubPullRequestDetail {
   readonly checksTruncated: boolean;
 }
 
+type CoreResult = PullRequestCore.Result | PullRequestCoreLegacy.Result;
+
 type CoreRequestedReviewer = NonNullable<
   NonNullable<
-    NonNullable<NonNullable<PullRequestCore.Result["repository"]>["pullRequest"]>["reviewRequests"]
+    NonNullable<NonNullable<CoreResult["repository"]>["pullRequest"]>["reviewRequests"]
   >["nodes"]
 >[number];
 
@@ -1274,13 +1301,13 @@ export function toRepositoryMergeCapabilities(
 }
 
 /** Null for a repository or number that names no pull request the viewer can see. */
-export function toPullRequestCore(result: PullRequestCore.Result): GitHubPullRequestCore | null {
+export function toPullRequestCore(result: CoreResult): GitHubPullRequestCore | null {
   const repository = result.repository;
   const pr = repository?.pullRequest;
   if (repository == null || pr == null) return null;
   const rollup = nodesOf(pr.commits)[0]?.commit.statusCheckRollup;
   const contexts = rollup?.contexts;
-  const removal = nodesOf(pr.mergeQueueRemovals).at(-1);
+  const removal = "mergeQueueRemovals" in pr ? nodesOf(pr.mergeQueueRemovals).at(-1) : undefined;
   return {
     ...(removal === undefined || !("id" in removal)
       ? {}
@@ -1346,12 +1373,14 @@ export function toPullRequestCore(result: PullRequestCore.Result): GitHubPullReq
       canDeleteBranch: toCanWrite(pr.headRepository?.viewerPermission) && pr.headRef !== null,
       canTriage: toCanTriage(repository.viewerPermission),
       ...toPullRequestViewerFields(pr),
-      canMergeNow: IMMEDIATELY_MERGEABLE.has(pr.mergeStateStatus),
+      ...("mergeStateStatus" in pr
+        ? { canMergeNow: IMMEDIATELY_MERGEABLE.has(pr.mergeStateStatus) }
+        : { mergeOnlyUpdate: true }),
       mergeCapabilities: toRepositoryMergeCapabilities(repository),
       autoMergeAllowed: repository.autoMergeAllowed,
     },
     comparison:
-      pr.state !== "OPEN" || pr.baseRef?.compare == null
+      pr.state !== "OPEN" || !("viewerCanUpdateBranch" in pr) || pr.baseRef?.compare == null
         ? null
         : {
             behindBy: pr.baseRef.compare.behindBy,
@@ -1468,7 +1497,7 @@ export interface GitHubPullRequestActivityPage {
 
 /** One page of the activity read; null for a pull request the viewer cannot see. */
 export function toPullRequestActivityPage(
-  result: PullRequestActivity.Result,
+  result: PullRequestActivity.Result | PullRequestActivityLegacy.Result,
 ): GitHubPullRequestActivityPage | null {
   const pr = result.repository?.pullRequest;
   if (pr == null) return null;
@@ -1531,7 +1560,7 @@ function toCheckContexts(nodes: ReadonlyArray<CheckContext>): ReadonlyArray<GitH
 
 /** One page of the head commit's check contexts; null for a pull request GitHub did not find. */
 export function toPullRequestCheckContextsPage(
-  result: PullRequestCheckContexts.Result | PullRequestCore.Result,
+  result: PullRequestCheckContexts.Result | CoreResult,
 ): {
   readonly headSha: string;
   readonly contexts: ReadonlyArray<GitHubCheckContext>;
@@ -1725,7 +1754,9 @@ export function toLaterReviewThreadPage(
 }
 
 /** One page of review threads; null for a pull request the viewer cannot see. */
-export function toReviewThreadPage(result: ReviewThreads.Result): GitHubReviewThreadPage | null {
+export function toReviewThreadPage(
+  result: ReviewThreads.Result | ReviewThreadsLegacy.Result,
+): GitHubReviewThreadPage | null {
   const pullRequest = result.repository?.pullRequest;
   if (pullRequest == null) return null;
   const viewer = trimmed(result.viewer.login);
@@ -1734,7 +1765,9 @@ export function toReviewThreadPage(result: ReviewThreads.Result): GitHubReviewTh
     (node): ActorFields | null => node.requestedReviewer,
   );
   // Someone whose review was hidden is not listed as a reviewer.
-  const latestReviews = nodesOf(pullRequest.latestReviews).filter((node) => !node.isMinimized);
+  const latestReviews = nodesOf(pullRequest.latestReviews).filter(
+    (node) => !("isMinimized" in node && node.isMinimized),
+  );
   const comments = nodesOf(pullRequest.comments);
   const reviews = nodesOf(pullRequest.reviews);
   const { avatarsByLogin, botLogins } = collectActors([
@@ -1775,7 +1808,9 @@ export function toReviewThreadPage(result: ReviewThreads.Result): GitHubReviewTh
   };
 }
 
-export function toConversationPage(result: PullRequestConversation.Result) {
+export function toConversationPage(
+  result: PullRequestConversation.Result | PullRequestConversationLegacy.Result,
+) {
   const pr = result.repository?.pullRequest;
   if (pr == null) return null;
   return {
@@ -1861,7 +1896,7 @@ export interface GitHubBaseComparison {
  * seen cannot be taken back. Null for a repository the viewer cannot see.
  */
 export function toReviewerCandidates(
-  result: ReviewerCandidates.Result,
+  result: ReviewerCandidates.Result | ReviewerCandidatesLegacy.Result,
   query?: string,
 ): PullRequestReviewerCandidateList | null {
   const repository = result.repository;
@@ -2070,6 +2105,7 @@ export interface GitHubViewerAccess {
    * something to update" at once. Absent where the comparison was not read.
    */
   readonly canUpdateBranch?: boolean;
+  readonly mergeOnlyUpdate?: boolean;
   /** Detail-only readiness; omitted by the lightweight action permission read. */
   readonly canMergeNow?: boolean;
   readonly approvalAdvisory?: boolean;

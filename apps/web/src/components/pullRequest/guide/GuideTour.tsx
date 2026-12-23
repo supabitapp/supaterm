@@ -1,9 +1,13 @@
 import type { EnvironmentId, PullRequestRef, PullRequestReviewGuide } from "@supaterm/contracts";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 
+import { resolveShortcutCommand, type ShortcutMatchContext } from "~/keybindings";
 import { createPullRequestDiffFileContentsLoader } from "~/lib/diffFileContents";
 import { isEditableFocused } from "~/lib/editableFocus";
+import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
+import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { pullRequestEnvironment } from "~/state/pullRequests";
+import { primaryServerKeybindingsAtom } from "~/state/server";
 import { useAtomCommand } from "~/state/use-atom-command";
 
 import { isCommandPaletteOpen } from "~/commandPaletteBus";
@@ -29,6 +33,7 @@ export function GuideTour({
   guide,
   banner,
   active,
+  getShortcutContext,
   commenting,
   onAsk,
   onFinish,
@@ -39,6 +44,7 @@ export function GuideTour({
   guide: PullRequestReviewGuide;
   banner: ReactNode;
   active: boolean;
+  getShortcutContext: () => ShortcutMatchContext;
   commenting: ExcerptCommenting | null;
   onAsk: ((stop: number, question: string) => void) | null;
   onFinish: (() => void) | null;
@@ -98,7 +104,12 @@ export function GuideTour({
     if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
     if (isCommandPaletteOpen(view)) return;
     if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-    const key = event.key.toLowerCase();
+    // A configured shortcut on this key keeps it: only the typed letter counts then.
+    const bound =
+      resolveShortcutCommand(event, appAtomRegistry.get(primaryServerKeybindingsAtom), {
+        readContext: getShortcutContext,
+      }) !== null;
+    const key = bound ? event.key.toLowerCase() : surfaceShortcutKey(event);
     if (key !== "j" && key !== "k") return;
     if (isEditableFocused(event.target)) return;
     const floatingLayer = isElementOfAnyWindow(event.target)

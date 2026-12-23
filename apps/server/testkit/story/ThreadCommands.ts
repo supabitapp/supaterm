@@ -505,6 +505,21 @@ export const Thread = {
     }),
   }),
 
+  autoMarkDone: (threadId: ThreadId): CommandBuilder => ({
+    _tag: "CommandBuilder",
+    label: "thread.auto-mark-done",
+    threadId,
+    build: Effect.fn("Story.Thread.autoMarkDone")(function* (ctx, tid) {
+      const { thread } = yield* projectionOf(ctx.orchestrator, tid);
+      return {
+        type: "thread.auto-mark-done" as const,
+        commandId: ctx.nextCommandId("auto-mark-done"),
+        threadId: tid,
+        snapshotAt: thread.updatedAt,
+      };
+    }),
+  }),
+
   reopen: (threadId: ThreadId): CommandBuilder => ({
     _tag: "CommandBuilder",
     label: "thread.reopen",

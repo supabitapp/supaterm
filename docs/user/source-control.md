@@ -29,7 +29,17 @@ Install Git and sign in on the machine running your Supaterm server (for a remot
 
 If you have multiple `gh` logins, choose one for an organization or repository owner in **Settings → Source control & issues → GitHub**. To override that choice for one repository, open the project's **Source control** settings on web or desktop.
 
-Supaterm uses these choices for its own GitHub reads and writes. A saved token or `GH_TOKEN` takes priority. Otherwise Supaterm tries the repository's login, the owner's login, the host default, then the active `gh` login. It skips logins you have signed out of. Agent commands keep their existing credentials, such as `GH_TOKEN` or the active `gh` login. Git pushes still use your Git credentials.
+Supaterm uses these choices for its own GitHub reads and writes. A saved token or `GH_TOKEN` takes priority. Otherwise Supaterm tries the repository's login, the owner's login, the host default, then the active `gh` login. It skips logins you have signed out of. Git pushes still use your Git credentials.
+
+On github.com and GHE.com, agents use the login you chose too, so their `gh` commands act as that account. Five cases keep their own credentials:
+
+- Repositories where you chose no login, or the login is no longer signed in.
+- Hosts where Supaterm uses a saved token or `GH_TOKEN`.
+- Cursor and OpenCode, where one process serves several threads.
+- GitHub Enterprise Server, where agents use the `gh` login for that host.
+- A provider with its own `GH_TOKEN` or `GITHUB_TOKEN` in Settings.
+
+After you change a login, Claude uses it from its next turn. Other agents keep the old one until their session restarts, so stop the thread first.
 
 To set owner and repository rules, update the server and the client you use to edit them. On an updated server, changing the host default from an older client keeps those rules in place.
 
@@ -84,7 +94,7 @@ Off by default. In **Settings → Environments → Pull request sharing** (**Pul
 A thread can link several pull requests, including ones from another repository on the same host. Creating one from Git actions, `gh pr create`, `glab mr create`, or an agent's `link_pull_request` call links it automatically. Manage links in **Linked items** or with **Link pull request to thread** in the command palette. For a custom review URL, give the agent the full URL, repository path, and numeric review ID. Without a supported hosting integration, the link is saved but its status is not tracked.
 
 - **Agent pull request tools**: Agents can read, open, update, reply on, and merge pull requests in the thread's repository with your configured sign-in. A merge is refused if someone pushed since the agent last read the pull request.
-- **Watch a pull request**: Ask the agent to watch or babysit a pull request, or turn it on in **Linked items**. The server checks every 2 minutes. For hosts such as Forgejo that report check results separately without live updates, it also polls running checks every 30 seconds. It wakes the agent on failed checks, passing required checks, comments or reviews from someone else, conflicts, a merge-queue drop on github.com, or a merge or close. A successful merge by the watching agent itself skips the wake-up.
+- **Watch a pull request**: Ask the agent to watch or babysit a pull request, or turn it on in **Linked items**. The server checks every 2 minutes. For hosts such as Forgejo that report check results separately without live updates, it also polls running checks every 30 seconds. It wakes the agent when a check fails or waits for a maintainer's approval, when required checks pass, and on comments or reviews from someone else, conflicts, a merge-queue drop on github.com, or a merge or close. A successful merge by the watching agent itself skips the wake-up.
   - A watched thread stays in **Working** while checks run, or until the pull request merges or closes when you asked the agent to act on it. It is never marked Done automatically.
   - Watching ends on merge or close, when you press Stop, when you mark the thread Done or archive it, after 10 comment-only wakes in a row, or after 8 failed reads in a row. In the thread details card, click the eye on a watched pull request to stop watching. Subagents cannot watch pull requests; the thread that delegated to them does.
 

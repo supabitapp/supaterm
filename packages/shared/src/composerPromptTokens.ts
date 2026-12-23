@@ -3,7 +3,7 @@ import {
   collectComposerContextReferences,
   type ComposerContextReferenceOccurrence,
 } from "./composerContextReferences.ts";
-import type { ComposerInlineToken } from "./composerInlineTokens.ts";
+import { excludeOverlappingRanges, type ComposerInlineToken } from "./composerInlineTokens.ts";
 
 /**
  * Adds the prompt's quote and context links to its inline tokens. A link wins over a token it
@@ -24,10 +24,7 @@ export function withComposerLinkTokens<T extends Pick<ComposerInlineToken, "star
     ...citations.map((match) => ({ ...match, type: "citation" as const })),
     ...references.map((match) => ({ ...match, type: "context-reference" as const })),
   ];
-  return [
-    ...tokens.filter(
-      (token) => !links.some((link) => token.start < link.end && token.end > link.start),
-    ),
-    ...links,
-  ].sort((left, right) => left.start - right.start);
+  return [...excludeOverlappingRanges(tokens, links), ...links].sort(
+    (left, right) => left.start - right.start,
+  );
 }

@@ -33,6 +33,7 @@ describe("inlineCodeFilePathCandidate", () => {
     // punctuation that names a file in a link destination is syntax in code
     ["!dist/index.js", null],
     ["src/a.ts,src/b.ts", null],
+    ["src/a.ts、src/b.ts", null],
     ["make&&./run.sh", null],
     ["docs/R&D/notes.md", null],
     ["odd/C%23.md", null],
@@ -80,6 +81,8 @@ describe("parseMarkdownFileLink", () => {
     ["it's.md", "it's.md"],
     ["a,b.md", "a,b.md"],
     ["hi!.md", "hi!.md"],
+    ["notes%EF%BC%88draft%EF%BC%89.md", "notes（draft）.md"],
+    ["docs/報告：第一版.md:3", "docs/報告：第一版.md"],
     ["odd/C%23.md", "odd/C#.md"],
     [".gitignore:3", ".gitignore"],
   ])("recognizes %s as a file", (href, path) => {

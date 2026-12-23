@@ -45,7 +45,7 @@ Run `supaterm mcp url` on the host to print the running server's MCP URL. The co
 | `supaterm auth`        | Manage pairing tokens and bearer sessions for headless deployments (`pairing create/list/revoke`, `session issue/list/revoke`).                                                                                                           |
 | `supaterm settings`    | Read and change server settings from the host (`list`, `list --json` for their values, `get <setting>`, `set <setting> <value>`).                                                                                                         |
 | `supaterm theme`       | Manage server-published themes (`set`, `clear`, `show`). See [Appearance](./appearance.md#environment-themes).                                                                                                                            |
-| `supaterm policy`      | Validate, inspect, and generate MDM/GPO templates for [managed policies](./managed-policy.md) (`check`, `show`, `settings`, `templates`).                                                                                                 |
+| `supaterm policy`      | Validate, inspect, sign, and generate MDM/GPO templates for [managed policies](./managed-policy.md) (`check`, `show`, `settings`, `templates`, `sign`).                                                                                   |
 
 ## Diagnostics and maintenance
 

@@ -2,7 +2,7 @@ import { scopedThreadKey, scopeProjectRef } from "@supaterm/client-runtime/envir
 import type { ScopedThreadRef } from "@supaterm/contracts";
 import { createBrowserHistory, createHashHistory } from "@tanstack/react-router";
 import { scratchProjectDefaultLabel } from "@supaterm/client-runtime/state/scratch-project-title";
-import { getMessages, onLocaleChange } from "gt-react";
+import { getMessages, msg, onLocaleChange } from "gt-react";
 
 import { startElectronBrowserHost } from "./browser/ElectronBrowserHost";
 import { startClientAppearance } from "./clientAppearance";
@@ -30,6 +30,7 @@ import { startThemeBackground } from "./themeBackground";
 import { startHostEnvironmentLookup } from "./state/primaryEnvironment";
 import { startOfflineEnvironmentMemory } from "./state/presentation";
 import {
+  ensureClientSettingsHydrated,
   getClientSettings,
   isClientSettingsHydrated,
   subscribeClientSettingsHydration,
@@ -42,6 +43,7 @@ import { isMacPlatform, isWindowsPlatform } from "./lib/utils";
 import { startI18n, whenLocaleReady } from "./i18n/runtime";
 import { syncDocumentPinchZoomAttribute } from "./lib/pinchZoom";
 import { syncDocumentWindowControlsOverlayClass } from "./lib/windowControlsOverlay";
+import { isLocalEnvironmentDisabled } from "./localEnvironment";
 import { startProviderAuthDelivery } from "./providerAuthDelivery";
 import { getRouter, type AppRouter } from "./router";
 import { appAtomRegistry } from "./rpc/atomRegistry";
@@ -194,6 +196,17 @@ export function startAppServices(): AppRouter {
 
   startClientAppearance();
   startI18n();
+  if (isElectron && !isLocalEnvironmentDisabled()) {
+    const writeConnectionLabel = async () => {
+      await whenLocaleReady();
+      const panel = document.getElementById("boot-shell-progress");
+      if (!panel) return;
+      const m = await getMessages();
+      panel.dataset.connecting = m(msg("Connecting to environment"));
+    };
+    void writeConnectionLabel();
+    void ensureClientSettingsHydrated().then(writeConnectionLabel, () => undefined);
+  }
   void whenLocaleReady().then(() => startDocumentTitle(router));
   startKeybindingsUpdateToasts();
   startThreadNotifications(appAtomRegistry, router);

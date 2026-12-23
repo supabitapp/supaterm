@@ -3,6 +3,8 @@ import {
   composerShortcutEmpty,
 } from "@supaterm/client-runtime/composer-shortcut-context";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
+import { resolveThreadOrigin } from "@supaterm/client-runtime/thread-origin";
+import { useThreadTitle } from "../state/threadTitles";
 import {
   threadHandoffSendBlockReason,
   useThreadHandoffBannerItem,
@@ -169,7 +171,6 @@ import {
   threadSupportsProviderHandoff,
 } from "@supaterm/client-runtime/state/thread-workflows";
 import type { ThreadStructure } from "@supaterm/client-runtime/state/shell";
-import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/models";
 import { resolvePendingHandoff } from "@supaterm/client-runtime/handoff";
 import { HandoffRow } from "./chat/V2LifecycleRow";
 import {
@@ -280,6 +281,7 @@ import {
 } from "../previewMiniPlayerStore";
 import { threadPullRequestPanelTarget } from "./pullRequest/pullRequestDetail.logic";
 import { useDeviceState } from "~/state/device";
+import { FilePreviewDialogHost } from "./files/FilePreviewDialog";
 import { BranchToolbar, type BranchToolbarHandle } from "./BranchToolbar";
 import {
   makeWorkspaceFileDropHandlers,
@@ -368,7 +370,6 @@ import {
   useEnvironments,
   usePrimaryEnvironment,
 } from "../state/environments";
-import { buildThreadRouteParams } from "../threadRoutes";
 import {
   resolveThreadDetailRef,
   useEnvironmentSupportsServerBrowser,
@@ -383,7 +384,6 @@ import {
   useDescendantSubagentShells,
   useSubagentChildShellsComplete,
   useQuietThreadShell,
-  useQuietThreadShellSelector,
   useReopenedRemoteTasks,
   useThreadCheckpointSummaries,
 } from "../state/entities";
@@ -620,8 +620,6 @@ function createPromptHistoryReader(input: {
     };
   };
 }
-
-const selectShellTitle = (shell: EnvironmentThreadShell | null) => shell?.title ?? null;
 
 export default function ChatView(props: ChatViewProps) {
   const tools = use(ChatToolsContext);
@@ -1181,7 +1179,6 @@ function ChatViewContent(props: ChatViewProps) {
   const isSideChat = activeThread
     ? activeThread.lineage.sideChat === true
     : sideChatParentRef !== null;
-  const sideChatParentTitle = useQuietThreadShellSelector(sideChatParentRef, selectShellTitle);
   const serverLatestRun =
     serverProjection === null ? null : deriveLatestThreadRun(serverProjection);
   const activityProviders = useAtomValue(providersIgnoringCheckedAtAtom(environmentId));
@@ -1215,21 +1212,6 @@ function ChatViewContent(props: ChatViewProps) {
   const canResume =
     serverProjection !== null &&
     canResumeThread(serverProjection, resumableRunId, hasHeldQueuedRuns);
-  const parentSubagentThreadId =
-    activeThread?.lineage.relationshipToParent === "subagent"
-      ? activeThread.lineage.parentThreadId
-      : null;
-  const parentSubagentEnvironmentId = activeThread?.environmentId ?? null;
-  const parentSubagentThreadRef = (() => {
-    if (parentSubagentEnvironmentId === null || parentSubagentThreadId === null) {
-      return null;
-    }
-    return scopeThreadRef(parentSubagentEnvironmentId, parentSubagentThreadId);
-  })();
-  const parentSubagentTitle = useQuietThreadShellSelector(
-    parentSubagentThreadRef,
-    selectShellTitle,
-  );
   // A workflow coordinator's thread opens with its script; the plan that replaces it lives on
   // the parent's coordinator row, so the parent's detail loads only for such a thread.
   const workflowOpeningParentId =
@@ -1240,9 +1222,9 @@ function ChatViewContent(props: ChatViewProps) {
           messages: serverProjection.messages,
         });
   const workflowOpeningParentProjection = useQuietThreadProjection(
-    workflowOpeningParentId === null || parentSubagentEnvironmentId === null
+    workflowOpeningParentId === null
       ? null
-      : scopeThreadRef(parentSubagentEnvironmentId, workflowOpeningParentId),
+      : scopeThreadRef(environmentId, workflowOpeningParentId),
   );
   const workflowOpening =
     serverProjection === null || workflowOpeningParentId === null
@@ -1252,49 +1234,33 @@ function ChatViewContent(props: ChatViewProps) {
           messages: serverProjection.messages,
           parentSubagents: workflowOpeningParentProjection?.projection.subagents ?? null,
         });
-  // A linked environment's agent may have delegated this thread from there.
   const delegatedFrom = activeThread?.delegatedFrom ?? null;
-  const delegatedFromLabel = useEnvironmentLabel(delegatedFrom?.environmentId ?? null);
-  const delegatedFromRef =
-    delegatedFrom === null
+  const origin =
+    (activeThread
+      ? resolveThreadOrigin(
+          {
+            lineage: activeThread.lineage,
+            forkedFrom: activeThread.forkedFrom,
+            delegatedFrom,
+            workflowRun: activeThread.workflowRun,
+            launchedFrom: serverProjection?.thread.launchedFrom ?? null,
+          },
+          environmentId,
+        )
+      : null) ??
+    // A side chat's draft has no lineage yet.
+    (sideChatParentRef === null
       ? null
-      : scopeThreadRef(delegatedFrom.environmentId, delegatedFrom.threadId);
-  // The title it had at delegation, until this client sees the parent itself.
-  const delegatedFromTitle = useQuietThreadShellSelector(delegatedFromRef, selectShellTitle);
-  const parentThreadLink =
-    parentSubagentThreadRef !== null
-      ? {
-          threadId: parentSubagentThreadRef.threadId,
-          title: parentSubagentTitle ?? gt`Parent thread`,
-        }
-      : sideChatParentRef !== null
-        ? {
-            threadId: sideChatParentRef.threadId,
-            title: sideChatParentTitle ?? gt`Parent thread`,
-            sideChat: true,
-          }
-        : delegatedFrom !== null && delegatedFromRef !== null
-          ? {
-              threadId: delegatedFrom.threadId,
-              title: delegatedFromTitle ?? delegatedFrom.title,
-              remote: {
-                environmentLabel: delegatedFromLabel ?? activeThread?.linkOrigin?.label ?? "",
-                // Only an environment this client is connected to can open the parent.
-                open:
-                  delegatedFromLabel === null
-                    ? null
-                    : () => {
-                        void navigate({
-                          to: "/$environmentId/$threadId",
-                          params: buildThreadRouteParams(delegatedFromRef),
-                        });
-                      },
-              },
-            }
-          : null;
-  // The header's breadcrumb opens a parent in this environment only.
-  const headerParentThreadLink =
-    parentThreadLink !== null && "remote" in parentThreadLink ? null : parentThreadLink;
+      : { kind: "side-chat" as const, ref: sideChatParentRef, title: null });
+  const originRef = origin === null || origin.kind === "workflow" ? null : origin.ref;
+  const originTitle = useThreadTitle(originRef, environmentId);
+  // Named beside the thread when it is on another machine.
+  const originEnvironmentId =
+    delegatedFrom?.environmentId ??
+    (originRef !== null && originRef.environmentId !== environmentId
+      ? originRef.environmentId
+      : null);
+  const originEnvironmentLabel = useEnvironmentLabel(originEnvironmentId);
   const { threadError, sessionDismissal: threadErrorSessionDismissal } = resolveThreadErrorBanner({
     isServerThread,
     localServerError,
@@ -3100,7 +3066,6 @@ function ChatViewContent(props: ChatViewProps) {
     goalNow,
     handleSwitchCheckoutToThreadStable,
     isRestoringThreadBranch,
-    onOpenRelatedThread,
     onOpenRelatedThreadStable,
     sendStandaloneCommand,
     setBranchMismatchDismissTick,
@@ -3142,6 +3107,50 @@ function ChatViewContent(props: ChatViewProps) {
     focusComposer: focusComposerStable,
     scrollToEnd,
   });
+  const originLink = (() => {
+    if (origin === null) return null;
+    if (origin.kind === "workflow") {
+      const { environmentId: env, runId: run, workflow, step } = origin.run;
+      const title = `${workflow} · ${step}`;
+      return {
+        title,
+        description: gt`Open workflow run: ${{ title }}`,
+        open: (): void => void navigate({ to: "/workflows", search: { env, run } }),
+      };
+    }
+    const { ref } = origin;
+    const isSource = origin.kind === "fork" || origin.kind === "launched";
+    const title =
+      originTitle || origin.title?.trim() || (isSource ? gt`Source thread` : gt`Parent thread`);
+    return {
+      title,
+      description:
+        origin.kind === "fork"
+          ? gt`Forked from ${{ title }}`
+          : origin.kind === "launched"
+            ? gt`Started by ${{ title }}`
+            : gt`Open parent thread: ${{ title }}`,
+      open: (): void => void onOpenRelatedThreadStable(ref.threadId, ref.environmentId),
+    };
+  })();
+  const openOriginStable = useStableCallback(() => originLink?.open());
+  // A fork names its source where it branched off, and a launch in its first message.
+  const timelineOriginLink =
+    originLink !== null && (origin?.kind === "side-chat" || origin?.kind === "subagent")
+      ? {
+          threadId: origin.ref.threadId,
+          title: originLink.title,
+          sideChat: origin.kind === "side-chat",
+          ...(originEnvironmentId === null
+            ? {}
+            : {
+                remote: {
+                  environmentLabel: originEnvironmentLabel ?? activeThread?.linkOrigin?.label ?? "",
+                  open: openOriginStable,
+                },
+              }),
+        }
+      : null;
   const activeThreadHasCompactableConversation = hasCompactableConversation({
     visibleTurnItems: serverVisibleTurnItems,
     hasMoreHistory: serverThreadHistory.hasMoreHistory,
@@ -4290,11 +4299,12 @@ function ChatViewContent(props: ChatViewProps) {
               activeThreadLinkOrigin={
                 activeThread.linkOrigin == null
                   ? null
-                  : (delegatedFromLabel ?? activeThread.linkOrigin.label)
+                  : (originEnvironmentLabel ?? activeThread.linkOrigin.label)
               }
               activeProject={activeProject ?? null}
-              parentThreadLink={headerParentThreadLink}
-              onOpenThread={onOpenRelatedThreadStable}
+              originTitle={originLink?.title ?? null}
+              originDescription={originLink?.description ?? null}
+              onOpenOrigin={openOriginStable}
               onNewThreadInProject={poppedOut ? undefined : handleNewThreadInActiveProjectStable}
               {...(activeDraftLogicalProjectKey
                 ? { onOpenProjectSettings: handleOpenDraftProjectSettingsStable }
@@ -4471,7 +4481,7 @@ function ChatViewContent(props: ChatViewProps) {
                   displayThreadKey={displayedTimelineKey}
                   onOpenToolDiff={onOpenToolDiffStable}
                   onOpenThread={onOpenRelatedThreadStable}
-                  parentThreadLink={parentThreadLink}
+                  parentThreadLink={timelineOriginLink}
                   workflowOpening={workflowOpening}
                   onForkFromRun={onForkFromRunStable}
                   subagentRequests={subagentRequests}
@@ -4559,7 +4569,10 @@ function ChatViewContent(props: ChatViewProps) {
                         : undefined
                     }
                   >
-                    <ChildThreadApprovals threadRef={activeThreadRef} />
+                    <ChildThreadApprovals
+                      threadRef={activeThreadRef}
+                      onOpenThread={onOpenRelatedThreadStable}
+                    />
                     {isServerThread && !isSideChat && activeThreadRef ? (
                       <ThreadSideChatsRow threadRef={activeThreadRef} />
                     ) : null}
@@ -4582,11 +4595,7 @@ function ChatViewContent(props: ChatViewProps) {
                               modelLabel={providerSubagentModelLabel}
                               effortLabel={providerSubagentEffortLabel}
                               status={providerSubagentStatus}
-                              onOpenParent={
-                                parentThreadLink && !("remote" in parentThreadLink)
-                                  ? () => onOpenRelatedThread(parentThreadLink.threadId)
-                                  : null
-                              }
+                              onOpenParent={originLink === null ? null : openOriginStable}
                               actions={
                                 selectedProviderEntry?.driverKind === "antigravity" ? (
                                   <NativeChildWorkDialog
@@ -4956,6 +4965,19 @@ function ChatViewContent(props: ChatViewProps) {
         worktreePath={activeThread?.worktreePath ?? null}
         onConfirm={onConfirmRevertStable}
       />
+      {activeThreadRef ? (
+        <FilePreviewDialogHost
+          threadRef={activeThreadRef}
+          workspaceRoot={activeWorkspaceRoot}
+          projectName={activeProject?.title ?? null}
+          composerDraftTarget={composerDraftTarget}
+          keybindings={keybindings}
+          availableEditors={availableEditors}
+          pendingSurfaceIds={pendingFileSurfaceIds}
+          onPendingChange={handleFilePendingChangeStable}
+          workspaceMutationId={filesMutationId}
+        />
+      ) : null}
       <ThreadVisitWatermark threadRef={routeThreadRef} />
       <ExpandedImageDialogHost
         threadKey={routeThreadKey}

@@ -18,9 +18,12 @@ vi.mock(import("./guide/useGuideDiffFiles"), () => ({
     retry: () => {},
   }),
 }));
+import { compileResolvedKeybindingsConfig } from "@supaterm/shared/keybindings";
 
 import { render } from "../../../test/render";
 import { RightPanelSheet } from "../RightPanelSheet";
+import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { primaryServerKeybindingsAtom } from "../../state/server";
 import type { ChatComposerHandle } from "../chat/ChatComposer";
 import { useChatShortcuts } from "../chat/useChatShortcuts";
 import { useReviewGuideWriter } from "./guide/useReviewGuideWriter";
@@ -48,6 +51,16 @@ const threeStopGuide: PullRequestReviewGuide = {
   })),
 };
 
+const getShortcutContext = () => ({
+  terminalFocus: false,
+  terminalOpen: false,
+  previewFocus: false,
+  previewOpen: false,
+  isWeb: true,
+  isDesktop: false,
+  modelPickerOpen: false,
+});
+
 function ChatBeside({
   composerKeys,
   maximizedAway,
@@ -60,15 +73,7 @@ function ChatBeside({
     isInputOwner: () => true,
     keybindings: [],
     scriptKeybindings: [],
-    getShortcutContext: () => ({
-      terminalFocus: false,
-      terminalOpen: false,
-      previewFocus: false,
-      previewOpen: false,
-      isWeb: true,
-      isDesktop: false,
-      modelPickerOpen: false,
-    }),
+    getShortcutContext,
     threadFindActive: false,
     composerRef: {
       current: {
@@ -106,6 +111,7 @@ it("steps with J and K beside a chat, also after a stop button or while the chat
         title="Test pull request"
         workspaceRoot="/workspace"
         active
+        getShortcutContext={getShortcutContext}
         canComment={false}
         rangeComments={false}
         completionScope={null}
@@ -133,6 +139,17 @@ it("steps with J and K beside a chat, also after a stop button or while the chat
     new KeyboardEvent("keydown", { key: "J", bubbles: true, cancelable: true, composed: true }),
   );
   await expect.element(screen.getByText("Prose for the third stop.")).toBeVisible();
+  // The K key on a Russian layout.
+  (document.activeElement ?? document.body).dispatchEvent(
+    new KeyboardEvent("keydown", {
+      key: "л",
+      code: "KeyK",
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    }),
+  );
+  await expect.element(screen.getByText("Prose for the second stop.")).toBeVisible();
   await userEvent.keyboard("a");
   expect(composerKeys).toEqual(["a"]);
 });
@@ -146,6 +163,7 @@ it("leaves J and K to floating layers and IME while stepping inside a panel shee
         guide={threeStopGuide}
         banner={null}
         active
+        getShortcutContext={getShortcutContext}
         commenting={null}
         onAsk={null}
         onFinish={null}
@@ -185,4 +203,53 @@ it("leaves J and K to floating layers and IME while stepping inside a panel shee
   page.getByRole("button", { name: "Next stop" }).element().focus();
   await userEvent.keyboard("j");
   await expect.element(page.getByText("Prose for the third stop.")).toBeVisible();
+});
+
+it("leaves a non-Latin key to a shortcut configured on it", async () => {
+  vi.mocked(useReviewGuideWriter).mockReturnValue({
+    query: { isPending: false, error: null } as never,
+    data: { guide: threeStopGuide, run: null, currentHeadSha: "head" },
+    running: false,
+    canWrite: false,
+    write: async () => {},
+  });
+  const keybindings = compileResolvedKeybindingsConfig([
+    { key: "j", command: "thread.jump.1", when: "rightPanelOpen" },
+  ]);
+  const get = appAtomRegistry.get.bind(appAtomRegistry);
+  using _keybindings = vi
+    .spyOn(appAtomRegistry, "get")
+    .mockImplementation(((atom: Parameters<typeof get>[0]) =>
+      atom === primaryServerKeybindingsAtom ? keybindings : get(atom)) as typeof get);
+  await using screen = await render(
+    <PullRequestGuideTab
+      environmentId={EnvironmentId.make("environment")}
+      reference={{ ...reference, number: 3 }}
+      title="Test pull request"
+      workspaceRoot="/workspace"
+      active
+      getShortcutContext={() => ({ ...getShortcutContext(), rightPanelOpen: true })}
+      canComment={false}
+      rangeComments={false}
+      completionScope={null}
+      onAskAboutLines={null}
+      onAskAboutStop={null}
+      onFinishReview={null}
+      onOpenFile={() => {}}
+    />,
+  );
+  await expect.element(screen.getByText("Prose for the first stop.")).toBeVisible();
+
+  // The thread's own panel state decides the binding, and a focused button skips the composer.
+  const russianJ = new KeyboardEvent("keydown", {
+    key: "о",
+    code: "KeyJ",
+    bubbles: true,
+    cancelable: true,
+  });
+  const nextStop = screen.getByRole("button", { name: "Next stop" }).element();
+  (nextStop as HTMLElement).focus();
+  nextStop.dispatchEvent(russianJ);
+  expect(russianJ.defaultPrevented).toBe(false);
+  await expect.element(screen.getByText("Prose for the first stop.")).toBeVisible();
 });

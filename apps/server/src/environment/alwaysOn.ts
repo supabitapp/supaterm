@@ -69,6 +69,14 @@ const readHistory = (secrets: ServerSecretStore.ServerSecretStore["Service"]) =>
     .get(UPTIME_HISTORY_SECRET)
     .pipe(Effect.map(Option.flatMap((bytes) => decodeHistory(new TextDecoder().decode(bytes)))));
 
+export const readAlwaysOn = Effect.fn("alwaysOn.readAlwaysOn")(function* (
+  secrets: ServerSecretStore.ServerSecretStore["Service"],
+) {
+  const history = yield* readHistory(secrets).pipe(Effect.orElseSucceed(Option.none));
+  if (Option.isNone(history)) return undefined;
+  return classifyAlwaysOn(history.value, yield* Clock.currentTimeMillis);
+});
+
 export const trackUptime = Effect.fn("alwaysOn.trackUptime")(function* () {
   const secrets = yield* ServerSecretStore.ServerSecretStore;
   const availability = yield* SubscriptionRef.make<boolean | null>(null);

@@ -1,4 +1,4 @@
-import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
+import { errorDisplayMessage, gitCommandErrorDetail } from "@supaterm/client-runtime/errors";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
@@ -265,15 +265,17 @@ export function NewTaskEnvironmentPickerRouteScreen() {
           {pinnedEnvironments.length > 0 ? (
             <>
               <View className="gap-2">
-                <Text className="px-1 text-xs font-supaterm-bold uppercase text-foreground-muted">
-                  <T context="section heading for pinned environments">Pinned</T>
+                <Text className="px-1 text-xs font-supaterm-bold text-foreground-muted">
+                  {gt({ context: "section heading for pinned environments" })`Pinned`.toUpperCase()}
                 </Text>
                 {renderRows(pinnedEnvironments)}
               </View>
               {otherEnvironments.length > 0 ? (
                 <View className="gap-2">
-                  <Text className="px-1 text-xs font-supaterm-bold uppercase text-foreground-muted">
-                    <T context="section heading for unpinned environments">Other environments</T>
+                  <Text className="px-1 text-xs font-supaterm-bold text-foreground-muted">
+                    {gt({
+                      context: "section heading for unpinned environments",
+                    })`Other environments`.toUpperCase()}
                   </Text>
                   {renderRows(otherEnvironments)}
                 </View>
@@ -356,7 +358,9 @@ export function NewTaskBranchPickerRouteScreen() {
           const error = squashAtomCommandFailure(result);
           Dialog.alert(
             gt`Could not switch branch`,
-            errorDisplayMessage(error, m) ?? gt`The branch could not be checked out.`,
+            gitCommandErrorDetail(error) ??
+              errorDisplayMessage(error, m) ??
+              gt`The branch could not be checked out.`,
           );
         }
         return;

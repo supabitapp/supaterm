@@ -97,6 +97,16 @@ Without administrator access on Linux, run `supaterm serve` in a terminal and ke
 
 Supaterm removes old internal history on its own while it runs; conversations, diffs, and checkpoints are kept. Once history has been removed, an older Supaterm cannot use the database, so do not downgrade past that point.
 
+To keep a large database small, turn on **Settings → Labs → Delete old tool calls** on each machine. Once the database passes 1 GiB, Supaterm permanently deletes tool calls, their output, and reasoning that nobody has needed for a while:
+
+- **Subagents**: after 2 days without activity. The parent thread keeps the prompt and the answer.
+- **Other threads**: after 30 days without activity.
+- **Compacted threads**: 2 days after a compaction, long tool input and output from before it goes. The calls stay with the start and end of a long input, and commands keep the last 2,000 characters of their output.
+
+Messages, answers, failed steps, checkpoints, rendered pages, side chats, and anything a live fork still shows stay. Turning it off stops the deletion but does not bring anything back. The provider's own session files are separate and are not changed.
+
+With or without this setting, Supaterm shortens very long tool input and output when it saves them.
+
 Supaterm automatically rebuilds older databases once so they can return unused space to disk. This happens the next time the server starts. If the background service is testing an update, cleanup waits until the next regular start. Keep Supaterm open while it shows progress. Opening another window or reconnecting to a running server won’t interrupt your agents.
 
 If there isn’t enough free space, Supaterm skips the update and starts normally. If the database was rebuilt but search didn’t finish indexing, Supaterm retries indexing once at the next start. Use `supaterm doctor` to retry a failed repair.

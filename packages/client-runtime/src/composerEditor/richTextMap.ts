@@ -696,21 +696,30 @@ export function skillChipReplacements(
   });
   const map = serializeEditorDoc(doc);
   let end = 0;
+  let runIndex = 0;
   for (const segment of splitPromptIntoComposerSegments(map.value, map.contextReferences)) {
     const start = end;
     end += segment.type === "text" ? segment.text.length : segment.source.length;
     if (segment.type !== "skill") continue;
     const meta = skillLabelFor(segment.name);
     if (!meta) continue;
+    // Segments and runs are both contiguous in Markdown order, so only this run can hold the token.
+    while (runIndex < map.runs.length) {
+      const { mdStart, mdLen } = map.runs[runIndex]!;
+      if (mdStart + mdLen > start) break;
+      runIndex += 1;
+    }
+    const run = map.runs[runIndex];
     // Only text needs converting; an existing chip is a token run.
-    const run = map.runs.find(
-      (candidate) =>
-        candidate.kind === "text" &&
-        candidate.nodeName !== "codeBlock" &&
-        start >= candidate.mdStart + candidate.openLen &&
-        end <= candidate.mdStart + candidate.openLen + candidate.docLen,
-    );
-    if (!run) continue;
+    if (
+      !run ||
+      run.kind !== "text" ||
+      run.nodeName === "codeBlock" ||
+      start < run.mdStart + run.openLen ||
+      end > run.mdStart + run.openLen + run.docLen
+    ) {
+      continue;
+    }
     const from = run.pmPos + (start - run.mdStart - run.openLen);
     replacements.push({
       from,

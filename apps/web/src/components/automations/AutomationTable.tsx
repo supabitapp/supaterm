@@ -10,25 +10,33 @@ import {
   SendIcon,
   TrashIcon,
 } from "@supaterm/icons";
-import { T, useGT, useMessages } from "gt-react";
+import { T, useGT, useMessages, Var } from "gt-react";
 import { useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
-import type { EnvironmentId, ScheduledTask } from "@supaterm/contracts";
+import { Link, useNavigate } from "@tanstack/react-router";
+import type {
+  EnvironmentId,
+  OrchestrationV2ThreadReference,
+  ScheduledTask,
+} from "@supaterm/contracts";
 import { AuthOrchestrationOperateScope, reportedScheduledRunStatus } from "@supaterm/contracts";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
+import { threadReferenceRef } from "@supaterm/client-runtime/thread-origin";
 
 import { useInlineConfirm } from "../../hooks/useInlineConfirm";
 import { useClientSettings } from "../../hooks/useSettings";
 import { useNowMinuteMs } from "../../hooks/useNowMinute";
 import { observeResize } from "../../lib/observeResize";
 import { cn } from "../../lib/utils";
+import { linkedThreadRouteParams } from "../../linkedThreadSurface";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
+import { useLinkedThreadOpen } from "../../state/linkedThreadView";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { serverEnvironment } from "../../state/server";
+import { useThreadTitle } from "../../state/threadTitles";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { ProjectFavicon } from "../ProjectFavicon";
@@ -228,7 +236,7 @@ function AutomationRow({
         if (
           !(event.target instanceof Element) ||
           !event.currentTarget.contains(event.target) ||
-          event.target.closest("button, input, [role=switch]")
+          event.target.closest("a, button, input, [role=switch]")
         ) {
           return;
         }
@@ -266,6 +274,16 @@ function AutomationRow({
             ) : null}
             {schedule}
           </span>
+          {task.createdFrom && task.createdFrom.threadId !== task.threadId ? (
+            <span className="block truncate text-muted-foreground">
+              <T>
+                Scheduled by{" "}
+                <Var>
+                  <ThreadReferenceLink environmentId={environmentId} reference={task.createdFrom} />
+                </Var>
+              </T>
+            </span>
+          ) : null}
           {task.lastRunError ? (
             <Popover>
               <PopoverTrigger
@@ -413,6 +431,37 @@ function AutomationRow({
         ) : null}
       </TableCell>
     </TableRow>
+  );
+}
+
+function ThreadReferenceLink({
+  environmentId,
+  reference,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly reference: OrchestrationV2ThreadReference;
+}) {
+  const gt = useGT();
+  const ref = threadReferenceRef(reference, environmentId);
+  const title = useThreadTitle(ref, environmentId) || reference.title?.trim() || gt`Open thread`;
+  const open = useLinkedThreadOpen(environmentId, ref.environmentId);
+  const linkProps = {
+    className:
+      "rounded-sm underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+    dir: textDirection(title),
+  };
+  return open === "direct" ? (
+    <Link to="/$environmentId/$threadId" params={buildThreadRouteParams(ref)} {...linkProps}>
+      {title}
+    </Link>
+  ) : (
+    <Link
+      to="/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId"
+      params={linkedThreadRouteParams({ viaEnvironmentId: environmentId, ...ref })}
+      {...linkProps}
+    >
+      {title}
+    </Link>
   );
 }
 

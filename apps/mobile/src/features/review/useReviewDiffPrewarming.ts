@@ -5,7 +5,6 @@ import { getCachedNativeReviewDiffData } from "./nativeReviewDiffAdapter";
 import type { ReviewSectionItem } from "./reviewModel";
 import {
   getCachedReviewParsedDiff,
-  getReviewParsedDiffSourceCharacterCount,
   MAX_CACHED_REVIEW_DIFFS,
   MAX_CACHED_REVIEW_SOURCE_CHARACTERS,
 } from "./reviewState";
@@ -51,27 +50,24 @@ function prewarmReviewDiffSection(input: {
     threadKey,
     sectionId: section.id,
     diff: section.diff,
+    resolve,
+    locale,
   });
   getCachedNativeReviewDiffData({ parsedDiff, comments: [], locale, resolve });
 }
 
 function getReviewDiffPrewarmSections(input: {
-  readonly threadKey: string;
   readonly sections: ReadonlyArray<ReviewSectionItem>;
   readonly selectedSectionId: string | null;
 }): ReadonlyArray<ReviewSectionItem> {
-  const { threadKey, sections, selectedSectionId } = input;
+  const { sections, selectedSectionId } = input;
   const selectedIndex = sections.findIndex((section) => section.id === selectedSectionId);
   const selectedSection = sections[selectedIndex];
   if (!selectedSection) {
     return [];
   }
 
-  let sourceCharacterCount = getReviewParsedDiffSourceCharacterCount({
-    threadKey,
-    sectionId: selectedSection.id,
-    diff: selectedSection.diff,
-  });
+  let sourceCharacterCount = selectedSection.diff?.length ?? 0;
   if (sourceCharacterCount > MAX_CACHED_REVIEW_SOURCE_CHARACTERS) {
     return [];
   }
@@ -86,11 +82,7 @@ function getReviewDiffPrewarmSections(input: {
       if (!section || section.diff === null) {
         continue;
       }
-      const sectionCharacterCount = getReviewParsedDiffSourceCharacterCount({
-        threadKey,
-        sectionId: section.id,
-        diff: section.diff,
-      });
+      const sectionCharacterCount = section.diff.length;
       if (sourceCharacterCount + sectionCharacterCount > MAX_CACHED_REVIEW_SOURCE_CHARACTERS) {
         continue;
       }
@@ -117,7 +109,6 @@ export function useReviewDiffPrewarming(input: {
     }
 
     const pendingSections = getReviewDiffPrewarmSections({
-      threadKey,
       sections,
       selectedSectionId,
     });

@@ -16,7 +16,9 @@ import {
   filterSearchableThreads,
   groupProjectIdsByEnvironment,
   makeThreadSearchKey,
+  leadFor,
   nextShownOrder,
+  type ShownOrder,
   threadSearchMatchKey,
   threadTitleMatchesQuery,
 } from "./threadSearch.ts";
@@ -244,6 +246,24 @@ it("reranks freely while nextShownOrder is unlocked, then locks on settlement", 
   const locked = nextShownOrder(unlocked, "rust", ["c0", ...slow, ...fast], 10, { locked: true });
   expect(locked.keys.slice(0, 10)).toEqual(unlocked.keys.slice(0, 10));
   expect(locked.keys[10]).toBe("c0");
+});
+
+it("holds the leading match once locked, and never adds one above rows the user moved into", () => {
+  const canLead = (key: string) => key !== "weak";
+  const next = (previous: ShownOrder | null, query: string, ranked: string[], locked: boolean) =>
+    nextShownOrder(previous, query, ranked, 10, { locked, canLead });
+
+  const fast = next(null, "acme", ["weak", "a"], false);
+  expect(fast.lead).toBe("a");
+  expect(next(fast, "acme", ["b", "a"], false).lead).toBe("b");
+  expect(next(fast, "acme", ["b", "a"], true).lead).toBe("a");
+  const none = next(null, "acme", ["weak"], false);
+  expect(next(none, "acme", ["b", "weak"], true).lead).toBeNull();
+
+  // A longer query hides it at once, and results that arrive after the user moved bring none back.
+  expect(leadFor(fast, "acme ")).toBe("a");
+  expect(leadFor(fast, "acmel")).toBeNull();
+  expect(next(fast, "acmel", ["a"], true).lead).toBeNull();
 });
 
 it("marks untouched automated threads and done/pinned flags in subjects", () => {

@@ -46,13 +46,13 @@ test(
       }, pixels);
     const openFile = async (name: string) => {
       await screen.getByRole("link", new RegExp(`^${name.replace(".", "\\.")}`)).tap();
+      await screen.getByRole("button", "Open in panel").tap();
     };
     const expandMessage = () => screen.getByRole("button", /^Agent See/).tap();
 
     await supaterm.open(first);
     await expandMessage();
     await openFile("long.md");
-    await screen.getByRole("button", "Show rendered markdown").tap();
     // The explorer collapses on a thread switch, so start without it to keep the text width fixed.
     await screen.getByRole("button", "Hide file explorer").tap();
     await expect

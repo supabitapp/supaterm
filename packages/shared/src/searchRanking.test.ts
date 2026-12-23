@@ -87,4 +87,8 @@ describe("rankByName", () => {
     const names = ["Buildbox staging", "build-box-01", "build-box-02", "minim5", "Build Box"];
     expect(rankByName(names, query, (name) => name)[0]).toBe(expected);
   });
+
+  it("finds a name typed without its special letters", () => {
+    expect(rankByName(["Release", "Straße"], "strasse", (name) => name)).toEqual(["Straße"]);
+  });
 });

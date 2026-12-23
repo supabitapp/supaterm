@@ -21,6 +21,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
@@ -322,4 +323,42 @@ it.effect("approves Grok's own exit from plan mode so its turn goes on", () =>
       });
     }
   }),
+);
+
+it.live("the workspace's variables reach the Grok process", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "supaterm-grok-env-" });
+    const requestLogPath = path.join(cwd, "requests.ndjson");
+    const binaryPath = path.join(cwd, "grok");
+    const agentPath = yield* path.fromFileUrl(
+      new URL("./testFixtures/grok-model-selection-agent.mjs", import.meta.url),
+    );
+    yield* fileSystem.writeFileString(
+      binaryPath,
+      `#!/bin/sh\nexec "${process.execPath}" "${agentPath}"\n`,
+    );
+    yield* fileSystem.chmod(binaryPath, 0o755);
+    const adapter = yield* makeGrokAdapter({
+      instanceId,
+      settings: { ...DEFAULT_GROK_SETTINGS, binaryPath },
+      environment: {
+        SUPATERM_GROK_MOCK_PROTOCOL: "1",
+        SUPATERM_ACP_REQUEST_LOG_PATH: requestLogPath,
+      },
+      selfInvocation: yield* resolveSelfInvocation(),
+    });
+    yield* adapter.openSession({
+      threadId: ThreadId.make("grok-environment-thread"),
+      providerSessionId: ProviderSessionId.make("grok-environment-session"),
+      modelSelection: select("grok-4.6", "low"),
+      runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy.make({
+        runtimeMode: "full-access",
+        cwd,
+        environment: { SUPATERM_GROK_MOCK_PROTOCOL: Redacted.make("2") },
+      }),
+    });
+    assert.deepEqual(modelWrites(requestLogPath), ["set_config_option reasoning_effort=low"]);
+  }).pipe(Effect.scoped, Effect.provide(layerTest)),
 );

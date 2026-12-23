@@ -960,6 +960,37 @@ it.live("starts each repository from the base branch where it has one", () =>
   ),
 );
 
+it.live.each([{ baseBranch: "main" }, { baseBranch: "HEAD" }])(
+  "starts a layout command's repository from its default branch, base=$baseBranch",
+  ({ baseBranch }) =>
+    withState((state) =>
+      Effect.gen(function* () {
+        const { fileSystem, path, tmp, run, repository } = yield* fixture;
+        const api = yield* repository("shop/api");
+        yield* run(api, "switch", "-c", "dev");
+        yield* run(api, "commit", "--allow-empty", "-m", "dev work");
+        const shop = path.join(tmp, "shop");
+        yield* fileSystem.writeFileString(
+          path.join(shop, "supaterm.json"),
+          JSON.stringify({
+            worktreeLayout: {
+              create:
+                'git -C "$SUPATERM_PROJECT_ROOT/api" worktree add -q -b "$SUPATERM_WORKTREE_BRANCH" "$SUPATERM_WORKTREE_PROJECT_PATH/api" "${SUPATERM_WORKTREE_BASE:-main}"',
+            },
+          }),
+        );
+        state.workspaceRoot = shop;
+        state.trackedFolders = tracked(api);
+        yield* approveLayoutCommands;
+
+        const { taskFolder } = yield* create("feature", undefined, baseBranch);
+
+        const checkout = path.join(taskFolder.projectPath, "api");
+        assert.equal(yield* run(checkout, "log", "-1", "--format=%s"), "initial");
+      }),
+    ),
+);
+
 it.live("gives parallel renames in shared repositories distinct branch names", () =>
   withState((state) =>
     Effect.gen(function* () {

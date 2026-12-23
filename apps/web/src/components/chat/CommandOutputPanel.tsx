@@ -9,10 +9,17 @@ import type { AsyncResult, Atom } from "effect/reactivity";
 import { TERMINAL_PALETTES, terminalOutputSpans } from "@supaterm/shared/terminalOutput";
 import { useLayoutEffect, useRef } from "react";
 
+import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
+import { InlineButton } from "../ui/button";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import {
+  ANCHORED_COPY_TOAST_TIMEOUT_MS,
+  showAnchoredCopyErrorToast,
+} from "../ui/anchoredCopyToast";
 import { useTheme } from "../../hooks/useTheme";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useEnvironmentQuery } from "../../state/query";
-import { T, Var, useGT } from "gt-react";
+import { T, Var, useGT, useMessages } from "gt-react";
 
 // Within this many pixels of the end still counts as following the output.
 const FOLLOW_SLACK_PX = 8;
@@ -65,7 +72,7 @@ export function CommandOutputPanel(props: {
     if (element && followRef.current) element.scrollTop = element.scrollHeight;
   });
 
-  if (text.length === 0) {
+  if (text.length === 0 && data?.savedOutputPath === undefined) {
     if (error)
       return (
         <div className="text-destructive">
@@ -114,6 +121,38 @@ export function CommandOutputPanel(props: {
           ),
         )}
       </div>
+      {data?.savedOutputPath !== undefined ? (
+        <CommandOutputNotice path={data.savedOutputPath} />
+      ) : null}
+    </div>
+  );
+}
+
+export function CommandOutputNotice({ path }: { path: string | null }) {
+  const gt = useGT();
+  const m = useMessages();
+  const ref = useRef<HTMLButtonElement>(null);
+  const { copyToClipboard, isCopied } = useCopyToClipboard({
+    onError: (error) => showAnchoredCopyErrorToast(ref, error, m),
+    timeout: ANCHORED_COPY_TOAST_TIMEOUT_MS,
+  });
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 pt-1 font-sans text-muted-foreground whitespace-normal">
+      {gt`Output truncated`}
+      {path ? (
+        <SharedTooltipTrigger
+          label={
+            <bdi dir="ltr" className="font-mono wrap-anywhere">
+              {path}
+            </bdi>
+          }
+          render={
+            <InlineButton ref={ref} touchTarget="padded" onClick={() => copyToClipboard(path)} />
+          }
+        >
+          {isCopied ? gt`Copied` : gt`Copy log path`}
+        </SharedTooltipTrigger>
+      ) : null}
     </div>
   );
 }

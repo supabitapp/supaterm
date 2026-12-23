@@ -335,7 +335,7 @@ it("keeps list layout, resolvers, and rows stable across 12 hosts becoming ready
     ),
   );
   const pendingTasks: Parameters<typeof useThreadList>[0]["pendingTasks"] = [];
-  const searchMatches = new Map<string, unknown>();
+  const searchMatches = new Map();
   const queuedThreadKeys = new Set<string>();
   const collapsedGroups: ReadonlyArray<string> = [];
   const groupingProjects: Parameters<typeof useThreadList>[0]["groupingProjects"] = [];

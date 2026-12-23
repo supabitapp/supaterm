@@ -1,7 +1,7 @@
 import type { ScopedThreadRef } from "@supaterm/contracts";
 import {
   HTML_RENDER_COLUMN_WIDTH,
-  htmlRenderFrameHeight,
+  htmlRenderFitHeight,
   type HtmlRenderReference,
 } from "@supaterm/shared/htmlRender";
 import { useRef, useState, type ComponentProps } from "react";
@@ -14,6 +14,7 @@ export function HtmlRenderDialog(props: {
   readonly htmlRender: HtmlRenderReference;
   readonly threadRef?: ScopedThreadRef | undefined;
   readonly onSelection?: ComponentProps<typeof HtmlRenderDocument>["onSelection"];
+  readonly onComplete?: () => void;
   readonly onClose: () => void;
 }) {
   const { title } = props.htmlRender;
@@ -24,18 +25,20 @@ export function HtmlRenderDialog(props: {
       title={title}
       fit={{
         initialWidth: HTML_RENDER_COLUMN_WIDTH,
-        heightAtWidth: (width) => htmlRenderFrameHeight(props.htmlRender, width, contentHeight),
+        heightAtWidth: (width) => htmlRenderFitHeight(props.htmlRender, width, contentHeight),
       }}
       initialFocus={previewRef}
       onClose={props.onClose}
     >
       <HtmlRenderDocument
+        key={props.src}
         frameRef={previewRef}
         src={props.src}
         title={title}
         threadRef={props.threadRef}
         className="block size-full outline-none"
-        onContentHeight={setContentHeight}
+        onContentHeight={(height) => setContentHeight(height)}
+        {...(props.onComplete ? { onComplete: props.onComplete } : {})}
         onSelection={props.onSelection}
         onUnhandledEscape={props.onClose}
       />

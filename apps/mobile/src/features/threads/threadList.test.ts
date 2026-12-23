@@ -285,7 +285,10 @@ describe("search lists ranked matches", () => {
       ],
       environmentId: null,
       searchQuery: "deploy",
-      matchedThreadKeys: new Set([matchKey("mentioned"), matchKey("notes")]),
+      messageMatches: new Map([
+        [matchKey("mentioned"), {}],
+        [matchKey("notes"), {}],
+      ]),
       doneShelfExpanded: false,
       now: NOW,
     });
@@ -297,6 +300,29 @@ describe("search lists ranked matches", () => {
       ["mentioned", "card"],
     ]);
     expect([...layout.contentOnlyThreadKeys]).toEqual([matchKey("mentioned")]);
+  });
+
+  it("lists the leading message match above threads matched only by project name", () => {
+    const { items } = buildThreadListItems({
+      threads: [
+        makeThread({
+          id: ThreadId.make("same-project"),
+          title: "Fix login",
+          projectId: ProjectId.make("project-1"),
+        }),
+        makeThread({
+          id: ThreadId.make("mentioned"),
+          title: "Weekly notes",
+          projectId: ProjectId.make("project-2"),
+        }),
+      ],
+      environmentId: null,
+      searchQuery: "atlas",
+      projectTitleByKey: new Map([[`${environmentId}:project-1`, "Atlas"]]),
+      messageMatches: new Map([[matchKey("mentioned"), { leads: true }]]),
+      now: NOW,
+    });
+    expect(items.map((item) => item.thread.id)).toEqual(["mentioned", "same-project"]);
   });
 
   it("shows matches from pinned and collapsed shelves as one list", () => {
@@ -829,12 +855,7 @@ describe("buildThreadListItems", () => {
       threads: [thread],
       environmentId: null,
       searchQuery: "relay reconnect",
-      matchedThreadKeys: new Set([
-        threadSearchMatchKey({
-          environmentId,
-          threadId: thread.id,
-        }),
-      ]),
+      messageMatches: new Map([[threadSearchMatchKey({ environmentId, threadId: thread.id }), {}]]),
       now: NOW,
     });
 

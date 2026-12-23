@@ -26,7 +26,8 @@ if (window.desktopBridge?.getDatabaseMigrationProgress) {
   const panels = ["boot-shell-progress", "boot-cleanup"].flatMap(
     (id) => document.getElementById(id) ?? [],
   );
-  const working = () => panels.some((panel) => !panel.hidden);
+  const working = () =>
+    panels.some((panel) => !panel.hidden && !panel.hasAttribute("data-waiting"));
   const canvas = document.getElementById("boot-bolt");
   const strike = () => {
     if (working() && canvas instanceof HTMLCanvasElement)
@@ -35,7 +36,8 @@ if (window.desktopBridge?.getDatabaseMigrationProgress) {
       );
   };
   const observer = new MutationObserver(strike);
-  for (const panel of panels) observer.observe(panel, { attributeFilter: ["hidden"] });
+  for (const panel of panels)
+    observer.observe(panel, { attributeFilter: ["hidden", "data-waiting"] });
   strike();
 }
 

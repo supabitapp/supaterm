@@ -44,7 +44,6 @@ export class ElectronApp extends Context.Service<
   ElectronApp,
   {
     readonly metadata: Effect.Effect<ElectronAppMetadata, ElectronAppMetadataReadError>;
-    readonly name: Effect.Effect<string>;
     /**
      * The OS locale, read from the operating system rather than from Chromium's
      * resolved application locale — the packaged app ships only the `en-US`
@@ -76,7 +75,6 @@ export class ElectronApp extends Context.Service<
       path?: string,
       args?: readonly string[],
     ) => Effect.Effect<boolean>;
-    readonly setDesktopName: (desktopName: string) => Effect.Effect<void>;
     /** `null` hands the Dock back the bundle's icon, with its system appearances. */
     readonly setDockIcon: (image: Electron.NativeImage | null) => Effect.Effect<void>;
     readonly appendCommandLineSwitch: (switchName: string, value?: string) => Effect.Effect<void>;
@@ -168,7 +166,6 @@ export const make = ElectronApp.of({
       runningUnderArm64Translation: Electron.app.runningUnderARM64Translation === true,
     };
   }),
-  name: Effect.sync(() => Electron.app.name),
   preferredSystemLanguages: Effect.sync(() => Electron.app.getPreferredSystemLanguages()),
   systemLocale: Effect.gen(function* () {
     const platform = yield* HostProcess.Platform;
@@ -252,14 +249,6 @@ export const make = ElectronApp.of({
       });
     },
   ),
-  setDesktopName: Effect.fn("ElectronApp.setDesktopName")(function (desktopName) {
-    return Effect.sync(() => {
-      const linuxApp = Electron.app as Electron.App & {
-        setDesktopName?: (desktopName: string) => void;
-      };
-      linuxApp.setDesktopName?.(desktopName);
-    });
-  }),
   setDockIcon: Effect.fn("ElectronApp.setDockIcon")(function (image) {
     return Effect.sync(() => {
       // Electron's types omit null, but it passes nil to setApplicationIconImage:, which restores the bundle icon.

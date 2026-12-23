@@ -104,6 +104,7 @@ import {
   THREAD_LIST_DONE_PAGE_COUNT,
   type ThreadListRowItem,
 } from "./threadList";
+import { ThreadJumpHintBadge } from "../keyboard/ThreadJumpHintBadge";
 import { useThreadListScrollAnchor } from "./thread-list-scroll-anchor";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
@@ -289,6 +290,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     environmentIds: searchEnvironmentIds,
     projectRefs: selectedProjectScope?.projectRefs ?? null,
     query: props.searchQuery,
+    selectedThreadKey,
   });
   const selectedProjectKey = selectedProjectScope?.key ?? null;
   const projectByKey = useMemo(() => {
@@ -468,10 +470,17 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     onScroll: handleListScroll,
     onScrollBeginDrag: handleScrollBeginDrag,
   });
+  const jumpHintByKey = useThreadJumpShortcuts(
+    listItems,
+    listActive,
+    handleSelectThread,
+    props.onOpenPendingTask,
+  );
   // Project shells and search maps feed row props, so they bust the recycler's memoization or a
   // row keeps its first blank favicon and title. The minute stays out: time labels live on
   // the items and the snooze minute in the rows, so a tick re-renders only rows whose text moved.
   const listExtraData = {
+    jumpHintByKey,
     snoozeMenuLocale,
     activeNewTask,
     selectedThreadKey: selectedThreadKey ?? "",
@@ -492,7 +501,6 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     threadSwipes,
     listedThreadGroups,
   };
-  useThreadJumpShortcuts(listItems, handleSelectThread, props.onOpenPendingTask);
   const listMotion = useThreadListMotion({
     items: listItems,
     doneLimit: doneVisibleCount,
@@ -543,6 +551,14 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
       case "list-thread": {
         const thread = item.item.thread;
         const threadKey = scopedThreadKey(thread.environmentId, thread.id);
+        const searchMatchKey = threadSearchMatchKey({
+          environmentId: thread.environmentId,
+          threadId: thread.id,
+        });
+        // Only rows listed for their messages show one and open at it.
+        const searchMatch = contentOnlyThreadKeys.has(searchMatchKey)
+          ? threadSearchMatchByKey.get(searchMatchKey)
+          : undefined;
         const scopeKey = scopedProjectKey(thread.environmentId, thread.projectId);
         const rowPermissions =
           rowPermissionsByEnvironmentId.get(thread.environmentId) ?? DEFAULT_THREAD_ROW_PERMISSIONS;
@@ -582,20 +598,10 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 : null
             }
             environmentMachine={machineByEnvironmentId.get(thread.environmentId)}
-            searchMatch={
-              // Only rows listed for their messages show one and open at it.
-              contentOnlyThreadKeys.has(
-                threadSearchMatchKey({ environmentId: thread.environmentId, threadId: thread.id }),
-              )
-                ? threadSearchMatchByKey.get(
-                    threadSearchMatchKey({
-                      environmentId: thread.environmentId,
-                      threadId: thread.id,
-                    }),
-                  )
-                : undefined
-            }
-            searchQuery={threadSearch.query}
+            searchMatch={searchMatch}
+            // Only rows that show the query get it, so a new one does not render the others.
+            searchQuery={searchMatch ? threadSearch.query : ""}
+            isSearching={searching}
             pane="sidebar"
             selected={
               !activeNewTask &&
@@ -731,16 +737,20 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
         );
     }
   };
-  const renderListItem = (itemProps: Parameters<typeof renderListItemContent>[0]) => (
-    <Animated.View
-      key={itemProps.item.key}
-      collapsable={false}
-      entering={listMotion.entering}
-      exiting={listMotion.exiting}
-    >
-      {renderListItemContent(itemProps)}
-    </Animated.View>
-  );
+  const renderListItem = (itemProps: Parameters<typeof renderListItemContent>[0]) => {
+    const jumpHint = jumpHintByKey?.get(itemProps.item.key);
+    return (
+      <Animated.View
+        key={itemProps.item.key}
+        collapsable={false}
+        entering={listMotion.entering}
+        exiting={listMotion.exiting}
+      >
+        {renderListItemContent(itemProps)}
+        {jumpHint ? <ThreadJumpHintBadge label={jumpHint} /> : null}
+      </Animated.View>
+    );
+  };
   const header = (
     <WorkspaceListHeader
       accessibilityLabel={gt`${{ appName: "Supaterm" }}, Threads`}

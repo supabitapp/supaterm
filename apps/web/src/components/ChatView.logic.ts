@@ -1,3 +1,4 @@
+import { isProviderCheckPending } from "@supaterm/client-runtime/state/provider-instance-display";
 import { deriveThreadTitleSeed } from "@supaterm/client-runtime/operations";
 import { replaceComposerContextReferences } from "@supaterm/shared/composerContextReferences";
 import {
@@ -576,6 +577,9 @@ export function getAntigravitySendBlockReason(
   resolve: MessageResolver = mSource,
 ): string | null {
   if (provider?.driver !== "antigravity") return null;
+  if (isProviderCheckPending(provider)) {
+    return resolve(msg`Checking ${{ name: "Antigravity" }}.`);
+  }
   if (!provider.installed) {
     return resolve(msg("Install Antigravity in provider settings before sending."));
   }

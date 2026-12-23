@@ -76,6 +76,18 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 - decided: sweep through 23835b7b6b
 - revisit: Supaterm gains feature flags.
 
+### quit-hold
+
+- reason: Cmd+Q and Ctrl+Q quit on one press. Supaterm removed upstream's hold and double-press confirmation.
+- decided: #758
+- revisit: The maintainer asks for it.
+
+### steer-labels
+
+- reason: Messages that steer a run carry no Steer label. The label above a message shows only "Not sent" and "Cancelled".
+- decided: sweep through 5af8b66ed9
+- revisit: The maintainer asks for it.
+
 ### migration-skips
 
 - skipped: none
@@ -137,7 +149,8 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 ### terminal-diagnostic-paths
 
 - location: `packages/terminal-ghostty/src/links.ts`
-- reason: One parser, `diagnosticPath`, finds spaced and Windows paths from the shape of the printed location. It is upstream's code, so do not add patterns for single tools. Supaterm differs in shell paths. A bare path may hold any escaped shell character, including quotes, brackets and operators, and keeps an escaped delimiter at its end. Decode escapes only for the editor target.
+- reason: The parser is upstream's short set of general patterns, so do not add patterns for single tools or restore the links it dropped. Supaterm adds one rule, `ESCAPED_PATTERN`, for shell-escaped paths. A bare path may hold any escaped shell character, including quotes, brackets and operators, and keeps an escaped delimiter at its end. Decode escapes only for the editor target.
+- decided: sweep through 5af8b66ed9
 - revisit: Upstream links the same files for escaped shell paths such as `my\ app/it\'s.txt` and `my\ app/docs/notes\;`.
 
 ### mcp-management
@@ -270,7 +283,7 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 
 ### guest-links
 
-- reason: Share links reach the host through the Encrypted Relay, not the hosted tunnel, and open a static page on `share.supaterm.com`. One link works for everyone who has it, with no names, redeeming, session cookie or suggested messages. It lets people view, or send: messages run at once, and they can stop the run and answer one-time approvals and questions. Product text says share link, never guest. Hosted feature analytics are left out.
+- reason: Share links reach the host through the Encrypted Relay, not the hosted tunnel, and open a static page on `share.supaterm.com`. One link works for everyone who has it, with no names, redeeming, session cookie or suggested messages. It lets people view, or send: messages run at once, and they can stop the run and answer one-time approvals and questions. Product text says share link, never guest. Hosted feature analytics are left out. A share link never names other threads, linked machines or host paths: `guestItems.ts` strips who sent, launched, stopped or answered something and where a command's full output was saved. Upstream sends these. Strip any new field of that kind.
 - decided: selective port at d1fdac1c23, brought to 62ee54c88f. Migration 152 (the guest share lookup index) stays the empty entry the sweep registered, so the lookup reads every thread row.
 - revisit: never
 

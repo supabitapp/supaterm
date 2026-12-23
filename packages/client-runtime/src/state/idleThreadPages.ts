@@ -1,4 +1,8 @@
-import { isOrchestrationV2RunUnsettled, type ScopedThreadRef } from "@supaterm/contracts";
+import {
+  type EnvironmentId,
+  isOrchestrationV2RunUnsettled,
+  type ScopedThreadRef,
+} from "@supaterm/contracts";
 import type { Atom, AtomRegistry } from "effect/reactivity";
 
 import { threadKey } from "./entities.ts";
@@ -25,6 +29,7 @@ type ListedThread = Pick<
   Parameters<typeof effectiveSnoozed>[0];
 
 interface SeenThread {
+  readonly environmentId: EnvironmentId;
   readonly working: boolean;
   readonly runId: string | null;
   readonly eligible: boolean;
@@ -33,7 +38,8 @@ interface SeenThread {
 
 /**
  * The listed threads that stopped working since `seen`, newest first, and the next `seen`.
- * A thread seen for the first time is never returned: at launch that is every row.
+ * An environment's first rows are never returned: at launch that is every row. A finished row that
+ * joins them later started and finished since, and one that leaves the list keeps its last state.
  */
 export function threadsThatWentIdle(
   seen: ReadonlyMap<string, SeenThread>,
@@ -43,7 +49,8 @@ export function threadsThatWentIdle(
   readonly seen: ReadonlyMap<string, SeenThread>;
   readonly idle: ReadonlyArray<ScopedThreadRef>;
 } {
-  const next = new Map<string, SeenThread>();
+  const next = new Map(seen);
+  const listed = new Set(Array.from(seen.values(), (thread) => thread.environmentId));
   const idle: ListedThread[] = [];
   for (const thread of threads) {
     const key = threadKey({ environmentId: thread.environmentId, threadId: thread.id });
@@ -53,10 +60,20 @@ export function threadsThatWentIdle(
     const previous = seen.get(key);
     const eligible =
       !working && thread.doneOverride !== "done" && !effectiveSnoozed(thread, { now });
-    next.set(key, { working, runId, eligible, connected: thread.connectionPhase === "connected" });
-    if (previous === undefined || !eligible) continue;
+    next.set(key, {
+      environmentId: thread.environmentId,
+      working,
+      runId,
+      eligible,
+      connected: thread.connectionPhase === "connected",
+    });
+    if (!eligible) continue;
     // A run can start and finish between two updates, as it does while the app is closed.
-    if (!previous.working && previous.runId === runId) continue;
+    const unchanged =
+      previous === undefined
+        ? !thread.latestRun?.completedAt || !listed.has(thread.environmentId)
+        : !previous.working && previous.runId === runId;
+    if (unchanged) continue;
     idle.push(thread);
   }
   const finishedAt = (thread: ListedThread) => thread.latestRun?.completedAt ?? "";
@@ -118,8 +135,13 @@ export function startIdleThreadPageSaver(input: {
     // oxlint-disable-next-line effecttsgo/global-date -- Atom subscriptions run outside an Effect runtime
     const result = threadsThatWentIdle(seen, threads, new Date().toISOString());
     seen = result.seen;
-    for (const key of pending.keys()) {
-      if (!seen.get(key)?.eligible) remove(key);
+    if (pending.size > 0) {
+      const listed = new Set(
+        threads.map(({ environmentId, id }) => threadKey({ environmentId, threadId: id })),
+      );
+      for (const key of pending.keys()) {
+        if (!listed.has(key) || !seen.get(key)?.eligible) remove(key);
+      }
     }
     for (const ref of result.idle) {
       const key = threadKey(ref);

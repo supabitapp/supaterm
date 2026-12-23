@@ -171,6 +171,7 @@ const makeLayer = (input: {
   readonly providers?: ReadonlyArray<ServerProvider>;
   readonly notifyReaders?: Effect.Effect<void>;
   readonly worktreesDirectory?: string;
+  readonly detail?: Partial<PullRequestDetail>;
 }) =>
   PullRequestReviewGuideService.layer.pipe(
     Layer.provide(
@@ -194,7 +195,7 @@ const makeLayer = (input: {
           (input.currentHead === undefined
             ? Effect.succeed(input.headSha)
             : Ref.get(input.currentHead)
-          ).pipe(Effect.map((head) => detail(input.workspace, head))),
+          ).pipe(Effect.map((head) => ({ ...detail(input.workspace, head), ...input.detail }))),
         activity: () => Effect.succeed(input.activity ?? activity),
         invalidate: ((_reference, options) =>
           options?.notifyReaders
@@ -768,5 +769,38 @@ it.layer(layerBase, { excludeTestServices: true })("PullRequestReviewGuideServic
       );
       yield* Deferred.await(stored);
     }),
+  );
+
+  it.effect.each(["feature", "upper"] as const)(
+    "measures a pull request landed by merging %s from before the merge",
+    (branch) =>
+      Effect.gen(function* () {
+        const repositories = yield* makeRepositories;
+        const { remote } = repositories;
+        yield* git(remote, ["checkout", "--quiet", "stack-base"]);
+        yield* git(remote, ["merge", "--quiet", "--no-ff", "-m", "Land it", branch]);
+        const stored = yield* Deferred.make<void>();
+        const context = yield* Layer.build(
+          makeLayer({
+            ...repositories,
+            stored,
+            detail: { state: "merged", mergedAt: "2026-07-03T00:00:00Z" },
+            generate: () => Effect.succeed({ stops: [] }),
+          }),
+        );
+        const service = Context.get(
+          context,
+          PullRequestReviewGuideService.PullRequestReviewGuideService,
+        );
+        const runs = makeRunEnds();
+        yield* service.generate(reference).pipe(Effect.provideService(Tracer.Tracer, runs.tracer));
+        yield* Effect.raceFirst(
+          Deferred.await(stored),
+          runs.failure(service, repositories.headSha),
+        );
+        assert.deepStrictEqual((yield* service.get(reference)).guide?.stops[0]?.files, [
+          { path: "feature.txt" },
+        ]);
+      }),
   );
 });

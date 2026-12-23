@@ -142,16 +142,16 @@ export function SidebarSectionHeader(props: {
       )}
     >
       <CollapsibleSectionHeader
-        data-sidebar-row={`shelf:${shelf}`}
+        data-sidebar-row={props.count > 0 ? `shelf:${shelf}` : undefined}
         onClick={() => {
           props.toggle.prepare();
           props.toggle.onToggle();
         }}
-        expanded={props.toggle.expanded}
+        expanded={props.count > 0 ? props.toggle.expanded : undefined}
         count={props.count}
         quiet={props.marker !== "active-header"}
         tone={props.isDropTarget ? "accent" : props.dragging ? "emphasized" : "muted"}
-        data-testid={`sidebar-${shelf}-shelf-toggle`}
+        data-testid={props.count > 0 ? `sidebar-${shelf}-shelf-toggle` : undefined}
       >
         <span data-drag-boundary>{props.label}</span>
       </CollapsibleSectionHeader>

@@ -1,3 +1,4 @@
+import { isProviderCheckPending } from "@supaterm/client-runtime/state/provider-instance-display";
 import { managedInstanceLocks } from "@supaterm/client-runtime/managed-policy";
 import type { MenuAction } from "@react-native-menu/menu";
 import {
@@ -85,9 +86,11 @@ export function ClaudeAccount({
       ? gt`Signed in`
       : provider.auth.status === "unauthenticated"
         ? gt`Not signed in`
-        : !provider.installed
-          ? gt`Not installed`
-          : null;
+        : isProviderCheckPending(provider)
+          ? gt`Checking…`
+          : !provider.installed
+            ? gt`Not installed`
+            : null;
   const removable = provider.instanceId !== DEFAULT_CLAUDE_INSTANCE_ID;
   const actions: MenuAction[] = [
     { id: "edit", title: gt`Edit`, image: "pencil" },

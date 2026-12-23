@@ -447,77 +447,79 @@ function GuestThread({
           </p>
         </div>
       </header>
-      <OwnGuestMessagesContext value={sentIds}>
-        <ReadOnlyThreadTimeline
-          // No ":" so the timeline finds no environment thread behind the key.
-          threadKey={`guest-${shareId}`}
-          projection={projection}
-          historyControls={historyControls}
-          workspaceRoot={view.workspaceRoot}
-          turnItemSource={turnItemSource}
-          attachmentUrls={attachmentUrls}
-          onImageExpand={openExpandedImage}
-          onFileOpen={openFile}
-          hostImageUrl={hostImageUrl}
-          renderHtmlRender={renderHtmlRender}
-          approvals={approvals}
-          renderFooter={(items) => {
-            const queued = queuedGuestMessages(projection, items);
-            return queued.length === 0 ? null : (
-              <ol className="chat-content-lane flex flex-col gap-4 pb-4">
-                {queued.map((message) => (
-                  <li key={message.id}>
-                    <QueuedMessage
-                      files={fileUrls}
-                      message={message}
-                      onFileOpen={openFile}
-                      {...(canSend && view.canCancel === true && sentIds.has(message.id)
-                        ? {
-                            onCancel: () =>
-                              postGuest(connection, "cancel", { messageId: message.id }),
-                          }
-                        : {})}
+      <main className="flex min-h-0 flex-1 flex-col">
+        <OwnGuestMessagesContext value={sentIds}>
+          <ReadOnlyThreadTimeline
+            // No ":" so the timeline finds no environment thread behind the key.
+            threadKey={`guest-${shareId}`}
+            projection={projection}
+            historyControls={historyControls}
+            workspaceRoot={view.workspaceRoot}
+            turnItemSource={turnItemSource}
+            attachmentUrls={attachmentUrls}
+            onImageExpand={openExpandedImage}
+            onFileOpen={openFile}
+            hostImageUrl={hostImageUrl}
+            renderHtmlRender={renderHtmlRender}
+            approvals={approvals}
+            renderFooter={(items) => {
+              const queued = queuedGuestMessages(projection, items);
+              return queued.length === 0 ? null : (
+                <ol className="chat-content-lane flex flex-col gap-4 pb-4">
+                  {queued.map((message) => (
+                    <li key={message.id}>
+                      <QueuedMessage
+                        files={fileUrls}
+                        message={message}
+                        onFileOpen={openFile}
+                        {...(canSend && view.canCancel === true && sentIds.has(message.id)
+                          ? {
+                              onCancel: () =>
+                                postGuest(connection, "cancel", { messageId: message.id }),
+                            }
+                          : {})}
+                      />
+                    </li>
+                  ))}
+                </ol>
+              );
+            }}
+          >
+            {({ scrollToEnd, activeRunId }) =>
+              canSend ? (
+                <div className={cn(LANE, "shrink-0 pb-4")}>
+                  {question === null ? null : (
+                    <GuestQuestionCard
+                      key={question.requestId}
+                      request={question}
+                      onHold={async () =>
+                        (await postGuest(connection, "hold", {
+                          requestId: question.requestId,
+                        })) === null
+                      }
+                      onSubmit={(answers) =>
+                        postGuest(connection, "respond", {
+                          requestId: question.requestId,
+                          answers,
+                        })
+                      }
                     />
-                  </li>
-                ))}
-              </ol>
-            );
-          }}
-        >
-          {({ scrollToEnd, activeRunId }) =>
-            canSend ? (
-              <div className={cn(LANE, "shrink-0 pb-4")}>
-                {question === null ? null : (
-                  <GuestQuestionCard
-                    key={question.requestId}
-                    request={question}
-                    onHold={async () =>
-                      (await postGuest(connection, "hold", {
-                        requestId: question.requestId,
-                      })) === null
-                    }
-                    onSubmit={(answers) =>
-                      postGuest(connection, "respond", {
-                        requestId: question.requestId,
-                        answers,
-                      })
-                    }
+                  )}
+                  <GuestComposer
+                    connection={connection}
+                    model={model}
+                    stopRunId={activeRunId}
+                    onSent={(id) => {
+                      onSent(id);
+                      scrollToEnd();
+                    }}
                   />
-                )}
-                <GuestComposer
-                  connection={connection}
-                  model={model}
-                  stopRunId={activeRunId}
-                  onSent={(id) => {
-                    onSent(id);
-                    scrollToEnd();
-                  }}
-                />
-              </div>
-            ) : null
-          }
-        </ReadOnlyThreadTimeline>
-      </OwnGuestMessagesContext>
+                </div>
+              ) : null
+            }
+          </ReadOnlyThreadTimeline>
+        </OwnGuestMessagesContext>
+      </main>
     </OwnerMessageAuthorContext>
   );
 }

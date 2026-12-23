@@ -72,7 +72,7 @@ function presentation(
   bare: boolean,
   props: Pick<
     SelectableMarkdownTextProps,
-    "linkCustomization" | "repositoryIdentity" | "skills" | "textStyle"
+    "linkCustomization" | "repositoryIdentity" | "skills" | "textStyle" | "localFileLinks"
   >,
 ): MarkdownLinkCustomization | undefined {
   const custom = props.linkCustomization?.(url);
@@ -87,7 +87,7 @@ function presentation(
       chip: { accent: contextChipPresentation("skill").accent, tintsIcon: true },
     };
   const link = resolveMarkdownLinkPresentation(url);
-  if (link.kind === "file")
+  if (link.kind === "file" && props.localFileLinks !== false)
     return {
       label: link.label,
       icon: markdownFileIconSource(link.icon),
@@ -111,7 +111,14 @@ export function useEnrichedLinkVariants(
   props: SelectableMarkdownTextProps,
   fileHrefs: ReadonlySet<string>,
 ) {
-  const { linkCustomization, repositoryIdentity, skills, textStyle, fileEmbedLabel } = props;
+  const {
+    linkCustomization,
+    repositoryIdentity,
+    skills,
+    textStyle,
+    fileEmbedLabel,
+    localFileLinks = true,
+  } = props;
   const theme = useUniwindTheme();
   const { fontFamilies } = useAppearancePreferences();
   const baseLinks = useMemo(() => {
@@ -133,6 +140,7 @@ export function useEnrichedLinkVariants(
             repositoryIdentity,
             skills,
             textStyle,
+            localFileLinks,
           });
       if (value) byUrl.set(url, value);
     }
@@ -146,6 +154,7 @@ export function useEnrichedLinkVariants(
     textStyle,
     fileHrefs,
     fileEmbedLabel,
+    localFileLinks,
   ]);
   const states = useInlineLinkStates(props.environmentId, urls, baseLinks);
   const links = useMemo(() => {

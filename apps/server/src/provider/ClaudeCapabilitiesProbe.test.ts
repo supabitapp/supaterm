@@ -8,12 +8,15 @@ import {
   type ServerProvider,
 } from "@supaterm/contracts";
 import { assert, it } from "@effect/vitest";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Logger from "effect/Logger";
 import * as Path from "effect/Path";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 
 import {
@@ -365,5 +368,37 @@ it.effect("keeps the launch --settings endpoint when Claude Code cannot report i
       getSettingsError: "Unsupported control request subtype: get_settings",
     });
     assert.equal(rejected.settingsBaseUrl, "http://127.0.0.1:1");
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect("drops a launch that has not started as soon as the probe is interrupted", () =>
+  Effect.gen(function* () {
+    const workspace = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped();
+    const waiting = yield* Deferred.make<void>();
+    let dropped = false;
+    // A spawn whose path check waits on a hung mount.
+    const spawner = ChildProcessSpawner.make(() =>
+      Deferred.succeed(waiting, undefined).pipe(
+        Effect.andThen(Effect.never),
+        Effect.onInterrupt(() =>
+          Effect.sync(() => {
+            dropped = true;
+          }),
+        ),
+        Effect.interruptible,
+      ),
+    );
+    const probe = yield* probeClaudeCapabilities(
+      yield* decodeClaudeSettings({ binaryPath: "/hung/claude" }),
+      { PATH: hostPath, HOME: workspace },
+      workspace,
+    ).pipe(
+      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+      Effect.provideService(HostProcess.Platform, "linux"),
+      Effect.forkChild,
+    );
+    yield* Deferred.await(waiting);
+    yield* Fiber.interrupt(probe);
+    assert.isTrue(dropped);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

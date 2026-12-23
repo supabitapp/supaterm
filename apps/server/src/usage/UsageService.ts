@@ -185,10 +185,12 @@ const decodeSnapshot = Effect.fnUntraced(function* (bytes: Uint8Array) {
       catch: (cause) => new ScanCacheDecodeError({ cause }),
     });
     if (step.done) {
-      const { head, files, complete } = step.value;
+      const { head, files, paths, complete } = step.value;
       return {
         head,
         files,
+        paths,
+        order: head.order,
         complete,
         id: typeof head.baseId === "string" ? head.baseId : undefined,
       };
@@ -911,7 +913,7 @@ export const make = Effect.gen(function* () {
     return { dirs, pending };
   });
 
-  let unmergedLegacyPath: string | undefined;
+  const unmergedLegacyPaths = new Set<string>();
   // Share first loads so concurrent readers cannot scan against a still-empty cache.
   // The cache is the only record of deleted transcripts: a failed read must not pass for a missing
   // file, or the next persist overwrites it with an empty one. Unreadable JSON is rebuilt.
@@ -928,21 +930,16 @@ export const make = Effect.gen(function* () {
       Effect.flatMap((raw) =>
         raw === null
           ? Effect.succeed(null)
-          : decodeSnapshot(raw).pipe(Effect.orElseSucceed(() => null)),
+          : decodeSnapshot(raw).pipe(Effect.orElseSucceed(() => "malformed" as const)),
       ),
     );
   let base: ReturnType<typeof scanCacheBase> | undefined;
   const changesPath = `${scanCachePath}.changes`;
   const loadScanCache = Effect.gen(function* () {
-    let document = yield* readDocument(scanCachePath);
+    unmergedLegacyPaths.clear();
+    const saved = yield* readDocument(scanCachePath);
+    let document = saved === "malformed" ? null : saved;
     const current = document !== null;
-    let legacyPath: string | undefined;
-    for (const fileName of LEGACY_SCAN_CACHE_FILE_NAMES) {
-      if (document !== null) break;
-      legacyPath = path.join(config.stateDir, fileName);
-      document = yield* readDocument(legacyPath);
-      scan.dirty = document !== null;
-    }
     // Disk summaries were validated against one snapshot; a peer may have written another since.
     if (
       persistedFingerprint !== undefined &&
@@ -950,62 +947,69 @@ export const make = Effect.gen(function* () {
     ) {
       scanCacheChangedSinceBoot = true;
     }
-    if (document === null) {
-      scan.loaded = true;
-      return;
-    }
-    const snapshot = document;
-    const decoded = snapshot.files;
-    let complete = snapshot.complete;
-    if (current && snapshot.id !== undefined) {
-      if (complete) base = scanCacheBase(snapshot.id, decoded);
+    let decoded: ScanCache = document?.files ?? new Map();
+    let complete = document?.complete === true;
+    if (document?.id !== undefined) {
+      const loaded = scanCacheBase(document.id, decoded, document.paths);
+      if (complete) base = loaded;
       const patch = yield* readDocument(changesPath);
-      if (patch !== null) {
-        if (patch.id === snapshot.id) {
-          complete = complete && patch.complete;
-          for (const [path, entry] of patch.files) decoded.set(path, entry);
-          document = patch;
-        }
+      if (patch !== null && patch !== "malformed" && patch.id === document.id) {
+        for (const [path, entry] of patch.files) decoded.set(path, entry);
+        const restored = loaded.restoreOrder(decoded, patch);
+        complete = complete && patch.complete && restored !== undefined;
+        decoded = restored ?? decoded;
+        document = patch;
       }
     }
-    // An older version's changes file holds usage its snapshot lacks, deleted transcripts
-    // included. One that could not be read stays on disk with its snapshot, and is merged on a
-    // later start, after this version's cache was saved without it.
-    let legacy = current ? undefined : snapshot;
-    for (const fileName of current ? LEGACY_SCAN_CACHE_FILE_NAMES_WITH_CHANGES : []) {
-      legacyPath = path.join(config.stateDir, fileName);
-      const saved = yield* readDocument(legacyPath);
-      if (saved === null) continue;
-      legacy = saved;
-      // An older server sharing this directory may have saved usage this cache never held.
+    // An older server sharing this directory may have saved usage this cache never held, and an
+    // older version's changes file holds usage its snapshot lacks, deleted transcripts included.
+    // One that could not be merged stays on disk with its snapshot, and is merged on a later
+    // start, after this version's cache was saved without it.
+    for (const fileName of LEGACY_SCAN_CACHE_FILE_NAMES) {
+      const hasChanges = LEGACY_SCAN_CACHE_FILE_NAMES_WITH_CHANGES.some(
+        (name) => name === fileName,
+      );
+      if (document !== null && !hasChanges) break;
+      const legacyPath = path.join(config.stateDir, fileName);
+      const legacy = yield* readDocument(legacyPath);
+      if (legacy === null) continue;
+      if (legacy === "malformed") {
+        unmergedLegacyPaths.add(legacyPath);
+        continue;
+      }
       for (const [path, entry] of legacy.files) {
         if (decoded.has(path)) continue;
         decoded.set(path, entry);
         scan.dirty = true;
       }
-      break;
-    }
-    if (legacy?.id !== undefined && legacyPath !== undefined) {
-      const patch = yield* fileSystem.readFile(`${legacyPath}.changes`).pipe(
-        Effect.flatMap(decodeSnapshot),
-        Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(null)),
-        Effect.catchCause(() => Effect.succeed("unreadable" as const)),
-      );
-      if (patch === "unreadable") {
-        unmergedLegacyPath = legacyPath;
-      } else if (patch !== null) {
-        if (patch.id === legacy.id) {
-          for (const [path, entry] of patch.files) {
-            // An entry scanned again since the legacy snapshot is newer than the changes file.
-            const loaded = decoded.get(path);
-            if (loaded === undefined || loaded.mtimeMs === legacy.files.get(path)?.mtimeMs) {
-              decoded.set(path, entry);
-            }
+      let legacyDocument = legacy;
+      const patch =
+        legacy.id === undefined
+          ? null
+          : yield* readDocument(`${legacyPath}.changes`).pipe(
+              Effect.orElseSucceed(() => "unreadable" as const),
+            );
+      if (patch === "malformed" || patch === "unreadable") {
+        unmergedLegacyPaths.add(legacyPath);
+      } else if (patch !== null && patch.id === legacy.id) {
+        for (const [path, entry] of patch.files) {
+          // An entry scanned again since the legacy snapshot is newer than the changes file.
+          const loaded = decoded.get(path);
+          if (loaded === undefined || loaded.mtimeMs === legacy.files.get(path)?.mtimeMs) {
+            decoded.set(path, entry);
           }
-          if (!current) document = patch;
-          scan.dirty = true;
         }
+        legacyDocument = patch;
+        scan.dirty = true;
       }
+      if (document === null) {
+        document = legacyDocument;
+        scan.dirty = true;
+      }
+    }
+    if (document === null) {
+      scan.loaded = true;
+      return;
     }
     const yieldAfterRecords = makeRecordYield();
     for (const [path, entry] of decoded) {
@@ -1184,7 +1188,7 @@ export const make = Effect.gen(function* () {
   const removeSupersededCacheFiles = Effect.gen(function* () {
     for (const fileName of LEGACY_SCAN_CACHE_FILE_NAMES) {
       const legacyPath = path.join(config.stateDir, fileName);
-      if (legacyPath === unmergedLegacyPath) continue;
+      if (unmergedLegacyPaths.has(legacyPath)) continue;
       yield* fileSystem.remove(legacyPath).pipe(Effect.ignore);
       yield* fileSystem.remove(`${legacyPath}.changes`).pipe(Effect.ignore);
     }
@@ -1217,7 +1221,8 @@ export const make = Effect.gen(function* () {
         const changes = base?.changes(scan.files);
         const snapshot =
           changes === undefined ? scanCacheBase(NodeCrypto.randomUUID(), scan.files) : base!;
-        const contents = makeScanCacheWriter()(changes ?? scan.files, {
+        const contents = makeScanCacheWriter()(changes?.files ?? scan.files, {
+          order: changes?.order,
           baseId: snapshot.id,
           sources: Object.fromEntries(scan.sources),
           coveredSince: Object.fromEntries(scan.coveredSince),
