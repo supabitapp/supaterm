@@ -1,0 +1,6 @@
+namespace supaterm.linediff
+
+@export("supaterm_line_diff")
+pub fn line_diff(old: [u8], new: [u8], context: u32, mut out: [u8]) -> i64 {
+    diff.abi_patch("", "", old, new, "", "", context, 0, mut out)
+}

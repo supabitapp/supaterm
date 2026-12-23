@@ -2,7 +2,8 @@
 import * as NodeFS from "node:fs";
 
 import { PositiveInt } from "@supaterm/contracts";
-import { FILE_HEADERS_ONLY, formatPatch, structuredPatch, type StructuredPatchHunk } from "diff";
+import { structuredPatch } from "@supaterm/line-diff";
+import { FILE_HEADERS_ONLY, formatPatch, type StructuredPatchHunk } from "diff";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
@@ -112,7 +113,7 @@ function snippetHunks(
   const after = newText.replaceAll("\r\n", "\n");
   // A target without its newline keeps the line's own newline, on both sides.
   const eol = before.endsWith("\n") ? "" : "\n";
-  return structuredPatch("", "", before + eol, after + eol, undefined, undefined, {
+  return structuredPatch("", "", before + eol, after + eol, {
     maxEditLength,
   })?.hunks;
 }

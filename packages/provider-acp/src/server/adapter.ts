@@ -56,7 +56,8 @@ import {
   toolOutputImages,
 } from "@supaterm/shared/toolOutput";
 import { SpawnExecutableResolution } from "@supaterm/shared/shell";
-import { FILE_HEADERS_ONLY, formatPatch, structuredPatch } from "diff";
+import { structuredPatch } from "@supaterm/line-diff";
+import { FILE_HEADERS_ONLY, formatPatch } from "diff";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -1679,8 +1680,6 @@ export function acpToolCallDiffPatch(content: unknown): string | undefined {
       diff.path,
       oldText ?? "",
       diff.newText,
-      undefined,
-      undefined,
       {
         context: 3,
         maxEditLength: oldText && diff.newText ? ACP_V1_DIFF_MAX_EDITS : Number.POSITIVE_INFINITY,

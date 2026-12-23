@@ -1,0 +1,4 @@
+[tools]
+"github:anomalyco/blood" = "0.0.19"
+"conda:clang" = "23.1.7"
+"conda:lld" = "23.1.7"

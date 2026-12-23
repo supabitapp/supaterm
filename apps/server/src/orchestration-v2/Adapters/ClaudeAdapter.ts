@@ -166,7 +166,8 @@ import {
   type ThreadId,
 } from "@supaterm/contracts";
 
-import { FILE_HEADERS_ONLY, formatPatch, structuredPatch } from "diff";
+import { structuredPatch } from "@supaterm/line-diff";
+import { FILE_HEADERS_ONLY, formatPatch } from "diff";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- A synchronous digest inside the pure note filter.
 import * as NodeCrypto from "node:crypto";
 import * as Cause from "effect/Cause";
@@ -4879,7 +4880,7 @@ export const claudeProposedDiff = Effect.fn("ClaudeAdapter.proposedDiff")(functi
   const edited = current === undefined ? undefined : claudeEditedText(tool, input, current);
   if (current === undefined || edited === undefined) return undefined;
   const name = quoteGitPatchPath(filePath);
-  const patch = structuredPatch(name, name, current, edited, undefined, undefined, {
+  const patch = structuredPatch(name, name, current, edited, {
     context: 3,
     // A new file has nothing to compare, so its length costs nothing.
     ...(current === "" ? {} : { maxEditLength: 1_000 }),

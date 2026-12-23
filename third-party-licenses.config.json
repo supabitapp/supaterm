@@ -233,6 +233,14 @@
       ]
     },
     {
+      "bundles": ["desktop", "web"],
+      "license": "MIT",
+      "name": "Blood diff library",
+      "noticeFile": "native/blood/LICENSE",
+      "sourceUrl": "https://github.com/anomalyco/blood",
+      "version": "0.0.19"
+    },
+    {
       "bundles": ["android", "assets", "ios", "mobile", "web"],
       "license": "MIT",
       "name": "libghostty-vt",

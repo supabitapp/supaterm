@@ -42,6 +42,7 @@
     "@ff-labs/fff-node": "0.11.0",
     "@supaterm/issue-tracker-jira": "workspace:*",
     "@supaterm/issue-tracker-linear": "workspace:*",
+    "@supaterm/line-diff": "workspace:*",
     "@supaterm/provider-acp": "workspace:*",
     "@supaterm/provider-acp-registry": "workspace:*",
     "@supaterm/provider-core": "workspace:*",

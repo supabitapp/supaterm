@@ -45,6 +45,7 @@ apps/mobile/.bundle/
 apps/mobile/fastlane/report.xml
 .github/pr-assets/
 native/**/target/
+native/blood/.blood/
 .env*
 
 # pnpm content-addressable store; never belongs in the repo.

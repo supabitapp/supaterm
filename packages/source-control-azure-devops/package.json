@@ -17,9 +17,9 @@
   },
   "dependencies": {
     "@supaterm/contracts": "workspace:*",
+    "@supaterm/line-diff": "workspace:*",
     "@supaterm/shared": "workspace:*",
     "@supaterm/source-control-core": "workspace:*",
-    "diff": "8.0.3",
     "effect": "catalog:"
   },
   "devDependencies": {

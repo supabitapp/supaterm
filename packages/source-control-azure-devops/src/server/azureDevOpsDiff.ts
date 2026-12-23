@@ -1,5 +1,5 @@
 import { quoteGitPatchPath } from "@supaterm/shared/gitPatchPath";
-import { structuredPatch } from "diff";
+import { structuredPatch } from "@supaterm/line-diff";
 
 import type { AzureDevOpsChangeEntry } from "./azureDevOpsPullRequestJson.ts";
 
@@ -159,8 +159,6 @@ export function azureDevOpsFilePatch(input: {
     `b/${input.change.path}`,
     oldContents,
     newContents,
-    undefined,
-    undefined,
     {
       context: PATCH_CONTEXT_LINES,
       maxEditLength: MAX_FILE_DIFF_EDITS,
