@@ -19,6 +19,7 @@ const ignoreSessionExit = () => {};
 
 interface SetupTerminal {
   readonly threadRef: ScopedThreadRef;
+  readonly attemptId: string | undefined;
   readonly terminalId: string;
   readonly label: string;
   readonly cwd: string;
@@ -63,7 +64,7 @@ function useTerminalShownElsewhere(
  */
 export function useWorktreeSetupTerminal(
   activeThreadRef: ScopedThreadRef | null,
-  { threadId, setupScript, stages }: WorktreeSetupSnapshot,
+  { threadId, attemptId, setupScript, stages }: WorktreeSetupSnapshot,
 ): SetupTerminal | null {
   // A card on its way out can outlive its thread, and setup terminals share one id across threads.
   const threadRef = activeThreadRef?.threadId === threadId ? activeThreadRef : null;
@@ -74,15 +75,26 @@ export function useWorktreeSetupTerminal(
   })?.find((session) => session.target.terminalId === terminalId)?.state.summary;
   const shownElsewhere = useTerminalShownElsewhere(threadRef, terminalId);
   const [held, setHeld] = useState<SetupTerminal | null>(null);
-  const current =
-    held?.threadRef.threadId === threadId && held.terminalId === terminalId ? held : null;
-  const readable = summary?.status === "running" || summary?.status === "exited";
-  if (threadRef && terminalId && readable && current?.cwd !== summary.cwd) {
+  // Only a view this card already drew may outlive its terminal: a fresh one would attach to nothing.
+  const stale =
+    held !== null &&
+    (shownElsewhere ||
+      held.attemptId !== attemptId ||
+      held.terminalId !== terminalId ||
+      held.threadRef.threadId !== threadId);
+  const current = stale ? null : held;
+  // A finished script's terminal stays listed for a moment, and only a failed one is kept.
+  const status = stages.find((stage) => stage.id === "setup-script")?.status;
+  const drawable =
+    (summary?.status === "running" && (status === "running" || status === "failed")) ||
+    (summary?.status === "exited" && status === "failed");
+  if (threadRef && terminalId && drawable && !shownElsewhere && current?.cwd !== summary.cwd) {
     const { label, cwd, worktreePath } = summary;
-    setHeld({ threadRef, terminalId, label, cwd, worktreePath });
+    setHeld({ threadRef, attemptId, terminalId, label, cwd, worktreePath });
+  } else if (stale) {
+    setHeld(null);
   }
-  const failed = stages.some((stage) => stage.id === "setup-script" && stage.status === "failed");
-  return shownElsewhere || (failed && !readable) ? null : current;
+  return status === "failed" && !drawable ? null : current;
 }
 
 export function WorktreeSetupTerminal({ terminal }: { terminal: SetupTerminal }) {
