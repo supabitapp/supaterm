@@ -128,7 +128,11 @@ export function DeviceList(props: {
               <ul className="-mx-2">
                 {group.devices.map((device) => (
                   <li key={deviceKey(device)}>
-                    <StoppedDeviceRow device={device} onStart={() => props.onSelect(device)} />
+                    <StoppedDeviceRow
+                      device={device}
+                      stopping={props.isStopping(device)}
+                      onStart={() => props.onSelect(device)}
+                    />
                   </li>
                 ))}
               </ul>
@@ -221,15 +225,20 @@ function RunningDeviceRow(props: {
   );
 }
 
-function StoppedDeviceRow(props: { readonly device: DeviceSummary; readonly onStart: () => void }) {
+function StoppedDeviceRow(props: {
+  readonly device: DeviceSummary;
+  readonly stopping: boolean;
+  readonly onStart: () => void;
+}) {
   const gt = useGT();
   const { device } = props;
   return (
     <button
       type="button"
       aria-label={gt`Start ${{ name: device.name }}`}
+      disabled={props.stopping}
       onClick={props.onStart}
-      className="group flex h-9 w-full cursor-pointer items-center gap-3 rounded-lg px-2 text-start outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:bg-accent pointer-coarse:h-11"
+      className="group flex h-9 w-full cursor-pointer items-center gap-3 rounded-lg px-2 text-start outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:bg-accent disabled:pointer-events-none disabled:opacity-64 pointer-coarse:h-11"
     >
       <DeviceIcon device={device} />
       <span dir="auto" className="min-w-0 truncate text-foreground">
