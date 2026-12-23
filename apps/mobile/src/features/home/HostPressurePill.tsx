@@ -176,7 +176,7 @@ function Details(props: {
       <ScrollView
         alwaysBounceVertical={false}
         style={{ maxHeight: height * 0.45 }}
-        contentContainerClassName="gap-3"
+        contentContainerClassName="ml-[20px] gap-3 pl-3"
       >
         {only === null ? (
           <MachinesDetails strained={props.strained} onOpenThread={props.onOpenThread} />
@@ -213,7 +213,7 @@ function DismissMenu(props: {
         }}
       >
         <View className="min-h-[44px] flex-row items-center gap-3">
-          <View className="w-5 items-center">
+          <View className="w-[20px] items-center">
             <SymbolView name="clock" size={16} tintColorClassName="accent-foreground-muted" />
           </View>
           <AppText textRole="footnote" className="text-foreground-muted">
