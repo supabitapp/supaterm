@@ -1,18 +1,6 @@
 import { DeviceHostUpdates } from "./DeviceHostUpdates";
-import type {
-  DevicePlatform,
-  DeviceServiceState,
-  DeviceSummary,
-  ScopedThreadRef,
-} from "@supaterm/contracts";
-import {
-  ArrowUpRightIcon,
-  CircleAlertIcon,
-  PlayIcon,
-  SmartphoneIcon,
-  SquareIcon,
-  XIcon,
-} from "@supaterm/icons";
+import type { DevicePlatform, DeviceSummary, ScopedThreadRef } from "@supaterm/contracts";
+import { CircleAlertIcon, SmartphoneIcon, XIcon } from "@supaterm/icons";
 import { useAtomMount } from "@effect/atom-react";
 import { type ReactNode, useState } from "react";
 
@@ -23,12 +11,9 @@ import {
   type RightPanelSurface,
 } from "~/rightPanelStore";
 import { Button } from "~/components/ui/button";
-import { DiscoveryList } from "~/components/ui/discovery-list";
 import { Dialog } from "~/components/ui/dialog";
 import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 import { WizardPopup } from "~/components/ui/wizard";
-import { Spinner } from "~/components/ui/spinner";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils";
 import { focusPanelTerminalAfterClose } from "~/lib/terminalFocus";
 import {
@@ -39,6 +24,7 @@ import {
 } from "~/state/device";
 import { formatEnvironmentQueryError } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
+import { DeviceList, deviceKey } from "./DeviceList";
 import { DeviceLoadingView } from "./DeviceLoadingView";
 import {
   DeviceSetup,
@@ -50,9 +36,6 @@ import { DeviceWorkspace } from "./DeviceWorkspace";
 import { trackUserDeviceOpen } from "../preview/agentOpenedPreviews";
 import { PreviewPanelShell, type PreviewPanelMode } from "../preview/PreviewPanelShell";
 import { T, useGT, Var, useMessages } from "gt-react";
-
-const deviceKey = (device: Pick<DeviceSummary, "hostId" | "id">) =>
-  `${device.hostId}\u0000${device.id}`;
 
 export function DevicePanel(props: {
   readonly mode: PreviewPanelMode;
@@ -78,7 +61,6 @@ export function DevicePanel(props: {
   } | null>(null);
   const pendingDevice = operation?.scope === scope ? operation.pending : null;
   const operationError = operation?.scope === scope ? operation.error : null;
-  const pendingDeviceKey = pendingDevice ? deviceKey(pendingDevice) : null;
   // Power-offs act on the environment, not the thread, so they outlive thread switches.
   const [stopping, setStopping] = useState<ReadonlySet<string>>(() => new Set());
   const [stopErrors, setStopErrors] = useState<Readonly<Record<string, string>>>({});
@@ -118,8 +100,7 @@ export function DevicePanel(props: {
     ? state.hosts.find((host) => host.id === activeDevice.hostId)
     : undefined;
 
-  const grouped = groupDevices(state);
-  const stoppable = state.devices.filter((device) => device.booted && !device.physical);
+  const refreshDevices = () => list({ environmentId, input: {} });
 
   const startOperation = (pending: DeviceSummary | null) => {
     const started = { scope, pending, error: null };
@@ -131,9 +112,7 @@ export function DevicePanel(props: {
       );
   };
 
-  const selectDevice = async (value: string) => {
-    const device = state.devices.find((candidate) => deviceKey(candidate) === value);
-    if (!device) return;
+  const selectDevice = async (device: DeviceSummary) => {
     const settleOperation = startOperation(device);
     // The new session's snapshot arrives before `open` resolves; the picker reveals it below.
     const untrack = trackUserDeviceOpen(environmentId, threadId, {
@@ -272,6 +251,19 @@ export function DevicePanel(props: {
       .map((platform) => ({ ...platform, hostId: host.id, hostLabel: host.label })),
   );
 
+  const androidHint =
+    hostReady &&
+    !isAndroidDiscoveryUncertain(state) &&
+    !state.devices.some((device) => device.platform === "android") &&
+    !unavailablePlatforms.some((platform) => platform.platform === "android") ? (
+      <p className="max-w-sm text-xs text-muted-foreground">
+        <T>
+          No Android virtual devices found. Create one in Android Studio's Device Manager, then
+          refresh.
+        </T>
+      </p>
+    ) : null;
+
   if (loaded && (!state.onboardingCompleted || hostDisabled)) {
     return (
       <Dialog
@@ -303,7 +295,7 @@ export function DevicePanel(props: {
                 label={diagnostic.label}
                 detail={diagnostic.detail}
                 incompletePlatforms={diagnostic.incompletePlatforms}
-                onRetry={() => list({ environmentId, input: {} })}
+                onRetry={refreshDevices}
               />
             ))}
           </div>
@@ -366,161 +358,37 @@ export function DevicePanel(props: {
                 </Button>
               ) : null}
             </DeviceLoadingView>
+          ) : hostReady && state.devices.length > 0 ? (
+            <DeviceList
+              key={environmentId}
+              devices={state.devices}
+              hosts={state.hosts}
+              isStopping={isStopping}
+              onSelect={(device) => void selectDevice(device)}
+              onStop={(devices) => void stopDevices(devices)}
+              onRefresh={refreshDevices}
+            >
+              {androidHint}
+            </DeviceList>
           ) : (
-            <div className="scrollbar-gutter-both flex size-full flex-col overflow-y-auto px-5 py-8 text-sm text-muted-foreground">
-              <div
-                className={cn(
-                  "mx-auto flex w-full max-w-xl flex-col gap-6",
-                  grouped.length === 0 && "my-auto items-center text-center",
-                )}
-              >
-                {grouped.length === 0 ? (
-                  <>
-                    <SmartphoneIcon className="size-6 opacity-60" />
-                    <p
-                      className="max-h-32 w-full max-w-sm overflow-y-auto whitespace-pre-line break-words"
-                      tabIndex={state.hostStatus === "failed" ? 0 : undefined}
-                    >
-                      {state.hostStatus === "failed"
-                        ? (state.hostStatusDetail ?? gt`The device hub failed to start.`)
-                        : gt`No simulators or emulators were found on this environment.`}
-                    </p>
-                  </>
-                ) : null}
-                {hostReady && grouped.length > 0 ? (
-                  <div className="w-full space-y-6 text-left">
-                    {grouped.map((group) => (
-                      <section key={group.platform} className="space-y-3">
-                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                          <SmartphoneIcon className="size-4 shrink-0" />
-                          <h3 className="font-medium">
-                            {group.devices.some((device) => device.physical)
-                              ? group.platform === "ios"
-                                ? gt`iOS Devices`
-                                : gt`Android Devices`
-                              : group.platform === "ios"
-                                ? gt`iOS Simulators`
-                                : gt`Android Emulators`}
-                          </h3>
-                        </div>
-                        <DiscoveryList>
-                          {group.devices.map((device) => (
-                            <div
-                              key={deviceKey(device)}
-                              className="flex items-center gap-3 px-3 py-3"
-                            >
-                              <span className="grid size-8 shrink-0 place-items-center rounded-md border border-border/60">
-                                <SmartphoneIcon className="size-4" />
-                              </span>
-                              <div className="flex min-w-0 flex-1 flex-col">
-                                <span
-                                  dir="auto"
-                                  className="truncate text-sm font-medium text-foreground"
-                                >
-                                  {device.name}
-                                </span>
-                                <span className="flex min-w-0 gap-1 text-xs text-muted-foreground">
-                                  <span dir="auto" className="truncate">
-                                    {state.hosts.find((host) => host.id === device.hostId)?.label ??
-                                      gt`Device host`}
-                                  </span>
-                                  <span className="shrink-0">
-                                    {`· ${device.version} ${device.physical ? `· ${gt({ context: "physical device, not a simulator" })`Physical`} ` : ""}· ${device.booted ? gt({ context: "device state" })`Running` : gt({ context: "device state" })`Stopped`}`}
-                                  </span>
-                                </span>
-                              </div>
-                              {device.booted && !device.physical ? (
-                                <Tooltip>
-                                  <TooltipTrigger
-                                    render={
-                                      <Button
-                                        variant="outline"
-                                        size="icon-sm"
-                                        disabled={
-                                          isStopping(device) ||
-                                          pendingDeviceKey === deviceKey(device)
-                                        }
-                                        aria-label={gt`Stop ${{ name: device.name }}`}
-                                        onClick={() => void stopDevices([device])}
-                                      />
-                                    }
-                                  >
-                                    {isStopping(device) ? <Spinner size="xs" /> : <SquareIcon />}
-                                  </TooltipTrigger>
-                                  <TooltipPopup>
-                                    {gt({ context: "verb, powers off a running device" })`Stop`}
-                                  </TooltipPopup>
-                                </Tooltip>
-                              ) : null}
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                disabled={pendingDeviceKey !== null || isStopping(device)}
-                                aria-label={
-                                  device.booted
-                                    ? gt`Open ${{ name: device.name }}`
-                                    : gt`Start ${{ name: device.name }}`
-                                }
-                                onClick={() => void selectDevice(deviceKey(device))}
-                              >
-                                {pendingDeviceKey === deviceKey(device) ? (
-                                  <Spinner size="xs" />
-                                ) : device.booted ? (
-                                  <ArrowUpRightIcon />
-                                ) : (
-                                  <PlayIcon />
-                                )}
-                                {device.booted
-                                  ? gt({ context: "verb, opens a running device" })`Open`
-                                  : gt({ context: "verb, boots a device" })`Start`}
-                              </Button>
-                            </div>
-                          ))}
-                        </DiscoveryList>
-                      </section>
-                    ))}
-                  </div>
-                ) : null}
-                {hostReady &&
-                !isAndroidDiscoveryUncertain(state) &&
-                !state.devices.some((device) => device.platform === "android") &&
-                !unavailablePlatforms.some((platform) => platform.platform === "android") ? (
-                  <p className="max-w-sm text-xs">
-                    <T>
-                      No Android virtual devices found. Create one in Android Studio's Device
-                      Manager, then refresh.
-                    </T>
-                  </p>
-                ) : null}
-                {loaded && !hostBusy ? (
-                  <div
-                    className={cn(
-                      "flex flex-wrap gap-2",
-                      grouped.length > 0 ? "self-start" : "self-center",
-                    )}
+            <div className="scrollbar-gutter-both flex size-full flex-col items-center justify-center-safe gap-6 overflow-y-auto px-5 py-8 text-center text-sm text-muted-foreground">
+              {state.devices.length === 0 ? (
+                <>
+                  <SmartphoneIcon className="size-6 opacity-60" />
+                  <p
+                    className="max-h-32 w-full max-w-sm overflow-y-auto whitespace-pre-line break-words"
+                    tabIndex={state.hostStatus === "failed" ? 0 : undefined}
                   >
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => void list({ environmentId, input: {} })}
-                    >
-                      <T>Refresh devices</T>
-                    </Button>
-                    {stoppable.length > 0 ? (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={stoppable.every(isStopping)}
-                        onClick={() =>
-                          void stopDevices(stoppable.filter((device) => !isStopping(device)))
-                        }
-                      >
-                        <T>Stop all devices</T>
-                      </Button>
-                    ) : null}
-                  </div>
-                ) : null}
-              </div>
+                    {state.hostStatus === "failed"
+                      ? (state.hostStatusDetail ?? gt`The device hub failed to start.`)
+                      : gt`No simulators or emulators were found on this environment.`}
+                  </p>
+                </>
+              ) : null}
+              {androidHint}
+              <Button variant="outline" size="sm" onClick={() => void refreshDevices()}>
+                <T>Refresh devices</T>
+              </Button>
             </div>
           )}
         </div>
@@ -629,15 +497,4 @@ function DeviceDiscoveryWarning(props: {
       </span>
     </div>
   );
-}
-
-function groupDevices(state: DeviceServiceState) {
-  const groups: Array<{ platform: DevicePlatform; devices: DeviceSummary[] }> = [];
-  for (const platform of ["ios", "android"] as const) {
-    const devices = state.devices
-      .filter((device) => device.platform === platform)
-      .toSorted((a, b) => Number(b.booted) - Number(a.booted) || a.name.localeCompare(b.name));
-    if (devices.length > 0) groups.push({ platform, devices });
-  }
-  return groups;
 }
