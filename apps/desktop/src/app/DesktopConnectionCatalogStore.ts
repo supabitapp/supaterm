@@ -356,13 +356,13 @@ export const make = Effect.gen(function* () {
   ) {
     const shared = yield* decryptWithSharedKey(document.sharedKeyCatalog);
     if (Option.isSome(shared)) return { catalog: shared, state: "complete" } as const;
+    if (!(yield* encryptionAvailable)) {
+      return { catalog: Option.none<string>(), state: "unavailable" } as const;
+    }
     const encrypted = yield* decodeSecretBytes(catalogPath, document.encryptedCatalog);
     // Electron would decrypt an empty buffer to an empty catalog.
     if (encrypted.length === 0) {
       return { catalog: Option.none<string>(), state: "undecryptable" } as const;
-    }
-    if (!(yield* encryptionAvailable)) {
-      return { catalog: Option.none<string>(), state: "unavailable" } as const;
     }
     const catalog = yield* safeStorage.decryptString(encrypted).pipe(Effect.option);
     if (Option.isNone(catalog)) return { catalog, state: "undecryptable" } as const;
