@@ -35,7 +35,8 @@ const serverConfigOptions = {
   omitKeybindings: true,
   sparseSettings: true,
   usageLimitSources: true,
-  hostPressure: true,
+  // Store screenshots run on busy hosts, which would show as overloaded machines.
+  hostPressure: process.env.EXPO_PUBLIC_SHOWCASE !== "1",
   providerCatalogsOnDemand: true,
   providerCatalogDigests: true,
   providerStatusDeltas: true,
