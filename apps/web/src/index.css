@@ -1169,7 +1169,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
   --muted-foreground: var(--color-zinc-500);
   --border: var(--color-zinc-200);
   --input: var(--color-zinc-300);
-  --sidebar: var(--color-zinc-50);
+  --sidebar: var(--workspace-shell);
   --sidebar-foreground: var(--color-zinc-800);
   --sidebar-muted-foreground: var(--color-zinc-500);
   --sidebar-control-surface: var(--color-zinc-100);
@@ -1189,7 +1189,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
     --muted-foreground: #a3a3a3;
     --border: rgb(255 255 255 / 8%);
     --input: rgb(255 255 255 / 18%);
-    --sidebar: var(--card);
     --sidebar-foreground: var(--foreground);
     --sidebar-muted-foreground: var(--muted-foreground);
     --sidebar-control-surface: var(--muted);
@@ -1445,7 +1444,6 @@ html[data-theme-id] [data-app-sidebar] {
   --secondary-label: var(--app-theme-secondary-label);
   --border: var(--app-theme-border);
   --input: var(--app-theme-input);
-  --sidebar: var(--app-theme-sidebar);
   --sidebar-foreground: var(--app-theme-sidebar-foreground);
   --sidebar-muted-foreground: var(--app-theme-sidebar-muted-foreground);
   --sidebar-control-surface: var(--app-theme-sidebar-control-surface);
@@ -1658,6 +1656,9 @@ body {
   overscroll-behavior-y: none;
   padding-top: max(env(safe-area-inset-top), 0px);
   padding-right: var(--desktop-window-right-resize-inset);
+  @variant md {
+    box-shadow: inset calc(-1 * var(--desktop-window-right-resize-inset)) 0 var(--workspace-shell);
+  }
 }
 
 /* Pinch zoom pans the visual viewport only when scrolling chains out of every container, so

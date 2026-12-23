@@ -363,7 +363,7 @@ export function AppSidebarLayout({
             <ThreadSidebar routeReveal={sidebarRouteReveal} />
           </Sidebar>
         ) : null}
-        <SidebarInsetPanel minWidth={THREAD_MAIN_CONTENT_MIN_WIDTH}>
+        <SidebarInsetPanel minWidth={THREAD_MAIN_CONTENT_MIN_WIDTH} besideSidebar={showSidebar}>
           {showSidebar ? <SidebarHeaderWidthProbe onWidthChange={setHeaderWidth} /> : null}
           {children}
           <BackgroundThreadAnnouncer />

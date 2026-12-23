@@ -1,7 +1,6 @@
 import { type ReactNode } from "react";
 
 import { BrowserSurfaceLayer } from "../browser/BrowserSurfaceSlot";
-import { usePortalContainer } from "./ui/portal-container";
 import { Sheet, SheetHeader, SheetPopup, SheetTitle } from "./ui/sheet";
 import { useWorkspaceOverlayContainer } from "./ui/sidebar";
 import { T } from "gt-react";
@@ -18,7 +17,6 @@ export function RightPanelSheet(props: {
   container?: HTMLElement | null | undefined;
 }) {
   const workspace = useWorkspaceOverlayContainer();
-  const isPopout = usePortalContainer() !== undefined;
   return (
     <Sheet
       open={props.open}
@@ -36,7 +34,7 @@ export function RightPanelSheet(props: {
         side="right"
         showCloseButton={false}
         keepMounted
-        container={props.container ?? (isPopout ? undefined : workspace)}
+        container={props.container ?? workspace}
         className="w-[min(42vw,28rem)] min-w-80 max-w-[28rem] max-[760px]:w-[min(88vw,24rem)] max-[760px]:min-w-0 wco:mt-(--workspace-topbar-height) wco:h-[calc(100%-var(--workspace-topbar-height))] wco:max-h-[calc(100%-var(--workspace-topbar-height))]"
       >
         <SheetHeader className="sr-only">

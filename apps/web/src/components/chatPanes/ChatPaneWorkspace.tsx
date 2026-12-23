@@ -123,7 +123,7 @@ export function ChatPaneWorkspace({
 
   return (
     <SidebarInset
-      className="h-svh min-h-0 overflow-hidden overscroll-y-none md:h-dvh"
+      className="min-h-0 overflow-hidden overscroll-y-none max-md:h-svh"
       inert={background}
     >
       <BackgroundThreadContext value={background}>
@@ -272,7 +272,6 @@ function paneChromeStyle(cell: PaneCell, layout: PaneLayout, split: boolean): CS
           "--workspace-controls-right": "0.75rem",
           "--workspace-native-controls-inset": "0px",
         }),
-    ...(top ? {} : { "--workspace-controls-top": "0px" }),
     ...(top && left ? {} : { "--workspace-titlebar-content-left": "0.75rem" }),
   } as CSSProperties;
 }
