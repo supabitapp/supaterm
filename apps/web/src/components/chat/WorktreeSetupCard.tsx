@@ -1,6 +1,10 @@
 import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import { worktreeSetupStageLabel } from "@supaterm/client-runtime/contract-labels";
-import { type WorktreeSetupSnapshot, type WorktreeSetupStage } from "@supaterm/contracts";
+import {
+  type ScopedThreadRef,
+  type WorktreeSetupSnapshot,
+  type WorktreeSetupStage,
+} from "@supaterm/contracts";
 import {
   CheckIcon,
   CircleAlertIcon,
@@ -24,6 +28,7 @@ import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { tickLiveDuration } from "~/lib/tickTextContent";
 import { Collapsible, CollapsiblePanel } from "../ui/collapsible";
 import { WorkLogRow } from "./WorkLog";
+import { useWorktreeSetupTerminal, WorktreeSetupTerminal } from "./WorktreeSetupTerminal";
 import { useTimelineDisclosure } from "./timelineDisclosure";
 import { T, useGT, useMessages, msg } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
@@ -34,6 +39,7 @@ interface WorktreeSetupCardProps {
   onCancel: (() => void) | null;
   onWorkLocally: (() => void) | null;
   onOpenTerminal: (() => void) | null;
+  threadRef: ScopedThreadRef | null;
 }
 
 /** A finished duration, or a ticking one while setup is still running. */
@@ -339,6 +345,7 @@ export function WorktreeSetupCard({
   onCancel,
   onWorkLocally,
   onOpenTerminal,
+  threadRef,
   embedded = false,
 }: WorktreeSetupCardProps & {
   embedded?: boolean;
@@ -353,10 +360,13 @@ export function WorktreeSetupCard({
   const showTerminal = onOpenTerminal && setupStage && setupStage.status !== "pending";
   const collapsed = embedded && !running;
   const showHeader = !embedded && !running && snapshot.phase !== "done";
-  const showTail =
-    setupStage !== undefined &&
-    (setupStage.status === "failed" ||
-      (setupStage.status === "running" && setupStage.tail.length > 0));
+  const setupFailed = setupStage?.status === "failed";
+  const setupTerminal = useWorktreeSetupTerminal(onOpenTerminal ? threadRef : null, snapshot);
+  const setupOutput = setupTerminal ? (
+    <WorktreeSetupTerminal terminal={setupTerminal} />
+  ) : setupStage && setupStage.tail.length > 0 ? (
+    <OutputTail lines={setupStage.tail} failed={setupFailed} />
+  ) : null;
 
   const Icon = detailsOpen ? ChevronDownIcon : ChevronRightIcon;
   return (
@@ -374,8 +384,12 @@ export function WorktreeSetupCard({
                 setupEndedAt={snapshot.endedAt}
                 scriptName={snapshot.setupScript?.name ?? null}
               />
-              {stage.id === "setup-script" && showTail ? (
-                <OutputTail lines={stage.tail} failed={stage.status === "failed"} />
+              {stage.id === "setup-script" ? (
+                <Collapsible
+                  open={setupOutput !== null && (stage.status === "running" || setupFailed)}
+                >
+                  <CollapsiblePanel>{setupOutput}</CollapsiblePanel>
+                </Collapsible>
               ) : null}
             </div>
           ))}
@@ -392,14 +406,14 @@ export function WorktreeSetupCard({
             snapshot={snapshot}
             projectRoot={checkingProject ? projectRoot : undefined}
           />
-          {collapsed && setupStage?.status === "failed" ? (
+          {collapsed && setupFailed ? (
             <>
               {setupStage.detail ? (
                 <p className="mb-1 ml-8 wrap-anywhere text-xs text-muted-foreground tabular-nums">
                   {setupStage.detail}
                 </p>
               ) : null}
-              {setupStage.tail.length > 0 ? <OutputTail lines={setupStage.tail} failed /> : null}
+              {setupOutput}
             </>
           ) : null}
         </CollapsiblePanel>
