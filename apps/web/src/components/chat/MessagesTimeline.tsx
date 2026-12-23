@@ -1840,7 +1840,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
                 showsHorizontalScrollIndicator={false}
                 style={{ scrollPaddingBlockEnd: contentInsetEndAdjustment }}
                 className={cn(
-                  "messages-timeline-scroll scrollbar-gutter-both h-full min-h-0 overflow-x-hidden overscroll-y-contain [overflow-anchor:none]",
+                  "messages-timeline-scroll scrollbar-gutter-both h-full min-h-0 overflow-x-hidden overscroll-y-contain [overflow-anchor:none] scrollbar-corner-inset",
                   topFadeEnabled && "topbar-scroll-fade",
                   // Scrolling to an unmeasured row lands a frame late; don't paint the rows it passes.
                   restoringThreadPosition &&

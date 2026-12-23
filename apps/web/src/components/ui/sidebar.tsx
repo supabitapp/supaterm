@@ -407,16 +407,16 @@ function SidebarInsetPanel({
     >
       <div
         className={cn(
-          "flex min-w-0 flex-1 md:py-(--workspace-inset) md:pe-(--workspace-inset) md:ps-px md:in-data-[sidebar-state=collapsed]:ps-(--workspace-inset)",
+          "flex min-w-0 flex-1 md:py-(--workspace-inset) md:pe-(--workspace-inset) md:in-data-[sidebar-state=collapsed]:ps-(--workspace-inset)",
           "[[data-panel-animations=true]_&]:motion-safe:transition-[padding] [[data-panel-animations=true]_&]:motion-safe:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:motion-safe:ease-drawer",
-          "[--inset-topbar-height:calc(var(--workspace-topbar-height)-var(--workspace-inset))] [--inset-titlebar-content-left:calc(var(--workspace-titlebar-content-left)-var(--workspace-inset))]",
+          "[--inset-topbar-height:calc(var(--workspace-topbar-height)-var(--workspace-inset)-2px)] [--inset-titlebar-content-left:calc(var(--workspace-titlebar-content-left)-var(--workspace-inset)-1px)]",
         )}
       >
         <div
           className={cn(
-            "relative flex min-w-0 flex-1 md:overflow-hidden md:rounded-lg md:shadow-workspace md:*:data-[slot=sidebar-inset]:h-full",
+            "relative flex min-w-0 flex-1 md:overflow-hidden md:rounded-lg md:border md:border-workspace-edge md:shadow-workspace md:*:data-[slot=sidebar-inset]:h-full",
             "md:[--workspace-controls-top:0px] md:[--workspace-topbar-height:var(--inset-topbar-height)] md:[--workspace-titlebar-content-left:var(--inset-titlebar-content-left)]",
-            "md:[--window-corner-bottom-radius:var(--radius-lg)] md:[--window-corner-top-radius:var(--radius-lg)]",
+            "md:[--window-corner-bottom-radius:calc(var(--radius-lg)-1px)] md:[--window-corner-top-radius:calc(var(--radius-lg)-1px)]",
           )}
           data-slot="sidebar-inset-card"
         >
