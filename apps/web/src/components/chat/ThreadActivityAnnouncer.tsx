@@ -2,6 +2,7 @@ import type { ScreenReaderAnnouncements } from "@supaterm/contracts";
 import { memo, useEffect, useRef } from "react";
 
 import { useLiveRegion } from "../../hooks/useLiveRegion";
+import { useStableCallback } from "../../hooks/useStableCallback";
 import type { TimelineEntry } from "../../session-logic";
 
 import {
@@ -64,7 +65,7 @@ export const ThreadActivityAnnouncer = memo(function ThreadActivityAnnouncer({
   readonly workspaceRoot: string | undefined;
   readonly windowsHost?: boolean;
 }) {
-  const m = useMessages();
+  const m = useStableCallback(useMessages());
   const { regionRef, announce, clear } = useLiveRegion();
   const {
     regionRef: detailRegionRef,
