@@ -279,17 +279,17 @@ try {
   );
   assertContains(
     nightlyReleaseMetadata,
-    "version=9.9.10-nightly.20260413.321",
+    "version=26.4.0-nightly.20260413.321",
     "Expected nightly metadata to contain the derived nightly version.",
   );
   assertContains(
     nightlyReleaseMetadata,
-    "tag=v9.9.10-nightly.20260413.321",
+    "tag=v26.4.0-nightly.20260413.321",
     "Expected nightly metadata to contain the derived nightly tag.",
   );
   assertContains(
     nightlyReleaseMetadata,
-    "name=Supaterm Nightly 9.9.10-nightly.20260413.321 (abcdef123456)",
+    "name=Supaterm Nightly 26.4.0-nightly.20260413.321 (abcdef123456)",
     "Expected nightly metadata to include the short commit SHA in the release name.",
   );
 
