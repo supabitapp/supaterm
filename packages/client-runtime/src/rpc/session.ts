@@ -74,6 +74,10 @@ const DEFAULT_PING_INTERVAL = Duration.seconds(5);
 const MAX_PING_REPLY_GRACE_NANOS = Duration.toNanosUnsafe("5 seconds");
 const MIN_COALESCED_PING_IDLE_NANOS = Duration.toNanosUnsafe("1 second");
 const CLIENT_PING_FRAME = '{"_tag":"Ping"}';
+const PONG_FRAME = '{"_tag":"Pong"}';
+// An idle server sends the same frame unasked every 20 seconds, so only a ping sent well before
+// one is due can take the next pong as its answer.
+const MAX_TIMED_PING_IDLE_NANOS = Duration.toNanosUnsafe("15 seconds");
 
 const minBigInt = (a: bigint, b: bigint) => (a < b ? a : b);
 const maxBigInt = (a: bigint, b: bigint) => (a > b ? a : b);
@@ -323,6 +327,11 @@ export type SocketDiagnostic =
 
 type SocketObserver = (event: SocketDiagnostic) => void;
 
+export interface PingLatency {
+  readonly latencyMs: number;
+  readonly measuredAtMs: number;
+}
+
 export interface RpcSession {
   readonly diagnose?: SocketObserver | undefined;
   readonly client: WsRpcProtocolClient;
@@ -339,6 +348,8 @@ export interface RpcSession {
   readonly inboundFrames: Effect.Effect<number>;
   /** Whether a request went out after the last frame came in. */
   readonly awaitingReply: Effect.Effect<boolean>;
+  /** The last timed ping, then each one after it. A busy socket sends no pings. */
+  readonly pingLatency?: Stream.Stream<PingLatency>;
   readonly awaitRequest?: Effect.Effect<void>;
   readonly closed: Effect.Effect<never, ConnectionAttemptError>;
 }
@@ -601,12 +612,31 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
     // from this session's one socket.
     let inboundFrames = 0;
     const awaitingReply = yield* Latch.make();
+    const clock = yield* Clock.Clock;
+    const pingLatency = yield* PubSub.sliding<PingLatency>({ capacity: 1, replay: 1 });
+    const unansweredPings: Array<bigint | undefined> = [];
+    let lastFrameNanos = clock.monotonicTimeNanosUnsafe();
+    const timePing = () => {
+      const now = clock.monotonicTimeNanosUnsafe();
+      unansweredPings.push(now - lastFrameNanos < MAX_TIMED_PING_IDLE_NANOS ? now : undefined);
+    };
+    const timeFrame = (data: unknown) => {
+      lastFrameNanos = clock.monotonicTimeNanosUnsafe();
+      if (data !== PONG_FRAME) return;
+      const sentNanos = unansweredPings.shift();
+      if (sentNanos === undefined) return;
+      PubSub.publishUnsafe(pingLatency, {
+        latencyMs: Math.round(Number(lastFrameNanos - sentNanos) / 1_000_000),
+        measuredAtMs: clock.currentTimeMillisUnsafe(),
+      });
+    };
     let diagnose: SocketObserver | undefined;
     const countingWebSocketConstructor: typeof webSocketConstructor = (url, config) => {
       const socket = webSocketConstructor(url, config);
       diagnose = options.observeSocket?.(connection.environmentId, socket);
-      socket.addEventListener("message", () => {
+      socket.addEventListener("message", (event) => {
         inboundFrames += 1;
+        timeFrame(event.data);
         awaitingReply.closeUnsafe();
       });
       return socket;
@@ -617,12 +647,14 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
     const layerSocket = Layer.effect(
       Socket.Socket,
       Effect.gen(function* () {
-        const clock = yield* Clock.Clock;
         const socket = joinSocketFrameParts(yield* Effect.service(Socket.Socket));
         return withIdleOnlyClientPings(socket, clock, {
           pingInterval,
           pingTimeout: PING_TIMEOUT_DURATION,
-          onPing: () => diagnose?.({ type: "ping" }),
+          onPing: () => {
+            timePing();
+            diagnose?.({ type: "ping" });
+          },
           onPingTimeout: () => {
             pingTimedOut = true;
             diagnose?.({ type: "ping-timeout" });
@@ -1158,6 +1190,7 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
       inboundFrames: Effect.sync(() => inboundFrames),
       awaitingReply: Effect.sync(() => awaitingReply.isOpen()),
       awaitRequest: awaitingReply.await,
+      pingLatency: Stream.fromPubSub(pingLatency),
       // The config stream also fails on disconnect, and only it can report a decode failure.
       closed: Deferred.await(configSubscriptionClosed),
     } satisfies RpcSession;

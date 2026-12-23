@@ -6460,6 +6460,7 @@
   "5fe8a6634a3529f6": "Skickar feedback",
   "67a503b54c93e830": "Meddelanden läses in",
   "1d71de619ed453a1": "Förbereder worktree",
+  "48d7aa2984603b97": "Väntar på utcheckningen",
   "14e47f82040ceff1": "Urklipps-API:t är inte tillgängligt vid kopiering av kommandot.",
   "fe23c9028563a843": "Kunde inte kopiera kommandot till urklipp.",
   "53aa3165c34a2082": "Kopiera kommando",
@@ -6830,6 +6831,8 @@
   "bc426d9d8f686f71": "Inga slutförda omgångar än.",
   "2c7dd1701c1e4878": "Leverantören sparade filinnehåll utan diff.",
   "7af7238975f15a8f": "Läser in kod...",
+  "0b24b98d06a21b1d": ["Checkar ut #", ["number"]],
+  "5e447e7272744eb0": "Avbryt utcheckning",
   "0b9f7b7a24d4faf3": ["Dator, ", ["label"]],
   "94721a21eac2e202": "Supaterm-miljö",
   "6f06b922ea9c03e7": "Datorn finns inte i den här appen",
@@ -11934,6 +11937,8 @@
   "2079b62d3aa8498a": "Startar enhetsverktyg…",
   "4f612bf1873cfdc6": "Försöker igen…",
   "e6f93efffccbd441": "Kontrollera värdanslutningen och nätverksåtkomsten och försök sedan igen. Dina enhetsinställningar är sparade.",
+  "6254b2dd1843782c": "Sök enheter",
+  "1937b0eb35a6473a": "Uppdatera enheter",
   "c2f635b894a95b7a": "Steg 1 av 2: öppna enhet",
   "6da5b0ba7637ae19": "Steg 2 av 2: anslut video",
   "dd52aea15db9ef48": "Enheter",
@@ -11943,13 +11948,9 @@
   "48810c8dab78b33a": "Hittar enheter…",
   "2d026c2e19cc1dfc": "Enhetshubben kunde inte starta.",
   "22a16f432d5a000e": "Inga simulatorer eller emulatorer hittades i den här miljön.",
-  "44576af332be3032": "iOS-enheter",
-  "074ed33cf9045725": "Android-enheter",
-  "e24d919461c4febd": "iOS-simulatorer",
-  "64d6b4cc5c1ce06f": "Android-emulatorer",
   "7a4354c674940f5d": "Fysisk",
   "a61dc7b731090016": "Körs",
-  "dea79f0b74adaf77": "Stoppad",
+  "c9ee142365c4655f": ["Inga enheter matchar ”", ["query"], "”."],
   "32906eedaf3f26c6": ["Stoppa ", ["name"]],
   "933754876d6ccd32": "Stoppa",
   "b7fc3c8b11777d62": ["Öppna ", ["name"]],
@@ -14076,19 +14077,6 @@
   "c0ddf3d7c5c08ac1": "Kunde inte öppna en tråd",
   "6c94b1dc306cf78f": "Försök igen från projektet eller öppna en tråd först.",
   "a95055a8bc99c595": "Frågade i en tråd",
-  "7730aee3dee27102": [
-    "Förbereder utcheckning av ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge requesten",
-        "other": "pull requesten"
-      }
-    ],
-    "..."
-  ],
   "8087afe43059f793": "Kunde inte öppna en tråd för utcheckningen",
   "d6d84e82fcee7616": [
     "Kunde inte förbereda utcheckning av ",
@@ -14102,34 +14090,6 @@
       }
     ]
   ],
-  "22c11a0a71dcce05": "Utcheckad här",
-  "08fe3f80641d31db": "Utcheckad",
-  "24d1d792809b5562": [
-    "Det här repot är på grenen för ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge requesten",
-        "other": "pull requesten"
-      }
-    ],
-    ", med en tråd öppen på den."
-  ],
-  "1692f005d2a22fd0": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Ändringsbegäran",
-        "mr": "Merge requesten",
-        "other": "Pull requesten"
-      }
-    ],
-    " finns i en egen worktree, med en tråd öppen på den."
-  ],
-  "8c5f332ff347a550": "Utcheckningen är redo",
   "34bb5bc6948a02bf": [
     "Kunde inte läsa in aktivitet för ",
     [

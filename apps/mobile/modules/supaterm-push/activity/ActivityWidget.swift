@@ -4,14 +4,15 @@ import WidgetKit
 
 private struct StatusStyle {
   let status: String
+  var waits: Bool { status == "approval" || status == "user_input" }
+  var glyph: some View { Image(systemName: icon).foregroundStyle(tint) }
   var icon: String {
     switch status {
-    case "stale": return "clock"
-    case "approval": return "exclamationmark.circle.fill"
-    case "user_input": return "questionmark.circle.fill"
-    case "completed": return "checkmark.circle.fill"
-    case "failed": return "xmark.octagon.fill"
-    case "starting": return "circle.dotted"
+    case "stale": return "icloud.slash"
+    case "approval": return "exclamationmark.shield"
+    case "user_input": return "questionmark.circle"
+    case "completed": return "checkmark.circle"
+    case "failed": return "exclamationmark.circle"
     default: return "circle.dashed"
     }
   }
@@ -19,13 +20,21 @@ private struct StatusStyle {
     Color(uiColor: UIColor { traits in
       let dark = traits.userInterfaceStyle == .dark
       switch status {
-      case "approval": return dark ? UIColor(red: 0.99, green: 0.83, blue: 0.30, alpha: 1) : .systemOrange
-      case "user_input": return dark ? UIColor(red: 0.65, green: 0.71, blue: 0.99, alpha: 1) : .systemIndigo
-      case "completed": return dark ? UIColor(red: 0.43, green: 0.91, blue: 0.72, alpha: 1) : .systemGreen
-      case "failed": return dark ? UIColor(red: 0.99, green: 0.65, blue: 0.65, alpha: 1) : .systemRed
+      case "approval": return UIColor(hex: dark ? 0xffb900 : 0x973c00)
+      case "user_input": return UIColor(hex: dark ? 0xa3b3ff : 0x4f39f6)
+      case "completed": return UIColor(hex: dark ? 0x00d492 : 0x007a55)
+      case "failed": return UIColor(hex: dark ? 0xff6467 : 0xc10007)
       default: return .secondaryLabel
       }
     })
+  }
+}
+
+private extension UIColor {
+  convenience init(hex: Int) {
+    self.init(
+      red: CGFloat(hex >> 16 & 0xff) / 255, green: CGFloat(hex >> 8 & 0xff) / 255,
+      blue: CGFloat(hex & 0xff) / 255, alpha: 1)
   }
 }
 
@@ -42,7 +51,6 @@ private struct Item: Identifiable, Equatable {
     default: return 3
     }
   }
-  var waits: Bool { row.status == "approval" || row.status == "user_input" }
   var outdated: Bool { asOf != nil && (row.status == "working" || row.status == "starting") }
   var id: String { (metadata["environmentId"] ?? "") + "/" + row.threadId }
   var label: String {
@@ -54,13 +62,6 @@ private struct Item: Identifiable, Equatable {
     return URL(string: "\(scheme)://threads")?.appending(path: environment).appending(path: row.threadId)
   }
   var style: StatusStyle { StatusStyle(status: outdated ? "stale" : row.status) }
-  @ViewBuilder var glyph: some View {
-    if !outdated && row.status == "working" {
-      Circle().fill(style.tint).frame(width: 6, height: 6)
-    } else {
-      Image(systemName: style.icon).foregroundStyle(style.tint)
-    }
-  }
 }
 
 private struct Summary: Equatable {
@@ -127,7 +128,7 @@ private struct Summary: Equatable {
     more = context.state.more == true
     labels = sources.first?.metadata ?? (try? ActivityRecord.all(channel: context.attributes.channel).first?.record.recipient.metadata) ?? [:]
     ready = [
-      Count(status: "approval", value: waiting),
+      Count(status: items.first { $0.style.waits }?.row.status ?? "approval", value: waiting),
       Count(status: "failed", value: failed),
       Count(status: "completed", value: completed),
     ].filter { $0.value > 0 }
@@ -147,12 +148,11 @@ private struct Summary: Equatable {
       ForEach(counts) { count in
         let style = StatusStyle(status: count.status)
         let number = String(count.value) + (more ? "+" : "")
-        let label = count.status == "approval" ? "waiting" : "short_" + count.status
+        let label = style.waits ? "waiting" : "short_" + count.status
         HStack(spacing: 2) {
-          Image(systemName: style.icon)
+          style.glyph
           Text(number).monospacedDigit()
         }
-        .foregroundStyle(style.tint)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(labels[label] ?? labels[count.status] ?? "Supaterm")
         .accessibilityValue(number)
@@ -165,7 +165,7 @@ private struct Summary: Equatable {
 
   @ViewBuilder private func indicators(_ values: ArraySlice<Count>) -> some View {
     if values.isEmpty {
-      Image(systemName: starting ? "ellipsis" : "clock").foregroundStyle(tint).accessibilityLabel(status)
+      Image(systemName: starting ? "cloud" : "icloud.slash").foregroundStyle(Color.secondary).accessibilityLabel(status)
     } else {
       ViewThatFits(in: .horizontal) {
         badges(values).fixedSize()
@@ -177,7 +177,6 @@ private struct Summary: Equatable {
     }
   }
 
-  var tint: Color { items.first?.style.tint ?? .secondary }
   var status: String {
     if starting { return labels["starting"] ?? "Connecting" }
     return items.first?.label ?? labels["stale"] ?? "Agent status out of date"
@@ -206,14 +205,14 @@ private struct Summary: Equatable {
 
   private func row(_ item: Item) -> some View {
     HStack(spacing: 8) {
-      item.glyph.font(.system(size: 11, weight: .semibold)).frame(width: 16)
       Text(item.row.thread).font(.system(size: 13, weight: .medium)).foregroundStyle(Color.primary)
       Spacer(minLength: 12)
       Text(item.row.project).font(.system(size: 12)).foregroundStyle(Color.secondary)
-      if item.waits, let asOf = item.asOf {
+      if item.style.waits, let asOf = item.asOf {
         (Text((labels["as_of"] ?? "As of") + " ") + Text(asOf, style: .time))
           .font(.system(size: 12)).monospacedDigit().foregroundStyle(Color.secondary)
       }
+      item.style.glyph.font(.system(size: 13, weight: .medium)).frame(width: 16)
     }.lineLimit(1).padding(.vertical, 3).contentShape(Rectangle())
       .accessibilityElement(children: .combine).accessibilityValue(item.label)
   }
@@ -233,7 +232,7 @@ private struct Summary: Equatable {
   var header: some View {
     HStack(spacing: 8) {
       mark
-      Text(title).foregroundStyle(ready.isEmpty && !running.isEmpty ? .primary : tint)
+      Text(title)
       if headlines.count > 1 {
         Spacer(minLength: 12)
         Text(text(headlines[1])).foregroundStyle(Color.secondary)
@@ -255,7 +254,7 @@ private struct ActivityBanner: View {
         HStack {
           summary.mark
           Text(summary.title)
-            .font(.caption.bold()).foregroundStyle(summary.tint).lineLimit(1).minimumScaleFactor(0.7)
+            .font(.caption.bold()).lineLimit(1).minimumScaleFactor(0.7)
         }.privacySensitive()
       } else {
         summary.header
@@ -286,7 +285,7 @@ private struct ActivityWidget: Widget {
         }
         DynamicIslandExpandedRegion(.trailing) {
           if summary.headlines.isEmpty {
-            Text(summary.status).font(.caption).foregroundStyle(summary.tint).padding(4)
+            Text(summary.status).font(.caption).foregroundStyle(Color.secondary).padding(4)
           } else {
             summary.expanded.padding(4)
           }

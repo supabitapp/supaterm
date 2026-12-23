@@ -6,7 +6,7 @@ Stream and control live iOS Simulators, Android Emulators, and physical Android 
 
 Open the right panel in a project thread and choose **Device**. First-time setup starts the device hub, checks iOS and Android support, and asks whether agents may control devices. Opening the panel alone downloads and starts nothing.
 
-- Choose a running device to watch it, or **Start** to boot a stopped one. Open more devices with **+ → Device**; each gets its own tab, and only the visible tab streams video.
+- Choose **Open** on a running device to watch it, or select a stopped one to start it. Search by name, OS version, or host. Open more devices with **+ → Device**; each gets its own tab, and only the visible tab streams video.
 - Click, drag, and type on the live screen. The toolbar has Home, Back, and Recents on Android, rotate on iOS, power off, **3D view** (with fold controls on foldables), **Tools**, and **Float device over chat** under **More device actions**.
 - **Tools** opens a drawer for the foreground app, light and dark mode, text size, accessibility settings and element overlays, a fake location, and app permissions. iOS adds Liquid Glass, color filters, VoiceOver, and test push notifications; Android adds orientation and network toggles.
 - Closing a tab stops streaming without powering off the device. Turn off **Device hub** in **Settings → Devices** to stop the helper processes; simulators and emulators keep running.

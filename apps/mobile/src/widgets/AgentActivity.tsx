@@ -1,5 +1,7 @@
-import { HStack, Link, Spacer, Text, VStack } from "@expo/ui/swift-ui";
+import { HStack, Image, Link, Spacer, Text, VStack } from "@expo/ui/swift-ui";
 import {
+  accessibilityHidden,
+  accessibilityLabel,
   containerBackground,
   environment,
   font,
@@ -35,12 +37,25 @@ function AgentActivity(
       : undefined;
   const primary = palette?.foreground ?? "primary";
   const secondary = palette?.secondary ?? "secondary";
-  const tints: Record<string, string> = {
-    approval: "orange",
-    user_input: "indigo",
-    failed: "red",
-    completed: "green",
+  // Without its card, the widget sits on the host's background instead of the app theme's.
+  const host = widgetEnvironment.colorScheme === "dark" ? "dark" : "light";
+  const colors = palette ?? props.theme?.[host];
+  const tints: Record<string, string | undefined> = {
+    approval: colors?.warning,
+    user_input: colors?.question,
+    failed: colors?.danger,
+    completed: colors?.success,
   };
+  const tint = (status: string) => (monochrome ? primary : (tints[status] ?? secondary));
+  const icons = {
+    approval: "exclamationmark.shield",
+    user_input: "questionmark.circle",
+    failed: "exclamationmark.circle",
+    completed: "checkmark.circle",
+    starting: "circle.dashed",
+    working: "circle.dashed",
+    stale: "icloud.slash",
+  } as const;
   const rows = props.rows ?? [];
   const small = family === "systemSmall" || family === "accessoryRectangular";
   const limit = family === "systemLarge" || family === "systemExtraLarge" ? 5 : 3;
@@ -65,6 +80,14 @@ function AgentActivity(
       {value}
     </Text>
   );
+  const statusIcon = (status: keyof typeof icons, label?: string) => (
+    <Image
+      systemName={icons[status]}
+      size={13}
+      color={tint(status)}
+      modifiers={[label === undefined ? accessibilityHidden() : accessibilityLabel(label)]}
+    />
+  );
   const header = (
     <HStack spacing={6}>
       {line(props.title ?? "", 13, primary, "semibold")}
@@ -79,7 +102,10 @@ function AgentActivity(
         {first ? (
           <VStack alignment="leading" spacing={4} modifiers={[privacySensitive()]}>
             {line(first.thread, 15, primary, "semibold")}
-            {line(first.label, 12, tints[first.status] ?? secondary, "semibold")}
+            <HStack spacing={4}>
+              {statusIcon(first.status)}
+              {line(first.label, 12, tint(first.status), "semibold")}
+            </HStack>
           </VStack>
         ) : null}
         <Spacer />
@@ -95,7 +121,7 @@ function AgentActivity(
             {line(row.thread, 13, primary, "semibold")}
             {line(row.project, 11, secondary)}
             <Spacer />
-            {line(row.label, 11, tints[row.status] ?? secondary, "semibold")}
+            {statusIcon(row.status, row.label)}
           </HStack>
         </Link>
       ))}

@@ -366,26 +366,32 @@ type PreparedCheckout = Awaited<
 >;
 type DraftCheckoutResult = PreparedCheckout | { readonly _tag: "Cancelled" };
 
+interface DraftCheckoutInput {
+  readonly draftId: DraftId;
+  readonly projectRef: ScopedProjectRef;
+  readonly mode: "local" | "worktree";
+  readonly reference: string;
+  readonly terminology: ChangeRequestTerminology;
+  readonly checkout: Promise<PreparedCheckout>;
+}
+
 /**
  * Moves the draft opened for a checkout onto it once it is ready, keeping whatever the user
  * typed meanwhile. A send from that draft waits for this so it starts in the checkout.
  */
-export function prepareDraftCheckout(
-  draftId: DraftId,
-  projectRef: ScopedProjectRef,
-  mode: "local" | "worktree",
-  checkout: Promise<PreparedCheckout>,
-  signal?: AbortSignal,
-): Promise<DraftCheckoutResult> {
+function prepareDraftCheckout({
+  draftId,
+  projectRef,
+  mode,
+  reference,
+  checkout,
+}: DraftCheckoutInput): Promise<DraftCheckoutResult> {
   const { promise: result, resolve, reject } = Promise.withResolvers<DraftCheckoutResult>();
-  const onAbort = () => resolve({ _tag: "Cancelled" });
-  // A local checkout keeps moving the project's own ref, so its draft waits for it even when dismissed.
-  if (mode === "worktree") signal?.addEventListener("abort", onAbort, { once: true });
+  const cancel = () => resolve({ _tag: "Cancelled" });
   checkout
     .then(
       (prepared) => {
-        signal?.removeEventListener("abort", onAbort);
-        if (!isCurrent() || signal?.aborted) return resolve({ _tag: "Cancelled" });
+        if (!isCurrent()) return cancel();
         if (prepared._tag === "Failure") return resolve(prepared);
         const { branch, worktreePath, pullRequest } = prepared.value;
         // A waiting send resumes right after this and must render the checkout first.
@@ -402,8 +408,7 @@ export function prepareDraftCheckout(
         resolve(prepared);
       },
       (error) => {
-        signal?.removeEventListener("abort", onAbort);
-        if (!isCurrent() || signal?.aborted) return resolve({ _tag: "Cancelled" });
+        if (!isCurrent()) return cancel();
         reject(error);
       },
     )
@@ -412,8 +417,42 @@ export function prepareDraftCheckout(
     draftId,
     projectRef,
     result.then((prepared) => prepared._tag === "Success"),
+    { reference, cancel: mode === "worktree" ? cancel : null },
   );
   return result;
+}
+
+/** The draft's context strip shows progress and success; only what it cannot say is a toast. */
+export async function runDraftCheckout(
+  input: DraftCheckoutInput,
+  m: MessageResolver,
+): Promise<"ready" | "failed" | "cancelled"> {
+  const prepared = await prepareDraftCheckout(input);
+  if (prepared._tag === "Cancelled") return "cancelled";
+  if (prepared._tag === "Failure") {
+    toastManager.add({
+      type: "error",
+      title: m(
+        msg`Could not prepare the ${select(
+          { term: changeRequestTermKind(input.terminology) },
+          {
+            mr: "merge request",
+            cr: "change request",
+            other: "pull request",
+          },
+        )} checkout`,
+      ),
+      description: checkoutFailureDescription(
+        isAtomCommandInterrupted(prepared) ? undefined : squashAtomCommandFailure(prepared),
+        m,
+      ),
+    });
+    return "failed";
+  }
+  if (!prepared.value.isOnPullRequestHead) {
+    toastManager.add(offHeadPullRequestCheckoutToast(input.terminology, m));
+  }
+  return "ready";
 }
 
 export type PullRequestHandoffDetail = Pick<PullRequestDetail, "projectId" | "workspaceRoot"> &
@@ -451,17 +490,14 @@ export function usePullRequestHandoffs({
    */
   const openThreadWithTask = async (
     projectRef: ReturnType<typeof scopeProjectRef>,
-    task: PullRequestThreadTask | null,
-    opened?: { draftId: DraftId },
+    task: PullRequestThreadTask,
   ): Promise<{ draftId: DraftId } | null> => {
-    const session =
-      opened ??
-      (await newThread(projectRef).then(
-        (result) => result,
-        () => null,
-      ));
+    const session = await newThread(projectRef).then(
+      (result) => result,
+      () => null,
+    );
     if (session === null) return null;
-    if (task !== null) writeHandoffToComposer(session.draftId, task);
+    writeHandoffToComposer(session.draftId, task);
     return session;
   };
 
@@ -509,26 +545,6 @@ export function usePullRequestHandoffs({
     const { kind, task, mode, reference, terminology, draft } = input;
     if (!detail || handoff !== null) return;
     setHandoff(kind);
-    // Dismissing the loading toast cancels the handoff before it touches a draft.
-    const cancel = new AbortController();
-    // It carries no timeout of its own: a loading toast never expires, and an explicit one
-    // would survive the update and pin the result on screen.
-    const toastId = toastManager.add({
-      type: "loading",
-      title: m(
-        msg`Preparing the ${select(
-          { term: changeRequestTermKind(terminology) },
-          {
-            mr: "merge request",
-            cr: "change request",
-            other: "pull request",
-          },
-        )} checkout...`,
-      ),
-      onClose: () => {
-        cancel.abort();
-      },
-    });
     const projectRef = scopeProjectRef(environmentId, detail.projectId);
     // The thread is opened before the checkout rather than after it, because the project's setup
     // script only runs for a checkout that knows which thread it is for — and a worktree with no
@@ -539,106 +555,35 @@ export function usePullRequestHandoffs({
         (session) => session,
         () => null,
       ));
-    if (cancel.signal.aborted) {
-      setHandoff(null);
-      return;
-    }
     if (opened === null) {
       setHandoff(null);
-      toastManager.update(toastId, {
+      toastManager.add({
         type: "error",
         title: m(msg("Could not open a thread for the checkout")),
         description: m(msg("Try again from the project, or open a thread first.")),
       });
       return "failed";
     }
-    const prepare = (
+    const checkout = (
       mode === "worktree"
         ? ensureProjectScriptsApproved(projectRef, detail?.workspaceRoot ?? null)
         : Promise.resolve()
     ).then(() => prepareThread.run({ reference, mode, threadId: opened.threadId }));
-    const prepared = await prepareDraftCheckout(
-      opened.draftId,
-      projectRef,
-      mode,
-      prepare,
-      cancel.signal,
+    const outcome = await runDraftCheckout(
+      { draftId: opened.draftId, projectRef, mode, reference, terminology, checkout },
+      m,
     );
-    if (cancel.signal.aborted || prepared._tag === "Cancelled") {
-      if (!cancel.signal.aborted) toastManager.close(toastId);
-      // Dismissal frees the draft, but the server checkout runs on and a retry would race it.
-      void prepare.then(
+    if (outcome === "cancelled") {
+      // Cancelling frees the draft, but the server checkout runs on and a retry would race it.
+      void checkout.then(
         () => setHandoff(null),
         () => setHandoff(null),
       );
       return;
     }
     setHandoff(null);
-    if (prepared._tag === "Failure") {
-      toastManager.update(toastId, {
-        type: "error",
-        title: m(
-          msg`Could not prepare the ${select(
-            { term: changeRequestTermKind(terminology) },
-            {
-              mr: "merge request",
-              cr: "change request",
-              other: "pull request",
-            },
-          )} checkout`,
-        ),
-        description: checkoutFailureDescription(
-          isAtomCommandInterrupted(prepared) ? undefined : squashAtomCommandFailure(prepared),
-          m,
-        ),
-      });
-      return "failed";
-    }
-    if (task === null) {
-      toastManager.update(
-        toastId,
-        prepared.value.isOnPullRequestHead
-          ? {
-              type: "success",
-              title: mode === "local" ? m(msg("Checked out here")) : m(msg("Checked out")),
-              description:
-                mode === "local"
-                  ? m(
-                      msg`This repository is on the ${select(
-                        { term: changeRequestTermKind(terminology) },
-                        {
-                          mr: "merge request",
-                          cr: "change request",
-                          other: "pull request",
-                        },
-                      )}'s branch, with a thread open on it.`,
-                    )
-                  : m(
-                      msg`The ${select(
-                        { term: changeRequestTermKind(terminology) },
-                        {
-                          mr: "merge request",
-                          cr: "change request",
-                          other: "pull request",
-                        },
-                      )} is in its own worktree, with a thread open on it.`,
-                    ),
-            }
-          : offHeadPullRequestCheckoutToast(terminology, m),
-      );
-      return;
-    }
-    await openThreadWithTask(projectRef, task, opened);
-    toastManager.update(
-      toastId,
-      prepared.value.isOnPullRequestHead
-        ? {
-            type: "success",
-            title: m(msg("Checkout ready")),
-            description: m(msg("The task is in the composer. Read it over, then send.")),
-          }
-        : offHeadPullRequestCheckoutToast(terminology, m),
-    );
+    if (outcome === "failed") return outcome;
+    if (task !== null) writeHandoffToComposer(opened.draftId, task);
   };
 
   const startHandoff = (

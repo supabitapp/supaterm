@@ -11,7 +11,7 @@ import { activityResultRetentionMs } from "@supaterm/shared/mobilePush";
 import { msg } from "gt-react-native";
 
 import type { MessageResolver } from "../i18n/messages";
-import { activeAgents, agentsReady, needAttention } from "../lib/agentCountCopy";
+import { activeAgents, agentsReady, needAttention, statusLabel } from "../lib/agentCountCopy";
 import type { WidgetTheme } from "./widgetTheme";
 
 const shownRows = 5;
@@ -44,7 +44,10 @@ export interface AgentActivitySnapshot {
   stale: string;
 }
 
-export type AgentActivityEntry = Omit<AgentActivitySnapshot, "headlines"> & AgentActivityHeadline;
+export type AgentActivityEntry = Omit<AgentActivitySnapshot, "headlines" | "rows"> &
+  AgentActivityHeadline & {
+    rows: Array<Omit<AgentActivityRow, "status"> & { status: ActivityStatus | "stale" }>;
+  };
 
 export interface AgentActivitySource {
   environmentId: EnvironmentId;
@@ -83,23 +86,6 @@ export function liveActivityPreview(snapshot: AgentActivitySource["snapshot"], n
       ),
     ),
   });
-}
-
-function statusLabel(status: ActivityStatus, resolve: MessageResolver) {
-  switch (status) {
-    case "approval":
-      return resolve(msg("Approval"));
-    case "user_input":
-      return resolve(msg("Input"));
-    case "completed":
-      return resolve(msg("Done"));
-    case "failed":
-      return resolve(msg("Failed"));
-    case "starting":
-      return resolve(msg("Connecting"));
-    case "working":
-      return resolve(msg("Working"));
-  }
 }
 
 export const resultExpiry = (row: AgentActivityRow) =>
@@ -184,7 +170,7 @@ export function agentActivityTimeline(
       .slice(0, shownRows)
       .map((row) =>
         date >= staleAt && (row.status === "working" || row.status === "starting")
-          ? { ...row, label: snapshot.stale }
+          ? { ...row, status: "stale" as const, label: snapshot.stale }
           : row,
       );
     return { date: new Date(date), props: { ...snapshot, title, detail, rows } };

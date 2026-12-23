@@ -1,10 +1,19 @@
-import { Button, Column, getMaterialColors, Row, Spacer, Text } from "@expo/ui/jetpack-compose";
+import {
+  Box,
+  Button,
+  Column,
+  getMaterialColors,
+  Image,
+  Spacer,
+  Text,
+} from "@expo/ui/jetpack-compose";
 import {
   fillMaxSize,
   fillMaxWidth,
   height,
+  padding,
   paddingAll,
-  weight,
+  size,
 } from "@expo/ui/jetpack-compose/modifiers";
 import { createWidget, type WidgetEnvironment } from "expo-widgets";
 
@@ -28,11 +37,11 @@ export function AgentActivity(
   const surface = palette?.background ?? material.surface;
   const onSurface = palette?.foreground ?? material.onSurface;
   const muted = palette?.secondary ?? material.onSurfaceVariant;
-  const tints: Record<string, string> = {
-    approval: appearance === "dark" ? "#fcd34d" : "#b45309",
-    user_input: appearance === "dark" ? "#a5b4fc" : "#4f46e5",
-    failed: appearance === "dark" ? "#fca5a5" : "#dc2626",
-    completed: appearance === "dark" ? "#6ee7b7" : "#047857",
+  const tints: Record<string, string | undefined> = {
+    approval: palette?.warning,
+    user_input: palette?.question,
+    failed: palette?.danger,
+    completed: palette?.success,
   };
   const stale = Date.now() > (props.checkedAt ?? 0) + 600_000;
   const rows = (props.rows ?? []).flatMap((row) =>
@@ -40,7 +49,7 @@ export function AgentActivity(
       ? []
       : [
           stale && (row.status === "working" || row.status === "starting")
-            ? { ...row, label: props.stale ?? row.label }
+            ? { ...row, status: "stale" as const, label: props.stale ?? row.label }
             : row,
         ],
   );
@@ -60,14 +69,24 @@ export function AgentActivity(
         ) : null}
         <Spacer modifiers={[height(6)]} />
         {rows.slice(0, limit).map((row) => (
-          <Row key={row.id} modifiers={[fillMaxWidth(), height(22)]}>
-            <Text color={onSurface} maxLines={1} modifiers={[weight(1)]} style={{ fontSize: 13 }}>
+          <Box key={row.id} contentAlignment="centerEnd" modifiers={[fillMaxWidth(), height(22)]}>
+            <Text
+              color={onSurface}
+              maxLines={1}
+              modifiers={[fillMaxWidth(), padding(0, 0, 22, 0)]}
+              style={{ fontSize: 13 }}
+            >
               {row.project ? `${row.thread} · ${row.project}` : row.thread}
             </Text>
-            <Text color={tints[row.status] ?? muted} maxLines={1} style={{ fontSize: 11 }}>
-              {row.label}
-            </Text>
-          </Row>
+            <Image
+              source={{
+                uri: `supaterm_widget_status_${row.status === "starting" ? "working" : row.status}`,
+              }}
+              tint={tints[row.status] ?? muted}
+              contentDescription={row.label}
+              modifiers={[size(16, 16)]}
+            />
+          </Box>
         ))}
       </Column>
     </Button>

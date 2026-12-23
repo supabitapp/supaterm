@@ -10,6 +10,7 @@ on:
       - packages/client-runtime/**
       - scripts/marketing-hero.ts
       - scripts/marketing-hero.scene.ts
+      - scripts/marketing-hero-icons/**
       - docs/user/**
       - scripts/install.sh
       - scripts/install.ps1

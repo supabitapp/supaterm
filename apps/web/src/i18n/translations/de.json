@@ -6550,6 +6550,7 @@
   "5fe8a6634a3529f6": "Feedback wird gesendet",
   "67a503b54c93e830": "Nachrichten werden geladen",
   "1d71de619ed453a1": "Worktree wird vorbereitet",
+  "48d7aa2984603b97": "Warten auf den Checkout",
   "14e47f82040ceff1": "Die Zwischenablage-API ist beim Kopieren des Befehls nicht verfügbar.",
   "fe23c9028563a843": "Der Befehl konnte nicht in die Zwischenablage kopiert werden.",
   "53aa3165c34a2082": "Befehl kopieren",
@@ -6920,6 +6921,8 @@
   "bc426d9d8f686f71": "Noch keine abgeschlossenen Runden.",
   "2c7dd1701c1e4878": "Der Anbieter hat Dateiinhalt ohne Diff aufgezeichnet.",
   "7af7238975f15a8f": "Code wird geladen...",
+  "0b24b98d06a21b1d": ["#", ["number"], " wird ausgecheckt"],
+  "5e447e7272744eb0": "Checkout abbrechen",
   "0b9f7b7a24d4faf3": ["Rechner, ", ["label"]],
   "94721a21eac2e202": "Supaterm-Umgebung",
   "6f06b922ea9c03e7": "Rechner nicht in dieser App",
@@ -12065,6 +12068,8 @@
   "2079b62d3aa8498a": "Geräte-Tools werden gestartet…",
   "4f612bf1873cfdc6": "Neuer Versuch…",
   "e6f93efffccbd441": "Prüfe die Host-Verbindung und den Netzwerkzugriff und versuche es dann erneut. Deine Geräteeinstellungen sind gespeichert.",
+  "6254b2dd1843782c": "Geräte suchen",
+  "1937b0eb35a6473a": "Geräte aktualisieren",
   "c2f635b894a95b7a": "Schritt 1 von 2: Gerät öffnen",
   "6da5b0ba7637ae19": "Schritt 2 von 2: Video verbinden",
   "dd52aea15db9ef48": "Geräte",
@@ -12074,13 +12079,9 @@
   "48810c8dab78b33a": "Geräte werden gesucht…",
   "2d026c2e19cc1dfc": "Der Geräte-Hub konnte nicht gestartet werden.",
   "22a16f432d5a000e": "In dieser Umgebung wurden keine Simulatoren oder Emulatoren gefunden.",
-  "44576af332be3032": "iOS-Geräte",
-  "074ed33cf9045725": "Android-Geräte",
-  "e24d919461c4febd": "iOS-Simulatoren",
-  "64d6b4cc5c1ce06f": "Android-Emulatoren",
   "7a4354c674940f5d": "Physisch",
   "a61dc7b731090016": "Läuft",
-  "dea79f0b74adaf77": "Gestoppt",
+  "c9ee142365c4655f": ["Keine Geräte für „", ["query"], "“ gefunden."],
   "32906eedaf3f26c6": [["name"], " stoppen"],
   "933754876d6ccd32": "Stoppen",
   "b7fc3c8b11777d62": [["name"], " öffnen"],
@@ -14188,17 +14189,6 @@
   "c0ddf3d7c5c08ac1": "Thread konnte nicht geöffnet werden",
   "6c94b1dc306cf78f": "Versuche es erneut aus dem Projekt oder öffne zuerst einen Thread.",
   "a95055a8bc99c595": "In einem Thread gefragt",
-  "7730aee3dee27102": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Checkout der Änderungsanfrage wird vorbereitet...",
-        "mr": "Checkout des Merge Requests wird vorbereitet...",
-        "other": "Checkout des Pull Requests wird vorbereitet..."
-      }
-    ]
-  ],
   "8087afe43059f793": "Für den Checkout konnte kein Thread geöffnet werden",
   "d6d84e82fcee7616": [
     [
@@ -14211,31 +14201,6 @@
       }
     ]
   ],
-  "22c11a0a71dcce05": "Hier ausgecheckt",
-  "08fe3f80641d31db": "Ausgecheckt",
-  "24d1d792809b5562": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Dieses Repository ist auf dem Branch der Änderungsanfrage, mit einem darauf geöffneten Thread.",
-        "mr": "Dieses Repository ist auf dem Branch des Merge Requests, mit einem darauf geöffneten Thread.",
-        "other": "Dieses Repository ist auf dem Branch des Pull Requests, mit einem darauf geöffneten Thread."
-      }
-    ]
-  ],
-  "1692f005d2a22fd0": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Die Änderungsanfrage ist in einem eigenen Worktree, mit einem darauf geöffneten Thread.",
-        "mr": "Der Merge Request ist in einem eigenen Worktree, mit einem darauf geöffneten Thread.",
-        "other": "Der Pull Request ist in einem eigenen Worktree, mit einem darauf geöffneten Thread."
-      }
-    ]
-  ],
-  "8c5f332ff347a550": "Checkout bereit",
   "34bb5bc6948a02bf": [
     "Aktivität für ",
     [

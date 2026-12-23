@@ -30,7 +30,7 @@ import type { RelayPath } from "@supaterm/shared/relay/loopbackPool";
 import { RelayGateway } from "../relay/gateway.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import { RemoteEnvironmentAuthUndeclaredStatusError } from "../rpc/http.ts";
-import type { RpcSession } from "../rpc/session.ts";
+import type { PingLatency, RpcSession } from "../rpc/session.ts";
 import {
   EnvironmentSessions,
   initialConfigChanges,
@@ -207,20 +207,20 @@ function makeEnvironmentSessionAtoms<R, E>(
   );
 
   // Structural keys keep a reorder or a newly allocated route wrapper from rechecking it.
-  const makeLatencyResult = (route: ConnectionRoute, activeRelay: boolean) =>
+  const makeLatencyResult = (route: ConnectionRoute, active: boolean) =>
     runtime
       .atom((get) => {
         if (route.target._tag !== "SshConnectionTarget") {
           let preparedOrigin: string | undefined;
-          if (activeRelay) {
-            const active = get(preparedConnectionValueAtom(route.target.environmentId));
+          if (active) {
+            const prepared = get(preparedConnectionValueAtom(route.target.environmentId));
             if (
-              Option.isNone(active) ||
-              connectionRouteId(active.value.target) !== connectionRouteId(route.target)
+              Option.isNone(prepared) ||
+              connectionRouteId(prepared.value.target) !== connectionRouteId(route.target)
             )
               return Effect.succeed<ConnectionRouteLatency>({ status: "unmeasured" });
             get(relayRouteTransportAtom(route));
-            preparedOrigin = active.value.httpBaseUrl;
+            preparedOrigin = prepared.value.httpBaseUrl;
           }
           return Effect.gen(function* () {
             const client = yield* Effect.serviceOption(HttpClient.HttpClient);
@@ -273,9 +273,7 @@ function makeEnvironmentSessionAtoms<R, E>(
           `environment-route-latency:${route.target.environmentId}:${connectionRouteId(route.target)}`,
         ),
       );
-  const activeRelayLatency = Atom.family((route: ConnectionRoute) =>
-    makeLatencyResult(route, true),
-  );
+  const activeLatency = Atom.family((route: ConnectionRoute) => makeLatencyResult(route, true));
   const probeLatency = Atom.family((route: ConnectionRoute) => makeLatencyResult(route, false));
   const latencyValue = Atom.family((resultAtom: ReturnType<typeof makeLatencyResult>) =>
     Atom.make((get): ConnectionRouteLatency | null => {
@@ -285,11 +283,37 @@ function makeEnvironmentSessionAtoms<R, E>(
         : AsyncResult.getOrElse(result, (): ConnectionRouteLatency => ({ status: "unreachable" }));
     }),
   );
-  const routeLatencyAtoms = (route: ConnectionRoute, inUse = false) => {
-    const resultAtom =
-      inUse && relayRouteIdentity(route) !== null ? activeRelayLatency(route) : probeLatency(route);
-    return { resultAtom, latencyAtom: latencyValue(resultAtom) };
-  };
+  const pingLatencyAtom = Atom.family((environmentId: EnvironmentId) =>
+    runtime.atom((get): Stream.Stream<PingLatency | null> => {
+      const session = AsyncResult.getOrElse(get(transportSessionAtom(environmentId)), () =>
+        Option.none<RpcSession>(),
+      );
+      const readings = Option.getOrUndefined(session)?.pingLatency ?? Stream.empty;
+      return Stream.concat(Stream.succeed(null), readings);
+    }),
+  );
+  // The connection's own pings keep the reading current; a probe covers the time before the first.
+  const latencyInUse = Atom.family((route: ConnectionRoute) =>
+    Atom.make((get): ConnectionRouteLatency | null => {
+      const probe = get(activeLatency(route));
+      const probed = get(latencyValue(activeLatency(route)));
+      if (probed === null || probed.status === "unmeasured") return probed;
+      const ping = AsyncResult.getOrElse(
+        get(pingLatencyAtom(route.target.environmentId)),
+        () => null,
+      );
+      if (ping === null) return probed;
+      const probedSince =
+        probe._tag === "Success" &&
+        probed.status === "reachable" &&
+        probe.timestamp > ping.measuredAtMs;
+      return probedSince ? probed : { status: "reachable", latencyMs: ping.latencyMs };
+    }),
+  );
+  const routeLatencyAtoms = (route: ConnectionRoute, inUse = false) =>
+    inUse
+      ? { resultAtom: activeLatency(route), latencyAtom: latencyInUse(route) }
+      : { resultAtom: probeLatency(route), latencyAtom: latencyValue(probeLatency(route)) };
 
   const relayGatewayAtom = runtime.atom(Effect.serviceOption(RelayGateway));
   const relayTransportAtom = Atom.family((identity: string) =>
