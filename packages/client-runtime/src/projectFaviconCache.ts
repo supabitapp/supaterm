@@ -5,6 +5,7 @@ import {
   getProjectFaviconResourceKey,
   isProjectFaviconFallbackUrl,
 } from "@supaterm/shared/projectFavicon";
+import type { ThemeAppearance } from "@supaterm/shared/themePalettes";
 import * as Base64 from "effect/encoding/Base64";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -21,6 +22,27 @@ export interface ProjectFaviconTarget {
   readonly faviconPath?: string | null | undefined;
 }
 
+/** A project's icon as one theme shows it. */
+export interface ThemedProjectFaviconTarget extends ProjectFaviconTarget {
+  readonly appearance: ThemeAppearance;
+}
+
+/** An icon image the server offers for a theme. */
+export interface ProjectFaviconSource {
+  readonly url: string;
+  /** The theme whose background would swallow the image. */
+  readonly tileIn: ThemeAppearance | undefined;
+  /** Whether the project ships this image for that theme only. */
+  readonly isThemed: boolean;
+}
+
+export interface ProjectFaviconImage {
+  readonly url: string;
+  /** Whether to draw a contrasting tile behind the image. */
+  readonly tile: boolean;
+}
+
+const Appearance = Schema.Literals(["light", "dark"]);
 const ImageDataUrl = Schema.String.check(
   Schema.isMaxLength(PROJECT_FAVICON_MAX_DATA_URL_LENGTH),
   Schema.isPattern(
@@ -33,13 +55,17 @@ const Entry = Schema.Struct({
   faviconPath: Schema.NullOr(Schema.String),
   revision: Schema.String,
   dataUrl: ImageDataUrl,
+  /** The only theme this image is for. Without it, the image serves every theme. */
+  appearance: Schema.optionalKey(Appearance),
+  tileIn: Schema.optionalKey(Appearance),
 });
 export type ProjectFaviconEntry = typeof Entry.Type;
 const decodeEntry = Schema.decodeUnknownOption(Entry);
 const isImageDataUrl = Schema.is(ImageDataUrl);
 
-function keyFor(target: ProjectFaviconTarget) {
-  return getProjectFaviconResourceKey(target.environmentId, target.cwd, target.faviconPath);
+function keyFor(target: ProjectFaviconTarget, appearance?: ThemeAppearance) {
+  const key = getProjectFaviconResourceKey(target.environmentId, target.cwd, target.faviconPath);
+  return appearance ? `${appearance}:${key}` : key;
 }
 
 export interface ProjectFaviconStorage {
@@ -163,7 +189,9 @@ export function createProjectFaviconCache(input: {
       const loaded = [...entries];
       for (const record of records) {
         const entry = decodeEntry(record);
-        if (Option.isSome(entry)) entries.set(keyFor(entry.value), entry.value);
+        if (Option.isSome(entry)) {
+          entries.set(keyFor(entry.value, entry.value.appearance), entry.value);
+        }
       }
       // Icons loaded while storage was failing are newer than their saved copies.
       for (const [key] of loaded) entries.delete(key);
@@ -171,29 +199,54 @@ export function createProjectFaviconCache(input: {
       trim();
     })().catch(() => (hydration = undefined)));
 
-  const peek = (target: ProjectFaviconTarget) => entries.get(keyFor(target))?.dataUrl ?? null;
+  const peek = (target: ThemedProjectFaviconTarget): ProjectFaviconImage | null => {
+    const { appearance } = target;
+    const entry = entries.get(keyFor(target, appearance)) ?? entries.get(keyFor(target));
+    return entry ? { url: entry.dataUrl, tile: entry.tileIn === appearance } : null;
+  };
 
   const resolve = async (
-    target: ProjectFaviconTarget,
-    url: string | null,
+    target: ThemedProjectFaviconTarget,
+    source: ProjectFaviconSource | null,
     signal: AbortSignal,
-  ): Promise<string | null> => {
+  ): Promise<ProjectFaviconImage | null> => {
     await clearing;
     const startGeneration = generation;
     const startRevision = environmentRevisions.get(target.environmentId) ?? 0;
     await hydrate();
-    if (signal.aborted || url === null) return peek(target);
-    const key = keyFor(target);
+    if (signal.aborted || source === null) return peek(target);
+    const { appearance } = target;
+    const { url, tileIn, isThemed } = source;
+    const tile = tileIn === appearance;
+    const key = keyFor(target, isThemed ? appearance : undefined);
     if (isProjectFaviconFallbackUrl(url)) {
-      remove(key);
+      for (const theme of [undefined, "light", "dark"] as const) remove(keyFor(target, theme));
       return null;
     }
+    // The project no longer ships an image for this theme.
+    if (!isThemed) remove(keyFor(target, appearance));
+    const save = (dataUrl: string) => {
+      const entry: ProjectFaviconEntry = {
+        environmentId: target.environmentId,
+        cwd: target.cwd,
+        faviconPath: target.faviconPath || null,
+        revision,
+        dataUrl,
+        ...(isThemed ? { appearance } : {}),
+        ...(tileIn ? { tileIn } : {}),
+      };
+      entries.set(key, entry);
+      persist(() => input.storage.put(key, entry));
+    };
     const revision = getProjectFaviconCacheKey(target.environmentId, target.cwd, url);
     const cached = entries.get(key);
     if (cached) {
       entries.delete(key);
       entries.set(key, cached);
-      if (cached.revision === revision) return cached.dataUrl;
+      if (cached.revision === revision) {
+        if (cached.tileIn !== tileIn) save(cached.dataUrl);
+        return { url: cached.dataUrl, tile };
+      }
     }
     try {
       const dataUrl = await input.load(url, signal);
@@ -205,22 +258,14 @@ export function createProjectFaviconCache(input: {
         return peek(target);
       }
       if (isImageDataUrl(dataUrl)) {
-        const entry = {
-          environmentId: target.environmentId,
-          cwd: target.cwd,
-          faviconPath: target.faviconPath || null,
-          revision,
-          dataUrl,
-        };
-        entries.set(key, entry);
-        persist(() => input.storage.put(key, entry));
+        save(dataUrl);
         trim();
-        return dataUrl;
+        return { url: dataUrl, tile };
       }
       if (cached && entries.get(key) === cached) remove(key);
-      return url;
+      return { url, tile };
     } catch {}
-    return peek(target) ?? url;
+    return peek(target) ?? { url, tile };
   };
 
   const flush = async () => {

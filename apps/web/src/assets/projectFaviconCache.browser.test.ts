@@ -11,6 +11,7 @@ it("persists and removes project icons after the database silently closes", asyn
     environmentId: EnvironmentId.make(randomUUID()),
     cwd: "/workspace",
   };
+  const themed = { ...target, appearance: "light" } as const;
   const image = "data:image/svg+xml;base64,PHN2Zy8+";
   await cache.hydrate();
 
@@ -39,7 +40,13 @@ it("persists and removes project icons after the database silently closes", asyn
       transaction.addEventListener("abort", () => reject(transaction.error));
     });
   try {
-    expect(await cache.resolve(target, image, new AbortController().signal)).toBe(image);
+    expect(
+      await cache.resolve(
+        themed,
+        { url: image, tileIn: undefined, isThemed: false },
+        new AbortController().signal,
+      ),
+    ).toEqual({ url: image, tile: false });
     await cache.flush();
     closing.mockRestore();
     expect(await read()).toMatchObject({ ...target, dataUrl: image });

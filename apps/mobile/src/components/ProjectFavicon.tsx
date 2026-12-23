@@ -6,12 +6,12 @@ import { Image } from "expo-image";
 import { memo, useLayoutEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 import { useResolveClassNames } from "uniwind";
+import type { ProjectFaviconImage as ProjectFaviconSourceImage } from "@supaterm/client-runtime/project-favicon-cache";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/models";
 import type { EnvironmentId, ProjectIconOverride } from "@supaterm/contracts";
 import {
   getProjectFaviconCacheKey,
   getProjectFaviconResourceKey,
-  isProjectFaviconFallbackUrl,
 } from "@supaterm/shared/projectFavicon";
 import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
@@ -22,6 +22,7 @@ import { projectMonogramColorAtom } from "../state/projectIdentity";
 import {
   countGlyphs,
   projectAutoMonogram,
+  PROJECT_ICON_TILE,
   projectIconColorClassNames,
   resolveProjectIconGlyph,
   type ProjectIconGlyph,
@@ -36,7 +37,7 @@ import {
   markProjectFaviconLoaded,
 } from "../lib/projectFaviconRequests";
 
-const EMPTY_FAVICON_URL = Atom.make<string | null>(null);
+const EMPTY_FAVICON = Atom.make<ProjectFaviconSourceImage | null>(null);
 
 export const ProjectFavicon = memo(function ProjectFavicon(props: {
   readonly environmentId: EnvironmentId;
@@ -51,29 +52,31 @@ export const ProjectFavicon = memo(function ProjectFavicon(props: {
 }) {
   const size = props.size ?? 42;
   const glyph = resolveProjectIconGlyph(props.projectIcon);
-  const faviconUrl = useAtomValue(
+  const { themeAppearance } = useAppearancePreferences();
+  const favicon = useAtomValue(
     props.workspaceRoot == null || glyph !== null
-      ? EMPTY_FAVICON_URL
+      ? EMPTY_FAVICON
       : projectFaviconUrlAtom({
           environmentId: props.environmentId,
           cwd: props.workspaceRoot,
           faviconPath: props.faviconPath,
+          appearance: themeAppearance,
         }),
   );
-  const renderableFaviconUrl = isProjectFaviconFallbackUrl(faviconUrl) ? null : faviconUrl;
+  const faviconUrl = favicon?.url ?? null;
   // Key remote images by revision so token rotation reuses the cache while changed icons reload.
   const cacheKey =
-    renderableFaviconUrl && props.workspaceRoot
-      ? renderableFaviconUrl.startsWith("data:")
+    faviconUrl && props.workspaceRoot
+      ? faviconUrl.startsWith("data:")
         ? getProjectFaviconResourceKey(props.environmentId, props.workspaceRoot, props.faviconPath)
-        : getProjectFaviconCacheKey(props.environmentId, props.workspaceRoot, renderableFaviconUrl)
+        : getProjectFaviconCacheKey(props.environmentId, props.workspaceRoot, faviconUrl)
       : null;
 
   if (glyph !== null) {
     return <ProjectIconGlyphView glyph={glyph} size={size} />;
   }
 
-  if (renderableFaviconUrl === null && props.fallbackProjects?.length) {
+  if (faviconUrl === null && props.fallbackProjects?.length) {
     return (
       <FallbackProjectFavicon
         projects={props.fallbackProjects}
@@ -88,7 +91,8 @@ export const ProjectFavicon = memo(function ProjectFavicon(props: {
     <ProjectFaviconImage
       key={cacheKey}
       cacheKey={cacheKey}
-      faviconUrl={renderableFaviconUrl}
+      faviconUrl={faviconUrl}
+      tile={favicon?.tile ?? false}
       open={props.open}
       projectTitle={props.projectTitle}
       size={size}
@@ -183,6 +187,8 @@ export function ProjectIconGlyphView(props: {
 function ProjectFaviconImage(props: {
   readonly cacheKey: string | null;
   readonly faviconUrl: string | null;
+  /** Draws a contrasting tile behind an icon the theme's background would swallow. */
+  readonly tile: boolean;
   readonly open?: boolean;
   readonly projectTitle: string;
   readonly size: number;
@@ -217,6 +223,8 @@ function ProjectFaviconImage(props: {
   const showImage = requestIsActive && status === "loaded";
   const monogramColor = useAtomValue(projectMonogramColorAtom(projectColorKey(props.projectTitle)));
   const fallbackGlyph = showImage ? null : projectAutoMonogram(props.projectTitle, monogramColor);
+  const tiled = showImage && props.tile;
+  const imageSize = tiled ? props.size * (1 - 2 * PROJECT_ICON_TILE.inset) : props.size;
 
   return (
     <View
@@ -225,6 +233,12 @@ function ProjectFaviconImage(props: {
         height: props.size,
         alignItems: "center",
         justifyContent: "center",
+        ...(tiled
+          ? {
+              backgroundColor: PROJECT_ICON_TILE.colors[themeAppearance],
+              borderRadius: props.size * PROJECT_ICON_TILE.radius,
+            }
+          : {}),
       }}
     >
       {showImage ? null : fallbackGlyph ? (
@@ -250,9 +264,9 @@ function ProjectFaviconImage(props: {
           recyclingKey={faviconRequest.cacheKey}
           accessibilityLabel={gt`${{ projectTitle: props.projectTitle }} favicon`}
           style={{
-            width: props.size,
-            height: props.size,
-            borderRadius: props.size * 0.16,
+            width: imageSize,
+            height: imageSize,
+            borderRadius: tiled ? 0 : props.size * 0.16,
             ...(showImage ? {} : { position: "absolute" as const, opacity: 0 }),
           }}
           contentFit="contain"

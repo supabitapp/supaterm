@@ -12,8 +12,10 @@ import {
   getProjectFaviconResourceKey,
   isProjectFaviconFallbackUrl,
 } from "@supaterm/shared/projectFavicon";
+import type { ThemeAppearance } from "@supaterm/shared/themePalettes";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
+import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -23,7 +25,12 @@ import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
-import type { ProjectFaviconCache, ProjectFaviconTarget } from "../projectFaviconCache.ts";
+import type {
+  ProjectFaviconCache,
+  ProjectFaviconImage,
+  ProjectFaviconTarget,
+  ThemedProjectFaviconTarget,
+} from "../projectFaviconCache.ts";
 import { createEnvironmentQueryAtomFamily, createRuntimeCommand } from "./runtime.ts";
 import { msg } from "gt-i18n";
 import * as AssetUrlMinter from "./assetUrlMinter.ts";
@@ -339,13 +346,14 @@ export function createAssetEnvironmentAtoms<R, E>(
 }
 
 /**
- * A project's icon URL from {@link ProjectFaviconUrls}, or null while it has none. With an image
- * cache it is the cached image instead, and the server's "no icon file" placeholder reads as null.
- * `refresh` mints the URL again, for a choice of icon path or an image that failed to load.
+ * The icon a project shows in a theme, from {@link ProjectFaviconUrls} through the image cache, or
+ * null while it has none. The server's "no icon file" placeholder reads as null too. Both themes
+ * share one mint, so switching asks the server for nothing but an image it has not sent yet.
+ * `refresh` mints the URLs again, for a choice of icon path or an image that failed to load.
  */
 export function createProjectFaviconUrlAtomFamily<R, E>(input: {
   readonly runtime: Atom.AtomRuntime<ProjectFaviconUrls.ProjectFaviconUrls | R, E>;
-  readonly imageCache?: ProjectFaviconCache;
+  readonly imageCache: ProjectFaviconCache;
   readonly projectClones?: (
     environmentId: EnvironmentId,
   ) => Atom.Atom<ReadonlyArray<ProjectCloneSnapshot>>;
@@ -353,13 +361,17 @@ export function createProjectFaviconUrlAtomFamily<R, E>(input: {
   const decodeKey = Schema.decodeUnknownSync(
     Schema.Tuple([EnvironmentId, Schema.String, Schema.NullOr(Schema.String)]),
   );
-  const { runtime, projectClones } = input;
+  const { runtime, projectClones, imageCache } = input;
   const refreshUrl = (target: ProjectFaviconTarget) =>
     Effect.flatMap(ProjectFaviconUrls.ProjectFaviconUrls, (urls) => urls.refresh(target));
-  const family = Atom.family((key: string) => {
+  const targetOf = (key: string) => {
     const [environmentId, cwd, path] = decodeKey(JSON.parse(key));
-    const target = { environmentId, cwd, faviconPath: path };
-    const urlResult = runtime.atom(
+    return { environmentId, cwd, faviconPath: path };
+  };
+  const sourcesFamily = Atom.family((key: string) => {
+    const target = targetOf(key);
+    const { environmentId, cwd } = target;
+    const sources = runtime.atom(
       Stream.unwrap(
         Effect.map(ProjectFaviconUrls.ProjectFaviconUrls, (urls) => urls.changes(target)),
       ),
@@ -381,32 +393,35 @@ export function createProjectFaviconUrlAtomFamily<R, E>(input: {
         get(clonePhase);
         return Option.isNone(get.self()) ? Effect.void : refreshUrl(target);
       });
-    const resolvedUrl = Atom.make((get): string | null => {
+    return Atom.make((get) => {
       if (cloneRefresh) get.mount(cloneRefresh);
-      return AsyncResult.getOrElse(get(urlResult), () => null);
-    }).pipe(Atom.setIdleTTL(ASSET_URL_IDLE_TTL_MS));
-    const cache = input.imageCache;
-    if (!cache) return resolvedUrl;
-
-    const image = Atom.make((get) => {
-      get(urlResult);
-      const url = get(resolvedUrl);
-      return Effect.promise((signal) => cache.resolve(target, url, signal));
-    }).pipe(Atom.setIdleTTL(ASSET_URL_IDLE_TTL_MS));
-
-    return Atom.make((get): string | null => {
-      const result = get(image);
-      if (isProjectFaviconFallbackUrl(get(resolvedUrl))) return null;
-      return AsyncResult.getOrElse(result, () => cache.peek(target));
+      return AsyncResult.getOrElse(get(sources), () => null);
     }).pipe(Atom.setIdleTTL(ASSET_URL_IDLE_TTL_MS));
   });
+  const makeImageFamily = (appearance: ThemeAppearance) =>
+    Atom.family((key: string) => {
+      const target = { ...targetOf(key), appearance };
+      const source = Atom.map(sourcesFamily(key), (sources) => sources?.[appearance] ?? null);
+      const image = Atom.make((get) => {
+        const current = get(source);
+        return Effect.promise((signal) => imageCache.resolve(target, current, signal));
+      }).pipe(Atom.setIdleTTL(ASSET_URL_IDLE_TTL_MS));
+      return Atom.make((get): ProjectFaviconImage | null => {
+        const result = get(image);
+        if (isProjectFaviconFallbackUrl(get(source)?.url)) return null;
+        return AsyncResult.getOrElse(result, () => imageCache.peek(target));
+      }).pipe(Atom.withEquality(Equal.equals), Atom.setIdleTTL(ASSET_URL_IDLE_TTL_MS));
+    });
+  const images = { light: makeImageFamily("light"), dark: makeImageFamily("dark") };
   const refresh = createRuntimeCommand(runtime, {
     label: "project-favicon-url:refresh",
     execute: (target: ProjectFaviconTarget) => refreshUrl(target),
   });
   return Object.assign(
-    (target: ProjectFaviconTarget) =>
-      family(getProjectFaviconResourceKey(target.environmentId, target.cwd, target.faviconPath)),
+    (target: ThemedProjectFaviconTarget) =>
+      images[target.appearance](
+        getProjectFaviconResourceKey(target.environmentId, target.cwd, target.faviconPath),
+      ),
     { refresh },
   );
 }

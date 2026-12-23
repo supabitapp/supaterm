@@ -1,4 +1,5 @@
 import { RegistryContext } from "@effect/atom-react";
+import type { ProjectFaviconImage } from "@supaterm/client-runtime/project-favicon-cache";
 import { EnvironmentId } from "@supaterm/contracts";
 import * as Effect from "effect/Effect";
 import { Atom, AtomRegistry } from "effect/reactivity";
@@ -9,8 +10,8 @@ import { ProjectFavicon, type ProjectFaviconProject } from "./ProjectFavicon";
 import "../index.css";
 
 const state = vi.hoisted(() => ({
-  favicon: undefined as Atom.Atom<string | null> | undefined,
-  faviconByCwd: new Map<string, Atom.Atom<string | null>>(),
+  favicon: undefined as Atom.Atom<ProjectFaviconImage | null> | undefined,
+  faviconByCwd: new Map<string, Atom.Atom<ProjectFaviconImage | null>>(),
   refresh: (() => {}) as () => void,
 }));
 vi.mock(import("../state/assets"), () => ({
@@ -28,12 +29,15 @@ vi.mock(import("../state/assets"), () => ({
 
 it("asks for a new URL when a remote icon's URL stops loading", async () => {
   const registry = AtomRegistry.make();
-  const favicon = Atom.make<string | null>("http://127.0.0.1:9/api/assets/expired/favicon.svg");
+  const favicon = Atom.make<ProjectFaviconImage | null>({
+    url: "http://127.0.0.1:9/api/assets/expired/favicon.svg",
+    tile: false,
+  });
   const svg =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1"/></svg>';
   const freshUrl = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
   state.favicon = favicon;
-  state.refresh = () => registry.set(favicon, freshUrl);
+  state.refresh = () => registry.set(favicon, { url: freshUrl, tile: false });
   const project: ProjectFaviconProject = {
     environmentId: EnvironmentId.make("test"),
     workspaceRoot: "/project",

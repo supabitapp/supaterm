@@ -9,13 +9,14 @@ import * as Schema from "effect/Schema";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { Component, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { Platform, View } from "react-native";
-import Svg, { Path, G, parse, Rect, SvgAst, Text, type JsxAST } from "react-native-svg";
+import Svg, { Path, G, Image, parse, Rect, SvgAst, Text, type JsxAST } from "react-native-svg";
 import { inlineStyles } from "react-native-svg/css";
 import { useResolveClassNames } from "uniwind";
 
 import { resolveSvgImageSize } from "../features/threads/markdownImageSize";
 import {
   countGlyphs,
+  PROJECT_ICON_TILE,
   projectIconColorClassNames,
   type ProjectChipIcon,
   type ProjectIconGlyph,
@@ -23,10 +24,18 @@ import {
 
 const TILE_SIZE = 48;
 
+/** An icon the theme's background would swallow, drawn on a contrasting tile. */
+interface TiledImage {
+  readonly kind: "tiled";
+  readonly uri: string;
+  readonly scheme: MobileThemeAppearance;
+}
+
 type TileSource =
   | ProjectIconGlyph
+  | TiledImage
   | { readonly kind: "svg"; readonly uri: string; readonly scheme: MobileThemeAppearance };
-type TileContent = ProjectIconGlyph | { readonly kind: "svg"; readonly ast: JsxAST };
+type TileContent = ProjectIconGlyph | TiledImage | { readonly kind: "svg"; readonly ast: JsxAST };
 
 interface PendingTile {
   readonly key: number;
@@ -108,11 +117,13 @@ export function readProjectChipImage(
   icon: ProjectChipIcon,
   scheme: MobileThemeAppearance,
 ): string | null {
-  if (icon.kind === "favicon" && !icon.uri.startsWith(SVG_DATA_URL_PREFIX)) return icon.uri;
-  const image = tileImageAtom(
-    icon.kind === "favicon" ? { kind: "svg", uri: icon.uri, scheme } : icon,
-  );
-  return AsyncResult.getOrElse(read(image), () => null);
+  const draw = (source: TileSource) =>
+    AsyncResult.getOrElse(read(tileImageAtom(source)), () => null);
+  if (icon.kind !== "favicon") return draw(icon);
+  const uri = icon.uri.startsWith(SVG_DATA_URL_PREFIX)
+    ? draw({ kind: "svg", uri: icon.uri, scheme })
+    : icon.uri;
+  return uri !== null && icon.tile ? draw({ kind: "tiled", uri, scheme }) : uri;
 }
 
 export function ProjectChipIconRasterizer() {
@@ -173,12 +184,40 @@ function GlyphCapture(props: { readonly tile: PendingTile }) {
           ast={props.tile.content.ast}
           override={{ ref: capture, width: TILE_SIZE, height: TILE_SIZE }}
         />
+      ) : props.tile.content.kind === "tiled" ? (
+        <TiledImageCapture image={props.tile.content} onLoad={capture} />
       ) : (
         <Svg ref={capture} width={TILE_SIZE} height={TILE_SIZE}>
           <GlyphTile glyph={props.tile.content} />
         </Svg>
       )}
     </View>
+  );
+}
+
+function TiledImageCapture(props: {
+  readonly image: TiledImage;
+  readonly onLoad: (svg: Svg | null) => void;
+}) {
+  const svg = useRef<Svg>(null);
+  const inset = TILE_SIZE * PROJECT_ICON_TILE.inset;
+  return (
+    <Svg ref={svg} width={TILE_SIZE} height={TILE_SIZE}>
+      <Rect
+        width={TILE_SIZE}
+        height={TILE_SIZE}
+        rx={TILE_SIZE * PROJECT_ICON_TILE.radius}
+        fill={PROJECT_ICON_TILE.colors[props.image.scheme]}
+      />
+      <Image
+        href={props.image.uri}
+        x={inset}
+        y={inset}
+        width={TILE_SIZE - 2 * inset}
+        height={TILE_SIZE - 2 * inset}
+        onLoad={() => props.onLoad(svg.current)}
+      />
+    </Svg>
   );
 }
 
