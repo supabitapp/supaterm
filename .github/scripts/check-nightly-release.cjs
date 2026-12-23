@@ -87,9 +87,7 @@ async function shouldReleaseNightly({ github, context, core }) {
 
   const tag = lastNightly.tagName;
   if (isInGap(lastNightly)) {
-    core.info(
-      `${tag} was published at ${lastNightly.publishedAt}, less than 3.5 hours ago. Skipping.`,
-    );
+    core.info(`${tag} was published too recently, at ${lastNightly.publishedAt}. Skipping.`);
     return false;
   }
 

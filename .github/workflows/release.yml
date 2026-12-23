@@ -7,7 +7,7 @@ on:
       - "!v*-nightly.*"
       - "!v*-preview.*"
   schedule:
-    # GitHub drops many scheduled runs, so try often. shouldReleaseNightly keeps nightlies 4 hours apart.
+    # GitHub drops many scheduled runs, so try often. shouldReleaseNightly enforces the gap.
     - cron: "8,38 * * * *"
   workflow_dispatch:
     inputs:

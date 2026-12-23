@@ -345,6 +345,7 @@ const config: ExpoConfig = {
     fallbackToCacheTimeout: 0,
   },
   ios: {
+    version: process.env.IOS_APP_VERSION || undefined,
     icon: variant.assets.iosIcon,
     supportsTablet: true,
     requireFullScreen: process.env.SUPATERM_SHOWCASE_CAPTURE_BUILD === "1",

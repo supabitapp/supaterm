@@ -69,8 +69,6 @@ permissions:
 
 env:
   IOS_SIGNING_TEAM_ID: ${{ vars.IOS_SIGNING_TEAM_ID }}
-  # Apple closes a version to new builds once it ships to the App Store. This one never ships there.
-  IOS_TESTFLIGHT_VERSION: 99.0.0
 
 jobs:
   prepare:
@@ -143,9 +141,6 @@ jobs:
             const allowIos = !iosReleaseMode || mode === 'verify' || (mode === 'internal' && iosReleaseMode === 'manual');
             const include = [
               { platform: "ios", runner: "xcode-27" },
-              ...(!mode || mode === "update"
-                ? [{ platform: "ios", runner: "xcode-27", testflight_version: process.env.IOS_TESTFLIGHT_VERSION }]
-                : []),
               { platform: "android", runner: "depot-ubuntu-24.04-8" },
             ].filter(entry => (platform === "all" || entry.platform === platform) && (entry.platform !== "ios" || allowIos));
             core.setOutput('enabled', include.length > 0);
@@ -201,14 +196,14 @@ jobs:
           retention-days: 14
 
   production:
-    name: Mobile ${{ matrix.platform }} ${{ matrix.testflight_version && 'TestFlight' || 'production' }}
+    name: Mobile ${{ matrix.platform }} production
     needs: prepare
     if: inputs.mode != 'verify' && needs.prepare.outputs.enabled == 'true'
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
     concurrency:
-      group: mobile-production-build-${{ matrix.platform }}${{ matrix.testflight_version && '-testflight' }}
+      group: mobile-production-build-${{ matrix.platform }}
       cancel-in-progress: false
       queue: max
     runs-on: ${{ matrix.runner }}
@@ -220,7 +215,8 @@ jobs:
       APP_VARIANT: production
       NODE_OPTIONS: --max-old-space-size=8192
       MOBILE_PLATFORM: ${{ matrix.platform }}
-      RELEASE_VERSION: ${{ matrix.testflight_version || needs.prepare.outputs.version }}
+      # Apple closes a version to new builds once it ships to the App Store. This one never ships there.
+      IOS_APP_VERSION: ${{ github.event_name == 'push' && '99.0.0' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -239,19 +235,23 @@ jobs:
           environment: production
           platform: ${{ matrix.platform }}
           cache: false
-      - name: Apply the release version with the current script so older tags can stamp Expo
-        if: env.RELEASE_VERSION != ''
+      - name: Apply the stable version with the current script so older tags can stamp Expo
+        if: inputs.mode == 'build' || inputs.mode == 'internal'
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           git show "$GITHUB_SHA:.github/scripts/set-release-version.cjs" > "$RUNNER_TEMP/set-release-version.cjs"
           node "$RUNNER_TEMP/set-release-version.cjs" "$RELEASE_VERSION"
       - id: config
         name: Resolve native fingerprint and app version
         working-directory: apps/mobile
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           set -o pipefail
-          version=$(npx expo config --json --type public | jq -er '.version')
+          version=$(npx expo config --json --type public | jq -er --arg platform "$MOBILE_PLATFORM" '.[$platform].version // .version')
           if [ -n "$RELEASE_VERSION" ] && [ "$version" != "$RELEASE_VERSION" ]; then
-            echo "::error::Expo version $version differs from $RELEASE_VERSION."
+            echo "::error::Expo version $version differs from stable $RELEASE_VERSION."
             exit 1
           fi
           fingerprint_json=$(eas fingerprint:generate --platform "$MOBILE_PLATFORM" --environment production --json --non-interactive | sed -n '/^{/,$p')
@@ -283,7 +283,6 @@ jobs:
         env:
           MOBILE_VERSION: ${{ steps.config.outputs.version }}
           MOBILE_FINGERPRINT: ${{ steps.config.outputs.fingerprint }}
-          TESTFLIGHT_VERSION: ${{ matrix.testflight_version }}
         with:
           script: |
             const { findBuilds } = require('./.github/scripts/mobile-build-history.cjs');
@@ -291,9 +290,7 @@ jobs:
             const { versionBuild, compatibleBuild } = await findBuilds({
               github, context, profile: 'production', platform, version, fingerprint,
             });
-            // App Store builds come only from stable releases. A push just updates them.
-            const buildsOnPush = platform !== 'ios' || Boolean(process.env.TESTFLIGHT_VERSION);
-            core.setOutput('build', buildsOnPush && (!versionBuild || !compatibleBuild));
+            core.setOutput('build', !versionBuild || !compatibleBuild);
             core.setOutput('compatible', Boolean(compatibleBuild));
       - id: build
         name: Compile and sign
