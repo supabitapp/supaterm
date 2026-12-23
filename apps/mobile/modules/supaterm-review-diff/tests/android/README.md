@@ -16,18 +16,21 @@ This standalone JVM build registers the viewport and geometry regressions and th
 module's existing `android/src/test` layout suite with Gradle's `test` task. It
 compiles the module's actual Android view, drawing, and layout sources. Pinned Maven dependencies supply Kotlin, Robolectric, Android API 35,
 and AndroidX test classes. The first run requires access to Maven Central and
-Google Maven, including Robolectric's runtime SDK download. No local Android
-SDK, Expo prebuild, device, temporary checkout, or pre-extracted jars are needed.
+Google Maven, including Robolectric's runtime SDK download. Run `vp i` first, since
+JetBrains Mono comes from `node_modules`. No local Android SDK, Expo prebuild, device,
+temporary checkout, or pre-extracted jars are needed.
 Generated files stay in ignored `build/` and `.gradle/` directories; the HTML
 report is `build/reports/tests/test/index.html`.
 
 The three files under `stubs/expo/modules/kotlin/` replace only Expo's context, view base class, and event
 dispatcher. Events go to a per-test context instead of a React Native bridge.
 `stubs/com/facebook/react/common/assets/ReactFontManager.kt` replaces React Native's font
-manager and resolves every family name to a system typeface.
-This checks reset/decode ordering, stale-row removal, and viewport publication
+manager. It loads the JetBrains Mono and MesloLGS files that `app.config.ts` ships, because the
+diff viewer skips per-row measurement only for fixed-pitch fonts.
+
+The harness checks reset/decode ordering, stale-row removal, and viewport publication
 in the real view, but does not validate Expo registration, JS event delivery,
-native libraries, bundled or custom fonts, or device rendering. These stubs are exclusive to this
+native libraries, the app's font registration, or device rendering. These stubs are exclusive to this
 standalone build and must not be added to the production Android source set.
 Geometry regressions bound sticky-header row reads, check lazy ASCII layout
 retention and syntax invalidation, and compare ASCII widths against Android

@@ -44,6 +44,7 @@ tasks.register('extractAndroidTestJars') {
 }
 
 def moduleRoot = file('../..')
+def mobileRoot = file("${moduleRoot}/../..")
 // Count decoder entry without replacing the production executor, parser, or lifecycle.
 def instrumentedView = layout.buildDirectory.file('token-fixture/SupatermReviewDiffView.kt')
 tasks.register('instrumentTokenFixture') {
@@ -94,5 +95,11 @@ test {
   dependsOn 'compileRegression'
   testClassesDirs = files(layout.buildDirectory.dir('regression'))
   classpath = files(testClassesDirs, configurations.testRuntimeClasspath)
+  systemProperty 'robolectric.graphicsMode', 'NATIVE'
+  systemProperty 'supaterm.mobileRoot', mobileRoot.absolutePath
+  inputs.files(
+    fileTree("${mobileRoot}/node_modules/@expo-google-fonts/jetbrains-mono") { include '**/*.ttf' },
+    fileTree("${mobileRoot}/assets/fonts") { include '*.ttf' },
+  )
   testLogging { events 'passed', 'failed'; exceptionFormat 'full' }
 }
