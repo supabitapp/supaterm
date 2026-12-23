@@ -123,7 +123,7 @@ export function ProjectActionsSettings() {
           {unapproved.length > 0 ? (
             <SettingsRow
               title={gt`${plural({ count: unapproved.length }, { one: part`${{ count: unapproved.length }} action needs your approval`, other: part`${{ count: unapproved.length }} actions need your approval` })}`}
-              description={gt`They run automatically, so Supaterm asks first.`}
+              description={gt`Supaterm asks before running anything automatically.`}
               control={
                 <Button size="sm" disabled={!canApprove} onClick={() => void reviewScripts()}>
                   <T context="verb, opens the question whether a project's actions may run">

@@ -29,21 +29,19 @@ function ProjectActionRow({ script, control }: { script: ProjectScript; control:
           <span dir={textDirection(script.name)} className="min-w-0 truncate">
             {script.name}
           </span>
-          {runsWhen.length > 0 ? (
-            <span className="shrink-0 text-xs font-normal text-muted-foreground max-sm:hidden">
-              {runsWhen.map((when) => m(AUTOMATIC_COMMAND_LABELS[when])).join(" · ")}
-            </span>
-          ) : null}
           {script.previewUrl ? (
-            <span className="contents max-sm:hidden">
-              <span className="shrink-0 rounded-sm border border-border/60 px-1.5 py-px text-2xs font-normal text-muted-foreground">
-                <T>preview · desktop only</T>
-              </span>
+            <span className="shrink-0 rounded-sm border border-border/60 px-1.5 py-px text-2xs font-normal text-muted-foreground max-sm:hidden">
+              <T>preview · desktop only</T>
             </span>
           ) : null}
         </span>
       }
-      description={<code className="block max-w-full truncate font-mono">{script.command}</code>}
+      description={
+        <span className="block max-w-full truncate">
+          {runsWhen.map((when) => `${m(AUTOMATIC_COMMAND_LABELS[when])} · `)}
+          <code className="font-mono">{script.command}</code>
+        </span>
+      }
       control={control}
     />
   );

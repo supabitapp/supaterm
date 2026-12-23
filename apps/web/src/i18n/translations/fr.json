@@ -18020,7 +18020,7 @@
       }
     ]
   ],
-  "ba79f1ffbb599bd1": "Elles s’exécutent automatiquement, Supaterm demande donc d’abord.",
+  "02914aec305e6e85": "Supaterm demande avant d’exécuter quoi que ce soit automatiquement.",
   "f1e5c1be1ac92361": "Approuver",
   "fcb5f3c4d4753326": "Cette connexion ne peut pas approuver de commandes. Utilisez un client qui peut utiliser le terminal.",
   "8e312c92e9aaa529": "Choisissez un projet pour gérer son nom, son icône, ses checkouts et ses actions.",

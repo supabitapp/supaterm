@@ -17996,7 +17996,7 @@
       }
     ]
   ],
-  "ba79f1ffbb599bd1": "Sie laufen automatisch, deshalb fragt Supaterm zuerst.",
+  "02914aec305e6e85": "Supaterm fragt, bevor etwas automatisch läuft.",
   "f1e5c1be1ac92361": "Genehmigen",
   "fcb5f3c4d4753326": "Über diese Verbindung lassen sich keine Befehle genehmigen. Verwende einen Client, der das Terminal verwenden darf.",
   "8e312c92e9aaa529": "Wähle ein Projekt, um Name, Symbol, Checkouts und Aktionen zu verwalten.",

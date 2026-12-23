@@ -544,7 +544,7 @@ export function SettingsRow({
             ) : null}
           </div>
           {description ? (
-            <p className="order-last max-w-prose basis-full text-pretty text-xs leading-normal text-muted-foreground wrap-break-word">
+            <p className="order-last min-w-0 max-w-prose basis-full text-pretty text-xs leading-normal text-muted-foreground wrap-break-word">
               {description}
             </p>
           ) : null}

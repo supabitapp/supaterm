@@ -17765,7 +17765,7 @@
       }
     ]
   ],
-  "ba79f1ffbb599bd1": "They run automatically, so Supaterm asks first.",
+  "02914aec305e6e85": "Supaterm asks before running anything automatically.",
   "f1e5c1be1ac92361": "Approve",
   "fcb5f3c4d4753326": "This connection cannot approve commands. Use a client that can use the terminal.",
   "8e312c92e9aaa529": "Choose a project to manage its name, icon, checkouts and actions.",

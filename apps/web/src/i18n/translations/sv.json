@@ -17863,7 +17863,7 @@
       }
     ]
   ],
-  "ba79f1ffbb599bd1": "De körs automatiskt, så Supaterm frågar först.",
+  "02914aec305e6e85": "Supaterm frågar innan något körs automatiskt.",
   "f1e5c1be1ac92361": "Godkänn",
   "fcb5f3c4d4753326": "Den här anslutningen kan inte godkänna kommandon. Använd en klient som får använda terminalen.",
   "8e312c92e9aaa529": "Välj ett projekt för att hantera dess namn, ikon, utcheckningar och åtgärder.",
