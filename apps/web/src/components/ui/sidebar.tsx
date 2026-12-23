@@ -408,6 +408,7 @@ function SidebarInsetPanel({
       <div
         className={cn(
           "flex min-w-0 flex-1 md:py-(--workspace-inset) md:pe-(--workspace-inset) md:ps-px md:in-data-[sidebar-state=collapsed]:ps-(--workspace-inset)",
+          "[[data-panel-animations=true]_&]:motion-safe:transition-[padding] [[data-panel-animations=true]_&]:motion-safe:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:motion-safe:ease-drawer",
           "[--inset-topbar-height:calc(var(--workspace-topbar-height)-var(--workspace-inset))] [--inset-titlebar-content-left:calc(var(--workspace-titlebar-content-left)-var(--workspace-inset))]",
         )}
       >
