@@ -2002,12 +2002,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   };
   const finishThreadDrag = (started: boolean) => {
     dragSensorRef.current = null;
+    const draggedKey = contextDragKeyRef.current;
+    const pickupScrollTop = dragScrollRef.current?.top;
     contextDragKeyRef.current = null;
     dragScrollRef.current = null;
     endThreadContextDrag();
     showFolderMoveTarget(null);
     if (started) {
-      listMotionRef.current?.release();
+      const dragged =
+        draggedKey === null
+          ? null
+          : threadListRef.current?.querySelector(`[data-sidebar-row="${CSS.escape(draggedKey)}"]`);
+      listMotionRef.current?.release(dragged?.closest("li"), pickupScrollTop);
       setDragState(null);
     }
   };
@@ -2268,7 +2274,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     // The lifted row stops under the label of the first section it can drop in.
     const header = list?.querySelector<HTMLElement>(
       draggedGroup && activeSection === "active"
-        ? '[data-testid="sidebar-pinned-divider"]'
+        ? '[data-testid="sidebar-active-header"]'
         : '[data-testid="sidebar-pinned-header"]',
     );
     if (list && header) {
@@ -3889,9 +3895,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     />
                   ));
                   let underProjectGroup = false;
-                  let followsRow = pendingThreads.length > 0;
                   for (const [index, item] of sidebarListItems.entries()) {
-                    if (item.kind !== "marker") followsRow = true;
                     if (item.kind === "thread") {
                       if (!item.hidden) {
                         items.push(
@@ -4041,6 +4045,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       next?.kind === "marker" && next.marker.endsWith("-placeholder")
                         ? sidebarListItems[index + 2]
                         : next;
+                    const above = sidebarListItems[index - 1];
+                    const followsRow =
+                      above === undefined ||
+                      (item.marker === "active-header" && pinnedThreads.length === 0)
+                        ? pendingThreads.length > 0
+                        : above.kind !== "marker";
                     const spacing = { followsRow, leadsGroup: firstRow?.kind === "thread-group" };
                     switch (item.marker) {
                       case "pinned-header":
@@ -4070,14 +4080,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             />
                           ),
                         );
-                        if (pinnedThreads.length > 0) followsRow = false;
                         break;
-                      case "pinned-divider":
+                      case "active-header":
                         items.push(
                           showsNeedsYouHeader ? (
                             <SidebarSectionHeader
-                              key="pinned-divider"
-                              marker="pinned-divider"
+                              key="active-header"
+                              marker="active-header"
                               {...spacing}
                               label={needsYouLabel}
                               count={needsUserCount}
@@ -4091,15 +4100,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             />
                           ) : (
                             <SidebarDragBoundary
-                              key="pinned-divider"
-                              marker="pinned-divider"
+                              key="active-header"
+                              marker="active-header"
                               label={needsYouLabel}
                               visible={from !== null}
                               isDropTarget={dragTargetSection === "active"}
                             />
                           ),
                         );
-                        if (showsNeedsYouHeader) followsRow = false;
                         break;
                       case "active-placeholder":
                         items.push(
@@ -4135,7 +4143,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             }}
                           />,
                         );
-                        followsRow = false;
                         break;
                       case "snoozed-header":
                         items.push(
@@ -4153,7 +4160,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             }}
                           />,
                         );
-                        followsRow = false;
                         break;
                       case "done-header":
                         items.push(
@@ -4173,7 +4179,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             }}
                           />,
                         );
-                        followsRow = false;
                         break;
                       case "done-placeholder":
                         items.push(

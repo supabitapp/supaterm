@@ -41,15 +41,15 @@ const isShelfHeader = (item: SidebarListItem | undefined) =>
 // Heights at the default interface font size.
 const COMPACT_ROW_HEIGHT = 32;
 const DETAILED_ROW_HEIGHT = 46;
-// The space above the first shelf's line is part of its header, as is the space above a shelf that
-// follows an open one.
+// The space above the first shelf's line is part of its header, as is the space above a heading
+// that follows a row.
 const FIRST_SHELF_HEADER_HEIGHT = 40;
 const SHELF_HEADER_HEIGHT = 32;
 const PROJECT_HEADING_HEIGHT = 36;
 const isHiddenRow = (item: SidebarListItem) => item.kind === "thread" && item.hidden === true;
 
 const endsSection = (item: SidebarListItem) =>
-  item.kind === "marker" && (item.marker === "pinned-divider" || isShelfHeader(item));
+  item.kind === "marker" && (item.marker === "active-header" || isShelfHeader(item));
 
 /**
  * The row a dragged thread group is over. A heading and its member rows move as one block, which
@@ -228,7 +228,7 @@ export function createSidebarCollisionDetection(
 ): CollisionDetection {
   const validity = new Map<string, boolean>();
   const { items, activationY } = options;
-  const dividerId = sidebarMarkerId("pinned-divider");
+  const dividerId = sidebarMarkerId("active-header");
   const divider = items?.findIndex((item) => sidebarListItemId(item) === dividerId) ?? -1;
   const doneId = sidebarMarkerId("done-header");
   const shelf = items?.findIndex(isShelfHeader) ?? -1;
@@ -499,7 +499,7 @@ export function createSidebarSortingStrategy(input: {
     };
     marker("pinned-header");
     projected.push(...groups.pinned);
-    marker("pinned-divider");
+    marker("active-header");
     const inbox = (
       targetSection !== "active"
         ? input.inbox.other
@@ -547,7 +547,7 @@ export function createSidebarSortingStrategy(input: {
       const moved =
         item.kind === "thread" && item.key === active.key && active.section !== item.section;
       return item.kind === "marker" &&
-        (item.marker === "pinned-header" || item.marker === "pinned-divider")
+        (item.marker === "pinned-header" || item.marker === "active-header")
         ? Math.max(rect?.height ?? 0, labelHeight)
         : item.kind === "marker" && item.marker.endsWith("placeholder")
           ? slimHeight

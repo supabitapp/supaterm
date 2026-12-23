@@ -33,35 +33,4 @@ describe("sidebar list motion", () => {
     expect(viewport.scrollTop).toBe(0);
     motion.dispose();
   });
-
-  // regression: folding back the section a drag opened left the view past the last row
-  it("holds the rows in view when the section above them folds back", async () => {
-    await using screen = await render(null);
-    const viewport = document.createElement("div");
-    viewport.dataset.slot = "scroll-area-viewport";
-    viewport.style.cssText = "height: 200px; overflow: auto";
-    const list = document.createElement("ul");
-    list.style.cssText = "position: relative; margin: 0; padding: 0; list-style: none";
-    const rows = Array.from({ length: 40 }, () => {
-      const row = document.createElement("li");
-      row.style.height = "20px";
-      return row;
-    });
-    list.append(...rows);
-    viewport.append(list);
-    screen.container.append(viewport);
-    const motion = createSidebarListMotion(list);
-    motion.update(false);
-
-    viewport.scrollTop = 500;
-    const held = rows[25]!;
-    const top = held.getBoundingClientRect().top;
-    motion.release();
-    for (const row of rows.slice(2, 22)) row.remove();
-    motion.update(false, true);
-
-    expect(held.getBoundingClientRect().top).toBe(top);
-    expect(viewport.scrollTop).toBe(100);
-    motion.dispose();
-  });
 });

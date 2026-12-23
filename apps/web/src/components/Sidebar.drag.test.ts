@@ -26,7 +26,7 @@ const thread = (key: string, section: SidebarSection): SidebarListItem => ({
 });
 const marker = (marker: SidebarListMarker): SidebarListItem => ({ kind: "marker", marker });
 const pinnedHeader = marker("pinned-header");
-const divider = marker("pinned-divider");
+const divider = marker("active-header");
 const snoozedHeader = marker("snoozed-header");
 const doneHeader = marker("done-header");
 const stationary = { x: 0, y: 0, scaleX: 1, scaleY: 1 };
@@ -51,7 +51,7 @@ function layout(
                 : 32) * scale
             : item.kind === "group"
               ? 36 * scale
-              : item.marker === "pinned-header" || item.marker === "pinned-divider"
+              : item.marker === "pinned-header" || item.marker === "active-header"
                 ? 0
                 : (item.marker.endsWith("placeholder") ? 0 : 32) * scale;
     const rect = { top, height, bottom: top + height, left: 0, right: 260, width: 260 };
@@ -382,7 +382,7 @@ describe("sidebar drag projection", () => {
     );
     expect(result.get(sidebarMarkerId("pinned-header"))).toEqual(stationary);
     expect(result.get("p1")).toEqual({ ...stationary, y: 47 });
-    expect(result.get(sidebarMarkerId("pinned-divider"))).toEqual(stationary);
+    expect(result.get(sidebarMarkerId("active-header"))).toEqual(stationary);
     expect(result.get("a1")).toEqual(stationary);
   });
 
@@ -425,7 +425,7 @@ describe("sidebar drag projection", () => {
       ];
       const result = preview({ items, doneOrder: [], doneExpanded: true }, "p", over);
       expect(result.get(sidebarMarkerId("pinned-header"))).toEqual(stationary);
-      expect(result.get(sidebarMarkerId("pinned-divider"))?.y).toBe(-47);
+      expect(result.get(sidebarMarkerId("active-header"))?.y).toBe(-47);
       expect(result.get("a1")?.y).toBe(a1Offset);
       expect(result.get("a2")?.y).toBe(a2Offset);
       expect(result.get(sidebarMarkerId("done-header"))?.y).toBe(0);
@@ -477,7 +477,7 @@ describe("sidebar drag projection", () => {
       "a1",
     );
     expect(result.get(sidebarMarkerId("pinned-header"))).toEqual(stationary);
-    expect(result.get(sidebarMarkerId("pinned-divider"))?.y).toBe(16);
+    expect(result.get(sidebarMarkerId("active-header"))?.y).toBe(16);
     expect(result.get("a1")?.y).toBe(32 + 47);
     expect(result.get(sidebarMarkerId("done-header"))?.y).toBe(32);
   });
@@ -490,7 +490,7 @@ describe("sidebar drag projection", () => {
       "p",
       2,
     );
-    expect(result.get(sidebarMarkerId("pinned-divider"))?.y).toBe(32 + 93);
+    expect(result.get(sidebarMarkerId("active-header"))?.y).toBe(32 + 93);
   });
 
   it("keeps the pinned header above the first arriving pin", () => {
@@ -508,7 +508,7 @@ describe("sidebar drag projection", () => {
       sidebarMarkerId("pinned-header"),
     );
     expect(result.get(sidebarMarkerId("pinned-header"))).toEqual(stationary);
-    expect(result.get(sidebarMarkerId("pinned-divider"))?.y).toBe(47);
+    expect(result.get(sidebarMarkerId("active-header"))?.y).toBe(47);
     expect(result.get("a1")?.y).toBe(47);
     expect(result.get(sidebarMarkerId("done-header"))?.y).toBe(0);
   });
@@ -609,7 +609,7 @@ describe("sidebar drag projection", () => {
       0.75,
     );
     expect(result.get(sidebarMarkerId("pinned-header"))).toEqual(stationary);
-    expect(result.get(sidebarMarkerId("pinned-divider"))?.y).toBe(35.5);
+    expect(result.get(sidebarMarkerId("active-header"))?.y).toBe(35.5);
     expect(result.get(sidebarMarkerId("active-placeholder"))?.y).toBe(35.5);
   });
 

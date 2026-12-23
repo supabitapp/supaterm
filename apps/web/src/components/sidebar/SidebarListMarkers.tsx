@@ -6,6 +6,7 @@ import {
   animateSidebarLayoutChanges,
   sidebarMarkerId,
   type SidebarListMarker,
+  type SidebarSection,
 } from "../Sidebar.logic";
 import { CollapsibleSectionHeader } from "../ui/collapsible-section-header";
 
@@ -77,9 +78,9 @@ export function SidebarSectionPlaceholder(props: {
 
 export const SIDEBAR_DRAG_LABEL_HEIGHT = 24;
 
-/** The label of a section with no rows, shown as a drop target while dragging. */
+/** A section's label where it has no heading, shown as a drop target while dragging. */
 export function SidebarDragBoundary(props: {
-  marker: "pinned-header" | "pinned-divider";
+  marker: "pinned-header" | "active-header";
   label: string;
   visible: boolean;
   isDropTarget: boolean;
@@ -113,7 +114,7 @@ export function SidebarDragBoundary(props: {
 }
 
 export function SidebarSectionHeader(props: {
-  marker: "pinned-header" | "pinned-divider" | "working-header" | "snoozed-header" | "done-header";
+  marker: `${SidebarSection}-header`;
   label: string;
   count: number;
   /** Sets the heading apart from a row above it. Headings in a row stay together. */
@@ -126,20 +127,16 @@ export function SidebarSectionHeader(props: {
   isDropTarget?: boolean;
   toggle: { expanded: boolean; onToggle: () => void; prepare: () => void };
 }) {
-  const needsUser = props.marker === "pinned-divider";
-  const shelf = needsUser ? "active" : props.marker.replace("-header", "");
+  const shelf = props.marker.replace("-header", "");
   return (
     <SortableSidebarMarker
       marker={props.marker}
       data-testid={`sidebar-${props.marker}`}
       className={cn(
         // Above the next row, so the space a group brings still clicks as this heading.
-        "relative z-1",
-        props.followsRow || props.firstShelf
-          ? ["pt-2", props.leadsGroup ? "h-9" : "h-10"]
-          : props.leadsGroup
-            ? "h-7"
-            : "h-8",
+        "relative z-1 box-content",
+        props.leadsGroup ? "h-7" : "h-8",
+        (props.followsRow || props.firstShelf) && "pt-2",
         props.firstShelf &&
           "mt-auto before:absolute before:inset-x-2.5 before:top-2 before:border-t before:border-sidebar-border",
       )}
@@ -152,7 +149,7 @@ export function SidebarSectionHeader(props: {
         }}
         expanded={props.toggle.expanded}
         count={props.count}
-        quiet={!needsUser}
+        quiet={props.marker !== "active-header"}
         tone={props.isDropTarget ? "accent" : props.dragging ? "emphasized" : "muted"}
         data-testid={`sidebar-${shelf}-shelf-toggle`}
       >
