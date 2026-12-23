@@ -2783,11 +2783,13 @@ function renderFeedEntry(
       </Text>
     ) : entry.id === props.waitingSteerId ? (
       <Animated.View
+        accessible
+        accessibilityHint={props.resolve(msg("The agent reads new messages between steps."))}
         className="shrink"
         {...(props.motionEnabled ? { entering: FadeIn.delay(150).duration(300) } : {})}
       >
         <Text className="text-right font-supaterm-medium text-xs text-foreground-secondary">
-          {props.resolve(msg("Waiting for the current step"))}
+          {props.resolve(msg("Waiting to be read"))}
         </Text>
       </Animated.View>
     ) : null;
