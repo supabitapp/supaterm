@@ -353,6 +353,20 @@ function routeAddressKey(route: ConnectionRoute): string | null {
   }
 }
 
+/** Unchanged when routes are reordered or a learned address moves. */
+export function savedAddressesKey(entry: ConnectionCatalogEntry): string {
+  const keys = connectionRoutes(entry).flatMap((route) =>
+    isLearned(route)
+      ? []
+      : [
+          route.target._tag === "PrimaryConnectionTarget"
+            ? `primary:${route.target.httpBaseUrl}`
+            : routeAddressKey(route),
+        ],
+  );
+  return JSON.stringify(keys.sort());
+}
+
 export const ENCRYPTED_RELAY_LABEL = "Encrypted Relay";
 
 export function connectionRouteLabel(route: ConnectionRoute): string {

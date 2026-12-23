@@ -748,10 +748,7 @@ it.effect(
           request.url.endsWith("/user") ? [request.authorization] : [],
         ),
       ).toEqual(["Bearer broad-credential", "Bearer restricted-credential"]);
-      expect(yield* cli.getRoutingIdentity(input)).toEqual({
-        accountId: "123",
-        viewer: "same-account",
-      });
+      expect(yield* cli.getViewerLogin(input)).toBe("same-account");
     }),
 );
 
@@ -990,12 +987,12 @@ layer("GitHubPullRequestApi.layer", (it) => {
         );
         const cli = yield* GitHubPullRequestApi.GitHubPullRequestApi;
         const input = { cwd: "/w", host: "github.identity-cancel.test" };
-        const first = yield* cli.getRoutingIdentity(input).pipe(Effect.forkChild);
+        const first = yield* cli.getViewerLogin(input).pipe(Effect.forkChild);
         yield* Deferred.await(firstStarted);
-        const second = yield* cli.getRoutingIdentity(input).pipe(Effect.forkChild);
+        const second = yield* cli.getViewerLogin(input).pipe(Effect.forkChild);
         yield* Effect.yieldNow;
         yield* Fiber.interrupt(first);
-        expect(yield* Fiber.join(second)).toEqual({ accountId: "123", viewer: "viewer" });
+        expect(yield* Fiber.join(second)).toBe("viewer");
         expect(verifications).toBe(2);
       }),
   );
@@ -3186,7 +3183,7 @@ layer("GitHubPullRequestApi.layer", (it) => {
             );
             return yield* new GitHubRequestPolicy.GitHubApiResponseError({
               host: input.host,
-              operation: "getRoutingIdentity",
+              operation: "getViewerIdentity",
               status: 403,
               githubErrors: ["Resource not accessible by integration"],
             });
@@ -3209,11 +3206,10 @@ layer("GitHubPullRequestApi.layer", (it) => {
       yield* quota
         .observe(input.host, graphqlQuota(1))
         .pipe(Effect.provideService(SourceControlRateLimit.CredentialScope, original.fingerprint));
-      const identity = { accountId: "789", viewer: "acme-app[bot]" };
-      expect(yield* cli.getRoutingIdentity(input)).toEqual(identity);
+      expect(yield* cli.getViewerLogin(input)).toBe("acme-app[bot]");
 
       mockedCredential.mockReturnValue(Effect.succeed(original));
-      expect(yield* cli.getRoutingIdentity(input)).toEqual(identity);
+      expect(yield* cli.getViewerLogin(input)).toBe("acme-app[bot]");
       expect(mockedExecute).toHaveBeenCalledTimes(2);
 
       const exhausted = yield* quota
@@ -3242,15 +3238,9 @@ layer("GitHubPullRequestApi.layer", (it) => {
         Effect.succeed({ token: Redacted.make("test-credential-a"), fingerprint: `${host}:a` }),
       );
       mockedExecute.mockReturnValueOnce(Effect.succeed(output('{"id":123,"login":"maria-rcks"}')));
-      expect(yield* cli.getRoutingIdentity(input)).toEqual({
-        accountId: "123",
-        viewer: "maria-rcks",
-      });
+      expect(yield* cli.getViewerLogin(input)).toBe("maria-rcks");
 
-      expect(yield* cli.getRoutingIdentity(input)).toEqual({
-        accountId: "123",
-        viewer: "maria-rcks",
-      });
+      expect(yield* cli.getViewerLogin(input)).toBe("maria-rcks");
       expect(mockedExecute).toHaveBeenCalledTimes(1);
 
       mockedCredential.mockImplementation((host) =>
@@ -3260,21 +3250,18 @@ layer("GitHubPullRequestApi.layer", (it) => {
         Effect.fail(
           new GitHubRequestPolicy.GitHubApiResponseError({
             host: "github.com",
-            operation: "getRoutingIdentity",
+            operation: "getViewerIdentity",
             status: 502,
           }),
         ),
       );
-      const failure = yield* cli.getRoutingIdentity(input).pipe(Effect.flip);
+      const failure = yield* cli.getViewerLogin(input).pipe(Effect.flip);
       expect(failure._tag).toBe("GitHubApiResponseError");
       expect(String(failure)).not.toContain("test-credential-b");
       expect(mockedExecute).toHaveBeenCalledTimes(2);
 
       mockedExecute.mockReturnValueOnce(Effect.succeed(output('{"id":456,"login":"maria-rcks"}')));
-      expect(yield* cli.getRoutingIdentity(input)).toEqual({
-        accountId: "456",
-        viewer: "maria-rcks",
-      });
+      expect(yield* cli.getViewerLogin(input)).toBe("maria-rcks");
     }),
   );
 

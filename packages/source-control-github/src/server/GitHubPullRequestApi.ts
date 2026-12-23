@@ -638,13 +638,6 @@ export class GitHubPullRequestApi extends Context.Service<
         readonly credentialFingerprint: string;
       }) => Effect.Effect<A, E, R>,
     ) => Effect.Effect<A, E | GitHubPullRequestApiError, R>;
-    readonly getRoutingIdentity: (input: {
-      readonly cwd: string;
-      readonly host: string;
-    }) => Effect.Effect<
-      { readonly accountId: string; readonly viewer: string },
-      GitHubPullRequestApiError
-    >;
     readonly getViewerLogin: (input: {
       readonly cwd: string;
       readonly host: string;
@@ -1327,7 +1320,7 @@ export const make = Effect.gen(function* () {
   const client = yield* GraphQLClient.make(PullRequestGraphQLGroup).pipe(
     Effect.provide(GitHubGraphQlClient.layer),
   );
-  const routingIdentities = new Map<
+  const viewerIdentities = new Map<
     string,
     {
       at: number;
@@ -1335,12 +1328,12 @@ export const make = Effect.gen(function* () {
     }
   >();
   const identityLocks = new Map<string, { gate: Semaphore.Semaphore; users: number }>();
-  const RoutingIdentity = Schema.Struct({
+  const ViewerIdentity = Schema.Struct({
     id: PositiveInt,
     login: TrimmedNonEmptyString,
   });
-  const decodeRoutingIdentity = Schema.decodeUnknownEffect(Schema.fromJsonString(RoutingIdentity));
-  const decodeViewerIdentity = Schema.decodeUnknownEffect(RoutingIdentity);
+  const decodeRestViewer = Schema.decodeUnknownEffect(Schema.fromJsonString(ViewerIdentity));
+  const decodeGraphQlViewer = Schema.decodeUnknownEffect(ViewerIdentity);
   const captureVerifiedCredential = Effect.fn("GitHubPullRequestApi.captureVerifiedCredential")(
     function* (input: { readonly cwd: string; readonly host: string }) {
       const unavailable = () => new GitHubViewerLoginUnavailableError({ cwd: input.cwd });
@@ -1363,31 +1356,31 @@ export const make = Effect.gen(function* () {
           lock.gate.withPermit(
             Effect.gen(function* () {
               const now = yield* Clock.currentTimeMillis;
-              const cached = routingIdentities.get(key);
+              const cached = viewerIdentities.get(key);
               if (cached !== undefined && now - cached.at < 10 * 60_000)
                 return { ...credential, ...cached.value };
               // Pin verification so an auth switch cannot poison its cache entry.
               const identity = yield* api
-                .rest({ host, operation: "getRoutingIdentity", path: "user", allowReserve: true })
+                .rest({ host, operation: "getViewerIdentity", path: "user", allowReserve: true })
                 .pipe(
                   Effect.flatMap((response) =>
-                    decodeRoutingIdentity(response.body).pipe(Effect.mapError(unavailable)),
+                    decodeRestViewer(response.body).pipe(Effect.mapError(unavailable)),
                   ),
                   Effect.catchTags({
                     // The enclosing operation owns the span for this inline handler.
                     GitHubApiResponseError: Effect.fnUntraced(function* (error) {
                       if (error.status !== 403) return yield* error;
-                      const { viewer } = yield* client.RoutingIdentityViewer({}).pipe(
+                      const { viewer } = yield* client.ViewerIdentity({}).pipe(
                         GitHubGraphQlClient.call({
                           host,
-                          operation: "getRoutingIdentity",
+                          operation: "getViewerIdentity",
                           allowReserve: true,
                         }),
                         Effect.catchTags({
                           GraphQLClientError: () => Effect.fail(unavailable()),
                         }),
                       );
-                      return yield* decodeViewerIdentity({
+                      return yield* decodeGraphQlViewer({
                         id: viewer.databaseId,
                         login: viewer.login,
                       }).pipe(Effect.mapError(unavailable));
@@ -1397,9 +1390,9 @@ export const make = Effect.gen(function* () {
                   Effect.provideService(SourceControlRateLimit.CredentialScope, key),
                 );
               const value = { accountId: String(identity.id), viewer: identity.login };
-              if (routingIdentities.size >= 128)
-                routingIdentities.delete(routingIdentities.keys().next().value!);
-              routingIdentities.set(key, { at: now, value });
+              if (viewerIdentities.size >= 128)
+                viewerIdentities.delete(viewerIdentities.keys().next().value!);
+              viewerIdentities.set(key, { at: now, value });
               return { ...credential, ...value };
             }),
           ),
@@ -1430,11 +1423,6 @@ export const make = Effect.gen(function* () {
         ),
       ),
     );
-  const getRoutingIdentity: GitHubPullRequestApi["Service"]["getRoutingIdentity"] = (input) =>
-    captureVerifiedCredential(input).pipe(
-      Effect.map(({ accountId, viewer }) => ({ accountId, viewer })),
-    );
-
   const readError = (cwd: string, operation: string, cause: unknown) =>
     new GitHubPullRequestReadError({ cwd, operation, cause });
 
@@ -2471,9 +2459,8 @@ export const make = Effect.gen(function* () {
   return GitHubPullRequestApi.of({
     withVerifiedCredential,
     revalidateChecks,
-    getRoutingIdentity,
     getViewerLogin: Effect.fn("GitHubPullRequestApi.getViewerLogin")(function (input) {
-      return getRoutingIdentity(input).pipe(Effect.map((identity) => identity.viewer));
+      return captureVerifiedCredential(input).pipe(Effect.map((identity) => identity.viewer));
     }),
 
     listPullRequests: Effect.fn("GitHubPullRequestApi.listPullRequests")(function* (input) {

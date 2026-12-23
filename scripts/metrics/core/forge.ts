@@ -339,7 +339,7 @@ export const serveFakeGitHub = Effect.fn("serverMetrics.serveFakeGitHub")(functi
             },
           };
           break;
-        case "RoutingIdentityViewer":
+        case "ViewerIdentity":
           data[`${prefix}viewer`] = { databaseId: 1, login: OWNER };
           break;
         case "ActorAvatars": {

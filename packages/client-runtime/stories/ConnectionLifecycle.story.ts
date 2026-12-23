@@ -304,8 +304,6 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
         Story.Client.awaitConnected(box, { minGeneration: 1 }),
         Story.Client.awaitConnected(removable, { minGeneration: 1 }),
 
-        Connection.setPrRoutingPermission(box, "read-write"),
-        Connection.expectEntry(box, { prRoutingPermission: "read-write" }),
         Connection.injectStorageFault({
           hook: "registrationRemove",
           times: 1,
@@ -317,7 +315,6 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
         Connection.expectEntry(box, {
           targetTag: "PrimaryConnectionTarget",
           pinned: true,
-          prRoutingPermission: "off",
         }),
         Connection.expectRemoveRejected(box, "PlatformEnvironmentRemovalError"),
 
@@ -380,7 +377,7 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
   );
 
   it.effect(
-    "keeps followStream alive across in-place updates and route replacement while preserving PR consent on reorder",
+    "keeps followStream alive across in-place updates and route replacement and reorder",
     () => {
       const followBox = Story.Host.define("env-follow", {
         label: "Follow Box",
@@ -390,7 +387,7 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
       const followRoute1 = `bearer:${followBox.environmentId}:first`;
       const followRoute2 = `bearer:${followBox.environmentId}:second`;
 
-      return Story.make({ name: "followstream-and-route-reorder-pr-consent", hosts: [followBox] })(
+      return Story.make({ name: "followstream-and-route-reorder", hosts: [followBox] })(
         Story.Client.registerBearer(followBox, {
           connectionId: followRoute1,
           bearerToken: "tok-1",
@@ -402,18 +399,12 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
         Connection.setPinned(followBox, true),
         Story.Client.expectConnected(followBox, { generation: 1 }),
 
-        Connection.setPrRoutingPermission(followBox, "read"),
-        Connection.expectEntry(followBox, { prRoutingPermission: "read" }),
         Story.Client.registerBearer(followBox, {
           connectionId: followRoute2,
           httpBaseUrl: "https://follow-2.example.test",
           bearerToken: "tok-2",
         }),
-        Connection.expectEntry(followBox, { prRoutingPermission: "off" }),
-
-        Connection.setPrRoutingPermission(followBox, "read"),
         Connection.reverseRoutes(followBox),
-        Connection.expectEntry(followBox, { prRoutingPermission: "read" }),
 
         Connection.removeRoute(followBox, followRoute1),
         Story.Client.awaitConnected(followBox),
@@ -469,21 +460,6 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
           },
         }),
         Connection.injectStorageFault({ hook: "credentialPut", clear: true }),
-
-        Connection.setPrRoutingPermission(platformBearer, "read"),
-        Connection.injectStorageFault({
-          hook: "prPermissionWrite",
-          message: "pr store write failed",
-        }),
-        Connection.setPlatformBearer(platformBearer, {
-          token: "plat-tok-2",
-          httpBaseUrl: "https://plat-bearer-2.example.test",
-        }),
-        Connection.expectEntry(platformBearer, {
-          profileHttpBaseUrl: "https://plat-bearer.example.test",
-          prRoutingPermission: "read",
-        }),
-        Connection.injectStorageFault({ hook: "prPermissionWrite", clear: true }),
       );
     },
   );

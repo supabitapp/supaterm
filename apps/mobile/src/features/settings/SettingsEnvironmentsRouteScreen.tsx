@@ -7,7 +7,6 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { LinkedEnvironmentsSections } from "../connection/LinkedEnvironmentsSection";
 import { LocalEnvironmentList } from "../connection/LocalEnvironmentList";
-import { PullRequestRoutingSettings } from "../connection/PullRequestRoutingSettings";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
 import {
@@ -132,7 +131,6 @@ export function SettingsEnvironmentsRouteScreen() {
           </View>
         ) : null}
         <LinkedEnvironmentsSections />
-        <PullRequestRoutingSettings />
       </ScrollView>
     </SettingsScreen>
   );

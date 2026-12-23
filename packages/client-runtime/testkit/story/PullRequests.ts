@@ -11,16 +11,12 @@ import {
   PullRequestOperationError,
   PullRequestPreview,
   PullRequestRefreshSignal,
-  PullRequestRoutingIdentityResult,
-  PullRequestRoutingResult,
   PullRequestStack,
   PullRequestSummary,
-  PullRequestUnavailableError,
   SourceControlProviderKind,
   WS_METHODS,
   type EnvironmentId,
   type PullRequestActionInput,
-  type PullRequestInvalidateInput,
   type PullRequestListEntry,
   type PullRequestListInput,
   type PullRequestListStatsInput,
@@ -32,7 +28,6 @@ import {
 import { expect } from "@effect/vitest";
 import { vi } from "vite-plus/test";
 import * as PullRequestRefreshes from "../../src/state/pullRequestRefreshes.ts";
-import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -41,25 +36,8 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
-import * as SubscriptionRef from "effect/SubscriptionRef";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 
-import {
-  BearerConnectionCredential,
-  SshConnectionProfile,
-  SshConnectionRegistration,
-} from "../../src/connection/catalog.ts";
-import { ConnectionTransientError, SshConnectionTarget } from "../../src/connection/model.ts";
-import * as ConnectionProfileStore from "../../src/connection/profileStore.ts";
-import {
-  PullRequestRoutingPermissions,
-  type PullRequestRoutingPermission,
-} from "../../src/connection/pullRequestRoutingPermissions.ts";
-import type * as EnvironmentRegistry from "../../src/connection/registry.ts";
-import type * as EnvironmentSupervisor from "../../src/connection/supervisor.ts";
-// oxlint-disable-next-line supaterm/no-rpc-permission-bypass -- testkit wires real command permission guard for direct router stories
-import { RpcPermissionGuard } from "../../src/rpc/client.ts";
-import { createCommandPermissions } from "../../src/state/commandPermissions.ts";
 import { createIssueEnvironmentAtoms } from "../../src/state/issues.ts";
 import {
   applyPullRequestSummaryEdits,
@@ -73,7 +51,6 @@ import {
   pullRequestPendingEditsFor,
   type PullRequestAnswerHandlers,
 } from "../../src/state/pullRequests.ts";
-import { createPullRequestRouter } from "../../src/state/pullRequestRouting.ts";
 import { executeAtomQuery, queryPersistenceKey } from "../../src/state/runtime.ts";
 import { createEnvironmentSessionAtoms } from "../../src/state/session.ts";
 import { FakeWebSocket, type FakeHost, type HostRpcHandler } from "../FakeHost.ts";
@@ -96,8 +73,6 @@ import {
 } from "./Runner.ts";
 
 const enc = {
-  routing: Schema.encodeSync(PullRequestRoutingResult),
-  routingIdentity: Schema.encodeSync(PullRequestRoutingIdentityResult),
   summary: Schema.encodeSync(PullRequestSummary),
   detail: Schema.encodeSync(PullRequestDetail),
   preview: Schema.encodeSync(PullRequestPreview),
@@ -111,7 +86,6 @@ const enc = {
   issueLinkedThreads: Schema.encodeSync(IssueLinkedThreadsResult),
   refreshSignal: Schema.encodeSync(PullRequestRefreshSignal),
   prError: Schema.encodeSync(PullRequestOperationError),
-  prUnavailable: Schema.encodeSync(PullRequestUnavailableError),
 };
 const decodeSubmitReview = Schema.decodeUnknownSync(PullRequestSubmitReviewInput);
 const decodeJsonUnknown = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
@@ -119,14 +93,6 @@ const decodeJsonUnknown = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.
 const ORIGIN_HOST = Host.define("environment-1", {
   label: "Origin",
   httpBaseUrl: "https://origin.example.test",
-});
-const LOCAL_HOST = Host.define("local-environment", {
-  label: "Local",
-  httpBaseUrl: "http://localhost:3773",
-});
-const LOCAL_ORIGIN_HOST = Host.define("local-origin", {
-  label: "Local origin",
-  httpBaseUrl: "http://localhost:3774",
 });
 
 const ACTION_REFERENCE: PullRequestRef = {
@@ -255,16 +221,6 @@ const valueOf = <A>(
   atom: Atom.Atom<AsyncResult.AsyncResult<A, unknown>>,
 ): A => Option.getOrThrow(AsyncResult.value(registry.get(atom)));
 
-const extractFailure = (exit: Exit.Exit<unknown, unknown>): unknown => {
-  if (!Exit.isFailure(exit)) return undefined;
-  const reason = exit.cause.reasons[0];
-  return reason?._tag === "Fail"
-    ? reason.error
-    : reason?._tag === "Die"
-      ? reason.defect
-      : exit.cause;
-};
-
 const replyOk = (socket: FakeWebSocket, id: string | number, value: unknown) => {
   if (socket.readyState === FakeWebSocket.OPEN) socket.sendExitSuccess(id, value);
 };
@@ -300,22 +256,8 @@ const awaitSubCount = (
     while (recorder.all.length < minCount) yield* recorder.take();
   });
 
-const defaultHostConfig = (traceLabel: string) => {
-  const routingIdentity: PullRequestRoutingIdentityResult = {
-    host: "github.com",
-    provider: GITHUB_PROVIDER,
-    viewer: "maria-rcks",
-    accountId: "123",
-  };
+const defaultHostConfig = () => {
   return {
-    traceLabel,
-    role: "origin" as "origin" | "alternate" | "symmetric",
-    routingResult: {
-      ...routingIdentity,
-      projectTitle: "source project",
-      workspaceRoot: "/srv/source/repo",
-    } as PullRequestRoutingResult,
-    routingIdentity,
     summary: makeSummary(),
     detail: makeDetail(),
     preview: makePreview(),
@@ -323,19 +265,12 @@ const defaultHostConfig = (traceLabel: string) => {
     stack: null as PullRequestStack | null,
     labelCandidates: { candidates: [], truncated: false } as PullRequestLabelCandidateList,
     comments: [] as PullRequestActivity["comments"],
-    unsupportedRouting: false,
-    providerUnsupportedRouting: false,
-    failSummary: null as PullRequestOperationError | null,
     failMutation: null as PullRequestOperationError | null,
-    failRunActionOnExpectedAccountId: null as {
-      readonly expectedAccountId: string;
-      readonly error: PullRequestOperationError;
-    } | null,
     runActionReply: "null" as "null" | "summary-reply" | "update-state-and-push-refresh",
     actionReply: ACTION_REPLY,
-    gate: null as "routing" | "routingIdentity" | "mutations" | "invalidation" | null,
+    gate: null as "mutations" | null,
     gateDetailOnRead: null as number | null,
-    hold: null as "detail" | "summary" | "stack" | "checksAfterFirst" | null,
+    hold: null as "stack" | "checksAfterFirst" | null,
     incrementObservedAtOnRead: false,
     listEmptyForMerged: false,
     listEmptyWhenProjectScoped: false,
@@ -345,14 +280,11 @@ const defaultHostConfig = (traceLabel: string) => {
       readonly previewTitle?: string;
       readonly previewUrl?: string;
     } | null,
-    symmetricOrigin: null as EnvironmentId | null,
   };
 };
 
 type HostSimConfig = ReturnType<typeof defaultHostConfig>;
-type HostSimOptions = Partial<Omit<HostSimConfig, "routingResult" | "routingIdentity">> & {
-  readonly routingResult?: Partial<PullRequestRoutingResult>;
-  readonly routingIdentity?: Partial<PullRequestRoutingIdentityResult>;
+type HostSimOptions = Partial<HostSimConfig> & {
   readonly patchDetail?: Partial<PullRequestDetail>;
   readonly refreshStream?: "none" | "silent" | "hub";
   readonly linkedThreadRefreshStream?: boolean;
@@ -364,9 +296,6 @@ const makeGate = () => ({
   settled: Deferred.makeUnsafe<void>(),
 });
 const makeGates = () => ({
-  probe: makeGate(),
-  secondOriginProbe: makeGate(),
-  invalidation: makeGate(),
   detail: makeGate(),
   mutation: makeGate(),
   stackRead: makeGate(),
@@ -394,18 +323,16 @@ const makeHostCounts = () => ({
   listByProject: new Map<string, number>(),
 });
 
-const makeHostSim = (environmentId: EnvironmentId, traceLabel: string) =>
+const makeHostSim = () =>
   Effect.gen(function* () {
     return {
-      environmentId,
-      config: defaultHostConfig(traceLabel),
+      config: defaultHostConfig(),
       multiClientRevision: 0,
       refreshStream: undefined as RpcStreamRecorder<PullRequestRefreshSignalType> | undefined,
       linkedThreadStream: undefined as RpcStreamRecorder<number> | undefined,
       refreshSubOffset: 0,
       readLog: [] as Array<string>,
       counts: makeHostCounts(),
-      reportedStates: yield* Queue.unbounded<unknown>(),
       prLinkedReads: yield* Queue.unbounded<void>(),
       issueLinkedReads: yield* Queue.unbounded<void>(),
       gates: makeGates(),
@@ -421,13 +348,6 @@ type RunActionInput = Parameters<PullRequestAtoms["runAction"]["run"]>[1]["input
 type SetLabelsInput = Parameters<PullRequestAtoms["setLabels"]["run"]>[1]["input"];
 type IssueLinkedThreadsInput = Parameters<IssueAtoms["linkedThreads"]>[0]["input"];
 
-type RoutedInputs = {
-  readonly checks: PullRequestRef;
-  readonly runAction: PullRequestActionInput;
-  readonly summary: PullRequestRef;
-  readonly detail: PullRequestRef;
-  readonly invalidate: PullRequestInvalidateInput;
-};
 type MutationInputs = {
   readonly runAction: RunActionInput;
   readonly update: PullRequestUpdateInput;
@@ -511,7 +431,6 @@ const makeClientSession = (
       sessions: createEnvironmentSessionAtoms(atomRuntime),
       registry,
       mounted: new Map<string, MountedAtomEntry>(),
-      routers: new Map<string, ReturnType<typeof createPullRequestRouter>>(),
       inFlight: new Map<string, Fiber.Fiber<Exit.Exit<unknown, unknown>, never>>(),
       actionReplies,
       listAnswers,
@@ -523,21 +442,10 @@ const makeClientSession = (
 type ClientSession = Effect.Success<ReturnType<typeof makeClientSession>>;
 
 const makeEmptyTrace = () => ({
-  calls: [] as Array<string>,
-  mutationInputs: [] as Array<unknown>,
-  localIdentityInputs: [] as Array<unknown>,
-  summaryAllowStale: [] as Array<boolean | undefined>,
-  identities: [] as Array<string>,
   mutations: [] as Array<{
-    readonly environment: string;
     readonly action: string;
-    readonly expectedAccountId: string | undefined;
     readonly expectedHeadSha: string | undefined;
   }>,
-  invalidations: [] as Array<{ readonly environment: string; readonly input: unknown }>,
-  alternateContacted: 0,
-  probeCount: 0,
-  originProbeCount: 0,
 });
 type StoryTrace = ReturnType<typeof makeEmptyTrace>;
 
@@ -581,22 +489,9 @@ const closeClientSession = (
   });
 
 const applyHostOptions = (sim: HostSim, patch: HostSimOptions) => {
-  const {
-    routingResult,
-    routingIdentity,
-    patchDetail,
-    refreshStream: _r,
-    linkedThreadRefreshStream: _l,
-    ...direct
-  } = patch;
+  const { patchDetail, refreshStream: _r, linkedThreadRefreshStream: _l, ...direct } = patch;
   for (const [key, value] of Object.entries(direct)) {
     if (value !== undefined) (sim.config as unknown as Record<string, unknown>)[key] = value;
-  }
-  if (routingResult !== undefined) {
-    sim.config.routingResult = { ...sim.config.routingResult, ...routingResult };
-  }
-  if (routingIdentity !== undefined) {
-    sim.config.routingIdentity = { ...sim.config.routingIdentity, ...routingIdentity };
   }
   if (patchDetail !== undefined) sim.config.detail = { ...sim.config.detail, ...patchDetail };
   if (patch.gate !== undefined) Object.assign(sim.gates, makeGates());
@@ -609,12 +504,10 @@ const applyHostOptions = (sim: HostSim, patch: HostSimOptions) => {
 
 const installHostHandlers = (host: FakeHost, sim: HostSim, trace: StoryTrace) => {
   const cfg = sim.config;
-  const isSymmetric = () => cfg.role === "symmetric";
-  const waitGate = (name: "probe" | "mutation") =>
-    Effect.gen(function* () {
-      yield* Deferred.succeed(sim.gates[name].started, undefined);
-      yield* Deferred.await(sim.gates[name].release);
-    });
+  const waitMutationGate = Effect.gen(function* () {
+    yield* Deferred.succeed(sim.gates.mutation.started, undefined);
+    yield* Deferred.await(sim.gates.mutation.release);
+  });
   const recordRead = (logLabel: string, countKey?: "summary" | "detail" | "preview") => {
     sim.readLog.push(logLabel);
     sim.counts.totalReads += 1;
@@ -625,67 +518,8 @@ const installHostHandlers = (host: FakeHost, sim: HostSim, trace: StoryTrace) =>
       Effect.sync(() => replyOk(socket, request.id, fn(request.payload))),
     );
 
-  const installProbe = (isIdentity: boolean) =>
-    host.setRpcHandler(
-      isIdentity ? WS_METHODS.pullRequestsRoutingIdentity : WS_METHODS.pullRequestsRouting,
-      ({ socket, request }) =>
-        Effect.gen(function* () {
-          if (isIdentity) {
-            trace.alternateContacted += 1;
-            trace.localIdentityInputs.push(request.payload);
-          } else {
-            trace.originProbeCount += 1;
-          }
-          trace.identities.push(cfg.traceLabel);
-          trace.calls.push(
-            isSymmetric()
-              ? isIdentity
-                ? "alternate-probe"
-                : "source-probe"
-              : `${cfg.traceLabel}:identity`,
-          );
-          if (cfg.gate === (isIdentity ? "routingIdentity" : "routing")) {
-            trace.probeCount += 1;
-            yield* waitGate("probe");
-          }
-          if (cfg.unsupportedRouting) {
-            socket.sendExitDie(
-              request.id,
-              `Unknown request tag: ${WS_METHODS.pullRequestsRouting}`,
-            );
-            return;
-          }
-          if (cfg.providerUnsupportedRouting) {
-            socket.sendExitFail(
-              request.id,
-              enc.prUnavailable(
-                new PullRequestUnavailableError({ reason: "provider-unsupported" }),
-              ),
-            );
-            return;
-          }
-          replyOk(
-            socket,
-            request.id,
-            isIdentity ? enc.routingIdentity(cfg.routingIdentity) : enc.routing(cfg.routingResult),
-          );
-          if (!isIdentity && cfg.gate !== "routing" && trace.originProbeCount === 2) {
-            yield* Deferred.succeed(sim.gates.secondOriginProbe.started, undefined);
-          }
-        }),
-    );
-
-  if (cfg.role !== "alternate") installProbe(false);
-  if (cfg.role === "alternate" || isSymmetric()) installProbe(true);
-
-  host.setRpcHandler(WS_METHODS.pullRequestsSummary, ({ socket, request, interrupted }) => {
-    if (cfg.hold === "summary")
-      return Deferred.await(interrupted).pipe(Effect.ensuring(Effect.void));
+  host.setRpcHandler(WS_METHODS.pullRequestsSummary, ({ socket, request }) => {
     return Effect.sync(() => {
-      const payload = (request.payload ?? {}) as { readonly allowStale?: boolean };
-      trace.calls.push(`${cfg.traceLabel}:read`);
-      trace.summaryAllowStale.push(payload.allowStale);
-      if (cfg.failSummary !== null) return failPr(socket, request.id, cfg.failSummary);
       recordRead("summary", "summary");
       const summary = cfg.incrementObservedAtOnRead
         ? { ...cfg.summary, observedAt: (cfg.summary.observedAt ?? 0) + sim.counts.summary }
@@ -694,9 +528,7 @@ const installHostHandlers = (host: FakeHost, sim: HostSim, trace: StoryTrace) =>
     });
   });
 
-  host.setRpcHandler(WS_METHODS.pullRequestsDetail, ({ socket, request, interrupted }) => {
-    if (cfg.hold === "detail")
-      return Deferred.await(interrupted).pipe(Effect.ensuring(Effect.void));
+  host.setRpcHandler(WS_METHODS.pullRequestsDetail, ({ socket, request }) => {
     return Effect.gen(function* () {
       const payload = (request.payload ?? {}) as {
         readonly number?: number;
@@ -792,10 +624,6 @@ const installHostHandlers = (host: FakeHost, sim: HostSim, trace: StoryTrace) =>
     });
   });
   onSync(WS_METHODS.pullRequestsLabelCandidates, () => enc.labelCandidates(cfg.labelCandidates));
-  onSync(WS_METHODS.pullRequestsReportState, (payload) => {
-    Queue.offerUnsafe(sim.reportedStates, payload);
-    return null;
-  });
   onSync(WS_METHODS.pullRequestsLinkedThreads, () => {
     Queue.offerUnsafe(sim.prLinkedReads, undefined);
     return enc.linkedThreads({ threads: [] });
@@ -832,37 +660,12 @@ const installHostHandlers = (host: FakeHost, sim: HostSim, trace: StoryTrace) =>
 
   host.setRpcHandler(WS_METHODS.pullRequestsRunAction, ({ socket, request }) =>
     Effect.gen(function* () {
-      const payload = request.payload as PullRequestActionInput & {
-        readonly expectedAccountId?: string;
-      };
-      if (cfg.gate === "mutations") yield* waitGate("mutation");
-      if (isSymmetric()) {
-        const origin = cfg.symmetricOrigin === sim.environmentId;
-        if (origin && payload.expectedAccountId !== undefined) {
-          return failPr(
-            socket,
-            request.id,
-            new PullRequestOperationError({
-              operation: "routeIdentity",
-              detail: "Source guard refused.",
-            }),
-          );
-        }
-        trace.calls.push(origin ? "source-write" : "alternate-write");
-        return replyOk(socket, request.id, null);
-      }
-      trace.calls.push(`${cfg.traceLabel}:mutation`);
-      trace.mutationInputs.push(request.payload);
+      const payload = request.payload as PullRequestActionInput;
+      if (cfg.gate === "mutations") yield* waitMutationGate;
       trace.mutations.push({
-        environment: cfg.traceLabel,
         action: payload.action,
-        expectedAccountId: payload.expectedAccountId,
         expectedHeadSha: payload.expectedHeadSha,
       });
-      const rule = cfg.failRunActionOnExpectedAccountId;
-      if (rule !== null && payload.expectedAccountId === rule.expectedAccountId) {
-        return failPr(socket, request.id, rule.error);
-      }
       if (cfg.failMutation !== null) return failPr(socket, request.id, cfg.failMutation);
       if (cfg.runActionReply === "summary-reply" && payload.replyWithSummary === true) {
         const reply = cfg.actionReply;
@@ -896,7 +699,7 @@ const installHostHandlers = (host: FakeHost, sim: HostSim, trace: StoryTrace) =>
   for (const method of [WS_METHODS.pullRequestsUpdate, WS_METHODS.pullRequestsSetLabels] as const) {
     host.setRpcHandler(method, ({ socket, request }) =>
       Effect.gen(function* () {
-        if (cfg.gate === "mutations") yield* waitGate("mutation");
+        if (cfg.gate === "mutations") yield* waitMutationGate;
         if (cfg.failMutation !== null) return failPr(socket, request.id, cfg.failMutation);
         if (method === WS_METHODS.pullRequestsUpdate) {
           const title = (request.payload as { readonly title?: string }).title;
@@ -909,72 +712,6 @@ const installHostHandlers = (host: FakeHost, sim: HostSim, trace: StoryTrace) =>
         replyOk(socket, request.id, null);
       }),
     );
-  }
-
-  host.setRpcHandler(WS_METHODS.pullRequestsInvalidate, ({ socket, request, interrupted }) =>
-    Effect.gen(function* () {
-      trace.calls.push(`${cfg.traceLabel}:invalidate`);
-      trace.invalidations.push({ environment: cfg.traceLabel, input: request.payload });
-      if (cfg.gate === "invalidation") {
-        yield* Deferred.succeed(sim.gates.invalidation.started, undefined);
-        yield* Deferred.await(interrupted).pipe(Effect.ensuring(Effect.void));
-        return;
-      }
-      replyOk(socket, request.id, null);
-    }),
-  );
-};
-
-const runRoutedOn = <A, E>(
-  state: ClientStoryState,
-  session: ClientSession,
-  environmentId: EnvironmentId,
-  effect: Effect.Effect<
-    A,
-    E,
-    EnvironmentRegistry.EnvironmentRegistry | EnvironmentSupervisor.EnvironmentSupervisor
-  >,
-  omitProfileStore?: boolean,
-) => {
-  const executed = state.registry().run(
-    environmentId,
-    effect.pipe(
-      Effect.provideService(RpcPermissionGuard, {
-        authorize: (id, method, payload) =>
-          createCommandPermissions(session.atomRuntime, method).authorize(
-            session.registry,
-            id,
-            payload,
-          ),
-      }),
-    ),
-  );
-  return omitProfileStore === true
-    ? executed.pipe(
-        Effect.updateContext((ctx: Context.Context<EnvironmentRegistry.EnvironmentRegistry>) =>
-          Context.omit(ConnectionProfileStore.ConnectionProfileStore)(ctx),
-        ),
-        Effect.provide(state.runtimeContext()),
-      )
-    : executed.pipe(Effect.provide(state.runtimeContext()));
-};
-
-const dispatchRoute = <K extends keyof RoutedInputs>(
-  route: ReturnType<typeof createPullRequestRouter>,
-  kind: K,
-  input: RoutedInputs[K],
-) => {
-  switch (kind) {
-    case "runAction":
-      return route(WS_METHODS.pullRequestsRunAction, input as PullRequestActionInput);
-    case "checks":
-      return route(WS_METHODS.pullRequestsChecks, input as PullRequestRef);
-    case "summary":
-      return route(WS_METHODS.pullRequestsSummary, input as PullRequestRef);
-    case "detail":
-      return route(WS_METHODS.pullRequestsDetail, input as PullRequestRef);
-    case "invalidate":
-      return route(WS_METHODS.pullRequestsInvalidate, input as PullRequestInvalidateInput);
   }
 };
 
@@ -1122,8 +859,6 @@ const expectMapCounts = <K extends string | number>(
 
 export const PullRequests = {
   ORIGIN_HOST,
-  LOCAL_HOST,
-  LOCAL_ORIGIN_HOST,
   ACTION_REFERENCE,
   ACTION_REPLY,
   makeSummary,
@@ -1138,10 +873,7 @@ export const PullRequests = {
       Effect.gen(function* () {
         const ctx = storyStore.get(state);
         const host = state.host(hostRef);
-        const sim = yield* makeHostSim(
-          hostRef.environmentId,
-          options.traceLabel ?? hostRef.environmentId,
-        );
+        const sim = yield* makeHostSim();
         applyHostOptions(sim, options);
         if (options.refreshStream === "silent") {
           host.setRpcHandler(WS_METHODS.pullRequestsSubscribeRefreshes, holdUntilInterrupted);
@@ -1167,83 +899,6 @@ export const PullRequests = {
   configureHost(hostRef: HostRef, patch: HostSimOptions): StoryStep {
     return doStep(`configure host ${hostRef.environmentId}`, (state) => {
       applyHostOptions(requireHostSim(state, hostRef), patch);
-    });
-  },
-
-  setPermission(hostRef: HostRef, permission: PullRequestRoutingPermission): StoryStep {
-    return doStep(`set routing permission ${hostRef.environmentId} -> ${permission}`, (state) =>
-      Effect.gen(function* () {
-        const entry = requireMap(
-          yield* SubscriptionRef.get(state.registry().entries),
-          hostRef.environmentId,
-          `Environment '${hostRef.environmentId}' not registered`,
-        );
-        const permissions = yield* PullRequestRoutingPermissions.pipe(
-          Effect.provide(state.runtimeContext()),
-        );
-        yield* permissions.set(entry, permission);
-      }),
-    );
-  },
-
-  registerSshHost(
-    hostRef: HostRef,
-    options: { readonly profile: SshConnectionProfile; readonly bearerToken: string },
-  ): StoryStep {
-    return doStep(`register SSH host ${hostRef.environmentId}`, (state) => {
-      const host = state.host(hostRef);
-      const { profile, bearerToken } = options;
-      state.platform.ssh.setPrepareHandler(() =>
-        Effect.succeed({
-          bearerToken,
-          bootstrap: {
-            httpBaseUrl: host.httpBaseUrl,
-            wsBaseUrl: host.wsBaseUrl,
-            pairingToken: null,
-            target: profile.target,
-          },
-        }),
-      );
-      return state.registry().register(
-        new SshConnectionRegistration({
-          target: new SshConnectionTarget({
-            environmentId: hostRef.environmentId,
-            connectionId: profile.connectionId,
-            label: profile.label,
-          }),
-          profile,
-          credential: new BearerConnectionCredential({ token: bearerToken }),
-        }),
-      );
-    });
-  },
-
-  configureSshProfile(
-    profile: SshConnectionProfile,
-    mode: "matching" | "changed" | "missing" | "unavailable" | "failed",
-  ): StoryStep {
-    return doStep(`configure stored SSH profile (${mode})`, (state) => {
-      state.storage.profiles.set(profile.connectionId, profile);
-      state.storage.beforeProfileGet = undefined;
-      if (mode === "changed") {
-        state.storage.profiles.set(
-          profile.connectionId,
-          new SshConnectionProfile({
-            ...profile,
-            target: { ...profile.target, hostname: "replacement.example.test" },
-          }),
-        );
-      } else if (mode === "missing") {
-        state.storage.profiles.delete(profile.connectionId);
-      } else if (mode === "failed") {
-        state.storage.beforeProfileGet = () =>
-          Effect.fail(
-            new ConnectionTransientError({
-              reason: "remote-unavailable",
-              detail: "Profile storage unavailable.",
-            }),
-          );
-      }
     });
   },
 
@@ -1361,41 +1016,6 @@ export const PullRequests = {
     });
   },
 
-  route<K extends keyof RoutedInputs>(
-    hostRef: HostRef,
-    kind: K,
-    input: RoutedInputs[K],
-    options?: {
-      readonly router?: string;
-      readonly omitProfileStore?: boolean;
-      readonly allowFailure?: boolean;
-      readonly fork?: string;
-      readonly client?: string;
-    },
-  ): StoryStep {
-    return doStep(`route ${kind} on ${hostRef.environmentId}`, (state) => {
-      const session = requireClient(state, options?.client);
-      const routerName = options?.router;
-      let router =
-        routerName === undefined ? createPullRequestRouter() : session.routers.get(routerName);
-      if (router === undefined) {
-        router = createPullRequestRouter();
-        session.routers.set(routerName!, router);
-      }
-      return runOrFork(
-        session,
-        runRoutedOn(
-          state,
-          session,
-          hostRef.environmentId,
-          dispatchRoute(router, kind, input),
-          options?.omitProfileStore,
-        ),
-        options,
-      );
-    });
-  },
-
   submitReview(
     hostRef: HostRef,
     input: PullRequestSubmitReviewInput,
@@ -1477,19 +1097,13 @@ export const PullRequests = {
     );
   },
 
-  interruptFork(forkName: string, options?: { readonly client?: string }): StoryStep {
-    return doStep(`interrupt fork '${forkName}'`, (state) =>
-      Fiber.interrupt(takeFork(requireClient(state, options?.client), forkName)),
-    );
-  },
-
   awaitHostGate(hostRef: HostRef, gate: HostGateName): StoryStep {
     return doStep(`await gate '${gate}' on ${hostRef.environmentId}`, (state) =>
       Deferred.await(requireHostSim(state, hostRef).gates[gate].started),
     );
   },
 
-  releaseHostGate(hostRef: HostRef, gate: "probe" | "detail" | "mutation"): StoryStep {
+  releaseHostGate(hostRef: HostRef, gate: "detail" | "mutation"): StoryStep {
     return doStep(`release gate '${gate}' on ${hostRef.environmentId}`, (state) =>
       Effect.gen(function* () {
         const g = requireHostSim(state, hostRef).gates[gate];
@@ -1597,10 +1211,7 @@ export const PullRequests = {
     expected:
       | "success"
       | "failure"
-      | { readonly successMatch: Record<string, unknown> }
       | { readonly successEqual: unknown }
-      | { readonly failureEqual: unknown }
-      | { readonly failureTag: string }
       | { readonly forkOutcomes: ReadonlyArray<"Success" | "Failure"> },
     options?: { readonly client?: string },
   ): StoryStep {
@@ -1614,76 +1225,18 @@ export const PullRequests = {
       if (exit === undefined) throw new Error("No recorded PullRequests operation result");
       if (expected === "success" || expected === "failure") {
         expect(exit._tag).toBe(expected === "success" ? "Success" : "Failure");
-      } else if ("successMatch" in expected) {
-        expect(exit._tag).toBe("Success");
-        if (Exit.isSuccess(exit)) expect(exit.value).toMatchObject(expected.successMatch);
-      } else if ("successEqual" in expected) {
-        expect(exit).toMatchObject({ _tag: "Success", value: expected.successEqual });
-      } else if ("failureEqual" in expected) {
-        expect(exit._tag).toBe("Failure");
-        expect(extractFailure(exit)).toEqual(expected.failureEqual);
       } else {
-        expect(exit._tag).toBe("Failure");
-        expect((extractFailure(exit) as { readonly _tag?: string } | undefined)?._tag).toBe(
-          expected.failureTag,
-        );
+        expect(exit).toMatchObject({ _tag: "Success", value: expected.successEqual });
       }
     });
   },
 
   expectTrace(checks: {
-    readonly calls?: ReadonlyArray<string>;
-    readonly nonInvalidationCalls?: ReadonlyArray<string>;
-    readonly mutationCalls?: ReadonlyArray<string>;
-    readonly includesCall?: string;
-    readonly localIdentityInputs?: ReadonlyArray<unknown>;
-    readonly mutationInputs?: ReadonlyArray<unknown>;
-    readonly summaryAllowStale?: ReadonlyArray<boolean | undefined>;
-    readonly alternateContacted?: number;
-    readonly probeCount?: number;
-    readonly identityCountFor?: readonly [string, number];
-    readonly mutations?: ReadonlyArray<{
-      readonly environment: string;
-      readonly expectedAccountId: string | undefined;
-    }>;
     readonly actionNames?: ReadonlyArray<string>;
     readonly pinnedHeadShas?: ReadonlyArray<string | undefined>;
-    readonly invalidationsContaining?: ReadonlyArray<unknown>;
-    readonly hostReceivedAuthSession?: HostRef;
   }): StoryStep {
-    return expectStep("PullRequests routing and mutation trace", (state) => {
+    return expectStep("PullRequests mutation trace", (state) => {
       const { trace } = storyStore.get(state);
-      for (const key of [
-        "calls",
-        "localIdentityInputs",
-        "mutationInputs",
-        "summaryAllowStale",
-        "alternateContacted",
-        "probeCount",
-      ] as const) {
-        if (checks[key] !== undefined) expect(trace[key]).toEqual(checks[key]);
-      }
-      if (checks.nonInvalidationCalls !== undefined) {
-        expect(trace.calls.filter((c) => !c.endsWith(":invalidate"))).toEqual(
-          checks.nonInvalidationCalls,
-        );
-      }
-      if (checks.mutationCalls !== undefined) {
-        expect(trace.calls.filter((c) => c.endsWith(":mutation"))).toEqual(checks.mutationCalls);
-      }
-      if (checks.includesCall !== undefined) expect(trace.calls).toContain(checks.includesCall);
-      if (checks.identityCountFor !== undefined) {
-        const [label, count] = checks.identityCountFor;
-        expect(trace.identities.filter((env) => env === label)).toHaveLength(count);
-      }
-      if (checks.mutations !== undefined) {
-        expect(
-          trace.mutations.map(({ environment, expectedAccountId }) => ({
-            environment,
-            expectedAccountId,
-          })),
-        ).toEqual(checks.mutations);
-      }
       if (checks.actionNames !== undefined) {
         expect(trace.mutations.map((m) => m.action)).toEqual(checks.actionNames);
       }
@@ -1691,18 +1244,6 @@ export const PullRequests = {
         expect(
           trace.mutations.filter((m) => m.action === "merge").map((m) => m.expectedHeadSha),
         ).toEqual(checks.pinnedHeadShas);
-      }
-      if (checks.invalidationsContaining !== undefined) {
-        expect(trace.invalidations).toEqual(
-          expect.arrayContaining([...checks.invalidationsContaining]),
-        );
-      }
-      if (checks.hostReceivedAuthSession !== undefined) {
-        expect(
-          state
-            .host(checks.hostReceivedAuthSession)
-            .httpRequests.some((req) => req.pathname === "/api/auth/session"),
-        ).toBe(true);
       }
     });
   },
@@ -1717,8 +1258,6 @@ export const PullRequests = {
       readonly refreshSubscribedInputs?: ReadonlyArray<unknown>;
       readonly linkedThreadSubscriptions?: number;
       readonly pendingLinkedReads?: number;
-      readonly reportedState?: unknown;
-      readonly unsupportedReason?: boolean;
     },
   ): StoryStep {
     return expectStep(`host ${hostRef.environmentId} stats`, (state) =>
@@ -1751,13 +1290,6 @@ export const PullRequests = {
         if (checks.pendingLinkedReads !== undefined) {
           expect(yield* Queue.size(sim.prLinkedReads)).toBe(checks.pendingLinkedReads);
           expect(yield* Queue.size(sim.issueLinkedReads)).toBe(checks.pendingLinkedReads);
-        }
-        if (checks.reportedState !== undefined) {
-          expect(yield* Queue.take(sim.reportedStates)).toEqual(checks.reportedState);
-        }
-        if (checks.unsupportedReason === true) {
-          const entries = yield* SubscriptionRef.get(state.registry().entries);
-          expect(entries.get(hostRef.environmentId)?.unsupportedReason).toBeDefined();
         }
       }),
     );

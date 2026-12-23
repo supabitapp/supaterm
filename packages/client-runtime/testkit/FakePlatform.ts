@@ -40,11 +40,6 @@ import {
   type PersistedConnectionTarget,
 } from "../src/connection/model.ts";
 import * as ConnectionProfileStore from "../src/connection/profileStore.ts";
-import {
-  makePullRequestRoutingPermissions,
-  PullRequestRoutingPermissions,
-  type StoredPullRequestRoutingPermission,
-} from "../src/connection/pullRequestRoutingPermissions.ts";
 import * as Connectivity from "../src/connection/connectivity.ts";
 import * as ConnectionWakeups from "../src/connection/wakeups.ts";
 import * as ClientCapabilities from "../src/platform/capabilities.ts";
@@ -99,10 +94,6 @@ export interface InMemoryStorage {
     threadRemoves: number;
     vcsRefsClears: number;
   };
-  prRoutingPermissions: ReadonlyArray<StoredPullRequestRoutingPermission>;
-  beforeProfileGet?:
-    | ((connectionId: string) => Effect.Effect<void, ConnectionAttemptError>)
-    | undefined;
   beforeLoadThread?:
     | ((environmentId: EnvironmentId, threadId: ThreadId) => Effect.Effect<void>)
     | undefined;
@@ -135,11 +126,6 @@ export interface InMemoryStorage {
     | ((
         connectionId: string,
         credential: ConnectionCredential,
-      ) => Effect.Effect<void, ConnectionAttemptError>)
-    | undefined;
-  beforePrPermissionWrite?:
-    | ((
-        next: ReadonlyArray<StoredPullRequestRoutingPermission>,
       ) => Effect.Effect<void, ConnectionAttemptError>)
     | undefined;
   /** Build Effect layers backed by this storage (can be called again to simulate app restart!). */
@@ -190,7 +176,6 @@ export const makeInMemoryStorage = (): InMemoryStorage => {
         environmentId,
         routeId,
       })),
-      githubRoutingPermissions: storage.prRoutingPermissions,
     });
     targetsByEnv.clear();
     for (const target of next.targets) {
@@ -210,7 +195,6 @@ export const makeInMemoryStorage = (): InMemoryStorage => {
       lastConnectedRoutes.set(entry.environmentId, entry.routeId);
     pinnedEnvs.clear();
     for (const id of next.pinnedEnvironmentIds) pinnedEnvs.add(id);
-    storage.prRoutingPermissions = next.githubRoutingPermissions ?? [];
   };
   const storage: InMemoryStorage = {
     targetsByEnv,
@@ -227,7 +211,6 @@ export const makeInMemoryStorage = (): InMemoryStorage => {
     cacheClears: [],
     ownedDataCleared,
     counters,
-    prRoutingPermissions: [],
     makeLayer: () => {
       const targetStore = Layer.succeed(
         Persistence.ConnectionTargetStore,
@@ -305,12 +288,8 @@ export const makeInMemoryStorage = (): InMemoryStorage => {
       const profileStore = Layer.succeed(
         ConnectionProfileStore.ConnectionProfileStore,
         ConnectionProfileStore.make({
-          get: Effect.fn("InMemoryProfileStore.get")(function* (connectionId) {
-            if (storage.beforeProfileGet !== undefined) {
-              yield* storage.beforeProfileGet(connectionId);
-            }
-            return Option.fromNullishOr(profiles.get(connectionId));
-          }),
+          get: (connectionId) =>
+            Effect.sync(() => Option.fromNullishOr(profiles.get(connectionId))),
           put: (profile) =>
             Effect.sync(() => {
               profiles.set(profile.connectionId, profile);
@@ -446,19 +425,6 @@ export const makeInMemoryStorage = (): InMemoryStorage => {
           }),
       });
 
-      const prPermissions = Layer.effect(
-        PullRequestRoutingPermissions,
-        makePullRequestRoutingPermissions({
-          read: Effect.sync(() => storage.prRoutingPermissions),
-          write: Effect.fn("InMemoryPrPermissions.write")(function* (next) {
-            if (storage.beforePrPermissionWrite !== undefined) {
-              yield* storage.beforePrPermissionWrite(next);
-            }
-            storage.prRoutingPermissions = next;
-          }),
-        }),
-      );
-
       return Layer.mergeAll(
         targetStore,
         registrationStore,
@@ -467,7 +433,6 @@ export const makeInMemoryStorage = (): InMemoryStorage => {
         cacheStore,
         queryStore,
         ownedDataCleanup,
-        prPermissions,
       );
     },
   };

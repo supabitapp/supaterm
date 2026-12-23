@@ -487,7 +487,6 @@ export type PullRequestListResult = typeof PullRequestListResult.Type;
 export const PullRequestRef = Schema.Struct({
   projectId: ProjectId,
   host: Schema.optional(TrimmedNonEmptyString),
-  expectedAccountId: Schema.optional(TrimmedNonEmptyString),
   allowStale: Schema.optional(Schema.Boolean),
   repository: TrimmedNonEmptyString,
   number: PositiveInt,
@@ -524,35 +523,6 @@ export const PullRequestReviewerCandidatesInput = Schema.Struct({
   query: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(100))),
 });
 export type PullRequestReviewerCandidatesInput = typeof PullRequestReviewerCandidatesInput.Type;
-
-export const PullRequestRoutingIdentityInput = Schema.Struct({
-  host: TrimmedNonEmptyString,
-  /**
-   * The `owner/name` the routed request is about, for a host that signs in per repository owner.
-   * Absent asks for the host's own account; a server that predates it ignores it, answers for
-   * that account, and so is only chosen when the two accounts match.
-   */
-  repository: Schema.optional(TrimmedNonEmptyString),
-});
-export type PullRequestRoutingIdentityInput = typeof PullRequestRoutingIdentityInput.Type;
-
-export const PullRequestRoutingIdentityResult = Schema.Struct({
-  accountId: TrimmedNonEmptyString,
-  host: TrimmedNonEmptyString,
-  provider: SourceControlProviderKind,
-  viewer: TrimmedNonEmptyString,
-});
-export type PullRequestRoutingIdentityResult = typeof PullRequestRoutingIdentityResult.Type;
-
-export const PullRequestRoutingResult = Schema.Struct({
-  accountId: TrimmedNonEmptyString,
-  host: TrimmedNonEmptyString,
-  provider: SourceControlProviderKind,
-  viewer: TrimmedNonEmptyString,
-  projectTitle: TrimmedNonEmptyString,
-  workspaceRoot: TrimmedNonEmptyString,
-});
-export type PullRequestRoutingResult = typeof PullRequestRoutingResult.Type;
 
 export const PullRequestLinkedThreadsResult = Schema.Struct({
   threads: Schema.Array(
@@ -705,13 +675,6 @@ export const PullRequestInvalidateInput = Schema.Struct({
   filesViewedOnly: Schema.optional(Schema.Boolean),
 });
 export type PullRequestInvalidateInput = typeof PullRequestInvalidateInput.Type;
-
-export const PullRequestReportStateInput = Schema.Struct({
-  reference: PullRequestRef,
-  state: PullRequestState,
-  isDraft: Schema.optional(Schema.Boolean),
-});
-export type PullRequestReportStateInput = typeof PullRequestReportStateInput.Type;
 
 /** The host's merge queue letting go of a pull request without merging it, newest first. */
 export const PullRequestMergeQueueRemoval = Schema.Struct({

@@ -385,14 +385,6 @@ export interface PullRequestProviderApi {
       readonly credentialFingerprint: string;
     }) => Effect.Effect<A, E, R>,
   ) => Effect.Effect<A, E | PullRequestProviderError, R>;
-  readonly getRoutingIdentity?: (input: {
-    readonly cwd: string;
-    readonly host: string;
-    readonly repository?: string;
-  }) => Effect.Effect<
-    { readonly accountId: string; readonly viewer: string },
-    PullRequestProviderError
-  >;
   readonly kind: SourceControlProviderKind;
   readonly capabilities: PullRequestCapabilities;
   /**

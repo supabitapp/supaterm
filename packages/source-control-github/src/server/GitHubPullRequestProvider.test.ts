@@ -68,7 +68,7 @@ it.effect("maps credential verification failures without relabeling operation fa
       }).pipe(Effect.andThen(Effect.fail("operation-failed")));
     expect(yield* verify(input, operation).pipe(Effect.flip)).toMatchObject({
       _tag: "PullRequestProviderError",
-      operation: "routeIdentity",
+      operation: "verifyCredential",
     });
     expect(operations).toBe(0);
     verificationFails = false;

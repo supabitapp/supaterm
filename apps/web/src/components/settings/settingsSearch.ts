@@ -1637,14 +1637,6 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
-    id: "pull-request-routing",
-    title: msg("Pull request sharing"),
-    to: "/settings/connections",
-    searchTerms: [
-      msg`pull request routing trusted environments shared credentials permissions read actions source control ${{ hosts: SOURCE_CONTROL_HOST_LABELS }}`,
-    ],
-  },
-  {
     id: "secret-providers",
     title: msg("Secret providers"),
     to: "/settings/secrets",

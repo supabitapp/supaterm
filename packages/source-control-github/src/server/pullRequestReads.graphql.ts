@@ -867,8 +867,8 @@ export const ViewerUser = Schema.Struct({
 })
 export interface ViewerUser extends Schema.Struct.Type<typeof ViewerUser.fields> {}
 
-/** `query RoutingIdentityViewer` */
-export const RoutingIdentityViewer = GraphQL.query("RoutingIdentityViewer", {
+/** `query ViewerIdentity` */
+export const ViewerIdentity = GraphQL.query("ViewerIdentity", {
   document: {
     variables: [],
     selections: [
@@ -881,9 +881,9 @@ export const RoutingIdentityViewer = GraphQL.query("RoutingIdentityViewer", {
     viewer: ViewerUser
   })
 })
-export declare namespace RoutingIdentityViewer {
-  export type Variables = typeof RoutingIdentityViewer.variables.Type
-  export type Result = typeof RoutingIdentityViewer.result.Type
+export declare namespace ViewerIdentity {
+  export type Variables = typeof ViewerIdentity.variables.Type
+  export type Result = typeof ViewerIdentity.result.Type
 }
 
 /** A user is an individual's account on GitHub that owns repositories and can make new content. */
@@ -2805,4 +2805,4 @@ export declare namespace PullRequestSourceBranch {
 }
 
 /** Every operation in pullRequestReads.graphql. */
-export const PullRequestReadsGraphQLGroup = GraphQLGroup.make(RoutingIdentityViewer, ActorAvatars, PullRequestCore, PullRequestCoreEnterprise, PullRequestCoreLegacy, PullRequestBaseMergeRules, PullRequestCheckContexts, PullRequestCheckContextsLegacy, PullRequestPreview, PullRequestActivity, PullRequestActivityLegacy, PullRequestCommitStats, PullRequestHeads, PullRequestNodeId, PullRequestSubject, ViewerPermissions, ReviewerCandidates, ReviewerCandidatesLegacy, LabelCandidates, RepositoryLabels, RepositoryReferences, RepositoryAuthors, PullRequestFilesViewed, PullRequestFileStats, PullRequestMergeMessage, PullRequestMergeMessageLegacy, PullRequestActionState, PullRequestActionStateEnterprise, PullRequestActionStateLegacy, PullRequestBranchToDelete, PullRequestSourceBranch)
+export const PullRequestReadsGraphQLGroup = GraphQLGroup.make(ViewerIdentity, ActorAvatars, PullRequestCore, PullRequestCoreEnterprise, PullRequestCoreLegacy, PullRequestBaseMergeRules, PullRequestCheckContexts, PullRequestCheckContextsLegacy, PullRequestPreview, PullRequestActivity, PullRequestActivityLegacy, PullRequestCommitStats, PullRequestHeads, PullRequestNodeId, PullRequestSubject, ViewerPermissions, ReviewerCandidates, ReviewerCandidatesLegacy, LabelCandidates, RepositoryLabels, RepositoryReferences, RepositoryAuthors, PullRequestFilesViewed, PullRequestFileStats, PullRequestMergeMessage, PullRequestMergeMessageLegacy, PullRequestActionState, PullRequestActionStateEnterprise, PullRequestActionStateLegacy, PullRequestBranchToDelete, PullRequestSourceBranch)

@@ -13,7 +13,6 @@ import {
   PersistedConnectionTarget,
   SshConnectionTarget,
 } from "../connection/model.ts";
-import { StoredPullRequestRoutingPermission } from "../connection/pullRequestRoutingPermissions.ts";
 import { connectionRouteId } from "../connection/routes.ts";
 
 export const StoredConnectionCredential = Schema.Struct({
@@ -33,9 +32,6 @@ export const ConnectionCatalogDocument = Schema.Struct({
   targets: ForwardCompatibleArray(PersistedConnectionTarget),
   profiles: Schema.Array(ConnectionProfile),
   credentials: Schema.Array(StoredConnectionCredential),
-  // Pull request routing grants. The field name predates the rename and stays, so older and
-  // newer clients sharing this document keep reading and revoking the same grants.
-  githubRoutingPermissions: Schema.optionalKey(Schema.Array(StoredPullRequestRoutingPermission)),
   disabledEnvironmentIds: Schema.Array(EnvironmentId).pipe(
     Schema.withDecodingDefaultKey(Effect.succeed([])),
   ),
@@ -204,13 +200,6 @@ export function removeConnectionFromCatalog(
     pinnedEnvironmentIds: options?.preservePin
       ? next.pinnedEnvironmentIds
       : removeCatalogValue(next.pinnedEnvironmentIds, (value) => value, environmentId),
-    ...(next.githubRoutingPermissions === undefined
-      ? {}
-      : {
-          githubRoutingPermissions: next.githubRoutingPermissions.filter(
-            (permission) => permission.environmentId !== environmentId,
-          ),
-        }),
   };
 }
 
