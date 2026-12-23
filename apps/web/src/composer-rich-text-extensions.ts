@@ -18,8 +18,11 @@ import { CodeBlock } from "@tiptap/extension-code-block";
 import { Heading } from "@tiptap/extension-heading";
 import { HorizontalRule } from "@tiptap/extension-horizontal-rule";
 import {
+  type AnyConfig,
   combineTransactionSteps,
   getChangedRanges,
+  getExtensionField,
+  getSchemaTypeByName,
   type Command,
   type Editor,
   InputRule,
@@ -54,6 +57,7 @@ import {
   parseListPrefix,
 } from "@supaterm/client-runtime/composer-editor/rich-text-doc";
 import { serializeEditorDoc } from "@supaterm/client-runtime/composer-editor/rich-text-map";
+import { changeKindOf } from "@supaterm/client-runtime/composer-editor/undo-grouping";
 
 /**
  * Tiptap's code mark excludes every other mark, which rejects the `bold+code`
@@ -209,7 +213,7 @@ export const ComposerCodeExtension = Code.extend({
       (rule) =>
         new InputRule({
           find: rule.find,
-          undoable: rule.undoable,
+          undoable: false,
           handler: (props) => {
             if (
               literalBackticksBefore(props.state.doc.resolve(props.range.from)) % 2 === 1 ||
@@ -259,6 +263,8 @@ function markInputRuleOutsideCode(find: RegExp, type: MarkType) {
   const rule = markInputRule({ find, type });
   return new InputRule({
     find,
+    // The closing marker stays visible as Markdown source, so Backspace deletes it.
+    undoable: false,
     handler: (props) => {
       const { state, range, match } = props;
       const code = state.schema.marks.code;
@@ -483,10 +489,7 @@ const ComposerListItemExtension = ListItem.extend({
 export const ComposerListExtensions = [
   BulletList.extend({
     addProseMirrorPlugins() {
-      return [
-        ...(this.parent?.() ?? []),
-        listNormalizationPlugin(() => this.editor.view.composing),
-      ];
+      return [...(this.parent?.() ?? []), listNormalizationPlugin(this.editor)];
     },
     addKeyboardShortcuts() {
       return withoutBlockChords(this.parent?.(), ["Mod-Shift-8"]);
@@ -500,9 +503,31 @@ export const ComposerListExtensions = [
   ComposerListItemExtension,
 ];
 
+/**
+ * Tiptap adds typed text to the document before the input rule it completes runs. Backspace can
+ * undo only the rule, so normalization leaves text that a rule is about to convert.
+ */
+function readInputRulePatterns(editor: Editor): RegExp[] {
+  return editor.extensionManager.extensions.flatMap((extension) => {
+    const addInputRules = getExtensionField<AnyConfig["addInputRules"]>(
+      extension,
+      "addInputRules",
+      {
+        name: extension.name,
+        options: extension.options,
+        storage: extension.storage,
+        editor,
+        type: getSchemaTypeByName(extension.name, editor.schema),
+      },
+    );
+    return (addInputRules?.() ?? []).flatMap(({ find }) => (find instanceof RegExp ? [find] : []));
+  });
+}
+
 /** Only changed top-level paragraphs can acquire a literal list prefix outside an input rule. */
-function listNormalizationPlugin(isComposing: () => boolean) {
+function listNormalizationPlugin(editor: Editor) {
   const key = new PluginKey<Set<number>>("composerListNormalization");
+  const inputRulePatterns = readInputRulePatterns(editor);
   return new Plugin<Set<number>>({
     key,
     state: {
@@ -553,9 +578,12 @@ function listNormalizationPlugin(isComposing: () => boolean) {
         });
       }
       // The next non-composition transaction can normalize after the browser finishes its DOM edits.
-      if (isComposing() || transactions.some((tr) => tr.getMeta("composition") != null))
+      if (editor.view.composing || transactions.some((tr) => tr.getMeta("composition") != null))
         return null;
 
+      const first = transactions[0]!;
+      const edit: Transaction = first.getMeta("appendedTransaction") ?? first;
+      const typing = changeKindOf(edit) === "insert";
       const tr = state.tr;
       for (const pos of [...pending].sort((a, b) => b - a)) {
         pending.delete(pos);
@@ -573,14 +601,18 @@ function listNormalizationPlugin(isComposing: () => boolean) {
           continue;
         const active = state.selection.$from.depth === 1 && state.selection.$from.before(1) === pos;
         const content = text.slice(markerLength);
+        const textBeforeCaret = text.slice(0, state.selection.$from.parentOffset);
+        const awaitsInputRule =
+          typing && inputRulePatterns.some((pattern) => pattern.test(textBeforeCaret));
         // Keep `- ` and unfinished task markers literal while the user is entering the gesture.
         if (
           active &&
-          (prefix.kind === "task"
-            ? !prefix.contentSpace
-            : prefix.kind === "bullet" &&
-              prefix.marker === "-" &&
-              (!content || /^\[(?:[ xX]\]?)?$/.test(content)))
+          (awaitsInputRule ||
+            (prefix.kind === "task"
+              ? !prefix.contentSpace
+              : prefix.kind === "bullet" &&
+                prefix.marker === "-" &&
+                (!content || /^\[(?:[ xX]\]?)?$/.test(content))))
         ) {
           pending.add(pos);
           continue;

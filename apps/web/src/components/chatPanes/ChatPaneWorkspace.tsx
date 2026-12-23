@@ -142,9 +142,7 @@ export function ChatPaneWorkspace({
               width={size.width}
               minChatWidth={Math.min(size.width, minimumExtent(layout, "column"))}
             >
-              <div className="flex h-full min-h-0 min-w-0">
-                <PaneGrid layout={layout} size={size} windowEdges={windowEdges} />
-              </div>
+              <PaneGrid layout={layout} size={size} windowEdges={windowEdges} />
             </ChatToolsLayout>
           ) : null}
         </div>

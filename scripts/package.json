@@ -24,7 +24,7 @@
     "plist": "3.1.0",
     "pngjs": "7.0.0",
     "sharp": "0.35.5",
-    "tar": "7.5.22"
+    "tar": "8.1.12"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",
@@ -32,7 +32,6 @@
     "@types/pngjs": "6.0.5",
     "esbuild": "0.28.2",
     "jszip": "3.10.1",
-    "postject": "1.0.0-alpha.6",
     "typescript-legacy": "npm:typescript@~6.0.3",
     "vite-plus": "catalog:"
   }

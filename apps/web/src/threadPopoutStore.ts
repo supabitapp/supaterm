@@ -275,6 +275,10 @@ export async function openThreadPopout(
     const child = window.open("about:blank", name, "popup");
     if (child === null) return false;
     pending = child;
+    // Without a doctype the page is in quirks mode, where a bare `:hover` matches only links and
+    // tables lose their line height. Writing one drops listeners, so nothing is set up before it.
+    child.document.write("<!doctype html>");
+    child.document.close();
     makeNodesWithThisDocument(child.document);
     trackPenPresses(child.document);
     stopMirroringDocument = mirrorDocumentStyles(child.document);

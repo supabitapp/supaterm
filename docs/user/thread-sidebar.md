@@ -58,12 +58,12 @@ If a turn fails because its workspace folder is missing, Supaterm pauses sending
 The thread list sorts threads by what they want from you:
 
 - **Pinned**: Threads you keep at the top.
-- **Needs you**: Threads that stopped and wait for you to answer, read, or continue, and your unsent drafts. A blue dot marks a result you have not read.
+- **Needs you**: Threads that stopped and wait for you to answer, read, or continue, and your unsent drafts. A green check marks a result you have not read.
 - **Working**: Threads that are running, or waiting on subagents, watched PRs, or monitors. Threads in a [group](#thread-groups-beta) stay with their group instead. A dashed circle means the agent is running, and a clock means it is waiting. The time beside it counts from your message, or from when the wait began. Threads return to **Needs you** when they finish, fail, or need input. A dev server the agent left running does not keep a thread here.
 - **Snoozed**: Threads you put off, with the time left until they wake. It shows only while something is snoozed.
 - **Done**: Threads you finished.
 
-**Working**, **Snoozed**, and **Done** start folded. Pinned threads stay in **Pinned** while they run.
+Select a section's name to fold or open it. **Working**, **Snoozed**, and **Done** start folded. The open thread stays visible in a folded section. Pinned threads stay in **Pinned** while they run.
 
 ### Group the thread list
 
@@ -78,7 +78,7 @@ Thread groups are off by default. Turn on **Settings → Labs → Thread groups*
 - **Add threads** (web/desktop): Choose **Add to group…** in the thread menu or its **Organize** submenu. Type to find a group, or choose **Create** to make one with that name. Select several threads first to add them together. **Move to group** and **Remove from group** change a grouped thread.
 - **Add threads on mobile** by long pressing a thread and opening **More** on iOS or **More → Organize** on Android. Pick a group or create one. Use the same menu to move the thread or remove it from the group.
 - **Add to group** and **Move to group** hide groups whose threads are all Done. Reopen a thread to list its group again. Typing a hidden group's name creates a separate group.
-- **Collapse a group** by tapping or clicking its heading. Snoozed and done groups start collapsed. On web and desktop, a collapsed group shows its most urgent thread status beside the count; mobile shows a status dot. Working and waiting threads take priority over unread results. The group's name stands out when the status shown needs you. The open thread stays visible. Each device remembers which groups you opened or closed.
+- **Collapse a group** by tapping or clicking its heading. Snoozed and done groups start collapsed. Outside **Snoozed** and **Done**, a collapsed group shows its most urgent thread status beside its name or count. Working and waiting threads take priority over unread results. The group's name stands out when the status shown needs you. The open thread stays visible. Each device remembers which groups you opened or closed.
 - **Start a thread in a group** (web/desktop): Choose **New thread in group** in the group's **⋯** menu. It opens a draft that joins the group when you send it. When the group spans projects or machines, pick where the thread starts.
 - **Drag** (web/desktop): In **Pinned** and **Needs you**, drop a thread between a group's threads or on its collapsed heading to add it, or drag it out to remove it. Drag the heading to move the whole group. Groups appear above ungrouped threads in **Needs you**.
 - **While a group works**: A group stays in place, even when all its threads are running. The number beside **Needs you** leaves running threads out, so it can show 0. With **Group by → Project**, projects list their threads without group headings, and each running thread moves to **Working** by itself.

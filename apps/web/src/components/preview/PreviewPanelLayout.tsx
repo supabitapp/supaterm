@@ -48,6 +48,7 @@ export function PreviewPanelSibling(props: ComponentProps<typeof ResizablePanel>
   const maximized = use(MaximizedContext);
   return (
     <ResizablePanel
+      className="flex flex-col"
       data-preview-panel-sibling=""
       id="preview-panel-sibling"
       inert={maximized}

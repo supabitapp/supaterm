@@ -3,7 +3,7 @@ import { type EnvironmentThreadShell, resolveThreadConnectionStatus } from "./mo
 import { hasUnseenRunFailure } from "./threadSnooze.ts";
 
 /**
- * Waiting (runtime "idle") is the agent parked on open subagents or monitors, blue like active
+ * Waiting (runtime "idle") is the agent parked on open subagents or monitors, grey like active
  * work rather than a false Done; commands left running, such as a dev server, read as ready.
  */
 export type ThreadRowStatus =
@@ -151,15 +151,22 @@ const THREAD_ATTENTION = [
 
 export type ThreadAttention = (typeof THREAD_ATTENTION)[number];
 
-/** What the threads want from the user, for a heading that hides their rows. */
-export function threadsAttention(
+/** The statuses the threads' rows show. Ready is a finished run not yet read. */
+export function threadsShownStatuses(
   threads: ReadonlyArray<ThreadRowStatusInput & CompletionInput>,
-): ThreadAttention[] {
-  const kinds = new Set(
+): ReadonlySet<ThreadRowStatus> {
+  return new Set(
     threads.flatMap((thread) => {
       const status = resolveThreadRowShownStatus(thread);
       return status !== "ready" || hasUnseenCompletion(thread) ? [status] : [];
     }),
   );
-  return THREAD_ATTENTION.filter((kind) => kinds.has(kind));
+}
+
+/** What the threads want from the user, for a heading that hides their rows. */
+export function threadsAttention(
+  threads: ReadonlyArray<ThreadRowStatusInput & CompletionInput>,
+): ThreadAttention[] {
+  const statuses = threadsShownStatuses(threads);
+  return THREAD_ATTENTION.filter((kind) => statuses.has(kind));
 }

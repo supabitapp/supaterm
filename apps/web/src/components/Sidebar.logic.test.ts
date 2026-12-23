@@ -368,7 +368,7 @@ describe("resolveThreadStatusPill", () => {
           blockedOnThreadWait: true,
         },
       }),
-    ).toMatchObject({ label: "Awaiting Input", pulse: false });
+    ).toMatchObject({ label: "Awaiting Input", kind: "input" });
   });
 
   it.each([
@@ -383,7 +383,7 @@ describe("resolveThreadStatusPill", () => {
       expect(resolveSidebarThreadStatus(thread)).toBe(status);
       expect(resolveThreadStatusPill({ thread })).toMatchObject({
         label,
-        pulse: status === "working",
+        kind: status,
       });
       expect(thread.runtime.status).toBe("running");
     },
@@ -403,7 +403,7 @@ describe("resolveThreadStatusPill", () => {
           },
         },
       }),
-    ).toMatchObject({ label: "Completed", pulse: false });
+    ).toMatchObject({ label: "Completed", kind: "ready" });
   });
 
   it("shows failed, not completed, when the unseen run failed", () => {
@@ -420,7 +420,7 @@ describe("resolveThreadStatusPill", () => {
     };
     expect(resolveThreadStatusPill({ thread: failed })).toMatchObject({
       label: "Failed",
-      pulse: false,
+      kind: "failed",
     });
     // The failure sends the thread to the inbox, so its pill must not say it is still waiting.
     const watching = {
@@ -798,7 +798,7 @@ describe("Working shelf", () => {
     const items: readonly SidebarListItem[] = [
       marker("pinned-header"),
       row("p1", "pinned"),
-      marker("pinned-divider"),
+      marker("active-header"),
       row("a1", "active"),
       row("a2", "active"),
       marker("working-header"),
@@ -834,7 +834,7 @@ describe("Working shelf", () => {
       // G is open. H is collapsed, so its member draws no row.
       const grouped: readonly SidebarListItem[] = [
         marker("pinned-header"),
-        marker("pinned-divider"),
+        marker("active-header"),
         heading("G"),
         member("g1", "G"),
         member("g2", "G"),
@@ -902,7 +902,7 @@ describe("Working shelf", () => {
 
       it("drops at the visible edges of a collapsed group that shows only the open thread", () => {
         const collapsed = (open: string): readonly SidebarListItem[] => [
-          marker("pinned-divider"),
+          marker("active-header"),
           row("above", "active"),
           heading("A"),
           ...["one", "two", "three"].map((key) => member(key, "A", key !== open)),
@@ -964,7 +964,7 @@ describe("Working shelf", () => {
           { kind: "thread-group", key: "heading:G", section: "pinned", threadGroup: "G" },
           { kind: "thread", key: "g1", section: "pinned", threadGroup: "G" },
           { kind: "thread", key: "g2", section: "pinned", threadGroup: "G" },
-          marker("pinned-divider"),
+          marker("active-header"),
           marker("done-header"),
         ];
         const target = resolveSidebarDropTarget(pinnedGroup, "p", "g1")!;
@@ -1056,7 +1056,7 @@ describe("Working shelf", () => {
           { kind: "thread-group", key: "heading", section: "pinned", threadGroup: "G" } as const,
           ...listed.slice(1, -1).map(member),
           row("g1b", "pinned"),
-          marker("pinned-divider"),
+          marker("active-header"),
         ];
         /** Drops `drag` on `over`, and checks that the sort lists the order the drop shows. */
         const drop = (drag: string, over: string) => {

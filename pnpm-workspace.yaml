@@ -67,8 +67,8 @@ catalog:
   tailwindcss: 4.3.3
   tldts: 7.4.2
   undici: 8.14.1
-  vite: npm:@voidzero-dev/vite-plus-core@8.4.0
-  vite-plus: 1.9.0
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
+  vite-plus: 1.11.1
   yaml: ^2.9.0
   # Markdown pipeline: the server counts find matches with the same parser the
   # web renders with, so both must resolve to one version.
@@ -305,8 +305,6 @@ peerDependencyRules:
     - vite
   allowedVersions:
     vite: "*"
-    # Vite+ 1.9 ships oxc-transform-react 0.156; plugin-react 6.1.2 still asks for ^0.152.
-    "@vitejs/plugin-react>oxc-transform-react": "0.156"
 
 # pnpm 12 links agent skills that dependencies ship into .claude/skills once
 # approved. We curate our own skills, so deny these to keep installs quiet.
