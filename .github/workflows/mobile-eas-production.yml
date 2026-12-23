@@ -215,6 +215,7 @@ jobs:
       APP_VARIANT: production
       NODE_OPTIONS: --max-old-space-size=8192
       MOBILE_PLATFORM: ${{ matrix.platform }}
+      IOS_TESTFLIGHT: ${{ github.event_name == 'push' && '1' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -247,7 +248,7 @@ jobs:
           RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           set -o pipefail
-          version=$(npx expo config --json --type public | jq -er '.version')
+          version=$(npx expo config --json --type public | jq -er --arg platform "$MOBILE_PLATFORM" '.[$platform].version // .version')
           if [ -n "$RELEASE_VERSION" ] && [ "$version" != "$RELEASE_VERSION" ]; then
             echo "::error::Expo version $version differs from stable $RELEASE_VERSION."
             exit 1
@@ -283,18 +284,12 @@ jobs:
           MOBILE_FINGERPRINT: ${{ steps.config.outputs.fingerprint }}
         with:
           script: |
-            const { findBuilds, findAppStoreReview } = require('./.github/scripts/mobile-build-history.cjs');
+            const { findBuilds } = require('./.github/scripts/mobile-build-history.cjs');
             const { MOBILE_PLATFORM: platform, MOBILE_VERSION: version, MOBILE_FINGERPRINT: fingerprint } = process.env;
             const { versionBuild, compatibleBuild } = await findBuilds({
               github, context, profile: 'production', platform, version, fingerprint,
             });
-            const needsBuild = !versionBuild || !compatibleBuild;
-            const versionClosed = needsBuild && platform === 'ios' &&
-              await findAppStoreReview({ github, context, version });
-            if (versionClosed) {
-              core.warning(`iOS ${version} was sent for App Store review, and Apple rejects new builds of a live version. Use the next stable release to ship native fingerprint ${fingerprint}.`);
-            }
-            core.setOutput('build', needsBuild && !versionClosed);
+            core.setOutput('build', !versionBuild || !compatibleBuild);
             core.setOutput('compatible', Boolean(compatibleBuild));
       - id: build
         name: Compile and sign
@@ -442,7 +437,6 @@ jobs:
     permissions: &review-permissions
       actions: read
       contents: read
-      deployments: write
       pull-requests: read
     uses: ./.github/workflows/mobile-store-review.yml
     with:
@@ -483,7 +477,7 @@ jobs:
     needs: [prepare, production]
     if: >-
       !cancelled() && vars.IOS_RELEASE_MODE == '' &&
-      (github.event_name == 'push' || inputs.mode == 'build') &&
+      github.event_name == 'push' &&
       needs.prepare.result == 'success' && needs.prepare.outputs.ios == 'true'
     runs-on: depot-ubuntu-24.04
     environment: release

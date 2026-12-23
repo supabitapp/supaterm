@@ -345,6 +345,8 @@ const config: ExpoConfig = {
     fallbackToCacheTimeout: 0,
   },
   ios: {
+    // Apple takes no new builds of a version once it ships, so TestFlight stays on the next major.
+    version: process.env.IOS_TESTFLIGHT === "1" ? "28.0.0" : undefined,
     icon: variant.assets.iosIcon,
     supportsTablet: true,
     requireFullScreen: process.env.SUPATERM_SHOWCASE_CAPTURE_BUILD === "1",
