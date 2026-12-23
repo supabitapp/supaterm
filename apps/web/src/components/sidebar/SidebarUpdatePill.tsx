@@ -490,7 +490,7 @@ function SidebarUpdateControl() {
         aria-label={tooltip}
         aria-disabled={isInteractionDisabled || undefined}
         className={cn(
-          "relative inline-flex size-8 items-center justify-center rounded-full bg-sidebar-control-surface text-sidebar-foreground outline-hidden ring-ring transition-colors focus-visible:ring-2 focus-visible:ring-inset",
+          "relative inline-flex size-8 items-center justify-center rounded-md text-sidebar-foreground outline-hidden ring-ring transition-colors focus-visible:ring-2 focus-visible:ring-inset",
           isInteractionDisabled
             ? "cursor-not-allowed"
             : "cursor-pointer hover:bg-sidebar-row-hover",
