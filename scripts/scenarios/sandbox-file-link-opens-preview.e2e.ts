@@ -36,6 +36,7 @@ test(
       const link = screen.getByRole("link", LABEL);
       await expect(link).toBeVisible();
       await link.tap();
+      await screen.getByRole("button", "Open in panel").tap();
       await expect
         .poll(() =>
           browser.evaluate(() => {

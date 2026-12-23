@@ -35,6 +35,7 @@ test(
     await expect(citation).toBeVisible();
     await citation.tap();
     await expect.poll(editorText).toContain("Quarterly draft body");
+    await screen.getByRole("button", "Open in panel").tap();
     // The file opens at its workspace path, so the tree selects it and no `.` crumb appears.
     await expect
       .poll(() =>

@@ -26,7 +26,6 @@ test(
 
     await screen.getByRole("button", /^Agent See/).tap();
     await screen.getByRole("link", /^sources\.md/).tap();
-    await screen.getByRole("button", "Show rendered markdown").tap();
     await screen.getByText("See the source", { exact: false }).waitFor();
     await app.screenshot("quoted-footnote-definition");
     await expect(browser.locator("a[data-footnote-ref]")).toHaveCount(1);

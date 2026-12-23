@@ -28,7 +28,6 @@ test(
     await supaterm.open(thread);
     await screen.getByRole("button", /^Agent See/).tap();
     await screen.getByRole("link", /^review\.md/).tap();
-    await screen.getByRole("button", "Show rendered markdown").tap();
     await screen.getByRole("link", "inner", { exact: true }).waitFor();
     await app.screenshot("path-after-html-links");
     expect(await screen.getByRole("link", "checklist.ts", { exact: true }).count()).toBe(1);
