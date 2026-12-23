@@ -60,7 +60,7 @@ function ProjectActionRow({
         </span>
       }
       description={
-        <span className="block max-w-full truncate">
+        <span className="block max-w-full truncate ps-6">
           {runsWhen.map((when) => `${m(AUTOMATIC_COMMAND_LABELS[when])} · `)}
           <code className="font-mono">{script.command}</code>
         </span>

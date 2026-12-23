@@ -58,7 +58,8 @@ export function ProjectActionsSettings() {
   const actions = shown?.actions ?? { saved: [], file: [], scripts: [] };
   const keybindings = shown?.config.keybindings ?? DEFAULT_RESOLVED_KEYBINDINGS;
   const mixed = new Set(actionTargets.map((entry) => JSON.stringify(entry.actions))).size > 1;
-  const empty = !mixed && actions.saved.length === 0;
+  const showsFileActions = !mixed && actions.file.some((action) => action.status !== "replaced");
+  const empty = !mixed && !showsFileActions && actions.saved.length === 0;
   const [request, setRequest] = useState<ProjectScriptEditorRequest | null>(null);
   const { saving, reset, remove, submit, turnOn } = useProjectScriptSettings(
     actionTargets.map(({ candidate, config, member, actions: { file } }) => ({
@@ -114,8 +115,10 @@ export function ProjectActionsSettings() {
       setRequest(editorRequestForScript(script, keybindings, actions)),
     onTurnOn: (action: ProjectFileAction) => void turnOn(action),
   };
-  const showsFileActions = !mixed && actions.file.some((action) => action.status !== "replaced");
-  const showsFileSection = showsFileActions || unapproved.length > 0 || fileStatus === "invalid";
+  // Until the approvals load, the switches would say that unapproved actions run.
+  const approvalsLoading = approvals.isPending && approvals.data === null;
+  const showsFileSection =
+    fileStatus === "invalid" || (!approvalsLoading && (showsFileActions || unapproved.length > 0));
   return (
     <>
       {showsFileSection ? (
@@ -142,9 +145,10 @@ export function ProjectActionsSettings() {
           ) : null}
           {fileStatus === "invalid" ? (
             <SettingsRow
-              title={gt`supaterm.json is invalid`}
+              title={
+                <span className="text-warning-foreground">{gt`supaterm.json is invalid`}</span>
+              }
               description={gt`A supaterm.json exists in this checkout but fails to parse, so every action and icon it declares is ignored. Check the JSON syntax and icon values.`}
-              className="text-warning"
             />
           ) : null}
         </SettingsSection>
