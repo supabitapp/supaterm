@@ -121,7 +121,6 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
       height: `${position.height}px`,
       margin: "0",
       boxSizing: "border-box",
-      contentVisibility: "visible",
       transform: "none",
       transition: "none",
       pointerEvents: "none",
