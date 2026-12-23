@@ -567,7 +567,7 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
         ),
       { concurrency: 4 },
     );
-    return Math.min(Infinity, ...waits);
+    return Math.min(...waits);
   });
 
   const sendCard = Effect.fn("MobilePush.sendCard")(function* (
