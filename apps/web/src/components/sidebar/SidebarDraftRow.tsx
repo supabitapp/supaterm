@@ -257,7 +257,7 @@ export const SidebarDraftRow = memo(function SidebarDraftRow(props: {
           >
             <SidebarRowLine title>
               <span
-                className="min-w-0 flex-1 truncate text-start text-sm text-sidebar-foreground group-hover/sidebar-row:text-foreground"
+                className="min-w-0 flex-1 truncate text-start text-sm text-sidebar-muted-foreground group-hover/sidebar-row:text-foreground"
                 dir={markdownProseDirection(preview)}
               >
                 {preview}

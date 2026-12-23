@@ -365,7 +365,7 @@ function ThreadListSection(props: {
       <Text
         className={cn(
           "shrink text-xs font-supaterm-medium",
-          sidebarPane ? "text-drawer-foreground" : "text-foreground-secondary",
+          sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-tertiary",
         )}
         numberOfLines={1}
       >
@@ -1022,7 +1022,7 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
       "text-base",
       selected
         ? selectedThreadRowColors.foregroundClassName
-        : rowAppearance.readForegroundClassName,
+        : rowAppearance.mutedForegroundClassName,
     ),
     project: props.showProjectIcon ? props.project : null,
     keepsIconSpace: !props.showProjectIcon,
@@ -2020,14 +2020,18 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         ? selectedThreadRowColors.foregroundClassName
         : standsOut
           ? "text-foreground"
-          : variant === "slim"
-            ? rowAppearance.mutedForegroundClassName
-            : rowAppearance.readForegroundClassName,
+          : rowAppearance.mutedForegroundClassName,
       isRegeneratingTitle && "opacity-55",
     ),
     project: variant === "slim" && hidesProjectIcon ? null : iconProject,
     keepsIconSpace,
-    dimsProjectIcon: variant === "slim" && !selected,
+    projectIconClassName: selected
+      ? undefined
+      : variant === "slim"
+        ? "opacity-40"
+        : running
+          ? "opacity-60"
+          : undefined,
     projectIconFallbacks,
     branch: thread.branch,
     issues: thread.issues,
@@ -2383,7 +2387,7 @@ export interface ThreadRowItemContent {
   /** Under a project heading, titles line up with the heading's name instead of its icon. */
   readonly keepsIconSpace?: boolean;
   /** Finished work recedes. */
-  readonly dimsProjectIcon?: boolean;
+  readonly projectIconClassName?: string | undefined;
   readonly branch: string | null;
   readonly issues: ReadonlyArray<{ readonly displayKey: string }> | undefined;
   readonly pr: ThreadPrPresentation | null;
@@ -2429,7 +2433,7 @@ export function threadRowItemNode(
       );
     case "projectIcon":
       return project ? (
-        <View className={content.dimsProjectIcon ? "opacity-40" : undefined}>
+        <View className={content.projectIconClassName}>
           <ProjectFavicon
             environmentId={content.environmentId}
             faviconPath={project.faviconPath}

@@ -97,16 +97,14 @@ export function SidebarDragBoundary(props: {
         <div
           className={cn(
             "sidebar-drag-boundary-label absolute inset-x-2 flex h-4 items-center gap-1.5 text-xs",
-            persistent ? "bottom-2 font-medium text-sidebar-foreground" : "top-1",
-            !persistent && !props.isDropTarget && "text-sidebar-muted-foreground",
+            persistent ? "bottom-2 font-medium" : "top-1",
+            !props.isDropTarget && "text-sidebar-muted-foreground",
             props.isDropTarget && "text-primary",
           )}
         >
           <span className="shrink-0">{props.label}</span>
           {persistent ? (
-            <span className="font-normal text-sidebar-muted-foreground tabular-nums">
-              {props.count!.toLocaleString()}
-            </span>
+            <span className="font-normal tabular-nums">{props.count!.toLocaleString()}</span>
           ) : (
             <span
               aria-hidden
@@ -146,7 +144,8 @@ export function SidebarSectionHeader(props: {
         }}
         expanded={props.toggle.expanded}
         count={props.count}
-        tone={props.isDropTarget ? "accent" : props.dragging ? "emphasized" : "muted"}
+        weight="normal"
+        tone={props.isDropTarget ? "accent" : props.dragging ? "emphasized" : "quiet"}
         data-testid={`sidebar-${shelf}-shelf-toggle`}
       >
         {props.label}

@@ -72,7 +72,7 @@ import {
   SIDEBAR_GROUP_DRAG_OFFSET,
   SIDEBAR_SORTABLE_DRAG_ENABLED,
 } from "./SidebarThreadRow";
-import { resolveThreadStatusPresentation, TopStatusIcon } from "./ThreadTopStatus";
+import { SidebarStatusGlyph } from "./ThreadTopStatus";
 
 type Thread = EnvironmentThreadShell;
 
@@ -99,31 +99,20 @@ const HEADING_STATUS_RANK: Partial<Record<SidebarTopStatusKind, number>> = {
 
 /** The status of the member whose row status is most urgent, or null when none has one. */
 function resolveHeadingStatus(members: readonly Thread[]) {
-  let best: {
-    kind: SidebarTopStatusKind;
-    preparing: boolean;
-    goal: boolean;
-    rank: number;
-  } | null = null;
+  let best: { kind: SidebarTopStatusKind; rank: number } | null = null;
   for (const thread of members) {
-    const status = resolveSidebarRowStatus(thread);
     const kind = resolveSidebarV2TopStatus({
-      status,
+      status: resolveSidebarRowStatus(thread),
       isUnread: hasUnseenCompletion(thread),
       isWoke: false,
     });
     if (kind === null) continue;
     const rank = HEADING_STATUS_RANK[kind];
     if (rank !== undefined && (best === null || rank < best.rank)) {
-      best = {
-        kind,
-        preparing: status === "preparing",
-        goal: thread.goal?.status === "active",
-        rank,
-      };
+      best = { kind, rank };
     }
   }
-  return best;
+  return best?.kind ?? null;
 }
 
 function threadGroupOutlines(
@@ -277,7 +266,8 @@ export function SidebarThreadGroup(props: {
   const sharedWake = props.outline.sharedWakeAt;
   const { pullRequestCount } = props.outline;
   const headingStatus = collapsed ? resolveHeadingStatus(members) : null;
-  const status = headingStatus ? resolveThreadStatusPresentation(gt, headingStatus) : null;
+  const standsOut =
+    headingStatus !== null && headingStatus !== "working" && headingStatus !== "waiting";
   const pullRequestLabel = `${pullRequestCount}${props.outline.partial ? "+" : ""}`;
   const { listeners, node, setNodeRef, transform, transition, isDragging } = useSortable({
     id,
@@ -350,14 +340,24 @@ export function SidebarThreadGroup(props: {
         aria-expanded={!collapsed}
         onClick={props.onToggle}
         className={cn(
-          "flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md ps-1.5 pe-2.5 any-pointer-coarse:pe-9 text-left text-sm font-medium outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-          active ? "text-foreground" : "text-sidebar-foreground hover:text-foreground",
+          "flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-2.5 any-pointer-coarse:pe-9 text-left text-sm font-medium outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+          active || standsOut
+            ? "text-foreground"
+            : "text-sidebar-muted-foreground hover:text-foreground",
         )}
       >
-        <span className="flex shrink-0 text-icon-muted">
+        <span className="flex w-4 shrink-0 justify-center text-icon-muted">
           <DisclosureChevron open={!collapsed} />
         </span>
-        {group.icon ? <ThreadGroupIcon icon={group.icon} className="size-4 shrink-0" /> : null}
+        {group.icon ? (
+          <ThreadGroupIcon
+            icon={group.icon}
+            className={cn(
+              "size-4 shrink-0",
+              (done || snoozed) && !active && "opacity-50 grayscale",
+            )}
+          />
+        ) : null}
         <SharedTooltipTrigger
           render={
             <span
@@ -396,18 +396,8 @@ export function SidebarThreadGroup(props: {
             menuOpen && "not-any-pointer-coarse:opacity-0",
           )}
         >
-          {headingStatus && status ? (
-            <>
-              <TopStatusIcon
-                icon={status.icon ?? "working"}
-                className={
-                  headingStatus.kind === "waiting" ? "text-info-foreground" : status.className
-                }
-              />
-              <span className="sr-only">{status.label}</span>
-            </>
-          ) : null}
-          <span className={cn(status && "sr-only @min-[13rem]/thread-group:not-sr-only")}>
+          {headingStatus ? <SidebarStatusGlyph kind={headingStatus} /> : null}
+          <span className={cn(headingStatus && "sr-only @min-[13rem]/thread-group:not-sr-only")}>
             {props.outline.count}
             {props.outline.partial ? "+" : null}
           </span>

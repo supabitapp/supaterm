@@ -4108,7 +4108,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             key="done-shelf-header"
                             marker="done-header"
                             className={
-                              workingThreads.length === 0 ? FIRST_SHELF_CLASS_NAME : undefined
+                              workingThreads.length === 0
+                                ? FIRST_SHELF_CLASS_NAME
+                                : workingShelfExpanded
+                                  ? "h-10 pt-2"
+                                  : undefined
                             }
                             label={gt({ context: "sidebar section" })`Done`}
                             count={doneCount + snoozedThreads.length}

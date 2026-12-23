@@ -59,8 +59,6 @@ export function getThreadListRowAppearance(
     className: undefined,
     interactionClassName: sidebarPane ? "bg-thread-hover" : "bg-row-hover",
     interactionOpacity: selected ? 0 : 1,
-    /** Titles with nothing new to read. */
-    readForegroundClassName: sidebarPane ? "text-drawer-foreground" : "text-foreground-secondary",
     mutedForegroundClassName: sidebarPane
       ? "text-drawer-foreground-muted"
       : "text-foreground-muted",

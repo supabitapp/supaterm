@@ -1172,10 +1172,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           ? "relative text-muted-foreground"
           : standsOut || props.isActive || isSelected
             ? "text-foreground"
-            : cn(
-                "group-focus-within/sidebar-row:text-foreground group-hover/sidebar-row:text-foreground",
-                isParked ? "text-secondary-label" : "text-sidebar-foreground",
-              ),
+            : "text-sidebar-muted-foreground group-focus-within/sidebar-row:text-foreground group-hover/sidebar-row:text-foreground",
       )}
       dir={textDirection(thread.title)}
     >
@@ -1276,7 +1273,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     sortable?.isDragging && "pointer-events-none relative z-20 **:pointer-events-none",
     props.followsGroupDrag && "z-20 bg-sidebar",
     // A dragged row sits at the depth the drop gives it.
-    (props.dragInGroup ?? grouped) && "ps-5",
+    (props.dragInGroup ?? grouped) && "ps-6",
     grouped && "relative",
     // A thread dragged on its own can land in another group, so it drops its tint.
     grouped &&
@@ -1377,7 +1374,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         ) : shownStatus !== null ? (
           <>
             {showDuration && showsTime ? (
-              <span aria-hidden className={cn(status !== "waiting" && "text-sidebar-foreground")}>
+              <span aria-hidden>
                 <WorkingDuration
                   short
                   environmentId={thread.environmentId}
@@ -1445,10 +1442,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       <span
         className={cn(
           "flex",
-          // Finished work recedes until the pointer or the open thread calls it back.
+          // Finished and running work recedes until the pointer or the open thread calls it back.
           isParked &&
             !props.isActive &&
             "opacity-50 grayscale group-focus-within/sidebar-row:opacity-100 group-focus-within/sidebar-row:grayscale-0 group-hover/sidebar-row:opacity-100 group-hover/sidebar-row:grayscale-0",
+          showDuration &&
+            !isParked &&
+            !props.isActive &&
+            "opacity-60 group-focus-within/sidebar-row:opacity-100 group-hover/sidebar-row:opacity-100",
         )}
       >
         <ProjectFavicon
@@ -1570,7 +1571,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       <span
         aria-hidden
         className={cn(
-          "pointer-events-none absolute start-3 -top-px bottom-0 w-2 text-sidebar-foreground",
+          "pointer-events-none absolute start-4.5 -top-px bottom-0 w-3 text-sidebar-foreground",
           props.activeGroup ? "opacity-40" : "opacity-20",
         )}
       >
