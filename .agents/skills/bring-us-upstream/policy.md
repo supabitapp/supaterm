@@ -57,11 +57,6 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 - reason: Upstream release CI, nightly scripts, marketing stats, launch-video stagings, Blacksmith tweaks, contributor vouch lists and the `pl` catalog. Supaterm has its own release pipeline and no `pl` locale.
 - revisit: never
 
-### node-26
-
-- reason: Node 26 bumps. Supaterm pins Node 24 in `package.json` engines.
-- revisit: Supaterm moves to Node 26.
-
 ### boring-sidebar
 
 - reason: Upstream's Boring sidebar and its palette toggle. Supaterm's grouped sidebar covers ordering by dragging group headers.
