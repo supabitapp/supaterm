@@ -15,8 +15,14 @@ function Sheet<Payload>(props: SheetPrimitive.Root.Props<Payload>) {
   );
 }
 
-function SheetPortal(props: SheetPrimitive.Portal.Props) {
-  return <SheetPrimitive.Portal container={usePortalContainer()} {...props} />;
+function SheetPortal({ container, ...props }: SheetPrimitive.Portal.Props) {
+  const inheritedContainer = usePortalContainer();
+  return (
+    <SheetPrimitive.Portal
+      container={container === undefined ? inheritedContainer : container}
+      {...props}
+    />
+  );
 }
 
 // Backdrop and popup share one duration so `transitionDurationMs` retimes both.
