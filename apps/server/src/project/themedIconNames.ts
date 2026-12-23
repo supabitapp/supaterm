@@ -1,8 +1,6 @@
 import { isProjectFaviconPath } from "@supaterm/shared/projectFavicon";
 import type { ThemeAppearance } from "@supaterm/shared/themePalettes";
 
-/** Words that only qualify the theme, as in `logo-on-dark` or `icon-dark-mode`. */
-const THEME_FILLERS = new Set(["on", "for", "mode", "theme"]);
 const SIZE_RE = /^(\d+)(?:x\d+)?$/;
 
 interface ThemedIconName {
@@ -24,9 +22,7 @@ function parseIconName(fileName: string): ThemedIconName | null {
   const isLight = words.includes("light");
   if (isDark && isLight) return null;
   const theme = isDark ? "dark" : isLight ? "light" : null;
-  const subject = words.filter(
-    (word) => word !== theme && !SIZE_RE.test(word) && !(theme && THEME_FILLERS.has(word)),
-  );
+  const subject = words.filter((word) => word !== theme && !SIZE_RE.test(word));
   // A name without a size is the main file, and usually a vector.
   const size = words.map((word) => SIZE_RE.exec(word)?.[1]).find((digits) => digits !== undefined);
   return { fileName, subject: subject.join("-"), theme, size: size ? Number(size) : Infinity };

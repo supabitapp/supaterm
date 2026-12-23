@@ -225,6 +225,7 @@ export function createProjectFaviconCache(input: {
     }
     // The project no longer ships an image for this theme.
     if (!isThemed) remove(keyFor(target, appearance));
+    const revision = getProjectFaviconCacheKey(target.environmentId, target.cwd, url);
     const save = (dataUrl: string) => {
       const entry: ProjectFaviconEntry = {
         environmentId: target.environmentId,
@@ -238,7 +239,6 @@ export function createProjectFaviconCache(input: {
       entries.set(key, entry);
       persist(() => input.storage.put(key, entry));
     };
-    const revision = getProjectFaviconCacheKey(target.environmentId, target.cwd, url);
     const cached = entries.get(key);
     if (cached) {
       entries.delete(key);
