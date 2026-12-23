@@ -160,8 +160,9 @@ jobs:
   ios:
     name: iOS ${{ matrix.device }}
     needs: ios-build
-    # iPhone Duo captures time out on the 3-core, 7 GB GitHub runner.
-    runs-on: ${{ startsWith(matrix.device, 'iphone-duo-') && 'depot-macos-27' || 'xcode-27' }}
+    # The 3-core, 7 GB GitHub runner times out on the larger devices and captures
+    # the iPad terminal before it has any content.
+    runs-on: ${{ contains(fromJSON('["iphone-6.3", "iphone-6.5"]'), matrix.device) && 'xcode-27' || 'depot-macos-27' }}
     timeout-minutes: ${{ inputs.theme == 'all' && 180 || 60 }}
     strategy:
       fail-fast: false
