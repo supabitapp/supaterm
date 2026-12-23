@@ -1,7 +1,6 @@
 import {
   type EnvironmentId,
   type EnvironmentMachineKind,
-  type RepositoryIdentity,
   type VcsListRefsResult,
   type VcsRef,
   type ProjectId,
@@ -9,7 +8,6 @@ import {
 } from "@supaterm/contracts";
 import { gitCommandErrorDetail, thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import type { ThreadStructureRuntime } from "@supaterm/client-runtime/state/shell";
-import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import * as Schema from "effect/Schema";
 import { type M, mSource, msg } from "gt-react";
 import { refSearchMatches, sanitizeNewRefName } from "@supaterm/shared/git";
@@ -399,24 +397,6 @@ export function isWorktreeChangeBlocked(input: {
     input.nextWorktreePath !== input.currentWorktreePath &&
     deriveCanInterruptRunningThread(true, input.runtime)
   );
-}
-
-/**
- * The pull request a pasted link names when its repository is neither the project's own nor its
- * fork. The server decides whether it still belongs, such as through another remote or a rename.
- */
-export function pullRequestLinkOutsideProject(
-  reference: string | null,
-  identity: RepositoryIdentity | null | undefined,
-) {
-  const parsed = reference === null ? null : sourceControlClients.parseChangeRequestUrl(reference);
-  if (parsed === null) return null;
-  const canonical = sourceControlClients.canonicalRepositoryKey;
-  const key = canonical(sourceControlClients.repositoryKeyFromRemote(parsed.link.repositoryUrl));
-  const isProjects = [identity?.canonicalKey, identity?.origin?.canonicalKey].some(
-    (own) => own !== undefined && canonical(own) === key,
-  );
-  return isProjects ? null : parsed;
 }
 
 export function shouldIncludeBranchPickerItem(input: {

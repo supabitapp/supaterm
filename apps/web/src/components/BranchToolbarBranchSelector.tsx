@@ -62,7 +62,6 @@ import {
   deriveLocalBranchNameFromRemoteRef,
   isBranchHoldCurrent,
   isWorktreeChangeBlocked,
-  pullRequestLinkOutsideProject,
   resolveBranchTriggerLabel,
   resolveBranchToolbarPrBranch,
   resolveBranchSelectionTarget,
@@ -96,6 +95,7 @@ import { usePullRequestHandoffs } from "./pullRequest/usePullRequestActions";
 import { ProjectFavicon } from "./ProjectFavicon";
 import { openCommandPalette } from "../commandPaletteBus";
 import { findProjectForChangeRequest } from "@supaterm/client-runtime/change-request-links";
+import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 
 export interface BranchToolbarBranchSelectorHandle {
   open: () => void;
@@ -335,9 +335,16 @@ export function BranchToolbarBranchSelector({
   const prReference = parsePullRequestReference(trimmedBranchQuery);
   const canCheckoutPullRequest =
     canChangeThreadBranch && prReference !== null && onCheckoutPullRequestRequest !== undefined;
-  const outsidePullRequest = canCheckoutPullRequest
-    ? pullRequestLinkOutsideProject(prReference, activeProject?.repositoryIdentity)
+  const linkedPullRequest = canCheckoutPullRequest
+    ? sourceControlClients.parseChangeRequestUrl(prReference)
     : null;
+  // Only the server knows the project's other remotes, renames and forks.
+  const outsidePullRequest =
+    linkedPullRequest !== null &&
+    activeProject !== null &&
+    !findProjectForChangeRequest([activeProject], linkedPullRequest.link)
+      ? linkedPullRequest
+      : null;
   const outsidePullRequestQuery = useEnvironmentQuery(
     outsidePullRequest !== null && prReference !== null && activeProjectCwd !== null
       ? gitEnvironment.pullRequestResolution({
@@ -1041,11 +1048,6 @@ export function BranchToolbarBranchSelector({
       onLoadNext={branchRefState.loadNext}
       statusText={branchStatusText}
       isLoadingRefs={branchRefState.isLoadingFirstPage || isCheckingPullRequest}
-      emptyMessage={
-        isCheckingPullRequest && outsidePullRequest !== null
-          ? gt`Checking ${select({ term: changeRequestTermKind(outsidePullRequest.definition.changeRequest) }, { mr: "merge request", cr: "change request", other: "pull request" })}…`
-          : undefined
-      }
       notice={
         refs.some((refName) => isWorktreeChangeBlockedForRef(refName))
           ? messages(WORKTREE_CHANGE_BLOCKED_MESSAGE)

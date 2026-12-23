@@ -6238,19 +6238,6 @@
   "b3b403f3da9bdafa": "Failed to switch ref.",
   "ea8f9e590847b239": "Failed to create and switch ref.",
   "d75acd90f16377c3": ["Check out in ", ["project"]],
-  "3a1281160260f88a": [
-    "Checking ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    "…"
-  ],
   "5211108f81659cde": [
     "This ",
     [

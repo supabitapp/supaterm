@@ -6328,19 +6328,6 @@
   "b3b403f3da9bdafa": "Falha ao trocar de ref.",
   "ea8f9e590847b239": "Falha ao criar e trocar de ref.",
   "d75acd90f16377c3": ["Fazer checkout em ", ["project"]],
-  "3a1281160260f88a": [
-    "Verificando ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "a solicitação de alteração",
-        "mr": "o merge request",
-        "other": "o pull request"
-      }
-    ],
-    "…"
-  ],
   "5211108f81659cde": [
     [
       "term",

@@ -6380,18 +6380,6 @@
   "b3b403f3da9bdafa": "Ref konnte nicht gewechselt werden.",
   "ea8f9e590847b239": "Ref konnte nicht erstellt und gewechselt werden.",
   "d75acd90f16377c3": ["In ", ["project"], " auschecken"],
-  "3a1281160260f88a": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Änderungsanfrage",
-        "mr": "Merge Request",
-        "other": "Pull Request"
-      }
-    ],
-    " wird geprüft…"
-  ],
   "5211108f81659cde": [
     [
       "term",
