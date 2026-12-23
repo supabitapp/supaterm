@@ -69,7 +69,7 @@ export function UsageLimitsSection({
   const prompts = hasBalances ? [] : accessPrompts;
   const notices = collectLimitNotices(presentations, m, prompts);
   const consumedSwitch = (
-    <Label className="shrink-0 self-end @2xl/runway:mt-2 @2xl/runway:self-start">
+    <Label>
       {gt`Show usage consumed`}
       <Switch
         size="sm"

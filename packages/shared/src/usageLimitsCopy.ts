@@ -330,10 +330,15 @@ function ledgerWindowLabel(
 }
 
 export function ledgerWindowCopy(window: LimitPoolWindow, pool: LimitPool, resolve: M) {
+  const { reported } = window.members[0]!;
   const details =
     pool.driver === "cursor" ? cursorUsageWindowDetails(window.id, pool, resolve) : null;
   return {
-    label: details?.label ?? ledgerWindowLabel(window.members[0]!.reported, resolve),
+    label: details?.label ?? ledgerWindowLabel(reported, resolve),
+    /** The label only repeats the window's length, so it does not tell allowances apart. */
+    generic:
+      !details &&
+      (reported.id === "five_hour" || ["Session", "Weekly", "Monthly"].includes(reported.label)),
     description: details?.description,
   };
 }
@@ -462,7 +467,7 @@ export function ledgerMachineValues(
     .join(" · ");
 }
 
-export function ledgerCellTimes(
+function ledgerCellTimes(
   cell: LedgerCell,
   time: (at: number | null) => string,
   resolve: M = mSource,
@@ -482,19 +487,16 @@ export function ledgerLines(
   fields: ReturnType<typeof ledgerDisplay>["fields"],
   now: number,
   used: boolean,
-  clock: boolean,
   resolve: M = mSource,
 ) {
-  const dateTime = clock
-    ? new Intl.DateTimeFormat(undefined, {
-        month: "short",
-        day: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
-      })
-    : null;
+  const dateTime = new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
   const time = (at: number | null) =>
-    dateTime && at !== null && at > now && Number.isFinite(at)
+    at !== null && at > now && Number.isFinite(at)
       ? dateTime.format(at)
       : ledgerCountdown(at, now, resolve);
   return fields.map(({ window, label, index }) => {

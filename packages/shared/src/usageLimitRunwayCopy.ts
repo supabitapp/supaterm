@@ -6,9 +6,8 @@ import {
   type RunwayEntry,
   type RunwayKind,
   type RunwayLane,
-  type RunwayOutlook,
 } from "./usageLimitRunway.ts";
-import { displayLimitWindows, type LimitAccount, type LimitPool } from "./usageLimits.ts";
+import { displayLimitWindows, type LimitPool } from "./usageLimits.ts";
 import {
   formatDuration,
   ledgerAccountNames,
@@ -19,14 +18,6 @@ import {
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-
-const GENERIC_WINDOW_LABELS = new Set(["Session", "Weekly", "Monthly"]);
-
-function runwayWindowSuffix({ window, pool }: RunwayEntry, resolve: M) {
-  const { reported } = window.members[0]!;
-  if (reported.id === "five_hour" || GENERIC_WINDOW_LABELS.has(reported.label)) return null;
-  return ledgerWindowCopy(window, pool, resolve).label;
-}
 
 /** Round clock and calendar marks inside a lane, as percentages of its width. */
 export function runwayTicks(
@@ -59,66 +50,80 @@ export function runwayTicks(
   return ticks;
 }
 
-interface RunwayTimeStyle {
-  /** Forecasts hours away read to the hour. */
-  readonly forecast?: boolean;
-  /** Says "tomorrow" instead of the weekday. */
-  readonly sentence?: boolean;
+export interface RunwayTimes {
+  /** Times of day when set, otherwise countdowns. */
+  readonly clock: boolean;
+  readonly hour12?: boolean;
 }
 
-type RunwayTime = (at: number, style?: RunwayTimeStyle) => string;
-
-/** Formats a reset or run-out time. Keep one per render so rows share its formatters. */
-export function runwayClock(
-  now: number,
-  options: { readonly hour12?: boolean },
-  resolve: M = mSource,
-): RunwayTime {
+/** Keep one per render so rows share its formatters. */
+export function runwayClock(now: number, options: { readonly hour12?: boolean }) {
   const formats = (time: Intl.DateTimeFormatOptions) => ({
-    clock: new Intl.DateTimeFormat(undefined, { ...time, ...options }),
-    weekday: new Intl.DateTimeFormat(undefined, { weekday: "short", ...time, ...options }),
+    today: new Intl.DateTimeFormat(undefined, { ...time, ...options }),
+    week: new Intl.DateTimeFormat(undefined, { weekday: "short", ...time, ...options }),
   });
   const exact = formats({ hour: "numeric", minute: "2-digit" });
   // A bare hour on a 24-hour clock reads as a plain number.
-  const coarse = exact.clock.resolvedOptions().hour12 ? formats({ hour: "numeric" }) : exact;
+  const hourly = exact.today.resolvedOptions().hour12 ? formats({ hour: "numeric" }) : exact;
   const date = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
   const day = (at: number) => {
     const local = new Date(at);
     return Date.UTC(local.getFullYear(), local.getMonth(), local.getDate()) / DAY;
   };
   const today = day(now);
-  return (at, style) => {
+  return (at: number, wholeHour = false) => {
     const days = day(at) - today;
-    const { clock, weekday } = style?.forecast && at - now >= 5 * HOUR ? coarse : exact;
-    if (days <= 0) return clock.format(at);
-    if (days === 1 && style?.sentence) {
-      return resolve(msg`tomorrow at ${{ time: clock.format(at) }}`);
-    }
-    return (days < 7 ? weekday : date).format(at);
+    const format = wholeHour ? hourly : exact;
+    return (days <= 0 ? format.today : days < 7 ? format.week : date).format(at);
   };
 }
 
-/** A forecast is not accurate to the minute, so it should not read as if it were. */
-function roundForecast(at: number, now: number) {
-  const step = at - now < 5 * HOUR ? 5 * MINUTE : HOUR;
-  return Math.max(now, Math.round(at / step) * step);
+function runwayTimes(now: number, times: RunwayTimes, resolve: M) {
+  const clock = runwayClock(now, times);
+  const countdown = (ms: number) =>
+    resolve(
+      msg({
+        context: "time until a usage window resets",
+      })`in ${{ duration: formatDuration(ms, resolve) }}`,
+    );
+  return {
+    at: (at: number) => (times.clock ? clock(at) : countdown(at - now)),
+    /** A forecast is not accurate to the minute, so it should not read as if it were. */
+    forecast: ({ at, early }: { readonly at: number; readonly early: number }) => {
+      const left = at - now;
+      const step = left >= 5 * HOUR && early >= HOUR ? HOUR : early >= 5 * MINUTE ? 5 * MINUTE : 0;
+      if (!times.clock) {
+        return countdown(Math.max(MINUTE, step ? Math.round(left / step) * step : left));
+      }
+      if (step !== HOUR) return clock(step ? Math.max(now, Math.round(at / step) * step) : at);
+      // Local, because some zones sit at half past the UTC hour.
+      return clock(new Date(at + HOUR / 2).setMinutes(0, 0, 0), true);
+    },
+  };
 }
 
 function runwayVerdict(
-  outlook: RunwayOutlook,
-  now: number,
-  time: RunwayTime,
+  { outlook, cell }: RunwayEntry,
+  time: ReturnType<typeof runwayTimes>,
   resolve: M,
 ): { readonly title: string; readonly detail: string | null } {
+  const resets = (at: number) => resolve(msg`Resets ${{ resetsAt: time.at(at) }}`);
   switch (outlook.kind) {
     case "stale":
       return { title: resolve(msg("Refresh needed")), detail: resolve(msg("Last reported")) };
     case "locked":
       return {
         title: resolve(msg("Locked")),
-        detail: Number.isFinite(outlook.until)
-          ? resolve(msg`Unlocks ${{ time: time(outlook.until) }}`)
-          : resolve(msg("Unlock time unknown")),
+        detail: [
+          Number.isFinite(outlook.until)
+            ? resolve(msg`Unlocks ${{ time: time.at(outlook.until) }}`)
+            : resolve(msg("Unlock time unknown")),
+          cell.at !== null && cell.window.usedPercent > 0
+            ? resolve(msg`Refills ${{ time: time.at(cell.at) }}`)
+            : null,
+        ]
+          .filter((part) => part !== null)
+          .join(" · "),
       };
     case "spent":
       return {
@@ -126,24 +131,29 @@ function runwayVerdict(
         detail:
           outlook.until === null
             ? resolve(msg("Reset time unknown"))
-            : resolve(msg`Back ${{ time: time(outlook.until) }}`),
+            : resolve(msg`Back ${{ time: time.at(outlook.until) }}`),
       };
     case "short":
       return {
-        title: resolve(
-          msg`Runs out ${{ time: time(roundForecast(outlook.at, now), { forecast: true }) }}`,
-        ),
+        title: resolve(msg`Runs out ${{ time: time.forecast(outlook) }}`),
         detail: resolve(msg`${{ duration: formatDuration(outlook.early, resolve) }} before reset`),
       };
     case "late":
+      return { title: resolve(msg("Reset later than usual")), detail: resets(outlook.at) };
+    case "unpaced":
       return {
-        title: resolve(msg("Reset later than usual")),
-        detail: resolve(msg`Resets ${{ resetsAt: time(outlook.at) }}`),
+        title: cell.low ? resolve(msg("Low")) : resolve(msg("No forecast")),
+        detail:
+          outlook.at !== null
+            ? resets(outlook.at)
+            : cell.window.id === "monthly_spend"
+              ? null
+              : resolve(msg("Reset time unknown")),
       };
     case "lasts":
       return {
         title: resolve(msg({ context: "a usage limit that will not run out early" })`Lasts`),
-        detail: outlook.at === null ? null : resolve(msg`Resets ${{ resetsAt: time(outlook.at) }}`),
+        detail: outlook.at === null ? null : resets(outlook.at),
       };
   }
 }
@@ -167,33 +177,38 @@ export function runwayDisplay(
   options: {
     readonly reveal: boolean;
     readonly showUsed: boolean;
-    readonly time: RunwayTime;
+    readonly times: RunwayTimes;
     readonly providerLabel: (driver: LimitPool["driver"]) => string;
   },
   resolve: M = mSource,
 ) {
-  const { reveal, showUsed, time, providerLabel } = options;
+  const { reveal, showUsed, providerLabel } = options;
+  const time = runwayTimes(now, options.times, resolve);
   const { lanes, lead, ready, total } = usageRunway(pools, now);
   const names = new Map(
     pools.flatMap((pool) => [...ledgerAccountNames(pool.accounts, reveal, resolve)]),
   );
-  const accountTitle = (pool: LimitPool, account: LimitAccount) =>
-    `${providerLabel(pool.driver)} · ${names.get(account.key)}`;
+  const rowTitle = ({ window, pool }: RunwayEntry) => {
+    const { label, generic } = ledgerWindowCopy(window, pool, resolve);
+    return generic ? providerLabel(pool.driver) : `${providerLabel(pool.driver)} · ${label}`;
+  };
   const headline = () => {
     switch (lead.kind) {
       case "refresh":
         return resolve(msg("Refresh to see current limits"));
+      case "unpaced":
+        return resolve(msg("No forecast for these limits"));
       case "none":
         return resolve(
-          msg`No account is ready until ${{ time: time(lead.until, { sentence: true }) }}`,
+          msg`No account is ready. The next one is back ${{ time: time.at(lead.until) }}.`,
         );
       case "short":
         return resolve(
-          msg`${{ account: accountTitle(lead.entry.pool, lead.entry.row.account) }} runs out ${{ time: time(roundForecast(lead.at, now), { forecast: true, sentence: true }) }}`,
+          msg`${{ account: `${rowTitle(lead.entry)} · ${names.get(lead.entry.row.account.key)}` }} runs out ${{ time: time.forecast(lead.outlook) }}`,
         );
       case "back":
         return resolve(
-          msg`${{ account: accountTitle(lead.pool, lead.account) }} is back ${{ time: time(lead.until, { sentence: true }) }}`,
+          msg`${{ account: `${providerLabel(lead.pool.driver)} · ${names.get(lead.account.key)}` }} is back ${{ time: time.at(lead.until) }}`,
         );
       case "lasts":
         return resolve(msg("Every limit lasts until it resets"));
@@ -204,10 +219,10 @@ export function runwayDisplay(
   const detail = [
     lead.kind === "short"
       ? resolve(
-          msg`That is ${{ duration: formatDuration(lead.early, resolve) }} before the limit resets.`,
+          msg`That is ${{ duration: formatDuration(lead.outlook.early, resolve) }} before the limit resets.`,
         )
       : null,
-    total > 1 && lead.kind !== "ready" && lead.kind !== "refresh"
+    total > 1 && (lead.kind === "short" || lead.kind === "back" || lead.kind === "lasts")
       ? resolve(msg`${{ ready }} of ${{ total }} accounts are ready now.`)
       : null,
     lead.kind === "short" || lead.kind === "lasts"
@@ -224,8 +239,11 @@ export function runwayDisplay(
         : [];
     }),
   );
-  const seen = new Set<string>();
-  const isFirst = (key: string) => !seen.has(key) && Boolean(seen.add(key));
+  // An account sits on several lanes. The soonest row carries what is true of the whole account.
+  const accountRows = new Map<string, string>();
+  for (const { key, row } of lanes.flatMap((lane) => lane.entries)) {
+    if (!accountRows.has(row.account.key)) accountRows.set(row.account.key, key);
+  }
   return {
     headline: headline(),
     detail,
@@ -233,19 +251,14 @@ export function runwayDisplay(
     lanes: lanes.map((lane) => ({
       ...lane,
       title: runwayLaneTitle(lane.kind, resolve),
-      rows: lane.entries.map((entry) => {
-        const suffix = runwayWindowSuffix(entry, resolve);
-        const provider = providerLabel(entry.pool.driver);
-        return {
-          entry,
-          title: suffix ? `${provider} · ${suffix}` : provider,
-          name: names.get(entry.row.account.key)!,
-          balance: ledgerBalance(entry.cell, showUsed, resolve),
-          verdict: runwayVerdict(entry.outlook, now, time, resolve),
-          /** An account sits on several lanes. Its reset credits show on the soonest one. */
-          showCredits: isFirst(entry.row.account.key),
-        };
-      }),
+      rows: lane.entries.map((entry) => ({
+        entry,
+        title: rowTitle(entry),
+        name: names.get(entry.row.account.key)!,
+        balance: ledgerBalance(entry.cell, showUsed, resolve),
+        verdict: runwayVerdict(entry, time, resolve),
+        speaksForAccount: accountRows.get(entry.row.account.key) === entry.key,
+      })),
     })),
   };
 }

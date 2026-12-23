@@ -107,3 +107,8 @@ export function resolveModelShortName(
   const families = driverKind ? providerClients.get(driverKind)?.modelFamilies : undefined;
   return modelShortName(model.name, families ?? []);
 }
+
+/** Names the agent whose limits these are. The Claude client itself is labeled "Claude". */
+export function limitProviderLabel(driver: ProviderDriverKind): string {
+  return driver === "claudeAgent" ? "Claude Code" : (providerClients.get(driver)?.label ?? driver);
+}

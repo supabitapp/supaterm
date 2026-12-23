@@ -11,6 +11,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { usageLimitLedger } from "./usageLimitLedger.ts";
 import { usageRunway } from "./usageLimitRunway.ts";
+import { runwayDisplay } from "./usageLimitRunwayCopy.ts";
 import {
   type LimitAccount,
   collectProviderUsageLimits,
@@ -1072,6 +1073,46 @@ describe("pooled account columns", () => {
       total: 5,
       lead: { kind: "short", entry: { row: { account: { key: "ahead" } } } },
     });
+  });
+
+  it.each([
+    {
+      name: "a limit with no reset time",
+      windows: [{ id: "monthly_spend", kind: "monthly", label: "Monthly", usedPercent: 98 }],
+      headline: "No forecast for these limits",
+      verdicts: ["Low"],
+    },
+    {
+      name: "a session that refills before the spent week does",
+      windows: [
+        { ...window, usedPercent: 100 },
+        { ...weekly, usedPercent: 100, resetsAt: "2026-09-05T12:00:00.000Z" },
+      ],
+      headline: "No account is ready. The next one is back in 2d 0h.",
+      verdicts: ["Used up, Back in 2d 0h", "Used up, Back in 2d 0h"],
+    },
+    {
+      name: "a run-out moments away",
+      windows: [
+        { ...window, usedPercent: 99.9, resetsAt: "2026-09-03T13:00:00.000Z" },
+        { ...weekly, usedPercent: 10, resetsAt: "2026-09-05T12:00:00.000Z" },
+      ],
+      headline: "Claude Code · solo runs out in 1m",
+      verdicts: ["Runs out in 1m, 59m before reset", "Lasts, Resets in 2d 0h"],
+    },
+  ] as const)("does not overstate $name", ({ windows, headline, verdicts }) => {
+    const display = runwayDisplay(collectLimitPools([account("solo", windows)], now), now, {
+      reveal: false,
+      showUsed: false,
+      times: { clock: false },
+      providerLabel: () => "Claude Code",
+    });
+    expect(display.headline).toBe(headline);
+    expect(
+      display.lanes.flatMap((lane) =>
+        lane.rows.map(({ verdict }) => [verdict.title, verdict.detail].filter(Boolean).join(", ")),
+      ),
+    ).toEqual(verdicts);
   });
 
   it("excludes weekly-blocked sessions from the pool without changing snapshots or model allowances", () => {

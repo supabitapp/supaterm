@@ -28,9 +28,19 @@ export type RunwayOutlook =
   | { readonly kind: "locked"; readonly until: number }
   | { readonly kind: "stale" }
   | { readonly kind: "late"; readonly at: number }
+  /** Without a reset time and a window length there is no pace to forecast from. */
+  | { readonly kind: "unpaced"; readonly at: number | null }
   | { readonly kind: "lasts"; readonly at: number | null };
 
-const URGENCY = { spent: 0, short: 1, locked: 2, stale: 3, late: 4, lasts: 5 } as const;
+const URGENCY = {
+  spent: 0,
+  short: 1,
+  locked: 2,
+  stale: 3,
+  late: 4,
+  unpaced: 5,
+  lasts: 6,
+} as const;
 
 /** Percent spent per millisecond, averaged over the window so far. */
 function burnRate({ window, timeLeft }: LedgerCell, now: number) {
@@ -40,14 +50,18 @@ function burnRate({ window, timeLeft }: LedgerCell, now: number) {
     : 0;
 }
 
-export function runwayOutlook(cell: LedgerCell, now: number): RunwayOutlook {
+function runwayOutlook(cell: LedgerCell, rate: number, now: number): RunwayOutlook {
   const { window, at } = cell;
   if (cell.stale) return { kind: "stale" };
   if (cell.locked) return { kind: "locked", until: cell.unlock };
-  if (window.usedPercent >= 100) return { kind: "spent", until: at };
-  if (at === null) return { kind: "lasts", at };
-  if (cell.late) return { kind: "late", at };
-  const rate = burnRate(cell, now);
+  if (window.usedPercent >= 100) {
+    // A longer limit can still block the account after this one refills.
+    const until = at === null ? null : Math.max(at, cell.unlock);
+    return { kind: "spent", until: until === Infinity ? null : until };
+  }
+  if (cell.late && at !== null) return { kind: "late", at };
+  if (window.usedPercent === 0) return { kind: "lasts", at };
+  if (at === null || cell.timeLeft === null) return { kind: "unpaced", at };
   const empty = rate > 0 ? now + (100 - window.usedPercent) / rate : Infinity;
   // Early in a window a small gap from even spending swings the forecast by days.
   const reliable = paceOf(window, now) === "ahead" || cell.low;
@@ -63,6 +77,11 @@ export interface RunwayEntry {
   readonly row: LedgerRow;
   readonly cell: LedgerCell;
   readonly outlook: RunwayOutlook;
+  readonly rate: number;
+  /** When the quota is full again, or null when nothing says so. */
+  readonly refillAt: number | null;
+  /** The balance is shown as reported, because spending it now cannot be forecast. */
+  readonly paused: boolean;
 }
 
 export interface RunwayLane {
@@ -73,12 +92,12 @@ export interface RunwayLane {
 
 export type RunwayLead =
   | { readonly kind: "refresh" }
+  | { readonly kind: "unpaced" }
   | { readonly kind: "none"; readonly until: number }
   | {
       readonly kind: "short";
       readonly entry: RunwayEntry;
-      readonly at: number;
-      readonly early: number;
+      readonly outlook: Extract<RunwayOutlook, { readonly kind: "short" }>;
     }
   | {
       readonly kind: "back";
@@ -97,13 +116,17 @@ function runwayLead(
     .filter(({ row }) => !row.ready && Number.isFinite(row.readyAt))
     .sort((a, b) => a.row.readyAt - b.row.readyAt);
   if (!accounts.some(({ row }) => row.ready)) {
-    return soonest ? { kind: "none", until: soonest.row.readyAt } : { kind: "refresh" };
+    // An expired reading may hide an account that is already back.
+    if (accounts.some(({ row }) => row.status === "stale")) return { kind: "refresh" };
+    return soonest ? { kind: "none", until: soonest.row.readyAt } : { kind: "unpaced" };
   }
   const [short] = entries
     .flatMap((entry) =>
-      entry.outlook.kind === "short" && !entry.cell.scoped ? [{ entry, ...entry.outlook }] : [],
+      entry.outlook.kind === "short" && !entry.cell.scoped && entry.cell.readyAt === 0
+        ? [{ kind: "short" as const, entry, outlook: entry.outlook }]
+        : [],
     )
-    .sort((a, b) => a.at - b.at);
+    .sort((a, b) => a.outlook.at - b.outlook.at);
   if (short) return short;
   if (soonest) {
     return {
@@ -117,7 +140,9 @@ function runwayLead(
 }
 
 const orderWithin = ({ outlook, cell }: RunwayEntry) => {
-  if (outlook.kind === "spent" || outlook.kind === "locked") return outlook.until ?? Infinity;
+  if (outlook.kind === "spent" || outlook.kind === "locked") {
+    return Math.min(outlook.until ?? Infinity, Number.MAX_SAFE_INTEGER);
+  }
   return outlook.kind === "short" ? outlook.at : cell.remaining;
 };
 
@@ -132,13 +157,19 @@ export function usageRunway(pools: readonly LimitPool[], now: number) {
       windows.forEach((window, index) => {
         const cell = row.cells[index];
         if (!cell) return;
+        const rate = burnRate(cell, now);
+        const outlook = runwayOutlook(cell, rate, now);
+        const paused = outlook.kind === "stale" || outlook.kind === "locked";
         entries.push({
           key: `${row.account.key}:${window.kind}:${window.id}`,
           pool,
           window,
           row,
           cell,
-          outlook: runwayOutlook(cell, now),
+          outlook,
+          rate,
+          refillAt: paused ? null : outlook.kind === "spent" ? outlook.until : cell.at,
+          paused,
         });
       });
     }
@@ -148,7 +179,7 @@ export function usageRunway(pools: readonly LimitPool[], now: number) {
       .filter((entry) => entry.window.kind === kind)
       .sort(
         (a, b) =>
-          URGENCY[a.outlook.kind] - URGENCY[b.outlook.kind] || orderWithin(a) - orderWithin(b) || 0,
+          URGENCY[a.outlook.kind] - URGENCY[b.outlook.kind] || orderWithin(a) - orderWithin(b),
       );
     return inLane.length > 0 ? [{ kind, span, entries: inLane }] : [];
   });
@@ -161,34 +192,34 @@ export function usageRunway(pools: readonly LimitPool[], now: number) {
 }
 
 /** Quota left at a later time if spending keeps its average pace, or null without a forecast. */
-export function runwayLeftAt({ cell, outlook }: RunwayEntry, now: number, time: number) {
-  if (outlook.kind === "stale" || outlook.kind === "locked" || cell.at === null) return null;
-  const rate = burnRate(cell, now);
-  const left =
-    time < cell.at
-      ? 100 - cell.window.usedPercent - rate * (time - now)
-      : 100 - rate * (time - cell.at);
+export function runwayLeftAt(entry: RunwayEntry, now: number, time: number) {
+  const { cell, outlook, rate, refillAt } = entry;
+  if (entry.paused || outlook.kind === "unpaced") return null;
+  const refilled = refillAt !== null && time >= refillAt;
+  const left = refilled
+    ? 100 - rate * (time - refillAt)
+    : 100 - cell.window.usedPercent - rate * (time - now);
   return Math.max(0, Math.round(left));
 }
 
 /** Polygons in a 100 by 100 box, where x is time and y is quota left, drawn down from the top. */
-export function runwayShape({ cell, outlook }: RunwayEntry, now: number, span: number) {
+export function runwayShape(entry: RunwayEntry, now: number, span: number) {
+  const { outlook, refillAt } = entry;
   const x = (time: number) => Math.max(0, Math.min(100, ((time - now) / span) * 100));
   const end = now + span;
-  const rate = burnRate(cell, now);
+  const rate = entry.paused ? 0 : entry.rate;
   const wedge = (from: number, left: number, limit: number) => {
     const to = Math.min(limit, rate > 0 ? from + left / rate : limit);
     const after = Math.max(0, left - rate * (to - from));
     return `${x(from)},${100 - left} ${x(to)},${100 - after} ${x(to)},100 ${x(from)},100`;
   };
-  const left = 100 - cell.window.usedPercent;
-  const reset = outlook.kind === "stale" || outlook.kind === "locked" ? null : cell.at;
-  const resets = reset !== null && reset < end;
+  const left = 100 - entry.cell.window.usedPercent;
+  const refills = refillAt !== null && refillAt < end;
   const empty = outlook.kind === "spent" ? now : outlook.kind === "short" ? outlook.at : null;
   return {
-    held: left > 0 ? wedge(now, left, Math.min(reset ?? end, end)) : null,
-    gap: empty !== null && empty < end ? { from: x(empty), to: x(reset ?? end) } : null,
-    refill: resets ? wedge(reset, 100, end) : null,
-    reset: resets ? x(reset) : null,
+    held: left > 0 ? wedge(now, left, Math.min(refillAt ?? end, end)) : null,
+    gap: empty !== null && empty < end ? { from: x(empty), to: x(refillAt ?? end) } : null,
+    refill: refills ? wedge(refillAt, 100, end) : null,
+    reset: refills ? x(refillAt) : null,
   };
 }

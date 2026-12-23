@@ -1,4 +1,5 @@
-import type { LimitPool } from "@supaterm/shared/usageLimits";
+import { usageLimitDisplayPercent, type LimitPool } from "@supaterm/shared/usageLimits";
+import { limitProviderLabel } from "@supaterm/client-runtime/provider-clients";
 import {
   runwayLeftAt,
   runwayShape,
@@ -15,13 +16,11 @@ import { useClientSettings, usePrimarySettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { resolveHour12 } from "../../timestampFormat";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
-import { providerClients } from "../settings/providerDriverMeta";
-import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { ResetCredits, barColor } from "./UsageLimits";
 
 type RunwayDisplay = ReturnType<typeof runwayDisplay>;
-type RunwayLane = RunwayDisplay["lanes"][number];
-type RunwayRow = RunwayLane["rows"][number];
+type LaneDisplay = RunwayDisplay["lanes"][number];
+type RowDisplay = LaneDisplay["rows"][number];
 
 const LANE_GRID =
   "@2xl/runway:grid @2xl/runway:grid-cols-[12rem_minmax(0,1fr)_13rem] @2xl/runway:gap-x-5";
@@ -32,11 +31,9 @@ const TITLE_TONE: Record<RunwayOutlook["kind"], string> = {
   locked: "text-muted-foreground",
   stale: "text-info-foreground",
   late: "text-muted-foreground",
+  unpaced: "text-muted-foreground",
   lasts: "text-muted-foreground",
 };
-
-const providerLabel = (driver: LimitPool["driver"]) =>
-  driver === "claudeAgent" ? "Claude Code" : (providerClients.get(driver)?.label ?? String(driver));
 
 function Burndown({
   entry,
@@ -48,8 +45,7 @@ function Burndown({
   readonly span: number;
 }) {
   const { held, gap, refill, reset } = runwayShape(entry, now, span);
-  const { kind } = entry.outlook;
-  const paused = kind === "stale" || kind === "locked";
+  const { paused, outlook } = entry;
   const color =
     normalizeProviderAccentColor(entry.row.account.accentColor) ?? barColor(entry.pool.driver);
   return (
@@ -74,7 +70,7 @@ function Burndown({
           aria-hidden
           className={cn(
             "absolute inset-y-0 rounded-sm bg-current/10",
-            kind === "spent" ? "text-destructive" : "text-warning",
+            outlook.kind === "spent" ? "text-destructive" : "text-warning",
           )}
           style={{
             left: `${gap.from}%`,
@@ -103,18 +99,20 @@ function RunwayRowView({
   probe,
   onProbe,
   showMachine,
+  showUsed,
 }: {
-  readonly row: RunwayRow;
-  readonly lane: RunwayLane;
+  readonly row: RowDisplay;
+  readonly lane: LaneDisplay;
   readonly now: number;
   readonly ticks: ReturnType<typeof runwayTicks>;
   readonly probe: number | null;
   readonly onProbe: (probe: number | null) => void;
   readonly showMachine: boolean;
+  readonly showUsed: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
-  const { entry, title, name, balance, verdict, showCredits } = row;
+  const { entry, title, name, balance, verdict, speaksForAccount } = row;
   const { account } = entry.row;
   const { outlook } = entry;
   const readings = account.readings;
@@ -134,8 +132,9 @@ function RunwayRowView({
     entry.row.status === "unknown" || entry.row.status === "partial"
       ? ledgerStatus(entry.row, m)
       : null,
-  ].filter(Boolean);
-  const about = [name, ...facts].join(" · ");
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const probed = probe === null ? null : runwayLeftAt(entry, now, now + probe * lane.span);
   const track = (event: PointerEvent<HTMLElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -153,7 +152,7 @@ function RunwayRowView({
       <div className="flex min-w-0 items-center gap-2.5">
         <ProviderInstanceIcon
           driverKind={entry.pool.driver}
-          displayName={providerLabel(entry.pool.driver)}
+          displayName={limitProviderLabel(entry.pool.driver)}
           className="size-4 shrink-0"
           iconClassName="size-4"
         />
@@ -169,16 +168,16 @@ function RunwayRowView({
               {balance}
             </span>
             <span aria-hidden>·</span>
-            <SharedTooltipTrigger render={<span dir="auto" className="truncate" />} label={about}>
+            <span dir="auto" className="truncate">
               {name}
-            </SharedTooltipTrigger>
+            </span>
           </div>
         </div>
       </div>
       <div
         role="img"
         dir="ltr"
-        aria-label={[title, about, balance, verdict.title, verdict.detail]
+        aria-label={[title, name, facts, balance, verdict.title, verdict.detail]
           .filter(Boolean)
           .join(". ")}
         className="relative order-last col-span-full h-9 touch-pan-y @2xl/runway:order-none @2xl/runway:col-span-1"
@@ -210,17 +209,26 @@ function RunwayRowView({
                   probe > 0.85 ? "right-1.5" : "left-1.5",
                 )}
               >
-                {probed}%
+                {usageLimitDisplayPercent(probed, showUsed)}%
               </span>
             )}
           </div>
         )}
       </div>
       <div className="text-end text-xs text-muted-foreground tabular-nums @2xl/runway:text-start">
-        <div className={cn("text-sm", TITLE_TONE[outlook.kind])}>{verdict.title}</div>
+        <div
+          className={cn(
+            "text-sm",
+            outlook.kind === "unpaced" && entry.cell.low
+              ? TITLE_TONE.short
+              : TITLE_TONE[outlook.kind],
+          )}
+        >
+          {verdict.title}
+        </div>
         {verdict.detail}
       </div>
-      {showCredits && credits?.availableCount ? (
+      {speaksForAccount && credits?.availableCount ? (
         <div className="order-last col-span-full justify-self-end text-xs text-muted-foreground @2xl/runway:col-span-1 @2xl/runway:col-start-3 @2xl/runway:justify-self-start">
           {redeem ? (
             <ResetCredits
@@ -245,15 +253,15 @@ function RunwayRowView({
 function RunwayLaneView({
   lane,
   now,
-  time,
   hour12,
   showMachine,
+  showUsed,
 }: {
-  readonly lane: RunwayLane;
+  readonly lane: LaneDisplay;
   readonly now: number;
-  readonly time: (at: number) => string;
   readonly hour12: boolean;
   readonly showMachine: boolean;
+  readonly showUsed: boolean;
 }) {
   const gt = useGT();
   const [probe, setProbe] = useState<number | null>(null);
@@ -287,7 +295,7 @@ function RunwayLaneView({
               className="absolute -translate-x-1/2 font-medium text-foreground"
               style={{ left: `clamp(4rem, ${probe * 100}%, calc(100% - 4rem))` }}
             >
-              {time(now + probe * lane.span)}
+              {runwayClock(now, { hour12 })(now + probe * lane.span)}
             </span>
           )}
         </div>
@@ -303,6 +311,7 @@ function RunwayLaneView({
             probe={probe}
             onProbe={setProbe}
             showMachine={showMachine}
+            showUsed={showUsed}
           />
         ))}
       </ul>
@@ -324,11 +333,15 @@ export function UsageLimitRunway({
   const m = useMessages();
   const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
   const hour12 = usePrimarySettings((settings) => resolveHour12(settings.timestampFormat));
-  const time = runwayClock(now, { hour12 }, m);
   const { headline, detail, lanes, descriptions } = runwayDisplay(
     pools,
     now,
-    { reveal: false, showUsed, time, providerLabel },
+    {
+      reveal: false,
+      showUsed,
+      times: { clock: true, hour12 },
+      providerLabel: limitProviderLabel,
+    },
     m,
   );
   return (
@@ -340,16 +353,16 @@ export function UsageLimitRunway({
           </h2>
           {detail ? <p className="text-sm text-pretty text-muted-foreground">{detail}</p> : null}
         </div>
-        {aside}
+        <div className="shrink-0 self-end @2xl/runway:mt-2 @2xl/runway:self-start">{aside}</div>
       </header>
       {lanes.map((lane) => (
         <RunwayLaneView
           key={lane.kind}
           lane={lane}
           now={now}
-          time={time}
           hour12={hour12}
           showMachine={showMachine}
+          showUsed={showUsed}
         />
       ))}
       {descriptions.length > 0 ? (

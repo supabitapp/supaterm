@@ -1,15 +1,14 @@
 import { useNavigation } from "@react-navigation/native";
-import { providerClients } from "@supaterm/client-runtime/provider-clients";
+import { limitProviderLabel } from "@supaterm/client-runtime/provider-clients";
 import { normalizeProviderAccentColor } from "@supaterm/client-runtime/state/provider-instance-display";
-import { filterLedgerRows } from "@supaterm/shared/usageLimitLedger";
+import { matchesLedgerAccount } from "@supaterm/shared/usageLimitLedger";
 import {
   runwayShape,
   type RunwayEntry,
   type RunwayOutlook,
 } from "@supaterm/shared/usageLimitRunway";
-import { runwayClock, runwayDisplay, runwayTicks } from "@supaterm/shared/usageLimitRunwayCopy";
+import { runwayDisplay, runwayTicks } from "@supaterm/shared/usageLimitRunwayCopy";
 import type { LimitPool } from "@supaterm/shared/usageLimits";
-import { ledgerCountdown } from "@supaterm/shared/usageLimitsCopy";
 import { useGT, useMessages } from "gt-react-native";
 import { useId, useState } from "react";
 import { Pressable, View } from "react-native";
@@ -21,8 +20,8 @@ import { cn } from "../../lib/cn";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { usageProviderKind, useProviderColors } from "./usageProviders";
 
-type RunwayLane = ReturnType<typeof runwayDisplay>["lanes"][number];
-type RunwayRow = RunwayLane["rows"][number];
+type LaneDisplay = ReturnType<typeof runwayDisplay>["lanes"][number];
+type RowDisplay = LaneDisplay["rows"][number];
 
 const LANE_PREVIEW_ROWS = 12;
 const SEARCH_MIN_ACCOUNTS = 9;
@@ -33,11 +32,9 @@ const TITLE_TONE: Record<RunwayOutlook["kind"], string> = {
   locked: "text-foreground-muted",
   stale: "text-foreground-muted",
   late: "text-foreground-muted",
+  unpaced: "text-foreground-muted",
   lasts: "text-foreground-muted",
 };
-
-export const limitProviderLabel = (driver: LimitPool["driver"]) =>
-  driver === "claudeAgent" ? "Claude Code" : (providerClients.get(driver)?.label ?? driver);
 
 function Burndown({
   entry,
@@ -53,10 +50,9 @@ function Burndown({
   const hatch = `hatch-${useId()}`;
   const dark = useAppearancePreferences().themeAppearance === "dark";
   const { held, gap, refill, reset } = runwayShape(entry, now, span);
-  const { kind } = entry.outlook;
-  const paused = kind === "stale" || kind === "locked";
+  const { paused, outlook } = entry;
   const ink = dark ? "#ffffff" : "#000000";
-  const alarm = kind === "spent" ? "#ef4444" : "#f59e0b";
+  const alarm = outlook.kind === "spent" ? "#ef4444" : "#f59e0b";
   return (
     <>
       <Svg
@@ -108,8 +104,8 @@ function RunwayRowView({
   first,
   onPress,
 }: {
-  readonly row: RunwayRow;
-  readonly lane: RunwayLane;
+  readonly row: RowDisplay;
+  readonly lane: LaneDisplay;
   readonly now: number;
   readonly ticks: ReturnType<typeof runwayTicks>;
   readonly wide: boolean;
@@ -118,9 +114,9 @@ function RunwayRowView({
 }) {
   const gt = useGT();
   const colors = useProviderColors();
-  const { entry, title, name, balance, verdict, showCredits } = row;
+  const { entry, title, name, balance, verdict, speaksForAccount } = row;
   const { account } = entry.row;
-  const credits = showCredits ? account.limits.resetCredits?.availableCount : 0;
+  const credits = speaksForAccount ? account.limits.resetCredits?.availableCount : 0;
   const creditsLabel = credits ? `${gt`Reset credits`} · ${credits}` : null;
   const color =
     normalizeProviderAccentColor(account.accentColor) ??
@@ -148,7 +144,15 @@ function RunwayRowView({
   );
   const outcome = (
     <View className={wide ? "w-52" : "max-w-[55%] shrink-0 items-end"}>
-      <Text className={cn("text-sm", !wide && "text-right", TITLE_TONE[entry.outlook.kind])}>
+      <Text
+        className={cn(
+          "text-sm",
+          !wide && "text-right",
+          entry.outlook.kind === "unpaced" && entry.cell.low
+            ? TITLE_TONE.short
+            : TITLE_TONE[entry.outlook.kind],
+        )}
+      >
         {verdict.title}
       </Text>
       {verdict.detail ? (
@@ -211,7 +215,7 @@ function RunwayLaneView({
   wide,
   onOpenAccount,
 }: {
-  readonly lane: RunwayLane;
+  readonly lane: LaneDisplay;
   readonly now: number;
   readonly wide: boolean;
   readonly onOpenAccount: (accountKey: string) => void;
@@ -288,7 +292,6 @@ export function UsageLimitRunway({
   readonly pools: readonly LimitPool[];
   readonly now: number;
   readonly used: boolean;
-  /** Shows times of day instead of countdowns. */
   readonly clock: boolean;
   readonly reveal: boolean;
   readonly wide: boolean;
@@ -299,11 +302,10 @@ export function UsageLimitRunway({
   const navigation = useNavigation();
   const [query, setQuery] = useState("");
   const [low, setLow] = useState(false);
-  const time = clock ? runwayClock(now, {}, m) : (at: number) => ledgerCountdown(at, now, m);
   const { headline, detail, lanes, descriptions } = runwayDisplay(
     pools,
     now,
-    { reveal, showUsed: used, time, providerLabel: limitProviderLabel },
+    { reveal, showUsed: used, times: { clock }, providerLabel: limitProviderLabel },
     m,
   );
   const searchable =
@@ -311,7 +313,9 @@ export function UsageLimitRunway({
   const shown = searchable
     ? lanes.flatMap((lane) => {
         const rows = lane.rows.filter(
-          (row) => filterLedgerRows([row.entry.row], query, low).length > 0,
+          ({ entry }) =>
+            matchesLedgerAccount(entry.row.account, query) &&
+            (!low || (!entry.cell.stale && entry.cell.remaining <= 10)),
         );
         return rows.length > 0 ? [{ ...lane, rows }] : [];
       })

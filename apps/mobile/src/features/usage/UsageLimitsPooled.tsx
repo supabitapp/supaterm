@@ -3,7 +3,7 @@ import { saveMobilePreferences, usageLimitsShowUsedAtom } from "../../state/pref
 import { useAtomValue } from "@effect/atom-react";
 import type { StaticScreenProps } from "@react-navigation/native";
 import { EnvironmentId } from "@supaterm/contracts";
-import { providerClients } from "@supaterm/client-runtime/provider-clients";
+import { limitProviderLabel, providerClients } from "@supaterm/client-runtime/provider-clients";
 import { normalizeProviderAccentColor } from "@supaterm/client-runtime/state/provider-instance-display";
 import {
   collectHttpQuotaSources,
@@ -30,7 +30,7 @@ import type { LedgerRow } from "@supaterm/shared/usageLimitLedger";
 import { T, useGT, useMessages, Var } from "gt-react-native";
 import { use, useState } from "react";
 import { Pressable, View } from "react-native";
-import { limitProviderLabel, UsageLimitRunway } from "./UsageLimitRunway";
+import { UsageLimitRunway } from "./UsageLimitRunway";
 import { useNowMinuteMs } from "../../lib/clock";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
@@ -53,14 +53,12 @@ function BalanceLines({
   fields,
   now,
   used,
-  clock,
   color,
 }: {
   readonly row: LedgerRow;
   readonly fields: Ledger["fields"];
   readonly now: number;
   readonly used: boolean;
-  readonly clock: boolean;
   readonly color: string;
 }) {
   const m = useMessages();
@@ -68,7 +66,7 @@ function BalanceLines({
   const accent = normalizeProviderAccentColor(row.account.accentColor) ?? color;
   return (
     <View className="gap-5">
-      {ledgerLines(row, fields, now, used, clock, m).map(
+      {ledgerLines(row, fields, now, used, m).map(
         ({ key, cell, balance, label, stamp, fill, flag, tick }) => (
           <View key={key} className="gap-1">
             <View className="flex-row flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -547,7 +545,6 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
                 fields={ledger.fields}
                 now={now}
                 used={showUsed}
-                clock
                 color={colors[usageProviderKind(account.driver) ?? "codex"]}
               />
             </View>
