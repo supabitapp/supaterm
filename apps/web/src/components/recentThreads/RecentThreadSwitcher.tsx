@@ -32,6 +32,7 @@ import {
   isThreadRoutePathname,
   resolveThreadRouteRef,
 } from "../../threadRoutes";
+import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { useProjectLookups } from "../CommandPaletteLookups";
 import { ProjectFavicon } from "../ProjectFavicon";
@@ -404,17 +405,30 @@ function RecentThreadRow(props: {
           <span className="min-w-0 flex-1 truncate font-medium" dir={textDirection(thread.title)}>
             {thread.title}
           </span>
-          <span className="flex shrink-0 items-center text-muted-foreground text-xs tabular-nums">
+          <span
+            className={cn(
+              "flex shrink-0 items-center text-xs tabular-nums",
+              !selected && "text-muted-foreground",
+            )}
+          >
             {topStatus ? (
               <ThreadTopStatusLabel topStatus={topStatus} status={status} thread={thread} />
             ) : current ? (
               gt({ context: "the thread you are on now" })`Current`
             ) : (
-              <SidebarRelativeTime timestamp={resolveThreadActivityTimestamp(thread)} />
+              <SidebarRelativeTime
+                className="text-inherit"
+                timestamp={resolveThreadActivityTimestamp(thread)}
+              />
             )}
           </span>
         </span>
-        <span className="flex h-4 min-w-0 items-center gap-1.5 text-secondary-label text-xs">
+        <span
+          className={cn(
+            "flex h-4 min-w-0 items-center gap-1.5 text-xs",
+            !selected && "text-secondary-label",
+          )}
+        >
           {project ? (
             <span className="max-w-[40%] shrink-0 truncate" dir={textDirection(project.title)}>
               {project.title}
