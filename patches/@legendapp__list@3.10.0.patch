@@ -1,0 +1,168 @@
+diff --git a/react-native.mjs b/react-native.mjs
+index e08638d5b594400ad803438a2a964a72308af96a..f65014bd7d5fb184cfbfc7ae374f55e190f28676 100644
+--- a/react-native.mjs
++++ b/react-native.mjs
+@@ -1358,7 +1358,8 @@ function checkAtBottom(ctx, allowedEdge, allowGateCreatedInCurrentCheck) {
+     return;
+   }
+   if (contentSize > 0 && queuedInitialLayout) {
+-    const isContentLess = contentSize < scrollLength;
++    // Supaterm patch: a top inset (e.g. a translucent header) shrinks the room content has to fit in.
++    const isContentLess = contentSize + getContentInsetTop(ctx) < scrollLength;
+     const isAtEnd = isContentLess || distanceFromEnd <= EDGE_POSITION_EPSILON;
+     const deferEndExit = !isAtEnd && state.measuringContainersInLayout && (maintainingScrollAtEnd === "pending-instant" || maintainingScrollAtEnd === "pending-animated") && !state.endFollowInterrupted && peek$(ctx, "isAtEnd");
+     if (!deferEndExit) set$(ctx, "isAtEnd", isAtEnd);
+@@ -3605,7 +3606,10 @@ function evaluateBootstrapInitialScroll(ctx) {
+     queueBootstrapInitialScrollReevaluation(state);
+     return;
+   }
+-  if (Platform.OS !== "web" && Platform.OS !== "android" && Math.abs(bootstrapInitialScroll.seedContentOffset - resolvedOffset) <= 1 && Math.abs(getObservedBootstrapInitialScrollOffset(state) - resolvedOffset) <= 1) {
++  // Supaterm patch: a re-armed session keeps its mount seed, but a native scroll event at the target
++  // proves the landing too. Dispatching there would wait out the fallback for an event UIKit never sends.
++  const didNativeReachResolvedOffset = typeof state.lastNativeScroll === "number" && Math.abs(state.lastNativeScroll - resolvedOffset) <= 1;
++  if (Platform.OS !== "web" && Platform.OS !== "android" && (Math.abs(bootstrapInitialScroll.seedContentOffset - resolvedOffset) <= 1 || didNativeReachResolvedOffset) && Math.abs(getObservedBootstrapInitialScrollOffset(state) - resolvedOffset) <= 1) {
+     finishBootstrapInitialScrollWithoutScroll(ctx, resolvedOffset);
+   } else {
+     clearBootstrapInitialScrollSession(state);
+@@ -3902,7 +3906,8 @@ function updateItemPositions(ctx, dataChanged, {
+       maxSizeInRow = 0;
+     }
+     const knownSize = sizesKnown.get(id);
+-    const size = knownSize !== void 0 ? knownSize : getItemSize(ctx, id, i, data[i], useAverageSize, preferCachedSize, notifyTotalSizeWhileCachingSizes);
++    const staleEstimate = dataChanged && doMVCP && state.props.maintainVisibleContentPosition.data && knownSize === void 0 && state.sizes.get(id) === state.props.estimatedItemSize + ctx.scrollAxisGap;
++    const size = knownSize !== void 0 ? knownSize : getItemSize(ctx, id, i, data[i], useAverageSize, preferCachedSize && !staleEstimate, notifyTotalSizeWhileCachingSizes);
+     if (IS_DEV && needsIndexByKey) {
+       if (indexByKeyForChecking.has(id)) {
+         console.error(
+@@ -7652,6 +7657,10 @@ function handleLayout(ctx, layoutParam, setCanRender) {
+     if (state) {
+       const crossAxisPadding = state.props.horizontal ? (state.props.stylePaddingTop || 0) + (state.props.stylePaddingBottom || 0) : (state.props.stylePaddingLeft || 0) + (state.props.stylePaddingRight || 0);
+       state.needsOtherAxisSize = otherAxisSize - crossAxisPadding < 10;
++      const otherAxisFloor = peek$(ctx, "otherAxisSize");
++      if (!state.needsOtherAxisSize && otherAxisFloor && otherAxisSize < otherAxisFloor - 1) {
++        set$(ctx, "otherAxisSize", 0);
++      }
+     }
+     if (IS_DEV && measuredLength === 0) {
+       warnDevOnce(
+diff --git a/react.mjs b/react.mjs
+index 638ba0da4d649861f3d85b5246afd4c2af0ce7f8..6632b2b103da29a392d19362156a32aa6935d7b0 100644
+--- a/react.mjs
++++ b/react.mjs
+@@ -5700,7 +5700,7 @@ function runOrScheduleMVCPRecalculate(ctx, isFollowingEnd) {
+     if (((_a4 = state.userScrollAnchorReset) == null ? void 0 : _a4.keys.size) === 0) {
+       state.userScrollAnchorReset = void 0;
+     }
+-  } else if (state.mvcpAnchorLock && !isFollowingEnd) {
++  } else if (state.mvcpAnchorLock && !state.visibleContentAnchor && !isFollowingEnd) {
+     if (!state.scheduledWork.has("mvcpRecalculate")) {
+       state.scheduledWork.frame(
+         () => calculateItemsInView(ctx, { doMVCP: true, mvcpAdjustmentSource: "item-size" }),
+@@ -5977,7 +5977,7 @@ function measureContainersInLayoutEffect(ctx, targetContainerIds = null) {
+       const generation = (_b = ctx.state.containerItemGenerations[containerId]) != null ? _b : 0;
+       const size = measureContainerLayoutSize(element);
+       if (!size) continue;
+-      setContainerLayoutBaseline(element, size);
++      moveLayoutBaseline(element, size);
+       measurements.push({
+         containerId,
+         generation,
+@@ -6509,6 +6509,20 @@ function createResizeObserver(element, callback) {
+     }
+   };
+ }
++// Supaterm patch: the baseline is the size the list last used, from a layout read or the observer.
++// The observer only reports a size that differs from its own last one, so a layout read that moves
++// the baseline asks for a fresh report. Otherwise a size seen for one commit could stay cached.
++function moveLayoutBaseline(element, size) {
++  const previous = getContainerLayoutBaseline(element);
++  setContainerLayoutBaseline(element, size);
++  if (!previous || Math.round(previous.height) === Math.round(size.height) && Math.round(previous.width) === Math.round(size.width)) return false;
++  if (callbackMap.has(element)) {
++    const observer = getGlobalResizeObserver();
++    observer.unobserve(element);
++    observer.observe(element, { box: "border-box" });
++  }
++  return true;
++}
+ function useLatestRef(value) {
+   const ref = React3.useRef(value);
+   ref.current = value;
+@@ -6549,11 +6563,10 @@ function useOnLayoutSync({
+       callbacks.current.onLayoutChange(layout, fromLayoutEffect);
+       (_b2 = (_a5 = callbacks.current).onLayoutProp) == null ? void 0 : _b2.call(_a5, { nativeEvent: { layout } });
+     };
+-    let prevRect;
+     if (measureInLayoutEffect) {
+       const rect = element.getBoundingClientRect();
+       emit(toLayout(rect), true);
+-      prevRect = rect;
++      setContainerLayoutBaseline(element, rect);
+     }
+     return createResizeObserver(element, (entry) => {
+       var _a5, _b2, _c;
+@@ -6565,9 +6578,9 @@ function useOnLayoutSync({
+         top: entry.contentRect.top,
+         width: borderBoxSize.inlineSize
+       } : (_a5 = target == null ? void 0 : target.getBoundingClientRect()) != null ? _a5 : entry.contentRect;
+-      const previousRect = prevRect != null ? prevRect : getContainerLayoutBaseline(element);
++      const previousRect = getContainerLayoutBaseline(element);
+       const didSizeChange = previousRect === void 0 || rectObserved.width !== previousRect.width || rectObserved.height !== previousRect.height;
+-      prevRect = rectObserved;
++      setContainerLayoutBaseline(element, rectObserved);
+       const shouldResyncLayout = !!((_c = (_b2 = callbacks.current).webLayoutResync) == null ? void 0 : _c.call(_b2));
+       if (didSizeChange || shouldResyncLayout) {
+         emit(toLayout(rectObserved), false);
+@@ -6627,7 +6640,7 @@ function processContainerLayout({ containerId, ctx, rectangle, ref, state }) {
+       size: layout
+     });
+   };
+-  const shouldDeferWebShrinkLayoutUpdate = !isInMVCPActiveMode(listState) && previousSize !== void 0 && size + 1 < previousSize;
++  const shouldDeferWebShrinkLayoutUpdate = !listState.visibleContentAnchor && !isInMVCPActiveMode(listState) && previousSize !== void 0 && size + 1 < previousSize;
+   if (shouldDeferWebShrinkLayoutUpdate) {
+     scheduleWebShrinkMeasurement(state, () => {
+       if (state.itemKey === currentItemKey) {
+@@ -7988,7 +8001,18 @@ function useStableRenderComponent(renderComponent, mapProps) {
+ var LayoutView = ({ onLayoutChange, refView, children, ...rest }) => {
+   const localRef = useRef(null);
+   const ref = refView != null ? refView : localRef;
++  const ctx = useStateContext();
+   useOnLayoutSync({ onLayoutChange, ref });
++  // Supaterm patch: header and footer sizes otherwise arrive from a resize observer after layout, so a
++  // scroll to the end right after a commit that changed them (a thread switch) used the previous sizes.
++  useLayoutEffect(() => {
++    const measure = () => {
++      const rect = ref.current.getBoundingClientRect();
++      if ((rect.height || rect.width) && moveLayoutBaseline(ref.current, rect)) onLayoutChange(toLayout(rect), true);
++    };
++    (ctx.layoutViews ||= new Set()).add(measure);
++    return () => ctx.layoutViews.delete(measure);
++  }, [ctx, onLayoutChange, ref]);
+   return /* @__PURE__ */ React3.createElement("div", { ...rest, ref }, children);
+ };
+ var subscribeScreenReader = () => () => {
+@@ -9188,7 +9212,11 @@ function createImperativeHandle(ctx, scheduleImperativeScrollCommit) {
+         runScrollRequest(
+           pendingScroll.token,
+           state.pendingScrollResolve,
+-          () => state.props.data.length === 0 ? "unreachable" : scrollToEnd(ctx, pendingScroll.options),
++          () => {
++            if (state.props.data.length === 0) return "unreachable";
++            ctx.layoutViews?.forEach((measure) => measure());
++            return scrollToEnd(ctx, pendingScroll.options);
++          },
+           () => isScrollToIndexReady(state.props.data.length - 1, true)
+         );
+       }
+@@ -9303,7 +9331,10 @@ function createImperativeHandle(ctx, scheduleImperativeScrollCommit) {
+       contentLength: getContentSize(ctx),
+       data: state.props.data,
+       dataKey: state.props.dataKey,
+-      distanceFromEnd: Math.max(0, getContentSize(ctx) - getObservedScrollOffset(ctx) - state.scrollLength),
++      // Supaterm patch: computed on read; the scroll read forces a layout every getState() caller paid for.
++      get distanceFromEnd() {
++        return Math.max(0, getContentSize(ctx) - getObservedScrollOffset(ctx) - state.scrollLength);
++      },
+       elementAtIndex: (index) => {
+         var _a4;
+         return (_a4 = ctx.viewRefs.get(findContainerId(ctx, getId(state, index)))) == null ? void 0 : _a4.current;

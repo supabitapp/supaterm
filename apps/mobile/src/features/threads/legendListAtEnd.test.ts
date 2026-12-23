@@ -14,32 +14,29 @@ const require = NodeModule.createRequire(import.meta.url);
 
 interface ListInternals {
   readonly checkAtBottom: (ctx: unknown) => void;
-  readonly settleUserScroll: (ctx: unknown) => void;
 }
 
 // The end checks are internal to the patched bundle; expose them from the native build as seen on iOS.
 function loadPatchedListInternals(): ListInternals {
   const webBundlePath = require.resolve("@legendapp/list/react-native");
-  const bundlePath = NodePath.join(NodePath.dirname(webBundlePath), "react-native.js");
-  const source = `${NodeFS.readFileSync(bundlePath, "utf8")}\nmodule.exports.internals = { checkAtBottom, settleUserScroll };`;
+  const bundlePath = NodePath.join(NodePath.dirname(webBundlePath), "react-native.mjs");
+  const imports: string[] = [];
+  const source = NodeFS.readFileSync(bundlePath, "utf8")
+    .replace(/^import (.+) from .+;$/gm, (_line, names: string) => {
+      imports.push(...(names.match(/[\w$]+(?=\s*(?:[,}]|$))/g) ?? []));
+      return "";
+    })
+    .replace(/^export \{.+$/m, "return { checkAtBottom };");
   const inert: object = new Proxy(function () {}, {
     get: (_target, key) => (key === Symbol.toPrimitive ? () => "" : inert),
     apply: () => inert,
     construct: () => inert,
   });
-  const withInertFallback = (target: object) =>
-    new Proxy(target, {
-      get: (object, key) => (key in object ? Reflect.get(object, key) : inert),
-    });
-  const reactNative = withInertFallback({ Platform: withInertFallback({ OS: "ios" }) });
-  const module = { exports: {} as { internals?: ListInternals } };
-  NodeVM.compileFunction(source, ["exports", "require", "module"], { filename: bundlePath })(
-    module.exports,
-    (id: string) => (id === "react-native" ? reactNative : inert),
-    module,
-  );
-  const internals = module.exports.internals;
-  if (!internals) throw new Error(`list internals not found in ${bundlePath}`);
+  const ios = new Proxy({ OS: "ios" }, { get: (target, key) => Reflect.get(target, key) ?? inert });
+  const internals: ListInternals = NodeVM.compileFunction(source, imports, {
+    filename: bundlePath,
+  })(...imports.map((name) => (name.startsWith("Platform") ? ios : inert)));
+  if (!internals.checkAtBottom) throw new Error(`list internals not found in ${bundlePath}`);
   return internals;
 }
 
