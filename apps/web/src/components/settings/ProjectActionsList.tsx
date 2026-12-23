@@ -14,7 +14,30 @@ import { WORKTREE_LAYOUT_COMMAND_LABELS as AUTOMATIC_COMMAND_LABELS } from "../W
 import { SettingsRow } from "./settingsLayout";
 import { T, useGT, useMessages } from "gt-react";
 
-function ProjectActionRow({ script, control }: { script: ProjectScript; control: ReactNode }) {
+interface ActionListProps {
+  readonly actions: ProjectActions;
+  readonly keybindings: ResolvedKeybindingsConfig;
+  readonly disabled: boolean;
+  readonly onEdit: (script: ProjectScript) => void;
+  readonly onTurnOn: (action: ProjectFileAction) => void;
+}
+
+function ProjectActionRow({
+  script,
+  keybindings,
+  disabled,
+  onEdit,
+  off = false,
+  children,
+}: Pick<ActionListProps, "keybindings" | "disabled" | "onEdit"> & {
+  readonly script: ProjectScript;
+  readonly off?: boolean;
+  readonly children: ReactNode;
+}) {
+  const gt = useGT();
+  const shortcut = off
+    ? null
+    : shortcutLabelForCommand(keybindings, commandForProjectScript(script.id));
   const m = useMessages();
   const runsWhen = [
     ...(script.runOnWorktreeCreate ? (["setup"] as const) : []),
@@ -42,95 +65,55 @@ function ProjectActionRow({ script, control }: { script: ProjectScript; control:
           <code className="font-mono">{script.command}</code>
         </span>
       }
-      control={control}
+      control={
+        <>
+          {shortcut ? <Kbd>{shortcut}</Kbd> : null}
+          {children}
+          <Button
+            size="icon-sm"
+            variant="ghost-muted"
+            aria-label={gt`Edit ${{ name: script.name }}`}
+            disabled={disabled || off}
+            onClick={() => onEdit(script)}
+          >
+            <SettingsIcon className="size-3.5" />
+          </Button>
+        </>
+      }
     />
   );
 }
 
-interface ActionListProps {
-  readonly actions: ProjectActions;
-  readonly keybindings: ResolvedKeybindingsConfig;
-  readonly disabled: boolean;
-  readonly onEdit: (script: ProjectScript) => void;
-  readonly onTurnOn: (action: ProjectFileAction) => void;
-}
-
-function ActionShortcut({
-  script,
-  keybindings,
-}: {
-  script: ProjectScript;
-  keybindings: ResolvedKeybindingsConfig;
-}) {
-  const label = shortcutLabelForCommand(keybindings, commandForProjectScript(script.id));
-  return label ? <Kbd>{label}</Kbd> : null;
-}
-
-function EditActionButton({
-  script,
-  disabled,
-  onEdit,
-}: Pick<ActionListProps, "disabled" | "onEdit"> & { script: ProjectScript }) {
-  const gt = useGT();
-  return (
-    <Button
-      size="icon-sm"
-      variant="ghost-muted"
-      aria-label={gt`Edit ${{ name: script.name }}`}
-      disabled={disabled}
-      onClick={() => onEdit(script)}
-    >
-      <SettingsIcon className="size-3.5" />
-    </Button>
-  );
-}
-
-export function SavedActionsList({
-  actions,
-  keybindings,
-  disabled,
-  onEdit,
-  onTurnOn,
-}: ActionListProps) {
+export function SavedActionsList({ actions, onTurnOn, ...row }: ActionListProps) {
   const gt = useGT();
   return actions.saved.map((script) => {
     const original = actions.file.find(
       (action) => action.status === "replaced" && action.savedId === script.id,
     );
     return (
-      <ProjectActionRow
-        key={script.id}
-        script={script}
-        control={
-          <>
-            <ActionShortcut script={script} keybindings={keybindings} />
-            {original ? (
-              <Button
-                size="xs"
-                variant="outline"
-                disabled={disabled}
-                aria-label={gt`Use the supaterm.json version of ${{ name: original.script.name }}`}
-                onClick={() => onTurnOn(original)}
-              >
-                <T>Use supaterm.json</T>
-              </Button>
-            ) : null}
-            <EditActionButton script={script} disabled={disabled} onEdit={onEdit} />
-          </>
-        }
-      />
+      <ProjectActionRow key={script.id} script={script} {...row}>
+        {original ? (
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={row.disabled}
+            aria-label={gt`Use the supaterm.json version of ${{ name: original.script.name }}`}
+            onClick={() => onTurnOn(original)}
+          >
+            <T>Use supaterm.json</T>
+          </Button>
+        ) : null}
+      </ProjectActionRow>
     );
   });
 }
 
 export function FileActionsList({
   actions,
-  keybindings,
-  disabled,
-  onEdit,
-  onTurnOff,
   onTurnOn,
+  onTurnOff,
   unapproved,
+  ...row
 }: ActionListProps & {
   readonly onTurnOff: (script: ProjectScript) => void;
   /** The names of the scripts that wait for a person's approval to run by themselves. */
@@ -140,32 +123,24 @@ export function FileActionsList({
   return actions.file.map((action) => {
     if (action.status === "replaced") return null;
     const { script } = action;
-    const on = action.status === "on";
+    const off = action.status === "off";
     return (
-      <ProjectActionRow
-        key={script.id}
-        script={script}
-        control={
-          <>
-            {on ? <ActionShortcut script={script} keybindings={keybindings} /> : null}
-            {/* A switch that is on would say the action runs. */}
-            {on && unapproved.includes(script.name) ? (
-              <Badge size="sm" variant="warning">
-                <T>Needs approval</T>
-              </Badge>
-            ) : (
-              <Switch
-                checked={on}
-                disabled={disabled}
-                hitArea="comfortable"
-                aria-label={gt`Use ${{ name: script.name }} in this project`}
-                onCheckedChange={(next) => (next ? onTurnOn(action) : onTurnOff(script))}
-              />
-            )}
-            <EditActionButton script={script} disabled={disabled || !on} onEdit={onEdit} />
-          </>
-        }
-      />
+      <ProjectActionRow key={script.id} script={script} off={off} {...row}>
+        {/* A switch that is on would say the action runs. */}
+        {!off && unapproved.includes(script.name) ? (
+          <Badge size="sm" variant="warning">
+            <T>Needs approval</T>
+          </Badge>
+        ) : (
+          <Switch
+            checked={!off}
+            disabled={row.disabled}
+            hitArea="comfortable"
+            aria-label={gt`Use ${{ name: script.name }} in this project`}
+            onCheckedChange={(on) => (on ? onTurnOn(action) : onTurnOff(script))}
+          />
+        )}
+      </ProjectActionRow>
     );
   });
 }
