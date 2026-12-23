@@ -832,7 +832,7 @@ export function IssuesPage() {
         {presence.present ? panelControls : null}
         <PreviewPanelGroup className="min-h-0 flex-1" maximized={rightPanelMaximized}>
           <PreviewPanelSibling>
-            <div className="@container/issue-list flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden bg-background">
+            <div className="@container/issue-list flex h-full min-h-0 min-w-0 flex-col overflow-x-hidden bg-background">
               <WorkspacePageHeader
                 electron={isElectron}
                 reserveNativeControls={!rightPanelState.isOpen}

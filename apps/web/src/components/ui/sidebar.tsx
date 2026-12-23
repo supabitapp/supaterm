@@ -324,7 +324,14 @@ function Sidebar({
     </ResizablePanel>
   );
   const handle = resizable ? (
-    <ResizableHandle aria-label={gt`Resize sidebar`} {...handleProps} />
+    <ResizableHandle
+      aria-label={gt`Resize sidebar`}
+      className={cn(
+        side === "left" &&
+          "after:inset-y-[calc(var(--workspace-inset)+var(--radius-lg))]! after:left-0! after:translate-x-0!",
+      )}
+      {...handleProps}
+    />
   ) : null;
   return side === "left" ? (
     <>
@@ -389,6 +396,14 @@ function SidebarInput({ className, ...props }: Omit<InputProps, "unstyled" | "va
 }
 
 /**
+ * Where a sheet that belongs to the workspace mounts, so it stays inside the card. Undefined
+ * outside a `SidebarInsetPanel`, null until the card mounts.
+ */
+const WorkspaceOverlayContext = React.createContext<HTMLElement | null | undefined>(undefined);
+
+const useWorkspaceOverlayContainer = () => React.use(WorkspaceOverlayContext);
+
+/**
  * The rounded card beside the sidebar. Mount it once around every route's
  * `SidebarInset`; the library treats all of the provider's children as layout items.
  */
@@ -399,6 +414,7 @@ function SidebarInsetPanel({
   minWidth?: number;
   children: React.ReactNode;
 }) {
+  const [overlayContainer, setOverlayContainer] = React.useState<HTMLElement | null>(null);
   return (
     <ResizablePanel
       className="flex bg-workspace-shell surface-grain"
@@ -420,7 +436,11 @@ function SidebarInsetPanel({
           )}
           data-slot="sidebar-inset-card"
         >
-          {children}
+          <WorkspaceOverlayContext value={overlayContainer}>{children}</WorkspaceOverlayContext>
+          <div
+            ref={setOverlayContainer}
+            className="pointer-events-none absolute inset-0 z-(--z-sheet) [contain:layout] *:pointer-events-auto"
+          />
         </div>
       </div>
     </ResizablePanel>
@@ -700,4 +720,5 @@ export {
   useSidebar,
   useSidebarMobile,
   useSidebarVisibility,
+  useWorkspaceOverlayContainer,
 };

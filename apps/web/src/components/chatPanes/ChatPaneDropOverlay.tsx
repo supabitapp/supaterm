@@ -17,7 +17,7 @@ export function ChatPaneDropOverlay({ paneId }: { paneId: string }) {
     <div aria-hidden className="pointer-events-none absolute inset-0 z-[60]">
       <div
         className={cn(
-          "absolute rounded-lg border-2 border-primary/60 bg-primary/10 transition-[inset] duration-150 ease-out motion-reduce:transition-none",
+          "absolute rounded-sm border-2 border-primary/60 bg-primary/10 transition-[inset] duration-150 ease-out motion-reduce:transition-none",
           ZONE_CLASS_NAME[zone],
         )}
       />
