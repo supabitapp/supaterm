@@ -1,5 +1,7 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- A synchronous digest of the ref snapshot already in memory.
 import * as NodeCrypto from "node:crypto";
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Only a native watch handle's close waits for macOS to start watching.
+import * as NodeFS from "node:fs";
 
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -33,6 +35,7 @@ import type {
 } from "@supaterm/contracts";
 import { DEFAULT_AUTOMATIC_GIT_FETCH_INTERVAL } from "@supaterm/contracts";
 import { mergeGitStatusParts } from "@supaterm/shared/git";
+import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as KeyedLock from "@supaterm/shared/KeyedLock";
 import { routineSpan, withoutRoutineSpans } from "@supaterm/shared/observability";
 import { resolveProjectSettings } from "@supaterm/shared/projectSettings";
@@ -399,6 +402,7 @@ export const make = Effect.gen(function* () {
   const backgroundPolicy = yield* BackgroundPolicy.BackgroundPolicy;
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
+  const platform = yield* HostProcess.Platform;
   const changesPubSub = yield* Effect.acquireRelease(
     PubSub.unbounded<VcsStatusChange>(),
     (pubsub) => PubSub.shutdown(pubsub),
@@ -1419,6 +1423,18 @@ export const make = Effect.gen(function* () {
       ),
     );
 
+  // macOS starts a directory watch on another thread after `fs.watch` returns and can drop changes
+  // made before that. A close blocks until that thread has started every earlier watch, but also
+  // restarts every other watch in the process, so wait once per group of watches.
+  const waitForWatchStart = (directory: string) => {
+    if (platform !== "darwin") return;
+    try {
+      NodeFS.watch(directory).close();
+    } catch {
+      // Best effort: without the wait, a change in the gap can be missed.
+    }
+  };
+
   // `git init` in the terminal calls no RPC, so a plain folder waits for its `.git` to appear.
   // Git recognizes the repository only once its HEAD and refs (or reftable/) are written, and a
   // gitfile's target can lag the gitfile, so each `.git` event retries until Git sees it.
@@ -1427,7 +1443,11 @@ export const make = Effect.gen(function* () {
     cwd: string,
     ready: Deferred.Deferred<void>,
   ) {
-    return yield* fs.watch(cwd, { onReady: () => Deferred.doneUnsafe(ready, Exit.void) }).pipe(
+    const markReady = () => {
+      waitForWatchStart(cwd);
+      Deferred.doneUnsafe(ready, Exit.void);
+    };
+    return yield* fs.watch(cwd, { onReady: markReady }).pipe(
       // On Windows a watch outlives its deleted directory and reports it ~150k times a second.
       Stream.takeUntilEffect((event) =>
         event._tag === "Remove"
@@ -1497,8 +1517,10 @@ export const make = Effect.gen(function* () {
     const remoteReads: CheckedOutRemoteReads = { requested: 0, finished: 0 };
     const readyDirs = new Set<string>();
     const markReady = (dir: string) => {
+      if (readyDirs.has(dir)) return;
       readyDirs.add(dir);
       if (readyDirs.size < 1 + reftableDirs.length) return;
+      waitForWatchStart(headDirectory);
       Deferred.doneUnsafe(watching, Exit.void);
       Deferred.doneUnsafe(ready, Exit.void);
     };

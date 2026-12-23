@@ -1925,8 +1925,8 @@ describe("VcsStatusBroadcaster", () => {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const gitDir = yield* fs.makeTempDirectoryScoped({ prefix: "vcs-head-watch-" });
+      // Left unwritten: macOS can report a write from just before the watch as a checkout.
       const headPath = path.join(gitDir, "HEAD");
-      yield* fs.writeFileString(headPath, "ref: refs/heads/main\n");
       let branchReads = 0;
       const state: Parameters<typeof layerTestFor>[0] = {
         currentLocalStatus: baseLocalStatus,
