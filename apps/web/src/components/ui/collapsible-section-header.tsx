@@ -25,7 +25,7 @@ export function CollapsibleSectionHeader({
   expanded?: boolean | undefined;
   count?: number | undefined;
   tone?: keyof typeof tones;
-  size?: "default" | "sm";
+  size?: "default" | "sm" | "compact";
   /** For a label that recedes behind the rows under it. */
   quiet?: boolean;
   variant?: "default" | "panel";
@@ -43,6 +43,7 @@ export function CollapsibleSectionHeader({
     variant === "default" && expanded !== undefined && "hover:text-sidebar-foreground",
     quiet ? "font-normal" : "font-medium",
     size === "sm" && "h-6 pointer-coarse:h-11 focus-visible:ring-muted-foreground/50",
+    size === "compact" && "h-6 pointer-coarse:h-8",
     tones[tone],
   );
   const content = (

@@ -135,13 +135,14 @@ export function SidebarSectionHeader(props: {
       className={cn(
         // Above the next row, so the space a group brings still clicks as this heading.
         "relative z-1 box-content",
-        props.leadsGroup ? "h-7" : "h-8",
+        props.leadsGroup ? "h-5 pointer-coarse:h-7" : "h-6 pointer-coarse:h-8",
         (props.followsRow || props.firstShelf) && "pt-2",
         props.firstShelf &&
-          "mt-auto before:absolute before:inset-x-2.5 before:top-2 before:border-t before:border-sidebar-border",
+          "mt-auto before:absolute before:inset-x-2.5 before:top-1 before:border-t pointer-coarse:before:top-2 before:border-sidebar-border",
       )}
     >
       <CollapsibleSectionHeader
+        size="compact"
         data-sidebar-row={props.count > 0 ? `shelf:${shelf}` : undefined}
         onClick={() => {
           props.toggle.prepare();

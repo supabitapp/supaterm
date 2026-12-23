@@ -173,6 +173,7 @@ import { updateClientSettings, useClientSettings } from "../hooks/useSettings";
 import { usePickerShortcuts } from "../hooks/usePickerShortcuts";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { useLocalStorage } from "../hooks/useLocalStorage";
+import { useMediaQuery } from "../hooks/useMediaQuery";
 import {
   useConnectedEnvironmentIds,
   useEnvironmentIdentities,
@@ -1134,6 +1135,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const groupTintEnabled = useClientSettings((s) => s.sidebarThreadGroupTint);
   const storedRowLayout = useClientSettings((s) => s.sidebarRowLayout);
   const detailedRows = useClientSettings(resolveSidebarThreadRows) === "detailed";
+  const coarsePointer = useMediaQuery({ pointer: "coarse" });
   const rowLayout = detailedRows
     ? resolveSidebarRowLayout(storedRowLayout)
     : COMPACT_THREAD_ROW_LAYOUT;
@@ -2463,6 +2465,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           doneVisibleCount,
           routeThreadKey: routeRowThreadKey,
           detailed: detailedRows,
+          coarsePointer,
         });
   const { pinnedKeysById, activeKeysById, reorderableKeys } = deriveSidebarReorderKeys({
     enabled: dragState !== null,
