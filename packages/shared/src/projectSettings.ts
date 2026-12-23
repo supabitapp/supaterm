@@ -284,23 +284,17 @@ export function projectSettingsOverridesForWrite(
 }
 
 /**
- * The project's entry with `keys` removed; `null` when that leaves it empty. An entry whose
- * provider switches remain is sent empty instead, which keeps them.
+ * The project's entry with `keys` removed. One left empty is sent as `{}`, never `null`: servers
+ * drop it all the same, and `null` would take `providers:manage` for its provider switches.
  */
 export function clearProjectSettingsOverrides(
   settings: Pick<ServerSettings, "projectSettingsOverrides">,
   projectId: ProjectId,
   keys: readonly ProjectScopedServerSettingKey[],
-): ProjectSettingsOverrides | null {
-  const current = settings.projectSettingsOverrides[projectId];
-  if (current === undefined) return null;
+): ProjectSettingsOverrides {
   const next = projectSettingsOverridesForWrite(settings, projectId);
   for (const key of keys) delete next[key];
-  return Object.keys(next).length === 0 &&
-    current.providerInstances === undefined &&
-    (current.mcpServers === undefined || keys.includes("mcpServers"))
-    ? null
-    : next;
+  return next;
 }
 
 export function resolveWorktreeCleanup(

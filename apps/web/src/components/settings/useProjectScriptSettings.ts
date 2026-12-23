@@ -23,6 +23,7 @@ import {
   type ProjectFileAction,
   savedProjectScripts,
 } from "@supaterm/shared/projectScripts";
+import { clearProjectSettingsOverrides } from "@supaterm/shared/projectSettings";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { useRef, useState } from "react";
@@ -86,7 +87,13 @@ function planTarget(
   const patch: ServerSettingsPatch = !project
     ? { defaultProjectScripts: next?.scripts ?? [] }
     : next === null
-      ? { projectSettingsOverrideRemovals: { [project.id]: ["defaultProjectScripts"] } }
+      ? {
+          projectSettingsOverrides: {
+            [project.id]: clearProjectSettingsOverrides(settings, project.id, [
+              "defaultProjectScripts",
+            ]),
+          },
+        }
       : {
           projectSettingsOverrides: {
             [project.id]: projectActionOverridesForWrite(settings, project.id, stored, next),
