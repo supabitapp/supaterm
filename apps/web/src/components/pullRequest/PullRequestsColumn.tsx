@@ -250,7 +250,7 @@ export function PullRequestsColumn({
         <WorkspacePageContainer width="expanded" className="min-h-full gap-4">
           <div className="flex flex-col gap-3">
             <div ref={inFlowSearchRef} className="flex flex-wrap items-center gap-2">
-              <div className="min-w-0 basis-full @lg/pr-list:basis-0 @lg/pr-list:flex-1">
+              <div className="-order-2 min-w-0 flex-1 basis-[calc(100%-3rem)] @lg/pr-list:basis-0">
                 {searchInput}
               </div>
               {sortMenu}
@@ -267,7 +267,9 @@ export function PullRequestsColumn({
                 onChange={(next) => onHost(next === "" ? undefined : next)}
               />
               {!condensed ? (
-                <PullRequestRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+                <div className="-order-1 @lg/pr-list:order-none">
+                  <PullRequestRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+                </div>
               ) : null}
             </div>
             <div ref={markerRef} aria-hidden className="-mt-3 h-px w-full" />

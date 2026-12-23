@@ -56,6 +56,21 @@ function BrowserInMainWindow({ className }: { readonly className?: string | unde
   );
 }
 
+/** A desktop page draws over the workspace card, so it rounds the card corners it covers itself. */
+function coveredCardCorners(element: Element, rect: DOMRect): number | string {
+  const card = element.closest('[data-slot="sidebar-inset-card"]');
+  const view = element.ownerDocument.defaultView;
+  if (!card || !view) return 0;
+  const style = view.getComputedStyle(card);
+  const border = Number.parseFloat(style.borderBottomWidth) || 0;
+  const radius = (Number.parseFloat(style.borderBottomRightRadius) || 0) - border;
+  const bounds = card.getBoundingClientRect();
+  if (radius <= 0 || rect.bottom < bounds.bottom - border - 1) return 0;
+  const right = rect.right >= bounds.right - border - 1;
+  const left = rect.left <= bounds.left + border + 1;
+  return right || left ? `0 0 ${right ? radius : 0}px ${left ? radius : 0}px` : 0;
+}
+
 function MainWindowBrowserSurfaceSlot(props: BrowserSurfaceSlotProps) {
   const layer = use(BrowserSurfaceLayer);
   const {
@@ -89,6 +104,7 @@ function MainWindowBrowserSurfaceSlot(props: BrowserSurfaceSlotProps) {
     const update = () => {
       const rect = element.getBoundingClientRect();
       const presentation = presentationRef.current;
+      const corners = presentation.cornerRadius || coveredCardCorners(element, rect);
       const presented = lease.present(
         {
           x: Math.round(rect.x),
@@ -97,7 +113,7 @@ function MainWindowBrowserSurfaceSlot(props: BrowserSurfaceSlotProps) {
           height: Math.max(1, Math.round(rect.height)),
         },
         presentation.visible && rect.width > 0 && rect.height > 0,
-        presentation.cornerRadius,
+        corners,
         presentation.zIndex,
       );
       if (presentation.visible && !presented) {
@@ -111,7 +127,7 @@ function MainWindowBrowserSurfaceSlot(props: BrowserSurfaceSlotProps) {
             height: Math.max(1, Math.round(rect.height)),
           },
           rect.width > 0 && rect.height > 0,
-          presentation.cornerRadius,
+          corners,
           presentation.zIndex,
         );
       }

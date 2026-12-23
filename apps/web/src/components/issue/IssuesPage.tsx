@@ -861,7 +861,7 @@ export function IssuesPage() {
               <div className="topbar-scroll-fade scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto">
                 <WorkspacePageContainer width="expanded" className="min-h-full gap-4">
                   <div className="flex flex-wrap items-center gap-2">
-                    <div className="min-w-0 basis-full @lg/issue-list:min-w-48 @lg/issue-list:basis-0 @lg/issue-list:flex-1">
+                    <div className="-order-2 min-w-0 flex-1 basis-[calc(100%-3rem)] @lg/issue-list:min-w-48 @lg/issue-list:basis-0">
                       <PullRequestSearchInput
                         value={search.q ?? ""}
                         label={gt`Search issues`}
@@ -926,15 +926,17 @@ export function IssuesPage() {
                         onChange={(host) => updateSearch({ host: host || undefined })}
                       />
                     ) : null}
-                    <Button
-                      size="icon"
-                      variant="outline"
-                      aria-label={gt`Refresh issues`}
-                      onClick={list.refresh}
-                      disabled={list.isPending}
-                    >
-                      <RefreshIcon size="md" refreshing={list.isPending} />
-                    </Button>
+                    <div className="-order-1 @lg/issue-list:order-none">
+                      <Button
+                        size="icon"
+                        variant="outline"
+                        aria-label={gt`Refresh issues`}
+                        onClick={list.refresh}
+                        disabled={list.isPending}
+                      >
+                        <RefreshIcon size="md" refreshing={list.isPending} />
+                      </Button>
+                    </div>
                   </div>
                   {listBody}
                 </WorkspacePageContainer>
