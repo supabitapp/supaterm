@@ -1436,12 +1436,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       <span
         className={cn(
           "flex",
-          // Finished and running work recedes until the pointer or the open thread calls it back.
-          !props.isActive &&
+          // Like its title, the icon recedes until the thread wants the user, is open, or is hovered.
+          !standsOut &&
+            !props.isActive &&
+            !isSelected &&
             (isParked
               ? "opacity-50 grayscale group-focus-within/sidebar-row:opacity-100 group-focus-within/sidebar-row:grayscale-0 group-hover/sidebar-row:opacity-100 group-hover/sidebar-row:grayscale-0"
-              : showDuration &&
-                "opacity-60 group-focus-within/sidebar-row:opacity-100 group-hover/sidebar-row:opacity-100"),
+              : "opacity-60 group-focus-within/sidebar-row:opacity-100 group-hover/sidebar-row:opacity-100"),
         )}
       >
         <ProjectFavicon

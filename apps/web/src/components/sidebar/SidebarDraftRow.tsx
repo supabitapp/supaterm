@@ -250,7 +250,11 @@ export const SidebarDraftRow = memo(function SidebarDraftRow(props: {
                 <ProjectFavicon
                   project={props.project}
                   fallbackProjects={props.projectIconFallbacks ?? EMPTY_PROJECTS}
-                  className="size-4"
+                  className={cn(
+                    "size-4",
+                    !props.isActive &&
+                      "opacity-60 group-focus-within/sidebar-row:opacity-100 group-hover/sidebar-row:opacity-100",
+                  )}
                 />
               ) : null
             }

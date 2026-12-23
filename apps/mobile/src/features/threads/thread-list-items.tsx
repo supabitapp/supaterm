@@ -1025,6 +1025,7 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
     ),
     project: props.showProjectIcon ? props.project : null,
     keepsIconSpace: !props.showProjectIcon,
+    projectIconClassName: selected || failed ? undefined : "opacity-60",
     projectIconFallbacks: props.projectIconFallbacks,
     branch: branch ?? null,
     issues: undefined,
@@ -2023,13 +2024,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     ),
     project: variant === "slim" && hidesProjectIcon ? null : iconProject,
     keepsIconSpace,
-    projectIconClassName: selected
-      ? undefined
-      : variant === "slim"
-        ? "opacity-40"
-        : running
-          ? "opacity-60"
-          : undefined,
+    projectIconClassName:
+      selected || standsOut ? undefined : variant === "slim" ? "opacity-40" : "opacity-60",
     projectIconFallbacks,
     branch: thread.branch,
     issues: thread.issues,
@@ -2384,7 +2380,7 @@ export interface ThreadRowItemContent {
   readonly projectIconFallbacks?: ComponentProps<typeof ProjectFavicon>["fallbackProjects"];
   /** Under a project heading, titles line up with the heading's name instead of its icon. */
   readonly keepsIconSpace?: boolean;
-  /** Finished and running work recedes. */
+  /** Dims the icon while the thread does not want the user. */
   readonly projectIconClassName?: string | undefined;
   readonly branch: string | null;
   readonly issues: ReadonlyArray<{ readonly displayKey: string }> | undefined;
