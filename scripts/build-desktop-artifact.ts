@@ -12,7 +12,7 @@ import {
   WSL_RUNTIME_MANIFEST_NAME,
 } from "./lib/wsl-client.ts";
 import { packWslRuntime, sharedClientDigest } from "./lib/wsl-runtime.ts";
-import { prepareMacTouchIdSigning } from "./lib/mac-touch-id-signing.ts";
+import { prepareMacProvisioning } from "./lib/mac-provisioning.ts";
 
 import {
   createPackageWithOptions,
@@ -967,6 +967,10 @@ interface StagePackageJson {
     readonly touchIdKeychainAccessGroup?: string;
     readonly browserPasskeys: boolean;
   };
+  readonly supatermSharedKey?: {
+    readonly accessGroup: string;
+    readonly keepElectronCopy: boolean;
+  };
   readonly supatermFeatures?: { readonly codexMicro: false };
   readonly private: true;
   readonly packageManager: string;
@@ -1011,6 +1015,8 @@ export const DESKTOP_FILE_EXCLUSIONS = [
   "!apps/desktop/prod-resources/mission-control/**/*",
   "!apps/desktop/prod-resources/sd-eject-guard",
   "!apps/desktop/prod-resources/sd-eject-guard/**/*",
+  "!apps/desktop/prod-resources/shared-key",
+  "!apps/desktop/prod-resources/shared-key/**/*",
   // Windows stages the server sidecar below prod-resources so electron-builder
   // can copy it using project-relative extraResources matchers. Keep those
   // staging inputs out of app.asar; they are emitted once at resources/.
@@ -2553,7 +2559,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   mockUpdateServerPort: number | undefined,
   wslRuntimeBundled = false,
   arch?: typeof BuildArch.Type,
-  macTouchIdSigning?: {
+  macProvisioning?: {
     readonly entitlementsPath: string;
     readonly provisioningProfilePath: string;
   },
@@ -2633,6 +2639,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
         { from: "apps/desktop/prod-resources/Assets.car", to: "Assets.car" },
         { from: "apps/desktop/prod-resources/mission-control", to: "mission-control" },
         { from: "apps/desktop/prod-resources/sd-eject-guard", to: "sd-eject-guard" },
+        { from: "apps/desktop/prod-resources/shared-key", to: "shared-key" },
       ],
       category: "public.app-category.developer-tools",
       extendInfo: {
@@ -2673,10 +2680,10 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
         { name: "Web links", schemes: ["http", "https"], role: "Viewer" },
       ],
       ...(signed ? { sign: path.join(repoRoot, "scripts/sign-macos.ts") } : {}),
-      ...(macTouchIdSigning
+      ...(macProvisioning
         ? {
-            entitlements: macTouchIdSigning.entitlementsPath,
-            provisioningProfile: macTouchIdSigning.provisioningProfilePath,
+            entitlements: macProvisioning.entitlementsPath,
+            provisioningProfile: macProvisioning.provisioningProfilePath,
           }
         : {}),
     };
@@ -3828,7 +3835,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
   const stageProdResourcesDir = path.join(stageAppDir, "apps/desktop/prod-resources");
   yield* fs.copy(stageResourcesDir, stageProdResourcesDir);
 
-  const macTouchIdSigning = yield* prepareMacTouchIdSigning({
+  const macProvisioning = yield* prepareMacProvisioning({
     platform: options.platform,
     signed: options.signed,
     repoRoot,
@@ -3860,7 +3867,8 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     version: appVersion,
     buildVersion: appVersion,
     supatermCommitHash: commitHash,
-    ...(macTouchIdSigning ? { supatermWebAuthn: macTouchIdSigning.webAuthn } : {}),
+    ...(macProvisioning ? { supatermWebAuthn: macProvisioning.webAuthn } : {}),
+    ...(macProvisioning?.sharedKey ? { supatermSharedKey: macProvisioning.sharedKey } : {}),
     ...(options.withoutCodexMicro ? { supatermFeatures: { codexMicro: false } as const } : {}),
     private: true,
     packageManager: rootPackageJson.packageManager,
@@ -3879,7 +3887,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
       options.mockUpdateServerPort,
       bundlesWslRuntime({ platform: options.platform, runtimeArchivePath: options.wslRuntime }),
       options.arch,
-      macTouchIdSigning,
+      macProvisioning,
       options.platform === "mac" ? yield* macOfficeUnpackPatterns(repoRoot, stageAppDir) : [],
     ),
     dependencies: stageDependencies,

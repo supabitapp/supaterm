@@ -473,17 +473,17 @@ jobs:
           path: wsl-runtime
           github-token: ${{ github.token }}
 
-      - name: Prepare optional Touch ID provisioning profile
+      - name: Prepare optional provisioning profile
         if: inputs.platform == 'mac'
         shell: bash
         env:
           MACOS_PROVISIONING_PROFILE: ${{ secrets.MACOS_PROVISIONING_PROFILE }}
           MACOS_PREVIEW_PROVISIONING_PROFILE: ${{ secrets.MACOS_PREVIEW_PROVISIONING_PROFILE }}
           MACOS_PR_PREVIEW: ${{ inputs.untrusted_bundle }}
-          RELEASE_MACOS_TEAM: ${{ vars.MACOS_SIGNING_TEAM_ID || '9ZLSJ2GN2B' }}
         run: |
           team=$(node -p 'require("./.github/scripts/apple-team.cjs").resolveAppleTeamId(process.env.MACOS_SIGNING_TEAM_ID)')
-          if [[ "$MACOS_PR_PREVIEW" == true && ( -n "$MACOS_PREVIEW_PROVISIONING_PROFILE" || "$team" != "$RELEASE_MACOS_TEAM" ) ]]; then
+          # The release profile opens the key for saved connections, so an untrusted bundle never gets it.
+          if [[ "$MACOS_PR_PREVIEW" == true ]]; then
             MACOS_PROVISIONING_PROFILE="$MACOS_PREVIEW_PROVISIONING_PROFILE"
           fi
           if [[ -n "$MACOS_PROVISIONING_PROFILE" ]]; then

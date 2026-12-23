@@ -106,7 +106,7 @@ Open a PR only when the maintainer asks. If the port lands through a PR, merge i
 
 ## Known traps
 
-- Use Node 24, the version pinned in `package.json` engines. Some APIs exist only on Node 26 and pass locally but fail in CI.
+- Use the Node version pinned in `mise.toml`. Some APIs exist only on Node 26 and pass locally but fail in CI.
 - Dev seeding skips databases over 500 MiB. Run `vp run migrate-dev-db` or use a fixture.
 - The pre-commit hook rejects files over 2 MB, which drops large dependency patches. Flag them in the proposal.
 - Background commands stop after two hours. Restart long-lived dev servers and Metro rather than waiting on them.

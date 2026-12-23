@@ -29,13 +29,17 @@ Apple signing defaults to SUPABIT (`9ZLSJ2GN2B`). `MACOS_SIGNING_TEAM_ID`, `MACO
 
 The Mac updater installs a build only if it satisfies the running app's designated requirement. Releases carry [one that accepts both teams](../../.github/macos-designated-requirement.txt). Apps released before it accept only SUPABIT, so they must install a SUPABIT build that has it before any SUPATERM LIMITED build.
 
-1. Release a SUPABIT build with the two-team requirement on stable and on nightly. The updater refuses a stable build on the nightly channel.
+1. Release a SUPABIT build with the two-team requirement on stable and on nightly. The updater refuses a stable build on the nightly channel. Both need a `MACOS_PROVISIONING_PROFILE` that grants the shared key below; packaging succeeds without it. Install each build over an app with saved connections and confirm that `connection-catalog.json` gains a `sharedKeyCatalog` before changing any feed.
 2. Route older apps through the last SUPABIT build of their channel. Stable 26.12.4 and earlier, nightlies before the CDN feed, and the retired installer read `latest-mac.yml` or `nightly-mac.yml` straight from the newest GitHub release. Those files on every later release must keep describing that SUPABIT build, with each `url` as `../v<version>/<file>`. Publish the new build's manifest under another name for the CDN Worker, and have the Worker serve the SUPABIT build to any older `X-Supaterm-Version`.
-3. Remove the team check in `resolve_commit` in [`release.yml`](../../.github/workflows/release.yml), then set `MACOS_SIGNING_TEAM_ID`.
+3. Move `group.com.supaterm.desktop.credentials` and the `com.supaterm.desktop` App ID to SUPATERM LIMITED: delete both from SUPABIT, register them again, assign the group to the App ID, and put a new Developer ID profile in `MACOS_PROVISIONING_PROFILE`. Apple invalidates the SUPABIT profile when its App ID goes. Installed apps kept working in tests on macOS 27.2, but also download the last SUPABIT build on a Mac that never ran it and confirm it opens, because step 2 sends older apps there.
+4. Remove the team check in `resolve_commit` in [`release.yml`](../../.github/workflows/release.yml), then set `MACOS_SIGNING_TEAM_ID`.
 
 Keep the two-team requirement afterward, so a SUPABIT build can still replace a bad SUPATERM LIMITED one.
 
-macOS ties the key behind saved connections to the team that created it, whatever access list that team sets, so a SUPATERM LIMITED build cannot read it silently. If the user denies the Keychain prompt, the app shows no saved connections and cannot save new ones, but leaves the encrypted file in place.
+**Saved connections.** macOS ties Electron's Keychain key to the team that created it, whatever access list that team sets. An App Group can move between teams, so [`MacSharedKey`](../../apps/desktop/src/electron/MacSharedKey.ts) keeps a second key in one, and SUPABIT builds save connections encrypted with both. SUPATERM LIMITED builds save with the shared key only, because touching Electron's key makes macOS ask for the user's password. Two cases remain:
+
+- A user who never ran a SUPABIT build with the shared key gets that prompt once. If they deny it, the app starts with no saved connections and backs up the old file when they save new ones.
+- A build without the shared key, such as an old release or one without the profile, sees connections as the last SUPABIT build saved them.
 
 ## Critical release invariants
 
@@ -85,7 +89,8 @@ Configure `supaterm` on npm with GitHub Actions Trusted Publishing for `.github/
 
 - **1Password fields** in the item for the selected team: `CSC_LINK` (base64 Developer ID Application `.p12`), `CSC_KEY_PASSWORD`, `APPLE_API_KEY` (raw `.p8`), `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`.
 - **Secrets:** optional `MACOS_PROVISIONING_PROFILE` (base64 Developer ID profile) and `MACOS_PREVIEW_PROVISIONING_PROFILE` for PR previews. Local packaging reads a profile path from `SUPATERM_MACOS_PROVISIONING_PROFILE`. Check an installed build with `codesign -d --entitlements :- <app-path>`.
-  - The browser enables device-bound Touch ID when the profile grants `<TEAM_ID>.com.supaterm.desktop.webauthn` in `keychain-access-groups`.
+  - The browser enables device-bound Touch ID when the profile grants `<TEAM_ID>.com.supaterm.desktop.webauthn` in `keychain-access-groups`. SUPABIT builds leave it off, because those passkeys cannot follow a change of team.
+  - The profile must grant `group.com.supaterm.desktop.credentials` for the [shared key](#switch-the-macos-signing-team).
   - The system passkey chooser for websites separately requires `com.apple.developer.web-browser.public-key-credential`. Have the Apple Developer organization’s Account Holder [request browser passkeys](https://developer.apple.com/contact/request/macos-browsers-passkeys/). After approval, regenerate the Developer ID profile for the app and update the corresponding release secret. Verify registration, sign-in and cancellation in the signed app.
 
 ### Azure Trusted Signing (Windows)
