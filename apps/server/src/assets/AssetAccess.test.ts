@@ -208,7 +208,10 @@ function transparentPng([red, green, blue]: readonly [number, number, number]) {
   const chunk = (type: string, data: Uint8Array) => {
     const length = Buffer.alloc(4);
     length.writeUInt32BE(data.length);
-    return Buffer.concat([length, Buffer.from(type), data, Buffer.alloc(4)]);
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const checksum = Buffer.alloc(4);
+    checksum.writeUInt32BE(NodeZlib.crc32(body));
+    return Buffer.concat([length, body, checksum]);
   };
   const header = Buffer.from([0, 0, 0, 2, 0, 0, 0, 1, 8, 6, 0, 0, 0]);
   const pixels = Buffer.from([0, red, green, blue, 255, 0, 0, 0, 0]);
@@ -1565,8 +1568,8 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
       const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const svg = (fill: string) =>
-        `<svg xmlns="http://www.w3.org/2000/svg"><path fill="${fill}"/></svg>`;
-      const adaptive = `<svg xmlns="http://www.w3.org/2000/svg"><style>@media (prefers-color-scheme: dark) { path { fill: #fff } }</style><path/></svg>`;
+        `<svg xmlns="http://www.w3.org/2000/svg"><path fill="${fill}" d="M0 0h9v9z"/></svg>`;
+      const adaptive = `<svg xmlns="http://www.w3.org/2000/svg"><style>@media (prefers-color-scheme: dark) { path { fill: #fff } }</style><path d="M0 0h9v9z"/></svg>`;
       const cases: ReadonlyArray<{
         readonly files: Readonly<Record<string, string | Uint8Array>>;
         readonly picked?: string;
@@ -1595,8 +1598,8 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
           shows: { light: "favicon.png", dark: "favicon.png on a tile" },
         },
         {
-          files: { "favicon.png": transparentPng([255, 255, 255]) },
-          shows: { light: "favicon.png on a tile", dark: "favicon.png" },
+          files: { "favicon.svg": svg("#fff"), "favicon-dark.svg": svg("#e63c28") },
+          shows: { light: "favicon-dark.svg", dark: "favicon-dark.svg" },
         },
         {
           files: { "favicon.png": transparentPng([230, 60, 40]) },
@@ -1617,6 +1620,10 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
           resource: { _tag: "project-favicon", cwd: root },
           ...(picked ? { projectFaviconPath: picked } : {}),
         });
+        // One image that serves both themes is sent once.
+        expect(issued.themed !== undefined).toBe(
+          shows.light !== shows.dark && !shows.dark.includes("tile"),
+        );
         const shownIn = Effect.fnUntraced(function* (theme: "light" | "dark") {
           const image = issued.themed?.[theme] ?? issued;
           const [token = "", name = ""] = image.relativeUrl.split("/").slice(-2);

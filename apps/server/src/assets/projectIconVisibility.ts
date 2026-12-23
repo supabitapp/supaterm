@@ -1,6 +1,7 @@
 import * as NodeUtil from "node:util";
 import * as NodeZlib from "node:zlib";
 
+import type { ThemeRgbColor } from "@supaterm/shared/themeColors";
 import type { ThemeAppearance } from "@supaterm/shared/themePalettes";
 import { SaxesParser } from "saxes";
 
@@ -14,14 +15,12 @@ const MIN_PAINTED_ALPHA = 96;
 /** The share of an icon's painted pixels that must stand out for it to be recognizable. */
 const MIN_VISIBLE_SHARE = 0.05;
 
-type Rgb = readonly [red: number, green: number, blue: number];
-
 // Blue adds little brightness, so navy sinks into a dark theme like black does.
-const isDark = ([red, green, blue]: Rgb) => Math.max(red, green, blue * 0.6) < 92;
-const isLight = ([red, green, blue]: Rgb) => Math.min(red, green, blue) > 200;
+const isDark = ({ r, g, b }: ThemeRgbColor) => Math.max(r, g, b * 0.6) < 92;
+const isLight = ({ r, g, b }: ThemeRgbColor) => Math.min(r, g, b) > 200;
 
 /** Reads pixel `x` of the row that starts at byte `row`. */
-type ReadPixel = (row: number, x: number) => readonly [color: Rgb, alpha: number];
+type ReadPixel = (row: number, x: number) => readonly [color: ThemeRgbColor, alpha: number];
 
 function rasterHiddenIn(input: {
   readonly width: number;
@@ -119,13 +118,16 @@ async function pngHiddenIn(png: Uint8Array): Promise<ThemeAppearance | null> {
     if (palette && paletteAlpha) {
       const color = first * 3;
       return [
-        [palette[color] ?? 0, palette[color + 1] ?? 0, palette[color + 2] ?? 0],
+        { r: palette[color] ?? 0, g: palette[color + 1] ?? 0, b: palette[color + 2] ?? 0 },
         paletteAlpha[first] ?? 255,
       ];
     }
     const second = data[pixel + sampleBytes]!;
-    if (channels === 2) return [[first, first, first], second];
-    return [[first, second, data[pixel + 2 * sampleBytes]!], data[pixel + 3 * sampleBytes]!];
+    if (channels === 2) return [{ r: first, g: first, b: first }, second];
+    return [
+      { r: first, g: second, b: data[pixel + 2 * sampleBytes]! },
+      data[pixel + 3 * sampleBytes]!,
+    ];
   };
   return rasterHiddenIn({ width, height, rowStart: (y) => y * (rowBytes + 1) + 1, read });
 }
@@ -151,20 +153,17 @@ async function icoHiddenIn(ico: Uint8Array): Promise<ThemeAppearance | null> {
     rowStart: (y) => pixels + y * width * 4,
     read: (row, x) => {
       const pixel = row + x * 4;
-      return [[ico[pixel + 2]!, ico[pixel + 1]!, ico[pixel]!], ico[pixel + 3]!];
+      return [{ r: ico[pixel + 2]!, g: ico[pixel + 1]!, b: ico[pixel]! }, ico[pixel + 3]!];
     },
   });
 }
 
-const NAMED_COLORS: Readonly<Record<string, Rgb>> = {
-  black: [0, 0, 0],
-  white: [255, 255, 255],
-};
 const RGB_RE = /^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/i;
 
-function parseColor(value: string): Rgb | null {
-  const named = NAMED_COLORS[value.toLowerCase()];
-  if (named) return named;
+// The shared theme color parser knows more formats but adds 30 ms to every server start.
+function parseColor(value: string): ThemeRgbColor | null {
+  if (/^black$/i.test(value)) return { r: 0, g: 0, b: 0 };
+  if (/^white$/i.test(value)) return { r: 255, g: 255, b: 255 };
   const hex = value.match(/^#([\da-f]{3,8})$/i)?.[1];
   if (hex) {
     const width = hex.length < 6 ? 1 : 2;
@@ -172,10 +171,10 @@ function parseColor(value: string): Rgb | null {
       const digits = hex.slice(index * width, (index + 1) * width);
       return Number.parseInt(width === 1 ? digits + digits : digits, 16);
     };
-    return [channel(0), channel(1), channel(2)];
+    return { r: channel(0), g: channel(1), b: channel(2) };
   }
   const rgb = value.match(RGB_RE);
-  return rgb ? [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])] : null;
+  return rgb ? { r: Number(rgb[1]), g: Number(rgb[2]), b: Number(rgb[3]) } : null;
 }
 
 const SIMPLE_SELECTOR_RE = /^(?:\*|[.#]?[\w-]+)$/;
@@ -198,6 +197,12 @@ const PAINT_PROPERTIES = ["color", "fill", "stroke", "stop-color", "display", "o
 type PaintProperty = (typeof PAINT_PROPERTIES)[number];
 type Paint = Readonly<Partial<Record<PaintProperty, string>>>;
 
+interface StyleRule {
+  /** Its place in the stylesheet: of two classes on an element, the later rule wins. */
+  readonly order: number;
+  readonly paint: Paint;
+}
+
 function parseDeclarations(css: string): Paint {
   const paint: Partial<Record<PaintProperty, string>> = {};
   for (const declaration of css.split(";")) {
@@ -217,8 +222,9 @@ function parseDeclarations(css: string): Paint {
  * Rules by selector, or null when one needs more than an element's own name, class and id. Splits
  * instead of matching: a hostile file would make a pattern rescan the rest of it at every step.
  */
-function parseStylesheet(svg: string): ReadonlyMap<string, Paint> | null {
-  const rules = new Map<string, Paint>();
+function parseStylesheet(svg: string): ReadonlyMap<string, StyleRule> | null {
+  const rules = new Map<string, StyleRule>();
+  let order = 0;
   for (const part of svg.split(/<\/style>/i).slice(0, -1)) {
     const opening = part.search(/<style\b/i);
     if (opening === -1) return null;
@@ -230,7 +236,8 @@ function parseStylesheet(svg: string): ReadonlyMap<string, Paint> | null {
       for (const item of selectors.split(",")) {
         const selector = item.trim().replace(/^:root$/, "svg");
         if (!SIMPLE_SELECTOR_RE.test(selector)) return null;
-        rules.set(selector, { ...rules.get(selector), ...paint });
+        const earlier = rules.get(selector)?.paint;
+        rules.set(selector, { order: order++, paint: { ...earlier, ...paint } });
       }
     }
   }
@@ -270,14 +277,16 @@ function svgHiddenIn(svg: string): ThemeAppearance | null {
       const value = attributes[property];
       if (value !== undefined) own[property] = value;
     }
-    const classes = attributes["class"]?.split(/\s+/) ?? [];
-    for (const selector of [
-      "*",
-      name,
-      ...classes.map((item) => `.${item}`),
-      `#${attributes["id"]}`,
+    const classRules = (attributes["class"]?.split(/\s+/) ?? [])
+      .flatMap((item) => rules.get(`.${item}`) ?? [])
+      .toSorted((left, right) => left.order - right.order);
+    for (const rule of [
+      rules.get("*"),
+      rules.get(name),
+      ...classRules,
+      rules.get(`#${attributes["id"]}`),
     ]) {
-      Object.assign(own, rules.get(selector));
+      Object.assign(own, rule?.paint);
     }
     Object.assign(own, parseDeclarations(attributes["style"] ?? ""));
     const { color = inherited.color, fill = inherited.fill, stroke = inherited.stroke } = own;

@@ -644,7 +644,8 @@ const canonicalThemesDir = Effect.gen(function* () {
 });
 
 interface ProjectIconImage {
-  readonly relativePath: string;
+  /** Relative to the workspace, unless the icon is external. */
+  readonly filePath: string;
   readonly canonicalPath: string;
   /** Changes with the file's contents. */
   readonly fileName: string;
@@ -688,7 +689,7 @@ const readProjectIcon = Effect.fn("AssetAccess.readProjectIcon")(function* (inpu
     .pipe(Effect.map(Hex.encode), Effect.mapError(inspectionFailed));
   const visibility = yield* Effect.promise(() => projectIconVisibility(revision, bytes));
   return {
-    relativePath: filePath,
+    filePath,
     canonicalPath: canonical,
     fileName: `${PROJECT_FAVICON_VERSION_PREFIX}${revision}-${path.basename(filePath)}`,
     revision,
@@ -697,18 +698,17 @@ const readProjectIcon = Effect.fn("AssetAccess.readProjectIcon")(function* (inpu
 });
 
 /**
- * The version to show in `theme` instead of the detected icon, or null to keep that one. File
- * names usually say which theme a version is for, but `logo-dark` can also mean the dark-colored
- * logo, so a version its own theme would swallow gives way to one that shows.
+ * The version of a detected icon to show in `theme`. File names usually say which theme a version
+ * is for, but `logo-dark` can also mean the dark-colored logo, so a version its own theme would
+ * swallow gives way to one that shows.
  */
 function pickThemedIcon(
   theme: ThemeAppearance,
-  icon: ProjectIconImage,
+  detected: ProjectIconImage,
   [named, other]: readonly [ProjectIconImage | null, ProjectIconImage | null],
-): ProjectIconImage | null {
-  const choices = [named, icon, other].filter((choice) => choice !== null);
-  const picked = choices.find((choice) => choice.hiddenIn !== theme) ?? choices[0];
-  return picked === undefined || picked.revision === icon.revision ? null : picked;
+): ProjectIconImage {
+  const shows = [named, detected, other].find((version) => version && version.hiddenIn !== theme);
+  return shows ?? named ?? detected;
 }
 
 export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (input: {
@@ -729,7 +729,7 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
   let imageDimensions: ImageDimensions | null = null;
   let fileRevision: string | undefined;
   let tileIn: ThemeAppearance | undefined;
-  let themedIcons: Readonly<Record<ThemeAppearance, ProjectIconImage | null>> | undefined;
+  let themedIcons: Readonly<Record<ThemeAppearance, ProjectIconImage>> | undefined;
 
   switch (input.resource._tag) {
     case "media-file": {
@@ -915,18 +915,33 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
         input.projectFaviconPath !== undefined &&
         path.isAbsolute(input.projectFaviconPath) &&
         path.normalize(faviconPath) === path.normalize(input.projectFaviconPath);
-      const relativePath =
-        faviconPath && !isExternalOverride ? path.relative(workspaceRoot, faviconPath) : null;
-      const sourceFaviconPath = isExternalOverride ? faviconPath : relativePath;
-      sourcePath = sourceFaviconPath ?? undefined;
-      const image = sourceFaviconPath
+      const detected = faviconPath
         ? yield* readProjectIcon({
             resource,
             workspaceRoot,
-            filePath: sourceFaviconPath,
+            filePath: isExternalOverride ? faviconPath : path.relative(workspaceRoot, faviconPath),
             isExternal: isExternalOverride,
           })
         : null;
+      let image = detected;
+      if (icon && detected && !detected.isAdaptive) {
+        const readVersion = (filePath: string | undefined) =>
+          filePath === undefined || filePath === icon.path
+            ? Effect.succeed(null)
+            : readProjectIcon({
+                resource,
+                workspaceRoot,
+                filePath: path.relative(workspaceRoot, filePath),
+                isExternal: false,
+              }).pipe(Effect.orElseSucceed(() => null));
+        const light = yield* readVersion(icon.light);
+        const dark = yield* readVersion(icon.dark);
+        const inLight = pickThemedIcon("light", detected, [light, dark]);
+        const inDark = pickThemedIcon("dark", detected, [dark, light]);
+        if (inLight.revision === inDark.revision) image = inLight;
+        else themedIcons = { light: inLight, dark: inDark };
+      }
+      sourcePath = image?.filePath;
       claims =
         isExternalOverride && image
           ? {
@@ -947,28 +962,11 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
                     }),
                 ),
               ),
-              relativePath,
+              relativePath: image?.filePath ?? null,
               expiresAt,
             };
       fileName = image?.fileName ?? PROJECT_FAVICON_FALLBACK_MARKER;
       if (image?.hiddenIn) tileIn = image.hiddenIn;
-      if (icon && image && !image.isAdaptive) {
-        const readVersion = (filePath: string | undefined) =>
-          filePath === undefined || filePath === icon.path
-            ? Effect.succeed(null)
-            : readProjectIcon({
-                resource,
-                workspaceRoot,
-                filePath: path.relative(workspaceRoot, filePath),
-                isExternal: false,
-              }).pipe(Effect.orElseSucceed(() => null));
-        const light = yield* readVersion(icon.light);
-        const dark = yield* readVersion(icon.dark);
-        themedIcons = {
-          light: pickThemedIcon("light", image, [light, dark]),
-          dark: pickThemedIcon("dark", image, [dark, light]),
-        };
-      }
       break;
     }
     case "tool-output-image": {
@@ -1079,9 +1077,9 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
   if (claims.kind === "project-favicon") {
     for (const theme of ["light", "dark"] as const) {
       const image = themedIcons?.[theme];
-      if (!image) continue;
+      if (!image || image.fileName === fileName) continue;
       const payload = base64UrlEncode(
-        encodeAssetClaims({ ...claims, relativePath: image.relativePath }),
+        encodeAssetClaims({ ...claims, relativePath: image.filePath }),
       );
       themed[theme] = {
         relativeUrl: yield* signedUrl(payload, image.fileName),

@@ -123,7 +123,7 @@ export function readProjectChipImage(
   const uri = icon.uri.startsWith(SVG_DATA_URL_PREFIX)
     ? draw({ kind: "svg", uri: icon.uri, scheme })
     : icon.uri;
-  return uri !== null && icon.tile ? draw({ kind: "tiled", uri, scheme }) : uri;
+  return uri !== null && icon.tile ? (draw({ kind: "tiled", uri, scheme }) ?? uri) : uri;
 }
 
 export function ProjectChipIconRasterizer() {
@@ -185,7 +185,7 @@ function GlyphCapture(props: { readonly tile: PendingTile }) {
           override={{ ref: capture, width: TILE_SIZE, height: TILE_SIZE }}
         />
       ) : props.tile.content.kind === "tiled" ? (
-        <TiledImageCapture image={props.tile.content} onLoad={capture} />
+        <TiledImageCapture image={props.tile.content} tileKey={props.tile.key} onLoad={capture} />
       ) : (
         <Svg ref={capture} width={TILE_SIZE} height={TILE_SIZE}>
           <GlyphTile glyph={props.tile.content} />
@@ -197,9 +197,14 @@ function GlyphCapture(props: { readonly tile: PendingTile }) {
 
 function TiledImageCapture(props: {
   readonly image: TiledImage;
+  readonly tileKey: number;
   readonly onLoad: (svg: Svg | null) => void;
 }) {
   const svg = useRef<Svg>(null);
+  // Android reports a load only when the image is not cached, so each capture asks for its own.
+  const href = props.image.uri.startsWith("data:")
+    ? props.image.uri.replace(";base64,", `;tile=${props.tileKey};base64,`)
+    : `${props.image.uri}#${props.tileKey}`;
   const inset = TILE_SIZE * PROJECT_ICON_TILE.inset;
   return (
     <Svg ref={svg} width={TILE_SIZE} height={TILE_SIZE}>
@@ -210,7 +215,7 @@ function TiledImageCapture(props: {
         fill={PROJECT_ICON_TILE.colors[props.image.scheme]}
       />
       <Image
-        href={props.image.uri}
+        href={href}
         x={inset}
         y={inset}
         width={TILE_SIZE - 2 * inset}
