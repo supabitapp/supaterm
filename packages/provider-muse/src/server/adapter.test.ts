@@ -19,6 +19,7 @@ import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAd
 import type * as ProviderContinuationRequests from "@supaterm/provider-core/server/ProviderContinuationRequests";
 import type { ProviderUsageLimitsReport } from "@supaterm/provider-core/server/snapshot";
 import * as AdapterHarness from "@supaterm/provider-testing/adapterHarness";
+import { AgentScope } from "@supaterm/shared/AgentScope";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { symlinksSupported } from "@supaterm/shared/testing/symlinks";
 import * as DateTime from "effect/DateTime";
@@ -509,6 +510,27 @@ describe("MuseAdapter", () => {
         fake.calls.filter((call) => call.method === "turn/start"),
         2,
       );
+    }).pipe(Effect.scoped, Effect.provide(MUSE_TEST_LAYER)),
+  );
+
+  it.effect("stops what Muse left running as soon as it exits during startup", () =>
+    Effect.gen(function* () {
+      const calls: Array<string> = [];
+      const adapter = yield* makeMuseAdapter({
+        instanceId: INSTANCE_ID,
+        settings: { ...ENABLED_MUSE_SETTINGS, binaryPath: process.execPath },
+        environment: process.env,
+      }).pipe(
+        Effect.provideService(AgentScope, {
+          ...AgentScope.defaultValue(),
+          wrap: ({ command }) =>
+            Effect.succeed({ command, args: ["-e", "process.exit(1)", "--"], unit: "muse-unit" }),
+          hold: (unit) => Effect.sync(() => void calls.push(`hold ${unit}`)),
+          stop: (unit) => Effect.sync(() => void calls.push(`stop ${unit}`)),
+        }),
+      );
+      yield* assertFails(AdapterHarness.open(adapter, { modelSelection: MODEL_SELECTION }));
+      assert.deepStrictEqual(calls, ["hold muse-unit", "stop muse-unit"]);
     }).pipe(Effect.scoped, Effect.provide(MUSE_TEST_LAYER)),
   );
 
