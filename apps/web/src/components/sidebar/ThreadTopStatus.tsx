@@ -193,7 +193,7 @@ function connectionStatusLabel(gt: ReturnType<typeof useGT>, kind: SidebarTopSta
 
 const STATUS_ICONS = {
   connecting: CloudIcon,
-  reconnecting: CloudIcon,
+  reconnecting: CloudOffIcon,
   offline: CloudOffIcon,
   working: CircleDashedIcon,
   waiting: ClockIcon,
