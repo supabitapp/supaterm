@@ -55,6 +55,10 @@ final class PushCoreTests: XCTestCase {
                              extra: #""threadId":"first","count":3,"items":[["failed","first","Build"],["approval","second","Deploy"]]"#)
     XCTAssertEqual(open(batch)?.alert.items?.map(\.thread), ["Build", "Deploy"])
     XCTAssertEqual(open(batch, purpose: .tap)?.alert.threadId, "first")
+    let clear = try envelope(expiresAt: now + 120, kind: "clear", extra: #""events":["read"]"#)
+    XCTAssertEqual(open(clear, purpose: .clear)?.alert.events, ["read"])
+    XCTAssertNil(open(clear))
+    XCTAssertNil(open(valid, purpose: .clear))
     valid["eventId"] = Data(repeating: 2, count: 32).pushEncoded
     XCTAssertNil(open(valid))
     XCTAssertNil(open(valid, purpose: .tap))

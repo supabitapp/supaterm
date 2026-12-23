@@ -16,6 +16,7 @@ import { SessionStore } from "../auth/SessionStore.ts";
 import { OrchestratorV2 } from "../orchestration-v2/Orchestrator.ts";
 import { changesMobileActivity, makeActivityTracker } from "./liveUpdates.ts";
 import { makeRegistrations, type Registration } from "./registrations.ts";
+import { makeSentAlerts } from "./sentAlerts.ts";
 
 export class MobilePush extends Context.Service<
   MobilePush,
@@ -30,6 +31,7 @@ export class MobilePush extends Context.Service<
         onlyWhenNeeded: boolean;
         alerts: boolean;
         clientRevision?: number;
+        readAlerts?: ReadonlyArray<string>;
       },
       MobilePushError
     >;
@@ -42,6 +44,7 @@ const make = Effect.fn("MobilePush.make")(function* (
   const secrets = yield* ServerSecretStore;
   const sessions = yield* SessionStore;
   const registrations = yield* makeRegistrations;
+  const sentAlerts = yield* makeSentAlerts;
   const privateKey = yield* Effect.cached(
     secrets.getOrCreateRandom("mobile-push-x25519-v1", 32).pipe(
       Effect.tapError((cause) =>
@@ -66,7 +69,7 @@ const make = Effect.fn("MobilePush.make")(function* (
     );
   });
 
-  const tracker = yield* makeActivityTracker(registrations, privateKey, authorized);
+  const tracker = yield* makeActivityTracker(registrations, sentAlerts, privateKey, authorized);
 
   const configure: MobilePush["Service"]["configure"] = Effect.fn("MobilePush.configure")(
     function* (sessionId, input) {
@@ -119,12 +122,14 @@ const make = Effect.fn("MobilePush.make")(function* (
           break;
       }
       const saved = (yield* registrations.all).get(sessionId);
+      const readAlerts = saved ? (yield* sentAlerts.all).get(sessionId)?.read : undefined;
       return {
         publicKey: pushPublicKey(secret),
         enabled: saved !== undefined,
         onlyWhenNeeded: saved?.onlyWhenNeeded === true,
         alerts: saved?.alerts !== false,
         ...(saved?.clientRevision === undefined ? {} : { clientRevision: saved.clientRevision }),
+        ...(readAlerts?.length ? { readAlerts } : {}),
       };
     },
   );

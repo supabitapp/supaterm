@@ -895,6 +895,8 @@ const WsServerMobilePushRpc = Rpc.make(WS_METHODS.serverMobilePush, {
     onlyWhenNeeded: Schema.optionalKey(Schema.Boolean),
     alerts: Schema.optionalKey(Schema.Boolean),
     clientRevision: Schema.optionalKey(NonNegativeInt),
+    /** Event ids of alerts this phone was sent for threads that have since been read. */
+    readAlerts: Schema.optionalKey(Schema.Array(Schema.String)),
   }),
   error: Schema.Union([MobilePushError, EnvironmentAuthorizationError]),
 });

@@ -1,6 +1,7 @@
 import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@supaterm/contracts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import type * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
@@ -22,7 +23,7 @@ import { type ThreadOpenLedger, ThreadOpens } from "./threadSearch.ts";
 
 // During an active turn the thread's updatedAt advances several times per
 // second, and every server-side visit is a full command dispatch plus a
-// broadcast to all shell subscribers. Unseen completions and wakes still send at once.
+// broadcast to all shell subscribers. Unseen completions, requests and wakes still send at once.
 export const VISIT_DISPATCH_THROTTLE_MS = 60_000;
 export const VISIT_RETRY_THROTTLE_MS = 10_000;
 
@@ -37,6 +38,9 @@ interface VisitedShell {
   readonly lastVisitedAt?: string | null | undefined;
   readonly opens?: { readonly openedAt: number } | null | undefined;
   readonly latestRun: { readonly completedAt: string | null } | null;
+  readonly source?: {
+    readonly pendingRuntimeRequest: { readonly createdAt: DateTime.Utc } | null;
+  };
   /**
    * When a wake the user is looking at took effect. Any wake newer than
    * `lastVisitedAt` bypasses the streaming throttle (and advances the watermark
@@ -306,18 +310,23 @@ function startThreadVisitTracker(hooks: ThreadVisitTrackerHooks) {
     const hasUnseenCompletion =
       !Number.isNaN(completedAtMs) &&
       (Number.isNaN(lastVisitedAtMs) || completedAtMs > lastVisitedAtMs);
-    // A sent or accepted wake visit covers the wake before its echo lands,
+    // A sent or accepted visit covers a wake or request before its echo lands,
     // so streaming in that window stays throttled.
-    const wakeSeenAtMs = Math.max(
+    const seenAtMs = Math.max(
       Number.isNaN(lastVisitedAtMs) ? -Infinity : lastVisitedAtMs,
       lastAcceptedUpdatedAt === null ? -Infinity : Date.parse(lastAcceptedUpdatedAt),
       lastDispatchedUpdatedAt === null ? -Infinity : Date.parse(lastDispatchedUpdatedAt),
     );
-    const hasUnseenWake = !Number.isNaN(wokeAtMs) && wokeAtMs > wakeSeenAtMs;
+    const hasUnseenWake = !Number.isNaN(wokeAtMs) && wokeAtMs > seenAtMs;
+    // Phones drop a request's alert once it is seen, and leaving cancels a throttled visit.
+    const request = shell.source?.pendingRuntimeRequest;
+    const hasUnseenRequest =
+      request != null && DateTime.toEpochMillis(request.createdAt) > seenAtMs;
     if (
       retryPending ||
       hasUnseenCompletion ||
       hasUnseenWake ||
+      hasUnseenRequest ||
       elapsed >= VISIT_DISPATCH_THROTTLE_MS
     ) {
       dispatch(shell, visitedAt, false);

@@ -87,6 +87,9 @@ class SupatermPushModule : Module() {
     AsyncFunction("clearAlerts") { environment: String ->
       requireNotNull(appContext.reactContext).clearAlerts(environment)
     }
+    AsyncFunction("dismissAlerts") { environment: String, events: List<String> ->
+      requireNotNull(appContext.reactContext).dismissAlerts(environment, events.toSet())
+    }
     AsyncFunction("forgetKey") { id: String ->
       requireNotNull(appContext.reactContext).setActivityChannel(id, null)
       keyStore().deleteEntry("push.$id")

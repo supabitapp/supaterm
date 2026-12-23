@@ -46,6 +46,7 @@ interface Limiter {
 }
 
 const maxDeliveryAge = 300;
+const maxSilentAge = 86400;
 const clockSkew = 30;
 const challengeLifetime = 300;
 const challengeRetry = 60;
@@ -63,7 +64,7 @@ type Operation =
   | { type: "remove" }
   | { type: "activity"; grant: string; target: LiveTarget | null }
   | { type: "bindCard"; grant: string; channel: string; token: string; arm: boolean }
-  | ({ type: "send" } & Envelope)
+  | ({ type: "send"; silent: boolean } & Envelope)
   | ({
       type: "live";
       channel: string;
@@ -129,6 +130,7 @@ function parseOperation(path: string, body: Record<string, unknown>): Operation 
     case "/v1/remove":
       return { type: "remove" };
     case "/v1/live":
+    case "/v1/clear":
     case "/v1/send":
       if (
         isId(eventId) &&
@@ -137,7 +139,8 @@ function parseOperation(path: string, body: Record<string, unknown>): Operation 
         typeof expiresAt === "number" &&
         Number.isSafeInteger(expiresAt)
       ) {
-        if (path === "/v1/send") return { type: "send", eventId, ciphertext, expiresAt };
+        if (path !== "/v1/live")
+          return { type: "send", silent: path === "/v1/clear", eventId, ciphertext, expiresAt };
         const { channel, phase, urgent = false, attention = false } = body;
         if (typeof urgent !== "boolean" || typeof attention !== "boolean") return;
         if (isId(channel) && (phase === "update" || phase === "end"))
@@ -376,7 +379,7 @@ export class PushInstallation {
     if (!message) return null;
     current.card.lastSent = nowSeconds();
     this.storage.kv.put("registration", current);
-    return push(message, deadline, message.phase === "end");
+    return push(message, deadline, { urgent: message.phase === "end" });
   }
 
   private async scheduleCleanup() {
@@ -568,8 +571,10 @@ export class PushInstallation {
     if (!active?.grants.includes(sender)) return status(403);
     if (op.type === "send" && active.muted?.includes(sender)) return status(204);
     const now = nowSeconds();
-    if (op.expiresAt <= now || op.expiresAt > now + maxDeliveryAge + clockSkew) return status(400);
-    const providerDeadline = Math.min(op.expiresAt, now + maxDeliveryAge);
+    const silent = op.type === "send" && op.silent;
+    const maxAge = silent ? maxSilentAge : maxDeliveryAge;
+    if (op.expiresAt <= now || op.expiresAt > now + maxAge + clockSkew) return status(400);
+    const providerDeadline = Math.min(op.expiresAt, now + maxAge);
     const target = op.type === "live" ? liveTarget(active, sender) : undefined;
     if (op.type === "live" && target?.channel !== op.channel) return status(410);
     const grouped = target !== undefined && isCard(target);
@@ -611,7 +616,10 @@ export class PushInstallation {
     const message = payload();
     const [result] = await Promise.all([
       message
-        ? push(message, providerDeadline, op.type === "live" && op.phase === "update" && op.urgent)
+        ? push(message, providerDeadline, {
+            urgent: op.type === "live" && op.phase === "update" && op.urgent,
+            silent,
+          })
         : ("accepted" as const),
       this.scheduleCleanup(),
     ]);
@@ -628,7 +636,7 @@ export class PushInstallation {
       if (history && event) {
         if (result === "accepted" && !changed) {
           event.state = "accepted";
-          event.expiresAt = op.expiresAt;
+          event.expiresAt = Math.min(op.expiresAt, now + maxDeliveryAge + clockSkew);
         } else history.events = history.events.filter((entry) => entry !== event);
         kv.put(bucket, history);
       }
