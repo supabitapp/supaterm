@@ -23,7 +23,7 @@ type LaneDisplay = RunwayDisplay["lanes"][number];
 type RowDisplay = LaneDisplay["rows"][number];
 
 const LANE_GRID =
-  "@2xl/runway:grid @2xl/runway:grid-cols-[12rem_minmax(0,1fr)_13rem] @2xl/runway:gap-x-5";
+  "@2xl/runway:grid @2xl/runway:grid-cols-[13rem_minmax(0,1fr)_12rem] @2xl/runway:gap-x-5";
 
 const TITLE_TONE: Record<RunwayOutlook["kind"], string> = {
   spent: "font-medium text-destructive",
@@ -119,15 +119,14 @@ function RunwayRowView({
   const machine = ledgerSourceLabel(
     readings?.[0]?.label ?? account.environments[0]?.label ?? account.sourceLabel ?? "",
   );
+  const siblings = entry.pool.accounts;
   const facts = [
-    account.plan,
+    siblings.some((sibling) => sibling.plan !== account.plan) ? account.plan : null,
     readings
       ? `${gt`${{ count: readings.length }} machines`} · ${gt`Latest from ${{ machine }}`}`
-      : account.sourceLabel
-        ? ledgerSourceLabel(account.sourceLabel)
-        : showMachine
-          ? machine
-          : null,
+      : showMachine || siblings.some((sibling) => sibling.sourceLabel !== account.sourceLabel)
+        ? machine
+        : null,
     account.limits.zeroSpendCap ? gt`$0 cap` : null,
     entry.row.status === "unknown" || entry.row.status === "partial"
       ? ledgerStatus(entry.row, m)
@@ -172,6 +171,9 @@ function RunwayRowView({
               {name}
             </span>
           </div>
+          {speaksForAccount && facts ? (
+            <div className="text-xs text-muted-foreground wrap-anywhere">{facts}</div>
+          ) : null}
         </div>
       </div>
       <div
