@@ -328,8 +328,6 @@ describe("sidebar drag projection", () => {
         marker("active-placeholder"),
         thread("a1", "active"),
         thread("a2", "active"),
-        snoozedHeader,
-        thread("z", "snoozed"),
         doneHeader,
         marker("done-placeholder"),
         thread("s", "done"),
@@ -338,7 +336,6 @@ describe("sidebar drag projection", () => {
         items,
         doneOrder: ["s"],
         doneExpanded: true,
-        snoozedHeaderStays: true,
         boundaryLabelHeight: 24,
       };
       const reordered = preview(input, active, over);
@@ -536,13 +533,30 @@ describe("sidebar drag projection", () => {
         // The order a drop on Done would give, with the dragged thread in it.
         doneOrder: key === "z1" ? ["z1", "s"] : ["s"],
         doneExpanded: true,
-        snoozedHeaderStays: true,
+        snoozedCount: 2,
         inbox: { active: null, other: [draft] },
       });
       for (let index = 0; index < items.length; index += 1) {
         expect(strategy({ ...args, index })).toEqual(stationary);
       }
     }
+  });
+
+  it.each([
+    [1, 0],
+    [2, 1],
+  ])("keeps the Snoozed heading while threads remain (%i snoozed)", (snoozedCount, scaleY) => {
+    const items = [
+      pinnedHeader,
+      divider,
+      thread("a", "active"),
+      snoozedHeader,
+      thread("z", "snoozed"),
+      doneHeader,
+      thread("s", "done"),
+    ];
+    const result = preview({ items, doneOrder: ["s"], doneExpanded: true, snoozedCount }, "z", "a");
+    expect(result.get(sidebarMarkerId("snoozed-header"))?.scaleY).toBe(scaleY);
   });
 
   it("uses the canonical done rank and the destination's slim height", () => {

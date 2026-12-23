@@ -48,7 +48,7 @@ If a turn fails because its workspace folder is missing, Supaterm pauses sending
 ## Sidebar layout and organization
 
 - **Drop files onto a thread** (web/desktop): Drag files from your computer onto any thread row to open it and attach them to its composer.
-- **Pin and reorder**: Pin a thread from its menu, or drag threads between **Pinned**, **Needs you**, and **Done**. Drag a thread out of **Snoozed** to wake it. On mobile, choose **Arrange threads** from a thread's menu. The pinned order syncs across devices. Pinned threads are never marked Done automatically.
+- **Pin and reorder**: Pin a thread from its menu, or drag threads between **Pinned**, **Needs you**, and **Done**. Drag a thread from **Snoozed** to **Needs you** to wake it. On mobile, choose **Arrange threads** from a thread's menu. The pinned order syncs across devices. Pinned threads are never marked Done automatically.
 - **Undo** (web/desktop): Unpinning, marking Done, snoozing, archiving, or discarding a draft shows a 5-second **Undo** notice (`mod+z`; see [Keybindings](./keybindings.md)).
 - **Titles**: Choose **Regenerate title** from a thread's menu, or set **Thread title instructions** in **Settings → Threads → Text generation** (global or per project).
 - **Thread rows**: **Thread list options → Thread rows** (the filter button on mobile) switches between **Compact**, one line per thread, and **Detailed**, which adds a second. To choose what Detailed rows show, open **Settings → Appearance → Sidebar thread rows** and select **Customize** (web/desktop), or open **Settings → Thread rows** (mobile). On web and desktop, hover over a row for the details it leaves out.
@@ -69,7 +69,7 @@ The thread list sorts threads by what they want from you:
 
 On web and desktop, **Settings → Appearance → Sidebar** brings together navigation visibility, thread and project grouping, project order, and row layout.
 
-Use **Thread list options → Group by** to choose **Status** or **Project**. **Project** splits **Needs you** into collapsible projects, most recent activity first. Pinned, Working, and Done stay shared, and a folded project shows what its threads want from you. On web and desktop, drag a project's header to reorder projects. To move an idle thread, drop it on another project on the same machine and confirm **Move to project**.
+Use **Thread list options → Group by** to choose **Status** or **Project**. **Project** splits **Needs you** into collapsible projects, most recent activity first. Pinned, Working, Snoozed, and Done stay shared, and a folded project shows what its threads want from you. On web and desktop, drag a project's header to reorder projects. To move an idle thread, drop it on another project on the same machine and confirm **Move to project**.
 
 ### Thread groups (beta)
 
@@ -92,11 +92,11 @@ While the setting is off for a machine, its threads list as normal and its agent
 
 ## Done, snooze, and archive
 
-| Action      | When to use          | Effect                                                                                                                                     |
-| ----------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Done**    | Task is done for now | Moves to **Done**; stays searchable; any new message reactivates it. Closes idle terminals (and stops actions with `stopOnDone: true`).    |
-| **Snooze**  | Defer until later    | Hides until wake time (thread keeps working in the background). Wakes early on approvals, questions, errors, or new messages.              |
-| **Archive** | Out of the way       | Leaves sidebar and search; lives in **Settings → Archive**. Refuses new messages (including from agents and automations) until unarchived. |
+| Action      | When to use          | Effect                                                                                                                                       |
+| ----------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Done**    | Task is done for now | Moves to **Done**; stays searchable; any new message reactivates it. Closes idle terminals (and stops actions with `stopOnDone: true`).      |
+| **Snooze**  | Defer until later    | Moves to **Snoozed** until wake time (thread keeps working in the background). Wakes early on approvals, questions, errors, or new messages. |
+| **Archive** | Out of the way       | Leaves sidebar and search; lives in **Settings → Archive**. Refuses new messages (including from agents and automations) until unarchived.   |
 
 On web and desktop, `Cmd/Ctrl+Shift+D` marks the open thread Done, or reopens it if it is already Done. **Reopen thread** returns it to active work.
 

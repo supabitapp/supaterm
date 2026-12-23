@@ -437,7 +437,7 @@ it("anchors a scrolled thread list only when new active chats are inserted", () 
     wokeAt: null,
     isLast: false,
   });
-  const list = (ids: ReadonlyArray<ReturnType<typeof row>>) =>
+  const list = (ids: ReadonlyArray<ReturnType<typeof row>>, snoozedCount = 0) =>
     buildThreadListRowItems({
       kind: "shelves",
       items: ids,
@@ -450,8 +450,8 @@ it("anchors a scrolled thread list only when new active chats are inserted", () 
       listedActiveCount: ids.filter((item) => !item.pinned && item.variant === "card").length,
       workingCount: 0,
       workingShelfHeaderIndex: null,
-      snoozedCount: 0,
-      snoozedShelfHeaderIndex: null,
+      snoozedCount,
+      snoozedShelfHeaderIndex: snoozedCount === 0 ? null : ids.length - 1,
       inboxGroups: null,
       doneCount: 1,
       doneShelfHeaderIndex: ids.length - 1,
@@ -462,6 +462,13 @@ it("anchors a scrolled thread list only when new active chats are inserted", () 
   expect(isSimpleActiveInsertion(base, list([pinned, row("n1"), row("n2"), a1, a2, done]))).toBe(
     true,
   );
+  // The last folded snooze wakes: its row arrives above and its heading leaves below.
+  expect(
+    isSimpleActiveInsertion(
+      list([pinned, a1, a2, done], 1),
+      list([pinned, row("woke"), a1, a2, done]),
+    ),
+  ).toBe(true);
   // A removal, a new pin or a moved row changes rows the reader sees, so the list does not anchor.
   expect(isSimpleActiveInsertion(base, list([pinned, row("n1"), a2, done]))).toBe(false);
   expect(isSimpleActiveInsertion(base, list([pinned, row("p2", "card", true), a1, a2, done]))).toBe(

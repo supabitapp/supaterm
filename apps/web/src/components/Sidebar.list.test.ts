@@ -40,7 +40,7 @@ it("lists what needs the user by project, with Working and Done shared", () => {
     hasThreads: true,
     pinned: [row("p")],
     snoozed: [row("z")],
-    showSnoozed: true,
+    snoozedCount: 1,
     done: [row("d")],
     inboxItems,
     threadGroupLayout: noThreadGroups,
@@ -195,7 +195,7 @@ it("lists a thread group under one heading per section, and folds its rows", () 
       hasThreads: true,
       pinned: [row("p", launch)],
       snoozed: [],
-      showSnoozed: false,
+      snoozedCount: 0,
       // Done lists no group headings here, so its grouped row stays a plain row.
       done: [row("d", launch)],
       inboxItems: buildSidebarInboxItems({

@@ -186,7 +186,8 @@ export function buildSidebarListItems(input: {
   readonly hasThreads: boolean;
   readonly pinned: readonly ListedThread[];
   readonly snoozed: readonly ListedThread[];
-  readonly showSnoozed: boolean;
+  /** Every snoozed thread, also while the shelf is folded. */
+  readonly snoozedCount: number;
   readonly done: readonly ListedThread[];
   readonly inboxItems: readonly SidebarListItem[];
   readonly threadGroupLayout: SidebarThreadGroupLayout;
@@ -202,7 +203,7 @@ export function buildSidebarListItems(input: {
     { kind: "marker", marker: "pinned-header" },
     ...rowsOf(input.pinned, "pinned", layout),
     ...inbox,
-    ...(input.showSnoozed
+    ...(input.snoozedCount > 0
       ? [
           { kind: "marker", marker: "snoozed-header" } as const,
           ...rowsOf(input.snoozed, "snoozed", layout),

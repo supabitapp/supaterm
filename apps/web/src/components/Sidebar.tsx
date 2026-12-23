@@ -1678,7 +1678,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     hasThreads: sidebarHasThreadSections,
     pinned: visiblePinnedThreads,
     snoozed: visibleSnoozedThreads,
-    showSnoozed: snoozedThreads.length > 0,
+    snoozedCount: snoozedThreads.length,
     done: renderedDoneThreads,
     inboxItems,
     threadGroupLayout,
@@ -2450,8 +2450,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           boundaryLabelHeight: SIDEBAR_DRAG_LABEL_HEIGHT,
           doneOrder: draggedDoneOrder,
           doneExpanded: doneShelfExpanded,
-          snoozedHeaderStays:
-            snoozedThreads.length > (dragState.activeSection === "snoozed" ? 1 : 0),
+          snoozedCount: snoozedThreads.length,
           doneVisibleCount,
           routeThreadKey: routeRowThreadKey,
           detailed: detailedRows,
