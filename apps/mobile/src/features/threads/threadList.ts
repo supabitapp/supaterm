@@ -597,8 +597,10 @@ interface ThreadListShelves {
   readonly listedDoneThreads: ReadonlyArray<EnvironmentThreadShell>;
   /** Pinned threads in scope, including collapsed rows. */
   readonly pinnedCount: number;
-  /** Threads that need the user. A group listed with them can also hold working threads. */
+  /** Threads that need the user. */
   readonly activeCount: number;
+  /** Threads listed under Needs you. A group can also hold working threads. */
+  readonly listedActiveCount: number;
   /** Working threads folded into the Working shelf. */
   readonly workingCount: number;
   readonly workingShelfHeaderIndex: number | null;
@@ -982,7 +984,7 @@ function buildShelfListItems(
       }
       index += group.rowCount;
     }
-  } else if (activeCount + input.pendingTasks.length > 0) {
+  } else if (input.listedActiveCount + input.pendingTasks.length > 0) {
     const expanded = input.activeShelfExpanded !== false;
     result.push({
       type: "list-active-header",
@@ -1388,6 +1390,7 @@ function buildThreadListShelfLayout(
     pinnedRowCount,
     pinnedCount: pinned.length,
     activeCount: active.filter((thread) => !isWorking(thread)).length,
+    listedActiveCount: active.length,
     hiddenDoneCount: Math.max(0, doneTotal - pagedDone.length),
     listedDoneThreads: listedDone,
     workingCount: orderedWorking.length,

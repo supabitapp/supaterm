@@ -445,6 +445,7 @@ it("anchors a scrolled thread list only when new active chats are inserted", () 
       hiddenDoneCount: 0,
       pinnedCount: ids.filter((item) => item.pinned).length,
       activeCount: ids.filter((item) => !item.pinned && item.variant === "card").length,
+      listedActiveCount: ids.filter((item) => !item.pinned && item.variant === "card").length,
       workingCount: 0,
       workingShelfHeaderIndex: null,
       inboxGroups: null,

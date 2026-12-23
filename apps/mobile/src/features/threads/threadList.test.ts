@@ -2101,7 +2101,7 @@ describe("Working section", () => {
   const ids = (layout: ReturnType<typeof buildThreadListItems>) =>
     layout.items.map((item) => item.thread.id);
 
-  it("keeps a group with Needs you until all its members work", () => {
+  it("keeps a group in Needs you while its members work", () => {
     const group = { id: "g", name: "Group" };
     const modelSelection = makeRawThreadShell({}).modelSelection;
     const member = (id: string, createdAt: string, input: Partial<EnvironmentThreadShell> = {}) =>
@@ -2145,15 +2145,12 @@ describe("Working section", () => {
       runtime: running,
       latestRun: run("running"),
     }));
-    const allWorking = build({ threads: [older, newer, ...busy], workingShelfExpanded: true });
-    expect(ids(allWorking).slice(0, 2)).toEqual(["newer", "older"]);
-    expect(allWorking.items.slice(2).map((item) => item.shelf)).toEqual([
-      "working",
-      "working",
-      "working",
-    ]);
-    expect(allWorking.workingShelfHeaderIndex).toBe(2);
-    expect(allWorking.groupHeadings[0]?.heading.section).toBe("working");
+    const allWorking = build({ threads: busy });
+    expect(ids(allWorking)).toEqual(["origin", "child", "remote"]);
+    expect([allWorking.activeCount, allWorking.workingCount]).toEqual([0, 0]);
+    expect(
+      buildThreadListRowItems({ ...allWorking, pendingTasks: [] }).map((item) => item.type),
+    ).toEqual(["list-active-header", "list-group", "list-thread", "list-thread", "list-thread"]);
     const oneWorking = build({ threads: [busy[0]!, remote, origin] });
     expect([oneWorking.activeCount, oneWorking.workingCount]).toEqual([2, 0]);
     const listed = build({
