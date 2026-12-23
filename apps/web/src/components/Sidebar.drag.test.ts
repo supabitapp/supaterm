@@ -27,6 +27,7 @@ const thread = (key: string, section: SidebarSection): SidebarListItem => ({
 const marker = (marker: SidebarListMarker): SidebarListItem => ({ kind: "marker", marker });
 const pinnedHeader = marker("pinned-header");
 const divider = marker("pinned-divider");
+const snoozedHeader = marker("snoozed-header");
 const doneHeader = marker("done-header");
 const stationary = { x: 0, y: 0, scaleX: 1, scaleY: 1 };
 
@@ -327,15 +328,17 @@ describe("sidebar drag projection", () => {
         marker("active-placeholder"),
         thread("a1", "active"),
         thread("a2", "active"),
-        doneHeader,
+        snoozedHeader,
         thread("z", "snoozed"),
+        doneHeader,
         marker("done-placeholder"),
         thread("s", "done"),
       ];
       const input = {
         items,
-        doneOrder: ["z", "s"],
+        doneOrder: ["s"],
         doneExpanded: true,
+        snoozedHeaderStays: true,
         boundaryLabelHeight: 24,
       };
       const reordered = preview(input, active, over);
@@ -520,9 +523,10 @@ describe("sidebar drag projection", () => {
       thread("p", "pinned"),
       divider,
       draft,
-      doneHeader,
+      snoozedHeader,
       thread("z1", "snoozed"),
       thread("z2", "snoozed"),
+      doneHeader,
       thread("s", "done"),
     ];
     for (const key of ["z1", "p"]) {
@@ -532,6 +536,7 @@ describe("sidebar drag projection", () => {
         // The order a drop on Done would give, with the dragged thread in it.
         doneOrder: key === "z1" ? ["z1", "s"] : ["s"],
         doneExpanded: true,
+        snoozedHeaderStays: true,
         inbox: { active: null, other: [draft] },
       });
       for (let index = 0; index < items.length; index += 1) {

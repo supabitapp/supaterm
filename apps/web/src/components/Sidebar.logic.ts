@@ -236,6 +236,7 @@ export type SidebarListMarker =
   | "done-placeholder"
   | "pinned-divider"
   | "working-header"
+  | "snoozed-header"
   | "done-header";
 
 export function sidebarMarkerId(marker: SidebarListMarker): string {
@@ -292,7 +293,7 @@ export function isSidebarGroupId(id: string): boolean {
 /** The section a slot belongs to, read off the markers around it: from
     the top down, everything before the pinned divider is pinned, then the
     inbox until the first shelf header, then each shelf until the next
-    header. Snoozed rows list in the Done shelf, so a slot among them is done. */
+    header. */
 function sectionAtSidebarSlot(items: readonly SidebarListItem[], index: number): SidebarSection {
   let section: SidebarSection = "pinned";
   for (let i = 0; i < index && i < items.length; i += 1) {
@@ -300,14 +301,15 @@ function sectionAtSidebarSlot(items: readonly SidebarListItem[], index: number):
     if (item.kind !== "marker") continue;
     if (item.marker === "pinned-divider") section = "active";
     else if (item.marker === "working-header") section = "working";
+    else if (item.marker === "snoozed-header") section = "snoozed";
     else if (item.marker === "done-header") section = "done";
   }
   return section;
 }
 
 /** Resolve the destination section and pointer order from an arrayMove across
- * the separators. Only the pinned order is kept on drop. The working shelf is
- * never a destination. */
+ * the separators. Only the pinned order is kept on drop. The working and
+ * snoozed shelves are never destinations. */
 type SidebarDropTarget = {
   readonly section: "pinned" | "active" | "done";
   readonly pinnedOrder: readonly string[];
@@ -423,7 +425,12 @@ export function resolveSidebarDropTarget(
   for (const item of moved) {
     if (item.kind === "marker") {
       if (item.marker === "pinned-divider") currentSection = "active";
-      else if (item.marker === "working-header" || item.marker === "done-header") break;
+      else if (
+        item.marker === "working-header" ||
+        item.marker === "snoozed-header" ||
+        item.marker === "done-header"
+      )
+        break;
       continue;
     }
     if (item.kind === "group" || item.kind === "draft") continue;

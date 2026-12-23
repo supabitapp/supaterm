@@ -40,6 +40,7 @@ it("lists what needs the user by project, with Working and Done shared", () => {
     hasThreads: true,
     pinned: [row("p")],
     snoozed: [row("z")],
+    showSnoozed: true,
     done: [row("d")],
     inboxItems,
     threadGroupLayout: noThreadGroups,
@@ -55,8 +56,9 @@ it("lists what needs the user by project, with Working and Done shared", () => {
     "env:a",
     "sidebar-marker-working-header",
     "env:w",
-    "sidebar-marker-done-header",
+    "sidebar-marker-snoozed-header",
     "env:z",
+    "sidebar-marker-done-header",
     "sidebar-marker-done-placeholder",
     "env:d",
   ]);
@@ -193,6 +195,7 @@ it("lists a thread group under one heading per section, and folds its rows", () 
       hasThreads: true,
       pinned: [row("p", launch)],
       snoozed: [],
+      showSnoozed: false,
       // Done lists no group headings here, so its grouped row stays a plain row.
       done: [row("d", launch)],
       inboxItems: buildSidebarInboxItems({

@@ -11967,6 +11967,19 @@
   ],
   "ef26178bd63b5b75": "Réduit les fils en cours.",
   "59f956b4745a8a17": "Développe les fils en cours.",
+  "0cf13c0cce4c25bc": "Reportés",
+  "e590a7ed65dffcee": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil reporté"],
+        "other": [["count"], " fils reportés"]
+      }
+    ]
+  ],
+  "5ddd049321f44c54": "Réduit les fils reportés.",
+  "bae3401c359f4e86": "Développe les fils reportés.",
   "9e17a94466ad8216": "Terminés",
   "fcc46b37f286edd6": [
     [

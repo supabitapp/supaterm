@@ -186,6 +186,7 @@ export function buildSidebarListItems(input: {
   readonly hasThreads: boolean;
   readonly pinned: readonly ListedThread[];
   readonly snoozed: readonly ListedThread[];
+  readonly showSnoozed: boolean;
   readonly done: readonly ListedThread[];
   readonly inboxItems: readonly SidebarListItem[];
   readonly threadGroupLayout: SidebarThreadGroupLayout;
@@ -201,8 +202,13 @@ export function buildSidebarListItems(input: {
     { kind: "marker", marker: "pinned-header" },
     ...rowsOf(input.pinned, "pinned", layout),
     ...inbox,
+    ...(input.showSnoozed
+      ? [
+          { kind: "marker", marker: "snoozed-header" } as const,
+          ...rowsOf(input.snoozed, "snoozed", layout),
+        ]
+      : []),
     { kind: "marker", marker: "done-header" },
-    ...rowsOf(input.snoozed, "snoozed", layout),
     { kind: "marker", marker: "done-placeholder" },
     ...rowsOf(input.done, "done", layout),
   ];
