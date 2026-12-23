@@ -13,7 +13,6 @@ import {
   type SidebarListItem,
   type SidebarListMarker,
 } from "./Sidebar.logic";
-import { leadsThreadGroup } from "./Sidebar.list";
 
 const stationary = { x: 0, y: 0, scaleX: 1, scaleY: 1 };
 const hidden = { ...stationary, scaleY: 0 };
@@ -417,8 +416,7 @@ export function createSidebarSortingStrategy(input: {
       if (item.kind !== "thread" && item.kind !== "thread-group") {
         if (isShelfHeader(item)) {
           const height = rects[index]?.height;
-          const leadsGroup = leadsThreadGroup(items, index);
-          if (height) headerScale ??= height / (FIRST_SHELF_HEADER_HEIGHT - (leadsGroup ? 4 : 0));
+          if (height) headerScale ??= height / FIRST_SHELF_HEADER_HEIGHT;
         }
         continue;
       }

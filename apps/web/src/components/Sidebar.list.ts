@@ -215,15 +215,6 @@ export function buildSidebarListItems(input: {
   ];
 }
 
-/** Whether the first row under the section heading at `index` is a thread group's heading. */
-export function leadsThreadGroup(items: readonly SidebarListItem[], index: number): boolean {
-  let next = index + 1;
-  for (let item = items[next]; item?.kind === "marker"; item = items[++next]) {
-    if (!item.marker.endsWith("-placeholder")) return false;
-  }
-  return items[next]?.kind === "thread-group";
-}
-
 export function sidebarListLayoutKey(items: readonly SidebarListItem[]): string {
   return JSON.stringify(
     items.map((item) => [

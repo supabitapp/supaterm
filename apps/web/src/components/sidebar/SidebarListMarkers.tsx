@@ -117,9 +117,9 @@ export function SidebarSectionHeader(props: {
   label: string;
   count: number;
   /** Sets the heading apart from a row above it. Headings in a row stay together. */
-  followsRow?: boolean;
+  followsRow: boolean;
   /** A group's heading brings its own space above it, so this one gives up as much below. */
-  leadsGroup?: boolean;
+  leadsGroup: boolean;
   /** The shelves sit at the end of the list, and at the bottom of a sidebar the list does not fill. */
   firstShelf?: boolean;
   dragging?: boolean;
@@ -156,9 +156,7 @@ export function SidebarSectionHeader(props: {
         tone={props.isDropTarget ? "accent" : props.dragging ? "emphasized" : "muted"}
         data-testid={`sidebar-${shelf}-shelf-toggle`}
       >
-        <span data-drag-boundary={needsUser ? "" : undefined} className="block truncate">
-          {props.label}
-        </span>
+        <span data-drag-boundary>{props.label}</span>
       </CollapsibleSectionHeader>
     </SortableSidebarMarker>
   );

@@ -12,7 +12,6 @@ import {
   buildSidebarListItems,
   previewDraggedInbox,
   threadShellKey,
-  leadsThreadGroup,
   sidebarListLayoutKey,
   type SidebarThreadGroupLayout,
   type SidebarListedDraft,
@@ -3895,7 +3894,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   let followsRow = pendingThreads.length > 0;
                   for (const [index, item] of sidebarListItems.entries()) {
                     if (item.kind !== "marker") followsRow = true;
-                    const leadsGroup = leadsThreadGroup(sidebarListItems, index);
                     if (item.kind === "thread") {
                       if (!item.hidden) {
                         items.push(
@@ -4040,6 +4038,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       );
                       continue;
                     }
+                    const next = sidebarListItems[index + 1];
+                    const firstRow =
+                      next?.kind === "marker" && next.marker.endsWith("-placeholder")
+                        ? sidebarListItems[index + 2]
+                        : next;
+                    const spacing = { followsRow, leadsGroup: firstRow?.kind === "thread-group" };
                     switch (item.marker) {
                       case "pinned-header":
                         items.push(
@@ -4047,8 +4051,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             <SidebarSectionHeader
                               key="pinned-header"
                               marker="pinned-header"
-                              followsRow={followsRow}
-                              leadsGroup={leadsGroup}
+                              {...spacing}
                               label={gt({ context: "sidebar section" })`Pinned`}
                               count={pinnedThreads.length}
                               dragging={from !== null}
@@ -4077,8 +4080,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             <SidebarSectionHeader
                               key="pinned-divider"
                               marker="pinned-divider"
-                              followsRow={followsRow}
-                              leadsGroup={leadsGroup}
+                              {...spacing}
                               label={needsYouLabel}
                               count={needsUserCount}
                               dragging={from !== null}
@@ -4124,7 +4126,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           <SidebarSectionHeader
                             key="working-shelf-header"
                             marker="working-header"
-                            leadsGroup={leadsGroup}
+                            {...spacing}
                             firstShelf
                             label={gt({ context: "sidebar section" })`Working`}
                             count={workingThreads.length}
@@ -4142,8 +4144,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           <SidebarSectionHeader
                             key="snoozed-shelf-header"
                             marker="snoozed-header"
-                            leadsGroup={leadsGroup}
-                            followsRow={followsRow}
+                            {...spacing}
                             firstShelf={workingThreads.length === 0}
                             label={gt({ context: "sidebar section" })`Snoozed`}
                             count={snoozedThreads.length}
@@ -4161,8 +4162,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           <SidebarSectionHeader
                             key="done-shelf-header"
                             marker="done-header"
-                            leadsGroup={leadsGroup}
-                            followsRow={followsRow}
+                            {...spacing}
                             firstShelf={workingThreads.length + snoozedThreads.length === 0}
                             label={gt({ context: "sidebar section" })`Done`}
                             count={doneCount}
