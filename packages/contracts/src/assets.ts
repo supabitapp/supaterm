@@ -92,13 +92,33 @@ export const AssetImageDimensions = Schema.Struct({
 });
 export type AssetImageDimensions = typeof AssetImageDimensions.Type;
 
+// The signed token carries the workspace root and path, base64-encoded.
+const AssetRelativeUrl = TrimmedNonEmptyString.check(
+  Schema.isMaxLength(16_384),
+  Schema.isPattern(/^\/api\/assets\/(?!\.{1,2}\/)[\w.-]+\/(?!(?:\.|%2[eE]){1,2}$)[^/\\?#\s]+$/u),
+);
+
+/** The theme whose background would swallow an icon, so it is drawn on a small tile there. */
+const AssetTileTheme = Schema.Literals(["light", "dark"]);
+
+export const ThemedAssetUrl = Schema.Struct({
+  relativeUrl: AssetRelativeUrl,
+  tileIn: Schema.optionalKey(AssetTileTheme),
+});
+export type ThemedAssetUrl = typeof ThemedAssetUrl.Type;
+
 export const AssetCreateUrlResult = Schema.Struct({
-  // The signed token carries the workspace root and path, base64-encoded.
-  relativeUrl: TrimmedNonEmptyString.check(
-    Schema.isMaxLength(16_384),
-    Schema.isPattern(/^\/api\/assets\/(?!\.{1,2}\/)[\w.-]+\/(?!(?:\.|%2[eE]){1,2}$)[^/\\?#\s]+$/u),
-  ),
+  relativeUrl: AssetRelativeUrl,
   expiresAt: Schema.Number,
+  /** Set only for a project icon. */
+  tileIn: Schema.optionalKey(AssetTileTheme),
+  /** The images a project ships for one theme, shown there instead of `relativeUrl`. */
+  themed: Schema.optionalKey(
+    Schema.Struct({
+      light: Schema.optionalKey(ThemedAssetUrl),
+      dark: Schema.optionalKey(ThemedAssetUrl),
+    }),
+  ),
   sourcePath: Schema.optional(
     TrimmedNonEmptyString.check(Schema.isMaxLength(ASSET_PATH_MAX_LENGTH)),
   ),

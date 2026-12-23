@@ -20,7 +20,12 @@ import { serverEnvironment } from "../../state/server";
 import { environmentThreadShells } from "../../state/threads";
 import { projectIconFallbacksAtom } from "./projectIconFallbacks";
 
-const threadProjectChipIconAtom = Atom.family((ref: ScopedThreadRef) =>
+interface ThemedThread {
+  readonly scheme: MobileThemeAppearance;
+  readonly ref: ScopedThreadRef;
+}
+
+const threadProjectChipIconAtom = Atom.family(({ scheme, ref }: ThemedThread) =>
   Atom.make((get) => {
     const metadata =
       get(environmentThreadShells.threadWorkspaceAtom(ref)) ??
@@ -54,6 +59,7 @@ const threadProjectChipIconAtom = Atom.family((ref: ScopedThreadRef) =>
             environmentId: source.environmentId,
             cwd: source.workspaceRoot,
             faviconPath: source.faviconPath,
+            appearance: scheme,
           }),
         ),
       (title) => get(projectMonogramColorAtom(projectColorKey(title))),
@@ -75,7 +81,7 @@ const threadChipIconAtom = Atom.family(
       const ref =
         (link ? resolveThreadLink(get, link, target.environmentId) : null) ??
         scopeThreadRef(target.environmentId, target.threadId);
-      const icon = get(threadProjectChipIconAtom(ref));
+      const icon = get(threadProjectChipIconAtom({ scheme: chip.scheme, ref }));
       return icon && readProjectChipImage(get, icon, chip.scheme);
     }).pipe(Atom.withLabel("mobile-thread-chip-icon")),
 );

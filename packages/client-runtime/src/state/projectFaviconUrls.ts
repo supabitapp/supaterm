@@ -1,4 +1,5 @@
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId, ThemedAssetUrl } from "@supaterm/contracts";
+import type { ThemeAppearance } from "@supaterm/shared/themePalettes";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -11,7 +12,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
-import type { ProjectFaviconTarget } from "../projectFaviconCache.ts";
+import type { ProjectFaviconSource, ProjectFaviconTarget } from "../projectFaviconCache.ts";
 import * as AssetUrlMinter from "./assetUrlMinter.ts";
 import { resolveAssetUrl } from "./assetUrlMinter.ts";
 import { followStreamInEnvironment } from "./runtime.ts";
@@ -28,9 +29,12 @@ function projectFaviconResource(cwd: string, path: string | null | undefined) {
 const REFRESH_INTERVAL = "30 minutes";
 const IDLE_TIME_TO_LIVE = "60 minutes";
 
+/** What each theme shows. A project that ships one image shows it in both. */
+export type ProjectFaviconSources = Readonly<Record<ThemeAppearance, ProjectFaviconSource>>;
+
 /**
- * A project's icon URL in its environment: minted on each new session, renewed on an interval and
- * on `refresh`, resolved against the current HTTP origin. A failed mint keeps the URL shown.
+ * A project's icon URLs in its environment: minted on each new session, renewed on an interval and
+ * on `refresh`, resolved against the current HTTP origin. A failed mint keeps the URLs shown.
  */
 const makeProjectFaviconUrlChanges = (
   target: ProjectFaviconKey,
@@ -60,10 +64,18 @@ const makeProjectFaviconUrlChanges = (
       return minted.pipe(
         Stream.zipLatest(httpBaseUrls),
         Stream.filterMap(([asset, httpBaseUrl]) => {
-          const url = Option.isSome(httpBaseUrl)
-            ? resolveAssetUrl(httpBaseUrl.value, asset.relativeUrl)
-            : null;
-          return url === null ? Result.failVoid : Result.succeed(url);
+          if (Option.isNone(httpBaseUrl)) return Result.failVoid;
+          const sourceOf = (image: ThemedAssetUrl, isThemed: boolean) => {
+            const url = resolveAssetUrl(httpBaseUrl.value, image.relativeUrl);
+            return url === null ? null : { url, tileIn: image.tileIn, isThemed };
+          };
+          const shared = sourceOf(asset, false);
+          if (shared === null) return Result.failVoid;
+          const { light, dark } = asset.themed ?? {};
+          return Result.succeed<ProjectFaviconSources>({
+            light: (light && sourceOf(light, true)) ?? shared,
+            dark: (dark && sourceOf(dark, true)) ?? shared,
+          });
         }),
       );
     }),
@@ -86,11 +98,11 @@ export class ProjectFaviconUrls extends Context.Service<
   ProjectFaviconUrls,
   {
     /**
-     * The icon's URL, null until one is minted, then each new one. This can be the server's
+     * The icon's URLs, null until they are minted, then each new set. They can be the server's
      * "no icon file" placeholder; callers decide how to show that.
      */
-    readonly changes: (target: ProjectFaviconTarget) => Stream.Stream<string | null>;
-    /** Mints the icon's URL again if anything is following it; the next reader mints anyway. */
+    readonly changes: (target: ProjectFaviconTarget) => Stream.Stream<ProjectFaviconSources | null>;
+    /** Mints the icon's URLs again if anything is following it; the next reader mints anyway. */
     readonly refresh: (target: ProjectFaviconTarget) => Effect.Effect<void>;
   }
 >()("@supaterm/client-runtime/state/projectFaviconUrls") {}
@@ -98,16 +110,16 @@ export class ProjectFaviconUrls extends Context.Service<
 const make = Effect.gen(function* () {
   const entries = yield* RcMap.make({
     lookup: Effect.fn("ProjectFaviconUrls.sync")(function* (key: ProjectFaviconKey) {
-      const url = yield* SubscriptionRef.make<string | null>(null);
+      const sources = yield* SubscriptionRef.make<ProjectFaviconSources | null>(null);
       const refreshes = yield* SubscriptionRef.make(0);
       yield* followStreamInEnvironment(
         key.environmentId,
         makeProjectFaviconUrlChanges(key, refreshes),
       ).pipe(
-        Stream.runForEach((next) => SubscriptionRef.set(url, next)),
+        Stream.runForEach((next) => SubscriptionRef.set(sources, next)),
         Effect.forkScoped,
       );
-      return { url, refreshes };
+      return { sources, refreshes };
     }),
     idleTimeToLive: IDLE_TIME_TO_LIVE,
   });
@@ -115,7 +127,7 @@ const make = Effect.gen(function* () {
     changes: (target) =>
       Stream.unwrap(
         Effect.map(RcMap.get(entries, keyOf(target)), (entry) =>
-          SubscriptionRef.changes(entry.url),
+          SubscriptionRef.changes(entry.sources),
         ),
       ),
     refresh: Effect.fn("ProjectFaviconUrls.refresh")(function* (target: ProjectFaviconTarget) {

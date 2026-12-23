@@ -65,6 +65,12 @@ const makeRecordingTracer = () => {
   return { ended, tracer };
 };
 
+const resolvePath = (
+  resolver: ProjectFaviconResolver.ProjectFaviconResolver["Service"],
+  cwd: string,
+  faviconPath?: string,
+) => Effect.map(resolver.resolveIcon(cwd, faviconPath), (icon) => icon?.path ?? null);
+
 it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
   describe("tracing", () => {
     it.effect("records favicon candidate probes as routine spans that never end interrupted", () =>
@@ -74,7 +80,7 @@ it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
         yield* writeTextFile(cwd, "public/favicon.svg", "<svg>favicon</svg>");
         const { ended, tracer } = makeRecordingTracer();
 
-        yield* resolver.resolvePath(cwd).pipe(Effect.withTracer(tracer));
+        yield* resolvePath(resolver, cwd).pipe(Effect.withTracer(tracer));
 
         const probes = ended.filter(
           (span) =>
@@ -104,7 +110,7 @@ it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
         yield* writeTextFile(cwd, "brand/mark.svg", "<svg>mark</svg>");
         yield* writeTextFile(cwd, "favicon.svg", "<svg>favicon</svg>");
 
-        const resolved = yield* resolver.resolvePath(cwd);
+        const resolved = yield* resolvePath(resolver, cwd);
 
         expect(resolved).not.toBeNull();
         expect(resolved).toBe(path.join(cwd, "brand", "mark.svg"));
@@ -118,7 +124,7 @@ it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
         const cwd = yield* makeTempDir;
         yield* writeTextFile(cwd, "web/public/favicon.svg", "<svg>favicon</svg>");
 
-        const resolved = yield* resolver.resolvePath(cwd);
+        const resolved = yield* resolvePath(resolver, cwd);
 
         expect(resolved).toBe(path.join(cwd, "web", "public", "favicon.svg"));
       }),
@@ -131,20 +137,20 @@ it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
 
         const staticCwd = yield* makeTempDir;
         yield* writeTextFile(staticCwd, "static/favicon.png", "png");
-        expect(yield* resolver.resolvePath(staticCwd)).toBe(
+        expect(yield* resolvePath(resolver, staticCwd)).toBe(
           path.join(staticCwd, "static", "favicon.png"),
         );
 
         const templateCwd = yield* makeTempDir;
         yield* writeTextFile(templateCwd, "src/lib/assets/favicon.svg", "<svg>svelte</svg>");
-        expect(yield* resolver.resolvePath(templateCwd)).toBe(
+        expect(yield* resolvePath(resolver, templateCwd)).toBe(
           path.join(templateCwd, "src", "lib", "assets", "favicon.svg"),
         );
 
         const mixedCwd = yield* makeTempDir;
         yield* writeTextFile(mixedCwd, "static/favicon.svg", "<svg>static</svg>");
         yield* writeTextFile(mixedCwd, "public/favicon.ico", "ico");
-        expect(yield* resolver.resolvePath(mixedCwd)).toBe(
+        expect(yield* resolvePath(resolver, mixedCwd)).toBe(
           path.join(mixedCwd, "public", "favicon.ico"),
         );
 
@@ -152,7 +158,7 @@ it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
         yield* writeTextFile(declaredCwd, "static/favicon.svg", "<svg>static</svg>");
         yield* writeTextFile(declaredCwd, "index.html", '<link rel="icon" href="/brand.svg">');
         yield* writeTextFile(declaredCwd, "public/brand.svg", "<svg>brand</svg>");
-        expect(yield* resolver.resolvePath(declaredCwd)).toBe(
+        expect(yield* resolvePath(resolver, declaredCwd)).toBe(
           path.join(declaredCwd, "public", "brand.svg"),
         );
       }),
@@ -166,7 +172,7 @@ it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
         yield* writeTextFile(cwd, "web/index.html", '<link rel="icon" href="/brand.svg">');
         yield* writeTextFile(cwd, "web/public/brand.svg", "<svg>brand</svg>");
 
-        const resolved = yield* resolver.resolvePath(cwd);
+        const resolved = yield* resolvePath(resolver, cwd);
 
         expect(resolved).toBe(path.join(cwd, "web", "public", "brand.svg"));
       }),
@@ -181,7 +187,7 @@ it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
         yield* writeTextFile(pictures, "custom.png", "image");
         const externalPath = path.join(pictures, "custom.png");
 
-        const resolved = yield* resolver.resolvePath(cwd, externalPath);
+        const resolved = yield* resolvePath(resolver, cwd, externalPath);
 
         expect(resolved).toBe(externalPath);
       }),
@@ -205,7 +211,7 @@ it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
           }),
         );
 
-        const resolved = yield* resolver.resolvePath(cwd, "//attacker.test/share/icon.png");
+        const resolved = yield* resolvePath(resolver, cwd, "//attacker.test/share/icon.png");
 
         expect(resolved).toContain("favicon.svg");
         expect(statted.filter((filePath) => filePath.includes("attacker.test"))).toEqual([]);
@@ -246,7 +252,8 @@ it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
           Effect.provide(NodePath.layerWin32),
         );
 
-        yield* resolver.resolvePath(
+        yield* resolvePath(
+          resolver,
           project,
           "\\\\?\\UNC\\attacker.test\\s\\..\\..\\nas.test\\share\\project\\icon.png",
         );
@@ -264,7 +271,7 @@ it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
         yield* writeTextFile(parent, "secret.svg", "<svg>secret</svg>");
         yield* writeTextFile(cwd, "supaterm.json", '{ "iconPath": "../secret.svg" }');
 
-        const resolved = yield* resolver.resolvePath(cwd);
+        const resolved = yield* resolvePath(resolver, cwd);
 
         expect(resolved).toBeNull();
       }),
@@ -291,7 +298,7 @@ it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
         yield* writeTextFile(cwd, "public/cdn.example.com/icon.svg", "<svg>cdn</svg>");
         yield* writeTextFile(cwd, "web/favicon.png", "flutter");
 
-        const resolved = yield* resolver.resolvePath(cwd);
+        const resolved = yield* resolvePath(resolver, cwd);
 
         expect(resolved).not.toBeNull();
         expect(resolved).toBe((yield* Path.Path).join(cwd, "public", "brand", "logo.svg"));
@@ -301,13 +308,13 @@ it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
           recursive: true,
         });
         yield* writeTextFile(cwd, "public", "not a folder");
-        expect(yield* resolver.resolvePath(cwd)).toBe(
+        expect(yield* resolvePath(resolver, cwd)).toBe(
           (yield* Path.Path).join(cwd, "web", "favicon.png"),
         );
 
         const flutterCwd = yield* makeTempDir;
         yield* writeTextFile(flutterCwd, "web/favicon.png", "flutter");
-        expect(yield* resolver.resolvePath(flutterCwd)).toBe(
+        expect(yield* resolvePath(resolver, flutterCwd)).toBe(
           (yield* Path.Path).join(flutterCwd, "web", "favicon.png"),
         );
 
@@ -318,7 +325,7 @@ it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
           '<link rel="icon" href=" brand/custom.svg ">',
         );
         yield* writeTextFile(paddedCwd, "brand/custom.svg", "<svg>custom</svg>");
-        expect(yield* resolver.resolvePath(paddedCwd)).toBe(
+        expect(yield* resolvePath(resolver, paddedCwd)).toBe(
           (yield* Path.Path).join(paddedCwd, "brand", "custom.svg"),
         );
 
@@ -330,7 +337,7 @@ it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
         );
         yield* writeTextFile(tokenListCwd, "touch.svg", "<svg>touch</svg>");
         yield* writeTextFile(tokenListCwd, "brand.svg", "<svg>brand</svg>");
-        expect(yield* resolver.resolvePath(tokenListCwd)).toBe(
+        expect(yield* resolvePath(resolver, tokenListCwd)).toBe(
           (yield* Path.Path).join(tokenListCwd, "brand.svg"),
         );
 
@@ -342,7 +349,7 @@ it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
         );
         yield* writeTextFile(unquotedCwd, "app.css", "body {}");
         yield* writeTextFile(unquotedCwd, "brand.svg", "<svg>brand</svg>");
-        expect(yield* resolver.resolvePath(unquotedCwd)).toBe(
+        expect(yield* resolvePath(resolver, unquotedCwd)).toBe(
           (yield* Path.Path).join(unquotedCwd, "brand.svg"),
         );
 
@@ -354,7 +361,7 @@ it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
         );
         yield* writeTextFile(quotedValueCwd, "app.css", "body {}");
         yield* writeTextFile(quotedValueCwd, "brand.svg", "<svg>brand</svg>");
-        expect(yield* resolver.resolvePath(quotedValueCwd)).toBe(
+        expect(yield* resolvePath(resolver, quotedValueCwd)).toBe(
           (yield* Path.Path).join(quotedValueCwd, "brand.svg"),
         );
 
@@ -365,14 +372,14 @@ it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
           `<link rel=stylesheet title=O'Reilly><link rel="icon" href="brand.svg"><!-- it's -->`,
         );
         yield* writeTextFile(unquotedQuoteCwd, "brand.svg", "<svg>brand</svg>");
-        expect(yield* resolver.resolvePath(unquotedQuoteCwd)).toBe(
+        expect(yield* resolvePath(resolver, unquotedQuoteCwd)).toBe(
           (yield* Path.Path).join(unquotedQuoteCwd, "brand.svg"),
         );
 
         const encodedCwd = yield* makeTempDir;
         yield* writeTextFile(encodedCwd, "index.html", '<link rel="icon" href="/team%20mark.svg">');
         yield* writeTextFile(encodedCwd, "public/team mark.svg", "<svg>team</svg>");
-        expect(yield* resolver.resolvePath(encodedCwd)).toBe(
+        expect(yield* resolvePath(resolver, encodedCwd)).toBe(
           (yield* Path.Path).join(encodedCwd, "public", "team mark.svg"),
         );
 
@@ -391,7 +398,7 @@ it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
           const entityCwd = yield* makeTempDir;
           yield* writeTextFile(entityCwd, "index.html", `<link rel="${rel}" href="${href}">`);
           yield* writeTextFile(entityCwd, `public/brand/${filename}`, "<svg>brand</svg>");
-          expect(yield* resolver.resolvePath(entityCwd), href).toBe(
+          expect(yield* resolvePath(resolver, entityCwd), href).toBe(
             (yield* Path.Path).join(entityCwd, "public", "brand", filename),
           );
         }
@@ -404,7 +411,7 @@ it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
         );
         yield* writeTextFile(jsxCwd, "public/brand/other.svg", "<svg>other</svg>");
         yield* writeTextFile(jsxCwd, "public/brand/a&amp-b.svg", "<svg>brand</svg>");
-        expect(yield* resolver.resolvePath(jsxCwd)).toBe(
+        expect(yield* resolvePath(resolver, jsxCwd)).toBe(
           (yield* Path.Path).join(jsxCwd, "public", "brand", "a&amp-b.svg"),
         );
 
@@ -425,16 +432,69 @@ export const Head = () => <head>{/* <link rel="icon" href="/old.svg" /> */}</hea
         yield* writeTextFile(commentedCwd, "public/old.svg", "<svg>old</svg>");
         yield* writeTextFile(commentedCwd, "public/current.svg", "<svg>current</svg>");
         yield* writeTextFile(commentedCwd, "public/secondary.svg", "<svg>secondary</svg>");
-        expect(yield* resolver.resolvePath(commentedCwd)).toBe(
+        expect(yield* resolvePath(resolver, commentedCwd)).toBe(
           (yield* Path.Path).join(commentedCwd, "public", "current.svg"),
         );
 
         const malformedCwd = yield* makeTempDir;
         yield* writeTextFile(malformedCwd, "index.html", '<link rel="icon" href="/100%.svg">');
         yield* writeTextFile(malformedCwd, "public/100%.svg", "<svg>100</svg>");
-        expect(yield* resolver.resolvePath(malformedCwd)).toBe(
+        expect(yield* resolvePath(resolver, malformedCwd)).toBe(
           (yield* Path.Path).join(malformedCwd, "public", "100%.svg"),
         );
+      }),
+    );
+
+    it.effect("finds the files a detected icon ships for light and dark themes", () =>
+      Effect.gen(function* () {
+        const resolver = yield* ProjectFaviconResolver.ProjectFaviconResolver;
+        const path = yield* Path.Path;
+        const cases = [
+          {
+            files: ["favicon.svg", "favicon-dark.svg", "favicon-dark-32x32.png", "logo-dark.svg"],
+            icon: { path: "favicon.svg", dark: "favicon-dark.svg" },
+          },
+          {
+            files: [".idea/icon.svg", ".idea/icon_dark.svg"],
+            icon: { path: ".idea/icon.svg", dark: ".idea/icon_dark.svg" },
+          },
+          {
+            files: ["assets/logo.png", "assets/logo-dark-styled.png", "assets/highlight.png"],
+            icon: { path: "assets/logo.png" },
+          },
+          {
+            files: ["assets/logo-light.png", "assets/logo-dark.png"],
+            icon: {
+              path: "assets/logo-light.png",
+              light: "assets/logo-light.png",
+              dark: "assets/logo-dark.png",
+            },
+          },
+          {
+            html: `<link rel="icon" href="/a.svg" media="(prefers-color-scheme: light)">
+              <link rel="icon" href="/b.svg" media="(prefers-color-scheme: dark)">`,
+            files: ["public/a.svg", "public/b.svg"],
+            icon: { path: "public/a.svg", light: "public/a.svg", dark: "public/b.svg" },
+          },
+          {
+            iconPath: "brand/mark.svg",
+            files: ["brand/mark.svg", "brand/mark-dark.svg", "favicon.svg"],
+            icon: { path: "brand/mark.svg", dark: "brand/mark-dark.svg" },
+          },
+          {
+            picked: "favicon.svg",
+            files: ["favicon.svg", "favicon-dark.svg"],
+            icon: { path: "favicon.svg" },
+          },
+        ];
+        for (const { files, html, iconPath, picked, icon } of cases) {
+          const cwd = yield* makeTempDir;
+          for (const file of files) yield* writeTextFile(cwd, file, `<svg>${file}</svg>`);
+          if (html) yield* writeTextFile(cwd, "index.html", html);
+          if (iconPath) yield* writeTextFile(cwd, "supaterm.json", JSON.stringify({ iconPath }));
+          const expected = Object.entries(icon).map(([key, file]) => [key, path.join(cwd, file)]);
+          expect(yield* resolver.resolveIcon(cwd, picked)).toEqual(Object.fromEntries(expected));
+        }
       }),
     );
 
@@ -449,7 +509,7 @@ export const Head = () => <head>{/* <link rel="icon" href="/old.svg" /> */}</hea
         );
         yield* writeTextFile(cwd, "public/brand/logo.svg", "<svg>brand</svg>");
 
-        const resolved = yield* resolver.resolvePath(cwd);
+        const resolved = yield* resolvePath(resolver, cwd);
 
         expect(resolved).not.toBeNull();
         expect(resolved).toBe((yield* Path.Path).join(cwd, "public", "brand", "logo.svg"));
@@ -464,7 +524,7 @@ export const Head = () => <head>{/* <link rel="icon" href="/old.svg" /> */}</hea
         yield* writeTextFile(cwd, "apps/web/public/favicon.svg", "<svg>web</svg>");
         yield* writeTextFile(cwd, "assets/logo.png", "root");
 
-        expect(yield* resolver.resolvePath(cwd)).toBe(path.join(cwd, "assets", "logo.png"));
+        expect(yield* resolvePath(resolver, cwd)).toBe(path.join(cwd, "assets", "logo.png"));
       }),
     );
 
@@ -476,7 +536,7 @@ export const Head = () => <head>{/* <link rel="icon" href="/old.svg" /> */}</hea
         yield* writeTextFile(cwd, "apps/mobile/assets/icon.png", "mobile");
         yield* writeTextFile(cwd, "apps/web/public/favicon.svg", "<svg>web</svg>");
 
-        expect(yield* resolver.resolvePath(cwd)).toBe(
+        expect(yield* resolvePath(resolver, cwd)).toBe(
           path.join(cwd, "apps", "web", "public", "favicon.svg"),
         );
       }),
@@ -490,7 +550,7 @@ export const Head = () => <head>{/* <link rel="icon" href="/old.svg" /> */}</hea
         yield* writeTextFile(cwd, "packages/ui/favicon.svg", "<svg>ui</svg>");
         yield* writeTextFile(cwd, "apps/web/assets/logo.png", "web");
 
-        expect(yield* resolver.resolvePath(cwd)).toBe(
+        expect(yield* resolvePath(resolver, cwd)).toBe(
           path.join(cwd, "apps", "web", "assets", "logo.png"),
         );
       }),
@@ -504,7 +564,7 @@ export const Head = () => <head>{/* <link rel="icon" href="/old.svg" /> */}</hea
         yield* writeTextFile(cwd, "apps/web/index.html", '<link rel="icon" href="/brand.svg">');
         yield* writeTextFile(cwd, "apps/web/public/brand.svg", "<svg>brand</svg>");
 
-        expect(yield* resolver.resolvePath(cwd)).toBe(
+        expect(yield* resolvePath(resolver, cwd)).toBe(
           path.join(cwd, "apps", "web", "public", "brand.svg"),
         );
       }),
@@ -518,7 +578,7 @@ export const Head = () => <head>{/* <link rel="icon" href="/old.svg" /> */}</hea
         yield* writeTextFile(cwd, "apps/beta/public/favicon.svg", "<svg>beta</svg>");
         yield* writeTextFile(cwd, "apps/alpha/public/favicon.svg", "<svg>alpha</svg>");
 
-        expect(yield* resolver.resolvePath(cwd)).toBe(
+        expect(yield* resolvePath(resolver, cwd)).toBe(
           path.join(cwd, "apps", "alpha", "public", "favicon.svg"),
         );
       }),
@@ -552,7 +612,7 @@ export const Head = () => <head>{/* <link rel="icon" href="/old.svg" /> */}</hea
           }),
         );
 
-        expect(yield* resolver.resolvePath(cwd)).toBe(
+        expect(yield* resolvePath(resolver, cwd)).toBe(
           path.join(cwd, "apps", "app-63", "public", "favicon.svg"),
         );
       }),
@@ -567,7 +627,7 @@ export const Head = () => <head>{/* <link rel="icon" href="/old.svg" /> */}</hea
         yield* writeTextFile(cwd, "apps/api/app", "binary");
         yield* writeTextFile(cwd, "apps/web/assets/logo.svg", "<svg>web</svg>");
 
-        expect(yield* resolver.resolvePath(cwd)).toBe(
+        expect(yield* resolvePath(resolver, cwd)).toBe(
           path.join(cwd, "apps", "web", "assets", "logo.svg"),
         );
       }),
@@ -588,7 +648,7 @@ export const Head = () => <head>{/* <link rel="icon" href="/old.svg" /> */}</hea
         );
         yield* writeTextFile(cwd, "src/index.html", '<link rel="icon" href="../../outside.svg">');
 
-        const resolved = yield* resolver.resolvePath(cwd);
+        const resolved = yield* resolvePath(resolver, cwd);
 
         expect(resolved).toBeNull();
       }),

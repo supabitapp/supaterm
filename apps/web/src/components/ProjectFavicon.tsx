@@ -1,8 +1,6 @@
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
-import {
-  getProjectFaviconResourceKey,
-  isProjectFaviconFallbackUrl,
-} from "@supaterm/shared/projectFavicon";
+import { getProjectFaviconResourceKey } from "@supaterm/shared/projectFavicon";
+import type { ThemeAppearance } from "@supaterm/shared/themePalettes";
 import { FolderIcon, ListTreeIcon, NodeIcon } from "@supaterm/icons";
 import {
   isProjectSymbolIcon,
@@ -13,7 +11,9 @@ import {
 import type { ComponentType, ReactNode } from "react";
 import { lazy, Suspense, useState } from "react";
 import { useAtomValue } from "@effect/atom-react";
+import type { ProjectFaviconImage as ProjectFaviconSource } from "@supaterm/client-runtime/project-favicon-cache";
 import { projectFaviconCache } from "../assets/projectFaviconCache";
+import { useRenderedAppearance } from "../hooks/useTheme";
 import { projectFaviconUrlAtom, refreshProjectFaviconUrl } from "../state/assets";
 import { useProjectIdentity } from "../state/projectIdentity";
 import { projectIconColorClassName } from "../projectIconColors";
@@ -91,7 +91,27 @@ export function ProjectFavicon(input: ProjectFaviconProps) {
   return <AutomaticProjectFavicon {...input} />;
 }
 
-function previewProjectIcon(input: ProjectFaviconProps): ReactNode {
+/** A tile sits behind an icon its theme's background would swallow, such as a black logo. */
+function ProjectFaviconImg(props: {
+  readonly image: ProjectFaviconSource;
+  readonly className: string | undefined;
+  readonly onError?: () => void;
+}) {
+  return (
+    <img
+      src={props.image.url}
+      alt=""
+      className={cn(
+        "size-3.5 shrink-0 rounded-[25%] object-contain",
+        props.image.tile && "bg-icon-tile p-px",
+        props.className,
+      )}
+      onError={props.onError}
+    />
+  );
+}
+
+function previewProjectIcon(input: ProjectFaviconProps, appearance: ThemeAppearance): ReactNode {
   const candidates = input.fallbackProjects
     ? [input.project, ...input.fallbackProjects]
     : [input.project];
@@ -102,16 +122,9 @@ function previewProjectIcon(input: ProjectFaviconProps): ReactNode {
       environmentId: candidate.environmentId,
       cwd: candidate.workspaceRoot,
       faviconPath: candidate.faviconPath,
+      appearance,
     });
-    if (cached && !isProjectFaviconFallbackUrl(cached)) {
-      return (
-        <img
-          src={cached}
-          alt=""
-          className={cn("size-3.5 shrink-0 rounded-[25%] object-contain", input.className)}
-        />
-      );
-    }
+    if (cached) return <ProjectFaviconImg image={cached} className={input.className} />;
   }
   return (
     <ProjectFaviconFallback
@@ -123,6 +136,7 @@ function previewProjectIcon(input: ProjectFaviconProps): ReactNode {
 }
 
 function DeferredAutomaticProjectFavicon(input: ProjectFaviconProps) {
+  const appearance = useRenderedAppearance();
   const [activated, setActivated] = useState(() => typeof IntersectionObserver === "undefined");
   if (activated) {
     return <AutomaticProjectFavicon {...input} />;
@@ -165,7 +179,7 @@ function DeferredAutomaticProjectFavicon(input: ProjectFaviconProps) {
       }}
       className="inline-flex shrink-0"
     >
-      {previewProjectIcon(input)}
+      {previewProjectIcon(input, appearance)}
     </span>
   );
 }
@@ -177,11 +191,12 @@ function AutomaticProjectFavicon(input: ProjectFaviconProps) {
     cwd: project.workspaceRoot,
     faviconPath: project.faviconPath,
   };
-  const src = useAtomValue(projectFaviconUrlAtom(target));
+  const appearance = useRenderedAppearance();
+  const image = useAtomValue(projectFaviconUrlAtom({ ...target, appearance }));
   const FallbackIcon = input.fallbackIcon ?? FolderIcon;
   const monogramTitle = input.monogramTitle ?? project.title;
 
-  if (!src || isProjectFaviconFallbackUrl(src)) {
+  if (!image) {
     const [nextProject, ...laterProjects] = input.fallbackProjects ?? [];
     if (nextProject) {
       return (
@@ -212,7 +227,7 @@ function AutomaticProjectFavicon(input: ProjectFaviconProps) {
   return (
     <ProjectFaviconImage
       key={cacheKey}
-      src={src}
+      image={image}
       className={input.className}
       fallbackIcon={FallbackIcon}
       fallbackProjectName={monogramTitle}
@@ -266,26 +281,28 @@ function AutomaticProjectMonogram({
 }
 
 function ProjectFaviconImage({
-  src,
+  image,
   className,
   fallbackIcon: FallbackIcon,
   fallbackProjectName,
   onRemoteLoadError,
 }: {
-  readonly src: string;
+  readonly image: ProjectFaviconSource;
   readonly className?: string | undefined;
   readonly fallbackIcon: ComponentType<{ className?: string }>;
   readonly fallbackProjectName?: string | undefined;
   readonly onRemoteLoadError: () => void;
 }) {
-  const [displayedSrc, setDisplayedSrc] = useState<string | null>(() =>
-    src.startsWith("data:image/") ? src : null,
+  const [loaded, setLoaded] = useState<ProjectFaviconSource | null>(() =>
+    image.url.startsWith("data:image/") ? image : null,
   );
   // One refresh per failure: a fresh URL for a file that cannot load would fail again.
   const [refreshedAfterError, setRefreshedAfterError] = useState(false);
-  const isLoading = displayedSrc !== src;
+  const isLoading = loaded?.url !== image.url;
+  // The previous image keeps its own tile until the next one replaces it.
+  const displayed = isLoading ? loaded : image;
   const handleLoadError = (failedSrc: string) => {
-    setDisplayedSrc((currentSrc) => (currentSrc === failedSrc ? null : currentSrc));
+    setLoaded((current) => (current?.url === failedSrc ? null : current));
     if (failedSrc.startsWith("data:") || refreshedAfterError) return;
     setRefreshedAfterError(true);
     onRemoteLoadError();
@@ -293,34 +310,33 @@ function ProjectFaviconImage({
 
   return (
     <>
-      {displayedSrc === null ? (
+      {displayed === null ? (
         <ProjectFaviconFallback
           className={className}
           icon={FallbackIcon}
           projectName={fallbackProjectName}
         />
       ) : null}
-      {displayedSrc ? (
-        <img
-          src={displayedSrc}
-          alt=""
-          className={cn("size-3.5 shrink-0 rounded-[25%] object-contain", className)}
-          onError={() => handleLoadError(displayedSrc)}
+      {displayed ? (
+        <ProjectFaviconImg
+          image={displayed}
+          className={className}
+          onError={() => handleLoadError(displayed.url)}
         />
       ) : null}
       {isLoading ? (
         // The attribute, not just the class: preflight hides [hidden] with !important, which
         // unlayered rules such as `.chat-markdown img` cannot override.
         <img
-          src={src}
+          src={image.url}
           alt=""
           hidden
           className="hidden"
           onLoad={() => {
-            setDisplayedSrc(src);
+            setLoaded(image);
             setRefreshedAfterError(false);
           }}
-          onError={() => handleLoadError(src)}
+          onError={() => handleLoadError(image.url)}
         />
       ) : null}
     </>

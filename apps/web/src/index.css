@@ -271,6 +271,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
   --color-fast-mode: var(--color-yellow-500);
   /* A hardware LED face stays dark in every theme, so its colors read as the device shows them. */
   --color-led-panel: var(--color-neutral-950);
+  --color-icon-tile: var(--icon-tile);
   --color-warning-surface: var(--warning-surface);
   --color-error-foreground: var(--error-foreground);
   --color-tool-error-icon: var(--tool-error-icon);
@@ -1088,6 +1089,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
   --sidebar-border: var(--border);
   --code-background: color-mix(in srgb, var(--card) 90%, var(--background));
   --code-foreground: var(--foreground);
+  /* Behind a project icon the theme would swallow, so the reverse of the theme. */
+  --icon-tile: var(--color-neutral-800);
   --terminal-background: var(--background);
   --terminal-foreground: var(--foreground);
   --terminal-cursor: rgb(38 56 78);
@@ -1123,6 +1126,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
     --warning-foreground: var(--color-amber-400);
     --warning-surface: color-mix(in srgb, var(--warning) 16%, transparent);
     --update-foreground: var(--color-blue-400);
+    --icon-tile: var(--color-neutral-200);
     --sidebar: var(--card);
     --sidebar-control-surface: var(--muted);
     --sidebar-row-hover: var(--accent);

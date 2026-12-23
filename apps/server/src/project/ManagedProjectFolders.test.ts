@@ -51,7 +51,7 @@ const layerEnrichment = ProjectEnrichmentService.layer.pipe(
       }),
       Layer.succeed(ProjectFaviconResolver.ProjectFaviconResolver, {
         invalidate: () => Effect.void,
-        resolvePath: () => Effect.succeed(null),
+        resolveIcon: () => Effect.succeed(null),
       }),
     ),
   ),

@@ -32,7 +32,7 @@ const project = (title: string, projectIcon?: ProjectIconOverride) => ({
 });
 
 describe("resolveProjectChipIcon", () => {
-  const favicon = () => "https://env.example/favicon.png";
+  const favicon = () => ({ url: "https://env.example/favicon.png", tile: false });
   const noFavicon = () => null;
   const lime = () => "lime" as const;
 
@@ -67,19 +67,12 @@ describe("resolveProjectChipIcon", () => {
     expect(resolveProjectChipIcon(project("supaterm"), null, favicon, lime)).toEqual({
       kind: "favicon",
       uri: "https://env.example/favicon.png",
+      tile: false,
     });
     expect(resolveProjectChipIcon(project("Auto Monogram"), null, noFavicon, lime)).toEqual({
       kind: "monogram",
       text: "AM",
       color: "lime",
     });
-    expect(
-      resolveProjectChipIcon(
-        project("supaterm"),
-        null,
-        () => "https://env.example/api/assets/project-favicon-missing",
-        lime,
-      ),
-    ).toMatchObject({ kind: "monogram" });
   });
 });
