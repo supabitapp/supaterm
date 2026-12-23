@@ -16,6 +16,7 @@ export function ThemedSwitch(props: ThemedSwitchProps) {
       accessibilityState={{ disabled: Boolean(props.disabled) }}
       hitSlop={8}
       ios_backgroundColorClassName="accent-switch-inactive-track"
+      thumbColorClassName={props.value ? "accent-switch-active-thumb" : undefined}
       trackColorOffClassName="accent-switch-inactive-track"
       trackColorOnClassName="accent-switch-active-track"
     />
