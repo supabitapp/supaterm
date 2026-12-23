@@ -353,15 +353,12 @@ function SurfaceMenuItem(props: {
   return <DisabledReasonTooltip reason={props.disabledReason} trigger={item} />;
 }
 
-function SurfaceRunningDot(props: { readonly className: string }) {
+function SurfaceRunningDot() {
   return (
     <>
       <span
         aria-hidden
-        className={cn(
-          "absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-success ring-2",
-          props.className,
-        )}
+        className="ms-2 inline-block size-1.5 rounded-full bg-success align-[0.15em]"
       />
       <span className="sr-only">
         <T>(running)</T>
@@ -487,8 +484,6 @@ function RightPanelEmptyState(props: {
       : []),
   ] as const;
 
-  type SurfaceAction = (typeof actions)[number];
-
   const availableActions = actions.filter((action) => action.available);
 
   const isPaneInputOwner = usePaneInputOwner();
@@ -530,18 +525,6 @@ function RightPanelEmptyState(props: {
     buttons[(index + step + buttons.length) % buttons.length]!.focus();
   };
 
-  const actionIcon = (action: SurfaceAction, iconClassName = "size-4") => {
-    const Icon = action.icon;
-    return (
-      <span className="relative inline-flex shrink-0">
-        <Icon className={iconClassName} />
-        {action.label === "Device" && props.deviceRunning ? (
-          <SurfaceRunningDot className="ring-background" />
-        ) : null}
-      </span>
-    );
-  };
-
   return (
     <div
       role="group"
@@ -572,7 +555,7 @@ function RightPanelEmptyState(props: {
                   onClick={action.onClick}
                   className="flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-(--control-radius) px-2.5 text-left text-sm outline-hidden transition-colors group-hover:bg-accent/60 focus-visible:bg-accent/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 >
-                  {actionIcon(action, "size-4")}
+                  <action.icon className="size-4 shrink-0" />
                   <span
                     className={cn(
                       "min-w-0 flex-1 truncate",
@@ -580,6 +563,9 @@ function RightPanelEmptyState(props: {
                     )}
                   >
                     {messages(action.label)}
+                    {action.label === "Device" && props.deviceRunning ? (
+                      <SurfaceRunningDot />
+                    ) : null}
                   </span>
                   <Kbd>{action.shortcut}</Kbd>
                 </button>
@@ -623,7 +609,7 @@ function RightPanelEmptyState(props: {
                     data-surface-launcher-action
                     className="flex h-8 w-full cursor-default items-center gap-2.5 rounded-(--control-radius) px-2.5 text-left text-sm opacity-50 outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                   >
-                    {actionIcon(action, "size-4")}
+                    <action.icon className="size-4 shrink-0" />
                     <span className="min-w-0 flex-1 truncate">{messages(action.label)}</span>
                     <Kbd>{action.shortcut}</Kbd>
                   </button>
@@ -1676,15 +1662,11 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                 {...("onPreload" in action ? { onPreload: action.onPreload } : {})}
                 onClick={action.onClick}
               >
-                {action.label === "Device" && props.deviceRunning ? (
-                  <span className="relative inline-flex shrink-0">
-                    <Icon />
-                    <SurfaceRunningDot className="ring-popover" />
-                  </span>
-                ) : (
-                  <Icon />
-                )}
-                {messages(action.label)}
+                <Icon />
+                <span>
+                  {messages(action.label)}
+                  {action.label === "Device" && props.deviceRunning ? <SurfaceRunningDot /> : null}
+                </span>
               </SurfaceMenuItem>
             );
           })}
