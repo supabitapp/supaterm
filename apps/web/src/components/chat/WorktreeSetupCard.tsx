@@ -28,7 +28,7 @@ import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { tickLiveDuration } from "~/lib/tickTextContent";
 import { Collapsible, CollapsiblePanel } from "../ui/collapsible";
 import { WorkLogRow } from "./WorkLog";
-import { WorktreeSetupTerminal } from "./WorktreeSetupTerminal";
+import { useWorktreeSetupTerminal, WorktreeSetupTerminal } from "./WorktreeSetupTerminal";
 import { useTimelineDisclosure } from "./timelineDisclosure";
 import { T, useGT, useMessages, msg } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
@@ -361,20 +361,12 @@ export function WorktreeSetupCard({
   const collapsed = embedded && !running;
   const showHeader = !embedded && !running && snapshot.phase !== "done";
   const setupFailed = setupStage?.status === "failed";
-  const setupTerminalId = onOpenTerminal ? snapshot.setupScript?.terminalId : undefined;
-  let setupOutput: ReactNode = null;
-  if (setupStage?.status === "running" || setupFailed) {
-    if (setupStage.tail.length > 0)
-      setupOutput = <OutputTail lines={setupStage.tail} failed={setupFailed} />;
-    if (threadRef && setupTerminalId)
-      setupOutput = (
-        <WorktreeSetupTerminal
-          threadRef={threadRef}
-          terminalId={setupTerminalId}
-          fallback={setupOutput}
-        />
-      );
-  }
+  const setupTerminal = useWorktreeSetupTerminal(onOpenTerminal ? threadRef : null, snapshot);
+  const setupOutput = setupTerminal ? (
+    <WorktreeSetupTerminal terminal={setupTerminal} />
+  ) : setupStage && setupStage.tail.length > 0 ? (
+    <OutputTail lines={setupStage.tail} failed={setupFailed} />
+  ) : null;
 
   const Icon = detailsOpen ? ChevronDownIcon : ChevronRightIcon;
   return (
@@ -392,7 +384,13 @@ export function WorktreeSetupCard({
                 setupEndedAt={snapshot.endedAt}
                 scriptName={snapshot.setupScript?.name ?? null}
               />
-              {stage.id === "setup-script" ? setupOutput : null}
+              {stage.id === "setup-script" ? (
+                <Collapsible
+                  open={setupOutput !== null && (stage.status === "running" || setupFailed)}
+                >
+                  <CollapsiblePanel>{setupOutput}</CollapsiblePanel>
+                </Collapsible>
+              ) : null}
             </div>
           ))}
         </div>

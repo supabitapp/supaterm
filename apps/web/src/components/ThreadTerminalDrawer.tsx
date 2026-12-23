@@ -751,10 +751,12 @@ function TerminalSessionViewport({
         )
       ) {
         hasHandledExitRef.current = true;
-        writeSystemMessage(
-          terminal,
-          status === "closed" ? m(msg("Terminal closed")) : m(msg("Process exited")),
-        );
+        if (!inline) {
+          writeSystemMessage(
+            terminal,
+            status === "closed" ? m(msg("Terminal closed")) : m(msg("Process exited")),
+          );
+        }
         window.setTimeout(() => {
           if (hasHandledExitRef.current) {
             handleSessionExited();
