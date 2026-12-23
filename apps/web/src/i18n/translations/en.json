@@ -6770,18 +6770,6 @@
   "bc426d9d8f686f71": "No completed turns yet.",
   "2c7dd1701c1e4878": "The provider recorded file content without a diff.",
   "7af7238975f15a8f": "Loading code...",
-  "363ed36e0ba02cbb": [
-    "Checking out ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
-  ],
   "0b24b98d06a21b1d": ["Checking out #", ["number"]],
   "5e447e7272744eb0": "Cancel checkout",
   "0b9f7b7a24d4faf3": ["Machine, ", ["label"]],

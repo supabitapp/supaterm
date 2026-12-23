@@ -1,31 +1,26 @@
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import { XIcon } from "@supaterm/icons";
-import { select, useGT } from "gt-react";
+import { useGT } from "gt-react";
 
 import type { PendingDraftCheckout } from "~/lib/newDraftWorkspace";
 import { ComposerContextLabel } from "./ComposerContextLabel";
 import { ComposerControl } from "./chat/ComposerControl";
-import { changeRequestTermKind } from "./pullRequest/changeRequestTerm";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 import { Spinner } from "./ui/spinner";
 
-/** Stands in for a draft's branch and workspace controls while a checkout replaces both. */
 export function DraftCheckoutStatus({
   checkout,
   onCancelled,
 }: {
   checkout: PendingDraftCheckout;
-  onCancelled?: () => void;
+  onCancelled?: (() => void) | undefined;
 }) {
   const gt = useGT();
-  const { reference, terminology, cancel } = checkout;
+  const { reference, cancel } = checkout;
   const number = /^\d+$/.test(reference)
     ? reference
     : sourceControlClients.parseChangeRequestUrl(reference)?.link.number.toString();
-  const label =
-    number === undefined
-      ? gt`Checking out ${select({ term: changeRequestTermKind(terminology) }, { mr: "merge request", cr: "change request", other: "pull request" })}`
-      : gt`Checking out #${{ number }}`;
+  const label = number === undefined ? gt`Checking out...` : gt`Checking out #${{ number }}`;
   return (
     <div className="flex min-w-0 items-center" data-composer-context-control>
       <SharedTooltipTrigger

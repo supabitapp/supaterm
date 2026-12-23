@@ -306,8 +306,8 @@ export const BranchToolbar = memo(function BranchToolbar({
   projectId,
   worktreePath,
   isServerThread,
-  showGitControls,
-  showBranchControls = showGitControls,
+  showGitControls: gitControlsOffered,
+  showBranchControls = gitControlsOffered,
   draftId,
   composerDraftTarget,
   onEnvModeChange,
@@ -329,6 +329,8 @@ export const BranchToolbar = memo(function BranchToolbar({
   projectPicker,
 }: BranchToolbarProps) {
   const m = useMessages();
+  const pendingCheckout = usePendingDraftCheckout(draftId);
+  const showGitControls = gitControlsOffered && pendingCheckout === null;
   const branchSelectorRef = useRef<BranchToolbarBranchSelectorHandle>(null);
   const threadRef = scopeThreadRef(environmentId, threadId);
   const setDraftThreadContext = useComposerDraftStore((store) => store.setDraftThreadContext);
@@ -358,9 +360,7 @@ export const BranchToolbar = memo(function BranchToolbar({
     currentGitBranch: workspaceStatus.data?.refName ?? null,
   });
 
-  const pendingCheckout = usePendingDraftCheckout(draftId);
-  const canUsePreviousWorktree =
-    !isServerThread && !envModeLocked && !forceNewWorktree && pendingCheckout === null;
+  const canUsePreviousWorktree = !isServerThread && !envModeLocked && !forceNewWorktree;
   const previousWorktreeSeed = useAtomValue(
     canUsePreviousWorktree
       ? previousWorktreeSeedAtomFamily(
@@ -416,7 +416,6 @@ export const BranchToolbar = memo(function BranchToolbar({
   const startsNewWorktree =
     showGitControls && effectiveEnvMode === "worktree" && activeWorktreePath === null;
   const offersRepositoryChoice =
-    pendingCheckout === null &&
     startsNewWorktree &&
     !isServerThread &&
     !envModeLocked &&
@@ -488,10 +487,7 @@ export const BranchToolbar = memo(function BranchToolbar({
         />
       ) : null}
       {pendingCheckout ? (
-        <DraftCheckoutStatus
-          checkout={pendingCheckout}
-          {...(onComposerFocusRequest ? { onCancelled: onComposerFocusRequest } : {})}
-        />
+        <DraftCheckoutStatus checkout={pendingCheckout} onCancelled={onComposerFocusRequest} />
       ) : !showGitControls ? null : !showBranchControls ? (
         startsNewWorktree ? (
           <span
@@ -522,7 +518,7 @@ export const BranchToolbar = memo(function BranchToolbar({
           {...(onComposerFocusRequest ? { onComposerFocusRequest } : {})}
         />
       )}
-      {showGitControls && pendingCheckout === null ? (
+      {showGitControls ? (
         <BranchToolbarEnvModeSelector
           forceNewWorktree={forceNewWorktree}
           envLocked={envModeLocked}

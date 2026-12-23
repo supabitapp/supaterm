@@ -6921,17 +6921,6 @@
   "bc426d9d8f686f71": "Noch keine abgeschlossenen Runden.",
   "2c7dd1701c1e4878": "Der Anbieter hat Dateiinhalt ohne Diff aufgezeichnet.",
   "7af7238975f15a8f": "Code wird geladen...",
-  "363ed36e0ba02cbb": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Änderungsanfrage wird ausgecheckt",
-        "mr": "Merge Request wird ausgecheckt",
-        "other": "Pull Request wird ausgecheckt"
-      }
-    ]
-  ],
   "0b24b98d06a21b1d": ["#", ["number"], " wird ausgecheckt"],
   "5e447e7272744eb0": "Checkout abbrechen",
   "0b9f7b7a24d4faf3": ["Rechner, ", ["label"]],

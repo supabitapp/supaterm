@@ -6870,18 +6870,6 @@
   "bc426d9d8f686f71": "Nenhum turno concluído ainda.",
   "2c7dd1701c1e4878": "O provedor gravou o conteúdo do arquivo sem um diff.",
   "7af7238975f15a8f": "Carregando código...",
-  "363ed36e0ba02cbb": [
-    "Fazendo checkout ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "da solicitação de alteração",
-        "mr": "do merge request",
-        "other": "do pull request"
-      }
-    ]
-  ],
   "0b24b98d06a21b1d": ["Fazendo checkout de #", ["number"]],
   "5e447e7272744eb0": "Cancelar checkout",
   "0b9f7b7a24d4faf3": ["Máquina, ", ["label"]],

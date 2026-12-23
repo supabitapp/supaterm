@@ -384,7 +384,6 @@ function prepareDraftCheckout({
   projectRef,
   mode,
   reference,
-  terminology,
   checkout,
 }: DraftCheckoutInput): Promise<DraftCheckoutResult> {
   const { promise: result, resolve, reject } = Promise.withResolvers<DraftCheckoutResult>();
@@ -418,7 +417,7 @@ function prepareDraftCheckout({
     draftId,
     projectRef,
     result.then((prepared) => prepared._tag === "Success"),
-    { reference, terminology, cancel: mode === "worktree" ? cancel : null },
+    { reference, cancel: mode === "worktree" ? cancel : null },
   );
   return result;
 }

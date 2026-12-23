@@ -2,7 +2,6 @@ import { hasPendingKeys } from "~/components/chat/pendingKeys";
 import { countPreparingComposerImages } from "~/components/chat/preparingComposerImages";
 import { pastedSecretReferenceFiles } from "@supaterm/client-runtime/secret-request";
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
-import type { ChangeRequestTerminology } from "@supaterm/client-runtime/source-control-clients";
 import {
   DEFAULT_SERVER_SETTINGS,
   type EnvironmentId,
@@ -217,9 +216,8 @@ export function trackPendingWorkspaceDefault(
 
 type CheckoutOutcome = boolean | "moved";
 
-export interface DraftCheckoutSource {
+interface DraftCheckoutSource {
   readonly reference: string;
-  readonly terminology: ChangeRequestTerminology;
   /** Null when stopping is not possible: a local checkout keeps moving the project's own ref. */
   readonly cancel: (() => void) | null;
 }
