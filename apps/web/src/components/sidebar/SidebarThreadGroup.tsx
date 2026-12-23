@@ -92,9 +92,9 @@ const HEADING_STATUS_RANK: Partial<Record<SidebarTopStatusKind, number>> = {
   approval: 1,
   limited: 2,
   failed: 3,
-  ready: 4,
-  working: 5,
-  waiting: 6,
+  working: 4,
+  waiting: 5,
+  ready: 6,
 };
 
 /** The status of the member whose row status is most urgent, or null when none has one. */
