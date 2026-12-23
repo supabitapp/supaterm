@@ -181,7 +181,7 @@ const STATUS_GLYPHS: Record<
   working: { icon: "circle.dashed", tint: "accent-foreground-muted" },
   waiting: { icon: "clock", tint: "accent-foreground-muted" },
   connecting: { icon: "cloud", tint: "accent-foreground-muted" },
-  reconnecting: { icon: "cloud", tint: "accent-foreground-muted" },
+  reconnecting: { icon: "icloud.slash", tint: "accent-foreground-muted" },
   offline: { icon: "icloud.slash", tint: "accent-foreground-muted" },
   woke: { icon: "bell.badge", tint: "accent-adaptive-sky-600-400" },
   snoozed: { icon: "zzz", tint: "accent-foreground-muted" },

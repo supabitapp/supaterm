@@ -6379,6 +6379,20 @@
   "1a50da7907b4246c": "Diese Verbindung kann den Branch des Threads nicht ändern.",
   "b3b403f3da9bdafa": "Ref konnte nicht gewechselt werden.",
   "ea8f9e590847b239": "Ref konnte nicht erstellt und gewechselt werden.",
+  "d75acd90f16377c3": ["In ", ["project"], " auschecken"],
+  "5211108f81659cde": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Diese Änderungsanfrage",
+        "mr": "Dieser Merge Request",
+        "other": "Dieser Pull Request"
+      }
+    ],
+    " stammt aus ",
+    ["repository"]
+  ],
   "a4a93c4de965adfb": [
     [
       "term",

@@ -56,6 +56,7 @@ import {
 } from "@supaterm/shared/projectSettings";
 import {
   mergeGitStatusParts,
+  parseGitRemoteFetchUrls,
   resolveAutoFeatureBranchName,
   sanitizeBranchFragment,
   sanitizeFeatureBranchName,
@@ -458,6 +459,26 @@ export function pullRequestRepositoryKey(value: string): string | null {
   return repositoryUrl === undefined
     ? null
     : sourceControlDefinitions.repositoryKeyFromRemote(repositoryUrl);
+}
+
+function repositoryLocation(repositoryKey: string) {
+  const key = sourceControlDefinitions.canonicalRepositoryKey(repositoryKey);
+  const slash = key.indexOf("/");
+  return { host: key.slice(0, slash), path: key.slice(slash + 1) };
+}
+
+/**
+ * An SSH host can be an ssh config alias or differ from the web host, so any that is not a known
+ * public host counts: a same-named mirror passes rather than the project's own repository failing.
+ */
+function repositoryPathsOnHost(host: string, remoteUrls: ReadonlyArray<string>) {
+  return [...new Set(remoteUrls)].flatMap((url) => {
+    const remote = repositoryLocation(sourceControlDefinitions.repositoryKeyFromRemote(url));
+    const isOnHost =
+      remote.host === host ||
+      (isSshRemoteUrl(url) && sourceControlDefinitions.findByPublicHost(remote.host) === undefined);
+    return isOnHost ? [remote.path] : [];
+  });
 }
 
 /** Null when the host did not name the repository the head lives in. */
@@ -4118,9 +4139,72 @@ export const make = Effect.gen(function* () {
     },
   );
 
+  // The host answers for any pull request it can read, and checking out another repository's would
+  // add its remote here and can repoint a local branch that shares the head branch's name.
+  const requireProjectPullRequest = Effect.fn("GitManager.requireProjectPullRequest")(function* (
+    operation: string,
+    cwd: string,
+    reference: string,
+  ) {
+    const parsed = sourceControlDefinitions.parseChangeRequestUrl(reference);
+    if (parsed === null) return;
+    const { definition, link } = parsed;
+    const [listed, configured] = yield* Effect.all(
+      [
+        gitCore.execute({
+          operation: "GitManager.requireProjectPullRequest.remotes",
+          cwd,
+          args: ["remote", "-v"],
+        }),
+        gitCore.execute({
+          operation: "GitManager.requireProjectPullRequest.configuredRemotes",
+          cwd,
+          args: ["config", "-z", "--get-regexp", "^remote\\..*\\.url$"],
+          allowNonZeroExit: true,
+        }),
+      ],
+      { concurrency: "unbounded" },
+    );
+    // `insteadOf` can rewrite a remote to a mirror, or a shorthand to its real URL.
+    const target = repositoryLocation(`${link.host}/${link.repository}`);
+    const remotePaths = repositoryPathsOnHost(target.host, [
+      ...parseGitRemoteFetchUrls(listed.stdout).values(),
+      ...configured.stdout.split("\0").map((entry) => entry.slice(entry.indexOf("\n") + 1)),
+    ]);
+    // A self-hosted server can sit below a URL path that its SSH remotes leave out.
+    const canBeMounted = sourceControlDefinitions.findByPublicHost(target.host) === undefined;
+    if (
+      remotePaths.some(
+        (path) => path === target.path || (canBeMounted && target.path.endsWith(`/${path}`)),
+      )
+    ) {
+      return;
+    }
+    const { sharesRepositoryNetwork } = yield* sourceControlProviders.get(definition.kind);
+    if (
+      remotePaths.length > 0 &&
+      sharesRepositoryNetwork !== undefined &&
+      (yield* sharesRepositoryNetwork({
+        cwd,
+        host: link.host,
+        repository: link.repository,
+        others: remotePaths,
+      }))
+    ) {
+      return;
+    }
+    return yield* new GitManagerError({
+      operation,
+      cwd,
+      reason: "foreign_repository",
+      detail: `This ${definition.changeRequest.singular} is from ${link.repository}, not this project's repository. To check it out, open a project for that repository.`,
+    });
+  });
+
   const resolvePullRequest: GitManager["Service"]["resolvePullRequest"] = Effect.fn(
     "resolvePullRequest",
   )(function* (input) {
+    yield* requireProjectPullRequest("resolvePullRequest", input.cwd, input.reference);
     const pullRequest = yield* (yield* sourceControlProvider(input.cwd))
       .getChangeRequest({
         cwd: input.cwd,
@@ -4185,6 +4269,7 @@ export const make = Effect.gen(function* () {
         );
     };
     return yield* Effect.gen(function* () {
+      yield* requireProjectPullRequest("preparePullRequestThread", input.cwd, input.reference);
       const normalizedReference = normalizePullRequestReference(input.reference);
       const pullRequestSummary = yield* (yield* sourceControlProvider(input.cwd)).getChangeRequest({
         cwd: input.cwd,

@@ -6294,6 +6294,21 @@
   "1a50da7907b4246c": "Den här anslutningen kan inte ändra trådens gren.",
   "b3b403f3da9bdafa": "Det gick inte att byta ref.",
   "ea8f9e590847b239": "Det gick inte att skapa och byta ref.",
+  "d75acd90f16377c3": ["Checka ut i ", ["project"]],
+  "5211108f81659cde": [
+    "Denna ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "ändringsbegäran",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    " kommer från ",
+    ["repository"]
+  ],
   "a4a93c4de965adfb": [
     "Checka ut ",
     [
