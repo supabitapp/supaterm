@@ -461,6 +461,26 @@ export function pullRequestRepositoryKey(value: string): string | null {
     : sourceControlDefinitions.repositoryKeyFromRemote(repositoryUrl);
 }
 
+function repositoryLocation(repositoryKey: string) {
+  const key = sourceControlDefinitions.canonicalRepositoryKey(repositoryKey);
+  const slash = key.indexOf("/");
+  return { host: key.slice(0, slash), path: key.slice(slash + 1) };
+}
+
+/**
+ * An SSH host can be an ssh config alias or differ from the web host, so any that is not a known
+ * public host counts: a same-named mirror passes rather than the project's own repository failing.
+ */
+function repositoryPathsOnHost(host: string, remoteUrls: ReadonlyArray<string>) {
+  return [...new Set(remoteUrls)].flatMap((url) => {
+    const remote = repositoryLocation(sourceControlDefinitions.repositoryKeyFromRemote(url));
+    const isOnHost =
+      remote.host === host ||
+      (isSshRemoteUrl(url) && sourceControlDefinitions.findByPublicHost(remote.host) === undefined);
+    return isOnHost ? [remote.path] : [];
+  });
+}
+
 /** Null when the host did not name the repository the head lives in. */
 function resolveHeadRepositoryNameWithOwner(pullRequest: PullRequestHeadRemoteInfo): string | null {
   return normalizeOptionalString(pullRequest.headRepositoryNameWithOwner);
@@ -4129,51 +4149,46 @@ export const make = Effect.gen(function* () {
     const parsed = sourceControlDefinitions.parseChangeRequestUrl(reference);
     if (parsed === null) return;
     const { definition, link } = parsed;
-    const [listed, configured] = yield* Effect.all([
-      gitCore.execute({
-        operation: "GitManager.requireProjectPullRequest.remotes",
-        cwd,
-        args: ["remote", "-v"],
-      }),
-      gitCore.execute({
-        operation: "GitManager.requireProjectPullRequest.configuredRemotes",
-        cwd,
-        args: ["config", "-z", "--get-regexp", "^remote\\..*\\.url$"],
-        allowNonZeroExit: true,
-      }),
-    ]);
+    const [listed, configured] = yield* Effect.all(
+      [
+        gitCore.execute({
+          operation: "GitManager.requireProjectPullRequest.remotes",
+          cwd,
+          args: ["remote", "-v"],
+        }),
+        gitCore.execute({
+          operation: "GitManager.requireProjectPullRequest.configuredRemotes",
+          cwd,
+          args: ["config", "-z", "--get-regexp", "^remote\\..*\\.url$"],
+          allowNonZeroExit: true,
+        }),
+      ],
+      { concurrency: "unbounded" },
+    );
     // `insteadOf` can rewrite a remote to a mirror, or a shorthand to its real URL.
-    const remoteUrls = new Set([
+    const target = repositoryLocation(`${link.host}/${link.repository}`);
+    const remotePaths = repositoryPathsOnHost(target.host, [
       ...parseGitRemoteFetchUrls(listed.stdout).values(),
       ...configured.stdout.split("\0").map((entry) => entry.slice(entry.indexOf("\n") + 1)),
     ]);
-    const locate = (url: string) => {
-      const key = sourceControlDefinitions.canonicalRepositoryKey(
-        sourceControlDefinitions.repositoryKeyFromRemote(url),
-      );
-      const slash = key.indexOf("/");
-      return { host: key.slice(0, slash), path: key.slice(slash + 1) };
-    };
-    const target = locate(link.repositoryUrl);
-    const paths = [...remoteUrls].flatMap((url) => {
-      const remote = locate(url);
-      // An SSH host can be an ssh config alias or differ from the web host.
-      const isOnHost =
-        remote.host === target.host ||
-        (isSshRemoteUrl(url) &&
-          sourceControlDefinitions.findByPublicHost(remote.host) === undefined);
-      return isOnHost ? [remote.path] : [];
-    });
-    if (paths.includes(target.path)) return;
-    const provider = yield* sourceControlProvider(cwd);
+    // A self-hosted server can sit below a URL path that its SSH remotes leave out.
+    const canBeMounted = sourceControlDefinitions.findByPublicHost(target.host) === undefined;
     if (
-      provider.kind === definition.kind &&
-      provider.sharesRepositoryNetwork !== undefined &&
-      (yield* provider.sharesRepositoryNetwork({
+      remotePaths.some(
+        (path) => path === target.path || (canBeMounted && target.path.endsWith(`/${path}`)),
+      )
+    ) {
+      return;
+    }
+    const { sharesRepositoryNetwork } = yield* sourceControlProviders.get(definition.kind);
+    if (
+      remotePaths.length > 0 &&
+      sharesRepositoryNetwork !== undefined &&
+      (yield* sharesRepositoryNetwork({
         cwd,
         host: link.host,
         repository: link.repository,
-        others: paths,
+        others: remotePaths,
       }))
     ) {
       return;

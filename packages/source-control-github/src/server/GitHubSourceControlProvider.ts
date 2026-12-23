@@ -950,7 +950,8 @@ export const make = Effect.gen(function* () {
         if (network === null) return false;
         const otherNetworks = yield* Effect.forEach(
           others,
-          (other) => repositoryNetworkId(host, other),
+          // One unreadable remote says nothing about the others.
+          (other) => repositoryNetworkId(host, other).pipe(Effect.orElseSucceed(() => null)),
           { concurrency: 4 },
         );
         return otherNetworks.includes(network);

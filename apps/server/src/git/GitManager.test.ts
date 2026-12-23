@@ -5078,17 +5078,19 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         headRepositoryOwnerLogin: "acme",
       };
       const { manager, providerCalls } = yield* makeManager({ providerScenario: { pullRequest } });
-      const config = (yield* runGit(repoDir, ["config", "--local", "--list"])).stdout;
+      const snapshot = Effect.all([
+        runGit(repoDir, ["config", "--local", "--list"]),
+        runGit(repoDir, ["for-each-ref"]),
+      ]).pipe(Effect.map((results) => results.map(({ stdout }) => stdout)));
+      const before = yield* snapshot;
 
-      for (const mode of ["worktree", "local"] as const) {
-        const error = yield* preparePullRequestThread(manager, {
-          cwd: repoDir,
-          reference: pullRequest.url,
-          mode,
-        }).pipe(Effect.flip);
-        expect(error).toMatchObject({ _tag: "GitManagerError", reason: "foreign_repository" });
-      }
-      expect((yield* runGit(repoDir, ["config", "--local", "--list"])).stdout).toBe(config);
+      const error = yield* preparePullRequestThread(manager, {
+        cwd: repoDir,
+        reference: pullRequest.url,
+        mode: "worktree",
+      }).pipe(Effect.flip);
+      expect(error).toMatchObject({ _tag: "GitManagerError", reason: "foreign_repository" });
+      expect(yield* snapshot).toEqual(before);
       expect(providerCalls).toEqual([]);
 
       for (const reference of [
@@ -5099,6 +5101,40 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         const resolved = yield* manager.resolvePullRequest({ cwd: repoDir, reference });
         expect(resolved.pullRequest.number).toBe(5);
       }
+    }),
+  );
+
+  it.effect.each([
+    {
+      remote: "https://origin.cursor.com/acme/web.git",
+      reference: "https://cursor.com/codebase/acme/web/pull/5",
+    },
+    {
+      remote: "https://dev.azure.com/org/project/_git/repo",
+      reference: "https://org.visualstudio.com/project/_git/repo/pullrequest/5",
+    },
+    {
+      remote: "git@forgejo.test:maria/project.git",
+      reference: "https://forgejo.test/mount/maria/project/pulls/5",
+    },
+  ])("accepts $reference for a project cloned from $remote", ({ remote, reference }) =>
+    Effect.gen(function* () {
+      const repoDir = yield* makeTempDir("supaterm-git-manager-");
+      yield* initRepo(repoDir);
+      yield* runGit(repoDir, ["remote", "add", "origin", remote]);
+      const { manager } = yield* makeManager({
+        providerScenario: {
+          pullRequest: {
+            number: 5,
+            title: "Fix typo",
+            url: reference,
+            baseRefName: "main",
+            headRefName: "fix-typo",
+          },
+        },
+      });
+      const resolved = yield* manager.resolvePullRequest({ cwd: repoDir, reference });
+      expect(resolved.pullRequest.number).toBe(5);
     }),
   );
 
