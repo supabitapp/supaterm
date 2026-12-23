@@ -484,7 +484,8 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
             title={gt`Automatically pull`}
             description={gt`Fast-forward the default branch unless that would overwrite local changes.`}
             status={
-              scope.kind === "project" || scope.kind === "checkout"
+              (settings.defaultAutoPull || mixedAutoPull) &&
+              (scope.kind === "project" || scope.kind === "checkout")
                 ? scope.members.map((member) => (
                     <AutoPullBlockStatus
                       key={member.physicalProjectKey}

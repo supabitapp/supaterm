@@ -1211,7 +1211,8 @@ describe("VcsStatusBroadcaster", () => {
     return Effect.gen(function* () {
       const broadcaster = yield* VcsStatusBroadcaster.VcsStatusBroadcaster;
       assert.deepStrictEqual((yield* broadcaster.refreshStatus("/repo")).autoPullBlock, block);
-      // This read fetches nothing, so it never retries the pull.
+      // Neither read fetches, so neither retries the pull.
+      yield* broadcaster.refreshLocalStatus("/repo");
       yield* broadcaster.refreshPullRequestStatus("/repo");
       assert.deepStrictEqual((yield* broadcaster.getStatus({ cwd: "/repo" })).autoPullBlock, block);
       blocked = false;

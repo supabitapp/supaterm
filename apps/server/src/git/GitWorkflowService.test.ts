@@ -56,13 +56,14 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("GitWorkflowServi
     }).pipe(Effect.scoped, Effect.provide(layerGitWorkflow())),
   );
 
-  // Status polls on a WSL drive mount relax the stat check while the index refresh runs.
   it.effect.each([
     { local: "an untracked file", file: "notes/local.txt", staged: false, blocked: false },
     { local: "an unstaged edit", file: "edited.txt", staged: false, blocked: false },
     { local: "a staged edit", file: "edited.txt", staged: true, blocked: false },
     { local: "an edit upstream also made", file: "shared.txt", staged: false, blocked: true },
     { local: "an untracked file upstream adds", file: "new/a.txt", staged: false, blocked: true },
+    { local: "an ignored file upstream adds", file: ".env", staged: false, blocked: true },
+    { local: "a commit in a submodule", file: "lib/edited.txt", staged: false, blocked: false },
   ])("automatic pull keeps $local in place", ({ file, staged, blocked }) =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -88,19 +89,35 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("GitWorkflowServi
       yield* git(root, "init", "-b", "main", remote);
       yield* write(remote, "edited.txt", "base\n");
       yield* write(remote, "shared.txt", "base\n");
+      yield* write(remote, ".gitignore", ".env\n");
       yield* git(remote, "add", ".");
       yield* git(remote, "commit", "-m", "base");
-      yield* git(root, "clone", remote, cwd);
-      for (const key of ["pull.rebase", "merge.autoStash", "rebase.autoStash"]) {
+      const submodule = path.join(root, "submodule");
+      yield* git(root, "clone", remote, submodule);
+      const allowFile = ["-c", "protocol.file.allow=always"];
+      yield* git(remote, ...allowFile, "submodule", "add", submodule, "lib");
+      yield* git(remote, "commit", "-m", "submodule");
+      yield* git(root, ...allowFile, "clone", "--recurse-submodules", remote, cwd);
+      for (const key of [
+        "pull.rebase",
+        "merge.autoStash",
+        "rebase.autoStash",
+        "submodule.recurse",
+      ]) {
         yield* git(cwd, "config", key, "true");
       }
       yield* write(remote, "shared.txt", "upstream\n");
       yield* write(remote, "new/a.txt", "upstream\n");
+      yield* write(remote, ".env", "upstream\n");
       yield* git(remote, "add", ".");
+      yield* git(remote, "add", "--force", ".env");
       yield* git(remote, "commit", "-m", "upstream");
       yield* git(cwd, "fetch");
       yield* write(cwd, file, "mine\n");
       if (staged) yield* git(cwd, "add", file);
+      if (file.startsWith("lib/")) {
+        yield* git(path.join(cwd, "lib"), "commit", "-am", "local submodule work");
+      }
       const statusBefore = yield* git(cwd, "status", "--porcelain");
       const headBefore = yield* git(cwd, "rev-parse", "HEAD");
 
@@ -121,6 +138,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("GitWorkflowServi
     }).pipe(Effect.scoped, Effect.provide(layerGitWorkflow())),
   );
 
+  // Status polls on a WSL drive mount relax the stat check while the index refresh runs.
   it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
     "shows a WSL drive checkout's hidden edit once a slow refresh finishes, and never pulls over it",
     () =>

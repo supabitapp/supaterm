@@ -52,7 +52,7 @@ Configure automatic worktree cleanup in **Settings → Worktrees → Cleanup**. 
 
 **Settings → Source control & issues → Automatically pull** is on by default. It fast-forwards default-branch checkouts from their configured upstream and leaves your uncommitted edits and untracked files in place. It skips checkouts with local commits, another branch checked out, or no upstream.
 
-If upstream also changed a file you edited, Supaterm pulls nothing and never stashes for you. With the project selected in Settings, **Automatically pull** names the files in the way, and so does the thread's Git menu. Discard or stash those changes and pulling resumes.
+If upstream also changed a file you edited, or adds one you already have, Supaterm pulls nothing and never stashes for you. Thread details name the files in the way on web and desktop, as does **Automatically pull** with the project selected in Settings. On mobile, look under **Pull latest** in the thread's Git sheet. Discard or stash those changes and pulling resumes.
 
 ## Automations
 

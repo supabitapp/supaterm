@@ -561,8 +561,8 @@ export class GitVcsDriver extends Context.Service<
     ) => Effect.Effect<VcsListRefsResult, GitCommandError>;
     readonly pullCurrentBranch: (
       cwd: string,
-      /** `ignoreAutostash` keeps a user's autostash config from moving edits during an unattended pull. */
-      options?: { readonly ignoreAutostash?: boolean },
+      /** `keepLocalChanges` overrides user config that would stash edits or check out submodules. */
+      options?: { readonly keepLocalChanges?: boolean },
     ) => Effect.Effect<VcsPullResult, GitCommandError>;
     readonly createWorktree: (
       input: VcsCreateWorktreeInput,

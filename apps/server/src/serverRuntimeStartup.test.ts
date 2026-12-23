@@ -297,10 +297,10 @@ it.effect("automatic pull only updates enabled, behind, unblocked default-branch
             aheadCount: 0,
             behindCount: 1,
             hasWorkingTreeChanges: cwd === "/dirty",
-            workingTree: { files: [{ path: "edited.txt" }] },
+            workingTree: { files: cwd === "/dirty" ? [{ path: "edited.txt" }] : [] },
           } as never;
         }),
-      execute: () => Effect.succeed({ stdout: "edited.txt\0" } as never),
+      execute: () => Effect.succeed({ stdout: ":100644 100644 a b M\0edited.txt\0" } as never),
       pullCurrentBranch: (cwd) =>
         Effect.sync(() => {
           pulled.push(cwd);

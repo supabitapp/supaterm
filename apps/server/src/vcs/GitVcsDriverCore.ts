@@ -7019,11 +7019,17 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       appendTruncationMarker: true,
       allowNonZeroExit: true,
     };
-    const pullArgs = [
-      "pull",
-      "--ff-only",
-      ...(pullOptions?.ignoreAutostash ? ["--no-rebase", "--no-autostash"] : []),
-    ];
+    // Git before 2.27 rejects `--no-autostash` without `--rebase`.
+    const pullArgs = pullOptions?.keepLocalChanges
+      ? [
+          "-c",
+          "merge.autoStash=false",
+          "pull",
+          "--ff-only",
+          "--no-rebase",
+          "--no-recurse-submodules",
+        ]
+      : ["pull", "--ff-only"];
     let args = pullArgs;
     let result = yield* executeGitWithStableDiagnostics(
       "GitVcsDriver.pullCurrentBranch.pull",

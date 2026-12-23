@@ -293,33 +293,52 @@ const makeWithGitManager = Effect.fn("GitWorkflowService.makeWithGitManager")(fu
       Effect.flatMap(({ repository }) => withCheckoutLease(repository.rootPath, pull)),
     );
 
-  // Git refuses these files too, but only after `git pull` has fetched again.
+  // Git overwrites an ignored file that upstream starts tracking, so existing files count here too.
   const readAutoPullBlock = Effect.fn("GitWorkflowService.readAutoPullBlock")(function* (
     cwd: string,
     workingTree: GitVcsDriver.GitStatusDetails["workingTree"],
   ) {
-    const upstreamChanges = yield* git.execute({
+    const { stdout } = yield* git.execute({
       operation: "GitWorkflowService.readAutoPullBlock",
       cwd,
-      args: ["diff-tree", "-r", "-z", "--name-only", "HEAD", "@{upstream}"],
+      args: ["diff-tree", "-r", "-z", "HEAD", "@{upstream}"],
       maxOutputBytes: UPSTREAM_CHANGES_MAX_OUTPUT_BYTES,
     });
-    const localPaths = new Set(workingTree.files.map((file) => file.path));
-    // Git status lists a folder with only untracked files as `folder/`.
-    const untrackedFolders = [...localPaths].filter((localPath) => localPath.endsWith("/"));
-    const root = workingTree.rootPath ?? cwd;
-    const paths = yield* Effect.filter(
-      upstreamChanges.stdout.split("\0").filter(Boolean),
-      (changedPath) =>
-        localPaths.has(changedPath)
-          ? Effect.succeed(true)
-          : untrackedFolders.some((folder) => changedPath.startsWith(folder))
-            ? fileSystem.exists(`${root}/${changedPath}`).pipe(Effect.orElseSucceed(() => false))
-            : Effect.succeed(false),
+    // A moved submodule pointer leaves the submodule's own files alone.
+    const changes = [...stdout.matchAll(/:\d+ (\d+) \w+ \w+ (\w)\0([^\0]+)\0/g)].flatMap(
+      ([, mode, status, path]) => (mode === "160000" ? [] : [{ status: status!, path: path! }]),
     );
-    return paths.length === 0
+    const localPaths = new Set(workingTree.files.map((file) => file.path));
+    const deletedPaths = changes.flatMap(({ status, path }) =>
+      status === "D" ? [path.toLowerCase()] : [],
+    );
+    // A case-only rename, or a link or file swapped for a folder, finds its old self on disk.
+    const replacesDeletedPath = (path: string) => {
+      const added = path.toLowerCase();
+      return deletedPaths.some(
+        (deleted) =>
+          added === deleted || added.startsWith(`${deleted}/`) || deleted.startsWith(`${added}/`),
+      );
+    };
+    const root = workingTree.rootPath ?? cwd;
+    const blocking = yield* Effect.filter(
+      changes,
+      Effect.fnUntraced(function* ({ status, path }) {
+        if (localPaths.has(path)) return true;
+        if (status !== "A") return false;
+        const exists = yield* fileSystem
+          .exists(`${root}/${path}`)
+          .pipe(Effect.orElseSucceed(() => false));
+        return exists && !replacesDeletedPath(path);
+      }),
+      { concurrency: 16 },
+    );
+    return blocking.length === 0
       ? null
-      : { paths: paths.slice(0, AUTO_PULL_BLOCK_MAX_PATHS), fileCount: paths.length };
+      : {
+          paths: blocking.slice(0, AUTO_PULL_BLOCK_MAX_PATHS).map(({ path }) => path),
+          fileCount: blocking.length,
+        };
   });
 
   const detectGitRepositoryForStatus = Effect.fn("GitWorkflowService.detectGitRepositoryForStatus")(
@@ -526,11 +545,11 @@ const makeWithGitManager = Effect.fn("GitWorkflowService.makeWithGitManager")(fu
             )
               return "checkout-changed" as const;
             if (!local.isDefaultBranch) return "not-on-default-branch" as const;
-            const block = local.hasWorkingTreeChanges
-              ? yield* readAutoPullBlock(cwd, local.workingTree)
-              : null;
+            const block = yield* readAutoPullBlock(cwd, local.workingTree);
             if (block !== null) return { status: "blocked" as const, block };
-            return yield* git.pullCurrentBranch(cwd, { ignoreAutostash: true });
+            return yield* git.pullCurrentBranch(cwd, {
+              keepLocalChanges: local.hasWorkingTreeChanges,
+            });
           }),
         );
       },

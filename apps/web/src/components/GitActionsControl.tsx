@@ -1448,13 +1448,11 @@ function CheckoutGitActionsControl({
     !gitStatusForActions.hasWorkingTreeChanges &&
     gitStatusForActions.behindCount > 0 &&
     gitStatusForActions.aheadCount === 0;
-  const autoPullBlock = gitStatusForActions?.autoPullBlock;
   const hasGitMenuContent = hasUsableGitMenuContent({
     menuItems: gitActionMenuItems,
     canWriteSourceControl,
     canPublishRepository,
-    hasNotice:
-      isDetachedHead || isCleanAndBehind || autoPullBlock !== undefined || Boolean(gitStatusError),
+    hasNotice: isDetachedHead || isCleanAndBehind || Boolean(gitStatusError),
   });
 
   // A disabled menu cannot refresh on open, and terminal edits or commits publish no status.
@@ -1551,11 +1549,6 @@ function CheckoutGitActionsControl({
       {isCleanAndBehind && (
         <p className="px-2 py-1.5 text-xs text-warning">
           <T>Behind upstream. Pull/rebase first.</T>
-        </p>
-      )}
-      {autoPullBlock && (
-        <p className="px-2 py-1.5 text-xs text-warning wrap-anywhere">
-          {autoPullBlockMessage(autoPullBlock, locale, messages)}
         </p>
       )}
       {gitStatusError && (
@@ -1819,6 +1812,12 @@ function CheckoutGitActionsControl({
             </TooltipPopup>
           ) : null}
         </Tooltip>
+      ) : null}
+
+      {gitStatus?.autoPullBlock ? (
+        <p className="pt-0.5 pb-1.5 ps-[31px] pe-2 text-xs text-pretty text-warning wrap-anywhere">
+          {autoPullBlockMessage(gitStatus.autoPullBlock, locale, messages)}
+        </p>
       ) : null}
 
       <Dialog

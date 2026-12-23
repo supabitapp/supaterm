@@ -445,17 +445,17 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
               icon="arrow.down.circle"
               label={gt`Pull latest`}
               description={
-                autoPullBlock
-                  ? autoPullBlockMessage(autoPullBlock, locale, m)
-                  : canWriteSourceControl
-                    ? gt`${plural(
+                !canWriteSourceControl
+                  ? gt`This connection cannot change source control.`
+                  : autoPullBlock
+                    ? autoPullBlockMessage(autoPullBlock, locale, m)
+                    : gt`${plural(
                         { count: behindCount },
                         {
                           one: part`${{ count: behindCount }} commit behind upstream`,
                           other: part`${{ count: behindCount }} commits behind upstream`,
                         },
                       )}`
-                    : gt`This connection cannot change source control.`
               }
               disabled={!canWriteSourceControl || busy || !isRepo}
               onPress={() => void gitActions.onPullSelectedThreadBranch()}
