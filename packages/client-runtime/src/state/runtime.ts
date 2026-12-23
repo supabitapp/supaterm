@@ -413,6 +413,11 @@ export function isAtomCommandOutcomeUnknown(result: AtomCommandResult<unknown, u
   return isEnvironmentRpcUnavailable(error) && error.outcomeUnknown === true;
 }
 
+/** Send now left the message queued because it needs a turn of its own and is already first. */
+export function isQueuedMessageAlreadyNext(error: unknown): boolean {
+  return isDispatchError(error) && error.alreadyNext === true;
+}
+
 export function squashAtomCommandFailure(result: {
   readonly cause: Cause.Cause<unknown>;
 }): unknown {

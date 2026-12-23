@@ -7,9 +7,13 @@ import {
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
+  isQueuedMessageAlreadyNext,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
-import { queuedRunMoves } from "@supaterm/client-runtime/state/thread-workflows";
+import {
+  QUEUED_MESSAGE_ALREADY_NEXT,
+  queuedRunMoves,
+} from "@supaterm/client-runtime/state/thread-workflows";
 import { isSlashCommand } from "@supaterm/shared/composerTrigger";
 import {
   AuthOrchestrationOperateScope,
@@ -34,6 +38,7 @@ import * as Dialog from "../../components/ui/Dialog";
 import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
+import { Toast } from "../../components/ui/Toast";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { useEnvironmentServerConfig, useQuietThreadShell } from "../../state/entities";
@@ -102,6 +107,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
   });
   const [resuming, setResuming] = useState(false);
   const [busyRunId, setBusyRunId] = useState<RunId | null>(null);
+  const [alreadyNextRunId, setAlreadyNextRunId] = useState<RunId | null>(null);
   const [previewFile, setPreviewFile] = useState<FilePreviewSource | null>(null);
   const busyRef = useRef(false);
   const queuedRuns = workflow?.queuedRuns ?? [];
@@ -205,6 +211,10 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
     setBusyRunId(null);
     if (action !== "remove" && result?._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
+      if (isQueuedMessageAlreadyNext(error)) {
+        setAlreadyNextRunId(runId);
+        return;
+      }
       Dialog.alert(
         beforeRunId !== undefined
           ? m(msg("Could not save the queued message"))
@@ -255,6 +265,16 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
           <SymbolView name="xmark" size={16} tintColorClassName="accent-foreground-muted" />
         </Pressable>
       </View>
+      {alreadyNextRunId !== null && queuedRuns[0]?.run.id === alreadyNextRunId ? (
+        <View className="mb-3 px-5">
+          <Toast
+            icon="clock"
+            message={m(QUEUED_MESSAGE_ALREADY_NEXT.title)}
+            description={m(QUEUED_MESSAGE_ALREADY_NEXT.description)}
+            onDismiss={() => setAlreadyNextRunId(null)}
+          />
+        </View>
+      ) : null}
       {queuedRuns.length === 0 ? (
         <View className="gap-2 px-5 py-6">
           <Text className="text-center text-base font-supaterm-medium text-foreground">

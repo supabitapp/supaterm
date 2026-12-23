@@ -310,6 +310,7 @@ export class OrchestratorDispatchError extends Schema.TaggedError<OrchestratorDi
   {
     commandId: CommandId,
     commandType: Schema.String,
+    alreadyNext: Schema.optional(Schema.Boolean),
     cause: Schema.optional(Schema.Defect()),
   },
 ) {
@@ -14598,6 +14599,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
           commandType: command.type,
+          alreadyNext: true,
           cause: isCommand
             ? "Commands can't be sent into a running turn; it will run next."
             : "Skills can't join a running turn; this message will run when the turn ends.",
