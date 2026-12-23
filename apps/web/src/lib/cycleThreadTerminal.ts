@@ -13,6 +13,7 @@ export function cycleThreadTerminal(
   owner: TerminalFocusOwner,
   direction: "previous" | "next",
 ): boolean {
+  if (owner === "inline") return false;
   const drawer = useTerminalUiStateStore.getState();
   const panels = useRightPanelStore.getState();
   const drawerState = selectThreadTerminalUiState(drawer.terminalUiStateByThreadKey, threadRef);
