@@ -5059,6 +5059,85 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       }),
   );
 
+  it.effect("refuses a pull request link from a repository no remote names", () =>
+    Effect.gen(function* () {
+      const repoDir = yield* makeTempDir("supaterm-git-manager-");
+      yield* initRepo(repoDir);
+      yield* runGit(repoDir, ["remote", "add", "origin", "git@github-work:me/web.git"]);
+      yield* runGit(repoDir, ["remote", "add", "upstream", "https://github.com/acme/web.git"]);
+      yield* runGit(repoDir, ["branch", "fix-typo"]);
+      const pullRequest = {
+        number: 5,
+        title: "Fix typo",
+        url: "https://github.com/acme/other/pull/5",
+        baseRefName: "main",
+        headRefName: "fix-typo",
+        state: "open" as const,
+        isCrossRepository: false,
+        headRepositoryNameWithOwner: "acme/other",
+        headRepositoryOwnerLogin: "acme",
+      };
+      const { manager, providerCalls } = yield* makeManager({ providerScenario: { pullRequest } });
+      const snapshot = Effect.all([
+        runGit(repoDir, ["config", "--local", "--list"]),
+        runGit(repoDir, ["for-each-ref"]),
+      ]).pipe(Effect.map((results) => results.map(({ stdout }) => stdout)));
+      const before = yield* snapshot;
+
+      const error = yield* preparePullRequestThread(manager, {
+        cwd: repoDir,
+        reference: pullRequest.url,
+        mode: "worktree",
+      }).pipe(Effect.flip);
+      expect(error).toMatchObject({ _tag: "GitManagerError", reason: "foreign_repository" });
+      expect(yield* snapshot).toEqual(before);
+      expect(providerCalls).toEqual([]);
+
+      for (const reference of [
+        "https://github.com/me/web/pull/5",
+        "https://github.com/Acme/Web/pull/5/files",
+        "5",
+      ]) {
+        const resolved = yield* manager.resolvePullRequest({ cwd: repoDir, reference });
+        expect(resolved.pullRequest.number).toBe(5);
+      }
+    }),
+  );
+
+  it.effect.each([
+    {
+      remote: "https://origin.cursor.com/acme/web.git",
+      reference: "https://cursor.com/codebase/acme/web/pull/5",
+    },
+    {
+      remote: "https://dev.azure.com/org/project/_git/repo",
+      reference: "https://org.visualstudio.com/project/_git/repo/pullrequest/5",
+    },
+    {
+      remote: "git@forgejo.test:maria/project.git",
+      reference: "https://forgejo.test/mount/maria/project/pulls/5",
+    },
+  ])("accepts $reference for a project cloned from $remote", ({ remote, reference }) =>
+    Effect.gen(function* () {
+      const repoDir = yield* makeTempDir("supaterm-git-manager-");
+      yield* initRepo(repoDir);
+      yield* runGit(repoDir, ["remote", "add", "origin", remote]);
+      const { manager } = yield* makeManager({
+        providerScenario: {
+          pullRequest: {
+            number: 5,
+            title: "Fix typo",
+            url: reference,
+            baseRefName: "main",
+            headRefName: "fix-typo",
+          },
+        },
+      });
+      const resolved = yield* manager.resolvePullRequest({ cwd: repoDir, reference });
+      expect(resolved.pullRequest.number).toBe(5);
+    }),
+  );
+
   it.effect("prepares a worktree from the head branch when the host has no pull ref", () =>
     Effect.gen(function* () {
       const repoDir = yield* makeTempDir("supaterm-git-manager-");

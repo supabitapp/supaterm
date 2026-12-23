@@ -182,6 +182,16 @@ export class SourceControlProvider extends Context.Service<
       readonly repository: string | null;
     }) => Effect.Effect<boolean>;
     /**
+     * Whether `repository` is one of `others` under a former name, or a fork related to one of
+     * them. All are `owner/name` on `host`. Absent when the host cannot tell.
+     */
+    readonly sharesRepositoryNetwork?: (input: {
+      readonly cwd: string;
+      readonly host: string;
+      readonly repository: string;
+      readonly others: ReadonlyArray<string>;
+    }) => Effect.Effect<boolean, SourceControlProviderError>;
+    /**
      * Told when Supaterm records `baseBranch`, a branch name on the host, as the base `branch` was cut
      * from, for a host whose own tools keep that in git config of their own.
      */

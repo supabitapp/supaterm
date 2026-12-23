@@ -88,6 +88,9 @@ import { BranchPicker, BranchPickerRefItem } from "./BranchPicker";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import { msg, T, useGT, useMessages, Var, plural, part, select } from "gt-react";
 import { changeRequestTermKind } from "./pullRequest/changeRequestTerm";
+import { PullRequestElsewhereContent } from "./pullRequest/PullRequestElsewhereContent";
+import { usePastedPullRequest } from "./pullRequest/usePastedPullRequest";
+import { openCommandPalette } from "../commandPaletteBus";
 
 export interface BranchToolbarBranchSelectorHandle {
   open: () => void;
@@ -323,6 +326,11 @@ export function BranchToolbarBranchSelector({
   const branchByName = new Map(refs.map((refName) => [refName.name, refName] as const));
   const normalizedBranchQuery = trimmedBranchQuery.toLowerCase();
   const prReference = parsePullRequestReference(trimmedBranchQuery);
+  const pastedPullRequest = usePastedPullRequest({
+    environmentId,
+    project: activeProject,
+    reference: canChangeThreadBranch && onCheckoutPullRequestRequest ? prReference : null,
+  });
   const isSelectingWorktreeBase =
     effectiveEnvMode === "worktree" && !envLocked && !activeWorktreePath;
   const isWorktreeChangeBlockedForRef = (refName: VcsRef) =>
@@ -340,11 +348,15 @@ export function BranchToolbarBranchSelector({
           }).nextWorktreePath,
     });
   const checkoutPullRequestItemValue =
-    canChangeThreadBranch && prReference && onCheckoutPullRequestRequest
+    pastedPullRequest.kind === "here" || pastedPullRequest.kind === "elsewhere"
       ? `__checkout_pull_request__:${prReference}`
       : null;
   const canCreateBranch =
-    canChangeThreadBranch && !isSelectingWorktreeBase && trimmedBranchQuery.length > 0;
+    canChangeThreadBranch &&
+    !isSelectingWorktreeBase &&
+    trimmedBranchQuery.length > 0 &&
+    // Git allows no colon in a ref name, so a pasted URL never becomes one.
+    !trimmedBranchQuery.includes(":");
   const newRefName = sanitizeNewRefName(trimmedBranchQuery);
   const hasExactBranchMatch = branchByName.has(newRefName);
   const createBranchItemValue = canCreateBranch
@@ -822,7 +834,15 @@ export function BranchToolbarBranchSelector({
   const linkedIssues = serverThread?.issues ?? [];
 
   function selectPickerItem(itemValue: string) {
-    if (itemValue === checkoutPullRequestItemValue && prReference && onCheckoutPullRequestRequest) {
+    if (itemValue === checkoutPullRequestItemValue && pastedPullRequest.kind === "elsewhere") {
+      handleOpenChange(false);
+      if (pastedPullRequest.project) pastedPullRequest.checkOut();
+      else openCommandPalette({ open: "add-project", draftId: draftId ?? null });
+    } else if (
+      itemValue === checkoutPullRequestItemValue &&
+      prReference &&
+      onCheckoutPullRequestRequest
+    ) {
       beginBranchPick();
       handleOpenChange(false);
       onComposerFocusRequest?.();
@@ -868,22 +888,26 @@ export function BranchToolbarBranchSelector({
           value={itemValue}
           onClick={() => selectPickerItem(itemValue)}
         >
-          <PickerRowContent
-            className="my-1"
-            icon={<SourceControlIcon className="size-3.5 shrink-0 text-muted-foreground" />}
-            title={
-              <span className="max-w-full truncate font-medium">
-                {gt`Checkout ${select({ term: changeRequestTermKind(sourceControlPresentation.terminology) }, { mr: "merge request", cr: "change request", other: "pull request" })}`}
-              </span>
-            }
-            description={
-              prReference ? (
-                <span className="flex max-w-full text-muted-foreground text-xs">
-                  <MiddleTruncate value={prReference} />
+          {pastedPullRequest.kind === "elsewhere" ? (
+            <PullRequestElsewhereContent {...pastedPullRequest} />
+          ) : (
+            <PickerRowContent
+              className="my-1"
+              icon={<SourceControlIcon className="size-3.5 shrink-0 text-muted-foreground" />}
+              title={
+                <span className="max-w-full truncate font-medium">
+                  {gt`Checkout ${select({ term: changeRequestTermKind(sourceControlPresentation.terminology) }, { mr: "merge request", cr: "change request", other: "pull request" })}`}
                 </span>
-              ) : undefined
-            }
-          />
+              }
+              description={
+                prReference ? (
+                  <span className="flex max-w-full text-muted-foreground text-xs">
+                    <MiddleTruncate value={prReference} />
+                  </span>
+                ) : undefined
+              }
+            />
+          )}
         </ComboboxItem>
       );
     }
@@ -936,7 +960,7 @@ export function BranchToolbarBranchSelector({
       isFetchingNextPage={isFetchingNextPage}
       onLoadNext={branchRefState.loadNext}
       statusText={branchStatusText}
-      isLoadingRefs={branchRefState.isLoadingFirstPage}
+      isLoadingRefs={branchRefState.isLoadingFirstPage || pastedPullRequest.kind === "checking"}
       notice={
         refs.some((refName) => isWorktreeChangeBlockedForRef(refName))
           ? messages(WORKTREE_CHANGE_BLOCKED_MESSAGE)
@@ -952,7 +976,7 @@ export function BranchToolbarBranchSelector({
             : "branch"
       }
       originControl={
-        isSelectingWorktreeBase
+        isSelectingWorktreeBase && pastedPullRequest.kind !== "elsewhere"
           ? { checked: startFromOrigin, onCheckedChange: onStartFromOriginChange }
           : undefined
       }
