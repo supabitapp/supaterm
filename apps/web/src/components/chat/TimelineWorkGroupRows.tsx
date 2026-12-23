@@ -492,6 +492,7 @@ function BackgroundWorktreeSetupChip({ snapshot }: { snapshot: WorktreeSetupSnap
           onCancel={null}
           onWorkLocally={null}
           onOpenTerminal={onOpenTerminal}
+          threadRef={ctx.threadRef}
         />
       </PopoverPopup>
     </Popover>
