@@ -66,7 +66,7 @@ catalog:
   react-dom: 19.3.0
   tailwindcss: 4.3.3
   tldts: 7.4.2
-  undici: 8.12.4
+  undici: 8.14.1
   vite: npm:@voidzero-dev/vite-plus-core@8.4.0
   vite-plus: 1.9.0
   yaml: ^2.9.0
@@ -86,80 +86,6 @@ catalog:
   remark-parse: 11.0.0
   remark-rehype: 11.1.2
   unified: 11.0.5
-
-minimumReleaseAgeExclude:
-  - "@effect/tsgo-darwin-arm64@0.76.2"
-  - "@effect/tsgo-darwin-x64@0.76.2"
-  - "@effect/tsgo-linux-arm64@0.76.2"
-  - "@effect/tsgo-linux-arm@0.76.2"
-  - "@effect/tsgo-linux-x64@0.76.2"
-  - "@effect/tsgo-win32-arm64@0.76.2"
-  - "@effect/tsgo-win32-x64@0.76.2"
-  - "@effect/tsgo@0.76.2"
-  - "@effect/atom-react@4.2.0"
-  - "@effect/graphql-generator@4.2.0"
-  - "@effect/openapi-generator@4.2.0"
-  - "@effect/platform-node-shared@4.2.0"
-  - "@effect/platform-node@4.2.0"
-  - "@effect/vitest@4.2.0"
-  - effect@4.2.0
-  - "@legendapp/list@3.9.0"
-  - "@anthropic-ai/claude-agent-sdk@0.3.326"
-  - expo-image-picker@58.0.10
-  - electron@44.12.2
-  - "@shadcn/lint@0.1.5"
-  - cn@0.3.2
-  - "@expo/dom-webview@58.0.2"
-  - "expo-device@58.0.5"
-  - "react@19.3.0"
-  - "react-dom@19.3.0"
-  - "react-native-reanimated@4.8.0"
-  - "@expo/config-types@58.0.3"
-  - expo-eas-client@58.0.2
-  - expo-image-loader@58.0.3
-  - "@opencode/client@2.0.28"
-  - "@opencode/protocol@2.0.28"
-  - "@opencode/schema@2.0.28"
-  - "@muse-code/sdk@1.4.6"
-  - "@expo/package-manager@1.14.2"
-  - "@generaltranslation/api@12.0.0-samsara.21"
-  - "@generaltranslation/auth@12.0.0-samsara.21"
-  - "@generaltranslation/compiler@12.0.0-samsara.21"
-  - "@generaltranslation/format@12.0.0-samsara.21"
-  - "@generaltranslation/icu@12.0.0-samsara.21"
-  - "@generaltranslation/python-extractor@12.0.0-samsara.21"
-  - "@generaltranslation/react-core@12.0.0-samsara.21"
-  - "@generaltranslation/supported-locales@12.0.0-samsara.21"
-  - "@generaltranslation/svelte-extractor@12.0.0-samsara.21"
-  - "@generaltranslation/vue-extractor@12.0.0-samsara.21"
-  - generaltranslation@12.0.0-samsara.21
-  - gt-i18n@12.0.0-samsara.21
-  - gt-react-native@12.0.0-samsara.21
-  - gt-react@12.0.0-samsara.21
-  - gt-remark@12.0.0-samsara.21
-  - gt@12.0.0-samsara.21
-  - "@pierre/diffs@1.7.0-beta.4"
-  - "@pierre/highlights@0.5.0"
-  - "@pierre/theming@1.0.2"
-  - "@cursor/sdk-darwin-arm64@1.5.5"
-  - "@cursor/sdk-darwin-x64@1.5.5"
-  - "@cursor/sdk-linux-arm64@1.5.5"
-  - "@cursor/sdk-linux-x64@1.5.5"
-  - "@cursor/sdk-win32-x64@1.5.5"
-  - "@cursor/sdk@1.5.5"
-  - "@voidzero-dev/vite-plus-core@8.4.0"
-  - "@voidzero-dev/vite-plus-darwin-arm64@1.9.0"
-  - "@voidzero-dev/vite-plus-darwin-x64@1.9.0"
-  - "@voidzero-dev/vite-plus-linux-arm64-gnu@1.9.0"
-  - "@voidzero-dev/vite-plus-linux-arm64-musl@1.9.0"
-  - "@voidzero-dev/vite-plus-linux-x64-gnu@1.9.0"
-  - "@voidzero-dev/vite-plus-linux-x64-musl@1.9.0"
-  - "@voidzero-dev/vite-plus-win32-arm64-msvc@1.9.0"
-  - "@voidzero-dev/vite-plus-win32-x64-msvc@1.9.0"
-  - vite-plus@1.9.0
-  - knip@6.53.0
-  - agent-device@0.22.0
-  - "@anaarsonist/ruido@0.1.0"
 
 overrides:
   "electron-webauthn>@electron-webauthn/macos": "catalog:"
@@ -202,7 +128,6 @@ overrides:
   app-builder-lib: 26.17.0
   # Keep jsdom's optional peer consistent so Vite+ has one test-runner instance.
   "@exodus/bytes>@noble/hashes": "1.8.0"
-  devalue: 5.9.4
   http-cache-semantics: 4.3.0
   # Earlier React Navigation declarations create a circular type alias in TypeScript 7.
   # Move this with @react-navigation/native: an older core than it requires crashes

@@ -13,7 +13,7 @@ interface MountDiagramOptions {
   readonly zoom: false;
   readonly autoDirection: boolean;
   readonly math?: MathResolver;
-  readonly sanitize: (svg: string) => Node;
+  readonly sanitize: (svg: string) => Node | null;
   readonly onRender?: () => void;
   readonly onError?: (error: unknown) => void;
 }
@@ -44,7 +44,7 @@ export function mountDiagram(element: HTMLElement, source: string, options: Moun
 
   const show = (diagram: Diagram) => {
     drawn = diagram;
-    element.replaceChildren(options.sanitize(diagramInstanceSvg(diagram, id)));
+    element.replaceChildren(options.sanitize(diagramInstanceSvg(diagram, id)) ?? "");
     options.onRender?.();
   };
 

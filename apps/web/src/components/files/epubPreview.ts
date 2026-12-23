@@ -473,7 +473,7 @@ async function readChapter(archive: JSZip, path: string, mime: string): Promise<
     if (!tree.isElementNode(node)) return [];
     return [
       {
-        // parse5 8.0.1 omits feDropShadow from its SVG tag-name adjustment table.
+        // parse5 omits feDropShadow from its SVG tag-name adjustment table.
         name: node.tagName === "fedropshadow" ? "feDropShadow" : node.tagName,
         attrs: Object.fromEntries(
           node.attrs.map(({ name, prefix, value }) => [prefix ? `${prefix}:${name}` : name, value]),
