@@ -1,18 +1,13 @@
-// Content of the marketing hero screenshot. Edit this file to change what the
-// shot shows; `marketing-hero.ts` turns it into git repos and app state.
-//
-// Every repository, pull request, and thread here is fictional. Times are
-// relative to the moment of capture, so sidebar ages always read the same.
-
-export interface SceneModel {
-  readonly instanceId: "claudeAgent" | "codex" | "cursor" | "opencode" | "grok";
-  readonly model: string;
-}
+// Content of the marketing hero screenshot; `marketing-hero.ts` turns it into git repos and app
+// state. The projects, pull request titles, and code are real and merged. The chats are invented:
+// agents here review that work and never claim to have written it.
 
 interface SceneProject {
   readonly title: string;
-  /** Files of the initial commit, keyed by repository-relative path. */
-  readonly files: Readonly<Record<string, string>>;
+  /** GitHub repository, for a project whose pull request the shot opens. */
+  readonly repository?: string;
+  /** The project's own icon, as a path in this repository. */
+  readonly icon: string;
 }
 
 interface SceneTurn {
@@ -21,16 +16,8 @@ interface SceneTurn {
   readonly startedMinutesAgo: number;
   /** Shown as "Worked for …" above the reply. */
   readonly workedSeconds: number;
-  /** Folded work log entries; only visible when the fold is expanded. */
-  readonly commands: ReadonlyArray<{ readonly input: string; readonly output: string }>;
-  /** Files this turn writes. The diff panel shows the change against the previous turn. */
-  readonly files: Readonly<Record<string, string>>;
-}
-
-export interface ScenePullRequest {
-  readonly repository: string;
-  readonly number: number;
-  readonly state: "open" | "merged";
+  /** The folded work log. A turn needs one entry to show its "Worked for …" row. */
+  readonly commands: ReadonlyArray<string>;
 }
 
 interface SceneHeroThread {
@@ -38,382 +25,184 @@ interface SceneHeroThread {
   readonly project: string;
   readonly title: string;
   readonly branch: string;
-  readonly model: SceneModel;
-  readonly pullRequest: ScenePullRequest;
+  /** Linked in a reply; the right panel shows it. */
+  readonly pullRequest: number;
   readonly turns: ReadonlyArray<SceneTurn>;
-  /** Diff panel file to expand; its folder is expanded in the latest changed-files card. */
-  readonly diffFile: string;
 }
 
 export interface SceneSidebarThread {
   readonly project: string;
   readonly title: string;
-  readonly branch: string;
-  readonly model: SceneModel;
   readonly minutesAgo: number;
-  readonly pullRequest?: ScenePullRequest;
-  /** A live run: "running" shows the Working spinner, "approval" a pending command approval. */
-  readonly live?: { readonly state: "running" | "approval"; readonly prompt: string };
+  /** "running" counts toward the folded Working section; "approval" shows a shield on the row. */
+  readonly live?: "running" | "approval";
 }
 
-const CLAUDE_OPUS: SceneModel = { instanceId: "claudeAgent", model: "claude-opus-5-5" };
-const CLAUDE_SONNET: SceneModel = { instanceId: "claudeAgent", model: "claude-sonnet-5" };
-const CODEX_SOL: SceneModel = { instanceId: "codex", model: "gpt-6.1-sol" };
-const CODEX_ASTRA: SceneModel = { instanceId: "codex", model: "gpt-6-astra" };
-const CURSOR: SceneModel = { instanceId: "cursor", model: "auto" };
-const OPENCODE: SceneModel = { instanceId: "opencode", model: "opencode/big-pickle" };
-const GROK: SceneModel = { instanceId: "grok", model: "grok-code-fast-1" };
+export const SCENE_MODEL = { instanceId: "claudeAgent", model: "claude-opus-5-5" };
 
 export const SCENE_PROJECTS: ReadonlyArray<SceneProject> = [
-  {
-    title: "orbit",
-    files: {
-      "README.md": "# orbit\n\nProject tracker for small teams.\n",
-      "package.json": `{
-  "name": "orbit",
-  "private": true,
-  "type": "module",
-  "scripts": { "dev": "tsx watch src/server/index.ts", "test": "vitest" },
-  "dependencies": { "hono": "^4.6.0", "ioredis": "^5.4.1" },
-  "devDependencies": { "tsx": "^4.19.0", "typescript": "^5.6.0", "vitest": "^2.1.0" }
-}
-`,
-      "src/lib/redis.ts": `import Redis from "ioredis";
-
-export const redis = new Redis(process.env.REDIS_URL ?? "redis://localhost:6379");
-`,
-      "src/lib/searchIndex.ts": `export interface SearchResult {
-  id: string;
-  title: string;
-  score: number;
-}
-
-export async function searchIndex(
-  query: string,
-  options: { limit: number },
-): Promise<SearchResult[]> {
-  return [];
-}
-`,
-      "src/server/index.ts": `import { Hono } from "hono";
-import { search } from "./routes/search";
-import { projects } from "./routes/projects";
-
-const app = new Hono();
-
-app.route("/api/search", search);
-app.route("/api/projects", projects);
-
-export default app;
-`,
-      "src/server/routes/projects.ts": `import { Hono } from "hono";
-
-export const projects = new Hono();
-
-projects.get("/", (c) => c.json({ projects: [] }));
-`,
-      "src/server/routes/search.ts": `import { Hono } from "hono";
-import { searchIndex } from "../../lib/searchIndex";
-
-export const search = new Hono();
-
-search.get("/", async (c) => {
-  const query = c.req.query("q")?.trim() ?? "";
-  if (query.length === 0) return c.json({ results: [] });
-
-  const results = await searchIndex(query, { limit: 20 });
-  return c.json({ results });
-});
-`,
-    },
-  },
-  { title: "ledger", files: { "README.md": "# ledger\n\nInvoicing and payouts.\n" } },
-  {
-    title: "orbit-mobile",
-    files: { "README.md": "# orbit-mobile\n\nThe orbit iOS and Android app.\n" },
-  },
-  { title: "docs", files: { "README.md": "# docs\n\nPublic documentation site.\n" } },
+  { title: "react", repository: "react/react", icon: "scripts/marketing-hero-icons/react.png" },
+  { title: "expo", icon: "scripts/marketing-hero-icons/expo.png" },
+  { title: "codex", icon: "apps/marketing/public/harnesses/openai_dark.svg" },
+  { title: "pi", icon: "scripts/marketing-hero-icons/pi.svg" },
+  { title: "openclaw", icon: "scripts/marketing-hero-icons/openclaw.svg" },
+  { title: "blood", icon: "scripts/marketing-hero-icons/blood.svg" },
 ];
 
+/** https://github.com/react/react/pull/37262 (MIT) */
 export const HERO_THREAD: SceneHeroThread = {
   id: "5b2f7c1e-8a4d-4c1b-9e3f-6d0a2b7c9e41",
-  project: "orbit",
-  title: "Rate limit the public search API",
-  branch: "feat/search-rate-limit",
-  model: CLAUDE_OPUS,
-  pullRequest: { repository: "orbit-labs/orbit", number: 482, state: "open" },
-  diffFile: "src/server/middleware/rateLimit.ts",
+  project: "react",
+  title: "Fix onToggle not called on a hydrated dialog",
+  branch: "pr-37262",
+  pullRequest: 37262,
   turns: [
     {
-      prompt:
-        "Scrapers are hammering /api/search. Add per-client rate limiting backed by Redis: a sliding window, 30 requests a minute, and a 429 with Retry-After when someone goes over.",
+      prompt: "Our dialog's onToggle never fires after hydration. Is that us or React?",
       reply:
-        "Added a sliding-window limiter as Hono middleware in `src/server/middleware/rateLimit.ts` and mounted it on `/api/search` at 30 requests per minute.\n\nEvery response now carries `X-RateLimit-Limit` and `X-RateLimit-Remaining`. Requests over the limit get a 429 with `Retry-After`.",
-      startedMinutesAgo: 41,
-      workedSeconds: 128,
-      commands: [
-        {
-          input: 'rg -n "search" src/server',
-          output: 'src/server/index.ts:6:app.route("/api/search", search);',
-        },
-      ],
-      files: {
-        "src/server/middleware/rateLimit.ts": `import type { MiddlewareHandler } from "hono";
-import { redis } from "../../lib/redis";
-
-interface RateLimitOptions {
-  /** Requests allowed per client in each window. */
-  limit: number;
-  /** Window length in seconds. */
-  windowSeconds: number;
-}
-
-export function rateLimit({
-  limit,
-  windowSeconds,
-}: RateLimitOptions): MiddlewareHandler {
-  return async (c, next) => {
-    const client = c.req.header("x-forwarded-for") ?? "anon";
-    const key = \`rl:\${c.req.path}:\${client}\`;
-    const now = Date.now();
-    const windowStart = now - windowSeconds * 1000;
-
-    const results = await redis
-      .multi()
-      .zremrangebyscore(key, 0, windowStart)
-      .zadd(key, now, \`\${now}-\${crypto.randomUUID()}\`)
-      .zcard(key)
-      .expire(key, windowSeconds)
-      .exec();
-
-    const count = Number(results?.[2]?.[1] ?? 0);
-    const remaining = Math.max(0, limit - count);
-
-    c.header("X-RateLimit-Limit", String(limit));
-    c.header("X-RateLimit-Remaining", String(remaining));
-
-    if (count > limit) {
-      c.header("Retry-After", String(windowSeconds));
-      return c.json({ error: "Too many requests" }, 429);
-    }
-
-    await next();
-  };
-}
-`,
-        "src/server/routes/search.ts": `import { Hono } from "hono";
-import { searchIndex } from "../../lib/searchIndex";
-import { rateLimit } from "../middleware/rateLimit";
-
-export const search = new Hono();
-
-search.use("*", rateLimit({ limit: 30, windowSeconds: 60 }));
-
-search.get("/", async (c) => {
-  const query = c.req.query("q")?.trim() ?? "";
-  if (query.length === 0) return c.json({ results: [] });
-
-  const results = await searchIndex(query, { limit: 20 });
-  return c.json({ results });
-});
-`,
-      },
+        "It was React. `toggle` and `beforetoggle` do not bubble up to the root, so React has to listen on each `<dialog>` itself. It did that for dialogs rendered on the client, but not for hydrated ones.\n\nThis is already fixed in [#37262](https://github.com/react/react/pull/37262).",
+      startedMinutesAgo: 14,
+      workedSeconds: 96,
+      commands: ['gh search prs --repo react/react "onToggle dialog"'],
     },
     {
       prompt:
-        "Nice. Key it by the signed-in user when there is one. Our whole office sits behind one IP and keeps tripping it. Add tests, then open a PR.",
+        "Nice find. Check it out here, walk me through the fix, and tell me how it was tested.",
       reply:
-        "Opened [PR #482](https://github.com/orbit-labs/orbit/pull/482).\n\nThe limiter now keys by user ID when someone is signed in and falls back to the client IP for anonymous traffic, so one shared office IP no longer means one shared bucket.\n\nValidation passed:\n\n- 2 new middleware tests\n- Existing search route tests\n- Typecheck\n- 31 anonymous requests in a minute: the last one got a 429\n\nCI is running on the PR.",
-      startedMinutesAgo: 8,
-      workedSeconds: 221,
-      commands: [
-        {
-          input: "pnpm vitest run src/server/middleware",
-          output: " ✓ src/server/middleware/rateLimit.test.ts (2 tests) 41ms",
-        },
-      ],
-      files: {
-        "src/server/middleware/rateLimit.ts": `import type { Context, MiddlewareHandler } from "hono";
-import { redis } from "../../lib/redis";
-
-interface RateLimitOptions {
-  /** Requests allowed per client in each window. */
-  limit: number;
-  /** Window length in seconds. */
-  windowSeconds: number;
-}
-
-/**
- * Signed-in users get their own bucket.
- * Anonymous traffic is keyed by client IP.
- */
-function clientKey(c: Context): string {
-  const user = c.get("user");
-  if (user) return \`user:\${user.id}\`;
-
-  const forwarded = c.req.header("x-forwarded-for");
-  const ip = forwarded?.split(",")[0]?.trim();
-  return \`ip:\${ip || "unknown"}\`;
-}
-
-export function rateLimit({
-  limit,
-  windowSeconds,
-}: RateLimitOptions): MiddlewareHandler {
-  return async (c, next) => {
-    const key = \`rl:\${c.req.path}:\${clientKey(c)}\`;
-    const now = Date.now();
-    const windowStart = now - windowSeconds * 1000;
-
-    const results = await redis
-      .multi()
-      .zremrangebyscore(key, 0, windowStart)
-      .zadd(key, now, \`\${now}-\${crypto.randomUUID()}\`)
-      .zcard(key)
-      .expire(key, windowSeconds)
-      .exec();
-
-    const count = Number(results?.[2]?.[1] ?? 0);
-    const remaining = Math.max(0, limit - count);
-
-    c.header("X-RateLimit-Limit", String(limit));
-    c.header("X-RateLimit-Remaining", String(remaining));
-
-    if (count > limit) {
-      c.header("Retry-After", String(windowSeconds));
-      return c.json(
-        { error: "Too many requests", retryAfter: windowSeconds },
-        429,
-      );
-    }
-
-    await next();
-  };
-}
-`,
-        "src/server/middleware/rateLimit.test.ts": `import { Hono } from "hono";
-import { beforeEach, describe, expect, it } from "vitest";
-import { redis } from "../../lib/redis";
-import { rateLimit } from "./rateLimit";
-
-function createApp(userId?: string) {
-  const app = new Hono();
-  app.use("*", async (c, next) => {
-    if (userId) c.set("user", { id: userId });
-    await next();
-  });
-  app.use("*", rateLimit({ limit: 2, windowSeconds: 60 }));
-  app.get("/", (c) => c.text("ok"));
-  return app;
-}
-
-const headers = { "x-forwarded-for": "203.0.113.7" };
-
-describe("rateLimit", () => {
-  beforeEach(() => redis.flushdb());
-
-  it("returns 429 once a client exceeds the limit", async () => {
-    const app = createApp();
-    await app.request("/", { headers });
-    await app.request("/", { headers });
-
-    const res = await app.request("/", { headers });
-    expect(res.status).toBe(429);
-    expect(res.headers.get("Retry-After")).toBe("60");
-  });
-
-  it("gives signed-in users their own bucket", async () => {
-    const anonymous = createApp();
-    await anonymous.request("/", { headers });
-    await anonymous.request("/", { headers });
-
-    const res = await createApp("u_42").request("/", { headers });
-    expect(res.status).toBe(200);
-  });
-});
-`,
-      },
+        "The fix is two lines in `packages/react-dom-bindings/src/client/ReactDOMComponent.js`. Hydration now registers the two events it was missing.\n\nThe author tested it with:\n\n- A new test that hydrates a dialog and fires all four events\n- The same test on `main`, where `onToggle` and `onBeforeToggle` got 0 calls\n- 1,602 server integration tests\n- 223 streaming server tests\n\n`onCancel` and `onClose` already worked in both cases.",
+      startedMinutesAgo: 5,
+      workedSeconds: 41,
+      commands: ["gh pr checkout 37262"],
     },
   ],
 };
 
-/** Active threads around the hero thread, newest first in the sidebar. */
+const pullRequestActor = (login: string) => ({
+  login,
+  name: null,
+  avatarUrl: `scripts/marketing-hero-icons/avatars/${login}.png`,
+});
+
+/**
+ * The hero thread's pull request, saved here because the live one can be edited by its author and
+ * loses its checks after some months. Avatar paths are in this repository.
+ */
+export const HERO_PULL_REQUEST = {
+  repository: "react/react",
+  number: HERO_THREAD.pullRequest,
+  title: "[DOM] Fix onToggle not called on a hydrated dialog",
+  body: "## Summary\n\nFixes #37261.\n\n`toggle` and `beforetoggle` are in `nonDelegatedEvents`, so React only receives them through the per-element `listenToNonDelegatedEvent` call. #32479 added those calls for `dialog` to `setInitialProperties` but not to `hydrateProperties`, so a hydrated `<dialog>` never fires `onToggle` or `onBeforeToggle` while a client-rendered one does. `onCancel` and `onClose` work in both modes, and `details` and the `popover` attribute register the same events in both paths.\n\nThis adds the two missing registrations to the hydration path.\n\n## How did you test this change?\n\n- Added a test that hydrates a `<dialog>` with all four handlers and dispatches the four events. It fails on `main` (`onBeforeToggle` and `onToggle` receive 0 calls) and passes with this change.\n- `yarn test ReactDOMEventListener ReactDOMEventPropagation` (115 tests) — pass.\n- `yarn test ReactDOMEventListener --prod` (24 tests) — pass.\n- `yarn test ReactDOMServerIntegration` (1602 tests) — pass.\n- `yarn test ReactDOMFizzServer` (223 tests) — pass.\n- `yarn prettier`, `yarn linc`, `yarn flow dom-node` — clean.",
+  author: pullRequestActor("SidiEyel"),
+  additions: 39,
+  deletions: 0,
+  changedFiles: 2,
+  headBranch: "hydrate-dialog-toggle-events",
+  updatedDaysAgo: 4,
+  successfulChecks: 247,
+  labels: ["CLA Signed", "Resolution: Stale"],
+  reviews: [
+    {
+      author: pullRequestActor("dianatofficial"),
+      state: "COMMENTED",
+      body: "Good refactor. Readability is much improved.",
+    },
+    { author: pullRequestActor("gaearon"), state: "APPROVED", body: "" },
+  ],
+};
+
+/**
+ * Active threads around the hero thread. The app lists the project with the latest activity first,
+ * and that includes its running threads, which only show in the folded Working count.
+ */
 export const SIDEBAR_THREADS: ReadonlyArray<SceneSidebarThread> = [
   {
-    project: "orbit",
-    title: "Fix flaky checkout webhook test",
-    branch: "fix/checkout-webhook-flake",
-    model: CODEX_SOL,
-    minutesAgo: 1,
-    live: {
-      state: "running",
-      prompt: "checkout.webhook.test.ts fails about 1 in 5 runs on CI. Find out why and fix it.",
-    },
+    project: "codex",
+    title: "Restore Win32 key reporting based on the original input reader",
+    minutesAgo: 3,
+    live: "running",
   },
   {
-    project: "ledger",
-    title: "Migrate invoices to Postgres 17",
-    branch: "chore/postgres-17",
-    model: CLAUDE_SONNET,
+    project: "codex",
+    title: "Let Windows choose the microphone buffer size for voice capture",
+    minutesAgo: 5 * 60,
+  },
+  {
+    project: "pi",
+    title: "Start the daemon, ssh and ssh-keygen without a console window on Windows",
+    minutesAgo: 6 * 60,
+  },
+  {
+    project: "pi",
+    title: "Rank a model word followed by its version at that word in fuzzy search",
+    minutesAgo: 12,
+    live: "approval",
+  },
+  {
+    project: "expo",
+    title: "Don't report the DatePicker placeholder date before the selection is applied",
     minutesAgo: 26,
-    live: {
-      state: "approval",
-      prompt: "Upgrade the invoices database to Postgres 17 and update the migration scripts.",
-    },
   },
   {
-    project: "ledger",
-    title: "Retry failed Stripe payouts",
-    branch: "fix/payout-retries",
-    model: CODEX_ASTRA,
+    project: "react",
+    title: "Save the permanent key when reusing an optimistic list item",
+    minutesAgo: 48,
+  },
+  {
+    project: "blood",
+    title: "Say why main can't build a default layer",
+    minutesAgo: 70,
+  },
+  {
+    project: "openclaw",
+    title: "Keep an agent's corrections to a busy worker in the order they were sent",
+    minutesAgo: 130,
+  },
+  {
+    project: "expo",
+    title: "Fix sitemap without a location origin",
     minutesAgo: 200,
   },
   {
-    project: "orbit-mobile",
-    title: "Dark mode for the settings screen",
-    branch: "feat/dark-settings",
-    model: CURSOR,
-    minutesAgo: 300,
-  },
-  {
-    project: "docs",
-    title: "Write the self-hosting guide",
-    branch: "docs/self-hosting",
-    model: OPENCODE,
+    project: "openclaw",
+    title: "Motion activity entries all report the query end as their end time",
     minutesAgo: 26 * 60,
   },
   {
-    project: "orbit",
-    title: "Profile the slow project list query",
-    branch: "perf/project-list",
-    model: GROK,
+    project: "pi",
+    title: "Don't send when Enter confirms input method text",
     minutesAgo: 31 * 60,
+  },
+  {
+    project: "blood",
+    title: "Say break/continue can only be used inside a loop",
+    minutesAgo: 4,
+    live: "running",
+  },
+  {
+    project: "openclaw",
+    title: "Save a setting restored while Save is pending",
+    minutesAgo: 2,
+    live: "running",
+  },
+  {
+    project: "react",
+    title: "Fix Activity reveal not waiting for a re-rendered image",
+    minutesAgo: 1,
+    live: "running",
+  },
+  {
+    project: "pi",
+    title: "Queued message's Cancel puts it back in the composer",
+    minutesAgo: 6,
+    live: "running",
+  },
+  {
+    project: "expo",
+    title: "Make lock screen seek options optional",
+    minutesAgo: 8,
+    live: "running",
   },
 ];
 
-const DONE_TITLES: ReadonlyArray<readonly [project: string, title: string]> = [
-  ["orbit", "Paginate the activity feed"],
-  ["orbit", "Drop the legacy avatar endpoint"],
-  ["ledger", "Fix rounding in tax totals"],
-  ["docs", "Document the webhook retries"],
-  ["orbit-mobile", "Haptics on pull-to-refresh"],
-  ["orbit", "Cache project counts in Redis"],
-  ["ledger", "Backfill missing invoice numbers"],
-  ["orbit", "Upgrade to Hono 4.6"],
-  ["docs", "Split the API reference by resource"],
-  ["orbit-mobile", "Offline queue for comments"],
-  ["orbit", "Trace slow search queries"],
-  ["ledger", "Stripe webhook signature check"],
-];
-const DONE_MODELS = [CLAUDE_OPUS, CODEX_SOL, CLAUDE_SONNET, CODEX_ASTRA, CURSOR, GROK] as const;
-
-/** Done threads only show up as the "Done (n)" count below the active list. */
-export const DONE_THREADS: ReadonlyArray<SceneSidebarThread> = [0, 1, 2].flatMap((round) =>
-  DONE_TITLES.map(([project, title], index) => ({
-    project,
-    title: round === 0 ? title : `${title} (follow-up ${round})`,
-    branch: "main",
-    model: DONE_MODELS[index % DONE_MODELS.length] ?? CLAUDE_OPUS,
-    minutesAgo: (2 + index + round * 12) * 24 * 60,
-  })),
-);
+/** Done threads only show up as the "Done" count below the active list. */
+export const DONE_COUNT = 12;

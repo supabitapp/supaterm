@@ -19,25 +19,26 @@ import * as NodeUtil from "node:util";
 
 import {
   OrchestrationV2AppThreadJson,
-  OrchestrationV2CheckpointJson,
-  OrchestrationV2CheckpointScopeJson,
   OrchestrationV2ConversationMessageJson,
   OrchestrationV2ExecutionNodeJson,
   OrchestrationV2RunJson,
   OrchestrationV2RuntimeRequestJson,
   OrchestrationV2TurnItemJson,
+  PullRequestActivity,
+  PullRequestChecks,
+  PullRequestDetail,
 } from "@supaterm/contracts";
 import * as Schema from "effect/Schema";
 import { chromium, type Page } from "playwright-core";
 import sharp from "sharp";
 
 import {
+  DONE_COUNT,
+  HERO_PULL_REQUEST,
   HERO_THREAD,
+  SCENE_MODEL,
   SCENE_PROJECTS,
-  DONE_THREADS,
   SIDEBAR_THREADS,
-  type SceneModel,
-  type ScenePullRequest,
   type SceneSidebarThread,
 } from "./marketing-hero.scene.ts";
 
@@ -46,7 +47,6 @@ const SERVER_BIN = NodePath.join(REPO_ROOT, "apps/server/src/bin.ts");
 const DEFAULT_OUTPUT = NodePath.join(REPO_ROOT, "apps/marketing/src/assets/app-desktop.webp");
 const VIEWPORT = { width: 1440, height: 900 };
 const MAX_HERO_BYTES = 512 * 1024;
-const CHECKPOINT_REFS_PREFIX = "refs/supaterm/orchestration-v2/checkpoints";
 
 const NOW = Date.now();
 const isoMinutesAgo = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
@@ -56,22 +56,14 @@ const GIT_ENV = {
   ...NodeProcess.env,
   GIT_CONFIG_GLOBAL: NodeOS.devNull,
   GIT_CONFIG_NOSYSTEM: "1",
-  GIT_AUTHOR_NAME: "Orbit Dev",
-  GIT_AUTHOR_EMAIL: "dev@orbit.example",
-  GIT_COMMITTER_NAME: "Orbit Dev",
-  GIT_COMMITTER_EMAIL: "dev@orbit.example",
+  GIT_AUTHOR_NAME: "Demo",
+  GIT_AUTHOR_EMAIL: "demo@example.com",
+  GIT_COMMITTER_NAME: "Demo",
+  GIT_COMMITTER_EMAIL: "demo@example.com",
 };
 
 function git(cwd: string, ...args: ReadonlyArray<string>): string {
   return NodeChildProcess.execFileSync("git", args, { cwd, env: GIT_ENV, encoding: "utf8" }).trim();
-}
-
-async function writeFiles(root: string, files: Readonly<Record<string, string>>): Promise<void> {
-  for (const [path, content] of Object.entries(files)) {
-    const target = NodePath.join(root, path);
-    await NodeFSP.mkdir(NodePath.dirname(target), { recursive: true });
-    await NodeFSP.writeFile(target, content);
-  }
 }
 
 function run(command: string, args: ReadonlyArray<string>, env = NodeProcess.env): Promise<void> {
@@ -86,27 +78,9 @@ function run(command: string, args: ReadonlyArray<string>, env = NodeProcess.env
 
 // ── Workspace ────────────────────────────────────────────────────────────────
 
-interface CheckpointFile {
-  readonly path: string;
-  readonly kind: string;
-  readonly additions: number;
-  readonly deletions: number;
-}
-
 interface Workspace {
   readonly projectRoots: ReadonlyMap<string, string>;
-  readonly worktreeFor: (thread: { readonly project: string; readonly branch: string }) => string;
-  readonly heroScopeId: string;
-  readonly heroCheckpoints: ReadonlyArray<{
-    readonly ref: string;
-    readonly files: CheckpointFile[];
-  }>;
-}
-
-/** Mirrors `checkpointRefForScopeOrdinal` in apps/server/src/orchestration-v2/CheckpointService.ts. */
-function checkpointRef(scopeId: string, ordinal: number): string {
-  const scopeKey = NodeCrypto.createHash("sha256").update(scopeId).digest("hex").slice(0, 32);
-  return `${CHECKPOINT_REFS_PREFIX}/${Buffer.from(scopeKey).toString("base64url")}/ordinal/${ordinal}`;
+  readonly heroWorktree: string;
 }
 
 async function createWorkspace(root: string): Promise<Workspace> {
@@ -115,65 +89,24 @@ async function createWorkspace(root: string): Promise<Workspace> {
     const projectRoot = NodePath.join(root, "repos", project.title);
     await NodeFSP.mkdir(projectRoot, { recursive: true });
     git(projectRoot, "init", "-q", "-b", "main");
-    await writeFiles(projectRoot, project.files);
+    await NodeFSP.copyFile(
+      NodePath.join(REPO_ROOT, project.icon),
+      NodePath.join(projectRoot, `favicon${NodePath.extname(project.icon)}`),
+    );
     git(projectRoot, "add", "-A");
     git(projectRoot, "commit", "-q", "-m", "Initial commit");
+    if (project.repository) {
+      // The app matches a pull request to a project by its remote. Git itself must never fetch it.
+      git(projectRoot, "remote", "add", "origin", `https://github.com/${project.repository}.git`);
+      git(projectRoot, "config", "protocol.allow", "never");
+    }
     projectRoots.set(project.title, projectRoot);
   }
 
-  const worktreeFor = (thread: { readonly project: string; readonly branch: string }) =>
-    NodePath.join(root, "worktrees", thread.project, thread.branch.replaceAll("/", "-"));
-  for (const thread of [HERO_THREAD, ...SIDEBAR_THREADS]) {
-    git(
-      projectRoots.get(thread.project)!,
-      "worktree",
-      "add",
-      "-q",
-      worktreeFor(thread),
-      "-b",
-      thread.branch,
-    );
-  }
-
-  // Each turn's checkpoint is a commit of the worktree after that turn, kept under
-  // the hidden ref the server diffs between. Ordinal 0 is the turn-1 baseline.
-  const heroWorktree = worktreeFor(HERO_THREAD);
-  const heroScopeId = `checkpoint-scope:thread:${HERO_THREAD.id}:name:root`;
-  let parent = git(heroWorktree, "rev-parse", "HEAD");
-  git(heroWorktree, "update-ref", checkpointRef(heroScopeId, 0), parent);
-  const heroCheckpoints: Array<{ ref: string; files: CheckpointFile[] }> = [];
-  for (const [index, turn] of HERO_THREAD.turns.entries()) {
-    await writeFiles(heroWorktree, turn.files);
-    git(heroWorktree, "add", "-A");
-    const tree = git(heroWorktree, "write-tree");
-    const commit = git(
-      heroWorktree,
-      "commit-tree",
-      tree,
-      "-p",
-      parent,
-      "-m",
-      `Checkpoint ${index + 1}`,
-    );
-    const ref = checkpointRef(heroScopeId, index + 1);
-    git(heroWorktree, "update-ref", ref, commit);
-    const files = git(heroWorktree, "diff", "--numstat", parent, commit)
-      .split("\n")
-      .map((line) => {
-        const [additions, deletions, path] = line.split("\t");
-        return {
-          path: path!,
-          kind: "modified",
-          additions: Number(additions),
-          deletions: Number(deletions),
-        };
-      });
-    heroCheckpoints.push({ ref, files });
-    parent = commit;
-  }
-  git(heroWorktree, "reset", "-q");
-
-  return { projectRoots, worktreeFor, heroScopeId, heroCheckpoints };
+  const heroWorktree = NodePath.join(root, "worktrees", HERO_THREAD.branch);
+  const heroRoot = projectRoots.get(HERO_THREAD.project)!;
+  git(heroRoot, "worktree", "add", "-q", heroWorktree, "-b", HERO_THREAD.branch);
+  return { projectRoots, heroWorktree };
 }
 
 // ── Projection rows ──────────────────────────────────────────────────────────
@@ -224,12 +157,10 @@ function seed(db: NodeSqlite.DatabaseSync, workspace: Workspace): void {
     readonly id: string;
     readonly project: string;
     readonly title: string;
-    readonly model: SceneModel;
     readonly branch: string;
     readonly worktreePath: string | null;
     readonly createdAt: string;
     readonly updatedAt: string;
-    readonly pullRequest?: ScenePullRequest;
     readonly done?: boolean;
   }) => {
     const payload = {
@@ -238,14 +169,12 @@ function seed(db: NodeSqlite.DatabaseSync, workspace: Workspace): void {
       id: input.id,
       projectId: projectIds.get(input.project)!,
       title: input.title,
-      providerInstanceId: input.model.instanceId,
-      modelSelection: input.model,
+      providerInstanceId: SCENE_MODEL.instanceId,
+      modelSelection: SCENE_MODEL,
       runtimeMode: "full-access",
       branch: input.branch,
       worktreePath: input.worktreePath,
-      pullRequests: input.pullRequest
-        ? [pullRequestLink(input.title, input.branch, input.pullRequest, input.updatedAt)]
-        : [],
+      pullRequests: [],
       activeProviderThreadId: null,
       lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: input.id },
       forkedFrom: null,
@@ -263,8 +192,8 @@ function seed(db: NodeSqlite.DatabaseSync, workspace: Workspace): void {
       thread_id: input.id,
       project_id: payload.projectId,
       title: input.title,
-      default_provider: input.model.instanceId,
-      provider_instance_id: input.model.instanceId,
+      default_provider: SCENE_MODEL.instanceId,
+      provider_instance_id: SCENE_MODEL.instanceId,
       runtime_mode: payload.runtimeMode,
       active_provider_thread_id: null,
       created_at: input.createdAt,
@@ -280,21 +209,18 @@ function seed(db: NodeSqlite.DatabaseSync, workspace: Workspace): void {
     readonly ordinal: number;
     readonly runId: string;
     readonly nodeId: string;
-    readonly model: SceneModel;
     readonly status: "running" | "waiting" | "completed";
     readonly userMessageId: string;
     readonly startedAt: string;
     readonly completedAt: string | null;
-    readonly checkpointId: string | null;
-    readonly checkpointScopeId: string | null;
   }) => {
     const { runId, nodeId: rootNodeId } = input;
     insert("orchestration_v2_projection_runs", {
       run_id: runId,
       thread_id: input.threadId,
       ordinal: input.ordinal,
-      provider: input.model.instanceId,
-      provider_instance_id: input.model.instanceId,
+      provider: SCENE_MODEL.instanceId,
+      provider_instance_id: SCENE_MODEL.instanceId,
       provider_thread_id: null,
       status: input.status,
       requested_at: input.startedAt,
@@ -303,8 +229,8 @@ function seed(db: NodeSqlite.DatabaseSync, workspace: Workspace): void {
         id: runId,
         threadId: input.threadId,
         ordinal: input.ordinal,
-        providerInstanceId: input.model.instanceId,
-        modelSelection: input.model,
+        providerInstanceId: SCENE_MODEL.instanceId,
+        modelSelection: SCENE_MODEL,
         providerThreadId: null,
         userMessageId: input.userMessageId,
         rootNodeId,
@@ -314,7 +240,7 @@ function seed(db: NodeSqlite.DatabaseSync, workspace: Workspace): void {
         requestedAt: input.startedAt,
         startedAt: input.startedAt,
         completedAt: input.completedAt,
-        checkpointId: input.checkpointId,
+        checkpointId: null,
         contextHandoffId: null,
       }),
     });
@@ -330,7 +256,7 @@ function seed(db: NodeSqlite.DatabaseSync, workspace: Workspace): void {
       provider_thread_id: null,
       provider_turn_id: null,
       runtime_request_id: null,
-      checkpoint_scope_id: input.checkpointScopeId,
+      checkpoint_scope_id: null,
       started_at: input.startedAt,
       completed_at: input.completedAt,
       payload_json: encodePayload(OrchestrationV2ExecutionNodeJson, {
@@ -346,7 +272,7 @@ function seed(db: NodeSqlite.DatabaseSync, workspace: Workspace): void {
         providerTurnId: null,
         nativeItemRef: null,
         runtimeRequestId: null,
-        checkpointScopeId: input.checkpointScopeId,
+        checkpointScopeId: null,
         startedAt: input.startedAt,
         completedAt: input.completedAt,
       }),
@@ -461,9 +387,7 @@ function seed(db: NodeSqlite.DatabaseSync, workspace: Workspace): void {
     return messageId;
   };
 
-  // Hero thread: completed turns with checkpoints the diff panel reads.
   const hero = HERO_THREAD;
-  const heroWorktree = workspace.worktreeFor(hero);
   const heroTimes = hero.turns.map((turn) => ({
     startedAt: isoMinutesAgo(turn.startedMinutesAgo),
     completedAt: new Date(
@@ -474,16 +398,12 @@ function seed(db: NodeSqlite.DatabaseSync, workspace: Workspace): void {
     id: hero.id,
     project: hero.project,
     title: hero.title,
-    model: hero.model,
     branch: hero.branch,
-    worktreePath: heroWorktree,
+    worktreePath: workspace.heroWorktree,
     createdAt: heroTimes[0]!.startedAt,
     updatedAt: heroTimes.at(-1)!.completedAt,
-    pullRequest: hero.pullRequest,
   });
-  const checkpointId = (ordinal: number) =>
-    `checkpoint:scope:${encodeURIComponent(workspace.heroScopeId)}:name:${ordinal}`;
-  const heroRuns = hero.turns.map((turn, index) => {
+  for (const [index, turn] of hero.turns.entries()) {
     const ordinal = index + 1;
     const { startedAt, completedAt } = heroTimes[index]!;
     const { runId, nodeId } = runIdsFor(hero.id, ordinal);
@@ -500,13 +420,10 @@ function seed(db: NodeSqlite.DatabaseSync, workspace: Workspace): void {
       ordinal,
       runId,
       nodeId,
-      model: hero.model,
       status: "completed",
       userMessageId,
       startedAt,
       completedAt,
-      checkpointId: checkpointId(ordinal),
-      checkpointScopeId: workspace.heroScopeId,
     });
     const workAt = new Date(Date.parse(startedAt) + 2_000).toISOString();
     for (const [commandIndex, command] of turn.commands.entries()) {
@@ -517,12 +434,7 @@ function seed(db: NodeSqlite.DatabaseSync, workspace: Workspace): void {
         ordinal: ordinal * 1_000_000 + 2 + commandIndex,
         startedAt: workAt,
         completedAt: workAt,
-        item: {
-          type: "command_execution",
-          input: command.input,
-          output: command.output,
-          exitCode: 0,
-        },
+        item: { type: "command_execution", input: command, exitCode: 0 },
       });
     }
     const assistantMessageId = `message:${NodeCrypto.randomUUID()}`;
@@ -535,7 +447,6 @@ function seed(db: NodeSqlite.DatabaseSync, workspace: Workspace): void {
       text: turn.reply,
       at: completedAt,
     });
-    const { ref, files } = workspace.heroCheckpoints[index]!;
     insertTurnItem({
       threadId: hero.id,
       runId,
@@ -550,83 +461,6 @@ function seed(db: NodeSqlite.DatabaseSync, workspace: Workspace): void {
         streaming: false,
       },
     });
-    insertTurnItem({
-      threadId: hero.id,
-      runId,
-      nodeId,
-      ordinal: ordinal * 1_000_000 + 101,
-      startedAt: completedAt,
-      completedAt,
-      item: {
-        type: "checkpoint",
-        checkpointId: checkpointId(ordinal),
-        scopeId: workspace.heroScopeId,
-        files,
-      },
-    });
-    return { runId, nodeId, completedAt, ref, files };
-  });
-
-  const scopeCreatedAt = heroTimes[0]!.startedAt;
-  insert("orchestration_v2_projection_checkpoint_scopes", {
-    scope_id: workspace.heroScopeId,
-    thread_id: hero.id,
-    run_id: heroRuns.at(-1)!.runId,
-    node_id: heroRuns.at(-1)!.nodeId,
-    parent_scope_id: null,
-    provider_thread_id: null,
-    kind: "root_run",
-    ordinal_within_parent: 0,
-    advances_app_run_count: 1,
-    created_at: scopeCreatedAt,
-    payload_json: encodePayload(OrchestrationV2CheckpointScopeJson, {
-      id: workspace.heroScopeId,
-      threadId: hero.id,
-      runId: heroRuns.at(-1)!.runId,
-      nodeId: heroRuns.at(-1)!.nodeId,
-      parentScopeId: null,
-      providerThreadId: null,
-      kind: "root_run",
-      ordinalWithinParent: 0,
-      advancesAppRunCount: true,
-      cwd: heroWorktree,
-      createdAt: scopeCreatedAt,
-    }),
-  });
-  const baseline = {
-    runId: null,
-    nodeId: heroRuns[0]!.nodeId,
-    completedAt: scopeCreatedAt,
-    ref: checkpointRef(workspace.heroScopeId, 0),
-    files: [],
-  };
-  for (const [ordinal, checkpoint] of [baseline, ...heroRuns].entries()) {
-    insert("orchestration_v2_projection_checkpoints", {
-      checkpoint_id: checkpointId(ordinal),
-      thread_id: hero.id,
-      scope_id: workspace.heroScopeId,
-      run_id: checkpoint.runId,
-      node_id: checkpoint.nodeId,
-      parent_checkpoint_id: ordinal === 0 ? null : checkpointId(ordinal - 1),
-      ordinal_within_scope: ordinal,
-      app_run_ordinal: ordinal === 0 ? null : ordinal,
-      status: "ready",
-      captured_at: checkpoint.completedAt,
-      payload_json: encodePayload(OrchestrationV2CheckpointJson, {
-        id: checkpointId(ordinal),
-        threadId: hero.id,
-        scopeId: workspace.heroScopeId,
-        runId: checkpoint.runId,
-        nodeId: checkpoint.nodeId,
-        parentCheckpointId: ordinal === 0 ? null : checkpointId(ordinal - 1),
-        ordinalWithinScope: ordinal,
-        appRunOrdinal: ordinal === 0 ? null : ordinal,
-        ref: checkpoint.ref,
-        status: "ready",
-        files: checkpoint.files,
-        capturedAt: checkpoint.completedAt,
-      }),
-    });
   }
 
   // Sidebar threads: thread rows, plus a run for the ones shown mid-flight.
@@ -637,13 +471,11 @@ function seed(db: NodeSqlite.DatabaseSync, workspace: Workspace): void {
       id,
       project: thread.project,
       title: thread.title,
-      model: thread.model,
-      branch: thread.branch,
-      worktreePath: done ? null : workspace.worktreeFor(thread),
+      branch: "main",
+      worktreePath: null,
       createdAt: isoMinutesAgo(thread.minutesAgo + 30),
       updatedAt: at,
       done,
-      ...(thread.pullRequest ? { pullRequest: thread.pullRequest } : {}),
     });
     if (!thread.live) return;
     const { runId, nodeId } = runIdsFor(id, 1);
@@ -652,7 +484,7 @@ function seed(db: NodeSqlite.DatabaseSync, workspace: Workspace): void {
       runId,
       nodeId,
       ordinal: 1,
-      text: thread.live.prompt,
+      text: thread.title,
       at,
     });
     insertRun({
@@ -660,15 +492,12 @@ function seed(db: NodeSqlite.DatabaseSync, workspace: Workspace): void {
       ordinal: 1,
       runId,
       nodeId,
-      model: thread.model,
-      status: thread.live.state === "running" ? "running" : "waiting",
+      status: thread.live === "running" ? "running" : "waiting",
       userMessageId,
       startedAt: at,
       completedAt: null,
-      checkpointId: null,
-      checkpointScopeId: null,
     });
-    if (thread.live.state !== "approval") return;
+    if (thread.live !== "approval") return;
     const requestId = `runtime-request:${NodeCrypto.randomUUID()}`;
     const requestedAt = isoMinutesAgo(Math.max(0, thread.minutesAgo - 20));
     insert("orchestration_v2_projection_runtime_requests", {
@@ -694,31 +523,14 @@ function seed(db: NodeSqlite.DatabaseSync, workspace: Workspace): void {
     });
   };
   for (const thread of SIDEBAR_THREADS) insertSidebarThread(thread, false);
-  for (const thread of DONE_THREADS) insertSidebarThread(thread, true);
-}
-
-function pullRequestLink(title: string, branch: string, pullRequest: ScenePullRequest, at: string) {
-  return {
-    host: "github.com",
-    repository: pullRequest.repository,
-    number: pullRequest.number,
-    url: `https://github.com/${pullRequest.repository}/pull/${pullRequest.number}`,
-    source: "created",
-    linkedAt: at,
-    snapshot: {
-      state: pullRequest.state,
-      title,
-      headBranch: branch,
-      baseBranch: "main",
-      isDraft: false,
-      updatedAt: at,
-      syncedAt: at,
-      mergedAt: pullRequest.state === "merged" ? at : null,
-      checksState: pullRequest.state === "merged" ? "passing" : "pending",
-      mergeability: "mergeable",
-    },
-    stack: null,
-  };
+  for (let index = 1; index <= DONE_COUNT; index++) {
+    const done = {
+      project: hero.project,
+      title: `Done ${index}`,
+      minutesAgo: (1 + index) * 24 * 60,
+    };
+    insertSidebarThread(done, true);
+  }
 }
 
 // ── Server ───────────────────────────────────────────────────────────────────
@@ -773,6 +585,9 @@ function startServer(
   // An inherited dev URL would make the server redirect to that origin instead of serving the build.
   const env = { ...NodeProcess.env };
   delete env.VITE_DEV_SERVER_URL;
+  // The shot must not depend on anyone's GitHub login.
+  env.GH_CONFIG_DIR = NodePath.join(root, "gh");
+  for (const name of ["GH_TOKEN", "GITHUB_TOKEN"]) delete env[name];
   // Run outside the repo so per-directory tool shims (mise, asdf) resolve
   // provider CLIs the way they would for a normal install.
   const server = NodeChildProcess.spawn(
@@ -842,19 +657,133 @@ function installChromium(): Promise<void> {
   return run(NodeProcess.execPath, [cli, "install", "--only-shell", "chromium"]);
 }
 
-async function capture(page: Page, pairingUrl: string, environmentId: string): Promise<Buffer> {
-  const origin = new URL(pairingUrl).origin;
-  await page.goto(pairingUrl);
-  await page.waitForURL((url) => !url.pathname.startsWith("/pair"));
-  await page.goto(`${origin}/${environmentId}/${HERO_THREAD.id}`);
+/** Answers the pull request panel from the scene, in place of the server asking GitHub. */
+async function answerPullRequest(page: Page, workspaceRoot: string): Promise<void> {
+  const pr = HERO_PULL_REQUEST;
+  const url = `https://github.com/${pr.repository}/pull/${pr.number}`;
+  const updatedAt = isoMinutesAgo(pr.updatedDaysAgo * 24 * 60);
+  const actor = async ({ avatarUrl, ...rest }: typeof pr.author) => {
+    const avatar = await NodeFSP.readFile(NodePath.join(REPO_ROOT, avatarUrl), "base64");
+    return { ...rest, avatarUrl: `data:image/png;base64,${avatar}` };
+  };
+  const author = await actor(pr.author);
+  const checks = Array.from({ length: pr.successfulChecks }, (_, index) => ({
+    name: `Check ${index + 1}`,
+    status: "success",
+    description: null,
+    url: null,
+  }));
+  const comments = await Promise.all(
+    pr.reviews.map(async (review, index) => ({
+      id: `review-${index}`,
+      kind: "review",
+      author: await actor(review.author),
+      body: review.body,
+      createdAt: updatedAt,
+      url: null,
+      path: null,
+      reviewState: review.state,
+    })),
+  );
+  const detail = (projectId: string) => ({
+    provider: "github",
+    capabilities: {
+      diff: true,
+      comment: true,
+      actions: ["revert"],
+      mergeMethods: ["squash"],
+      search: true,
+      review: {
+        inlineComment: true,
+        rangeComment: true,
+        reply: true,
+        resolve: true,
+        verdicts: ["comment", "approve", "request-changes"],
+      },
+      reviewers: { request: true, listCandidates: true },
+      artifacts: true,
+      labels: true,
+    },
+    viewerPermissions: {
+      actions: [],
+      comment: true,
+      resolve: false,
+      verdicts: [],
+      requestReviewers: false,
+    },
+    projectId,
+    projectTitle: HERO_THREAD.project,
+    workspaceRoot,
+    repository: pr.repository,
+    number: pr.number,
+    title: pr.title,
+    body: pr.body,
+    url,
+    author,
+    state: "merged",
+    isDraft: false,
+    mergeability: "unknown",
+    additions: pr.additions,
+    deletions: pr.deletions,
+    changedFiles: pr.changedFiles,
+    headBranch: pr.headBranch,
+    baseBranch: "main",
+    createdAt: updatedAt,
+    updatedAt,
+    mergedAt: updatedAt,
+    closedAt: updatedAt,
+    reviewers: [],
+    labels: pr.labels.map((name) => ({ name, color: "e6e6e6" })),
+    checks,
+    mergeCapabilities: { merge: false, squash: true, rebase: false },
+    reviewDecision: "approved",
+  });
+  const activity = {
+    author,
+    reviewers: comments.map((comment) => comment.author),
+    comments,
+    commentCount: comments.length,
+    commentsTruncated: false,
+    reviewThreads: [],
+    commits: [],
+  };
+  encodePayload(PullRequestDetail, detail("project"));
+  encodePayload(PullRequestActivity, activity);
+  encodePayload(PullRequestChecks, { state: "merged", checks });
+  const answers: Readonly<Record<string, (projectId: string) => unknown>> = {
+    "pullRequests.detail": detail,
+    "pullRequests.activity": () => activity,
+    "pullRequests.checks": () => ({ state: "merged", checks }),
+    "pullRequests.stack": () => null,
+  };
+  await page.routeWebSocket(/.*/, (socket) => {
+    const server = socket.connectToServer();
+    socket.onMessage((message) => {
+      const request = JSON.parse(String(message)) as {
+        readonly id: number;
+        readonly tag?: string;
+        readonly payload: { readonly projectId: string };
+      };
+      const answer = request.tag === undefined ? undefined : answers[request.tag];
+      if (!answer) return server.send(message);
+      const exit = { _tag: "Success", value: answer(request.payload.projectId) };
+      socket.send(JSON.stringify({ _tag: "Exit", requestId: request.id, exit }));
+    });
+  });
+}
 
-  const lastReplyLine = HERO_THREAD.turns.at(-1)!.reply.trim().split("\n").at(-1)!;
-  await page.getByText(lastReplyLine, { exact: true }).waitFor();
+async function capture(page: Page, pairingUrl: string): Promise<Buffer> {
+  await page.addInitScript(
+    `localStorage.setItem("supaterm:client-settings:v1", '{"sidebarThreadGrouping":"project"}')`,
+  );
+  await page.goto(pairingUrl);
+  await page.getByRole("button", { name: HERO_THREAD.title }).click();
+  await page.getByText(HERO_THREAD.turns.at(-1)!.prompt, { exact: true }).waitFor();
 
   await page.keyboard.press("ControlOrMeta+d");
-  await page.getByRole("button", { name: /^Diff scope:/ }).click();
-  await page.getByRole("menuitemradio", { name: "Latest turn" }).click();
-  await page.getByRole("button", { name: "Diff scope: Latest turn" }).waitFor();
+  await page.getByRole("button", { name: /^Diff scope:/ }).waitFor();
+  await page.getByRole("link", { name: `#${HERO_THREAD.pullRequest}` }).click();
+  await page.getByText(/successful checks?$/).waitFor();
   // Opening the panel narrows the chat, but the timeline keeps the turn rail it
   // measured for the wide layout until the window resizes, so nudge the window.
   // Each size must reach a frame, or the two resizes cancel out unobserved.
@@ -867,13 +796,6 @@ async function capture(page: Page, pairingUrl: string, environmentId: string): P
   await nextFrames();
   await page.setViewportSize(VIEWPORT);
   await nextFrames();
-  // Diff files render inside shadow roots; the expand toggle is slotted into the light DOM.
-  const fileHeader = page.locator("diffs-container", {
-    has: page.locator("bdi", { hasText: HERO_THREAD.diffFile }),
-  });
-  await fileHeader.locator(":scope > [slot=header-prefix] button").click();
-  await fileHeader.locator("[data-line]").first().waitFor();
-
   await page.addStyleTag({
     content: `
       :root { --surface-grain: none; }
@@ -889,6 +811,10 @@ async function capture(page: Page, pairingUrl: string, environmentId: string): P
   await page.mouse.move(700, 25);
   await page.waitForTimeout(500);
   await page.evaluate("document.fonts.ready");
+  // Avatars below the fold load lazily, so waiting for every image would never end.
+  await page.waitForFunction(
+    "[...document.images].every((image) => image.complete || image.getBoundingClientRect().top > innerHeight)",
+  );
   return await page.screenshot({ type: "png" });
 }
 
@@ -921,9 +847,6 @@ async function main(): Promise<void> {
     });
   try {
     const startupPairingUrl = await pairingUrl;
-    const environmentId = (
-      await NodeFSP.readFile(NodePath.join(home, "userdata", "environment-id"), "utf8")
-    ).trim();
 
     // Seeding after startup keeps the live runs away from startup recovery,
     // which would otherwise end them as interrupted.
@@ -941,7 +864,8 @@ async function main(): Promise<void> {
       colorScheme: "dark",
     });
     const page = await context.newPage();
-    const png = await capture(page, startupPairingUrl, environmentId).catch(async (error) => {
+    await answerPullRequest(page, workspace.projectRoots.get(HERO_THREAD.project)!);
+    const png = await capture(page, startupPairingUrl).catch(async (error) => {
       const failurePath = NodePath.join(NodeOS.tmpdir(), "supaterm-marketing-hero-failure.png");
       await page
         .screenshot({ path: failurePath })
@@ -965,6 +889,9 @@ async function main(): Promise<void> {
 
     if (values.keep) {
       await browser.close();
+      const environmentId = (
+        await NodeFSP.readFile(NodePath.join(home, "userdata", "environment-id"), "utf8")
+      ).trim();
       NodeProcess.stdout.write(
         `Server left running at http://127.0.0.1:${port}/${environmentId}/${HERO_THREAD.id}\n` +
           `Pair a browser with http://127.0.0.1:${port}/pair#token=${issuePairingCredential(home)}\n` +
