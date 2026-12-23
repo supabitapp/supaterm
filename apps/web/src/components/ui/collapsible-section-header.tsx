@@ -41,7 +41,7 @@ export function CollapsibleSectionHeader({
         variant === "panel"
           ? "ps-[calc(--spacing(2)+1px)] pe-1.5 text-2xs text-muted-foreground"
           : "px-2 text-xs text-sidebar-muted-foreground hover:text-sidebar-foreground",
-        quiet ? "font-normal text-sidebar-muted-foreground/80" : "font-medium",
+        quiet ? "font-normal" : "font-medium",
         size === "sm" && "h-6 pointer-coarse:h-11 focus-visible:ring-muted-foreground/50",
         tones[tone],
       )}
@@ -51,7 +51,7 @@ export function CollapsibleSectionHeader({
         {children}
       </span>
       {count === undefined ? null : (
-        <span className={cn("-ms-0.5 shrink-0 font-normal tabular-nums", !quiet && "opacity-75")}>
+        <span className="-ms-0.5 shrink-0 font-normal tabular-nums">
           {/* The space separates the two when read out. */ ` ${count.toLocaleString()}`}
         </span>
       )}

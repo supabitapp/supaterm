@@ -92,9 +92,9 @@ const HEADING_STATUS_RANK: Partial<Record<SidebarTopStatusKind, number>> = {
   approval: 1,
   limited: 2,
   failed: 3,
-  ready: 4,
-  working: 5,
-  waiting: 6,
+  working: 4,
+  waiting: 5,
+  ready: 6,
 };
 
 /** The status of the member whose row status is most urgent, or null when none has one. */
@@ -384,7 +384,7 @@ export function SidebarThreadGroup(props: {
           </span>
         ) : null}
         {pullRequestCount > 0 ? (
-          <span className="flex shrink-0 items-center gap-0.5 text-xs font-normal text-secondary-label tabular-nums">
+          <span className="flex shrink-0 items-center gap-0.5 text-xs font-normal text-sidebar-muted-foreground tabular-nums">
             <PullRequestGlyph.pullRequest aria-hidden className="size-3" />
             <span aria-hidden>{pullRequestLabel}</span>
             <span className="sr-only">{gt`Pull requests: ${{ count: pullRequestLabel }}`}</span>
@@ -392,7 +392,7 @@ export function SidebarThreadGroup(props: {
         ) : null}
         <span
           className={cn(
-            "flex min-w-3 items-center justify-end gap-1 text-xs font-normal text-secondary-label tabular-nums not-any-pointer-coarse:group-has-[[data-sidebar-action-for]:focus-visible]/thread-group:opacity-0 not-any-pointer-coarse:group-any-hover/thread-group:opacity-0",
+            "flex min-w-3 items-center justify-end gap-1 text-xs font-normal text-sidebar-muted-foreground tabular-nums not-any-pointer-coarse:group-has-[[data-sidebar-action-for]:focus-visible]/thread-group:opacity-0 not-any-pointer-coarse:group-any-hover/thread-group:opacity-0",
             menuOpen && "not-any-pointer-coarse:opacity-0",
           )}
         >

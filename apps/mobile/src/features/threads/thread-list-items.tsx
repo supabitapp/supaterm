@@ -290,6 +290,7 @@ export type ThreadRowStatusValue =
 export function ThreadRowStatus(props: {
   readonly environmentId: EnvironmentId;
   readonly selected: boolean;
+  readonly textClassName: string;
   readonly value: ThreadRowStatusValue;
 }) {
   const gt = useGT();
@@ -308,10 +309,7 @@ export function ThreadRowStatus(props: {
       </Pressable>
     );
   }
-  const textClassName = cn(
-    "text-xs tabular-nums",
-    selected ? selectedThreadRowColors.mutedForegroundClassName : "text-foreground-tertiary",
-  );
+  const textClassName = cn("text-xs tabular-nums", props.textClassName);
   return (
     <View className="flex-row items-center gap-1.5">
       {value.label ? (
@@ -366,7 +364,7 @@ function ThreadListSection(props: {
       <Text
         className={cn(
           "shrink text-xs",
-          props.quiet ? "opacity-80" : "font-supaterm-medium",
+          !props.quiet && "font-supaterm-medium",
           sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-tertiary",
         )}
         numberOfLines={1}
@@ -376,7 +374,6 @@ function ThreadListSection(props: {
       <Text
         className={cn(
           "flex-1 text-xs tabular-nums",
-          props.quiet && "opacity-80",
           sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-tertiary",
         )}
       >
@@ -1026,6 +1023,7 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
     ),
     project: props.showProjectIcon ? props.project : null,
     keepsIconSpace: !props.showProjectIcon,
+    projectIconClassName: selected || failed ? undefined : "opacity-60",
     projectIconFallbacks: props.projectIconFallbacks,
     branch: branch ?? null,
     issues: undefined,
@@ -2024,13 +2022,12 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     ),
     project: variant === "slim" && hidesProjectIcon ? null : iconProject,
     keepsIconSpace,
-    projectIconClassName: selected
-      ? undefined
-      : variant === "slim"
-        ? "opacity-40"
-        : running
-          ? "opacity-60"
-          : undefined,
+    projectIconClassName:
+      selected || standsOut
+        ? undefined
+        : variant === "slim" || !environmentConnected
+          ? "opacity-40"
+          : "opacity-60",
     projectIconFallbacks,
     branch: thread.branch,
     issues: thread.issues,
@@ -2151,12 +2148,14 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         showsWoke ? (
           <ThreadRowStatus
             selected={selected}
+            textClassName={rowItemContent.tone.text}
             environmentId={thread.environmentId}
             value={{ kind: "woke", onDismiss: handleAcknowledgeWoke }}
           />
         ) : shownStatus !== null ? (
           <ThreadRowStatus
             selected={selected}
+            textClassName={rowItemContent.tone.text}
             environmentId={thread.environmentId}
             value={{
               kind: "status",
@@ -2167,6 +2166,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         ) : snoozedRow && !pendingSync ? (
           <ThreadRowStatus
             selected={selected}
+            textClassName={rowItemContent.tone.text}
             environmentId={thread.environmentId}
             value={{ kind: "status", status: "snoozed", label: snoozeWakeLabelText }}
           />
@@ -2270,17 +2270,10 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         />
       ) : null}
       {sidebarPane ? (
-        <View className={cn(!environmentConnected && "opacity-65")}>{selectableCardContent}</View>
+        selectableCardContent
       ) : (
         <View>
-          <View
-            className={cn(
-              THREAD_LIST_ROW_CONTENT_CLASS_NAME,
-              !environmentConnected && "opacity-65",
-            )}
-          >
-            {selectableCardContent}
-          </View>
+          <View className={THREAD_LIST_ROW_CONTENT_CLASS_NAME}>{selectableCardContent}</View>
         </View>
       )}
     </RowPressable>
@@ -2385,7 +2378,7 @@ export interface ThreadRowItemContent {
   readonly projectIconFallbacks?: ComponentProps<typeof ProjectFavicon>["fallbackProjects"];
   /** Under a project heading, titles line up with the heading's name instead of its icon. */
   readonly keepsIconSpace?: boolean;
-  /** Finished and running work recedes. */
+  /** Dims the icon while the thread does not want the user. */
   readonly projectIconClassName?: string | undefined;
   readonly branch: string | null;
   readonly issues: ReadonlyArray<{ readonly displayKey: string }> | undefined;

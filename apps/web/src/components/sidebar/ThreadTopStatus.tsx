@@ -240,9 +240,7 @@ export function SidebarStatusGlyph({ kind }: { kind: SidebarTopStatusKind }) {
         "flex size-3.5 shrink-0 items-center justify-center",
         kind === "ready"
           ? "text-info-foreground"
-          : kind === "working" || kind === "waiting"
-            ? "text-secondary-label"
-            : (presentation?.className ?? "text-secondary-label"),
+          : kind !== "working" && kind !== "waiting" && presentation?.className,
       )}
     >
       <Icon aria-hidden weight={weight} className={kind === "ready" ? "size-2" : "size-3.5"} />

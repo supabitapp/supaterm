@@ -5,6 +5,7 @@ import {
 } from "./SidebarThreadHostPressure";
 import {
   resolveSidebarRowLines,
+  SIDEBAR_RESTING_ROW_CLASS_NAME,
   sidebarRowItemFlexClassName,
   type SidebarRowLayout,
   type SidebarRowToken,
@@ -876,6 +877,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const showDuration = shouldShowSidebarV2Duration(status);
   const parkedActionSupported = variantAction === "unsnooze" ? snoozeSupported : markDoneSupported;
   const standsOut = !isParked && threadRowStandsOut({ status, isUnread, isWoke });
+  // Otherwise the title and icon recede until the row is hovered.
+  const emphasized = standsOut || props.isActive || props.inOtherPane || isSelected;
 
   const branchMismatch = resolveLocalCheckoutBranchMismatch({
     effectiveEnvMode: thread.worktreePath === null ? "local" : "worktree",
@@ -1082,8 +1085,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         ? "bg-sidebar-row-active/50 text-sidebar-foreground hover:bg-sidebar-row-hover"
         : isSelected || props.sweepAction !== null
           ? "bg-sidebar-row-selected text-sidebar-foreground"
-          : "bg-transparent text-sidebar-foreground hover:bg-sidebar-row-hover",
-    status === "offline" && "opacity-75",
+          : SIDEBAR_RESTING_ROW_CLASS_NAME,
     isFileDragOver && "ring-1 ring-inset ring-primary/70",
     isFileDragOver && !props.isActive && !isSelected && "bg-sidebar-row-hover",
     props.sortable?.isDragging &&
@@ -1170,9 +1172,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         standsOut ? "font-medium" : "font-normal",
         isRegeneratingTitle
           ? "relative text-muted-foreground"
-          : standsOut || props.isActive || isSelected
+          : emphasized
             ? "text-foreground"
-            : "text-sidebar-muted-foreground group-focus-within/sidebar-row:text-foreground group-hover/sidebar-row:text-foreground",
+            : "group-focus-within/sidebar-row:text-foreground group-hover/sidebar-row:text-foreground",
       )}
       dir={textDirection(thread.title)}
     >
@@ -1349,7 +1351,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const rowEnd = showsDestination ? (
     dragDestination
   ) : (
-    <span className="group/sidebar-row-end flex h-5 shrink-0 items-center text-xs text-secondary-label">
+    <span className="group/sidebar-row-end flex h-5 shrink-0 items-center text-xs">
       <span
         className={cn(
           "flex items-center gap-1.5",
@@ -1387,6 +1389,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         ) : showsTime ? (
           // Done rows read how long ago the thread wrapped up, matching their sort key.
           <SidebarRelativeTime
+            className="text-inherit"
             timestamp={
               variantAction === "reopen"
                 ? resolveDoneThreadTimestamp(thread)
@@ -1435,12 +1438,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       <span
         className={cn(
           "flex",
-          // Finished and running work recedes until the pointer or the open thread calls it back.
-          !props.isActive &&
-            (isParked
+          !emphasized &&
+            (isParked || status === "offline"
               ? "opacity-50 grayscale group-focus-within/sidebar-row:opacity-100 group-focus-within/sidebar-row:grayscale-0 group-hover/sidebar-row:opacity-100 group-hover/sidebar-row:grayscale-0"
-              : showDuration &&
-                "opacity-60 group-focus-within/sidebar-row:opacity-100 group-hover/sidebar-row:opacity-100"),
+              : "opacity-60 group-focus-within/sidebar-row:opacity-100 group-hover/sidebar-row:opacity-100"),
         )}
       >
         <ProjectFavicon

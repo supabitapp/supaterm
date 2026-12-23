@@ -85,6 +85,7 @@ function useSampleContent() {
       workspaceRoot: null,
       faviconPath: null,
     },
+    projectIconClassName: "opacity-60",
     branch: "supaterm/mobile-workflows",
     issues: [{ displayKey: "#41" }, { displayKey: "#42" }],
     pr: presentThreadPr(
@@ -143,6 +144,7 @@ function useSampleContent() {
   const done: ThreadRowItemContent = {
     ...full,
     titleClassName: "text-base font-supaterm-medium text-foreground",
+    projectIconClassName: undefined,
     title: gt({ context: "sample thread title" })`Fix the flaky deploy check`,
     issues: undefined,
     pr: null,
@@ -347,6 +349,7 @@ export function SettingsThreadRowsRouteScreen() {
                       <ThreadRowStatus
                         environmentId={content.environmentId}
                         selected={false}
+                        textClassName={content.tone.text}
                         value={status}
                       />
                     ) : undefined

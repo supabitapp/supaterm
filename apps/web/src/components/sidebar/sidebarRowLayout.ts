@@ -2,6 +2,10 @@ import type { SidebarRowToken } from "@supaterm/client-runtime/thread-row-layout
 
 export * from "@supaterm/client-runtime/thread-row-layout";
 
+/** A row at rest. Its lines inherit the text tone, so a highlighted row can raise all of them. */
+export const SIDEBAR_RESTING_ROW_CLASS_NAME =
+  "text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground";
+
 const SHARED_TEXT_CLASS_NAME = "min-w-0 max-w-max basis-0 grow-[100]";
 
 /**

@@ -21,16 +21,13 @@ export function SidebarRowLine({
   title = false,
   children,
 }: {
-  /** The line with the row's title. The others are smaller. */
+  /** The line with the row's title. The others are smaller. Text takes the row surface's tone. */
   title?: boolean;
   children: ReactNode;
 }) {
   return (
     <div
-      className={cn(
-        "flex min-w-0 items-center gap-1.5 text-xs text-secondary-label",
-        title ? "min-h-5" : "min-h-4.5",
-      )}
+      className={cn("flex min-w-0 items-center gap-1.5 text-xs", title ? "min-h-5" : "min-h-4.5")}
     >
       {children}
     </div>
