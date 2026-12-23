@@ -17,10 +17,12 @@ import * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 
 import { isNetworkPath } from "@supaterm/shared/path";
+import type { ThemeAppearance } from "@supaterm/shared/themePalettes";
 
 import { isWithinRoot } from "../workspace/KnownWorkspaces.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import * as SupatermProjectFileLoader from "./SupatermProjectFileLoader.ts";
+import { findThemedIconNames } from "./themedIconNames.ts";
 
 const FAVICON_CACHE_CAPACITY = 512;
 const ICON_SOURCE_SCAN_BYTES = 128 * 1024;
@@ -81,6 +83,11 @@ const FALLBACK_FAVICON_CANDIDATES = [
   "static/favicon.ico",
   "static/favicon.png",
   "src/lib/assets/favicon.svg",
+  // Projects that name both versions have no plain file; the dark one is found beside it.
+  "public/favicon-light.svg",
+  "public/favicon-light.png",
+  "assets/logo-light.svg",
+  "assets/logo-light.png",
 ] as const;
 
 const ICON_SOURCE_FILES = [
@@ -114,6 +121,7 @@ const ICON_REL_RE = new RegExp(
 );
 const ICON_HREF_RE =
   /(?:^|[\s,{]|\*\/)(?:"href"|'href'|href)\s*:\s*(["'])((?:\\[^?#]|(?!\1)[^\\?#])+)/i;
+const ICON_THEME_RE = /prefers-color-scheme\s*:\s*(light|dark)/i;
 const JS_WORD_RE = /[\w$\u0080-\uffff]+/y;
 // After these words a `/` or `<` starts an operand; after any other word it is an operator.
 const JS_EXPRESSION_KEYWORDS = new Set([
@@ -193,13 +201,21 @@ const isWorkspaceRootNotExistsError = Schema.is(WorkspacePaths.WorkspaceRootNotE
 export const isMissingWorkspaceRoot = (error: ProjectFaviconResolutionError): boolean =>
   error.operation === "normalize-workspace" && isWorkspaceRootNotExistsError(error.cause);
 
+/**
+ * A project's icon, with the files it ships for light and dark themes. An icon picked in the
+ * project's settings or its supaterm.json has none, so it is shown as picked.
+ */
+export interface ProjectIcon extends Readonly<Partial<Record<ThemeAppearance, string>>> {
+  readonly path: string;
+}
+
 export class ProjectFaviconResolver extends Context.Service<
   ProjectFaviconResolver,
   {
-    readonly resolvePath: (
+    readonly resolveIcon: (
       cwd: string,
       faviconPath?: string,
-    ) => Effect.Effect<string | null, ProjectFaviconResolutionError>;
+    ) => Effect.Effect<ProjectIcon | null, ProjectFaviconResolutionError>;
     /** Forgets cached lookups for a workspace whose files changed, such as a finished clone. */
     readonly invalidate: (cwd: string) => Effect.Effect<void>;
   }
@@ -375,7 +391,18 @@ function maskJsComments(source: string): string {
   return kept.join("");
 }
 
-function* extractIconHrefs(text: string, html: boolean): Generator<string> {
+interface IconLink {
+  readonly href: string;
+  /** The color scheme its `media` limits it to. */
+  readonly theme: ThemeAppearance | null;
+}
+
+function iconLinkTheme(media: string | undefined): ThemeAppearance | null {
+  const theme = media?.match(ICON_THEME_RE)?.[1]?.toLowerCase();
+  return theme === "light" || theme === "dark" ? theme : null;
+}
+
+function* extractIconLinks(text: string, html: boolean): Generator<IconLink> {
   const source = html ? text : maskJsComments(text);
   for (const [tag] of source.matchAll(HTML_LINK_RE)) {
     if (tag.startsWith("<!--")) continue;
@@ -401,15 +428,18 @@ function* extractIconHrefs(text: string, html: boolean): Generator<string> {
     // An unquoted `{...}` is a JSX expression, not a path.
     if (!href || (!href.quoted && href.value.startsWith("{"))) continue;
     const path = decodeHtmlAttribute(href.value, html).split(/[?#]/, 1)[0];
-    if (path) yield path;
+    if (path) yield { href: path, theme: iconLinkTheme(attributes.get("media")?.value) };
   }
   for (const run of source.split("}")) {
     if (!ICON_REL_RE.test(run)) continue;
     const [, quote, href] = run.match(ICON_HREF_RE) ?? [];
     if (href) {
-      yield href.replace(/\\([\s\S])/g, (escape, character: string) =>
-        character === quote ? character : escape,
-      );
+      yield {
+        href: href.replace(/\\([\s\S])/g, (escape, character: string) =>
+          character === quote ? character : escape,
+        ),
+        theme: iconLinkTheme(run),
+      };
     }
   }
 }
@@ -521,7 +551,7 @@ export const make = Effect.gen(function* () {
     projectCwd: string,
     baseDir: string,
     relativeSourceFile: string,
-  ): Effect.fn.Return<string | null, ProjectFaviconResolutionError> {
+  ): Effect.fn.Return<ProjectIcon | null, ProjectFaviconResolutionError> {
     const sourceFile = path.join(baseDir, relativeSourceFile);
     const sourcePath = yield* workspacePaths
       .resolveRelativePathWithinRoot({
@@ -574,20 +604,31 @@ export const make = Effect.gen(function* () {
     if (Option.isNone(source) || Option.isNone(source.value)) {
       return null;
     }
-    const hrefs = Array.from(
-      extractIconHrefs(new TextDecoder().decode(source.value.value), sourceFile.endsWith(".html")),
+    const links = Array.from(
+      extractIconLinks(new TextDecoder().decode(source.value.value), sourceFile.endsWith(".html")),
     );
-    const candidates = hrefs.flatMap((href) => resolveIconHref(baseDir, href, relativeSourceFile));
-    return yield* findExistingFile(projectCwd, candidates, "workspace");
+    const findLinked = (candidates: ReadonlyArray<IconLink>) =>
+      findExistingFile(
+        projectCwd,
+        candidates.flatMap(({ href }) => resolveIconHref(baseDir, href, relativeSourceFile)),
+        "workspace",
+      );
+    const linked = yield* findLinked(links);
+    if (!linked) {
+      return null;
+    }
+    const light = yield* findLinked(links.filter(({ theme }) => theme === "light"));
+    const dark = yield* findLinked(links.filter(({ theme }) => theme === "dark"));
+    return { path: linked, ...(light ? { light } : {}), ...(dark ? { dark } : {}) };
   });
 
   // Probes start at once so a miss costs one round of filesystem latency, not one per probe.
   // Joining in list order returns a hit without waiting on lower-ranked probes and surfaces a
   // failure only when no earlier probe found a file. Probes are short file checks, so the rest
   // finish on their own after a hit rather than being interrupted into failed trace spans.
-  const firstInOrder = Effect.fn("ProjectFaviconResolver.firstInOrder")(function* <A>(
+  const firstInOrder = Effect.fn("ProjectFaviconResolver.firstInOrder")(function* <A, B>(
     items: ReadonlyArray<A>,
-    probe: (item: A) => Effect.Effect<string | null, ProjectFaviconResolutionError>,
+    probe: (item: A) => Effect.Effect<B | null, ProjectFaviconResolutionError>,
   ) {
     const fibers = yield* Effect.forEach(items, (item) => Effect.forkDetach(probe(item)));
     for (const fiber of fibers) {
@@ -604,7 +645,7 @@ export const make = Effect.gen(function* () {
   const findIconWithin = Effect.fn("ProjectFaviconResolver.findIconWithin")(function* (
     projectCwd: string,
     baseDirs: ReadonlyArray<string>,
-  ) {
+  ): Effect.fn.Return<ProjectIcon | null, ProjectFaviconResolutionError> {
     const wellKnown = yield* firstInOrder(
       FAVICON_CANDIDATES.flatMap((candidate) =>
         baseDirs.map((baseDir) => path.join(baseDir, candidate)),
@@ -612,7 +653,7 @@ export const make = Effect.gen(function* () {
       (candidate) => findExistingFile(projectCwd, [candidate], "workspace"),
     );
     if (wellKnown) {
-      return wellKnown;
+      return { path: wellKnown };
     }
     return yield* firstInOrder(
       ICON_SOURCE_FILES.flatMap((sourceFile) =>
@@ -648,10 +689,27 @@ export const make = Effect.gen(function* () {
     },
   );
 
-  const resolvePathUncached = Effect.fn("ProjectFaviconResolver.resolvePathUncached")(function* (
+  const withThemedFiles = Effect.fn("ProjectFaviconResolver.withThemedFiles")(function* (
+    icon: ProjectIcon,
+  ) {
+    // What a page declares is more certain than what a file name suggests.
+    if (icon.light || icon.dark) return icon;
+    const directory = path.dirname(icon.path);
+    const siblings = yield* fileSystem
+      .readDirectory(directory)
+      .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
+    const { light, dark } = findThemedIconNames(path.basename(icon.path), siblings);
+    return {
+      path: icon.path,
+      ...(light ? { light: path.join(directory, light) } : {}),
+      ...(dark ? { dark: path.join(directory, dark) } : {}),
+    };
+  });
+
+  const resolveIconUncached = Effect.fn("ProjectFaviconResolver.resolveIconUncached")(function* (
     cwd: string,
     faviconPath?: string,
-  ): Effect.fn.Return<string | null, ProjectFaviconResolutionError> {
+  ): Effect.fn.Return<ProjectIcon | null, ProjectFaviconResolutionError> {
     const projectCwd = yield* workspacePaths.normalizeWorkspaceRoot(cwd).pipe(
       Effect.mapError(
         (cause) =>
@@ -665,7 +723,7 @@ export const make = Effect.gen(function* () {
     if (faviconPath !== undefined) {
       const existing = yield* findExistingFile(projectCwd, [faviconPath], "filesystem");
       if (existing) {
-        return existing;
+        return { path: existing };
       }
     }
 
@@ -677,35 +735,40 @@ export const make = Effect.gen(function* () {
         "workspace",
       );
       if (existing) {
-        return existing;
+        return { path: existing };
       }
     }
 
     const rootIcon = yield* findIconWithin(projectCwd, [""]);
     if (rootIcon) {
-      return rootIcon;
+      return yield* withThemedFiles(rootIcon);
     }
 
     for (const parent of WORKSPACE_PACKAGE_PARENTS) {
       const packages = yield* listPackageDirectories(projectCwd, parent);
       const packageIcon = yield* findIconWithin(projectCwd, packages);
       if (packageIcon) {
-        return packageIcon;
+        return yield* withThemedFiles(packageIcon);
       }
     }
 
-    return yield* findExistingFile(projectCwd, FALLBACK_FAVICON_CANDIDATES, "workspace");
+    const fallback = yield* findExistingFile(projectCwd, FALLBACK_FAVICON_CANDIDATES, "workspace");
+    return fallback ? yield* withThemedFiles({ path: fallback }) : null;
   });
 
-  const faviconCache = yield* Cache.makeWith<string, string | null, ProjectFaviconResolutionError>(
+  const faviconCache = yield* Cache.makeWith<
+    string,
+    ProjectIcon | null,
+    ProjectFaviconResolutionError
+  >(
     (key) => {
       const { cwd, faviconPath } = parseFaviconCacheKey(key);
-      return resolvePathUncached(cwd, faviconPath);
+      return resolveIconUncached(cwd, faviconPath);
     },
     {
       capacity: FAVICON_CACHE_CAPACITY,
       timeToLive: Exit.match({
-        onSuccess: (value: string | null) =>
+        onSuccess: (value: ProjectIcon | null) =>
           value === null ? FAVICON_NEGATIVE_CACHE_TTL : FAVICON_POSITIVE_CACHE_TTL,
         onFailure: (cause) =>
           Option.exists(Cause.findErrorOption(cause), isMissingWorkspaceRoot)
@@ -715,8 +778,8 @@ export const make = Effect.gen(function* () {
     },
   );
 
-  const resolvePath: ProjectFaviconResolver["Service"]["resolvePath"] = Effect.fn(
-    "ProjectFaviconResolver.resolvePath",
+  const resolveIcon: ProjectFaviconResolver["Service"]["resolveIcon"] = Effect.fn(
+    "ProjectFaviconResolver.resolveIcon",
   )(function* (cwd, faviconPath) {
     const key = faviconCacheKey(cwd, faviconPath);
     const cached = yield* Cache.get(faviconCache, key);
@@ -724,13 +787,13 @@ export const make = Effect.gen(function* () {
       return null;
     }
 
-    const stats = yield* optionWhenMissing(fileSystem.stat(cached)).pipe(
+    const stats = yield* optionWhenMissing(fileSystem.stat(cached.path)).pipe(
       Effect.mapError(
         (cause) =>
           new ProjectFaviconResolutionError({
             operation: "stat-candidate",
             workspaceRoot: cwd,
-            absolutePath: cached,
+            absolutePath: cached.path,
             cause,
           }),
       ),
@@ -754,7 +817,7 @@ export const make = Effect.gen(function* () {
       ),
     );
 
-  return ProjectFaviconResolver.of({ resolvePath, invalidate });
+  return ProjectFaviconResolver.of({ resolveIcon, invalidate });
 });
 
 export const layer = Layer.effect(ProjectFaviconResolver, make);

@@ -78,7 +78,7 @@ function makeTestLayer() {
   );
   const layerFavicon = Layer.succeed(ProjectFaviconResolver.ProjectFaviconResolver, {
     invalidate: () => Effect.void,
-    resolvePath: () => Effect.succeed(null),
+    resolveIcon: () => Effect.succeed(null),
   });
   const layerOrchestrator = ProviderReplayHarness.layerWithRegistry(
     { name: "link-created-pr" },
