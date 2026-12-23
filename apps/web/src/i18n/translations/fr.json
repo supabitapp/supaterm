@@ -18020,7 +18020,9 @@
       }
     ]
   ],
-  "02914aec305e6e85": "Supaterm demande avant d’exécuter quoi que ce soit automatiquement.",
+  "5de988b6e93847f1": "Supaterm demande avant que les commandes d’un dépôt s’exécutent automatiquement.",
+  "6b361038608a1989": "Cette connexion ne peut pas approuver de commandes. Utilisez un client qui peut utiliser le terminal.",
+  "fcd13812aa9d18d7": "Impossible de vérifier quelles actions sont approuvées",
   "f1e5c1be1ac92361": "Approuver",
   "fcb5f3c4d4753326": "Cette connexion ne peut pas approuver de commandes. Utilisez un client qui peut utiliser le terminal.",
   "8e312c92e9aaa529": "Choisissez un projet pour gérer son nom, son icône, ses checkouts et ses actions.",

@@ -17765,7 +17765,9 @@
       }
     ]
   ],
-  "02914aec305e6e85": "Supaterm asks before running anything automatically.",
+  "5de988b6e93847f1": "Supaterm asks before a repository's commands run automatically.",
+  "6b361038608a1989": "This connection cannot approve commands. Use a client that can use the terminal.",
+  "fcd13812aa9d18d7": "Couldn't check which actions are approved",
   "f1e5c1be1ac92361": "Approve",
   "fcb5f3c4d4753326": "This connection cannot approve commands. Use a client that can use the terminal.",
   "8e312c92e9aaa529": "Choose a project to manage its name, icon, checkouts and actions.",

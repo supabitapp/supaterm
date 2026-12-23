@@ -87,7 +87,7 @@ Supaterm reads the file in the project's main checkout, including changes you ha
 
 Open the project in **Settings → Projects**. The file's actions are under **Actions from supaterm.json**, and the ones saved in Supaterm under **Your actions**:
 
-- **Turn one off** with its switch. This applies to the project on that environment, for everyone who uses it.
+- **Turn one off** with its switch, or with **Turn off** in its editor while it still needs approval. This applies to the project on that environment, for everyone who uses it.
 - **Edit one** to save your own copy, which stops following the file. **Use supaterm.json** drops the copy again.
 - **Add your own** next to them. A saved action replaces one in the file with the same name or command, so actions you imported in an earlier version appear once and keep your version.
 

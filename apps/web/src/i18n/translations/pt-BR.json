@@ -17968,7 +17968,9 @@
       }
     ]
   ],
-  "02914aec305e6e85": "O Supaterm pergunta antes de executar algo automaticamente.",
+  "5de988b6e93847f1": "O Supaterm pergunta antes que os comandos de um repositório sejam executados automaticamente.",
+  "6b361038608a1989": "Esta conexão não pode aprovar comandos. Use um cliente que possa usar o terminal.",
+  "fcd13812aa9d18d7": "Não foi possível verificar quais ações estão aprovadas",
   "f1e5c1be1ac92361": "Aprovar",
   "fcb5f3c4d4753326": "Esta conexão não pode aprovar comandos. Use um cliente que possa usar o terminal.",
   "8e312c92e9aaa529": "Escolha um projeto para gerenciar o nome, o ícone, os checkouts e as ações dele.",

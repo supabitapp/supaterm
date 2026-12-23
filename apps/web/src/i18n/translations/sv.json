@@ -17863,7 +17863,9 @@
       }
     ]
   ],
-  "02914aec305e6e85": "Supaterm frågar innan något körs automatiskt.",
+  "5de988b6e93847f1": "Supaterm frågar innan kommandon från ett repo körs automatiskt.",
+  "6b361038608a1989": "Den här anslutningen kan inte godkänna kommandon. Använd en klient som får använda terminalen.",
+  "fcd13812aa9d18d7": "Det gick inte att kontrollera vilka åtgärder som är godkända",
   "f1e5c1be1ac92361": "Godkänn",
   "fcb5f3c4d4753326": "Den här anslutningen kan inte godkänna kommandon. Använd en klient som får använda terminalen.",
   "8e312c92e9aaa529": "Välj ett projekt för att hantera dess namn, ikon, utcheckningar och åtgärder.",

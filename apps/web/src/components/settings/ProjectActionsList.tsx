@@ -12,6 +12,7 @@ import { Kbd } from "../ui/kbd";
 import { Switch } from "../ui/switch";
 import { WORKTREE_LAYOUT_COMMAND_LABELS as AUTOMATIC_COMMAND_LABELS } from "../WorktreeLayoutApprovalDialogHost";
 import { SettingsRow } from "./settingsLayout";
+import type { ActionApproval } from "./useProjectActionApprovals";
 import { T, useGT, useMessages } from "gt-react";
 
 interface ActionListProps {
@@ -60,9 +61,11 @@ function ProjectActionRow({
         </span>
       }
       description={
-        <span className="block max-w-full truncate ps-6">
-          {runsWhen.map((when) => `${m(AUTOMATIC_COMMAND_LABELS[when])} · `)}
-          <code className="font-mono">{script.command}</code>
+        <span className="flex flex-wrap gap-x-2 ps-6">
+          {runsWhen.length > 0 ? (
+            <span>{runsWhen.map((when) => m(AUTOMATIC_COMMAND_LABELS[when])).join(" · ")}</span>
+          ) : null}
+          <code className="max-w-full truncate font-mono">{script.command}</code>
         </span>
       }
       control={
@@ -112,29 +115,29 @@ export function FileActionsList({
   actions,
   onTurnOn,
   onTurnOff,
-  unapproved,
+  approvalOf,
   ...row
 }: ActionListProps & {
   readonly onTurnOff: (script: ProjectScript) => void;
-  /** The names of the scripts that wait for a person's approval to run by themselves. */
-  readonly unapproved: readonly string[];
+  readonly approvalOf: (script: ProjectScript) => ActionApproval;
 }) {
   const gt = useGT();
   return actions.file.map((action) => {
     if (action.status === "replaced") return null;
     const { script } = action;
     const off = action.status === "off";
+    const approval = off ? "approved" : approvalOf(script);
     return (
       <ProjectActionRow key={script.id} script={script} off={off} {...row}>
         {/* A switch that is on would say the action runs. */}
-        {!off && unapproved.includes(script.name) ? (
+        {approval === "needed" ? (
           <Badge size="sm" variant="warning">
             <T>Needs approval</T>
           </Badge>
-        ) : (
+        ) : approval === "unknown" ? null : (
           <Switch
             checked={!off}
-            disabled={row.disabled}
+            disabled={row.disabled || approval === "checking"}
             hitArea="comfortable"
             aria-label={gt`Use ${{ name: script.name }} in this project`}
             onCheckedChange={(on) => (on ? onTurnOn(action) : onTurnOff(script))}

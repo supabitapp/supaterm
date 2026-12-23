@@ -59,11 +59,13 @@ async function askAboutProjectScripts(project: ScopedProjectRef): Promise<void> 
     return;
   }
   if (answer === "dismiss") return;
-  const names = scripts.map((script) => script.name);
-  const turnedOff = await updateDisabledScripts(project, (disabled) => [
-    ...new Set([...disabled, ...names]),
-  ]);
-  if (!turnedOff) return;
+  const disabled = readDisabledScripts(project);
+  // Undo takes back only what this answer turned off.
+  const names = [...new Set(scripts.map((script) => script.name))].filter(
+    (name) => !disabled.includes(name),
+  );
+  if (names.length === 0) return;
+  if (!(await writeDisabledScripts(project, [...disabled, ...names]))) return;
   const m = await getMessages();
   const toastId = toastManager.add(
     stackedThreadToast({
@@ -76,10 +78,12 @@ async function askAboutProjectScripts(project: ScopedProjectRef): Promise<void> 
       actionProps: {
         children: m(msg("Undo")),
         onClick: () => {
-          toastManager.close(toastId);
-          void updateDisabledScripts(project, (disabled) =>
-            disabled.filter((name) => !names.includes(name)),
-          );
+          void writeDisabledScripts(
+            project,
+            readDisabledScripts(project).filter((name) => !names.includes(name)),
+          ).then((saved) => {
+            if (saved) toastManager.close(toastId);
+          });
         },
       },
       data: { hideCopyButton: true },
@@ -87,14 +91,19 @@ async function askAboutProjectScripts(project: ScopedProjectRef): Promise<void> 
   );
 }
 
-/** Reads the project's settings as they are now: another client may have changed them meanwhile. */
-async function updateDisabledScripts(
-  { environmentId, projectId }: ScopedProjectRef,
-  update: (disabled: readonly string[]) => readonly string[],
+const readSettings = ({ environmentId }: ScopedProjectRef) =>
+  appAtomRegistry.get(serverEnvironment.settingsValueAtom(environmentId));
+
+const readDisabledScripts = (project: ScopedProjectRef) =>
+  readSettings(project)?.projectSettingsOverrides[project.projectId]?.disabledFileScripts ?? [];
+
+async function writeDisabledScripts(
+  project: ScopedProjectRef,
+  disabledFileScripts: readonly string[],
 ): Promise<boolean> {
-  const settings = appAtomRegistry.get(serverEnvironment.settingsValueAtom(environmentId));
+  const { environmentId, projectId } = project;
+  const settings = readSettings(project);
   if (settings === null) return false;
-  const disabled = settings.projectSettingsOverrides[projectId]?.disabledFileScripts ?? [];
   const saved = await runAtomCommand(appAtomRegistry, serverEnvironment.updateSettings, {
     environmentId,
     input: {
@@ -102,13 +111,16 @@ async function updateDisabledScripts(
         projectSettingsOverrides: {
           [projectId]: {
             ...projectSettingsOverridesForWrite(settings, projectId),
-            disabledFileScripts: update(disabled),
+            disabledFileScripts,
           },
         },
       },
     },
   });
-  return saved._tag === "Success";
+  if (saved._tag === "Success") return true;
+  const m = await getMessages();
+  toastManager.add({ type: "error", title: m(msg("Failed to save project actions")) });
+  return false;
 }
 
 const asking = new Map<string, Promise<void>>();
