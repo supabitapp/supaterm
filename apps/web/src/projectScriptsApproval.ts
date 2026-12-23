@@ -71,11 +71,14 @@ async function askAboutProjectScripts(
     (name) => !disabled.some((other) => other.toLowerCase() === name.toLowerCase()),
   );
   if (names.length === 0) return;
-  if (!(await writeDisabledScripts(project, [...disabled, ...names]))) return;
-  const m = await getMessages();
   const key = scopedProjectKey(project);
   const earlier = undoToasts.get(key);
-  if (earlier !== undefined) toastManager.close(earlier);
+  if (earlier !== undefined) {
+    undoToasts.delete(key);
+    toastManager.close(earlier);
+  }
+  if (!(await writeDisabledScripts(project, [...disabled, ...names]))) return;
+  const m = await getMessages();
   const toastId = toastManager.add(
     stackedThreadToast({
       type: "success",
@@ -151,7 +154,8 @@ export function ensureProjectScriptsApproved(
   readTimeoutMs = READ_TIMEOUT_MS,
 ): Promise<void> {
   if (root !== undefined && readProject(project)?.workspaceRoot !== root) return Promise.resolve();
-  const key = scopedProjectKey(project);
+  // Callers that wait longer must not lend their deadline to the others. The dialog is still shared.
+  const key = `${readTimeoutMs}:${scopedProjectKey(project)}`;
   const pending = asking.get(key);
   if (pending !== undefined) return pending;
   const asked = askAboutProjectScripts(project, readTimeoutMs).finally(() => asking.delete(key));
