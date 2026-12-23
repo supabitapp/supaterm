@@ -473,7 +473,7 @@ jobs:
           path: wsl-runtime
           github-token: ${{ github.token }}
 
-      - name: Prepare optional Touch ID provisioning profile
+      - name: Prepare optional provisioning profile
         if: inputs.platform == 'mac'
         shell: bash
         env:
