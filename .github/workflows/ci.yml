@@ -318,7 +318,7 @@ jobs:
     name: Test macOS agent workers
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.test_macos_workers != 'false' }}
-    runs-on: depot-macos-27
+    runs-on: xcode-27
     timeout-minutes: 10
     steps:
       - *checkout
@@ -486,7 +486,7 @@ jobs:
     name: Mobile Native Static Analysis
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.mobile_native_static_analysis != 'false' }}
-    runs-on: depot-macos-27
+    runs-on: xcode-27
     timeout-minutes: 10
     steps:
       - *checkout
