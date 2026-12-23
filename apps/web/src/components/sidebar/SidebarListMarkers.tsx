@@ -77,42 +77,35 @@ export function SidebarSectionPlaceholder(props: {
 
 export const SIDEBAR_DRAG_LABEL_HEIGHT = 24;
 
-/** A section's label where it has no toggle: a drop target while dragging, or the open inbox. */
+/** The label of a section with no rows, shown as a drop target while dragging. */
 export function SidebarDragBoundary(props: {
   marker: "pinned-header" | "pinned-divider";
   label: string;
   visible: boolean;
-  /** Set for a label that stays when nothing is dragged. */
-  count?: number | undefined;
   isDropTarget: boolean;
 }) {
-  const persistent = props.count !== undefined;
   return (
     <SortableSidebarMarker
       marker={props.marker}
       data-testid={`sidebar-${props.marker}`}
-      className={cn("pointer-events-none relative mx-0.5", persistent ? "h-10" : "-mb-px h-0")}
+      className="pointer-events-none relative mx-0.5 -mb-px h-0"
     >
-      {props.visible || persistent ? (
+      {props.visible ? (
         <div
+          data-drag-boundary
           className={cn(
-            "sidebar-drag-boundary-label absolute inset-x-2 flex h-4 items-center gap-1.5 text-xs",
-            persistent ? "bottom-2 font-medium" : "top-1",
+            "sidebar-drag-boundary-label absolute inset-x-2 top-1 flex h-4 items-center gap-1.5 text-xs",
             props.isDropTarget ? "text-primary" : "text-sidebar-muted-foreground",
           )}
         >
           <span className="shrink-0">{props.label}</span>
-          {persistent ? (
-            <span className="font-normal tabular-nums">{props.count!.toLocaleString()}</span>
-          ) : (
-            <span
-              aria-hidden
-              className={cn(
-                "h-px flex-1",
-                props.isDropTarget ? "bg-primary/50" : "bg-sidebar-border/60",
-              )}
-            />
-          )}
+          <span
+            aria-hidden
+            className={cn(
+              "h-px flex-1",
+              props.isDropTarget ? "bg-primary/50" : "bg-sidebar-border/60",
+            )}
+          />
         </div>
       ) : null}
     </SortableSidebarMarker>
@@ -120,20 +113,35 @@ export function SidebarDragBoundary(props: {
 }
 
 export function SidebarSectionHeader(props: {
-  marker: "pinned-header" | "working-header" | "snoozed-header" | "done-header";
+  marker: "pinned-header" | "pinned-divider" | "working-header" | "snoozed-header" | "done-header";
   label: string;
   count: number;
-  className?: string | undefined;
+  /** Sets the heading apart from a row above it. Headings in a row stay together. */
+  followsRow?: boolean;
+  /** A group's heading brings its own space above it, so this one gives up as much below. */
+  leadsGroup?: boolean;
+  /** The shelves sit at the end of the list, and at the bottom of a sidebar the list does not fill. */
+  firstShelf?: boolean;
   dragging?: boolean;
   isDropTarget?: boolean;
   toggle: { expanded: boolean; onToggle: () => void; prepare: () => void };
 }) {
-  const shelf = props.marker.replace("-header", "");
+  const needsUser = props.marker === "pinned-divider";
+  const shelf = needsUser ? "active" : props.marker.replace("-header", "");
   return (
     <SortableSidebarMarker
       marker={props.marker}
       data-testid={`sidebar-${props.marker}`}
-      className={cn("relative mx-0.5 h-8", props.className)}
+      className={cn(
+        "relative mx-0.5",
+        props.followsRow || props.firstShelf
+          ? ["pt-2", props.leadsGroup ? "h-9" : "h-10"]
+          : props.leadsGroup
+            ? "h-7"
+            : "h-8",
+        props.firstShelf &&
+          "mt-auto before:absolute before:inset-x-2 before:top-2 before:border-t before:border-sidebar-border",
+      )}
     >
       <CollapsibleSectionHeader
         data-sidebar-row={`shelf:${shelf}`}
@@ -143,11 +151,13 @@ export function SidebarSectionHeader(props: {
         }}
         expanded={props.toggle.expanded}
         count={props.count}
-        quiet
+        quiet={!needsUser}
         tone={props.isDropTarget ? "accent" : props.dragging ? "emphasized" : "muted"}
         data-testid={`sidebar-${shelf}-shelf-toggle`}
       >
-        {props.label}
+        <span data-drag-boundary={needsUser ? "" : undefined} className="block truncate">
+          {props.label}
+        </span>
       </CollapsibleSectionHeader>
     </SortableSidebarMarker>
   );

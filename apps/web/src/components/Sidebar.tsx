@@ -12,6 +12,7 @@ import {
   buildSidebarListItems,
   previewDraggedInbox,
   threadShellKey,
+  leadsThreadGroup,
   sidebarListLayoutKey,
   type SidebarThreadGroupLayout,
   type SidebarListedDraft,
@@ -391,6 +392,7 @@ const THREAD_TRAVERSAL_COMMANDS: ReadonlyArray<KeybindingCommand> = [
 const DONE_TAIL_INITIAL_COUNT = 10;
 const DONE_TAIL_PAGE_COUNT = 25;
 const PINNED_SHELF_EXPANDED_KEY = "supaterm:sidebar:pinned-expanded";
+const ACTIVE_SHELF_EXPANDED_KEY = "supaterm:sidebar:active-expanded";
 const DONE_SHELF_EXPANDED_KEY = "supaterm:sidebar:done-expanded";
 const SNOOZED_SHELF_EXPANDED_KEY = "supaterm:sidebar:snoozed-expanded";
 const WORKING_SHELF_EXPANDED_KEY = "supaterm:sidebar:working-expanded";
@@ -553,6 +555,11 @@ function useSidebarThreads(input: {
     true,
     Schema.Boolean,
   );
+  const [activeShelfExpanded, setActiveShelfExpanded] = useLocalStorage(
+    ACTIVE_SHELF_EXPANDED_KEY,
+    true,
+    Schema.Boolean,
+  );
   const [doneShelfExpanded, setDoneShelfExpanded] = useLocalStorage(
     DONE_SHELF_EXPANDED_KEY,
     false,
@@ -649,6 +656,11 @@ function useSidebarThreads(input: {
   const visiblePinnedThreads = pinnedShelfVisible
     ? pinnedThreads
     : routeThreadOnly(pinnedThreads, routeRowThreadKey);
+  // Grouped by project, the projects fold instead of the section.
+  const activeShelfVisible = activeShelfExpanded || input.dragging || input.grouping === "project";
+  const visibleActiveThreads = activeShelfVisible
+    ? activeThreads
+    : routeThreadOnly(activeThreads, routeRowThreadKey);
   const sectionByThreadKey = new Map<string, SidebarSection>();
   for (const [list, section] of [
     [pinnedThreads, "pinned"],
@@ -662,7 +674,7 @@ function useSidebarThreads(input: {
   // Collapsed shelves show only the open thread, which lists without its group heading.
   const outlinedSections: SidebarSection[] = [
     ...(pinnedShelfVisible ? (["pinned"] as const) : []),
-    ...(input.grouping === "status" ? (["active"] as const) : []),
+    ...(input.grouping === "status" && activeShelfVisible ? (["active"] as const) : []),
     ...(workingShelfExpanded ? (["working"] as const) : []),
     ...(snoozedShelfExpanded ? (["snoozed"] as const) : []),
     ...(doneShelfExpanded ? (["done"] as const) : []),
@@ -689,8 +701,8 @@ function useSidebarThreads(input: {
   const inboxItems = buildSidebarInboxItems(
     {
       mode: input.grouping,
-      drafts: input.drafts,
-      active: activeThreads,
+      drafts: activeShelfVisible ? input.drafts : input.drafts.filter((draft) => draft.open),
+      active: visibleActiveThreads,
       working: workingThreads,
       visibleWorking: visibleWorkingThreads,
       projects: input.groupingProjects,
@@ -734,6 +746,8 @@ function useSidebarThreads(input: {
     pinnedShelfExpanded,
     pinnedShelfVisible,
     togglePinnedShelf: () => setPinnedShelfExpanded((value) => !value),
+    activeShelfVisible,
+    toggleActiveShelf: () => setActiveShelfExpanded((value) => !value),
     doneShelfExpanded,
     toggleDoneShelf: () => setDoneShelfExpanded((value) => !value),
     snoozedShelfExpanded,
@@ -1057,16 +1071,6 @@ function checkThreadOperations(
     description: m(msg("This connection cannot change one or more selected threads.")),
   });
   return false;
-}
-
-// The shelves sit at the end of the list, and at the bottom of a sidebar the list does not fill.
-const FIRST_SHELF_CLASS_NAME =
-  "mt-auto h-10 pt-2 before:absolute before:inset-x-2 before:top-2 before:border-t before:border-sidebar-border";
-
-/** `aboveExpanded` is whether the shelf above is open, or null for the first shelf. */
-function shelfHeaderClassName(aboveExpanded: boolean | null) {
-  if (aboveExpanded === null) return FIRST_SHELF_CLASS_NAME;
-  return aboveExpanded ? "h-10 pt-2" : undefined;
 }
 
 const SIDEBAR_DRAG_DISTANCE = 6;
@@ -1582,6 +1586,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     pinnedShelfExpanded,
     pinnedShelfVisible,
     togglePinnedShelf,
+    activeShelfVisible,
+    toggleActiveShelf,
     doneShelfExpanded,
     toggleDoneShelf,
     snoozedShelfExpanded,
@@ -2315,6 +2321,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // A group also lists its running threads here, which the count leaves out.
   const needsUserCount = threadsNeedingUser + draftCount;
   const needsUserRowCount = activeThreads.length + draftCount;
+  const showsNeedsYouHeader = threadGrouping === "status" && needsUserRowCount > 0;
   // Thread shells update on every streamed event without moving rows. Keep the
   // list's identity until its order changes, so the sorting strategy, the
   // sortable context and every sortable row stay memoized meanwhile.
@@ -2358,9 +2365,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     pinnedThreads.length + activeThreads.length + workingThreads.length + snoozedThreads.length ===
       0 &&
     (doneCount === 0 || scopeLabel !== null);
-  const aboveSnoozed = workingThreads.length > 0 ? workingShelfExpanded : null;
   // Hiding the empty state shifts offsets even for stationary rows.
-  const listMotionShelfState = `${pinnedShelfExpanded}:${workingShelfExpanded}:${snoozedShelfExpanded}:${doneShelfExpanded}:${collapsedThreadGroups.join(",")}:${[...threadGroupLayout.collapsed].join(",")}:${showEmptyState}`;
+  const listMotionShelfState = `${pinnedShelfExpanded}:${activeShelfVisible}:${workingShelfExpanded}:${snoozedShelfExpanded}:${doneShelfExpanded}:${collapsedThreadGroups.join(",")}:${[...threadGroupLayout.collapsed].join(",")}:${showEmptyState}`;
   const listMotionAnimate =
     dragState === null &&
     (sidebarHasThreadSections || sidebarDrafts.drafts.length > 0 || pendingThreads.length > 0);
@@ -3791,12 +3797,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           groupTintEnabled ? groupIconColor(outline?.group.icon) : undefined
                         }
                         section={section}
-                        navigationParent={
-                          outline?.id ??
-                          (section === "pinned" || section === "active"
-                            ? undefined
-                            : `shelf:${section}`)
-                        }
+                        navigationParent={outline?.id ?? `shelf:${section}`}
                         // Snoozed rows wake, done rows reopen, and active rows become done.
                         variantAction={
                           section === "snoozed"
@@ -3891,7 +3892,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     />
                   ));
                   let underProjectGroup = false;
-                  for (const item of sidebarListItems) {
+                  let followsRow = pendingThreads.length > 0;
+                  for (const [index, item] of sidebarListItems.entries()) {
+                    if (item.kind !== "marker") followsRow = true;
+                    const leadsGroup = leadsThreadGroup(sidebarListItems, index);
                     if (item.kind === "thread") {
                       if (!item.hidden) {
                         items.push(
@@ -4043,6 +4047,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             <SidebarSectionHeader
                               key="pinned-header"
                               marker="pinned-header"
+                              followsRow={followsRow}
+                              leadsGroup={leadsGroup}
                               label={gt({ context: "sidebar section" })`Pinned`}
                               count={pinnedThreads.length}
                               dragging={from !== null}
@@ -4063,22 +4069,37 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             />
                           ),
                         );
+                        if (pinnedThreads.length > 0) followsRow = false;
                         break;
                       case "pinned-divider":
                         items.push(
-                          <SidebarDragBoundary
-                            key="pinned-divider"
-                            marker="pinned-divider"
-                            label={needsYouLabel}
-                            count={
-                              threadGrouping === "status" && needsUserRowCount > 0
-                                ? needsUserCount
-                                : undefined
-                            }
-                            visible={from !== null}
-                            isDropTarget={dragTargetSection === "active"}
-                          />,
+                          showsNeedsYouHeader ? (
+                            <SidebarSectionHeader
+                              key="pinned-divider"
+                              marker="pinned-divider"
+                              followsRow={followsRow}
+                              leadsGroup={leadsGroup}
+                              label={needsYouLabel}
+                              count={needsUserCount}
+                              dragging={from !== null}
+                              isDropTarget={dragTargetSection === "active"}
+                              toggle={{
+                                expanded: activeShelfVisible,
+                                onToggle: toggleActiveShelf,
+                                prepare: prepareShelfMotion,
+                              }}
+                            />
+                          ) : (
+                            <SidebarDragBoundary
+                              key="pinned-divider"
+                              marker="pinned-divider"
+                              label={needsYouLabel}
+                              visible={from !== null}
+                              isDropTarget={dragTargetSection === "active"}
+                            />
+                          ),
                         );
+                        if (showsNeedsYouHeader) followsRow = false;
                         break;
                       case "active-placeholder":
                         items.push(
@@ -4103,7 +4124,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           <SidebarSectionHeader
                             key="working-shelf-header"
                             marker="working-header"
-                            className={shelfHeaderClassName(null)}
+                            leadsGroup={leadsGroup}
+                            firstShelf
                             label={gt({ context: "sidebar section" })`Working`}
                             count={workingThreads.length}
                             toggle={{
@@ -4113,13 +4135,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             }}
                           />,
                         );
+                        followsRow = false;
                         break;
                       case "snoozed-header":
                         items.push(
                           <SidebarSectionHeader
                             key="snoozed-shelf-header"
                             marker="snoozed-header"
-                            className={shelfHeaderClassName(aboveSnoozed)}
+                            leadsGroup={leadsGroup}
+                            followsRow={followsRow}
+                            firstShelf={workingThreads.length === 0}
                             label={gt({ context: "sidebar section" })`Snoozed`}
                             count={snoozedThreads.length}
                             toggle={{
@@ -4129,15 +4154,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             }}
                           />,
                         );
+                        followsRow = false;
                         break;
                       case "done-header":
                         items.push(
                           <SidebarSectionHeader
                             key="done-shelf-header"
                             marker="done-header"
-                            className={shelfHeaderClassName(
-                              snoozedThreads.length > 0 ? snoozedShelfExpanded : aboveSnoozed,
-                            )}
+                            leadsGroup={leadsGroup}
+                            followsRow={followsRow}
+                            firstShelf={workingThreads.length + snoozedThreads.length === 0}
                             label={gt({ context: "sidebar section" })`Done`}
                             count={doneCount}
                             dragging={from !== null}
@@ -4149,6 +4175,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             }}
                           />,
                         );
+                        followsRow = false;
                         break;
                       case "done-placeholder":
                         items.push(

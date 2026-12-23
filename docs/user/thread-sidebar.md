@@ -63,7 +63,7 @@ The thread list sorts threads by what they want from you:
 - **Snoozed**: Threads you put off, with the time left until they wake. It shows only while something is snoozed.
 - **Done**: Threads you finished.
 
-**Working**, **Snoozed**, and **Done** start folded. Pinned threads stay in **Pinned** while they run.
+Select a section's name to fold or open it. **Working**, **Snoozed**, and **Done** start folded. The open thread stays visible in a folded section. Pinned threads stay in **Pinned** while they run.
 
 ### Group the thread list
 
