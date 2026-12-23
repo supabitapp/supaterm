@@ -342,6 +342,7 @@ export function findRouteToSameAddress(
 }
 
 function routeAddressKey(route: ConnectionRoute): string | null {
+  if (route.target._tag === "PrimaryConnectionTarget") return `primary:${route.target.httpBaseUrl}`;
   const profile = Option.getOrNull(route.profile);
   switch (profile?._tag) {
     case "BearerConnectionProfile":
@@ -351,6 +352,16 @@ function routeAddressKey(route: ConnectionRoute): string | null {
     default:
       return null;
   }
+}
+
+/** Unchanged when routes are reordered or a learned address moves. */
+export function savedAddressesKey(entry: ConnectionCatalogEntry): string {
+  return JSON.stringify(
+    connectionRoutes(entry)
+      .filter((route) => !isLearned(route))
+      .map(routeAddressKey)
+      .sort(),
+  );
 }
 
 export const ENCRYPTED_RELAY_LABEL = "Encrypted Relay";

@@ -17,7 +17,6 @@ import { LocalEnvironmentSetting } from "./LocalEnvironmentSetting";
 import { useSearchableSetting } from "./settingsSearch";
 import { LinkedEnvironmentsSections } from "./LinkedEnvironmentsSettings";
 import { LoadBalancingSettings } from "./LoadBalancingSettings";
-import { PullRequestRoutingSettings } from "./PullRequestRoutingSettings";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import {
@@ -282,7 +281,6 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
       </SettingsSection>
       {environmentsView === "list" ? <LinkedEnvironmentsSections /> : null}
       <LoadBalancingSettings environments={loadBalancingEnvironments} />
-      <PullRequestRoutingSettings environments={loadBalancingEnvironments} />
       {window.desktopBridge ? (
         <SettingsSection id="this-app" title={gt`This app`}>
           <LocalEnvironmentSetting />

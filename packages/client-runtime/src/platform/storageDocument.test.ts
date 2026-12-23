@@ -1,8 +1,6 @@
 import { EnvironmentId } from "@supaterm/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Schema from "effect/Schema";
-import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 
 import {
   BearerConnectionCredential,
@@ -11,12 +9,7 @@ import {
   SshConnectionProfile,
   SshConnectionRegistration,
 } from "../connection/catalog.ts";
-import {
-  BearerConnectionTarget,
-  PrimaryConnectionTarget,
-  SshConnectionTarget,
-} from "../connection/model.ts";
-import { makePullRequestRoutingPermissions } from "../connection/pullRequestRoutingPermissions.ts";
+import { BearerConnectionTarget, SshConnectionTarget } from "../connection/model.ts";
 import {
   ConnectionCatalogDocument,
   EMPTY_CONNECTION_CATALOG_DOCUMENT,
@@ -28,8 +21,6 @@ import {
   setConnectionPinnedInCatalog,
   setLastConnectedRouteInCatalog,
 } from "./storageDocument.ts";
-
-const decodeConnectionCatalogDocument = Schema.decodeUnknownEffect(ConnectionCatalogDocument);
 
 const ENVIRONMENT_ID = EnvironmentId.make("environment-1");
 const decodeCatalogDocument = Schema.decodeUnknownSync(ConnectionCatalogDocument);
@@ -125,97 +116,6 @@ describe("ConnectionCatalogDocument", () => {
     expect(unmarked).toEqual(previous);
     expect(unmarked).not.toHaveProperty("iroh");
   });
-
-  it.effect("persists explicit GitHub trust and forgets it when a connection is removed", () =>
-    Effect.gen(function* () {
-      let document = EMPTY_CONNECTION_CATALOG_DOCUMENT;
-      const entry = { target: BEARER_TARGET, profile: Option.some(BEARER_PROFILE), enabled: true };
-      const storage = {
-        read: Effect.sync(() => document.githubRoutingPermissions ?? []),
-        write: (githubRoutingPermissions: NonNullable<typeof document.githubRoutingPermissions>) =>
-          Effect.gen(function* () {
-            document = yield* decodeConnectionCatalogDocument({
-              ...document,
-              githubRoutingPermissions,
-            }).pipe(Effect.orDie);
-          }),
-      };
-      const permissions = yield* makePullRequestRoutingPermissions(storage);
-      expect(yield* permissions.get(entry)).toBe("off");
-      yield* permissions.set(entry, "read");
-      const restarted = yield* makePullRequestRoutingPermissions(storage);
-      expect(yield* restarted.get(entry)).toBe("read");
-
-      const changedEndpoint = {
-        ...entry,
-        profile: Option.some(
-          new BearerConnectionProfile({
-            ...BEARER_PROFILE,
-            httpBaseUrl: "https://different.example.test",
-          }),
-        ),
-      };
-      expect(yield* restarted.get(changedEndpoint)).toBe("off");
-      expect(
-        yield* restarted.get({
-          ...entry,
-          profile: Option.some(
-            new BearerConnectionProfile({
-              ...BEARER_PROFILE,
-              wsBaseUrl: "wss://different.example.test",
-            }),
-          ),
-        }),
-      ).toBe("off");
-      expect(
-        yield* restarted.get({
-          target: SSH_TARGET,
-          profile: Option.some(SSH_PROFILE),
-          enabled: true,
-        }),
-      ).toBe("off");
-      yield* restarted.set(entry, "read-write");
-      expect(yield* restarted.get(entry)).toBe("read-write");
-      yield* restarted.forget(ENVIRONMENT_ID);
-      expect(yield* restarted.get(entry)).toBe("off");
-      const afterRemoval = yield* makePullRequestRoutingPermissions(storage);
-      expect(yield* afterRemoval.get(entry)).toBe("off");
-
-      yield* permissions.set(entry, "read");
-      document = removeConnectionFromCatalog(document, BEARER_TARGET);
-      const afterCatalogRemoval = yield* makePullRequestRoutingPermissions(storage);
-      expect(yield* afterCatalogRemoval.get(entry)).toBe("off");
-    }),
-  );
-
-  it.effect("requires explicit trust for primary and SSH connections independently", () =>
-    Effect.gen(function* () {
-      const permissions = yield* makePullRequestRoutingPermissions({
-        read: Effect.succeed([]),
-        write: () => Effect.void,
-      });
-      const entries = [
-        {
-          target: new PrimaryConnectionTarget({
-            environmentId: ENVIRONMENT_ID,
-            label: "Local",
-            httpBaseUrl: "http://localhost:3000",
-            wsBaseUrl: "ws://localhost:3000",
-          }),
-          profile: Option.none(),
-          enabled: true,
-        },
-        { target: SSH_TARGET, profile: Option.some(SSH_PROFILE), enabled: true },
-      ];
-      for (const entry of entries) {
-        expect(yield* permissions.get(entry)).toBe("off");
-        yield* permissions.set(entry, "read");
-        expect(yield* permissions.get(entry)).toBe("read");
-        yield* permissions.set(entry, "off");
-        expect(yield* permissions.get(entry)).toBe("off");
-      }
-    }),
-  );
 
   it("replaces obsolete connection metadata when an environment changes connection kind", () => {
     const bearer = registerConnectionInCatalog(

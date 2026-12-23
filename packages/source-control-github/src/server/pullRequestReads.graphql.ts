@@ -641,19 +641,19 @@ export const PullRequestMergeRules = Schema.Struct({
 })
 export interface PullRequestMergeRules extends Schema.Struct.Type<typeof PullRequestMergeRules.fields> {}
 
+/** A user is an individual's account on GitHub that owns repositories and can make new content. */
+export const ViewerUser = Schema.Struct({
+  /** The username used to login. */
+  login: Schema.String
+})
+export interface ViewerUser extends Schema.Struct.Type<typeof ViewerUser.fields> {}
+
 /** The connection type for Commit. */
 export const CommitConnection = Schema.Struct({
   /** Identifies the total count of items in the connection. */
   totalCount: Shared.Int
 })
 export interface CommitConnection extends Schema.Struct.Type<typeof CommitConnection.fields> {}
-
-/** A user is an individual's account on GitHub that owns repositories and can make new content. */
-export const UserUser = Schema.Struct({
-  /** The username used to login. */
-  login: Schema.String
-})
-export interface UserUser extends Schema.Struct.Type<typeof UserUser.fields> {}
 
 /** Represents an actor in a Git commit (ie. an author or committer). */
 export const GitActor = Schema.Struct({
@@ -662,7 +662,7 @@ export const GitActor = Schema.Struct({
   /** A URL pointing to the author's public avatar. */
   avatarUrl: Shared.URI,
   /** The GitHub user corresponding to the email field. Null if no such user exists. */
-  user: Schema.NullOr(UserUser)
+  user: Schema.NullOr(ViewerUser)
 })
 export interface GitActor extends Schema.Struct.Type<typeof GitActor.fields> {}
 
@@ -858,21 +858,12 @@ export const PullRequestActionFields = Schema.Struct({
 })
 export interface PullRequestActionFields extends Schema.Struct.Type<typeof PullRequestActionFields.fields> {}
 
-/** A user is an individual's account on GitHub that owns repositories and can make new content. */
-export const ViewerUser = Schema.Struct({
-  /** Identifies the primary key from the database. */
-  databaseId: Schema.NullOr(Shared.Int),
-  /** The username used to login. */
-  login: Schema.String
-})
-export interface ViewerUser extends Schema.Struct.Type<typeof ViewerUser.fields> {}
-
-/** `query RoutingIdentityViewer` */
-export const RoutingIdentityViewer = GraphQL.query("RoutingIdentityViewer", {
+/** `query ViewerIdentity` */
+export const ViewerIdentity = GraphQL.query("ViewerIdentity", {
   document: {
     variables: [],
     selections: [
-      { name: "viewer", body: ["{databaseId login}"] }
+      { name: "viewer", body: ["{login}"] }
     ],
     fragments: []
   },
@@ -881,9 +872,9 @@ export const RoutingIdentityViewer = GraphQL.query("RoutingIdentityViewer", {
     viewer: ViewerUser
   })
 })
-export declare namespace RoutingIdentityViewer {
-  export type Variables = typeof RoutingIdentityViewer.variables.Type
-  export type Result = typeof RoutingIdentityViewer.result.Type
+export declare namespace ViewerIdentity {
+  export type Variables = typeof ViewerIdentity.variables.Type
+  export type Result = typeof ViewerIdentity.result.Type
 }
 
 /** A user is an individual's account on GitHub that owns repositories and can make new content. */
@@ -2805,4 +2796,4 @@ export declare namespace PullRequestSourceBranch {
 }
 
 /** Every operation in pullRequestReads.graphql. */
-export const PullRequestReadsGraphQLGroup = GraphQLGroup.make(RoutingIdentityViewer, ActorAvatars, PullRequestCore, PullRequestCoreEnterprise, PullRequestCoreLegacy, PullRequestBaseMergeRules, PullRequestCheckContexts, PullRequestCheckContextsLegacy, PullRequestPreview, PullRequestActivity, PullRequestActivityLegacy, PullRequestCommitStats, PullRequestHeads, PullRequestNodeId, PullRequestSubject, ViewerPermissions, ReviewerCandidates, ReviewerCandidatesLegacy, LabelCandidates, RepositoryLabels, RepositoryReferences, RepositoryAuthors, PullRequestFilesViewed, PullRequestFileStats, PullRequestMergeMessage, PullRequestMergeMessageLegacy, PullRequestActionState, PullRequestActionStateEnterprise, PullRequestActionStateLegacy, PullRequestBranchToDelete, PullRequestSourceBranch)
+export const PullRequestReadsGraphQLGroup = GraphQLGroup.make(ViewerIdentity, ActorAvatars, PullRequestCore, PullRequestCoreEnterprise, PullRequestCoreLegacy, PullRequestBaseMergeRules, PullRequestCheckContexts, PullRequestCheckContextsLegacy, PullRequestPreview, PullRequestActivity, PullRequestActivityLegacy, PullRequestCommitStats, PullRequestHeads, PullRequestNodeId, PullRequestSubject, ViewerPermissions, ReviewerCandidates, ReviewerCandidatesLegacy, LabelCandidates, RepositoryLabels, RepositoryReferences, RepositoryAuthors, PullRequestFilesViewed, PullRequestFileStats, PullRequestMergeMessage, PullRequestMergeMessageLegacy, PullRequestActionState, PullRequestActionStateEnterprise, PullRequestActionStateLegacy, PullRequestBranchToDelete, PullRequestSourceBranch)

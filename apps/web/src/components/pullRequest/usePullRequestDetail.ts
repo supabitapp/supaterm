@@ -54,7 +54,6 @@ export function internPullRequestReference(reference: PullRequestRef): PullReque
     reference.host ?? null,
     reference.repository,
     reference.number,
-    reference.expectedAccountId ?? null,
     reference.allowStale ?? null,
   ]);
   const interned = internedReferences.get(key);

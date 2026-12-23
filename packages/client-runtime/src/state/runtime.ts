@@ -1230,8 +1230,6 @@ export function createEnvironmentRpcCommand<
         input,
       };
       let started: Started | undefined;
-      // Routing requires consent on the origin as well as the actual destination.
-      // The transport check below deliberately checks the destination again.
       return permissions.authorize(registry, environmentId, input).pipe(
         Effect.andThen(() => {
           started = options.onStart?.(target, registry);

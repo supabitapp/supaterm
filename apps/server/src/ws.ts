@@ -4286,12 +4286,8 @@ export const layerWsRpc = (
           [WS_METHODS.pullRequestsList]: (input) => pullRequests.list(input),
           [WS_METHODS.pullRequestsListStats]: (input) => pullRequests.listStats(input),
           [WS_METHODS.pullRequestsFilterOptions]: (input) => pullRequests.filterOptions(input),
-          [WS_METHODS.pullRequestsRoutingIdentity]: (input) => pullRequests.routingIdentity(input),
-          [WS_METHODS.pullRequestsRouting]: (input) => pullRequests.routing(input),
-          [WS_METHODS.pullRequestsSummary]: (input) =>
-            pullRequests.withRoutingCredential(input, pullRequests.summary(input)),
-          [WS_METHODS.pullRequestsStack]: (input) =>
-            pullRequests.withRoutingCredential(input, pullRequests.stack(input)),
+          [WS_METHODS.pullRequestsSummary]: (input) => pullRequests.summary(input),
+          [WS_METHODS.pullRequestsStack]: (input) => pullRequests.stack(input),
           [WS_METHODS.pullRequestsLinkedThreads]: (input) =>
             resolvePullRequestSyncKey(input).pipe(
               Effect.flatMap((key) =>
@@ -4303,21 +4299,13 @@ export const layerWsRpc = (
               ),
             ),
           [WS_METHODS.pullRequestsDetail]: (input) =>
-            pullRequests.withRoutingCredential(
-              input,
-              openedPullRequestRead(pullRequests.detail(input)),
-            ),
-          [WS_METHODS.pullRequestsPreview]: (input) =>
-            pullRequests.withRoutingCredential(input, pullRequests.preview(input)),
-          [WS_METHODS.pullRequestsChecks]: (input) =>
-            pullRequests.withRoutingCredential(input, pullRequests.checks(input)),
+            openedPullRequestRead(pullRequests.detail(input)),
+          [WS_METHODS.pullRequestsPreview]: (input) => pullRequests.preview(input),
+          [WS_METHODS.pullRequestsChecks]: (input) => pullRequests.checks(input),
           [WS_METHODS.pullRequestsActivity]: (input) =>
-            pullRequests.withRoutingCredential(
-              input,
-              openedPullRequestRead(pullRequests.activity(input)),
-            ),
+            openedPullRequestRead(pullRequests.activity(input)),
           [WS_METHODS.pullRequestsArtifacts]: (input) =>
-            pullRequests.withRoutingCredential(input, pullRequests.artifacts(input)).pipe(
+            pullRequests.artifacts(input).pipe(
               Effect.map(({ items, hasNextPage }) => {
                 const requested = input.html;
                 if (requested) {
@@ -4342,23 +4330,17 @@ export const layerWsRpc = (
                 };
               }),
             ),
-          [WS_METHODS.pullRequestsReviewGuide]: (input) =>
-            pullRequests.withRoutingCredential(input, reviewGuides.get(input)),
-          [WS_METHODS.pullRequestsGenerateReviewGuide]: (input) =>
-            pullRequests.withRoutingCredential(input, reviewGuides.generate(input)),
-          [WS_METHODS.pullRequestsThreadComments]: (input) =>
-            pullRequests.withRoutingCredential(input, pullRequests.threadComments(input)),
+          [WS_METHODS.pullRequestsReviewGuide]: (input) => reviewGuides.get(input),
+          [WS_METHODS.pullRequestsGenerateReviewGuide]: (input) => reviewGuides.generate(input),
+          [WS_METHODS.pullRequestsThreadComments]: (input) => pullRequests.threadComments(input),
           [WS_METHODS.pullRequestsDiffFileContents]: (input) =>
-            pullRequests.withRoutingCredential(input, pullRequests.diffFileContents(input)),
-          [WS_METHODS.pullRequestsFilesViewed]: (input) =>
-            pullRequests.withRoutingCredential(input, pullRequests.filesViewed(input)),
-          [WS_METHODS.pullRequestsChangeBreakdown]: (input) =>
-            pullRequests.withRoutingCredential(input, pullRequests.changeBreakdown(input)),
-          [WS_METHODS.pullRequestsSetFilesViewed]: (input) =>
-            pullRequests.withRoutingCredential(input, pullRequests.setFilesViewed(input)),
+            pullRequests.diffFileContents(input),
+          [WS_METHODS.pullRequestsFilesViewed]: (input) => pullRequests.filesViewed(input),
+          [WS_METHODS.pullRequestsChangeBreakdown]: (input) => pullRequests.changeBreakdown(input),
+          [WS_METHODS.pullRequestsSetFilesViewed]: (input) => pullRequests.setFilesViewed(input),
           [WS_METHODS.pullRequestsRunAction]: (input) =>
             pullRequests
-              .withRoutingCredential(input, pullRequests.runAction(input))
+              .runAction(input)
               .pipe(
                 Effect.tap(() =>
                   resolvePullRequestSyncKey(input).pipe(
@@ -4368,21 +4350,14 @@ export const layerWsRpc = (
                   ),
                 ),
               ),
-          [WS_METHODS.pullRequestsUpdate]: (input) =>
-            pullRequests.withRoutingCredential(input, pullRequests.update(input)),
-          [WS_METHODS.pullRequestsComment]: (input) =>
-            pullRequests.withRoutingCredential(input, pullRequests.comment(input)),
-          [WS_METHODS.pullRequestsUpdateComment]: (input) =>
-            pullRequests.withRoutingCredential(input, pullRequests.updateComment(input)),
-          [WS_METHODS.pullRequestsSubmitReview]: (input) =>
-            pullRequests.withRoutingCredential(input, pullRequests.submitReview(input)),
-          [WS_METHODS.pullRequestsReplyToThread]: (input) =>
-            pullRequests.withRoutingCredential(input, pullRequests.replyToThread(input)),
+          [WS_METHODS.pullRequestsUpdate]: (input) => pullRequests.update(input),
+          [WS_METHODS.pullRequestsComment]: (input) => pullRequests.comment(input),
+          [WS_METHODS.pullRequestsUpdateComment]: (input) => pullRequests.updateComment(input),
+          [WS_METHODS.pullRequestsSubmitReview]: (input) => pullRequests.submitReview(input),
+          [WS_METHODS.pullRequestsReplyToThread]: (input) => pullRequests.replyToThread(input),
           [WS_METHODS.pullRequestsSetThreadResolution]: (input) =>
-            pullRequests.withRoutingCredential(input, pullRequests.setThreadResolution(input)),
-          [WS_METHODS.pullRequestsSetReaction]: (input) =>
-            pullRequests.withRoutingCredential(input, pullRequests.setReaction(input)),
-          [WS_METHODS.pullRequestsReportState]: (input) => pullRequests.reportState(input),
+            pullRequests.setThreadResolution(input),
+          [WS_METHODS.pullRequestsSetReaction]: (input) => pullRequests.setReaction(input),
           [WS_METHODS.pullRequestsInvalidate]: (input) =>
             pullRequests
               .invalidate(input, { notifyReaders: true })
@@ -4404,13 +4379,11 @@ export const layerWsRpc = (
           [WS_METHODS.pullRequestsSubscribeLinkedThreadRefreshes]: () =>
             pullRequests.subscribeLinkedThreadRefreshes,
           [WS_METHODS.pullRequestsReviewerCandidates]: (input) =>
-            pullRequests.withRoutingCredential(input, pullRequests.reviewerCandidates(input)),
+            pullRequests.reviewerCandidates(input),
           [WS_METHODS.pullRequestsRequestReviewers]: (input) =>
-            pullRequests.withRoutingCredential(input, pullRequests.requestReviewers(input)),
-          [WS_METHODS.pullRequestsLabelCandidates]: (input) =>
-            pullRequests.withRoutingCredential(input, pullRequests.labelCandidates(input)),
-          [WS_METHODS.pullRequestsSetLabels]: (input) =>
-            pullRequests.withRoutingCredential(input, pullRequests.setLabels(input)),
+            pullRequests.requestReviewers(input),
+          [WS_METHODS.pullRequestsLabelCandidates]: (input) => pullRequests.labelCandidates(input),
+          [WS_METHODS.pullRequestsSetLabels]: (input) => pullRequests.setLabels(input),
           [WS_METHODS.sourceControlLookupRepository]: (input) =>
             sourceControlRepositories.lookupRepository(input),
           [WS_METHODS.sourceControlCloneRepository]: (input) =>

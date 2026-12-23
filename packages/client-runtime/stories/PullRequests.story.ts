@@ -1,13 +1,11 @@
 import {
   IssueTrackerKind,
-  ORCHESTRATION_PROTOCOL_VERSION,
   ProjectId,
   PullRequestOperationError,
   type PullRequestRef,
 } from "@supaterm/contracts";
-import { describe, expect, it } from "@effect/vitest";
+import { describe, it } from "@effect/vitest";
 
-import { SshConnectionProfile } from "../src/connection/catalog.ts";
 import * as Story from "../testkit/story/Story.ts";
 
 const { PullRequests } = Story;
@@ -15,8 +13,6 @@ const { PullRequests } = Story;
 const {
   ACTION_REFERENCE,
   ACTION_REPLY,
-  LOCAL_HOST,
-  LOCAL_ORIGIN_HOST,
   ORIGIN_HOST,
   makeDetail,
   makeListEntry,
@@ -26,751 +22,44 @@ const {
   turnSignal,
 } = PullRequests;
 
-const ROUTING_REF: PullRequestRef = {
-  projectId: ProjectId.make("project-1"),
-  host: "github.com",
-  repository: "acme/web",
-  number: 7,
-};
-const ROUTING_MERGE = { ...ROUTING_REF, action: "merge" as const };
-const RUN_ACTION_LOST = new PullRequestOperationError({
-  operation: "runAction",
-  detail: "connection lost after dispatch",
-});
-
 const connectOrigin = (options: Parameters<typeof PullRequests.setupHost>[1] = {}) => [
   PullRequests.setupHost(ORIGIN_HOST, options),
   Story.Client.registerBearer(ORIGIN_HOST),
   Story.Client.awaitConnected(ORIGIN_HOST),
 ];
 
-const connectRoutingPair = (
-  originOptions: Parameters<typeof PullRequests.setupHost>[1] = {},
-  localOptions: Parameters<typeof PullRequests.setupHost>[1] = {},
-) => [
-  PullRequests.setupHost(ORIGIN_HOST, {
-    traceLabel: "origin",
-    role: "origin",
-    summary: makeSummary({ number: 7 }),
-    ...originOptions,
-  }),
-  PullRequests.setupHost(LOCAL_HOST, {
-    traceLabel: "local",
-    role: "alternate",
-    failSummary: RUN_ACTION_LOST,
-    ...localOptions,
-  }),
-  Story.Client.registerBearer(ORIGIN_HOST),
-  Story.Client.registerBearer(LOCAL_HOST),
-  Story.Client.awaitConnected(ORIGIN_HOST),
-  Story.Client.awaitConnected(LOCAL_HOST),
-  PullRequests.setPermission(ORIGIN_HOST, "read-write"),
-  PullRequests.setPermission(LOCAL_HOST, "read-write"),
-];
-
-describe("Spec: Pull Requests Routing, Mutations, Optimistic State, Persistence, and Scoped Refreshes", () => {
-  describe("cross-environment routing, permissions, and SSH profile verification", () => {
-    it.effect(
-      "skips identity probes when alone and prefers a matching local alternate with origin invalidation",
-      () =>
-        Story.make({
-          name: "pr-routing-local-preference",
-          hosts: [ORIGIN_HOST, LOCAL_HOST],
-        })(
-          PullRequests.setupHost(ORIGIN_HOST, {
-            traceLabel: "origin",
-            role: "origin",
-            summary: makeSummary({ number: 7 }),
-          }),
-          PullRequests.setupHost(LOCAL_HOST, {
-            traceLabel: "local",
-            role: "alternate",
-            failSummary: RUN_ACTION_LOST,
-          }),
-
-          Story.Client.registerBearer(ORIGIN_HOST),
-          Story.Client.awaitConnected(ORIGIN_HOST),
-          PullRequests.setPermission(ORIGIN_HOST, "read-write"),
-          PullRequests.openClient(),
-          PullRequests.route(ORIGIN_HOST, "runAction", ROUTING_MERGE),
-          PullRequests.expectTrace({ nonInvalidationCalls: ["origin:mutation"] }),
-
-          Story.Client.registerBearer(LOCAL_HOST),
-          Story.Client.awaitConnected(LOCAL_HOST),
-          PullRequests.setPermission(LOCAL_HOST, "read-write"),
-          PullRequests.resetTraces(),
-          PullRequests.route(ORIGIN_HOST, "runAction", ROUTING_MERGE),
-          PullRequests.expectTrace({
-            localIdentityInputs: [{ host: "github.com", repository: ROUTING_REF.repository }],
-            mutationCalls: ["local:mutation"],
-            includesCall: "origin:invalidate",
-            mutationInputs: [{ ...ROUTING_MERGE, expectedAccountId: "123" }],
-          }),
-        ),
-    );
-
+describe("Spec: Pull Requests Mutations, Optimistic State, Persistence, and Scoped Refreshes", () => {
+  describe("review head pinning", () => {
     it.effect.each([
-      { originPins: true, alternatePins: "absent", head: "reviewed-head", destination: "origin" },
-      {
-        originPins: "omitted",
-        alternatePins: "absent",
-        head: "reviewed-head",
-        destination: "blocked",
-      },
-      { originPins: true, alternatePins: "omitted", head: "reviewed-head", destination: "origin" },
-      {
-        originPins: false,
-        alternatePins: "absent",
-        head: "reviewed-head",
-        destination: "blocked",
-      },
-      { originPins: false, alternatePins: "absent", head: undefined, destination: "origin" },
-      { originPins: true, alternatePins: false, head: "reviewed-head", destination: "origin" },
-      { originPins: true, alternatePins: true, head: "reviewed-head", destination: "local" },
+      { pins: true, head: "reviewed-head", outcome: "sent" },
+      { pins: "omitted", head: "reviewed-head", outcome: "blocked" },
+      { pins: false, head: "reviewed-head", outcome: "blocked" },
+      { pins: false, head: undefined, outcome: "sent" },
     ])(
-      "submits a review for $head via $destination when origin pinning is $originPins and local pinning is $alternatePins",
-      ({ originPins, alternatePins, head, destination }) => {
-        const origin = Story.Host.define(ORIGIN_HOST.environmentId, {
+      "a review for $head is $outcome when the host's pinning is $pins",
+      ({ pins, head, outcome }) => {
+        const host = Story.Host.define(ORIGIN_HOST.environmentId, {
           ...ORIGIN_HOST.options,
-          capabilities:
-            typeof originPins === "boolean" ? { pullRequestReviewHeadPin: originPins } : {},
+          capabilities: typeof pins === "boolean" ? { pullRequestReviewHeadPin: pins } : {},
         });
-        const local = Story.Host.define(LOCAL_HOST.environmentId, {
-          ...LOCAL_HOST.options,
-          capabilities:
-            typeof alternatePins === "boolean" ? { pullRequestReviewHeadPin: alternatePins } : {},
-        });
-        return Story.make({ name: "pr-review-pins", hosts: [origin, local] })(
-          ...(alternatePins === "absent" ? connectOrigin() : connectRoutingPair()),
+        return Story.make({ name: "pr-review-pins", hosts: [host] })(
+          ...connectOrigin(),
           PullRequests.openClient(),
           PullRequests.submitReview(
-            origin,
+            host,
             {
-              ...ROUTING_REF,
+              projectId: ProjectId.make("project-1"),
+              host: "github.com",
+              repository: "acme/web",
+              number: 7,
               verdict: "approve",
               body: "",
               comments: [],
               ...(head === undefined ? {} : { expectedHeadSha: head }),
             },
-            destination === "blocked" ? { expect: "blocked" } : undefined,
+            outcome === "blocked" ? { expect: "blocked" } : undefined,
           ),
-          PullRequests.expectReviews(origin, destination === "origin" ? [head] : []),
-          PullRequests.expectReviews(local, destination === "local" ? [head] : []),
-        );
-      },
-    );
-
-    it.effect("routes checks through one reader", () =>
-      Story.make({ name: "pr-routing-checks", hosts: [ORIGIN_HOST, LOCAL_HOST] })(
-        ...connectRoutingPair(),
-        PullRequests.openClient(),
-        PullRequests.route(ORIGIN_HOST, "checks", ROUTING_REF),
-        PullRequests.expectLastResult({ successMatch: { state: "open" } }),
-        PullRequests.expectHostStats(LOCAL_HOST, { checks: 1 }),
-        PullRequests.expectHostStats(ORIGIN_HOST, { checks: 0 }),
-      ),
-    );
-
-    it.effect("falls back to origin on account mismatch or unsupported routing protocol", () =>
-      Story.make({
-        name: "pr-routing-fallbacks",
-        hosts: [ORIGIN_HOST, LOCAL_HOST],
-      })(
-        ...connectRoutingPair(),
-        PullRequests.openClient(),
-
-        PullRequests.configureHost(LOCAL_HOST, { routingIdentity: { accountId: "456" } }),
-        PullRequests.route(ORIGIN_HOST, "runAction", ROUTING_MERGE),
-        PullRequests.expectTrace({ mutationCalls: ["origin:mutation"] }),
-        PullRequests.configureHost(LOCAL_HOST, { routingIdentity: { accountId: "123" } }),
-
-        ...(["oldOrigin", "oldAlternate"] as const).flatMap((mode) => [
-          PullRequests.resetTraces(),
-          PullRequests.configureHost(ORIGIN_HOST, { unsupportedRouting: mode === "oldOrigin" }),
-          PullRequests.configureHost(LOCAL_HOST, { unsupportedRouting: mode === "oldAlternate" }),
-          PullRequests.route(ORIGIN_HOST, "runAction", ROUTING_MERGE),
-          PullRequests.expectTrace({ mutationCalls: ["origin:mutation"] }),
-        ]),
-      ),
-    );
-
-    it.effect("never retries ambiguous local alternate mutation failures on origin", () =>
-      Story.make({
-        name: "pr-routing-no-ambiguous-retry",
-        hosts: [ORIGIN_HOST, LOCAL_HOST],
-      })(
-        ...connectRoutingPair({}, { failMutation: RUN_ACTION_LOST }),
-        PullRequests.openClient(),
-        PullRequests.route(ORIGIN_HOST, "runAction", ROUTING_MERGE, { allowFailure: true }),
-        PullRequests.expectLastResult({ failureEqual: RUN_ACTION_LOST }),
-        PullRequests.expectTrace({ mutationCalls: ["local:mutation"] }),
-      ),
-    );
-
-    it.effect("returns mutation success when origin invalidation stalls past timeout", () =>
-      Story.make({
-        name: "pr-routing-stalled-invalidation",
-        hosts: [ORIGIN_HOST, LOCAL_HOST],
-      })(
-        ...connectRoutingPair({ gate: "invalidation" }),
-        PullRequests.openClient(),
-        PullRequests.route(ORIGIN_HOST, "runAction", ROUTING_MERGE, { fork: "stalled" }),
-        PullRequests.awaitHostGate(ORIGIN_HOST, "invalidation"),
-        Story.advance("1 second"),
-        PullRequests.joinFork("stalled"),
-        PullRequests.expectLastResult("success"),
-        PullRequests.expectTrace({
-          mutationCalls: ["local:mutation"],
-          includesCall: "origin:invalidate",
-        }),
-      ),
-    );
-
-    it.effect(
-      "falls back to origin when alternate permission is revoked or disabled mid-probe",
-      () =>
-        Story.make({
-          name: "pr-routing-mid-probe-revocation",
-          hosts: [ORIGIN_HOST, LOCAL_HOST],
-        })(
-          ...connectRoutingPair(),
-          PullRequests.openClient(),
-
-          ...(["revoke", "disable"] as const).flatMap((action) => [
-            PullRequests.resetTraces(),
-            PullRequests.configureHost(LOCAL_HOST, { gate: "routingIdentity" }),
-            PullRequests.route(ORIGIN_HOST, "runAction", ROUTING_MERGE, { fork: "mid-probe" }),
-            PullRequests.awaitHostGate(LOCAL_HOST, "probe"),
-            action === "revoke"
-              ? PullRequests.setPermission(LOCAL_HOST, "off")
-              : Story.Client.setEnabled(LOCAL_HOST, false),
-            PullRequests.releaseHostGate(LOCAL_HOST, "probe"),
-            PullRequests.joinFork("mid-probe"),
-            PullRequests.expectLastResult("success"),
-            PullRequests.expectTrace({ mutationCalls: ["origin:mutation"] }),
-            PullRequests.configureHost(LOCAL_HOST, { gate: null }),
-            action === "revoke" && PullRequests.setPermission(LOCAL_HOST, "read-write"),
-          ]),
-        ),
-    );
-
-    it.effect("denies routed writes when only origin holds source-control:write scope", () =>
-      Story.make({
-        name: "pr-routing-scope-denial",
-        hosts: [ORIGIN_HOST, LOCAL_HOST],
-      })(
-        ...connectRoutingPair(),
-        Story.Host.configure(LOCAL_HOST, "revoke granted scopes", (host) =>
-          host.setGrantedScopes([]),
-        ),
-        PullRequests.openClient(),
-        PullRequests.route(ORIGIN_HOST, "runAction", ROUTING_MERGE, { allowFailure: true }),
-        PullRequests.expectLastResult({ failureTag: "EnvironmentAuthorizationError" }),
-        PullRequests.expectTrace({
-          mutationCalls: [],
-          hostReceivedAuthSession: LOCAL_HOST,
-        }),
-      ),
-    );
-
-    it.effect(
-      "keeps local origin reads and writes local and preserves routeIdentity rejections",
-      () => {
-        const routeIdentityFailure = new PullRequestOperationError({
-          operation: "routeIdentity",
-          detail: "connection lost after dispatch",
-        });
-
-        return Story.make({
-          name: "pr-routing-local-origin-fast-path",
-          hosts: [LOCAL_ORIGIN_HOST, LOCAL_HOST],
-        })(
-          PullRequests.setupHost(LOCAL_ORIGIN_HOST, {
-            traceLabel: "localOrigin",
-            role: "origin",
-            summary: makeSummary({ number: 7 }),
-          }),
-          PullRequests.setupHost(LOCAL_HOST, {
-            traceLabel: "local",
-            role: "alternate",
-            failSummary: RUN_ACTION_LOST,
-          }),
-          Story.Client.registerBearer(LOCAL_ORIGIN_HOST),
-          Story.Client.registerBearer(LOCAL_HOST),
-          Story.Client.awaitConnected(LOCAL_ORIGIN_HOST),
-          Story.Client.awaitConnected(LOCAL_HOST),
-          PullRequests.setPermission(LOCAL_ORIGIN_HOST, "read-write"),
-          PullRequests.setPermission(LOCAL_HOST, "read-write"),
-          PullRequests.openClient(),
-
-          PullRequests.route(LOCAL_ORIGIN_HOST, "summary", ROUTING_REF),
-          PullRequests.expectLastResult({ successMatch: { number: 7 } }),
-          PullRequests.expectTrace({
-            summaryAllowStale: [false],
-            calls: ["localOrigin:read"],
-          }),
-
-          PullRequests.resetTraces(),
-          PullRequests.route(LOCAL_ORIGIN_HOST, "runAction", ROUTING_MERGE),
-          PullRequests.expectTrace({ mutationCalls: ["localOrigin:mutation"] }),
-
-          PullRequests.resetTraces(),
-          PullRequests.configureHost(LOCAL_HOST, { routingIdentity: { accountId: "456" } }),
-          PullRequests.configureHost(LOCAL_ORIGIN_HOST, {
-            failRunActionOnExpectedAccountId: {
-              expectedAccountId: "123",
-              error: routeIdentityFailure,
-            },
-          }),
-          PullRequests.route(LOCAL_ORIGIN_HOST, "runAction", ROUTING_MERGE, { allowFailure: true }),
-          PullRequests.expectLastResult({ failureEqual: routeIdentityFailure }),
-          PullRequests.expectTrace({
-            mutationCalls: ["localOrigin:mutation"],
-            mutationInputs: [{ ...ROUTING_MERGE, expectedAccountId: "123" }],
-          }),
-        );
-      },
-    );
-
-    it.effect(
-      "blocks cross-environment routing on permission, disable, and unsupported gates",
-      () => {
-        const unsupported = Story.Host.define("unsupported-environment", {
-          label: "Unsupported",
-          httpBaseUrl: "http://localhost:3775",
-          orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION + 1,
-        });
-        const failure = new PullRequestOperationError({
-          operation: "summary",
-          detail: "source failed",
-        });
-        const ref: PullRequestRef = {
-          projectId: ProjectId.make("project-1"),
-          repository: "private/repo",
-          number: 7,
-        };
-
-        const checkSourceOnly = (router: string, readAlso: boolean) => [
-          PullRequests.resetTraces(),
-          readAlso &&
-            PullRequests.route(ORIGIN_HOST, "summary", ref, { router, allowFailure: true }),
-          readAlso && PullRequests.expectLastResult("failure"),
-          PullRequests.route(ORIGIN_HOST, "runAction", { ...ref, action: "merge" }, { router }),
-          PullRequests.expectTrace({
-            alternateContacted: 0,
-            ...(readAlso ? { summaryAllowStale: [undefined] } : {}),
-            calls: readAlso ? ["source:read", "source:mutation"] : ["source:mutation"],
-          }),
-        ];
-
-        return Story.make({
-          name: "pr-routing-permission-gates",
-          hosts: [ORIGIN_HOST, LOCAL_HOST, unsupported],
-        })(
-          PullRequests.setupHost(ORIGIN_HOST, {
-            traceLabel: "source",
-            role: "origin",
-            failSummary: failure,
-          }),
-          PullRequests.setupHost(LOCAL_HOST, { traceLabel: "local", role: "alternate" }),
-          PullRequests.setupHost(unsupported, { traceLabel: "unsupported", role: "alternate" }),
-          Story.Client.registerBearer(ORIGIN_HOST),
-          Story.Client.registerBearer(LOCAL_HOST),
-          Story.Client.awaitConnected(ORIGIN_HOST),
-          Story.Client.awaitConnected(LOCAL_HOST),
-          Story.Client.registerBearer(unsupported),
-          Story.Client.awaitPhase(unsupported, "available"),
-          PullRequests.expectHostStats(unsupported, { unsupportedReason: true }),
-          PullRequests.openClient(),
-
-          ...checkSourceOnly("gate-default", true),
-
-          PullRequests.setPermission(ORIGIN_HOST, "off"),
-          PullRequests.setPermission(LOCAL_HOST, "read-write"),
-          ...checkSourceOnly("gate-origin-off", true),
-
-          PullRequests.setPermission(ORIGIN_HOST, "read-write"),
-          PullRequests.setPermission(LOCAL_HOST, "off"),
-          ...checkSourceOnly("gate-dest-off", true),
-
-          PullRequests.setPermission(ORIGIN_HOST, "read"),
-          PullRequests.setPermission(LOCAL_HOST, "read"),
-          ...checkSourceOnly("gate-read-only", false),
-
-          PullRequests.setPermission(ORIGIN_HOST, "read-write"),
-          PullRequests.setPermission(LOCAL_HOST, "read-write"),
-          PullRequests.setPermission(unsupported, "read-write"),
-          Story.Client.setEnabled(LOCAL_HOST, false),
-          ...checkSourceOnly("gate-disabled-and-unsupported", true),
-        );
-      },
-    );
-
-    it.effect("verifies stored SSH profiles on both origin and destination before routing", () => {
-      const sshHost = Story.Host.define("ssh-environment", {
-        label: "SSH",
-        httpBaseUrl: "https://ssh.example.test",
-      });
-      const bearerHost = Story.Host.define("bearer-environment", {
-        label: "Bearer",
-        httpBaseUrl: "https://bearer.example.test",
-      });
-      const sshProfile = new SshConnectionProfile({
-        connectionId: "ssh-1",
-        environmentId: sshHost.environmentId,
-        label: "SSH",
-        target: {
-          alias: "work",
-          hostname: "work.example.test",
-          username: "maria",
-          port: 22,
-        },
-      });
-      const mergeInput = {
-        projectId: ProjectId.make("project-1"),
-        repository: "private/repo",
-        number: 7,
-        action: "merge" as const,
-      };
-
-      return Story.make({
-        name: "pr-ssh-profile-verification",
-        hosts: [sshHost, bearerHost],
-      })(
-        PullRequests.setupHost(sshHost, { traceLabel: "ssh", role: "symmetric" }),
-        PullRequests.setupHost(bearerHost, { traceLabel: "bearer", role: "symmetric" }),
-        PullRequests.registerSshHost(sshHost, {
-          profile: sshProfile,
-          bearerToken: "ssh-token-1",
-        }),
-        Story.Client.registerBearer(bearerHost),
-        Story.Client.awaitConnected(sshHost),
-        Story.Client.awaitConnected(bearerHost),
-        PullRequests.setPermission(sshHost, "read-write"),
-        PullRequests.setPermission(bearerHost, "read-write"),
-        PullRequests.openClient(),
-
-        ...(["origin", "destination"] as const).flatMap((side) => {
-          const originHost = side === "origin" ? sshHost : bearerHost;
-          return [
-            PullRequests.configureHost(sshHost, { symmetricOrigin: originHost.environmentId }),
-            PullRequests.configureHost(bearerHost, { symmetricOrigin: originHost.environmentId }),
-            ...(["matching", "changed", "missing", "unavailable", "failed"] as const).flatMap(
-              (stored) => [
-                PullRequests.configureSshProfile(sshProfile, stored),
-                PullRequests.resetTraces(),
-                PullRequests.route(originHost, "runAction", mergeInput, {
-                  omitProfileStore: stored === "unavailable",
-                }),
-                PullRequests.expectTrace({
-                  nonInvalidationCalls:
-                    stored === "matching"
-                      ? ["source-probe", "alternate-probe", "alternate-write"]
-                      : ["source-write"],
-                }),
-              ],
-            ),
-          ];
-        }),
-      );
-    });
-
-    it.effect("deduplicates concurrent shared metadata probes across cancellation", () => {
-      const summary = makeSummary({ number: 7 });
-      const summaryRef: PullRequestRef = {
-        projectId: ProjectId.make("project-1"),
-        repository: "acme/web",
-        number: 7,
-      };
-
-      return Story.make({
-        name: "pr-shared-metadata-probe-dedup",
-        hosts: [ORIGIN_HOST, LOCAL_HOST],
-      })(
-        ...connectRoutingPair({ summary }, { failSummary: null, summary }),
-        PullRequests.openClient(),
-
-        ...(
-          [
-            { probe: "origin", cancelled: "first" },
-            { probe: "origin", cancelled: "waiter" },
-            { probe: "alternate", cancelled: "first" },
-            { probe: "alternate", cancelled: "waiter" },
-          ] as const
-        ).flatMap(({ probe, cancelled }) => {
-          const gatedHost = probe === "origin" ? ORIGIN_HOST : LOCAL_HOST;
-          const survivor = cancelled === "first" ? "waiter" : "first";
-          return [
-            PullRequests.resetTraces(),
-            PullRequests.configureHost(ORIGIN_HOST, {
-              gate: probe === "origin" ? "routing" : null,
-            }),
-            PullRequests.configureHost(LOCAL_HOST, {
-              gate: probe === "alternate" ? "routingIdentity" : null,
-            }),
-            PullRequests.route(ORIGIN_HOST, "summary", summaryRef, { fork: "first" }),
-            PullRequests.awaitHostGate(gatedHost, "probe"),
-            PullRequests.route(ORIGIN_HOST, "summary", summaryRef, { fork: "waiter" }),
-            probe === "alternate" && PullRequests.awaitHostGate(ORIGIN_HOST, "secondOriginProbe"),
-            Story.settle(8),
-            PullRequests.interruptFork(cancelled),
-            PullRequests.releaseHostGate(gatedHost, "probe"),
-            PullRequests.joinFork(survivor),
-            PullRequests.expectLastResult({ successMatch: { number: 7 } }),
-            PullRequests.expectTrace({ probeCount: cancelled === "first" ? 2 : 1 }),
-
-            PullRequests.route(ORIGIN_HOST, "summary", summaryRef),
-            PullRequests.expectLastResult({ successMatch: { number: 7 } }),
-            PullRequests.expectTrace({ probeCount: cancelled === "first" ? 3 : 2 }),
-          ];
-        }),
-      );
-    });
-
-    it.effect(
-      "preserves origin workspace metadata on routed detail reads and reports draft state",
-      () => {
-        const reference: PullRequestRef = {
-          projectId: ProjectId.make("project-1"),
-          repository: "acme/web",
-          number: 7,
-        };
-
-        return Story.make({
-          name: "pr-routed-detail-metadata-and-draft-report",
-          hosts: [ORIGIN_HOST, LOCAL_HOST],
-        })(
-          ...connectRoutingPair(
-            {
-              routingResult: {
-                accountId: "123",
-                projectTitle: "source project",
-                workspaceRoot: "/srv/source/repo",
-              },
-              hold: "detail",
-            },
-            {
-              failSummary: null,
-              routingIdentity: { accountId: "123" },
-              detail: makeDetail({
-                projectId: ProjectId.make("local-project"),
-                projectTitle: "local project",
-                workspaceRoot: "/Users/local/repo",
-                repository: "acme/web",
-                number: 7,
-                title: "github title",
-                state: "closed",
-                isDraft: true,
-                updatedAt: "2026-10-10T01:52:36Z",
-              }),
-            },
-          ),
-          PullRequests.openClient(),
-          PullRequests.route(ORIGIN_HOST, "detail", reference),
-          PullRequests.expectLastResult({
-            successMatch: {
-              projectId: "project-1",
-              projectTitle: "source project",
-              workspaceRoot: "/srv/source/repo",
-              title: "github title",
-              state: "closed",
-              isDraft: true,
-              updatedAt: "2026-10-10T01:52:36Z",
-            },
-          }),
-          PullRequests.expectHostStats(ORIGIN_HOST, {
-            reportedState: { reference, state: "closed", isDraft: true },
-          }),
-        );
-      },
-    );
-
-    it.effect(
-      "refreshes origin identity before writes and fans out invalidations across routers",
-      () => {
-        const reference: PullRequestRef = {
-          projectId: ProjectId.make("project-1"),
-          repository: "acme/web",
-          number: 7,
-        };
-        const hostedReference = { ...reference, host: "github.com", allowStale: false };
-
-        return Story.make({
-          name: "pr-routed-identity-refresh-and-invalidation",
-          hosts: [ORIGIN_HOST, LOCAL_HOST],
-        })(
-          ...connectRoutingPair(
-            { routingResult: { accountId: "123" }, hold: "summary" },
-            {
-              failSummary: null,
-              routingIdentity: { accountId: "123" },
-              summary: makeSummary({ number: 7 }),
-            },
-          ),
-          PullRequests.openClient(),
-
-          PullRequests.route(ORIGIN_HOST, "summary", reference, { router: "shared" }),
-          PullRequests.configureHost(ORIGIN_HOST, { routingResult: { accountId: "456" } }),
-          PullRequests.route(
-            ORIGIN_HOST,
-            "runAction",
-            { ...reference, action: "merge" },
-            { router: "shared" },
-          ),
-          PullRequests.expectTrace({
-            identityCountFor: ["origin", 2],
-            mutations: [{ environment: "origin", expectedAccountId: "456" }],
-            invalidationsContaining: [
-              {
-                environment: "origin",
-                input: { reference: expect.objectContaining(reference) },
-              },
-              { environment: "origin", input: { reference: hostedReference } },
-              { environment: "local", input: { reference: hostedReference } },
-              { environment: "origin", input: {} },
-              { environment: "local", input: {} },
-            ],
-          }),
-
-          PullRequests.resetTraces(),
-          PullRequests.route(ORIGIN_HOST, "invalidate", { reference }, { router: "refresh" }),
-          PullRequests.expectTrace({
-            invalidationsContaining: [
-              { environment: "local", input: { reference: hostedReference } },
-            ],
-          }),
-          PullRequests.resetTraces(),
-          PullRequests.route(ORIGIN_HOST, "invalidate", {}, { router: "refresh" }),
-          PullRequests.expectTrace({
-            invalidationsContaining: [{ environment: "local", input: {} }],
-          }),
-        );
-      },
-    );
-
-    it.effect(
-      "skips 30s timeout and strict allowStale when no alternate is connected or routing is provider-unsupported",
-      () => {
-        const adoRef: PullRequestRef = {
-          projectId: ProjectId.make("project-1"),
-          host: "dev.azure.com",
-          repository: "org/project/_git/repo",
-          number: 7,
-        };
-        const adoDetail = makeDetail({
-          projectId: adoRef.projectId,
-          repository: adoRef.repository,
-          number: 7,
-          title: "ADO PR",
-        });
-
-        return Story.make({
-          name: "pr-routing-provider-unsupported-and-disconnected",
-          hosts: [LOCAL_ORIGIN_HOST, ORIGIN_HOST, LOCAL_HOST],
-        })(
-          PullRequests.setupHost(LOCAL_ORIGIN_HOST, {
-            traceLabel: "localOrigin",
-            role: "origin",
-            providerUnsupportedRouting: true,
-            summary: makeSummary({ number: 7 }),
-            detail: adoDetail,
-          }),
-          PullRequests.setupHost(ORIGIN_HOST, {
-            traceLabel: "remoteOrigin",
-            role: "origin",
-            providerUnsupportedRouting: true,
-            summary: makeSummary({ number: 7 }),
-            detail: adoDetail,
-          }),
-          PullRequests.setupHost(LOCAL_HOST, {
-            traceLabel: "local",
-            role: "alternate",
-            failSummary: RUN_ACTION_LOST,
-          }),
-          Story.Client.registerBearer(LOCAL_ORIGIN_HOST),
-          Story.Client.registerBearer(ORIGIN_HOST),
-          Story.Client.registerBearer(LOCAL_HOST),
-          Story.Client.awaitConnected(LOCAL_ORIGIN_HOST),
-          Story.Client.awaitConnected(ORIGIN_HOST),
-          PullRequests.setPermission(LOCAL_ORIGIN_HOST, "read-write"),
-          PullRequests.setPermission(ORIGIN_HOST, "read-write"),
-          PullRequests.setPermission(LOCAL_HOST, "read-write"),
-          PullRequests.openClient(),
-
-          // Disconnected alternate: local origin skips strict allowStale and routing probes.
-          Story.Client.setEnabled(ORIGIN_HOST, false),
-          Story.Client.awaitConnected(LOCAL_HOST),
-          Story.Host.configure(LOCAL_HOST, "hold sockets closed during disconnect", (h) => {
-            h.endpointBehavior(h.httpBaseUrl).failSocketOpen = true;
-          }),
-          Story.Host.dropSockets(LOCAL_HOST),
-          Story.Client.awaitPhase(LOCAL_HOST, "backoff"),
-          PullRequests.route(LOCAL_ORIGIN_HOST, "summary", adoRef),
-          PullRequests.expectLastResult({ successMatch: { number: 7 } }),
-          PullRequests.expectTrace({
-            summaryAllowStale: [undefined],
-            calls: ["localOrigin:read"],
-          }),
-
-          // Connected alternate + provider-unsupported on local origin:
-          // 1st slow detail (>30s) discovers provider-unsupported and completes on origin without failing.
-          Story.Host.configure(LOCAL_HOST, "allow sockets open", (h) => {
-            h.endpointBehavior(h.httpBaseUrl).failSocketOpen = false;
-          }),
-          Story.Client.retryNow(LOCAL_HOST),
-          Story.Client.awaitConnected(LOCAL_HOST, { minGeneration: 2 }),
-          PullRequests.resetTraces(),
-          PullRequests.configureHost(LOCAL_ORIGIN_HOST, { gateDetailOnRead: 1 }),
-          PullRequests.route(
-            LOCAL_ORIGIN_HOST,
-            "detail",
-            { ...adoRef, allowStale: false },
-            { fork: "slow1" },
-          ),
-          PullRequests.awaitHostGate(LOCAL_ORIGIN_HOST, "detail"),
-          Story.advance("30 seconds"),
-          PullRequests.joinFork("slow1"),
-          PullRequests.expectLastResult({ successMatch: { number: 7, title: "ADO PR" } }),
-          PullRequests.expectTrace({
-            identityCountFor: ["localOrigin", 1],
-            alternateContacted: 0,
-          }),
-
-          // 2nd slow detail (>35s) remembers provider-unsupported: no 30s timeout and no routing probe.
-          PullRequests.configureHost(LOCAL_ORIGIN_HOST, { gateDetailOnRead: 3 }),
-          PullRequests.route(
-            LOCAL_ORIGIN_HOST,
-            "detail",
-            { ...adoRef, allowStale: false },
-            { fork: "slow2" },
-          ),
-          PullRequests.awaitHostGate(LOCAL_ORIGIN_HOST, "detail"),
-          Story.advance("35 seconds"),
-          PullRequests.releaseHostGate(LOCAL_ORIGIN_HOST, "detail"),
-          PullRequests.joinFork("slow2"),
-          PullRequests.expectLastResult({ successMatch: { number: 7, title: "ADO PR" } }),
-          PullRequests.expectTrace({
-            identityCountFor: ["localOrigin", 1],
-            alternateContacted: 0,
-          }),
-
-          // Remote origin + provider-unsupported: 1st summary probes once and keeps allowStale undefined;
-          // 2nd summary skips the routing probe entirely.
-          Story.Client.setEnabled(ORIGIN_HOST, true),
-          Story.Client.awaitConnected(ORIGIN_HOST),
-          PullRequests.resetTraces(),
-          PullRequests.route(ORIGIN_HOST, "summary", adoRef),
-          PullRequests.expectLastResult({ successMatch: { number: 7 } }),
-          PullRequests.expectTrace({
-            identityCountFor: ["remoteOrigin", 1],
-            summaryAllowStale: [undefined],
-          }),
-          PullRequests.route(ORIGIN_HOST, "summary", adoRef),
-          PullRequests.expectLastResult({ successMatch: { number: 7 } }),
-          PullRequests.expectTrace({
-            identityCountFor: ["remoteOrigin", 1],
-            summaryAllowStale: [undefined, undefined],
-          }),
+          PullRequests.expectReviews(host, outcome === "sent" ? [head] : []),
         );
       },
     );
@@ -790,7 +79,7 @@ describe("Spec: Pull Requests Routing, Mutations, Optimistic State, Persistence,
         name: "pr-quick-merge-unsafe-guards",
         hosts: [ORIGIN_HOST],
       })(
-        ...connectOrigin({ traceLabel: "origin" }),
+        ...connectOrigin(),
         PullRequests.openClient(),
 
         ...(["closed", "draft", "permission", "stack", "method"] as const).flatMap((reason) => [
@@ -847,7 +136,6 @@ describe("Spec: Pull Requests Routing, Mutations, Optimistic State, Persistence,
         hosts: [ORIGIN_HOST],
       })(
         ...connectOrigin({
-          traceLabel: "origin",
           detail: makeDetail({
             state: "open",
             isDraft: false,
@@ -1003,7 +291,7 @@ describe("Spec: Pull Requests Routing, Mutations, Optimistic State, Persistence,
           ...connectOrigin({
             refreshStream: "silent",
             incrementObservedAtOnRead: true,
-            gate: "mutations",
+            gateMutations: true,
             runActionReply: "summary-reply",
           }),
 
@@ -1027,7 +315,7 @@ describe("Spec: Pull Requests Routing, Mutations, Optimistic State, Persistence,
 
             return [
               PullRequests.configureHost(ORIGIN_HOST, {
-                gate: "mutations",
+                gateMutations: true,
                 summary: summaryFixture,
                 detail: makeDetail({
                   state: from,
@@ -1113,7 +401,7 @@ describe("Spec: Pull Requests Routing, Mutations, Optimistic State, Persistence,
         ...connectOrigin({
           refreshStream: "silent",
           incrementObservedAtOnRead: true,
-          gate: "mutations",
+          gateMutations: true,
           detail: makeDetail({ state: "open", isDraft: false, observedAt: 100 }),
           listRow: makeListEntry({ state: "open", isDraft: false, observedAt: 100 }),
           failMutation: new PullRequestOperationError({
@@ -1178,7 +466,7 @@ describe("Spec: Pull Requests Routing, Mutations, Optimistic State, Persistence,
           return [
             PullRequests.resetTraces(),
             PullRequests.configureHost(ORIGIN_HOST, {
-              gate: "mutations",
+              gateMutations: true,
               failMutation:
                 outcome === "refused"
                   ? new PullRequestOperationError({
@@ -1272,7 +560,7 @@ describe("Spec: Pull Requests Routing, Mutations, Optimistic State, Persistence,
               outcome === "refused" ? [existingLabel] : [existingLabel, addedLabel];
             return [
               PullRequests.configureHost(ORIGIN_HOST, {
-                gate: "mutations",
+                gateMutations: true,
                 failMutation:
                   outcome === "refused"
                     ? new PullRequestOperationError({
@@ -1328,7 +616,7 @@ describe("Spec: Pull Requests Routing, Mutations, Optimistic State, Persistence,
       })(
         ...connectOrigin({
           refreshStream: "silent",
-          gate: "mutations",
+          gateMutations: true,
           runActionReply: "summary-reply",
           hold: "checksAfterFirst",
           actionReply: { ...ACTION_REPLY, state: "closed" },
@@ -1815,7 +1103,7 @@ describe("Spec: Pull Requests Routing, Mutations, Optimistic State, Persistence,
     );
 
     it.effect(
-      "narrows standalone stack and activity readers once detail or preview reveals serving project",
+      "narrows standalone stack and activity readers once detail, preview, or a linked summary reveals serving project",
       () =>
         Story.make({
           name: "pr-standalone-reader-serving-project-narrowing",
@@ -1829,17 +1117,21 @@ describe("Spec: Pull Requests Routing, Mutations, Optimistic State, Persistence,
               previewTitle: "External OSS PR",
               previewUrl: "https://github.example.com/external/oss/pull/9",
             },
+            summary: makeSummary({ ...crossRef, projectId: p2, state: "open" }),
           }),
 
-          ...(["stack-detail", "activity-preview"] as const).flatMap((pair, index) => {
-            const isStack = pair === "stack-detail";
-            const standaloneKey = isStack ? "stack" : "activity";
-            const revealerKey = isStack ? "crossDetail" : "preview";
+          ...(
+            [
+              ["stack", "detail", "crossDetail"],
+              ["activity", "previewCard", "preview"],
+              ["activity", "linkedSummary", "summary"],
+            ] as const
+          ).flatMap(([standaloneKey, revealer, revealerKey], index) => {
             return [
               PullRequests.resetTraces(),
               PullRequests.openClient({ clearCache: true }),
               PullRequests.mount(ORIGIN_HOST, [
-                isStack
+                standaloneKey === "stack"
                   ? { kind: "stack", as: "standalone", input: crossRef, withRefreshes: true }
                   : { kind: "activity", as: "standalone", input: crossRef },
               ]),
@@ -1863,9 +1155,7 @@ describe("Spec: Pull Requests Routing, Mutations, Optimistic State, Persistence,
               PullRequests.expectHostStats(ORIGIN_HOST, { [standaloneKey]: 2 }),
 
               PullRequests.mount(ORIGIN_HOST, [
-                isStack
-                  ? { kind: "detail", as: "revealer", input: crossRef }
-                  : { kind: "previewCard", as: "revealer", input: crossRef },
+                { kind: revealer, as: "revealer", input: crossRef },
               ]),
               PullRequests.expectHostStats(ORIGIN_HOST, { [revealerKey]: 1 }),
 
@@ -1896,107 +1186,6 @@ describe("Spec: Pull Requests Routing, Mutations, Optimistic State, Persistence,
     );
 
     it.effect(
-      "keeps alternate-routed linked summaries refreshable and narrows to origin serving project on fallback",
-      () =>
-        Story.make({
-          name: "pr-routed-summary-narrowing-on-fallback",
-          hosts: [ORIGIN_HOST, LOCAL_HOST],
-        })(
-          ...connectRoutingPair(
-            {
-              refreshStream: "hub",
-              incrementObservedAtOnRead: true,
-              routingResult: {
-                host: "github.example.com",
-                viewer: "maria",
-                accountId: "123",
-                projectTitle: "Origin checkout P2",
-                workspaceRoot: "/srv/p2",
-              },
-              summary: makeSummary({
-                projectId: p2,
-                repository: crossRef.repository,
-                number: crossRef.number,
-                state: "open",
-                observedAt: 200,
-              }),
-            },
-            {
-              failSummary: null,
-              incrementObservedAtOnRead: true,
-              routingIdentity: {
-                host: "github.example.com",
-                viewer: "maria",
-                accountId: "123",
-              },
-              summary: makeSummary({
-                projectId: ProjectId.make("local-project"),
-                repository: crossRef.repository,
-                number: crossRef.number,
-                state: "open",
-                observedAt: 100,
-              }),
-            },
-          ),
-          PullRequests.openClient(),
-          PullRequests.mount(ORIGIN_HOST, [
-            { kind: "linkedSummary", as: "summary", input: crossRef },
-          ]),
-          PullRequests.expectAtom("summary", { projectId: p1 }),
-          PullRequests.awaitStreamSubscription(ORIGIN_HOST, "refresh", 1),
-          PullRequests.expectHostStats(LOCAL_HOST, { summary: 1 }),
-          PullRequests.expectHostStats(ORIGIN_HOST, { summary: 0 }),
-
-          PullRequests.publishRefresh(
-            ORIGIN_HOST,
-            turnSignal(1, p2, "github.example.com", "acme/api"),
-            1,
-            ["summary"],
-          ),
-          PullRequests.expectHostStats(LOCAL_HOST, { summary: 2 }),
-
-          PullRequests.publishRefresh(
-            ORIGIN_HOST,
-            turnSignal(2, p4, "gitlab.example.com", "acme/ops"),
-            2,
-            ["summary"],
-          ),
-          PullRequests.expectHostStats(LOCAL_HOST, { summary: 2 }),
-
-          PullRequests.configureHost(LOCAL_HOST, {
-            failSummary: new PullRequestOperationError({
-              operation: "summary",
-              detail: "alternate unavailable",
-            }),
-          }),
-          PullRequests.publishRefresh(
-            ORIGIN_HOST,
-            turnSignal(3, p2, "github.example.com", "acme/api"),
-            3,
-            ["summary"],
-          ),
-          PullRequests.expectHostStats(ORIGIN_HOST, { summary: 1 }),
-          PullRequests.expectAtom("summary", { projectId: p2 }),
-
-          PullRequests.publishRefresh(
-            ORIGIN_HOST,
-            turnSignal(4, p3, "github.example.com", "acme/other"),
-            4,
-            ["summary"],
-          ),
-          PullRequests.expectHostStats(ORIGIN_HOST, { summary: 1 }),
-
-          PullRequests.publishRefresh(
-            ORIGIN_HOST,
-            turnSignal(5, p2, "github.example.com", "acme/api"),
-            5,
-            ["summary"],
-          ),
-          PullRequests.expectHostStats(ORIGIN_HOST, { summary: 2 }),
-        ),
-    );
-
-    it.effect(
       "shares linked-thread refresh stream across PR and issue atoms, resets dedup on reconnect, and ref-scopes PR refreshes",
       () => {
         const origin = Story.Host.define("environment-1", {
@@ -2010,8 +1199,6 @@ describe("Spec: Pull Requests Routing, Mutations, Optimistic State, Persistence,
           hosts: [origin],
         })(
           PullRequests.setupHost(origin, {
-            traceLabel: "origin",
-            role: "origin",
             refreshStream: "hub",
             linkedThreadRefreshStream: true,
           }),

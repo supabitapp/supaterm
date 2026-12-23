@@ -11,7 +11,6 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
 import { LinkedEnvironmentsSections } from "./LinkedEnvironmentsSection";
 import { LocalEnvironmentList } from "./LocalEnvironmentList";
-import { PullRequestRoutingSettings } from "./PullRequestRoutingSettings";
 import { useGT } from "gt-react-native";
 
 export function ConnectionsRouteScreen() {
@@ -121,7 +120,6 @@ export function ConnectionsRouteScreen() {
           ) : null}
         </View>
         <LinkedEnvironmentsSections />
-        <PullRequestRoutingSettings />
       </ScrollView>
     </View>
   );

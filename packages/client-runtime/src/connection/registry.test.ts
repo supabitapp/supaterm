@@ -54,7 +54,6 @@ import {
   type SupervisorConnectionState,
 } from "./model.ts";
 import * as EnvironmentRegistry from "./registry.ts";
-import { PullRequestRoutingPermissions } from "./pullRequestRoutingPermissions.ts";
 import * as EnvironmentSupervisor from "./supervisor.ts";
 
 const TARGET = new PrimaryConnectionTarget({
@@ -1316,17 +1315,9 @@ describe("EnvironmentRegistry", () => {
                 : Effect.void,
           },
         );
-        const shadowedEntry = {
-          target: shadowedTarget,
-          profile: Option.some(shadowedProfile),
-          enabled: true,
-        };
         yield* Effect.gen(function* () {
-          const permissions = yield* PullRequestRoutingPermissions;
-          yield* permissions.set(shadowedEntry, "read-write");
           const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
           yield* registry.reconcilePlatform([registration]);
-          expect(yield* permissions.get(shadowedEntry)).toBe("off");
           expect(harness.storage.targetsByEnv.has(target.environmentId)).toBe(true);
 
           failRemoval = false;
@@ -1371,21 +1362,9 @@ describe("EnvironmentRegistry", () => {
   it.effect("retains a healthy runtime when the platform repeats an identical registration", () =>
     Effect.gen(function* () {
       const harness = yield* makeHarness([]);
-      let failWrites = false;
-      harness.storage.beforePrPermissionWrite = () =>
-        failWrites
-          ? Effect.fail(
-              new ConnectionTransientError({
-                reason: "remote-unavailable",
-                detail: "Storage unavailable",
-              }),
-            )
-          : Effect.void;
-      const entry = { target: TARGET, profile: Option.none(), enabled: true };
 
       yield* Effect.gen(function* () {
         const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
-        const permissions = yield* PullRequestRoutingPermissions;
         const registration = new PrimaryConnectionRegistration({ target: TARGET });
         yield* registry.reconcilePlatform([registration]);
         yield* awaitConnectionState(
@@ -1393,7 +1372,6 @@ describe("EnvironmentRegistry", () => {
           TARGET.environmentId,
           (state) => state.phase === "connected",
         );
-        yield* permissions.set(entry, "read-write");
 
         const repeated = yield* registrySpanNames(
           registry.reconcilePlatform([
@@ -1403,45 +1381,22 @@ describe("EnvironmentRegistry", () => {
 
         expect(repeated).toEqual([]);
         expect(yield* Ref.get(harness.sessions)).toHaveLength(1);
-        expect(yield* permissions.get(entry)).toBe("read-write");
 
         const changedTarget = new PrimaryConnectionTarget({
           ...TARGET,
           httpBaseUrl: "https://changed.example.test",
         });
-        failWrites = true;
-        yield* registry.reconcilePlatform([
-          new PrimaryConnectionRegistration({ target: changedTarget }),
-        ]);
-        expect(
-          (yield* SubscriptionRef.get(registry.entries)).get(TARGET.environmentId)?.target,
-        ).toEqual(TARGET);
-
-        failWrites = false;
         yield* registry.reconcilePlatform([
           new PrimaryConnectionRegistration({ target: changedTarget }),
         ]);
         expect(
           (yield* SubscriptionRef.get(registry.entries)).get(TARGET.environmentId)?.target,
         ).toEqual(changedTarget);
-        expect(yield* permissions.get(entry)).toBe("off");
-        yield* registry.reconcilePlatform([registration]);
-        expect(yield* permissions.get(entry)).toBe("off");
-
-        yield* permissions.set(entry, "read-write");
-        failWrites = true;
-        yield* registry.reconcilePlatform([]);
-        expect((yield* SubscriptionRef.get(registry.entries)).has(TARGET.environmentId)).toBe(true);
-        failWrites = false;
         yield* registry.reconcilePlatform([]);
         expect((yield* SubscriptionRef.get(registry.entries)).has(TARGET.environmentId)).toBe(
           false,
         );
-        expect(yield* permissions.get(entry)).toBe("off");
         expect(yield* registrySpanNames(registry.reconcilePlatform([]))).toEqual([]);
-
-        yield* registry.reconcilePlatform([registration]);
-        expect(yield* permissions.get(entry)).toBe("off");
       }).pipe(
         Effect.provide(harness.layer),
 

@@ -43,10 +43,6 @@ import * as ConnectionDriver from "./driver.ts";
 import * as ConnectionWakeups from "./wakeups.ts";
 import type * as RpcSession from "../rpc/session.ts";
 import {
-  PullRequestRoutingPermissions,
-  pullRequestRoutingConnectionKey,
-} from "./pullRequestRoutingPermissions.ts";
-import {
   connectionRouteId,
   credentialConnectionId,
   connectionRoutes,
@@ -58,6 +54,7 @@ import {
   mergeLearnedRoutes,
   routeHttpBaseUrl,
   routesAfterRemoving,
+  savedAddressesKey,
   routesWithLabel,
   upsertRoute,
 } from "./routes.ts";
@@ -239,7 +236,6 @@ export const make = Effect.gen(function* () {
   const ownedDataCleanup = yield* Persistence.EnvironmentOwnedDataCleanup;
   const profiles = yield* ConnectionProfileStore.ConnectionProfileStore;
   const credentials = yield* ConnectionCredentialStore.ConnectionCredentialStore;
-  const pullRequestRoutingPermissions = yield* PullRequestRoutingPermissions;
   const connectivity = yield* Connectivity.Connectivity;
   const driver = yield* ConnectionDriver.ConnectionDriver;
   const wakeups = yield* ConnectionWakeups.ConnectionWakeups;
@@ -657,11 +653,9 @@ export const make = Effect.gen(function* () {
 
   const withRoutes = (previous: ConnectionCatalogEntry, routes: ReadonlyArray<ConnectionRoute>) => {
     const next = entryWithRoutes(previous, routes);
-    if (pullRequestRoutingConnectionKey(previous) === pullRequestRoutingConnectionKey(next)) {
-      return { entry: next, addressesChanged: false };
-    }
+    if (savedAddressesKey(previous) === savedAddressesKey(next)) return next;
     const { unsupportedReason: _reason, serverUpdateRequired: _update, ...rest } = next;
-    return { entry: rest, addressesChanged: true };
+    return rest;
   };
 
   const assertKnownAddress = Effect.fn("EnvironmentRegistry.assertKnownAddress")(function* (
@@ -712,18 +706,7 @@ export const make = Effect.gen(function* () {
               ? routesAfterRemoving(existing, connectionRouteId(sameAddress.target))
               : existing;
           const next = withRoutes(previous, upsertRoute(routes, incoming));
-          if (next.addressesChanged) {
-            yield* pullRequestRoutingPermissions.forget(environmentId).pipe(
-              Effect.mapError(
-                (error) =>
-                  new Persistence.ConnectionPersistenceError({
-                    operation: "register-connection",
-                    message: error.message,
-                  }),
-              ),
-            );
-          }
-          entry = entryWithLabel(next.entry, reported);
+          entry = entryWithLabel(next, reported);
         }
         yield* registrations.register(
           registration,
@@ -746,21 +729,10 @@ export const make = Effect.gen(function* () {
     preferredRouteId?: string,
   ) {
     const next = withRoutes(previous, routes);
-    if (next.addressesChanged) {
-      yield* pullRequestRoutingPermissions.forget(previous.target.environmentId).pipe(
-        Effect.mapError(
-          (error) =>
-            new Persistence.ConnectionPersistenceError({
-              operation: "set-connection-routes",
-              message: error.message,
-            }),
-        ),
-      );
-    }
     const environmentId = previous.target.environmentId;
     yield* registrations.setRoutes(
       environmentId,
-      persistedRoutes(next.entry),
+      persistedRoutes(next),
       undefined,
       preferredRouteId,
     );
@@ -771,10 +743,10 @@ export const make = Effect.gen(function* () {
     }
     const lease = (yield* SubscriptionRef.get(serviceScopes)).get(environmentId);
     if (lease === undefined) {
-      yield* installEntryLocked(next.entry);
+      yield* installEntryLocked(next);
       return;
     }
-    yield* Ref.set(lease.entry, next.entry);
+    yield* Ref.set(lease.entry, next);
     const session = yield* SubscriptionRef.get(lease.supervisor.session);
     const prepared = yield* SubscriptionRef.get(lease.supervisor.prepared);
     const activeRoute =
@@ -784,12 +756,10 @@ export const make = Effect.gen(function* () {
           )
         : undefined;
     if (activeRoute === undefined || !routes.some((route) => Equal.equals(route, activeRoute))) {
-      yield* installEntryLocked(next.entry);
+      yield* installEntryLocked(next);
       return;
     }
-    yield* SubscriptionRef.update(entries, (current) =>
-      new Map(current).set(environmentId, next.entry),
-    );
+    yield* SubscriptionRef.update(entries, (current) => new Map(current).set(environmentId, next));
   });
 
   const installPlatformRegistration = Effect.fn("EnvironmentRegistry.installPlatformRegistration")(
@@ -811,31 +781,11 @@ export const make = Effect.gen(function* () {
           const pinned = (yield* Ref.get(pinnedEnvironmentIds)).has(target.environmentId);
           const baseEntry: ConnectionCatalogEntry =
             previous?.unsupportedReason !== undefined &&
-            pullRequestRoutingConnectionKey(previous) ===
-              pullRequestRoutingConnectionKey(registered)
+            savedAddressesKey(previous) === savedAddressesKey(registered)
               ? { ...labelled, ...unsupportedState(previous) }
               : labelled;
           const entry: ConnectionCatalogEntry = pinned ? { ...baseEntry, pinned: true } : baseEntry;
           const persisted = (yield* Ref.get(persistedEnvironmentIds)).has(target.environmentId);
-          if (
-            persisted ||
-            (previous !== undefined &&
-              pullRequestRoutingConnectionKey(previous) !== pullRequestRoutingConnectionKey(entry))
-          ) {
-            const revoked = yield* pullRequestRoutingPermissions.forget(target.environmentId).pipe(
-              Effect.tapError((error) =>
-                Effect.logWarning(
-                  "Could not clear pull request routing permission for a platform environment.",
-                  {
-                    environmentId: target.environmentId,
-                    error,
-                  },
-                ),
-              ),
-              Effect.exit,
-            );
-            if (Exit.isFailure(revoked)) return false;
-          }
           yield* Ref.update(platformEnvironmentIds, (current) => {
             const next = new Set(current);
             next.add(target.environmentId);
@@ -943,19 +893,6 @@ export const make = Effect.gen(function* () {
         environmentId,
         Effect.gen(function* () {
           const entry = (yield* SubscriptionRef.get(entries)).get(environmentId);
-          const revoked = yield* pullRequestRoutingPermissions.forget(environmentId).pipe(
-            Effect.tapError((error) =>
-              Effect.logWarning(
-                "Could not clear pull request routing permission after platform removal.",
-                {
-                  environmentId,
-                  error,
-                },
-              ),
-            ),
-            Effect.exit,
-          );
-          if (Exit.isFailure(revoked)) return false;
           yield* Ref.update(platformEnvironmentIds, (current) => {
             const next = new Set(current);
             next.delete(environmentId);
@@ -991,7 +928,6 @@ export const make = Effect.gen(function* () {
             ],
             { concurrency: "unbounded", discard: true },
           );
-          return true;
         }),
       );
     },
@@ -1005,13 +941,13 @@ export const make = Effect.gen(function* () {
       platformRegistrations.map((registration) => registration.target.environmentId),
     );
     const currentPlatformIds = yield* Ref.get(platformEnvironmentIds);
-    const removed = yield* Effect.forEach(currentPlatformIds, (environmentId) =>
-      desiredIds.has(environmentId)
-        ? Effect.succeed(true)
-        : removePlatformEnvironment(environmentId),
+    yield* Effect.forEach(
+      [...currentPlatformIds].filter((environmentId) => !desiredIds.has(environmentId)),
+      removePlatformEnvironment,
+      { discard: true },
     );
     const installed = yield* Effect.forEach(platformRegistrations, installPlatformRegistration);
-    return [...removed, ...installed].every(Boolean);
+    return installed.every(Boolean);
   });
 
   const reconcileLock = yield* Semaphore.make(1);
@@ -1037,7 +973,6 @@ export const make = Effect.gen(function* () {
       });
     }
     const entry = yield* getEntry(environmentId);
-    yield* pullRequestRoutingPermissions.forget(environmentId);
     yield* registrations.remove(entry.target);
     yield* Ref.update(persistedEnvironmentIds, (current) => {
       const next = new Set(current);

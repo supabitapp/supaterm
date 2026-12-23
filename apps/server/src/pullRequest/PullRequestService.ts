@@ -41,7 +41,6 @@ import {
   type PullRequestFilesViewedResult,
   type PullRequestDiffResult,
   type PullRequestInvalidateInput,
-  type PullRequestReportStateInput,
   type PullRequestListEntry,
   type PullRequestListFilters,
   type PullRequestListInput,
@@ -61,9 +60,6 @@ import {
   type PullRequestRefreshReason,
   type PullRequestRefreshRepository,
   type PullRequestRefreshScope,
-  type PullRequestRoutingResult,
-  type PullRequestRoutingIdentityInput,
-  type PullRequestRoutingIdentityResult,
   type PullRequestReviewVerdict,
   type PullRequestReviewerCandidateList,
   type PullRequestReviewerCandidatesInput,
@@ -156,7 +152,6 @@ const MERGED_DETAIL_CACHE_TTL = Duration.minutes(10);
 const detailTimeToLive = (state: PullRequestState | undefined) =>
   state === "merged" ? MERGED_DETAIL_CACHE_TTL : DETAIL_CACHE_TTL;
 const CHECKS_CACHE_TTL = Duration.seconds(15);
-const REPORTED_STATE_DEDUPE_MS = 5 * 60 * 1_000;
 const DIFF_CACHE_TTL = Duration.seconds(60);
 const EVERY_READ_SCOPE = "all";
 const COMMIT_DIFF_CACHE_TTL = Duration.minutes(10);
@@ -193,10 +188,6 @@ const VIEWER_CACHE_CAPACITY = 32;
 
 export type PullRequestError = PullRequestUnavailableError | PullRequestOperationError;
 
-const routingCredential = Context.Reference<{
-  readonly credentialFingerprint: string;
-  readonly viewer: string;
-} | null>("supaterm/PullRequestService/routingCredential", { defaultValue: () => null });
 const credentialNamespace = Symbol("pullRequestCredentialNamespace");
 const checksAskedAt = Symbol("pullRequestChecksAskedAt");
 type CredentialRef = PullRequestRef & { readonly [credentialNamespace]?: string };
@@ -213,16 +204,6 @@ export class PullRequestService extends Context.Service<
     readonly filterOptions: (
       input: PullRequestFilterOptionsInput,
     ) => Effect.Effect<PullRequestFilterOptions, PullRequestError>;
-    readonly routing: (
-      input: PullRequestRef,
-    ) => Effect.Effect<PullRequestRoutingResult, PullRequestError>;
-    readonly routingIdentity: (
-      input: PullRequestRoutingIdentityInput,
-    ) => Effect.Effect<PullRequestRoutingIdentityResult, PullRequestError>;
-    readonly withRoutingCredential: <A, E, R>(
-      input: PullRequestRef,
-      operation: Effect.Effect<A, E, R>,
-    ) => Effect.Effect<A, E | PullRequestError, R>;
     readonly summary: (
       input: PullRequestRef,
       options?: {
@@ -260,9 +241,6 @@ export class PullRequestService extends Context.Service<
       never,
       Scope.Scope
     >;
-    readonly reportState: (
-      input: PullRequestReportStateInput,
-    ) => Effect.Effect<void, PullRequestError>;
     readonly subscribeRefreshes: Stream.Stream<number>;
     readonly subscribeRefreshEvents: Stream.Stream<PullRequestRefreshEvent>;
     readonly subscribeLinkedThreadRefreshes: Stream.Stream<number>;
@@ -698,7 +676,6 @@ function withRateLimitBackoff(
       options?.viewerAllowsPause === true
         ? interactive("getViewer", api.getViewer)
         : wrap("getViewer", api.getViewer),
-    ...(api.getRoutingIdentity === undefined ? {} : { getRoutingIdentity: api.getRoutingIdentity }),
     ...(api.withVerifiedCredential === undefined
       ? {}
       : { withVerifiedCredential: api.withVerifiedCredential }),
@@ -2234,9 +2211,9 @@ const make = Effect.gen(function* () {
       .flatMap((batch) => batch.entries)
       .filter((entry) => !listedUnderNewName(entry))
       .toSorted((left, right) => right.updatedAt.localeCompare(left.updatedAt));
-    // Hover cards on listed rows read from here. A pinned account or a mid-read refresh is another
-    // scope; half the cache stays free for previews read directly.
-    if ((yield* routingCredential) === null && epochCounter === epochAtStart) {
+    // Hover cards on listed rows read from here. A mid-read refresh is another scope; half the
+    // cache stays free for previews read directly.
+    if (epochCounter === epochAtStart) {
       const seeds = entries
         .slice(0, DETAIL_CACHE_CAPACITY / 2)
         .map((entry) => {
@@ -2270,95 +2247,7 @@ const make = Effect.gen(function* () {
   });
 
   const viewerOf = (project: SupportedProject): Effect.Effect<string | null> =>
-    routingCredential.pipe(
-      Effect.flatMap((credential) =>
-        credential !== null
-          ? Effect.succeed(credential.viewer)
-          : resolveViewers([project], new Map()).pipe(
-              Effect.map(([resolved]) => resolved?.viewer ?? null),
-            ),
-      ),
-    );
-
-  const routingIdentity: PullRequestService["Service"]["routingIdentity"] = Effect.fn(
-    "PullRequestService.routingIdentity",
-  )(function* (input) {
-    const host = input.host.toLowerCase();
-    const { supported } = yield* listWorkspaceProjects({ host });
-    const project = supported.find((candidate) => candidate.api.getRoutingIdentity !== undefined);
-    const api = project === undefined ? null : yield* registry.get(project.api.kind);
-    if (project === undefined || api?.getRoutingIdentity === undefined) {
-      return yield* new PullRequestUnavailableError({ reason: "provider-unsupported" });
-    }
-    // The repository names whose account to verify, where a host has one per owner. An older
-    // client leaves it out and is answered for the host's own account, which is what it compares.
-    const repository = input.repository?.trim();
-    const identity = yield* api
-      .getRoutingIdentity({
-        cwd: project.project.workspaceRoot,
-        host,
-        ...(repository ? { repository } : {}),
-      })
-      .pipe(Effect.mapError(toPullRequestError("routeIdentity")));
-    return { ...identity, host, provider: api.kind };
-  });
-
-  const withRoutingCredential: PullRequestService["Service"]["withRoutingCredential"] = Effect.fn(
-    "PullRequestService.withRoutingCredential",
-  )(function* (input, operation) {
-    if (input.expectedAccountId === undefined) return yield* operation;
-    const rejected = () =>
-      new PullRequestOperationError({
-        operation: "routeIdentity",
-        detail: "The signed-in account could not be verified before starting the operation.",
-      });
-    const project = yield* requireProject(input).pipe(Effect.mapError(rejected));
-    const api = yield* registry.get(project.api.kind);
-    if (
-      api?.withVerifiedCredential === undefined ||
-      input.host?.toLowerCase() !== project.host.toLowerCase()
-    ) {
-      return yield* rejected();
-    }
-    const result = yield* api
-      .withVerifiedCredential(
-        { cwd: project.project.workspaceRoot, host: project.host, repository: project.repository },
-        (identity) =>
-          identity.accountId === input.expectedAccountId
-            ? operation.pipe(Effect.provideService(routingCredential, identity), Effect.result)
-            : Effect.fail(rejected()),
-      )
-      .pipe(Effect.catchTags({ PullRequestProviderError: () => Effect.fail(rejected()) }));
-    return yield* Effect.fromResult(result);
-  });
-
-  const routing = Effect.fn("PullRequestService.routing")(function* (input: PullRequestRef) {
-    const project = yield* requireProject(input);
-    const api = yield* registry.get(project.api.kind);
-    if (api?.getRoutingIdentity === undefined) {
-      return yield* new PullRequestUnavailableError({ reason: "provider-unsupported" });
-    }
-    const identity = yield* api
-      .getRoutingIdentity({
-        cwd: project.project.workspaceRoot,
-        host: project.host,
-        repository: project.repository,
-      })
-      .pipe(Effect.mapError(toPullRequestError("routeIdentity")));
-    if (!identity.viewer.trim() || !identity.accountId.trim()) {
-      return yield* new PullRequestOperationError({
-        operation: "routeIdentity",
-        detail: "The signed-in account could not be verified.",
-      });
-    }
-    return {
-      host: project.host,
-      provider: project.api.kind,
-      ...identity,
-      projectTitle: project.project.title,
-      workspaceRoot: project.project.workspaceRoot,
-    };
-  });
+    resolveViewers([project], new Map()).pipe(Effect.map(([resolved]) => resolved?.viewer ?? null));
 
   const toSummary = (
     project: SupportedProject,
@@ -2926,7 +2815,7 @@ const make = Effect.gen(function* () {
                   host: project.host,
                   repository: project.repository,
                 },
-                () => operation.pipe(Effect.result),
+                operation.pipe(Effect.result),
               )
               .pipe(
                 Effect.mapError(toPullRequestError("runAction")),
@@ -3736,17 +3625,20 @@ const make = Effect.gen(function* () {
       ref.host?.toLowerCase() ?? null,
       ref.repository.toLowerCase(),
       ref.number,
-      ref.expectedAccountId ?? null,
       ref[credentialNamespace] ?? null,
     ]);
   const refOfCacheKey = (key: string): PullRequestRef => {
-    const [, projectId, host, repository, number, expectedAccountId, fingerprint] = JSON.parse(
-      key,
-    ) as [number, string, string | null, string, number, string | null, string | null];
+    const [, projectId, host, repository, number, fingerprint] = JSON.parse(key) as [
+      number,
+      string,
+      string | null,
+      string,
+      number,
+      string | null,
+    ];
     return {
       projectId,
       ...(host === null ? {} : { host }),
-      ...(expectedAccountId === null ? {} : { expectedAccountId }),
       ...(fingerprint === null ? {} : { [credentialNamespace]: fingerprint }),
       repository,
       number,
@@ -3869,7 +3761,7 @@ const make = Effect.gen(function* () {
   };
 
   const persistedRead = Effect.fn("PullRequestService.persistedRead")(function* <A>(
-    input: CredentialRef,
+    input: PullRequestRef,
     operation: string,
     codec: Schema.Codec<A, string>,
     read: Effect.Effect<A, PullRequestError>,
@@ -3884,8 +3776,6 @@ const make = Effect.gen(function* () {
       project.project.workspaceRoot,
       project.credentialScope,
       String(input.number),
-      input.expectedAccountId ?? "",
-      input[credentialNamespace] ?? "",
     ]
       .map(encodeURIComponent)
       .join(":");
@@ -4064,15 +3954,10 @@ const make = Effect.gen(function* () {
   };
   type ChecksRead = Effect.Effect<HeldChecks, PullRequestError>;
   // GitHub's detail includes the same checks, so a read of them waits for a detail read that runs
-  // and takes those. A refresh changes the key, so they never come from before it. A routed read
-  // first asks for free whether they changed; skipped, that would only be paid in a later read.
+  // and takes those. A refresh changes the key, so they never come from before it.
   const orChecksOfRunningDetail: (kind: string, key: string, read: ChecksRead) => ChecksRead =
     Effect.fn("PullRequestService.orChecksOfRunningDetail")(function* (kind, key, read) {
-      if (
-        kind !== "github" ||
-        (yield* routingCredential) !== null ||
-        Option.isSome(yield* Cache.getSuccess(detailCache, key))
-      )
+      if (kind !== "github" || Option.isSome(yield* Cache.getSuccess(detailCache, key)))
         return yield* read;
       const askedAt = yield* Clock.currentTimeMillis;
       const detail = yield* Effect.exit(Cache.getOption(detailCache, key));
@@ -4265,48 +4150,6 @@ const make = Effect.gen(function* () {
           })
         : Effect.void;
     });
-  // The last state each routed read reported, kept apart from `detailStates`: an unverified report
-  // must never outrank a reading this environment made itself.
-  const reportedStates = new Map<
-    string,
-    {
-      readonly state: PullRequestState;
-      readonly isDraft: boolean | undefined;
-      readonly atMs: number;
-    }
-  >();
-  const reportState: PullRequestService["Service"]["reportState"] = ({
-    reference,
-    state,
-    isDraft,
-  }) =>
-    Effect.all([canonicalRef(reference), Clock.currentTimeMillis]).pipe(
-      Effect.flatMap(([ref, nowMs]) =>
-        Effect.suspend(() => {
-          const scope = refScope(ref);
-          const reported = reportedStates.get(scope);
-          if (
-            reported?.state === state &&
-            reported.isDraft === isDraft &&
-            nowMs - reported.atMs < REPORTED_STATE_DEDUPE_MS
-          )
-            return Effect.void;
-          reportedStates.delete(scope);
-          if (reportedStates.size >= REF_EPOCH_CAPACITY) {
-            const oldest = reportedStates.keys().next().value;
-            if (oldest !== undefined) reportedStates.delete(oldest);
-          }
-          reportedStates.set(scope, { state, isDraft, atMs: nowMs });
-          return ref.host === undefined
-            ? Effect.void
-            : PubSub.publish(stateChanges, {
-                host: ref.host,
-                repository: ref.repository,
-                number: ref.number,
-              });
-        }),
-      ),
-    );
   const detail: PullRequestService["Service"]["detail"] = (input) => {
     const key = refCacheKey(input);
     // Skip the write when that read is older than a later strict summary —
@@ -5217,9 +5060,7 @@ const make = Effect.gen(function* () {
     (input: I, ...args: Args) =>
       Effect.gen(function* () {
         const ref = yield* canonicalRef(input);
-        const credential = yield* routingCredential;
-        const fingerprint =
-          credential?.credentialFingerprint ?? (yield* requireProject(ref)).credentialScope;
+        const fingerprint = (yield* requireProject(ref)).credentialScope;
         return yield* read(
           fingerprint === "" ? ref : { ...ref, [credentialNamespace]: fingerprint },
           ...args,
@@ -5366,9 +5207,6 @@ const make = Effect.gen(function* () {
 
   return PullRequestService.of({
     withSharedProjectReads,
-    routing,
-    routingIdentity,
-    withRoutingCredential,
     list,
     filterOptions,
     // The local operation owns the span; this wrapper only canonicalizes refs.
@@ -5389,7 +5227,6 @@ const make = Effect.gen(function* () {
     subscribeStateChanges: PubSub.subscribe(stateChanges).pipe(
       Effect.map((subscription) => Stream.fromSubscription(subscription)),
     ),
-    reportState,
     subscribeRefreshes: subscribeRefreshEvents.pipe(Stream.map((event) => event.revision)),
     subscribeRefreshEvents,
     subscribeLinkedThreadRefreshes: SubscriptionRef.changes(linkedThreadRefreshes).pipe(

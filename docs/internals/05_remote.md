@@ -22,9 +22,6 @@ they do not introduce a different execution model.
   A token paired over HTTPS or a tailnet never travels over plain HTTP off the tailnet, and a
   relay-paired token never takes plain HTTP at all
   ([`routes.ts`](../../packages/client-runtime/src/connection/routes.ts)).
-- [Pull request routing trust](../../packages/client-runtime/src/connection/pullRequestRoutingPermissions.ts)
-  covers the user-saved route set: adding or changing an address revokes trust; reordering and
-  learned-address changes do not.
 
 ## Peer links
 

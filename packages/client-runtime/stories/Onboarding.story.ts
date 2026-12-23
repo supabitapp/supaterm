@@ -169,51 +169,35 @@ describe("Spec: Pairing and SSH", () => {
     },
   );
 
-  it.effect(
-    "revokes PR routing consent atomically on SSH hostname change and cleans up state on removal",
-    () => {
-      const sshHost = Story.Host.define("env-ssh-pr", {
-        label: "SSH Devbox",
-        httpBaseUrl: "http://127.0.0.1:4101",
-        acceptedBearerTokens: ["ssh-token-1", "ssh-token-2"],
-      });
+  it.effect("saves a renamed SSH hostname and cleans up state on removal", () => {
+    const sshHost = Story.Host.define("env-ssh-rename", {
+      label: "SSH Devbox",
+      httpBaseUrl: "http://127.0.0.1:4101",
+      acceptedBearerTokens: ["ssh-token-1", "ssh-token-2"],
+    });
 
-      return Story.make({ name: "ssh-pr-consent-revocation-and-teardown", hosts: [sshHost] })(
-        Onboarding.configureSsh(sshHost, {
-          provision: { label: "SSH Devbox", bearerToken: "ssh-token-1" },
-          prepare: {
-            firstAttemptBearerToken: "ssh-token-2",
-            renameHostnameAtAttempt: { attempt: 3, hostname: "renamed-devbox.internal" },
-          },
-        }),
-        Onboarding.registerSsh(),
-        Story.Client.awaitConnected(sshHost, { minGeneration: 1 }),
+    return Story.make({ name: "ssh-hostname-rename-and-teardown", hosts: [sshHost] })(
+      Onboarding.configureSsh(sshHost, {
+        provision: { label: "SSH Devbox", bearerToken: "ssh-token-1" },
+        prepare: {
+          firstAttemptBearerToken: "ssh-token-2",
+          renameHostnameAtAttempt: { attempt: 3, hostname: "renamed-devbox.internal" },
+        },
+      }),
+      Onboarding.registerSsh(),
+      Story.Client.awaitConnected(sshHost, { minGeneration: 1 }),
 
-        Connection.setPrRoutingPermission(sshHost, "read-write"),
-        Connection.expectEntry(sshHost, { prRoutingPermission: "read-write" }),
+      Onboarding.prepareRoute(sshHost),
+      Onboarding.expectSsh({ prepareOffer: [1, "ssh-token-2"] }),
+      Onboarding.expectStorage(sshHost, { sshProfileHostname: "devbox.internal" }),
 
-        Onboarding.prepareRoute(sshHost),
-        Connection.expectEntry(sshHost, { prRoutingPermission: "read-write" }),
-        Onboarding.expectSsh({ prepareOffer: [1, "ssh-token-2"] }),
+      Onboarding.prepareRoute(sshHost),
+      Onboarding.expectStorage(sshHost, { sshProfileHostname: "renamed-devbox.internal" }),
 
-        Connection.injectStorageFault({
-          hook: "prPermissionWrite",
-          message: "permission store locked",
-        }),
-        Onboarding.prepareRoute(sshHost, { expectFailure: true }),
-        Connection.expectEntry(sshHost, { prRoutingPermission: "read-write" }),
-        Onboarding.expectStorage(sshHost, { sshProfileHostname: "devbox.internal" }),
-
-        Connection.injectStorageFault({ hook: "prPermissionWrite", clear: true }),
-        Onboarding.prepareRoute(sshHost),
-        Connection.expectEntry(sshHost, { prRoutingPermission: "off" }),
-        Onboarding.expectStorage(sshHost, { sshProfileHostname: "renamed-devbox.internal" }),
-
-        Story.Client.remove(sshHost),
-        Onboarding.expectStorage(sshHost, { removedCleanly: { expectedSshDisconnects: 1 } }),
-      );
-    },
-  );
+      Story.Client.remove(sshHost),
+      Onboarding.expectStorage(sshHost, { removedCleanly: { expectedSshDisconnects: 1 } }),
+    );
+  });
 
   it.effect(
     "stores the bearer, clears flags on re-pair, protects platform primary, and rejects duplicate SSH",

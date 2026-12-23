@@ -222,7 +222,6 @@ function filesViewedScopeKey({ environmentId, reference }: FilesViewedTarget): s
     environmentId,
     reference.projectId,
     reference.host ?? null,
-    reference.expectedAccountId ?? null,
     reference.allowStale ?? null,
     reference.repository,
     reference.number,

@@ -85,10 +85,6 @@ Turn on **Review guides (beta)** in **Settings → Source control & issues** to 
 - On web, select lines in a stop to add a review comment or ask an agent about that stop.
 - Ask an agent to prepare guides for several pull requests and it starts them for you. After new pushes, choose **Rewrite guide** from the pull request's **⋯** menu.
 
-### Pull request sharing across environments
-
-Off by default. In **Settings → Environments → Pull request sharing** (**Pull request routing** on mobile), choose **Read PRs** or **Read and act** for each environment you trust. Review reads and actions can then go through another connected environment signed in to the same account on the same host; credentials stay on their machines. Enable it on both environments, and grant **Read and act** only to environments you control.
-
 ## Linked pull requests and watching
 
 A thread can link several pull requests, including ones from another repository on the same host. Creating one from Git actions, `gh pr create`, `glab mr create`, or an agent's `link_pull_request` call links it automatically. Manage links in **Linked items** or with **Link pull request to thread** in the command palette. For a custom review URL, give the agent the full URL, repository path, and numeric review ID. Without a supported hosting integration, the link is saved but its status is not tracked.

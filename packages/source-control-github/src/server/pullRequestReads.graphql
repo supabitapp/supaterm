@@ -1,8 +1,7 @@
 # Reads of the signed-in account, one pull request, or its repository.
 
-query RoutingIdentityViewer {
+query ViewerIdentity {
   viewer {
-    databaseId
     login
   }
 }

@@ -47,14 +47,14 @@ it.effect("maps credential verification failures without relabeling operation fa
       Effect.provide(
         mockApi({
           revalidateChecks: (_input, read) => read,
-          withVerifiedCredential: (_input, use) =>
+          withVerifiedCredential: (_input, operation) =>
             verificationFails
               ? Effect.fail(
                   new GitHubPullRequestApi.GitHubViewerLoginUnavailableError({
                     cwd: "/w",
                   }),
                 )
-              : use({ accountId: "123", viewer: "viewer", credentialFingerprint: "fingerprint" }),
+              : operation,
         }),
       ),
     );
@@ -62,13 +62,12 @@ it.effect("maps credential verification failures without relabeling operation fa
     if (verify === undefined)
       return yield* Effect.die("credential verification was not implemented");
     const input = { cwd: "/w", host: "github.com" };
-    const operation = () =>
-      Effect.sync(() => {
-        operations++;
-      }).pipe(Effect.andThen(Effect.fail("operation-failed")));
+    const operation = Effect.sync(() => {
+      operations++;
+    }).pipe(Effect.andThen(Effect.fail("operation-failed")));
     expect(yield* verify(input, operation).pipe(Effect.flip)).toMatchObject({
       _tag: "PullRequestProviderError",
-      operation: "routeIdentity",
+      operation: "verifyCredential",
     });
     expect(operations).toBe(0);
     verificationFails = false;

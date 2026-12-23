@@ -35,10 +35,6 @@ import {
   presentConnectionState,
   type EnvironmentConnectionPhase,
 } from "../../src/connection/presentation.ts";
-import {
-  PullRequestRoutingPermissions,
-  type PullRequestRoutingPermission,
-} from "../../src/connection/pullRequestRoutingPermissions.ts";
 import type { EnvironmentNotRegisteredError } from "../../src/connection/registry.ts";
 import { connectionRouteId, connectionRoutes } from "../../src/connection/routes.ts";
 import * as EnvironmentSupervisor from "../../src/connection/supervisor.ts";
@@ -102,15 +98,6 @@ const requireEntry = Effect.fn("ConnectionStory.requireEntry")(function* (
   const entry = (yield* SubscriptionRef.get(state.registry().entries)).get(box.environmentId);
   if (entry === undefined) throw new Error(`No registry entry for '${box.environmentId}'`);
   return entry;
-});
-
-const withPrPermissions = Effect.fn("ConnectionStory.withPrPermissions")(function* (
-  state: ClientStoryState,
-  box: HostRef,
-) {
-  const entry = yield* requireEntry(state, box);
-  const service = yield* PullRequestRoutingPermissions.pipe(Effect.provide(state.runtimeContext()));
-  return { entry, service };
 });
 
 export const Connection = {
@@ -217,15 +204,6 @@ export const Connection = {
     );
   },
 
-  setPrRoutingPermission(box: HostRef, permission: PullRequestRoutingPermission): StoryStep {
-    return doStep(`set PR routing permission on ${box.environmentId} -> ${permission}`, (state) =>
-      Effect.gen(function* () {
-        const { entry, service } = yield* withPrPermissions(state, box);
-        yield* service.set(entry, permission);
-      }),
-    );
-  },
-
   setPlatformBearer(
     box: HostRef,
     options: {
@@ -278,8 +256,8 @@ export const Connection = {
           readonly times?: number;
           readonly message: string;
         }
-      | { readonly hook: "credentialPut" | "prPermissionWrite"; readonly message: string }
-      | { readonly hook: "credentialPut" | "prPermissionWrite"; readonly clear: true },
+      | { readonly hook: "credentialPut"; readonly message: string }
+      | { readonly hook: "credentialPut"; readonly clear: true },
   ): StoryStep {
     return doStep(`configure storage fault (${fault.hook})`, (state) => {
       if (fault.hook === "registrationRemove" || fault.hook === "register") {
@@ -308,8 +286,7 @@ export const Connection = {
                   detail: fault.message,
                 }),
               );
-      if (fault.hook === "credentialPut") state.storage.beforeCredentialPut = hook;
-      else state.storage.beforePrPermissionWrite = hook;
+      state.storage.beforeCredentialPut = hook;
     });
   },
 
@@ -624,7 +601,6 @@ export const Connection = {
       readonly unsupported?: boolean;
       readonly alternateRouteCount?: number;
       readonly hasLearnedBearerRoute?: boolean;
-      readonly prRoutingPermission?: PullRequestRoutingPermission;
     },
   ): StoryStep {
     return expectStep(`${box.environmentId} registry entry`, (state) =>
@@ -665,10 +641,6 @@ export const Connection = {
                 r.profile.value.learned === true,
             ),
           ).toBe(expected.hasLearnedBearerRoute);
-        }
-        if (expected.prRoutingPermission !== undefined) {
-          const { service } = yield* withPrPermissions(state, box);
-          expect(yield* service.get(entry)).toBe(expected.prRoutingPermission);
         }
       }),
     );

@@ -33,6 +33,7 @@ import {
   routeKeepsItsHost,
   routesAfterRemoving,
   routeHttpBaseUrl,
+  savedAddressesKey,
   sendsTokenInClear,
   upsertRoute,
   usableRoutes,
@@ -308,6 +309,32 @@ const learnRelay = (overrides: Partial<Parameters<typeof mergeLearnedRoutes>[0]>
     relayAdvertisement,
     ...overrides,
   });
+
+describe("saved addresses key", () => {
+  const lan = route("http://192.168.1.20:4389");
+  const tailnet = route("https://remote.example.ts.net", "tailnet");
+  const entry = { ...lan, enabled: true };
+  const both = entryWithRoutes(entry, [lan, tailnet]);
+
+  it("changes with the saved addresses, not with their order", () => {
+    expect(savedAddressesKey(entryWithRoutes(entry, [tailnet, lan]))).toBe(savedAddressesKey(both));
+    expect(savedAddressesKey(both)).not.toBe(savedAddressesKey(entry));
+    expect(
+      savedAddressesKey(entryWithRoutes(entry, [lan, route("https://other.example", "tailnet")])),
+    ).not.toBe(savedAddressesKey(both));
+  });
+
+  it("ignores learned addresses", () => {
+    const learned = mergeLearnedRoutes({
+      entry,
+      activeRoute: lan,
+      reported: [{ httpBaseUrl: "http://192.168.1.21:4389" }],
+      allowInsecure: true,
+    })!;
+    expect(learned).toHaveLength(2);
+    expect(savedAddressesKey(entryWithRoutes(entry, learned))).toBe(savedAddressesKey(entry));
+  });
+});
 
 describe("relay route advertisements", () => {
   it.each([undefined, "https://custom-relay.example.test/"])(

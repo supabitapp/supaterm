@@ -9,11 +9,6 @@ import type { ConnectionCatalogEntry } from "../connection/catalog.ts";
 import { AVAILABLE_CONNECTION_STATE } from "../connection/model.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import {
-  PullRequestRoutingPermissions,
-  type PullRequestRoutingPermission,
-  type StoredPullRequestRoutingPermission,
-} from "../connection/pullRequestRoutingPermissions.ts";
-import {
   createAtomCommandScheduler,
   createRuntimeCommand,
   environmentSessionGenerationAtom,
@@ -91,34 +86,6 @@ export function createEnvironmentCatalogAtoms<R, E>(
   const catalogValueAtom = Atom.make((get) =>
     AsyncResult.getOrElse(get(catalogAtom), () => EMPTY_ENVIRONMENT_CATALOG_STATE),
   ).pipe(Atom.withLabel("environment-catalog-value"));
-
-  const pullRequestRoutingPermissionsAtom = runtime.atom(
-    Stream.unwrap(
-      PullRequestRoutingPermissions.pipe(Effect.map((permissions) => permissions.changes)),
-    ),
-    { initialValue: [] as ReadonlyArray<StoredPullRequestRoutingPermission> },
-  );
-  const pullRequestRoutingPermissionsValueAtom = Atom.make((get) =>
-    AsyncResult.getOrElse(get(pullRequestRoutingPermissionsAtom), () => []),
-  ).pipe(Atom.withLabel("environment-pull-request-routing-permissions"));
-  const setPullRequestRoutingPermission = createRuntimeCommand(runtime, {
-    label: "environment-catalog:pull-request-routing-permission",
-    scheduler: commandScheduler,
-    concurrency: serial,
-    execute: Effect.fn(function* (input: {
-      readonly environmentId: EnvironmentIdType;
-      readonly permission: PullRequestRoutingPermission;
-    }) {
-      const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
-      const entry = (yield* SubscriptionRef.get(registry.entries)).get(input.environmentId);
-      if (entry === undefined)
-        return yield* new EnvironmentRegistry.EnvironmentNotRegisteredError({
-          environmentId: input.environmentId,
-        });
-      const permissions = yield* PullRequestRoutingPermissions;
-      yield* permissions.set(entry, input.permission);
-    }),
-  });
 
   const networkStatusAtom = runtime.atom(
     Stream.unwrap(
@@ -223,8 +190,6 @@ export function createEnvironmentCatalogAtoms<R, E>(
   return {
     catalogAtom,
     catalogValueAtom,
-    pullRequestRoutingPermissionsValueAtom,
-    setPullRequestRoutingPermission,
     networkStatusAtom,
     networkStatusValueAtom,
     stateAtom,
