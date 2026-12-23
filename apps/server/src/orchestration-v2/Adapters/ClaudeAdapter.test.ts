@@ -3921,10 +3921,7 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
         const steer = h.claude.offers()[1];
         assert.equal(steer?.priority, "next");
         assert.isTrue(steer?.client_composed);
-        assert.include(
-          encodeJsonString(steer?.message.content),
-          "/review and check $HOME/cache and $unknown-skill",
-        );
+        assert.equal(steer?.message.content, "/review and check $HOME/cache and $unknown-skill");
       }).pipe(Effect.provide(layerAdapterTest)),
   );
 

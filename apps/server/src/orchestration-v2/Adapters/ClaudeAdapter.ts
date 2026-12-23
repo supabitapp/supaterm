@@ -17064,7 +17064,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             // Claude holds slash-prefixed prompts for a separate turn even at "next" priority.
             // A leading skill, or a path (a second slash in the first word), is sent literally.
             const steerMessage: SDKUserMessage =
-              (steerText !== turnInput.message.text && /^\s*\//u.test(promptText)) ||
+              (steerText !== turnInput.message.text && SLASH_COMMAND_PATTERN.test(promptText)) ||
               /^\/[^\s/]*\//u.test(promptText)
                 ? { ...prompt, client_composed: true }
                 : prompt;
