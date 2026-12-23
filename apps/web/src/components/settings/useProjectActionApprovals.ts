@@ -43,25 +43,14 @@ const approvalsAtom = Atom.family((key: string) => {
 /** Whether a person approved the actions that `supaterm.json` runs by itself in these checkouts. */
 export function useProjectActionApprovals(checkouts: readonly ActionCheckout[]) {
   const approvable = useEnvironmentsWithScope(checkouts, AuthTerminalOperateScope);
-  const asked = checkouts.flatMap(({ environmentId, projectId, file }) => {
-    const runs = file.flatMap(({ status, script }) =>
-      status === "on"
-        ? projectScriptTriggers(script).map((kind) => ({
-            kind,
-            name: script.name.toLowerCase(),
-            command: script.command,
-          }))
-        : [],
-    );
-    return runs.length > 0 ? [{ environmentId, projectId, runs }] : [];
-  });
-  // What runs decides what needs approval, so a change to it reads the approvals again.
+  const asked = checkouts.filter(({ file }) => file.length > 0);
+  // An action turned off drops out of the answer, so turning it on again must read a new one.
   const atom = approvalsAtom(
     JSON.stringify(
-      asked.map(({ environmentId, projectId, runs }) => [
+      asked.map(({ environmentId, projectId, file }) => [
         environmentId,
         projectId,
-        JSON.stringify(runs),
+        JSON.stringify(file),
       ]),
     ),
   );
@@ -70,24 +59,28 @@ export function useProjectActionApprovals(checkouts: readonly ActionCheckout[]) 
   const runs = asked.flatMap((checkout, index) => {
     const result = results[index]!;
     const answers = AsyncResult.isSuccess(result) ? result.value.projectScripts : undefined;
-    return checkout.runs.map(({ kind, name, command }) => {
-      const answer = answers?.find((entry) => entry.kind === kind && entry.command === command);
-      const approval: ActionApproval = answer
-        ? answer.approved
-          ? "approved"
-          : "needed"
-        : AsyncResult.isInitial(result) || result.waiting
-          ? "checking"
-          : "unknown";
-      return { checkout, name, approval };
-    });
+    return checkout.file.flatMap(({ status, script }) =>
+      (status === "on" ? projectScriptTriggers(script) : []).map((kind) => {
+        const answer = answers?.find(
+          (entry) => entry.kind === kind && entry.command === script.command,
+        );
+        const approval: ActionApproval = answer
+          ? answer.approved
+            ? "approved"
+            : "needed"
+          : AsyncResult.isInitial(result) || result.waiting
+            ? "checking"
+            : "unknown";
+        return { checkout, name: script.name.toLowerCase(), approval };
+      }),
+    );
   });
   const needed = runs.filter((run) => run.approval === "needed");
 
   return {
     /** One action can wait twice, once for each trigger, and in more than one checkout. */
     pendingCount: new Set(needed.map((run) => run.name)).size,
-    loading: results.length > 0 && results.every(AsyncResult.isInitial),
+    loading: runs.length > 0 && results.every(AsyncResult.isInitial),
     failed: runs.some((run) => run.approval === "unknown"),
     canApprove: needed.some(({ checkout }) => approvable.has(checkout.environmentId)),
     refresh,
