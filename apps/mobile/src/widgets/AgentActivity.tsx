@@ -43,6 +43,7 @@ function AgentActivity(
     failed: palette?.danger ?? (dark ? "#ff6467" : "#c10007"),
     completed: dark ? "#00d492" : "#007a55",
   };
+  const tint = (status: string) => (monochrome ? primary : (tints[status] ?? secondary));
   const icons = {
     approval: "exclamationmark.shield",
     user_input: "questionmark.circle",
@@ -80,7 +81,7 @@ function AgentActivity(
     <Image
       systemName={icons[status]}
       size={13}
-      color={tints[status] ?? secondary}
+      color={tint(status)}
       modifiers={[accessibilityLabel(label)]}
     />
   );
@@ -100,7 +101,7 @@ function AgentActivity(
             {line(first.thread, 15, primary, "semibold")}
             <HStack spacing={4}>
               {statusIcon(first)}
-              {line(first.label, 12, tints[first.status] ?? secondary, "semibold")}
+              {line(first.label, 12, tint(first.status), "semibold")}
             </HStack>
           </VStack>
         ) : null}

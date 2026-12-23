@@ -151,7 +151,7 @@ private struct Summary: Equatable {
         let label = ["approval", "user_input"].contains(count.status) ? "waiting" : "short_" + count.status
         HStack(spacing: 2) {
           Image(systemName: style.icon).foregroundStyle(style.tint)
-          Text(number).monospacedDigit().foregroundStyle(Color.primary)
+          Text(number).monospacedDigit()
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(labels[label] ?? labels[count.status] ?? "Supaterm")
@@ -232,7 +232,7 @@ private struct Summary: Equatable {
   var header: some View {
     HStack(spacing: 8) {
       mark
-      Text(title).foregroundStyle(Color.primary)
+      Text(title)
       if headlines.count > 1 {
         Spacer(minLength: 12)
         Text(text(headlines[1])).foregroundStyle(Color.secondary)
