@@ -1057,8 +1057,8 @@ importers:
         specifier: 0.5.0
         version: 0.5.0
       '@muse-code/sdk':
-        specifier: 1.4.6
-        version: 1.4.6(@types/node@24.12.4)
+        specifier: 1.5.1
+        version: 1.5.1(@types/node@24.12.4)
       '@supaterm/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -1991,8 +1991,8 @@ importers:
   packages/provider-muse:
     dependencies:
       '@muse-code/sdk':
-        specifier: 1.4.6
-        version: 1.4.6(@types/node@24.12.4)
+        specifier: 1.5.1
+        version: 1.5.1(@types/node@24.12.4)
       '@supaterm/contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -4984,9 +4984,10 @@ packages:
     resolution: {integrity: sha512-rgR9yxSaAJ+bcsi/XroT/S2AfPiIWloXAnrdfYSCms9ivVju0ishu/wW0J21Ho6+ZOR1r7RyeRbjiRuF87ix5Q==}
     engines: {node: '>=20'}
 
-  '@muse-code/sdk@1.4.6':
-    resolution: {integrity: sha512-pUENCnmn9q4e2xMXicdRbzbSMdH1fiyTIh5fVBXuxNdNP2ZKA0kwQz5fWMxIB8wzxS2ZyH0v27dvfbZuGuoUjg==}
+  '@muse-code/sdk@1.5.1':
+    resolution: {integrity: sha512-3AyqNWZj7pjlH3mSrhPIF/HxeUtHOEZsATJXiY9wvv2kfMtvRJwi+tCvIMb4dCqm/6XdUchfWmOcyHhQPM6kLQ==}
     engines: {node: '>=20'}
+    hasBin: true
     peerDependencies:
       '@types/node': 24.12.4
     peerDependenciesMeta:
@@ -16306,7 +16307,9 @@ snapshots:
       '@modelcontextprotocol/core': 2.4.0
       zod: 4.6.7
 
-  '@muse-code/sdk@1.4.6(@types/node@24.12.4)':
+  '@muse-code/sdk@1.5.1(@types/node@24.12.4)':
+    dependencies:
+      esbuild: 0.28.2
     optionalDependencies:
       '@types/node': 24.12.4
 
