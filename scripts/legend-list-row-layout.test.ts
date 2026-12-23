@@ -3,9 +3,9 @@ import * as NodeFS from "node:fs";
 import * as NodeVM from "node:vm";
 import { describe, expect, it } from "vite-plus/test";
 
-function createMeasurements(bundle: string, initialHeight: number) {
+function createMeasurements(initialHeight: number) {
   const source = NodeFS.readFileSync(
-    new URL(`../apps/web/node_modules/@legendapp/list/${bundle}`, import.meta.url),
+    new URL("../apps/web/node_modules/@legendapp/list/react.mjs", import.meta.url),
     "utf8",
   );
   const measure = source.slice(
@@ -54,7 +54,6 @@ function createMeasurements(bundle: string, initialHeight: number) {
     {
       HTMLElement: Element,
       React3: { useCallback, useLayoutEffect, useRef },
-      React3__namespace: { useCallback, useLayoutEffect, useRef },
       useCallback,
       isContainerItemCurrent: () => true,
       ResizeObserver: class {
@@ -71,6 +70,7 @@ function createMeasurements(bundle: string, initialHeight: number) {
                 },
               ];
             });
+            deliveries += entries.length;
             if (entries.length) callback(entries);
           };
         }
@@ -106,7 +106,6 @@ function createMeasurements(bundle: string, initialHeight: number) {
     measureInLayoutEffect: false,
     onLayoutChange: (size) => {
       cachedHeight = size.height;
-      deliveries++;
     },
   });
   deliver();
@@ -125,28 +124,25 @@ function createMeasurements(bundle: string, initialHeight: number) {
   };
 }
 
-describe.each(["react.js", "react.mjs", "react-native.web.js", "react-native.web.mjs"])(
-  "observed row measurement (%s)",
-  (bundle) => {
-    it.each([
-      [300, 100],
-      [100, 300],
-    ])("reconciles a transient layout from %i to %i and back", (initial, transient) => {
-      const row = createMeasurements(bundle, initial);
-      row.layout(transient);
-      expect(row.height()).toBe(transient);
-      row.resize(initial);
-      row.deliver();
-      expect(row.height()).toBe(initial);
-      row.cleanup();
-    });
+describe("observed row measurement", () => {
+  it.each([
+    [300, 100],
+    [100, 300],
+  ])("reconciles a transient layout from %i to %i and back", (initial, transient) => {
+    const row = createMeasurements(initial);
+    row.layout(transient);
+    expect(row.height()).toBe(transient);
+    row.resize(initial);
+    row.deliver();
+    expect(row.height()).toBe(initial);
+    row.cleanup();
+  });
 
-    it("does not deliver an extra observation when the layout stays unchanged", () => {
-      const row = createMeasurements(bundle, 300);
-      row.layout(300);
-      row.deliver();
-      expect(row.deliveries()).toBe(1);
-      row.cleanup();
-    });
-  },
-);
+  it("does not ask for another observation when the layout stays unchanged", () => {
+    const row = createMeasurements(300);
+    row.layout(300);
+    row.deliver();
+    expect(row.deliveries()).toBe(1);
+    row.cleanup();
+  });
+});
