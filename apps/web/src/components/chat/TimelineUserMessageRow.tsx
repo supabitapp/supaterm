@@ -414,7 +414,7 @@ export function UserMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mes
         render={
           <span
             tabIndex={0}
-            className="min-w-0 rounded-sm text-end text-xs text-muted-foreground outline-none transition-opacity delay-150 duration-300 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring starting:opacity-0"
+            className="-mx-1 min-w-0 rounded-sm px-1 text-end text-xs text-muted-foreground outline-none transition-opacity delay-150 duration-300 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring starting:opacity-0"
           />
         }
         label={gt`The agent reads new messages between steps.`}
