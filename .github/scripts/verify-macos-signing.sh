@@ -46,15 +46,10 @@ verify_app() {
     return 1
   }
   verify_code "$release_signer" --deep "${apps[0]}"
-  # Installed apps follow a change of signing team only if their own requirement accepts both.
-  local requirement id
-  requirement=$(codesign -d -r- "${apps[0]}" 2>/dev/null)
-  for id in 9ZLSJ2GN2B 48P5P2982K; do
-    [[ "$requirement" == *"certificate leaf[subject.OU] = \"$id\""* ]] || {
-      echo "The app's designated requirement does not accept team $id." >&2
-      return 1
-    }
-  done
+  [[ "$(codesign -d -r- "${apps[0]}" 2>/dev/null)" == "$(csreq -r .github/macos-designated-requirement.txt -t)" ]] || {
+    echo "The app does not carry .github/macos-designated-requirement.txt." >&2
+    return 1
+  }
   verify_native_files "${apps[0]}"
 }
 
