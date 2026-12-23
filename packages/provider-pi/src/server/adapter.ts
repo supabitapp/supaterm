@@ -105,6 +105,7 @@ import {
   PI_FILE_CHANGE_TOOLS,
   PI_SUPATERM_COMPACTION_EXTENSION_SOURCE,
   PI_SUPATERM_COMPACTION_POINT,
+  PI_SUPATERM_LITERAL_TOOL_PATHS,
   PI_SUPATERM_SUGGESTION_GUARD_EXTENSION_SOURCE,
   SUPATERM_PI_CACHE_SESSION_ID_ENV,
   PI_SUPATERM_PREPARED_COMPACTION_COMMAND,
@@ -750,6 +751,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
       let nativeCompactions = 0;
       const preparedHandOffPermit = Semaphore.makeUnsafe(1);
       let compactionPointReporting = false;
+      let literalToolPaths = false;
       const heldPrompts: Array<PiPromptSend> = [];
       // Prompts sent before the pump observed compaction_start are rejected
       // after it; they precede every prompt held since.
@@ -1504,6 +1506,10 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           });
         });
 
+      // Before 1.11, Pi dropped a leading @ from tool paths.
+      const usedToolPath = (rawPath: string | undefined) =>
+        literalToolPaths ? rawPath : rawPath?.replace(/^@/, "");
+
       const emitToolItem = Effect.fnUntraced(function* (
         turn: ActivePiTurn,
         event: PiRpcRecord,
@@ -1580,14 +1586,10 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           return;
         }
         if (toolName === "edit" || toolName === "write") {
-          // Pi strips one leading @ before opening the file but echoes it in both patch headers.
+          // Patch headers echo the path as written, even when Pi dropped its leading @.
           const rawPath = recordString(args, "path") ?? recordString(args, "file_path");
-          const strippedPath = rawPath?.replace(/^@/, "");
-          const fileName = strippedPath?.trim()
-            ? strippedPath
-            : phase === "stream"
-              ? "file"
-              : undefined;
+          const usedPath = usedToolPath(rawPath);
+          const fileName = usedPath?.trim() ? usedPath : phase === "stream" ? "file" : undefined;
           if (fileName) {
             const patch = recordString(recordField(resultRecord, "details"), "patch");
             const header =
@@ -1616,14 +1618,11 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           }
         }
         const output = piToolOutput(resultRecord, toolName);
-        // Pi strips @ only at the start of the raw argument, before preview trimming.
         const readPath =
           toolName === "read"
-            ? (recordString(args, "path") ?? recordString(args, "file_path"))
-                ?.replace(/^@/, "")
-                .trim()
+            ? usedToolPath(recordString(args, "path") ?? recordString(args, "file_path"))
             : undefined;
-        const viewedImagePath = viewedImagePreviewPath(readPath);
+        const viewedImagePath = viewedImagePreviewPath(readPath?.trim());
         yield* emit({
           type: "turn_item.updated",
           driver: PI_PROVIDER,
@@ -2498,6 +2497,10 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
               model === undefined || tokens === undefined || tokens === 0
                 ? null
                 : { model, tokens };
+            return;
+          }
+          if (recordString(event, "statusKey") === PI_SUPATERM_LITERAL_TOOL_PATHS) {
+            literalToolPaths = recordString(event, "statusText") !== undefined;
             return;
           }
           yield* updateExtensionStatus(event);

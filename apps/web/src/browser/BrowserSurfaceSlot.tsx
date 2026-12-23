@@ -163,8 +163,9 @@ function MainWindowBrowserSurfaceSlot(props: BrowserSurfaceSlotProps) {
               // In the sheet's portal and marked as a nested portal, so the dialog keeps treating
               // it as its own content for focus, outside presses and aria-hidden. Beside a split
               // pane's sheet it is outside the dialog, whose aria-hidden spares live regions.
+              // The inner element keeps the overlay from announcing its changes.
               <div
-                aria-live="off"
+                aria-live="polite"
                 className="pointer-events-none fixed overflow-hidden"
                 style={{
                   left: liftedRect.x,
@@ -176,7 +177,9 @@ function MainWindowBrowserSurfaceSlot(props: BrowserSurfaceSlotProps) {
                 data-browser-surface-overlay={tabId}
                 data-base-ui-portal=""
               >
-                {children}
+                <div aria-live="off" className="absolute inset-0">
+                  {children}
+                </div>
               </div>,
               lifted,
             )

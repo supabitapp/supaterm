@@ -76,4 +76,48 @@ describe("OpenCode2Client events", () => {
         ]);
       }),
   );
+
+  // Recorded from OpenCode 2.6.7. 2.1 dropped the `recent` field both events used to carry.
+  it.effect("reads the compaction events OpenCode 2.1 and later send", () =>
+    Effect.gen(function* () {
+      const { events } = yield* connect.pipe(
+        Effect.provide(
+          OpenCode2Client.layer.pipe(
+            Layer.provide(
+              layerServing([
+                {
+                  id: "evt_2a2ffdce0002414F4gudCQ4vYG",
+                  created: 1798031006944,
+                  type: "session.compaction.started",
+                  location: { directory: "/work" },
+                  data: { sessionID: "ses_x", reason: "manual", inputID: "msg_x" },
+                  durable: { aggregateID: "ses_x", seq: 71, version: 1 },
+                },
+                {
+                  id: "evt_2a2ffdce90026b2McThpR15kIk",
+                  created: 1798031006953,
+                  type: "session.compaction.ended",
+                  location: { directory: "/work" },
+                  data: {
+                    sessionID: "ses_x",
+                    reason: "manual",
+                    model: { id: "lab", providerID: "lab", variant: "default" },
+                    text: "## Objective",
+                    tokens: { input: 1000, output: 20, reasoning: 0, cache: { read: 0, write: 0 } },
+                    cost: 0,
+                  },
+                  durable: { aggregateID: "ses_x", seq: 73, version: 1 },
+                },
+              ]),
+            ),
+          ),
+        ),
+      );
+      const received = yield* (yield* events).pipe(Stream.runCollect);
+      assert.deepStrictEqual(
+        received.map((event) => event.type),
+        ["session.compaction.started", "session.compaction.ended"],
+      );
+    }),
+  );
 });

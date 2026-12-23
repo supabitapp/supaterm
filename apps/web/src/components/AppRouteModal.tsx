@@ -84,13 +84,6 @@ export function AppRouteModal({
         if (eventDetails.reason === "escape-key" && eventDetails.event.repeat) {
           return eventDetails.cancel();
         }
-        // Some IMEs cancel composition with an Escape that reports keyCode 229.
-        if (
-          eventDetails.reason === "escape-key" &&
-          (eventDetails.event.isComposing || eventDetails.event.keyCode === 229)
-        ) {
-          return eventDetails.cancel();
-        }
         // Closing unmounts a focused field without a blur, so commit-on-blur rows would
         // drop what was typed. Blur first so they commit.
         blurFocusedWithin(popupRef.current);

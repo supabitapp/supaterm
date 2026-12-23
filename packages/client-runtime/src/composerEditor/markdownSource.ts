@@ -198,6 +198,29 @@ function regionUnits(doc: ProseMirrorNode, { from, to }: TextRange) {
   return { text, units: inlineMarkdownUnitMarks(text) };
 }
 
+const WORD = /[\p{L}\p{M}\p{N}_]+(?:['’][\p{L}\p{M}\p{N}_]+)*/gu;
+
+/** The word next to a selection that holds markers but no word. */
+function wordBesideMarkers({ doc, selection }: EditorState, type: MarkType): TextSelection | null {
+  const region = sourceRegions(doc, type).find(
+    ({ from, to }) => from <= selection.from && selection.to <= to,
+  );
+  if (!region) return null;
+  const { text, units } = regionUnits(doc, region);
+  const from = selection.from - region.from;
+  const to = selection.to - region.from;
+  const words = [...text.matchAll(WORD)];
+  const holdsWord = words.some(({ index, 0: word }) => index < to && index + word.length > from);
+  if (holdsWord || !units.slice(from, to).includes(null)) return null;
+  const word =
+    units[to] && /\S/.test(text[to]!)
+      ? words.find(({ index }) => index >= to)
+      : words.findLast(({ index }) => index < from);
+  if (!word) return null;
+  const start = region.from + word.index;
+  return TextSelection.create(doc, start, start + word[0].length);
+}
+
 function collapseRegion(tr: Transaction, region: TextRange, type: MarkType): void {
   const { schema } = tr.doc.type;
   const { units } = regionUnits(tr.doc, region);
@@ -554,6 +577,13 @@ function markdownSourcePlugin(type: MarkType): Plugin<MarkdownSourceState> {
     },
     props: {
       decorations: (state) => markdownSourceKey.getState(state)?.decorations,
+      // The first click shows the markers and moves the word, so the second can land on a marker.
+      handleDoubleClick(editorView) {
+        const word = wordBesideMarkers(editorView.state, type);
+        if (!word) return false;
+        editorView.dispatch(editorView.state.tr.setSelection(word));
+        return true;
+      },
       handleDOMEvents: {
         mousedown: (_, event) => {
           mouseSelecting = event.button === 0;

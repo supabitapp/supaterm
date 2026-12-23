@@ -18,9 +18,9 @@
     "test": "vp test run --config ../../vite.config.ts --dir ."
   },
   "dependencies": {
-    "@opencode/client": "2.0.28",
-    "@opencode/protocol": "2.0.28",
-    "@opencode/schema": "2.0.28",
+    "@opencode/client": "2.6.7",
+    "@opencode/protocol": "2.6.7",
+    "@opencode/schema": "2.6.7",
     "@supaterm/contracts": "workspace:*",
     "@supaterm/provider-core": "workspace:*",
     "@supaterm/shared": "workspace:*",

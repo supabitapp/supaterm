@@ -15,7 +15,7 @@
     "test": "vp test run --config ../../vite.config.ts --dir ."
   },
   "dependencies": {
-    "@muse-code/sdk": "1.4.6",
+    "@muse-code/sdk": "1.5.1",
     "@supaterm/contracts": "workspace:*",
     "@supaterm/provider-core": "workspace:*",
     "@supaterm/shared": "workspace:*",

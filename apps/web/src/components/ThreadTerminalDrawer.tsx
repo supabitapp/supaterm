@@ -530,6 +530,8 @@ interface TerminalViewportProps {
   onAddTerminalContext?: (selection: TerminalContextSelection) => void;
   /** Focuses the viewport when it mounts; otherwise focus arrives through `focusTerminal`. */
   autoFocus?: boolean;
+  /** Shows a terminal another surface owns: never launches it, nor answers `focusTerminal`. */
+  inline?: boolean;
   visible: boolean;
   keybindings: ResolvedKeybindingsConfig;
 }
@@ -565,6 +567,7 @@ function TerminalSessionViewport({
   onSessionExited,
   onAddTerminalContext,
   autoFocus = false,
+  inline = false,
   visible,
   keybindings,
 }: TerminalViewportProps) {
@@ -699,7 +702,8 @@ function TerminalSessionViewport({
   const terminalSessionAtom = attachedTerminalSessionAtom(environmentId, {
     threadId,
     terminalId,
-    cwd,
+    // The server launches a missing terminal only when the attach names a cwd.
+    ...(inline ? {} : { cwd }),
     ...(worktreePath !== undefined ? { worktreePath } : {}),
     ...(runtimeEnv ? { env: runtimeEnv } : {}),
     ...(providerInstanceId ? { providerInstanceId } : {}),
@@ -747,10 +751,12 @@ function TerminalSessionViewport({
         )
       ) {
         hasHandledExitRef.current = true;
-        writeSystemMessage(
-          terminal,
-          status === "closed" ? m(msg("Terminal closed")) : m(msg("Process exited")),
-        );
+        if (!inline) {
+          writeSystemMessage(
+            terminal,
+            status === "closed" ? m(msg("Terminal closed")) : m(msg("Process exited")),
+          );
+        }
         window.setTimeout(() => {
           if (hasHandledExitRef.current) {
             handleSessionExited();
@@ -821,6 +827,7 @@ function TerminalSessionViewport({
         host: webGhosttyHost,
         theme: terminalThemeFromApp(mount),
         font: terminalFontOptions(setupFont.family, setupFont.size),
+        scrollRequiresFocus: inline,
         onData: (data) => handleData(data),
         onBinary: (data) =>
           void sendTerminalInput(data, readMessages()(msg("Terminal write failed")), "binary"),
@@ -849,7 +856,7 @@ function TerminalSessionViewport({
       terminal.setTheme(terminalThemeFromApp(mount));
       setupTerminal = terminal;
       terminalRef.current = terminal;
-      terminal.input.setAttribute("data-workspace-focus-default", "");
+      if (!inline) terminal.input.setAttribute("data-workspace-focus-default", "");
       terminal.input.readOnly = !hasTerminalWriteAccess();
       // Reapply font settings hydrated during loading, when terminalRef was null.
       const currentFont = terminalFontRef.current;
@@ -1395,7 +1402,7 @@ function TerminalSessionViewport({
         mount.focus({ preventScroll: true });
       }
     };
-  }, [cwd, environmentId, terminalId, terminalSessionAtom, threadId]);
+  }, [cwd, environmentId, inline, terminalId, terminalSessionAtom, threadId]);
 
   const attachContainer = (mount: HTMLDivElement) => {
     containerRef.current = mount;
@@ -1413,14 +1420,11 @@ function TerminalSessionViewport({
       autoFocusedRef.current = true;
       focusTerminal(threadRef, terminalId);
     }
-    const unregister = registerTerminalFocusTarget({
-      threadRef,
-      terminalId,
-      element: mount,
-      focus,
-    });
+    const unregister = inline
+      ? null
+      : registerTerminalFocusTarget({ threadRef, terminalId, element: mount, focus });
     return () => {
-      unregister();
+      unregister?.();
       containerRef.current = null;
     };
   };

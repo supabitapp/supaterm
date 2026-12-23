@@ -19,7 +19,7 @@
     "effect": "catalog:"
   },
   "devDependencies": {
-    "@earendil-works/pi-coding-agent": "1.10.0",
+    "@earendil-works/pi-coding-agent": "1.11.0",
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@supaterm/provider-testing": "workspace:*",

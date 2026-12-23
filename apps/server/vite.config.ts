@@ -45,18 +45,15 @@ if (!TELEMETRY_CHANNELS.includes(telemetryChannel)) {
 
 // tsdown's exe step refuses multi-chunk output (sourcemaps count), so build:exe packs separately.
 // "bundle" emits the embedded CLI. "1" builds dist-exe/supaterm from the bootstrap.
-// "bootstrap" stops at bin.mjs for Linux ARM64 injection with postject.
 const packMode = process.env.SUPATERM_PACK_EXE;
-const packBootstrap = packMode === "1" || packMode === "bootstrap";
-const packExecutable = packBootstrap || packMode === "bundle";
+const packExecutable = packMode === "1" || packMode === "bundle";
 const cliAssetDir = process.env.SUPATERM_CLI_ASSET_DIR ?? "";
 if (packExecutable && !cliAssetDir) throw new Error("Build the executable with build:exe.");
 const bundledOfficeEngines = new Set<string>();
-// TEMPORARY one-time Node fix. Remove when fixed: https://github.com/nodejs/node/issues/67048
-// No linux-arm64: --build-sea output cannot load on 16/64 KiB page kernels, so it builds natively.
 const SEA_TARGETS = {
   "darwin-arm64": { platform: "darwin", arch: "arm64" },
   "darwin-x64": { platform: "darwin", arch: "x64" },
+  "linux-arm64": { platform: "linux", arch: "arm64" },
   "linux-x64": { platform: "linux", arch: "x64" },
   "win-arm64": { platform: "win", arch: "arm64" },
   "win-x64": { platform: "win", arch: "x64" },
@@ -135,12 +132,13 @@ export default mergeConfig(
       ],
       // The executable embeds the bootstrap and the CLI as an asset; the history and process
       // launcher workers become hidden subcommands there instead of sibling scripts.
-      entry: packBootstrap
-        ? ["src/bin.ts"]
-        : packExecutable
-          ? ["src/binMain.ts"]
-          : ["src/bin.ts", "src/claude-history-worker.ts"],
-      outDir: packBootstrap ? "dist-exe" : packExecutable ? cliAssetDir : "dist",
+      entry:
+        packMode === "1"
+          ? ["src/bin.ts"]
+          : packExecutable
+            ? ["src/binMain.ts"]
+            : ["src/bin.ts", "src/claude-history-worker.ts"],
+      outDir: packMode === "1" ? "dist-exe" : packExecutable ? cliAssetDir : "dist",
       sourcemap: !packExecutable,
       // V8 keeps every loaded module's source resident.
       minify: true,
@@ -150,7 +148,7 @@ export default mergeConfig(
         charset: "ascii",
         keepNames: true,
         // The SEA main can only resolve built-ins; bin.ts serves the CLI's chunks from SEA assets.
-        ...(packBootstrap ? { codeSplitting: false } : {}),
+        ...(packMode === "1" ? { codeSplitting: false } : {}),
       },
       ...(packMode === "1"
         ? {
@@ -181,7 +179,7 @@ export default mergeConfig(
         // as node-gyp-build, losing native acceleration.
         alwaysBundle: shouldBundleCliDependency,
         neverBundle: (id: string) =>
-          (packBootstrap && id === "./binMain.ts") || isExternalCliDependency(id),
+          (packMode === "1" && id === "./binMain.ts") || isExternalCliDependency(id),
         onlyBundle: false,
       },
       banner: {

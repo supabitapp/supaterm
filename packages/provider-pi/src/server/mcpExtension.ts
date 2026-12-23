@@ -1,6 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-fetch, supaterm/no-global-process-runtime -- Pi runs this extension in its own Node process without Effect.
 import {
   stripFrontmatter,
+  VERSION,
   type AgentToolResult,
   type CompactionResult,
   type ExtensionAPI,
@@ -61,11 +62,20 @@ function isInside(root: string, target: string): boolean {
   );
 }
 
-// Pi's built-in edit/write normalize these forms before resolving against cwd.
+// Before 1.11, Pi's built-in edit/write replaced Unicode spaces and dropped a leading "@".
+function piRewritesToolPaths(): boolean {
+  const [major = 0, minor = 0] = VERSION.split(".").map(Number);
+  return major < 1 || (major === 1 && minor < 11);
+}
+
+// Resolve a path as Pi's built-in edit/write do.
 // Leave Windows shell aliases, device paths, and ambiguous names for confirmation.
 function resolveEditPath(input: string, cwd: string): string | undefined {
-  let path = input.replace(/[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g, " ");
-  if (path.startsWith("@")) path = path.slice(1);
+  let path = input;
+  if (piRewritesToolPaths()) {
+    path = path.replace(/[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g, " ");
+    if (path.startsWith("@")) path = path.slice(1);
+  }
   if (path === "~") path = NodeOS.homedir();
   else if (path.startsWith("~/") || (process.platform === "win32" && path.startsWith("~\\"))) {
     path = NodePath.join(NodeOS.homedir(), path.slice(2));
@@ -611,6 +621,10 @@ export default async function supatermMcpExtension(pi: ExtensionAPI) {
           NodePath.resolve(tool.sourceInfo.path) === NodePath.resolve(extensionPath),
       );
   };
+
+  pi.on("session_start", (_event, ctx) => {
+    ctx.ui.setStatus(piMcpConfig.LITERAL_TOOL_PATHS, piRewritesToolPaths() ? undefined : "1");
+  });
 
   pi.on("tool_call", async (event, ctx) => {
     const mode = runtimeMode();

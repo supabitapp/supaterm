@@ -8,6 +8,7 @@ import { isCommandPaletteOpen, openCommandPalette } from "../commandPaletteBus";
 import { useComposerDraftStore } from "../composerDraftStore";
 import { dispatchPreviewAction, type PreviewAction } from "../components/preview/previewActionBus";
 import { isAppModalPage } from "../components/sidebar/mainAppLocation";
+import { isImeComposing } from "../lib/imeComposition";
 import { isBrowserSurfaceFocused, isPanelFindAvailable } from "../lib/previewFocus";
 import {
   createNewThreadHandler,
@@ -214,14 +215,14 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
     // The oldest Escape scope on chat routes, so a dialog, a drag or the
     // pull request list claims the key first.
     onKeyDown: (event) => {
-      if (event.key !== "Escape") return false;
+      if (event.key !== "Escape" || isImeComposing(event)) return false;
       const selection = useThreadSelectionStore.getState();
       if (selection.selectedThreadKeys.size > 0) {
         event.preventDefault();
         selection.clearSelection();
         return;
       }
-      if (event.repeat || event.isComposing) return false;
+      if (event.repeat) return false;
       if (router.state.location.pathname !== "/pull-requests") return false;
       event.preventDefault();
       leavePullRequestsPage(router);

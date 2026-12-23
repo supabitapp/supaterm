@@ -2235,7 +2235,7 @@ describe("Working section", () => {
     });
     expect(ids(collapsed)).toEqual(["child", "newer", "older"]);
     expect(collapsed.groupHeadings[0]?.heading).toMatchObject({
-      dot: "attention",
+      status: "approval",
       active: true,
       collapsed: true,
       count: 2,

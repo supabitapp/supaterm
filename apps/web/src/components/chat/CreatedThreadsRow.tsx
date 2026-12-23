@@ -113,7 +113,7 @@ function CreatedThreadStatus({ thread }: { thread: EnvironmentThreadShell }) {
   return (
     <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground tabular-nums">
       {topStatus ? (
-        <ThreadTopStatusLabel topStatus={topStatus} status={shown.status} thread={thread} />
+        <ThreadTopStatusLabel topStatus={topStatus} thread={thread} />
       ) : thread.latestRun?.completedAt ? (
         <>
           <SidebarRelativeTime timestamp={thread.latestRun.completedAt} />

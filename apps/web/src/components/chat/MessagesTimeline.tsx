@@ -2152,6 +2152,7 @@ function WorktreeSetupTimelineRow({
               : null
           }
           onOpenTerminal={onOpenTerminal}
+          threadRef={ctx.threadRef}
         />
       </div>
     </TimelineRowExit>

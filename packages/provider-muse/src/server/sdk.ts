@@ -7,6 +7,7 @@ import * as NodeFSP from "node:fs/promises";
 
 import {
   spawnMspConnection,
+  type CommandOptions,
   type Connection,
   type ProcessExit,
   type SpawnedMspConnection,
@@ -31,14 +32,18 @@ export class MuseSdkError extends Schema.TaggedError<MuseSdkError>()("MuseSdkErr
 export interface MuseSdkHost {
   readonly connection: Pick<
     Connection,
-    | "command"
-    | "request"
-    | "mintCommandId"
-    | "onNotification"
-    | "onServerRequest"
-    | "onProtocolError"
-    | "closed"
-  >;
+    "mintCommandId" | "onNotification" | "onServerRequest" | "onProtocolError" | "closed"
+  > & {
+    readonly command: (
+      method: string,
+      params: Record<string, unknown>,
+      options?: CommandOptions,
+    ) => Promise<Record<string, unknown>>;
+    readonly request: (
+      method: string,
+      params?: Record<string, unknown>,
+    ) => Promise<Record<string, unknown>>;
+  };
   readonly initializeResult: Pick<SpawnedMspConnection["initializeResult"], "grantedCapabilities"> &
     Partial<Pick<SpawnedMspConnection["initializeResult"], "museHome">>;
   readonly exited: Promise<ProcessExit>;

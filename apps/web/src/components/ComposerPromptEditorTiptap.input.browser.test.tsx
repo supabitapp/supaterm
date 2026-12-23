@@ -341,10 +341,14 @@ it("leaves an Escape the composer does not handle unclaimed for app commands", a
   expect(reached).toEqual([false]);
 });
 
-it("leaves an Escape to the input method while the editor is composing", async () => {
+it.each([
+  ["Escape", 27],
+  ["Enter", 13],
+  ["Enter", 229],
+])("leaves %s (%i) to the input method while the editor is composing", async (key, keyCode) => {
   const reached: boolean[] = [];
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === "Escape") reached.push(event.defaultPrevented);
+    if (event.key === key) reached.push(event.defaultPrevented);
   };
   window.addEventListener("keydown", onKeyDown);
   using _listener = { [Symbol.dispose]: () => window.removeEventListener("keydown", onKeyDown) };
@@ -359,19 +363,19 @@ it("leaves an Escape to the input method while the editor is composing", async (
     editor.view.dom.dispatchEvent(new CompositionEvent("compositionstart"));
   });
   expect(editor.view.composing).toBe(true);
-  // Some browsers report isComposing false on an Escape the input method still owns.
-  await act(async () => {
-    editor.view.dom.dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key: "Escape",
-        code: "Escape",
-        keyCode: 27,
-        isComposing: false,
-        bubbles: true,
-        cancelable: true,
-      }),
-    );
+  // Some browsers report isComposing false on a key the input method still owns.
+  const keydown = new KeyboardEvent("keydown", {
+    key,
+    code: key,
+    keyCode,
+    isComposing: false,
+    bubbles: true,
+    cancelable: true,
   });
+  await act(async () => {
+    editor.view.dom.dispatchEvent(keydown);
+  });
+  expect(keydown.defaultPrevented).toBe(false);
   expect(composerCalls).toBe(0);
   expect(reached.every((claimed) => claimed)).toBe(true);
 });
@@ -712,6 +716,14 @@ describe("Markdown markers around styled text", () => {
       keys: "{Shift>}{Enter}{/Shift}",
       expected: "**bo**\n**ld** after",
       marks: { bold: ["bo", "ld"] },
+    },
+    {
+      name: "backspacing after typed bold deletes a closing marker",
+      value: "",
+      caret: 1,
+      keys: "**bold**{Backspace}",
+      expected: "**bold*",
+      marks: {},
     },
     {
       name: "a line break after typed inline code leaves the next line plain",

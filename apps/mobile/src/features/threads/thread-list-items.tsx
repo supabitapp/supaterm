@@ -3,10 +3,7 @@ import {
   threadCanChangeProject,
   threadCanStartHandoff,
 } from "@supaterm/client-runtime/state/peerLinks";
-import {
-  threadGroupPinnable,
-  type ThreadGroupDot,
-} from "@supaterm/client-runtime/state/thread-groups";
+import { threadGroupPinnable } from "@supaterm/client-runtime/state/thread-groups";
 
 import * as Dialog from "../../components/ui/Dialog";
 import type { ThreadRowProviderInstance } from "./thread-provider-instance";
@@ -176,11 +173,11 @@ const STATUS_GLYPHS: Record<
   ThreadStatus | "woke" | "snoozed",
   { readonly icon: AppSymbolName; readonly tint: string }
 > = {
-  approval: { icon: "exclamationmark.shield.fill", tint: "accent-warning-foreground" },
-  input: { icon: "questionmark.circle.fill", tint: "accent-adaptive-indigo-600-300" },
-  action: { icon: "person.fill", tint: "accent-adaptive-indigo-600-300" },
-  failed: { icon: "exclamationmark.circle.fill", tint: "accent-danger-foreground" },
-  limited: { icon: "exclamationmark.circle.fill", tint: "accent-warning-foreground" },
+  approval: { icon: "exclamationmark.shield", tint: "accent-warning-foreground" },
+  input: { icon: "questionmark.circle", tint: "accent-adaptive-indigo-600-300" },
+  action: { icon: "person", tint: "accent-adaptive-indigo-600-300" },
+  failed: { icon: "exclamationmark.circle", tint: "accent-danger-foreground" },
+  limited: { icon: "exclamationmark.circle", tint: "accent-warning-foreground" },
   working: { icon: "circle.dashed", tint: "accent-foreground-muted" },
   waiting: { icon: "clock", tint: "accent-foreground-muted" },
   connecting: { icon: "cloud", tint: "accent-foreground-muted" },
@@ -189,12 +186,11 @@ const STATUS_GLYPHS: Record<
   woke: { icon: "bell.badge", tint: "accent-adaptive-sky-600-400" },
   snoozed: { icon: "zzz", tint: "accent-foreground-muted" },
   // A finished run not yet read.
-  ready: { icon: "circle.fill", tint: "accent-adaptive-sky-600-400" },
+  ready: { icon: "checkmark.circle", tint: "accent-adaptive-emerald-600-400" },
 };
 // Android's Phosphor glyphs fill about 20 of their 24 units; SF Symbols fill the whole box, so
 // Android draws a size up to match them.
 const STATUS_ICON_SIZE = Platform.OS === "android" ? (14 * 24) / 20 : 14;
-const UNREAD_DOT_SIZE = Platform.OS === "android" ? (8 * 24) / 20 : 8;
 /** A row whose environment is checking in, so its content can be out of date. */
 const SYNC_DIMMED_STYLE = { opacity: 0.76 } as const;
 
@@ -207,7 +203,7 @@ function ThreadStatusGlyph(props: {
     <View className="items-center justify-center" style={{ width: STATUS_ICON_SIZE }}>
       <SymbolView
         name={glyph.icon}
-        size={props.status === "ready" ? UNREAD_DOT_SIZE : STATUS_ICON_SIZE}
+        size={STATUS_ICON_SIZE}
         tintColorClassName={props.selected ? selectedThreadRowColors.iconTintClassName : glyph.tint}
         type="monochrome"
       />
@@ -521,13 +517,6 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
   );
 });
 
-const GROUP_DOT_CLASS_NAME: Record<ThreadGroupDot, string> = {
-  attention: "bg-warning-foreground",
-  failed: "bg-danger-foreground",
-  unread: "bg-adaptive-sky-600-400",
-  working: "bg-foreground-muted",
-};
-
 const GROUP_RAIL_ELBOW_WIDTH = 8;
 const GROUP_RAIL_RADIUS = 4;
 
@@ -622,7 +611,9 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
   const sidebarPane = props.pane === "sidebar";
   const mutedText = sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-muted";
   const mutedTint = sidebarPane ? "accent-drawer-foreground-muted" : "accent-foreground-muted";
-  const standsOut = heading.active || (heading.dot !== null && heading.dot !== "working");
+  const standsOut =
+    heading.active ||
+    (heading.status !== null && heading.status !== "working" && heading.status !== "waiting");
   const countLabel = `${heading.count}${heading.partial ? "+" : ""}`;
   const pullRequestLabel = `${heading.pullRequestCount}${heading.partial ? "+" : ""}`;
   const done = heading.section === "done";
@@ -727,6 +718,14 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
         other: part`${{ shown: countLabel }} threads`,
       },
     )}`,
+    ...(heading.status
+      ? [
+          resolveThreadListRowStatusLabel(
+            { status: heading.status, isUnread: true, goalActive: false },
+            m,
+          ),
+        ]
+      : []),
     ...(props.sharedWakeLabelText ? [props.sharedWakeLabelText] : []),
     ...(heading.pullRequestCount > 0 ? [gt`Pull requests: ${{ count: pullRequestLabel }}`] : []),
   ].join(", ");
@@ -785,9 +784,7 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
           >
             {heading.group.name}
           </Text>
-          {heading.dot ? (
-            <View className={cn("h-1.5 w-1.5 rounded-full", GROUP_DOT_CLASS_NAME[heading.dot])} />
-          ) : null}
+          {heading.status ? <ThreadStatusGlyph status={heading.status} /> : null}
           {props.sharedWakeLabelText ? (
             <View className="shrink-0 flex-row items-center gap-1">
               <SymbolView

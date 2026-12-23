@@ -3820,10 +3820,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             ? (thread.snoozedUntil ?? null)
                             : null
                         }
-                        // All sections: a woken thread can classify straight
-                        // into the done tail (PR merged while snoozed), and
-                        // the wake signal must survive the trip. Still-snoozed
-                        // rows resolve to null on their own.
                         wokeAt={threadWokeAt(thread, { now: snoozeNow })}
                         isActive={isActive}
                         revealRef={isActive ? revealActiveRow : undefined}
