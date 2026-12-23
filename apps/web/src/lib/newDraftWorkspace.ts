@@ -11,6 +11,7 @@ import {
 } from "@supaterm/contracts";
 import { resolveNewThreadEnvMode, resolveProjectSettings } from "@supaterm/shared/projectSettings";
 import { flushSync } from "react-dom";
+import { create } from "zustand";
 
 import {
   composerDraftHasUserContent,
@@ -215,7 +216,23 @@ export function trackPendingWorkspaceDefault(
 
 type CheckoutOutcome = boolean | "moved";
 
-const pendingCheckouts = new Map<DraftId, Promise<CheckoutOutcome>>();
+interface DraftCheckoutSource {
+  readonly reference: string;
+  /** Null when stopping is not possible: a local checkout keeps moving the project's own ref. */
+  readonly cancel: (() => void) | null;
+}
+
+export interface PendingDraftCheckout extends DraftCheckoutSource {
+  readonly settled: Promise<CheckoutOutcome>;
+}
+
+const usePendingCheckouts = create<ReadonlyMap<DraftId, PendingDraftCheckout>>(() => new Map());
+
+export function usePendingDraftCheckout(draftId: DraftId | undefined) {
+  return usePendingCheckouts((checkouts) =>
+    draftId === undefined ? null : (checkouts.get(draftId) ?? null),
+  );
+}
 
 /**
  * A waiting send can resume only after the current checkout has been applied. Moving the draft
@@ -225,21 +242,29 @@ export function trackPendingDraftCheckout(
   draftId: DraftId,
   projectRef: ScopedProjectRef,
   checkoutReady: Promise<boolean>,
+  source: DraftCheckoutSource,
 ) {
   let resolve!: (outcome: CheckoutOutcome) => void;
   const settled = new Promise<CheckoutOutcome>((done) => {
     resolve = done;
   });
-  const isCurrent = () => pendingCheckouts.get(draftId) === settled;
+  const isCurrent = () => usePendingCheckouts.getState().get(draftId)?.settled === settled;
   const release = (outcome: CheckoutOutcome) => {
     unsubscribe();
-    if (isCurrent()) pendingCheckouts.delete(draftId);
+    if (isCurrent()) {
+      const remaining = new Map(usePendingCheckouts.getState());
+      remaining.delete(draftId);
+      usePendingCheckouts.setState(remaining, true);
+    }
     resolve(outcome);
   };
   const unsubscribe = useComposerDraftStore.subscribe((state) => {
     if (!isInProject(state.getDraftSession(draftId), projectRef)) release("moved");
   });
-  pendingCheckouts.set(draftId, settled);
+  usePendingCheckouts.setState(
+    new Map(usePendingCheckouts.getState()).set(draftId, { ...source, settled }),
+    true,
+  );
   checkoutReady.then(release, () => release(false));
   return isCurrent;
 }
@@ -248,8 +273,8 @@ export function trackPendingDraftCheckout(
 export function readPendingWorkspaceDefault(
   draftId: DraftId,
 ): Promise<CheckoutOutcome | void> | null {
-  const checkout = pendingCheckouts.get(draftId);
-  if (checkout) return checkout;
+  const checkout = usePendingCheckouts.getState().get(draftId);
+  if (checkout) return checkout.settled;
   const pending = pendingWorkspaceDefaults.get(draftId);
   if (pending === undefined) return null;
   const draft = useComposerDraftStore.getState().getDraftSession(draftId);

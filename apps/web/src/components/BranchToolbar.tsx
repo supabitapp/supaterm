@@ -32,6 +32,8 @@ import {
 import { BranchToolbarEnvironmentSelector } from "./BranchToolbarEnvironmentSelector";
 import { openAddProjectToMachine } from "./AddProjectToMachineDialog";
 import { BranchToolbarEnvModeSelector } from "./BranchToolbarEnvModeSelector";
+import { DraftCheckoutStatus } from "./DraftCheckoutStatus";
+import { usePendingDraftCheckout } from "~/lib/newDraftWorkspace";
 import { WorktreeRepositoriesControl } from "./WorktreeRepositoriesControl";
 import { useWorktreeBaseBranch } from "../worktreeRepositoryChoiceStore";
 import { ComposerSurface } from "./chat/ComposerSurface";
@@ -304,8 +306,8 @@ export const BranchToolbar = memo(function BranchToolbar({
   projectId,
   worktreePath,
   isServerThread,
-  showGitControls,
-  showBranchControls = showGitControls,
+  showGitControls: gitControlsOffered,
+  showBranchControls = gitControlsOffered,
   draftId,
   composerDraftTarget,
   onEnvModeChange,
@@ -327,6 +329,8 @@ export const BranchToolbar = memo(function BranchToolbar({
   projectPicker,
 }: BranchToolbarProps) {
   const m = useMessages();
+  const pendingCheckout = usePendingDraftCheckout(draftId);
+  const showGitControls = gitControlsOffered && pendingCheckout === null;
   const branchSelectorRef = useRef<BranchToolbarBranchSelectorHandle>(null);
   const threadRef = scopeThreadRef(environmentId, threadId);
   const setDraftThreadContext = useComposerDraftStore((store) => store.setDraftThreadContext);
@@ -482,7 +486,9 @@ export const BranchToolbar = memo(function BranchToolbar({
           offersBaseBranch={!showBranchControls}
         />
       ) : null}
-      {!showGitControls ? null : !showBranchControls ? (
+      {pendingCheckout ? (
+        <DraftCheckoutStatus checkout={pendingCheckout} onCancelled={onComposerFocusRequest} />
+      ) : !showGitControls ? null : !showBranchControls ? (
         startsNewWorktree ? (
           <span
             className="min-w-0 flex-initial truncate px-1.75 @xl/composer-surface:ml-auto"

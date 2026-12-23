@@ -299,7 +299,7 @@ patchedDependencies:
   "@react-native/normalize-colors@0.88.1": patches/@react-native__normalize-colors@0.88.1.patch
   # knip --cache reuses a config file's result while the config is unchanged, even after a file it
   # imports changes, so warm runs report stale setup files. Config files are loaded on every run.
-  knip@6.53.0: patches/knip@6.53.0.patch
+  knip@6.57.0: patches/knip@6.57.0.patch
 
 peerDependencyRules:
   allowAny:

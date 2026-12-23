@@ -439,6 +439,7 @@ import {
 import { QueuedRunsControl, type QueuedRunsControlHandle } from "./chat/QueuedRunsControl";
 import { useThreadLinkedPullRequest } from "./pullRequest/useThreadLinkedPullRequest";
 import { usePullRequestHandoffs } from "./pullRequest/usePullRequestActions";
+import { usePendingDraftCheckout } from "~/lib/newDraftWorkspace";
 import { useProactivePanels } from "../hooks/useProactivePanels";
 import { useRightPanelSurfaceClose } from "../hooks/useRightPanelSurfaceClose";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "./chat/ComposerBannerStack";
@@ -2777,6 +2778,7 @@ function ChatViewContent(props: ChatViewProps) {
       ? { projectId: activeProject.id, workspaceRoot: activeProject.workspaceRoot }
       : null,
   });
+  const pendingDraftCheckout = usePendingDraftCheckout(draftId ?? undefined);
   const checkoutPullRequestStable = useStableCallback(
     (reference: string, provider: SourceControlProviderKind | undefined) => {
       if (!draftId || !activeThread) return;
@@ -4666,7 +4668,9 @@ function ChatViewContent(props: ChatViewProps) {
                                               ? gt`Messages loading`
                                               : worktreeSetupBlocksSend
                                                 ? gt`Preparing worktree`
-                                                : projectCloneSendBlockReason))
+                                                : pendingDraftCheckout
+                                                  ? gt`Waiting for the checkout`
+                                                  : projectCloneSendBlockReason))
                               }
                               isPreparingWorktree={isPreparingWorktree && !sendQueuesBehindSetup}
                               attachedContextStrip={composerContextStrip}

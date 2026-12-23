@@ -121,14 +121,21 @@ const generatedSource = `import type { ImageSourcePropType } from "react-native"
   .join("\n")}\n} as const satisfies Readonly<Record<string, ImageSourcePropType>>;\n`;
 NodeFS.writeFileSync(generatedModulePath, generatedSource);
 
-const nativeDirectory = NodePath.join(appDirectory, "assets/icons");
-for (const [name, node] of Object.entries({
-  compose: icons.SquarePen,
-  delete: icons.Trash,
-  "chevron-down": icons.ChevronDown,
+const widgetStatus =
+  "modules/supaterm-widget-expiry/android/src/main/res/drawable/supaterm_widget_status";
+for (const [path, node] of Object.entries({
+  "assets/icons/compose": icons.SquarePen,
+  "assets/icons/delete": icons.Trash,
+  "assets/icons/chevron-down": icons.ChevronDown,
+  [`${widgetStatus}_approval`]: icons.ShieldAlert,
+  [`${widgetStatus}_user_input`]: icons.MessageCircleQuestion,
+  [`${widgetStatus}_failed`]: icons.CircleAlert,
+  [`${widgetStatus}_completed`]: icons.CircleCheck,
+  [`${widgetStatus}_working`]: icons.CircleDashed,
+  [`${widgetStatus}_stale`]: icons.CloudOff,
 })) {
   NodeFS.writeFileSync(
-    NodePath.join(nativeDirectory, `${name}.xml`),
+    NodePath.join(appDirectory, `${path}.xml`),
     `<vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
     android:viewportWidth="24" android:viewportHeight="24">

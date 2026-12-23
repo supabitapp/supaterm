@@ -16,7 +16,8 @@ import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { ToastProvider } from "~/components/ui/toast";
 import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
-import { readPendingWorkspaceDefault } from "~/lib/newDraftWorkspace";
+import { readPendingWorkspaceDefault, usePendingDraftCheckout } from "~/lib/newDraftWorkspace";
+import { DraftCheckoutStatus } from "../DraftCheckoutStatus";
 import { act, render, type Screen } from "../../../test/render";
 import { pressAgain } from "~/test/inlineConfirm";
 
@@ -369,7 +370,12 @@ it.each([false, true])(
   },
 );
 
-it("stops a detail-panel checkout handoff when its loading toast is dismissed", async () => {
+function CheckoutStatus({ draftId }: { draftId: DraftId }) {
+  const checkout = usePendingDraftCheckout(draftId);
+  return checkout ? <DraftCheckoutStatus checkout={checkout} /> : null;
+}
+
+it("stops a detail-panel checkout handoff when it is cancelled from the draft", async () => {
   setup();
   const checkoutDraftId = DraftId.make("detail-dismiss-draft");
   const checkoutThreadId = ThreadId.make("detail-dismiss-thread");
@@ -392,20 +398,23 @@ it("stops a detail-panel checkout handoff when its loading toast is dismissed", 
   });
   prepareThread.mockReturnValueOnce(prepared.promise);
 
-  await using screen = await render(<ToastProvider>{panel()}</ToastProvider>);
+  await using screen = await render(
+    <ToastProvider>
+      {panel()}
+      <CheckoutStatus draftId={checkoutDraftId} />
+    </ToastProvider>,
+  );
   const resolve = screen.getByRole("button", { name: "Resolve conflicts" });
   await userEvent.click(resolve);
-  const toast = page.getByRole("dialog", { name: "Preparing the pull request checkout..." });
-  await expect.element(toast).toBeVisible();
+  const cancel = screen.getByRole("button", { name: "Cancel checkout" });
+  await expect.element(cancel).toBeVisible();
   await vi.waitFor(() => {
     expect(prepareThread).toHaveBeenCalledTimes(1);
   });
   const waitingSend = readPendingWorkspaceDefault(checkoutDraftId);
   expect(waitingSend).not.toBeNull();
-  await userEvent.click(toast.getByText("Preparing the pull request checkout..."));
-  await expect.element(toast).toHaveFocus();
-  await userEvent.keyboard("{Escape}");
-  await expect.element(toast).not.toBeInTheDocument();
+  await userEvent.click(cancel);
+  await expect.element(cancel).not.toBeInTheDocument();
   await expect(waitingSend).resolves.toBe(false);
   expect(readPendingWorkspaceDefault(checkoutDraftId)).toBeNull();
 

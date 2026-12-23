@@ -6080,13 +6080,8 @@
   "48810c8dab78b33a": "Geräte werden gesucht…",
   "2d026c2e19cc1dfc": "Der Geräte-Hub konnte nicht gestartet werden.",
   "22a16f432d5a000e": "In dieser Umgebung wurden keine Simulatoren oder Emulatoren gefunden.",
-  "44576af332be3032": "iOS-Geräte",
-  "074ed33cf9045725": "Android-Geräte",
-  "e24d919461c4febd": "iOS-Simulatoren",
-  "64d6b4cc5c1ce06f": "Android-Emulatoren",
   "7a4354c674940f5d": "Physisch",
   "a61dc7b731090016": "Läuft",
-  "dea79f0b74adaf77": "Gestoppt",
   "32906eedaf3f26c6": [["name"], " stoppen"],
   "933754876d6ccd32": "Stoppen",
   "b7fc3c8b11777d62": [["name"], " öffnen"],
@@ -7309,22 +7304,8 @@
   "c0ddf3d7c5c08ac1": "Thread konnte nicht geöffnet werden",
   "6c94b1dc306cf78f": "Versuche es erneut aus dem Projekt oder öffne zuerst einen Thread.",
   "a95055a8bc99c595": "In einem Thread gefragt",
-  "7730aee3dee27102": [["term", "select", { "cr": "Checkout der Änderungsanfrage wird vorbereitet...", "mr": "Checkout des Merge Requests wird vorbereitet...", "other": "Checkout des Pull Requests wird vorbereitet..." }]],
   "8087afe43059f793": "Für den Checkout konnte kein Thread geöffnet werden",
   "d6d84e82fcee7616": [["term", "select", { "cr": "Checkout der Änderungsanfrage konnte nicht vorbereitet werden", "mr": "Checkout des Merge Requests konnte nicht vorbereitet werden", "other": "Checkout des Pull Requests konnte nicht vorbereitet werden" }]],
-  "22c11a0a71dcce05": "Hier ausgecheckt",
-  "08fe3f80641d31db": "Ausgecheckt",
-  "24d1d792809b5562": [
-    [
-      "term",
-      "select",
-      { "cr": "Dieses Repository ist auf dem Branch der Änderungsanfrage, mit einem darauf geöffneten Thread.", "mr": "Dieses Repository ist auf dem Branch des Merge Requests, mit einem darauf geöffneten Thread.", "other": "Dieses Repository ist auf dem Branch des Pull Requests, mit einem darauf geöffneten Thread." }
-    ]
-  ],
-  "1692f005d2a22fd0": [
-    ["term", "select", { "cr": "Die Änderungsanfrage ist in einem eigenen Worktree, mit einem darauf geöffneten Thread.", "mr": "Der Merge Request ist in einem eigenen Worktree, mit einem darauf geöffneten Thread.", "other": "Der Pull Request ist in einem eigenen Worktree, mit einem darauf geöffneten Thread." }]
-  ],
-  "8c5f332ff347a550": "Checkout bereit",
   "34bb5bc6948a02bf": ["Aktivität für ", ["term", "select", { "cr": "Änderungsanfrage", "mr": "Merge Request", "other": "Pull Request" }], " konnte nicht geladen werden"],
   "3ae42022232d13ad": [
     [
@@ -12222,5 +12203,11 @@
   "c82c2e3732669c2f": "Angehängte Dateien dürfen insgesamt bis zu 10 MB pro Nachricht groß sein.",
   "b8fa79bd3694a4d5": "Diese Datei kann nicht angehängt werden. Bilder müssen PNG, JPEG, GIF oder WebP sein.",
   "4ac4425e9c5460e8": "Dieses Element konnte nicht geladen werden.",
-  "1074b03709914a69": "Aktiver Link wird gesucht…"
+  "1074b03709914a69": "Aktiver Link wird gesucht…",
+  "48d7aa2984603b97": "Warten auf den Checkout",
+  "0b24b98d06a21b1d": ["#", ["number"], " wird ausgecheckt"],
+  "5e447e7272744eb0": "Checkout abbrechen",
+  "6254b2dd1843782c": "Geräte suchen",
+  "1937b0eb35a6473a": "Geräte aktualisieren",
+  "c9ee142365c4655f": ["Keine Geräte für „", ["query"], "“ gefunden."]
 }
