@@ -617,8 +617,13 @@ export const make = Effect.gen(function* () {
     if (!linked) {
       return null;
     }
-    const light = yield* findLinked(links.filter(({ theme }) => theme === "light"));
-    const dark = yield* findLinked(links.filter(({ theme }) => theme === "dark"));
+    // A themed file that cannot be read must not cost the project the icon already found.
+    const findThemed = (wanted: ThemeAppearance) =>
+      findLinked(links.filter(({ theme }) => theme === wanted)).pipe(
+        Effect.orElseSucceed(() => null),
+      );
+    const light = yield* findThemed("light");
+    const dark = yield* findThemed("dark");
     return { path: linked, ...(light ? { light } : {}), ...(dark ? { dark } : {}) };
   });
 

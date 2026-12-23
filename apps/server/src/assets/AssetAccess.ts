@@ -62,7 +62,7 @@ import { toHostDrivePath } from "../workspace/hostDrivePath.ts";
 import * as NativeAppIconResolver from "./NativeAppIconResolver.ts";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
 import { extractIcnsPng } from "./icns.ts";
-import { projectIconVisibility } from "./projectIconVisibility.ts";
+import { MAX_INSPECTED_ICON_BYTES, projectIconVisibility } from "./projectIconVisibility.ts";
 import {
   HEADER_IMAGE_EXTENSIONS,
   mediaFileRevision,
@@ -928,12 +928,19 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
         const readVersion = (filePath: string | undefined) =>
           filePath === undefined || filePath === icon.path
             ? Effect.succeed(null)
-            : readProjectIcon({
-                resource,
-                workspaceRoot,
-                filePath: path.relative(workspaceRoot, filePath),
-                isExternal: false,
-              }).pipe(Effect.orElseSucceed(() => null));
+            : fileSystem.stat(filePath).pipe(
+                Effect.flatMap((info) =>
+                  info.size > MAX_INSPECTED_ICON_BYTES
+                    ? Effect.succeed(null)
+                    : readProjectIcon({
+                        resource,
+                        workspaceRoot,
+                        filePath: path.relative(workspaceRoot, filePath),
+                        isExternal: false,
+                      }),
+                ),
+                Effect.orElseSucceed(() => null),
+              );
         const light = yield* readVersion(icon.light);
         const dark = yield* readVersion(icon.dark);
         const inLight = pickThemedIcon("light", detected, [light, dark]);

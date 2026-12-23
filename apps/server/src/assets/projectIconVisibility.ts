@@ -9,6 +9,8 @@ const inflate = NodeUtil.promisify<Uint8Array, NodeZlib.ZlibOptions, Buffer>(Nod
 
 const PNG_MAGIC = 0x89504e47;
 const ICO_MAGIC = 0x00000100;
+/** Reading an icon blocks the server, so one past this size is shown without a check. */
+export const MAX_INSPECTED_ICON_BYTES = 2 * 1024 * 1024;
 const MAX_PIXELS = 1024 * 1024;
 const MAX_SAMPLES_PER_SIDE = 256;
 const MIN_PAINTED_ALPHA = 96;
@@ -87,7 +89,8 @@ async function pngHiddenIn(png: Uint8Array): Promise<ThemeAppearance | null> {
   const interlaced = png[28] !== 0;
   // The other color types cannot hold transparency.
   const channels = PNG_CHANNELS[colorType];
-  const readable = depth === 8 || (depth === 16 && colorType !== 3);
+  // Optimizers pack a black logo's few palette entries into less than a byte per pixel.
+  const readable = colorType === 3 ? depth <= 8 : depth >= 8;
   if (channels === undefined || !readable || interlaced || width * height > MAX_PIXELS) return null;
 
   let palette: Uint8Array | undefined;
@@ -105,23 +108,26 @@ async function pngHiddenIn(png: Uint8Array): Promise<ThemeAppearance | null> {
   if (colorType === 3 && (!palette || !paletteAlpha)) return null;
 
   const sampleBytes = depth / 8;
-  const pixelBytes = channels * sampleBytes;
-  const rowBytes = width * pixelBytes;
+  const pixelBytes = Math.max(1, channels * sampleBytes);
+  const rowBytes = Math.ceil((width * channels * depth) / 8);
   const size = (rowBytes + 1) * height;
   const data = await inflate(Buffer.concat(compressed), { maxOutputLength: size });
   if (data.length < size) return null;
   undoPngFilters(data, rowBytes, height, pixelBytes);
 
   const read: ReadPixel = (row, x) => {
-    const pixel = row + x * pixelBytes;
-    const first = data[pixel]!;
     if (palette && paletteAlpha) {
-      const color = first * 3;
+      const bit = x * depth;
+      const shift = 8 - depth - (bit & 7);
+      const entry = (data[row + (bit >> 3)]! >> shift) & ((1 << depth) - 1);
+      const color = entry * 3;
       return [
         { r: palette[color] ?? 0, g: palette[color + 1] ?? 0, b: palette[color + 2] ?? 0 },
-        paletteAlpha[first] ?? 255,
+        paletteAlpha[entry] ?? 255,
       ];
     }
+    const pixel = row + x * pixelBytes;
+    const first = data[pixel]!;
     const second = data[pixel + sampleBytes]!;
     if (channels === 2) return [{ r: first, g: first, b: first }, second];
     return [
@@ -303,7 +309,7 @@ function svgHiddenIn(svg: string): ThemeAppearance | null {
     if (UNREADABLE.has(name)) painted++;
     else if (name === "stop") paintWith(own["stop-color"] ?? "black", color);
     else if (SHAPES.has(name)) {
-      paintWith(fill, color);
+      if (name !== "line") paintWith(fill, color);
       paintWith(stroke, color);
     }
   });
@@ -327,6 +333,7 @@ export interface ProjectIconVisibility {
 }
 
 async function inspect(bytes: Uint8Array): Promise<ProjectIconVisibility> {
+  if (bytes.length > MAX_INSPECTED_ICON_BYTES) return { hiddenIn: null, isAdaptive: false };
   try {
     const magic = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(0);
     if (magic === PNG_MAGIC) return { hiddenIn: await pngHiddenIn(bytes), isAdaptive: false };
