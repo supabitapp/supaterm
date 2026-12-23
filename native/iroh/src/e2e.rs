@@ -556,14 +556,16 @@ async fn a_dial_starts_at_the_saved_home_relay_only_when_it_is_listed() {
 async fn a_dial_by_id_reaches_a_nearby_host_without_lookup_or_relay() {
     let (_map, relay, _server) = iroh::test_utils::run_relay_server().await.unwrap();
     let ingress = ingress().await;
+    let seed = [25; 32];
+    let host_id = SecretKey::from_bytes(&seed).public().to_string();
     let mut host = Helper::spawn();
     host.send(json!({
         "type": "host.start",
-        "secretKey": hex(&[25; 32]),
+        "secretKey": hex(&seed),
         "relayUrls": urls(&[&relay]),
         "ingress": { "address": ingress.address, "secret": INGRESS_SECRET },
     }));
-    let host_id = host.next("host.ready").await["endpointId"].clone();
+    // Not after host.ready: the addresses can come before it, and `next` drops what it skips.
     let addrs = loop {
         let addrs = host.next("host.addrs").await["direct"].clone();
         if addrs.as_array().is_some_and(|addrs| !addrs.is_empty()) {
