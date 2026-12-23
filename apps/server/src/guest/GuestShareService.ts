@@ -11,7 +11,6 @@ import {
   GuestShareId,
   type GuestCancelRequest,
   type GuestHoldRequest,
-  type GuestShareAccess,
   guestShareDuration,
   type GuestSkills,
   type GuestRespondRequest,
@@ -27,7 +26,6 @@ import {
   type OrchestrationV2GetTurnItemResult,
   type OrchestrationV2ThreadHistoryPage,
   type OrchestrationV2ThreadStreamItem,
-  type OrchestrationV2TurnItem,
   publishesIrohHomeRelay,
   type ThreadGuestShare,
   ThreadId,
@@ -86,14 +84,7 @@ import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { makeGuestActions } from "./guestActions.ts";
 import { GuestRelay, type GuestRelayReach } from "./GuestRelay.ts";
-import {
-  guestCheckpointScope,
-  guestEvent,
-  guestItem,
-  guestMessage,
-  guestSubagent,
-  guestThread,
-} from "./guestItems.ts";
+import { guestEvent, guestHistoryPage, guestItem, guestProjection } from "./guestItems.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import { guestShareView, guestThreadModel } from "./guestView.ts";
@@ -259,13 +250,6 @@ const threadOf = (event: OrchestrationV2DomainEvent): OrchestrationV2AppThread |
 
 /** A machine nobody named goes by its hostname, which can be its address, as on a cloud server. */
 const HOST_ADDRESS = /\d+(?:[.-]\d+){3}|\S\.[a-z]{2,}/i;
-
-const guestRow =
-  (access: GuestShareAccess) =>
-  <Row extends { readonly item: OrchestrationV2TurnItem }>(row: Row): Row => ({
-    ...row,
-    item: guestItem(row.item, access),
-  });
 
 const make = Effect.gen(function* () {
   const observe = yield* HistoryReads.HistoryReads;
@@ -644,15 +628,7 @@ const make = Effect.gen(function* () {
     );
     const bounded = buildBoundedThreadProjection({
       snapshotSequence: snapshot.snapshotSequence,
-      projection: projectThreadProjectionForWire({
-        ...snapshot.projection,
-        thread: guestThread(snapshot.projection.thread),
-        messages: snapshot.projection.messages.map(guestMessage),
-        subagents: snapshot.projection.subagents.map(guestSubagent),
-        checkpointScopes: snapshot.projection.checkpointScopes.map(guestCheckpointScope),
-        turnItems: snapshot.projection.turnItems.map((item) => guestItem(item, access)),
-        visibleTurnItems: snapshot.projection.visibleTurnItems.map(guestRow(access)),
-      }),
+      projection: projectThreadProjectionForWire(guestProjection(snapshot.projection, access)),
       pruneOffWindowMessages: true,
     });
     const openingSnapshot: OrchestrationV2ThreadStreamItem = {
@@ -760,12 +736,7 @@ const make = Effect.gen(function* () {
       .getThreadHistoryPage(thread.id, cursor)
       .pipe(Effect.mapError(() => unavailable));
     observe?.("guestHistory", page.items);
-    return compactHistoryPageForWire({
-      ...page,
-      items: page.items.map(guestRow(guestShareAccess(share))),
-      ...(page.messages ? { messages: page.messages.map(guestMessage) } : {}),
-      ...(page.subagents ? { subagents: page.subagents.map(guestSubagent) } : {}),
-    });
+    return compactHistoryPageForWire(guestHistoryPage(page, guestShareAccess(share)));
   });
 
   const commandOutput = Effect.fn("GuestShareService.commandOutput")(function* (

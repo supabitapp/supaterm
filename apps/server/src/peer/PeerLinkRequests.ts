@@ -468,6 +468,7 @@ const outcomeNotice = (
           source: { kind: "background_task" },
           outcome: "completed",
           summary: `Linked ${label}`,
+          machine: label,
         },
       };
     }
@@ -478,6 +479,7 @@ const outcomeNotice = (
           source: { kind: "background_task" },
           outcome: "failed",
           summary: `Could not link ${target}`,
+          machine: target,
         },
       };
     default:
@@ -487,6 +489,7 @@ const outcomeNotice = (
           source: { kind: "background_task" },
           outcome: "cancelled",
           summary: `Declined to link ${target}`,
+          machine: target,
         },
       };
   }

@@ -8,6 +8,7 @@ import {
   EnvironmentId,
   EventId,
   GuestMessageId,
+  GitRefName,
   GuestShareId,
   GUEST_SHARE_TTL_MS,
   guestShareDuration,
@@ -640,6 +641,11 @@ const remoteSubagent = (nodeId: string, runId: RunId, now: DateTime.Utc) => ({
     title: "PRIVATE-remoteLaunchTitle",
     completionWake: "always" as const,
   },
+  workflow: {
+    runHandles: { transcriptDir: "/home/PRIVATE-transcripts", scriptPath: "/home/PRIVATE-script" },
+    phases: [],
+    agents: [],
+  },
   nativeTaskRef: null,
   prompt: "Check the build",
   title: null,
@@ -657,7 +663,8 @@ it.effect("names no other thread, machine or host file in anything a guest reads
     const eventSink = yield* EventSink.EventSinkV2;
     const runId = yield* ownerRun;
     const now = yield* DateTime.now;
-    const { thread } = yield* orchestrator.getThreadRecords(threadId, []);
+    const { thread, runs } = yield* orchestrator.getThreadRecords(threadId, ["runs"]);
+    const run = runs[0]!;
     const reference = (field: string) => ({
       threadId: ThreadId.make(`thread:PRIVATE-${field}`),
       environmentId: EnvironmentId.make(`environment:PRIVATE-${field}`),
@@ -669,7 +676,8 @@ it.effect("names no other thread, machine or host file in anything a guest reads
         launchedThreadId: ThreadId.make("thread:PRIVATE-launchedThreadId"),
       },
       outcome: "completed" as const,
-      summary: `Notice ${label}`,
+      summary: `Linked PRIVATE-machine for ${label}`,
+      machine: "PRIVATE-machine",
       threads: [reference("threads")],
     });
     const sender = {
@@ -747,6 +755,7 @@ it.effect("names no other thread, machine or host file in anything a guest reads
               payload: {
                 ...thread,
                 launchedFrom: reference("launchedFrom"),
+                movedSubagentBranches: [GitRefName.make("PRIVATE-branch")],
                 delegatedFrom: reference("delegatedFrom"),
                 linkOrigin: { sessionId: "PRIVATE-session", label: "PRIVATE-linkOrigin" },
                 workflowRun: {
@@ -761,6 +770,20 @@ it.effect("names no other thread, machine or host file in anything a guest reads
                   environmentId: EnvironmentId.make("environment:PRIVATE-handoff"),
                   label: "PRIVATE-handoff",
                   lastError: "PRIVATE-handoffError",
+                },
+              },
+            },
+            {
+              ...eventBase,
+              id: EventId.make(`event:run:${label}`),
+              type: "run.updated",
+              runId,
+              payload: {
+                ...run,
+                workspacePreparation: {
+                  type: "worktree",
+                  baseRef: "main",
+                  repositories: [{ path: "/home/PRIVATE-repository" }],
                 },
               },
             },
@@ -836,7 +859,7 @@ it.effect("names no other thread, machine or host file in anything a guest reads
       commandId: CommandId.make("close-after-private-fields"),
       threadId,
     });
-    const run = (yield* orchestrator.getThreadRecords(threadId, ["runs"])).runs[0]!;
+
     yield* eventSink.write({
       events: [
         {
@@ -872,7 +895,7 @@ it.effect("names no other thread, machine or host file in anything a guest reads
     const received = JSON.stringify(Array.from(yield* Stream.runCollect(events)));
     for (const id of [...before, ...during]) assert.include(received, id);
     for (const label of ["before", "during"]) {
-      assert.include(received, `Notice ${label}`);
+      assert.include(received, `Linked another machine for ${label}`);
       assert.include(received, `message:${label}`);
     }
     const read = `${received}${inherited}${JSON.stringify(details)}${JSON.stringify(Array.from(output))}`;

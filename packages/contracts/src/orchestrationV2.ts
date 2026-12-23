@@ -1888,6 +1888,8 @@ export const OrchestrationV2Notification = Schema.Struct({
   sourceRunId: Schema.optional(RunId),
   outcome: OrchestrationV2NotificationOutcome,
   summary: TrimmedNonEmptyString,
+  /** The linked machine `summary` names, so a share link can leave it out. */
+  machine: Schema.optional(Schema.String),
   detail: Schema.optional(Schema.String),
   /** The threads it is about, when `source` does not name one child thread here. */
   threads: Schema.optional(Schema.Array(OrchestrationV2ThreadReference)),
