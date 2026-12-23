@@ -29,12 +29,15 @@ export function resolveThreadListRowStatusLabel(
   input: {
     readonly status: ThreadRowStatus;
     readonly isUnread: boolean;
+    readonly starting?: boolean;
     readonly goalActive: boolean;
   },
   resolve: MessageResolver = mSource,
 ): string | undefined {
   if (isThreadRowConnectionStatus(input.status))
     return resolve(CONNECTION_STATUS_LABEL[input.status]);
+  if (input.status === "working" && input.starting)
+    return resolve(msg({ context: "thread status, the agent has not begun yet" })`Starting`);
   // A native /goal keeps the agent going across turns until it is met.
   if (input.status === "working" && input.goalActive)
     return resolve(msg({ context: "thread status, working toward a goal" })`Goal`);
