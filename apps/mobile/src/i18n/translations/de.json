@@ -3723,6 +3723,8 @@
   "82e06f1c9780e8ed": [["days"], " T."],
   "714fc58594f960e9": [["seconds"], " s"],
   "87bf9917a9349f91": [["hours"], " Std. ", ["minutes"], " Min."],
+  "eaa5179af33038f2": "Diese Nachricht läuft als Nächstes",
+  "83054aaead6ee317": "Skills und Befehle brauchen eine eigene Runde. Sie startet, sobald die aktuelle endet.",
   "5b853cb8f48ee8b4": ["Nächste Nachricht enthält „", ["title"], "“"],
   "f864e9247ecd48fb": "Deine nächste Nachricht enthält Kontext aus einem anderen Thread",
   "e45dcf348dd8213e": "Diese Verbindung kann keine Threads ändern.",
