@@ -432,7 +432,7 @@ describe("sidebar drag projection", () => {
     },
   );
 
-  it("keeps permanent Pinned and Active headers at their measured height", () => {
+  it.each([32, 20])("keeps permanent %ipx Pinned and Active headers at their height", (height) => {
     const items = [
       pinnedHeader,
       thread("p", "pinned"),
@@ -443,11 +443,11 @@ describe("sidebar drag projection", () => {
     ];
     const args = layout(items, "a2", "a1");
     for (const index of [0, 2]) {
-      args.rects[index]!.height = 32;
-      args.rects[index]!.bottom += 32;
+      args.rects[index]!.height = height;
+      args.rects[index]!.bottom += height;
       for (const rect of args.rects.slice(index + 1)) {
-        rect.top += 32;
-        rect.bottom += 32;
+        rect.top += height;
+        rect.bottom += height;
       }
     }
     const strategy = withStatusInbox({

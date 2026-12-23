@@ -43,8 +43,9 @@ const COMPACT_ROW_HEIGHT = 32;
 const DETAILED_ROW_HEIGHT = 46;
 // The space above the first shelf's line is part of its header, as is the space above a heading
 // that follows a row.
-const FIRST_SHELF_HEADER_HEIGHT = 40;
-const SHELF_HEADER_HEIGHT = 32;
+const FIRST_SHELF_HEADER_HEIGHT = 32;
+const SHELF_HEADER_HEIGHT = 24;
+const COARSE_POINTER_HEADER_EXTRA = 8;
 const PROJECT_HEADING_HEIGHT = 36;
 const isHiddenRow = (item: SidebarListItem) => item.kind === "thread" && item.hidden === true;
 
@@ -318,12 +319,15 @@ export function createSidebarSortingStrategy(input: {
   routeThreadKey?: string | null;
   /** Rows outside Done take two lines. */
   detailed?: boolean;
+  /** Section headings are taller under a finger. */
+  coarsePointer?: boolean;
   /** Minimum space for a pinned boundary label while dragging, including
    * the otherwise hidden target for an empty section. */
   boundaryLabelHeight?: number;
 }): SortingStrategy {
   if (input.enabled === false) return () => stationary;
   const { items } = input;
+  const headerExtra = input.coarsePointer ? COARSE_POINTER_HEADER_EXTRA : 0;
   const indices = new Map(items.map((item, index) => [sidebarListItemId(item), index]));
   let previous: Pick<Layout, "rects" | "activeIndex" | "overIndex"> | undefined;
   let transforms: ReturnType<SortingStrategy>[] = [];
@@ -416,7 +420,7 @@ export function createSidebarSortingStrategy(input: {
       if (item.kind !== "thread" && item.kind !== "thread-group") {
         if (isShelfHeader(item)) {
           const height = rects[index]?.height;
-          if (height) headerScale ??= height / FIRST_SHELF_HEADER_HEIGHT;
+          if (height) headerScale ??= height / (FIRST_SHELF_HEADER_HEIGHT + headerExtra);
         }
         continue;
       }
@@ -535,9 +539,11 @@ export function createSidebarSortingStrategy(input: {
         item.kind === "group"
           ? PROJECT_HEADING_HEIGHT * scale
           : isShelfHeader(item)
-            ? (next && "section" in next && next.section === "working"
+            ? ((next && "section" in next && next.section === "working"
                 ? FIRST_SHELF_HEADER_HEIGHT
-                : SHELF_HEADER_HEIGHT) * scale
+                : SHELF_HEADER_HEIGHT) +
+                headerExtra) *
+              scale
             : item.kind === "thread" &&
                 (item.section === "pinned" ||
                   item.section === "active" ||
@@ -548,7 +554,7 @@ export function createSidebarSortingStrategy(input: {
         item.kind === "thread" && item.key === active.key && active.section !== item.section;
       return item.kind === "marker" &&
         (item.marker === "pinned-header" || item.marker === "active-header")
-        ? Math.max(rect?.height ?? 0, labelHeight)
+        ? rect?.height || labelHeight
         : item.kind === "marker" && item.marker.endsWith("placeholder")
           ? slimHeight
           : moved
