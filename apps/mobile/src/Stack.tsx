@@ -456,24 +456,24 @@ const SETTINGS_SCREENS = {
 // across two bars the whole screen slides).
 const THREAD_LINKING_PREFIX = "threads/:environmentId/:threadId";
 
+export function rootPathnameFromState(state: NavigationState): string {
+  // A route param without its own path segment, such as a terminal's id, lands in the query.
+  const path = getPathFromState(state, navigationPathConfig).split("?", 1)[0]!;
+  return path.startsWith("/") ? path : `/${path}`;
+}
+
 function workspaceLocationFromState(state: NavigationState) {
   const routes = state.routes.filter((route) => !isWorkspaceOverlayRoute(route.name));
   const effectiveState =
     routes.length > 0 && routes.length !== state.routes.length
       ? ({ ...state, routes, index: routes.length - 1 } as NavigationState)
       : state;
-  const path = getPathFromState(effectiveState, navigationPathConfig);
   const route = effectiveState.routes[effectiveState.index];
   return {
-    pathname: path.startsWith("/") ? path : `/${path}`,
+    pathname: rootPathnameFromState(effectiveState),
     routeKey: route?.key,
     routeName: route?.name,
   };
-}
-
-export function rootPathnameFromState(state: NavigationState): string {
-  const path = getPathFromState(state, navigationPathConfig);
-  return path.startsWith("/") ? path : `/${path}`;
 }
 
 function RootStackLayout(props: {
