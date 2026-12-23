@@ -3,9 +3,9 @@ import { useNavigation, type StaticScreenProps } from "@react-navigation/native"
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import {
   GUEST_ACCESS_COPY,
+  GUEST_CONTROL_WARNING,
   GUEST_DURATION_COPY,
   GUEST_DURATIONS,
-  GUEST_CONTROL_WARNING,
   isCreatedGuestShareLive,
   resolveGuestShareChoice,
 } from "@supaterm/client-runtime/state/guest-share";
