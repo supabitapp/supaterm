@@ -477,15 +477,21 @@ export const Head = () => <head>{/* <link rel="icon" href="/old.svg" /> */}</hea
             icon: { path: "public/a.svg", light: "public/a.svg", dark: "public/b.svg" },
           },
           {
+            iconPath: "brand/mark.svg",
+            files: ["brand/mark.svg", "brand/mark-dark.svg", "favicon.svg"],
+            icon: { path: "brand/mark.svg", dark: "brand/mark-dark.svg" },
+          },
+          {
             picked: "favicon.svg",
             files: ["favicon.svg", "favicon-dark.svg"],
             icon: { path: "favicon.svg" },
           },
         ];
-        for (const { files, html, picked, icon } of cases) {
+        for (const { files, html, iconPath, picked, icon } of cases) {
           const cwd = yield* makeTempDir;
           for (const file of files) yield* writeTextFile(cwd, file, `<svg>${file}</svg>`);
           if (html) yield* writeTextFile(cwd, "index.html", html);
+          if (iconPath) yield* writeTextFile(cwd, "supaterm.json", JSON.stringify({ iconPath }));
           const expected = Object.entries(icon).map(([key, file]) => [key, path.join(cwd, file)]);
           expect(yield* resolver.resolveIcon(cwd, picked)).toEqual(Object.fromEntries(expected));
         }

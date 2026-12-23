@@ -203,7 +203,7 @@ export const isMissingWorkspaceRoot = (error: ProjectFaviconResolutionError): bo
 
 /**
  * A project's icon, with the files it ships for light and dark themes. An icon picked in the
- * project's settings or its supaterm.json has none, so it is shown as picked.
+ * project's settings has none, so it is shown as picked.
  */
 export interface ProjectIcon extends Readonly<Partial<Record<ThemeAppearance, string>>> {
   readonly path: string;
@@ -735,7 +735,7 @@ export const make = Effect.gen(function* () {
         "workspace",
       );
       if (existing) {
-        return { path: existing };
+        return yield* withThemedFiles({ path: existing });
       }
     }
 

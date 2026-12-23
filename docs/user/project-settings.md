@@ -21,7 +21,7 @@ Use the **"Applying settings for …"** sentence at the top of Settings on web a
 
 ## Project icons, actions, and repositories
 
-- **Icons**: In **Settings → Projects**, choose an icon, emoji, monogram, or image for every checkout of the project, or **Automatic** to let Supaterm detect one again. A detected icon follows your theme when the project ships a version for each, such as `favicon.svg` and `favicon-dark.svg`. An image you choose stays the same in both. Without an image, web and desktop show a two-character monogram from the project name, or its first character when the name starts with Chinese, Japanese, or Korean.
+- **Icons**: In **Settings → Projects**, choose an icon, emoji, monogram, or image for every checkout of the project, or **Automatic** to let Supaterm detect one again. A detected icon follows your theme when the project ships a version for each, such as `favicon.svg` and `favicon-dark.svg`. An image you choose here stays the same in both. Without an image, web and desktop show a two-character monogram from the project name, or its first character when the name starts with Chinese, Japanese, or Korean.
 - **Actions**: Actions in the repository's [`supaterm.json`](./supaterm-json.md#project-actions-scripts) show up without an import. Add your own, or turn off one from the file, in **Settings → Projects → Actions**. When a project has several checkouts on one environment, pick one in the scope line to change only that checkout.
 - **Multiple repositories**: See [Projects with several repositories](./multi-repo-projects.md).
 

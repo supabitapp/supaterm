@@ -55,7 +55,7 @@ Add `"$schema": "https://supaterm.com/schema/supaterm.json"` for editor autocomp
 
 | Field                        | Values / Description                                                                                                                                                                           |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `iconPath`                   | Workspace-relative path to a project icon, checked before the icons Supaterm finds on its own.                                                                                                 |
+| `iconPath`                   | Workspace-relative path to a project icon, checked before the icons Supaterm finds on its own. A version beside it, such as `logo-dark.svg` for `logo.svg`, is used in that theme.             |
 | `defaultThreadEnvMode`       | `"local"` or `"worktree"`: where new threads start.                                                                                                                                            |
 | `worktreeSubmodules`         | `"recursive"` (default), `"top-level"`, or `"none"`.                                                                                                                                           |
 | `worktreeSparsePatternsPath` | Repository-relative path to a Git sparse-checkout pattern file in non-cone syntax (Git 2.35+). A missing pattern file fails the worktree instead of checking out everything.                   |
