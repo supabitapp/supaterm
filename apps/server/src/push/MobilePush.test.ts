@@ -951,7 +951,7 @@ it.effect("clears a phone's alerts once every thread they name is read", () =>
       assert.strictEqual(batch.alert.count, 2);
 
       yield* visit(first);
-      yield* TestClock.adjust("20 seconds");
+      yield* TestClock.adjust("15 minutes");
       assert.lengthOf(requests("/clear"), 0);
       yield* visit(second);
       yield* TestClock.adjust("20 seconds");
@@ -976,6 +976,7 @@ it.effect("clears a phone's alerts once every thread they name is read", () =>
       yield* TestClock.adjust("20 seconds");
       const { readAlerts } = yield* service.configure(sessionId, { action: "status" });
       assert.lengthOf(readAlerts ?? [], 2);
+      assert.lengthOf(requests("/clear"), 2);
     }).pipe(Effect.provide(push));
   }).pipe(Effect.provide(Layer.provideMerge(memorySecrets, dependencies))),
 );

@@ -252,8 +252,7 @@ export async function prepareDelivery(env: ProviderEnv, device: Device) {
   return async (
     data: Payload,
     expiresAt: number,
-    urgent = false,
-    silent = "challenge" in data,
+    { urgent = false, silent = false } = {},
   ): Promise<Result> => {
     const ttl = expiresAt - Math.floor(Date.now() / 1000);
     if (ttl <= 0) return "invalid";
@@ -261,6 +260,7 @@ export async function prepareDelivery(env: ProviderEnv, device: Device) {
       "content-type": "application/json",
       authorization: (provider.platform === "ios" ? "bearer " : "Bearer ") + bearer,
     });
+    const background = silent || "challenge" in data;
     let url: string;
     let body: string;
     if (provider.platform === "ios") {
@@ -283,13 +283,13 @@ export async function prepareDelivery(env: ProviderEnv, device: Device) {
               : { "stale-date": data.staleAt }),
           },
         });
-      } else if (silent) {
+      } else if (background) {
         headers.set("apns-push-type", "background");
         headers.set("apns-priority", "5");
         body = JSON.stringify({ aps: { "content-available": 1 }, ...data });
       } else {
         headers.set("apns-push-type", "alert");
-        if ("eventId" in data) headers.set("apns-collapse-id", data.eventId);
+        headers.set("apns-collapse-id", data.eventId);
         body = JSON.stringify({
           aps: {
             alert: { title: "Supaterm", body: "You have an update" },
@@ -309,7 +309,7 @@ export async function prepareDelivery(env: ProviderEnv, device: Device) {
           token: device.token,
           data,
           android: {
-            priority: silent ? "NORMAL" : "HIGH",
+            priority: background ? "NORMAL" : "HIGH",
             ttl: ttl + "s",
             restrictedPackageName: provider.packageName,
           },

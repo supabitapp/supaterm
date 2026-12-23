@@ -33,7 +33,6 @@ internal fun Context.dismissAlerts(environment: String, events: Set<String>) {
   val (read, unread) = manager.activeNotifications
     .filter { it.id == 0 && it.notification.group == group }
     .partition { it.notification.extras.getString(EVENT_ID) in events }
-  if (read.isEmpty()) return
   read.forEach { manager.cancel(it.tag, it.id) }
   if (unread.isEmpty()) manager.cancel(environment, 2)
 }

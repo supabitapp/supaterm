@@ -46,7 +46,7 @@ interface Limiter {
 }
 
 const maxDeliveryAge = 300;
-const maxClearAge = 86400;
+const maxSilentAge = 86400;
 const clockSkew = 30;
 const challengeLifetime = 300;
 const challengeRetry = 60;
@@ -64,7 +64,7 @@ type Operation =
   | { type: "remove" }
   | { type: "activity"; grant: string; target: LiveTarget | null }
   | { type: "bindCard"; grant: string; channel: string; token: string; arm: boolean }
-  | ({ type: "send" | "clear" } & Envelope)
+  | ({ type: "send"; silent: boolean } & Envelope)
   | ({
       type: "live";
       channel: string;
@@ -140,12 +140,7 @@ function parseOperation(path: string, body: Record<string, unknown>): Operation 
         Number.isSafeInteger(expiresAt)
       ) {
         if (path !== "/v1/live")
-          return {
-            type: path === "/v1/clear" ? "clear" : "send",
-            eventId,
-            ciphertext,
-            expiresAt,
-          };
+          return { type: "send", silent: path === "/v1/clear", eventId, ciphertext, expiresAt };
         const { channel, phase, urgent = false, attention = false } = body;
         if (typeof urgent !== "boolean" || typeof attention !== "boolean") return;
         if (isId(channel) && (phase === "update" || phase === "end"))
@@ -214,9 +209,7 @@ export default {
         }
       }
       const auth = await scopedDigest(
-        operation.type === "send" || operation.type === "clear" || operation.type === "live"
-          ? "send"
-          : "manage",
+        operation.type === "send" || operation.type === "live" ? "send" : "manage",
         bearer,
       );
       const command: Command = { installation: phoneId.toString(), auth, operation };
@@ -386,7 +379,7 @@ export class PushInstallation {
     if (!message) return null;
     current.card.lastSent = nowSeconds();
     this.storage.kv.put("registration", current);
-    return push(message, deadline, message.phase === "end");
+    return push(message, deadline, { urgent: message.phase === "end" });
   }
 
   private async scheduleCleanup() {
@@ -421,7 +414,6 @@ export class PushInstallation {
       case "confirm":
         return this.confirm(auth, op.challenge);
       case "live":
-      case "clear":
       case "send":
         return this.send(auth, op);
       case "activity":
@@ -574,12 +566,13 @@ export class PushInstallation {
     return true;
   }
 
-  private async send(sender: string, op: Extract<Operation, { type: "send" | "clear" | "live" }>) {
+  private async send(sender: string, op: Extract<Operation, { type: "send" | "live" }>) {
     const active = this.live("registration");
     if (!active?.grants.includes(sender)) return status(403);
-    if (op.type !== "live" && active.muted?.includes(sender)) return status(204);
+    if (op.type === "send" && active.muted?.includes(sender)) return status(204);
     const now = nowSeconds();
-    const maxAge = op.type === "clear" ? maxClearAge : maxDeliveryAge;
+    const silent = op.type === "send" && op.silent;
+    const maxAge = silent ? maxSilentAge : maxDeliveryAge;
     if (op.expiresAt <= now || op.expiresAt > now + maxAge + clockSkew) return status(400);
     const providerDeadline = Math.min(op.expiresAt, now + maxAge);
     const target = op.type === "live" ? liveTarget(active, sender) : undefined;
@@ -611,7 +604,7 @@ export class PushInstallation {
     if (lease instanceof Response) return lease;
     const envelope = { eventId: op.eventId, ciphertext: op.ciphertext };
     const payload = () => {
-      if (op.type !== "live") return envelope;
+      if (op.type === "send") return envelope;
       if (!grouped || !current.card) return { ...envelope, phase: op.phase, channel: op.channel };
       const now = nowSeconds();
       current.card = applyLive(current.card, sender, op, now);
@@ -623,12 +616,10 @@ export class PushInstallation {
     const message = payload();
     const [result] = await Promise.all([
       message
-        ? push(
-            message,
-            providerDeadline,
-            op.type === "live" && op.phase === "update" && op.urgent,
-            op.type === "clear",
-          )
+        ? push(message, providerDeadline, {
+            urgent: op.type === "live" && op.phase === "update" && op.urgent,
+            silent,
+          })
         : ("accepted" as const),
       this.scheduleCleanup(),
     ]);
@@ -645,7 +636,7 @@ export class PushInstallation {
       if (history && event) {
         if (result === "accepted" && !changed) {
           event.state = "accepted";
-          event.expiresAt = op.expiresAt;
+          event.expiresAt = Math.min(op.expiresAt, now + maxDeliveryAge + clockSkew);
         } else history.events = history.events.filter((entry) => entry !== event);
         kv.put(bucket, history);
       }
