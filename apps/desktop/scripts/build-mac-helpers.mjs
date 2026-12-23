@@ -69,6 +69,15 @@ if (hostPlatform === "darwin") {
     "-framework",
     "CoreFoundation",
   ]);
+  compile("shared-key", "SharedKey.dylib", "SharedKey.c", [
+    "-std=c11",
+    "-dynamiclib",
+    "-fvisibility=hidden",
+    "-framework",
+    "CoreFoundation",
+    "-framework",
+    "Security",
+  ]);
   compile("mission-control", "MissionControl.dylib", "MissionControl.m", [
     "-dynamiclib",
     "-fobjc-arc",

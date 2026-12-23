@@ -8,11 +8,15 @@ import * as Schema from "effect/Schema";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 const browserEntitlement = "com.apple.developer.web-browser.public-key-credential";
+const appGroupsEntitlement = "com.apple.security.application-groups";
+const sharedKeyGroup = "group.com.supaterm.desktop.credentials";
+const retiringTeamId = "9ZLSJ2GN2B";
 const decodeProfile = Schema.decodeUnknownEffect(
   Schema.Struct({
     TeamIdentifier: Schema.Array(Schema.String),
     Entitlements: Schema.Struct({
       [browserEntitlement]: Schema.optional(Schema.Boolean),
+      [appGroupsEntitlement]: Schema.optional(Schema.Array(Schema.String)),
       "keychain-access-groups": Schema.optional(Schema.Array(Schema.String)),
     }),
   }),
@@ -28,7 +32,7 @@ class PropertyListParseError extends Schema.TaggedError<PropertyListParseError>(
   }
 }
 
-export const prepareMacTouchIdSigning = Effect.fn("prepareMacTouchIdSigning")(function* (input: {
+export const prepareMacProvisioning = Effect.fn("prepareMacProvisioning")(function* (input: {
   readonly platform: string;
   readonly signed: boolean;
   readonly repoRoot: string;
@@ -55,11 +59,22 @@ export const prepareMacTouchIdSigning = Effect.fn("prepareMacTouchIdSigning")(fu
   const teamId = profile.TeamIdentifier[0];
   if (teamId && /^[A-Z0-9]{10}$/.test(teamId)) {
     const keychainGroup = `${teamId}.${input.appId}.webauthn`;
-    const authorized = (profile.Entitlements["keychain-access-groups"] ?? []).some((group) =>
-      group.endsWith("*") ? keychainGroup.startsWith(group.slice(0, -1)) : group === keychainGroup,
+    // Touch ID passkeys stay behind in the group of the team that saved them.
+    const authorized =
+      teamId !== retiringTeamId &&
+      (profile.Entitlements["keychain-access-groups"] ?? []).some((group) =>
+        group.endsWith("*")
+          ? keychainGroup.startsWith(group.slice(0, -1))
+          : group === keychainGroup,
+      );
+    // A pull request's bundle must never reach the key for saved connections.
+    const untrusted = yield* Config.Boolean("SUPATERM_DESKTOP_UNTRUSTED_BUNDLE").pipe(
+      Config.withDefault(false),
     );
+    const sharedKey =
+      !untrusted && (profile.Entitlements[appGroupsEntitlement] ?? []).includes(sharedKeyGroup);
     const browserPasskeys = profile.Entitlements[browserEntitlement] === true;
-    if (authorized || browserPasskeys) {
+    if (authorized || browserPasskeys || sharedKey) {
       const entitlementsPath = path.join(input.stageAppDir, "entitlements.mac.plist");
       const appEntitlements = yield* fs
         .readFileString(path.join(input.repoRoot, "apps/desktop/resources/entitlements.mac.plist"))
@@ -80,10 +95,11 @@ export const prepareMacTouchIdSigning = Effect.fn("prepareMacTouchIdSigning")(fu
           "com.apple.developer.team-identifier": teamId,
           ...(authorized ? { "keychain-access-groups": [keychainGroup] } : {}),
           ...(browserPasskeys ? { [browserEntitlement]: true } : {}),
+          ...(sharedKey ? { [appGroupsEntitlement]: [sharedKeyGroup] } : {}),
         }),
       );
       yield* Effect.log(
-        `[desktop-artifact] Touch ID: ${authorized}, browser passkeys: ${browserPasskeys}.`,
+        `[desktop-artifact] Touch ID: ${authorized}, browser passkeys: ${browserPasskeys}, shared key: ${sharedKey}.`,
       );
       return {
         entitlementsPath,
@@ -92,8 +108,18 @@ export const prepareMacTouchIdSigning = Effect.fn("prepareMacTouchIdSigning")(fu
           ...(authorized ? { touchIdKeychainAccessGroup: keychainGroup } : {}),
           browserPasskeys,
         },
+        ...(sharedKey
+          ? {
+              sharedKey: {
+                accessGroup: sharedKeyGroup,
+                keepElectronCopy: teamId === retiringTeamId,
+              },
+            }
+          : {}),
       };
     }
   }
-  yield* Effect.log("[desktop-artifact] No passkey entitlements granted.");
+  yield* Effect.log(
+    "[desktop-artifact] The provisioning profile grants no entitlements the app uses.",
+  );
 });
