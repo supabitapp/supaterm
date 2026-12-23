@@ -78,10 +78,9 @@ class SupatermKeyboardCommandsView(
   }
 
   private fun commandFor(event: KeyEvent): String? {
-    if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount != 0 || !event.isCtrlPressed) {
-      return null
-    }
-    if (event.isAltPressed && event.isShiftPressed) return null
+    val pressed =
+      event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && event.isCtrlPressed
+    if (!pressed || (event.isAltPressed && event.isShiftPressed)) return null
     return when (event.keyCode) {
       KeyEvent.KEYCODE_F -> "forkThread".takeIf { event.isAltPressed }
       KeyEvent.KEYCODE_C -> "copyThreadReference".takeIf { event.isShiftPressed }
