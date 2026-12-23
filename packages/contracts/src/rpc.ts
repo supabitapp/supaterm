@@ -681,6 +681,7 @@ export const WS_METHODS = {
   serverReclaimDatabaseSpace: "server.reclaimDatabaseSpace",
   peerLinksList: "peerLinks.list",
   peerLinksNames: "peerLinks.names",
+  peerLinksSubscribeChanges: "peerLinks.subscribeChanges",
   threadHandoffOptions: "threadHandoff.options",
   threadHandoffStart: "threadHandoff.start",
   threadHandoffCancel: "threadHandoff.cancel",
@@ -1203,6 +1204,14 @@ const WsPeerLinksNamesRpc = Rpc.make(WS_METHODS.peerLinksNames, {
   payload: Schema.Struct({}),
   success: Schema.Struct({ links: Schema.Array(PeerLinkName) }),
   error: Schema.Union([PeerLinkError, EnvironmentAuthorizationError]),
+});
+
+/** Emits when a link is made or forgotten, so a reader lists them again. */
+const WsPeerLinksSubscribeChangesRpc = Rpc.make(WS_METHODS.peerLinksSubscribeChanges, {
+  payload: Schema.Struct({}),
+  success: Schema.Struct({}),
+  error: EnvironmentAuthorizationError,
+  stream: true,
 });
 
 const WsPeerLinksLinkRpc = Rpc.make(WS_METHODS.peerLinksLink, {
@@ -2850,6 +2859,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerUpdateSettingsRpc,
   WsPeerLinksListRpc,
   WsPeerLinksNamesRpc,
+  WsPeerLinksSubscribeChangesRpc,
   WsThreadHandoffOptionsRpc,
   WsThreadHandoffStartRpc,
   WsThreadHandoffCancelRpc,

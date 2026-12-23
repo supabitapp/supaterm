@@ -281,6 +281,7 @@ const make = Effect.fn("ServerEnvironment.make")(function* <R>(
       ...(serverSelfUpdate === "boot-service" ? { serverUpdateStaging: true } : {}),
       ...(desktopAppUpdate ? { desktopAppUpdate: true, desktopAppChannelSwitch: true } : {}),
       peerLinks: true,
+      peerLinkChanges: true,
       threadHandoffBlocked: true,
       threadGroups: true,
       workflows: true,

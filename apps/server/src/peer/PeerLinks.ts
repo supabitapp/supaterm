@@ -28,6 +28,7 @@ import * as Hex from "effect/encoding/Hex";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
+import * as PubSub from "effect/PubSub";
 import * as RcMap from "effect/RcMap";
 import * as Semaphore from "effect/Semaphore";
 import * as Redacted from "effect/Redacted";
@@ -35,6 +36,7 @@ import * as Result from "effect/Result";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as Stream from "effect/Stream";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
@@ -121,6 +123,8 @@ export class PeerLinks extends Context.Service<
       input: PeerLinkCreateInput,
     ) => Effect.Effect<{ readonly link: PeerLink; readonly alreadyLinked: boolean }, PeerLinkError>;
     readonly list: Effect.Effect<ReadonlyArray<PeerLinkSummary>, PeerLinkError>;
+    /** Emits after a link is made or forgotten through this server. */
+    readonly changes: Stream.Stream<void>;
     /** The unexpired links' names, from what is stored, without asking any peer. */
     readonly names: Effect.Effect<ReadonlyArray<PeerLinkName>, PeerLinkError>;
     /** The stored link, without asking the peer whether it answers. */
@@ -608,6 +612,7 @@ const make = Effect.gen(function* () {
     return { primary, peer: yield* probe(primary, irohRelayUrls), origins };
   });
 
+  const changes = yield* PubSub.sliding<void>(1);
   const linkGates = yield* RcMap.make({ lookup: (_id: EnvironmentId) => Semaphore.make(1) });
   const saveLink = Effect.fn("PeerLinks.saveLink")(function* (
     input: PeerLinkCreateInput,
@@ -693,6 +698,7 @@ const make = Effect.gen(function* () {
           last_reached_at = excluded.last_reached_at,
           last_error = NULL
       `.pipe(Effect.catch(failStorage));
+      yield* PubSub.publish(changes, undefined);
       return previous;
     }).pipe(Effect.onError(() => secrets.remove(secretName).pipe(Effect.ignore)));
     if (Option.isSome(previous) && previous.value.secret_name !== secretName) {
@@ -867,6 +873,7 @@ const make = Effect.gen(function* () {
         DELETE FROM peer_environment_links WHERE environment_id = ${environmentId}
         RETURNING secret_name, urls_json, iroh_relay_urls_json
       `.pipe(Effect.catch(failStorage));
+      if (deleted.length > 0) yield* PubSub.publish(changes, undefined);
       let endedThere = false;
       for (const row of deleted) {
         // Unreadable only skips the revocation; the secret is still removed below.
@@ -1019,6 +1026,7 @@ const make = Effect.gen(function* () {
     ),
     linkUnlessLinked: Effect.fn("PeerLinks.linkUnlessLinked")((input) => linkWith(input, true)),
     list,
+    changes: Stream.fromPubSub(changes),
     names,
     get,
     unlink,
