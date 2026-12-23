@@ -2,7 +2,7 @@
 
 ## First checkout
 
-Install [Mise](https://mise.jdx.dev/). It provides the pinned Node, pnpm and `vp` from `mise.toml`:
+Install [Mise](https://mise.jdx.dev/). It provides the pinned Node and pnpm from `mise.toml`. `vp` comes with the project's dependencies:
 
 ```sh
 curl https://mise.run | sh
@@ -14,11 +14,11 @@ From the repository root:
 ```sh
 export PATH="$HOME/.local/bin:$PATH"
 mise install
-mise exec -- vp i
+mise exec -- pnpm install
 mise exec -- vp run dev
 ```
 
-The commands below use bare `vp`; activate Mise in your shell, or prefix each command with `mise exec --`. A worktree that Supaterm creates runs the `supaterm.json` Setup Worktree action, which installs dependencies. If module resolution looks broken in a worktree, that action probably did not run.
+The commands below use bare `vp`; [activate Mise in your shell](https://mise.jdx.dev/getting-started.html) (its shims alone do not provide `vp`), or prefix each command with `mise exec --`. A worktree that Supaterm creates runs the `supaterm.json` Setup Worktree action, which installs dependencies. If module resolution looks broken in a worktree, that action probably did not run.
 
 Open the pairing URL printed by the dev runner (the bare origin does not authenticate a new browser). Prefer a container? See [Dev container](./01_devcontainer.md).
 

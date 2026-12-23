@@ -224,7 +224,8 @@ const withCheckout = Effect.fn("prove.withCheckout")(function* <A, E, R>(
   const worktree = `${repo}-scenario-${short(sha)}-${yield* Clock.currentTimeMillis}`;
   return yield* Effect.acquireUseRelease(
     git(["worktree", "add", "--quiet", "--detach", worktree, sha]),
-    () => run("vp", ["i"], { cwd: worktree, echo: true }).pipe(Effect.andThen(use(worktree))),
+    () =>
+      run("pnpm", ["install"], { cwd: worktree, echo: true }).pipe(Effect.andThen(use(worktree))),
     () => git(["worktree", "remove", "--force", worktree]).pipe(Effect.ignore),
   );
 });

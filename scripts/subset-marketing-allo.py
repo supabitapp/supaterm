@@ -1,4 +1,4 @@
-# Rebuilds the marketing site's Allo subsets from apps/web's allo-font package after `vp i`.
+# Rebuilds the marketing site's Allo subsets from apps/web's allo-font package after `pnpm install`.
 # Each Allo face in fonts.css names its output file and unicode-range. Run with fonttools 4.69.1:
 # uv run --python 3.12 --with fonttools==4.69.1 --with brotli==1.2.1 scripts/subset-marketing-allo.py
 import io

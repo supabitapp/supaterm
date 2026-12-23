@@ -480,7 +480,7 @@ jobs:
 
       - *setup_mise
       - name: Install workspace dependencies
-        run: mise exec -- vp install --filter=@supaterm/scripts...
+        run: mise exec -- pnpm install --filter=@supaterm/scripts...
 
       - wait-all:
 
@@ -505,7 +505,7 @@ jobs:
 
       - *setup_mise
       - name: Install workspace dependencies
-        run: mise exec -- vp install --filter=@supaterm/scripts...
+        run: mise exec -- pnpm install --filter=@supaterm/scripts...
       - name: Exercise release-only workflow steps
         run: node scripts/release-smoke.ts
 

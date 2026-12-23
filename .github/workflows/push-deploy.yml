@@ -56,7 +56,7 @@ jobs:
           service-account-token: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
       - name: Deploy push-staging.supaterm.com
         if: github.event_name == 'push' || inputs.target == 'both' || inputs.target == 'staging'
-        run: vp dlx wrangler@4.147.0 deploy --config apps/web/cloudflare/push/wrangler.json --env ""
+        run: pnpm dlx wrangler@4.147.0 deploy --config apps/web/cloudflare/push/wrangler.json --env ""
       - name: Deploy push.supaterm.com
         if: github.event_name == 'push' || inputs.target == 'both' || inputs.target == 'production'
-        run: vp dlx wrangler@4.147.0 deploy --config apps/web/cloudflare/push/wrangler.json --env production
+        run: pnpm dlx wrangler@4.147.0 deploy --config apps/web/cloudflare/push/wrangler.json --env production

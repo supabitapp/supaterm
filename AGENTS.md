@@ -54,7 +54,7 @@ The most common defect here is a change that works on the path you tested but is
 
 See [00_development.md](docs/operations/00_development.md) for setup, ports, seeding (`vp run migrate-dev-db`), and [reusable dev auth](docs/operations/00_development.md#reusable-dev-credential). Agent-specific rules:
 
-- **Worktree setup:** The `supaterm.json` setup script runs `vp i`. If module resolution looks broken, it did not run; run `vp i` yourself.
+- **Worktree setup:** The `supaterm.json` setup script runs `pnpm install`, which also provides `vp`. If module resolution looks broken or `vp` is missing, run `mise exec -- pnpm install`. If `vp` is still not found, your shell does not activate Mise: prefix commands with `mise exec --`.
 - **Process lifecycle:** Start dev servers, Metro, and builds from your own shell so they exit with your session—never detach with `systemd-run`, `nohup`, `setsid`, or `tmux` unless asked. Stop background tasks with your harness's own stop (`vp` does not forward SIGTERM to child Vite/server processes).
 - **Sharing (`vp run dev --share`):** Wait for `pairingUrl:` and hand the full URL to the user. Never wire `tailscale serve` by hand, open the URL yourself, or consume the user's one-time pairing link. Mint another with `node apps/server/src/bin.ts pair --no-relay` if needed; outside a linked worktree, add `--base-dir <dev home>` or it pairs the live install.
 - **Test data:** Refresh with `vp run migrate-dev-db` while dev is stopped, never by copying `statev2.sqlite` by hand. Always copy in (never symlink). Bring `secrets` / `settings.json` only if the flow under test needs them.

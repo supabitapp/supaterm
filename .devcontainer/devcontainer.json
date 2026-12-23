@@ -1,5 +1,5 @@
 // Dev container for Supaterm. Mirrors CI (ubuntu-24.04, Node 24, Rust stable)
-// and the canonical setup in docs/operations/00_development.md: Mise, `vp i`.
+// and the canonical setup in docs/operations/00_development.md: Mise, `pnpm install`.
 // Contributor doc: docs/operations/01_devcontainer.md
 {
   "name": "Supaterm",
@@ -26,10 +26,10 @@
     "SUPATERM_HOME": "${containerWorkspaceFolder}/.supaterm"
   },
   "remoteEnv": {
-    "PATH": "/home/vscode/.local/share/mise/shims:${containerEnv:PATH}"
+    "PATH": "${containerWorkspaceFolder}/node_modules/.bin:/home/vscode/.local/share/mise/shims:${containerEnv:PATH}"
   },
   "mounts": [
-    // vp keeps the pnpm content-addressable store and metadata cache under
+    // pnpm keeps its content-addressable store and metadata cache under
     // ~/.cache/pnpm (verified: the v11 store dir lives there); mounting a
     // volume there lets installs survive container rebuilds.
     "source=supaterm-pnpm-store,target=/home/vscode/.cache/pnpm,type=volume",

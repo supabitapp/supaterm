@@ -12,9 +12,9 @@ These notes apply only to Cursor Cloud agents. Follow the shared
 
 Use the tool versions pinned in [mise.toml](../../mise.toml) and follow
 [First checkout](../../docs/operations/00_development.md#first-checkout) for setup.
-Run commands in a login shell so the provisioned toolchain is on `PATH`, or use
-`mise exec --` as the development runbook describes. Before installing dependencies,
-check `node --version` and `vp --version` against the pinned tool versions.
+Run commands in a shell that activates Mise, or use `mise exec --` as the development
+runbook describes. Before installing dependencies, check `node --version` and
+`pnpm --version` against the pinned tool versions. `vp` exists only after `pnpm install`.
 
 ## Running the web app
 

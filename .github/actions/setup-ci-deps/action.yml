@@ -10,7 +10,7 @@ runs:
     - name: Resolve pnpm store path
       id: pnpm_store
       shell: bash
-      run: echo "path=$(mise exec -- vp pm cache dir)" >> "$GITHUB_OUTPUT"
+      run: echo "path=$(mise exec -- pnpm store path)" >> "$GITHUB_OUTPUT"
 
     - name: Restore full pnpm store
       id: store
@@ -23,7 +23,7 @@ runs:
 
     - name: Install dependencies
       shell: bash
-      run: mise exec -- vp install
+      run: mise exec -- pnpm install
 
     - name: Save full pnpm store
       if: inputs.save == 'true' && steps.store.outputs.cache-hit != 'true'

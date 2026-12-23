@@ -109,7 +109,7 @@ jobs:
       - name: Setup Mise
         uses: ./.github/actions/setup-mise
       - name: Install workspace dependencies
-        run: mise exec -- vp install --filter=@supaterm/mobile...
+        run: mise exec -- pnpm install --filter=@supaterm/mobile...
       - name: Expose pnpm
         run: mise exec -- pnpm --version
 

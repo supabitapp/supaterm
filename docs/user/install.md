@@ -79,7 +79,7 @@ There is no standalone `supaterm` command for Intel Macs. Use the Intel build of
 ```bash
 git clone https://github.com/supabitapp/supaterm
 cd supaterm
-mise install && mise exec -- vp i && mise exec -- vp run build:desktop
+mise install && mise exec -- pnpm install && mise exec -- vp run build:desktop
 mise exec -- node apps/server/dist/bin.mjs
 ```
 

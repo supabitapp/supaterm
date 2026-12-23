@@ -145,7 +145,7 @@ jobs:
         with:
           cache: false
       - name: Install workspace dependencies
-        run: mise exec -- vp install
+        run: mise exec -- pnpm install
         env:
           pnpm_config_cache_dir: ${{ runner.temp }}/pnpm-metadata
 
@@ -264,7 +264,7 @@ jobs:
         with:
           cache: false
       - name: Install workspace dependencies
-        run: mise exec -- vp install
+        run: mise exec -- pnpm install
       - name: Ensure Electron runtime is installed
         run: vp run --filter @supaterm/desktop ensure:electron
 
@@ -289,7 +289,7 @@ jobs:
         with:
           cache: false
       - name: Install workspace dependencies
-        run: mise exec -- vp install
+        run: mise exec -- pnpm install
       - name: Ensure Electron runtime is installed
         run: vp run --filter @supaterm/desktop ensure:electron
 
@@ -325,7 +325,7 @@ jobs:
         with:
           cache: false
       - name: Install workspace dependencies
-        run: mise exec -- vp install
+        run: mise exec -- pnpm install
 
       - name: Test
         run: vp run --filter @supaterm/mobile test --shard ${{ matrix.shard }}/${{ strategy.job-total }} --maxWorkers 8
@@ -352,7 +352,7 @@ jobs:
         with:
           cache: false
       - name: Install workspace dependencies
-        run: mise exec -- vp install
+        run: mise exec -- pnpm install
 
       - name: Resolve Playwright version
         id: playwright_version
@@ -410,7 +410,7 @@ jobs:
         with:
           cache: false
       - name: Install workspace dependencies
-        run: mise exec -- vp install
+        run: mise exec -- pnpm install
       - name: Install Chromium for server browser integration tests
         run: node apps/server/node_modules/playwright-core/cli.js install --with-deps --only-shell chromium
 
@@ -448,7 +448,7 @@ jobs:
       - name: Install bundle dependencies
         env:
           pnpm_config_cache_dir: ${{ runner.temp }}/pnpm-metadata
-        run: vp install --filter=supaterm... --filter=@supaterm/web... --filter=@supaterm/desktop... --filter=@supaterm/scripts...
+        run: pnpm install --filter=supaterm... --filter=@supaterm/web... --filter=@supaterm/desktop... --filter=@supaterm/scripts...
 
       - name: Align package versions to release version
         run: node scripts/update-release-package-versions.ts "${{ needs.preflight.outputs.version }}"
@@ -676,7 +676,7 @@ jobs:
         with:
           cache: false
       - name: Install workspace dependencies
-        run: mise exec -- vp install --filter=supaterm... --filter=@supaterm/scripts...
+        run: mise exec -- pnpm install --filter=supaterm... --filter=@supaterm/scripts...
       - name: Build the npm launcher
         run: node scripts/build-npm-launcher.ts --version "${{ needs.preflight.outputs.version }}" --output-dir npm-packages
 
@@ -722,7 +722,7 @@ jobs:
         with:
           cache: false
       - name: Install workspace dependencies
-        run: mise exec -- vp install --filter=@supaterm/scripts...
+        run: mise exec -- pnpm install --filter=@supaterm/scripts...
       - name: Download all desktop artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -892,7 +892,7 @@ jobs:
         with:
           cache: false
       - name: Install workspace dependencies
-        run: mise exec -- vp install --filter=@supaterm/scripts...
+        run: mise exec -- pnpm install --filter=@supaterm/scripts...
 
       - name: Load release notes credentials
         uses: ./.github/actions/load-release-secrets
@@ -1122,7 +1122,7 @@ jobs:
           profile: cloudflare
           service-account-token: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
       - name: Deploy link forwarding
-        run: vp dlx wrangler@4.147.0 deploy --config apps/web/cloudflare/router.json
+        run: pnpm dlx wrangler@4.147.0 deploy --config apps/web/cloudflare/router.json
 
   # Commits the version bump as the Release App. It installs nothing and runs no
   # dependency code, so that token never shares a runner with any.

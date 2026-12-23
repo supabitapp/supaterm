@@ -15,7 +15,7 @@ All scenarios are synthetic. The harness never executes model-generated commands
 
 ## Offline checks
 
-Install dependencies with `vp i` at the repository root. Run these commands from this directory.
+Install dependencies with `mise exec -- pnpm install` at the repository root. Run these commands from this directory.
 
 ```sh
 pnpm test

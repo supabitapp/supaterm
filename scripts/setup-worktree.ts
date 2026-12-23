@@ -1,4 +1,4 @@
-// oxlint-disable effecttsgo/node-builtin-import -- runs before `vp i`, so only Node built-ins exist.
+// oxlint-disable effecttsgo/node-builtin-import -- runs before `pnpm install`, so only Node built-ins exist.
 /**
  * Run by the supaterm.json "Setup Worktree" action. Plain Node keeps one command working in every
  * shell Supaterm spawns (zsh, bash, fish, PowerShell).
@@ -25,12 +25,11 @@ const miseInstall = NodeChildProcess.spawnSync("mise", ["install"], {
 });
 if (miseInstall.status !== 0) process.exit(miseInstall.status ?? 1);
 
-// `-- --yes` passes pnpm's confirmation flag through vp.
 // Install exactly the locked dependencies so setup never rewrites the lockfile.
 // A stale lockfile must fail setup rather than silently resolving a new one.
 const install = NodeChildProcess.spawnSync(
   "mise",
-  ["exec", "--", "vp", "i", "--frozen-lockfile", "--", "--yes"],
+  ["exec", "--", "pnpm", "install", "--frozen-lockfile", "--yes"],
   { cwd: worktree, stdio: unattended },
 );
 if (install.status !== 0) process.exit(install.status ?? 1);

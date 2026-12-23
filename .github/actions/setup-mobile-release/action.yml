@@ -22,7 +22,7 @@ runs:
     - shell: bash
       run: |
         mise exec -- pnpm config set virtualStoreType project --location project
-        mise exec -- vp install --filter=@supaterm/mobile...
+        mise exec -- pnpm install --filter=@supaterm/mobile...
     - shell: bash
       run: mise exec -- pnpm --version
     - uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # 9.0.2

@@ -61,7 +61,7 @@ jobs:
           version="$(sed -n 's/^wasm-bindgen = "=\(.*\)"$/\1/p' native/iroh-guest/Cargo.toml)"
           cargo install wasm-bindgen-cli --locked --version "$version"
       - name: Install workspace dependencies
-        run: mise exec -- vp install --filter=@supaterm/web...
+        run: mise exec -- pnpm install --filter=@supaterm/web...
       - name: Build site
         env:
           AR_wasm32_unknown_unknown: llvm-ar
@@ -102,4 +102,4 @@ jobs:
           profile: cloudflare
           service-account-token: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
       - name: Deploy site
-        run: vp dlx wrangler@4.147.0 deploy --config apps/web/cloudflare/share.json
+        run: pnpm dlx wrangler@4.147.0 deploy --config apps/web/cloudflare/share.json

@@ -191,7 +191,7 @@ jobs:
         name: Install desktop dependencies
         env:
           pnpm_config_cache_dir: ${{ runner.temp }}/pnpm-metadata
-        run: vp install --filter=@supaterm/desktop... --filter=supaterm... --filter=@supaterm/scripts...
+        run: pnpm install --filter=@supaterm/desktop... --filter=supaterm... --filter=@supaterm/scripts...
 
       - &cache_resource_monitor
         name: Cache resource monitor
@@ -759,7 +759,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          version="$(node -p 'require("./apps/server/scripts/seaNodeVersion.ts").SEA_NODE_VERSION')"
+          version="$(mise -E sea exec node -- node -p process.versions.node)"
           name="node-v$version-win-${INPUTS_ARCH}"
           dest="${XDG_CACHE_HOME:-$HOME/.cache}/tsdown/node/v$version/win-${INPUTS_ARCH}"
           dir="$RUNNER_TEMP/node-download"
@@ -770,20 +770,15 @@ jobs:
           (cd "$dir" && grep " $name.zip\$" SHASUMS256.txt | sha256sum -c -)
           unzip -p "$dir/$name.zip" "$name/node.exe" > "$dest/node.exe"
 
-      # build-exe runs the pack on SEA_NODE_VERSION
-      # (apps/server/scripts/seaNodeVersion.ts) while the repo stays on the mise
-      # Node. Native builds embed that executable; cross-target builds download
-      # the same version for their target.
+      # build-exe runs the pack on the Node in mise.sea.toml while the repo stays
+      # on the one in mise.toml. Native builds embed that executable; cross-target
+      # builds download the same version for their target.
       - name: Build CLI single-executable
         shell: bash
         env:
           # The executable bundles the server again, so it needs the same stamp
           # as release.yml's JS bundle.
           SUPATERM_TELEMETRY_CHANNEL: ${{ github.repository == 'supabitapp/supaterm' && inputs.release_channel || 'dev' }}
-          # vp gives each download of that Node 10 minutes by default, so one
-          # stalled stream holds the job that long. It retries 3 times and resumes
-          # partial bytes, so a shorter limit costs a slow download only a retry.
-          VP_DOWNLOAD_TIMEOUT: "120"
         run: |
           args=(build-exe --verbose)
           if [[ "$INPUTS_PLATFORM" == "win" ]]; then

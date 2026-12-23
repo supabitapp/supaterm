@@ -22,7 +22,6 @@ import {
   ServerCliDevelopmentIconTargetMissingError,
   ServerCliExecutableImportError,
 } from "./cliErrors.ts";
-import { SEA_NODE_VERSION } from "./seaNodeVersion.ts";
 
 const RepoRoot = Effect.service(Path.Path).pipe(
   Effect.flatMap((path) => path.fromFileUrl(new URL("../../..", import.meta.url))),
@@ -102,14 +101,14 @@ const buildCmd = Command.make(
     }),
 ).pipe(Command.withDescription("Build the server package (tsdown + bundle web client)."));
 
-const seaNodeArgs = ["env", "exec", "--node", SEA_NODE_VERSION, "--"];
+const seaNodeArgs = ["-E", "sea", "exec", "node", "--"];
 
-const prepareLinuxNode = Effect.fn("prepareLinuxNode")(function* () {
+const prepareLinuxNode = Effect.fn("prepareLinuxNode")(function* (serverDir: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const temp = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-cli-node-" });
   const runtimePath = path.join(temp, "node");
-  const seaNode = yield* resolveSpawnCommand("vp", [
+  const seaNode = yield* resolveSpawnCommand("mise", [
     ...seaNodeArgs,
     "node",
     "-p",
@@ -117,7 +116,7 @@ const prepareLinuxNode = Effect.fn("prepareLinuxNode")(function* () {
   ]);
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const nodePath = (yield* spawner.string(
-    ChildProcess.make(seaNode.command, seaNode.args, { shell: seaNode.shell }),
+    ChildProcess.make(seaNode.command, seaNode.args, { cwd: serverDir, shell: seaNode.shell }),
   )).trim();
   yield* runCommand(
     ChildProcess.make("strip", ["--strip-unneeded", "-o", runtimePath, nodePath], {
@@ -152,9 +151,8 @@ const buildExeCmd = Command.make(
         !target &&
         (yield* HostProcess.Platform) === "linux" &&
         (arch === "arm64" || arch === "x64");
-      // `vp env exec --node` selects the runtime in managed and system-first
-      // modes alike. The pack runs on it, and a native build embeds it.
-      const spawnCommand = yield* resolveSpawnCommand("vp", [...seaNodeArgs, "vp", "pack"]);
+      // The pack runs on the Node in mise.sea.toml, and a native build embeds it.
+      const spawnCommand = yield* resolveSpawnCommand("mise", [...seaNodeArgs, "vp", "pack"]);
       const cliAssetDir = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-cli-asset-" });
       const pack = (packMode: "bundle" | "1", executable = "") =>
         runCommand(
@@ -174,7 +172,7 @@ const buildExeCmd = Command.make(
         );
 
       yield* pack("bundle");
-      const linuxNode = nativeLinux ? yield* prepareLinuxNode() : undefined;
+      const linuxNode = nativeLinux ? yield* prepareLinuxNode(serverDir) : undefined;
       yield* pack("1", linuxNode?.runtimePath);
 
       // Executables reject non-builtin imports even when bundling succeeds; inspect the emitted graph.
@@ -213,7 +211,7 @@ const buildExeCmd = Command.make(
     }),
 ).pipe(
   Command.withDescription(
-    `Build the server as a Node ${SEA_NODE_VERSION} single-executable. vp runs the pack on that Node, and native builds reject any other host version. The binary still resolves native packages from a node_modules tree beside it.`,
+    "Build the server as a single-executable on the Node that mise.sea.toml pins. The binary still resolves native packages from a node_modules tree beside it.",
   ),
 );
 

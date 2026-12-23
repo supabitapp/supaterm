@@ -17,7 +17,7 @@ To deploy outside CI, use an authenticated Wrangler session with access to the S
 
 ```sh
 config=apps/web/cloudflare/push/wrangler.json
-vp dlx wrangler@4.147.0 deploy --config "$config" --env production
+pnpm dlx wrangler@4.147.0 deploy --config "$config" --env production
 curl -i https://push.supaterm.com/health
 curl -i https://supaterm-push.pino.workers.dev/health
 ```
@@ -26,7 +26,7 @@ For staging, pass `--env ""` and check `push-staging.supaterm.com` and `supaterm
 
 ## Credentials
 
-Enrollment returns 503 for each platform until its credentials are configured. Run `vp dlx wrangler@4.147.0 secret put NAME --config "$config"` with the target's `--env` argument and supply each value through stdin. Keep each app ID, signing profile and provider project aligned.
+Enrollment returns 503 for each platform until its credentials are configured. Run `pnpm dlx wrangler@4.147.0 secret put NAME --config "$config"` with the target's `--env` argument and supply each value through stdin. Keep each app ID, signing profile and provider project aligned.
 
 - For iOS, set `APNS_TEAM_ID`, `APNS_KEY_ID` and `APNS_KEY` (the entire PKCS#8 PEM for a key restricted to the selected topic). Both distribution profiles use the production APNs endpoint. Development-signed builds need a separate Worker on sandbox APNs.
 - For Android, set `FCM_SERVICE_ACCOUNT` to a service account JSON that can only send to the matching Firebase project, and enable the FCM HTTP v1 API.

@@ -56,7 +56,7 @@ jobs:
       - name: Resolve package cache path
         id: package_cache_path
         shell: pwsh
-        run: '"path=$(vp pm cache dir)" >> $env:GITHUB_OUTPUT'
+        run: '"path=$(pnpm store path)" >> $env:GITHUB_OUTPUT'
 
       - name: Cache packages
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -65,7 +65,7 @@ jobs:
           key: windows-tests-packages-v1-${{ hashFiles('pnpm-lock.yaml') }}
 
       - name: Install
-        run: vp install
+        run: pnpm install
 
       - name: Ensure Electron runtime is installed
         if: inputs.build_desktop || inputs.package == '' || inputs.package == 'apps/desktop'

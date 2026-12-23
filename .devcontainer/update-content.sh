@@ -13,7 +13,7 @@ done
 
 mise install
 mise reshim
-CI=true mise exec -- vp i
+CI=true mise exec -- pnpm install
 # Repairs electron's path.txt and exec bits after install, same as CI.
 mise exec -- vp run --filter @supaterm/desktop ensure:electron
 # Pre-warms Vite's dep optimizer (cache is keyed on the absolute path, which

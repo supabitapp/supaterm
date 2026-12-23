@@ -1,0 +1,4 @@
+# The Node that build-exe embeds in the standalone CLI. Only `mise -E sea` reads this file.
+# After changing it, run `mise -E sea lock node`.
+[tools]
+node = "26.15.1"

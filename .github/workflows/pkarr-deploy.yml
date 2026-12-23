@@ -41,4 +41,4 @@ jobs:
           profile: cloudflare
           service-account-token: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
       - name: Deploy lookup server
-        run: vp dlx wrangler@4.147.0 deploy --config apps/web/cloudflare/pkarr.json
+        run: pnpm dlx wrangler@4.147.0 deploy --config apps/web/cloudflare/pkarr.json
