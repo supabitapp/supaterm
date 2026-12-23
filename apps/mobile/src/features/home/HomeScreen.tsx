@@ -84,7 +84,6 @@ import {
   ThreadListRow,
   ThreadListDoneShelfHeader,
   ThreadListShowMoreRow,
-  ThreadListSnoozedShelfHeader,
   ThreadListPinnedShelfHeader,
   ThreadListActiveShelfHeader,
   ThreadListGroupHeader,
@@ -181,11 +180,11 @@ interface HomeScreenProps {
   readonly onNewThreadInProject: (project: EnvironmentProject) => void;
 }
 
-// Rows run ~60dp (slim) to ~94dp (two-line card). The estimate seeds the recycler's initial
-// container count, so staying at or below the average row height pools short lists past their
-// item count and avoids the dev-only "no unused container available" warning; the tallest-card
-// estimate fired it on every shelf expand.
-const ESTIMATED_THREAD_LIST_ROW_HEIGHT = 72;
+// Compact rows and headings are 44dp or a little taller; Detailed rows run to ~66dp. The estimate
+// seeds the recycler's initial container count, so staying at or below the average row height
+// pools short lists past their item count and avoids the dev-only "no unused container available"
+// warning on every section expand.
+const ESTIMATED_THREAD_LIST_ROW_HEIGHT = 44;
 // Rows away from the viewport skip their swipe actions (see
 // swipe-row-activation), so render further ahead: a fast fling then reaches
 // rows that are already built instead of rows still being rebuilt.
@@ -489,7 +488,6 @@ export function HomeScreen(props: HomeScreenProps) {
   const {
     loaded: shelfPreferencesLoaded,
     doneShelfExpanded,
-    snoozedShelfExpanded,
     pinnedShelfExpanded,
     activeShelfExpanded,
     workingShelfExpanded,
@@ -497,7 +495,6 @@ export function HomeScreen(props: HomeScreenProps) {
     toggledGroupKeys,
     toggleThreadGroup,
     toggleDoneShelf,
-    toggleSnoozedShelf,
     togglePinnedShelf,
     toggleActiveShelf,
     toggleWorkingShelf,
@@ -555,7 +552,6 @@ export function HomeScreen(props: HomeScreenProps) {
     activeShelfExpanded,
     workingShelfExpanded,
     collapsedGroups,
-    snoozedShelfExpanded,
     toggledGroupKeys,
     doneShelfExpanded,
     selectedThreadKey,
@@ -644,8 +640,7 @@ export function HomeScreen(props: HomeScreenProps) {
               : null
           }
           environmentMachine={machineByEnvironmentId.get(item.pendingTask.environmentId)}
-          showPendingDivider={item.showPendingDivider}
-          showTrailingDivider={item.showTrailingDivider}
+          showProjectIcon={item.showProjectIcon}
           onSelectPendingTask={props.onSelectPendingTask}
           onDeletePendingTask={props.onDeletePendingTask}
           onSwipeableClose={handleSwipeableClose}
@@ -684,6 +679,7 @@ export function HomeScreen(props: HomeScreenProps) {
           label={item.label}
           project={findHomeProjectScope(projectScopes, item.projectKey)?.representative ?? null}
           count={item.count}
+          attention={item.attention}
           disabled={item.disabled}
           expanded={item.expanded}
           onToggle={toggleGroup}
@@ -733,17 +729,6 @@ export function HomeScreen(props: HomeScreenProps) {
         />
       );
     }
-    if (item.type === "list-snoozed-shelf") {
-      return (
-        <ThreadListSnoozedShelfHeader
-          pane={listPane}
-          count={item.count}
-          disabled={item.disabled}
-          expanded={item.expanded}
-          onToggle={toggleSnoozedShelf}
-        />
-      );
-    }
     if (item.type === "list-done-shelf") {
       return (
         <ThreadListDoneShelfHeader
@@ -780,13 +765,13 @@ export function HomeScreen(props: HomeScreenProps) {
         onNewThreadOnBranch={props.onNewThreadOnBranch}
         thread={thread}
         variant={item.item.variant}
-        outline={item.item.outline}
+        grouped={item.item.grouped}
+        groupColor={item.item.groupColor}
         groupEnd={item.item.groupEnd}
         groupActive={item.item.groupActive}
         canGroupThreads={rowPermissions.canGroupThreads}
         threadGroups={listedThreadGroups}
         hasQueuedMessages={item.hasQueuedMessages}
-        inWorkingShelf={item.inWorkingShelf}
         snoozed={item.item.snoozed}
         pinned={item.item.pinned}
         wokeAt={item.item.wokeAt}
@@ -794,7 +779,6 @@ export function HomeScreen(props: HomeScreenProps) {
         resolvedSnoozePresets={resolvedSnoozePresets.get(thread.environmentId)}
         snoozeWakeLabelText={item.snoozeWakeLabelText}
         timeLabel={item.timeLabel}
-        showTrailingDivider={item.showTrailingDivider}
         showProjectIcon={item.showProjectIcon}
         project={projectByKey.get(scopedProjectKey(thread.environmentId, thread.projectId)) ?? null}
         projectIconFallbacks={projectIconFallbacksByKey.get(

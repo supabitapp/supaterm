@@ -5,7 +5,6 @@ import {
 } from "@supaterm/client-runtime/state/peerLinks";
 import {
   threadGroupPinnable,
-  type GroupDifferences,
   type ThreadGroupDot,
 } from "@supaterm/client-runtime/state/thread-groups";
 
@@ -16,8 +15,6 @@ import {
   THREAD_LIST_GROUP_RAIL_LIGHT_OPACITY,
   THREAD_LIST_SIDEBAR_ROW_STYLE,
   THREAD_LIST_ROW_CONTENT_CLASS_NAME,
-  THREAD_LIST_ROW_DIVIDER_CLASS_NAME,
-  THREAD_LIST_ROW_DIVIDERS,
   THREAD_LIST_SCREEN_INSET_CLASS_NAME,
   THREAD_LIST_SIDEBAR_INSET_CLASS_NAME,
   selectedThreadRowColors,
@@ -37,13 +34,20 @@ import type {
   EnvironmentThreadShell,
 } from "@supaterm/client-runtime/state/shell";
 import type { EnvironmentThreadSearchMatch } from "@supaterm/client-runtime/state/thread-search";
-import type { EnvironmentId, EnvironmentMachineKind, ThreadGroup } from "@supaterm/contracts";
+import type {
+  EnvironmentId,
+  EnvironmentMachineKind,
+  ProjectIconColor,
+  ThreadGroup,
+} from "@supaterm/contracts";
 import { resolveThreadListDurationStartedAt } from "@supaterm/client-runtime/state/thread-timing";
 import {
   hasUnseenCompletion,
   isThreadRowConnectionStatus,
   resolveThreadRowShownStatus,
   resolveThreadRowStatus,
+  threadRowStandsOut,
+  type ThreadAttention,
   type ThreadRowStatus as ThreadStatus,
 } from "@supaterm/client-runtime/state/thread-row-status";
 import {
@@ -59,6 +63,7 @@ import { canMarkThreadUnread } from "@supaterm/client-runtime/state/thread-selec
 import { threadChipCopyTarget } from "@supaterm/client-runtime/thread-reference";
 import type { MenuAction } from "@react-native-menu/menu";
 import {
+  COMPACT_THREAD_ROW_LAYOUT,
   resolveSidebarRowLines,
   type SidebarRowLayout,
   type SidebarRowToken,
@@ -153,9 +158,9 @@ import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
 import { pullRequestStatus } from "../pull-requests/pullRequestStatus";
 import { DisclosureChevron } from "../../components/ui/DisclosureChevron";
 import { THREAD_LIST_MOTION_DURATION } from "./thread-list-motion";
-import { ThreadListWorkingStatus } from "./thread-list-working-status";
+import { ThreadListWorkingDuration } from "./thread-list-working-status";
 import { resolveThreadListRowStatusLabel } from "./thread-list-row-status";
-import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react-native";
+import { msg, useGT, useMessages, plural, part, type Msg } from "gt-react-native";
 
 /**
  * Thread List v2 renders one flat native list: rich edge-to-edge rows for
@@ -164,59 +169,49 @@ import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react-nat
  * hierarchy rather than card fills.
  */
 
-interface StatusLabel {
-  readonly icon: AppSymbolName;
-  readonly className: string;
-  readonly iconTintClassName: string;
-}
-const STATUS_LABEL_BY_STATUS: Partial<Record<ThreadStatus, StatusLabel>> = {
-  approval: {
-    icon: "exclamationmark.shield",
-    className: "text-warning-foreground",
-    iconTintClassName: "accent-warning-foreground",
-  },
-  input: {
-    icon: "questionmark.bubble",
-    className: "text-adaptive-indigo-600-300",
-    iconTintClassName: "accent-adaptive-indigo-600-300",
-  },
-  action: {
-    icon: "person.crop.circle.badge.exclamationmark",
-    className: "text-adaptive-indigo-600-300",
-    iconTintClassName: "accent-adaptive-indigo-600-300",
-  },
-  working: {
-    icon: "circle.dashed",
-    className: "text-adaptive-sky-600-400",
-    iconTintClassName: "accent-adaptive-sky-600-400",
-  },
-  waiting: {
-    icon: "circle.dashed.inset.filled",
-    className: "text-foreground-muted",
-    iconTintClassName: "accent-foreground-muted",
-  },
-  failed: {
-    icon: "exclamationmark.circle",
-    className: "text-danger-foreground",
-    iconTintClassName: "accent-danger-foreground",
-  },
-  limited: {
-    icon: "exclamationmark.circle",
-    className: "text-warning-foreground",
-    iconTintClassName: "accent-warning-foreground",
-  },
+/** One icon per status, so rows line their statuses up to be scanned. */
+const STATUS_GLYPHS: Record<
+  ThreadStatus | "woke" | "snoozed",
+  { readonly icon: AppSymbolName; readonly tint: string }
+> = {
+  approval: { icon: "exclamationmark.shield.fill", tint: "accent-warning-foreground" },
+  input: { icon: "questionmark.circle.fill", tint: "accent-adaptive-indigo-600-300" },
+  action: { icon: "person.fill", tint: "accent-adaptive-indigo-600-300" },
+  failed: { icon: "exclamationmark.circle.fill", tint: "accent-danger-foreground" },
+  limited: { icon: "exclamationmark.circle.fill", tint: "accent-warning-foreground" },
+  working: { icon: "circle.dashed", tint: "accent-foreground-muted" },
+  waiting: { icon: "clock", tint: "accent-foreground-muted" },
+  connecting: { icon: "cloud", tint: "accent-foreground-muted" },
+  reconnecting: { icon: "cloud", tint: "accent-foreground-muted" },
+  offline: { icon: "icloud.slash", tint: "accent-foreground-muted" },
+  woke: { icon: "bell.badge", tint: "accent-adaptive-sky-600-400" },
+  snoozed: { icon: "zzz", tint: "accent-foreground-muted" },
+  // A finished run not yet read.
+  ready: { icon: "circle.fill", tint: "accent-adaptive-sky-600-400" },
 };
 // Android's Phosphor glyphs fill about 20 of their 24 units; SF Symbols fill the whole box, so
 // Android draws a size up to match them.
-const STATUS_ICON_SIZE = Platform.OS === "android" ? (13 * 24) / 20 : 13;
+const STATUS_ICON_SIZE = Platform.OS === "android" ? (14 * 24) / 20 : 14;
+const UNREAD_DOT_SIZE = Platform.OS === "android" ? (8 * 24) / 20 : 8;
 /** A row whose environment is checking in, so its content can be out of date. */
 const SYNC_DIMMED_STYLE = { opacity: 0.76 } as const;
-const BACKGROUND_RUN_STYLE = { opacity: 0.55 } as const;
-const READY_STATUS_LABEL: StatusLabel = {
-  icon: "checkmark.circle",
-  className: "text-adaptive-emerald-700-300",
-  iconTintClassName: "accent-adaptive-emerald-700-300",
-};
+
+function ThreadStatusGlyph(props: {
+  readonly status: keyof typeof STATUS_GLYPHS;
+  readonly selected?: boolean;
+}) {
+  const glyph = STATUS_GLYPHS[props.status];
+  return (
+    <View className="items-center justify-center" style={{ width: STATUS_ICON_SIZE }}>
+      <SymbolView
+        name={glyph.icon}
+        size={props.status === "ready" ? UNREAD_DOT_SIZE : STATUS_ICON_SIZE}
+        tintColorClassName={props.selected ? selectedThreadRowColors.iconTintClassName : glyph.tint}
+        type="monochrome"
+      />
+    </View>
+  );
+}
 
 type UnresolvedMenuAction = Omit<MenuAction, "title"> & { readonly title: string | Msg };
 
@@ -276,37 +271,23 @@ const LEGACY_MENU_ACTIONS: UnresolvedMenuAction[] = [
 ];
 
 const SIDEBAR_ROW_RADIUS = 12;
+const ONE_LINE_ROW_CLASS_NAME = "min-h-[44px] justify-center android:min-h-[48px]";
 
-export function threadRowStatusLabel(
-  status: ThreadStatus,
-  options: { readonly goalActive: boolean; readonly unread: boolean },
-  resolve: Parameters<typeof resolveThreadListRowStatusLabel>[1],
-) {
-  const appearance =
-    STATUS_LABEL_BY_STATUS[status] ?? (options.unread ? READY_STATUS_LABEL : undefined);
-  const value = resolveThreadListRowStatusLabel(
-    {
-      status,
-      isUnread: options.unread,
-      goalActive: options.goalActive,
-      mutedClassName: "text-foreground-muted",
-    },
-    resolve,
-  );
-  return appearance && value ? { ...appearance, ...value } : undefined;
-}
+const isOneLineLayout = (layout: SidebarRowLayout) =>
+  layout.middle.length === 0 && layout.bottom.length === 0;
 
 export type ThreadRowStatusValue =
   | { readonly kind: "woke"; readonly onDismiss: () => void }
   | {
-      readonly kind: "run";
-      readonly label: StatusLabel & { readonly label: string };
-      /** When the timer after the label started, or null for no timer. */
-      readonly timerStartedAt: string | null;
-      readonly durationOnly?: boolean;
+      readonly kind: "status";
+      readonly status: ThreadStatus | "snoozed";
+      /** Shown before the icon, such as when a snoozed thread wakes. */
+      readonly label?: string | undefined;
+      /** When the timer before the icon started, or null for no timer. */
+      readonly timerStartedAt?: string | null;
     };
 
-/** A thread row's run status, shared by the thread list and the Thread rows preview. */
+/** What ends a thread row in its time's place, shared by the list and the Thread rows preview. */
 export function ThreadRowStatus(props: {
   readonly environmentId: EnvironmentId;
   readonly selected: boolean;
@@ -317,143 +298,100 @@ export function ThreadRowStatus(props: {
   if (value.kind === "woke") {
     return (
       <Pressable
-        className="-m-2.5 flex-row items-center gap-1 p-2.5"
+        className="-m-3.5 p-3.5"
         accessibilityRole="button"
         accessibilityLabel={gt`Dismiss Woke notification`}
         onPress={value.onDismiss}
         onLongPress={() => undefined}
         style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
       >
-        <SymbolView
-          name="bell.badge"
-          size={STATUS_ICON_SIZE}
-          tintColorClassName={
-            selected ? selectedThreadRowColors.iconTintClassName : "accent-adaptive-sky-600-400"
-          }
-          type="monochrome"
-          weight="semibold"
-        />
-        <Text
-          className={cn(
-            "text-xs font-supaterm-bold",
-            selected ? selectedThreadRowColors.foregroundClassName : "text-adaptive-sky-600-400",
-          )}
-        >
-          {gt({ context: "thread came back from snooze" })`Woke`}
-        </Text>
+        <ThreadStatusGlyph status="woke" selected={selected} />
       </Pressable>
     );
   }
-  const { label } = value;
+  const textClassName = cn(
+    "text-xs tabular-nums",
+    selected ? selectedThreadRowColors.mutedForegroundClassName : "text-foreground-tertiary",
+  );
   return (
-    <View className="shrink flex-row items-center gap-1">
-      <SymbolView
-        name={label.icon}
-        size={STATUS_ICON_SIZE}
-        tintColorClassName={
-          selected ? selectedThreadRowColors.iconTintClassName : label.iconTintClassName
-        }
-        type="monochrome"
-        weight="semibold"
-      />
-      <ThreadListWorkingStatus
-        className={cn(
-          "shrink text-xs font-supaterm-semibold",
-          selected ? selectedThreadRowColors.foregroundClassName : label.className,
-        )}
-        environmentId={props.environmentId}
-        label={label.label}
-        startedAt={value.timerStartedAt}
-        durationOnly={value.durationOnly === true}
-      />
+    <View className="flex-row items-center gap-1.5">
+      {value.label ? (
+        <Text className={textClassName} numberOfLines={1}>
+          {value.label}
+        </Text>
+      ) : null}
+      {value.timerStartedAt ? (
+        <ThreadListWorkingDuration
+          className={textClassName}
+          environmentId={props.environmentId}
+          startedAt={value.timerStartedAt}
+        />
+      ) : null}
+      <ThreadStatusGlyph status={value.status} selected={selected} />
     </View>
   );
 }
 
 function ThreadListSection(props: {
   readonly label: string;
-  readonly count?: number;
+  readonly count: number;
   readonly icon?: ReactNode;
+  /** Shown before the chevron. */
+  readonly accessory?: ReactNode;
   readonly pane: "screen" | "sidebar";
-  readonly disclosure?: {
-    readonly expanded: boolean;
-    readonly disabled?: boolean;
-    readonly onToggle: () => void;
-    readonly accessibilityLabel: string;
-    readonly accessibilityHint: string;
-  };
+  readonly expanded: boolean;
+  readonly disabled?: boolean;
+  readonly onToggle: () => void;
+  readonly accessibilityLabel: string;
+  readonly accessibilityHint: string;
 }) {
   const sidebarPane = props.pane === "sidebar";
-  const className = cn(
-    "flex-row items-center gap-2",
-    !props.disclosure && "mb-1.5 mt-4",
-    sidebarPane ? THREAD_LIST_SIDEBAR_INSET_CLASS_NAME : THREAD_LIST_SCREEN_INSET_CLASS_NAME,
-    sidebarPane && props.disclosure && "ios:pr-[10px]",
-  );
-  const content = (
-    <>
+  return (
+    <Pressable
+      accessibilityHint={props.accessibilityHint}
+      accessibilityLabel={props.accessibilityLabel}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: props.disabled, expanded: props.expanded }}
+      className={cn(
+        "min-h-[44px] flex-row items-center gap-2 android:min-h-[48px]",
+        sidebarPane ? THREAD_LIST_SIDEBAR_INSET_CLASS_NAME : THREAD_LIST_SCREEN_INSET_CLASS_NAME,
+        sidebarPane && "ios:pr-[10px]",
+      )}
+      disabled={props.disabled}
+      onPress={props.onToggle}
+      style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+    >
       {props.icon}
       <Text
         className={cn(
           "shrink text-xs font-supaterm-medium",
-          sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-tertiary",
+          sidebarPane ? "text-drawer-foreground" : "text-foreground-secondary",
         )}
         numberOfLines={1}
       >
         {props.label}
       </Text>
-      <View className={cn("h-px flex-1", sidebarPane ? "bg-drawer-border/55" : "bg-separator")} />
-      {props.count === undefined ? null : (
-        <Text
-          className={cn(
-            "text-xs tabular-nums",
-            sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-muted",
-          )}
-        >
-          {props.count.toLocaleString()}
-        </Text>
-      )}
-      {props.disclosure ? (
-        <DisclosureChevron
-          expanded={props.disclosure.expanded}
-          collapsedDirection="right"
-          duration={THREAD_LIST_MOTION_DURATION}
-          size={12}
-          tintColorClassName={
-            sidebarPane ? "accent-drawer-foreground-muted" : "accent-foreground-muted"
-          }
-        />
-      ) : null}
-    </>
-  );
-
-  return props.disclosure ? (
-    <Pressable
-      accessibilityHint={props.disclosure.accessibilityHint}
-      accessibilityLabel={props.disclosure.accessibilityLabel}
-      accessibilityRole="button"
-      accessibilityState={{
-        disabled: props.disclosure.disabled,
-        expanded: props.disclosure.expanded,
-      }}
-      className={className}
-      disabled={props.disclosure.disabled}
-      onPress={props.disclosure.onToggle}
-      style={({ pressed }) => ({ minHeight: 44, opacity: pressed ? 0.6 : 1 })}
-    >
-      {content}
+      <Text
+        className={cn(
+          "flex-1 text-xs tabular-nums",
+          sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-tertiary",
+        )}
+      >
+        {props.count.toLocaleString()}
+      </Text>
+      {props.accessory}
+      <DisclosureChevron
+        expanded={props.expanded}
+        collapsedDirection="right"
+        duration={THREAD_LIST_MOTION_DURATION}
+        size={12}
+        tintColorClassName={
+          sidebarPane ? "accent-drawer-foreground-muted" : "accent-foreground-muted"
+        }
+      />
     </Pressable>
-  ) : (
-    <View className={className}>{content}</View>
   );
 }
-
-const ThreadListSectionDivider = memo(function ThreadListSectionDivider(props: {
-  readonly label: string;
-  readonly pane: "screen" | "sidebar";
-}) {
-  return <ThreadListSection {...props} />;
-});
 
 type ThreadListShelfHeaderProps = {
   readonly count: number;
@@ -467,11 +405,13 @@ const TRIAGE_MENU_ACTION_IDS = new Set(["select", "mark-done", "snooze", "reopen
 
 const SHELF_COPY = {
   active: {
-    label: msg({ context: "thread list section" })`Active`,
+    label: msg({
+      context: "thread list section: threads that finished, failed, or wait for the user",
+    })`Needs you`,
     count: ({ count }: { count: number }) =>
-      msg`${plural({ count }, { one: part`${{ count }} active thread`, other: part`${{ count }} active threads` })}`,
-    collapse: msg("Collapses the active threads."),
-    expand: msg("Expands the active threads."),
+      msg`${plural({ count }, { one: part`${{ count }} thread needs you`, other: part`${{ count }} threads need you` })}`,
+    collapse: msg("Collapses the threads that need you."),
+    expand: msg("Expands the threads that need you."),
   },
   pinned: {
     label: msg({ context: "thread list section" })`Pinned`,
@@ -486,13 +426,6 @@ const SHELF_COPY = {
       msg`${plural({ count }, { one: part`${{ count }} working thread`, other: part`${{ count }} working threads` })}`,
     collapse: msg("Collapses the working threads."),
     expand: msg("Expands the working threads."),
-  },
-  snoozed: {
-    label: msg({ context: "thread list section" })`Snoozed`,
-    count: ({ count }: { count: number }) =>
-      msg`${plural({ count }, { one: part`${{ count }} snoozed thread`, other: part`${{ count }} snoozed threads` })}`,
-    collapse: msg("Collapses the snoozed threads."),
-    expand: msg("Expands the snoozed threads."),
   },
   done: {
     label: msg({ context: "thread list section" })`Done`,
@@ -514,13 +447,11 @@ function ThreadListShelfHeader(
       label={label}
       count={props.count}
       pane={props.pane}
-      disclosure={{
-        expanded: props.expanded,
-        disabled: props.disabled,
-        onToggle: props.onToggle,
-        accessibilityLabel: m(copy.count({ count: props.count })),
-        accessibilityHint: m(props.expanded ? copy.collapse : copy.expand),
-      }}
+      expanded={props.expanded}
+      disabled={props.disabled}
+      onToggle={props.onToggle}
+      accessibilityLabel={m(copy.count({ count: props.count }))}
+      accessibilityHint={m(props.expanded ? copy.collapse : copy.expand)}
     />
   );
 }
@@ -530,13 +461,17 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
   readonly label: string;
   readonly project?: EnvironmentProject | null;
   readonly count: number;
+  /** What the threads it hides want from the user. */
+  readonly attention: readonly ThreadAttention[];
   readonly expanded: boolean;
   readonly disabled?: boolean;
   readonly onToggle: (groupKey: string) => void;
   readonly pane: "screen" | "sidebar";
 }) {
   const gt = useGT();
-  const { groupKey, onToggle, project } = props;
+  const m = useMessages();
+  const { projectIconSize } = useThreadRowMetrics();
+  const { attention, groupKey, onToggle, project } = props;
   return (
     <ThreadListSection
       label={props.label}
@@ -547,22 +482,30 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
             environmentId={project.environmentId}
             faviconPath={project.faviconPath}
             projectIcon={project.projectIcon}
-            size={15}
+            size={projectIconSize}
             projectTitle={project.title}
             workspaceRoot={project.workspaceRoot}
           />
         ) : undefined
       }
       pane={props.pane}
-      disclosure={{
-        expanded: props.expanded,
-        disabled: props.disabled,
-        onToggle: () => onToggle(groupKey),
-        accessibilityLabel: gt`${{ label: props.label }}, ${plural({ count: props.count }, { one: part`${{ count: props.count }} thread`, other: part`${{ count: props.count }} threads` })}`,
-        accessibilityHint: props.expanded
+      accessory={attention.map((status) => (
+        <ThreadStatusGlyph key={status} status={status} />
+      ))}
+      expanded={props.expanded}
+      disabled={props.disabled}
+      onToggle={() => onToggle(groupKey)}
+      accessibilityLabel={[
+        gt`${{ label: props.label }}, ${plural({ count: props.count }, { one: part`${{ count: props.count }} thread`, other: part`${{ count: props.count }} threads` })}`,
+        ...attention.map((status) =>
+          resolveThreadListRowStatusLabel({ status, isUnread: true, goalActive: false }, m),
+        ),
+      ].join(", ")}
+      accessibilityHint={
+        props.expanded
           ? gt`Collapses the ${{ label: props.label }} threads.`
-          : gt`Expands the ${{ label: props.label }} threads.`,
-      }}
+          : gt`Expands the ${{ label: props.label }} threads.`
+      }
     />
   );
 });
@@ -570,8 +513,8 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
 const GROUP_DOT_CLASS_NAME: Record<ThreadGroupDot, string> = {
   attention: "bg-warning-foreground",
   failed: "bg-danger-foreground",
-  unread: "bg-adaptive-emerald-600-400",
-  working: "bg-adaptive-sky-600-400",
+  unread: "bg-adaptive-sky-600-400",
+  working: "bg-foreground-muted",
 };
 
 const GROUP_RAIL_ELBOW_WIDTH = 8;
@@ -914,12 +857,6 @@ export const ThreadListWorkingShelfHeader = memo(function ThreadListWorkingShelf
   return <ThreadListShelfHeader {...props} kind="working" />;
 });
 
-export const ThreadListSnoozedShelfHeader = memo(function ThreadListSnoozedShelfHeader(
-  props: ThreadListShelfHeaderProps,
-) {
-  return <ThreadListShelfHeader {...props} kind="snoozed" />;
-});
-
 export const ThreadListDoneShelfHeader = memo(function ThreadListDoneShelfHeader(
   props: ThreadListShelfHeaderProps,
 ) {
@@ -1009,9 +946,9 @@ function rowPropsEqual<
 }
 
 /**
- * Unsent work reads like the thread card it will become. "Sends on reconnect" stays uncolored
- * because nothing is asked of the user; red "Not sent" and the web sidebar's amber "Draft" pen
- * both mark work waiting on the user.
+ * Unsent work reads like the thread row it will become. "Sends on reconnect" stays uncolored
+ * because nothing is asked of the user; red "Not sent" and the amber pen of a draft both mark
+ * work waiting on the user.
  */
 export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
   readonly pendingTask: PendingNewTask;
@@ -1023,8 +960,8 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
   readonly environmentLabel: string | null;
   readonly environmentMachine?: EnvironmentMachineKind;
   readonly pane: "screen" | "sidebar";
-  readonly showPendingDivider: boolean;
-  readonly showTrailingDivider?: boolean;
+  /** Off under a project, whose heading already shows the icon. */
+  readonly showProjectIcon: boolean;
   readonly onSelectPendingTask: (pendingTask: PendingNewTask) => void;
   readonly onDeletePendingTask: (pendingTask: PendingNewTask) => void;
   readonly onSwipeableWillOpen: (methods: SwipeableMethods) => void;
@@ -1082,10 +1019,13 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
     environmentId: pendingTask.environmentId,
     title: pendingTask.title,
     titleClassName: cn(
-      "text-base font-supaterm-medium",
-      selected ? selectedThreadRowColors.foregroundClassName : rowAppearance.foregroundClassName,
+      "text-base",
+      selected
+        ? selectedThreadRowColors.foregroundClassName
+        : rowAppearance.readForegroundClassName,
     ),
-    project: props.project,
+    project: props.showProjectIcon ? props.project : null,
+    keepsIconSpace: !props.showProjectIcon,
     projectIconFallbacks: props.projectIconFallbacks,
     branch: branch ?? null,
     issues: undefined,
@@ -1110,52 +1050,46 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
       providerSurfaceColor: rowAppearance.providerIconSurfaceColor,
     },
   };
-  const draftStatus = isDraft ? (
-    <View className="flex-row items-center gap-1" style={{ minHeight: metrics.titleLineHeight }}>
-      <SymbolView
-        name="square.and.pencil"
-        size={13}
-        tintColorClassName={
-          selected ? selectedThreadRowColors.iconTintClassName : "accent-adaptive-amber-700-300"
-        }
-        type="monochrome"
-        weight="semibold"
-      />
-      <Text
-        className={cn(
-          "text-xs font-supaterm-bold",
-          selected ? selectedThreadRowColors.foregroundClassName : "text-adaptive-amber-700-300",
-        )}
-      >
-        <T>Draft</T>
-      </Text>
-    </View>
-  ) : undefined;
+  const oneLine = isOneLineLayout(rowLayout);
+  const failed = !isDraft && pendingTask.message.failure !== undefined;
+  const pendingLabel = isDraft
+    ? m(msg("unsent draft"))
+    : failed
+      ? m(msg("Not sent"))
+      : gt`Sends on reconnect`;
   const rowContent = (
     <ThreadRowLines
       content={rowItemContent}
       layout={rowLayout}
-      status={draftStatus}
-      belowTitle={
-        isDraft ? null : pendingTask.message.failure !== undefined ? (
-          <Text
-            className={cn(
-              "text-xs",
-              selected ? selectedThreadRowColors.foregroundClassName : "text-danger-foreground",
-            )}
-          >
-            {m(msg("Not sent"))}
-          </Text>
+      status={
+        isDraft ? (
+          <SymbolView
+            name="square.and.pencil"
+            size={STATUS_ICON_SIZE}
+            tintColorClassName={
+              selected ? selectedThreadRowColors.iconTintClassName : "accent-adaptive-amber-700-300"
+            }
+            type="monochrome"
+          />
+        ) : failed ? (
+          <ThreadStatusGlyph status="failed" selected={selected} />
         ) : (
+          <QueuedMessageIcon selected={selected} />
+        )
+      }
+      belowTitle={
+        isDraft || oneLine ? null : (
           <Text
             className={cn(
               "text-xs",
               selected
                 ? selectedThreadRowColors.foregroundClassName
-                : rowAppearance.tertiaryForegroundClassName,
+                : failed
+                  ? "text-danger-foreground"
+                  : rowAppearance.tertiaryForegroundClassName,
             )}
           >
-            <T>Sends on reconnect</T>
+            {pendingLabel}
           </Text>
         )
       }
@@ -1182,11 +1116,11 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
               ? gt`Not sent. Opens the task to retry. Swipe left to delete.`
               : gt`Sends when the environment reconnects. Opens the task for editing. Swipe left to delete.`
         }
-        accessibilityLabel={pendingTask.title}
+        accessibilityLabel={`${pendingTask.title}, ${pendingLabel}`}
         accessibilityRole="button"
         accessibilityState={{ selected: props.selected ?? false }}
         key={pendingTask.key}
-        className={rowAppearance.className}
+        className={cn(rowAppearance.className, oneLine && ONE_LINE_ROW_CLASS_NAME)}
         interactionClassName={rowAppearance.interactionClassName}
         interactionOpacity={rowAppearance.interactionOpacity}
         onPress={() => {
@@ -1200,28 +1134,13 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
         ) : (
           <View>
             <View className={THREAD_LIST_ROW_CONTENT_CLASS_NAME}>{rowContent}</View>
-            {THREAD_LIST_ROW_DIVIDERS && props.showTrailingDivider !== false ? (
-              <View className={THREAD_LIST_ROW_DIVIDER_CLASS_NAME} />
-            ) : null}
           </View>
         )}
       </RowPressable>
     </Menu>
   );
-  const pendingDivider = props.showPendingDivider ? (
-    <ThreadListSectionDivider
-      label={
-        isDraft
-          ? gt({ context: "section of unsent drafts" })`Drafts`
-          : gt({ context: "section of tasks not yet sent" })`Unsent`
-      }
-      pane={props.pane}
-    />
-  ) : null;
-
   return (
     <View key={pendingTask.key}>
-      {pendingDivider}
       <ThreadSwipeable
         dormant={dormant}
         threadKey={pendingTask.key}
@@ -1259,14 +1178,16 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
 }, rowPropsEqual);
 
 export const ThreadListRow = memo(function ThreadListRow(props: {
-  readonly outline?: GroupDifferences | undefined;
+  /** The row lists under a thread group heading. */
+  readonly grouped?: boolean | undefined;
+  /** The group icon's color, drawn behind the row. */
+  readonly groupColor?: ProjectIconColor | undefined;
   readonly groupEnd?: boolean | undefined;
   readonly groupActive?: boolean | undefined;
   readonly thread: EnvironmentThreadShell;
   readonly variant: "card" | "slim";
   readonly hasQueuedMessages?: boolean;
   readonly snoozed?: boolean;
-  readonly inWorkingShelf: boolean;
   readonly pinned?: boolean;
   readonly wokeAt: string | null;
   readonly snoozeWakeLabelText?: string;
@@ -1288,7 +1209,6 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   readonly environmentMachine?: EnvironmentMachineKind;
   readonly threadSwipes?: ThreadSwipePreferences;
   readonly pane: "screen" | "sidebar";
-  readonly showTrailingDivider?: boolean;
   readonly selected?: boolean;
   readonly selectionMode?: boolean;
   readonly multiSelected?: boolean;
@@ -1401,7 +1321,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const sidebarPane = props.pane === "sidebar";
   const selected = props.selected === true;
   const rowAppearance = getThreadListRowAppearance(theme, sidebarPane, selected);
-  const grouped = props.outline !== undefined;
+  const grouped = props.grouped === true;
   const swipeContainerStyle =
     grouped && rowAppearance.swipeContainerStyle
       ? { ...rowAppearance.swipeContainerStyle, marginVertical: 0 }
@@ -1421,33 +1341,9 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   );
   // A completion read from rows that are still checking in can be old news.
   const showsUnread = isUnread && !syncing;
-  const rowStatusLabel = resolveThreadListRowStatusLabel(
-    {
-      status,
-      isUnread: showsUnread,
-      goalActive: thread.goal?.status === "active",
-      mutedClassName: selected
-        ? selectedThreadRowColors.mutedForegroundClassName
-        : rowAppearance.mutedForegroundClassName,
-    },
-    m,
-  );
   const running = status === "working" || status === "waiting";
-  const backgroundRun = running && !selected;
-  const durationStartedAt = running ? resolveThreadListDurationStartedAt(thread) : null;
-  const statusAppearance =
-    STATUS_LABEL_BY_STATUS[status] ?? (showsUnread ? READY_STATUS_LABEL : undefined);
-  const statusLabel =
-    rowStatusLabel === undefined || statusAppearance === undefined
-      ? undefined
-      : {
-          ...rowStatusLabel,
-          icon: statusAppearance.icon,
-          iconTintClassName:
-            status === "waiting"
-              ? rowAppearance.mutedIconTintClassName
-              : statusAppearance.iconTintClassName,
-        };
+  const standsOut =
+    variant === "card" && threadRowStandsOut({ status, isUnread: showsUnread, isWoke: showsWoke });
   const pendingSync = useAtomValue(
     threadEnvironment.pendingSyncAtom(thread.environmentId),
     (threads) => threads.has(thread.id),
@@ -1456,25 +1352,34 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   // The timestamp is precomputed on the list item (same stamps the done
   // tail sorts by) so a minute tick only re-renders rows that draw it.
   // List items keep marked text so they stay the same objects across a language switch.
-  const connectionLabel = pendingSync
-    ? gt`Waiting to sync`
-    : showsConnection
-      ? rowStatusLabel?.label
-      : undefined;
-  const timeLabel = connectionLabel ?? (props.timeLabel && m(props.timeLabel));
+  const timeLabel = pendingSync ? gt`Waiting to sync` : props.timeLabel && m(props.timeLabel);
   const snoozeWakeLabelText =
     props.snoozeWakeLabelText === undefined ? undefined : m(props.snoozeWakeLabelText);
-  const snoozeWakeLabel =
-    connectionLabel === undefined && snoozedRow ? snoozeWakeLabelText : undefined;
+  // A parked thread's own status is old news: only a lost connection still shows.
+  const shownStatus = pendingSync
+    ? null
+    : showsConnection || (variant === "card" && (status !== "ready" || showsUnread))
+      ? status
+      : null;
   const hostPressure = useThreadHostPressureNote(thread.environmentId, thread.id);
   const baseAccessibilityLabel = threadListRowAccessibilityLabel(
     {
       title: thread.title,
-      variant,
       woke: showsWoke,
-      statusLabel: statusLabel?.label,
+      statusLabel:
+        shownStatus === null
+          ? undefined
+          : resolveThreadListRowStatusLabel(
+              {
+                status: shownStatus,
+                isUnread: showsUnread,
+                goalActive: thread.goal?.status === "active",
+              },
+              m,
+            ),
       timeLabel,
-      snoozeWakeLabel,
+      snoozed: snoozedRow && !pendingSync,
+      snoozeWakeLabel: snoozeWakeLabelText,
       providerNameLabel,
       hasUnsentDraft,
       hasQueuedMessages: props.hasQueuedMessages === true,
@@ -2100,30 +2005,29 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         : gt`Opens the thread. Swipe left for ${{ actions: [primaryAction.label, secondaryAction?.label].filter(Boolean).join(", ") }}.`;
 
   const projectIconFallbacks = props.projectIconFallbacks ?? [];
-  const muteTitle =
-    status === "ready" &&
-    !selected &&
-    !isUnread &&
-    !showsWoke &&
-    !multiSelected &&
-    !syncing &&
-    !pendingSync &&
-    !isRegeneratingTitle;
-  const titleColor = selected
-    ? selectedThreadRowColors.foregroundClassName
-    : muteTitle
-      ? rowAppearance.mutedForegroundClassName
-      : rowAppearance.foregroundClassName;
+  // Done and snoozed rows always take one line.
+  const layout = variant === "slim" ? COMPACT_THREAD_ROW_LAYOUT : props.rowLayout;
+  const oneLine = isOneLineLayout(layout);
+  const hidesProjectIcon = props.rowLayout.hidden.some((token) => token.id === "projectIcon");
+  const keepsIconSpace = props.showProjectIcon === false && !hidesProjectIcon;
   const rowItemContent: ThreadRowItemContent = {
     environmentId: thread.environmentId,
     title: thread.title,
     titleClassName: cn(
       "text-base",
-      !running && "font-supaterm-medium",
-      titleColor,
+      standsOut && "font-supaterm-medium",
+      selected
+        ? selectedThreadRowColors.foregroundClassName
+        : standsOut
+          ? "text-foreground"
+          : variant === "slim"
+            ? rowAppearance.mutedForegroundClassName
+            : rowAppearance.readForegroundClassName,
       isRegeneratingTitle && "opacity-55",
     ),
-    project: iconProject,
+    project: variant === "slim" && hidesProjectIcon ? null : iconProject,
+    keepsIconSpace,
+    dimsProjectIcon: variant === "slim" && !selected,
     projectIconFallbacks,
     branch: thread.branch,
     issues: thread.issues,
@@ -2160,29 +2064,20 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     },
   };
   const showsError =
-    (rawStatus === "failed" || rawStatus === "limited") && Boolean(thread.runtime?.lastError);
-  const slimIconProject = props.rowLayout.hidden.some((token) => token.id === "projectIcon")
-    ? null
-    : iconProject;
+    layout !== COMPACT_THREAD_ROW_LAYOUT &&
+    (rawStatus === "failed" || rawStatus === "limited") &&
+    Boolean(thread.runtime?.lastError);
   const replacesProjectIcon =
     selectionMode &&
-    !grouped &&
-    Boolean(props.project) &&
-    VISIBLE_ROW_LINES.some((line) =>
-      props.rowLayout[line].some((token) => token.id === "projectIcon"),
-    );
-  const checkboxSize =
-    replacesProjectIcon || (selectionMode && variant !== "card" && Boolean(slimIconProject))
-      ? Math.round(projectIconSize)
-      : 22;
+    (rowItemContent.project !== null || keepsIconSpace) &&
+    VISIBLE_ROW_LINES.some((line) => layout[line].some((token) => token.id === "projectIcon"));
+  const checkboxSize = replacesProjectIcon ? Math.round(projectIconSize) : 22;
   const selectionCheckbox = selectionMode ? (
     <View
       pointerEvents="none"
       importantForAccessibility="no-hide-descendants"
       className="justify-center"
-      style={
-        variant === "card" && !replacesProjectIcon ? { height: metrics.titleLineHeight } : undefined
-      }
+      style={replacesProjectIcon ? undefined : { height: metrics.titleLineHeight }}
     >
       <View
         className={cn(
@@ -2211,7 +2106,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const badges = [
     hasUnsentDraft && <UnsentDraftIcon key="draft" />,
     props.hasQueuedMessages && <QueuedMessageIcon key="queued" selected={selected} />,
-    pinnedRow && (
+    // Search mixes the sections, so there a pin says where the thread lists.
+    pinnedRow && props.searchQuery && (
       <SymbolView
         key="pin"
         name="pin"
@@ -2233,7 +2129,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const cardContent = (
     <ThreadRowLines
       content={rowItemContent}
-      layout={props.outline?.layout ?? props.rowLayout}
+      layout={layout}
       projectIconReplacement={replacesProjectIcon ? selectionCheckbox : undefined}
       error={
         showsError
@@ -2255,17 +2151,21 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
             environmentId={thread.environmentId}
             value={{ kind: "woke", onDismiss: handleAcknowledgeWoke }}
           />
-        ) : statusLabel ? (
+        ) : shownStatus !== null ? (
           <ThreadRowStatus
             selected={selected}
             environmentId={thread.environmentId}
             value={{
-              kind: "run",
-              label: statusLabel,
-              timerStartedAt: durationStartedAt,
-              durationOnly:
-                props.inWorkingShelf && (status === "waiting" || thread.goal?.status !== "active"),
+              kind: "status",
+              status: shownStatus,
+              timerStartedAt: running ? resolveThreadListDurationStartedAt(thread) : null,
             }}
+          />
+        ) : snoozedRow && !pendingSync ? (
+          <ThreadRowStatus
+            selected={selected}
+            environmentId={thread.environmentId}
+            value={{ kind: "status", status: "snoozed", label: snoozeWakeLabelText }}
           />
         ) : undefined
       }
@@ -2283,16 +2183,11 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   );
 
   const dimmedCardContent = (
-    <View style={backgroundRun ? BACKGROUND_RUN_STYLE : syncDimmed ? SYNC_DIMMED_STYLE : undefined}>
-      {cardContent}
-    </View>
+    <View style={syncDimmed ? SYNC_DIMMED_STYLE : undefined}>{cardContent}</View>
   );
   const groupedCardContent = grouped ? (
     <View className="pl-2" style={{ marginLeft: metrics.projectIconSize }}>
       {dimmedCardContent}
-      {snoozedRow && snoozeWakeLabelText ? (
-        <Text className={cn("text-xs", rowItemContent.tone.text)}>{snoozeWakeLabelText}</Text>
-      ) : null}
     </View>
   ) : (
     dimmedCardContent
@@ -2313,10 +2208,6 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     multiSelected && !selected
       ? { ...rowAppearance.cardStyle, backgroundColor: theme["--color-thread-hover"] }
       : rowAppearance.cardStyle;
-  const slimStyle =
-    multiSelected && !selected
-      ? { ...rowAppearance.style, backgroundColor: theme["--color-thread-hover"] }
-      : rowAppearance.style;
 
   // Without a swipeable, Pressable treats a drag across the row as a tap.
   const pressStartX = useRef<number | null>(null);
@@ -2339,161 +2230,58 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       else onSelectThread(thread);
     },
   });
-  const rowContent = (close: () => void) =>
-    variant === "card" || props.outline ? (
-      <RowPressable
-        key={threadKey}
-        interactionClassName={rowAppearance.interactionClassName}
-        interactionOpacity={rowAppearance.interactionOpacity}
-        className={cn(
-          rowAppearance.className,
-          grouped && "min-h-[44px] justify-center android:min-h-[48px]",
-        )}
-        accessibilityHint={selectionMode ? selectionHint : swipeAccessibilityHint}
-        accessibilityLabel={rowAccessibilityLabel}
-        accessibilityRole={selectionMode ? "checkbox" : "button"}
-        accessibilityState={selectionMode ? { checked: multiSelected } : { selected }}
-        accessibilityActions={selectionMode ? undefined : rowAccessibilityActions}
-        onAccessibilityAction={
-          selectionMode
-            ? undefined
-            : (event) => {
-                if (event.nativeEvent.actionName === "openPullRequests") handleOpenPullRequests();
-                if (event.nativeEvent.actionName === "dismissWoke") handleAcknowledgeWoke();
-                if (event.nativeEvent.actionName === "hostPressure" && hostPressure) {
-                  showThreadHostPressureNote(hostPressure);
-                }
+  const rowContent = (close: () => void) => (
+    <RowPressable
+      key={threadKey}
+      interactionClassName={rowAppearance.interactionClassName}
+      interactionOpacity={rowAppearance.interactionOpacity}
+      className={cn(rowAppearance.className, (oneLine || grouped) && ONE_LINE_ROW_CLASS_NAME)}
+      accessibilityHint={selectionMode ? selectionHint : swipeAccessibilityHint}
+      accessibilityLabel={rowAccessibilityLabel}
+      accessibilityRole={selectionMode ? "checkbox" : "button"}
+      accessibilityState={selectionMode ? { checked: multiSelected } : { selected }}
+      accessibilityActions={selectionMode ? undefined : rowAccessibilityActions}
+      onAccessibilityAction={
+        selectionMode
+          ? undefined
+          : (event) => {
+              if (event.nativeEvent.actionName === "openPullRequests") handleOpenPullRequests();
+              if (event.nativeEvent.actionName === "dismissWoke") handleAcknowledgeWoke();
+              if (event.nativeEvent.actionName === "hostPressure" && hostPressure) {
+                showThreadHostPressureNote(hostPressure);
               }
-        }
-        {...rowPress(close)}
-        style={cardStyle}
-      >
-        {props.outline?.color ? (
-          <ThreadGroupTint color={props.outline.color} end={props.groupEnd === true} />
-        ) : null}
-        {grouped ? (
-          <ThreadGroupRail
-            end={props.groupEnd === true}
-            active={props.groupActive === true}
-            sidebarPane={sidebarPane}
-            projectIconSize={projectIconSize}
-          />
-        ) : null}
-        {sidebarPane ? (
-          <View className={cn(!environmentConnected && "opacity-50")}>{selectableCardContent}</View>
-        ) : (
-          <View>
-            <View
-              className={cn(
-                THREAD_LIST_ROW_CONTENT_CLASS_NAME,
-                !environmentConnected && "opacity-50",
-              )}
-            >
-              {selectableCardContent}
-            </View>
-            {THREAD_LIST_ROW_DIVIDERS &&
-            props.showTrailingDivider !== false &&
-            (!grouped || props.groupEnd) ? (
-              <View className={THREAD_LIST_ROW_DIVIDER_CLASS_NAME} />
-            ) : null}
-          </View>
-        )}
-      </RowPressable>
-    ) : (
-      <RowPressable
-        key={threadKey}
-        interactionClassName={rowAppearance.interactionClassName}
-        interactionOpacity={rowAppearance.interactionOpacity}
-        accessibilityHint={selectionMode ? selectionHint : swipeAccessibilityHint}
-        accessibilityLabel={rowAccessibilityLabel}
-        accessibilityRole={selectionMode ? "checkbox" : "button"}
-        accessibilityState={selectionMode ? { checked: multiSelected } : { selected }}
-        className={rowAppearance.className}
-        {...rowPress(close)}
-        style={slimStyle}
-      >
-        {/* Done history recedes: dimmed favicon + muted title. */}
-        <View
-          style={syncDimmed ? SYNC_DIMMED_STYLE : undefined}
-          className={cn(
-            THREAD_LIST_ROW_CONTENT_CLASS_NAME,
-            "min-h-[44px] flex-row items-center gap-2 py-2",
-            sidebarPane && THREAD_LIST_SIDEBAR_INSET_CLASS_NAME,
-            !environmentConnected && "opacity-50",
-          )}
-        >
-          {selectionMode && slimIconProject ? (
-            selectionCheckbox
-          ) : (
-            <>
-              {selectionCheckbox}
-              {slimIconProject ? (
-                <View className="opacity-40">
-                  <ProjectFavicon
-                    environmentId={thread.environmentId}
-                    faviconPath={slimIconProject.faviconPath}
-                    projectIcon={slimIconProject.projectIcon}
-                    size={projectIconSize}
-                    projectTitle={slimIconProject.title}
-                    workspaceRoot={slimIconProject.workspaceRoot}
-                    fallbackProjects={projectIconFallbacks}
-                  />
-                </View>
-              ) : null}
-            </>
-          )}
-          <View className="min-w-0 flex-1">
-            <Text
-              className={cn(
-                "text-base",
-                selected
-                  ? selectedThreadRowColors.foregroundClassName
-                  : rowAppearance.mutedForegroundClassName,
-                isRegeneratingTitle && "opacity-55",
-              )}
-              numberOfLines={1}
-            >
-              {thread.title}
-            </Text>
-            {providerNameLabel ? (
-              <Text
-                className={cn(
-                  "text-xs",
-                  selected
-                    ? selectedThreadRowColors.mutedForegroundClassName
-                    : rowAppearance.tertiaryForegroundClassName,
-                )}
-                ellipsizeMode="middle"
-                numberOfLines={1}
-              >
-                {providerNameLabel}
-              </Text>
-            ) : null}
-            {props.searchMatch ? (
-              <ThreadSearchMatchExcerpt
-                sidebar={sidebarPane}
-                match={props.searchMatch}
-                query={props.searchQuery ?? ""}
-                selected={selected}
-              />
-            ) : null}
-          </View>
-          {hasUnsentDraft ? <UnsentDraftIcon /> : null}
-          {props.hasQueuedMessages ? <QueuedMessageIcon selected={selected} /> : null}
-          <Text
+            }
+      }
+      {...rowPress(close)}
+      style={cardStyle}
+    >
+      {props.groupColor ? (
+        <ThreadGroupTint color={props.groupColor} end={props.groupEnd === true} />
+      ) : null}
+      {grouped ? (
+        <ThreadGroupRail
+          end={props.groupEnd === true}
+          active={props.groupActive === true}
+          sidebarPane={sidebarPane}
+          projectIconSize={projectIconSize}
+        />
+      ) : null}
+      {sidebarPane ? (
+        <View className={cn(!environmentConnected && "opacity-50")}>{selectableCardContent}</View>
+      ) : (
+        <View>
+          <View
             className={cn(
-              "tabular-nums",
-              connectionLabel === undefined ? "font-mono text-sm" : "text-xs",
-              selected
-                ? selectedThreadRowColors.mutedForegroundClassName
-                : rowAppearance.tertiaryForegroundClassName,
+              THREAD_LIST_ROW_CONTENT_CLASS_NAME,
+              !environmentConnected && "opacity-50",
             )}
           >
-            {snoozeWakeLabel ?? timeLabel}
-          </Text>
+            {selectableCardContent}
+          </View>
         </View>
-      </RowPressable>
-    );
+      )}
+    </RowPressable>
+  );
 
   if (selectionMode || !canUseMenu)
     return <View style={swipeContainerStyle}>{rowContent(() => {})}</View>;
@@ -2592,6 +2380,10 @@ export interface ThreadRowItemContent {
       })
     | null;
   readonly projectIconFallbacks?: ComponentProps<typeof ProjectFavicon>["fallbackProjects"];
+  /** Under a project heading, titles line up with the heading's name instead of its icon. */
+  readonly keepsIconSpace?: boolean;
+  /** Finished work recedes. */
+  readonly dimsProjectIcon?: boolean;
   readonly branch: string | null;
   readonly issues: ReadonlyArray<{ readonly displayKey: string }> | undefined;
   readonly pr: ThreadPrPresentation | null;
@@ -2637,15 +2429,19 @@ export function threadRowItemNode(
       );
     case "projectIcon":
       return project ? (
-        <ProjectFavicon
-          environmentId={content.environmentId}
-          faviconPath={project.faviconPath}
-          projectIcon={project.projectIcon}
-          size={metrics.projectIconSize}
-          projectTitle={project.title}
-          workspaceRoot={project.workspaceRoot}
-          fallbackProjects={content.projectIconFallbacks ?? []}
-        />
+        <View className={content.dimsProjectIcon ? "opacity-40" : undefined}>
+          <ProjectFavicon
+            environmentId={content.environmentId}
+            faviconPath={project.faviconPath}
+            projectIcon={project.projectIcon}
+            size={metrics.projectIconSize}
+            projectTitle={project.title}
+            workspaceRoot={project.workspaceRoot}
+            fallbackProjects={content.projectIconFallbacks ?? []}
+          />
+        </View>
+      ) : content.keepsIconSpace ? (
+        <View style={{ width: metrics.projectIconSize }} />
       ) : null;
     case "projectName":
       return project ? (
@@ -2824,9 +2620,7 @@ export function ThreadRowLines(props: {
     const node =
       token.id === "time" && status !== null
         ? status
-        : token.id === "projectIcon" &&
-            props.projectIconReplacement !== undefined &&
-            content.project
+        : token.id === "projectIcon" && props.projectIconReplacement !== undefined
           ? props.projectIconReplacement
           : threadRowItemNode(token, content);
     nodes.set(token, node);
@@ -2864,7 +2658,7 @@ export function ThreadRowLines(props: {
       0,
       layout[titleLine].findIndex((token) => token.id === "title"),
     )
-    .some((token) => token.id === "projectIcon" && content.project)
+    .some((token) => token.id === "projectIcon" && (content.project || content.keepsIconSpace))
     ? metrics.projectIconSize + 8
     : 0;
   const renderItems = (tokens: ReadonlyArray<SidebarRowToken>, onTitleLine: boolean) =>
@@ -2923,10 +2717,7 @@ export function ThreadRowLines(props: {
               )}
               {line === "top" && (props.topTrailing || trailing) ? (
                 <View
-                  className={cn(
-                    "ml-auto flex-row items-center gap-1.5",
-                    status !== null && trailing === status && "max-w-[50%]",
-                  )}
+                  className="ml-auto shrink-0 flex-row items-center gap-1.5"
                   style={{ minHeight: metrics.titleLineHeight }}
                 >
                   {props.topTrailing}

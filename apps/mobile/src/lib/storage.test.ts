@@ -518,13 +518,13 @@ describe("mobile storage", () => {
     }).pipe(Effect.provide(PreferencesLayer)),
   );
 
-  it.effect("drops invalid thread list shelf expansion preferences", () =>
+  it.effect("drops invalid thread list row and section preferences", () =>
     Effect.gen(function* () {
       mocks.setPreferencesJson(
         JSON.stringify({
           baseFontSize: 17,
           threadListDoneShelfExpanded: "false",
-          threadListSnoozedShelfExpanded: 1,
+          threadRows: "tall",
         }),
         10,
       );

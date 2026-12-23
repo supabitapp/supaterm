@@ -22,7 +22,8 @@ import { isTerminalFocused } from "../lib/terminalFocus";
 import { isModelPickerOpen } from "../modelPickerVisibility";
 import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
-import { cn, isMacPlatform } from "../lib/utils";
+import { cn } from "../lib/utils";
+import { macosDesktopBridge } from "../lib/windowControlsOverlay";
 import { useClientSettings } from "../hooks/useSettings";
 import {
   PanelAnimationSuppressionProvider,
@@ -58,11 +59,6 @@ import { useGT } from "gt-react";
 const MACOS_TRAFFIC_LIGHTS_LEFT_INSET = "var(--desktop-window-controls-inset, 90px)";
 
 let windowFullscreenSnapshot: boolean | null = null;
-
-function macosDesktopBridge() {
-  if (!isMacPlatform(navigator.platform)) return null;
-  return window.desktopBridge ?? null;
-}
 
 function subscribeToWindowFullscreen(onChange: () => void): () => void {
   const bridge = macosDesktopBridge();

@@ -8,8 +8,6 @@ import type { MessageResolver } from "../../i18n/messages";
 export const THREAD_LIST_SCREEN_INSET_CLASS_NAME = "px-[20px]";
 export const THREAD_LIST_SIDEBAR_INSET_CLASS_NAME = "px-[12px]";
 export const THREAD_LIST_ROW_CONTENT_CLASS_NAME = `${THREAD_LIST_SCREEN_INSET_CLASS_NAME} py-2.5`;
-export const THREAD_LIST_ROW_DIVIDER_CLASS_NAME = "mx-[20px] h-px bg-border-subtle";
-export const THREAD_LIST_ROW_DIVIDERS = true;
 export const THREAD_LIST_SIDEBAR_ROW_STYLE = {
   borderRadius: 12,
   paddingHorizontal: 12,
@@ -63,7 +61,8 @@ export function getThreadListRowAppearance(
     className: sidebarPane ? undefined : "bg-screen",
     interactionClassName: sidebarPane ? "bg-thread-hover" : "bg-row-hover",
     interactionOpacity: selected ? 0 : 1,
-    foregroundClassName: sidebarPane ? "text-drawer-foreground" : "text-foreground",
+    /** Titles with nothing new to read. */
+    readForegroundClassName: sidebarPane ? "text-drawer-foreground" : "text-foreground-secondary",
     mutedForegroundClassName: sidebarPane
       ? "text-drawer-foreground-muted"
       : "text-foreground-muted",

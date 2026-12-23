@@ -64,7 +64,7 @@ export function SidebarSectionPlaceholder(props: {
       {props.showHint ? (
         <div
           className={cn(
-            "absolute inset-x-0 top-0 flex h-9 items-center justify-center rounded-md border border-dashed border-sidebar-foreground/25 text-xs text-sidebar-foreground/80",
+            "absolute inset-x-0 top-0 flex h-7 items-center justify-center rounded-md border border-dashed border-sidebar-foreground/25 text-xs text-sidebar-foreground/80",
             props.isDropTarget && "border-primary/40 bg-primary/5 text-primary",
           )}
         >
@@ -77,41 +77,45 @@ export function SidebarSectionPlaceholder(props: {
 
 export const SIDEBAR_DRAG_LABEL_HEIGHT = 24;
 
+/** A section's label where it has no toggle: a drop target while dragging, or the open inbox. */
 export function SidebarDragBoundary(props: {
   marker: "pinned-header" | "pinned-divider";
   label: string;
   visible: boolean;
-  persistent?: boolean;
+  /** Set for a label that stays when nothing is dragged. */
+  count?: number | undefined;
   isDropTarget: boolean;
 }) {
+  const persistent = props.count !== undefined;
   return (
     <SortableSidebarMarker
       marker={props.marker}
       data-testid={`sidebar-${props.marker}`}
-      className={cn("pointer-events-none relative mx-0.5", props.persistent ? "h-8" : "-mb-px h-0")}
+      className={cn("pointer-events-none relative mx-0.5", persistent ? "h-10" : "-mb-px h-0")}
     >
-      {props.visible || props.persistent ? (
+      {props.visible || persistent ? (
         <div
           className={cn(
-            "sidebar-drag-boundary-label absolute inset-x-2 flex h-4 items-center gap-2",
-            props.persistent ? "top-2" : "top-1",
+            "sidebar-drag-boundary-label absolute inset-x-2 flex h-4 items-center gap-1.5 text-xs",
+            persistent ? "bottom-2 font-medium text-sidebar-foreground" : "top-1",
+            !persistent && !props.isDropTarget && "text-sidebar-muted-foreground",
+            props.isDropTarget && "text-primary",
           )}
         >
-          <span
-            className={cn(
-              "shrink-0 text-xs",
-              props.isDropTarget ? "text-primary" : "text-sidebar-muted-foreground/60",
-            )}
-          >
-            {props.label}
-          </span>
-          <span
-            aria-hidden
-            className={cn(
-              "h-px flex-1",
-              props.isDropTarget ? "bg-primary/50" : "bg-sidebar-border/60",
-            )}
-          />
+          <span className="shrink-0">{props.label}</span>
+          {persistent ? (
+            <span className="font-normal text-sidebar-muted-foreground tabular-nums">
+              {props.count!.toLocaleString()}
+            </span>
+          ) : (
+            <span
+              aria-hidden
+              className={cn(
+                "h-px flex-1",
+                props.isDropTarget ? "bg-primary/50" : "bg-sidebar-border/60",
+              )}
+            />
+          )}
         </div>
       ) : null}
     </SortableSidebarMarker>
@@ -119,9 +123,10 @@ export function SidebarDragBoundary(props: {
 }
 
 export function SidebarSectionHeader(props: {
-  marker: "pinned-header" | "working-header" | "snoozed-header" | "done-header";
+  marker: "pinned-header" | "working-header" | "done-header";
   label: string;
-  className?: string;
+  count: number;
+  className?: string | undefined;
   dragging?: boolean;
   isDropTarget?: boolean;
   toggle: { expanded: boolean; onToggle: () => void; prepare: () => void };
@@ -140,7 +145,7 @@ export function SidebarSectionHeader(props: {
           props.toggle.onToggle();
         }}
         expanded={props.toggle.expanded}
-        weight="normal"
+        count={props.count}
         tone={props.isDropTarget ? "accent" : props.dragging ? "emphasized" : "muted"}
         data-testid={`sidebar-${shelf}-shelf-toggle`}
       >

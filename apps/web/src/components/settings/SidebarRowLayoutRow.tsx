@@ -76,7 +76,11 @@ import {
   setSidebarRowTokenForm,
   sidebarRowItemForms,
   storedSidebarRowLayout,
+  THREAD_ROWS_OPTIONS,
 } from "../sidebar/sidebarRowLayout";
+import { resolveSidebarThreadRows, saveSidebarThreadRows } from "../sidebar/sidebarThreadRows";
+import { Select, SelectItem, SelectPopup } from "../ui/select";
+import { SettingsSelectTrigger } from "./SettingsSelectTrigger";
 import { Button } from "../ui/button";
 import {
   Menu,
@@ -106,6 +110,8 @@ import { useSearchableSetting } from "./settingsSearch";
 
 function saveLayout(layout: SidebarRowLayout) {
   updateClientSettings({
+    // Chosen outright, so resetting the arrangement does not fall back to Compact.
+    sidebarThreadRows: "detailed",
     sidebarRowLayout: storedSidebarRowLayout(layout),
     sidebarRowLayoutSetAt: localSidebarRowLayoutSetAt(),
   });
@@ -120,6 +126,8 @@ function useItemLabel() {
 export function SidebarRowLayoutRow() {
   const gt = useGT();
   const searchableSetting = useSearchableSetting();
+  const messages = useMessages();
+  const rows = useClientSettings(resolveSidebarThreadRows);
   const isDefault = isDefaultSidebarRowLayout(
     resolveSidebarRowLayout(useClientSettings((settings) => settings.sidebarRowLayout)),
   );
@@ -129,53 +137,78 @@ export function SidebarRowLayoutRow() {
   return (
     <SettingsRow
       {...searchableSetting("sidebar-row-layout")}
-      description={gt`Choose what sidebar thread cards show, and where.`}
+      description={gt`Compact rows take one line. Detailed rows add a second, and you choose what they show.`}
       resetAction={
-        isDefault ? null : <SettingResetButton label={gt`Sidebar thread rows`} onClick={reset} />
+        rows === "compact" ? null : (
+          <SettingResetButton
+            label={gt`Sidebar thread rows`}
+            onClick={() => saveSidebarThreadRows("compact")}
+          />
+        )
       }
       control={
-        <Dialog
-          onOpenChange={(open) => {
-            // The editor stays mounted during the exit transition.
-            if (!open) sensorRef.current?.cancel();
-          }}
-        >
-          <DialogTrigger
-            render={<Button type="button" variant="outline" size="sm" className="w-full sm:w-40" />}
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          {rows === "detailed" ? (
+            <Dialog
+              onOpenChange={(open) => {
+                // The editor stays mounted during the exit transition.
+                if (!open) sensorRef.current?.cancel();
+              }}
+            >
+              <DialogTrigger render={<Button type="button" variant="outline" size="sm" />}>
+                <T>Customize</T>
+              </DialogTrigger>
+              <DialogPopup className="max-w-3xl">
+                <DialogHeader>
+                  <DialogTitle>
+                    <T>Sidebar thread rows</T>
+                  </DialogTitle>
+                  <DialogDescription>
+                    <T>Choose what each thread row shows, and where.</T>
+                  </DialogDescription>
+                </DialogHeader>
+                <DialogPanel>
+                  <SidebarRowLayoutEditor sensorRef={sensorRef} />
+                </DialogPanel>
+                <DialogFooter variant="bare">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={isDefault}
+                    onClick={() => {
+                      reset();
+                      // Reset disables itself, which would drop focus out of the dialog.
+                      doneRef.current?.focus();
+                    }}
+                  >
+                    <T>Reset</T>
+                  </Button>
+                  <DialogClose render={<Button ref={doneRef} type="button" />}>
+                    <T>Done</T>
+                  </DialogClose>
+                </DialogFooter>
+              </DialogPopup>
+            </Dialog>
+          ) : null}
+          <Select
+            value={rows}
+            onValueChange={(value) => {
+              const option = THREAD_ROWS_OPTIONS.find((entry) => entry.value === value);
+              if (option) saveSidebarThreadRows(option.value);
+            }}
           >
-            <T>Customize</T>
-          </DialogTrigger>
-          <DialogPopup className="max-w-3xl">
-            <DialogHeader>
-              <DialogTitle>
-                <T>Sidebar thread rows</T>
-              </DialogTitle>
-              <DialogDescription>
-                <T>Choose what each thread row shows, and where.</T>
-              </DialogDescription>
-            </DialogHeader>
-            <DialogPanel>
-              <SidebarRowLayoutEditor sensorRef={sensorRef} />
-            </DialogPanel>
-            <DialogFooter variant="bare">
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={isDefault}
-                onClick={() => {
-                  reset();
-                  // Reset disables itself, which would drop focus out of the dialog.
-                  doneRef.current?.focus();
-                }}
-              >
-                <T>Reset</T>
-              </Button>
-              <DialogClose render={<Button ref={doneRef} type="button" />}>
-                <T>Done</T>
-              </DialogClose>
-            </DialogFooter>
-          </DialogPopup>
-        </Dialog>
+            <SettingsSelectTrigger label={gt`Sidebar thread rows`}>
+              {messages(THREAD_ROWS_OPTIONS.find((option) => option.value === rows)!.label)}
+            </SettingsSelectTrigger>
+            <SelectPopup align="end" alignItemWithTrigger={false}>
+              {THREAD_ROWS_OPTIONS.map((option) => (
+                <SelectItem hideIndicator key={option.value} value={option.value}>
+                  {messages(option.label)}
+                </SelectItem>
+              ))}
+            </SelectPopup>
+          </Select>
+        </div>
       }
     />
   );

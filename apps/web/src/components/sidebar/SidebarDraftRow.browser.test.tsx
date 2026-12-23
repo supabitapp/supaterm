@@ -7,11 +7,13 @@ import { act, render } from "../../../test/render";
 import { formatAssistantCitationForComposer } from "../../composer-logic";
 import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import { ALL_SIDEBAR_SCOPE } from "../../sidebarProjectGrouping";
-import { SidebarDraftBlock, useSidebarDrafts } from "./SidebarDraftBlock";
+import { SidebarDraftRow, useSidebarDrafts } from "./SidebarDraftRow";
 
 const NO_TERMINAL_LABELS: ReadonlyMap<string, string> = new Map();
 
-function DraftBlock(props: {
+const noop = () => {};
+
+function DraftRows(props: {
   routeDraftId?: string | null;
   terminalLabels?: ReadonlyMap<string, string>;
   projectDisplayNameByKey?: ReadonlyMap<string, string>;
@@ -20,18 +22,27 @@ function DraftBlock(props: {
   const routeDraftId = props.routeDraftId ?? null;
   const terminalLabels = props.terminalLabels ?? NO_TERMINAL_LABELS;
   const drafts = useSidebarDrafts(ALL_SIDEBAR_SCOPE, routeDraftId, terminalLabels);
-  return (
-    <SidebarDraftBlock
-      drafts={drafts}
-      jumpLabelByDraftId={null}
-      projectByKey={new Map()}
-      projectDisplayNameByKey={props.projectDisplayNameByKey ?? new Map()}
-      routeDraftId={routeDraftId}
-      onNavigateToDraft={vi.fn()}
-      onDraftContextMenu={vi.fn()}
-      onFileDropDraft={props.onFileDropDraft ?? vi.fn()}
+  return drafts.drafts.map(({ draftId, environmentId, projectId }) => (
+    <SidebarDraftRow
+      key={draftId}
+      draftId={draftId}
+      frozenComposer={draftId === routeDraftId ? drafts.routeDraftComposer : null}
+      terminalLabels={terminalLabels}
+      detailed
+      showProjectIcon
+      project={null}
+      projectIconFallbacks={undefined}
+      projectDisplayName={
+        props.projectDisplayNameByKey?.get(`${environmentId}:${projectId}`) ?? null
+      }
+      isActive={draftId === routeDraftId}
+      inOtherPane={false}
+      jumpLabel={null}
+      onNavigate={noop}
+      onContextMenu={noop}
+      onFileDrop={props.onFileDropDraft ?? noop}
     />
-  );
+  ));
 }
 
 it("keeps draft previews current through edits, promotion and removal", async () => {
@@ -52,7 +63,7 @@ it("keeps draft previews current through edits, promotion and removal", async ()
   await using screen = await render(
     <Profiler id="draft-block" onRender={onRender}>
       <ul>
-        <DraftBlock />
+        <DraftRows />
       </ul>
     </Profiler>,
   );
@@ -118,7 +129,7 @@ it("lays a right-to-left project name out right to left in a draft preview", asy
   const projectName = "API مشروع الموقع الجديد";
   await using screen = await render(
     <ul>
-      <DraftBlock
+      <DraftRows
         projectDisplayNameByKey={new Map([[`${environmentId}:${projectId}`, projectName]])}
       />
     </ul>,
@@ -156,7 +167,7 @@ it("does not re-render while typing in the open draft", async () => {
   await using screen = await render(
     <Profiler id="draft-block" onRender={onRender}>
       <ul>
-        <DraftBlock routeDraftId={draftId} />
+        <DraftRows routeDraftId={draftId} />
       </ul>
     </Profiler>,
   );
@@ -196,7 +207,7 @@ it("claims file drags so the sidebar folder drop zone leaves them alone", async 
   await using screen = await render(
     <div onDragEnter={recordClaim} onDragOver={recordClaim} onDrop={recordClaim}>
       <ul>
-        <DraftBlock onFileDropDraft={onFileDropDraft} />
+        <DraftRows onFileDropDraft={onFileDropDraft} />
       </ul>
     </div>,
   );

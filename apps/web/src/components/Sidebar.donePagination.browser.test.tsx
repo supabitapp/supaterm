@@ -64,7 +64,7 @@ it("keeps Show more focused while older done threads load", async () => {
 
   // Entering the thread focuses the composer whenever ChatView mounts, so let it land first.
   await expect.element(page.getByTestId("composer-editor")).toHaveFocus();
-  const doneShelf = page.getByRole("button", { name: "Done (60)" });
+  const doneShelf = page.getByRole("button", { name: "Done 60" });
   await expect.element(doneShelf).toBeInTheDocument();
   await act(() => (doneShelf.element() as HTMLButtonElement).click());
   const more = page.getByRole("button", { name: "Show 25 more", exact: true });
@@ -149,8 +149,8 @@ it("hides the project icon on a Done row when the layout hides it", async () => 
     .getByRole("button", { name: "Mark thread as Done" });
   await expect.element(markDone).toBeInTheDocument();
   await act(() => (markDone.element() as HTMLButtonElement).click());
-  // The count shows only while the shelf is collapsed, and tests before this one expand it.
-  const doneShelf = page.getByRole("button", { name: /^Done( \(1\))?$/ });
+  // Tests before this one expand the shelf.
+  const doneShelf = page.getByTestId("sidebar-done-shelf-toggle");
   await expect.element(doneShelf).toBeInTheDocument();
   if (doneShelf.element().getAttribute("aria-expanded") === "false")
     await act(() => (doneShelf.element() as HTMLButtonElement).click());

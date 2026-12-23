@@ -66,11 +66,12 @@ describe("selectCodexMicroSlotBindings", () => {
     const bindings = selectCodexMicroSlotBindings({
       source: "sidebar",
       threads: [thread("unlisted"), done, pinned],
-      jumpTargets: orderSidebarRows({
-        orderedThreadKeys: [keyOf(pinned), keyOf(done), olderDone],
-        sectionByThreadKey: new Map([[keyOf(pinned), "pinned"]]),
-        draftIds: [DraftId.make("draft-1")],
-      }),
+      jumpTargets: orderSidebarRows([
+        { kind: "thread", key: keyOf(pinned), section: "pinned" },
+        { kind: "draft", key: "draft:draft-1", draftId: DraftId.make("draft-1") },
+        { kind: "thread", key: keyOf(done), section: "done" },
+        { kind: "thread", key: olderDone, section: "done" },
+      ]),
       customAgentKeys: DEFAULT_CODEX_MICRO_CUSTOM_AGENT_KEYS,
       now: NOW,
     });

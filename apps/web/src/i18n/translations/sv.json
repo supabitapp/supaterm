@@ -3369,6 +3369,7 @@
   "b194c0c461e28712": ["Feedback skickad till OpenAI.\n\nTråd-ID: `", ["feedbackId"], "`"],
   "a1dbcb6bfbe48af8": ["Kunde inte skicka feedback till OpenAI.\n\n", ["errorMessage"]],
   "4f6f8b15315d1da7": "Ett fel uppstod.",
+  "91d70b265e27ccfc": "Status",
   "bfe26ebd9eb97d4f": "Standard",
   "ade9e61c4ba82bd0": "Projekt",
   "89e97f6ce9412b22": "Andra projekt",
@@ -7513,6 +7514,7 @@
   "0b4cbe90b5ec4cd8": "Tråden arkiverades, men navigeringen misslyckades",
   "bce781677dec6069": "Det gick inte att arkivera tråden",
   "2713f967f437f01d": "Det gick inte att ta bort tråden",
+  "517f9611b5218522": "Behöver dig",
   "ca631f58b4dc43da": "Inga aktiva trådar i de här projekten",
   "e4c2f61220acfe9f": ["Inga aktiva trådar i ", ["scope"]],
   "88ebc386a522f422": "Inga trådar i de här projekten än",
@@ -7520,14 +7522,8 @@
   "c3f232dde5df8094": "Visa alla projekt",
   "5d43b696c498ec9b": "Visa alla miljöer",
   "1c8202dc72ed807c": "Fästa",
-  "0668b3bd5fce7e7a": ["Fästa (", ["count"], ")"],
-  "3b9253caa570fffe": "Aktiva",
   "abfca5724188e907": "Arbetar",
-  "64374f99f8e54f05": ["Arbetar (", ["count"], ")"],
-  "738ac7479292dfc6": "Snoozade",
-  "4e02ed88e7d1070f": ["Snoozade (", ["count"], ")"],
   "05898f3af596d5b5": "Klara",
-  "a620e9afa5901cfd": ["Klara (", ["count"], ")"],
   "3fa8f2db539948b2": "Läser in",
   "b655b62eded46c1a": "Kunde inte läsa in äldre trådar. Försök igen",
   "9d9449dceadb1b2c": [
@@ -18715,6 +18711,7 @@
   "93e77eba1c480f8b": "Visa notiser för andra trådar medan Supaterm har fokus.",
   "6274c9c302ffafc6": "Sidofält",
   "326934822084f11b": "Inställningar för sidofältet",
+  "f16cdb66d252f482": "kompakt detaljerad anpassa layout sidofält tråd rad kort gren worktree miljö dator projekt pull request ärenden terminaler agenter dölj flytta",
   "3f4f453f6a8271a1": "trådgruppering",
   "7f5a98c21b0f8cdc": "projektgruppering",
   "dc07aa37cbf0c321": "Projektgruppering",
@@ -18870,7 +18867,7 @@
     },
     " på"
   ],
-  "f9f538bd9cc68303": "Välj vad sidofältets trådkort visar och var.",
+  "e865035d9d14bfd0": "Kompakta rader tar en rad. Detaljerade rader lägger till en andra, och du väljer vad de visar.",
   "5493cf82a84deb83": [["item"], " borttagen."],
   "003cad5b2c49ed2b": [
     ["item"],
@@ -20196,7 +20193,6 @@
   "467875da50db85b7": "ny tråd projekt leverantör resonemang ansträngning reasoning effort",
   "0109f1ca8469884c": "ny tråd användningsgräns slut kvot leverantör byt reserv",
   "6d8e3d01a4c7a48f": "ny tråd standard körläge övervakad godkännanden godkänn ändringar automatiskt full åtkomst",
-  "b5c67211f1634ede": "anpassa layout sidofält tråd rad kort gren worktree miljö dator projekt pull request ärenden terminaler agenter dölj flytta",
   "2daed4667c7dad3b": "standard arbetsyta läge utkast lokal worktree",
   "bc2c491bd598d957": "Submoduler",
   "36677d1624794edc": "git undermodul init rekursiv toppnivå ingen worktree supaterm.json submodule",
@@ -20472,7 +20468,6 @@
   "8856a5b7bdf1b1cf": "Följ mig på X",
   "8b0b990debc7e767": "Klicka igen för att stoppa tråden och markera den som klar",
   "e9c705f6154287aa": "Bekräfta stopp och markera som klar",
-  "aa8cdb7b9cbc9b86": "Klar",
   "256f47ca1fd3957c": "Bekräfta",
   "aba2fe3ecdb4e1ed": [
     [
@@ -20485,8 +20480,7 @@
     ]
   ],
   "edb38fdc9f7c97fa": "Ej skickat utkast",
-  "7d7617b3c8478789": "Utkast",
-  "05b6087135b701a4": ["Utkast (", ["count"], ")"],
+  "38f2d030d7ab5ba6": "Visa miljö",
   "849be05c37ee95a4": "Att släppa mappar kräver skrivbordsappen",
   "02851d34961b46f1": "Webbläsare delar inte mappsökvägar. Använd Lägg till projekt för att välja en mapp.",
   "559c03ba240f117f": "Datorns server är inte ansluten än",
@@ -20496,6 +20490,7 @@
   "975137f883225ea8": "Endast mappar kan läggas till som projekt",
   "b1334089f58d4000": "Släpp filer på en tråd för att bifoga dem.",
   "ba96aa0a018ba351": "Släpp mappar för att lägga till projekt",
+  "9d86aa16167ae06e": "Visa alla trådar",
   "8331636ba4228be0": [["agent"], " (delad)"],
   "c153f5c952ec25fd": [["count"], " datorer behöver uppmärksamhet"],
   "dbf65348c52b51c2": [["count"], " datorer har ont om minne"],
@@ -20534,6 +20529,7 @@
   "e6da0ee885f315ed": "Klicka igen för att lossa",
   "cad9f29a2f8331ea": "Bekräfta lossning",
   "a39800db88f2d5c6": ["Projektinställningar för ", ["project"]],
+  "4c3f3c97a79c4852": "Visa projekt",
   "e2d530b6975f1016": "Stäng meddelandet om leverantörsuppdatering",
   "3cef7762c22f5fb1": "Stäng tills leverantörsstatusen ändras",
   "4b53176b7af3d87a": "Snooza tråd",
@@ -20568,7 +20564,8 @@
   ],
   "c6359c3c0c9926f9": "Alternativ för trådlistan, offlinemiljöer dolda",
   "f1f93588e6aae8ba": "Alternativ för trådlistan",
-  "30839878c6d4d317": "Gruppering",
+  "83738c6520ef6dcb": "Gruppera efter",
+  "bcb472a0ed8393b8": "Trådrader",
   "065cf8a8574e9095": "Dölj offlinemiljöer",
   "1e873c0ae926ec7a": [
     [
@@ -20584,9 +20581,9 @@
   "5b43574dce682f85": "Ett fel uppstod",
   "4cd18eebb932b9fe": "Ansluter",
   "915c92ecde05b381": "Väntar",
-  "5d951bbad16901a1": "Fäst",
   "4eee0e126aaba815": "Dismiss Woke notification",
   "2e39e8c8279662d7": "Väck tråden nu",
+  "0308bab3285da649": "Snoozad",
   "c44f94c59e5d5430": [
     [
       "count",
@@ -20634,7 +20631,6 @@
   "5c3e33c17a1c7cf2": "Väck",
   "f8fec76a8dea38d4": "Ej skickat utkast",
   "4fca00950ff1db87": "Genererar om titeln",
-  "6bf3499c98fc67f2": "Woke",
   "4851fe12e61ec84b": "Stäng aviseringen Väckt",
   "9d14318bef18c909": [
     [
@@ -20821,6 +20817,8 @@
     }
   ],
   "3d9a2f6b9c114039": "Leverantörer",
+  "8f760e21e493f6b4": "Kompakta",
+  "0508e8c9e7bccdfd": "Detaljerade",
   "d18a3dadb54ac153": "uppdatera Supaterm på den datorn",
   "4a537961b4c9ed6d": "inte ansluten",
   "b65827a0bb2842d9": "behöver uppdateras manuellt",

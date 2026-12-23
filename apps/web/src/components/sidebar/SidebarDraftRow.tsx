@@ -1,13 +1,11 @@
 import { SortableSidebarMarker } from "./SidebarListMarkers";
 import { ThreadHoverCard, ThreadHoverCardPopup } from "../ThreadHoverCard";
-import { CollapsibleSectionHeader } from "../ui/collapsible-section-header";
 import { discardComposerDraft } from "../../lib/discardComposerDraft";
 import type { ContextMenuSource } from "@supaterm/contracts";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { assistantCitationsToPlainText } from "@supaterm/shared/assistantCitations";
 import { replaceComposerContextReferences } from "@supaterm/shared/composerContextReferences";
 import { composerFileLinksToPlainText } from "@supaterm/shared/composerMentionTokens";
-import * as Schema from "effect/Schema";
 import { SquarePenIcon } from "@supaterm/icons";
 import {
   memo,
@@ -15,15 +13,15 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
 } from "react";
-import { useLocalStorage } from "../../hooks/useLocalStorage";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
-import type { EnvironmentId, ThreadId } from "@supaterm/contracts";
+import { EnvironmentId, ProjectId, type ThreadId } from "@supaterm/contracts";
 import { terminalContextDisplayLabels } from "~/lib/terminalContext";
 import { cn } from "~/lib/utils";
 import { markdownProseDirection, textDirection } from "~/textDirection";
 import { useTerminalLabelsByThreadKey } from "~/state/terminalSessions";
 import { isInSidebarScope, type SidebarScope } from "~/sidebarProjectGrouping";
-import { resolveSidebarRowAccessibility, setFileDragActive } from "../Sidebar.logic";
+import { draftRowKey, resolveSidebarRowAccessibility, setFileDragActive } from "../Sidebar.logic";
+import type { SidebarListedDraft } from "../Sidebar.list";
 import { usePendingKeyOwners } from "../chat/pendingKeys";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import { MiddleTruncate } from "../ui/middle-truncate";
@@ -40,8 +38,7 @@ import { useShallow } from "zustand/react/shallow";
 import { JumpHintBadge, SidebarDraftDiscardButton, draftPenClassName } from "./SidebarThreadRow";
 import { useGT, useMessages, plural, part } from "gt-react";
 import { makeWorkspaceFileDropHandlers } from "../chat/workspaceFileDrop";
-
-const DRAFTS_SHELF_EXPANDED_KEY = "supaterm:sidebar:drafts-expanded";
+import { SidebarRowContent, SidebarRowLine } from "./SidebarRowContent";
 
 const EMPTY_COMPOSER_PARTS = {
   prompt: "",
@@ -100,21 +97,25 @@ function draftTerminalLabel(
 }
 
 // Clicking is a plain navigation to /draft/$draftId that touches none of the draft's settings.
-// Memoized so per-keystroke block re-renders skip it while the open draft shows a frozen snapshot.
-const SidebarDraftRow = memo(function SidebarDraftRow(props: {
+// Each row reads its own draft, so typing in one renders no other row, and the open draft, which
+// shows a frozen snapshot, renders nothing.
+export const SidebarDraftRow = memo(function SidebarDraftRow(props: {
   draftId: DraftId;
-  composer: ComposerThreadDraftState | null;
-  fallbackLabel: string | null;
-  branch: string | null;
+  /** The open draft's content when it was opened. Null reads the live draft. */
+  frozenComposer: ComposerThreadDraftState | null;
+  terminalLabels: ReadonlyMap<string, string>;
+  /** Shows a second line with the branch. */
+  detailed: boolean;
+  /** Off under a project group, whose header already shows the icon. */
+  showProjectIcon: boolean;
   project: ProjectFaviconProject | null;
-  projectIconFallbacks: ReadonlyArray<ProjectFaviconProject>;
+  projectIconFallbacks: ReadonlyArray<ProjectFaviconProject> | undefined;
   projectDisplayName: string | null;
   isActive: boolean;
   /** Open in a chat pane that is not focused. */
   inOtherPane: boolean;
   jumpLabel: string | null;
   onNavigate: (draftId: DraftId) => void;
-  onDiscard: (draftId: DraftId) => void;
   onContextMenu: (
     draftId: DraftId,
     position: { x: number; y: number },
@@ -123,8 +124,16 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
   onFileDrop: (draftId: DraftId, files: File[]) => void;
 }) {
   const gt = useGT();
-  const { draftId, onContextMenu, onDiscard, onFileDrop, onNavigate } = props;
-  const composer = props.composer ?? EMPTY_COMPOSER_PARTS;
+  const { draftId, frozenComposer, onContextMenu, onFileDrop, onNavigate } = props;
+  const session = useComposerDraftStore((store) => store.draftThreadsByThreadKey[draftId]);
+  const liveComposer = useComposerDraftStore((store) =>
+    frozenComposer === null ? store.draftsByThreadKey[draftId] : undefined,
+  );
+  const pendingOwners = usePendingKeyOwners();
+  const composer = frozenComposer ?? liveComposer ?? EMPTY_COMPOSER_PARTS;
+  const fallbackLabel =
+    (session ? draftTerminalLabel(session, props.terminalLabels) : null) ??
+    (pendingOwners.has(draftId) ? gt`API key` : null);
   const resolve = useMessages();
   const terminalLabels = terminalContextDisplayLabels(composer.terminalContexts, resolve);
   const promptPreview =
@@ -152,8 +161,8 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
   const preview =
     promptPreview.length > 0
       ? promptPreview
-      : attachmentCount === 0 && props.fallbackLabel !== null
-        ? props.fallbackLabel
+      : attachmentCount === 0 && fallbackLabel !== null
+        ? fallbackLabel
         : gt`${plural(
             { count: attachmentCount },
             {
@@ -195,10 +204,11 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
   const handleDiscard = (event: ReactMouseEvent) => {
     event.preventDefault();
     event.stopPropagation();
-    onDiscard(draftId);
+    discardComposerDraft(draftId);
   };
+  const branch = session?.branch ?? null;
   return (
-    <li className="list-none">
+    <SortableSidebarMarker id={draftRowKey(draftId)}>
       <Tooltip>
         <TooltipTrigger
           render={<div />}
@@ -234,42 +244,46 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
             handleDiscard(event);
           }}
         >
-          <div className="relative z-10 h-12 px-2.5 pt-1.5">
-            <div className="flex h-5 min-w-0 items-center gap-1.5">
-              {props.project ? (
+          <SidebarRowContent
+            icon={
+              props.showProjectIcon && props.project ? (
                 <ProjectFavicon
                   project={props.project}
-                  fallbackProjects={props.projectIconFallbacks}
-                  className="size-4 shrink-0"
+                  fallbackProjects={props.projectIconFallbacks ?? EMPTY_PROJECTS}
+                  className="size-4"
                 />
-              ) : null}
+              ) : null
+            }
+          >
+            <SidebarRowLine title>
               <span
-                className="min-w-0 flex-1 truncate text-start text-sm font-medium text-foreground/90"
+                className="min-w-0 flex-1 truncate text-start text-sm text-sidebar-foreground group-hover/sidebar-row:text-foreground"
                 dir={markdownProseDirection(preview)}
               >
                 {preview}
               </span>
-              <span className="ml-auto flex h-5 min-w-5 shrink-0 items-center justify-end">
-                <SidebarDraftDiscardButton onClick={handleDiscard}>
-                  <SquarePenIcon aria-hidden className={draftPenClassName} />
-                </SidebarDraftDiscardButton>
-              </span>
-            </div>
-            <div className="mt-0.5 flex h-4 min-w-0 items-center text-xs text-secondary-label">
-              {props.branch ? (
-                <MiddleTruncate dir="ltr" value={props.branch} />
-              ) : (
-                <span
-                  dir={
-                    props.projectDisplayName ? textDirection(props.projectDisplayName) : undefined
-                  }
-                  className="min-w-0 truncate"
-                >
-                  {props.projectDisplayName}
-                </span>
-              )}
-            </div>
-          </div>
+              <SidebarDraftDiscardButton onClick={handleDiscard}>
+                <SquarePenIcon aria-hidden className={draftPenClassName} />
+              </SidebarDraftDiscardButton>
+            </SidebarRowLine>
+            {/* Under a project heading, the project's name would only repeat it. */}
+            {props.detailed && (branch || props.showProjectIcon) ? (
+              <SidebarRowLine>
+                {branch ? (
+                  <MiddleTruncate dir="ltr" value={branch} />
+                ) : (
+                  <span
+                    dir={
+                      props.projectDisplayName ? textDirection(props.projectDisplayName) : undefined
+                    }
+                    className="min-w-0 truncate"
+                  >
+                    {props.projectDisplayName}
+                  </span>
+                )}
+              </SidebarRowLine>
+            ) : null}
+          </SidebarRowContent>
           {props.jumpLabel ? <JumpHintBadge label={props.jumpLabel} /> : null}
         </TooltipTrigger>
         <ThreadHoverCardPopup side="right" align="start" sideOffset={4}>
@@ -281,7 +295,7 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
           </ThreadHoverCard>
         </ThreadHoverCardPopup>
       </Tooltip>
-    </li>
+    </SortableSidebarMarker>
   );
 });
 
@@ -300,27 +314,21 @@ function listedDraftComposer(draftId: string | null): ComposerThreadDraftState |
 }
 
 export interface SidebarDrafts {
-  /** Every listed draft, newest first. */
-  readonly draftIds: readonly DraftId[];
-  /** The rows the shelf shows; a collapsed shelf keeps the open draft and drafts open in panes. */
-  readonly shownDraftIds: readonly DraftId[];
+  /** Newest first. */
+  readonly drafts: readonly SidebarListedDraft[];
   readonly routeDraftComposer: ComposerThreadDraftState | null;
-  readonly terminalLabels: ReadonlyMap<string, string>;
   readonly paneDraftIds: ReadonlySet<DraftId>;
-  readonly expanded: boolean;
-  readonly toggleExpanded: () => void;
 }
 
 /**
- * Unsent drafts listed above the threads. The open draft keeps the row it had on
- * arrival (frozen content), so its row and jump number stay put while it is edited.
+ * Unsent drafts, listed with the threads that need the user. The open draft keeps the row it had
+ * on arrival (frozen content), so its row and jump number stay put while it is edited.
  */
 export function useSidebarDrafts(
   scope: SidebarScope,
   routeDraftId: string | null,
   terminalLabels: ReadonlyMap<string, string>,
 ): SidebarDrafts {
-  const [expanded, setExpanded] = useLocalStorage(DRAFTS_SHELF_EXPANDED_KEY, true, Schema.Boolean);
   const paneDraftIdList = useChatPaneStore(
     useShallow((state) =>
       (state.layout?.cells ?? []).flatMap((cell) =>
@@ -338,9 +346,10 @@ export function useSidebarDrafts(
   const routeDraftComposer =
     frozenRoute.routeDraftId === routeDraftId ? frozenRoute.composer : null;
   const pendingOwners = usePendingKeyOwners();
-  const draftIds = useComposerDraftStore(
+  // Flat strings, so useShallow keeps the list while composers change.
+  const listed = useComposerDraftStore(
     useShallow((store) => {
-      const listed: [string, DraftSessionState][] = [];
+      const sessions: [string, DraftSessionState][] = [];
       for (const [draftKey, session] of Object.entries(store.draftThreadsByThreadKey)) {
         // Side chat drafts live in their parent's panes, like the side chats they become.
         if (session.promotedTo != null || session.sideChatOf !== undefined) continue;
@@ -352,112 +361,28 @@ export function useSidebarDrafts(
           (draftKey === routeDraftId
             ? routeDraftComposer !== null
             : composerDraftHasUserContent(store.draftsByThreadKey[draftKey]));
-        if (isListed) listed.push([draftKey, session]);
+        if (isListed) sessions.push([draftKey, session]);
       }
-      listed.sort(([, left], [, right]) => right.createdAt.localeCompare(left.createdAt));
-      return listed.map(([draftKey]) => DraftId.make(draftKey));
+      sessions.sort(([, left], [, right]) => right.createdAt.localeCompare(left.createdAt));
+      return sessions.flatMap(([draftKey, session]) => [
+        draftKey,
+        session.environmentId,
+        session.projectId,
+        session.createdAt,
+      ]);
     }),
   );
   const paneDraftIds = new Set(paneDraftIdList);
-  const shownDraftIds = expanded
-    ? draftIds
-    : draftIds.filter((draftId) => draftId === routeDraftId || paneDraftIds.has(draftId));
-  return {
-    draftIds,
-    shownDraftIds,
-    routeDraftComposer,
-    terminalLabels,
-    paneDraftIds,
-    expanded,
-    toggleExpanded: () => setExpanded((value) => !value),
-  };
-}
-
-// Own store subscriptions keep per-keystroke composer updates
-// inside this block. Vanishes at count 0.
-export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
-  drafts: SidebarDrafts;
-  jumpLabelByDraftId: ReadonlyMap<DraftId, string> | null;
-  projectByKey: ReadonlyMap<string, EnvironmentProject>;
-  projectIconFallbacksByKey?: ReadonlyMap<string, ReadonlyArray<EnvironmentProject>>;
-  projectDisplayNameByKey: ReadonlyMap<string, string>;
-  routeDraftId: string | null;
-  onNavigateToDraft: (draftId: DraftId) => void;
-  onDraftContextMenu: (
-    draftId: DraftId,
-    position: { x: number; y: number },
-    source: ContextMenuSource,
-  ) => void;
-  onFileDropDraft: (draftId: DraftId, files: File[]) => void;
-}) {
-  const gt = useGT();
-  const { draftIds, shownDraftIds, routeDraftComposer, paneDraftIds } = props.drafts;
-  const pendingOwners = usePendingKeyOwners();
-  const draftThreadsByThreadKey = useComposerDraftStore((store) => store.draftThreadsByThreadKey);
-  const draftsByThreadKey = useComposerDraftStore(
-    useShallow((store) =>
-      Object.fromEntries(
-        // The open draft shows its frozen composer, so its keystrokes need no render here.
-        shownDraftIds.flatMap((draftId) =>
-          draftId === props.routeDraftId && routeDraftComposer !== null
-            ? []
-            : [[draftId, store.draftsByThreadKey[draftId]] as const],
-        ),
-      ),
-    ),
-  );
-  const drafts = shownDraftIds.flatMap((draftId) => {
-    const session = draftThreadsByThreadKey[draftId];
-    const composer =
-      (draftId === props.routeDraftId ? routeDraftComposer : null) ??
-      draftsByThreadKey[draftId] ??
-      null;
-    return session ? [{ draftId, session, composer }] : [];
-  });
-  if (draftIds.length === 0) {
-    return null;
+  const drafts: SidebarListedDraft[] = [];
+  for (let index = 0; index < listed.length; index += 4) {
+    const draftId = DraftId.make(listed[index]!);
+    drafts.push({
+      draftId,
+      environmentId: EnvironmentId.make(listed[index + 1]!),
+      projectId: ProjectId.make(listed[index + 2]!),
+      createdAt: listed[index + 3]!,
+      open: draftId === routeDraftId || paneDraftIds.has(draftId),
+    });
   }
-  return (
-    <SortableSidebarMarker marker="drafts-block">
-      <ul role="presentation" className="flex flex-col gap-px">
-        <li data-thread-selection-safe className="mx-0.5 h-8 list-none">
-          <CollapsibleSectionHeader
-            expanded={props.drafts.expanded}
-            onClick={props.drafts.toggleExpanded}
-            weight="normal"
-            data-testid="sidebar-drafts-shelf-toggle"
-          >
-            {props.drafts.expanded ? gt`Drafts` : gt`Drafts (${{ count: draftIds.length }})`}
-          </CollapsibleSectionHeader>
-        </li>
-        {drafts.map(({ composer, draftId, session }) => {
-          const projectKey = `${session.environmentId}:${session.projectId}`;
-          return (
-            <SidebarDraftRow
-              key={draftId}
-              branch={session.branch}
-              draftId={draftId}
-              composer={composer}
-              fallbackLabel={
-                draftTerminalLabel(session, props.drafts.terminalLabels) ??
-                (pendingOwners.has(draftId) ? gt`API key` : null)
-              }
-              project={props.projectByKey.get(projectKey) ?? null}
-              projectIconFallbacks={
-                props.projectIconFallbacksByKey?.get(projectKey) ?? EMPTY_PROJECTS
-              }
-              projectDisplayName={props.projectDisplayNameByKey.get(projectKey) ?? null}
-              isActive={draftId === props.routeDraftId}
-              inOtherPane={draftId !== props.routeDraftId && paneDraftIds.has(draftId)}
-              jumpLabel={props.jumpLabelByDraftId?.get(draftId) ?? null}
-              onNavigate={props.onNavigateToDraft}
-              onDiscard={discardComposerDraft}
-              onContextMenu={props.onDraftContextMenu}
-              onFileDrop={props.onFileDropDraft}
-            />
-          );
-        })}
-      </ul>
-    </SortableSidebarMarker>
-  );
-});
+  return { drafts, routeDraftComposer, paneDraftIds };
+}

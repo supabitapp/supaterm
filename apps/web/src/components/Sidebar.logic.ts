@@ -66,6 +66,7 @@ import { type MessageResolver } from "../i18n/messages";
 import { shortcutHintsAvailable, subscribeToHintInputs } from "../shortcutHintState";
 
 export {
+  formatRowDuration,
   formatWorkingDurationLabel,
   resolveThreadListDurationStartedAt as resolveSidebarV2DurationStartedAt,
   resolveThreadTotalWorkMs,
@@ -231,12 +232,10 @@ const SIDEBAR_MARKER_PREFIX = "sidebar-marker-";
 
 export type SidebarListMarker =
   | "pinned-header"
-  | "drafts-block"
   | "active-placeholder"
   | "done-placeholder"
   | "pinned-divider"
   | "working-header"
-  | "snoozed-header"
   | "done-header";
 
 export function sidebarMarkerId(marker: SidebarListMarker): string {
@@ -267,7 +266,11 @@ export type SidebarListItem =
       readonly projectKey: string | null;
       readonly count: number;
       readonly collapsed: boolean;
+      /** What the threads a collapsed group hides want from the user, most urgent first. */
+      readonly attention: readonly SidebarTopStatusKind[];
     }
+  /** An unsent draft. It lists with the threads that need the user, and never moves by drag. */
+  | { readonly kind: "draft"; readonly key: string; readonly draftId: DraftId }
   | { readonly kind: "marker"; readonly marker: SidebarListMarker };
 
 const SIDEBAR_GROUP_PREFIX = "sidebar-group:";
@@ -288,8 +291,8 @@ export function isSidebarGroupId(id: string): boolean {
 
 /** The section a slot belongs to, read off the markers around it: from
     the top down, everything before the pinned divider is pinned, then the
-    inbox until the first shelf header, each shelf until the next header,
-    then done. */
+    inbox until the first shelf header, then each shelf until the next
+    header. Snoozed rows list in the Done shelf, so a slot among them is done. */
 function sectionAtSidebarSlot(items: readonly SidebarListItem[], index: number): SidebarSection {
   let section: SidebarSection = "pinned";
   for (let i = 0; i < index && i < items.length; i += 1) {
@@ -297,15 +300,14 @@ function sectionAtSidebarSlot(items: readonly SidebarListItem[], index: number):
     if (item.kind !== "marker") continue;
     if (item.marker === "pinned-divider") section = "active";
     else if (item.marker === "working-header") section = "working";
-    else if (item.marker === "snoozed-header") section = "snoozed";
     else if (item.marker === "done-header") section = "done";
   }
   return section;
 }
 
 /** Resolve the destination section and pointer order from an arrayMove across
- * the separators. Only the pinned order is kept on drop. The working and
- * snoozed shelves are never destinations. */
+ * the separators. Only the pinned order is kept on drop. The working shelf is
+ * never a destination. */
 type SidebarDropTarget = {
   readonly section: "pinned" | "active" | "done";
   readonly pinnedOrder: readonly string[];
@@ -421,15 +423,10 @@ export function resolveSidebarDropTarget(
   for (const item of moved) {
     if (item.kind === "marker") {
       if (item.marker === "pinned-divider") currentSection = "active";
-      else if (
-        item.marker === "working-header" ||
-        item.marker === "snoozed-header" ||
-        item.marker === "done-header"
-      )
-        break;
+      else if (item.marker === "working-header" || item.marker === "done-header") break;
       continue;
     }
-    if (item.kind === "group") continue;
+    if (item.kind === "group" || item.kind === "draft") continue;
     (currentSection === "pinned" ? pinnedRows : activeRows).push(item.key);
     if (item.kind === "thread") {
       (currentSection === "pinned" ? pinnedOrder : activeOrder).push(item.key);
@@ -475,7 +472,7 @@ export function resolveSidebarDropTarget(
         ? lead(index + step, step)
         : null;
     }
-    if (item.kind === "group") return lead(index + step, step);
+    if (item.kind === "group" || item.kind === "draft") return lead(index + step, step);
     if (section === "active" && loose(item) === (threadGroup !== null))
       return lead(index + step, step);
     if (item.kind === "thread" && item.threadGroup === undefined) return item.key;
@@ -1091,30 +1088,15 @@ export type SidebarRow =
 
 export const draftRowKey = (draftId: DraftId): string => `draft:${draftId}`;
 
-const threadRow = (key: string): SidebarRow => ({ type: "thread", key });
-
-/**
- * Jumps, traversal and Codex Micro's sidebar keys follow the rows as listed: draft rows sit
- * between the pinned threads and the rest.
- */
-export function orderSidebarRows(input: {
-  orderedThreadKeys: readonly string[];
-  sectionByThreadKey: ReadonlyMap<string, string>;
-  draftIds: readonly DraftId[];
-}): SidebarRow[] {
-  const firstUnpinned = input.orderedThreadKeys.findIndex(
-    (key) => input.sectionByThreadKey.get(key) !== "pinned",
+/** Jumps, traversal and Codex Micro's sidebar keys follow the rows as listed. */
+export function orderSidebarRows(items: readonly SidebarListItem[]): SidebarRow[] {
+  return items.flatMap((item): SidebarRow[] =>
+    item.kind === "draft"
+      ? [{ type: "draft", key: item.key, draftId: item.draftId }]
+      : item.kind === "thread" && !item.hidden
+        ? [{ type: "thread", key: item.key }]
+        : [],
   );
-  const draftIndex = firstUnpinned === -1 ? input.orderedThreadKeys.length : firstUnpinned;
-  return [
-    ...input.orderedThreadKeys.slice(0, draftIndex).map(threadRow),
-    ...input.draftIds.map((draftId): SidebarRow => ({
-      type: "draft",
-      key: draftRowKey(draftId),
-      draftId,
-    })),
-    ...input.orderedThreadKeys.slice(draftIndex).map(threadRow),
-  ];
 }
 
 export function resolveScopedNewThreadProjectRef(
@@ -1178,25 +1160,6 @@ export function resolveAdjacentThreadId<T>(input: {
 }
 
 export type SidebarThreadStatus = ThreadRowStatus | "preparing";
-
-export function shouldRecedeSidebarThread(input: {
-  status: SidebarThreadStatus;
-  isUnread: boolean;
-  isWoke: boolean;
-  isActive: boolean;
-  isSelected: boolean;
-}): boolean {
-  if (input.isActive || input.isSelected || input.status === "input" || input.status === "action") {
-    return false;
-  }
-  if (input.status === "preparing" || input.status === "working" || input.status === "waiting") {
-    return true;
-  }
-  if (input.status === "ready" || input.status === "approval") {
-    return !input.isUnread && !input.isWoke;
-  }
-  return false;
-}
 
 /** The shared row status, with worktree setup told apart from other work on web. */
 export function resolveSidebarThreadStatus(

@@ -1,7 +1,7 @@
 import { EnvironmentId } from "@supaterm/contracts";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
-import { ThreadListWorkingStatus } from "./thread-list-working-status";
+import { ThreadListWorkingDuration } from "./thread-list-working-status";
 
 const environmentId = EnvironmentId.make("environment");
 const durationRenders = vi.hoisted(() => ({ count: 0 }));
@@ -46,12 +46,11 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-async function mount(start: string | null, label = "Working") {
+async function mount(start: string | null) {
   await act(() => {
     renderer = create(
-      <ThreadListWorkingStatus
+      <ThreadListWorkingDuration
         environmentId={environmentId}
-        label={label}
         startedAt={start}
         className="text-xs"
       />,
@@ -70,9 +69,8 @@ it("updates seconds, minutes, and hours without rerendering the row", async () =
   function Row() {
     rowRender();
     return (
-      <ThreadListWorkingStatus
+      <ThreadListWorkingDuration
         environmentId={environmentId}
-        label="Working"
         startedAt={startedAt}
         className="text-xs"
       />
@@ -81,15 +79,15 @@ it("updates seconds, minutes, and hours without rerendering the row", async () =
   await act(() => {
     renderer = create(<Row />);
   });
-  expect(text()).toBe("Working 42s");
+  expect(text()).toBe("42s");
   await act(() => {
     vi.advanceTimersByTime(1_000);
   });
-  expect(text()).toBe("Working 43s");
+  expect(text()).toBe("43s");
   await act(() => {
     vi.advanceTimersByTime(17_000);
   });
-  expect(text()).toBe("Working 1m");
+  expect(text()).toBe("1m");
   const rendersAtOneMinute = durationRenders.count;
   await act(() => {
     vi.advanceTimersByTime(10_000);
@@ -99,18 +97,13 @@ it("updates seconds, minutes, and hours without rerendering the row", async () =
   await act(() => {
     vi.advanceTimersByTime(1_000);
   });
-  expect(text()).toBe("Working 1h 30m");
+  expect(text()).toBe("1h");
   expect(rowRender).toHaveBeenCalledTimes(1);
-});
-
-it.each(["Waiting", "Goal"])("keeps the %s status alongside its duration", async (label) => {
-  await mount(startedAt, label);
-  expect(text()).toBe(`${label} 42s`);
 });
 
 it.each([null, "invalid"])("leaves unknown start %s untimed", async (start) => {
   await mount(start);
-  expect(text()).toBe("Working");
+  expect(renderer?.toJSON()).toBeNull();
   expect(vi.getTimerCount()).toBe(0);
   expect(app.listeners.size).toBe(0);
 });
@@ -125,12 +118,12 @@ it("pauses in the background and catches up immediately on return", async () => 
   await act(() => {
     vi.advanceTimersByTime(120_000);
   });
-  expect(text()).toBe("Working 42s");
+  expect(text()).toBe("42s");
   await act(() => {
     app.state = "active";
     for (const listener of app.listeners) listener(app.state);
   });
-  expect(text()).toBe("Working 2m");
+  expect(text()).toBe("2m");
   await act(() => renderer?.unmount());
   renderer = null;
   expect(vi.getTimerCount()).toBe(0);
@@ -142,28 +135,26 @@ it("resets when a recycled row receives a different work start, then removes the
   const nextStart = new Date(Date.parse(startedAt) + 37_000).toISOString();
   await act(() => {
     renderer?.update(
-      <ThreadListWorkingStatus
+      <ThreadListWorkingDuration
         key={nextStart}
         environmentId={environmentId}
-        label="Working"
         startedAt={nextStart}
         className="text-xs"
       />,
     );
   });
-  expect(text()).toBe("Working 5s");
+  expect(text()).toBe("5s");
   expect(vi.getTimerCount()).toBe(1);
   await act(() => {
     renderer?.update(
-      <ThreadListWorkingStatus
+      <ThreadListWorkingDuration
         environmentId={environmentId}
-        label="Done"
         startedAt={null}
         className="text-xs"
       />,
     );
   });
-  expect(text()).toBe("Done");
+  expect(renderer?.toJSON()).toBeNull();
   expect(vi.getTimerCount()).toBe(0);
   expect(app.listeners.size).toBe(0);
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { type CollisionDetection } from "@dnd-kit/core";
 import { verticalListSortingStrategy, type SortingStrategy } from "@dnd-kit/sortable";
+import { DraftId } from "../draftId";
 import {
   createSidebarCollisionDetection,
   createSidebarGroupCollisionDetection,
@@ -34,22 +35,24 @@ function layout(
   active: string,
   over: string,
   scale = 1,
-  cardHeight = 48,
+  cardHeight = 46,
 ) {
   let top = 100;
   const rects = items.map((item) => {
     const height =
       item.kind === "thread-group" || (item.kind === "thread" && item.threadGroup !== undefined)
         ? 36 * scale
-        : item.kind === "thread"
-          ? (item.section === "pinned" || item.section === "active" || item.section === "working"
-              ? cardHeight
-              : 36) * scale
-          : item.kind === "group"
-            ? 32 * scale
-            : item.marker === "pinned-header" || item.marker === "pinned-divider"
-              ? 0
-              : (item.marker.endsWith("placeholder") ? 0 : 32) * scale;
+        : item.kind === "draft"
+          ? cardHeight * scale
+          : item.kind === "thread"
+            ? (item.section === "pinned" || item.section === "active" || item.section === "working"
+                ? cardHeight
+                : 28) * scale
+            : item.kind === "group"
+              ? 36 * scale
+              : item.marker === "pinned-header" || item.marker === "pinned-divider"
+                ? 0
+                : (item.marker.endsWith("placeholder") ? 0 : 32) * scale;
     const rect = { top, height, bottom: top + height, left: 0, right: 260, width: 260 };
     top += height + (item.kind === "marker" && item.marker.endsWith("placeholder") ? 0 : 1);
     return rect;
@@ -95,6 +98,7 @@ function withStatusInbox(input: PreviewInput): SortingStrategy {
         activeIndex: args.activeIndex,
         overIndex: args.overIndex,
         strategy: createSidebarSortingStrategy({
+          detailed: true,
           ...input,
           inbox: input.inbox ?? { active: [...returning, ...working], other },
         }),
@@ -298,60 +302,19 @@ describe("sidebar collision detection", () => {
 });
 
 describe("sidebar drag projection", () => {
-  it("reserves no draft space when the mounted draft block has no rows", () => {
-    const items = [
-      pinnedHeader,
-      thread("p", "pinned"),
-      marker("drafts-block"),
-      divider,
-      thread("a", "active"),
-      doneHeader,
-      thread("s", "done"),
-    ];
-    const args = layout(items, "p", sidebarMarkerId("pinned-divider"));
-    const draftsHeight = args.rects[2]!.height + 1;
-    args.rects[2]!.height = 0;
-    args.rects[2]!.bottom = args.rects[2]!.top;
-    for (const rect of args.rects.slice(3)) {
-      rect.top -= draftsHeight;
-      rect.bottom -= draftsHeight;
-    }
-    const strategy = withStatusInbox({
+  it("opens the slot under the drafts when a pin moves to the top of the inbox", () => {
+    const draft: SidebarListItem = { kind: "draft", key: "draft:d", draftId: DraftId.make("d") };
+    const active = thread("a", "active");
+    const items = [pinnedHeader, thread("p", "pinned"), divider, draft, active, doneHeader];
+    const args = layout(items, "p", "draft:d");
+    const strategy = createSidebarSortingStrategy({
       items,
-      doneOrder: ["s"],
-      doneExpanded: true,
+      doneOrder: [],
+      doneExpanded: false,
+      inbox: { active: null, other: [draft, active] },
     });
-    expect(strategy({ ...args, index: 3 })).toEqual({ ...stationary, y: -49 });
+    expect(strategy({ ...args, index: 3 })).toEqual({ ...stationary, y: -47 });
     expect(strategy({ ...args, index: 4 })).toEqual(stationary);
-    expect(strategy({ ...args, index: 5 })).toEqual(stationary);
-  });
-
-  it("preserves draft space between pinned and active while a pin moves to active", () => {
-    const items = [
-      pinnedHeader,
-      thread("p", "pinned"),
-      marker("drafts-block"),
-      divider,
-      thread("a", "active"),
-      doneHeader,
-      thread("s", "done"),
-    ];
-    const args = layout(items, "p", sidebarMarkerId("pinned-divider"));
-    args.rects[2]!.height += 100;
-    args.rects[2]!.bottom += 100;
-    for (const rect of args.rects.slice(3)) {
-      rect.top += 100;
-      rect.bottom += 100;
-    }
-    const strategy = withStatusInbox({
-      items,
-      doneOrder: ["s"],
-      doneExpanded: true,
-    });
-    expect(strategy({ ...args, index: 2 })).toEqual({ ...stationary, y: -49 });
-    expect(strategy({ ...args, index: 3 })).toEqual({ ...stationary, y: -49 });
-    expect(strategy({ ...args, index: 4 })).toEqual(stationary);
-    expect(strategy({ ...args, index: 5 })).toEqual(stationary);
   });
 
   it.each([["a2", "a1"]])(
@@ -364,9 +327,8 @@ describe("sidebar drag projection", () => {
         marker("active-placeholder"),
         thread("a1", "active"),
         thread("a2", "active"),
-        marker("snoozed-header"),
-        thread("z", "snoozed"),
         doneHeader,
+        thread("z", "snoozed"),
         marker("done-placeholder"),
         thread("s", "done"),
       ];
@@ -375,7 +337,6 @@ describe("sidebar drag projection", () => {
         doneOrder: ["z", "s"],
         doneExpanded: true,
         boundaryLabelHeight: 24,
-        snoozedThreadCount: 1,
       };
       const reordered = preview(input, active, over);
       expect([...reordered.values()].some((transform) => transform?.y !== 0)).toBe(true);
@@ -420,7 +381,7 @@ describe("sidebar drag projection", () => {
       sidebarMarkerId("pinned-header"),
     );
     expect(result.get(sidebarMarkerId("pinned-header"))).toEqual(stationary);
-    expect(result.get("p1")).toEqual({ ...stationary, y: 49 });
+    expect(result.get("p1")).toEqual({ ...stationary, y: 47 });
     expect(result.get(sidebarMarkerId("pinned-divider"))).toEqual(stationary);
     expect(result.get("a1")).toEqual(stationary);
   });
@@ -450,7 +411,7 @@ describe("sidebar drag projection", () => {
     }
   });
 
-  it.each([["a1", -49, 0]] as const)(
+  it.each([["a1", -47, 0]] as const)(
     "opens the active pointer slot over %s without adding an empty pinned row",
     (over, a1Offset, a2Offset) => {
       const items = [
@@ -464,7 +425,7 @@ describe("sidebar drag projection", () => {
       ];
       const result = preview({ items, doneOrder: [], doneExpanded: true }, "p", over);
       expect(result.get(sidebarMarkerId("pinned-header"))).toEqual(stationary);
-      expect(result.get(sidebarMarkerId("pinned-divider"))?.y).toBe(-49);
+      expect(result.get(sidebarMarkerId("pinned-divider"))?.y).toBe(-47);
       expect(result.get("a1")?.y).toBe(a1Offset);
       expect(result.get("a2")?.y).toBe(a2Offset);
       expect(result.get(sidebarMarkerId("done-header"))?.y).toBe(0);
@@ -498,7 +459,7 @@ describe("sidebar drag projection", () => {
     for (const index of [0, 1, 2, 5]) {
       expect(strategy({ ...args, index })).toEqual(stationary);
     }
-    expect(strategy({ ...args, index: 3 })?.y).toBe(49);
+    expect(strategy({ ...args, index: 3 })?.y).toBe(47);
   });
 
   it("stacks the labels with their gaps when the pinned section is empty", () => {
@@ -517,7 +478,7 @@ describe("sidebar drag projection", () => {
     );
     expect(result.get(sidebarMarkerId("pinned-header"))).toEqual(stationary);
     expect(result.get(sidebarMarkerId("pinned-divider"))?.y).toBe(16);
-    expect(result.get("a1")?.y).toBe(32 + 49);
+    expect(result.get("a1")?.y).toBe(32 + 47);
     expect(result.get(sidebarMarkerId("done-header"))?.y).toBe(32);
   });
 
@@ -529,7 +490,7 @@ describe("sidebar drag projection", () => {
       "p",
       2,
     );
-    expect(result.get(sidebarMarkerId("pinned-divider"))?.y).toBe(32 + 97);
+    expect(result.get(sidebarMarkerId("pinned-divider"))?.y).toBe(32 + 93);
   });
 
   it("keeps the pinned header above the first arriving pin", () => {
@@ -547,9 +508,36 @@ describe("sidebar drag projection", () => {
       sidebarMarkerId("pinned-header"),
     );
     expect(result.get(sidebarMarkerId("pinned-header"))).toEqual(stationary);
-    expect(result.get(sidebarMarkerId("pinned-divider"))?.y).toBe(49);
-    expect(result.get("a1")?.y).toBe(49);
+    expect(result.get(sidebarMarkerId("pinned-divider"))?.y).toBe(47);
+    expect(result.get("a1")?.y).toBe(47);
     expect(result.get(sidebarMarkerId("done-header"))?.y).toBe(0);
+  });
+
+  it("moves no row when a snoozed thread, or a pin above drafts, is picked up", () => {
+    const draft: SidebarListItem = { kind: "draft", key: "draft:d", draftId: DraftId.make("d") };
+    const items = [
+      pinnedHeader,
+      thread("p", "pinned"),
+      divider,
+      draft,
+      doneHeader,
+      thread("z1", "snoozed"),
+      thread("z2", "snoozed"),
+      thread("s", "done"),
+    ];
+    for (const key of ["z1", "p"]) {
+      const args = layout(items, key, key);
+      const strategy = createSidebarSortingStrategy({
+        items,
+        // The order a drop on Done would give, with the dragged thread in it.
+        doneOrder: key === "z1" ? ["z1", "s"] : ["s"],
+        doneExpanded: true,
+        inbox: { active: null, other: [draft] },
+      });
+      for (let index = 0; index < items.length; index += 1) {
+        expect(strategy({ ...args, index })).toEqual(stationary);
+      }
+    }
   });
 
   it("uses the canonical done rank and the destination's slim height", () => {
@@ -563,12 +551,12 @@ describe("sidebar drag projection", () => {
       thread("s2", "done"),
     ];
     const result = preview({ items, doneOrder: ["s1", "a", "s2"], doneExpanded: true }, "a", "s2");
-    expect(result.get(sidebarMarkerId("done-header"))?.y).toBe(-12);
-    expect(result.get("s1")?.y).toBe(-12);
-    expect(result.get("s2")?.y).toBe(25);
+    expect(result.get(sidebarMarkerId("done-header"))?.y).toBe(-18);
+    expect(result.get("s1")?.y).toBe(-18);
+    expect(result.get("s2")?.y).toBe(11);
   });
 
-  it.each([["a1", 49]] as const)(
+  it.each([["a1", 47]] as const)(
     "reserves a full card at the pointer slot over %s when a slim row enters Active",
     (over, firstOffset) => {
       const items = [
@@ -582,28 +570,10 @@ describe("sidebar drag projection", () => {
       ];
       const result = preview({ items, doneOrder: [], doneExpanded: true }, "s", over);
       expect(result.get("a1")?.y).toBe(firstOffset);
-      expect(result.get("a2")?.y).toBe(49);
-      expect(result.get(sidebarMarkerId("done-header"))?.y).toBe(49);
+      expect(result.get("a2")?.y).toBe(47);
+      expect(result.get(sidebarMarkerId("done-header"))?.y).toBe(47);
     },
   );
-
-  it("preserves a collapsed snoozed header while another section changes", () => {
-    const items = [
-      pinnedHeader,
-      thread("p", "pinned"),
-      divider,
-      thread("a", "active"),
-      marker("snoozed-header"),
-      doneHeader,
-      marker("done-placeholder"),
-    ];
-    const result = preview(
-      { items, doneOrder: [], doneExpanded: false },
-      "a",
-      sidebarMarkerId("done-placeholder"),
-    );
-    expect(result.get(sidebarMarkerId("snoozed-header"))).toEqual({ ...stationary, y: -12 });
-  });
 
   it("derives missing card geometry from the measured root scale", () => {
     const items = [
@@ -620,8 +590,8 @@ describe("sidebar drag projection", () => {
       0.75,
     );
     expect(result.get(sidebarMarkerId("pinned-header"))).toEqual(stationary);
-    expect(result.get(sidebarMarkerId("pinned-divider"))?.y).toBe(37);
-    expect(result.get(sidebarMarkerId("active-placeholder"))?.y).toBe(37);
+    expect(result.get(sidebarMarkerId("pinned-divider"))?.y).toBe(35.5);
+    expect(result.get(sidebarMarkerId("active-placeholder"))?.y).toBe(35.5);
   });
 
   it.each(["active", "done"] as const)(
@@ -677,7 +647,7 @@ describe("sidebar drag projection", () => {
       const activeIndex = items.findIndex((item) => sidebarListItemId(item) === "a1");
       const overIndex = items.findIndex((item) => sidebarListItemId(item) === "a2");
       const args = { ...mounted, rects, activeIndex, overIndex };
-      expect(strategy({ ...args, index: overIndex })?.y).toBe(-49);
+      expect(strategy({ ...args, index: overIndex })?.y).toBe(-47);
       for (const id of [sidebarMarkerId("done-header"), "s1", "heading"]) {
         expect(
           strategy({ ...args, index: items.findIndex((item) => sidebarListItemId(item) === id) }),
@@ -695,11 +665,11 @@ describe("sidebar drag projection", () => {
     const args = layout(pinned, "p1", "p1");
     expect(strategy({ ...args, index: 2 })?.y).toBe(0);
     const moved = strategy({ ...args, index: 2, overIndex: 4 });
-    expect(moved?.y).toBe(-49);
+    expect(moved?.y).toBe(-47);
     // A row that keeps its offset keeps its transform object, so the row does not render again.
     expect(strategy({ ...args, index: 2, overIndex: 2 })).toBe(moved);
     const smaller = layout(pinned, "p1", "a1", 0.75);
-    expect(strategy({ ...smaller, index: 2 })?.y).toBe(-37);
+    expect(strategy({ ...smaller, index: 2 })?.y).toBe(-35.5);
   });
 
   it("keeps a group heading with its members while a thread or the group moves", () => {
@@ -724,10 +694,10 @@ describe("sidebar drag projection", () => {
     };
     // The card drops between the members: the heading and the first member close its gap.
     const joined = preview(input, "a", "g1");
-    expect(["heading", "g1", "g2"].map((id) => joined.get(id)?.y)).toEqual([-49, -49, 0]);
+    expect(["heading", "g1", "g2"].map((id) => joined.get(id)?.y)).toEqual([-47, -47, 0]);
     // The heading drags both members above the card.
     const lifted = preview(input, "heading", "a");
-    expect(["a", "g1", "g2"].map((id) => lifted.get(id)?.y)).toEqual([111, -49, -49]);
+    expect(["a", "g1", "g2"].map((id) => lifted.get(id)?.y)).toEqual([111, -47, -47]);
   });
 
   // regression: #52953 a group drag counted an empty shelf's hint and lifted the bottom shelves
@@ -796,6 +766,7 @@ it("keeps group headings and working rows visible during inbox and Done drag pre
     label: "Project",
     count: 1,
     collapsed: false,
+    attention: [],
   };
   const activeInbox = [group, thread("a", "active"), thread("w", "working")];
   const items = [pinnedHeader, divider, ...activeInbox, doneHeader, thread("d", "done")];
@@ -823,6 +794,7 @@ it("reserves a scaled header gap when a drag introduces a new group", () => {
     label: "One",
     count: 1,
     collapsed: false,
+    attention: [],
   };
   const introduced: SidebarListItem = {
     kind: "group",
@@ -831,6 +803,7 @@ it("reserves a scaled header gap when a drag introduces a new group", () => {
     label: "Two",
     count: 1,
     collapsed: false,
+    attention: [],
   };
   const inbox = [existing, thread("a", "active")];
   const items = [
@@ -853,7 +826,7 @@ it("reserves a scaled header gap when a drag introduces a new group", () => {
       "a",
       scale,
     );
-    expect(transforms.get(sidebarMarkerId("done-header"))?.y).toBe(32 * scale + 1);
+    expect(transforms.get(sidebarMarkerId("done-header"))?.y).toBe(36 * scale + 1);
   }
 });
 
@@ -865,6 +838,7 @@ describe("project group drag", () => {
     label: key,
     count: 1,
     collapsed: false,
+    attention: [],
   });
   const first = group("first", "first");
   const second = group("second", "second");

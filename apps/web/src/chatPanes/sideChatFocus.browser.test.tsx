@@ -9,6 +9,7 @@ import { AppRoot } from "~/AppRoot";
 // The thread route loads ChatView lazily; its first transform would eat the test's timeout.
 import "~/components/ChatView";
 import { openCommandPalette } from "~/commandPaletteBus";
+import { THREAD_SIDEBAR_WIDTH_STORAGE_KEY } from "~/components/threadSidebarWidth";
 import { useChatPaneStore } from "./store";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { getRouter } from "~/router";
@@ -66,6 +67,11 @@ it.each(Object.keys(START_FROM) as Array<keyof typeof START_FROM>)(
       ...DEFAULT_CLIENT_SETTINGS,
       onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
     });
+    // Narrow enough that both chats still fit at the width where the tools become a sheet.
+    localStorage.setItem(THREAD_SIDEBAR_WIDTH_STORAGE_KEY, "256");
+    using _sidebarWidth = {
+      [Symbol.dispose]: () => localStorage.removeItem(THREAD_SIDEBAR_WIDTH_STORAGE_KEY),
+    };
     await page.viewport(1600, 900);
     const router = getRouter(
       createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${parent.id}`] }),

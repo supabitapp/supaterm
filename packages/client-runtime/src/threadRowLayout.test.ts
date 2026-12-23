@@ -38,7 +38,7 @@ describe("stored thread row layouts", () => {
   });
 
   it("lets only the branch show as name only, and saves the choice", () => {
-    let layout = resolveSidebarRowLayout({});
+    let layout = resolveSidebarRowLayout({ bottom: ["branch:wide"] });
     layout = setSidebarRowTokenForm(layout, "branch", "name");
     layout = setSidebarRowTokenForm(layout, "environment", "name");
     const stored = storedSidebarRowLayout(layout);

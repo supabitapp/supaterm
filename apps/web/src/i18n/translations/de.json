@@ -3415,6 +3415,7 @@
   "b194c0c461e28712": ["Feedback an OpenAI gesendet.\n\nThread-ID: `", ["feedbackId"], "`"],
   "a1dbcb6bfbe48af8": ["Feedback konnte nicht an OpenAI gesendet werden.\n\n", ["errorMessage"]],
   "4f6f8b15315d1da7": "Ein Fehler ist aufgetreten.",
+  "91d70b265e27ccfc": "Status",
   "bfe26ebd9eb97d4f": "Standard",
   "ade9e61c4ba82bd0": "Projekt",
   "89e97f6ce9412b22": "Andere Projekte",
@@ -7597,6 +7598,7 @@
   "0b4cbe90b5ec4cd8": "Thread archiviert, aber die Navigation ist fehlgeschlagen",
   "bce781677dec6069": "Thread konnte nicht archiviert werden",
   "2713f967f437f01d": "Thread konnte nicht gelöscht werden",
+  "517f9611b5218522": "Braucht dich",
   "ca631f58b4dc43da": "Keine aktiven Threads in diesen Projekten",
   "e4c2f61220acfe9f": ["Keine aktiven Threads in ", ["scope"]],
   "88ebc386a522f422": "Noch keine Threads in diesen Projekten",
@@ -7604,14 +7606,8 @@
   "c3f232dde5df8094": "Alle Projekte anzeigen",
   "5d43b696c498ec9b": "Alle Umgebungen anzeigen",
   "1c8202dc72ed807c": "Angeheftet",
-  "0668b3bd5fce7e7a": ["Angeheftet (", ["count"], ")"],
-  "3b9253caa570fffe": "Aktiv",
   "abfca5724188e907": "In Arbeit",
-  "64374f99f8e54f05": ["In Arbeit (", ["count"], ")"],
-  "738ac7479292dfc6": "Zurückgestellt",
-  "4e02ed88e7d1070f": ["Zurückgestellt (", ["count"], ")"],
   "05898f3af596d5b5": "Erledigt",
-  "a620e9afa5901cfd": ["Erledigt (", ["count"], ")"],
   "3fa8f2db539948b2": "Wird geladen",
   "b655b62eded46c1a": "Ältere Threads konnten nicht geladen werden. Erneut versuchen",
   "9d9449dceadb1b2c": [
@@ -18832,6 +18828,7 @@
   "93e77eba1c480f8b": "Toasts für andere Threads anzeigen, während Supaterm im Fokus ist.",
   "6274c9c302ffafc6": "Seitenleiste",
   "326934822084f11b": "Einstellungen der Seitenleiste",
+  "f16cdb66d252f482": "kompakt detailliert anpassen layout seitenleiste thread zeile karte branch worktree umgebung rechner projekt pull request issues terminals agenten ausblenden verschieben",
   "3f4f453f6a8271a1": "Thread-Gruppierung",
   "7f5a98c21b0f8cdc": "Projektgruppierung",
   "dc07aa37cbf0c321": "Projektgruppierung",
@@ -18991,7 +18988,7 @@
     },
     " an"
   ],
-  "f9f538bd9cc68303": "Lege fest, was Thread-Karten in der Seitenleiste zeigen und wo.",
+  "e865035d9d14bfd0": "Kompakte Zeilen sind einzeilig. Detaillierte Zeilen haben eine zweite Zeile, und du wählst, was sie zeigen.",
   "5493cf82a84deb83": [["item"], " entfernt."],
   "003cad5b2c49ed2b": [
     ["item"],
@@ -20336,7 +20333,6 @@
   "467875da50db85b7": "neuer thread projekt anbieter reasoning aufwand",
   "0109f1ca8469884c": "neuer thread nutzungslimit erreicht kontingent anbieter wechseln ersatz",
   "6d8e3d01a4c7a48f": "neuer thread standard laufzeitmodus beaufsichtigt genehmigungen änderungen automatisch annehmen vollzugriff",
-  "b5c67211f1634ede": "anpassen layout seitenleiste thread zeile karte branch worktree umgebung rechner projekt pull request issues terminals agenten ausblenden verschieben",
   "2daed4667c7dad3b": "standard arbeitsbereich modus entwurf lokal worktree",
   "bc2c491bd598d957": "Submodule",
   "36677d1624794edc": "git submodule init rekursiv oberste ebene keine worktree supaterm.json",
@@ -20620,7 +20616,6 @@
   "8856a5b7bdf1b1cf": "Folge mir auf X",
   "8b0b990debc7e767": "Klicke erneut, um den Thread zu stoppen und als erledigt zu markieren",
   "e9c705f6154287aa": "Stoppen und als erledigt markieren bestätigen",
-  "aa8cdb7b9cbc9b86": "Fertig",
   "256f47ca1fd3957c": "Bestätigen",
   "aba2fe3ecdb4e1ed": [
     [
@@ -20633,8 +20628,7 @@
     ]
   ],
   "edb38fdc9f7c97fa": "Nicht gesendeter Entwurf",
-  "7d7617b3c8478789": "Entwürfe",
-  "05b6087135b701a4": ["Entwürfe (", ["count"], ")"],
+  "38f2d030d7ab5ba6": "Umgebung anzeigen",
   "849be05c37ee95a4": "Ordner ablegen erfordert die Desktop-App",
   "02851d34961b46f1": "Browser geben keine Ordnerpfade weiter. Verwende „Projekt hinzufügen“, um einen Ordner zu wählen.",
   "559c03ba240f117f": "Der Server dieses Computers ist noch nicht verbunden",
@@ -20644,6 +20638,7 @@
   "975137f883225ea8": "Nur Ordner können als Projekte hinzugefügt werden",
   "b1334089f58d4000": "Lege Dateien auf einem Thread ab, um sie anzuhängen.",
   "ba96aa0a018ba351": "Ordner ablegen, um Projekte hinzuzufügen",
+  "9d86aa16167ae06e": "Alle Threads anzeigen",
   "8331636ba4228be0": [["agent"], " (geteilt)"],
   "c153f5c952ec25fd": [["count"], " Rechner brauchen Aufmerksamkeit"],
   "dbf65348c52b51c2": [["count"], " Rechner haben wenig Arbeitsspeicher"],
@@ -20683,6 +20678,7 @@
   "e6da0ee885f315ed": "Klicke erneut zum Loslösen",
   "cad9f29a2f8331ea": "Loslösen bestätigen",
   "a39800db88f2d5c6": ["Projekteinstellungen für ", ["project"]],
+  "4c3f3c97a79c4852": "Projekt anzeigen",
   "e2d530b6975f1016": "Hinweis zum Anbieter-Update schließen",
   "3cef7762c22f5fb1": "Ausblenden, bis sich der Anbieterstatus ändert",
   "4b53176b7af3d87a": "Thread zurückstellen",
@@ -20717,7 +20713,8 @@
   ],
   "c6359c3c0c9926f9": "Optionen der Thread-Liste, Offline-Umgebungen ausgeblendet",
   "f1f93588e6aae8ba": "Optionen der Thread-Liste",
-  "30839878c6d4d317": "Gruppierung",
+  "83738c6520ef6dcb": "Gruppieren nach",
+  "bcb472a0ed8393b8": "Thread-Zeilen",
   "065cf8a8574e9095": "Offline-Umgebungen ausblenden",
   "1e873c0ae926ec7a": [
     [
@@ -20733,9 +20730,9 @@
   "5b43574dce682f85": "Fehler aufgetreten",
   "4cd18eebb932b9fe": "Verbindet",
   "915c92ecde05b381": "Ausstehend",
-  "5d951bbad16901a1": "Angeheftet",
   "4eee0e126aaba815": "Dismiss Woke notification",
   "2e39e8c8279662d7": "Thread jetzt aufwecken",
+  "0308bab3285da649": "Zurückgestellt",
   "c44f94c59e5d5430": [
     [
       "count",
@@ -20783,7 +20780,6 @@
   "5c3e33c17a1c7cf2": "Aufwecken",
   "f8fec76a8dea38d4": "Nicht gesendeter Entwurf",
   "4fca00950ff1db87": "Titel wird neu generiert",
-  "6bf3499c98fc67f2": "Woke",
   "4851fe12e61ec84b": "Aufgeweckt-Hinweis schließen",
   "9d14318bef18c909": [
     [
@@ -20976,6 +20972,8 @@
     }
   ],
   "3d9a2f6b9c114039": "Anbieter",
+  "8f760e21e493f6b4": "Kompakt",
+  "0508e8c9e7bccdfd": "Detailliert",
   "d18a3dadb54ac153": "Supaterm auf diesem Rechner aktualisieren",
   "4a537961b4c9ed6d": "nicht verbunden",
   "b65827a0bb2842d9": "erfordert manuelles Update",

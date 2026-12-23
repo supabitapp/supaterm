@@ -19,6 +19,12 @@ interface NavigatorWithWindowControlsOverlay extends Navigator {
   readonly windowControlsOverlay?: WindowControlsOverlayLike;
 }
 
+/** The desktop bridge on macOS, whose window controls sit inside the top bar. */
+export function macosDesktopBridge() {
+  if (!isMacPlatform(navigator.platform)) return null;
+  return window.desktopBridge ?? null;
+}
+
 function getWindowControlsOverlay(view?: Window): WindowControlsOverlayLike | null {
   const nav = view?.navigator ?? (typeof navigator === "undefined" ? undefined : navigator);
   return (nav as NavigatorWithWindowControlsOverlay | undefined)?.windowControlsOverlay ?? null;

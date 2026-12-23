@@ -21,7 +21,7 @@ export function SidebarEnvironmentFilter(props: {
   return (
     <MenuSub>
       <MenuSubTrigger>
-        <span className="flex-1">{gt`Environment`}</span>
+        <span className="flex-1">{gt`Show environment`}</span>
         <span dir="auto" className="ml-6 max-w-32 truncate text-muted-foreground">
           {props.label}
         </span>

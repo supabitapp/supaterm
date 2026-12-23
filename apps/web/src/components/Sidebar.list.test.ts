@@ -1,4 +1,5 @@
-import { EnvironmentId, ProviderInstanceId, ThreadId } from "@supaterm/contracts";
+import { EnvironmentId, ProjectId, ProviderInstanceId, ThreadId } from "@supaterm/contracts";
+import { DraftId } from "../draftId";
 import { expect, it } from "vite-plus/test";
 import {
   buildSidebarInboxItems,
@@ -15,14 +16,15 @@ const noThreadGroups = {
   routeThreadKey: null,
 };
 
-it("keeps state on grouped rows and one shared Done shelf", () => {
+it("lists what needs the user by project, with Working and Done shared", () => {
   const environmentId = EnvironmentId.make("env");
   const row = (id: string) => makeThreadFixture({ environmentId, id: ThreadId.make(id) });
   const inboxItems = buildSidebarInboxItems({
     mode: "project",
+    drafts: [],
     active: [row("a")],
     working: [row("w")],
-    visibleWorking: [],
+    visibleWorking: [row("w")],
     projects: [
       {
         key: "p",
@@ -37,20 +39,26 @@ it("keeps state on grouped rows and one shared Done shelf", () => {
   const items = buildSidebarListItems({
     hasThreads: true,
     pinned: [row("p")],
-    snoozed: [],
+    snoozed: [row("z")],
     done: [row("d")],
-    showSnoozed: false,
     inboxItems,
     threadGroupLayout: noThreadGroups,
   });
   expect(
-    items.filter((item) => item.kind === "marker" && item.marker === "done-header"),
-  ).toHaveLength(1);
-  expect(items.filter((item) => item.kind === "thread")).toEqual([
-    { kind: "thread", key: "env:p", section: "pinned" },
-    { kind: "thread", key: "env:a", section: "active" },
-    { kind: "thread", key: "env:w", section: "working" },
-    { kind: "thread", key: "env:d", section: "done" },
+    items.map((item) => (item.kind === "thread" ? item.key : sidebarListItemId(item))),
+  ).toEqual([
+    "sidebar-marker-pinned-header",
+    "env:p",
+    "sidebar-marker-pinned-divider",
+    "sidebar-marker-active-placeholder",
+    "sidebar-group:project:p",
+    "env:a",
+    "sidebar-marker-working-header",
+    "env:w",
+    "sidebar-marker-done-header",
+    "env:z",
+    "sidebar-marker-done-placeholder",
+    "env:d",
   ]);
   expect(resolveSidebarDropTarget(items, "env:d", sidebarListItemId(inboxItems[0]!))?.section).toBe(
     "active",
@@ -78,6 +86,7 @@ it("previews an unpinned working thread in the Working shelf and preserves colla
   const activeKey = `${returning.environmentId}:${returning.id}`;
   const input = {
     mode: "status" as const,
+    drafts: [],
     active: [],
     working: [returning],
     visibleWorking: [],
@@ -108,6 +117,27 @@ it("previews an unpinned working thread in the Working shelf and preserves colla
       expect(preview?.other).toEqual([]);
     }
   }
+  const grouped = { ...returning, group: { id: "g", name: "Group" } };
+  const waiting = makeThreadFixture({ id: ThreadId.make("waiting"), group: grouped.group });
+  const previewGrouped = (mode: "status" | "project") =>
+    previewDraggedInbox({
+      ...input,
+      mode,
+      active: [waiting],
+      working: [],
+      drag: { activeKey, occurredAt: now },
+      threadByKey: new Map([[activeKey, grouped]]),
+      inboxReturnAt: () => undefined,
+      workingShelfExpanded: true,
+      routeThreadKey: null,
+    })?.active;
+  // Its group needs the user, so by status it stays with it. By project it goes to Working alone.
+  expect(previewGrouped("status")).toBeNull();
+  expect(previewGrouped("project")?.at(-1)).toEqual({
+    kind: "thread",
+    key: activeKey,
+    section: "working",
+  });
 });
 
 it("collapses a group to its header and the open thread, and counts what it hides", () => {
@@ -116,6 +146,7 @@ it("collapses a group to its header and the open thread, and counts what it hide
   const threads = [row("a"), row("b"), row("c")];
   const input = {
     mode: "project" as const,
+    drafts: [],
     active: threads,
     working: [],
     visibleWorking: [],
@@ -140,6 +171,7 @@ it("collapses a group to its header and the open thread, and counts what it hide
       projectKey: "p",
       count: 3,
       collapsed: true,
+      attention: [],
     },
     { kind: "thread", key: "env:b", section: "active" },
   ]);
@@ -167,9 +199,9 @@ it("lists a thread group under one heading per section, and folds its rows", () 
       snoozed: [],
       // Done lists no group headings here, so its grouped row stays a plain row.
       done: [row("d", launch)],
-      showSnoozed: false,
       inboxItems: buildSidebarInboxItems({
         mode: "status",
+        drafts: [],
         // Members of a group list together under its heading, at its first member's place.
         active: [row("a1", launch), row("b"), row("a2", launch)],
         working: [],
@@ -208,4 +240,63 @@ it("lists a thread group under one heading per section, and folds its rows", () 
       item.kind === "thread" && item.hidden ? [item.key] : [],
     ),
   ).toEqual(["env:p", "env:a1"]);
+});
+
+it("lists drafts with the threads that need the user, under their project when grouped", () => {
+  const environmentId = EnvironmentId.make("env");
+  const row = (id: string, overrides: Parameters<typeof makeThreadFixture>[0] = {}) =>
+    makeThreadFixture({ environmentId, id: ThreadId.make(id), ...overrides });
+  const project = (key: string, projectId: ProjectId) => ({
+    key,
+    label: key,
+    memberProjectRefs: [{ environmentId, projectId }],
+  });
+  const draft = (id: string, projectId: ProjectId, open = false) => ({
+    draftId: DraftId.make(id),
+    environmentId,
+    projectId,
+    createdAt: "2026-12-22T10:00:00.000Z",
+    open,
+  });
+  const waiting = row("a", { hasPendingApprovals: true });
+  const other = ProjectId.make("other");
+  const input = {
+    drafts: [draft("d1", waiting.projectId), draft("d2", other, true), draft("d3", other)],
+    active: [waiting],
+    working: [],
+    visibleWorking: [],
+    projects: [project("p", waiting.projectId), project("q", other)],
+    collapsedGroups: new Set<string>(),
+    routeThreadKey: null,
+    threadGroupLayout: noThreadGroups,
+  };
+  const keys = (items: ReturnType<typeof buildSidebarInboxItems>) =>
+    items.map((item) => ("key" in item ? item.key : ""));
+
+  expect(keys(buildSidebarInboxItems({ ...input, mode: "status" }))).toEqual([
+    "draft:d1",
+    "draft:d2",
+    "draft:d3",
+    "env:a",
+  ]);
+  expect(keys(buildSidebarInboxItems({ ...input, mode: "project" }))).toEqual([
+    "project:p",
+    "draft:d1",
+    "env:a",
+    "project:q",
+    "draft:d2",
+    "draft:d3",
+  ]);
+  // A collapsed project says what it hides, and keeps a draft that is open in a pane.
+  const collapse = (routeThreadKey: string | null) =>
+    buildSidebarInboxItems({
+      ...input,
+      mode: "project",
+      collapsedGroups: new Set(["project:p", "project:q"]),
+      routeThreadKey,
+    });
+  expect(keys(collapse(null))).toEqual(["project:p", "project:q", "draft:d2"]);
+  expect(collapse(null)[0]).toMatchObject({ count: 2, attention: ["approval"] });
+  // The open thread keeps its row, which shows its status already.
+  expect(collapse("env:a")[0]).toMatchObject({ count: 2, attention: [] });
 });

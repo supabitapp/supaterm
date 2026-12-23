@@ -3,10 +3,10 @@ import { cn } from "../../lib/utils";
 import { DisclosureChevron } from "./disclosure-chevron";
 
 const tones = {
-  muted: { label: null, line: "bg-sidebar-border/60" },
-  info: { label: "text-blue-600 dark:text-blue-400", line: "bg-blue-500/20 dark:bg-blue-400/15" },
-  emphasized: { label: "text-sidebar-foreground/80", line: "bg-sidebar-foreground/25" },
-  accent: { label: "text-primary", line: "bg-primary/50" },
+  muted: null,
+  info: "text-blue-600 dark:text-blue-400",
+  emphasized: "text-sidebar-foreground/80",
+  accent: "text-primary",
 } as const;
 
 export function CollapsibleSectionHeader({
@@ -14,7 +14,6 @@ export function CollapsibleSectionHeader({
   expanded,
   tone = "muted",
   size = "default",
-  weight = "medium",
   variant = "default",
   icon,
   accessory,
@@ -25,7 +24,6 @@ export function CollapsibleSectionHeader({
   count?: number | undefined;
   tone?: keyof typeof tones;
   size?: "default" | "sm";
-  weight?: "normal" | "medium";
   variant?: "default" | "panel";
   icon?: ReactNode;
   accessory?: ReactNode;
@@ -36,13 +34,12 @@ export function CollapsibleSectionHeader({
       type="button"
       aria-expanded={expanded}
       className={cn(
-        "flex h-8 w-full cursor-pointer items-center gap-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
+        "group/section-header flex h-8 w-full cursor-pointer items-center gap-2 rounded-md text-left font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
         variant === "panel"
           ? "ps-[calc(--spacing(2)+1px)] pe-1.5 text-2xs text-muted-foreground"
-          : "px-2 text-xs text-sidebar-muted-foreground/60",
-        weight === "normal" ? "font-normal" : "font-medium",
+          : "px-2 text-xs text-sidebar-muted-foreground hover:text-sidebar-foreground",
         size === "sm" && "h-6 pointer-coarse:h-11 focus-visible:ring-muted-foreground/50",
-        tones[tone].label,
+        tones[tone],
       )}
     >
       {icon}
@@ -50,14 +47,23 @@ export function CollapsibleSectionHeader({
         {children}
       </span>
       {count === undefined ? null : (
-        <span className="-ms-1 shrink-0 tabular-nums">({count.toLocaleString()})</span>
+        <span className="-ms-0.5 shrink-0 font-normal tabular-nums opacity-75">
+          {/* The space separates the two when read out. */ ` ${count.toLocaleString()}`}
+        </span>
       )}
-      <span
-        aria-hidden
-        className={cn("h-px min-w-2 flex-1", variant === "default" && tones[tone].line)}
-      />
+      <span aria-hidden className="min-w-2 flex-1" />
       {accessory}
-      <DisclosureChevron open={expanded} />
+      <span
+        className={cn(
+          "flex",
+          // An open section says so by its rows, so its chevron waits for the pointer.
+          variant === "default" &&
+            expanded &&
+            "opacity-0 group-hover/section-header:opacity-100 group-focus-visible/section-header:opacity-100 pointer-coarse:opacity-100",
+        )}
+      >
+        <DisclosureChevron open={expanded} />
+      </span>
     </button>
   );
 }

@@ -79,14 +79,13 @@ import { SwipeableScrollGateProvider, useSwipeableScrollGate } from "../home/thr
 import { usePendingTaskListActions } from "../home/usePendingTaskListActions";
 import { useThreadListActions } from "../home/useThreadListActions";
 import { useFabScroll } from "../home/FabScrollContext";
-import { useThreadRowLayout, useThreadSwipes } from "./thread-row-layout";
+import { useThreadRowLayout, useThreadRows, useThreadSwipes } from "./thread-row-layout";
 import { useWorkspaceTabs } from "../layout/workspace/WorkspaceTabsContext";
 import {
   ThreadListPendingRow,
   ThreadListRow,
   ThreadListDoneShelfHeader,
   ThreadListShowMoreRow,
-  ThreadListSnoozedShelfHeader,
   ThreadListPinnedShelfHeader,
   ThreadListActiveShelfHeader,
   ThreadListGroupHeader,
@@ -151,6 +150,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   const rememberSearch = useRememberThreadSearch();
   const [searchActive, setSearchActive] = useState(false);
   const rowLayout = useThreadRowLayout();
+  const { rows: threadRows, setRows: setThreadRows } = useThreadRows();
   const threadSwipes = useThreadSwipes();
   const messages = useMessages();
   const resolveMessage = useMessages();
@@ -321,7 +321,6 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   const {
     loaded: shelfPreferencesLoaded,
     doneShelfExpanded,
-    snoozedShelfExpanded,
     pinnedShelfExpanded,
     activeShelfExpanded,
     workingShelfExpanded,
@@ -329,7 +328,6 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     toggledGroupKeys,
     toggleThreadGroup,
     toggleDoneShelf,
-    toggleSnoozedShelf,
     togglePinnedShelf,
     toggleActiveShelf,
     toggleWorkingShelf,
@@ -385,7 +383,6 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     activeShelfExpanded,
     workingShelfExpanded,
     collapsedGroups,
-    snoozedShelfExpanded,
     toggledGroupKeys,
     doneShelfExpanded,
     selectedThreadKey,
@@ -529,7 +526,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             }
             environmentMachine={machineByEnvironmentId.get(item.pendingTask.environmentId)}
             pane="sidebar"
-            showPendingDivider={item.showPendingDivider}
+            showProjectIcon={item.showProjectIcon}
             onSelectPendingTask={props.onOpenPendingTask}
             onDeletePendingTask={confirmDeletePendingTask}
             onSwipeableClose={handleSwipeableClose}
@@ -556,13 +553,13 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             onNewThreadOnBranch={props.onNewThreadOnBranch}
             thread={thread}
             variant={item.item.variant}
-            outline={item.item.outline}
+            grouped={item.item.grouped}
+            groupColor={item.item.groupColor}
             groupEnd={item.item.groupEnd}
             groupActive={item.item.groupActive}
             canGroupThreads={rowPermissions.canGroupThreads}
             threadGroups={listedThreadGroups}
             hasQueuedMessages={item.hasQueuedMessages}
-            inWorkingShelf={item.inWorkingShelf}
             snoozed={item.item.snoozed}
             pinned={item.item.pinned}
             wokeAt={item.item.wokeAt}
@@ -659,6 +656,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             label={item.label}
             project={findHomeProjectScope(projectScopes, item.projectKey)?.representative ?? null}
             count={item.count}
+            attention={item.attention}
             disabled={item.disabled}
             expanded={item.expanded}
             onToggle={toggleGroup}
@@ -692,16 +690,6 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             disabled={item.disabled}
             expanded={item.expanded}
             onToggle={toggleWorkingShelf}
-            pane="sidebar"
-          />
-        );
-      case "list-snoozed-shelf":
-        return (
-          <ThreadListSnoozedShelfHeader
-            count={item.count}
-            disabled={item.disabled}
-            expanded={item.expanded}
-            onToggle={toggleSnoozedShelf}
             pane="sidebar"
           />
         );
@@ -757,6 +745,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
           {
             grouping: options.threadGrouping,
             onGroupingChange: setThreadGrouping,
+            rows: threadRows,
+            onRowsChange: setThreadRows,
             environments,
             projects: projectFilterOptions,
             selectedEnvironmentId: options.selectedEnvironmentId,
@@ -858,7 +848,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 }
                 data={listItems}
                 drawDistance={500}
-                estimatedItemSize={64}
+                estimatedItemSize={44}
                 maintainVisibleContentPosition={maintainVisibleContentPosition}
                 extraData={listExtraData}
                 getItemType={(item) => item.type}
@@ -925,7 +915,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 initialScrollOffset={initialScrollOffset > 0 ? initialScrollOffset : undefined}
                 data={listItems}
                 drawDistance={500}
-                estimatedItemSize={64}
+                estimatedItemSize={44}
                 maintainVisibleContentPosition={maintainVisibleContentPosition}
                 extraData={listExtraData}
                 getItemType={(item) => item.type}

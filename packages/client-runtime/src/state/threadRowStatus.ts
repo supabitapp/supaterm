@@ -118,3 +118,48 @@ export function hasUnseenCompletion(thread: CompletionInput): boolean {
   if (Number.isNaN(lastVisitedAt)) return true;
   return completedAt > lastVisitedAt;
 }
+
+/** Whether a row's title stands out: the thread wants an answer, or has news not yet read. */
+export function threadRowStandsOut(input: {
+  readonly status: ThreadRowStatus | "preparing";
+  readonly isUnread: boolean;
+  readonly isWoke: boolean;
+}): boolean {
+  switch (input.status) {
+    case "approval":
+    case "input":
+    case "action":
+    case "failed":
+    case "limited":
+      return true;
+    case "ready":
+      return input.isUnread || input.isWoke;
+    default:
+      return false;
+  }
+}
+
+// Most urgent first. Ready is a finished run not yet read.
+const THREAD_ATTENTION = [
+  "approval",
+  "input",
+  "action",
+  "failed",
+  "limited",
+  "ready",
+] as const satisfies ReadonlyArray<ThreadRowStatus>;
+
+export type ThreadAttention = (typeof THREAD_ATTENTION)[number];
+
+/** What the threads want from the user, for a heading that hides their rows. */
+export function threadsAttention(
+  threads: ReadonlyArray<ThreadRowStatusInput & CompletionInput>,
+): ThreadAttention[] {
+  const kinds = new Set(
+    threads.flatMap((thread) => {
+      const status = resolveThreadRowShownStatus(thread);
+      return status !== "ready" || hasUnseenCompletion(thread) ? [status] : [];
+    }),
+  );
+  return THREAD_ATTENTION.filter((kind) => kinds.has(kind));
+}

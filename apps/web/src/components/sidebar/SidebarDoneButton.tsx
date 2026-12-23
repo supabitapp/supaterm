@@ -5,7 +5,7 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import { useInlineConfirm } from "~/hooks/useInlineConfirm";
 import { cn } from "~/lib/utils";
 
-import { InlineConfirmLabel, InlineConfirmTooltip } from "../InlineConfirm";
+import { InlineConfirmTooltip } from "../InlineConfirm";
 
 export function SidebarDoneButton({
   stopsFirst,
@@ -52,11 +52,7 @@ export function SidebarDoneButton({
       }
     >
       <CheckIcon aria-hidden className="size-3.5" />
-      <InlineConfirmLabel
-        armed={armed}
-        idle={<T context="verb, marks the thread as done">Done</T>}
-        confirm={<T context="verb, confirms the armed action">Confirm</T>}
-      />
+      {armed ? <T context="verb, confirms the armed action">Confirm</T> : null}
     </InlineConfirmTooltip>
   );
 }

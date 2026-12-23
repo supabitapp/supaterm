@@ -9,6 +9,7 @@ import { searchThreadShellsAtom, steadyNavigationThreadShellsAtom } from "../../
 import { useLaunchingThreads } from "../../state/use-pending-new-tasks";
 import { useWorkspaceState } from "../../state/workspace";
 import type { WorkspaceListHeaderProps } from "../layout/workspace/WorkspaceListHeader.types";
+import { useThreadRows } from "../threads/thread-row-layout";
 import { buildHomeListFilterMenuItems, homeListFilterEnvironments } from "./home-list-filter-menu";
 import { useHomeListOptions } from "./home-list-options";
 import { useAtomValueWhileVisible } from "./home-route-visibility";
@@ -75,6 +76,7 @@ export function useThreadListFilter(
       })),
     [projectScopes, threads],
   );
+  const { rows, setRows } = useThreadRows();
   const selectedProjectKey =
     resolveHomeProjectFilterScope(projectScopes, projects, listOptions)?.key ?? null;
   const filter: WorkspaceListHeaderProps["filter"] = {
@@ -83,6 +85,8 @@ export function useThreadListFilter(
       {
         grouping: listOptions.threadGrouping,
         onGroupingChange: setThreadGrouping,
+        rows,
+        onRowsChange: setRows,
         environments,
         projects: projectFilterOptions,
         selectedEnvironmentId,

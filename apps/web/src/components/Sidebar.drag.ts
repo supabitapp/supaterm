@@ -34,10 +34,14 @@ type ThreadGroupItem = Extract<SidebarListItem, { kind: "thread-group" }>;
 type Row = ThreadItem | ThreadGroupItem;
 type Layout = Parameters<SortingStrategy>[0];
 const isShelfHeader = (item: SidebarListItem | undefined) =>
-  item?.kind === "marker" &&
-  (item.marker === "working-header" ||
-    item.marker === "snoozed-header" ||
-    item.marker === "done-header");
+  item?.kind === "marker" && (item.marker === "working-header" || item.marker === "done-header");
+// Heights at the default interface font size.
+const COMPACT_ROW_HEIGHT = 28;
+const DETAILED_ROW_HEIGHT = 46;
+// The space above the first shelf's line is part of its header.
+const FIRST_SHELF_HEADER_HEIGHT = 40;
+const SHELF_HEADER_HEIGHT = 32;
+const PROJECT_HEADING_HEIGHT = 36;
 const isHiddenRow = (item: SidebarListItem) => item.kind === "thread" && item.hidden === true;
 
 const endsSection = (item: SidebarListItem) =>
@@ -97,7 +101,10 @@ function placeInActive(
   const after = inbox.findIndex(
     (item) => isActiveRow(item) && (ranks.get(item.key) ?? Number.POSITIVE_INFINITY) > rank,
   );
-  const at = after >= 0 ? after : inbox.findLastIndex(isActiveRow) + 1;
+  const at =
+    after >= 0
+      ? after
+      : inbox.findLastIndex((item) => isActiveRow(item) || item.kind === "draft") + 1;
   return [...inbox.slice(0, at), { ...dragged, section: "active" }, ...inbox.slice(at)];
 }
 
@@ -127,7 +134,7 @@ export function sidebarProjectGroupBlocks(
       // "Other projects" has no project to order and always comes last.
       if (item.projectKey === null) break;
       blocks.push({ item, start: index, end: index + 1 });
-    } else if (item.kind === "thread" && last?.end === index) {
+    } else if ((item.kind === "thread" || item.kind === "draft") && last?.end === index) {
       last.end = index + 1;
     }
   }
@@ -299,9 +306,8 @@ export function createSidebarSortingStrategy(input: {
   doneExpanded: boolean;
   doneVisibleCount?: number;
   routeThreadKey?: string | null;
-  snoozedThreadCount?: number;
-  cardHeight?: number;
-  slimHeight?: number;
+  /** Rows outside Done take two lines. */
+  detailed?: boolean;
   /** Minimum space for a pinned boundary label while dragging, including
    * the otherwise hidden target for an empty section. */
   boundaryLabelHeight?: number;
@@ -387,27 +393,28 @@ export function createSidebarSortingStrategy(input: {
     if (active?.kind !== "thread" || !over || !rects[0] || input.inbox === undefined) return [];
     const target = resolveSidebarDropTarget(items, active.key, sidebarListItemId(over));
     if (!target) return [];
+    // A snoozed row lists in Done, so its own place there is no move.
+    const targetSection = target.stays ? active.section : target.section;
     const groups: Record<"pinned" | "snoozed" | "done", Row[]> = {
       pinned: [],
       snoozed: [],
       done: [],
     };
-    let cardHeight = input.cardHeight;
-    let slimHeight = input.slimHeight;
+    let rowHeight: number | undefined;
+    let slimHeight: number | undefined;
     let headerScale: number | undefined;
     for (const [index, item] of items.entries()) {
       if (item.kind !== "thread" && item.kind !== "thread-group") {
         if (isShelfHeader(item)) {
           const height = rects[index]?.height;
-          if (height) headerScale ??= height / 32;
+          if (height) headerScale ??= height / FIRST_SHELF_HEADER_HEIGHT;
         }
         continue;
       }
       if (isHiddenRow(item)) continue;
-      // Rows under a thread group heading have their own height.
-      if (item.kind === "thread" && item.threadGroup === undefined) {
+      if (item.kind === "thread") {
         if (item.section === "pinned" || item.section === "active" || item.section === "working")
-          cardHeight ??= rects[index]?.height;
+          rowHeight ??= rects[index]?.height;
         else slimHeight ??= rects[index]?.height;
       }
       // A heading whose last listed member is leaving has no row after the drop.
@@ -424,22 +431,26 @@ export function createSidebarSortingStrategy(input: {
             other.section === item.section,
         );
       if (
-        item.key !== active.key &&
+        (item.key !== active.key || targetSection === "snoozed") &&
         !emptied &&
         item.section !== "active" &&
         item.section !== "working"
       )
         groups[item.section].push(item);
     }
-    // Two-line rows are h-12; parked rows/placeholders are h-9.
+    // Heights scale with the interface font size, so a section with no row to measure takes the
+    // scale of one that has.
+    const fullHeight = input.detailed ? DETAILED_ROW_HEIGHT : COMPACT_ROW_HEIGHT;
     const scale =
-      slimHeight !== undefined ? slimHeight / 36 : (headerScale ?? (cardHeight ?? 48) / 48);
-    cardHeight ??= 48 * scale;
-    slimHeight ??= 36 * scale;
+      slimHeight !== undefined
+        ? slimHeight / COMPACT_ROW_HEIGHT
+        : (headerScale ?? (rowHeight ?? fullHeight) / fullHeight);
+    rowHeight ??= fullHeight * scale;
+    slimHeight ??= COMPACT_ROW_HEIGHT * scale;
     const labelHeight = (input.boundaryLabelHeight ?? 0) * scale;
-    if (target.section !== "active") {
-      const group = groups[target.section];
-      const order = target.section === "pinned" ? target.rows : input.doneOrder;
+    if (targetSection === "pinned" || targetSection === "done") {
+      const group = groups[targetSection];
+      const order = targetSection === "pinned" ? target.rows : input.doneOrder;
       const ranks = new Map(order.map((key, index) => [key, index]));
       const rank = ranks.get(active.key) ?? Number.POSITIVE_INFINITY;
       // The done order has no headings. There, a thread that sorts first in a group goes above it.
@@ -450,16 +461,16 @@ export function createSidebarSortingStrategy(input: {
       );
       const heading = group[index - 1];
       if (
-        target.section === "done" &&
+        targetSection === "done" &&
         heading?.kind === "thread-group" &&
         heading.threadGroup !== target.threadGroup
       )
         index -= 1;
-      group.splice(index < 0 ? group.length : index, 0, { ...active, section: target.section });
+      group.splice(index < 0 ? group.length : index, 0, { ...active, section: targetSection });
     }
     const doneOrder = (
       input.doneOrder.length > 0 ? input.doneOrder : groups.done.map((item) => item.key)
-    ).filter((key) => key !== active.key || target.section === "done");
+    ).filter((key) => key !== active.key || targetSection === "done");
     const visible = input.doneExpanded
       ? doneOrder.slice(0, input.doneVisibleCount ?? doneOrder.length)
       : [];
@@ -479,47 +490,43 @@ export function createSidebarSortingStrategy(input: {
     };
     marker("pinned-header");
     projected.push(...groups.pinned);
-    const draftsIndex = indices.get(sidebarMarkerId("drafts-block"));
-    if (draftsIndex !== undefined && rects[draftsIndex]?.height) {
-      marker("drafts-block");
-    }
     marker("pinned-divider");
     const inbox = (
-      target.section !== "active"
+      targetSection !== "active"
         ? input.inbox.other
         : (input.inbox.active ?? placeInActive(input.inbox.other, active, target.rows))
     ).filter((item) => !isHiddenRow(item));
     projected.push(...inbox);
     if (
-      !inbox.some((item) => item.kind === "thread" && item.section === "active") &&
-      !inbox.some((item) => item.kind === "group")
+      !inbox.some(
+        (item) =>
+          item.kind === "group" ||
+          item.kind === "draft" ||
+          (item.kind === "thread" && item.section === "active"),
+      )
     ) {
       projected.splice(projected.length - inbox.length, 0, {
         kind: "marker",
         marker: "active-placeholder",
       });
     }
-    if (
-      groups.snoozed.length > 0 ||
-      ((active.section !== "snoozed" || (input.snoozedThreadCount ?? 0) > 1) &&
-        items.some((item) => item.kind === "marker" && item.marker === "snoozed-header"))
-    ) {
-      marker("snoozed-header");
-      projected.push(...groups.snoozed);
-    }
     marker("done-header");
+    projected.push(...groups.snoozed);
     section("done");
     const heights = projected.map((item) => {
       const index = indices.get(sidebarListItemId(item));
       const rect = index === undefined ? undefined : rects[index];
       const fallback =
-        item.kind === "group" || isShelfHeader(item)
-          ? 32 * scale
-          : item.kind === "thread" &&
-              item.threadGroup === undefined &&
-              (item.section === "pinned" || item.section === "active" || item.section === "working")
-            ? cardHeight
-            : slimHeight;
+        item.kind === "group"
+          ? PROJECT_HEADING_HEIGHT * scale
+          : isShelfHeader(item)
+            ? SHELF_HEADER_HEIGHT * scale
+            : item.kind === "thread" &&
+                (item.section === "pinned" ||
+                  item.section === "active" ||
+                  item.section === "working")
+              ? rowHeight
+              : slimHeight;
       const moved =
         item.kind === "thread" && item.key === active.key && active.section !== item.section;
       return item.kind === "marker" &&

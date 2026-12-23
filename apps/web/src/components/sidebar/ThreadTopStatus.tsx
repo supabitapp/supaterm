@@ -6,7 +6,11 @@ import {
   CircleAlertIcon,
   CircleCheckIcon,
   CircleDashedIcon,
+  CircleFilledIcon,
+  ClockIcon,
   ClockSnoozeIcon,
+  CloudIcon,
+  CloudOffIcon,
   MessageCircleQuestionIcon,
   ShieldAlertIcon,
   UserCircleIcon,
@@ -22,6 +26,7 @@ import { useNowMinute } from "../../hooks/useNowMinute";
 import { parseTimestampDate } from "../../timestampFormat";
 import type { SidebarThreadSummary } from "../../types";
 import {
+  formatRowDuration,
   formatWorkingDurationLabel,
   hasUnseenCompletion,
   resolveSidebarRowStatus,
@@ -54,14 +59,29 @@ export function SidebarRelativeTime({
 }
 
 // The elapsed label ticks independently so the row and its queries stay idle.
-export function WorkingDuration(props: { environmentId: EnvironmentId; startedAt: string | null }) {
+export function WorkingDuration(props: {
+  environmentId: EnvironmentId;
+  startedAt: string | null;
+  /** Leaves out the minutes past an hour. */
+  short?: boolean;
+}) {
   const startedMs = props.startedAt !== null ? Date.parse(props.startedAt) : Number.NaN;
   if (Number.isNaN(startedMs)) return null;
-  return <WorkingDurationLabel environmentId={props.environmentId} startedMs={startedMs} />;
+  return (
+    <WorkingDurationLabel
+      environmentId={props.environmentId}
+      startedMs={startedMs}
+      short={props.short === true}
+    />
+  );
 }
 
 // Self-ticking on the shared clock, keeping the snapshot stable until the displayed duration changes.
-function WorkingDurationLabel(props: { environmentId: EnvironmentId; startedMs: number }) {
+function WorkingDurationLabel(props: {
+  environmentId: EnvironmentId;
+  startedMs: number;
+  short: boolean;
+}) {
   const readShownMs = () =>
     workingDurationShownMs(
       toServerClock(props.environmentId, secondTick.getSnapshot()) - props.startedMs,
@@ -69,7 +89,13 @@ function WorkingDurationLabel(props: { environmentId: EnvironmentId; startedMs: 
   const clock = visibleClock(secondTick, useOwnerWindow());
   const shownMs = useSyncExternalStore(clock.subscribe, readShownMs, readShownMs);
   const messages = useMessages();
-  return <span className="tabular-nums">{formatWorkingDurationLabel(shownMs, messages)}</span>;
+  return (
+    <span className="tabular-nums">
+      {props.short
+        ? formatRowDuration(shownMs, messages)
+        : formatWorkingDurationLabel(shownMs, messages)}
+    </span>
+  );
 }
 
 const TOP_STATUS_ICONS = {
@@ -169,6 +195,61 @@ export function resolveThreadStatusPresentation(
                     : null;
 }
 
+function connectionStatusLabel(gt: ReturnType<typeof useGT>, kind: SidebarTopStatusKind | null) {
+  switch (kind) {
+    case "connecting":
+      return gt({ context: "thread status: environment reconnecting" })`Connecting`;
+    case "reconnecting":
+      return gt`Reconnecting`;
+    case "offline":
+      return gt`Offline`;
+    default:
+      return null;
+  }
+}
+
+const STATUS_GLYPHS = {
+  connecting: { Icon: CloudIcon, weight: "regular" },
+  reconnecting: { Icon: CloudIcon, weight: "regular" },
+  offline: { Icon: CloudOffIcon, weight: "regular" },
+  working: { Icon: CircleDashedIcon, weight: "regular" },
+  waiting: { Icon: ClockIcon, weight: "regular" },
+  approval: { Icon: ShieldAlertIcon, weight: "fill" },
+  input: { Icon: MessageCircleQuestionIcon, weight: "fill" },
+  action: { Icon: UserIcon, weight: "fill" },
+  failed: { Icon: CircleAlertIcon, weight: "fill" },
+  limited: { Icon: CircleAlertIcon, weight: "fill" },
+  woke: { Icon: ClockSnoozeIcon, weight: "regular" },
+  ready: { Icon: CircleFilledIcon, weight: "fill" },
+} as const;
+
+/** One status at a row's end, where rows line their statuses up to be scanned. */
+export function SidebarStatusGlyph({ kind }: { kind: SidebarTopStatusKind }) {
+  const gt = useGT();
+  const { Icon, weight } = STATUS_GLYPHS[kind];
+  const presentation = resolveThreadStatusPresentation(gt, {
+    kind,
+    preparing: false,
+    goal: false,
+  });
+  return (
+    <span
+      role="img"
+      aria-label={connectionStatusLabel(gt, kind) ?? presentation?.label}
+      className={cn(
+        "flex size-3.5 shrink-0 items-center justify-center",
+        kind === "ready"
+          ? "text-info-foreground"
+          : kind === "working" || kind === "waiting"
+            ? "text-secondary-label"
+            : (presentation?.className ?? "text-secondary-label"),
+      )}
+    >
+      <Icon aria-hidden weight={weight} className={kind === "ready" ? "size-2" : "size-3.5"} />
+    </span>
+  );
+}
+
 /** Resolves a thread row's status and top-right badge; null `topStatus` leaves the slot to time. */
 export function resolveSidebarThreadStatus(
   thread: SidebarThreadSummary,
@@ -190,14 +271,7 @@ export function resolveSidebarThreadStatus(
     (lastVisitedDate === null || lastVisitedDate < wokeAtDate) &&
     thread.doneOverride !== "done";
   const topStatusKind = resolveSidebarV2TopStatus({ status, isUnread, isWoke });
-  const connectionLabel =
-    topStatusKind === "connecting"
-      ? gt({ context: "thread status: environment reconnecting" })`Connecting`
-      : topStatusKind === "reconnecting"
-        ? gt`Reconnecting`
-        : topStatusKind === "offline"
-          ? gt`Offline`
-          : null;
+  const connectionLabel = connectionStatusLabel(gt, topStatusKind);
   const topStatus =
     connectionLabel !== null
       ? {
@@ -210,7 +284,7 @@ export function resolveSidebarThreadStatus(
           preparing: status === "preparing",
           goal: thread.goal?.status === "active",
         });
-  return { status, topStatus, connectionLabel, isWoke, isUnread };
+  return { status, topStatus, topStatusKind, connectionLabel, isWoke, isUnread };
 }
 
 export function ThreadTopStatusLabel(props: {

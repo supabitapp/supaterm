@@ -83,7 +83,7 @@ export function SidebarProjectFilterSubmenu<TItem extends ProjectFilterItem>({
     <MenuSub open={open} onOpenChange={onOpenChange}>
       <MenuSubTrigger>
         <span className="flex-1">
-          <T>Project</T>
+          <T>Show project</T>
         </span>
         <span
           dir={summary ? textDirection(summary) : undefined}

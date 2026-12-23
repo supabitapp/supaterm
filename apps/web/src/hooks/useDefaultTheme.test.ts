@@ -154,6 +154,8 @@ describe("adopting both defaults together", () => {
       // A failed save is retried on the next config push.
       await serverSets(["2026-11-29T10:00:00.000Z", agentLayout]);
       expect(client.settings).toEqual({
+        // Compact rows would not show the arrangement.
+        sidebarThreadRows: "detailed",
         sidebarRowLayout: agentLayout,
         sidebarRowLayoutSetAt: "2026-11-29T10:00:00.000Z",
       });

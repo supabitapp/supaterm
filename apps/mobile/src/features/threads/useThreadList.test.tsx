@@ -14,6 +14,7 @@ import { makeRawThreadShell } from "../../test-fixtures";
 import { useThreadRowProviderInstanceResolver } from "./thread-provider-instance";
 import { buildThreadListRowItems, threadListRowsAreEqual, type ThreadListItem } from "./threadList";
 import { isSimpleActiveInsertion } from "./thread-list-scroll-anchor";
+import { pendingDraftTask } from "../../state/pending-new-tasks-model";
 import { useThreadList, useThreadListSnoozePresets } from "./useThreadList";
 
 vi.mock("../../state/threads", () => ({
@@ -74,7 +75,6 @@ it("reuses a large thread list across tab renders and updates when its inputs ch
     activeShelfExpanded: true,
     workingShelfExpanded: false,
     collapsedGroups: [],
-    snoozedShelfExpanded: false,
     doneShelfExpanded: true,
     selectedThreadKey: null,
   };
@@ -172,13 +172,32 @@ it("reuses a large thread list across tab renders and updates when its inputs ch
   expect(seen.at(-1)!.layout).not.toBe(search.layout);
   expect(seen.at(-1)!.layout.items.map((item) => item.thread.title)).toEqual(["Updated title"]);
 
+  // A search never ranks unsent tasks, so typing in a draft must not run it again.
+  const projectSearch = {
+    ...nextMinute,
+    threads: updatedThreads,
+    searchQuery: "Updated title",
+    grouping: "project" as const,
+  };
+  await act(async () => root.render(<Probe input={projectSearch} tab="chats" />));
+  const beforeDraft = seen.at(-1)!;
+  const draft = pendingDraftTask("new-task:draft", {
+    text: "Updated title",
+    attachments: [],
+    project: { environmentId, projectId: threads[0]!.projectId, createdAt: input.now },
+  });
+  await act(async () =>
+    root.render(<Probe input={{ ...projectSearch, pendingTasks: [draft!] }} tab="chats" />),
+  );
+  expect(seen.at(-1)!.items.map((item) => item.type)).toEqual(["list-pending", "list-thread"]);
+  expect(seen.at(-1)!.layout).toBe(beforeDraft.layout);
+
   const clockThreads = threads.map((thread) =>
     thread.id === "thread-0" ? { ...thread, snoozedUntil: "2026-01-02T00:00:30.000Z" } : thread,
   );
-  const clockInput = { ...input, threads: clockThreads, snoozedShelfExpanded: true };
+  const clockInput = { ...input, threads: clockThreads };
   await act(async () => root.render(<Probe input={clockInput} tab="chats" />));
   const beforeClock = seen.at(-1)!;
-  expect(shelves(beforeClock).snoozedCount).toBe(1);
   expect(beforeClock.layout.items.find((item) => item.thread.id === "thread-0")?.snoozed).toBe(
     true,
   );
@@ -189,14 +208,12 @@ it("reuses a large thread list across tab renders and updates when its inputs ch
     root.render(<Probe input={{ ...clockInput, now: "2026-01-02T00:00:10.000Z" }} tab="chats" />),
   );
   expect(seen.at(-1)!.layout).toBe(beforeClock.layout);
-  expect(shelves(seen.at(-1)!).snoozedCount).toBe(1);
 
   await act(async () =>
     root.render(<Probe input={{ ...clockInput, now: "2026-01-02T00:01:00.000Z" }} tab="chats" />),
   );
   const afterClock = seen.at(-1)!;
   expect(afterClock.items).not.toBe(beforeClock.items);
-  expect(shelves(afterClock).snoozedCount).toBe(0);
   expect(afterClock.layout.items.find((item) => item.thread.id === "thread-0")?.snoozed).toBe(
     false,
   );
@@ -209,7 +226,6 @@ it("reuses a large thread list across tab renders and updates when its inputs ch
   await act(async () =>
     root.render(<Probe input={{ ...clockInput, now: "2026-01-02T00:00:20.000Z" }} tab="chats" />),
   );
-  expect(shelves(seen.at(-1)!).snoozedCount).toBe(1);
   expect(seen.at(-1)!.layout.items.find((item) => item.thread.id === "thread-0")?.snoozed).toBe(
     true,
   );
@@ -360,7 +376,6 @@ it("keeps list layout, resolvers, and rows stable across 12 hosts becoming ready
       activeShelfExpanded: true,
       workingShelfExpanded: false,
       collapsedGroups,
-      snoozedShelfExpanded: false,
       doneShelfExpanded: false,
       selectedThreadKey: null,
     });
@@ -433,8 +448,6 @@ it("anchors a scrolled thread list only when new active chats are inserted", () 
       workingCount: 0,
       workingShelfHeaderIndex: null,
       inboxGroups: null,
-      snoozedCount: 0,
-      snoozedShelfHeaderIndex: null,
       doneCount: 1,
       doneShelfHeaderIndex: ids.length - 1,
     });

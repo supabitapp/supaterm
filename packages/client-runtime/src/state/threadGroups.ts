@@ -1,8 +1,6 @@
-import { resolveSidebarRowLayout, type SidebarRowLayout } from "../threadRowLayout.ts";
 import type { ThreadGroup } from "@supaterm/contracts";
 import {
   legacyThreadPullRequestKey,
-  resolveThreadCurrentPullRequestLink,
   threadPullRequestKeyOf,
   visibleThreadPullRequests,
 } from "../threadPullRequests.ts";
@@ -63,12 +61,26 @@ export function placePinnedGroups<T extends Grouped>(pinned: T[], active: T[]) {
   active.push(...stay);
 }
 
-// A group stays in place while its members work, so its working members list with it.
-export function placeInboxGroups<T extends Grouped>(pinned: T[], active: T[], working: T[]) {
-  const ungrouped: T[] = [];
-  for (const thread of working.splice(0)) (thread.group ? active : ungrouped).push(thread);
-  working.push(...ungrouped);
-  placePinnedGroups(pinned, active);
+/**
+ * Moves running threads from the inbox to Working. A group moves once none of its threads needs
+ * the user, so it stays in one piece; `splitGroups` moves each running thread by itself.
+ */
+export function placeWorkingThreads<T extends Grouped>(
+  active: T[],
+  working: T[],
+  isWorking: (thread: T) => boolean,
+  splitGroups: boolean,
+) {
+  const staying = new Set<string>();
+  if (!splitGroups) {
+    for (const thread of active) {
+      if (thread.group && !isWorking(thread)) staying.add(thread.group.id);
+    }
+  }
+  for (const thread of active.splice(0)) {
+    const stays = thread.group ? staying.has(thread.group.id) : false;
+    (isWorking(thread) && !stays ? working : active).push(thread);
+  }
 }
 
 type Pinnable = Grouped & {
@@ -107,95 +119,8 @@ export function threadGroupPinTargets<T extends Pinnable>(
 
 type GroupMember = Pick<
   EnvironmentThreadShell,
-  | "environmentId"
-  | "projectId"
-  | "modelSelection"
-  | "pullRequests"
-  | "linkedPullRequest"
-  | "branchPullRequest"
+  "pullRequests" | "linkedPullRequest" | "branchPullRequest"
 >;
-
-function pullRequestIdentity(thread: GroupMember) {
-  // Every shown link counts: a row with a second pull request shows a badge its sibling does not.
-  if (thread.pullRequests && resolveThreadCurrentPullRequestLink(thread.pullRequests)) {
-    return visibleThreadPullRequests(thread.pullRequests)
-      .map(threadPullRequestKeyOf)
-      .sort()
-      .join("\n");
-  }
-  const legacy = thread.linkedPullRequest ?? thread.branchPullRequest;
-  return legacy ? threadPullRequestKeyOf(legacyThreadPullRequestKey(legacy)) : null;
-}
-
-/** The traits that differ between the members of a group. Rows show only these. */
-export interface GroupDifferences {
-  readonly color?: import("@supaterm/contracts").ProjectIconColor;
-  readonly environment: boolean;
-  readonly model: boolean;
-  readonly pullRequest: boolean;
-  readonly project: boolean;
-  /** Two or more traits differ, so they take a line under the title. */
-  readonly multiline: boolean;
-  readonly layout: SidebarRowLayout;
-}
-
-// One shared object for each combination, so a row re-renders only when its traits change.
-const DIFFERENCES: readonly GroupDifferences[] = Array.from({ length: 16 }, (_, mask) => {
-  const [environment, model, pullRequest, project] = [1, 2, 4, 8].map((bit) => (mask & bit) !== 0);
-  const multiline = Number(environment) + Number(model) + Number(pullRequest) > 1;
-  const top = [
-    ...(project ? ["projectIcon"] : []),
-    "title",
-    ...(pullRequest ? ["pullRequest"] : []),
-  ];
-  const detail = [...(environment ? ["environment:wide"] : []), ...(model ? ["agents"] : [])];
-  return {
-    environment: environment!,
-    model: model!,
-    pullRequest: pullRequest!,
-    project: project!,
-    multiline,
-    // An item takes its first place, so a trait placed above is not hidden.
-    layout: resolveSidebarRowLayout({
-      top: multiline ? top : [...top, ...detail],
-      bottom: multiline ? detail : [],
-      keep: multiline ? ["bottom"] : [],
-      hidden: [
-        "projectIcon",
-        "projectName",
-        "environment",
-        "branch",
-        "terminals",
-        "subagents",
-        "pullRequest",
-        "issues",
-        "agents",
-        "time",
-      ],
-    }),
-  };
-});
-
-export function threadGroupDifferences(members: readonly GroupMember[]): GroupDifferences {
-  const first = members[0]!;
-  const pullRequest = pullRequestIdentity(first);
-  const differs = (same: (thread: GroupMember) => boolean) =>
-    members.some((thread) => !same(thread));
-  return DIFFERENCES[
-    (differs((t) => t.environmentId === first.environmentId) ? 1 : 0) |
-      (differs(
-        (t) =>
-          t.modelSelection.model === first.modelSelection.model &&
-          t.modelSelection.instanceId === first.modelSelection.instanceId,
-      )
-        ? 2
-        : 0) |
-      (differs((t) => pullRequestIdentity(t) === pullRequest) ? 4 : 0) |
-      (differs((t) => t.environmentId === first.environmentId && t.projectId === first.projectId)
-        ? 8
-        : 0)
-  ]!;
-}
 
 export type ThreadGroupSection = "pinned" | "active" | "working" | "snoozed" | "done";
 
