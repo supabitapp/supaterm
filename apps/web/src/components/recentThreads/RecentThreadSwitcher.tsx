@@ -37,7 +37,7 @@ import { textDirection } from "~/textDirection";
 import { useProjectLookups } from "../CommandPaletteLookups";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { sidebarProviderEntriesAtom } from "../Sidebar";
-import { threadShortcutContext } from "../Sidebar.logic";
+import { resolveSidebarThreadSection, threadShortcutContext } from "../Sidebar.logic";
 import { SidebarThreadProviderIcon, type SidebarProviderEntry } from "../sidebar/SidebarThreadRow";
 import {
   resolveSidebarThreadStatus,
@@ -361,11 +361,12 @@ function RecentThreadRow(props: {
   const projectKey = `${thread.environmentId}:${thread.projectId}`;
   const project = props.projectLookups.projectByKey.get(projectKey) ?? null;
   const environmentLabel = props.environmentLabelById.get(thread.environmentId) ?? null;
-  const { status, topStatus } = resolveSidebarThreadStatus(
+  const { topStatus } = resolveSidebarThreadStatus(
     thread,
     thread.lastVisitedAt ?? undefined,
     threadWokeAt(thread, { now: view.now }),
     gt,
+    resolveSidebarThreadSection(thread, view.now),
   );
   const spoken = [
     thread.title,
@@ -412,7 +413,7 @@ function RecentThreadRow(props: {
             )}
           >
             {topStatus ? (
-              <ThreadTopStatusLabel topStatus={topStatus} status={status} thread={thread} />
+              <ThreadTopStatusLabel topStatus={topStatus} thread={thread} />
             ) : current ? (
               gt({ context: "the thread you are on now" })`Current`
             ) : (

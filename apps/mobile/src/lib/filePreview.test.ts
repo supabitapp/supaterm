@@ -226,11 +226,11 @@ vi.mock("../native/SelectableMarkdownText", () => ({
       "div",
       null,
       createElement("button", { onClick: () => props.onLinkPress("target.ts") }, props.markdown),
-      embeds.map(([, alt, href], index) =>
+      embeds.map((embed) =>
         createElement(
           Fragment,
-          { key: index },
-          props.renderImage?.({ href: href!, alt: alt!, title: null }),
+          { key: embed.index },
+          props.renderImage?.({ href: embed[2]!, alt: embed[1]!, title: null }),
         ),
       ),
     );

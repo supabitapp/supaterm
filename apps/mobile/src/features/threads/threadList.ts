@@ -538,7 +538,7 @@ function threadGroupHeadingsEqual(a: ThreadListGroupHeading, b: ThreadListGroupH
     a.partial === b.partial &&
     a.collapsed === b.collapsed &&
     a.active === b.active &&
-    a.dot === b.dot &&
+    a.status === b.status &&
     a.pullRequestCount === b.pullRequestCount &&
     a.sharedWakeAt === b.sharedWakeAt &&
     a.environmentIds.length === b.environmentIds.length &&

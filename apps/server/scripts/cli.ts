@@ -12,7 +12,6 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { DEVELOPMENT_ICON_OVERRIDES } from "../../../scripts/lib/brand-assets.ts";
 import { cliAssets } from "../../../scripts/lib/cli-assets.ts";
 import { findEsmImportsOfExternalPackages } from "../../../scripts/lib/cli-executable-imports.ts";
-import { injectLinuxArm64Sea } from "../../../scripts/lib/linux-sea.ts";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { resolveSpawnCommand } from "@supaterm/shared/shell";
 import {
@@ -157,7 +156,7 @@ const buildExeCmd = Command.make(
       // modes alike. The pack runs on it, and a native build embeds it.
       const spawnCommand = yield* resolveSpawnCommand("vp", [...seaNodeArgs, "vp", "pack"]);
       const cliAssetDir = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-cli-asset-" });
-      const pack = (packMode: "bundle" | "bootstrap" | "1", executable = "") =>
+      const pack = (packMode: "bundle" | "1", executable = "") =>
         runCommand(
           ChildProcess.make(spawnCommand.command, spawnCommand.args, {
             cwd: serverDir,
@@ -176,8 +175,7 @@ const buildExeCmd = Command.make(
 
       yield* pack("bundle");
       const linuxNode = nativeLinux ? yield* prepareLinuxNode() : undefined;
-      const linuxArm64 = linuxNode && arch === "arm64";
-      yield* pack(linuxArm64 ? "bootstrap" : "1", linuxNode?.runtimePath);
+      yield* pack("1", linuxNode?.runtimePath);
 
       // Executables reject non-builtin imports even when bundling succeeds; inspect the emitted graph.
       const bootstrapPath = path.join(serverDir, "dist-exe/bin.mjs");
@@ -194,15 +192,6 @@ const buildExeCmd = Command.make(
         return yield* new ServerCliBootstrapTooLargeError({
           bootstrapPath,
           bytes: Number(bootstrapBytes),
-        });
-      }
-      if (linuxArm64) {
-        yield* injectLinuxArm64Sea({
-          ...linuxNode,
-          bundlePath: bootstrapPath,
-          cliAssetDir,
-          outputPath: path.join(serverDir, "dist-exe/supaterm"),
-          verbose: config.verbose,
         });
       }
       if (linuxNode) {
@@ -224,7 +213,7 @@ const buildExeCmd = Command.make(
     }),
 ).pipe(
   Command.withDescription(
-    `Build the server as a Node ${SEA_NODE_VERSION} single-executable. vp runs the pack on that Node, and native builds reject any other host version. Linux ARM64 builds only on a Linux ARM64 host. The binary still resolves native packages from a node_modules tree beside it.`,
+    `Build the server as a Node ${SEA_NODE_VERSION} single-executable. vp runs the pack on that Node, and native builds reject any other host version. The binary still resolves native packages from a node_modules tree beside it.`,
   ),
 );
 

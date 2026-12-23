@@ -41,12 +41,8 @@ import { ThreadGroupIcon } from "../ProjectFavicon";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import {
   animateSidebarLayoutChanges,
-  hasUnseenCompletion,
-  resolveSidebarRowStatus,
-  resolveSidebarV2TopStatus,
   threadGroupRowId,
   type SidebarSection,
-  type SidebarTopStatusKind,
   type ThreadGroupDestination,
 } from "../Sidebar.logic";
 import { pickSnoozePreset, resolveSnoozePresets, type SnoozePreset } from "../Sidebar.snooze";
@@ -84,36 +80,6 @@ export interface ThreadGroupOutline extends ThreadGroupHeading {
 
 const threadKeyOf = (thread: Thread) =>
   scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
-
-// Lower is more urgent. A status left out, like offline, shows no icon beside the count.
-const HEADING_STATUS_RANK: Partial<Record<SidebarTopStatusKind, number>> = {
-  input: 0,
-  action: 0,
-  approval: 1,
-  limited: 2,
-  failed: 3,
-  working: 4,
-  waiting: 5,
-  ready: 6,
-};
-
-/** The status of the member whose row status is most urgent, or null when none has one. */
-function resolveHeadingStatus(members: readonly Thread[]) {
-  let best: { kind: SidebarTopStatusKind; rank: number } | null = null;
-  for (const thread of members) {
-    const kind = resolveSidebarV2TopStatus({
-      status: resolveSidebarRowStatus(thread),
-      isUnread: hasUnseenCompletion(thread),
-      isWoke: false,
-    });
-    if (kind === null) continue;
-    const rank = HEADING_STATUS_RANK[kind];
-    if (rank !== undefined && (best === null || rank < best.rank)) {
-      best = { kind, rank };
-    }
-  }
-  return best?.kind ?? null;
-}
 
 function threadGroupOutlines(
   sections: ReadonlyArray<readonly [SidebarSection, readonly Thread[]]>,
@@ -265,7 +231,7 @@ export function SidebarThreadGroup(props: {
   };
   const sharedWake = props.outline.sharedWakeAt;
   const { pullRequestCount } = props.outline;
-  const headingStatus = collapsed ? resolveHeadingStatus(members) : null;
+  const headingStatus = props.outline.status;
   const standsOut =
     headingStatus !== null && headingStatus !== "working" && headingStatus !== "waiting";
   const pullRequestLabel = `${pullRequestCount}${props.outline.partial ? "+" : ""}`;

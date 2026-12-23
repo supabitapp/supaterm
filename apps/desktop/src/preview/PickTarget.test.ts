@@ -46,7 +46,7 @@ class FakeScope {
     return element;
   }
 
-  private encloses(scope: FakeScope): boolean {
+  encloses(scope: FakeScope): boolean {
     for (let current: FakeScope | null = scope; current; current = current.host?.scope ?? null) {
       if (current === this) return true;
     }

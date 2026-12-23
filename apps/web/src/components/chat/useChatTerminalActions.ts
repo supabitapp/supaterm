@@ -483,6 +483,7 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
     },
     "terminal.close": ({ terminalFocusOwner }) => {
       if (!hasTerminalWriteAccess()) return false;
+      if (terminalFocusOwner === "inline") return;
       if (terminalFocusOwner === "right-panel" && activeRightPanelSurface?.kind === "terminal") {
         requestClosePanelTerminal(activeRightPanelSurface.activeTerminalId);
         return;

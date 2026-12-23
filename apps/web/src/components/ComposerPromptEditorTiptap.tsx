@@ -1360,6 +1360,7 @@ function ComposerPromptEditorTiptapInner(
   const latestValueRef = useRef(value);
   // The editor config is built once, so its handlers reach the current callbacks through here.
   const lastKeydownRef = useRef({ code: "", shiftKey: false });
+  const composingAtKeydownRef = useRef(false);
   const readCallbacks = useStableCallback(() => ({
     onChange,
     onVisibleSelectionChange,
@@ -1695,13 +1696,16 @@ function ComposerPromptEditorTiptapInner(
               code: event.code,
               shiftKey: event.key === "Enter" && event.shiftKey,
             };
+            // The input method owns these keys while composing, though some browsers drop isComposing.
+            if (
+              composingAtKeydownRef.current &&
+              (event.key === "Escape" || event.key === "Enter")
+            ) {
+              event.stopPropagation();
+              return true;
+            }
             // ProseMirror claims every Escape, which hid it from app commands such as stopping a turn.
             if (event.key === "Escape" && !event.isComposing && event.keyCode !== 229) {
-              // Some browsers drop isComposing mid-composition; keep that Escape from app commands.
-              if (view.composing) {
-                event.stopPropagation();
-                return true;
-              }
               if (view.someProp("handleKeyDown", (handler) => handler(view, event))) {
                 event.preventDefault();
               }
@@ -2648,6 +2652,10 @@ function ComposerPromptEditorTiptapInner(
             <EditorContent
               editor={editor}
               className="col-start-1 row-start-1"
+              onKeyDownCapture={() => {
+                // ProseMirror can end the composition before it calls our keydown handler.
+                composingAtKeydownRef.current = editor?.view.composing ?? false;
+              }}
               onKeyDown={(event) => {
                 if (
                   event.key === "Control" ||

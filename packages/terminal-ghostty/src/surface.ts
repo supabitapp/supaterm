@@ -641,6 +641,8 @@ export interface GhosttyTerminalSurfaceOptions {
   readonly font?: GhosttyTerminalFont;
   /** Read after font and WASM loading. */
   readonly visible?: boolean;
+  /** Leaves wheel and touch scrolling to the page until the terminal has focus. */
+  readonly scrollRequiresFocus?: boolean;
   readonly onData: (data: string) => void;
   /** Input bytes that are not UTF-8, one UTF-16 code unit per byte. */
   readonly onBinary: (data: string) => void;
@@ -843,6 +845,7 @@ export class GhosttyTerminalSurface {
     this.installEvents();
     // The input is mounted before the core loads, so focus can land before the listeners.
     this.focused = input.ownerDocument.activeElement === input;
+    this.updateTouchAction();
     this.watchDevicePixelRatio();
     this.reducedMotionMedia?.addEventListener("change", this.onReducedMotionChange);
     mount.ownerDocument.fonts.addEventListener("loadingdone", this.onFontsLoaded);
@@ -856,7 +859,6 @@ export class GhosttyTerminalSurface {
     const host = resolveGhosttyHost(options.host);
     const canvas = document.createElement("canvas");
     canvas.className = "block size-full cursor-text";
-    canvas.style.touchAction = "pan-x pinch-zoom";
     canvas.setAttribute("aria-hidden", "true");
 
     const input = document.createElement("textarea");
@@ -1652,8 +1654,19 @@ export class GhosttyTerminalSurface {
   private setFocused(focused: boolean): void {
     if (this.focused === focused) return;
     this.focused = focused;
+    this.updateTouchAction();
     const data = this.core.encodeFocus(focused);
     if (data.length > 0) this.options.onData(data);
+  }
+
+  private leavesScrollToPage(): boolean {
+    return this.options.scrollRequiresFocus === true && !this.focused;
+  }
+
+  private updateTouchAction(): void {
+    this.canvas.style.touchAction = this.leavesScrollToPage()
+      ? "pan-x pan-y pinch-zoom"
+      : "pan-x pinch-zoom";
   }
 
   private readonly onDevicePixelRatioChange = () => {
@@ -1950,7 +1963,7 @@ export class GhosttyTerminalSurface {
       touch.moved ||=
         Math.hypot(event.clientX - touch.startX, event.clientY - touch.startY) >
         TERMINAL_LINK_DRAG_THRESHOLD_PX;
-      if (!touch.moved) return;
+      if (!touch.moved || this.leavesScrollToPage()) return;
       const delta = terminalWheelDeltaRows(
         { deltaY: touch.lastY - event.clientY, deltaMode: 0 },
         this.metrics.height,
@@ -2253,7 +2266,7 @@ export class GhosttyTerminalSurface {
   };
 
   private readonly onWheel = (event: WheelEvent) => {
-    if (event.deltaY === 0) return;
+    if (event.deltaY === 0 || this.leavesScrollToPage()) return;
     event.preventDefault();
     const target = this.wheelScrollTarget(event);
     const remainder = target === this.wheelTarget ? this.wheelRemainder : 0;

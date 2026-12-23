@@ -111,10 +111,6 @@ import { CircleIcon as CircleSource } from "@phosphor-icons/react/dist/csr/Circl
 export const CircleIcon = /* @__PURE__ */ withIconDefaults(CircleSource);
 import { WarningCircleIcon as CircleAlertSource } from "@phosphor-icons/react/dist/csr/WarningCircle";
 export const CircleAlertIcon = /* @__PURE__ */ withIconDefaults(CircleAlertSource);
-import { WarningCircleIcon as CircleAlertFilledSource } from "@phosphor-icons/react/dist/csr/WarningCircle";
-export const CircleAlertFilledIcon = /* @__PURE__ */ withIconDefaults(CircleAlertFilledSource, {
-  weight: "fill",
-});
 import { ArrowCircleDownIcon as CircleArrowDownSource } from "@phosphor-icons/react/dist/csr/ArrowCircleDown";
 export const CircleArrowDownIcon = /* @__PURE__ */ withIconDefaults(CircleArrowDownSource);
 import { ArrowCircleRightIcon as CircleArrowRightSource } from "@phosphor-icons/react/dist/csr/ArrowCircleRight";
@@ -375,11 +371,6 @@ import { QuestionIcon as MessageCircleQuestionSource } from "@phosphor-icons/rea
 export const MessageCircleQuestionIcon = /* @__PURE__ */ withIconDefaults(
   MessageCircleQuestionSource,
 );
-import { QuestionIcon as MessageCircleQuestionFilledSource } from "@phosphor-icons/react/dist/csr/Question";
-export const MessageCircleQuestionFilledIcon = /* @__PURE__ */ withIconDefaults(
-  MessageCircleQuestionFilledSource,
-  { weight: "fill" },
-);
 import { ChatIcon as MessageSquareSource } from "@phosphor-icons/react/dist/csr/Chat";
 export const MessageSquareIcon = /* @__PURE__ */ withIconDefaults(MessageSquareSource);
 import { ChatDotsIcon as MessageSquareMoreSource } from "@phosphor-icons/react/dist/csr/ChatDots";
@@ -520,10 +511,6 @@ import { ShieldIcon as ShieldSource } from "@phosphor-icons/react/dist/csr/Shiel
 export const ShieldIcon = /* @__PURE__ */ withIconDefaults(ShieldSource);
 import { ShieldWarningIcon as ShieldAlertSource } from "@phosphor-icons/react/dist/csr/ShieldWarning";
 export const ShieldAlertIcon = /* @__PURE__ */ withIconDefaults(ShieldAlertSource);
-import { ShieldWarningIcon as ShieldAlertFilledSource } from "@phosphor-icons/react/dist/csr/ShieldWarning";
-export const ShieldAlertFilledIcon = /* @__PURE__ */ withIconDefaults(ShieldAlertFilledSource, {
-  weight: "fill",
-});
 import { ShieldCheckIcon as ShieldCheckSource } from "@phosphor-icons/react/dist/csr/ShieldCheck";
 export const ShieldCheckIcon = /* @__PURE__ */ withIconDefaults(ShieldCheckSource);
 import { ShoppingBagIcon as ShoppingBagSource } from "@phosphor-icons/react/dist/csr/ShoppingBag";
@@ -618,10 +605,6 @@ import { UploadIcon as UploadSource } from "@phosphor-icons/react/dist/csr/Uploa
 export const UploadIcon = /* @__PURE__ */ withIconDefaults(UploadSource);
 import { UserIcon as UserSource } from "@phosphor-icons/react/dist/csr/User";
 export const UserIcon = /* @__PURE__ */ withIconDefaults(UserSource);
-import { UserIcon as UserFilledSource } from "@phosphor-icons/react/dist/csr/User";
-export const UserFilledIcon = /* @__PURE__ */ withIconDefaults(UserFilledSource, {
-  weight: "fill",
-});
 import { UserCheckIcon as UserCheckSource } from "@phosphor-icons/react/dist/csr/UserCheck";
 export const UserCheckIcon = /* @__PURE__ */ withIconDefaults(UserCheckSource);
 import { UserCircleIcon as UserCircleSource } from "@phosphor-icons/react/dist/csr/UserCircle";
