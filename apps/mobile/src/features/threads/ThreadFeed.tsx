@@ -312,6 +312,7 @@ import {
   isContextHandoffActivityGroup,
   isLinkRequestActivityGroup,
   isHandoffRequestActivityGroup,
+  isPendingSteer,
   isSecretRequestActivityGroup,
   type ThreadFeedDisplay,
   type ThreadFeedEntry,
@@ -2366,6 +2367,8 @@ function renderFeedEntry(
     readonly workRowSizing: ReturnType<typeof deriveThreadWorkLogSizing>;
     readonly workGroupScrollPositions: Map<string, ThreadWorkGroupScrollPosition>;
     readonly inProgressTurnId: RunId | null;
+    /** The last steer the agent has yet to read, which explains the wait for all of them. */
+    readonly waitingSteerId: string | null;
     readonly compactionIdleAgesByEntryId: ReadonlyMap<string, string>;
     readonly resolve: MessageResolver;
     readonly locale: string;
@@ -2778,8 +2781,17 @@ function renderFeedEntry(
           ? props.resolve(msg({ context: "steer status" })`Cancelled`)
           : props.resolve(msg("Not sent"))}
       </Text>
+    ) : entry.id === props.waitingSteerId ? (
+      <Animated.View
+        className="shrink"
+        {...(props.motionEnabled ? { entering: FadeIn.delay(150).duration(300) } : {})}
+      >
+        <Text className="text-right font-supaterm-medium text-xs text-foreground-secondary">
+          {props.resolve(msg("Waiting for the current step"))}
+        </Text>
+      </Animated.View>
     ) : null;
-    const collapsedProblem = deliveryLabel ? (
+    const collapsedDelivery = deliveryLabel ? (
       <View className="mt-1 flex-row justify-end pr-0.5">{deliveryLabel}</View>
     ) : null;
     if (isUser && presentation.attribution === "automation") {
@@ -2805,7 +2817,7 @@ function renderFeedEntry(
           onCancelPendingWorkRowCopy={props.onCancelPendingWorkRowCopy}
           note={
             <>
-              {collapsedProblem}
+              {collapsedDelivery}
               {modelSwitchNote}
             </>
           }
@@ -3067,7 +3079,7 @@ function renderFeedEntry(
               ) : null}
             </View>
           ) : null}
-          {bubbleBodyVisible ? null : collapsedProblem}
+          {bubbleBodyVisible ? null : collapsedDelivery}
           {modelSwitchNote}
           {bubbleBodyVisible ? (
             <View className="mt-1 flex-row items-center justify-end gap-1 pr-0.5">
@@ -3079,7 +3091,7 @@ function renderFeedEntry(
                 />
               ) : null}
               {deliveryLabel}
-              {deliveryProblem ? (
+              {deliveryLabel ? (
                 <Text
                   accessible={false}
                   accessibilityElementsHidden
@@ -4408,6 +4420,15 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const inProgressTurnId = threadFeedRunIsInProgress(props.latestRun)
     ? props.latestRun.runId
     : null;
+  const waitingSteerId =
+    inProgressTurnId === null
+      ? null
+      : (props.feed.findLast(
+          (entry) =>
+            entry.type === "message" &&
+            entry.message.runId === inProgressTurnId &&
+            isPendingSteer(entry.message),
+        )?.id ?? null);
   // One sheet for the setup's card, chip, and summary row, so it stays open as setup moves between them.
   const [setupDetailsThreadId, setSetupDetailsThreadId] = useState<string | null>(null);
   const setupDetailsOpen = setupDetailsThreadId === props.threadId && !!props.worktreeSetup;
@@ -4426,6 +4447,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     dispatchingMessageId: props.dispatchingMessageId,
     canEditPending: props.onEditPendingMessage !== null,
     inProgressTurnId,
+    waitingSteerId,
     copiedRowId,
     expandedWorkGroups,
     expandedWorkRows,
@@ -5308,6 +5330,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             workRowSizing,
             workGroupScrollPositions,
             inProgressTurnId,
+            waitingSteerId,
             compactionIdleAgesByEntryId,
             resolve: messages,
             locale: formattingLocale,
