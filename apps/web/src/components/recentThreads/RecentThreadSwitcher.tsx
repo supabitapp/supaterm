@@ -361,7 +361,7 @@ function RecentThreadRow(props: {
   const projectKey = `${thread.environmentId}:${thread.projectId}`;
   const project = props.projectLookups.projectByKey.get(projectKey) ?? null;
   const environmentLabel = props.environmentLabelById.get(thread.environmentId) ?? null;
-  const { status, topStatus } = resolveSidebarThreadStatus(
+  const { topStatus } = resolveSidebarThreadStatus(
     thread,
     thread.lastVisitedAt ?? undefined,
     threadWokeAt(thread, { now: view.now }),
@@ -412,7 +412,7 @@ function RecentThreadRow(props: {
             )}
           >
             {topStatus ? (
-              <ThreadTopStatusLabel topStatus={topStatus} status={status} thread={thread} />
+              <ThreadTopStatusLabel topStatus={topStatus} thread={thread} />
             ) : current ? (
               gt({ context: "the thread you are on now" })`Current`
             ) : (

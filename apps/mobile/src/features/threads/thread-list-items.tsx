@@ -3,10 +3,7 @@ import {
   threadCanChangeProject,
   threadCanStartHandoff,
 } from "@supaterm/client-runtime/state/peerLinks";
-import {
-  threadGroupPinnable,
-  type ThreadGroupDot,
-} from "@supaterm/client-runtime/state/thread-groups";
+import { threadGroupPinnable } from "@supaterm/client-runtime/state/thread-groups";
 
 import * as Dialog from "../../components/ui/Dialog";
 import type { ThreadRowProviderInstance } from "./thread-provider-instance";
@@ -520,13 +517,6 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
   );
 });
 
-const GROUP_DOT_CLASS_NAME: Record<ThreadGroupDot, string> = {
-  attention: "bg-warning-foreground",
-  failed: "bg-danger-foreground",
-  unread: "bg-adaptive-emerald-600-400",
-  working: "bg-foreground-muted",
-};
-
 const GROUP_RAIL_ELBOW_WIDTH = 8;
 const GROUP_RAIL_RADIUS = 4;
 
@@ -621,7 +611,9 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
   const sidebarPane = props.pane === "sidebar";
   const mutedText = sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-muted";
   const mutedTint = sidebarPane ? "accent-drawer-foreground-muted" : "accent-foreground-muted";
-  const standsOut = heading.active || (heading.dot !== null && heading.dot !== "working");
+  const standsOut =
+    heading.active ||
+    (heading.status !== null && heading.status !== "working" && heading.status !== "waiting");
   const countLabel = `${heading.count}${heading.partial ? "+" : ""}`;
   const pullRequestLabel = `${heading.pullRequestCount}${heading.partial ? "+" : ""}`;
   const done = heading.section === "done";
@@ -784,9 +776,7 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
           >
             {heading.group.name}
           </Text>
-          {heading.dot ? (
-            <View className={cn("h-1.5 w-1.5 rounded-full", GROUP_DOT_CLASS_NAME[heading.dot])} />
-          ) : null}
+          {heading.status ? <ThreadStatusGlyph status={heading.status} /> : null}
           {props.sharedWakeLabelText ? (
             <View className="shrink-0 flex-row items-center gap-1">
               <SymbolView

@@ -3,7 +3,7 @@ import { type EnvironmentThreadShell, resolveThreadConnectionStatus } from "./mo
 import { hasUnseenRunFailure } from "./threadSnooze.ts";
 
 /**
- * Waiting (runtime "idle") is the agent parked on open subagents or monitors, blue like active
+ * Waiting (runtime "idle") is the agent parked on open subagents or monitors, grey like active
  * work rather than a false Done; commands left running, such as a dev server, read as ready.
  */
 export type ThreadRowStatus =

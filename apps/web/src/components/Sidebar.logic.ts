@@ -27,6 +27,7 @@ import {
   resolveThreadRowStatus,
   type ThreadRowConnectionStatus,
   type ThreadRowStatus,
+  type ThreadAttention,
 } from "@supaterm/client-runtime/state/thread-row-status";
 import {
   effectiveSnoozed,
@@ -268,7 +269,7 @@ export type SidebarListItem =
       readonly count: number;
       readonly collapsed: boolean;
       /** What the threads a collapsed group hides want from the user, most urgent first. */
-      readonly attention: readonly SidebarTopStatusKind[];
+      readonly attention: readonly ThreadAttention[];
     }
   /** An unsent draft. It lists with the threads that need the user, and never moves by drag. */
   | { readonly kind: "draft"; readonly key: string; readonly draftId: DraftId }
@@ -992,9 +993,8 @@ export interface ThreadStatusPill {
     | "Waiting"
     | "Reconnecting"
     | "Offline";
+  kind: SidebarTopStatusKind;
   colorClass: string;
-  dotClass: string;
-  pulse: boolean;
 }
 
 type ThreadStatusInput = Pick<
@@ -1245,7 +1245,9 @@ export function resolveSidebarV2TopStatus(input: {
   return input.isUnread ? "ready" : null;
 }
 
-export function shouldShowSidebarV2Duration(status: SidebarThreadStatus): boolean {
+export function shouldShowSidebarV2Duration(
+  status: SidebarThreadStatus | SidebarTopStatusKind | "snoozed" | "pending",
+): boolean {
   return status === "preparing" || status === "working" || status === "waiting";
 }
 
@@ -1277,18 +1279,16 @@ export function resolveThreadStatusPill(input: {
   if (rowStatus === "approval") {
     return {
       label: msg("Pending Approval"),
+      kind: "approval",
       colorClass: "text-amber-600 dark:text-amber-300/90",
-      dotClass: "bg-amber-500 dark:bg-amber-300/90",
-      pulse: false,
     };
   }
 
   if (rowStatus === "input" || rowStatus === "action") {
     return {
       label: rowStatus === "action" ? msg("Needs you") : msg("Awaiting Input"),
+      kind: rowStatus,
       colorClass: "text-indigo-600 dark:text-indigo-300/90",
-      dotClass: "bg-indigo-500 dark:bg-indigo-300/90",
-      pulse: false,
     };
   }
 
@@ -1300,9 +1300,8 @@ export function resolveThreadStatusPill(input: {
           : rowStatus === "reconnecting"
             ? msg("Reconnecting")
             : msg("Offline"),
+      kind: rowStatus,
       colorClass: "text-sidebar-muted-foreground",
-      dotClass: "bg-sidebar-muted-foreground",
-      pulse: false,
     };
   }
 
@@ -1313,26 +1312,23 @@ export function resolveThreadStatusPill(input: {
   ) {
     return {
       label: msg("Working"),
+      kind: "working",
       colorClass: "text-muted-foreground",
-      dotClass: "bg-muted-foreground",
-      pulse: true,
     };
   }
 
   if (isOrchestrationV2RunNotYetRunning(thread.runtime?.status)) {
     return {
       label: msg("Connecting"),
+      kind: "working",
       colorClass: "text-muted-foreground",
-      dotClass: "bg-muted-foreground",
-      pulse: true,
     };
   }
 
   const waiting: ThreadStatusPill = {
     label: msg("Waiting"),
+    kind: "waiting",
     colorClass: "text-muted-foreground",
-    dotClass: "bg-muted-foreground",
-    pulse: false,
   };
   if (thread.runtime?.status === "running" && thread.blockedOnThreadWait === true) return waiting;
 
@@ -1340,9 +1336,8 @@ export function resolveThreadStatusPill(input: {
   if (hasUnseenRunFailure(thread)) {
     return {
       label: msg("Failed"),
+      kind: "failed",
       colorClass: "text-red-600 dark:text-red-300/90",
-      dotClass: "bg-red-500 dark:bg-red-300/90",
-      pulse: false,
     };
   }
 
@@ -1351,9 +1346,8 @@ export function resolveThreadStatusPill(input: {
   if (hasUnseenCompletion(thread)) {
     return {
       label: msg("Completed"),
+      kind: "ready",
       colorClass: "text-success-foreground",
-      dotClass: "bg-success",
-      pulse: false,
     };
   }
 

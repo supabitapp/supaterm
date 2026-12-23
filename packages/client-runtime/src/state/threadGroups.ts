@@ -5,7 +5,11 @@ import {
   visibleThreadPullRequests,
 } from "../threadPullRequests.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
-import { hasUnseenCompletion, resolveThreadRowShownStatus } from "./threadRowStatus.ts";
+import {
+  hasUnseenCompletion,
+  resolveThreadRowShownStatus,
+  type ThreadRowStatus,
+} from "./threadRowStatus.ts";
 
 type Grouped = { readonly group?: ThreadGroup | null | undefined };
 
@@ -165,22 +169,31 @@ export function toggleThreadGroupCollapse(
     : [...toggled, key].slice(-MAX_TOGGLED_THREAD_GROUPS);
 }
 
-export type ThreadGroupDot = "attention" | "failed" | "unread" | "working";
+// Most urgent first. A status left out, like offline, shows no icon beside the count.
+const HEADING_STATUSES = [
+  "input",
+  "action",
+  "approval",
+  "limited",
+  "failed",
+  "working",
+  "waiting",
+  "ready",
+] as const satisfies ReadonlyArray<ThreadRowStatus>;
 
-/** The dot a collapsed thread group shows for what its hidden threads are doing. */
-function resolveThreadGroupDot(threads: readonly EnvironmentThreadShell[]): ThreadGroupDot | null {
-  let hasFailed = false;
-  let hasUnread = false;
-  let hasWorking = false;
-  for (const thread of threads) {
-    const status = resolveThreadRowShownStatus(thread);
-    if (status === "input" || status === "action" || status === "approval" || status === "limited")
-      return "attention";
-    if (status === "failed") hasFailed = true;
-    else if (status === "ready" && hasUnseenCompletion(thread)) hasUnread = true;
-    else if (status === "working" || status === "waiting") hasWorking = true;
-  }
-  return hasFailed ? "failed" : hasWorking ? "working" : hasUnread ? "unread" : null;
+export type ThreadGroupStatus = (typeof HEADING_STATUSES)[number];
+
+/** The most urgent status among a folded group's threads. Ready is a finished run not yet read. */
+function resolveThreadGroupStatus(
+  threads: readonly EnvironmentThreadShell[],
+): ThreadGroupStatus | null {
+  const statuses = new Set(
+    threads.flatMap((thread) => {
+      const status = resolveThreadRowShownStatus(thread);
+      return status !== "ready" || hasUnseenCompletion(thread) ? [status] : [];
+    }),
+  );
+  return HEADING_STATUSES.find((status) => statuses.has(status)) ?? null;
 }
 
 export function resolveThreadGroupHeading(input: {
@@ -211,7 +224,11 @@ export function resolveThreadGroupHeading(input: {
         section === "done" && (input.loadedGroups?.get(group.id)?.length ?? 0) > members.length,
       active: selected !== undefined,
       collapsed,
-      dot: collapsed ? resolveThreadGroupDot(members) : null,
+      // Like the rows inside, a done or snoozed group does not repeat an older status.
+      status:
+        collapsed && section !== "done" && section !== "snoozed"
+          ? resolveThreadGroupStatus(members)
+          : null,
       pullRequestCount: threadGroupPullRequestCount(members),
       sharedWakeAt:
         section === "snoozed" && members.every((member) => member.snoozedUntil === wake)
