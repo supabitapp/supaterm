@@ -11409,5 +11409,7 @@
   "5e447e7272744eb0": "Cancel checkout",
   "6254b2dd1843782c": "Search devices",
   "1937b0eb35a6473a": "Refresh devices",
-  "c9ee142365c4655f": ["No devices match “", ["query"], "”."]
+  "c9ee142365c4655f": ["No devices match “", ["query"], "”."],
+  "d75acd90f16377c3": ["Check out in ", ["project"]],
+  "5211108f81659cde": ["This ", ["term", "select", { "cr": "change request", "mr": "merge request", "other": "pull request" }], " is from ", ["repository"]]
 }

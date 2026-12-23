@@ -1033,6 +1033,27 @@ it.effect.each([{ host: "github.com", resolved: "", envRepository: "", expected:
   },
 );
 
+it.effect("relates renamed repositories and forks, not unrelated ones", () => {
+  const repositories: Record<string, unknown> = {
+    "repos/acme/web": { id: 1 },
+    "repos/acme/old-web": { id: 1 },
+    "repos/me/web": { id: 2, source: { id: 1 } },
+    "repos/acme/other": { id: 3 },
+  };
+  const { layer } = harness({
+    remotes: "",
+    api: { rest: (input) => Effect.sync(() => restResponse(repositories[input.path])) },
+  });
+  return Effect.gen(function* () {
+    const provider = yield* GitHubSourceControlProvider.make;
+    const related = (repository: string, others: ReadonlyArray<string>) =>
+      provider.sharesRepositoryNetwork!({ cwd: "/repo", host: "github.com", repository, others });
+    assert.isTrue(yield* related("acme/web", ["me/web"]));
+    assert.isTrue(yield* related("acme/web", ["acme/old-web"]));
+    assert.isFalse(yield* related("acme/other", ["acme/web", "me/web"]));
+  }).pipe(Effect.provide(layer), Effect.provideService(HostProcess.Environment, {}));
+});
+
 function probeGitHubDiscovery(input: {
   readonly hosts?: Record<string, { readonly enabled?: boolean; readonly account?: string }>;
   readonly tokens?: Record<string, string>;

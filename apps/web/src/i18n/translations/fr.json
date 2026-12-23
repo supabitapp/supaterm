@@ -11980,5 +11980,7 @@
   "5e447e7272744eb0": "Annuler l’extraction",
   "6254b2dd1843782c": "Rechercher des appareils",
   "1937b0eb35a6473a": "Actualiser les appareils",
-  "c9ee142365c4655f": ["Aucun appareil ne correspond à « ", ["query"], " »."]
+  "c9ee142365c4655f": ["Aucun appareil ne correspond à « ", ["query"], " »."],
+  "d75acd90f16377c3": ["Extraire dans ", ["project"]],
+  "5211108f81659cde": ["Cette ", ["term", "select", { "cr": "demande de modification", "mr": "merge request", "other": "pull request" }], " vient de ", ["repository"]]
 }

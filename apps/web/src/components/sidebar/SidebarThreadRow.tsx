@@ -1551,8 +1551,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     hasContent: (token) => nodes.get(token.key) != null,
   });
   const hasOneLine = isParked || (!lines.middle && !lines.bottom);
-  // content-visibility clips a box's contents to that box, and a grouped row's connector crosses
-  // the 1px gap above the row. So a grouped row skips its surface, not the whole item.
+  // content-visibility stays on the surface. On the item it would clip a grouped row's connector,
+  // and moving it when a row joins a group makes Chromium paint the icon at its old position.
   const skipOffscreenClassName = hasOneLine
     ? "[content-visibility:auto] [contain-intrinsic-size:auto_--spacing(8)]"
     : "[content-visibility:auto] [contain-intrinsic-size:auto_--spacing(11.5)]";
@@ -1589,7 +1589,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       data-sidebar-section={props.section}
       {...sortableRootProps}
       {...(fileDropHandlers ?? {})}
-      className={cn(rowItemClassName, !grouped && skipOffscreenClassName)}
+      className={rowItemClassName}
     >
       {groupConnector}
       <ThreadHoverCardTrigger
@@ -1606,7 +1606,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             aria-current={accessibility.current}
             data-testid={isParked ? "sidebar-row-slim" : "sidebar-row"}
             aria-busy={isPendingCreation || isRegeneratingTitle || undefined}
-            className={cn(rowSurfaceClassName, grouped && skipOffscreenClassName)}
+            className={cn(rowSurfaceClassName, skipOffscreenClassName)}
             onClick={handleClick}
             onPointerEnter={intentPrefetch.onPointerEnter}
             onPointerLeave={intentPrefetch.onPointerLeave}

@@ -11951,5 +11951,7 @@
   "5e447e7272744eb0": "Cancelar checkout",
   "6254b2dd1843782c": "Buscar dispositivos",
   "1937b0eb35a6473a": "Actualizar dispositivos",
-  "c9ee142365c4655f": ["Ningún dispositivo coincide con «", ["query"], "»."]
+  "c9ee142365c4655f": ["Ningún dispositivo coincide con «", ["query"], "»."],
+  "d75acd90f16377c3": ["Hacer checkout en ", ["project"]],
+  "5211108f81659cde": ["Esta ", ["term", "select", { "cr": "solicitud de cambios", "mr": "merge request", "other": "pull request" }], " es de ", ["repository"]]
 }

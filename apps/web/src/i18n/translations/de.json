@@ -12209,5 +12209,7 @@
   "5e447e7272744eb0": "Checkout abbrechen",
   "6254b2dd1843782c": "Geräte suchen",
   "1937b0eb35a6473a": "Geräte aktualisieren",
-  "c9ee142365c4655f": ["Keine Geräte für „", ["query"], "“ gefunden."]
+  "c9ee142365c4655f": ["Keine Geräte für „", ["query"], "“ gefunden."],
+  "d75acd90f16377c3": ["In ", ["project"], " auschecken"],
+  "5211108f81659cde": [["term", "select", { "cr": "Diese Änderungsanfrage", "mr": "Dieser Merge Request", "other": "Dieser Pull Request" }], " stammt aus ", ["repository"]]
 }
