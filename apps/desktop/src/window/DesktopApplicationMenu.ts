@@ -15,6 +15,7 @@ import * as ElectronShell from "../electron/ElectronShell.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as DesktopClientSettings from "../settings/DesktopClientSettings.ts";
 import * as DesktopUpdates from "../updates/DesktopUpdates.ts";
+import * as DesktopAbout from "./DesktopAbout.ts";
 import * as DesktopWindow from "./DesktopWindow.ts";
 import { msg } from "gt-i18n";
 import { applyLanguage, m, onLocaleChange } from "../i18n/messages.ts";
@@ -39,6 +40,7 @@ export class DesktopApplicationMenu extends Context.Service<
 >()("@supaterm/desktop/window/DesktopApplicationMenu") {}
 
 type DesktopApplicationMenuRuntimeServices =
+  | DesktopAbout.DesktopAbout
   | DesktopUpdates.DesktopUpdates
   | DesktopWindow.DesktopWindow
   | ElectronShell.ElectronShell
@@ -55,6 +57,11 @@ const dispatchMenuAction = Effect.fn("desktop.menu.dispatchMenuAction")(function
   yield* desktopWindow.dispatchMenuAction(action, {
     reveal: action !== "paste-as-text",
   });
+});
+
+const showAbout = Effect.gen(function* () {
+  const about = yield* DesktopAbout.DesktopAbout;
+  yield* about.show;
 });
 
 const zoomMainWindow = Effect.fn("desktop.menu.zoomMainWindow")(function* (
@@ -244,7 +251,10 @@ export const make = Effect.gen(function* () {
       template.push({
         label: environment.displayName,
         submenu: [
-          { role: "about", label: m(msg`About ${{ appName: environment.displayName }}`) },
+          {
+            label: m(msg`About ${{ appName: environment.displayName }}`),
+            click: () => runMenuEffect("about", showAbout),
+          },
           {
             label: m(msg("Check for Updates...")),
             click: checkForUpdatesClick,

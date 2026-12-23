@@ -31,7 +31,6 @@ type TestEnvironmentInput = Partial<DesktopEnvironment.MakeDesktopEnvironmentInp
 };
 
 interface ElectronAppCalls {
-  readonly setAboutPanelOptions: Array<Electron.AboutPanelOptionsOptions>;
   readonly setDockIcon: Array<Electron.NativeImage | null>;
   readonly setName: string[];
 }
@@ -51,10 +50,6 @@ const layerElectronApp = (calls: ElectronAppCalls) =>
     setName: (name) =>
       Effect.sync(() => {
         calls.setName.push(name);
-      }),
-    setAboutPanelOptions: (options) =>
-      Effect.sync(() => {
-        calls.setAboutPanelOptions.push(options);
       }),
     setAppUserModelId: () => Effect.void,
     setAsDefaultProtocolClient: () => Effect.succeed(true),
@@ -115,7 +110,6 @@ const withIdentity = <A, E, R>(
   } = {},
 ) => {
   const calls: ElectronAppCalls = input.calls ?? {
-    setAboutPanelOptions: [],
     setDockIcon: [],
     setName: [],
   };
@@ -139,13 +133,10 @@ const withIdentity = <A, E, R>(
 };
 
 describe("DesktopAppIdentity", () => {
-  it.effect.each([
-    { stage: "Stable", runtimeName: "Supaterm", aboutName: "Supaterm", environment: {} },
-  ])(
+  it.effect.each([{ stage: "Stable", runtimeName: "Supaterm", environment: {} }])(
     "uses a valid native User-Agent product name for $stage",
-    ({ runtimeName: expectedName, aboutName, environment }) => {
+    ({ runtimeName: expectedName, environment }) => {
       const calls: ElectronAppCalls = {
-        setAboutPanelOptions: [],
         setDockIcon: [],
         setName: [],
       };
@@ -160,7 +151,6 @@ describe("DesktopAppIdentity", () => {
           assert.equal(runtimeName, expectedName);
 
           assert.match(runtimeName.replaceAll(" ", ""), /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/);
-          assert.equal(calls.setAboutPanelOptions[0]?.applicationName, aboutName);
         }),
         { calls, environment },
       );
@@ -169,7 +159,6 @@ describe("DesktopAppIdentity", () => {
 
   it.effect("preserves the adaptive bundle icon when running unpackaged", () => {
     const calls: ElectronAppCalls = {
-      setAboutPanelOptions: [],
       setDockIcon: [],
       setName: [],
     };

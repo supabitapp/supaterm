@@ -46,6 +46,7 @@ import * as DesktopConnectionCatalogStore from "./app/DesktopConnectionCatalogSt
 import * as DesktopWebLinks from "./app/DesktopWebLinks.ts";
 import * as DesktopDeepLinks from "./app/DesktopDeepLinks.ts";
 import * as DesktopCliCommand from "./app/DesktopCliCommand.ts";
+import * as DesktopAbout from "./window/DesktopAbout.ts";
 import * as DesktopApplicationMenu from "./window/DesktopApplicationMenu.ts";
 import * as DesktopAssets from "./app/DesktopAssets.ts";
 import * as DesktopLaunchIcon from "./app/DesktopLaunchIcon.ts";
@@ -250,7 +251,7 @@ const layerDesktopLocalEnvironmentAuth = DesktopLocalEnvironmentAuth.layer.pipe(
 const layerDesktopApplication = Layer.mergeAll(
   DesktopLifecycle.layer,
   layerDesktopAppActivation,
-  DesktopApplicationMenu.layer,
+  DesktopApplicationMenu.layer.pipe(Layer.provide(DesktopAbout.layer)),
   DesktopLinuxUrlHandler.layer,
   DesktopCliCommand.layer.pipe(
     Layer.provide(

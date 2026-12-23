@@ -139,15 +139,17 @@ const resolveIconPath = Effect.fn("desktop.assets.resolveIconPath")(function* (
   return yield* resolveAssetPath(resolveSourceTreeIconPath(environment, ext), `icon.${ext}`);
 });
 
+export const iconChannel = ({
+  isDevelopment,
+  appVersion,
+}: DesktopEnvironment.DesktopEnvironment["Service"]): Channel =>
+  isDevelopment ? "dev" : hasNightlyIcon(appVersion) ? "nightly" : "prod";
+
 // From the source tree, the channel's own Icon Composer project; packaged, the copy of its layers
 // the build stages under `launch-icon`.
 const resolveLaunchIconLayers = Effect.fn("desktop.assets.resolveLaunchIconLayers")(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
-  const channel: Channel = environment.isDevelopment
-    ? "dev"
-    : hasNightlyIcon(environment.appVersion)
-      ? "nightly"
-      : "prod";
+  const channel = iconChannel(environment);
   const paths = yield* Effect.forEach(LAUNCH_ICON_LAYERS, (layer) =>
     resolveAssetPath(
       environment.isPackaged

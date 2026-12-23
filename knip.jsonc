@@ -93,6 +93,7 @@
         "src/preview-pick-preload.ts!",
         "src/preview-pip-preload.ts!",
         "src/mac-permission-preload.ts!",
+        "src/about-preload.ts!",
         "src/preview/Annotation.css!",
       ],
       // Release tooling runs electron-builder outside this workspace's package scripts.

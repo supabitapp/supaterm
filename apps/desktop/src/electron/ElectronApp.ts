@@ -65,9 +65,6 @@ export class ElectronApp extends Context.Service<
       path: string,
     ) => Effect.Effect<void>;
     readonly setName: (name: string) => Effect.Effect<void>;
-    readonly setAboutPanelOptions: (
-      options: Electron.AboutPanelOptionsOptions,
-    ) => Effect.Effect<void>;
     readonly setAppUserModelId: (id: string) => Effect.Effect<void>;
     readonly getAppMetrics: Effect.Effect<ReadonlyArray<Electron.ProcessMetric>>;
     readonly setAsDefaultProtocolClient: (
@@ -226,11 +223,6 @@ export const make = ElectronApp.of({
   setName: Effect.fn("ElectronApp.setName")(function (name) {
     return Effect.sync(() => {
       Electron.app.setName(name);
-    });
-  }),
-  setAboutPanelOptions: Effect.fn("ElectronApp.setAboutPanelOptions")(function (options) {
-    return Effect.sync(() => {
-      Electron.app.setAboutPanelOptions(options);
     });
   }),
   setAppUserModelId: Effect.fn("ElectronApp.setAppUserModelId")(function (id) {

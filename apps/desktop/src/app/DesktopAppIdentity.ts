@@ -3,7 +3,6 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 
 import * as ElectronApp from "../electron/ElectronApp.ts";
@@ -20,6 +19,7 @@ const decodeAppPackageMetadata = Schema.decodeEffect(Schema.fromJsonString(AppPa
 export class DesktopAppIdentity extends Context.Service<
   DesktopAppIdentity,
   {
+    readonly commitHash: Effect.Effect<Option.Option<string>>;
     readonly configure: Effect.Effect<void>;
   }
 >()("@supaterm/desktop/app/DesktopAppIdentity") {}
@@ -36,7 +36,6 @@ export const make = Effect.gen(function* () {
   const electronApp = yield* ElectronApp.ElectronApp;
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
   const fileSystem = yield* FileSystem.FileSystem;
-  const commitHashCache = yield* Ref.make<Option.Option<Option.Option<string>>>(Option.none());
 
   const resolveEmbeddedCommitHash = Effect.gen(function* () {
     const packageJsonPath = environment.path.join(environment.appRoot, "package.json");
@@ -55,42 +54,18 @@ export const make = Effect.gen(function* () {
     });
   });
 
-  const resolveAboutCommitHash = Effect.gen(function* () {
-    const cached = yield* Ref.get(commitHashCache);
-    if (Option.isSome(cached)) {
-      return cached.value;
-    }
-
+  const commitHash = Effect.gen(function* () {
     const override = Option.flatMap(environment.commitHashOverride, normalizeCommitHash);
-    if (Option.isSome(override)) {
-      yield* Ref.set(commitHashCache, Option.some(override));
-      return override;
-    }
-
-    if (!environment.isPackaged) {
-      const empty = Option.none<string>();
-      yield* Ref.set(commitHashCache, Option.some(empty));
-      return empty;
-    }
-
-    const commitHash = yield* resolveEmbeddedCommitHash;
-    yield* Ref.set(commitHashCache, Option.some(commitHash));
-    return commitHash;
+    if (Option.isSome(override)) return override;
+    return environment.isPackaged ? yield* resolveEmbeddedCommitHash : Option.none<string>();
   });
 
   const configure = Effect.gen(function* () {
-    const commitHash = yield* resolveAboutCommitHash;
-
     yield* electronApp.setName(
       environment.branding.stageLabel
         ? `${environment.branding.baseName} ${environment.branding.stageLabel}`
         : environment.branding.baseName,
     );
-    yield* electronApp.setAboutPanelOptions({
-      applicationName: environment.displayName,
-      applicationVersion: environment.appVersion,
-      version: Option.getOrElse(commitHash, () => "unknown"),
-    });
 
     if (environment.platform === "win32") {
       yield* electronApp.setAppUserModelId(environment.appUserModelId);
@@ -98,6 +73,7 @@ export const make = Effect.gen(function* () {
   }).pipe(Effect.withSpan("desktop.appIdentity.configure"));
 
   return DesktopAppIdentity.of({
+    commitHash,
     configure,
   });
 });

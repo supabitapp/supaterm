@@ -23,6 +23,7 @@ import * as DesktopConfig from "../app/DesktopConfig.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as DesktopUpdates from "../updates/DesktopUpdates.ts";
 import { createInitialDesktopUpdateState } from "../updates/updateMachine.ts";
+import * as DesktopAbout from "./DesktopAbout.ts";
 import * as DesktopWindow from "./DesktopWindow.ts";
 
 const environmentInput = {
@@ -49,7 +50,6 @@ const layerElectronApp = Layer.succeed(ElectronApp.ElectronApp, {
   relaunch: () => Effect.void,
   setPath: () => Effect.void,
   setName: () => Effect.void,
-  setAboutPanelOptions: () => Effect.void,
   setAppUserModelId: () => Effect.void,
   setAsDefaultProtocolClient: () => Effect.succeed(true),
   getAppMetrics: Effect.succeed([]),
@@ -149,6 +149,7 @@ const configureMenu = (
           ),
         ),
         Layer.provideMerge(layerDesktopWindow(selectedAction)),
+        Layer.provideMerge(Layer.succeed(DesktopAbout.DesktopAbout, { show: Effect.void })),
         Layer.provideMerge(layerDesktopUpdates(services)),
         Layer.provideMerge(layerElectronDialog(services)),
         Layer.provideMerge(ElectronShell.layer),
