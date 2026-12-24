@@ -8,10 +8,14 @@ import { ThreadBehaviorSettingsRows } from "./ThreadSettingsSections";
 import { AUTO_MARK_DONE_KEYS } from "./autoMarkDoneSettingsSync";
 import { useNavigation } from "@react-navigation/native";
 import { SettingsRow } from "./components/SettingsRow";
-import { AuthSettingsWriteScope, codexMcpToolApprovalKey } from "@supaterm/contracts";
+import {
+  AuthSettingsWriteScope,
+  codexMcpToolApprovalKey,
+  resolveEnvironmentMachineKind,
+} from "@supaterm/contracts";
 import { readEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
-import { AppText as Text } from "../../components/ui/AppText";
+import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/environmentMachineSymbols";
 import {
   IDLE_COMPACTION_MODES,
   type ResponseStreamingMode,
@@ -22,9 +26,12 @@ import {
   PROJECT_SCOPED_SERVER_SETTING_KEYS,
   type ProjectScopedServerSettingKey,
 } from "@supaterm/contracts";
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
+import { ListActionRow } from "../../components/ui/ListActionRow";
+import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ListRowSeparator } from "../../components/ui/ListSection";
-import { Pressable, View } from "react-native";
+import { RowAction } from "../../components/ui/RowActions";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
@@ -38,6 +45,7 @@ import { ThreadTitleInstructionsSettings } from "./components/ThreadTitleInstruc
 import { DatabaseStorageNotice } from "./components/DatabaseStorageNotice";
 import { ListChoiceRow as SettingsChoiceRow } from "../../components/ui/ListChoiceRow";
 import { SymbolView } from "../../components/ui/AppSymbol";
+import { SettingsNote } from "./components/SettingsNote";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { IssueTrackerSection } from "./components/IssueTrackerSection";
@@ -309,13 +317,13 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {!hasConnectedSelection || reference === null ? (
-          <Text className="px-2 text-base text-foreground-muted">
+          <SettingsNote>
             {scopeConfigPending
               ? gt`Loading…`
               : projectSelected
                 ? gt`Select a project with a checkout on a connected environment.`
                 : gt`Use the filter above to select a connected environment.`}
-          </Text>
+          </SettingsNote>
         ) : (
           <>
             <ManagedPolicyNotice targets={targets} />
@@ -442,6 +450,104 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                   />
                 </SettingsSection>
                 {!projectSelected && (
+                  <SettingsSection
+                    title={gt`Compact idle Claude threads`}
+                    footer={managedSubtitle(
+                      "idleCompaction",
+                      gt`Choose when Claude compacts an idle thread with at least 200,000 tokens.`,
+                    )}
+                  >
+                    {IDLE_COMPACTION_MODES.map(({ value }, index) => (
+                      <SettingsChoiceRow
+                        key={value}
+                        label={idleCompactionLabels[value]}
+                        selected={uniform("idleCompaction") === value}
+                        separated={index > 0}
+                        disabled={disabledFor("idleCompaction")}
+                        onPress={() => write({ idleCompaction: value })}
+                      />
+                    ))}
+                  </SettingsSection>
+                )}
+                <ThreadBehaviorSettingsRows
+                  targets={displayTargets}
+                  projectSelected={projectSelected}
+                  disabled={disabled}
+                  write={write}
+                />
+                {rememberedApprovals.length > 0 ? (
+                  <SettingsSection>
+                    <ListActionRow
+                      label={m(SUPATERM_TOOLS_TITLE)}
+                      detail={m(alwaysAllowedCount(rememberedApprovals.length))}
+                      accessibilityState={{ expanded: approvalsOpen }}
+                      accessibilityLabel={[
+                        m(SUPATERM_TOOLS_TITLE),
+                        m(alwaysAllowedCount(rememberedApprovals.length)),
+                      ].join(", ")}
+                      accessory={
+                        <View className="w-[16px] items-center">
+                          <SymbolView
+                            name={approvalsOpen ? "chevron.up" : "chevron.down"}
+                            size={14}
+                            tintColorClassName="accent-chevron"
+                            type="monochrome"
+                            weight="regular"
+                          />
+                        </View>
+                      }
+                      onPress={() => setApprovalsOpen(!approvalsOpen)}
+                    />
+                    {approvalsOpen ? (
+                      <>
+                        {rememberedApprovals.map((entry) => {
+                          const { approval, environmentId, detail } = entry;
+                          return (
+                            <Fragment
+                              key={JSON.stringify([
+                                environmentId,
+                                codexMcpToolApprovalKey(approval),
+                              ])}
+                            >
+                              <ListRowSeparator />
+                              <ListRowLayout
+                                label={approval.tool}
+                                description={detail}
+                                accessory={
+                                  <RowAction
+                                    label={gt`Revoke`}
+                                    accessibilityLabel={`${gt`Revoke approval for ${{ tool: approval.tool }}`} · ${detail}`}
+                                    disabled={!writableEnvironments.has(environmentId)}
+                                    onPress={() =>
+                                      void writeSettings(targets, revokeToolApprovalWrites([entry]))
+                                    }
+                                  />
+                                }
+                              />
+                            </Fragment>
+                          );
+                        })}
+                        <ListRowSeparator />
+                        <ListActionRow
+                          label={gt`Reset all`}
+                          tone="danger"
+                          disabled={
+                            !rememberedApprovals.every(({ environmentId }) =>
+                              writableEnvironments.has(environmentId),
+                            )
+                          }
+                          onPress={() =>
+                            void writeSettings(
+                              targets,
+                              revokeToolApprovalWrites(rememberedApprovals),
+                            )
+                          }
+                        />
+                      </>
+                    ) : null}
+                  </SettingsSection>
+                ) : null}
+                {!projectSelected && (
                   <SettingsSection title={gt`Labs`}>
                     {displayTargets.every(
                       (target) =>
@@ -515,124 +621,6 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     )}
                   </SettingsSection>
                 )}
-                {!projectSelected && (
-                  <SettingsSection
-                    title={gt`Compact idle Claude threads`}
-                    footer={managedSubtitle(
-                      "idleCompaction",
-                      gt`Choose when Claude compacts an idle thread with at least 200,000 tokens.`,
-                    )}
-                  >
-                    {IDLE_COMPACTION_MODES.map(({ value }, index) => (
-                      <SettingsChoiceRow
-                        key={value}
-                        label={idleCompactionLabels[value]}
-                        selected={uniform("idleCompaction") === value}
-                        separated={index > 0}
-                        disabled={disabledFor("idleCompaction")}
-                        onPress={() => write({ idleCompaction: value })}
-                      />
-                    ))}
-                  </SettingsSection>
-                )}
-                <ThreadBehaviorSettingsRows
-                  targets={displayTargets}
-                  projectSelected={projectSelected}
-                  disabled={disabled}
-                  write={write}
-                />
-                {rememberedApprovals.length > 0 ? (
-                  <SettingsSection>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityState={{ expanded: approvalsOpen }}
-                      accessibilityLabel={[
-                        m(SUPATERM_TOOLS_TITLE),
-                        m(alwaysAllowedCount(rememberedApprovals.length)),
-                      ].join(", ")}
-                      className="min-h-14 flex-row items-center gap-3 px-4 py-3 active:opacity-60"
-                      onPress={() => setApprovalsOpen(!approvalsOpen)}
-                    >
-                      <SymbolView
-                        name="wrench.and.screwdriver"
-                        size={22}
-                        tintColorClassName="accent-icon"
-                      />
-                      <Text textRole="body" className="flex-1 text-foreground">
-                        {m(SUPATERM_TOOLS_TITLE)}
-                      </Text>
-                      <Text
-                        textRole="footnote"
-                        className="max-w-[40%] text-right text-foreground-muted"
-                      >
-                        {m(alwaysAllowedCount(rememberedApprovals.length))}
-                      </Text>
-                      <SymbolView
-                        name={approvalsOpen ? "chevron.down" : "chevron.right"}
-                        size={16}
-                        tintColorClassName="accent-chevron"
-                      />
-                    </Pressable>
-                    {approvalsOpen ? (
-                      <>
-                        {rememberedApprovals.map((entry) => {
-                          const { approval, environmentId, detail } = entry;
-                          const disabled = !writableEnvironments.has(environmentId);
-                          return (
-                            <View
-                              key={JSON.stringify([
-                                environmentId,
-                                codexMcpToolApprovalKey(approval),
-                              ])}
-                              className="min-h-16 flex-row items-center gap-2 border-t border-border-subtle ps-4 pe-1"
-                            >
-                              <View className="min-w-0 flex-1 gap-1 py-3">
-                                <Text textRole="body" className="text-foreground">
-                                  {approval.tool}
-                                </Text>
-                                <Text textRole="footnote" className="text-foreground-muted">
-                                  {detail}
-                                </Text>
-                              </View>
-                              <Pressable
-                                accessibilityRole="button"
-                                accessibilityLabel={`${gt`Revoke approval for ${{ tool: approval.tool }}`} · ${detail}`}
-                                className="min-h-[48px] justify-center px-3 active:opacity-60 disabled:opacity-45"
-                                disabled={disabled}
-                                onPress={() =>
-                                  void writeSettings(targets, revokeToolApprovalWrites([entry]))
-                                }
-                              >
-                                <Text className="text-sm font-supaterm-medium text-primary-text">{gt`Revoke`}</Text>
-                              </Pressable>
-                            </View>
-                          );
-                        })}
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel={gt`Reset all`}
-                          className="min-h-[48px] items-center justify-center border-t border-border-subtle px-4 active:opacity-60 disabled:opacity-45"
-                          disabled={
-                            !rememberedApprovals.every(({ environmentId }) =>
-                              writableEnvironments.has(environmentId),
-                            )
-                          }
-                          onPress={() =>
-                            void writeSettings(
-                              targets,
-                              revokeToolApprovalWrites(rememberedApprovals),
-                            )
-                          }
-                        >
-                          <Text
-                            textRole="body"
-                            className="text-danger-foreground"
-                          >{gt`Reset all`}</Text>
-                        </Pressable>
-                      </>
-                    ) : null}
-                  </SettingsSection>
-                ) : null}
               </>
             ) : null}
 
@@ -760,22 +748,24 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
               <>
                 {!projectSelected ? <DatabaseStorageNotice targets={selectedTargets} /> : null}
                 {!projectSelected ? (
-                  <SettingsSection title={gt`Manage environments`}>
-                    {selectedTargets.map((target, index) => (
-                      <View key={target.environmentId}>
-                        {index > 0 ? <ListRowSeparator hasLeading /> : null}
-                        <SettingsRow
-                          icon="server.rack"
-                          label={target.label}
-                          value={gt`Server and provider updates`}
-                          valuePosition="below"
-                          onPress={() =>
-                            navigation.navigate("SettingsEnvironmentDetail", {
-                              environmentId: target.environmentId,
-                            })
-                          }
-                        />
-                      </View>
+                  <SettingsSection title={gt`Manage environments`} separated separatorInset="text">
+                    {selectedTargets.map((target) => (
+                      <SettingsRow
+                        key={target.environmentId}
+                        icon={
+                          ENVIRONMENT_MACHINE_SYMBOLS[
+                            resolveEnvironmentMachineKind(target.serverConfig)
+                          ]
+                        }
+                        label={target.label}
+                        value={gt`Server and provider updates`}
+                        valuePosition="below"
+                        onPress={() =>
+                          navigation.navigate("SettingsEnvironmentDetail", {
+                            environmentId: target.environmentId,
+                          })
+                        }
+                      />
                     ))}
                   </SettingsSection>
                 ) : null}
@@ -830,16 +820,15 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
 function MixedValuesLabel(props: { readonly projectSelected: boolean }) {
   const gt = useGT();
   return (
-    <Text
+    <SettingsNote
       accessibilityLabel={
         props.projectSelected
           ? gt`Selected project checkouts use different values`
           : gt`Selected environments use different values`
       }
-      className="px-2 text-sm text-foreground-muted android:px-4"
     >
       <T>Mixed</T>
-    </Text>
+    </SettingsNote>
   );
 }
 
@@ -856,11 +845,11 @@ function ManagedPolicyNotice(props: { readonly targets: readonly ScopedMobileSet
   ];
   if (organizations.length === 0) return null;
   return (
-    <Text className="px-2 text-sm text-foreground-muted android:px-4">
+    <SettingsNote>
       <T>
         Some settings are managed by <Var>{organizations.join(", ")}</Var> and cannot be changed
         here.
       </T>
-    </Text>
+    </SettingsNote>
   );
 }

@@ -13,6 +13,7 @@ export function ListRow(
     readonly tone?: "default" | "danger";
     /** Marks the row as the chosen option while it still navigates. */
     readonly selected?: boolean;
+    readonly accessory?: "disclosure" | "menu";
   },
 ) {
   const rippleStyle = useResolveClassNames("bg-subtle-strong");
@@ -31,7 +32,7 @@ export function ListRow(
       onPress={props.onPress}
       android_ripple={{ color: rippleStyle.backgroundColor }}
       unstable_pressDelay={Platform.OS === "android" ? 50 : undefined}
-      className="bg-grouped-card"
+      className="bg-grouped-card ios:active:bg-foreground/10"
     >
       <ListRowLayout
         {...props}
@@ -56,13 +57,25 @@ export function ListRow(
                 ) : null}
               </View>
             )}
-            <SymbolView
-              name="chevron.right"
-              size={16}
-              tintColorClassName="accent-chevron"
-              type="monochrome"
-              weight="semibold"
-            />
+            {props.accessory === "menu" ? (
+              <View className="w-[16px] items-center">
+                <SymbolView
+                  name="chevron.down"
+                  size={14}
+                  tintColorClassName="accent-chevron"
+                  type="monochrome"
+                  weight="regular"
+                />
+              </View>
+            ) : (
+              <SymbolView
+                name="chevron.right"
+                size={16}
+                tintColorClassName="accent-chevron"
+                type="monochrome"
+                weight="semibold"
+              />
+            )}
           </View>
         }
       />

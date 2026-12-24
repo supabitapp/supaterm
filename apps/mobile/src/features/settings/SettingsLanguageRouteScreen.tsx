@@ -25,7 +25,6 @@ export function LanguageSettingsSection() {
   return (
     <SettingsSection>
       <SettingsRow
-        icon="globe"
         label={gt`Language`}
         value={
           SUPPORTED_LOCALES.includes(language) ? nativeLanguageName(language) : gt`System default`

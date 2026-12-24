@@ -1,5 +1,6 @@
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { Button } from "../../components/ui/Button";
+import { EmptyState } from "../../components/ui/EmptyState";
 import { LegendList } from "@legendapp/list/react-native";
 import type { ProjectEntry } from "@supaterm/contracts";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
@@ -223,6 +224,29 @@ export function FileTreeBrowser(props: {
 
   const extraData = { expandedPaths, loadingDirectories, selectedPath };
 
+  if (props.error && props.entries.length === 0) {
+    return (
+      <View
+        className="flex-1"
+        style={{
+          paddingTop: headerInset,
+          paddingBottom: bottomInset + (props.bottomPadding ?? 0),
+        }}
+      >
+        <EmptyState
+          variant="plain"
+          fill
+          title={gt`Files unavailable`}
+          detail={props.error}
+          detailRole="alert"
+          action={
+            <Button label={gt`Try again`} onPress={props.onRefresh} disabled={props.isPending} />
+          }
+        />
+      </View>
+    );
+  }
+
   return (
     <LegendList
       renderScrollComponent={NativeScrollView}
@@ -261,27 +285,7 @@ export function FileTreeBrowser(props: {
       }
       ListEmptyComponent={
         <View className="px-4 py-5">
-          {props.error && props.entries.length === 0 ? (
-            <>
-              <Text className="text-sm font-supaterm-bold text-foreground">
-                <T>Files unavailable</T>
-              </Text>
-              <Text
-                accessibilityRole="alert"
-                className="mt-1 text-xs leading-normal text-foreground-muted"
-              >
-                {props.error}
-              </Text>
-              <View className="mt-3">
-                <Button
-                  label={gt`Try again`}
-                  tone="secondary"
-                  onPress={props.onRefresh}
-                  disabled={props.isPending}
-                />
-              </View>
-            </>
-          ) : props.isPending ? (
+          {props.isPending ? (
             <AppActivityIndicator size="small" />
           ) : (
             <>

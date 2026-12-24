@@ -1,7 +1,9 @@
 import { isDraftThreadRoute } from "./thread-route-state";
 import * as Dialog from "../../components/ui/Dialog";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
-import { NavigationRow } from "../../components/ui/NavigationRow";
+import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
+import { ListRow } from "../../components/ui/ListRow";
+import { ListSection } from "../../components/ui/ListSection";
 import { AppBar } from "../../components/ui/AppBar";
 import {
   StackActions,
@@ -22,7 +24,7 @@ import {
 } from "@supaterm/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { Platform, Pressable, View } from "react-native";
+import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cn } from "../../lib/cn";
 import { ScreenContent } from "../../components/ui/ScreenContent";
@@ -114,73 +116,22 @@ function ProjectPickerRow(props: {
   readonly subtitle: string;
   readonly leading: ReactNode;
   readonly disabled: boolean;
-  readonly divider?: boolean;
   readonly accessory: "chevron" | "check" | "none";
   readonly onPress: () => void;
 }) {
-  const android = Platform.OS === "android";
-  const selection = props.accessory !== "chevron";
-  const checked = props.accessory === "check";
-  const pressable = {
-    accessibilityRole: selection ? ("radio" as const) : ("button" as const),
-    accessibilityState: selection ? { checked } : undefined,
+  const row = {
+    leading: props.leading,
+    label: props.title,
+    description: props.subtitle,
+    descriptionLines: 1,
+    descriptionEllipsizeMode: "head",
     disabled: props.disabled,
     onPress: props.onPress,
-  };
-  const checkmark = checked ? (
-    <SymbolView
-      name="checkmark"
-      size={android ? 20 : 16}
-      tintColorClassName={android ? "accent-focus" : "accent-icon"}
-      weight="semibold"
-    />
-  ) : null;
-  if (android) {
-    return (
-      <NavigationRow
-        {...pressable}
-        className="bg-grouped-card"
-        title={props.title}
-        subtitle={props.subtitle}
-        subtitleNumberOfLines={1}
-        subtitleEllipsizeMode="middle"
-        leading={props.leading}
-        trailing={selection ? checkmark : undefined}
-      />
-    );
-  }
-  return (
-    <Pressable
-      {...pressable}
-      accessibilityLabel={props.title}
-      className={cn(
-        "flex-row items-center gap-3 bg-grouped-card px-4 py-3.5",
-        props.divider && "border-t border-border-subtle",
-        props.disabled && "opacity-45",
-      )}
-    >
-      <View className="h-7 w-7 items-center justify-center">{props.leading}</View>
-      <View className="min-w-0 flex-1">
-        <Text className="text-base font-supaterm-bold leading-snug">{props.title}</Text>
-        <Text
-          className="text-xs leading-snug text-foreground-muted"
-          ellipsizeMode="middle"
-          numberOfLines={1}
-        >
-          {props.subtitle}
-        </Text>
-      </View>
-      {selection ? (
-        checkmark
-      ) : (
-        <SymbolView
-          name="chevron.right"
-          size={14}
-          tintColorClassName="accent-chevron"
-          type="monochrome"
-        />
-      )}
-    </Pressable>
+  } as const;
+  return props.accessory === "chevron" ? (
+    <ListRow {...row} />
+  ) : (
+    <ListChoiceRow {...row} selected={props.accessory === "check"} />
   );
 }
 
@@ -418,10 +369,6 @@ export function NewTaskRouteScreen({
   }, [incomingShare, isFocused, reservedDestinationProject, selectDetail]);
 
   const scratchActions = rowActions(isScratchDraft, null);
-  const groupClassName =
-    Platform.OS === "android"
-      ? "overflow-hidden rounded-[28px] bg-grouped-card"
-      : "overflow-hidden rounded-[24px] bg-grouped-card";
   return (
     <View collapsable={false} className="flex-1 bg-sheet">
       <NewTaskHeader
@@ -441,18 +388,16 @@ export function NewTaskRouteScreen({
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           className="flex-1"
+          contentContainerClassName="gap-6 px-5 pt-4"
           contentContainerStyle={{
-            gap: Platform.OS === "android" ? 8 : 12,
             paddingBottom: Math.max(insets.bottom, 18) + 18,
-            paddingHorizontal: Platform.OS === "android" ? 16 : 20,
-            paddingTop: Platform.OS === "android" ? 16 : 8,
             ...(Platform.OS === "android" && visibleScopes.length === 0
               ? { flexGrow: 1, justifyContent: "center" as const }
               : {}),
           }}
         >
           {scratchOption !== null && listScopes.length > 0 ? (
-            <View collapsable={false} className={groupClassName}>
+            <ListSection>
               <ProjectPickerRow
                 title={gt`No project`}
                 subtitle={gt`Start a task without a project`}
@@ -460,13 +405,13 @@ export function NewTaskRouteScreen({
                 leading={
                   <SymbolView
                     name="text.bubble"
-                    size={Platform.OS === "android" ? 22 : 18}
+                    size={22}
                     tintColorClassName="accent-icon-muted"
                     type="monochrome"
                   />
                 }
               />
-            </View>
+            </ListSection>
           ) : null}
           {listScopes.length === 0 ? (
             <View
@@ -547,8 +492,8 @@ export function NewTaskRouteScreen({
               </Text>
             </View>
           ) : (
-            <View collapsable={false} className={groupClassName}>
-              {visibleScopes.map((scope, scopeIndex) => {
+            <ListSection separated separatorInset="text">
+              {visibleScopes.map((scope) => {
                 const selectionTarget = getProjectScopeSelectionTarget(
                   scope,
                   selectedEnvironmentId,
@@ -568,14 +513,13 @@ export function NewTaskRouteScreen({
                           )}`
                         : selectionTarget.workspaceRoot
                     }
-                    divider={scopeIndex > 0}
                     {...rowActions(scope === selectedProjectScope, selectionTarget)}
                     leading={
                       <ProjectFavicon
                         environmentId={scope.representative.environmentId}
                         faviconPath={scope.representative.faviconPath}
                         projectIcon={scope.representative.projectIcon}
-                        size={Platform.OS === "android" ? 24 : 20}
+                        size={22}
                         projectTitle={scope.representative.title}
                         workspaceRoot={scope.representative.workspaceRoot}
                         fallbackProjects={groupIconFallbacks(scope.projects, scope.representative)}
@@ -584,7 +528,7 @@ export function NewTaskRouteScreen({
                   />
                 );
               })}
-            </View>
+            </ListSection>
           )}
         </ScrollView>
       </ScreenContent>

@@ -3,7 +3,7 @@ import { Platform, useWindowDimensions, View } from "react-native";
 
 import { cn } from "../../lib/cn";
 import { CompactListContext } from "./ListSection";
-import { AppText } from "./AppText";
+import { AppText, type AppTextProps } from "./AppText";
 import { SymbolView, type AppSymbolName } from "./AppSymbol";
 
 export interface ListRowContentProps {
@@ -16,6 +16,10 @@ export interface ListRowContentProps {
   /** Rich secondary content under the description, such as scores with emphasized values. */
   readonly meta?: ReactNode;
   readonly disabled?: boolean;
+  readonly labelLines?: number;
+  readonly labelEllipsizeMode?: AppTextProps["ellipsizeMode"];
+  readonly descriptionLines?: number;
+  readonly descriptionEllipsizeMode?: AppTextProps["ellipsizeMode"];
 }
 
 export function ListRowLayout({
@@ -26,6 +30,10 @@ export function ListRowLayout({
   detail,
   meta,
   disabled,
+  labelLines,
+  labelEllipsizeMode,
+  descriptionLines,
+  descriptionEllipsizeMode,
   accessory,
   descriptionBelow,
   tone = "default",
@@ -39,7 +47,13 @@ export function ListRowLayout({
   const { fontScale } = useWindowDimensions();
   const stackDetail = fontScale >= 1.5;
   const hint = description ? (
-    <AppText textRole="footnote" className="text-foreground-muted">
+    <AppText
+      textRole="footnote"
+      className="text-foreground-muted"
+      numberOfLines={descriptionLines}
+      ellipsizeMode={descriptionEllipsizeMode}
+      lineBreakStrategyIOS="push-out"
+    >
       {description}
     </AppText>
   ) : null;
@@ -49,8 +63,7 @@ export function ListRowLayout({
         "flex-row items-center gap-3 px-4",
         descriptionBelow && description && "flex-wrap gap-y-1",
         compact ? "min-h-[44px] py-2.5 android:min-h-[48px]" : "min-h-14 py-3",
-        description && (compact ? "min-h-16 py-3" : "min-h-18"),
-        disabled && "opacity-45",
+        (description || meta) && (compact ? "min-h-16 py-3" : "min-h-18"),
       )}
     >
       {icon ? (
@@ -58,18 +71,34 @@ export function ListRowLayout({
           <SymbolView
             name={icon}
             size={Platform.OS === "android" ? 24 : compact ? 20 : 22}
-            tintColorClassName={tone === "danger" ? "accent-danger-foreground" : "accent-icon"}
+            tintColorClassName={
+              disabled
+                ? "accent-icon-muted"
+                : tone === "danger"
+                  ? "accent-danger-foreground"
+                  : "accent-icon"
+            }
             type="monochrome"
             weight="regular"
           />
         </View>
       ) : leading ? (
-        <View className="size-6 items-center justify-center">{leading}</View>
+        <View className={cn("size-6 items-center justify-center", disabled && "opacity-50")}>
+          {leading}
+        </View>
       ) : null}
       <View className={cn("min-w-0 flex-1", compact ? "gap-0.5" : "gap-1")}>
         <AppText
           textRole="body"
-          className={tone === "danger" ? "text-danger-foreground" : "text-foreground"}
+          className={
+            disabled
+              ? "text-foreground-muted"
+              : tone === "danger"
+                ? "text-danger-foreground"
+                : "text-foreground"
+          }
+          numberOfLines={labelLines}
+          ellipsizeMode={labelEllipsizeMode}
         >
           {label}
         </AppText>

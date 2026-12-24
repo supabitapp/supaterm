@@ -134,7 +134,7 @@ export function SegmentedControl<Value extends string | number>(
               });
             }}
           >
-            <AppText textRole="footnote" className="font-supaterm-bold" numberOfLines={1}>
+            <AppText textRole="footnote" className="font-supaterm-medium" numberOfLines={1}>
               {option.label}
             </AppText>
           </View>
@@ -181,10 +181,10 @@ export function SegmentedControl<Value extends string | number>(
             >
               <AppText
                 textRole="footnote"
-                className={cn(
-                  "text-center",
-                  selected ? "font-supaterm-bold" : "font-supaterm-medium",
-                )}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.85}
+                className="text-center font-supaterm-medium"
                 style={{
                   color: selected ? selectedTextColor : mutedColor,
                 }}

@@ -82,11 +82,13 @@ vi.mock("../../state/use-atom-command", () => ({
 vi.mock("../../components/ui/Dialog", () => ({
   alert: (...input: Parameters<typeof mocks.alert>) => mocks.alert(...input),
 }));
-vi.mock("../../components/ui/Button", () => ({
-  Button: ({ label, onPress }: { label: string; onPress: () => void }) => (
+vi.mock("../../components/ui/RowActions", () => ({
+  RowAction: ({ label, onPress }: { label: string; onPress: () => void }) => (
     <button onClick={onPress}>{label}</button>
   ),
 }));
+vi.mock("../../components/ui/DisclosureChevron", () => ({ DisclosureChevron: () => null }));
+vi.mock("../../components/ui/ListSection", () => ({ ListRowSeparator: () => null }));
 vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
 vi.mock("../../components/ui/AppText", () => ({ AppText: Children }));
 vi.mock("../../components/StatusPill", () => ({ StatusPill: () => null }));

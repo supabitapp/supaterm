@@ -36,12 +36,16 @@ export function Button(props: ButtonProps) {
       accessibilityState={{ disabled, busy: Boolean(props.loading) }}
       disabled={disabled}
       onPress={props.onPress}
+      hitSlop={props.size === "compact" ? { top: 5, bottom: 5 } : undefined}
       className={cn(
         "flex-row items-center justify-center gap-2 rounded-full active:opacity-70",
         props.size === "compact" ? "min-h-10 px-5" : "min-h-[44px] px-6 android:min-h-[48px]",
         props.fullWidth ? "w-full" : "self-start",
-        disabled ? "bg-subtle-strong" : containerClassName,
-        props.disabled && "opacity-50",
+        disabled
+          ? props.tone === "text"
+            ? "bg-transparent"
+            : "bg-subtle-strong"
+          : containerClassName,
       )}
     >
       {props.loading ? (

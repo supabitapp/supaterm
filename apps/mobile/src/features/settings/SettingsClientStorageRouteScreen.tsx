@@ -39,9 +39,6 @@ export function SettingsClientStorageRouteScreen() {
   const isClearing = clearResult.waiting;
   const confirm = useInlineConfirm<"all">();
   const summary = AsyncResult.isSuccess(summaryResult) ? summaryResult.value : null;
-  const clearAllLabel = summary
-    ? gt`Clear ${{ size: formatBytes(summary.payloadBytes) }}`
-    : gt`Clear caches`;
   const environmentSummaries = useMemo(
     () =>
       [...(summary?.environments ?? [])].sort((left, right) => {
@@ -61,7 +58,15 @@ export function SettingsClientStorageRouteScreen() {
         contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
-        <SettingsSection title={gt`Environment caches`}>
+        <SettingsSection
+          title={gt`Environment caches`}
+          problem={
+            AsyncResult.isFailure(clearResult)
+              ? gt`Client storage is temporarily unavailable. Try again after restarting the app.`
+              : undefined
+          }
+          footer={gt`Clearing caches never removes environment connections, credentials, account data, or appearance preferences.`}
+        >
           {AsyncResult.isFailure(summaryResult) ? (
             <View className="items-center gap-2 px-6 py-8">
               <SymbolView
@@ -138,29 +143,22 @@ export function SettingsClientStorageRouteScreen() {
           )}
         </SettingsSection>
 
-        <View className="gap-2">
+        {summary && environmentSummaries.length > 1 ? (
           <SettingsSection title={gt`All environments`}>
             <SettingsActionRow
               icon="trash"
-              label={confirm.armed === "all" ? gt`Confirm clearing all caches` : clearAllLabel}
+              label={
+                confirm.armed === "all"
+                  ? gt`Confirm clearing all caches`
+                  : gt`Clear ${{ size: formatBytes(summary.payloadBytes) }}`
+              }
               tone="danger"
-              disabled={isClearing || !summary || summary.recordCount === 0}
+              disabled={isClearing || summary.recordCount === 0}
               loading={isClearing}
               {...confirm.bind("all", () => clearCache({ type: "all" }))}
             />
           </SettingsSection>
-          <Text textRole="footnote" className="px-4 text-foreground-muted">
-            <T>
-              Clearing caches never removes environment connections, credentials, account data, or
-              appearance preferences.
-            </T>
-          </Text>
-          {AsyncResult.isFailure(summaryResult) || AsyncResult.isFailure(clearResult) ? (
-            <Text selectable textRole="footnote" className="px-4 text-danger-foreground">
-              <T>Client storage is temporarily unavailable. Try again after restarting the app.</T>
-            </Text>
-          ) : null}
-        </View>
+        ) : null}
       </ScrollView>
     </SettingsScreen>
   );

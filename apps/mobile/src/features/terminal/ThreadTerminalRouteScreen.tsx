@@ -374,6 +374,8 @@ export function ThreadTerminalRouteScreen(props: ThreadTerminalRouteScreenProps)
     return (
       <View className="flex-1 bg-screen">
         <EmptyState
+          variant="plain"
+          fill
           title={gt`Thread unavailable`}
           detail={gt`This terminal route needs an active thread and workspace.`}
         />
@@ -882,6 +884,8 @@ function ThreadTerminal(props: {
     return (
       <View className="flex-1 bg-screen">
         <EmptyState
+          variant="plain"
+          fill
           title={gt`Terminal unavailable`}
           detail={gt`This thread does not have a workspace root yet, so there is nowhere to open a shell.`}
         />
@@ -961,11 +965,15 @@ function ThreadTerminal(props: {
             />
           ) : terminalSession.data === null && terminalSession.error === null ? (
             <EmptyState
+              variant="plain"
+              fill
               title={gt`Checking terminal access`}
               detail={gt`Waiting for this connection's permissions.`}
             />
           ) : !canReadTerminal && !canOperateTerminal ? (
             <EmptyState
+              variant="plain"
+              fill
               title={
                 terminalSession.error
                   ? gt`Could not check terminal access`
@@ -978,27 +986,48 @@ function ThreadTerminal(props: {
             />
           ) : canOperateTerminal && launchLocation === null ? (
             sessionsError !== null ? (
-              <EmptyState title={gt`Could not load terminals`} detail={sessionsError} />
+              <EmptyState
+                variant="plain"
+                fill
+                title={gt`Could not load terminals`}
+                detail={sessionsError}
+              />
             ) : (
               <EmptyState
+                variant="plain"
+                fill
                 title={gt`Loading terminals`}
                 detail={gt`Reading existing terminal sessions.`}
               />
             )
           ) : !canOperateTerminal && !hasTerminalTarget && sessionsPending ? (
             <EmptyState
+              variant="plain"
+              fill
               title={gt`Loading terminals`}
               detail={gt`Reading existing terminal sessions.`}
             />
           ) : !canOperateTerminal && !hasTerminalTarget && sessionsError !== null ? (
-            <EmptyState title={gt`Could not load terminals`} detail={sessionsError} />
+            <EmptyState
+              variant="plain"
+              fill
+              title={gt`Could not load terminals`}
+              detail={sessionsError}
+            />
           ) : !canOperateTerminal && !hasTerminalTarget ? (
             <EmptyState
+              variant="plain"
+              fill
               title={gt`No terminal sessions`}
               detail={gt`Existing terminals will appear here when another client opens one.`}
             />
           ) : terminal.error !== null && (!canOperateTerminal || terminal.status === "error") ? (
-            <EmptyState title={gt`Terminal unavailable`} detail={terminal.error} />
+            <EmptyState
+              variant="plain"
+              fill
+              title={gt`Terminal unavailable`}
+              detail={terminal.error}
+            />
           ) : (
             <>
               <View

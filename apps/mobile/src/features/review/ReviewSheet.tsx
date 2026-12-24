@@ -757,11 +757,11 @@ export function ReviewSheet(props: ReviewSheetProps) {
   const listHeader = (() => {
     const children: ReactElement[] = [];
 
-    if (error) {
+    if (error && hasCachedSelectedDiff) {
       children.push(
         <ContentBand key="review-error">
           <Text className="text-sm font-supaterm-bold text-foreground">
-            <T>Review unavailable</T>
+            {gt`Review unavailable`}
           </Text>
           <Text className="text-xs leading-normal text-foreground-muted">{error}</Text>
         </ContentBand>,
@@ -870,6 +870,26 @@ export function ReviewSheet(props: ReviewSheetProps) {
                 onRetry={handleRetryEnvironment}
               />
             </View>
+          ) : error && !hasCachedSelectedDiff ? (
+            <View
+              className="flex-1"
+              style={{ paddingTop: topContentInset, paddingBottom: effectiveBottomContentInset }}
+            >
+              {listHeader}
+              <EmptyState
+                variant="plain"
+                fill
+                title={gt`Review unavailable`}
+                detail={error}
+                action={
+                  <Button
+                    label={gt`Try again`}
+                    loading={isRefreshing}
+                    onPress={() => void handlePullToRefresh()}
+                  />
+                }
+              />
+            </View>
           ) : selectedSection &&
             parsedDiff.kind === "files" &&
             NativeReviewDiffView &&
@@ -952,13 +972,11 @@ export function ReviewSheet(props: ReviewSheetProps) {
             >
               {listHeader}
               {!selectedSection ? (
-                error ? null : (
-                  <ContentStatus
-                    title={gt`No review diffs`}
-                    detail={gt`This thread has no ready turn diffs and the worktree diff is empty.`}
-                  />
-                )
-              ) : error && selectedSection.diff === null ? null : isFallbackLoadingStatus ? (
+                <ContentStatus
+                  title={gt`No review diffs`}
+                  detail={gt`This thread has no ready turn diffs and the worktree diff is empty.`}
+                />
+              ) : isFallbackLoadingStatus ? (
                 <ContentStatus loading detail={gt`Loading diff…`} />
               ) : parsedDiff.kind === "empty" ? (
                 <ContentStatus

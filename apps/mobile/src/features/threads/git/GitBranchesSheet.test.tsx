@@ -31,9 +31,8 @@ vi.mock("../../../components/ui/FitSheet", () => ({
   FitSheet: ({ children }: { children: ReactNode }) => children,
 }));
 vi.mock("../../../native/StackHeader", () => ({ NativeStackScreenOptions: () => null }));
-vi.mock("../../../components/ui/FormSection", () => ({
-  FormSection: ({ children }: { children: ReactNode }) => children,
-  FormField: (props: InputProps) => {
+vi.mock("../../../components/ui/ListInputRow", () => ({
+  ListInputRow: (props: InputProps) => {
     state.inputs.set(props.accessibilityLabel, props);
     return null;
   },
@@ -84,8 +83,8 @@ vi.mock("../../../state/use-selected-thread-git-actions", () => ({
   }),
 }));
 vi.mock("../../../state/vcs", () => ({ vcsEnvironment: { branch: () => null } }));
-vi.mock("./gitSheetComponents", () => ({
-  SheetActionButton: (props: ActionProps) => {
+vi.mock("../../../components/ui/ListActionRow", () => ({
+  ListActionRow: (props: ActionProps) => {
     state.actions.set(props.label, props);
     return null;
   },

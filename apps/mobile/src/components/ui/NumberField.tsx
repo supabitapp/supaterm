@@ -45,7 +45,7 @@ export function NumberField(props: NumberFieldProps) {
               accessibilityLabel(
                 `${props.label}: ${props.formatValue?.(props.value) ?? props.value}`,
               ),
-              frame({ minWidth: 64, minHeight: 44 }),
+              frame({ minWidth: 64, minHeight: 44, alignment: "trailing" }),
               foregroundStyle(colors["--color-primary-text"]),
               font({ size: fontSize }),
             ]}

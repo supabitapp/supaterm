@@ -1,6 +1,7 @@
 import { View } from "react-native";
 import type { ReactNode } from "react";
 
+import { cn } from "../../lib/cn";
 import { AppText as Text } from "./AppText";
 import { Button } from "./Button";
 
@@ -11,14 +12,19 @@ export function EmptyState(props: {
   readonly onAction?: () => void;
   readonly action?: ReactNode;
   readonly variant?: "card" | "plain";
+  readonly fill?: boolean;
+  readonly detailRole?: "alert";
 }) {
   if (props.variant === "plain") {
-    return (
-      <View className="items-center px-8 py-8">
+    const content = (
+      <View className={cn("items-center py-8", props.fill ? "max-w-md px-2" : "px-8")}>
         <Text textRole="title" className="text-center font-supaterm-bold text-foreground">
           {props.title}
         </Text>
         <Text
+          selectable
+          accessibilityRole={props.detailRole}
+          accessibilityLiveRegion={props.detailRole ? "polite" : undefined}
           textRole="body"
           className="mt-2 text-center font-sans leading-normal text-foreground-muted"
         >
@@ -32,6 +38,11 @@ export function EmptyState(props: {
           </View>
         ) : null}
       </View>
+    );
+    return props.fill ? (
+      <View className="flex-1 items-center justify-center px-6">{content}</View>
+    ) : (
+      content
     );
   }
 

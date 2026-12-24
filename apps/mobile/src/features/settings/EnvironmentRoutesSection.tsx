@@ -1,4 +1,3 @@
-import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
@@ -31,6 +30,9 @@ import Reanimated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-na
 
 import { type AppSymbolName, SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
+import { DisclosureChevron } from "../../components/ui/DisclosureChevron";
+import { ListRowSeparator } from "../../components/ui/ListSection";
+import { RowAction } from "../../components/ui/RowActions";
 import { StatusPill } from "../../components/StatusPill";
 import { environmentCatalog } from "../../connection/catalog";
 import { cn } from "../../lib/cn";
@@ -45,7 +47,7 @@ import { T, useGT, useMessages } from "gt-react-native";
 
 const NO_LATENCY = Atom.make<ConnectionRouteLatency | null>(null);
 
-const ICON_SIZE = Platform.OS === "android" ? 24 : 22;
+const ICON_SIZE = Platform.OS === "android" ? 24 : 20;
 const REMOVE_SIZE = 20;
 
 const ROUTE_ICONS: Record<ConnectionRouteKind, AppSymbolName> = {
@@ -152,127 +154,140 @@ export function EnvironmentRoutesSection({
   const dragTo = drag === null ? -1 : dropIndex(dragFrom, drag.translation);
 
   return (
-    <SettingsSection
-      title={gt`Routes`}
-      trailing={
-        <View className="flex-row items-center gap-2">
-          <Button
-            label={gt({ context: "verb, measures route latency again" })`Refresh`}
-            accessibilityLabel={gt`Refresh route latency`}
-            tone="text"
-            onPress={() => {
-              for (const route of routes) {
-                registry.refresh(
-                  environmentSession.routeLatencyAtoms(
-                    route,
-                    connectionRouteId(route.target) === activeRouteId,
-                  ).resultAtom,
-                );
-              }
-            }}
-          />
-          {routes.length > 1 ? (
-            <Button
-              label={editing ? gt`Done` : gt`Edit`}
-              tone="text"
-              onPress={() => setEditing((value) => !value)}
+    <>
+      <SettingsSection
+        title={gt`Routes`}
+        trailing={
+          <>
+            <RowAction
+              variant="plain"
+              label={gt({ context: "verb, measures route latency again" })`Refresh`}
+              accessibilityLabel={gt`Refresh route latency`}
+              className={routes.length > 1 ? "px-2" : undefined}
+              onPress={() => {
+                for (const route of routes) {
+                  registry.refresh(
+                    environmentSession.routeLatencyAtoms(
+                      route,
+                      connectionRouteId(route.target) === activeRouteId,
+                    ).resultAtom,
+                  );
+                }
+              }}
             />
-          ) : null}
-        </View>
-      }
-    >
-      {routes.map((route, index) => {
-        const id = connectionRouteId(route.target);
-        const unused = !usable.has(connectionRouteId(route.target));
-        const lifted = drag === null ? 0 : (heights.get(drag.id) ?? 0);
-        const shift =
-          dragFrom === -1 || index === dragFrom
-            ? 0
-            : dragFrom < dragTo && index > dragFrom && index <= dragTo
-              ? -lifted
-              : dragFrom > dragTo && index < dragFrom && index >= dragTo
-                ? lifted
-                : 0;
-        return (
-          <RouteRow
-            key={`${id}:${drops}`}
-            route={route}
-            position={index + 1}
-            count={routes.length}
-            inUse={id === activeRouteId}
-            unused={unused}
-            refused={refusedRouteIds.includes(id)}
-            editing={editing}
-            offset={index === dragFrom ? (drag?.translation ?? 0) : shift}
-            lifted={index === dragFrom}
-            onHeight={(height) =>
-              setHeights((current) =>
-                current.get(id) === height ? current : new Map(current).set(id, height),
-              )
-            }
-            onDragStart={() => {
-              void Haptics.selectionAsync();
-              setDrag({ id, translation: 0 });
-            }}
-            onDragMove={(translation) => setDrag({ id, translation })}
-            onDragEnd={(translation, cancelled) => {
-              setDrag(null);
-              setDrops((count) => count + 1);
-              if (!cancelled) move(index, dropIndex(index, translation));
-            }}
-            onStep={(direction) => move(index, direction === "up" ? index - 1 : index + 1)}
-            onRemove={
-              canRemoveRoute(routes, route, unused) ? () => confirmRemove(route) : undefined
-            }
-          />
-        );
-      })}
-      <SettingsActionRow icon="plus" label={gt`Add route`} onPress={onAddRoute} />
-      <SettingsActionRow
-        icon={permissionsOpen ? "chevron.down" : "chevron.right"}
-        label={gt`Your permissions`}
-        accessibilityState={{ expanded: permissionsOpen }}
-        onPress={() => setPermissionsOpen((open) => !open)}
-      />
-      {permissionsOpen ? (
-        <View className="gap-2 pl-13 pr-4 pb-3">
-          {activeRouteId !== null &&
-          sessionResult._tag !== "Failure" &&
-          !sessionResult.waiting &&
-          session?.authenticated ? (
-            <>
-              <Text className="text-sm text-foreground-muted">
-                <T>
-                  Applies to the route marked In use. Other routes may have different permissions
-                  and have not been checked.
-                </T>
-              </Text>
-              {AUTH_SCOPE_OPTIONS.map(({ scope, title }) => (
-                <Text key={scope} className="text-sm text-foreground">
-                  {sessionGrantsScope(session, scope)
-                    ? gt`${{ scope: messages(title) }}: Allowed`
-                    : gt`${{ scope: messages(title) }}: Not granted`}
+            {routes.length > 1 ? (
+              <RowAction
+                variant="plain"
+                label={editing ? gt`Done` : gt`Edit`}
+                onPress={() => setEditing((value) => !value)}
+              />
+            ) : null}
+          </>
+        }
+      >
+        {routes.map((route, index) => {
+          const id = connectionRouteId(route.target);
+          const unused = !usable.has(connectionRouteId(route.target));
+          const lifted = drag === null ? 0 : (heights.get(drag.id) ?? 0);
+          const shift =
+            dragFrom === -1 || index === dragFrom
+              ? 0
+              : dragFrom < dragTo && index > dragFrom && index <= dragTo
+                ? -lifted
+                : dragFrom > dragTo && index < dragFrom && index >= dragTo
+                  ? lifted
+                  : 0;
+          return (
+            <RouteRow
+              key={`${id}:${drops}`}
+              route={route}
+              position={index + 1}
+              count={routes.length}
+              inUse={id === activeRouteId}
+              unused={unused}
+              refused={refusedRouteIds.includes(id)}
+              editing={editing}
+              offset={index === dragFrom ? (drag?.translation ?? 0) : shift}
+              lifted={index === dragFrom}
+              onHeight={(height) =>
+                setHeights((current) =>
+                  current.get(id) === height ? current : new Map(current).set(id, height),
+                )
+              }
+              onDragStart={() => {
+                void Haptics.selectionAsync();
+                setDrag({ id, translation: 0 });
+              }}
+              onDragMove={(translation) => setDrag({ id, translation })}
+              onDragEnd={(translation, cancelled) => {
+                setDrag(null);
+                setDrops((count) => count + 1);
+                if (!cancelled) move(index, dropIndex(index, translation));
+              }}
+              onStep={(direction) => move(index, direction === "up" ? index - 1 : index + 1)}
+              onRemove={
+                canRemoveRoute(routes, route, unused) ? () => confirmRemove(route) : undefined
+              }
+            />
+          );
+        })}
+        {routes.length > 0 ? <ListRowSeparator hasLeading /> : null}
+        <SettingsActionRow icon="plus" label={gt`Add route`} onPress={onAddRoute} />
+      </SettingsSection>
+      <SettingsSection>
+        <SettingsActionRow
+          icon={ROUTE_ICONS.vpn}
+          label={gt`Your permissions`}
+          accessibilityState={{ expanded: permissionsOpen }}
+          accessory={
+            <DisclosureChevron
+              expanded={permissionsOpen}
+              size={14}
+              tintColorClassName="accent-chevron"
+            />
+          }
+          onPress={() => setPermissionsOpen((open) => !open)}
+        />
+        {permissionsOpen ? (
+          <View className="gap-2 pl-13 pr-4 pb-3">
+            {activeRouteId !== null &&
+            sessionResult._tag !== "Failure" &&
+            !sessionResult.waiting &&
+            session?.authenticated ? (
+              <>
+                <Text textRole="footnote" className="text-foreground-muted">
+                  <T>
+                    Applies to the route marked In use. Other routes may have different permissions
+                    and have not been checked.
+                  </T>
                 </Text>
-              ))}
-            </>
-          ) : (
-            <Text className="text-sm text-foreground-muted">
-              {sessionPermissionsUnavailableMessage(
-                {
-                  connected: activeRouteId !== null,
-                  failed: sessionResult._tag === "Failure",
-                  rejected:
-                    sessionResult._tag !== "Failure" &&
-                    !sessionResult.waiting &&
-                    session?.authenticated === false,
-                },
-                messages,
-              )}
-            </Text>
-          )}
-        </View>
-      ) : null}
-    </SettingsSection>
+                {AUTH_SCOPE_OPTIONS.map(({ scope, title }) => (
+                  <Text key={scope} textRole="footnote" className="text-foreground">
+                    {sessionGrantsScope(session, scope)
+                      ? gt`${{ scope: messages(title) }}: Allowed`
+                      : gt`${{ scope: messages(title) }}: Not granted`}
+                  </Text>
+                ))}
+              </>
+            ) : (
+              <Text textRole="footnote" className="text-foreground-muted">
+                {sessionPermissionsUnavailableMessage(
+                  {
+                    connected: activeRouteId !== null,
+                    failed: sessionResult._tag === "Failure",
+                    rejected:
+                      sessionResult._tag !== "Failure" &&
+                      !sessionResult.waiting &&
+                      session?.authenticated === false,
+                  },
+                  messages,
+                )}
+              </Text>
+            )}
+          </View>
+        ) : null}
+      </SettingsSection>
+    </>
   );
 }
 
@@ -334,6 +349,9 @@ function RouteRow(props: {
       onLayout={(event) => props.onHeight(event.nativeEvent.layout.height)}
       className={cn("flex-row items-center gap-3 pl-4", lifted && "bg-grouped-card shadow-md")}
     >
+      {props.position > 1 && !props.editing ? (
+        <View className="absolute top-0 right-0 left-13 h-px bg-separator" />
+      ) : null}
       {props.editing && props.onRemove ? (
         <Pressable
           accessibilityRole="button"

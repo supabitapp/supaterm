@@ -10,7 +10,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { type AppSymbolName } from "../../components/ui/AppSymbol";
 import { ListRowSeparator } from "../../components/ui/ListSection";
-import { cn } from "../../lib/cn";
 import { makePermissionStatusAtom } from "../../lib/permissionStatusAtom";
 import {
   isMicrophoneDevice,
@@ -326,6 +325,7 @@ export function SettingsVoiceRouteScreen() {
                     ? gt`Allow microphone access to record and to see your microphones.`
                     : gt`Turn on microphone access for ${{ product: "Supaterm" }} in Settings to use voice input.`
                 }
+                actionLabel={permission === "ask" ? gt`Allow` : undefined}
                 onPress={
                   permission === "ask" ? requestPermission : () => void Linking.openSettings()
                 }
@@ -339,7 +339,9 @@ export function SettingsVoiceRouteScreen() {
         >
           <ListChoiceRow
             label={gt`This device`}
-            description={gt`Audio stays on this device`}
+            description={
+              transcriber === null ? gt`Transcription unavailable` : gt`Audio stays on this device`
+            }
             selected={!grant}
             onPress={() => {
               setCloudSheet(null);
@@ -492,11 +494,9 @@ function MicrophoneRow(props: {
     <Reanimated.View
       style={style}
       onLayout={(event) => props.onHeight(event.nativeEvent.layout.height)}
-      className={cn(
-        props.position > 1 && !lifted && "border-t border-border-subtle",
-        lifted && "bg-grouped-card shadow-md",
-      )}
+      className={lifted ? "bg-grouped-card shadow-md" : undefined}
     >
+      {props.position > 1 && !lifted ? <ListRowSeparator hasLeading /> : null}
       {onForget ? (
         <ThreadSwipeable
           backgroundColor="transparent"

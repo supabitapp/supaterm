@@ -158,11 +158,11 @@ export function CodeAppearancePreview(props: {
   }
 
   return (
-    <View className="flex-row p-4">
+    <View className="flex-row py-4 pl-4">
       <View>{lines.map(lineNumber)}</View>
       <ScrollView
         horizontal
-        contentContainerStyle={{ paddingLeft: 12 }}
+        contentContainerStyle={{ paddingLeft: 12, paddingRight: 16 }}
         showsHorizontalScrollIndicator={false}
       >
         <View>{lines.map(codeLine)}</View>

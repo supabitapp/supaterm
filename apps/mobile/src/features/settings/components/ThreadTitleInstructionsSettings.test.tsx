@@ -11,11 +11,8 @@ type InputProps = {
 
 const inputs = vi.hoisted(() => new Map<string, InputProps>());
 
-vi.mock("react-native", () => ({
-  View: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-}));
 vi.mock("../../../components/ui/AppText", () => ({
-  AppText: ({ children }: { children: ReactNode }) => <span>{children}</span>,
+  PLAIN_INPUT_CLASS_NAME: "",
   AppTextInput: (props: InputProps) => {
     inputs.set(props.accessibilityLabel, props);
     return null;

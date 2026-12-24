@@ -22,15 +22,17 @@ import {
 import { EnvironmentId, ProviderDriverKind } from "@supaterm/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react-native";
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MOBILE_SHAPE } from "../../lib/designTokens";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
-import { Button } from "../../components/ui/Button";
+import { ListActionRow } from "../../components/ui/ListActionRow";
+import { ListRowSeparator } from "../../components/ui/ListSection";
 import { Menu } from "../../components/ui/Menu";
+import { RowAction } from "../../components/ui/RowActions";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { Sheet } from "../../components/ui/Sheet";
 import { cn } from "../../lib/cn";
@@ -304,8 +306,9 @@ export function SettingsThreadRowsRouteScreen() {
     <SettingsScreen title={gt`Thread rows`}>
       <ScreenScrollView
         contentInsetAdjustmentBehavior="automatic"
+        showsVerticalScrollIndicator={false}
         contentContainerClassName="gap-6 px-5 pt-4"
-        contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
+        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
         scrollEnabled={!dragging}
       >
         <SettingsSection
@@ -330,14 +333,7 @@ export function SettingsThreadRowsRouteScreen() {
             onValueChange={(value) => void save({ sidebarThreadGroupTint: value })}
           />
         </SettingsSection>
-        <SettingsSection
-          title={gt({ context: "sample of how thread rows look" })`Preview`}
-          trailing={
-            <Text textRole="label" className="shrink pr-4 text-right text-foreground-tertiary">
-              {gt`Sample threads`}
-            </Text>
-          }
-        >
+        <SettingsSection title={gt({ context: "sample of how thread rows look" })`Preview`}>
           <View pointerEvents="none">
             {sample.rows.map(({ key, content, status }) => (
               <View key={key} className={THREAD_LIST_ROW_CONTENT_CLASS_NAME}>
@@ -364,9 +360,9 @@ export function SettingsThreadRowsRouteScreen() {
             <SettingsSection
               title={gt({ context: "arrangement of items in a thread row" })`Layout`}
               trailing={
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={gt`Add spacer`}
+                <RowAction
+                  variant="plain"
+                  label={gt`Add spacer`}
                   disabled={!ready}
                   onPress={() =>
                     edit(
@@ -374,14 +370,7 @@ export function SettingsThreadRowsRouteScreen() {
                         insertSidebarRowSpacer(current, "bottom", Number.POSITIVE_INFINITY).layout,
                     )
                   }
-                  className="-my-4 flex-row items-center gap-1 py-4 pr-4 pl-2 active:opacity-60"
-                  style={{ opacity: ready ? 1 : 0.4 }}
-                >
-                  <SymbolView name="plus" size={14} tintColorClassName="accent-primary-text" />
-                  <Text className="font-supaterm-medium text-primary-text">
-                    {gt({ context: "flexible empty space in a layout" })`Spacer`}
-                  </Text>
-                </Pressable>
+                />
               }
               footer={gt`Touch and hold an item to drag it to another line, or to Hidden to hide it. Tap the title, Branch or Environment to change how it shows.`}
             >
@@ -419,11 +408,10 @@ export function SettingsThreadRowsRouteScreen() {
                 />
               </View>
             </View>
-            <View className="rounded-full bg-grouped-card">
-              <Button
+            <SettingsSection>
+              <ListActionRow
+                icon="arrow.uturn.backward"
                 label={gt`Reset to default`}
-                tone="text"
-                fullWidth
                 disabled={!ready || isDefaultSidebarRowLayout(layout, MOBILE_DEFAULT_STORED_LAYOUT)}
                 onPress={() => {
                   void save({
@@ -435,51 +423,56 @@ export function SettingsThreadRowsRouteScreen() {
                   });
                 }}
               />
-            </View>
+            </SettingsSection>
           </>
         ) : null}
         <SettingsSection
           title={gt`Swipe actions`}
           footer={gt`A full swipe runs the first button. Snooze opens a time picker.`}
         >
-          {swipeRows.map(({ slot, title, choices }) => (
-            <Menu
-              key={slot}
-              title={title}
-              actions={choices.map((id) => ({
-                id,
-                title: swipeLabels[id],
-                state: id === swipes[slot] ? ("on" as const) : ("off" as const),
-              }))}
-              onPressAction={({ nativeEvent }) => {
-                const id = nativeEvent.event;
-                void save({
-                  transform: (current) => ({
-                    threadSwipes: changeThreadSwipe(
-                      current.threadSwipes ?? DEFAULT_THREAD_SWIPES,
-                      slot,
-                      id,
-                    ),
-                  }),
-                });
-              }}
-            >
-              <SettingsRow
-                disabled={!ready}
-                icon={slot === "full" ? "arrow.left" : "ellipsis"}
-                label={title}
-                valuePosition="trailing"
-                value={swipeLabels[swipes[slot]]}
-              />
-            </Menu>
+          {swipeRows.map(({ slot, title, choices }, index) => (
+            <Fragment key={slot}>
+              {index > 0 ? <ListRowSeparator hasLeading /> : null}
+              <Menu
+                title={title}
+                actions={choices.map((id) => ({
+                  id,
+                  title: swipeLabels[id],
+                  state: id === swipes[slot] ? ("on" as const) : ("off" as const),
+                }))}
+                onPressAction={({ nativeEvent }) => {
+                  const id = nativeEvent.event;
+                  void save({
+                    transform: (current) => ({
+                      threadSwipes: changeThreadSwipe(
+                        current.threadSwipes ?? DEFAULT_THREAD_SWIPES,
+                        slot,
+                        id,
+                      ),
+                    }),
+                  });
+                }}
+              >
+                <SettingsRow
+                  disabled={!ready}
+                  icon={slot === "full" ? "arrow.left" : "ellipsis"}
+                  accessory="menu"
+                  label={title}
+                  valuePosition="trailing"
+                  value={swipeLabels[swipes[slot]]}
+                />
+              </Menu>
+            </Fragment>
           ))}
           {!hasDefaultThreadSwipes(swipes) ? (
-            <Button
-              label={gt`Reset swipe actions`}
-              tone="text"
-              fullWidth
-              onPress={() => void save({ threadSwipes: DEFAULT_THREAD_SWIPES })}
-            />
+            <>
+              <ListRowSeparator hasLeading />
+              <ListActionRow
+                icon="arrow.uturn.backward"
+                label={gt`Reset swipe actions`}
+                onPress={() => void save({ threadSwipes: DEFAULT_THREAD_SWIPES })}
+              />
+            </>
           ) : null}
         </SettingsSection>
       </ScreenScrollView>
@@ -587,15 +580,14 @@ function ItemFormSheet(props: {
           ))}
         </View>
         {props.onHide ? (
-          <View className="rounded-full bg-grouped-card">
-            <Button
+          <SettingsSection>
+            <ListActionRow
+              icon="eye.slash"
               label={gt`Hide ${{ item: name }}`}
-              tone="text"
-              fullWidth
               disabled={props.disabled}
               onPress={props.onHide}
             />
-          </View>
+          </SettingsSection>
         ) : null}
       </ScrollView>
     </Sheet>

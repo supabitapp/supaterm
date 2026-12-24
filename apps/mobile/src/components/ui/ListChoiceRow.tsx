@@ -1,11 +1,10 @@
-import { use, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Platform, View } from "react-native";
 import { useResolveClassNames } from "uniwind";
 
-import { cn } from "../../lib/cn";
 import { SymbolView } from "./AppSymbol";
-import { ListRowLayout } from "./ListRowLayout";
-import { CompactListContext, ListRowSeparator } from "./ListSection";
+import { ListRowLayout, type ListRowContentProps } from "./ListRowLayout";
+import { ListRowSeparator } from "./ListSection";
 import { RadioIndicator } from "./RadioIndicator";
 import { RowPressable } from "./RowPressable";
 
@@ -13,13 +12,14 @@ export function ListChoiceRow(props: {
   readonly leading?: ReactNode;
   readonly label: string;
   readonly description?: string;
+  readonly descriptionLines?: ListRowContentProps["descriptionLines"];
+  readonly descriptionEllipsizeMode?: ListRowContentProps["descriptionEllipsizeMode"];
   readonly meta?: ReactNode;
   readonly selected: boolean;
   readonly separated?: boolean;
   readonly disabled?: boolean;
   readonly onPress: () => void;
 }) {
-  const compact = use(CompactListContext);
   const rippleStyle = useResolveClassNames("bg-subtle-strong");
   return (
     <RowPressable
@@ -31,17 +31,15 @@ export function ListChoiceRow(props: {
       onPress={props.onPress}
       android_ripple={{ color: rippleStyle.backgroundColor }}
       unstable_pressDelay={Platform.OS === "android" ? 50 : undefined}
-      className={cn(
-        !compact && props.selected ? "bg-subtle" : "bg-grouped-card",
-        !compact && props.separated && "border-t border-border-subtle",
-        compact && "ios:active:bg-subtle",
-      )}
+      className="bg-grouped-card ios:active:bg-foreground/10"
     >
-      {compact && props.separated ? <ListRowSeparator hasLeading={Boolean(props.leading)} /> : null}
+      {props.separated ? <ListRowSeparator hasLeading={Boolean(props.leading)} /> : null}
       <ListRowLayout
         leading={props.leading}
         label={props.label}
         description={props.description}
+        descriptionLines={props.descriptionLines}
+        descriptionEllipsizeMode={props.descriptionEllipsizeMode}
         meta={props.meta}
         disabled={props.disabled}
         accessory={

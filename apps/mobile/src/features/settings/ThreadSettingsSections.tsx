@@ -8,11 +8,7 @@ import { View } from "react-native";
 
 import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts";
 import { AppText as Text } from "../../components/ui/AppText";
-import {
-  mobilePreferencesAtom,
-  showSkillsInSlashMenuAtom,
-  saveMobilePreferences,
-} from "../../state/preferences";
+import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
@@ -115,11 +111,13 @@ export function ThreadBehaviorSettingsRows(props: {
             <ListRowLayout
               label={<T>Inactive days</T>}
               accessory={
-                <AutoMarkDoneDaysField
-                  value={afterDays}
-                  disabled={disabledFor("sidebarAutoMarkDoneAfterDays")}
-                  onValueChange={(value) => writeToAll({ sidebarAutoMarkDoneAfterDays: value })}
-                />
+                <View className="-my-2.5">
+                  <AutoMarkDoneDaysField
+                    value={afterDays}
+                    disabled={disabledFor("sidebarAutoMarkDoneAfterDays")}
+                    onValueChange={(value) => writeToAll({ sidebarAutoMarkDoneAfterDays: value })}
+                  />
+                </View>
               }
             />
             <ListRowSeparator />
@@ -152,23 +150,6 @@ export function ThreadBehaviorSettingsRows(props: {
         </SettingsSection>
       ) : null}
     </>
-  );
-}
-
-export function ComposerSettingsSection() {
-  const gt = useGT();
-  const savePreferences = useAtomCommand(saveMobilePreferences);
-  const showSkillsInSlashMenu = useAtomValue(showSkillsInSlashMenuAtom);
-
-  return (
-    <SettingsSection title={gt`Composer`}>
-      <SettingsSwitchRow
-        label={gt`Show skills in slash menu`}
-        subtitle={gt`Show skills when you type /. Skills always appear when you type $.`}
-        value={showSkillsInSlashMenu}
-        onValueChange={(value) => savePreferences({ showSkillsInSlashMenu: value })}
-      />
-    </SettingsSection>
   );
 }
 
