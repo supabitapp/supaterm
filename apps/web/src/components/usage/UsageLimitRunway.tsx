@@ -17,7 +17,7 @@ import { cn } from "../../lib/utils";
 import { resolveHour12 } from "../../timestampFormat";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { ResetCredits, barColor } from "./UsageLimits";
-import { LANE_GRID } from "./usageLanes";
+import { LANE_GRID, LANE_PLOT, LANE_ROW } from "./usageLanes";
 
 type RunwayDisplay = ReturnType<typeof runwayDisplay>;
 type LaneDisplay = RunwayDisplay["lanes"][number];
@@ -140,12 +140,7 @@ function RunwayRowView({
   const redeem = account.redeem;
   const credits = account.limits.resetCredits;
   return (
-    <li
-      className={cn(
-        "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-b border-border/60 py-3 last:border-b-0 @2xl/lanes:py-2",
-        LANE_GRID,
-      )}
-    >
+    <li className={LANE_ROW}>
       <div className="flex min-w-0 items-center gap-2.5">
         <ProviderInstanceIcon
           driverKind={entry.pool.driver}
@@ -180,7 +175,7 @@ function RunwayRowView({
         aria-label={[title, name, facts, balance, verdict.title, verdict.detail]
           .filter(Boolean)
           .join(". ")}
-        className="relative order-last col-span-full h-9 touch-pan-y @2xl/lanes:order-none @2xl/lanes:col-span-1"
+        className={cn("relative h-9 touch-pan-y", LANE_PLOT)}
         onPointerDown={track}
         onPointerMove={track}
         onPointerLeave={() => onProbe(null)}

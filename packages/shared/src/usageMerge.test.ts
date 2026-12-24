@@ -14,7 +14,6 @@ import * as Schema from "effect/Schema";
 import { makeWindow } from "./usageFormat.ts";
 import { mergeUsage, type EnvironmentUsage } from "./usageMerge.ts";
 import { usageMix, usageTimeline } from "./usageTimeline.ts";
-import { usageDisplay } from "./usageTimelineCopy.ts";
 
 const decodeSummary = Schema.decodeUnknownSync(UsageSummary);
 
@@ -418,12 +417,6 @@ describe("usage timeline", () => {
   const window = (days: number) => ({ ...makeWindow(days, now), timeZone: "UTC" });
   const on = (date: number, costUsd: number, overrides: Partial<UsageBucket> = {}) =>
     bucket({ day: `2026-08-${String(date).padStart(2, "0")}` as UsageDay, costUsd, ...overrides });
-  const detail = (buckets: readonly UsageBucket[], days: number) => {
-    const merged = merge(buckets);
-    const timeline = usageTimeline(merged, window(days), "cost");
-    return usageDisplay(merged, timeline, { locale: "en", hour12: true }).detail;
-  };
-
   it("lines every agent and model up with the same days and ranks them by the metric", () => {
     const merged = merge([
       on(18, 4),
@@ -454,11 +447,11 @@ describe("usage timeline", () => {
 
   it("compares full weeks only, leaving today out", () => {
     const steady = Array.from({ length: 14 }, (_, index) => on(6 + index, index < 7 ? 10 : 15));
-    expect(detail([...steady, on(20, 500)], 30)).toContain(
-      "The last 7 days were 50% higher than the 7 before.",
-    );
-    expect(detail(steady.slice(7), 30)).toContain("The busiest day was");
-    expect(detail([on(20, 5)], 7)).toBe("The busiest day was Thu, Aug 20, at $5.00.");
-    expect(detail([], 30)).toBe("No activity in this window.");
+    const trend = (buckets: readonly UsageBucket[], days: number) =>
+      usageTimeline(merge(buckets), window(days), "cost").trend;
+
+    expect(trend([...steady, on(20, 500)], 30)).toBeCloseTo(0.5);
+    expect(trend(steady.slice(7), 30)).toBeNull();
+    expect(trend(steady, 7)).toBeNull();
   });
 });

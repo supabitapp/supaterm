@@ -1,16 +1,10 @@
 import type { UsageSummaryInput } from "@supaterm/contracts";
-import { formatPercent } from "@supaterm/shared/usageFormat";
-import {
-  isModelCostUnknown,
-  type MergedUsage,
-  type UsageAmount,
-} from "@supaterm/shared/usageMerge";
+import type { MergedUsage, UsageAmount } from "@supaterm/shared/usageMerge";
 import {
   usageAmount,
   usageBars,
   usageBarShare,
   usagePreviewCount,
-  usageRowsMax,
   usageTimeline,
   type UsageTimeline,
   type UsageTimelineMetric,
@@ -18,9 +12,8 @@ import {
 import {
   formatUsageBrief,
   usageDisplay,
-  usageFigures,
   usagePeriodLabel,
-  usageSessionsLabel,
+  usageRows,
   usageTicks,
   type UsageClock,
 } from "@supaterm/shared/usageTimelineCopy";
@@ -41,12 +34,12 @@ import { useProviderColors } from "./usageProviders";
 
 const HOLD_DELAY_MS = 300;
 const ADJUST_ACTIONS = [{ name: "increment" }, { name: "decrement" }];
-const LABELED_BARS = 7;
 const PREVIEW_ROWS = { phone: 6, wide: 10 };
 const AVERAGE_LINE_COLOR = "rgba(142, 142, 147, 0.9)";
 const CARD = "rounded-[24px] border-continuous bg-grouped-card px-4";
-// A row's label and outcome columns, plus the gaps between them, on a wide pane.
-const WIDE_INSET = "mx-[228px]";
+const CARD_PADDING = 16;
+// A row's `w-52` label or outcome column plus its `gap-5`, on a wide pane.
+const WIDE_INSET = 228;
 
 const deviceHour12 = () =>
   new Intl.DateTimeFormat(undefined, { hour: "numeric" }).resolvedOptions().hour12 !== false;
@@ -110,7 +103,8 @@ function Axis({
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      className={cn("h-4", wide && WIDE_INSET)}
+      className="h-4"
+      style={wide ? { marginHorizontal: WIDE_INSET } : undefined}
     >
       {selected === null ? (
         usageTicks(timeline, clock).map(({ index, label }) =>
@@ -208,11 +202,10 @@ function TotalPlot({
   readonly selected: number | null;
 }) {
   const colors = useProviderColors();
-  const { periods, amounts, metric, max, average, hourly, providers } = timeline;
+  const { periods, amounts, metric, max, average, settledCount, labelsBars, providers } = timeline;
   const count = periods.length;
-  const labeled = count <= LABELED_BARS;
   return (
-    <PlotFrame count={count} selected={selected} className={cn("h-36", labeled && "pt-5")}>
+    <PlotFrame count={count} selected={selected} className={cn("h-36", labelsBars && "pt-5")}>
       <View className="flex-1 flex-row">
         {average > 0 && average <= max ? (
           <Svg
@@ -245,7 +238,7 @@ function TotalPlot({
                   width: `${usageBarShare(count) * 100}%`,
                 }}
               >
-                {labeled ? (
+                {labelsBars ? (
                   <View className="absolute bottom-full mb-0.5 w-14 items-center">
                     <Text
                       numberOfLines={1}
@@ -257,7 +250,7 @@ function TotalPlot({
                 ) : null}
                 <View
                   className="w-full flex-1 flex-col-reverse gap-px overflow-hidden rounded-t-xs"
-                  style={{ opacity: !hourly && index === count - 1 ? 0.45 : 1 }}
+                  style={{ opacity: index >= settledCount ? 0.45 : 1 }}
                 >
                   {providers.map(({ totals: { provider }, amounts: split }) => {
                     const value = usageAmount(split[index]!, metric);
@@ -418,7 +411,7 @@ export function UsageSpend({
   const clock: UsageClock = { locale, hour12: deviceHour12() };
   const timeline = usageTimeline(merged, window, metric);
   const display = usageDisplay(merged, timeline, clock, m);
-  const { periods, amounts, providers, models } = timeline;
+  const { periods } = timeline;
   const count = periods.length;
   const range = `${periods[0]}/${periods[count - 1]}`;
   const [picked, setPicked] = useState<{ readonly index: number; readonly range: string } | null>(
@@ -448,17 +441,14 @@ export function UsageSpend({
   );
   if (timeline.peak === null) return summary;
 
-  const highlight =
-    selected === null ? display.peak : usageFigures(amounts[selected]!, metric, locale, m);
-  const share = (totals: { readonly costShare: number; readonly tokenShare: number }) =>
-    formatPercent(metric === "cost" ? totals.costShare : totals.tokenShare, undefined, locale);
-  const figuresFor = (totals: UsageAmount, split: readonly UsageAmount[]) =>
-    usageFigures(selected === null ? totals : split[selected]!, metric, locale, m);
-  const providersMax = usageRowsMax(providers, metric);
-  const modelsMax = usageRowsMax(models, metric);
-  const preview = usagePreviewCount(models.length, wide ? PREVIEW_ROWS.wide : PREVIEW_ROWS.phone);
-  const shownModels = all ? models : models.slice(0, preview);
-  const inset = wide ? 16 + 228 : 16;
+  const rows = usageRows(timeline, selected, locale, m);
+  const highlight = rows.picked ?? display.peak;
+  const preview = usagePreviewCount(
+    rows.models.length,
+    wide ? PREVIEW_ROWS.wide : PREVIEW_ROWS.phone,
+  );
+  const shownModels = all ? rows.models : rows.models.slice(0, preview);
+  const inset = CARD_PADDING + (wide ? WIDE_INSET : 0);
   const adjust = (actionName: string) => {
     const step = actionName === "increment" ? 1 : -1;
     select(selected === null ? count - 1 : Math.min(count - 1, Math.max(0, selected + step)));
@@ -528,9 +518,8 @@ export function UsageSpend({
                           text: [
                             usagePeriodLabel(timeline, selected, clock, m),
                             highlight.value,
-                            ...providers.map(
-                              (row) =>
-                                `${PROVIDER_LABEL[row.totals.provider]} ${figuresFor(row.totals, row.amounts).value}`,
+                            ...rows.providers.map(
+                              (row) => `${PROVIDER_LABEL[row.provider]} ${row.value}`,
                             ),
                           ].join(", "),
                         }
@@ -542,24 +531,21 @@ export function UsageSpend({
                 </View>
               }
             />
-            {providers.length > 1
-              ? providers.map(({ totals, amounts: split }) => {
-                  const { provider } = totals;
+            {rows.providers.length > 1
+              ? rows.providers.map(({ provider, detail, amounts, value, other }) => {
                   const title = PROVIDER_LABEL[provider];
-                  const detail = `${share(totals)} · ${usageSessionsLabel(totals.sessions, locale, m)}`;
-                  const figures = figuresFor(totals, split);
                   return (
                     <LaneRow
                       key={provider}
                       wide={wide}
-                      spoken={[title, figures.value, detail, figures.other].join(", ")}
+                      spoken={[title, value, detail, other].join(", ")}
                       label={rowLabel(provider, title, detail)}
-                      figures={<Figures {...figures} wide={wide} />}
+                      figures={<Figures value={value} other={other} wide={wide} />}
                       plot={
                         <RowPlot
                           timeline={timeline}
-                          amounts={split}
-                          max={providersMax}
+                          amounts={amounts}
+                          max={rows.providersMax}
                           color={colors[provider]}
                           selected={selected}
                         />
@@ -577,32 +563,20 @@ export function UsageSpend({
         <HoldToRead count={count} inset={inset} onSelect={select}>
           <View className={cn(CARD, "pt-3 pb-1")}>
             <Axis timeline={timeline} clock={clock} selected={selected} wide={wide} />
-            {shownModels.map(({ totals, amounts: split }, index) => {
-              const { provider, model } = totals;
-              const unpriced = isModelCostUnknown(totals);
-              const unknown = gt({ context: "model with no known price" })`Unpriced`;
-              const detail = unpriced && metric === "cost" ? unknown : share(totals);
-              const known = figuresFor(totals, split);
-              const figures = !unpriced
-                ? known
-                : metric === "cost"
-                  ? { value: "-", other: known.other }
-                  : { value: known.value, other: unknown };
+            {shownModels.map(({ key, provider, model, detail, amounts, value, other }, index) => {
               return (
                 <LaneRow
-                  key={`${provider}:${model}`}
+                  key={key}
                   first={index === 0}
                   wide={wide}
-                  spoken={[model, PROVIDER_LABEL[provider], figures.value, detail, figures.other]
-                    .filter(Boolean)
-                    .join(", ")}
+                  spoken={[model, PROVIDER_LABEL[provider], value, detail, other].join(", ")}
                   label={rowLabel(provider, model, detail)}
-                  figures={<Figures {...figures} wide={wide} />}
+                  figures={<Figures value={value} other={other} wide={wide} />}
                   plot={
                     <RowPlot
                       timeline={timeline}
-                      amounts={split}
-                      max={modelsMax}
+                      amounts={amounts}
+                      max={rows.modelsMax}
                       color={colors[provider]}
                       selected={selected}
                     />
@@ -610,14 +584,14 @@ export function UsageSpend({
                 />
               );
             })}
-            {models.length > preview ? (
+            {rows.models.length > preview ? (
               <Pressable
                 accessibilityRole="button"
                 onPress={() => setAll(!all)}
                 className="min-h-[46px] justify-center border-t border-border-subtle"
               >
                 <Text className="text-center text-sm text-primary">
-                  {all ? gt`Show less` : gt`Show all ${{ count: models.length }} models`}
+                  {all ? gt`Show less` : gt`Show all ${{ count: rows.models.length }} models`}
                 </Text>
               </Pressable>
             ) : null}
@@ -626,21 +600,9 @@ export function UsageSpend({
       </View>
 
       <View className={wide ? "flex-row gap-6" : "gap-6"}>
-        <ShareCard
-          title={gt`By type`}
-          aside={display.cacheSavings}
-          rows={display.mix.map((row) => ({
-            ...row,
-            detail: row.note === null ? row.percent : `${row.percent} · ${row.note}`,
-            other: row.kind === "unsplit" ? null : row.other,
-          }))}
-        />
+        <ShareCard title={gt`By type`} aside={display.cacheSavings} rows={display.mix} />
         {display.speeds.length > 0 ? (
-          <ShareCard
-            title={gt`By speed`}
-            aside={display.premium}
-            rows={display.speeds.map((row) => ({ ...row, detail: row.percent, other: null }))}
-          />
+          <ShareCard title={gt`By speed`} aside={display.premium} rows={display.speeds} />
         ) : null}
       </View>
     </View>

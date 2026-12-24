@@ -1,7 +1,7 @@
 import { formatPercent, formatTokens, formatUsd } from "@supaterm/shared/usageFormat";
 import { isModelCostUnknown, type ModelTotals } from "@supaterm/shared/usageMerge";
 import { usageTimeline, type UsageTimelineMetric } from "@supaterm/shared/usageTimeline";
-import { usageDisplay, usageFigures, type UsageClock } from "@supaterm/shared/usageTimelineCopy";
+import { usageDisplay, usageRows, type UsageClock } from "@supaterm/shared/usageTimelineCopy";
 import type { UsageSummaryInput } from "@supaterm/contracts";
 import { useRef } from "react";
 
@@ -62,10 +62,7 @@ export function UsageModelDialog({
   const clock: UsageClock = { locale, hour12 };
   const display = usageDisplay(usage, timeline, clock, m);
   const { axisRef, probe, scope } = useUsageProbe(timeline.periods.length);
-  const highlight =
-    probe === null
-      ? display.peak
-      : usageFigures(timeline.amounts[probe]!, timeline.metric, locale, m);
+  const highlight = usageRows(timeline, probe, locale, m).picked ?? display.peak;
   const hitRate = cacheHitRate(model);
   const perMillion = costPerMillionTokens(model);
   const popupRef = useRef<HTMLDivElement>(null);

@@ -11245,6 +11245,7 @@
   "560809554eceb935": ["Economia com cache: ", ["amount"]],
   "ae66b78c53a2850a": ["Adicional: ", ["amount"]],
   "d0c54cce6d03e6b1": ["A estimativa da API exclui ", ["share"], " dos registros, que não têm preço conhecido."],
+  "2f3938b87c64406c": "Sem preço",
   "5966626a3cd05f14": "Detalhes do uso sem preço",
   "dab4d8d90242d044": "Modelos",
   "acd4c3437d7ecccf": "Horas",

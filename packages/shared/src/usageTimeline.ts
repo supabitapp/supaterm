@@ -7,6 +7,8 @@ export type UsageTimelineMetric = "cost" | "tokens";
 
 /** Weekly totals smooth out weekends, so a trend compares two whole weeks. */
 const TREND_DAYS = 7;
+/** Few enough bars to print a value on each. */
+const LABELED_BARS = 7;
 
 export interface UsageTimelineRow<Totals> {
   readonly totals: Totals;
@@ -63,6 +65,8 @@ export function usageTimeline(
   const amounts = periods.map((period): UsageAmount => byPeriod.get(period) ?? NOTHING);
   const values = amounts.map((amount) => usageAmount(amount, metric));
   const max = Math.max(0, ...values);
+  // Today is still filling up, so it would drag averages and trends down.
+  const settledCount = hourly ? values.length : values.length - 1;
   const descending = (a: UsageAmount, b: UsageAmount) =>
     usageAmount(b, metric) - usageAmount(a, metric) ||
     b.costUsd - a.costUsd ||
@@ -96,10 +100,11 @@ export function usageTimeline(
     metric,
     amounts,
     max,
+    settledCount,
+    labelsBars: periods.length <= LABELED_BARS,
     peak: max > 0 ? values.indexOf(max) : null,
-    // Today is still filling up, so it would drag the average down.
-    average: periodAverage(values, !hourly),
-    trend: hourly ? null : weeklyTrend(values.slice(0, -1)),
+    average: periodAverage(values, settledCount < values.length),
+    trend: hourly ? null : weeklyTrend(values.slice(0, settledCount)),
     providers,
     models,
   };
@@ -164,12 +169,12 @@ export function usagePreviewCount(total: number, preview: number): number {
 
 /** Wide slots would turn a week into seven slabs. */
 export function usageBarShare(count: number): number {
-  return count <= 7 ? 0.42 : count <= 31 ? 0.7 : 0.76;
+  return count <= LABELED_BARS ? 0.42 : count <= 31 ? 0.7 : 0.76;
 }
 
 /** Bars on a canvas one unit wide per period and 100 tall. The period still filling up is its own path. */
 export function usageBars(
-  { hourly, metric }: Pick<UsageTimeline, "hourly" | "metric">,
+  { settledCount, metric }: Pick<UsageTimeline, "settledCount" | "metric">,
   amounts: readonly UsageAmount[],
   max: number,
 ) {
@@ -181,12 +186,9 @@ export function usageBars(
     const left = (index + (1 - width) / 2).toFixed(3);
     return `M${left} 100V${(100 - Math.max(3, value * scale)).toFixed(2)}h${width}V100z`;
   };
-  const settled = hourly ? amounts.length : amounts.length - 1;
+  const paths = amounts.map(bar);
   return {
-    settled: amounts.slice(0, settled).map(bar).join(""),
-    filling: amounts
-      .slice(settled)
-      .map((amount) => bar(amount, settled))
-      .join(""),
+    settled: paths.slice(0, settledCount).join(""),
+    filling: paths.slice(settledCount).join(""),
   };
 }

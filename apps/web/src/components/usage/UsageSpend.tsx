@@ -1,17 +1,11 @@
 import type { UsageProviderKind, UsageSummaryInput } from "@supaterm/contracts";
 import { usageLoadingState } from "@supaterm/client-runtime/state/usage-progress";
 import type { EnvironmentUsageStatus } from "@supaterm/client-runtime/state/usage-selection";
-import { formatPercent } from "@supaterm/shared/usageFormat";
 import { usageSourceMessages } from "@supaterm/shared/usageFormatCopy";
-import {
-  isModelCostUnknown,
-  type MergedUsage,
-  type UsageAmount,
-} from "@supaterm/shared/usageMerge";
+import type { MergedUsage } from "@supaterm/shared/usageMerge";
 import {
   usageAmount,
   usagePreviewCount,
-  usageRowsMax,
   usageTimeline,
   type UsageTimeline,
   type UsageTimelineMetric,
@@ -20,7 +14,7 @@ import {
   usageDisplay,
   usageFigures,
   usagePeriodLabel,
-  usageSessionsLabel,
+  usageRows,
   type UsageClock,
 } from "@supaterm/shared/usageTimelineCopy";
 import { InfoIcon } from "@supaterm/icons";
@@ -43,15 +37,10 @@ import {
   UsageTotalPlot,
   useUsageProbe,
 } from "./UsageTimeline";
-import { breakdownHourLabel } from "./usageBreakdown";
-import { LANE_GRID } from "./usageLanes";
+import { LANE_GRID, LANE_PLOT, LANE_ROW } from "./usageLanes";
 import { PROVIDER_ORDER, PROVIDER_PRESENTATION } from "./usageProviders";
 
 const MODEL_PREVIEW_ROWS = 10;
-const ROW = cn(
-  "relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-b border-border/60 py-3 last:border-b-0 @2xl/lanes:py-2",
-  LANE_GRID,
-);
 
 function usageLoading(
   showingKept: boolean,
@@ -59,7 +48,13 @@ function usageLoading(
   refreshingUsage: boolean,
   hiddenProviders: ReadonlySet<UsageProviderKind>,
 ) {
-  if (showingKept) return { partial: true, providers: new Set(PROVIDER_ORDER) };
+  if (showingKept) {
+    return {
+      partial: true,
+      providers: new Set(PROVIDER_ORDER),
+      reading: new Set<UsageProviderKind>(),
+    };
+  }
   const state = usageLoadingState(selectedEnvironments, refreshingUsage);
   const reading = new Set([...state.providers].filter((p) => !hiddenProviders.has(p)));
   return {
@@ -86,7 +81,7 @@ function LaneRow({
 }) {
   const presentation = PROVIDER_PRESENTATION[provider];
   return (
-    <li className={ROW}>
+    <li className={LANE_ROW}>
       <div className="flex min-w-0 items-center gap-2.5">
         <ProviderInstanceIcon
           driverKind={presentation.driverKind}
@@ -101,14 +96,7 @@ function LaneRow({
           </div>
         </div>
       </div>
-      <div
-        className={cn(
-          "order-last col-span-full @2xl/lanes:order-none @2xl/lanes:col-span-1",
-          figureClass(loading),
-        )}
-      >
-        {plot}
-      </div>
+      <div className={cn(LANE_PLOT, figureClass(loading))}>{plot}</div>
       <div
         className={cn(
           "text-end text-xs text-muted-foreground tabular-nums @2xl/lanes:text-start",
@@ -139,9 +127,7 @@ function LaneHeader({
       )}
     >
       <h3 className="text-sm font-medium">{title}</h3>
-      <div className="order-last col-span-full @2xl/lanes:order-none @2xl/lanes:col-span-1">
-        {axis}
-      </div>
+      <div className={LANE_PLOT}>{axis}</div>
       {aside}
     </div>
   );
@@ -191,21 +177,15 @@ export function UsageSpend({
     m,
   );
   const reported = new Set(timeline.providers.map((row) => row.totals.provider));
-  const awaited = [...(loading.reading ?? [])].filter((provider) => !reported.has(provider));
-  const figuresFor = (totals: UsageAmount, amounts: readonly UsageAmount[]) =>
-    usageFigures(probe === null ? totals : amounts[probe]!, metric, locale, m);
-  const share = (row: { readonly costShare: number; readonly tokenShare: number }) =>
-    formatPercent(metric === "cost" ? row.costShare : row.tokenShare, undefined, locale);
+  const awaited = [...loading.reading].filter((provider) => !reported.has(provider));
+  const rows = usageRows(timeline, probe, locale, m);
   const showProviders = timeline.providers.length + awaited.length > 1;
-  const providersMax = usageRowsMax(timeline.providers, metric);
-  const modelsMax = usageRowsMax(timeline.models, metric);
-  const models = timeline.models.slice(
+  const models = rows.models.slice(
     0,
-    showAllModels ? undefined : usagePreviewCount(timeline.models.length, MODEL_PREVIEW_ROWS),
+    showAllModels ? undefined : usagePreviewCount(rows.models.length, MODEL_PREVIEW_ROWS),
   );
   const empty = timeline.peak === null && awaited.length === 0;
-  const highlight =
-    probe === null ? display.peak : usageFigures(timeline.amounts[probe]!, metric, locale, m);
+  const highlight = rows.picked ?? display.peak;
 
   return (
     <div aria-busy={loading.partial} className="@container/lanes flex min-w-0 flex-col gap-8">
@@ -255,7 +235,7 @@ export function UsageSpend({
                 axis={<UsageAxis ref={axisRef} timeline={timeline} clock={clock} probe={probe} />}
               />
               <div className="border-y border-border/60">
-                <div className={cn(ROW, "last:border-b", showProviders || "last:border-b-0")}>
+                <div className={cn(LANE_ROW, showProviders && "last:border-b")}>
                   <div className="self-start">
                     <div className="text-sm">
                       <T>Total</T>
@@ -268,7 +248,7 @@ export function UsageSpend({
                       )}
                     </div>
                   </div>
-                  <div className="order-last col-span-full @2xl/lanes:order-none @2xl/lanes:col-span-1">
+                  <div className={LANE_PLOT}>
                     <UsageTotalPlot
                       timeline={timeline}
                       clock={clock}
@@ -288,20 +268,20 @@ export function UsageSpend({
                 </div>
                 {showProviders ? (
                   <ul>
-                    {timeline.providers.map(({ totals, amounts }) => (
+                    {rows.providers.map(({ provider, detail, amounts, value, other }) => (
                       <LaneRow
-                        key={totals.provider}
-                        provider={totals.provider}
-                        title={PROVIDER_PRESENTATION[totals.provider].label}
-                        detail={`${share(totals)} · ${usageSessionsLabel(totals.sessions, locale, m)}`}
-                        figures={figuresFor(totals, amounts)}
-                        loading={loading.providers.has(totals.provider)}
+                        key={provider}
+                        provider={provider}
+                        title={PROVIDER_PRESENTATION[provider].label}
+                        detail={detail}
+                        figures={{ value, other }}
+                        loading={loading.providers.has(provider)}
                         plot={
                           <UsageRowPlot
                             timeline={timeline}
                             amounts={amounts}
-                            max={providersMax}
-                            color={PROVIDER_PRESENTATION[totals.provider].color}
+                            max={rows.providersMax}
+                            color={PROVIDER_PRESENTATION[provider].color}
                             probe={probe}
                           />
                         }
@@ -356,53 +336,42 @@ export function UsageSpend({
               {breakdown === "model" ? (
                 <>
                   <ul className="border-y border-border/60">
-                    {models.map(({ totals, amounts }) => {
-                      const key = `${totals.provider}:${totals.model}`;
-                      const unpriced = isModelCostUnknown(totals);
-                      const figures = figuresFor(totals, amounts);
-                      return (
-                        <LaneRow
-                          key={key}
-                          provider={totals.provider}
-                          title={
-                            <button
-                              type="button"
-                              onClick={() => onSelectModel(key)}
-                              className="text-left outline-none after:absolute after:inset-0 after:z-1 hover:after:bg-muted/40 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
-                            >
-                              {totals.model}
-                            </button>
-                          }
-                          detail={unpriced && metric === "cost" ? gt`Unpriced` : share(totals)}
-                          figures={
-                            !unpriced
-                              ? figures
-                              : metric === "cost"
-                                ? { value: "-", other: figures.other }
-                                : { value: figures.value, other: gt`Unpriced` }
-                          }
-                          loading={loading.providers.has(totals.provider)}
-                          plot={
-                            <UsageRowPlot
-                              timeline={timeline}
-                              amounts={amounts}
-                              max={modelsMax}
-                              color={PROVIDER_PRESENTATION[totals.provider].color}
-                              probe={probe}
-                            />
-                          }
-                        />
-                      );
-                    })}
+                    {models.map(({ key, provider, model, detail, amounts, value, other }) => (
+                      <LaneRow
+                        key={key}
+                        provider={provider}
+                        title={
+                          <button
+                            type="button"
+                            onClick={() => onSelectModel(key)}
+                            className="text-left outline-none after:absolute after:inset-0 after:z-1 hover:after:bg-muted/40 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+                          >
+                            {model}
+                          </button>
+                        }
+                        detail={detail}
+                        figures={{ value, other }}
+                        loading={loading.providers.has(provider)}
+                        plot={
+                          <UsageRowPlot
+                            timeline={timeline}
+                            amounts={amounts}
+                            max={rows.modelsMax}
+                            color={PROVIDER_PRESENTATION[provider].color}
+                            probe={probe}
+                          />
+                        }
+                      />
+                    ))}
                   </ul>
-                  {timeline.models.length > models.length ? (
+                  {rows.models.length > models.length ? (
                     <Button
                       variant="ghost-muted"
                       size="sm"
                       className="self-start"
                       onClick={() => setShowAllModels(true)}
                     >
-                      {gt`Show all ${{ count: timeline.models.length }} models`}
+                      {gt`Show all ${{ count: rows.models.length }} models`}
                     </Button>
                   ) : null}
                 </>
@@ -434,12 +403,8 @@ function PeriodTable({
 }) {
   const gt = useGT();
   const m = useMessages();
-  const { hourly, periods, amounts, metric, providers, timeZone } = timeline;
-  const { locale, hour12 } = clock;
-  const label = (index: number) =>
-    hourly
-      ? breakdownHourLabel(periods[index]!, periods, timeZone, hour12, locale)
-      : usagePeriodLabel(timeline, index, clock, m);
+  const { hourly, periods, amounts, metric, providers } = timeline;
+  const { locale } = clock;
   // Newest first; idle periods add nothing to a table.
   const rows = periods.flatMap((_, index) =>
     usageAmount(amounts[index]!, metric) > 0 ? [index] : [],
@@ -480,7 +445,9 @@ function PeriodTable({
                 key={periods[index]}
                 className="border-b border-border/60 text-right text-muted-foreground tabular-nums last:border-b-0 hover:bg-muted/50"
               >
-                <td className="py-2 text-left text-foreground">{label(index)}</td>
+                <td className="py-2 text-left text-foreground">
+                  {usagePeriodLabel(timeline, index, clock, m)}
+                </td>
                 {showProviders
                   ? providers.map(({ totals: { provider }, amounts: split }) => (
                       <td
@@ -517,9 +484,11 @@ export function UsageSkeleton() {
       <div className="flex flex-col gap-2">
         <Skeleton className="h-4 w-24" />
         {Array.from({ length: 5 }, (_, index) => (
-          <div key={index} className={ROW}>
+          <div key={index} className={LANE_ROW}>
             <Skeleton className="h-8 w-32" />
-            <Skeleton className="order-last col-span-full h-9 @2xl/lanes:order-none @2xl/lanes:col-span-1" />
+            <div className={LANE_PLOT}>
+              <Skeleton className="h-9" />
+            </div>
             <Skeleton className="h-8 w-16" />
           </div>
         ))}

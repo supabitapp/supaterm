@@ -3,16 +3,19 @@ import { msg, mSource, part, plural, type M } from "gt-i18n";
 
 import {
   formatCount,
+  dateTimeFormatter,
   formatDayShort,
   formatHourShort,
+  formatLocale,
   formatPercent,
   formatTokens,
   formatUsd,
 } from "./usageFormat.ts";
 import { formatCacheSavings, formatRelativeHourShort } from "./usageFormatCopy.ts";
-import { splitOutputTokens, type MergedUsage, type UsageAmount } from "./usageMerge.ts";
+import { isModelCostUnknown, type MergedUsage, type UsageAmount } from "./usageMerge.ts";
 import {
   usageMix,
+  usageRowsMax,
   usageSpeeds,
   type UsageMixRow,
   type UsageSpeedRow,
@@ -32,12 +35,12 @@ export interface UsageClock {
 const utc = (day: string) => new Date(`${day}T00:00:00Z`);
 
 function dayFormat(locale: string, options: Intl.DateTimeFormatOptions) {
-  const format = new Intl.DateTimeFormat(locale === "en" ? "en-US" : locale, {
-    timeZone: "UTC",
-    ...options,
-  });
+  const format = dateTimeFormatter(formatLocale(locale), { timeZone: "UTC", ...options });
   return (day: string) => format.format(utc(day));
 }
+
+const dayName = (day: string, locale: string) =>
+  dayFormat(locale, { weekday: "short", month: "short", day: "numeric" })(day);
 
 /** Labels for the round marks inside a timeline: hours, weekdays, Mondays, or months. */
 export function usageTicks(
@@ -47,7 +50,7 @@ export function usageTicks(
   const every = (marks: (period: string) => boolean, label: (period: string) => string) =>
     periods.flatMap((period, index) => (marks(period) ? [{ index, label: label(period) }] : []));
   if (hourly) {
-    const hour = new Intl.DateTimeFormat("en-US", {
+    const hour = dateTimeFormatter("en-US", {
       timeZone,
       hour: "2-digit",
       hourCycle: "h23",
@@ -69,7 +72,7 @@ export function usageTicks(
 
 /** Names one period, for a pointer or finger resting on it. */
 export function usagePeriodLabel(
-  { hourly, periods, timeZone, referenceTime }: UsageTimeline,
+  { hourly, periods, timeZone, referenceTime, settledCount }: UsageTimeline,
   index: number,
   { locale, hour12 }: UsageClock,
   resolve: M = mSource,
@@ -86,15 +89,15 @@ export function usagePeriodLabel(
       locale,
     );
   }
-  const day = dayFormat(locale, { weekday: "short", month: "short", day: "numeric" })(period);
-  return index === periods.length - 1 ? resolve(msg`${{ day }} so far`) : day;
+  const day = dayName(period, locale);
+  return index >= settledCount ? resolve(msg`${{ day }} so far`) : day;
 }
 
 /** Whole dollars once cents stop mattering, for prose and chart labels. */
 export function formatUsageBrief(value: number, metric: UsageTimelineMetric, locale: string) {
   if (metric === "tokens") return formatTokens(value, locale);
   if (value < 100) return formatUsd(value, locale);
-  return new Intl.NumberFormat(locale === "en" ? "en-US" : locale, {
+  return new Intl.NumberFormat(formatLocale(locale), {
     style: "currency",
     currency: "USD",
     maximumFractionDigits: 0,
@@ -111,7 +114,7 @@ function usageTokensLabel(tokens: number, locale: string, resolve: M = mSource) 
   );
 }
 
-export function usageSessionsLabel(count: number, locale: string, resolve: M = mSource) {
+function usageSessionsLabel(count: number, locale: string, resolve: M = mSource) {
   const formatted = formatCount(count, locale);
   return resolve(
     msg`${plural(
@@ -178,7 +181,7 @@ export function usageDisplay(
   clock: UsageClock,
   resolve: M = mSource,
 ) {
-  const { metric, hourly, average, trend, peak, max, periods } = timeline;
+  const { metric, hourly, average, trend, peak, max, periods, labelsBars } = timeline;
   const { locale } = clock;
   const brief = (value: number) => formatUsageBrief(value, metric, locale);
   const rate = () => {
@@ -190,9 +193,7 @@ export function usageDisplay(
   const busiest = (index: number) => {
     const time = hourly
       ? usagePeriodLabel(timeline, index, clock, resolve)
-      : dayFormat(locale, { weekday: "short", month: "short", day: "numeric" })(
-          periods[index] ?? "",
-        );
+      : dayName(periods[index] ?? "", locale);
     return resolve(
       hourly
         ? msg`The busiest hour was ${{ time }}, at ${{ amount: brief(max) }}.`
@@ -207,7 +208,8 @@ export function usageDisplay(
           trend === null ? busiest(peak) : trendSentence(trend, locale, resolve),
         ];
   const { value: headline, other } = usageFigures(merged, metric, locale, resolve);
-  const { thinking } = splitOutputTokens(merged);
+  // Some agents report more reasoning than output.
+  const thinking = Math.min(merged.outputTokens, merged.reasoningTokens);
   return {
     headline,
     detail: detail.filter((sentence) => sentence !== null).join(" "),
@@ -224,7 +226,7 @@ export function usageDisplay(
     average: average > 0 ? resolve(msg`${{ amount: brief(average) }} average`) : null,
     // A week labels every bar already.
     peak:
-      peak === null || periods.length <= WEEK
+      peak === null || labelsBars
         ? null
         : {
             value: brief(max),
@@ -232,23 +234,30 @@ export function usageDisplay(
               msg`Highest ${{ period: hourly ? usagePeriodLabel(timeline, peak, clock, resolve) : formatDayShort(periods[peak] ?? "", locale) }}`,
             ),
           },
-    mix: usageMix(merged, metric).map((row) => ({
-      ...row,
-      ...usageFigures(row, metric, locale, resolve),
-      percent: formatPercent(row.share, undefined, locale),
-      label: mixLabel(row.kind, resolve),
-      note:
-        row.kind === "output" && thinking > 0
-          ? resolve(msg`incl. ${{ tokens: formatTokens(thinking, locale) }} thinking`)
-          : null,
-    })),
+    mix: usageMix(merged, metric).map((row) => {
+      const { value, other } = usageFigures(row, metric, locale, resolve);
+      const percent = formatPercent(row.share, undefined, locale);
+      return {
+        kind: row.kind,
+        share: row.share,
+        label: mixLabel(row.kind, resolve),
+        detail:
+          row.kind === "output" && thinking > 0
+            ? `${percent} · ${resolve(msg`incl. ${{ tokens: formatTokens(thinking, locale) }} thinking`)}`
+            : percent,
+        value,
+        other: row.kind === "unsplit" ? null : other,
+      };
+    }),
     speeds:
       metric === "cost"
         ? usageSpeeds(merged).map((row) => ({
-            ...row,
+            kind: row.kind,
+            share: row.share,
             label: speedLabel(row.kind, resolve),
+            detail: formatPercent(row.share, undefined, locale),
             value: formatUsd(row.costUsd, locale),
-            percent: formatPercent(row.share, undefined, locale),
+            other: null,
           }))
         : [],
     cacheSavings:
@@ -268,3 +277,46 @@ export function usageDisplay(
 }
 
 export type UsageDisplay = ReturnType<typeof usageDisplay>;
+
+/** Agent and model rows, showing the period at `selected` when a pointer or finger rests on one. */
+export function usageRows(
+  timeline: UsageTimeline,
+  selected: number | null,
+  locale: string,
+  resolve: M = mSource,
+) {
+  const { metric, amounts, providers, models } = timeline;
+  const figures = (totals: UsageAmount, split: readonly UsageAmount[]) =>
+    usageFigures(selected === null ? totals : (split[selected] ?? totals), metric, locale, resolve);
+  const share = (totals: { readonly costShare: number; readonly tokenShare: number }) =>
+    formatPercent(metric === "cost" ? totals.costShare : totals.tokenShare, undefined, locale);
+  const picked = selected === null ? undefined : amounts[selected];
+  const unpriced = resolve(msg({ context: "model with no known price" })`Unpriced`);
+  return {
+    picked: picked === undefined ? null : usageFigures(picked, metric, locale, resolve),
+    providersMax: usageRowsMax(providers, metric),
+    modelsMax: usageRowsMax(models, metric),
+    providers: providers.map(({ totals, amounts: split }) => ({
+      provider: totals.provider,
+      detail: `${share(totals)} · ${usageSessionsLabel(totals.sessions, locale, resolve)}`,
+      amounts: split,
+      ...figures(totals, split),
+    })),
+    models: models.map(({ totals, amounts: split }) => {
+      const known = figures(totals, split);
+      const row = {
+        key: `${totals.provider}:${totals.model}`,
+        provider: totals.provider,
+        model: totals.model,
+        detail: share(totals),
+        amounts: split,
+        ...known,
+      };
+      // An unknown price is not a price of zero.
+      if (!isModelCostUnknown(totals)) return row;
+      return metric === "cost"
+        ? { ...row, detail: unpriced, value: "-" }
+        : { ...row, other: unpriced };
+    }),
+  };
+}

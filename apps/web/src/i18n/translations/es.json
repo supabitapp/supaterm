@@ -11280,6 +11280,7 @@
   "560809554eceb935": ["Ahorro por caché: ", ["amount"]],
   "ae66b78c53a2850a": ["Recargo: ", ["amount"]],
   "d0c54cce6d03e6b1": ["La estimación de API excluye el ", ["share"], " de los registros, que no tienen un precio conocido."],
+  "2f3938b87c64406c": "Sin precio",
   "5966626a3cd05f14": "Detalles del uso sin precio",
   "dab4d8d90242d044": "Modelos",
   "acd4c3437d7ecccf": "Horas",

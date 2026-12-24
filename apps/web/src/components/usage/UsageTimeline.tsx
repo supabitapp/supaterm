@@ -19,8 +19,6 @@ import { useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { cn } from "~/lib/utils";
 import { PROVIDER_PRESENTATION } from "./usageProviders";
 
-const LABELED_BARS = 7;
-
 export function figureClass(loading: boolean) {
   return cn("transition-opacity", loading && "opacity-40 delay-150");
 }
@@ -28,17 +26,18 @@ export function figureClass(loading: boolean) {
 /** Reads the period under the pointer. Every plot in the scope spans the axis, so one read serves all. */
 export function useUsageProbe(count: number) {
   const axisRef = useRef<HTMLDivElement>(null);
-  const [fraction, setFraction] = useState<number | null>(null);
+  const [index, setIndex] = useState<number | null>(null);
   const track = (event: PointerEvent<HTMLElement>) => {
     const box = axisRef.current?.getBoundingClientRect();
     if (box === undefined || box.width === 0) return;
-    const next = (event.clientX - box.left) / box.width;
-    setFraction(next >= 0 && next < 1 ? next : null);
+    const next = Math.floor(((event.clientX - box.left) / box.width) * count);
+    setIndex(next >= 0 && next < count ? next : null);
   };
-  const clear = () => setFraction(null);
+  const clear = () => setIndex(null);
   return {
     axisRef,
-    probe: fraction === null || count === 0 ? null : Math.floor(fraction * count),
+    // A shorter range can arrive while the pointer rests on the chart.
+    probe: index !== null && index < count ? index : null,
     scope: {
       onPointerDown: track,
       onPointerMove: track,
@@ -157,11 +156,10 @@ export function UsageTotalPlot({
   readonly probe: number | null;
   readonly loadingProviders?: ReadonlySet<UsageProviderKind>;
 }) {
-  const { periods, amounts, metric, max, average, hourly, providers } = timeline;
+  const { periods, amounts, metric, max, average, settledCount, labelsBars, providers } = timeline;
   const count = periods.length;
-  const labeled = count <= LABELED_BARS;
   return (
-    <PlotFrame count={count} probe={probe} className={cn("h-40", labeled && "pt-6")}>
+    <PlotFrame count={count} probe={probe} className={cn("h-40", labelsBars && "pt-6")}>
       <div className="relative flex h-full">
         {amounts.map((amount, index) => {
           const total = usageAmount(amount, metric);
@@ -171,7 +169,7 @@ export function UsageTotalPlot({
               key={periods[index]}
               className="flex min-w-0 flex-1 flex-col items-center justify-end"
             >
-              {labeled ? (
+              {labelsBars ? (
                 <span className="z-1 mb-1 rounded-sm bg-background px-1 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
                   {formatUsageBrief(total, metric, clock.locale)}
                 </span>
@@ -179,7 +177,7 @@ export function UsageTotalPlot({
               <div
                 className={cn(
                   "flex min-h-0.5 shrink-0 flex-col-reverse gap-px overflow-hidden rounded-t-xs",
-                  !hourly && index === count - 1 && "opacity-45",
+                  index >= settledCount && "opacity-45",
                 )}
                 style={{
                   height: `${(total / max) * 100}%`,
@@ -298,18 +296,13 @@ export function UsageMix({
     >
       <ShareList title={gt`By type`} aside={cacheSavings}>
         {mix.map((row) => (
-          <ShareRow
-            key={row.kind}
-            {...row}
-            detail={row.note === null ? row.percent : `${row.percent} · ${row.note}`}
-            other={row.kind === "unsplit" ? null : row.other}
-          />
+          <ShareRow key={row.kind} {...row} />
         ))}
       </ShareList>
       {speeds.length > 0 ? (
         <ShareList title={gt`By speed`} aside={premium}>
           {speeds.map((row) => (
-            <ShareRow key={row.kind} {...row} detail={row.percent} other={null} />
+            <ShareRow key={row.kind} {...row} />
           ))}
         </ShareList>
       ) : null}

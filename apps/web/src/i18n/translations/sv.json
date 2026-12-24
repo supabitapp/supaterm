@@ -11017,6 +11017,7 @@
   "560809554eceb935": ["Cachebesparingar: ", ["amount"]],
   "ae66b78c53a2850a": ["Premium: ", ["amount"]],
   "d0c54cce6d03e6b1": ["API-uppskattningen utesluter ", ["share"], " av posterna, som saknar känt pris."],
+  "2f3938b87c64406c": "Utan pris",
   "5966626a3cd05f14": "Detaljer om användning utan pris",
   "dab4d8d90242d044": "Modeller",
   "acd4c3437d7ecccf": "Timmar",

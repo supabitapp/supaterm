@@ -11538,6 +11538,7 @@
   "560809554eceb935": ["Cache-Ersparnis: ", ["amount"]],
   "ae66b78c53a2850a": ["Aufpreis: ", ["amount"]],
   "d0c54cce6d03e6b1": ["Die API-Schätzung schließt ", ["share"], " der Einträge ohne bekannten Preis aus."],
+  "2f3938b87c64406c": "Ohne Preis",
   "5966626a3cd05f14": "Details zur Nutzung ohne Preis",
   "dab4d8d90242d044": "Modelle",
   "acd4c3437d7ecccf": "Stunden",
