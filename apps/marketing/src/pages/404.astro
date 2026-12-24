@@ -8,7 +8,7 @@ import Layout from "../layouts/Layout.astro";
     <div class="dot-grid" aria-hidden="true"></div>
 
     <div class="container not-found-inner">
-      <div class="not-found-mark"><FloatingB state="error" loops={3} /></div>
+      <div class="not-found-mark on-ink"><FloatingB state="error" loops={3} /></div>
       <p class="eyebrow" data-rise>Error 404</p>
       <h1 class="not-found-title display" data-rise style="--d:90ms">This page has been severed.</h1>
       <p class="not-found-sub" data-rise style="--d:180ms">
@@ -33,8 +33,8 @@ import Layout from "../layouts/Layout.astro";
 
 <style>
   .not-found {
-    --mark-height: clamp(200px, 22vw, 280px);
-    --dot-size: calc(var(--mark-height) / 80);
+    --mark-height: clamp(160px, 18vw, 220px);
+    --dot-size: calc(var(--mark-height) / 110);
     --grid-fade: radial-gradient(ellipse 70% 60% at 50% 40%, black 30%, transparent 100%);
     flex: 1;
     display: flex;
@@ -50,11 +50,16 @@ import Layout from "../layouts/Layout.astro";
     text-align: center;
   }
 
+  /* B glows on ink, so it sits on a tile like the app icon's. */
   .not-found-mark {
     display: grid;
     place-content: center;
+    width: var(--mark-height);
     height: var(--mark-height);
-    margin-bottom: 32px;
+    margin: 0 auto 32px;
+    overflow: hidden;
+    border-radius: 22%;
+    background: var(--bg);
   }
 
   .not-found-title {

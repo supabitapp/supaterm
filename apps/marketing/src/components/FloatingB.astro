@@ -4,67 +4,36 @@ import type { BOLT_STATES } from "@supaterm/brand/motions";
 import { ERROR, GOLD } from "@supaterm/brand/palette";
 import { boltSvgParts } from "@supaterm/brand/svg";
 
-import { BOLT_FILL, BOLT_SCALE, MARK_DOTS } from "../lib/floatingB";
+import { BOLT_SCALE, MARK_DOTS } from "../lib/floatingB";
 
 interface Props {
   readonly state: keyof typeof BOLT_STATES;
   /** Settle after this many loops, so an open tab stops repainting. */
   readonly loops?: number;
-  /** Open the page with the zoom onto B; its entrances wait for it. */
-  readonly intro?: boolean;
-  /** Fly into the nav's B as the page scrolls. */
-  readonly dock?: boolean;
 }
 
-const { state, loops, intro = false, dock = false } = Astro.props;
+const { state, loops } = Astro.props;
 // B at rest, drawn with the page: what shows before the live B takes over, or instead of it.
 const still = boltSvgParts(drawBolt(), state === "error" ? ERROR : { ...GOLD, glow: null });
 const stillSvg = `<svg viewBox="0 0 1000 1000" aria-hidden="true">${still.defs ? `<defs>${still.defs}</defs>` : ""}<g transform="translate(500 500) scale(${BOLT_SCALE}) translate(-500 -500)">${still.body}</g></svg>`;
 ---
 
-{
-  intro && (
-    <script is:inline>
-      // The opening zoom holds the page's entrances until B lands; this lets them go if it never
-      // starts.
-      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        document.documentElement.dataset.intro = "";
-        setTimeout(() => document.documentElement.removeAttribute("data-intro"), 2000);
-      }
-    </script>
-  )
-}
-<div class="floating-b" data-state={state} data-loops={loops} data-dock={dock || undefined} data-intro={intro || undefined} style={{ "--bolt-fill": BOLT_FILL, "--mark-dots": MARK_DOTS }} role="img" aria-label="Supaterm">
+<div class="floating-b" data-state={state} data-loops={loops} style={{ "--mark-dots": MARK_DOTS }} role="img" aria-label="Supaterm">
   <div class="fb-still" set:html={stillSvg} />
   <canvas class="fb-aura"></canvas>
   <canvas class="fb-b"></canvas>
 </div>
-{intro && <canvas class="fb-cover" aria-hidden="true"></canvas>}
 
 <script>
   import { mountFloatingB } from "../lib/floatingB";
-  import { dockIntoNav } from "../lib/navDock";
 
-  const cover = document.querySelector<HTMLCanvasElement>(".fb-cover");
-  const navMark = document.querySelector<HTMLElement>(".nav .floating-b");
-  const docking = document.querySelector(".floating-b[data-dock]") !== null;
-  for (const el of document.querySelectorAll<HTMLElement>(".floating-b")) {
-    if (el === navMark && !docking) continue;
-    try {
-      mountFloatingB(el, el.dataset.intro === undefined ? null : cover);
-      if (el.dataset.dock !== undefined && navMark) dockIntoNav(el, navMark);
-    } catch (error) {
-      cover?.remove();
-      document.documentElement.removeAttribute("data-intro");
-      throw error;
-    }
-  }
+  for (const el of document.querySelectorAll<HTMLElement>(".floating-b")) mountFloatingB(el);
 </script>
 
 <style>
   /* B and an aura cast by its own shape, each on a canvas larger than the box so the glow has
      room, bobbing together. The aura is screened onto the page so it lights the background and
-     its grid rather than sitting on top as a disc. */
+     its grid rather than sitting on top as a disc, so B belongs on an ink surface. */
   .floating-b {
     --mark-size: calc(var(--dot-size) * var(--mark-dots));
     position: relative;
@@ -72,12 +41,6 @@ const stillSvg = `<svg viewBox="0 0 1000 1000" aria-hidden="true">${still.defs ?
     aspect-ratio: 1;
     user-select: none;
     -webkit-user-select: none;
-  }
-  .floating-b[data-dock] {
-    pointer-events: none;
-  }
-  .floating-b[data-idle] {
-    visibility: hidden;
   }
   .fb-still,
   .fb-aura,
@@ -123,73 +86,7 @@ const stillSvg = `<svg viewBox="0 0 1000 1000" aria-hidden="true">${still.defs ?
       animation: none;
     }
   }
-  /* Each layer flies into the nav, not the box: a transform or z-index on the box would isolate
-     the aura's screen blend from the page. */
-  @media (prefers-reduced-motion: no-preference) {
-    @supports (animation-timeline: scroll()) and (scale: pow(0.5, 0.5)) {
-      .floating-b[data-idle] {
-        visibility: visible;
-      }
-      .floating-b[data-dock] > * {
-        z-index: 51;
-        animation-name: fb-float, fb-dock, fb-docked;
-        animation-duration: 5.2s, auto, auto;
-        animation-timing-function: ease-in-out, linear, step-start;
-        animation-iteration-count: infinite, 1, 1;
-        animation-fill-mode: none, both, both;
-        animation-timeline: auto, scroll(root), scroll(root);
-        animation-range:
-          normal,
-          0 var(--dock-distance),
-          var(--dock-distance) calc(var(--dock-distance) + 1px);
-      }
-    }
-  }
-  @keyframes fb-docked {
-    to {
-      opacity: 0;
-    }
-  }
-  /* Drifts on a smoothstep and shrinks geometrically, so B's size falls evenly as it rises. */
-  @keyframes fb-dock {
-    20% {
-      translate: calc(var(--dock-x) * 0.104) 0;
-      scale: pow(var(--dock-k), 0.2);
-    }
-    40% {
-      translate: calc(var(--dock-x) * 0.352) 0;
-      scale: pow(var(--dock-k), 0.4);
-    }
-    60% {
-      translate: calc(var(--dock-x) * 0.648) 0;
-      scale: pow(var(--dock-k), 0.6);
-    }
-    80% {
-      translate: calc(var(--dock-x) * 0.896) 0;
-      scale: pow(var(--dock-k), 0.8);
-    }
-    to {
-      translate: var(--dock-x) 0;
-      scale: var(--dock-k);
-    }
-  }
   .floating-b:global(.is-settled) :is(.fb-aura, .fb-b) {
     animation-play-state: paused;
-  }
-
-  /* The opening zoom's cover: the page's background until the zoom draws over it, so the page
-     never shows before it. The zoom keeps it shown through its handoff. */
-  .fb-cover {
-    display: none;
-    position: fixed;
-    inset: 0;
-    width: 100vw;
-    height: 100vh;
-    z-index: 2147483647;
-    pointer-events: none;
-    background: var(--bg);
-  }
-  :global(html[data-intro]) .fb-cover {
-    display: block;
   }
 </style>

@@ -106,7 +106,7 @@ const { command, class: className, ...rest } = Astro.props;
   .command-copy:hover,
   .command-copy[data-copied] {
     color: var(--fg);
-    background-color: rgba(255, 255, 255, 0.08);
+    background-color: color-mix(in oklch, var(--fg) 8%, transparent);
   }
 
   .command-copy:active {

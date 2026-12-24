@@ -16,7 +16,6 @@ import sidePulsePoster from "../assets/device-sidepulse.webp";
 import Layout from "../layouts/Layout.astro";
 import { STATUS_COLORS } from "../lib/deviceModels/codexMicroDemo";
 import { SIDE_PULSE_COLORS } from "../lib/deviceModels/sidePulseEffects";
-import { SITE_COLORS } from "../lib/site";
 
 // The keycap legends the app's own Codex Micro layout shows, drawn onto the model's keys.
 const keycapIcons = {
@@ -49,7 +48,6 @@ const keyColors = [
 ---
 
 <Layout
-  colors={SITE_COLORS}
   title="Features | Supaterm"
   description="Supaterm works with your favorite gadgets. See what your agents are doing on SidePulse and Codex Micro."
 >
@@ -61,7 +59,7 @@ const keyColors = [
       </div>
 
       <div id="sidepulse" class="device">
-        <div class="device-stage" data-device="sidepulse">
+        <div class="device-stage on-ink" data-device="sidepulse">
           <Image
             src={sidePulsePoster}
             alt="A SidePulse Pro in the SD card slot of a MacBook Pro, its LEDs glowing cyan"
@@ -101,7 +99,7 @@ const keyColors = [
       </div>
 
       <div id="codex-micro" class="device device--flipped">
-        <div class="device-stage" data-device="codex-micro" data-icons={JSON.stringify(keycapIcons)}>
+        <div class="device-stage on-ink" data-device="codex-micro" data-icons={JSON.stringify(keycapIcons)}>
           <Image
             src={codexMicroPoster}
             alt="A Codex Micro keyboard with its six agent keys lit orange, blue, green, white, and red"
@@ -193,7 +191,7 @@ const keyColors = [
 
 <style>
   .sec-hardware {
-    padding: 96px 0;
+    padding: var(--section-pad) 0 96px;
   }
 
   .device {
@@ -222,8 +220,7 @@ const keyColors = [
     position: relative;
     aspect-ratio: 4 / 3;
     overflow: hidden;
-    border: 1px solid var(--border);
-    border-radius: 14px;
+    border-radius: var(--radius-card);
     background:
       radial-gradient(ellipse 70% 60% at 50% 42%, color-mix(in oklch, var(--fg) 5%, transparent), transparent),
       var(--sidebar);
@@ -313,7 +310,7 @@ const keyColors = [
     flex-shrink: 0;
     border-radius: 50%;
     background: var(--light);
-    box-shadow: 0 0 10px color-mix(in oklch, var(--light) 60%, transparent);
+    box-shadow: 0 0 0 1px var(--border-strong), 0 0 10px color-mix(in oklch, var(--light) 60%, transparent);
   }
 
   .key-colors {
