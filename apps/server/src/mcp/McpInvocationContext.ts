@@ -16,6 +16,7 @@ import type * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import type { McpToolExposureMode } from "@supaterm/provider-core/server/mcpSession";
+import { buildHostedThreadLink, threadWebUrl } from "@supaterm/shared/promptLinks";
 import { formatThreadLink } from "@supaterm/shared/threadLinks";
 
 const ALL_MCP_CAPABILITIES = [
@@ -163,6 +164,8 @@ export interface McpInvocationScope {
   readonly workflows?: boolean;
   /** True while Labs → Thread groups is on here; `/mcp` reads it per request. Unset is off. */
   readonly threadGroups?: boolean;
+  /** True while this server's thread links for outside clients skip app.supaterm.com. Unset is off. */
+  readonly directThreadLinks?: boolean;
   /**
    * The origin this `/mcp` request reached. Hosted clients cannot see the URL they were
    * configured with, so links they must fetch carry it. Unset in-process.
@@ -181,19 +184,23 @@ export const callerThread = (
   scope.thread === undefined ? scope.client?.senderThread : { threadId: scope.thread.threadId };
 
 /**
- * Supaterm renders `supaterm-thread://` links as thread chips. Other MCP clients cannot open them, so
- * they get a web URL on the origin they reached instead.
+ * Supaterm renders `supaterm-thread://` links as thread chips. Other MCP clients cannot open them,
+ * and many show only web addresses as links, so they get one: on app.supaterm.com, which opens the
+ * app, or on the origin they reached when this server's links are direct.
  * A known `title` labels the chip for clients that cannot load this environment's threads.
  */
 export const threadLinkFor = (
-  scope: Pick<McpInvocationScope, "environmentId" | "client">,
+  scope: Pick<McpInvocationScope, "environmentId" | "client" | "directThreadLinks">,
   threadId: ThreadId,
   title?: string,
 ): string => {
-  const origin = scope.client?.webOrigin;
-  return origin === undefined
-    ? formatThreadLink({ environmentId: scope.environmentId, threadId }, title)
-    : `${origin}/${encodeURIComponent(scope.environmentId)}/${encodeURIComponent(threadId)}`;
+  const webOrigin = scope.client?.webOrigin;
+  if (webOrigin === undefined) {
+    return formatThreadLink({ environmentId: scope.environmentId, threadId }, title);
+  }
+  return scope.directThreadLinks === true
+    ? threadWebUrl(webOrigin, scope.environmentId, threadId)
+    : buildHostedThreadLink({ environmentId: scope.environmentId, threadId, webOrigin });
 };
 
 export class McpInvocationContext extends Context.Service<

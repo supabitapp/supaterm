@@ -382,6 +382,10 @@
       "value": false,
       "locked": true
     },
+    "threadLinksOpenApp": {
+      "value": true,
+      "locked": true
+    },
     "threadTitleInstructions": {
       "value": "",
       "locked": true

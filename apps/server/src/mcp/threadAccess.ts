@@ -66,8 +66,20 @@ const suggestedThreadId = (threadId: ThreadId) => {
 // Attached-thread context ids are the thread id behind a `thread_` kind prefix.
 const attachedThreadContextPrefix = "thread_";
 
+// A web address an outside client was given as a thread's link, on app.supaterm.com or here.
+const webThreadLink = (threadId: ThreadId, scope: McpInvocationContext.McpInvocationScope) =>
+  /^https?:/i.test(threadId)
+    ? parseThreadLinkHref(
+        threadId,
+        [scope.client?.webOrigin, scope.origin].filter((origin) => origin !== undefined),
+      )
+    : null;
+
 // A pasted link (bare or Markdown) names its thread; only this environment's can be read here.
-const candidateThreadIds = (threadId: ThreadId, environmentId: EnvironmentId) => {
+const candidateThreadIds = (threadId: ThreadId, scope: McpInvocationContext.McpInvocationScope) => {
+  const { environmentId } = scope;
+  const web = webThreadLink(threadId, scope);
+  if (web !== null) return web.environmentId === environmentId ? [web.threadId] : [];
   if (!hasThreadLinks(threadId)) {
     const ids = [threadId];
     if (
@@ -121,14 +133,14 @@ export const threadNotFound = Effect.fn("OrchestratorMcpService.threadNotFound")
     }
   }
   let suggested: ThreadId | null = null;
-  for (const candidate of candidateThreadIds(threadId, scope.environmentId)) {
+  for (const candidate of candidateThreadIds(threadId, scope)) {
     const shell = yield* threads.getThreadShell(candidate).pipe(Effect.orElseSucceed(() => null));
     if (shell !== null && shell.deletedAt === null) {
       suggested = candidate;
       break;
     }
   }
-  if (suggested !== null && hasThreadLinks(threadId)) {
+  if (suggested !== null && (hasThreadLinks(threadId) || webThreadLink(threadId, scope) !== null)) {
     return yield* new OrchestratorMcpFailure({
       code: "thread_not_found",
       message: `\`${threadId}\` is a thread link, not a thread id. Pass \`${suggested}\` instead.`,

@@ -336,7 +336,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     { error: "linked_environments_off", message: linksDisabled },
     { status: 403, headers: { "cache-control": "no-store" } },
   );
-  const disabled = { threadGroups: false, workflows: false };
+  const disabled = { threadGroups: false, workflows: false, directThreadLinks: false };
   const settingsFlags =
     serverSettings === undefined
       ? Effect.succeed(disabled)
@@ -344,6 +344,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
           Effect.map((settings) => ({
             threadGroups: settings.threadGroupsEnabled,
             workflows: settings.workflowsEnabled,
+            directThreadLinks: !settings.threadLinksOpenApp,
           })),
           Effect.orElseSucceed(() => disabled),
         );
@@ -466,7 +467,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     );
     if (asked === undefined) return invalidModeLimit;
     const limited = McpInvocationContext.withRuntimeModeCeiling(asked, runtimeModeCeiling);
-    const { workflows, threadGroups } = yield* settingsFlags;
+    const { workflows, threadGroups, directThreadLinks } = yield* settingsFlags;
     if (limited.client?.linked === true && linksDisabled !== undefined) {
       return linkedEnvironmentsOff;
     }
@@ -482,6 +483,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
           : undefined,
       threadGroups,
       workflows,
+      directThreadLinks,
       origin,
       ...(forge === undefined ? {} : { forge }),
       ...(toolExposure === undefined ? {} : { toolExposure }),
