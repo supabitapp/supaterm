@@ -7,7 +7,6 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import * as Command from "effect/cli/Command";
 import * as Yaml from "effect/encoding/Yaml";
 
 const WORKFLOWS = ".github/workflows";
@@ -175,7 +174,7 @@ const jobProblems = (workflows: Workflows, file: string, job: Job): ReadonlyArra
   });
 };
 
-const checkCiRunners = Effect.fn("checkCiRunners")(function* () {
+const checkCiRunners = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const directory = path.join(yield* path.fromFileUrl(new URL("..", import.meta.url)), WORKFLOWS);
@@ -205,9 +204,5 @@ const checkCiRunners = Effect.fn("checkCiRunners")(function* () {
 });
 
 if (import.meta.main) {
-  Command.make("check-ci-runners", {}, checkCiRunners).pipe(
-    Command.run({ version: "0.0.0" }),
-    Effect.provide(NodeServices.layer),
-    NodeRuntime.runMain,
-  );
+  checkCiRunners.pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain);
 }
