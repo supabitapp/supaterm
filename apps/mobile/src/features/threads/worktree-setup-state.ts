@@ -10,7 +10,6 @@ import type { ThreadFeedRow } from "./pending-thread-feed";
 export interface WorktreeSetupCardProps {
   snapshot: WorktreeSetupSnapshot;
   turnStarted: boolean;
-  onCancel: () => void;
   onSkipWorktree: (() => void) | null;
 }
 

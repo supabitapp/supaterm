@@ -1,5 +1,7 @@
 import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import { worktreeSetupStageLabel } from "@supaterm/client-runtime/contract-labels";
+import { worktreeSetupSlowAt } from "@supaterm/client-runtime/worktree-setup";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import type { WorktreeSetupSnapshot, WorktreeSetupStage } from "@supaterm/contracts/worktreeSetup";
 import {
@@ -21,6 +23,7 @@ import { Spinner } from "~/components/ui/spinner";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { cn } from "~/lib/utils";
+import { useDeadlinePassed } from "~/hooks/useDeadline";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { tickLiveDuration } from "~/lib/tickTextContent";
 import { Collapsible, CollapsiblePanel } from "../ui/collapsible";
@@ -31,6 +34,7 @@ import { T, useGT, useMessages, msg } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
 
 interface WorktreeSetupCardProps {
+  environmentId: EnvironmentId;
   snapshot: WorktreeSetupSnapshot;
   projectRoot?: string | undefined;
   onCancel: (() => void) | null;
@@ -337,6 +341,7 @@ function CollapsedSummaryRow({ snapshot }: { snapshot: WorktreeSetupSnapshot }) 
 }
 
 export function WorktreeSetupCard({
+  environmentId,
   snapshot,
   projectRoot,
   onCancel,
@@ -351,6 +356,9 @@ export function WorktreeSetupCard({
   const running = snapshot.phase === "running";
   const checkingProject = snapshot.stages.some(
     (stage) => stage.id === "check-project" && stage.status === "running",
+  );
+  const slow = useDeadlinePassed(
+    checkingProject ? null : worktreeSetupSlowAt(environmentId, snapshot),
   );
   const [detailsOpen, toggleDetails] = useTimelineDisclosure();
   const setupStage = snapshot.stages.find((stage) => stage.id === "setup-script");
@@ -433,17 +441,21 @@ export function WorktreeSetupCard({
             <T>Open terminal</T>
           </Button>
         ) : null}
-        {onSkipWorktree && !checkingProject ? (
-          <Button type="button" size="xs" variant="ghost-muted" onClick={onSkipWorktree}>
-            <FolderIcon aria-hidden />
-            <T>Skip worktree</T>
-          </Button>
-        ) : null}
-        {onCancel && running && !checkingProject ? (
-          <Button type="button" size="xs" variant="ghost-muted" onClick={onCancel}>
-            <XIcon aria-hidden />
-            <T>Cancel</T>
-          </Button>
+        {slow && (onSkipWorktree || onCancel) ? (
+          <div className="flex items-center gap-0.5 transition-opacity duration-150 ease-drawer starting:opacity-0 motion-reduce:transition-none">
+            {onSkipWorktree ? (
+              <Button type="button" size="xs" variant="ghost-muted" onClick={onSkipWorktree}>
+                <FolderIcon aria-hidden />
+                <T>Skip worktree</T>
+              </Button>
+            ) : null}
+            {onCancel ? (
+              <Button type="button" size="xs" variant="ghost-muted" onClick={onCancel}>
+                <XIcon aria-hidden />
+                <T>Cancel</T>
+              </Button>
+            ) : null}
+          </div>
         ) : null}
       </div>
     </section>

@@ -82,12 +82,6 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 - decided: #758
 - revisit: The maintainer asks for it.
 
-### steer-labels
-
-- reason: Messages that steer a run carry no Steer label. The label above a message shows only "Not sent" and "Cancelled". The last steer the agent has not read shows "Waiting to be read" below its bubble until the agent reads it.
-- decided: sweep through 5af8b66ed9, waiting note added by the maintainer 2026-12-23
-- revisit: The maintainer asks for it.
-
 ### migration-skips
 
 - skipped: none

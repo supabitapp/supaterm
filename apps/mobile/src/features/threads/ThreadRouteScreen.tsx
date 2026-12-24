@@ -1558,13 +1558,6 @@ function ThreadRouteContent(
       ? worktreeSetup.phase === "running" && !worktreeSetupAgentStarted(worktreeSetup)
       : selectedThreadDetailHasPreparingRun;
   const cancelWorktreeSetup = useAtomCommand(vcsEnvironment.cancelWorktreeSetup);
-  const handleCancelWorktreeSetup = () => {
-    if (!selectedThread) return;
-    return cancelWorktreeSetup({
-      environmentId: selectedThread.environmentId,
-      input: { threadId: selectedThread.id },
-    });
-  };
   const stopTarget =
     selectedThread && (awaitingBootstrapTurn || composer.interruptibleRunId !== null)
       ? JSON.stringify([
@@ -1577,8 +1570,11 @@ function ThreadRouteContent(
     if (!selectedThread || target !== stopTarget) return;
     confirmedStopTargetsRef.current.add(target);
     if (awaitingBootstrapTurn) {
-      const result = await handleCancelWorktreeSetup();
-      if (result?._tag !== "Success" || result.value.cancelled) return;
+      const result = await cancelWorktreeSetup({
+        environmentId: selectedThread.environmentId,
+        input: { threadId: selectedThread.id },
+      });
+      if (result._tag !== "Success" || result.value.cancelled) return;
     }
     void handleStopThread(
       scopedThreadKey(selectedThread.environmentId, selectedThread.id),
@@ -1811,7 +1807,6 @@ function ThreadRouteContent(
             ? {
                 snapshot: worktreeSetup,
                 turnStarted: setupTurnStartedAt !== null,
-                onCancel: () => void handleCancelWorktreeSetup(),
                 onSkipWorktree:
                   skippablePrompt && selectedThreadProject ? handleSkipWorktree : null,
               }

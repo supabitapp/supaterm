@@ -5,17 +5,23 @@ import {
   type WorktreeSetupSnapshot,
   type WorktreeSetupStage,
 } from "@supaterm/contracts/worktreeSetup";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { worktreeSetupStageLabel } from "@supaterm/client-runtime/contract-labels";
-import { worktreeSetupAgentStarted } from "@supaterm/client-runtime/worktree-setup";
+import {
+  worktreeSetupAgentStarted,
+  worktreeSetupSlowAt,
+} from "@supaterm/client-runtime/worktree-setup";
 import { useEffect } from "react";
 import { Platform, Pressable, ScrollView, View } from "react-native";
 import Animated, {
   Easing,
+  FadeIn,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useDeadlinePassed } from "../../lib/clock";
 import { useReduceMotion } from "../../lib/useReducedMotionPreference";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -71,7 +77,11 @@ export function WorktreeSetupCard({
   exiting,
   ...props
 }: WorktreeSetupCardProps &
-  SetupDetailsControl & { readonly exiting: boolean; readonly chipCarried: boolean }) {
+  SetupDetailsControl & {
+    readonly environmentId: EnvironmentId;
+    readonly exiting: boolean;
+    readonly chipCarried: boolean;
+  }) {
   const reduceMotion = useReduceMotion();
   const height = useSharedValue(0);
   const progress = useSharedValue(1);
@@ -101,7 +111,8 @@ export function WorktreeSetupCard({
 }
 
 function SetupCard(
-  props: WorktreeSetupCardProps & SetupDetailsControl & { readonly chipCarried: boolean },
+  props: WorktreeSetupCardProps &
+    SetupDetailsControl & { readonly environmentId: EnvironmentId; readonly chipCarried: boolean },
 ) {
   const mode = worktreeSetupCardMode(
     props.snapshot,
@@ -112,9 +123,12 @@ function SetupCard(
   return mode === "card" ? <WorktreeSetupHeaderCard {...props} /> : null;
 }
 
-function WorktreeSetupHeaderCard(props: WorktreeSetupCardProps) {
+function WorktreeSetupHeaderCard(
+  props: WorktreeSetupCardProps & { readonly environmentId: EnvironmentId },
+) {
   const gt = useGT();
-  const { snapshot, turnStarted, onCancel, onSkipWorktree } = props;
+  const { snapshot, turnStarted, onSkipWorktree } = props;
+  const slow = useDeadlinePassed(worktreeSetupSlowAt(props.environmentId, snapshot));
   const running = snapshot.phase === "running";
   const failed =
     snapshot.phase === "failed" || snapshot.stages.some((stage) => stage.status === "failed");
@@ -136,21 +150,14 @@ function WorktreeSetupHeaderCard(props: WorktreeSetupCardProps) {
       </View>
       <View className="pt-1 pb-2">
         <SetupStages snapshot={snapshot} compact />
-        {running && !turnStarted ? (
-          <View className="ml-8 flex-row flex-wrap gap-3 pt-2">
-            {onSkipWorktree ? (
-              <Button
-                label={gt`Skip worktree`}
-                accessibilityHint={gt`Runs the agent in the project folder instead`}
-                onPress={onSkipWorktree}
-              />
-            ) : null}
+        {slow && !turnStarted && onSkipWorktree ? (
+          <Animated.View entering={FadeIn.duration(140)} className="ml-8 flex-row pt-2">
             <Button
-              label={gt`Cancel setup`}
-              accessibilityLabel={gt`Cancel worktree setup`}
-              onPress={onCancel}
+              label={gt`Skip worktree`}
+              accessibilityHint={gt`Runs the agent in the project folder instead`}
+              onPress={onSkipWorktree}
             />
-          </View>
+          </Animated.View>
         ) : null}
       </View>
     </View>
