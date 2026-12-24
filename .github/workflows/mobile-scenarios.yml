@@ -1,0 +1,110 @@
+name: Mobile Scenarios
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-scenarios-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IOS_DEVICE_TYPE: com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro
+  # The scenario engine writes element references the 0.22 daemon refuses, and the 0.22 client
+  # it runs with accepts an older daemon only over HTTP. Drop this once the two agree.
+  DEVICE_DAEMON_VERSION: 0.21.43
+
+jobs:
+  ios:
+    name: iOS Scenarios
+    runs-on: depot-macos-27
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Mise
+        uses: ./.github/actions/setup-mise
+      - name: Select Xcode 27.1
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+        run: |
+          xcodebuild -version
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+      - name: Install workspace dependencies
+        run: |
+          mise exec -- pnpm config set virtualStoreType project --location project
+          mise exec -- vp install --filter=@supaterm/mobile... --filter=@supaterm/scripts... --filter=supaterm...
+
+      # The runner builds the dev app only when no cached one matches the native code's
+      # fingerprint, so an older cache is still worth restoring.
+      - id: app-cache
+        name: Restore the iOS dev app
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/supaterm/native-clients/artifacts/ios
+          key: mobile-scenarios-ios-app-${{ runner.arch }}-xcode-27.1-${{ hashFiles('pnpm-lock.yaml', 'apps/mobile/package.json', 'apps/mobile/app.config.ts', 'apps/mobile/modules/**', 'apps/mobile/plugins/**', 'native/iroh/**', 'patches/**') }}
+          restore-keys: |
+            mobile-scenarios-ios-app-${{ runner.arch }}-xcode-27.1-
+      - name: Setup iroh
+        uses: ./.github/actions/setup-mobile-iroh
+        with:
+          platform: ios
+      - name: Build the iOS dev app
+        env:
+          SUPATERM_NATIVE_CLIENT_VERBOSE: "1"
+        run: node scripts/mobile-native-client.ts ensure ios --prepare
+      # Saved here, not at the end of the job, so a failed scenario does not cost the next run a build.
+      - name: Save the iOS dev app
+        if: steps.app-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/supaterm/native-clients/artifacts/ios
+          key: ${{ steps.app-cache.outputs.cache-primary-key }}
+
+      - name: Wait for iOS simulator runtimes to settle
+        uses: ./.github/actions/wait-ios-simulator-runtimes
+        with:
+          device-type: ${{ env.IOS_DEVICE_TYPE }}
+      - name: Boot a simulator
+        run: |
+          device="$(xcrun simctl create supaterm-scenarios "$IOS_DEVICE_TYPE")"
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          echo "SUPATERM_SCENARIO_IOS_DEVICE=$device" >> "$GITHUB_ENV"
+
+      - name: Start the device daemon
+        run: |
+          npx --yes "agent-device@$DEVICE_DAEMON_VERSION" devices --platform ios --daemon-server-mode http
+          token="$(jq -er .token ~/.agent-device/daemon.json)"
+          port="$(jq -er .httpPort ~/.agent-device/daemon.json)"
+          echo "::add-mask::$token"
+          {
+            echo "AGENT_DEVICE_DAEMON_AUTH_TOKEN=$token"
+            echo "AGENT_DEVICE_DAEMON_BASE_URL=http://127.0.0.1:$port"
+          } >> "$GITHUB_ENV"
+
+      - name: Run iOS scenarios
+        timeout-minutes: 45
+        run: vp run scenarios --target ios --video off
+
+      - name: Publish summary
+        if: always()
+        run: |
+          if test -f scripts/.e2e/summary.md; then
+            cat scripts/.e2e/summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload traces and screenshots
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-scenarios
+          path: scripts/.e2e/
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7
