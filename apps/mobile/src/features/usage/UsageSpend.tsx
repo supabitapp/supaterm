@@ -246,8 +246,11 @@ function TotalPlot({
                 }}
               >
                 {labeled ? (
-                  <View className="absolute bottom-full mb-0.5 items-center rounded-sm bg-grouped-card px-0.5">
-                    <Text numberOfLines={1} className="text-xs tabular-nums text-foreground-muted">
+                  <View className="absolute bottom-full mb-0.5 w-14 items-center">
+                    <Text
+                      numberOfLines={1}
+                      className="bg-grouped-card px-0.5 text-xs tabular-nums text-foreground-muted"
+                    >
                       {formatUsageBrief(total, metric, clock.locale)}
                     </Text>
                   </View>
