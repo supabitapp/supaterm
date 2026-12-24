@@ -6,9 +6,12 @@ import {
   type ServerProvider,
   UsageLimitSourceId,
 } from "@supaterm/contracts";
+import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
 import { usageLimitLedger } from "./usageLimitLedger.ts";
+import { usageRunway } from "./usageLimitRunway.ts";
+import { runwayDisplay } from "./usageLimitRunwayCopy.ts";
 import {
   type LimitAccount,
   collectProviderUsageLimits,
@@ -1035,6 +1038,81 @@ describe("pooled account columns", () => {
       [75, 25, 2],
       [100, 0, 2],
     ]);
+  });
+
+  it("forecasts a run-out only for quota that is usable and spent ahead of the clock", () => {
+    const day = 86_400_000;
+    const week = (usedPercent: number, resetsInDays: number) => ({
+      ...weekly,
+      usedPercent,
+      resetsAt: DateTime.formatIso(DateTime.makeUnsafe(now + resetsInDays * day)),
+    });
+    const session = { ...window, usedPercent: 10 };
+    const accounts = [
+      account("ahead", [session, week(80, 3.5)]),
+      account("early", [session, week(3, 6.9)]),
+      account("steady", [session, week(50, 3.5)]),
+      account("blocked", [{ ...window, usedPercent: 70 }, week(100, 1)]),
+      account("stale", [week(90, -1)]),
+    ];
+    const runway = usageRunway(collectLimitPools(accounts, now), now);
+    const outlooks = new Map(
+      runway.lanes.flatMap((lane) =>
+        lane.entries.map((entry) => [`${entry.row.account.key} ${lane.kind}`, entry.outlook]),
+      ),
+    );
+    expect(outlooks.get("ahead weekly")).toMatchObject({ kind: "short", at: now + 0.875 * day });
+    expect(outlooks.get("ahead session")?.kind).toBe("lasts");
+    expect(outlooks.get("early weekly")?.kind).toBe("lasts");
+    expect(outlooks.get("steady weekly")?.kind).toBe("lasts");
+    expect(outlooks.get("blocked weekly")).toEqual({ kind: "spent", until: now + day });
+    expect(outlooks.get("blocked session")).toEqual({ kind: "locked", until: now + day });
+    expect(outlooks.get("stale weekly")?.kind).toBe("stale");
+    expect(runway).toMatchObject({
+      ready: 3,
+      total: 5,
+      lead: { kind: "short", entry: { row: { account: { key: "ahead" } } } },
+    });
+  });
+
+  it.each([
+    {
+      name: "a limit with no reset time",
+      windows: [{ id: "monthly_spend", kind: "monthly", label: "Monthly", usedPercent: 98 }],
+      headline: "No forecast for these limits",
+      verdicts: ["Low"],
+    },
+    {
+      name: "a session that refills before the spent week does",
+      windows: [
+        { ...window, usedPercent: 100 },
+        { ...weekly, usedPercent: 100, resetsAt: "2026-09-05T12:00:00.000Z" },
+      ],
+      headline: "No account is ready. The next one is back in 2d 0h.",
+      verdicts: ["Used up, Back in 2d 0h", "Used up, Back in 2d 0h"],
+    },
+    {
+      name: "a run-out moments away",
+      windows: [
+        { ...window, usedPercent: 99.9, resetsAt: "2026-09-03T13:00:00.000Z" },
+        { ...weekly, usedPercent: 10, resetsAt: "2026-09-05T12:00:00.000Z" },
+      ],
+      headline: "Claude Code · solo runs out in 1m",
+      verdicts: ["Runs out in 1m, 59m before reset", "Lasts, Resets in 2d 0h"],
+    },
+  ] as const)("does not overstate $name", ({ windows, headline, verdicts }) => {
+    const display = runwayDisplay(collectLimitPools([account("solo", windows)], now), now, {
+      reveal: false,
+      showUsed: false,
+      times: { clock: false },
+      providerLabel: () => "Claude Code",
+    });
+    expect(display.headline).toBe(headline);
+    expect(
+      display.lanes.flatMap((lane) =>
+        lane.rows.map(({ verdict }) => [verdict.title, verdict.detail].filter(Boolean).join(", ")),
+      ),
+    ).toEqual(verdicts);
   });
 
   it("excludes weekly-blocked sessions from the pool without changing snapshots or model allowances", () => {

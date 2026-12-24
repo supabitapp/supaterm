@@ -130,6 +130,7 @@ function limitCell(member: LimitPoolMember, row: ReturnType<typeof access>, now:
     remaining,
     locked,
     unlock,
+    scoped,
     low,
     overPace,
     uncertain:
@@ -204,25 +205,20 @@ function ledgerRow(
     cells,
     ...availability,
     ready: availability.readyAt === 0,
-    low: cells.some((cell) => cell && !cell.stale && cell.remaining <= 10),
   };
 }
 
 export type LedgerRow = ReturnType<typeof ledgerRow>;
 
-export function filterLedgerRows(rows: readonly LedgerRow[], query: string, lowOnly: boolean) {
+export function matchesLedgerAccount(account: LimitAccount, query: string) {
   const search = query.trim().toLowerCase();
-  return rows.filter(({ account, low }) => {
-    if (lowOnly && !low) return false;
-    if (!search) return true;
-    return [
-      account.displayName,
-      account.email,
-      account.plan,
-      account.sourceLabel,
-      ...(account.readings ?? account.environments).map((env) => env.label),
-    ].some((word) => word?.toLowerCase().includes(search));
-  });
+  return [
+    account.displayName,
+    account.email,
+    account.plan,
+    account.sourceLabel,
+    ...(account.readings ?? account.environments).map((env) => env.label),
+  ].some((word) => word?.toLowerCase().includes(search));
 }
 
 function ledgerColumn(window: LimitPoolWindow, index: number, rows: readonly LedgerRow[]) {
