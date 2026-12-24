@@ -5,7 +5,9 @@ import {
   type OrchestrationV2Run,
 } from "@supaterm/contracts/orchestrationV2";
 import type { WorktreeSetupSnapshot } from "@supaterm/contracts/worktreeSetup";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
+import { toServerClock } from "./clock.ts";
 
 type SetupRun = Pick<OrchestrationV2Run, "startedAt" | "status" | "userMessageId" | "requestedAt">;
 
@@ -79,6 +81,18 @@ function worktreeSetupSettledAfter(
 
 export function worktreeSetupAgentStarted(snapshot: WorktreeSetupSnapshot): boolean {
   return snapshot.stages.some((stage) => stage.id === "agent" && stage.status === "done");
+}
+
+const WORKTREE_SETUP_SLOW_AFTER_MS = 10_000;
+
+/** When, on this client's clock, a setup the agent still waits on has run long enough to offer a way out. */
+export function worktreeSetupSlowAt(
+  environmentId: EnvironmentId,
+  snapshot: WorktreeSetupSnapshot,
+): number | null {
+  if (snapshot.phase !== "running" || worktreeSetupAgentStarted(snapshot)) return null;
+  const serverClockOffset = toServerClock(environmentId, 0);
+  return Date.parse(snapshot.startedAt) - serverClockOffset + WORKTREE_SETUP_SLOW_AFTER_MS;
 }
 
 export interface HeldWorktreeSetup {

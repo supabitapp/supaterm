@@ -4462,7 +4462,9 @@ function ChatViewContent(props: ChatViewProps) {
                       : null
                   }
                   worktreeSetup={worktreeSetup}
-                  onCancelWorktreeSetup={onCancelWorktreeSetupStable}
+                  {...(canOperateThread && !canInterruptRunningThread
+                    ? { onCancelWorktreeSetup: onCancelWorktreeSetupStable }
+                    : {})}
                   retryableWorkspacePreparationRunIds={retryableWorkspacePreparationRunIds}
                   onRetryWorkspacePreparation={onRetryWorkspacePreparationStable}
                   {...(skipWorktree ? { onSkipWorktree: onSkipWorktreeStable } : {})}

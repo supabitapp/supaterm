@@ -293,6 +293,7 @@ interface MessagesTimelineProps {
   providerStartingLabel?: string | null;
   providerStarting?: NonNullable<ThreadRunSummary["providerStarting"]> | null;
   worktreeSetup?: WorktreeSetupSnapshot | null;
+  /** Only for a setup the composer's Stop does not reach, such as a launch without a message. */
   onCancelWorktreeSetup?: () => void;
   retryableWorkspacePreparationRunIds?: ReadonlySet<RunId>;
   onRetryWorkspacePreparation?: (runId: RunId) => void;
@@ -2120,13 +2121,12 @@ function WorktreeSetupTimelineRow({
     <TimelineRowExit exiting={row.exiting === true}>
       <div className="pb-2">
         <WorktreeSetupCard
+          environmentId={ctx.activeThreadEnvironmentId}
           snapshot={row.snapshot}
           projectRoot={ctx.workspaceRoot}
           embedded={row.embedded}
           onCancel={row.embedded ? null : ctx.onCancelWorktreeSetup}
-          onSkipWorktree={
-            !row.embedded && row.snapshot.phase === "running" ? ctx.onSkipWorktree : null
-          }
+          onSkipWorktree={row.embedded ? null : ctx.onSkipWorktree}
           onOpenTerminal={onOpenTerminal}
           threadRef={ctx.threadRef}
         />
