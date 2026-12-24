@@ -1,12 +1,11 @@
+import { McpServerName } from "@supaterm/contracts/agentTools";
+import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
+import { ProjectId } from "@supaterm/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import {
-  AuthSettingsWriteScope,
   DEFAULT_SERVER_SETTINGS,
-  McpServerName,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   requiredScopesForServerSettingsPatch,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
 import { createModelSelection } from "./model.ts";
 import {

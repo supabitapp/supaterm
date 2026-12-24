@@ -1,6 +1,7 @@
 import { canCreateProjectInEnvironment } from "@supaterm/client-runtime/operations/projects";
 import type { EnvironmentConnectionPhase } from "@supaterm/client-runtime/connection";
-import { type EnvironmentId, FilesystemBrowseError } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { FilesystemBrowseError } from "@supaterm/contracts/filesystem";
 import * as Schema from "effect/Schema";
 
 import { isNewTaskDraftKey } from "../../state/new-task-draft-key";

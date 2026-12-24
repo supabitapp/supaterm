@@ -1,13 +1,14 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { useId, useState } from "react";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { SimlockDeviceHostConfig } from "@supaterm/contracts/device";
 import {
   isSecretReference,
-  type EnvironmentId,
   type SettingsSecretValue,
-  type SimlockDeviceHostConfig,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/settingsSecretValue";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { CheckIcon, TriangleAlertIcon, XIcon } from "@supaterm/icons";
 import { T, useGT, useMessages } from "gt-react";
 

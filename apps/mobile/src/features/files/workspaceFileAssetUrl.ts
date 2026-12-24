@@ -1,4 +1,5 @@
-import type { AssetResource, EnvironmentId, ThreadId } from "@supaterm/contracts";
+import type { AssetResource } from "@supaterm/contracts/assets";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { useMemo } from "react";
 
 import { useImageAssetUrlState, useRefreshAssetUrl } from "../../state/assets";

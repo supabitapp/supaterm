@@ -6,13 +6,15 @@ import {
   NodeId,
   RunAttemptId,
   RunId,
-  type OrchestrationV2UserInputQuestion,
-  type OrchestrationV2RuntimeRequest,
-  ProviderInstanceId,
   ProviderSessionId,
-  type RuntimeMode,
   ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import type {
+  OrchestrationV2UserInputQuestion,
+  OrchestrationV2RuntimeRequest,
+} from "@supaterm/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import { GrokSettings } from "@supaterm/provider-grok/settings";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { resolveSelfInvocation } from "@supaterm/shared/nodeRuntime";

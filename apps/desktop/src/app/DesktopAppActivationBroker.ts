@@ -5,7 +5,7 @@ import {
   type DesktopAppActivationFailure,
   type DesktopAppActivationRequest,
   type DesktopAppActivationResponse,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/desktopAppActivation";
 
 interface PendingActivation {
   readonly request: DesktopAppActivationRequest;

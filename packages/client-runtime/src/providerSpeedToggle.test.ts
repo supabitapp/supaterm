@@ -1,4 +1,4 @@
-import type { ProviderOptionDescriptor } from "@supaterm/contracts";
+import type { ProviderOptionDescriptor } from "@supaterm/contracts/model";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

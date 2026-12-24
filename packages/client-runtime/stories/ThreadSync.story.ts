@@ -1,4 +1,4 @@
-import { RunId, ThreadId } from "@supaterm/contracts";
+import { RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { describe, it } from "@effect/vitest";
 
 import { THREAD_SNAPSHOT_IDLE_TTL_MS } from "../src/state/threadRetention.ts";

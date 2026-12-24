@@ -2,7 +2,7 @@ import {
   DEFAULT_IROH_LOOKUP_URL,
   DEFAULT_IROH_RELAY_URLS,
   type IrohJoinFailure,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/relay";
 import { irohJoinFailureOf, type IrohHelperClient } from "@supaterm/shared/iroh/helperClient";
 import { msg } from "gt-i18n";
 

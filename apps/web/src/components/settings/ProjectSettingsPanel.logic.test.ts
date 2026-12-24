@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { EnvironmentId, ProjectId, SourceControlProviderKind } from "@supaterm/contracts";
+import { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 
 import { buildSidebarProjectSnapshots } from "../../sidebarProjectGrouping";
 import type { Project } from "../../types";

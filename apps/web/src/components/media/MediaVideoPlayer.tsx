@@ -1,5 +1,5 @@
 import { settlePromise } from "@supaterm/client-runtime/state/runtime";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { PlayIcon, RotateCwIcon, TriangleAlertIcon } from "@supaterm/icons";
 import { useState, type CSSProperties } from "react";
 

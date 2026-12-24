@@ -1,19 +1,14 @@
-import {
-  AuthSettingsWriteScope,
-  codexMcpToolApprovalKey,
-  isManagedSettingPath,
-  type EnvironmentId,
-  type McpGatewayServer,
-  type McpServerConfig,
-  type ProjectId,
-} from "@supaterm/contracts";
-import { useEnvironmentScope } from "~/state/session";
+import { useAtomValue } from "@effect/atom-react";
+import type { McpServerConfig } from "@supaterm/contracts/agentTools";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import { isManagedSettingPath } from "@supaterm/contracts/managedPolicy";
+import type { McpGatewayServer } from "@supaterm/contracts/provider";
+import { codexMcpToolApprovalKey } from "@supaterm/contracts/settings";
 import {
   SUPATERM_TOOLS_TITLE,
   alwaysAllowedCount,
 } from "@supaterm/client-runtime/state/shared-settings";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
-import { useAtomValue } from "@effect/atom-react";
 import { Navigate, useLocation } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { BuildingIcon, PlusIcon } from "@supaterm/icons";
@@ -21,7 +16,6 @@ import { type ReactNode, useEffect, useState } from "react";
 
 import { cn } from "../../lib/utils";
 import { formatEnvironmentQueryError, useEnvironmentQuery } from "../../state/query";
-import { useManagedPolicy } from "../../state/managedPolicy";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useEnvironments } from "../../state/environments";
@@ -40,14 +34,15 @@ import { useSettingsScope } from "./SettingsScopeContext";
 import {
   classifyMcpServerGroup,
   configOf,
-  hasMcpGateway,
+  GATEWAY_OFF_MESSAGES,
+  gatewayOffImpact,
   MCP_SERVER_GROUP_LABELS,
   sortMcpServers,
   mcpServerNote,
   mcpServerNoteCopy,
-  mcpServerStartup,
   offersMcpSignIn,
   projectMcpServerConfigs,
+  saveMcpServerPatch,
   type McpServerNote,
   type McpServerNoteTone,
 } from "@supaterm/client-runtime/tools-settings";
@@ -61,28 +56,18 @@ export function ToolsSettingsPanel() {
   const { environments } = useEnvironments();
   const hash = useLocation({ select: (location) => location.hash });
   if (!environment?.serverConfig) return null;
-  if (!hasMcpGateway(environment)) {
-    const eligible = environments.filter(hasMcpGateway);
-    if (eligible.length === 0) {
-      if (!environment.serverConfig.environment.capabilities.agentMcpServerUpdates) {
-        return <Navigate to="/settings/general" replace />;
-      }
-      return (
-        <Navigate
-          to="/settings/labs"
-          search={{ machine: environment.environmentId }}
-          hash="mcp-gateway-beta"
-          replace
-        />
-      );
-    }
+  if (!environment.serverConfig.environment.capabilities.agentMcpServerUpdates) {
+    const eligible = environments.filter(
+      (entry) => entry.serverConfig?.environment.capabilities.agentMcpServerUpdates === true,
+    );
+    if (eligible.length === 0) return <Navigate to="/settings/general" replace />;
     return (
       <SettingsScopeNotice
         target="environment"
         targetId={hash}
         eligibleEnvironmentIds={eligible.map((entry) => entry.environmentId)}
       >
-        {gt`Choose an environment with the MCP gateway turned on.`}
+        {gt`Choose an environment that can manage MCP servers.`}
       </SettingsScopeNotice>
     );
   }
@@ -110,12 +95,14 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
     policy,
     managed,
   } = useMcpServerSettings(environmentId);
-  const names = new Set(Object.keys(configs));
+  const canEditProjectServers = useAtomValue(
+    serverEnvironment.configValueAtom(environmentId),
+    (config) => config?.environment.capabilities.projectMcpServerEdits === true,
+  );
   // A server just added at an address signs in as soon as its row shows it offers one.
   const [signInNext, setSignInNext] = useState<string | null>(null);
   const servers = useMcpServerDialog({
     environmentId,
-    names,
     onAdded: (name, config) => {
       if (config.transport.type === "http") setSignInNext(name);
     },
@@ -141,6 +128,9 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
             canEdit={canChange}
             editDisabledReason={writeDisabledReason}
             lockedReason={lockedReason}
+            {...(canEditProjectServers
+              ? { onEdit: (name, config) => servers.edit(name, config, project.id) }
+              : {})}
             sectionId={`project-mcp-servers-${project.id}`}
             title={gt`This project's servers`}
             description={
@@ -232,41 +222,6 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
       ) : null}
       {servers.dialog}
     </SettingsPageContainer>
-  );
-}
-
-function ServerStartup({
-  server,
-  environmentId,
-  name,
-  disabled,
-}: {
-  environmentId: EnvironmentId;
-  name: string;
-  disabled: boolean;
-  server: McpServerConfig | undefined;
-}) {
-  const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
-  const update = useAtomCommand(serverEnvironment.updateSettings);
-  const policy = useManagedPolicy(environmentId);
-  const canWriteSettings = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
-  const startup = mcpServerStartup(settings, policy, name, server);
-  if (!startup) return null;
-  return (
-    <label className="mt-1 flex w-fit items-center gap-2 text-xs text-muted-foreground">
-      <SettingsSwitch
-        size="sm"
-        disabled={disabled || !canWriteSettings || startup.disabled}
-        checked={startup.value}
-        onCheckedChange={(eager) =>
-          void update({
-            environmentId,
-            input: { patch: { setMcpServerEager: { name, eager } } },
-          })
-        }
-      />
-      <T>Start with every Claude session</T>
-    </label>
   );
 }
 
@@ -381,9 +336,15 @@ function McpServerRows({
     );
   }
 
+  const offImpact = gatewayOffImpact(query.data.enabled, query.data.servers);
   const servers = sortMcpServers(query.data.servers);
   return section(
     <>
+      {offImpact !== null ? (
+        <p className="px-4 py-2 text-xs text-muted-foreground first:rounded-t-xl">
+          {m(GATEWAY_OFF_MESSAGES[offImpact])}
+        </p>
+      ) : null}
       {notice}
       <div className="@container/servers divide-y divide-border/50">
         {servers.map((server) => (
@@ -550,9 +511,7 @@ function McpGatewayServerRow({
                 void save({
                   environmentId,
                   input: {
-                    patch: {
-                      mcpServers: { [server.name]: { ...config, enabled } },
-                    },
+                    patch: saveMcpServerPatch(server.name, { ...config, enabled }, projectId),
                   },
                 })
               }
@@ -582,19 +541,7 @@ function McpGatewayServerRow({
           icon={server.icon}
           command={config?.transport.type === "stdio"}
           dimmed={turnedOff}
-          detail={
-            <>
-              <ServerAddressText summary={server.summary} />
-              {canManage && project === undefined ? (
-                <ServerStartup
-                  server={config}
-                  environmentId={environmentId}
-                  name={server.name}
-                  disabled={!canEdit || lockedReason !== undefined}
-                />
-              ) : null}
-            </>
-          }
+          detail={<ServerAddressText summary={server.summary} />}
         >
           {group !== "other" && (
             <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">

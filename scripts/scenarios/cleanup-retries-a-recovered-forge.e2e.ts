@@ -1,4 +1,5 @@
-import { CommandId, ProviderInstanceId, ThreadId } from "@supaterm/contracts";
+import { CommandId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { writeFakeCli } from "@supaterm/provider-testing/fakeCli";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";

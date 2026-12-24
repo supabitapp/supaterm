@@ -1,5 +1,6 @@
-import { EnvironmentId, type ProjectReadFileResult } from "@supaterm/contracts";
-import { AsyncResult } from "effect/reactivity";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ProjectReadFileResult } from "@supaterm/contracts/project";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const fixture = vi.hoisted(() => ({ connected: false, read: vi.fn(), query: vi.fn() }));

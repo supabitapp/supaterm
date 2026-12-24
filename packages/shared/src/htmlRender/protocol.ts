@@ -17,6 +17,8 @@ export const THEME_FRAGMENT_KEY = "supaterm-theme";
 
 export const CONTAIN_SCROLL_FRAGMENT_KEY = "supaterm-contain-scroll";
 
+export const INERT_LINKS_FRAGMENT_KEY = "supaterm-inert-links";
+
 export const FILE_PREVIEW_SCROLL_METHOD = "supaterm/notifications/file-preview-scroll";
 export const FILE_PREVIEW_RESTORE_SCROLL_METHOD = "supaterm/file-preview/restore-scroll";
 export const FILE_PREVIEW_SCROLL_RESTORED_METHOD =

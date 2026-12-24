@@ -5,7 +5,8 @@ import { subagentCardDetail } from "@supaterm/client-runtime/state/subagent-disp
 import { presentPendingBackgroundWork } from "@supaterm/client-runtime/state/thread-execution";
 import { pullRequestAuthorPriority } from "@supaterm/client-runtime/thread-pull-requests";
 import { commandDisplayText } from "@supaterm/client-runtime/work-log/command-label";
-import type { EnvironmentId, ThreadId, ThreadPullRequestLink } from "@supaterm/contracts";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ThreadPullRequestLink } from "@supaterm/contracts/threadPullRequest";
 import {
   isPullRequestWatchTask,
   pullRequestWatchTaskId,

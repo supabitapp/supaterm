@@ -1,4 +1,4 @@
-import type { CodexMicroAction } from "@supaterm/contracts";
+import type { CodexMicroAction } from "@supaterm/contracts/codexMicro";
 import { CheckIcon, XIcon } from "@supaterm/icons";
 import { T, useGT, useMessages } from "gt-react";
 import { useState } from "react";

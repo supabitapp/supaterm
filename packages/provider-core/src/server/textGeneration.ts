@@ -1,11 +1,9 @@
-import type {
-  BranchNamingOptions,
-  ChatAttachment,
-  ModelSelection,
-  ProjectId,
-  PullRequestReviewGuide,
-  TextGenerationError,
-} from "@supaterm/contracts";
+import type { ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ChatAttachment } from "@supaterm/contracts/chatAttachment";
+import type { TextGenerationError } from "@supaterm/contracts/git";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import type { PullRequestReviewGuide } from "@supaterm/contracts/pullRequestReviewGuide";
+import type { BranchNamingOptions } from "@supaterm/contracts/settings";
 import type * as Duration from "effect/Duration";
 import type * as Effect from "effect/Effect";
 
@@ -61,7 +59,7 @@ export interface BranchNameGenerationInput {
 
   modelSelection: ModelSelection;
   projectId?: ProjectId | null | undefined;
-  /** How long to wait for the model's answer once the provider is ready, not for it to start. */
+  /** Limits the model's answer, and separately any wait for a provider update. Startup is not counted. */
   responseTimeout?: `${number} ${Duration.Unit}` | undefined;
 }
 

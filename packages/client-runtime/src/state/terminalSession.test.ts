@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
-  EnvironmentId,
   retainTerminalSnapshotHistory,
   terminalSequenceStateAfter,
   TerminalSessionSnapshot,
-  ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/terminal";
 
 import {
   applyTerminalAttachStreamEvent,

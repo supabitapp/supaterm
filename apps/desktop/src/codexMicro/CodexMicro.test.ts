@@ -1,14 +1,13 @@
 import * as NodeEvents from "node:events";
 
-import {
-  DEFAULT_CLIENT_SETTINGS,
-  EnvironmentId,
-  ThreadId,
-  type CodexMicroSettings,
-  type CodexMicroDeviceState,
-  type CodexMicroInputEvent,
-  type CodexMicroLightingModel,
-} from "@supaterm/contracts";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type {
+  CodexMicroSettings,
+  CodexMicroDeviceState,
+  CodexMicroInputEvent,
+  CodexMicroLightingModel,
+} from "@supaterm/contracts/codexMicro";
+import { DEFAULT_CLIENT_SETTINGS } from "@supaterm/contracts/settings";
 import {
   EMPTY_LIGHTING_MODEL,
   LIGHTS_OFF_PAYLOAD,

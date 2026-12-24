@@ -15,7 +15,8 @@ import * as Haptics from "expo-haptics";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useCallback, useSyncExternalStore } from "react";
 import { Platform } from "react-native";
-import { Atom, AsyncResult } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { makeMutable } from "react-native-reanimated";
 
 import {

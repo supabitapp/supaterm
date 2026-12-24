@@ -8,24 +8,21 @@ import { ThreadBehaviorSettingsRows } from "./ThreadSettingsSections";
 import { AUTO_MARK_DONE_KEYS } from "./autoMarkDoneSettingsSync";
 import { useNavigation } from "@react-navigation/native";
 import { SettingsRow } from "./components/SettingsRow";
+import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
+import type { ThreadEnvMode, WorktreeSubmodules } from "@supaterm/contracts/environment";
+import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
 import {
-  AuthSettingsWriteScope,
   codexMcpToolApprovalKey,
-  resolveEnvironmentMachineKind,
-} from "@supaterm/contracts";
-import { readEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
-import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
-import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/environmentMachineSymbols";
-import {
   IDLE_COMPACTION_MODES,
+  PROJECT_SCOPED_SERVER_SETTING_KEYS,
   type ResponseStreamingMode,
   type ServerSettings,
   type ServerSettingsPatch,
-  type ThreadEnvMode,
-  type WorktreeSubmodules,
-  PROJECT_SCOPED_SERVER_SETTING_KEYS,
   type ProjectScopedServerSettingKey,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/settings";
+import { readEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
+import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
+import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/environmentMachineSymbols";
 import { Fragment, useRef, useState } from "react";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
@@ -583,25 +580,6 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                       }
                       onValueChange={(value) => write({ guestSharingEnabled: value })}
                     />
-                    {displayTargets.every(
-                      (target) =>
-                        target.environment.serverConfig.environment.capabilities
-                          .agentMcpServerUpdates === true,
-                    ) && (
-                      <>
-                        <ListRowSeparator />
-                        <SettingsSwitchRow
-                          label={gt`MCP gateway`}
-                          subtitle={managedSubtitle(
-                            "mcpGatewayEnabled",
-                            gt`Supaterm handles HTTP MCP sign-in. Sign in again here if you signed in elsewhere. Once Supaterm knows the tools, Claude starts command servers on first use. To start a server every session, use Settings → Tools. Changes apply when the agent restarts.`,
-                          )}
-                          value={uniform("mcpGatewayEnabled")}
-                          disabled={disabledFor("mcpGatewayEnabled")}
-                          onValueChange={(value) => write({ mcpGatewayEnabled: value })}
-                        />
-                      </>
-                    )}
                   </SettingsSection>
                 )}
               </>

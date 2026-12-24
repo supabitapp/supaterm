@@ -21,14 +21,14 @@ import {
   type ThreadSubagentOverviewRow,
 } from "@supaterm/client-runtime/state/thread-subagents";
 import { subagentRequest, threadFamilyRead } from "@supaterm/client-runtime/state/threads";
-import {
-  AuthOrchestrationOperateScope,
-  type OrchestrationV2Subagent,
-  type OrchestrationV2ThreadShell,
-  type ScopedThreadRef,
-  type ServerProvider,
-  type ThreadId,
-} from "@supaterm/contracts";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
+import type { ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type {
+  OrchestrationV2Subagent,
+  OrchestrationV2ThreadShell,
+} from "@supaterm/contracts/orchestrationV2";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import {
   ArrowUpRightIcon,
   BotIcon,

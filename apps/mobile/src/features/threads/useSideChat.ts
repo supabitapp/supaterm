@@ -6,16 +6,16 @@ import {
   sendSideChatFirstMessage,
   sideChatStartBlockedReason,
 } from "@supaterm/client-runtime/state/side-chats";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
 import {
-  AuthOrchestrationOperateScope,
   CommandId,
   MessageId,
   ThreadId,
   type EnvironmentId,
-  type OrchestrationMessageContext,
-  type ScopedThreadRef,
-} from "@supaterm/contracts";
-import { Atom } from "effect/reactivity";
+} from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationMessageContext } from "@supaterm/contracts/composerContext";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import * as Atom from "effect/reactivity/Atom";
 import { getMessages, msg, useMessages } from "gt-react-native";
 import { useRef } from "react";
 

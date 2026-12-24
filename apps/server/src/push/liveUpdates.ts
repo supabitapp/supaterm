@@ -1,10 +1,9 @@
+import type { AuthSessionId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
-  type AuthSessionId,
   type OrchestrationV2DomainEvent,
-  type ThreadId,
   isOrchestrationV2RunSettled,
-  MobilePushError,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
+import { MobilePushError } from "@supaterm/contracts/rpc";
 import {
   type ActivityRow,
   activityCounts,
@@ -23,7 +22,7 @@ import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
-import { FetchHttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Semaphore from "effect/Semaphore";

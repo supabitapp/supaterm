@@ -1,7 +1,5 @@
-import {
-  FILESYSTEM_METADATA_BATCH_LIMIT,
-  type OrchestrationV2ThreadShell,
-} from "@supaterm/contracts";
+import { FILESYSTEM_METADATA_BATCH_LIMIT } from "@supaterm/contracts/filesystem";
+import type { OrchestrationV2ThreadShell } from "@supaterm/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import { expandHomePath } from "@supaterm/shared/fileLinks";
 import {

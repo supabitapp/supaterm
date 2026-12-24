@@ -1,22 +1,25 @@
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import { PROVIDER_DISPLAY_NAMES } from "@supaterm/contracts/model";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type {
+  UsageLimitsReport,
+  ProviderConsumeResetCreditInput,
+  ServerProviderUsageLimits,
+  ServerProviderUsageWindow,
+  UsageLimitSourceAccount,
+  UsageLimitSourceSnapshot,
+  UsageLimitSourceSnapshots,
+} from "@supaterm/contracts/providerUsageLimits";
 import {
-  type EnvironmentId,
-  type ModelSelection,
-  type ServerSettings,
-  type ProjectId,
-  resolveProjectProviderInstanceEnabled,
-  type UsageLimitsReport,
-  type ProviderInstanceId,
-  type ProviderConsumeResetCreditInput,
   type ServerProviderSlashCommand,
-  isProviderAvailable,
-  PROVIDER_DISPLAY_NAMES,
   type ServerProvider,
-  type ServerProviderUsageLimits,
-  type ServerProviderUsageWindow,
-  type UsageLimitSourceAccount,
-  type UsageLimitSourceSnapshot,
-  type UsageLimitSourceSnapshots,
-} from "@supaterm/contracts";
+  isProviderAvailable,
+} from "@supaterm/contracts/server";
+import {
+  type ServerSettings,
+  resolveProjectProviderInstanceEnabled,
+} from "@supaterm/contracts/settings";
 
 import * as DateTime from "effect/DateTime";
 
@@ -234,9 +237,7 @@ function cursorUsageWindowRank(id: string): number {
 
 type ProviderWithLimits = ServerProvider & { readonly usageLimits: ServerProviderUsageLimits };
 
-export function providersWithLimits(
-  providers: readonly ServerProvider[],
-): readonly ProviderWithLimits[] {
+function providersWithLimits(providers: readonly ServerProvider[]): readonly ProviderWithLimits[] {
   return providers.filter(hasUsageLimits);
 }
 
@@ -1014,14 +1015,107 @@ function poolWindows(accounts: readonly LimitAccount[], now: number): readonly L
   return pools.sort((left, right) => compareUsageWindows(driver, left, right));
 }
 
-function limitsNotice(limits: ServerProviderUsageLimits): string | null {
+const DEFAULT_LIMIT_NOTICE_COPY = {
+  needsUsageAccess: () => "Allow usage access to show this agent's limits.",
+  unsupported: () => "This account has no subscription limits.",
+  probeFailed: () => "Could not read limits.",
+  noLimitsReported: () => "No limits reported.",
+  unreadProviders: (source: string, providers: string) =>
+    `${source}: No Codex, Claude, or Grok accounts. Skipped ${providers}.`,
+  noAccountsReported: (source: string) => `${source}: No accounts reported.`,
+};
+
+type LimitNoticeCopy = typeof DEFAULT_LIMIT_NOTICE_COPY;
+
+export function limitsNotice(
+  limits: ServerProviderUsageLimits,
+  copy: LimitNoticeCopy = DEFAULT_LIMIT_NOTICE_COPY,
+): string | null {
+  if (limits.needsUsageAccess) {
+    return copy.needsUsageAccess();
+  }
   if (limits.unavailable?.reason === "unsupported") {
-    return limits.unavailable.message ?? "This account has no subscription limits.";
+    return limits.unavailable.message ?? copy.unsupported();
   }
   if (limits.unavailable?.reason === "probeFailed") {
-    return limits.unavailable.message ?? "Could not read limits.";
+    return limits.unavailable.message ?? copy.probeFailed();
   }
-  return limits.windows.length === 0 ? "No limits reported." : null;
+  return limits.windows.length === 0 ? copy.noLimitsReported() : null;
+}
+
+export function maskedEmail(email: string, distinguish = false) {
+  const [local, domain] = email.split("@");
+  if (!local || !domain) return "••••••";
+  const suffix = distinguish && local.length > 4 ? local.slice(-1) : "";
+  return `${local.slice(0, local.length > 3 ? 2 : 1)}•••${suffix}@${domain[0]}•••`;
+}
+
+export function ledgerSourceLabel(label: string) {
+  return label.replace(/\S+@\S+/g, (email) => maskedEmail(email));
+}
+
+export function collectLimitNotices(
+  presentations: LimitPresentations,
+  copy: LimitNoticeCopy = DEFAULT_LIMIT_NOTICE_COPY,
+  accessPrompts: readonly {
+    readonly environmentId: EnvironmentId;
+    readonly instanceId: ProviderInstanceId;
+  }[] = [],
+): readonly string[] {
+  const label = (environmentLabel: string, subject: string) =>
+    presentations.size > 1 ? `${environmentLabel} · ${subject}` : subject;
+  const notices = new Set<string>();
+  const failedAccounts = unshownFailedHubAccounts(presentations);
+  for (const [environmentId, presentation] of presentations) {
+    const environmentLabel = presentation.entry.target.label;
+    for (const provider of providersWithLimits(presentation.serverConfig?.providers ?? [])) {
+      const limits = provider.usageLimits;
+      if (
+        limits.needsUsageAccess &&
+        accessPrompts.some(
+          (prompt) =>
+            prompt.environmentId === environmentId && prompt.instanceId === provider.instanceId,
+        )
+      )
+        continue;
+      // A bare unsupported means the account has no limits; an external usage link shows its message.
+      if (
+        limits.unavailable?.reason === "unsupported" &&
+        (!limits.unavailable.message || limits.externalUsage)
+      ) {
+        continue;
+      }
+      const notice = limitsNotice(limits, copy);
+      const name = provider.displayName?.trim() || String(provider.driver);
+      if (notice) notices.add(`${label(environmentLabel, name)}: ${notice}`);
+    }
+    for (const source of presentation.serverConfig?.usageLimitSources ?? []) {
+      if (source.error) {
+        notices.add(`${label(environmentLabel, source.label)}: ${source.error}`);
+      } else if (source.accounts.length === 0 && source.unreadProviders?.length) {
+        notices.add(
+          copy.unreadProviders(
+            label(environmentLabel, source.label),
+            source.unreadProviders.join(", "),
+          ),
+        );
+      } else if (
+        (source.kind === "http" ? (source.quotaAccounts?.length ?? 0) : source.accounts.length) ===
+        0
+      ) {
+        notices.add(copy.noAccountsReported(label(environmentLabel, source.label)));
+      }
+      for (const account of source.accounts) {
+        const name = failedAccounts.get(account);
+        if (name === undefined) continue;
+        const notice = limitsNotice(account.usageLimits, copy);
+        notices.add(
+          `${label(environmentLabel, source.label)} · ${ledgerSourceLabel(name)}: ${notice}`,
+        );
+      }
+    }
+  }
+  return [...notices];
 }
 
 /** Quota left in the window, 0..100. The Limits views show what remains, as Codex does. */

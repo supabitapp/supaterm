@@ -1,8 +1,6 @@
-import type {
-  EnvironmentId,
-  ProviderInstanceId,
-  ProviderRuntimeModeLimit,
-} from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ProviderRuntimeModeLimit } from "@supaterm/contracts/server";
 import { createContext } from "react";
 
 import { useEnvironmentQuery } from "./query";

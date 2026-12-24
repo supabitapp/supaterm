@@ -5,12 +5,14 @@ import {
   EnvironmentId,
   MessageId,
   NodeId,
-  ProviderDriverKind,
   ThreadId,
   TurnItemId,
-  type OrchestrationV2ThreadProjection,
-  type OrchestrationV2TurnItem,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import type {
+  OrchestrationV2ThreadProjection,
+  OrchestrationV2TurnItem,
+} from "@supaterm/contracts/orchestrationV2";
+import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

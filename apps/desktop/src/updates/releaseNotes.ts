@@ -2,7 +2,7 @@ import type {
   DesktopUpdateChannel,
   DesktopUpdateReleaseNote,
   DesktopUpdateReleasesBehind,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/ipc";
 
 import { compareSemverVersions } from "@supaterm/shared/semver";
 import { desktopUpdateChannelOf } from "@supaterm/shared/cliRelease";

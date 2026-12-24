@@ -10,13 +10,9 @@ import {
   resolvedQuestionDraftKeys,
   userInputDraftKey,
 } from "@supaterm/client-runtime/state/thread-requests";
-import {
-  type EnvironmentId,
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-  type RuntimeRequestId,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@supaterm/contracts";
+import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@supaterm/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { create } from "zustand";
 import { movePendingKeys, pendingKeyOwners } from "./components/chat/pendingKeys";
 import {

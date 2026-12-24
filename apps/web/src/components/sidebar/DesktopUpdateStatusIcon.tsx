@@ -1,4 +1,4 @@
-import type { DesktopUpdateReleasesBehind } from "@supaterm/contracts";
+import type { DesktopUpdateReleasesBehind } from "@supaterm/contracts/ipc";
 import { CheckIcon, CircleArrowUpIcon, DownloadIcon, RotateCwIcon } from "@supaterm/icons";
 
 const DOWNLOAD_PROGRESS_RADIUS = 14;

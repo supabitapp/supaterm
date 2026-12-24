@@ -1,6 +1,7 @@
 import { useIsFocused } from "@react-navigation/native";
 import { shouldShowFloatingBrowser } from "@supaterm/client-runtime/preview/floating-browser";
-import type { EnvironmentId, PreviewSessionSnapshot, ThreadId } from "@supaterm/contracts";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { PreviewSessionSnapshot } from "@supaterm/contracts/preview";
 import { previewPdfAssetUrl } from "@supaterm/shared/preview";
 import * as Option from "effect/Option";
 import { type ComponentProps, useState } from "react";

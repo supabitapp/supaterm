@@ -1,4 +1,4 @@
-import { EnvironmentMachineKind } from "@supaterm/contracts";
+import { EnvironmentMachineKind } from "@supaterm/contracts/environment";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";

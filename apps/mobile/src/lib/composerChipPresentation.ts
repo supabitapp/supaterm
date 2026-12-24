@@ -4,7 +4,8 @@ import { imageMimeType } from "@supaterm/shared/image";
 import { videoMimeType } from "@supaterm/shared/video";
 import { mSource, msg } from "gt-react-native";
 
-import type { IssueState, PullRequestState } from "@supaterm/contracts";
+import type { IssueState } from "@supaterm/contracts/issue";
+import type { PullRequestState } from "@supaterm/contracts/pullRequest";
 import type { MessageResolver } from "../i18n/messages";
 
 import type { CONTEXT_CHIP_ICON_SOURCES } from "./contextChipIcons.generated";

@@ -1,4 +1,4 @@
-import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@supaterm/contracts";
+import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@supaterm/contracts/baseSchemas";
 
 export function createUserInputAutoDismissPause() {
   let requestedKey: string | null = null;

@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  ProviderInstanceId,
-  ProjectId,
-  ScheduledTaskId,
-  ThreadId,
-  type ScheduledTask,
-} from "@supaterm/contracts";
+import { ProjectId, ScheduledTaskId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ScheduledTask } from "@supaterm/contracts/scheduledTask";
 import {
   changeDraftProject,
   editDraft,

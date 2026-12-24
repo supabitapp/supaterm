@@ -2,7 +2,8 @@ import {
   runAtomCommand,
   createEnvironmentRpcCommand,
 } from "@supaterm/client-runtime/state/runtime";
-import { WS_METHODS, type EnvironmentId, type MobilePushInput } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { WS_METHODS, type MobilePushInput } from "@supaterm/contracts/rpc";
 import native from "@supaterm/mobile-push";
 import {
   clearingPushRevision,

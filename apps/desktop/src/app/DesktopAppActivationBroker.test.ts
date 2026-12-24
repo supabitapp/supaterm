@@ -1,9 +1,5 @@
-import {
-  EnvironmentId,
-  ProjectId,
-  ThreadId,
-  type DesktopAppActivationRequest,
-} from "@supaterm/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { DesktopAppActivationRequest } from "@supaterm/contracts/desktopAppActivation";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { DesktopAppActivationBroker } from "./DesktopAppActivationBroker.ts";

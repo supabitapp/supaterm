@@ -1,4 +1,4 @@
-import type { FilesystemEntryMetadata } from "@supaterm/contracts";
+import type { FilesystemEntryMetadata } from "@supaterm/contracts/filesystem";
 import { filePreviewDelimiter } from "@supaterm/shared/delimitedPreview";
 import {
   joinPath,

@@ -1,12 +1,12 @@
 // Agent steps in a linked environment: the same three operations, as that environment's Supaterm tools.
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   OrchestratorMcpFailure,
   OrchestratorMcpThreadInterruptResult,
   OrchestratorMcpThreadReadResult,
   OrchestratorMcpThreadSendResult,
   OrchestratorMcpThreadWaitResult,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestratorMcp";
 import {
   fileBasename,
   isWindowsDrivePath,

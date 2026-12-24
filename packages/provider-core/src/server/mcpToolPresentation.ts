@@ -1,4 +1,4 @@
-import type { ToolActivityIcon, ToolActivitySource } from "@supaterm/contracts";
+import type { ToolActivityIcon, ToolActivitySource } from "@supaterm/contracts/providerRuntime";
 import {
   isSupatermMcpServerName,
   resolveSupatermMcpToolDefinition,

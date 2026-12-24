@@ -1,4 +1,4 @@
-import { MessageId } from "@supaterm/contracts";
+import { MessageId } from "@supaterm/contracts/baseSchemas";
 import { messageMatcher } from "@supaterm/shared/paletteSearch";
 import { countThreadSearchOccurrences } from "@supaterm/shared/threadSearch";
 import { describe, expect, it, vi } from "vite-plus/test";

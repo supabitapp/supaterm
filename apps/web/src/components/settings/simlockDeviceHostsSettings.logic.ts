@@ -1,11 +1,11 @@
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
   SimlockDeviceHostConfig,
   SimlockGatewayUrl,
   type DevicePlatformAvailability,
   type DeviceServiceState,
-  type EnvironmentId,
-  type SettingsSecretValue,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/device";
+import type { SettingsSecretValue } from "@supaterm/contracts/settingsSecretValue";
 import * as Schema from "effect/Schema";
 import * as Option from "effect/Option";
 import { msg, plural, part, mSource } from "gt-react";

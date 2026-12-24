@@ -5,11 +5,9 @@ import type {
   SelectedLineRange,
 } from "@pierre/diffs";
 import { FileDiff } from "@pierre/diffs/react";
-import type {
-  EnvironmentId,
-  PullRequestReviewGuideExcerpt,
-  PullRequestReviewPosition,
-} from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { PullRequestReviewPosition } from "@supaterm/contracts/pullRequest";
+import type { PullRequestReviewGuideExcerpt } from "@supaterm/contracts/pullRequestReviewGuide";
 import { ArrowUpRightIcon } from "@supaterm/icons";
 import { useState } from "react";
 

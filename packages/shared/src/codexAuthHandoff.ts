@@ -1,4 +1,5 @@
-import { EnvironmentId, ProviderInstanceId } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import * as Schema from "effect/Schema";
 import { oauthCallbackUrl } from "./oauthCallback.ts";
 import { providerAuthReturnUrl } from "./providerAuthReturnUrl.ts";

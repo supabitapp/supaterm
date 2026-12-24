@@ -1,9 +1,6 @@
-import type {
-  ModelContextRecord,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ServerProvider,
-} from "@supaterm/contracts";
+import type { ModelContextRecord } from "@supaterm/contracts/composerContext";
+import type { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import { modelContextRecord } from "@supaterm/shared/composerContextReferences";
 import { foldSearchText } from "@supaterm/shared/path";
 

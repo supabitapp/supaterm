@@ -4,10 +4,10 @@ import {
   EventId,
   MessageId,
   ProjectId,
-  ProviderInstanceId,
   ProviderThreadId,
   ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
 import * as DateTime from "effect/DateTime";
 import * as Fiber from "effect/Fiber";

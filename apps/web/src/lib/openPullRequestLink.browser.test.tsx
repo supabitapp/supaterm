@@ -1,6 +1,6 @@
-import { EnvironmentId, ThreadId } from "@supaterm/contracts";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { scopeThreadRef, scopedThreadKey } from "@supaterm/client-runtime/environment";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../test/render";

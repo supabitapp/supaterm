@@ -1,11 +1,8 @@
 import type { ComposerFileAttachment } from "../../composerDraftStore";
 import { type ChatFileAttachment, type ChatImageAttachment, isVideoAttachment } from "../../types";
-import type {
-  AssetCreateUrlResult,
-  AssetResource,
-  EnvironmentId,
-  ScopedThreadRef,
-} from "@supaterm/contracts";
+import type { AssetCreateUrlResult, AssetResource } from "@supaterm/contracts/assets";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { imageMimeType } from "@supaterm/shared/image";
 import { videoMimeType } from "@supaterm/shared/video";
 import { resolveMediaSource } from "@supaterm/client-runtime/media-source";

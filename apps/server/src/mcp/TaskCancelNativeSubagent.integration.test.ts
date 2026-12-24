@@ -6,14 +6,13 @@ import {
   MessageId,
   NodeId,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   RuntimeRequestId,
   ThreadId,
   TurnItemId,
-  type OrchestrationV2DomainEvent,
-  type ServerProvider,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationV2DomainEvent } from "@supaterm/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
 import { checkpointWorkspace } from "@supaterm/provider-testing/replayWorkspace";
 import * as DateTime from "effect/DateTime";

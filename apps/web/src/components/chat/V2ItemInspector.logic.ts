@@ -1,4 +1,7 @@
-import type { OrchestrationV2FileChangeDetail, OrchestrationV2TurnItem } from "@supaterm/contracts";
+import type {
+  OrchestrationV2FileChangeDetail,
+  OrchestrationV2TurnItem,
+} from "@supaterm/contracts/orchestrationV2";
 import { turnItemHasDetail } from "@supaterm/client-runtime/work-log/item-detail";
 import { isHostPath, resolveWorkspaceFilePath } from "@supaterm/shared/path";
 import { collectToolFilePaths } from "@supaterm/shared/toolActivity";

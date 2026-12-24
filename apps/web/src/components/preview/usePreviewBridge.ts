@@ -1,11 +1,11 @@
-import type {
-  DesktopPreviewTabState,
-  PreviewReportStatusInput,
-  PreviewSessionSnapshot,
-  ScopedThreadRef,
-  ThreadId,
-} from "@supaterm/contracts";
-import { truncatePreviewTitle } from "@supaterm/contracts";
+import type { ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { DesktopPreviewTabState } from "@supaterm/contracts/ipc";
+import {
+  type PreviewReportStatusInput,
+  type PreviewSessionSnapshot,
+  truncatePreviewTitle,
+} from "@supaterm/contracts/preview";
 import { useEffect, useEffectEvent, useRef } from "react";
 
 import { recordFaviconForThread } from "~/browserFaviconStore";

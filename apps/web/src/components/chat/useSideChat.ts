@@ -5,19 +5,15 @@ import {
   sendSideChatFirstMessage,
   sideChatStartBlockedReason,
 } from "@supaterm/client-runtime/state/side-chats";
-import {
-  AuthOrchestrationOperateScope,
-  clampManagedRuntimeMode,
-  CommandId,
-  type EnvironmentId,
-  type ModelSelection,
-  type OrchestrationMessageContext,
-  type RuntimeMode,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@supaterm/contracts";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
+import { CommandId, type EnvironmentId, type ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationMessageContext } from "@supaterm/contracts/composerContext";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import { clampManagedRuntimeMode } from "@supaterm/contracts/managedPolicy";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import { useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { newDraftId, newMessageId, newThreadId, randomUUID } from "~/lib/utils";
 import { showSideChatNoRoom } from "../../chatPanes/sideChatFeedback";

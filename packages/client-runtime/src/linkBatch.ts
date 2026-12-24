@@ -1,11 +1,11 @@
+import type { AuthMcpClientAccess } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
-  type AuthMcpClientAccess,
-  type EnvironmentId,
   type PeerLinkCreateInput,
   type PeerLinkFailureKind,
   type PeerLinkSummary,
   peerLinkFailureKind,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/peerLink";
 import * as Result from "effect/Result";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";

@@ -1,7 +1,8 @@
-import { EnvironmentId, isListedThreadLineage, type ThreadId } from "@supaterm/contracts";
+import { EnvironmentId, type ThreadId } from "@supaterm/contracts/baseSchemas";
+import { isListedThreadLineage } from "@supaterm/contracts/orchestrationV2";
 import * as Option from "effect/Option";
 import { encodeBase64 } from "@supaterm/shared/relay/protocol";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import * as Schema from "effect/Schema";
 import { getRandomBytesAsync } from "expo-crypto";
 import { Platform } from "react-native";

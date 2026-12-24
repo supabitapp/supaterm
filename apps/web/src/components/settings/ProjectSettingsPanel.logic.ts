@@ -1,5 +1,5 @@
 import { deriveProjectGroupLabel } from "@supaterm/client-runtime/state/project-grouping";
-import type { ProjectIconOverride } from "@supaterm/contracts";
+import type { ProjectIconOverride } from "@supaterm/contracts/project";
 
 import type {
   SidebarProjectGroupMember,

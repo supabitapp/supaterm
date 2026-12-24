@@ -5,27 +5,27 @@ import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import { SavedViewIdentity } from "@supaterm/client-runtime/saved-views";
 import { readSearchQueryHistory } from "@supaterm/client-runtime/search-query-history";
+import { ReviewPromptHistory } from "@supaterm/client-runtime/app-store";
 import {
   HostPressureDismissal,
   type HostPressureDismissals,
 } from "@supaterm/client-runtime/host-pressure-dismissals";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
+import { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import { ScopedProjectRef } from "@supaterm/contracts/environment";
+import { IssueInvolvement, IssueListSort, IssueListState } from "@supaterm/contracts/issue";
 import {
-  EnvironmentId,
-  IssueInvolvement,
-  IssueListSort,
-  IssueListState,
-  ProjectId,
-  SidebarThreadGrouping,
-  SidebarThreadRows,
   PullRequestInvolvement,
   PullRequestListFilters,
   PullRequestListState,
   PullRequestMergeMethod,
-  ScopedProjectRef,
+} from "@supaterm/contracts/pullRequest";
+import {
+  SidebarThreadGrouping,
+  SidebarThreadRows,
   type SidebarProjectGroupingMode,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/settings";
 import { ToolCallVisibility } from "@supaterm/contracts/settings";
 import type { AndroidNavigationStyle } from "../lib/androidNavigationStyle";
 import type { MobileFontId, MobileMonoFontId } from "../lib/fontFamilies";
@@ -86,6 +86,7 @@ const isIssueSavedView = Schema.is(IssueSavedView);
 const isIssueProjectFilter = Schema.is(Schema.NullOr(ScopedProjectRef));
 const isThreadSwipePreferences = Schema.is(ThreadSwipePreferences);
 const isHostPressureDismissal = Schema.is(HostPressureDismissal);
+const isReviewPromptHistory = Schema.is(ReviewPromptHistory);
 
 const ThreadListFilters = Schema.Struct({
   environmentId: Schema.NullOr(EnvironmentId),
@@ -161,6 +162,7 @@ export interface Preferences {
   readonly pullRequestHideViewedFiles?: boolean;
   /** Which hidden-by-default PR activity is shown: bot comments and resolved or dismissed ones. */
   readonly pullRequestActivityVisibility?: PullRequestActivityVisibility;
+  readonly pullRequestNewestFirst?: boolean;
   readonly pullRequestMergeMethod?: PullRequestMergeMethod;
   readonly lightThemeId?: MobileThemeId;
   readonly darkThemeId?: MobileThemeId;
@@ -176,7 +178,9 @@ export interface Preferences {
   readonly usageLimitsShowUsed?: boolean;
   readonly mathRenderingEnabled?: boolean;
   readonly collapsedProjectGroups?: readonly string[];
-  readonly dismissedDatabaseStorageNotices?: readonly string[];
+  /** The store release whose update notice was swiped away. */
+  readonly dismissedStoreUpdate?: string;
+  readonly reviewPrompt?: ReviewPromptHistory;
   /** Hardware-keyboard Return behavior in the composer. */
   readonly hostPressureDismissals?: HostPressureDismissals;
   readonly composerEnterBehavior?: ComposerEnterBehavior;
@@ -302,6 +306,7 @@ function sanitizePreferences(
     pullRequestHideTestFiles?: boolean;
     pullRequestHideViewedFiles?: boolean;
     pullRequestActivityVisibility?: PullRequestActivityVisibility;
+    pullRequestNewestFirst?: boolean;
     pullRequestMergeMethod?: PullRequestMergeMethod;
     lightThemeId?: MobileThemeId;
     darkThemeId?: MobileThemeId;
@@ -317,8 +322,9 @@ function sanitizePreferences(
     usageLimitsShowUsed?: boolean;
     mathRenderingEnabled?: boolean;
     collapsedProjectGroups?: readonly string[];
-    dismissedDatabaseStorageNotices?: readonly string[];
     hostPressureDismissals?: HostPressureDismissals;
+    dismissedStoreUpdate?: string;
+    reviewPrompt?: ReviewPromptHistory;
     composerEnterBehavior?: ComposerEnterBehavior;
     showSkillsInSlashMenu?: boolean;
     followUpBehavior?: FollowUpBehavior;
@@ -384,6 +390,9 @@ function sanitizePreferences(
   if (isPullRequestActivityVisibility(parsed.pullRequestActivityVisibility)) {
     preferences.pullRequestActivityVisibility = parsed.pullRequestActivityVisibility;
   }
+  if (typeof parsed.pullRequestNewestFirst === "boolean") {
+    preferences.pullRequestNewestFirst = parsed.pullRequestNewestFirst;
+  }
 
   if (isPullRequestMergeMethod(parsed.pullRequestMergeMethod)) {
     preferences.pullRequestMergeMethod = parsed.pullRequestMergeMethod;
@@ -438,10 +447,11 @@ function sanitizePreferences(
       (key): key is string => typeof key === "string",
     );
   }
-  if (Array.isArray(parsed.dismissedDatabaseStorageNotices)) {
-    preferences.dismissedDatabaseStorageNotices = parsed.dismissedDatabaseStorageNotices.filter(
-      (value): value is string => typeof value === "string",
-    );
+  if (typeof parsed.dismissedStoreUpdate === "string") {
+    preferences.dismissedStoreUpdate = parsed.dismissedStoreUpdate;
+  }
+  if (isReviewPromptHistory(parsed.reviewPrompt)) {
+    preferences.reviewPrompt = parsed.reviewPrompt;
   }
   if (parsed.composerEnterBehavior === "send" || parsed.composerEnterBehavior === "newline") {
     preferences.composerEnterBehavior = parsed.composerEnterBehavior;

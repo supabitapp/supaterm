@@ -1,9 +1,9 @@
 import * as Dialog from "../../components/ui/Dialog";
 import { resolveAssetUrl } from "@supaterm/client-runtime/state/assets";
 import { settlePromise, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
-import type { EnvironmentId, ThreadId } from "@supaterm/contracts";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import * as Option from "effect/Option";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef } from "react";
 import { AccessibilityInfo, Platform, ToastAndroid } from "react-native";

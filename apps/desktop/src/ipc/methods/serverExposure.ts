@@ -1,10 +1,10 @@
+import { PortSchema } from "@supaterm/contracts/baseSchemas";
 import {
-  AdvertisedEndpoint,
   DesktopServerExposureModeSchema,
   DesktopServerExposureStateSchema,
   DesktopServerExposureStatusSchema,
-  PortSchema,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/ipc";
+import { AdvertisedEndpoint } from "@supaterm/contracts/remoteAccess";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

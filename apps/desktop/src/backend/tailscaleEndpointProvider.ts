@@ -1,9 +1,9 @@
 import { createAdvertisedEndpoint } from "@supaterm/shared/advertisedEndpoint";
-import {
-  ExecutionEnvironmentDescriptor,
-  type AdvertisedEndpoint,
-  type AdvertisedEndpointProvider,
-} from "@supaterm/contracts";
+import { ExecutionEnvironmentDescriptor } from "@supaterm/contracts/environment";
+import type {
+  AdvertisedEndpoint,
+  AdvertisedEndpointProvider,
+} from "@supaterm/contracts/remoteAccess";
 import {
   buildTailscaleHttpsBaseUrl,
   isTailscaleIpv4Address,

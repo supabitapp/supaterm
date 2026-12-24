@@ -2,8 +2,8 @@ import { useAtomMount } from "@effect/atom-react";
 import { parseThreadKey, threadKey } from "@supaterm/client-runtime/state/entities";
 import { threadWokeAt } from "@supaterm/client-runtime/state/thread-snooze";
 import { createThreadVisitTracker } from "@supaterm/client-runtime/state/thread-visits";
-import { type ScopedThreadRef } from "@supaterm/contracts";
-import { Atom } from "effect/reactivity";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import * as Atom from "effect/reactivity/Atom";
 
 import { useIsPaneInputOwner } from "../../chatPanes/paneScope";
 import { environmentCatalog } from "../../connection/catalog";

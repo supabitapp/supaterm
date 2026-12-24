@@ -2,28 +2,25 @@ import { managedCapabilityDenial } from "@supaterm/client-runtime/contract-label
 import { weekdayShortLabel } from "@supaterm/client-runtime/weekday-label";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtomValue } from "@effect/atom-react";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
 import {
-  AuthOrchestrationOperateScope,
-  clampManagedRuntimeMode,
-  resolveProjectProviderInstanceEnabled,
-} from "@supaterm/contracts";
-import { readEnvironmentScope } from "../../state/session";
-import type {
-  EnvironmentId,
-  ProjectId,
-  ScheduledTask,
-  ScheduledTaskThreadMode,
-  ScheduledTaskUpsertInput,
-} from "@supaterm/contracts";
+  type EnvironmentId,
+  type ProjectId,
+  trimAsciiWhitespace,
+} from "@supaterm/contracts/baseSchemas";
+import { clampManagedRuntimeMode } from "@supaterm/contracts/managedPolicy";
 import {
+  type ScheduledTask,
+  type ScheduledTaskThreadMode,
+  type ScheduledTaskUpsertInput,
   MAX_WEBHOOK_DELIVERY_AGE_MINUTES,
   MAX_WEBHOOK_FILTERS,
-  resolveEnvironmentMachineKind,
   scheduledTaskThreadMode,
-  trimAsciiWhitespace,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/scheduledTask";
+import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
+import { resolveProjectProviderInstanceEnabled } from "@supaterm/contracts/settings";
+import { readEnvironmentScope } from "../../state/session";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
-import type { MenuAction } from "@react-native-menu/menu";
 import { DateTimePicker } from "@expo/ui/community/datetime-picker";
 import {
   isAtomCommandInterrupted,
@@ -71,7 +68,10 @@ import type { ComposerEditorSelection } from "../../components/ComposerEditor";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListRow } from "../../components/ui/ListRow";
-import { LIST_ROW_PRESSED_CLASS_NAME, ListRowLayout } from "../../components/ui/ListRowLayout";
+import {
+  LIST_ROW_PRESSED_WITHOUT_RIPPLE_CLASS_NAME,
+  ListRowLayout,
+} from "../../components/ui/ListRowLayout";
 import { ListRowSeparator } from "../../components/ui/ListSection";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
@@ -94,6 +94,7 @@ import { useVoiceInputController } from "../voice-input/useVoiceInputController"
 import { ScheduledTaskPromptField } from "./components/ScheduledTaskPromptField";
 import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
 import { SettingsNote } from "./components/SettingsNote";
+import { SettingsSelectRow } from "./components/SettingsSelectRow";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import {
@@ -139,8 +140,6 @@ type ScheduledTaskRoutes = {
 };
 
 const DAYS = [1, 2, 3, 4, 5, 6, 0].map((index) => ({ index }));
-
-const FORM_ROW_PRESSED_CLASS_NAME = `${LIST_ROW_PRESSED_CLASS_NAME} android:active:opacity-70`;
 
 const THREAD_MODE_LABELS: Record<ScheduledTaskThreadMode, string> = {
   new_thread: msg("New thread each run"),
@@ -264,64 +263,6 @@ function FormField(props: {
   );
 }
 
-function SelectRow(props: {
-  readonly label: string;
-  readonly value: string;
-  readonly valueIcon?: ReactNode;
-  readonly actions: MenuAction[];
-  readonly onSelect: (id: string) => void;
-  readonly borderTop?: boolean;
-}) {
-  const gt = useGT();
-  const interactive = props.actions.length > 0;
-  const row = (
-    <ListRowLayout
-      label={props.label}
-      accessory={
-        <View className="max-w-[60%] flex-row items-center gap-3">
-          <View className="shrink flex-row items-center gap-2">
-            {props.valueIcon}
-            <Text textRole="footnote" className="shrink text-right text-foreground-muted">
-              {props.value}
-            </Text>
-          </View>
-          {interactive ? (
-            <View className="w-[16px] items-center">
-              <SymbolView
-                name="chevron.down"
-                size={14}
-                tintColorClassName="accent-chevron"
-                type="monochrome"
-              />
-            </View>
-          ) : null}
-        </View>
-      }
-    />
-  );
-  return (
-    <>
-      {props.borderTop ? <ListRowSeparator /> : null}
-      {interactive ? (
-        <Menu
-          actions={props.actions}
-          onPressAction={({ nativeEvent }) => props.onSelect(nativeEvent.event)}
-        >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={gt`${{ label: props.label }}, ${{ value: props.value }}`}
-            className={FORM_ROW_PRESSED_CLASS_NAME}
-          >
-            {row}
-          </Pressable>
-        </Menu>
-      ) : (
-        row
-      )}
-    </>
-  );
-}
-
 function WebhookFilterRows(props: {
   readonly filters: ReadonlyArray<WebhookFilterDraft>;
   readonly disabled: boolean;
@@ -366,7 +307,7 @@ function WebhookFilterRows(props: {
             disabled={props.disabled}
             onChange={(path) => update(filter.id, { path })}
           />
-          <SelectRow
+          <SettingsSelectRow
             label={gt({ context: "noun, the comparison a webhook filter applies" })`Test`}
             value={m(WEBHOOK_FILTER_OPS.find((option) => option.op === filter.op)?.label ?? "")}
             actions={
@@ -409,7 +350,7 @@ function WebhookFilterRows(props: {
                   : filters,
               )
             }
-            className={FORM_ROW_PRESSED_CLASS_NAME}
+            className={LIST_ROW_PRESSED_WITHOUT_RIPPLE_CLASS_NAME}
           >
             <ListRowLayout
               label={<T>Add filter</T>}
@@ -641,18 +582,23 @@ function SettingsScheduledTaskEditorScreen({ title }: { readonly title: string }
       Dialog.alert(gt`Saving task`, gt`Wait for the task to finish saving before leaving.`);
       return;
     }
-    Dialog.alert(gt`Discard changes?`, gt`Your unsaved changes will be lost.`, [
-      { text: gt`Keep editing`, style: "cancel" },
-      {
-        text: gt`Discard changes`,
-        style: "destructive",
-        onPress: () => {
-          discardDictation();
-          discardScheduledTaskEditor();
-          navigation.dispatch(data.action);
+    Dialog.alert(
+      gt`Discard changes?`,
+      gt`Your unsaved changes will be lost.`,
+      [
+        { text: gt`Keep editing`, style: "cancel" },
+        {
+          text: gt`Discard changes`,
+          style: "destructive",
+          onPress: () => {
+            discardDictation();
+            discardScheduledTaskEditor();
+            navigation.dispatch(data.action);
+          },
         },
-      },
-    ]);
+      ],
+      { cancelable: true },
+    );
   });
   return (
     <SettingsScreen
@@ -1008,7 +954,7 @@ function TaskForm({
         </SettingsSection>
 
         <SettingsSection title={gt({ context: "section heading: project and model" })`Context`}>
-          <SelectRow
+          <SettingsSelectRow
             label={gt`Runs on`}
             value={environmentLabel}
             valueIcon={
@@ -1036,7 +982,7 @@ function TaskForm({
               if (target) onChangeEnvironment(target);
             }}
           />
-          <SelectRow
+          <SettingsSelectRow
             label={gt`Project`}
             borderTop
             value={
@@ -1106,7 +1052,7 @@ function TaskForm({
           }
         >
           {offersThreadModes ? (
-            <SelectRow
+            <SettingsSelectRow
               label={gt`Runs go to`}
               value={m(THREAD_MODE_LABELS[threadMode])}
               actions={(Object.keys(THREAD_MODE_LABELS) as ScheduledTaskThreadMode[]).map(
@@ -1143,7 +1089,7 @@ function TaskForm({
             title={gt`Thread`}
             footer={m(SCHEDULED_TASK_SEND_MODE_COPY[draft.sendMode].description)}
           >
-            <SelectRow
+            <SettingsSelectRow
               label={gt({ context: "how a scheduled task sends its prompt" })`Delivery`}
               value={m(SCHEDULED_TASK_SEND_MODE_COPY[draft.sendMode].label)}
               actions={
@@ -1164,7 +1110,7 @@ function TaskForm({
         ) : null}
 
         <SettingsSection title={gt`Workspace`}>
-          <SelectRow
+          <SettingsSelectRow
             label={gt`Run in`}
             value={
               draft.workspace === "worktree"
@@ -1328,7 +1274,7 @@ function TaskForm({
                   }}
                 />
               ) : null}
-              <SelectRow
+              <SettingsSelectRow
                 label={gt({ context: "noun, which days a task repeats on" })`Repeat`}
                 value={repeatLabel(draft.schedule.weekdays, m, locale)}
                 borderTop

@@ -1,10 +1,9 @@
-import {
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  type ProviderApprovalDecision,
-  type ProviderApprovalOption,
-  type RuntimeRequestId,
-} from "@supaterm/contracts";
+import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId, RuntimeRequestId } from "@supaterm/contracts/baseSchemas";
+import type {
+  ProviderApprovalDecision,
+  ProviderApprovalOption,
+} from "@supaterm/contracts/providerPolicy";
 import { PROJECT_APPROVAL_LABEL } from "@supaterm/client-runtime/state/thread-requests";
 import { memo } from "react";
 import { EllipsisIcon, TriangleAlertIcon } from "@supaterm/icons";

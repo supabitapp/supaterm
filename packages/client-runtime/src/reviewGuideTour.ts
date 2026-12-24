@@ -2,7 +2,7 @@ import type { FileDiffMetadata } from "@pierre/diffs";
 import type {
   PullRequestReviewGuideExcerpt,
   PullRequestReviewGuideStop,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/pullRequestReviewGuide";
 import { quoteGitPatchPath } from "@supaterm/shared/gitPatchPath";
 import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";

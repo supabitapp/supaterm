@@ -5,8 +5,16 @@ import {
   type RemoteEnvironmentAuthError,
 } from "@supaterm/client-runtime/authorization";
 import { fetchRemoteEnvironmentDescriptor } from "@supaterm/client-runtime/environment";
+import { AuthAccessTokenResult, AuthSessionState } from "@supaterm/contracts/auth";
+import { ExecutionEnvironmentDescriptor } from "@supaterm/contracts/environment";
 import {
   EnvironmentAuthInvalidError,
+  EnvironmentInternalError,
+  EnvironmentOperationForbiddenError,
+  EnvironmentRequestInvalidError,
+  EnvironmentScopeRequiredError,
+} from "@supaterm/contracts/environmentHttp";
+import {
   DesktopDiscoveredSshHostSchema,
   DesktopSshBearerBootstrapInputSchema,
   DesktopSshBearerRequestInputSchema,
@@ -16,14 +24,7 @@ import {
   DesktopSshHttpBaseUrlInputSchema,
   DesktopSshPasswordPromptCancelledType,
   DesktopSshPasswordPromptResolutionInputSchema,
-  ExecutionEnvironmentDescriptor,
-  EnvironmentInternalError,
-  EnvironmentOperationForbiddenError,
-  EnvironmentRequestInvalidError,
-  EnvironmentScopeRequiredError,
-  AuthAccessTokenResult,
-  AuthSessionState,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/ipc";
 import { SshHttpBridgeError } from "@supaterm/ssh/errors";
 import { resolveLoopbackSshHttpBaseUrl } from "@supaterm/ssh/tunnel";
 import * as Effect from "effect/Effect";

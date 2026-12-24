@@ -1,8 +1,9 @@
-import { AuthAccessReadScope, AuthAccessWriteScope, type EnvironmentId } from "@supaterm/contracts";
+import { resolveAccessEnvironmentId } from "@supaterm/client-runtime/environment-access";
+import { AuthAccessReadScope, AuthAccessWriteScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { useLocation } from "@tanstack/react-router";
 import type { EnvironmentPresentation } from "~/state/environments";
 import { useEnvironmentScope } from "~/state/session";
-import { resolveAccessEnvironmentId } from "./ConnectionsSettings.logic";
 
 export function useAccessEnvironment(
   environments: readonly EnvironmentPresentation[],

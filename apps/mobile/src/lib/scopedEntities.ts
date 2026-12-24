@@ -1,4 +1,4 @@
-import { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
 
 export function scopedProjectKey(environmentId: EnvironmentId, projectId: ProjectId): string {
   return `${environmentId}:${projectId}`;

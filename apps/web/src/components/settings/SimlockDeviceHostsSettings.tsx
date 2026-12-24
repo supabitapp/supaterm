@@ -1,7 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
-import { AuthSettingsWriteScope, type SimlockDeviceHostConfig } from "@supaterm/contracts";
+import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
+import type { SimlockDeviceHostConfig } from "@supaterm/contracts/device";
 import { EllipsisVerticalIcon, PlusIcon } from "@supaterm/icons";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, useGT, useMessages } from "gt-react";
 import { useState, type ReactNode } from "react";
 
@@ -31,13 +32,14 @@ import {
   type SimlockHostPatch,
   type SimlockPlatformReport,
 } from "./simlockDeviceHostsSettings.logic";
+import { useManagedSettingDenial } from "./useScopedSettings";
 
 export function SimlockDeviceHostsSettings() {
   const gt = useGT();
   const resolve = useMessages();
   const { scope, connectedEnvironments } = useSettingsScope();
   const environments = connectedEnvironments.flatMap((environment) =>
-    environment.serverConfig?.settings.simlockDeviceHostsEnabled
+    environment.serverConfig?.environment.capabilities.simlockDeviceHosts
       ? [
           {
             environmentId: environment.environmentId,
@@ -50,6 +52,7 @@ export function SimlockDeviceHostsSettings() {
   const ids = environmentIdsKey(environments.map(({ environmentId }) => environmentId));
   const states = useAtomValue(deviceHostStatesAtom(ids));
   const writable = useEnvironmentsWithScope(environments, AuthSettingsWriteScope);
+  const managedReason = useManagedSettingDenial(["simlockDeviceHosts"]);
   const update = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
   const confirm = useInlineConfirm<string>();
   const [editing, setEditing] = useState<{ host: SimlockDeviceHostConfig; isNew: boolean } | null>(
@@ -58,7 +61,10 @@ export function SimlockDeviceHostsSettings() {
   const [busy, setBusy] = useState(false);
   if (environments.length === 0) return null;
   const canEdit =
-    scope.kind !== "project" && scope.kind !== "checkout" && writable.size === environments.length;
+    scope.kind !== "project" &&
+    scope.kind !== "checkout" &&
+    writable.size === environments.length &&
+    managedReason === undefined;
   const disabled = !canEdit || busy;
   const rows = new Map<string, { host: SimlockDeviceHostConfig; members: SimlockHostMember[] }>();
   environments.forEach((environment, index) => {
@@ -121,7 +127,7 @@ export function SimlockDeviceHostsSettings() {
   return (
     <SettingsRow
       id="simlock-device-hosts"
-      title={gt`Simlock pool (alpha)`}
+      title={gt`Simlock pool`}
       serverScoped
       settingKeys={["simlockDeviceHosts"]}
       control={

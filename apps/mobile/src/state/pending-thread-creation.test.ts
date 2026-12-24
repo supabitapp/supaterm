@@ -1,13 +1,13 @@
 import {
   CommandId,
-  ComposerContextId,
   EnvironmentId,
   MessageId,
   ProjectId,
-  ProviderInstanceId,
   RunId,
   ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import { ComposerContextId } from "@supaterm/contracts/composerContext";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { isThreadWorking } from "@supaterm/client-runtime/state/thread-inbox";
 import { describe, expect, it } from "vite-plus/test";
 

@@ -8,7 +8,7 @@ import * as NodeStream from "node:stream";
 import * as NodeURL from "node:url";
 
 import { assert, it } from "@effect/vitest";
-import { TRIAGE_PROMPT_FILE_NAME } from "@supaterm/contracts";
+import { TRIAGE_PROMPT_FILE_NAME } from "@supaterm/contracts/server";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

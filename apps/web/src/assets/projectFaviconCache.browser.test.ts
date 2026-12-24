@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { getProjectFaviconResourceKey } from "@supaterm/shared/projectFavicon";
 import { expect, it, vi } from "vite-plus/test";
 

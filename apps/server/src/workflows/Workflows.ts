@@ -1,13 +1,13 @@
 import {
   type WorkflowCounts,
   type WorkflowHook,
-  WorkflowQuestion,
   type WorkflowRunReference,
   type WorkflowRunsAboutInput,
-  applyWorkflowRunsUpdate,
   type WorkflowRunsSnapshot,
   type WorkflowRunsUpdate,
-} from "@supaterm/contracts";
+  WorkflowQuestion,
+  applyWorkflowRunsUpdate,
+} from "@supaterm/contracts/workflow";
 import * as Context from "effect/Context";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

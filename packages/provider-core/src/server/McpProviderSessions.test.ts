@@ -2,10 +2,10 @@ import { assert, describe, it } from "@effect/vitest";
 import {
   EnvironmentId,
   ProjectId,
-  ProviderInstanceId,
   ProviderThreadId,
   ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 
 import * as McpProviderSessions from "./McpProviderSessions.ts";

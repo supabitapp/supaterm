@@ -2,16 +2,12 @@ import { T, useGT } from "gt-react";
 import type { BackgroundWorkWatch } from "@supaterm/client-runtime/state/thread-execution";
 import { selectEnvironmentQueryData } from "@supaterm/client-runtime/state/runtime";
 import { commandDisplayText } from "@supaterm/client-runtime/work-log/command-label";
-import type {
-  EnvironmentId,
-  OrchestrationV2RemoteTaskChild,
-  PullRequestRef,
-  ProjectId,
-  ThreadPullRequestLink,
-  ScopedThreadRef,
-  ThreadId,
-} from "@supaterm/contracts";
-import type { AsyncResult } from "effect/reactivity";
+import type { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { OrchestrationV2RemoteTaskChild } from "@supaterm/contracts/orchestrationV2";
+import type { PullRequestRef } from "@supaterm/contracts/pullRequest";
+import type { ThreadPullRequestLink } from "@supaterm/contracts/threadPullRequest";
+import type * as AsyncResult from "effect/reactivity/AsyncResult";
 import { EyeIcon, TerminalIcon } from "@supaterm/icons";
 import { Fragment, useState, type ReactNode } from "react";
 import { linkedPullRequestMenuTitle } from "@supaterm/client-runtime/thread-pull-requests";

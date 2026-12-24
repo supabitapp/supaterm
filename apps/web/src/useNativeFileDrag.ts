@@ -1,7 +1,8 @@
 import { splitFilePathPosition } from "@supaterm/shared/fileLinks";
 import { isMacPlatform, isWindowsPlatform } from "./lib/utils";
 import { useAtomValue } from "@effect/atom-react";
-import { AuthOrchestrationOperateScope, type EnvironmentId } from "@supaterm/contracts";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { DragEvent } from "react";
 
 import { hostEnvironmentIdAtom } from "./state/primaryEnvironment";

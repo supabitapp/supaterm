@@ -1,5 +1,6 @@
 // oxlint-disable effecttsgo/global-date -- Date groups follow the device's calendar in web and native clients, outside an Effect runtime.
-import type { EnvironmentId, SidebarThreadGrouping } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { SidebarThreadGrouping } from "@supaterm/contracts/settings";
 import { mSource, msg } from "gt-i18n";
 import type { M, Msg } from "gt-i18n";
 import { scopedProjectKey } from "../environment/index.ts";

@@ -1,4 +1,4 @@
-import type { PickedElementPayload, PreviewAnnotationPayload } from "@supaterm/contracts";
+import type { PickedElementPayload, PreviewAnnotationPayload } from "@supaterm/contracts/ipc";
 
 function isStringOrNull(value: unknown): value is string | null {
   return value === null || typeof value === "string";

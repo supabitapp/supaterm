@@ -1,5 +1,5 @@
 import type { EnvironmentConnectionPhase } from "@supaterm/client-runtime/connection";
-import { EnvironmentId } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import { newTaskFlowKey } from "../threads/new-task-flow-state";

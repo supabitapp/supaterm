@@ -19,8 +19,9 @@ import {
   type SidebarRowLayout,
   type SidebarRowToken,
 } from "@supaterm/client-runtime/thread-row-layout";
-import { EnvironmentId, ProviderDriverKind } from "@supaterm/contracts";
-import { AsyncResult } from "effect/reactivity";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT, useMessages } from "gt-react-native";
 import { Fragment, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
@@ -88,6 +89,7 @@ function useSampleContent() {
       faviconPath: null,
     },
     projectIconClassName: "opacity-60",
+    projectDisplayName: "supaterm",
     branch: "supaterm/mobile-workflows",
     issues: [{ displayKey: "#41" }, { displayKey: "#42" }],
     pr: presentThreadPr(

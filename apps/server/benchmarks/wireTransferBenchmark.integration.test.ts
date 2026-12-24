@@ -4,68 +4,77 @@ import * as NodeHttpPlatform from "@effect/platform-node/NodeHttpPlatform";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
+import { AuthOrchestrationReadScope } from "@supaterm/contracts/auth";
 import {
-  AuthOrchestrationReadScope,
   AuthSessionId,
-  CALM_HOST_PRESSURE,
   CheckpointId,
   CheckpointScopeId,
   CommandId,
-  EnvironmentAuthenticatedAuth,
-  EnvironmentAuthenticatedPrincipal,
-  EnvironmentHttpApi,
   EnvironmentId,
   EventId,
   MessageId,
   NodeId,
+  ProjectId,
+  ProviderThreadId,
+  ProviderTurnId,
+  RunId,
+  ThreadId,
+  TurnItemId,
+  type IsoDateTime,
+} from "@supaterm/contracts/baseSchemas";
+import {
   ORCHESTRATION_PROTOCOL_HEADER,
   ORCHESTRATION_PROTOCOL_QUERY_PARAM,
   ORCHESTRATION_PROTOCOL_VERSION,
+} from "@supaterm/contracts/environment";
+import {
+  EnvironmentAuthenticatedAuth,
+  EnvironmentAuthenticatedPrincipal,
+  EnvironmentHttpApi,
+  type EnvironmentOrchestrationShellSnapshotQuery,
+  type EnvironmentOrchestrationThreadBoundedSnapshotQuery,
+  type EnvironmentOrchestrationThreadHistoryQuery,
+} from "@supaterm/contracts/environmentHttp";
+import type {
+  VcsStatusLocalResult,
+  VcsStatusRemoteResult,
+  VcsStatusStreamEvent,
+} from "@supaterm/contracts/git";
+import type { ModelCapabilities } from "@supaterm/contracts/model";
+import {
   ORCHESTRATION_V2_WS_METHODS,
   OrchestrationV2ShellHttpSnapshot,
   OrchestrationV2ShellResumable,
   OrchestrationV2ThreadBoundedSnapshot,
   OrchestrationV2ThreadHistoryPage,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ProviderThreadId,
-  ProviderTurnId,
-  PullRequestDiffResult,
-  RunId,
-  SERVER_SETTINGS_DEFAULTS_DIGEST,
-  SourceControlProviderKind,
-  ThreadId,
-  TurnItemId,
-  WS_METHODS,
-  expandCompactServerConfig,
-  serverConfigSnapshotDigest,
-  type EnvironmentOrchestrationShellSnapshotQuery,
-  type EnvironmentOrchestrationThreadBoundedSnapshotQuery,
-  type EnvironmentOrchestrationThreadHistoryQuery,
-  type HostPressure,
-  type IsoDateTime,
-  type ModelCapabilities,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2ShellStreamItem,
   type OrchestrationV2SubscribeShellInput,
   type OrchestrationV2SubscribeThreadInput,
   type OrchestrationV2ThreadStreamItem,
-  type ProjectEntry,
-  type PullRequestDiffInput,
-  type RelayConnectionInfo,
+} from "@supaterm/contracts/orchestrationV2";
+import type { ProjectEntry } from "@supaterm/contracts/project";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import { PullRequestDiffResult, type PullRequestDiffInput } from "@supaterm/contracts/pullRequest";
+import type { RelayConnectionInfo } from "@supaterm/contracts/relay";
+import {
+  CALM_HOST_PRESSURE,
+  type HostPressure,
   type ResourceMonitorProcessSample,
   type ResourceMonitorSnapshotEvent,
-  type ReviewDiffPreviewResult,
+} from "@supaterm/contracts/resourceTelemetry";
+import type { ReviewDiffPreviewResult } from "@supaterm/contracts/review";
+import { WS_METHODS, type WsSubscribeServerConfigRpc } from "@supaterm/contracts/rpc";
+import {
+  expandCompactServerConfig,
+  serverConfigSnapshotDigest,
   type ServerConfig as ServerConfigType,
   type ServerConfigStreamEvent,
   type ServerProvider,
-  type TerminalAttachStreamEvent,
-  type VcsStatusLocalResult,
-  type VcsStatusRemoteResult,
-  type VcsStatusStreamEvent,
-  type WsSubscribeServerConfigRpc,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/server";
+import { SERVER_SETTINGS_DEFAULTS_DIGEST } from "@supaterm/contracts/settings";
+import { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
+import type { TerminalAttachStreamEvent } from "@supaterm/contracts/terminal";
 import {
   KEYBINDINGS_DEFAULTS_DIGEST,
   mergeWithDefaultKeybindings,
@@ -86,7 +95,8 @@ import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as RpcServer from "effect/rpc/RpcServer";
-import { HttpRouter, HttpServer } from "effect/http";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServer from "effect/http/HttpServer";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 

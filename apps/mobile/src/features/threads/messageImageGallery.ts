@@ -1,4 +1,5 @@
-import type { ChatAttachment, EnvironmentId, ThreadId } from "@supaterm/contracts";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ChatAttachment } from "@supaterm/contracts/chatAttachment";
 import { imageMimeType } from "@supaterm/shared/image";
 import type { FilePreviewItem } from "../../components/ui/FilePreviewModal.types";
 import { remoteAttachmentImageSource } from "../../lib/filePreviewGallery";

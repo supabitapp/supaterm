@@ -1,4 +1,4 @@
-import { TextGenerationError } from "@supaterm/contracts";
+import { TextGenerationError } from "@supaterm/contracts/git";
 import { readCustomModelEntries } from "@supaterm/shared/model";
 import * as FileSystem from "effect/FileSystem";
 import * as Effect from "effect/Effect";

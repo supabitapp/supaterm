@@ -1,4 +1,4 @@
-import type { UsageProviderKind } from "@supaterm/contracts";
+import type { UsageProviderKind } from "@supaterm/contracts/usage";
 import { USAGE_PROVIDER_COLORS } from "@supaterm/shared/usageProviderColors";
 
 export const PROVIDER_LABEL: Record<UsageProviderKind, string> = {

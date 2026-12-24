@@ -1,7 +1,7 @@
 import * as NodeOS from "node:os";
 import * as NodePerfHooks from "node:perf_hooks";
 
-import type { ServerEventLoopStall } from "@supaterm/contracts";
+import type { ServerEventLoopStall } from "@supaterm/contracts/server";
 import { RotatingFileSink, RotatingFileSinkError } from "@supaterm/shared/logging";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

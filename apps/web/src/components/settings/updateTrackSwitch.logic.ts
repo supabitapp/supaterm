@@ -1,4 +1,8 @@
-import type { DesktopBridge, DesktopUpdateChannel, DesktopUpdateState } from "@supaterm/contracts";
+import type {
+  DesktopBridge,
+  DesktopUpdateChannel,
+  DesktopUpdateState,
+} from "@supaterm/contracts/ipc";
 import { acceptsTrackSwitchRelease } from "@supaterm/shared/cliRelease";
 import { type MessageResolver } from "../../i18n/messages";
 import { msg, mSource, getMessages } from "gt-react";

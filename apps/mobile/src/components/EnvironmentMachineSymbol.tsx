@@ -1,4 +1,4 @@
-import type { EnvironmentMachineKind } from "@supaterm/contracts";
+import type { EnvironmentMachineKind } from "@supaterm/contracts/environment";
 import { SymbolView } from "./ui/AppSymbol";
 import { msg, useMessages, type Msg } from "gt-react-native";
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "./environmentMachineSymbols";

@@ -4,13 +4,15 @@ import {
   MessageId,
   RunId,
   TurnItemId,
-  type OrchestrationV2ProjectedTurnItem,
-  type OrchestrationV2TurnItem,
   ProjectId,
-  ProviderInstanceId,
   ThreadId,
-  type OrchestrationV2ThreadProjection,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import type {
+  OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2TurnItem,
+  OrchestrationV2ThreadProjection,
+} from "@supaterm/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 
 import type { ChatMessage, Thread } from "./types";

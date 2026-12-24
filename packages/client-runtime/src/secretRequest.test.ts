@@ -1,11 +1,7 @@
-import {
-  SecretProviderId,
-  SecretProviderKind,
-  SecretRequestAnswerInput,
-  SecretRequestError,
-  ThreadId,
-  TurnItemId,
-} from "@supaterm/contracts";
+import { ThreadId, TurnItemId } from "@supaterm/contracts/baseSchemas";
+import { SecretProviderId } from "@supaterm/contracts/secretReference";
+import { SecretRequestAnswerInput, SecretRequestError } from "@supaterm/contracts/secretRequest";
+import { SecretProviderKind } from "@supaterm/contracts/settings";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 

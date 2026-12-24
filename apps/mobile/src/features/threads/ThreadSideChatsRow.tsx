@@ -1,5 +1,5 @@
 import { resolvePendingThreadRequest } from "@supaterm/client-runtime/state/thread-row-status";
-import type { EnvironmentId, ThreadId } from "@supaterm/contracts";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { Platform, Pressable, ScrollView, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";

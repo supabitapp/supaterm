@@ -1,12 +1,10 @@
 import type { ServerUpdateState } from "@supaterm/client-runtime/state/server";
-import {
-  type DesktopUpdateChannel,
-  type EnvironmentId,
-  PROVIDER_DISPLAY_NAMES,
-  type ProviderDriverKind,
-  type ServerConfig,
-  type ServerSelfUpdateCapability,
-} from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ServerSelfUpdateCapability } from "@supaterm/contracts/environment";
+import type { DesktopUpdateChannel } from "@supaterm/contracts/ipc";
+import { PROVIDER_DISPLAY_NAMES } from "@supaterm/contracts/model";
+import type { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import type { ServerConfig } from "@supaterm/contracts/server";
 import { cliReleaseChannelOf, desktopUpdateChannelOf } from "@supaterm/shared/cliRelease";
 import { compareSemverVersions } from "@supaterm/shared/semver";
 import { formatConjunctionList } from "@supaterm/client-runtime/list-format";

@@ -1,4 +1,4 @@
-import { ProjectId } from "@supaterm/contracts";
+import { ProjectId } from "@supaterm/contracts/baseSchemas";
 import { expect, it } from "@effect/vitest";
 
 import {

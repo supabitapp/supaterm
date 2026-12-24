@@ -1,17 +1,16 @@
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import {
   ClientSettingsSchema,
   codexMcpToolApprovalKey,
-  type ClientSettingsPatch,
-  type EnvironmentId,
   isNullableProjectSettingsOverride,
   PROJECT_SCOPED_SERVER_SETTING_KEYS,
-  type ProjectId,
+  ServerSettings,
+  type ClientSettingsPatch,
   type ProjectScopedServerSettingKey,
   type ProjectSettingsOverrides,
-  ServerSettings,
-  type SupatermProjectFile,
   type ServerSettingsPatch,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/settings";
+import type { SupatermProjectFile } from "@supaterm/contracts/supatermProjectFile";
 import type { EnvironmentConnectionPhase } from "@supaterm/client-runtime/connection";
 import { isSettingsConfigPending } from "@supaterm/client-runtime/state/shared-settings";
 import { resolveServerBackgroundActivitySettings } from "@supaterm/shared/backgroundActivitySettings";
@@ -25,7 +24,7 @@ import {
 import { applyServerSettingsPatch } from "@supaterm/shared/serverSettings";
 import * as Equal from "effect/Equal";
 import * as Cause from "effect/Cause";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { ResolvedSettingsScope } from "./settingsScope";
 import { msg, type M, mSource, getMessages } from "gt-react";
@@ -212,6 +211,22 @@ export function scopedSettingsTargetMember(
     (member) => member.environmentId === target.environmentId && member.id === target.projectId,
   );
 }
+
+/** `scope` with only the environments or checkouts in `targets`. */
+export const narrowSettingsScope = (
+  scope: ResolvedSettingsScope,
+  targets: readonly ScopedSettingsTarget[],
+): ResolvedSettingsScope => ({
+  ...scope,
+  environmentIds: scope.environmentIds.filter((id) =>
+    targets.some((target) => target.environmentId === id),
+  ),
+  members: scope.members.filter((member) =>
+    targets.some(
+      (target) => target.environmentId === member.environmentId && target.projectId === member.id,
+    ),
+  ),
+});
 
 export function scopedSettingsAreMixed(
   targets: readonly Pick<ScopedSettingsTarget, "settings">[],

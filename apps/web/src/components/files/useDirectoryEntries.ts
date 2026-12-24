@@ -1,5 +1,6 @@
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
-import type { EnvironmentId, ProjectEntry } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ProjectEntry } from "@supaterm/contracts/project";
 import { useAtomMount, useAtomSubscribe } from "@effect/atom-react";
 import { executeAtomQuery } from "@supaterm/client-runtime/state/runtime";
 import * as Cause from "effect/Cause";

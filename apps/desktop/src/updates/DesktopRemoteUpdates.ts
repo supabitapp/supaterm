@@ -1,8 +1,8 @@
+import type { DesktopUpdateState } from "@supaterm/contracts/ipc";
 import type {
   DesktopTelemetryRequestDesktopUpdate,
   DesktopUpdateRemoteOutcome,
-  DesktopUpdateState,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/resourceTelemetry";
 import * as Duration from "effect/Duration";
 import * as Clock from "effect/Clock";
 import * as Deferred from "effect/Deferred";

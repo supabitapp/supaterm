@@ -1,4 +1,5 @@
-import { EnvironmentId, type OrchestrationV2ShellSnapshot } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationV2ShellSnapshot } from "@supaterm/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 

@@ -1,113 +1,25 @@
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
-import * as DateTime from "effect/DateTime";
 import type { TimestampFormat } from "@supaterm/contracts/settings";
 
-import { isLocalLoopbackHost, isWildcardHost } from "@supaterm/shared/hostClassification";
-import { setPairingTokenOnUrl } from "@supaterm/shared/remote";
-import type { PairingRouteHints } from "@supaterm/shared/remote";
 import { formatDateTimeTimestamp } from "../../timestampFormat";
-import type { ServerClientSessionRecord, ServerPairingLinkRecord } from "~/environments/primary";
-import {
-  type AdvertisedEndpoint,
-  type AuthClientSession,
-  type AuthGrantScope,
-  type AuthPairingLink,
-  AuthTerminalOperateScope,
-  AuthTerminalReadScope,
-  type DesktopBridge,
-  type DesktopSshEnvironmentTarget,
-  type DesktopUpdateState,
-  type DesktopWslState,
-  type EnvironmentId,
-  type RelayConnectionInfo,
-  type ServerAuthPolicy,
-  type ServerDirectEndpoint,
-  type ServerSettings,
-} from "@supaterm/contracts";
-import { createAdvertisedEndpoint } from "@supaterm/shared/advertisedEndpoint";
+import type { ServerAuthPolicy } from "@supaterm/contracts/auth";
+import type {
+  DesktopBridge,
+  DesktopSshEnvironmentTarget,
+  DesktopUpdateState,
+  DesktopWslState,
+} from "@supaterm/contracts/ipc";
+import type { AdvertisedEndpoint } from "@supaterm/contracts/remoteAccess";
+import type { ServerDirectEndpoint } from "@supaterm/contracts/server";
 
-export function createRelayPairingEndpoint(relayEndpoint: string) {
-  return createAdvertisedEndpoint({
-    id: "public-relay",
-    // oxlint-disable-next-line supaterm/no-untranslated-copy -- mirrors the server-advertised relay endpoint, whose labels stay English
-    label: "Encrypted Relay",
-    // oxlint-disable-next-line supaterm/no-untranslated-copy -- mirrors the server-advertised relay endpoint, whose labels stay English
-    provider: { id: "public-relay", label: "Encrypted Relay", kind: "tunnel", isAddon: false },
-    httpBaseUrl: relayEndpoint,
-    reachability: "public",
-    hostedHttpsCompatibility: "compatible",
-    source: "server",
-    // oxlint-disable-next-line supaterm/no-untranslated-copy -- mirrors the server-advertised relay endpoint, whose labels stay English
-    description: "End-to-end encrypted access through the Encrypted Relay.",
-  });
-}
-
-export function resolvePairingLinkRoutes(
-  endpoints: ReadonlyArray<AdvertisedEndpoint>,
-  pairingHints: PairingRouteHints,
-  relay: RelayConnectionInfo | undefined,
-  settings: Pick<ServerSettings, "publicRelayEnabled"> | undefined,
-) {
-  if (
-    relay === undefined ||
-    endpoints.some((endpoint) => endpoint.id === "public-relay") ||
-    !settings?.publicRelayEnabled
-  )
-    return { endpoints, pairingHints };
-  return {
-    endpoints: [...endpoints, createRelayPairingEndpoint(relay.relayEndpoint)],
-    pairingHints: {
-      ...pairingHints,
-      ...(relay.irohRelayUrls === undefined ? {} : { irohRelayUrls: relay.irohRelayUrls }),
-    },
-  };
-}
 import {
   getDesktopUpdateDownloadedVersion,
   resolveDesktopUpdateButtonAction,
 } from "../desktopUpdate.logic";
-import { msg, plural, part as gtPart, mSource } from "gt-react";
+import { msg, mSource } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
 
-/**
- * Operating terminals without being able to list them leaves a client
- * allocating a fresh shell for every script run it cannot see, so the pairing
- * form keeps `terminal:read` alongside `terminal:operate`.
- */
-export function togglePairingScopeSelection(
-  current: ReadonlyArray<AuthGrantScope>,
-  scope: AuthGrantScope,
-  checked: boolean,
-): ReadonlyArray<AuthGrantScope> {
-  const without = (scopes: ReadonlyArray<AuthGrantScope>) =>
-    scopes.filter((currentScope) => currentScope !== scope);
-  if (!checked) {
-    return scope === AuthTerminalReadScope
-      ? without(current).filter((currentScope) => currentScope !== AuthTerminalOperateScope)
-      : without(current);
-  }
-  const next = [...without(current), scope];
-  return scope === AuthTerminalOperateScope && !next.includes(AuthTerminalReadScope)
-    ? [...next, AuthTerminalReadScope]
-    : next;
-}
-
-export function canRevokeOtherClients(
-  clientSessions: ReadonlyArray<{ readonly current: boolean }> | null,
-): boolean {
-  return clientSessions === null || clientSessions.some((session) => !session.current);
-}
-
 type WslEnableBridge = Pick<DesktopBridge, "setWslBackendEnabled" | "setWslDistro" | "setWslOnly">;
-
-/**
- * A QR code encoding a loopback URL makes the scanning device dial itself, so
- * loopback endpoints stay copyable from the endpoint menu but are never
- * offered as QR targets.
- */
-export function isQrShareableEndpoint(endpoint: AdvertisedEndpoint): boolean {
-  return endpoint.status !== "unavailable" && endpoint.reachability !== "loopback";
-}
 
 /**
  * The row follows the saved Serve flag rather than probe health so a failed
@@ -201,32 +113,6 @@ export function resolveLocalVersionStatusLabel(
       : resolve(msg("Update failed"));
   }
   return resolve(msg("Up to date"));
-}
-
-export type QrEndpointOption = {
-  readonly id: string;
-  /**
-   * Unique for VPN addresses, otherwise stable per endpoint *type*
-   * (endpointDefaultPreferenceKey). Only used to match the saved default.
-   */
-  readonly preferenceKey: string;
-  readonly qrShareable: boolean;
-};
-
-export function selectQrEndpointOption<T extends QrEndpointOption>(
-  options: ReadonlyArray<T>,
-  selectedId: string | null,
-  defaultPreferenceKey: string | null,
-): T | null {
-  return (
-    (selectedId !== null ? options.find((option) => option.id === selectedId) : undefined) ??
-    (defaultPreferenceKey !== null
-      ? options.find((option) => option.preferenceKey === defaultPreferenceKey)
-      : undefined) ??
-    options.find((option) => option.qrShareable) ??
-    options[0] ??
-    null
-  );
 }
 
 export async function applyWslEnableSelection(input: {
@@ -334,107 +220,6 @@ export function formatDesktopSshConnectionError(
   return withoutTaggedErrorPrefix.trim() || fallback;
 }
 
-export function sortDesktopPairingLinks(links: ReadonlyArray<ServerPairingLinkRecord>) {
-  if (links.length < 2) return [...links];
-  return links
-    .map((link) => ({ link, time: Date.parse(link.createdAt) }))
-    .sort((left, right) => right.time - left.time)
-    .map(({ link }) => link);
-}
-
-export function summarizeAuthorizedClients(
-  access: {
-    readonly sessions: ReadonlyArray<ServerClientSessionRecord>;
-    readonly links: ReadonlyArray<ServerPairingLinkRecord>;
-  } | null,
-  isLoading: boolean,
-  resolve: MessageResolver = mSource,
-): string | null {
-  if (access === null) return isLoading ? resolve(msg("Loading…")) : null;
-  const { sessions, links } = access;
-  const parts = [
-    resolve(
-      msg`${plural(
-        { count: sessions.length },
-        {
-          one: gtPart`${{ count: sessions.length }} client`,
-          other: gtPart`${{ count: sessions.length }} clients`,
-        },
-      )}`,
-    ),
-    links.length > 0
-      ? resolve(
-          msg`${plural(
-            { count: links.length },
-            {
-              one: gtPart`${{ count: links.length }} pairing link`,
-              other: gtPart`${{ count: links.length }} pairing links`,
-            },
-          )}`,
-        )
-      : null,
-  ];
-  return parts.filter((part): part is string => part !== null).join(" · ");
-}
-
-export function sortDesktopClientSessions(sessions: ReadonlyArray<ServerClientSessionRecord>) {
-  if (sessions.length < 2) return [...sessions];
-  return sessions
-    .map((session) => ({ session, time: Date.parse(session.issuedAt) }))
-    .sort(
-      (left, right) =>
-        Number(right.session.current) - Number(left.session.current) ||
-        Number(right.session.connected) - Number(left.session.connected) ||
-        right.time - left.time,
-    )
-    .map(({ session }) => session);
-}
-
-export function toDesktopPairingLinkRecord(pairingLink: AuthPairingLink): ServerPairingLinkRecord {
-  return {
-    ...pairingLink,
-    scopes: pairingLink.scopes,
-    createdAt: DateTime.formatIso(pairingLink.createdAt),
-    expiresAt: DateTime.formatIso(pairingLink.expiresAt),
-  };
-}
-
-export function toDesktopClientSessionRecord(
-  clientSession: AuthClientSession,
-): ServerClientSessionRecord {
-  return {
-    ...clientSession,
-    scopes: clientSession.scopes,
-    issuedAt: DateTime.formatIso(clientSession.issuedAt),
-    expiresAt: DateTime.formatIso(clientSession.expiresAt),
-    lastConnectedAt:
-      clientSession.lastConnectedAt === null
-        ? null
-        : DateTime.formatIso(clientSession.lastConnectedAt),
-  };
-}
-
-export function selectPairingEndpoint(
-  endpoints: ReadonlyArray<AdvertisedEndpoint>,
-  defaultEndpointKey?: string | null,
-): AdvertisedEndpoint | null {
-  const availableEndpoints = endpoints.filter((endpoint) => endpoint.status !== "unavailable");
-  if (defaultEndpointKey) {
-    const selectedEndpoint = availableEndpoints.find(
-      (endpoint) => endpointDefaultPreferenceKey(endpoint) === defaultEndpointKey,
-    );
-    if (selectedEndpoint) {
-      return selectedEndpoint;
-    }
-  }
-  return (
-    availableEndpoints.find((endpoint) => endpoint.isDefault) ??
-    availableEndpoints.find((endpoint) => endpoint.reachability !== "loopback") ??
-    availableEndpoints.find((endpoint) => endpoint.compatibility.hostedHttpsApp === "compatible") ??
-    null
-  );
-}
-
 /** A loopback server advertises a direct endpoint only once its Tailscale Serve URL answers. */
 export function isServerNetworkAccessible(input: {
   readonly authPolicy: ServerAuthPolicy | null;
@@ -442,97 +227,4 @@ export function isServerNetworkAccessible(input: {
 }): boolean {
   if (input.authPolicy === "remote-reachable") return true;
   return input.authPolicy === "loopback-browser" && (input.directEndpoints?.length ?? 0) > 0;
-}
-
-export function isTailscaleHttpsEndpoint(endpoint: AdvertisedEndpoint): boolean {
-  return endpoint.id.startsWith("tailscale-magicdns:");
-}
-
-export function endpointDefaultPreferenceKey(endpoint: AdvertisedEndpoint): string {
-  if (endpoint.id.startsWith("desktop-loopback:")) {
-    return "desktop-core:loopback:http";
-  }
-  if (endpoint.id.startsWith("desktop-lan:")) {
-    return "desktop-core:lan:http";
-  }
-  if (endpoint.id.startsWith("tailscale-ip:")) {
-    return "tailscale:ip:http";
-  }
-  if (endpoint.id.startsWith("vpn-ip:")) {
-    return endpoint.id;
-  }
-  if (isTailscaleHttpsEndpoint(endpoint)) {
-    return "tailscale:magicdns:https";
-  }
-
-  let scheme = "unknown";
-  try {
-    scheme = new URL(endpoint.httpBaseUrl).protocol.replace(/:$/u, "");
-  } catch {}
-
-  return `${endpoint.provider.id}:${endpoint.reachability}:${scheme}:${endpoint.label}`;
-}
-
-/** The page's own origin, or null when another device cannot open it. */
-export function resolveShareableOrigin(currentHref: string = window.location.href): string | null {
-  const url = new URL(currentHref);
-  // The packaged desktop window loads from supaterm://app, which no other device can open.
-  if (
-    (url.protocol !== "http:" && url.protocol !== "https:") ||
-    isLocalLoopbackHost(url.hostname) ||
-    isWildcardHost(url.hostname)
-  ) {
-    return null;
-  }
-  // Every `.localhost` name resolves to loopback (RFC 6761), so it names the scanning device.
-  if (/(?:^|\.)localhost\.?$/u.test(url.hostname)) return null;
-  // WHATWG URL serializes IPv4-mapped IPv6 loopback (127.0.0.0/8) and wildcard (0.0.0.0) in hex.
-  if (/^\[::ffff:(?:7f[\da-f]{2}:|0:0\]$)/u.test(url.hostname)) return null;
-  return url.origin;
-}
-
-export function resolveCurrentOriginPairingUrl(
-  credential: string,
-  hints: PairingRouteHints,
-  currentHref: string = window.location.href,
-): string | null {
-  const origin = resolveShareableOrigin(currentHref);
-  return origin === null
-    ? null
-    : setPairingTokenOnUrl(new URL("/pair", origin), credential, hints).toString();
-}
-
-export function endpointShareHint(
-  endpoint: AdvertisedEndpoint,
-  resolve: MessageResolver = mSource,
-): string {
-  switch (endpoint.reachability) {
-    case "lan":
-      return resolve(msg("Devices on the same network"));
-    case "private-network":
-      return resolve(msg("Devices on your private network"));
-    case "public":
-      return resolve(msg("Reachable from anywhere"));
-    case "loopback":
-      return resolve(msg("Clients on this machine"));
-  }
-}
-
-/** An explicit choice while it is listed, else the primary, else a connected environment. */
-export function resolveAccessEnvironmentId(input: {
-  readonly primaryEnvironmentId: EnvironmentId | null;
-  readonly environments: ReadonlyArray<{
-    readonly environmentId: EnvironmentId;
-    readonly connected: boolean;
-  }>;
-  readonly selected: EnvironmentId | null;
-}): EnvironmentId | null {
-  const isListed = (environmentId: EnvironmentId | null) =>
-    input.environments.some((environment) => environment.environmentId === environmentId);
-  if (isListed(input.selected)) return input.selected;
-  if (isListed(input.primaryEnvironmentId)) return input.primaryEnvironmentId;
-  return (
-    (input.environments.find((environment) => environment.connected) ?? input.environments[0])
-      ?.environmentId ?? null
-  );
 }

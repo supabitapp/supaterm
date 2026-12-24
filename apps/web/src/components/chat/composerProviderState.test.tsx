@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ProviderOptionDescriptor,
-  type ProviderOptionSelection,
-  type ServerProviderModel,
-} from "@supaterm/contracts";
+import type { ProviderOptionDescriptor, ProviderOptionSelection } from "@supaterm/contracts/model";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerProviderModel } from "@supaterm/contracts/server";
 import {
   getComposerProviderState,
   getComposerReasoningStep,

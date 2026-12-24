@@ -1,21 +1,20 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- The relay ingress receives connections on the fixture HTTP server.
 import * as NodeHttp from "node:http";
-import { NodeHttpServer } from "@effect/platform-node";
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import {
   AuthAccessWriteScope,
-  type AuthEnvironmentScope,
-  type AuthMcpClientAccess,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthStandardClientScopes,
-  AuthSessionId,
   AuthTerminalOperateScope,
-  type ExecutionEnvironmentDescriptor,
-  type ManagedPolicyDocument,
-  ProviderInstanceId,
-  ThreadId,
-} from "@supaterm/contracts";
+  type AuthEnvironmentScope,
+  type AuthMcpClientAccess,
+} from "@supaterm/contracts/auth";
+import { AuthSessionId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ExecutionEnvironmentDescriptor } from "@supaterm/contracts/environment";
+import type { ManagedPolicyDocument } from "@supaterm/contracts/managedPolicy";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -26,7 +25,7 @@ import * as HttpBody from "effect/http/HttpBody";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as TestClock from "effect/testing/TestClock";
-import { Toolkit } from "effect/ai";
+import * as Toolkit from "effect/ai/Toolkit";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as ManagedLimits from "../policy/managedLimits.ts";

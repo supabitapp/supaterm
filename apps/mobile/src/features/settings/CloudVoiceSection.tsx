@@ -8,24 +8,25 @@ import {
   configuredSecretSources,
   secretRequestReference,
 } from "@supaterm/client-runtime/secret-request";
+import { AuthProvidersManageScope, AuthSettingsWriteScope } from "@supaterm/contracts/auth";
+import { isManagedSettingPath } from "@supaterm/contracts/managedPolicy";
+import type { SecretProviderId } from "@supaterm/contracts/secretReference";
+import type { VoiceTranscriptionDestination } from "@supaterm/contracts/settings";
 import {
-  AuthProvidersManageScope,
-  AuthSettingsWriteScope,
+  isSecretReference,
+  type SettingsSecretValue,
+} from "@supaterm/contracts/settingsSecretValue";
+import {
   CLOUD_SPEECH_LABELS,
   CLOUD_SPEECH_PROVIDER_NAMES,
   CloudSpeechProvider,
   CloudSpeechApiKey,
   DEFAULT_OPENROUTER_TRANSCRIPTION_MODEL,
   CloudSpeechModelId,
-  isManagedSettingPath,
-  isSecretReference,
   type CloudSpeechModel,
-  type SecretProviderId,
-  type SettingsSecretValue,
-  type VoiceTranscriptionDestination,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/speech";
 import * as Schema from "effect/Schema";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { Sheet } from "../../components/ui/Sheet";

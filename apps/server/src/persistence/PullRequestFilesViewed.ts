@@ -6,7 +6,7 @@ import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlSchema from "effect/sql/SqlSchema";
 
-import { SourceControlProviderKind } from "@supaterm/contracts";
+import { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 
 import {
   PersistenceDecodeError,

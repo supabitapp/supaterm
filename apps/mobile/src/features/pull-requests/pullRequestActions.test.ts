@@ -1,4 +1,4 @@
-import { PullRequestListedAction } from "@supaterm/contracts";
+import { PullRequestListedAction } from "@supaterm/contracts/pullRequest";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import { describe, expect, it } from "vite-plus/test";
 import type { PullRequestActionSubject } from "@supaterm/client-runtime/pull-request-actions";

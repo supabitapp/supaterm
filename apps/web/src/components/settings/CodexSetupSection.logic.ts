@@ -1,4 +1,5 @@
 import type { PreparedConnection } from "@supaterm/client-runtime/connection";
+import { isProviderInstallActive } from "@supaterm/client-runtime/provider-install";
 import { isLoopbackHost } from "@supaterm/shared/preview";
 
 export function isLocalProviderAuthConnection(connection: PreparedConnection | null): boolean {
@@ -12,18 +13,7 @@ import type {
   ChatGptHandoffState,
   ProviderAuthState,
   ProviderInstallState,
-} from "@supaterm/contracts";
-
-export function readCodexSetupMode(config: unknown): "managed" | "existing" {
-  return config !== null &&
-    typeof config === "object" &&
-    "setupMode" in config &&
-    config.setupMode === "managed"
-    ? "managed"
-    : "existing";
-}
-
-const RUNNING_INSTALL_PHASES = new Set(["downloading", "extracting", "verifying"]);
+} from "@supaterm/contracts/providerSetup";
 
 /**
  * Whether the `started` install left a usable runtime; `undefined` until settled.
@@ -34,12 +24,12 @@ export function settleProviderInstall(
   started: ProviderInstallState,
   current: ProviderInstallState | null,
 ): boolean | undefined {
-  const state = RUNNING_INSTALL_PHASES.has(started.phase)
+  const state = isProviderInstallActive(started)
     ? current?.operationId === started.operationId
       ? current
       : null
     : started;
-  if (state === null || RUNNING_INSTALL_PHASES.has(state.phase)) return undefined;
+  if (state === null || isProviderInstallActive(state)) return undefined;
   return state.phase !== "failed" && state.phase !== "cancelled" && state.installedVersion !== null;
 }
 

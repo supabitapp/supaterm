@@ -1,4 +1,4 @@
-import type { EnvironmentId, ThreadId } from "@supaterm/contracts";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 
 export type LinkedThreadRouteParams = {
   readonly viaEnvironmentId: string;

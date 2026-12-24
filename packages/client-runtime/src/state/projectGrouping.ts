@@ -1,11 +1,11 @@
 import { scopedProjectKey, scopeProjectRef } from "../environment/scoped.ts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
   repositoryGroupingDisplayNameOf,
   repositoryGroupingKeyOf,
-  type EnvironmentId,
   type ScopedProjectRef,
-  type SidebarProjectGroupingMode,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/environment";
+import type { SidebarProjectGroupingMode } from "@supaterm/contracts/settings";
 import type { ClientSettings } from "@supaterm/contracts/settings";
 import { isUncPath } from "@supaterm/shared/path";
 
@@ -295,6 +295,28 @@ export function isSubfolderOfRepositoryGroup(
     member.repositoryIdentity != null &&
     groupKey === repositoryGroupingKeyOf(member.repositoryIdentity) &&
     Boolean(deriveRepositoryRelativeProjectPath(member))
+  );
+}
+
+/** Each checkout's name in a thread row: its group's, except a subfolder, which keeps its own title. */
+export function projectDisplayNamesByKey(
+  projects: ReadonlyArray<EnvironmentProject>,
+  groups: ReadonlyArray<Pick<ProjectGroup, "key" | "label" | "memberProjectRefs">>,
+): ReadonlyMap<string, string> {
+  const projectByKey = new Map(
+    projects.map((project) => [`${project.environmentId}:${project.id}`, project] as const),
+  );
+  return new Map(
+    groups.flatMap((group) =>
+      group.memberProjectRefs.map((ref) => {
+        const key = `${ref.environmentId}:${ref.projectId}` as const;
+        const project = projectByKey.get(key);
+        return [
+          key,
+          project && isSubfolderOfRepositoryGroup(group.key, project) ? project.title : group.label,
+        ] as const;
+      }),
+    ),
   );
 }
 

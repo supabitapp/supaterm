@@ -25,7 +25,15 @@ import {
 import { SidebarPendingThreadRow } from "./SidebarPendingThreadRow";
 import { publishThreadJumpTargets } from "./sidebar/threadJumpTargets";
 import { useThreadOutbox } from "../state/threadOutbox";
-import { type EnvironmentId, type ScopedProjectRef } from "@supaterm/contracts";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
+import { type EnvironmentId, ProjectId, type ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedProjectRef, ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { ContextMenuSource } from "@supaterm/contracts/ipc";
+import {
+  type KeybindingCommand,
+  THREAD_JUMP_KEYBINDING_COMMANDS,
+} from "@supaterm/contracts/keybindings";
+import type { ThreadGroup } from "@supaterm/contracts/orchestrationV2";
 import {
   dropThreadContext,
   endThreadContextDrag,
@@ -35,7 +43,7 @@ import { discardComposerDraft } from "../lib/discardComposerDraft";
 import { requestCustomSnooze } from "./customSnoozeDialogStore";
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import * as Schema from "effect/Schema";
 import {
   DndContext,
@@ -85,16 +93,6 @@ import {
   scopeThreadRef,
   scopedThreadKey,
 } from "@supaterm/client-runtime/environment";
-import {
-  AuthOrchestrationOperateScope,
-  type KeybindingCommand,
-  type ContextMenuSource,
-  ProjectId,
-  type ScopedThreadRef,
-  THREAD_JUMP_KEYBINDING_COMMANDS,
-  type ThreadGroup,
-  type ThreadId,
-} from "@supaterm/contracts";
 import { PlusIcon } from "@supaterm/icons";
 import { withoutOfflineEnvironmentThreads } from "@supaterm/client-runtime/state/presentation";
 import {
@@ -135,8 +133,8 @@ import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
 import { SidebarFolderDrop } from "./sidebar/SidebarFolderDrop";
 import {
   getProjectOrderKey,
-  isSubfolderOfRepositoryGroup,
   pickableProjectGroups,
+  projectDisplayNamesByKey,
   selectProjectGroupingSettings,
 } from "@supaterm/client-runtime/state/project-grouping";
 import {
@@ -1006,19 +1004,13 @@ function useSidebarLookups(excludedEnvironmentIds: ReadonlySet<EnvironmentId>) {
   const projectByKey = new Map(
     projects.map((project) => [`${project.environmentId}:${project.id}`, project] as const),
   );
-  const projectDisplayNameByKey = new Map(
-    projectGroups.flatMap((group) =>
-      group.memberProjectRefs.map((ref) => {
-        const key = `${ref.environmentId}:${ref.projectId}` as const;
-        const project = projectByKey.get(key);
-        return [
-          key,
-          project && isSubfolderOfRepositoryGroup(group.projectKey, project)
-            ? project.title
-            : group.displayName,
-        ] as const;
-      }),
-    ),
+  const projectDisplayNameByKey = projectDisplayNamesByKey(
+    projects,
+    projectGroups.map((group) => ({
+      key: group.projectKey,
+      label: group.displayName,
+      memberProjectRefs: group.memberProjectRefs,
+    })),
   );
   const projectGroupByScopeKey = new Map(
     projectGroups.map((project) => [project.projectKey, project] as const),

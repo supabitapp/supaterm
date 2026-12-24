@@ -1,12 +1,10 @@
+import { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
   DEFAULT_CODEX_MICRO_LAYOUT,
-  EnvironmentId,
-  ProjectId,
-  ThreadId,
   type CodexMicroAgentAssignment,
   type CodexMicroDeviceState,
   type CodexMicroLayout,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/codexMicro";
 import { scopedProjectKey, scopedThreadKey } from "@supaterm/client-runtime/environment";
 import { describe, expect, it } from "vite-plus/test";
 

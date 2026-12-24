@@ -1,4 +1,4 @@
-import type { PullRequestContextMetadata } from "@supaterm/contracts";
+import type { PullRequestContextMetadata } from "@supaterm/contracts/composerContext";
 import { ArrowRightIcon } from "@supaterm/icons";
 import {
   capitalizeTerm,

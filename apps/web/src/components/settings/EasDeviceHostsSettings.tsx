@@ -2,14 +2,13 @@ import { useAtomValue } from "@effect/atom-react";
 import { useId, useRef, useState } from "react";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
+import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { DeviceEasAccount, EasDeviceHostConfig } from "@supaterm/contracts/device";
 import {
-  AuthSettingsWriteScope,
-  type DeviceEasAccount,
-  type EasDeviceHostConfig,
-  type EnvironmentId,
   isSecretReference,
   type SettingsSecretValue,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/settingsSecretValue";
 import { CloudIcon, PlusIcon, XIcon } from "@supaterm/icons";
 
 import { randomUUID } from "../../lib/utils";

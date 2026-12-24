@@ -1,5 +1,7 @@
 import { EnvironmentRegistry } from "@supaterm/client-runtime/connection";
-import { type ClientActivityReportInput, EnvironmentId, WS_METHODS } from "@supaterm/contracts";
+import type { ClientActivityReportInput } from "@supaterm/contracts/background";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { WS_METHODS } from "@supaterm/contracts/rpc";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

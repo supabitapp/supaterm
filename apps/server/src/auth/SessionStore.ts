@@ -1,14 +1,14 @@
 import {
-  AuthSessionId,
   AuthStandardClientScopes,
   AuthEnvironmentScopes,
+  AuthWebSocketTicketUse,
   type AuthClientMetadata,
   type AuthClientSession,
   type AuthEnvironmentScope,
-  AuthWebSocketTicketUse,
-  RuntimeMode,
   type ServerAuthSessionMethod,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/auth";
+import { AuthSessionId } from "@supaterm/contracts/baseSchemas";
+import { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";

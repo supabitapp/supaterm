@@ -1,40 +1,38 @@
 import { isProviderCheckPending } from "@supaterm/client-runtime/state/provider-instance-display";
 import { deriveThreadTitleSeed } from "@supaterm/client-runtime/operations";
 import { replaceComposerContextReferences } from "@supaterm/shared/composerContextReferences";
+import type { AssetCreateUrlInput, AssetCreateUrlResult } from "@supaterm/contracts/assets";
+import {
+  type RunAttemptId,
+  ProjectId,
+  type CommandId,
+  type EnvironmentId,
+  type MessageId,
+  type ProviderThreadId,
+  type ThreadId,
+  type RunId,
+} from "@supaterm/contracts/baseSchemas";
+import {
+  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
+  type ChatFileAttachment,
+} from "@supaterm/contracts/chatAttachment";
+import type { ResponseContextRecord } from "@supaterm/contracts/composerContext";
+import type { ScopedProjectRef, ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { PreviewAnnotationPayload } from "@supaterm/contracts/ipc";
+import { ANTIGRAVITY_DEFAULT_MODEL } from "@supaterm/contracts/model";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import {
   findProviderHandoffAtRewindBoundary,
   type OrchestrationV2ProviderTurn,
-  type RunAttemptId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import {
-  ANTIGRAVITY_DEFAULT_MODEL,
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-  type AssetCreateUrlInput,
-  type AssetCreateUrlResult,
-  type ChatFileAttachment,
-  type CommandId,
-  type EnvironmentId,
   isProviderDriverKind,
-  ProjectId,
-  type MessageId,
-  type ModelSelection,
-  type PreviewAnnotationPayload,
   ProviderDriverKind,
   type ProviderInstanceId,
-  type ProviderThreadId,
-  type ResponseContextRecord,
-  type ServerProvider,
-  type ScopedProjectRef,
-  type ScopedThreadRef,
-  type ThreadId,
-  type ThreadLinkedPullRequest,
-  type RunId,
-  type WorktreeSetupSnapshot,
-} from "@supaterm/contracts";
-import {
-  deriveLatestThreadRun,
-  deriveThreadRuntime,
-} from "@supaterm/client-runtime/state/thread-execution";
+} from "@supaterm/contracts/providerInstance";
+import type { ServerProvider } from "@supaterm/contracts/server";
+import type { ThreadLinkedPullRequest } from "@supaterm/contracts/threadPullRequest";
+import type { WorktreeSetupSnapshot } from "@supaterm/contracts/worktreeSetup";
 import { findRevertCheckpoint } from "@supaterm/client-runtime/state/thread-checkpoints";
 import { turnChanges } from "@supaterm/client-runtime/state/thread-repositories";
 import * as Option from "effect/Option";
@@ -75,7 +73,13 @@ import {
   codexArtifactTemplateUsePrompt,
   type CodexArtifactTemplate,
 } from "@supaterm/shared/codexArtifactTemplates";
-import type { EnvironmentThread, ThreadStructure } from "@supaterm/client-runtime/state/shell";
+import type {
+  EnvironmentThread,
+  ThreadOutline,
+  ThreadRunSummary,
+  ThreadStructure,
+  ThreadStructureRuntime,
+} from "@supaterm/client-runtime/state/shell";
 import { presentThreadShell } from "@supaterm/client-runtime/state/shell";
 import {
   type ChatMessage,
@@ -1334,15 +1338,19 @@ export function deriveTimelineWorking(input: {
 export function presentThreadShellFromProjection(
   environmentId: EnvironmentId,
   threadId: ThreadId,
-  projection: ThreadStructure,
+  projection: ThreadOutline,
   live: {
     readonly updatedAt: ThreadProjection["updatedAt"];
     readonly lastVisitedAt: ThreadProjection["thread"]["lastVisitedAt"];
+    readonly latestRun: ThreadRunSummary | null;
+    readonly runtime: ThreadStructureRuntime | null;
+    readonly itemCount: number;
+    readonly visibleItemCount: number;
   },
 ) {
-  const { updatedAt, lastVisitedAt } = live;
-  const latestRun = deriveLatestThreadRun(projection);
-  const runtime = deriveThreadRuntime({ ...projection, updatedAt });
+  const { updatedAt, lastVisitedAt, latestRun } = live;
+  const runtime =
+    live.runtime === null ? null : { ...live.runtime, updatedAt: DateTime.formatIso(updatedAt) };
   const pendingRuntimeRequest =
     projection.runtimeRequests.findLast((request) => request.status === "pending") ?? null;
   // Direct links can hydrate detail before the thread enters the shell index.
@@ -1368,8 +1376,8 @@ export function presentThreadShellFromProjection(
         projection.providerThreads.find(
           (thread) => thread.id === projection.thread.activeProviderThreadId,
         )?.goal ?? null,
-      itemCount: projection.turnItems.length,
-      visibleItemCount: projection.visibleTurnItems.length,
+      itemCount: live.itemCount,
+      visibleItemCount: live.visibleItemCount,
       updatedAt,
     }),
     latestRun,
@@ -1395,7 +1403,7 @@ export function hasThreadStartCheckpoint(
 }
 
 /** A visible predecessor pins a rewind through its provider turn or the first destination handoff. */
-export function deriveAvailableRevertTurnCounts(projection: ThreadStructure | null) {
+export function deriveAvailableRevertTurnCounts(projection: ThreadOutline | null) {
   const available = new Map<RunId | null, number>();
   const providerThread = projection?.providerThreads.find(
     (candidate) => candidate.id === projection.thread.activeProviderThreadId,

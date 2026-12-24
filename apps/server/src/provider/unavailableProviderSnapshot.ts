@@ -1,8 +1,5 @@
-import {
-  ProviderDriverKind,
-  type ProviderInstanceId,
-  type ServerProvider,
-} from "@supaterm/contracts";
+import { ProviderDriverKind, type ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 

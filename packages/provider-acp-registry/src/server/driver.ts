@@ -1,13 +1,12 @@
 import {
   officialAcpRegistryIconUrlForAgentId,
-  ProviderDriverKind,
   resolveOfficialAcpRegistryIconUrl,
   AcpRegistryOperationError,
   type AcpRegistryProbeModel,
-  type CustomModelSetting,
-  type ServerProvider,
-  type ServerProviderModel,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/acpRegistry";
+import type { CustomModelSetting } from "@supaterm/contracts/model";
+import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import type { ServerProvider, ServerProviderModel } from "@supaterm/contracts/server";
 import { AcpRegistrySettings } from "../settings.ts";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { createModelCapabilities } from "@supaterm/shared/model";

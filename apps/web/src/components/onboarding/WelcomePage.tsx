@@ -1,13 +1,23 @@
 import { useAtomValue } from "@effect/atom-react";
-import type {
-  AgentSessionProjectCandidate,
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-  ScopedProjectRef,
-  ServerConfig,
-  ServerProvider,
-} from "@supaterm/contracts";
+import {
+  type AgentSessionProjectCandidate,
+  AgentSessionSource,
+} from "@supaterm/contracts/agentSessions";
+import {
+  AuthProvidersManageScope,
+  AuthTerminalOperateScope,
+  AuthOrchestrationOperateScope,
+} from "@supaterm/contracts/auth";
+import {
+  type EnvironmentId,
+  type ProjectId,
+  CommandId,
+  ThreadId,
+} from "@supaterm/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@supaterm/contracts/environment";
+import { isManagedDriverAllowed } from "@supaterm/contracts/managedPolicy";
+import { type ProviderInstanceId, ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import type { ServerConfig, ServerProvider } from "@supaterm/contracts/server";
 import { vendorCliInstallCommand } from "@supaterm/shared/vendorCliInstall";
 import { scopeProjectRef, scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { resolveProviderInstanceDisplayName as agentName } from "@supaterm/client-runtime/state/provider-instance-display";
@@ -15,20 +25,10 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
-import {
-  AgentSessionSource,
-  AuthProvidersManageScope,
-  AuthTerminalOperateScope,
-  CommandId,
-  AuthOrchestrationOperateScope,
-  isManagedDriverAllowed,
-  ProviderDriverKind,
-  ThreadId,
-} from "@supaterm/contracts";
 import { Link, useBlocker } from "@tanstack/react-router";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import {
   ChevronDownIcon,
   ChevronRightIcon,
@@ -60,7 +60,6 @@ import {
   groupWelcomeAgents,
   isBrokenVersion,
   isFirstClassAgentDriver,
-  turnedOnInstance,
   welcomeAgentState,
 } from "../../onboarding/welcomePage.logic";
 import {
@@ -77,7 +76,6 @@ import { newProjectId, randomUUID } from "../../lib/utils";
 import { agentSessionImport } from "../../state/agentSessions";
 import { readProjects, useProjects, waitForProject } from "../../state/entities";
 import { useEnvironmentIdentities, usePrimaryEnvironmentId } from "../../state/environments";
-import { managedInstanceLocks } from "@supaterm/client-runtime/managed-policy";
 import { useManagedPolicy } from "../../state/managedPolicy";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { useProjectScans } from "../../onboarding/useProjectScans";
@@ -91,7 +89,9 @@ import {
 import { terminalEnvironment } from "../../state/terminal";
 import { useThreadRunningTerminalIds } from "../../state/terminalSessions";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { getProviderSummary } from "../settings/providerStatus";
+import { managedInstanceLocks } from "@supaterm/client-runtime/managed-policy";
+import { withProviderEnabled } from "@supaterm/client-runtime/provider-instance-settings";
+import { getProviderSummary } from "@supaterm/client-runtime/provider-status";
 import { AddProviderInstanceDialog } from "../settings/AddProviderInstanceDialog";
 import { useDesktopCliCommand } from "../settings/CliCommandSettingsRow";
 import { TerminalViewport } from "../ThreadTerminalDrawer";
@@ -610,7 +610,7 @@ function AgentsSection({
       instanceId: provider.instanceId,
       instance: setUp
         ? setUpInstance(instance, setupModeLocked(provider))
-        : turnedOnInstance(instance),
+        : withProviderEnabled(instance, true),
     });
     if (result._tag === "Failure") {
       if (!isAtomCommandInterrupted(result)) {

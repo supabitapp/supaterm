@@ -1,3 +1,4 @@
+import { WsRpcGroup } from "@supaterm/contracts/rpc";
 import type {
   ServerTraceDiagnosticsErrorKind,
   ServerTraceDiagnosticsFailureSummary,
@@ -6,8 +7,7 @@ import type {
   ServerTraceDiagnosticsResult,
   ServerTraceDiagnosticsSpanOccurrence,
   ServerTraceDiagnosticsSpanSummary,
-} from "@supaterm/contracts";
-import { WsRpcGroup } from "@supaterm/contracts";
+} from "@supaterm/contracts/server";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

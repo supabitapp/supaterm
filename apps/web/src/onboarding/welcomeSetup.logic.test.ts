@@ -1,11 +1,7 @@
-import {
-  type ProviderAuthState,
-  ProviderDriverKind,
-  type ProviderInstallState,
-  ProviderInstanceId,
-  type ServerProvider,
-  type ServerSettings,
-} from "@supaterm/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ProviderAuthState, ProviderInstallState } from "@supaterm/contracts/providerSetup";
+import type { ServerProvider } from "@supaterm/contracts/server";
+import type { ServerSettings } from "@supaterm/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

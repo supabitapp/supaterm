@@ -1,9 +1,5 @@
-import {
-  DEFAULT_IROH_LOOKUP_URL,
-  DEFAULT_IROH_RELAY_URLS,
-  type GuestLink,
-  guestLinkShareId,
-} from "@supaterm/contracts";
+import { type GuestLink, guestLinkShareId } from "@supaterm/contracts/guestShare";
+import { DEFAULT_IROH_LOOKUP_URL, DEFAULT_IROH_RELAY_URLS } from "@supaterm/contracts/relay";
 
 import { type GuestTunnel, type GuestTunnelResponse, loadTunnelModule } from "./guestTunnel";
 

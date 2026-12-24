@@ -1,4 +1,4 @@
-import type { ProviderReplayTranscript } from "@supaterm/contracts";
+import type { ProviderReplayTranscript } from "@supaterm/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 import * as Duration from "effect/Duration";
 import * as Schema from "effect/Schema";

@@ -6,15 +6,15 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import {
   MessageId,
-  type ModelSelection,
   NodeId,
   ProjectId,
-  ProviderInstanceId,
   ProviderSessionId,
   RunAttemptId,
   RunId,
   ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { resolveSelfInvocation } from "@supaterm/shared/nodeRuntime";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

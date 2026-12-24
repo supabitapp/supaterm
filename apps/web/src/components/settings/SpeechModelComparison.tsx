@@ -1,5 +1,5 @@
 import { speechLanguageLabel } from "@supaterm/client-runtime/speech-model-search";
-import type { EnvironmentSpeechModel, SpeechBenchmarkTier } from "@supaterm/contracts";
+import type { EnvironmentSpeechModel, SpeechBenchmarkTier } from "@supaterm/contracts/speech";
 import { T, useLocale, Var } from "gt-react";
 
 import { useFormattingLocale } from "../../i18n/I18nProvider";

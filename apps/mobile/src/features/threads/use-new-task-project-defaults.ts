@@ -1,6 +1,6 @@
 import { isScratchProject } from "@supaterm/client-runtime/state/projects";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
-import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts";
+import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
 import { resolveNewThreadEnvMode, resolveProjectSettings } from "@supaterm/shared/projectSettings";
 
 import { useEnvironmentServerConfig } from "../../state/entities";

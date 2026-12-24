@@ -4,10 +4,10 @@
  * minutes and covers everything a panel opens but not the RPC socket; fetch a
  * fresh one on each (re)connect. Cookie sessions send the cookie.
  */
-import type { AuthWebSocketTicketUse } from "@supaterm/contracts";
+import type { AuthWebSocketTicketUse } from "@supaterm/contracts/auth";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
-import type { HttpClient } from "effect/http";
+import type * as HttpClient from "effect/http/HttpClient";
 
 import { issueWebSocketTicketWithFallback } from "../authorization/remote.ts";
 import type { PreparedConnection } from "../connection/model.ts";

@@ -10,7 +10,7 @@ import {
   type Ref,
 } from "react";
 import { CheckIcon, CornerUpRightIcon, ListPlusIcon, PlayIcon } from "@supaterm/icons";
-import type { ResolvedKeybindingsConfig } from "@supaterm/contracts";
+import type { ResolvedKeybindingsConfig } from "@supaterm/contracts/keybindings";
 import type { ClientSettings } from "@supaterm/contracts/settings";
 import { useSoftwareKeyboardOpen } from "~/hooks/useSoftwareKeyboardOpen";
 import { useStableCallback } from "~/hooks/useStableCallback";

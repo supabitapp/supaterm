@@ -4,13 +4,9 @@ import { useNavigate } from "@tanstack/react-router";
 import { CalendarClockIcon, PencilIcon, PlayIcon, SlidersHorizontalIcon } from "@supaterm/icons";
 import { useState } from "react";
 import { textDirection } from "~/textDirection";
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type ScheduledTask,
-  type ThreadId,
-  reportedScheduledRunStatus,
-} from "@supaterm/contracts";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { type ScheduledTask, reportedScheduledRunStatus } from "@supaterm/contracts/scheduledTask";
 import type { TimestampFormat } from "@supaterm/contracts/settings";
 import {
   isAtomCommandInterrupted,

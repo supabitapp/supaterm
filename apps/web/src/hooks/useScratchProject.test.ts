@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import { pickScratchEnvironmentId } from "./useScratchProject";

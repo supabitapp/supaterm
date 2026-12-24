@@ -1,13 +1,9 @@
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
-import {
-  EnvironmentId,
-  ProjectId,
-  SourceControlProviderKind,
-  ThreadId,
-  type PullRequestCheck,
-} from "@supaterm/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { PullRequestCheck } from "@supaterm/contracts/pullRequest";
+import { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 

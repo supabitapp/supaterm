@@ -1,4 +1,5 @@
-import type { ProviderUserInputAnswers, UserInputQuestion } from "@supaterm/contracts";
+import type { ProviderUserInputAnswers } from "@supaterm/contracts/providerPolicy";
+import type { UserInputQuestion } from "@supaterm/contracts/providerRuntime";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

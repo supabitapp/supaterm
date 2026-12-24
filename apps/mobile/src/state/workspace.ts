@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { createEnvironmentShellSummaryAtom } from "@supaterm/client-runtime/state/shell";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { environmentShell } from "./shell";
 import { isEnvironmentShellPending, projectWorkspaceState } from "./workspaceModel";

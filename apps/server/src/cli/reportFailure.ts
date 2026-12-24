@@ -2,7 +2,8 @@ import * as Cause from "effect/Cause";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Runtime from "effect/Runtime";
-import { CliError, CliOutput } from "effect/cli";
+import * as CliError from "effect/cli/CliError";
+import * as CliOutput from "effect/cli/CliOutput";
 
 const MAX_CAUSE_DEPTH = 4;
 

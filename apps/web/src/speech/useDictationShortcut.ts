@@ -1,5 +1,5 @@
 import type { VoiceInputState } from "@supaterm/client-runtime/voice-input";
-import type { ResolvedKeybindingsConfig } from "@supaterm/contracts";
+import type { ResolvedKeybindingsConfig } from "@supaterm/contracts/keybindings";
 import { useEffect, useRef, type RefObject } from "react";
 
 import { usePaneInputOwner } from "../chatPanes/paneScope";

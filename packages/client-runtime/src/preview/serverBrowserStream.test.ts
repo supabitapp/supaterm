@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { PREVIEW_STREAM_UNAVAILABLE_CLOSE_CODE } from "@supaterm/contracts";
+import { PREVIEW_STREAM_UNAVAILABLE_CLOSE_CODE } from "@supaterm/contracts/preview";
 
 import {
   createPreviewStreamClient,

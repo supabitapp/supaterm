@@ -1,4 +1,5 @@
-import { WS_METHODS, ORCHESTRATION_V2_WS_METHODS } from "@supaterm/contracts";
+import { ORCHESTRATION_V2_WS_METHODS } from "@supaterm/contracts/orchestrationV2";
+import { WS_METHODS } from "@supaterm/contracts/rpc";
 import {
   ConnectionBlockedReason,
   ConnectionTransientReason,

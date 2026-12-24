@@ -1,5 +1,5 @@
 import { logDiagnostic } from "../lib/diagnosticLog";
-import type { VoiceTranscriptionDestination } from "@supaterm/contracts";
+import type { VoiceTranscriptionDestination } from "@supaterm/contracts/settings";
 
 import { appAtomRegistry } from "./atom-registry";
 import { createThreadOutboxManager } from "./thread-outbox-manager";

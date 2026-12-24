@@ -1,5 +1,6 @@
-import { EnvironmentId, ProjectId, type ProjectCloneSnapshot } from "@supaterm/contracts";
-import type { Atom } from "effect/reactivity";
+import { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ProjectCloneSnapshot } from "@supaterm/contracts/projectClone";
+import type * as Atom from "effect/reactivity/Atom";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { appAtomRegistry } from "../rpc/atomRegistry";

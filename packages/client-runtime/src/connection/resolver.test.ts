@@ -1,8 +1,6 @@
-import {
-  EnvironmentId,
-  ORCHESTRATION_PROTOCOL_VERSION,
-  type DesktopSshEnvironmentTarget,
-} from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts/environment";
+import type { DesktopSshEnvironmentTarget } from "@supaterm/contracts/ipc";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

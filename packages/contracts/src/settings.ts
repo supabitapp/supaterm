@@ -78,6 +78,7 @@ import {
   DisabledSkillsProjectOverride,
   McpServerConfig,
   McpServerName,
+  McpServerProjectOverride,
   McpServerProjectOverrides,
   McpServers,
 } from "./agentTools.ts";
@@ -274,11 +275,7 @@ export const DEFAULT_BROWSER_VIEWPORT: PreviewViewportSetting = FILL_PREVIEW_VIE
 export const BrowserAgentOpenTarget = Schema.Literals(["panel", "floating", "background"]);
 export type BrowserAgentOpenTarget = typeof BrowserAgentOpenTarget.Type;
 export const DEFAULT_BROWSER_AGENT_OPEN_TARGET: BrowserAgentOpenTarget = "floating";
-export {
-  BROWSER_RECORDING_FRAME_RATES,
-  BrowserRecordingFrameRate,
-  DEFAULT_BROWSER_RECORDING_FRAME_RATE,
-} from "./preview.ts";
+export { BrowserRecordingFrameRate } from "./preview.ts";
 export const BrowserLinkTarget = Schema.Literals(["system", "app"]);
 export type BrowserLinkTarget = typeof BrowserLinkTarget.Type;
 export const DEFAULT_BROWSER_LINK_TARGET: BrowserLinkTarget = "system";
@@ -772,7 +769,7 @@ export const ClaudeSettings = makeProviderSettingsSchema(
     ),
     pluginCachePath: Schema.optionalKey(TrimmedString).pipe(
       Schema.annotateKey({
-        title: "CLAUDE_CODE_PLUGIN_CACHE_DIR path",
+        title: "Shared plugins folder",
         description:
           "Share installed plugins and marketplaces across Claude accounts. Each account chooses which plugins to enable.",
         providerSettingsForm: { placeholder: "~/.claude/plugins", clearWhenEmpty: "omit" },
@@ -1287,7 +1284,7 @@ const NULLABLE_PROJECT_SETTINGS_OVERRIDES: ReadonlySet<ProjectScopedServerSettin
   "sidebarAutoMarkDoneAfterDays",
 ]);
 
-/** Reclaimable bytes from which the offline `supaterm doctor` repair is worth suggesting. */
+/** Free bytes from which a database is worth reclaiming, offline or by faster automatic shrinking. */
 export const DATABASE_COMPACTION_RECOMMENDED_BYTES = 1024 ** 3;
 
 /** Live SQLite file accounting for the environment's state database. */
@@ -1301,6 +1298,8 @@ export const DatabaseStorageStatus = Schema.Struct({
   compactCommand: Schema.String,
   /** The server can run the repair itself: the desktop app or background service restarts it. */
   canReclaim: Schema.optionalKey(Schema.Boolean),
+  /** Like `canReclaim`, for databases that shrink on their own. Older servers refuse those. */
+  canReclaimIncremental: Schema.optionalKey(Schema.Boolean),
   /** Why the last repair started from Settings failed. */
   reclaimFailure: Schema.optionalKey(Schema.String),
 });
@@ -1317,9 +1316,13 @@ export class DatabaseReclaimError extends Schema.TaggedError<DatabaseReclaimErro
 
 /** Only suggest the offline conversion when it can reclaim enough to matter. */
 export function shouldRecommendDatabaseCompaction(status: DatabaseStorageStatus): boolean {
+  return status.reclaimableBytes >= DATABASE_COMPACTION_RECOMMENDED_BYTES;
+}
+
+/** Whether the server can run the repair itself. Otherwise `compactCommand` runs it on the host. */
+export function canReclaimDatabase(status: DatabaseStorageStatus): boolean {
   return (
-    !status.incrementalVacuumEnabled &&
-    status.reclaimableBytes >= DATABASE_COMPACTION_RECOMMENDED_BYTES
+    (status.incrementalVacuumEnabled ? status.canReclaimIncremental : status.canReclaim) === true
   );
 }
 
@@ -1498,7 +1501,6 @@ export const ServerSettings = Schema.Struct({
   deviceHosts: SshDeviceHostConfigs.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   easDeviceHosts: EasDeviceHostConfigs.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   simlockDeviceHosts: SimlockDeviceHostConfigs.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
-  simlockDeviceHostsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   sidebarAutoMarkDoneAfterDays: Schema.NullOr(SidebarAutoMarkDoneAfterDays).pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_AUTO_MARK_DONE_AFTER_DAYS)),
   ),
@@ -1596,7 +1598,6 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed(false)),
   ),
   promptSuggestionsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  mcpGatewayEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   eagerMcpServers: Schema.Array(Schema.String).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   disabledAgentMcpServers: Schema.Array(Schema.String).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
@@ -2112,7 +2113,6 @@ export const ServerSettingsPatch = Schema.Struct({
   deviceHosts: Schema.optionalKey(SshDeviceHostConfigs),
   easDeviceHosts: Schema.optionalKey(EasDeviceHostConfigs),
   simlockDeviceHosts: Schema.optionalKey(SimlockDeviceHostConfigs),
-  simlockDeviceHostsEnabled: Schema.optionalKey(Schema.Boolean),
   sidebarAutoMarkDoneAfterDays: Schema.optionalKey(Schema.NullOr(SidebarAutoMarkDoneAfterDays)),
   sidebarAutoMarkDoneKeepPullRequests: Schema.optionalKey(Schema.Boolean),
   sidebarAutoMarkDoneOnMerge: Schema.optionalKey(Schema.Boolean),
@@ -2154,7 +2154,6 @@ export const ServerSettingsPatch = Schema.Struct({
   backgroundCompactionEnabled: Schema.optionalKey(Schema.Boolean),
   promptSuggestionsEnabled: Schema.optionalKey(Schema.Boolean),
   nextPromptSuggestionsEnabled: Schema.optionalKey(Schema.Boolean),
-  mcpGatewayEnabled: Schema.optionalKey(Schema.Boolean),
   setMcpServerEager: Schema.optionalKey(
     Schema.Struct({ name: Schema.String, eager: Schema.Boolean }),
   ),
@@ -2234,6 +2233,10 @@ export const ServerSettingsPatch = Schema.Struct({
   /** Remove just this server under the settings write lock, preserving concurrent project edits. */
   removeProjectMcpServer: Schema.optionalKey(
     Schema.Struct({ projectId: ProjectId, name: McpServerName }),
+  ),
+  /** Save just this server, as above. */
+  setProjectMcpServer: Schema.optionalKey(
+    Schema.Struct({ projectId: ProjectId, name: McpServerName, server: McpServerProjectOverride }),
   ),
   disabledSkills: Schema.optionalKey(DisabledSkills),
 });
@@ -2326,6 +2329,7 @@ export function requiredScopesForServerSettingsPatch(
   // A project's provider switches turn instances on and off like the machine-level ones.
   let changesProviders =
     patch.removeProjectMcpServer !== undefined ||
+    patch.setProjectMcpServer !== undefined ||
     Object.values(patch.projectSettingsOverrides ?? {}).some(
       (entry) => entry === null || entry?.providerInstances !== undefined,
     );

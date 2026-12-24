@@ -1,4 +1,5 @@
-import type { ProviderDriverKind, ProviderReplayEntry } from "@supaterm/contracts";
+import type { ProviderReplayEntry } from "@supaterm/contracts/orchestrationV2";
+import type { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

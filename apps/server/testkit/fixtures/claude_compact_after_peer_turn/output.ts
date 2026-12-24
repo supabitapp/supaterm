@@ -2,7 +2,7 @@ import { assert } from "@effect/vitest";
 import type {
   OrchestrationV2ThreadProjection,
   ProviderReplayTranscript,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 
 import type { OrchestratorV2ScenarioResult } from "../../OrchestratorScenario.ts";
 import { assertSemanticProjectionIntegrity, assistantTexts, projectionFor } from "../shared.ts";

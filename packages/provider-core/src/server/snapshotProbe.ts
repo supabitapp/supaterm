@@ -1,8 +1,8 @@
+import type { CustomModelSetting, ModelCapabilities } from "@supaterm/contracts/model";
+import type { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
+import type { ServerProviderUsageLimits } from "@supaterm/contracts/providerUsageLimits";
 import type {
-  CustomModelSetting,
-  ProviderDriverKind,
-  ModelCapabilities,
-  RuntimeMode,
   ServerProvider,
   ServerProviderAuth,
   ServerProviderSkill,
@@ -10,8 +10,7 @@ import type {
   ServerProviderModel,
   ServerProviderUpdateRequiredModel,
   ServerProviderState,
-  ServerProviderUsageLimits,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/server";
 import * as Effect from "effect/Effect";
 import * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";

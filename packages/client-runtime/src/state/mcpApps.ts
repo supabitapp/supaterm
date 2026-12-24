@@ -1,5 +1,5 @@
-import { WS_METHODS } from "@supaterm/contracts";
-import type { Atom } from "effect/reactivity";
+import { WS_METHODS } from "@supaterm/contracts/rpc";
+import type * as Atom from "effect/reactivity/Atom";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import { createEnvironmentRpcCommand, createEnvironmentRpcQueryAtomFamily } from "./runtime.ts";

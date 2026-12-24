@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@supaterm/contracts";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 
 import { readSideChats } from "../state/entities";
 import { mSource, msg, plural, part, type M } from "gt-react";

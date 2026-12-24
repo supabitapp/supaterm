@@ -1,4 +1,5 @@
-import type { ManagedPolicySummary, RuntimeMode } from "@supaterm/contracts";
+import type { ManagedPolicySummary } from "@supaterm/contracts/managedPolicy";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import { useGT, useMessages } from "gt-react-native";
 import { View } from "react-native";
 

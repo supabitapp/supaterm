@@ -1,14 +1,16 @@
 import { useAtomValue } from "@effect/atom-react";
-import { AuthOrchestrationOperateScope, type EnvironmentId } from "@supaterm/contracts";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import {
+  ATTACHMENT_UPLOADS_PER_ENVIRONMENT,
   attachmentUploadError,
   createAttachmentUploadRegistry,
 } from "@supaterm/client-runtime/state/attachment-uploads";
 import { verifyPersistedAttachmentUpload } from "@supaterm/client-runtime/state/attachments";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { uploadComposerAttachment } from "../lib/attachmentUpload";
 import { retainComposerAttachmentFileForPreview } from "../lib/composerAttachmentPreviewRetention";
@@ -231,7 +233,7 @@ const createComposerUploadRegistry = () =>
   createAttachmentUploadRegistry<ComposerAttachmentUploadRequest>({
     key: (request) => composerAttachmentUploadKey(request.environmentId, request.attachment.id),
     environmentId: (request) => request.environmentId,
-    concurrencyPerEnvironment: 3,
+    concurrencyPerEnvironment: ATTACHMENT_UPLOADS_PER_ENVIRONMENT,
     address: ({ environmentId }) =>
       Option.getOrUndefined(
         appAtomRegistry.get(environmentSession.preparedConnectionValueAtom(environmentId)),

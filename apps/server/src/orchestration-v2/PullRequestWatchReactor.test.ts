@@ -4,18 +4,19 @@ import { assert, it } from "@effect/vitest";
 import {
   CommandId,
   EventId,
-  IssueTrackerKind,
   MessageId,
-  type ModelSelection,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
+  ThreadId,
+} from "@supaterm/contracts/baseSchemas";
+import { IssueTrackerKind } from "@supaterm/contracts/issue";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import {
   type PullRequestComment,
   type PullRequestDetail,
   PullRequestOperationError,
-  SourceControlProviderKind,
-  ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/pullRequest";
+import { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
 import { fakePullRequestProvider } from "@supaterm/source-control-testing/fakeSourceControlDriver";
 import * as DateTime from "effect/DateTime";
@@ -780,7 +781,7 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
         (yield* orchestrator.getThreadShell(threadId))?.pullRequests?.[0]?.watch?.[
           approval ? "awaitingApproval" : "owedChecks"
         ],
-        approval ? [runUrl] : ["test"],
+        approval ? [`${runUrl} test`] : ["test"],
       );
       // The fresh reactor reloads the nonempty obligation from the persisted watch.
       const restarted = yield* PullRequestWatchReactor.makeFromSource.pipe(Effect.provide(host));
@@ -804,7 +805,7 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
         (yield* orchestrator.getThreadShell(threadId))?.pullRequests?.[0]?.watch?.[
           approval ? "awaitingApproval" : "owedChecks"
         ],
-        approval ? [runUrl] : ["test"],
+        approval ? [`${runUrl} test`] : ["test"],
       );
       remainingStatus = "success";
       yield* TestClock.adjust("10 minutes");

@@ -5,14 +5,11 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import * as TestClock from "effect/testing/TestClock";
-import { ChildProcessSpawner } from "effect/process";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
-import {
-  DEFAULT_SERVER_SETTINGS,
-  SecretProviderId,
-  SecretProviderKind,
-  VcsProcessTimeoutError,
-} from "@supaterm/contracts";
+import { SecretProviderId } from "@supaterm/contracts/secretReference";
+import { DEFAULT_SERVER_SETTINGS, SecretProviderKind } from "@supaterm/contracts/settings";
+import { VcsProcessTimeoutError } from "@supaterm/contracts/vcs";
 import type * as SourceControlHost from "@supaterm/source-control-core/server/SourceControlHost";
 import * as TestSourceControlHost from "@supaterm/source-control-testing/TestSourceControlHost";
 import * as GitHubCredentials from "./GitHubCredentials.ts";

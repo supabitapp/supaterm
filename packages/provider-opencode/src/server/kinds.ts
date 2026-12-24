@@ -1,4 +1,5 @@
-import { ProviderDriverKind, type ProviderRequestKind } from "@supaterm/contracts";
+import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import type { ProviderRequestKind } from "@supaterm/contracts/providerPolicy";
 
 export const OPENCODE_PROVIDER = ProviderDriverKind.make("opencode");
 

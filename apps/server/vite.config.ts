@@ -132,12 +132,13 @@ export default mergeConfig(
       ],
       // The executable embeds the bootstrap and the CLI as an asset; the history and process
       // launcher workers become hidden subcommands there instead of sibling scripts.
+      // Desktop precompiles server.mjs. Shared chunks can also be named server-<hash>.mjs.
       entry:
         packMode === "1"
           ? ["src/bin.ts"]
           : packExecutable
             ? ["src/binMain.ts"]
-            : ["src/bin.ts", "src/claude-history-worker.ts"],
+            : ["src/bin.ts", "src/claude-history-worker.ts", "src/server.ts"],
       outDir: packMode === "1" ? "dist-exe" : packExecutable ? cliAssetDir : "dist",
       sourcemap: !packExecutable,
       // V8 keeps every loaded module's source resident.

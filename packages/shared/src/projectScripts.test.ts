@@ -1,9 +1,7 @@
-import {
-  DEFAULT_SERVER_SETTINGS,
-  ProjectId,
-  type ProjectScript,
-  type SupatermProjectFileScript,
-} from "@supaterm/contracts";
+import { ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ProjectScript } from "@supaterm/contracts/project";
+import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
+import type { SupatermProjectFileScript } from "@supaterm/contracts/supatermProjectFile";
 import { describe, expect, it } from "vite-plus/test";
 
 import { doneProjectScript, resolveProjectActions, setupProjectScript } from "./projectScripts.ts";

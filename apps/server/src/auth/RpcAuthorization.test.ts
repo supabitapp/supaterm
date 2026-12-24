@@ -5,29 +5,29 @@ import {
   AuthFilesystemReadScope,
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
-  CommandId,
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  IssueTrackerKind,
-  ProjectId,
-  ProjectMutationError,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-  TurnItemId,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthSourceControlWriteScope,
   AuthTerminalReadScope,
   AuthTerminalOperateScope,
   mcpClientScopes,
+} from "@supaterm/contracts/auth";
+import {
+  CommandId,
+  EnvironmentId,
+  ProjectId,
+  ThreadId,
+  TurnItemId,
   MessageId,
-  ORCHESTRATION_V2_WS_METHODS,
   RunId,
-  SecretProviderId,
-  WS_METHODS,
-  WsRpcGroup,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import { IssueTrackerKind } from "@supaterm/contracts/issue";
+import { ORCHESTRATION_V2_WS_METHODS } from "@supaterm/contracts/orchestrationV2";
+import { ProjectMutationError } from "@supaterm/contracts/project";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import { WS_METHODS, WsRpcGroup } from "@supaterm/contracts/rpc";
+import { SecretProviderId } from "@supaterm/contracts/secretReference";
+import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -478,6 +478,20 @@ describe("settings mutation authorization", () => {
       expect(
         yield* client[WS_METHODS.serverUpdateSettings]({
           patch: { removeProjectMcpServer: { projectId: ProjectId.make("project"), name: "docs" } },
+        }).pipe(Effect.flip),
+      ).toMatchObject({ requiredScope: AuthSettingsWriteScope });
+      expect(
+        yield* client[WS_METHODS.serverUpdateSettings]({
+          patch: {
+            setProjectMcpServer: {
+              projectId: ProjectId.make("project"),
+              name: "docs",
+              server: {
+                enabled: true,
+                transport: { type: "stdio", command: "docs-mcp", args: [], env: [] },
+              },
+            },
+          },
         }).pipe(Effect.flip),
       ).toMatchObject({ requiredScope: AuthSettingsWriteScope });
       expect(

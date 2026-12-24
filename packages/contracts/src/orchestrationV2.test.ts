@@ -6,14 +6,13 @@ import {
   EnvironmentId,
   MessageId,
   NodeId,
-  ProviderInstanceId,
   RunAttemptId,
   RunId,
   ScheduledTaskId,
   ThreadId,
   TrimmedNonEmptyString,
   TurnItemId,
-} from "./index.ts";
+} from "./baseSchemas.ts";
 import { ThreadTurnRepositoryDiff } from "./checkpointDiff.ts";
 import {
   isOrchestrationV2RunInProgress,
@@ -39,6 +38,7 @@ import {
   OrchestrationV2ThreadStreamItem,
   withMessageSenderNote,
 } from "./orchestrationV2.ts";
+import { ProviderInstanceId } from "./providerInstance.ts";
 
 const now = DateTime.makeUnsafe("2026-04-20T00:00:00.000Z");
 

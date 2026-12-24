@@ -1,19 +1,18 @@
 // HTTP routes relay bytes verbatim and add the upstream token on the last hop.
 // Claude command routes use the same session check before bridging JSON-RPC to stdio.
-import { mcpServerVariableRecord, type ThreadId } from "@supaterm/contracts";
+import { mcpServerVariableRecord } from "@supaterm/contracts/agentTools";
+import type { ThreadId } from "@supaterm/contracts/baseSchemas";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
-import {
-  FetchHttpClient,
-  HttpClient,
-  HttpClientRequest,
-  HttpRouter,
-  HttpServerRequest,
-  HttpServerResponse,
-} from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import { parseBearerToken } from "../auth/EnvironmentAuth.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
@@ -334,14 +333,12 @@ const layerPolicyWatch = Layer.effectDiscard(
     yield* settings.streamChanges.pipe(
       Stream.runForEach((current) =>
         gateway.policyChanged((threadId, server) =>
-          current.mcpGatewayEnabled
-            ? projections.getThreadShell(threadId).pipe(
-                Effect.map((thread) =>
-                  gatewayStillAllows(current, thread, server, settings.managedPolicy),
-                ),
-                Effect.orElseSucceed(() => undefined),
-              )
-            : Effect.succeed(false),
+          projections.getThreadShell(threadId).pipe(
+            Effect.map((thread) =>
+              gatewayStillAllows(current, thread, server, settings.managedPolicy),
+            ),
+            Effect.orElseSucceed(() => undefined),
+          ),
         ),
       ),
       Effect.forkScoped,

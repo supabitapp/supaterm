@@ -1,10 +1,9 @@
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   OrchestrationV2GetNativeChildWorkResult,
   OrchestrationV2NativeChildStep,
   OrchestrationV2NativeChildWork,
-  ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import { ListTreeIcon } from "@supaterm/icons";
 import { useState } from "react";
 

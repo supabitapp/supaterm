@@ -1,9 +1,6 @@
-import {
-  type CommandId,
-  type GitRunStackedActionResult,
-  type RepositoryIdentity,
-  type ThreadId,
-} from "@supaterm/contracts";
+import type { CommandId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { RepositoryIdentity } from "@supaterm/contracts/environment";
+import type { GitRunStackedActionResult } from "@supaterm/contracts/git";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

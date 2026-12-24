@@ -15,8 +15,13 @@ import {
   holdQuestionAttachmentPreparation,
   questionAttachmentDraftId,
 } from "../../questionAttachments";
-import type { ChatAttachment, EnvironmentId } from "@supaterm/contracts";
-import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import {
+  type ChatAttachment,
+  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
+} from "@supaterm/contracts/chatAttachment";
+import type { ComposerContextRecord } from "@supaterm/contracts/composerContext";
+import type { ComposerContextClipboardFragment } from "@supaterm/contracts/composerContextClipboard";
 import {
   type ComposerFileAttachment,
   type ComposerImageAttachment,
@@ -48,7 +53,6 @@ import {
   terminalContextRecord,
 } from "~/lib/composerContextRecords";
 import { copiedComposerAttachmentFile } from "~/lib/copiedComposerAttachments";
-import type { ComposerContextClipboardFragment, ComposerContextRecord } from "@supaterm/contracts";
 import {
   collectInlineContextIds,
   formatInlineContextReference,

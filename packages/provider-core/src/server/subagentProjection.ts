@@ -3,34 +3,34 @@ import { graphemePrefix } from "@supaterm/shared/graphemes";
 import type {
   EventId,
   MessageId,
-  ModelSelection,
   NodeId,
-  OrchestrationV2AppThread,
-  OrchestrationV2Actor,
-  OrchestrationV2ConversationMessage,
-  OrchestrationV2CreationSource,
-  OrchestrationV2DomainEvent,
-  OrchestrationV2ProviderRef,
-  OrchestrationV2Run,
-  OrchestrationV2ThreadProjection,
-  OrchestrationV2TurnItem,
-  ProviderInstanceId,
   ProviderThreadId,
   ProviderTurnId,
   ThreadId,
   TurnItemId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import {
+  type OrchestrationV2AppThread,
+  type OrchestrationV2Actor,
+  type OrchestrationV2ConversationMessage,
+  type OrchestrationV2CreationSource,
+  type OrchestrationV2DomainEvent,
+  type OrchestrationV2ProviderRef,
+  type OrchestrationV2Run,
+  type OrchestrationV2ThreadProjection,
+  type OrchestrationV2TurnItem,
+  isOrchestrationV2RunSettled,
+  isOrchestrationV2WorkActive,
+  latestProviderTurnForAttempt,
+} from "@supaterm/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { backgroundWorkHoldsCompletion } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import { runRanAfter } from "@supaterm/shared/orchestrationV2ThreadError";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Struct from "effect/Struct";
 import { derive } from "./IdAllocator.ts";
-import {
-  isOrchestrationV2RunSettled,
-  isOrchestrationV2WorkActive,
-  latestProviderTurnForAttempt,
-} from "@supaterm/contracts";
 
 function trimmed(value: string | null | undefined): string | undefined {
   const result = value?.trim();

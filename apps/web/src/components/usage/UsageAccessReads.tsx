@@ -1,4 +1,4 @@
-import type { ProviderDriverKind } from "@supaterm/contracts";
+import type { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 import { T } from "gt-react";
 
 /** What turning on usage access lets Supaterm read for this agent. Keep in step with its usage reader. */

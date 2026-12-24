@@ -1,4 +1,4 @@
-import type { ProjectTrackedFolder } from "@supaterm/contracts";
+import type { ProjectTrackedFolder } from "@supaterm/contracts/project";
 import {
   hasTrailingPathSeparator,
   resolveProjectPathForDispatch,

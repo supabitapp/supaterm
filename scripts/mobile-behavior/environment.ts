@@ -10,19 +10,23 @@ import { freePort } from "../metrics/core/run.ts";
 import * as NodeWS from "@effect/platform-node/NodeWS";
 import {
   CommandId,
-  DEFAULT_MODEL_BY_PROVIDER,
   EnvironmentId,
-  ExecutionEnvironmentDescriptor,
   MessageId,
+  ProjectId,
+  ThreadId,
+} from "@supaterm/contracts/baseSchemas";
+import {
+  ExecutionEnvironmentDescriptor,
   ORCHESTRATION_PROTOCOL_HEADER,
   ORCHESTRATION_PROTOCOL_VERSION,
+} from "@supaterm/contracts/environment";
+import { DEFAULT_MODEL_BY_PROVIDER } from "@supaterm/contracts/model";
+import {
   OrchestrationV2ShellSnapshot,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
-  WsRpcGroup,
   type OrchestrationV2ThreadProjection,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import { WsRpcGroup } from "@supaterm/contracts/rpc";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -31,10 +35,15 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
-import { RpcClient, RpcSerialization } from "effect/rpc";
-import { Socket } from "effect/socket";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import * as RpcClient from "effect/rpc/RpcClient";
+import * as RpcSerialization from "effect/rpc/RpcSerialization";
+import * as Socket from "effect/socket/Socket";
 
 const REPO_ROOT = NodePath.resolve(import.meta.dirname, "../..");
 const EVAL_INSTANCE = ProviderInstanceId.make("evalbot");

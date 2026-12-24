@@ -1,4 +1,4 @@
-import { SecretProviderKind } from "@supaterm/contracts";
+import { SecretProviderKind } from "@supaterm/contracts/settings";
 import { defineSecretProvider } from "@supaterm/secret-provider-core/shared/definition";
 import * as Schema from "effect/Schema";
 

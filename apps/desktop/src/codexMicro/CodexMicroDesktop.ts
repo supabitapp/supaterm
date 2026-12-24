@@ -1,5 +1,5 @@
 import * as CodexMicroTransport from "@supaterm/codex-micro/transport";
-import { DEFAULT_CLIENT_SETTINGS } from "@supaterm/contracts";
+import { DEFAULT_CLIENT_SETTINGS } from "@supaterm/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";

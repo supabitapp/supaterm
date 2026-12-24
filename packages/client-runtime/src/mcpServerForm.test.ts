@@ -1,7 +1,17 @@
-import type { McpServerConfig } from "@supaterm/contracts";
+import type { McpServerConfig } from "@supaterm/contracts/agentTools";
+import { ProjectId } from "@supaterm/contracts/baseSchemas";
+import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { draftConfig, draftOf, draftProblem } from "./mcpServerForm.ts";
+import { newArgumentRow } from "./argumentRows.ts";
+import {
+  draftConfig,
+  draftOf,
+  draftProblem,
+  initialDraft,
+  saveServerDraft,
+} from "./mcpServerForm.ts";
 
 const saved: McpServerConfig = {
   enabled: false,
@@ -37,9 +47,13 @@ describe("MCP server form", () => {
     const args = ["--label", "", "two\nlines"];
     const draft = draftOf("notes", { type: "stdio", command: "notes-mcp", args, env: [] });
     expect(draftConfig(draft).transport).toMatchObject({ args });
-    expect(draftConfig({ ...draft, args: "--label\nnew" }).transport).toMatchObject({
-      args: ["--label", "new"],
-    });
+    const edited = draft.args.map((row) =>
+      row.value === "--label" ? { ...row, value: " x " } : row,
+    );
+    expect(
+      draftConfig({ ...draft, args: [...edited, newArgumentRow("last"), newArgumentRow(" ")] })
+        .transport,
+    ).toMatchObject({ args: [" x ", "two\nlines", "last"] });
   });
 
   it("saves a registered OAuth client, keeping its saved secret", () => {
@@ -105,5 +119,65 @@ describe("MCP server form", () => {
     } finally {
       canParse.mockRestore();
     }
+  });
+
+  it("saves how a command server starts with the server, unless a policy decides it", async () => {
+    const mode = {
+      kind: "edit" as const,
+      name: "files",
+      config: {
+        enabled: true,
+        transport: { type: "stdio" as const, command: "files-mcp", args: [], env: [] },
+      },
+    };
+    const patches: Array<object> = [];
+    const commands = {
+      save: async (patch: object) => {
+        patches.push(patch);
+        return AsyncResult.success(undefined);
+      },
+    };
+    const projectId = ProjectId.make("project");
+    const settings = {
+      ...DEFAULT_SERVER_SETTINGS,
+      eagerMcpServers: ["files"],
+      projectSettingsOverrides: {
+        [projectId]: { mcpServers: { files: { ...mode.config, eager: false } } },
+      },
+    };
+    const draft = initialDraft(mode, settings);
+    expect(draft.eager).toBe(true);
+    const mcpServers = { files: mode.config };
+    const off = { ...draft, eager: false };
+    await saveServerDraft(mode, off, { ...commands, canSetStartup: true });
+    await saveServerDraft(mode, off, { ...commands, canSetStartup: false });
+    expect(patches).toEqual([
+      { mcpServers, setMcpServerEager: { name: "files", eager: false } },
+      { mcpServers },
+    ]);
+    patches.length = 0;
+    await saveServerDraft(
+      { kind: "add" },
+      { ...draftOf("tracker", saved.transport), eager: true },
+      { ...commands, canSetStartup: true },
+    );
+    expect(patches).toEqual([{ mcpServers: { tracker: { ...saved, enabled: true } } }]);
+    // A project's own server has its own choice, saved with it.
+    patches.length = 0;
+    const own = { ...mode, projectId };
+    const ownDraft = initialDraft(own, settings);
+    expect(ownDraft.eager).toBe(false);
+    await saveServerDraft(own, { ...ownDraft, eager: true }, { ...commands, canSetStartup: true });
+    expect(patches).toEqual([
+      {
+        setProjectMcpServer: { projectId, name: "files", server: { ...mode.config, eager: true } },
+      },
+    ]);
+    // Unchanged or locked by policy, the choice is left out so the environment keeps its own.
+    patches.length = 0;
+    await saveServerDraft(own, ownDraft, { ...commands, canSetStartup: true });
+    await saveServerDraft(own, { ...ownDraft, eager: true }, { ...commands, canSetStartup: false });
+    const kept = { setProjectMcpServer: { projectId, name: "files", server: mode.config } };
+    expect(patches).toEqual([kept, kept]);
   });
 });

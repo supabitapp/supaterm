@@ -1,4 +1,4 @@
-import type { RepositoryIdentity } from "@supaterm/contracts";
+import type { RepositoryIdentity } from "@supaterm/contracts/environment";
 import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";

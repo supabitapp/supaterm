@@ -1,9 +1,9 @@
+import { DEFAULT_CLIENT_SETTINGS } from "@supaterm/contracts/settings";
 import {
-  DEFAULT_CLIENT_SETTINGS,
   SidePulseDeviceState,
   SidePulseEjectGuardStatus,
   SidePulseLedState,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/sidePulse";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";

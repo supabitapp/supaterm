@@ -1,4 +1,4 @@
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import { cancelPreparingComposerImages } from "../components/chat/preparingComposerImages";
 import {

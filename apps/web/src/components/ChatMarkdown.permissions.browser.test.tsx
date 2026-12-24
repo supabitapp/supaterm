@@ -1,14 +1,11 @@
-import {
-  AuthOrchestrationOperateScope,
-  EnvironmentId,
-  ProjectId,
-  ThreadId,
-  type AuthEnvironmentScope,
-  type EditorId,
-  type ThreadLinkedPullRequest,
-  type ThreadPullRequestLink,
-} from "@supaterm/contracts";
-import { AsyncResult } from "effect/reactivity";
+import { AuthOrchestrationOperateScope, type AuthEnvironmentScope } from "@supaterm/contracts/auth";
+import { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { EditorId } from "@supaterm/contracts/editor";
+import type {
+  ThreadLinkedPullRequest,
+  ThreadPullRequestLink,
+} from "@supaterm/contracts/threadPullRequest";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 

@@ -1,11 +1,5 @@
-import {
-  EnvironmentId,
-  MessageId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-  TurnItemId,
-} from "@supaterm/contracts";
+import { EnvironmentId, MessageId, ThreadId, TurnItemId } from "@supaterm/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import {
   modelContextRecord,

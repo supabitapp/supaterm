@@ -1,4 +1,4 @@
-import type { ThreadPinnedMessage } from "@supaterm/contracts";
+import type { ThreadPinnedMessage } from "@supaterm/contracts/orchestrationV2";
 import { msg, mSource } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";

@@ -1,6 +1,7 @@
 import { unknownThreadLinkLabel } from "@supaterm/shared/threadLinksCopy";
 import { resolveLinkedThreadOpen } from "@supaterm/client-runtime/linked-thread";
-import type { EnvironmentId, ScopedThreadRef } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { MessagesSquareIcon } from "@supaterm/icons";
 import { useNavigate } from "@tanstack/react-router";
 import {
@@ -30,7 +31,7 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useMessages, useGT } from "gt-react";
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/models";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 const NO_THREAD_SHELL = Atom.make<EnvironmentThreadShell | null>(null);
 const selectShellTitle = (shell: EnvironmentThreadShell | null) =>

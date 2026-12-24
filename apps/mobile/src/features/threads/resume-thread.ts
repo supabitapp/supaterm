@@ -4,14 +4,9 @@ import type {
   StartThreadTurnInput,
 } from "@supaterm/client-runtime/operations";
 import type { AtomCommandResult } from "@supaterm/client-runtime/state/runtime";
-import type {
-  EnvironmentId,
-  MessageId,
-  ModelSelection,
-  RunId,
-  RuntimeMode,
-  ThreadId,
-} from "@supaterm/contracts";
+import type { EnvironmentId, MessageId, RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 
 type Command<Input, E> = (request: {
   readonly environmentId: EnvironmentId;

@@ -1,4 +1,6 @@
-import type { EnvironmentId, SecretProviderConfig, SecretProviderId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { SecretProviderId } from "@supaterm/contracts/secretReference";
+import type { SecretProviderConfig } from "@supaterm/contracts/settings";
 import { PlusIcon, VaultIcon } from "@supaterm/icons";
 import { useState } from "react";
 
@@ -21,7 +23,7 @@ import { secretProviderUses } from "./SecretsSettings.logic";
 import {
   classifyProviderEnvironmentAccess,
   resolveRemoteOperateAccess,
-} from "./ProviderSettingsPanel.logic";
+} from "@supaterm/client-runtime/provider-instance-settings";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
 import { useSearchableSetting } from "./settingsSearch";

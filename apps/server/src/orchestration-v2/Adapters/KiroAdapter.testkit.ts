@@ -1,6 +1,6 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { ProviderInstanceId } from "@supaterm/contracts";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { KiroSettings } from "@supaterm/provider-kiro/settings";
 import { resolveSelfInvocation } from "@supaterm/shared/nodeRuntime";
 import * as Effect from "effect/Effect";

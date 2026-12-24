@@ -2,6 +2,11 @@ import {
   EventId,
   MessageId,
   NodeId,
+  RunId,
+  ThreadId,
+  TurnItemId,
+} from "@supaterm/contracts/baseSchemas";
+import {
   ORCHESTRATION_V2_WS_METHODS,
   OrchestrationV2GetThreadProjectionError,
   OrchestrationV2GetTurnItemResult,
@@ -10,15 +15,12 @@ import {
   OrchestrationV2ThreadBoundedSnapshot,
   OrchestrationV2ThreadHistoryPage,
   OrchestrationV2ThreadStreamItem,
-  RunId,
-  ThreadId,
-  TurnItemId,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadStreamItem as OrchestrationV2ThreadStreamItemType,
   type OrchestrationV2TurnItem,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import { expect, vi } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -31,7 +33,8 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { v2Now, v2Projection, v2ThreadId } from "../../src/state/orchestrationV2TestFixtures.ts";
 import { createEnvironmentThreadDetailAtoms } from "../../src/state/threadDetail.ts";

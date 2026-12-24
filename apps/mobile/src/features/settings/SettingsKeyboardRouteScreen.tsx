@@ -1,6 +1,6 @@
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useAtomValue } from "@effect/atom-react";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { Fragment } from "react";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ListRowSeparator } from "../../components/ui/ListSection";

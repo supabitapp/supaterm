@@ -1,5 +1,5 @@
 import { Toolbar } from "@base-ui/react/toolbar";
-import { type ProviderInstanceId } from "@supaterm/contracts";
+import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { memo } from "react";
 import { PlusIcon, StarIcon } from "@supaterm/icons";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";

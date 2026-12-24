@@ -1,4 +1,4 @@
-import { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import { planProjectRemoval } from "./projectRemoval.ts";

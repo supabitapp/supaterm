@@ -1,5 +1,5 @@
 import type { LegendListRef } from "@legendapp/list/react";
-import { MessageId } from "@supaterm/contracts";
+import { MessageId } from "@supaterm/contracts/baseSchemas";
 import { createRef, useState } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 
@@ -27,7 +27,9 @@ function FollowHarness(props: {
     routeThreadKey: props.threadKey,
     activeThreadKey: props.threadKey,
     isServerThread: false,
-    serverProjection: null,
+    detailLoaded: false,
+    conversationRows: [],
+    workRows: [],
     threadStatus: "live",
     activeActivityRun: null,
     activeRunningTurnId: null,

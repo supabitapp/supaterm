@@ -1,9 +1,6 @@
-import {
-  AuthOrchestrationReadScope,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerConfig,
-} from "@supaterm/contracts";
+import { AuthOrchestrationReadScope } from "@supaterm/contracts/auth";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerConfig } from "@supaterm/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 
 import { resolveUsageAccess, unansweredUsageAccessRequests } from "./usageAccess.ts";

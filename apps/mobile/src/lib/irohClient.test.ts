@@ -1,4 +1,4 @@
-import { DEFAULT_IROH_LOOKUP_URL } from "@supaterm/contracts";
+import { DEFAULT_IROH_LOOKUP_URL } from "@supaterm/contracts/relay";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("expo", () => ({ requireOptionalNativeModule: () => null }));

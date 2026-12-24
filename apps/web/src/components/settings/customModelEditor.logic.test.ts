@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { ProviderDriverKind } from "@supaterm/contracts";
+import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 
 import {
   DESCRIPTOR_PRESETS_BY_KIND,

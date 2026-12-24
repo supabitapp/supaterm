@@ -18,7 +18,7 @@ export { SettingsScreenContent };
 export function SettingsScreen(
   props: Pick<
     AppBarProps,
-    "title" | "actions" | "refresh" | "search" | "menus" | "guardBack" | "onClose"
+    "title" | "actions" | "refresh" | "search" | "menus" | "guardBack" | "confirm" | "onClose"
   > & {
     readonly children: ReactNode;
     readonly workspaceRoot?: boolean;
@@ -42,6 +42,7 @@ export function SettingsScreen(
         refresh={props.refresh}
         search={props.search}
         menus={props.menus}
+        confirm={props.confirm}
         onBack={props.onClose || workspaceRoot ? undefined : back}
         onClose={props.onClose}
         guardBack={props.guardBack}

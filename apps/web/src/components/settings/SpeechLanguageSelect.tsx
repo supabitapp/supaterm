@@ -1,4 +1,4 @@
-import type { EnvironmentSpeechStatus } from "@supaterm/contracts";
+import type { EnvironmentSpeechStatus } from "@supaterm/contracts/speech";
 import { speechLanguageLabel } from "@supaterm/client-runtime/speech-model-search";
 import { effectiveSpeechLanguage } from "@supaterm/shared/speech";
 import { useGT, useLocale } from "gt-react";

@@ -25,21 +25,23 @@ import * as Scope from "effect/Scope";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import {
-  EnvironmentId,
-  ClaudeSettings,
-  CodexSettings,
-  DEFAULT_SERVER_SETTINGS,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ServerSettings,
   ServerProvider,
   type ServerProviderSlashCommand,
   type ServerProviderUpdateState,
+} from "@supaterm/contracts/server";
+import {
+  ClaudeSettings,
+  CodexSettings,
+  DEFAULT_SERVER_SETTINGS,
+  ServerSettings,
   type ServerSettings as ContractServerSettings,
-} from "@supaterm/contracts";
-import { HttpClient, HttpClientResponse } from "effect/http";
-import { ChildProcessSpawner } from "effect/process";
+} from "@supaterm/contracts/settings";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { WindowsShellEnvironment } from "@supaterm/shared/shell";
 import { deepMerge } from "@supaterm/shared/Struct";

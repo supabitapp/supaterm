@@ -1,5 +1,6 @@
 import { runAtomCommand, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
-import type { PreviewViewportSetting, ScopedThreadRef } from "@supaterm/contracts";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { PreviewViewportSetting } from "@supaterm/contracts/preview";
 import * as Schema from "effect/Schema";
 
 import { toastManager } from "~/components/ui/toast";

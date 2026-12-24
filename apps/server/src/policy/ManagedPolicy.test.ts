@@ -9,15 +9,13 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
 import {
-  DEFAULT_SERVER_SETTINGS,
   ManagedPolicyLimits,
   ManagedProviderInstance,
   ManagedProviderLimits,
   ManagedUpdatesPolicy,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ServerSettings,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/managedPolicy";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import { DEFAULT_SERVER_SETTINGS, ServerSettings } from "@supaterm/contracts/settings";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { ManagedPolicyFileError, readManagedPolicyFile } from "@supaterm/shared/managedPolicyFile";
 
@@ -56,8 +54,11 @@ it.layer(layerPolicy)("ManagedPolicy.load", (it) => {
           settings: {
             "storageCleanup.logsAfterDays": { value: 30, locked: true },
             defaultRuntimeMode: { value: "approval-required", locked: false },
-            // Removed since; locked off, it carries over as the limit.
+            // Removed since; locked off, they carry over as limits.
             linkedEnvironmentsEnabled: { value: false, locked: true },
+            mcpGatewayEnabled: { value: false, locked: true },
+            // Removed since; locked off, it carries over as a locked empty list.
+            simlockDeviceHostsEnabled: { value: false, locked: true },
             // Renamed since; it still locks the setting.
             nextPromptSuggestionsEnabled: { value: false, locked: true },
             // Written for built-in Tailscale, which is gone; the rest of the policy still applies.
@@ -70,8 +71,12 @@ it.layer(layerPolicy)("ManagedPolicy.load", (it) => {
       assert.deepEqual(policy.summary, {
         organization: "Example Corp",
         supportUrl: "https://it.example/supaterm",
-        lockedSettings: ["promptSuggestionsEnabled", "storageCleanup.logsAfterDays"],
-        limits: { linkedEnvironments: false },
+        lockedSettings: [
+          "promptSuggestionsEnabled",
+          "storageCleanup.logsAfterDays",
+          "simlockDeviceHosts",
+        ],
+        limits: { linkedEnvironments: false, mcpGateway: false },
       });
     }),
   );

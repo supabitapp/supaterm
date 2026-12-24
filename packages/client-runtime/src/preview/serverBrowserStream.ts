@@ -8,7 +8,7 @@ import {
   type PreviewStreamCodec,
   type PreviewStreamHostSetup,
   type PreviewViewportSetting,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/preview";
 import type { M } from "gt-i18n";
 import { msg, mSource } from "gt-i18n";
 

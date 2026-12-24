@@ -1,8 +1,5 @@
-import {
-  type EnvironmentId,
-  type ProjectId,
-  type PullRequestProviderSummary,
-} from "@supaterm/contracts";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { PullRequestProviderSummary } from "@supaterm/contracts/pullRequest";
 import {
   assignProjectsToEnvironments,
   rememberPullRequestHosts,

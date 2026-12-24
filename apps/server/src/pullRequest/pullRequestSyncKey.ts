@@ -1,9 +1,7 @@
-import type {
-  OrchestrationProjectShell,
-  PullRequestRef,
-  RepositoryIdentity,
-  ThreadPullRequestKey,
-} from "@supaterm/contracts";
+import type { RepositoryIdentity } from "@supaterm/contracts/environment";
+import type { OrchestrationProjectShell } from "@supaterm/contracts/orchestrationProject";
+import type { PullRequestRef } from "@supaterm/contracts/pullRequest";
+import type { ThreadPullRequestKey } from "@supaterm/contracts/threadPullRequest";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
 import { normalizeThreadPullRequestKey } from "../sourceControl/threadPullRequests.ts";
 

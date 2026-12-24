@@ -16,8 +16,9 @@ import {
 } from "@supaterm/client-runtime/issue-selection";
 import { isSelected, toggleSelection } from "@supaterm/client-runtime/pull-request-selection";
 import { executeAtomQuery, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import type {
-  EnvironmentId,
   IssueAssigneeCandidate,
   IssueComment,
   IssueDetail,
@@ -28,9 +29,8 @@ import type {
   IssueListEntry,
   IssueReaction,
   IssueRef,
-  PullRequestRef,
-  ScopedThreadRef,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/issue";
+import type { PullRequestRef } from "@supaterm/contracts/pullRequest";
 import { formatCount } from "@supaterm/shared/usageFormat";
 import {
   CheckIcon,
@@ -554,6 +554,7 @@ export function IssueDetailPanel({
     threadRef,
     repository: null,
     page,
+    projectId: reference.projectId,
   };
 
   const timeline: ReadonlyArray<TimelineItem> = [

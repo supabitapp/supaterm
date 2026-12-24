@@ -4,7 +4,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
-import type { ServerInstallation } from "@supaterm/contracts";
+import type { ServerInstallation } from "@supaterm/contracts/environment";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { resolveCommandPath } from "@supaterm/shared/shell";
 import { resolveSelfInvocation } from "@supaterm/shared/nodeRuntime";

@@ -1,18 +1,14 @@
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import type { AtomCommandResult } from "@supaterm/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
-import {
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  RunId,
-  ThreadId,
-  type ServerProvider,
-} from "@supaterm/contracts";
+import { EnvironmentId, RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import { DEFAULT_UNIFIED_SETTINGS, type UnifiedSettings } from "@supaterm/contracts/settings";
 import { createModelSelection } from "@supaterm/shared/model";
 import * as Cause from "effect/Cause";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 

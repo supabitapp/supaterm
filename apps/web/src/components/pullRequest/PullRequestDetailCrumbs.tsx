@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@supaterm/contracts";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import { ArrowLeftIcon, ExternalLinkIcon } from "@supaterm/icons";

@@ -1,7 +1,9 @@
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { WS_METHODS } from "@supaterm/contracts/rpc";
 import {
   chunkTerminalWrite,
   DEFAULT_MAX_TERMINAL_BUFFER_BYTES,
-  type EnvironmentId,
+  terminalWritePhase,
   type TerminalAttachInput,
   type TerminalAttachStreamEvent,
   type TerminalCloseInput,
@@ -9,16 +11,15 @@ import {
   type TerminalResizeInput,
   type TerminalSummary,
   type TerminalWriteInput,
-  terminalWritePhase,
-  type ThreadId,
-  WS_METHODS,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/terminal";
 import { isAutomaticScriptTerminalId } from "@supaterm/shared/projectScripts";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
-import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import {
   type AtomCommand,

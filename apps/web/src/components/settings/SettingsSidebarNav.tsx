@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
   useEffect,
   useId,
@@ -533,13 +533,8 @@ function SettingsNavGroup({
                   ) : null}
                 </SidebarMenuButton>
               );
-              return to === "/settings/tools" || to === "/settings/providers" ? (
-                <McpSettingsMenuItem
-                  key={to}
-                  gateway={to === "/settings/tools"}
-                  narrow={narrow}
-                  onSelect={(id) => onNavigate(to, id)}
-                >
+              return to === "/settings/tools" ? (
+                <McpSettingsMenuItem key={to} narrow={narrow} onSelect={(id) => onNavigate(to, id)}>
                   {renderButton}
                 </McpSettingsMenuItem>
               ) : (
@@ -555,19 +550,15 @@ function SettingsNavGroup({
 
 function McpSettingsMenuItem({
   children,
-  gateway,
   narrow,
   onSelect,
 }: {
   narrow: boolean;
-  gateway: boolean;
   children: (description?: string) => ReactNode;
   onSelect: (id: EnvironmentId) => void;
 }) {
   const gt = useGT();
-  const issues = useAtomValue(mcpFailuresByEnvironmentAtom).filter(
-    (issue) => issue.gateway === gateway,
-  );
+  const issues = useAtomValue(mcpFailuresByEnvironmentAtom);
 
   const machines = issues.map(({ environmentId, label, failures }) => ({
     environmentId,

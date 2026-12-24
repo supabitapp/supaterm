@@ -1,13 +1,12 @@
 import { loadProviderModule } from "@supaterm/provider-core/server/lazyAdapter";
 import { resolveProviderProbeTimeoutMs } from "@supaterm/provider-core/server/snapshotProbe";
-import {
-  type CustomModelSetting,
-  type ModelCapabilities,
-  type ServerProvider,
-  type ServerProviderAuth,
-  type ServerProviderModel,
-  type ServerProviderSlashCommand,
-} from "@supaterm/contracts";
+import type { CustomModelSetting, ModelCapabilities } from "@supaterm/contracts/model";
+import type {
+  ServerProvider,
+  ServerProviderAuth,
+  ServerProviderModel,
+  ServerProviderSlashCommand,
+} from "@supaterm/contracts/server";
 import type { GrokSettings } from "../settings.ts";
 import type * as EffectAcpSchema from "effect-acp/compat";
 import { causeErrorTag } from "@supaterm/shared/observability";

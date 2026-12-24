@@ -1,4 +1,4 @@
-import { ThreadId } from "@supaterm/contracts";
+import { ThreadId } from "@supaterm/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import { fileChipMenu, fileChipShareSource, resolveFileChipTarget } from "./fileChipMenu";

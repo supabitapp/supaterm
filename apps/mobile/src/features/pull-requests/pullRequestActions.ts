@@ -6,11 +6,8 @@ import {
   sourceControlClients,
   type ChangeRequestTerminology,
 } from "@supaterm/client-runtime/source-control-clients";
-import type {
-  PullRequestAction,
-  PullRequestMergeMethod,
-  SourceControlProviderKind,
-} from "@supaterm/contracts";
+import type { PullRequestAction, PullRequestMergeMethod } from "@supaterm/contracts/pullRequest";
+import type { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 import type { AppSymbolName } from "../../components/ui/AppSymbol";
 import { PullRequestGlyph } from "./pullRequestGlyphs";
 import { msg, select, mSource } from "gt-react-native";

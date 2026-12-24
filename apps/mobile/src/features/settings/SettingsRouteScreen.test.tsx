@@ -74,6 +74,7 @@ it("lists its pages in the language the shipped catalog translates them to", asy
   await act(async () => root.render(<WorkspaceSettingsList />));
   expect(Array.from(container.querySelectorAll("li"), (row) => row.textContent)).toEqual([
     "Umgebungen",
+    "Freigabe & Zugriff",
     "Mitteilungen",
     "Allgemein",
     "Darstellung",
@@ -85,6 +86,7 @@ it("lists its pages in the language the shipped catalog translates them to", asy
     "Anbieter",
     "Threads",
     "Geplante Aufgaben",
+    "Werkzeuge",
     "Projekte",
     "Versionskontrolle & Issues",
     "Worktrees",

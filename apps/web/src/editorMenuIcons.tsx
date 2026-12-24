@@ -1,4 +1,4 @@
-import type { EditorId } from "@supaterm/contracts";
+import type { EditorId } from "@supaterm/contracts/editor";
 import { useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";

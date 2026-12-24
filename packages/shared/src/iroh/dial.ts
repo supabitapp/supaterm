@@ -1,8 +1,8 @@
 import {
   DEFAULT_IROH_RELAY_URLS,
-  type IrohRoute,
   publishesIrohHomeRelay,
-} from "@supaterm/contracts";
+  type IrohRoute,
+} from "@supaterm/contracts/relay";
 import * as Equal from "effect/Equal";
 import { relayPath, type RelayDoorway, type RelayReport } from "../relay/loopbackPool.ts";
 import type { IrohHelperClient } from "./helperClient.ts";

@@ -2,7 +2,7 @@ import {
   managedNightlyDeniedMessage,
   managedUpdatesMessage,
   type ManagedPolicyDocument,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/managedPolicy";
 import type { CliReleaseChannel } from "@supaterm/shared/cliRelease";
 
 /**

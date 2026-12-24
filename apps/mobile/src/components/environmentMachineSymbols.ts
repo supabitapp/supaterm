@@ -1,4 +1,4 @@
-import type { EnvironmentMachineKind } from "@supaterm/contracts";
+import type { EnvironmentMachineKind } from "@supaterm/contracts/environment";
 import type { AppSymbolName } from "./ui/AppSymbol";
 
 export const ENVIRONMENT_MACHINE_SYMBOLS = {

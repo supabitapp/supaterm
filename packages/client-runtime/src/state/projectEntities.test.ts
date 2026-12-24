@@ -1,5 +1,7 @@
-import { EnvironmentId, ProjectId, type ServerConfig } from "@supaterm/contracts";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ServerConfig } from "@supaterm/contracts/server";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Option from "effect/Option";
 import { describe, expect, it } from "vite-plus/test";
 

@@ -7,15 +7,14 @@ import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import type {
-  ChangeRequest,
   PullRequestActor,
   PullRequestCheck,
   PullRequestCheckStatus,
   PullRequestChecksState,
   PullRequestMergeability,
   PullRequestState,
-} from "@supaterm/contracts";
-import { SourceControlProviderKind } from "@supaterm/contracts";
+} from "@supaterm/contracts/pullRequest";
+import { type ChangeRequest, SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 import { quoteGitPatchPath } from "@supaterm/shared/gitPatchPath";
 import { parseChangeRequestUrl } from "../shared/definition.ts";
 

@@ -2,7 +2,7 @@ import {
   OrchestrationV2ProjectedTurnItemJson,
   OrchestrationV2ThreadProjectionJson,
   OrchestrationV2TurnItemJson,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import {
   omitLocalVisibleTurnItems,
   restoreLocalVisibleTurnItems,

@@ -24,13 +24,13 @@ import {
 import { findRevealRef } from "./markdownFindContext";
 import {
   type EnvironmentId,
-  type EnvironmentMachineKind,
-  isThreadMoveMessage,
   type MessageId,
-  type OrchestrationV2LinkedSender,
   type ScheduledTaskId,
   ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@supaterm/contracts/environment";
+import type { OrchestrationV2LinkedSender } from "@supaterm/contracts/orchestrationV2";
+import { isThreadMoveMessage } from "@supaterm/contracts/orchestratorMcp";
 import { messageSenderReference, threadReferenceRef } from "@supaterm/client-runtime/thread-origin";
 import {
   resolveUserMessageDelivery,
@@ -564,7 +564,7 @@ function AutomationMessageRow({
       </div>
       {note ? <div className="flex max-w-full justify-end pe-1">{note}</div> : null}
       {expanded ? (
-        <div className="flex w-full max-w-[80%] items-center justify-end pe-1 text-xs tabular-nums opacity-0 transition-opacity duration-150 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover:opacity-100">
+        <div className="flex w-full max-w-[80%] items-center justify-end pe-1 text-xs tabular-nums opacity-0 transition-opacity duration-150 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover:opacity-100 has-[[aria-describedby]]:opacity-100">
           <div className="flex shrink-0 items-center gap-2">
             {scheduledTaskId ? (
               <Link
@@ -1065,11 +1065,12 @@ function UserTimelineRow({
   // Touch shows actions all the time, and narrow lanes have no room beside the
   // bubble, so both keep the actions on their own line.
   const floatActions = row.groupedWithNext === true && !coarsePointer;
+  // An open tooltip sets aria-describedby on its trigger; hovering its portaled popup ends group-hover.
   const actionsRevealClassName = cn(
     "items-center text-xs tabular-nums transition-opacity duration-150",
     pinned
       ? "opacity-100"
-      : "opacity-0 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover:opacity-100",
+      : "opacity-0 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover:opacity-100 has-[[aria-describedby]]:opacity-100",
   );
   const messageActions = (
     <div

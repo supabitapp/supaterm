@@ -1,14 +1,15 @@
 import type { MarkedText } from "../errors/translatable.ts";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@supaterm/contracts/environment";
 import {
   resolveEnvironmentMachineKind,
-  type EnvironmentMachineKind,
-  type EnvironmentId,
   type ServerConfig,
   type ServerProvider,
-  type ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/server";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import type { ConnectionCatalogEntry } from "../connection/catalog.ts";
 import { AVAILABLE_CONNECTION_STATE, type SupervisorConnectionState } from "../connection/model.ts";

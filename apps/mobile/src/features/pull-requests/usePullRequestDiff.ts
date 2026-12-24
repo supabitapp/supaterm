@@ -1,12 +1,9 @@
 import type { ChangeRequestTerminology } from "@supaterm/client-runtime/source-control-clients";
-import {
-  EnvironmentId,
-  ProjectId,
-  type PullRequestListEntry,
-  type PullRequestSummary,
-} from "@supaterm/contracts";
+import { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { PullRequestListEntry, PullRequestSummary } from "@supaterm/contracts/pullRequest";
 import { RegistryContext, useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { Atom, type AsyncResult } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useContext, useLayoutEffect, useMemo, useState } from "react";
 
 import { composerPullRequests } from "../../state/pull-requests";

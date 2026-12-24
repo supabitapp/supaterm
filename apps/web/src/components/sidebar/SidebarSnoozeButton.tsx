@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { ClockIcon, ClockSnoozeIcon } from "@supaterm/icons";
 import { T, useGT, useMessages } from "gt-react";
 

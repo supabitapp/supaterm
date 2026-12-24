@@ -1,12 +1,10 @@
 import { RegistryContext } from "@effect/atom-react";
-import {
-  EnvironmentId,
-  type IssueTrackerKind,
-  ProjectId,
-  type ScopedThreadRef,
-  type ThreadPullRequestLink,
-} from "@supaterm/contracts";
-import { AsyncResult, type AtomRegistry } from "effect/reactivity";
+import { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { IssueTrackerKind } from "@supaterm/contracts/issue";
+import type { ThreadPullRequestLink } from "@supaterm/contracts/threadPullRequest";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { type M, mSource, useMessages } from "gt-react";
 import { useContext } from "react";
 

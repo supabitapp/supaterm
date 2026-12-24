@@ -1,19 +1,18 @@
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import {
   AcpRegistryOperationError,
+  type AcpRegistryConfigurableProvider,
+  type AcpRegistrySession,
+} from "@supaterm/contracts/acpRegistry";
+import {
   AuthOrchestrationOperateScope,
   AuthProvidersManageScope,
   AuthOrchestrationReadScope,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import { useEnvironmentScope, readEnvironmentScope } from "~/state/session";
-import type {
-  AcpRegistryConfigurableProvider,
-  AcpRegistrySession,
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-  ServerProvider,
-} from "@supaterm/contracts";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,

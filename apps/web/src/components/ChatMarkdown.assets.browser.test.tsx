@@ -1,15 +1,11 @@
 import { PrimaryConnectionTarget } from "@supaterm/client-runtime/connection";
 import { RegistryContext } from "@effect/atom-react";
-import {
-  AssetAccessError,
-  type AssetCreateUrlResult,
-  EnvironmentId,
-  ThreadId,
-} from "@supaterm/contracts";
+import { AssetAccessError, type AssetCreateUrlResult } from "@supaterm/contracts/assets";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
-import { AtomRegistry } from "effect/reactivity";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 

@@ -46,6 +46,7 @@ export const MarkdownMath = memo(function MarkdownMath(props: {
       dir="ltr"
       data-markdown-math={props.display ? "display" : "inline"}
       data-markdown-copy={props.display ? `${source}\n\n` : source}
+      data-thread-find-math={tex}
       role={props.focusable === false ? undefined : "group"}
       aria-label={
         props.focusable === false

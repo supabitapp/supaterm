@@ -1,9 +1,6 @@
-import {
-  isRuntimeModeAbove,
-  type OrchestrationV2DomainEvent,
-  type RuntimeMode,
-  type ThreadId,
-} from "@supaterm/contracts";
+import type { ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationV2DomainEvent } from "@supaterm/contracts/orchestrationV2";
+import { isRuntimeModeAbove, type RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import * as Context from "effect/Context";
 import type * as Ref from "effect/Ref";
 

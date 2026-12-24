@@ -2,18 +2,18 @@ import { acknowledgedThreadMessagesAtom } from "./acknowledged-thread-messages";
 import * as Effect from "effect/Effect";
 import {
   CommandId,
-  ComposerContextId,
   EnvironmentId,
   MessageId,
   ProjectId,
-  ProviderInstanceId,
   ThreadId,
-  type VcsListRefsResult,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import { ComposerContextId } from "@supaterm/contracts/composerContext";
+import type { VcsListRefsResult } from "@supaterm/contracts/git";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { describe, expect, it } from "@effect/vitest";
 import { afterEach, beforeEach, vi } from "vite-plus/test";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 const harness = vi.hoisted(() => ({
   canOperate: true,

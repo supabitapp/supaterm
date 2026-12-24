@@ -15,23 +15,19 @@ import type {
   EnvironmentPresentation as BaseEnvironmentPresentation,
   PreparedConnection,
 } from "@supaterm/client-runtime/connection";
+import { AuthOrchestrationOperateScope, AuthSettingsWriteScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import {
-  AuthOrchestrationOperateScope,
-  AuthSettingsWriteScope,
   CLOUD_SPEECH_LABELS,
-} from "@supaterm/contracts";
-import type {
-  EnvironmentId,
-  EnvironmentSpeechModel,
-  EnvironmentSpeechStatus,
-  ProjectId,
-  SpeechBenchmarkTier,
-} from "@supaterm/contracts";
+  type EnvironmentSpeechModel,
+  type EnvironmentSpeechStatus,
+  type SpeechBenchmarkTier,
+} from "@supaterm/contracts/speech";
 import { resolveProjectSettings } from "@supaterm/shared/projectSettings";
 import { chooseSetupSpeechModel } from "@supaterm/shared/speech";
 import { useNavigate } from "@tanstack/react-router";
 import * as Option from "effect/Option";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, useGT, useMessages } from "gt-react";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";

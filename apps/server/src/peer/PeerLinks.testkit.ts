@@ -2,14 +2,12 @@
 import type * as NodeHttp from "node:http";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import {
-  EnvironmentHttpApi,
-  EnvironmentId,
-  type AuthMcpClientAccess,
-  type ExecutionEnvironmentDescriptor,
-  type IrohRelayUrls,
-  type ManagedPolicyDocument,
-} from "@supaterm/contracts";
+import type { AuthMcpClientAccess } from "@supaterm/contracts/auth";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ExecutionEnvironmentDescriptor } from "@supaterm/contracts/environment";
+import { EnvironmentHttpApi } from "@supaterm/contracts/environmentHttp";
+import type { ManagedPolicyDocument } from "@supaterm/contracts/managedPolicy";
+import type { IrohRelayUrls } from "@supaterm/contracts/relay";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

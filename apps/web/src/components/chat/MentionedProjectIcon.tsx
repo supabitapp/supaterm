@@ -1,6 +1,6 @@
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/models";
 import { selectProjectGroupingSettings } from "@supaterm/client-runtime/state/project-grouping";
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ReactNode } from "react";
 
 import { useClientSettings } from "~/hooks/useSettings";

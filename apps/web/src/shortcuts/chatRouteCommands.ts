@@ -1,4 +1,5 @@
-import { AuthPreviewOperateScope, type EnvironmentId } from "@supaterm/contracts";
+import { AuthPreviewOperateScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { selectProjectGroupingSettings } from "@supaterm/client-runtime/state/project-grouping";
 import type { AnyRouter } from "@tanstack/react-router";
 

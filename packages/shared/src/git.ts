@@ -1,19 +1,18 @@
-import {
-  repositoryGroupingKeyOf,
-  trimAsciiWhitespace,
-  type BranchNamingOptions,
-  type RepositoryIdentity,
-  type VcsRef,
-  type VcsStatusLocalResult,
-  type VcsStatusRemoteResult,
-  type VcsStatusResult,
-  type VcsStatusStreamEvent,
-} from "@supaterm/contracts";
+import { trimAsciiWhitespace } from "@supaterm/contracts/baseSchemas";
+import { repositoryGroupingKeyOf, type RepositoryIdentity } from "@supaterm/contracts/environment";
+import type {
+  VcsRef,
+  VcsStatusLocalResult,
+  VcsStatusRemoteResult,
+  VcsStatusResult,
+  VcsStatusStreamEvent,
+} from "@supaterm/contracts/git";
+import type { BranchNamingOptions } from "@supaterm/contracts/settings";
 import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
 import { fileBasename } from "./path.ts";
 
-import { foldLatinDiacritics } from "./path.ts";
+import { foldLatinDiacritics, foldSearchText } from "./path.ts";
 
 export const WORKTREE_BRANCH_PREFIX = "supaterm";
 
@@ -529,21 +528,19 @@ export function refSearchMatches(name: string, query: string): boolean {
 const ASCII_TEXT = /^[\x00-\x7f]*$/;
 
 // NFD makes composed and decomposed accents equal, but its mark reordering can split a
-// literal match (`café` in `café` + U+0327), so both comparisons count.
+// literal match (`café` in `café` + U+0327), so both comparisons count. `foldSearchText` finds
+// names typed without accents, but alone it would lose partial letters (`하` in `한`, `и` in `й`).
 export function refSearchMatcher(query: string): (name: string) => boolean {
   const literal = foldRefSearchText(query);
   const decomposed = foldRefSearchText(query.normalize("NFD"));
-  // An ASCII name is its own NFD form and has no final sigma, so only an ASCII fold can match it.
-  const asciiFolds = [...new Set([literal, decomposed])].filter((fold) => ASCII_TEXT.test(fold));
+  const unaccented = foldSearchText(query);
   return (name) => {
-    if (ASCII_TEXT.test(name)) {
-      if (asciiFolds.length === 0) return false;
-      const lower = name.toLowerCase();
-      return asciiFolds.some((fold) => lower.includes(fold));
-    }
+    // `literal` and `decomposed` can match an ASCII name only when they equal `unaccented`.
+    if (ASCII_TEXT.test(name)) return name.toLowerCase().includes(unaccented);
     return (
       foldRefSearchText(name).includes(literal) ||
-      foldRefSearchText(name.normalize("NFD")).includes(decomposed)
+      foldRefSearchText(name.normalize("NFD")).includes(decomposed) ||
+      foldSearchText(name).includes(unaccented)
     );
   };
 }

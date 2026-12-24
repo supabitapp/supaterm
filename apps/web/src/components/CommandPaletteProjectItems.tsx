@@ -1,4 +1,5 @@
-import type { EnvironmentId, EnvironmentMachineKind } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@supaterm/contracts/environment";
 import { groupIconFallbacks } from "@supaterm/client-runtime/state/project-grouping";
 import { projectSearchPathTerm } from "@supaterm/shared/paletteSearch";
 import { Fragment } from "react";

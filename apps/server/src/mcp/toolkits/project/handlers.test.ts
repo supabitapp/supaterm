@@ -6,17 +6,16 @@ import { expect, it } from "@effect/vitest";
 import {
   EnvironmentId,
   EventId,
-  ORCHESTRATION_PROTOCOL_VERSION,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   RunId,
   ThreadId,
-  type ModelSelection,
-  type OrchestrationV2ThreadShell,
-  type RuntimeMode,
-  type ServerProvider,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts/environment";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import type { OrchestrationV2ThreadShell } from "@supaterm/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";

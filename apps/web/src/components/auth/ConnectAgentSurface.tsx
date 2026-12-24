@@ -4,7 +4,7 @@ import {
   AuthMcpApprovalError,
   AuthMcpClientAccess,
   AuthMcpAuthorizationRequest,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/auth";
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";
 import { isLoopbackHost } from "@supaterm/shared/preview";
 import { EyeIcon, type IconComponent } from "@supaterm/icons";

@@ -1,7 +1,8 @@
 import { SettingsGroup } from "./SettingsGroup";
 import { textDirection } from "../../textDirection";
-import { AuthOrchestrationOperateScope, AuthSettingsWriteScope } from "@supaterm/contracts";
-import type { EnvironmentId, ServerSettings } from "@supaterm/contracts";
+import { AuthOrchestrationOperateScope, AuthSettingsWriteScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ServerSettings } from "@supaterm/contracts/settings";
 import { usePrimaryEnvironmentId, usePrimaryEnvironment } from "../../state/environments";
 import { useEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
 import { BuildingIcon, InfoIcon, UndoIcon } from "@supaterm/icons";
@@ -504,6 +505,8 @@ export function SettingsRow({
         environments={context.connectedEnvironments}
         keys={settingKeys}
         field={settingField}
+        // Actions save together with their shortcuts, on their own page.
+        canApplyToAll={reason === undefined && !settingKeys.includes("defaultProjectScripts")}
         overridingProjects={overridingProjects}
         {...(canWriteSettings
           ? {

@@ -33,7 +33,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useAtomValue } from "@effect/atom-react";
-import { ProviderInstanceId } from "@supaterm/contracts";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 
 import * as Schema from "effect/Schema";
 

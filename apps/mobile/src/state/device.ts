@@ -1,9 +1,10 @@
 import { createDeviceEnvironmentAtoms } from "@supaterm/client-runtime/state/device";
 import { resolveDeviceHubAccess } from "@supaterm/client-runtime/state/deviceHubAccess";
-import type { EnvironmentId, ThreadId } from "@supaterm/contracts";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { useAtomValue } from "@effect/atom-react";
 
 import { connectionAtomRuntime } from "../connection/runtime";

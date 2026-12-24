@@ -9,29 +9,29 @@ import * as IdAllocator from "@supaterm/provider-core/server/IdAllocator";
 import { makeManualOnlyProviderMaintenanceCapabilities } from "@supaterm/provider-core/server/maintenanceResolver";
 import { fromRunner } from "@supaterm/provider-core/server/textGenerationOperations";
 import * as SourceControlRateLimit from "@supaterm/source-control-core/server/SourceControlRateLimit";
+import { AuthEnvironmentScope } from "@supaterm/contracts/auth";
 import {
-  AuthEnvironmentScope,
   AuthSessionId,
-  CALM_HOST_PRESSURE,
   EventId,
-  type HostPressure,
   NodeId,
-  ORCHESTRATION_PROTOCOL_VERSION,
-  ProviderDriverKind,
-  ProviderInstanceId,
   RunId,
   TurnItemId,
-  VcsProcessSpawnError,
   type EnvironmentId,
-  type ProjectEntry,
-  type PullRequestDiffResult,
-  type RelayConnectionInfo,
+} from "@supaterm/contracts/baseSchemas";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts/environment";
+import type { VcsStatusLocalResult, VcsStatusRemoteResult } from "@supaterm/contracts/git";
+import type { ProjectEntry } from "@supaterm/contracts/project";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { PullRequestDiffResult } from "@supaterm/contracts/pullRequest";
+import type { RelayConnectionInfo } from "@supaterm/contracts/relay";
+import {
+  CALM_HOST_PRESSURE,
+  type HostPressure,
   type ResourceMonitorSnapshotEvent,
-  type ReviewDiffPreviewResult,
-  type ServerProvider,
-  type VcsStatusLocalResult,
-  type VcsStatusRemoteResult,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/resourceTelemetry";
+import type { ReviewDiffPreviewResult } from "@supaterm/contracts/review";
+import type { ServerProvider } from "@supaterm/contracts/server";
+import { VcsProcessSpawnError } from "@supaterm/contracts/vcs";
 import * as Clock from "effect/Clock";
 import type * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";

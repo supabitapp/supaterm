@@ -1,9 +1,9 @@
+import type { AuthClientPresentationMetadata } from "@supaterm/contracts/auth";
 import {
-  type AuthClientPresentationMetadata,
   ServerPrepareTriageError,
   type ServerPrepareTriageInput,
   type ServerPrepareTriageResult,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/server";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";

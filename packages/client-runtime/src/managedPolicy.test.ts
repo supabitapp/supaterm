@@ -1,4 +1,5 @@
-import { ProviderDriverKind, type ManagedPolicySummary } from "@supaterm/contracts";
+import type { ManagedPolicySummary } from "@supaterm/contracts/managedPolicy";
+import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
 import { managedInstanceLocks, managedSettingDenial } from "./managedPolicy.ts";

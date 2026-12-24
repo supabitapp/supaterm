@@ -1,12 +1,7 @@
-import {
-  CommandId,
-  MessageId,
-  type ModelSelection,
-  type OrchestrationV2DomainEvent,
-  ProjectId,
-  ProviderInstanceId,
-  type ThreadId,
-} from "@supaterm/contracts";
+import { CommandId, MessageId, ProjectId, type ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import type { OrchestrationV2DomainEvent } from "@supaterm/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import * as Quiescence from "@supaterm/shared/Quiescence";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";

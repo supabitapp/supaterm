@@ -1,16 +1,16 @@
 import { ANTIGRAVITY_BUILTIN_SKILL_SCOPE } from "./Drivers/AntigravitySkills.ts";
 import { resolveProviderProbeTimeoutMs } from "@supaterm/provider-core/server/snapshotProbe";
-import {
-  ANTIGRAVITY_DEFAULT_MODEL,
-  ProviderDriverKind,
-  type AntigravitySettings,
-  type ProviderSetupError,
-  type RuntimeMode,
-  type ServerProvider,
-  type ServerProviderModel,
-  type ServerProviderSlashCommand,
-  type ServerProviderUsageLimits,
-} from "@supaterm/contracts";
+import { ANTIGRAVITY_DEFAULT_MODEL } from "@supaterm/contracts/model";
+import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
+import type { ProviderSetupError } from "@supaterm/contracts/providerSetup";
+import type { ServerProviderUsageLimits } from "@supaterm/contracts/providerUsageLimits";
+import type {
+  ServerProvider,
+  ServerProviderModel,
+  ServerProviderSlashCommand,
+} from "@supaterm/contracts/server";
+import type { AntigravitySettings } from "@supaterm/contracts/settings";
 import { createModelCapabilities } from "@supaterm/shared/model";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

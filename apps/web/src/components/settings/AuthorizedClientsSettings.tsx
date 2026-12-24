@@ -1,34 +1,42 @@
+import {
+  type AccessClientSession,
+  type AccessPairingLink,
+  accessScopeCountLabel,
+  canRevokeOtherClients,
+  clientSessionDetails,
+  clientSessionName,
+  clientSessionStatus,
+  type DeviceInvitation,
+  isClientSessionLive,
+  isTailscaleHttpsEndpoint,
+  pairingShareOptions,
+  resolveCurrentOriginPairingUrl,
+  resolvePairingLinkRoutes,
+  selectPairingEndpoint,
+  selectPairingShareOption,
+} from "@supaterm/client-runtime/environment-access";
+import { toServerClock } from "@supaterm/client-runtime/clock";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
+import {
+  formatElapsedDurationLabel,
+  formatExpiresInLabel,
+} from "@supaterm/client-runtime/relative-time";
 import { connectionAddressLabel } from "@supaterm/client-runtime/connection";
 import { CheckIcon, PlusIcon, QrCodeIcon } from "@supaterm/icons";
 import { type ReactNode, type ComponentProps, memo, useId, useState } from "react";
-import {
-  type AuthClientMetadata,
-  type AuthEnvironmentScope,
-  type AdvertisedEndpoint,
-  type ServerSettings,
-} from "@supaterm/contracts";
+import type { AuthEnvironmentScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { AdvertisedEndpoint } from "@supaterm/contracts/remoteAccess";
+import type { ServerSettings } from "@supaterm/contracts/settings";
 import { managedCapabilityDenial } from "@supaterm/client-runtime/contract-labels";
 import { useBroadcastModeEnabled } from "../../hooks/useBroadcastMode";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useInlineConfirm } from "../../hooks/useInlineConfirm";
 import { useClientSettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
-import { formatElapsedDurationLabel, formatExpiresInLabel } from "../../timestampFormat";
 import { CopyRelayInvitation } from "./CopyRelayInvitation";
 import { CreatePairingLinkDialog } from "./CreatePairingLinkDialog";
-import {
-  canRevokeOtherClients,
-  isQrShareableEndpoint,
-  selectQrEndpointOption,
-  resolvePairingLinkRoutes,
-  formatAccessTimestamp,
-  selectPairingEndpoint,
-  isTailscaleHttpsEndpoint,
-  endpointDefaultPreferenceKey,
-  resolveCurrentOriginPairingUrl,
-  endpointShareHint,
-} from "./ConnectionsSettings.logic";
+import { formatAccessTimestamp } from "./ConnectionsSettings.logic";
 import { useNowSecond } from "../../hooks/useNowSecond";
 import {
   Dialog,
@@ -47,18 +55,19 @@ import { Button } from "../ui/button";
 import { InlineConfirmTooltip } from "../InlineConfirm";
 import { Textarea } from "../ui/textarea";
 import { isRelayAddress, parseRelayAddress } from "@supaterm/shared/relay/protocol";
-import type { DeviceInvitation } from "./pairingUrls";
 import { buildPairingUrl, type PairingRouteHints } from "@supaterm/shared/remote";
-import {
-  type ServerClientSessionRecord,
-  type ServerPairingLinkRecord,
-} from "~/environments/primary";
 import { ManagedControl } from "../ManagedPolicy";
 import { useManagedPolicy, usePrimaryManagedPolicy } from "~/state/managedPolicy";
 import { ConnectionStatusDot } from "../ConnectionStatusDot";
 import { ITEM_ROW_CLASSNAME, ITEM_ROW_INNER_CLASSNAME } from "./itemRows";
-import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+
+/** The server stamps expiry and connection times, so they are read against its clock. */
+function useServerNowSecond(environmentId: EnvironmentId | null): number {
+  const nowMs = useNowSecond();
+  return environmentId === null ? nowMs : toServerClock(environmentId, nowMs);
+}
 
 function AccessScopeSummary({
   scopes,
@@ -68,13 +77,8 @@ function AccessScopeSummary({
   readonly label: string;
 }) {
   const gt = useGT();
-  const scopeCountLabel = gt`${plural(
-    { count: scopes.length },
-    {
-      one: part`${{ count: scopes.length }} scope`,
-      other: part`${{ count: scopes.length }} scopes`,
-    },
-  )}`;
+  const m = useMessages();
+  const scopeCountLabel = accessScopeCountLabel(scopes, m);
 
   return (
     <Popover>
@@ -168,9 +172,10 @@ function RevokeButton({
 }
 
 type PairingLinkListRowProps = {
+  environmentId: EnvironmentId | null;
   relaySettings: Pick<ServerSettings, "publicRelayEnabled"> | undefined;
   pairingHints: PairingRouteHints;
-  pairingLink: ServerPairingLinkRecord;
+  pairingLink: AccessPairingLink;
   invitation: DeviceInvitation | undefined;
   onShowInvitation: (id: string) => void;
   /** Whether this page is served by the environment the link pairs with. */
@@ -184,6 +189,7 @@ type PairingLinkListRowProps = {
 };
 
 const PairingLinkListRow = memo(function PairingLinkListRow({
+  environmentId,
   relaySettings,
   pairingHints: currentPairingHints,
   pairingLink,
@@ -207,7 +213,7 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
     invitation?.kind === "credential" ? invitation.relay : undefined,
     relaySettings,
   );
-  const nowMs = useNowSecond();
+  const nowMs = useServerNowSecond(environmentId);
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const expiresAtMs = new Date(pairingLink.expiresAt).getTime();
   const [isRevealDialogOpen, setIsRevealDialogOpen] = useState(false);
@@ -216,7 +222,7 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
   const qrPanelId = useId();
 
   const currentOriginPairingUrl = credential
-    ? resolveCurrentOriginPairingUrl(credential, pairingHints)
+    ? resolveCurrentOriginPairingUrl(credential, pairingHints, window.location.href)
     : null;
   const endpointPairingUrl = (() => {
     const endpoint = selectPairingEndpoint(endpoints, defaultEndpointKey);
@@ -224,32 +230,9 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
       ? buildPairingUrl(endpoint.httpBaseUrl, credential, pairingHints)
       : null;
   })();
-  const endpointCopyOptions = (() => {
-    const options: Array<{
-      readonly id: string;
-      readonly preferenceKey: string;
-      readonly label: string;
-      readonly url: string;
-      readonly detail: string;
-      readonly qrShareable: boolean;
-    }> = [];
-    if (!credential) return options;
-    for (const endpoint of endpoints) {
-      if (endpoint.status === "unavailable" || endpoint.id === "public-relay") {
-        continue;
-      }
-      const url = buildPairingUrl(endpoint.httpBaseUrl, credential, pairingHints);
-      options.push({
-        id: endpoint.id,
-        preferenceKey: endpointDefaultPreferenceKey(endpoint),
-        label: endpoint.label,
-        url,
-        detail: endpointShareHint(endpoint, messages),
-        qrShareable: isQrShareableEndpoint(endpoint),
-      });
-    }
-    return options;
-  })();
+  const endpointCopyOptions = credential
+    ? pairingShareOptions({ endpoints, credential, pairingHints }, messages)
+    : [];
   const shareablePairingUrl =
     endpointPairingUrl ??
     (credential && endpointUrl != null && endpointUrl !== ""
@@ -311,7 +294,7 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
   const expiresAbsolute = formatAccessTimestamp(pairingLink.expiresAt, timestampFormat);
 
   const primaryLabel = pairingLink.label ?? gt`Pairing link`;
-  const selectedQrOption = selectQrEndpointOption(
+  const selectedQrOption = selectPairingShareOption(
     endpointCopyOptions,
     qrEndpointId,
     defaultEndpointKey,
@@ -563,31 +546,29 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
   );
 });
 
-const DEVICE_TYPE_LABELS: Record<
-  Exclude<AuthClientMetadata["deviceType"], "unknown">,
-  string | Msg
-> = {
-  desktop: msg({ context: "kind of device a signed-in client runs on" })`Desktop`,
-  mobile: msg({ context: "kind of device a signed-in client runs on" })`Mobile`,
-  tablet: msg({ context: "kind of device a signed-in client runs on" })`Tablet`,
-  bot: msg({ context: "kind of device a signed-in client runs on" })`Bot`,
-};
-
-function ConnectedDurationTooltip({ lastConnectedAt }: { lastConnectedAt: string }) {
+function ConnectedDurationTooltip({
+  environmentId,
+  lastConnectedAt,
+}: {
+  environmentId: EnvironmentId | null;
+  lastConnectedAt: string;
+}) {
   const gt = useGT();
   const m = useMessages();
-  const nowMs = useNowSecond();
+  const nowMs = useServerNowSecond(environmentId);
   return gt`Connected for ${{ duration: formatElapsedDurationLabel(lastConnectedAt, nowMs, m) }}`;
 }
 
 type ConnectedClientListRowProps = {
-  clientSession: ServerClientSessionRecord;
+  environmentId: EnvironmentId | null;
+  clientSession: AccessClientSession;
   revokingClientSessionId: string | null;
-  onRevokeSession: (sessionId: ServerClientSessionRecord["sessionId"]) => void;
+  onRevokeSession: (sessionId: AccessClientSession["sessionId"]) => void;
   canRevoke: boolean;
 };
 
 const ConnectedClientListRow = memo(function ConnectedClientListRow({
+  environmentId,
   clientSession,
   revokingClientSessionId,
   onRevokeSession,
@@ -596,21 +577,15 @@ const ConnectedClientListRow = memo(function ConnectedClientListRow({
   const m = useMessages();
   const gt = useGT();
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
-  const isLive = clientSession.current || clientSession.connected;
+  const isLive = isClientSessionLive(clientSession);
   const lastConnectedAt = clientSession.lastConnectedAt;
-  const statusLabel = isLive
-    ? gt`Connected`
-    : lastConnectedAt
-      ? gt`Last connected at ${{ time: formatAccessTimestamp(lastConnectedAt, timestampFormat) }}`
-      : gt`Not connected yet.`;
-  const { deviceType, label, os, browser, ipAddress } = clientSession.client;
-  const platform = [os, browser].filter(Boolean).join(" · ");
-  const primaryLabel = label ?? (platform || clientSession.subject);
-  const deviceInfoBits = [
-    deviceType !== "unknown" ? m(DEVICE_TYPE_LABELS[deviceType]) : null,
-    label ? platform : null,
-    ipAddress,
-  ].filter(Boolean);
+  const statusLabel = clientSessionStatus(
+    clientSession,
+    (time) => formatAccessTimestamp(time, timestampFormat),
+    m,
+  );
+  const deviceInfoBits = clientSessionDetails(clientSession, m);
+  const primaryLabel = clientSessionName(clientSession);
 
   return (
     <div className={ITEM_ROW_CLASSNAME}>
@@ -621,7 +596,10 @@ const ConnectedClientListRow = memo(function ConnectedClientListRow({
               tooltipText={statusLabel}
               tooltipContent={
                 isLive && lastConnectedAt ? (
-                  <ConnectedDurationTooltip lastConnectedAt={lastConnectedAt} />
+                  <ConnectedDurationTooltip
+                    environmentId={environmentId}
+                    lastConnectedAt={lastConnectedAt}
+                  />
                 ) : null
               }
               dotClassName={isLive ? "bg-success" : "bg-muted-foreground/30"}
@@ -693,7 +671,7 @@ export function RevokeOtherClientsButton({
   isRevokingOtherClients,
   onRevokeOtherClients,
 }: {
-  clientSessions: ReadonlyArray<ServerClientSessionRecord> | null;
+  clientSessions: ReadonlyArray<AccessClientSession> | null;
   isRevokingOtherClients: boolean;
   onRevokeOtherClients: () => void;
 }) {
@@ -713,6 +691,7 @@ export function RevokeOtherClientsButton({
 }
 
 type PairingClientsListProps = {
+  environmentId: EnvironmentId | null;
   relaySettings: Pick<ServerSettings, "publicRelayEnabled"> | undefined;
   pairingHints: PairingRouteHints;
   servedByEnvironment: boolean;
@@ -720,18 +699,19 @@ type PairingClientsListProps = {
   endpoints: ReadonlyArray<AdvertisedEndpoint>;
   defaultEndpointKey: string | null;
   isLoading: boolean;
-  pairingLinks: ReadonlyArray<ServerPairingLinkRecord>;
+  pairingLinks: ReadonlyArray<AccessPairingLink>;
   invitations: ReadonlyMap<string, DeviceInvitation>;
   onShowInvitation: (id: string) => void;
-  clientSessions: ReadonlyArray<ServerClientSessionRecord>;
+  clientSessions: ReadonlyArray<AccessClientSession>;
   revokingPairingLinkId: string | null;
   revokingClientSessionId: string | null;
   onRevokePairingLink: (id: string) => void;
-  onRevokeClientSession: (sessionId: ServerClientSessionRecord["sessionId"]) => void;
+  onRevokeClientSession: (sessionId: AccessClientSession["sessionId"]) => void;
   canRevoke: boolean;
 };
 
 export const PairingClientsList = memo(function PairingClientsList({
+  environmentId,
   relaySettings,
   pairingHints,
   servedByEnvironment,
@@ -755,6 +735,7 @@ export const PairingClientsList = memo(function PairingClientsList({
     <>
       {pairingLinks.map((pairingLink) => (
         <PairingLinkListRow
+          environmentId={environmentId}
           relaySettings={relaySettings}
           pairingHints={pairingHints}
           key={pairingLink.id}
@@ -773,6 +754,7 @@ export const PairingClientsList = memo(function PairingClientsList({
 
       {clientSessions.map((clientSession) => (
         <ConnectedClientListRow
+          environmentId={environmentId}
           key={clientSession.sessionId}
           clientSession={clientSession}
           revokingClientSessionId={revokingClientSessionId}

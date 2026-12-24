@@ -6,11 +6,12 @@ import {
   hasUnseenCompletion,
   resolveThreadRowShownStatus,
 } from "@supaterm/client-runtime/state/thread-row-status";
-import type { EnvironmentId, MissionControlActivity as Activity } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { MissionControlActivity as Activity } from "@supaterm/contracts/ipc";
 import { activityCounts, activityRows, threadActivity } from "@supaterm/shared/mobileActivity";
 import { monitorHoldsWakeCompletion } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import * as DateTime from "effect/DateTime";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, plural, useMessages } from "gt-react";
 import { useEffect } from "react";
 

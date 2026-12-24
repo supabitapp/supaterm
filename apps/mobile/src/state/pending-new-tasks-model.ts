@@ -1,5 +1,5 @@
 import type { EnvironmentShellStatus } from "@supaterm/client-runtime/state/shell";
-import type { EnvironmentId, MessageId, ProjectId } from "@supaterm/contracts";
+import type { EnvironmentId, MessageId, ProjectId } from "@supaterm/contracts/baseSchemas";
 
 import { mSource } from "gt-react-native";
 import type { MessageResolver } from "../i18n/messages";

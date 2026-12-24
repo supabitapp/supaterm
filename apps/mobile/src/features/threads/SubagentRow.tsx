@@ -1,15 +1,14 @@
 import { scopeProjectRef, scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { resolveSubagentMetadata } from "@supaterm/client-runtime/state/subagent-display";
 import { formatSubagentEffort } from "@supaterm/client-runtime/state/thread-execution";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationProjectShell } from "@supaterm/contracts/orchestrationProject";
 import type {
-  EnvironmentId,
-  OrchestrationProjectShell,
   OrchestrationV2Subagent,
   OrchestrationV2ThreadShell,
-  ProjectId,
-  ProviderInstanceId,
-  ServerConfig,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerConfig } from "@supaterm/contracts/server";
 import type { ComponentProps, ReactNode } from "react";
 import { type ColorValue, View } from "react-native";
 

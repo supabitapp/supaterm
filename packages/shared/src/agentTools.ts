@@ -1,10 +1,7 @@
-import {
-  isManagedSettingPath,
-  type ManagedPolicySummary,
-  type ProjectId,
-  type ServerSettings,
-  type ThreadToolOverrides,
-} from "@supaterm/contracts";
+import type { ThreadToolOverrides } from "@supaterm/contracts/agentTools";
+import type { ProjectId } from "@supaterm/contracts/baseSchemas";
+import { isManagedSettingPath, type ManagedPolicySummary } from "@supaterm/contracts/managedPolicy";
+import type { ServerSettings } from "@supaterm/contracts/settings";
 
 import { mergeProjectDisabledSkills } from "./projectSettings.ts";
 
@@ -39,6 +36,19 @@ export function isAgentMcpServerOff(
     settings.disabledAgentMcpServers.includes(name) &&
     !isSupatermMcpServer(settings, name, projectId)
   );
+}
+
+/** Whether a command server starts with every session. A project's own server has its own choice. */
+export function mcpServerStartsEagerly(
+  settings: Pick<ServerSettings, "eagerMcpServers" | "projectSettingsOverrides">,
+  projectId: ProjectId | null | undefined,
+  name: string,
+): boolean {
+  const own =
+    projectId == null
+      ? undefined
+      : settings.projectSettingsOverrides[projectId]?.mcpServers?.[name];
+  return (own?.transport && own.eager) ?? settings.eagerMcpServers.includes(name);
 }
 
 function switchesEqual(

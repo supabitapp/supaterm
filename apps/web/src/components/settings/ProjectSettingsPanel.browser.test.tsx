@@ -6,13 +6,12 @@ import type {
 import {
   AuthOrchestrationOperateScope,
   AuthSettingsWriteScope,
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
   type AuthEnvironmentScope,
   type AuthSessionState,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/auth";
+import { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
 import { DEFAULT_CLIENT_SETTINGS } from "@supaterm/contracts/settings";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@supaterm/shared/keybindings";
 import {
@@ -23,7 +22,8 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import * as Cause from "effect/Cause";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 

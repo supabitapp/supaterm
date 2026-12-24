@@ -12,14 +12,13 @@ import {
   combinePullRequestFilters,
   parsePullRequestQuery,
 } from "@supaterm/client-runtime/pull-request-query";
-import {
-  type EnvironmentId,
-  type ProjectId,
-  type PullRequestInvolvement,
-  type PullRequestListFilters,
-  type PullRequestListResult,
-  type PullRequestListState,
-} from "@supaterm/contracts";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type {
+  PullRequestInvolvement,
+  PullRequestListFilters,
+  PullRequestListResult,
+  PullRequestListState,
+} from "@supaterm/contracts/pullRequest";
 import { useEffect, useState } from "react";
 
 import { useAllEnvironmentShellsBootstrapped, useProjects } from "~/state/entities";

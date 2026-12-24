@@ -1,13 +1,11 @@
+import type { CommandId, EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import type {
-  CommandId,
-  EnvironmentId,
   OrchestrationV2AppThreadLineage,
   OrchestrationV2CreationSource,
-  ScopedThreadRef,
-  ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import { parseSideChatCommand } from "@supaterm/shared/composerTrigger";
-import type { AtomRegistry } from "effect/reactivity";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import { scopedThreadKey, scopeThreadRef } from "../environment/scoped.ts";
 import type { ForkSideChatInput } from "../operations/commands.ts";

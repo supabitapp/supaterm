@@ -1,4 +1,4 @@
-import type { ContextMenuItem } from "@supaterm/contracts";
+import type { ContextMenuItem } from "@supaterm/contracts/ipc";
 import {
   ArchiveIcon,
   CircleCheckIcon,

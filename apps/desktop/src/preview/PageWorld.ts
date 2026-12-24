@@ -17,6 +17,8 @@ export interface PageWorldHost {
  */
 export function installPageWorld(host: PageWorldHost) {
   if (host.passkeys) installPasskeyBridge(host.passkeys.invoke, host.passkeys.cancel);
+  // Browsers ignore close() in a tab no script opened; Electron would destroy the guest and its tab.
+  window.close = () => {};
   return {
     elementContext: async (element: Element) => {
       const context = await getElementContext(element);

@@ -3,7 +3,7 @@ import { act } from "react";
 import * as React from "react";
 import { createRoot } from "react-dom/client";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
-import { EnvironmentId, ProjectId } from "@supaterm/contracts";
+import { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import { expect, it, vi } from "vite-plus/test";
 import { retargetSavedNewTaskDraft } from "../../state/use-composer-drafts";
 

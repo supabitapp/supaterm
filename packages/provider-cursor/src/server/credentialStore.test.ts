@@ -1,7 +1,7 @@
 import type { StoredSdkCredentials } from "@cursor/sdk";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { ProviderInstanceId } from "@supaterm/contracts";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 
 import * as ProviderHost from "@supaterm/provider-core/server/ProviderHost";

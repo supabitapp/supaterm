@@ -1,4 +1,4 @@
-import { EnvironmentId, ThreadId } from "@supaterm/contracts";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { toKindScopedComposerContextId } from "@supaterm/shared/composerContextReferences";
 import { DEFAULT_RESOLVED_KEYBINDINGS, isMacPlatform } from "@supaterm/shared/keybindings";
 import { expect, it, vi } from "vite-plus/test";

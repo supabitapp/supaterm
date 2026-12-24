@@ -11,19 +11,23 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it as effectIt } from "@effect/vitest";
 import { expect, vi } from "vite-plus/test";
 import {
-  AuthSessionId,
   AuthOrchestrationOperateScope,
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
   type AuthEnvironmentScope,
-  CloudSpeechError,
+} from "@supaterm/contracts/auth";
+import { AuthSessionId } from "@supaterm/contracts/baseSchemas";
+import {
   EnvironmentInternalError,
-  DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
   EnvironmentAuthenticatedAuth,
   EnvironmentAuthenticatedPrincipal,
-  type EnvironmentSpeechModel,
   EnvironmentVoiceHttpApi,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/environmentHttp";
+import {
+  CloudSpeechError,
+  DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
+  type EnvironmentSpeechModel,
+} from "@supaterm/contracts/speech";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as PlatformError from "effect/PlatformError";

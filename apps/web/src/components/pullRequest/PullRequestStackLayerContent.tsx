@@ -1,4 +1,4 @@
-import type { PullRequestStack } from "@supaterm/contracts";
+import type { PullRequestStack } from "@supaterm/contracts/pullRequest";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { resolvePullRequestState } from "./pullRequestPresentation";

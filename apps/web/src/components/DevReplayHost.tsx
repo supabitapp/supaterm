@@ -2,7 +2,8 @@ import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
-import { ProviderInstanceId, type ThreadId } from "@supaterm/contracts";
+import type { ThreadId } from "@supaterm/contracts/baseSchemas";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useState } from "react";
 

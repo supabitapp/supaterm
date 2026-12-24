@@ -1,4 +1,4 @@
-import type { ResponseStreamingMode } from "@supaterm/contracts";
+import type { ResponseStreamingMode } from "@supaterm/contracts/settings";
 import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
 
 // List fences can open at any indentation; closers may be at most three spaces deeper.

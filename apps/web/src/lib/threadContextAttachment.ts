@@ -1,4 +1,5 @@
-import type { EnvironmentId, OrchestrationV2ThreadTranscript } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationV2ThreadTranscript } from "@supaterm/contracts/orchestrationV2";
 import { splitsSurrogatePair } from "@supaterm/shared/assistantCitations";
 import { toKindScopedComposerContextId } from "@supaterm/shared/composerContextReferences";
 import { threadTranscriptHeader } from "@supaterm/shared/threadTranscript";

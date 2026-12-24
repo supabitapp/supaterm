@@ -1,6 +1,6 @@
-import type { OpenRouterSignInError } from "@supaterm/contracts";
-import type { Effect } from "effect/Effect";
-import type { HttpClient } from "effect/http";
+import type { OpenRouterSignInError } from "@supaterm/contracts/speech";
+import type * as Effect from "effect/Effect";
+import type * as HttpClient from "effect/http/HttpClient";
 import { msg } from "gt-i18n";
 
 import type { PreparedConnection } from "../connection/model.ts";
@@ -31,7 +31,10 @@ export function createOpenRouterSignIn({
   open,
   setPhase,
 }: {
-  run: <A, E>(effect: Effect<A, E, HttpClient.HttpClient>, signal: AbortSignal) => Promise<A>;
+  run: <A, E>(
+    effect: Effect.Effect<A, E, HttpClient.HttpClient>,
+    signal: AbortSignal,
+  ) => Promise<A>;
   open: (url: string) => Promise<"opened" | "link" | "failed">;
   setPhase: (phase: OpenRouterSignInPhase) => void;
 }) {

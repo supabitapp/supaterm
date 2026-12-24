@@ -1,4 +1,4 @@
-import type { EnvironmentId, ThreadId } from "@supaterm/contracts";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@supaterm/shared/keybindings";
 import { act, render as renderUi, type Screen } from "../../test/render";
 import { describe, expect, it } from "vite-plus/test";

@@ -1,8 +1,9 @@
-import { CommandId, EnvironmentHttpApi } from "@supaterm/contracts";
+import { CommandId } from "@supaterm/contracts/baseSchemas";
+import { EnvironmentHttpApi } from "@supaterm/contracts/environmentHttp";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import { FetchHttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
 
 import { SCENARIO_HOME } from "../e2e.config.ts";

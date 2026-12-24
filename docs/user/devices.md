@@ -13,13 +13,15 @@ Open the right panel in a project thread and choose **Device**. First-time setup
 
 ## Host prerequisites
 
-For local and [SSH devices](#ssh-device-hosts), install the tools on the machine that runs the devices. [Simlock pools](#simlock-pools-alpha) and [Expo Simulators](#expo-simulators) provide their own device infrastructure.
+For local and [SSH devices](#ssh-device-hosts), install the tools on the machine that runs the devices. [Simlock pools](#simlock-pools) and [Expo Simulators](#expo-simulators) provide their own device infrastructure.
 
 - **iOS Simulators**: macOS with Xcode.
 - **Android Emulators**: Android SDK Platform-Tools, Android Emulator, Command-line Tools (latest), a virtual device created in Android Studio, and `ffmpeg` with libx264 on `PATH` (or an executable set by `SERVE_EMU_FFMPEG`). Set `ANDROID_HOME` for a custom SDK location.
 - **Physical Android devices**: SDK Platform-Tools only, no `ffmpeg`. Turn on **USB debugging** in Developer options (and **USB debugging (Security settings)** on some Xiaomi phones), or pair wirelessly with `adb pair <address>:<pairing port>` and then `adb connect <address>:<port>`.
 
 Restart the environment server after installing SDK tools or changing `PATH` or `SERVE_EMU_FFMPEG`, then refresh devices.
+
+On macOS and Windows, Supaterm requests the host GPU for smoother Android emulator graphics. If the emulator fails to start or shows a black screen, set `EXPO_DEVICE_HUB_EMULATOR_EXTRA_ARGS="-gpu auto"` on the host to restore automatic selection. Restart the environment server (for SSH devices, turn device support off and on), then power off and restart any running emulator.
 
 ## Agents and devices
 
@@ -45,12 +47,12 @@ Supaterm provides discovery, streaming, and control. A simulator on another mach
 
 When the environment supports it, **Settings → Devices → Expo Simulators** runs iOS Simulators in Expo's cloud. Choose **Add Expo host** and sign in with an Expo access token, `EXPO_TOKEN` on the server, or the server's `eas login`. Sessions bill the Expo account until they stop, so each host caps how many sessions run and for how long. Editing or removing a host stops its sessions.
 
-## Simlock pools (alpha)
+## Simlock pools
 
 Use a [Simlock](https://incubator.callstack.com/simlock/) pool to borrow a simulator, emulator, or enrolled phone or tablet for a thread. You need Simlock 0.9.0 or later with `capabilities.stream.enabled` and `capabilities.input.enabled` turned on.
 
-1. Turn on **Simlock device hosts** in **Settings → Labs** and **Device hub** in **Settings → Devices**.
-2. Under **Simlock pool (alpha)**, choose **Add Simlock host**. Enter the gateway's HTTPS origin and an agent token. Create a separate token for each environment with `simlock --gateway token create --role agent`. Treat the token like shell access to the worker. During a lease, agent-device reads it from a private file on the environment server. Agents running under the same account can read it, even when a secret provider supplied it.
+1. Turn on **Device hub** in **Settings → Devices**.
+2. Under **Simlock pool**, choose **Add Simlock host**. Enter the gateway's HTTPS origin and an agent token. Create a separate token for each environment with `simlock --gateway token create --role agent`. Treat the token like shell access to the worker. During a lease, agent-device reads it from a private file on the environment server. Agents running under the same account can read it, even when a secret provider supplied it.
 3. Open **Device** in a thread and choose a device from the pool. The lease ends at the configured time limit even if you're still using the device. Choose **Return device to the pool** to release it early.
 
 Simlock wipes virtual devices when you return them. **Physical devices keep personal data**, including accounts, files, settings, and keychain items. Simlock removes apps added after enrollment, except App Store and TestFlight apps on iPhones. Use a dedicated test device and sign out before returning it.

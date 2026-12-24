@@ -6,7 +6,7 @@ import {
 } from "@supaterm/client-runtime/connection";
 import { Persistence } from "@supaterm/client-runtime/platform";
 import { EnvironmentQueryStore } from "@supaterm/client-runtime/state/query-persistence";
-import { EnvironmentId } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { describe, expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

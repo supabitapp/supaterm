@@ -1,12 +1,8 @@
 import { RegistryContext } from "@effect/atom-react";
-import {
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-  ScheduledTaskId,
-  type ScheduledTask,
-} from "@supaterm/contracts";
-import { Atom } from "effect/reactivity";
+import { EnvironmentId, ProjectId, ScheduledTaskId } from "@supaterm/contracts/baseSchemas";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ScheduledTask } from "@supaterm/contracts/scheduledTask";
+import * as Atom from "effect/reactivity/Atom";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -16,6 +12,8 @@ const { Children, mocks } = vi.hoisted(() => ({
   mocks: {
     upsert: vi.fn(),
     alert: vi.fn(),
+    confirm: vi.fn(),
+    preventRemove: null as ((event: { data: { action: unknown } }) => void) | null,
     tasks: [] as ScheduledTask[],
     timePicker: null as {
       value: Date;
@@ -34,7 +32,9 @@ vi.mock("react-native", () => ({
 }));
 vi.mock("@react-navigation/native", () => ({
   useNavigation: () => ({ isFocused: () => false }),
-  usePreventRemove: () => {},
+  usePreventRemove: (_prevent: boolean, callback: NonNullable<typeof mocks.preventRemove>) => {
+    mocks.preventRemove = callback;
+  },
 }));
 vi.mock("react-native-reanimated", () => {
   const duration = () => ({});
@@ -73,7 +73,7 @@ vi.mock("../../components/ui/ListActionRow", () => ({
     </button>
   ),
 }));
-vi.mock("../../components/ui/Dialog", () => ({ alert: mocks.alert }));
+vi.mock("../../components/ui/Dialog", () => ({ alert: mocks.alert, confirm: mocks.confirm }));
 vi.mock("../../components/ui/AppText", () => ({ AppText: Children }));
 vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
 vi.mock("../../components/EnvironmentMachineSymbol", () => ({
@@ -196,6 +196,7 @@ beforeEach(() => {
   container = document.createElement("div");
   root = createRoot(container);
   mocks.alert.mockReset();
+  mocks.confirm.mockReset();
   mocks.upsert.mockReset();
   mocks.timePicker = null;
   mocks.upsert.mockResolvedValue({ _tag: "Success" });
@@ -250,6 +251,14 @@ function button(label: string) {
   if (!element) throw new Error(`Missing button: ${label}`);
   return element;
 }
+it("lets Android Back close the discard question", () => {
+  act(() => mocks.preventRemove?.({ data: { action: { type: "GO_BACK" } } }));
+
+  // Android closes a confirm on Back, but an alert only when it is cancelable.
+  const alertOptions = mocks.alert.mock.lastCall?.[3];
+  expect(mocks.confirm.mock.calls.length + mocks.alert.mock.calls.length).toBe(1);
+  expect(mocks.confirm.mock.calls.length === 1 || alertOptions?.cancelable === true).toBe(true);
+});
 describe("scheduled task batched edits", () => {
   it("saves local edits alongside the latest untouched fields from another device", async () => {
     act(() => button("Toggle enabled").click());

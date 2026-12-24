@@ -1,13 +1,12 @@
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   OrchestrationV2ShellSnapshot,
   OrchestrationV2ThreadShell,
-  ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { StartThreadTurnInput } from "../operations/commands.ts";
 import type { AtomCommand } from "./runtime.ts";

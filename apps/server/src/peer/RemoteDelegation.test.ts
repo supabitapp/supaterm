@@ -1,33 +1,34 @@
 import * as DocumentText from "../provider/DocumentText.ts";
-import { NodeHttpServer } from "@effect/platform-node";
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import type { AuthMcpClientAccess } from "@supaterm/contracts/auth";
 import {
-  type AuthMcpClientAccess,
   CommandId,
   EventId,
   MessageId,
-  type ModelSelection,
   NodeId,
-  type OrchestrationV2ProviderTurn,
-  type OrchestrationV2Run,
-  type OrchestrationV2TurnItem,
-  type OrchestratorMcpThreadReadInput,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderSessionId,
   RuntimeRequestId,
   ProviderThreadId,
   ProviderTurnId,
-  type Project,
-  type RepositoryIdentity,
   RunAttemptId,
   RunId,
-  type ServerProvider,
   ThreadId,
   TurnItemId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import type { RepositoryIdentity } from "@supaterm/contracts/environment";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import type {
+  OrchestrationV2ProviderTurn,
+  OrchestrationV2Run,
+  OrchestrationV2TurnItem,
+} from "@supaterm/contracts/orchestrationV2";
+import type { OrchestratorMcpThreadReadInput } from "@supaterm/contracts/orchestratorMcp";
+import type { Project } from "@supaterm/contracts/project";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import { expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -37,7 +38,8 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
@@ -49,7 +51,8 @@ import * as Tracer from "effect/Tracer";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as TestClock from "effect/testing/TestClock";
 import * as SqlClient from "effect/sql/SqlClient";
-import { McpSchema, McpServer } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as McpServer from "effect/ai/McpServer";
 
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
@@ -623,7 +626,7 @@ const boxToolkitLayer = (thread: BoxThread, options?: BoxOptions) => {
               Effect.as({ sequence: 0, storedEvents: [] }),
             )
           : Effect.die(`The box does not expect ${command.type}`),
-    markThreadDone: (input) =>
+    closeThread: (input) =>
       Effect.gen(function* () {
         const refusal = yield* Ref.get(thread.doneRefusal);
         if (refusal !== null) {
@@ -743,7 +746,7 @@ const boxToolkitLayer = (thread: BoxThread, options?: BoxOptions) => {
           ),
         sendToThread: (input) =>
           there(mocked.sendToThread(input), (real) => real.sendToThread(input)),
-        markThreadDone: mocked.markThreadDone,
+        closeThread: mocked.closeThread,
       }),
     ),
   );
@@ -2864,6 +2867,8 @@ it.effect("cancels a queued remote follow-up beyond the recent runs page", () =>
       const active = before.runs.find((run) => run.status === "starting")!;
       expect(target.status).toBe("queued");
       expect(before.runs.filter((run) => run.ordinal > target.ordinal)).toHaveLength(50);
+      const status = yield* a.call("task_status", { taskId: queued });
+      expect(status.structuredContent).toMatchObject({ status: "queued" });
 
       yield* a.call("task_cancel", { taskId: queued });
 
@@ -2917,9 +2922,11 @@ it.effect(
 it.effect("a follow-up queued there is pending here until its run starts there", () =>
   Effect.scoped(
     Effect.gen(function* () {
-      const { a, queued } = yield* followUpsBehindEachOther();
+      const { a, queued } = yield* followUpsBehindEachOther(true, true);
       const tasks = (yield* a.orchestrator.getThreadProjection(parentThreadId)).subagents;
       expect(tasks.find((task) => task.id === queued)?.status).toBe("pending");
+      const status = yield* a.call("task_status", { taskId: queued });
+      expect(status.structuredContent).toMatchObject({ status: "queued", workState: "working" });
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
@@ -3296,7 +3303,8 @@ it.effect("a parent marked Done marks its task's thread there Done after a resta
           yield* taskResult(before, task.taskId);
           yield* endParentRun(before);
           yield* Ref.set(b.descriptor, descriptorOf("environment-elsewhere", "Elsewhere"));
-          yield* before.threads.markThreadDone({
+          yield* before.threads.closeThread({
+            action: "mark-done",
             threadId: parentThreadId,
             commandId: CommandId.make("command:mark-done:laptop-parent"),
             byOwnAgent: false,
@@ -3360,7 +3368,8 @@ it.effect.each([
       yield* Ref.set(thread.doneRefusal, refusal);
       // The box sleeps through the first attempt only when the parent is to change meanwhile.
       if (undo) yield* Ref.set(b.descriptor, descriptorOf("environment-elsewhere", "Elsewhere"));
-      const marked = yield* a.threads.markThreadDone({
+      const marked = yield* a.threads.closeThread({
+        action: "mark-done",
         threadId: parentThreadId,
         commandId: CommandId.make("command:mark-done:laptop-parent"),
         byOwnAgent: false,
@@ -3406,7 +3415,8 @@ it.effect("a Done whose answer is lost is sent again, though the box answers rea
       yield* taskResult(a, delegated.taskId);
       yield* endParentRun(a);
       yield* Ref.set(b.loseReply, true);
-      const marked = yield* a.threads.markThreadDone({
+      const marked = yield* a.threads.closeThread({
+        action: "mark-done",
         threadId: parentThreadId,
         commandId: CommandId.make("command:mark-done:laptop-parent"),
         byOwnAgent: false,

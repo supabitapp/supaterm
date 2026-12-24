@@ -8,19 +8,20 @@ import {
   EventId,
   MessageId,
   NodeId,
-  type OrchestrationV2Run,
-  type OrchestratorMcpThreadListResult,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderSessionId,
   RunId,
   RuntimeRequestId,
   ThreadId,
-  type ThreadGroup,
   TurnItemId,
+} from "@supaterm/contracts/baseSchemas";
+import {
+  type OrchestrationV2Run,
+  type ThreadGroup,
   withMessageSenderNote,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
+import type { OrchestratorMcpThreadListResult } from "@supaterm/contracts/orchestratorMcp";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
 import { makeSubagentChildThread } from "@supaterm/provider-core/server/subagentProjection";
 import * as Context from "effect/Context";
@@ -32,7 +33,8 @@ import * as FileSystem from "effect/FileSystem";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
-import { McpSchema, McpServer } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as McpServer from "effect/ai/McpServer";
 
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";

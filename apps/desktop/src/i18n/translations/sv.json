@@ -22,6 +22,7 @@
   "2a1bb6d6e945a5e9": "Kopiera detaljer",
   "36376190a4b2e0fa": "Avsluta",
   "8ac85f6f6b935f15": "Servern skrev ingen utdata.",
+  "7ac6c5e098aabe51": "Tidsgränsen för wslpath överskreds i väntan på svar från WSL.",
   "f09a70ad4b43bb41": "Den här versionen av Supaterm stöder inte databasens migreringshistorik. Använd den version som senast skrev till databasen eller installera en kompatibel uppdatering.",
   "b4083a48aa3b4572": "Konfigurera Full skivåtkomst",
   "fe3d15a71fec9929": "Konfigurera tangentbordsövervakning",

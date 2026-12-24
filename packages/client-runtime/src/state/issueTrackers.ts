@@ -1,17 +1,17 @@
+import type { ProjectId } from "@supaterm/contracts/baseSchemas";
 import {
   IssueTrackerConnectionError,
   MAX_ISSUE_TRACKER_ADDITIONAL_SCOPES,
-  WS_METHODS,
   issueTrackerBindingScopes,
   type IssueTrackerBindProjectInput,
   type IssueTrackerConnection,
   type IssueTrackerConnectionList,
   type IssueTrackerProjectBinding,
-  type ProjectId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/issue";
+import { WS_METHODS } from "@supaterm/contracts/rpc";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import {
   createAtomCommandScheduler,

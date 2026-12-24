@@ -1,14 +1,14 @@
+import { AuthOrchestrationReadScope, AuthStandardClientScopes } from "@supaterm/contracts/auth";
+import { CommandId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import {
-  AuthOrchestrationReadScope,
-  AuthStandardClientScopes,
-  CommandId,
   EnvironmentHttpCommonError,
   EnvironmentRequestInvalidError,
+} from "@supaterm/contracts/environmentHttp";
+import {
   PROJECT_TRACKED_FOLDERS_MAX,
   type ProjectMutation,
   type ProjectSnapshot,
-  ProjectId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/project";
 import { expandHomePath } from "@supaterm/provider-core/server/pathExpansion";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as NodeSqliteClient from "@supaterm/shared/nodeSqliteClient";
@@ -20,29 +20,23 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Predicate from "effect/Predicate";
 import * as References from "effect/References";
 import * as Schema from "effect/Schema";
-import { Argument, Command, Flag, GlobalFlag } from "effect/cli";
-import { HttpClient, HttpClientError } from "effect/http";
+import * as Argument from "effect/cli/Argument";
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
+import * as GlobalFlag from "effect/cli/GlobalFlag";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientError from "effect/http/HttpClientError";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
-import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 
 import * as ServerConfig from "../config.ts";
-import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
-import type * as RuntimeLayer from "../orchestration-v2/runtimeLayer.ts";
-import * as ProjectEnrichmentService from "../project/ProjectEnrichmentService.ts";
-import * as ProjectFaviconResolver from "../project/ProjectFaviconResolver.ts";
-import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
-import * as ProjectService from "../project/ProjectService.ts";
 import { graphemePrefix } from "@supaterm/shared/graphemes";
 import { projectMutationOperation } from "../project/ProjectMutation.ts";
-import * as SupatermProjectFileLoader from "../project/SupatermProjectFileLoader.ts";
 import { readLiveServerRuntimeState } from "../serverRuntimeState.ts";
-import * as ServerSettings from "../serverSettings.ts";
-import { discoverFolders, mergeProjectFolders } from "../workspace/WorkspaceFolders.ts";
-import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import { type CliAuthLocationFlags, projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
 import { jsonFlag, printJson } from "./json.ts";
@@ -233,8 +227,6 @@ export const ProjectCommandError = Schema.Union([
 ]);
 export type ProjectCommandError = typeof ProjectCommandError.Type;
 
-const isProjectNotEmptyError = Schema.is(ProjectService.ProjectNotEmptyError);
-
 /** Names a server's error answer; unanswered requests pass through for `changeState`. */
 function projectCommandErrorFromServerAnswer<E>(cause: E) {
   if (isEnvironmentHttpCommonError(cause)) {
@@ -265,26 +257,6 @@ const projectCommandUuid = SecureRandom.SecureRandom.pipe(
       }),
   ),
 );
-
-const makeProjectCliRuntimeLayer = (layerProjectService: typeof RuntimeLayer.layerProjectService) =>
-  layerProjectService.pipe(
-    Layer.provideMerge(ProjectEnrichmentService.layer),
-    Layer.provideMerge(RepositoryIdentityResolver.layer),
-    Layer.provideMerge(
-      ProjectFaviconResolver.layer.pipe(
-        Layer.provide(WorkspacePaths.layer),
-        Layer.provide(SupatermProjectFileLoader.layer),
-      ),
-    ),
-    Layer.provideMerge(WorkspacePaths.layer),
-    Layer.provideMerge(
-      ServerSettings.layer.pipe(
-        Layer.provide(Layer.merge(ServerSecretStore.layer, ManagedPolicy.layer)),
-      ),
-    ),
-    // Built after acquireServerOwnership; layerCliConfig would contend with this process's own lock.
-    Layer.provideMerge(SqlitePersistence.layerConfig),
-  );
 
 const normalizeWorkspaceRootForProjectCommand = Effect.fn(
   "normalizeWorkspaceRootForProjectCommand",
@@ -442,26 +414,15 @@ const runProjectMutation = Effect.fn("runProjectMutation")(function* (
         return yield* run({
           snapshot: yield* client.projects.snapshot({ headers: {} }),
           dispatch: (command) =>
-            client.projects
-              .mutate({ headers: {}, payload: command } as Parameters<
-                typeof client.projects.mutate
-              >[0])
-              .pipe(
-                Effect.catchIf(
-                  (cause) =>
-                    isEnvironmentRequestInvalidError(cause) && cause.reason === "project_not_empty",
-                  () =>
-                    Effect.fail(
-                      new ProjectService.ProjectNotEmptyError({ projectId: command.projectId }),
-                    ),
-                ),
-              ),
+            client.projects.mutate({ headers: {}, payload: command } as Parameters<
+              typeof client.projects.mutate
+            >[0]),
         });
       }, Effect.mapError(projectCommandErrorFromServerAnswer)),
-      locally: Effect.promise(() => import("../orchestration-v2/runtimeLayer.ts")).pipe(
-        Effect.flatMap(({ layerProjectService }) =>
+      locally: Effect.promise(() => import("./projectOffline.ts")).pipe(
+        Effect.flatMap(({ layerProjectOffline, projectService }) =>
           Effect.gen(function* () {
-            const projects = yield* ProjectService.ProjectService;
+            const projects = yield* projectService;
             return yield* run({
               snapshot: yield* projects.snapshot,
               dispatch: (command) =>
@@ -469,7 +430,7 @@ const runProjectMutation = Effect.fn("runProjectMutation")(function* (
             });
           }).pipe(
             Effect.provide(
-              makeProjectCliRuntimeLayer(layerProjectService).pipe(
+              layerProjectOffline.pipe(
                 Layer.provide(ServerConfig.layer(config)),
                 Layer.provide(Layer.succeed(References.MinimumLogLevel, minimumLogLevel)),
               ),
@@ -655,6 +616,9 @@ const projectAddCommand = Command.make("add", {
 
         const title = yield* resolveProjectTitle(workspaceRoot, Option.getOrUndefined(flags.title));
         // Found here, not by a running server: this command runs on the server's machine.
+        const { discoverFolders, mergeProjectFolders } = yield* Effect.promise(
+          () => import("../workspace/WorkspaceFolders.ts"),
+        );
         const found = yield* discoverFolders(workspaceRoot);
         if (named.length > PROJECT_TRACKED_FOLDERS_MAX) {
           return yield* new ProjectTooManyTrackedFoldersError({
@@ -716,14 +680,18 @@ const projectRemoveCommand = Command.make("remove", {
           projectId: project.id,
           force: flags.force,
         }).pipe(
-          Effect.catchIf(isProjectNotEmptyError, () =>
-            Effect.fail(
-              new ProjectHasThreadsError({
-                operation: "removeProject",
-                projectId: project.id,
-                title: project.title,
-              }),
-            ),
+          Effect.catchIf(
+            (cause) =>
+              Predicate.isTagged(cause, "ProjectNotEmptyError") ||
+              (isEnvironmentRequestInvalidError(cause) && cause.reason === "project_not_empty"),
+            () =>
+              Effect.fail(
+                new ProjectHasThreadsError({
+                  operation: "removeProject",
+                  projectId: project.id,
+                  title: project.title,
+                }),
+              ),
           ),
         );
         return `Removed project ${project.id} (${project.title}).`;

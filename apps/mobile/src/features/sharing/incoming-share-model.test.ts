@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { PROVIDER_SEND_TURN_MAX_IMAGE_BYTES } from "@supaterm/contracts";
+import { PROVIDER_SEND_TURN_MAX_IMAGE_BYTES } from "@supaterm/contracts/chatAttachment";
 import type { ResolvedSharePayload, SharePayload } from "expo-sharing";
 
 import {

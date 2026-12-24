@@ -1,4 +1,4 @@
-import { EnvironmentId, MessageId, ThreadId } from "@supaterm/contracts";
+import { EnvironmentId, MessageId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 import { serializeAssistantCitation } from "@supaterm/shared/assistantCitations";
 import {

@@ -1,18 +1,16 @@
-import {
-  type AuthMcpClientAccess,
-  type EnvironmentId,
-  type EnvironmentMachineKind,
-  type IrohRelayUrls,
-  type OrchestrationV2TurnItem,
-  type PeerLinkCreateInput,
-  type PeerLinkRequestAnswerInput,
-  type PeerLinkName,
-  type PeerLinkStatus,
-  type PeerLinkSummary,
-  publishesIrohHomeRelay,
-  resolveEnvironmentMachineKind,
-  type ServerConfig,
-} from "@supaterm/contracts";
+import type { AuthMcpClientAccess } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@supaterm/contracts/environment";
+import type { OrchestrationV2TurnItem } from "@supaterm/contracts/orchestrationV2";
+import type {
+  PeerLinkCreateInput,
+  PeerLinkRequestAnswerInput,
+  PeerLinkName,
+  PeerLinkStatus,
+  PeerLinkSummary,
+} from "@supaterm/contracts/peerLink";
+import { type IrohRelayUrls, publishesIrohHomeRelay } from "@supaterm/contracts/relay";
+import { resolveEnvironmentMachineKind, type ServerConfig } from "@supaterm/contracts/server";
 import { isLocalLoopbackHost, isTailnetHost } from "@supaterm/shared/hostClassification";
 import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";

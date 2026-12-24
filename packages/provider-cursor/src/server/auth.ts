@@ -1,9 +1,6 @@
 import type { SdkCredentialStore, SdkLoginOptions, SdkLoginResult } from "@cursor/sdk";
-import {
-  ProviderSetupError,
-  type ProviderAuthState,
-  type ProviderInstanceId,
-} from "@supaterm/contracts";
+import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import { ProviderSetupError, type ProviderAuthState } from "@supaterm/contracts/providerSetup";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as SecureRandom from "effect/crypto/SecureRandom";

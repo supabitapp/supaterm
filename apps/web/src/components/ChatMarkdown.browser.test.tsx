@@ -1,6 +1,6 @@
-import { EnvironmentId, ThreadId } from "@supaterm/contracts";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { splitMarkdown } from "@supaterm/shared/markdownChunks";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { type ReactElement } from "react";
 import { createPortal } from "react-dom";
 import { describe, expect, it, vi, onTestFinished } from "vite-plus/test";
@@ -95,7 +95,7 @@ vi.mock(import("../state/server"), async (original) => {
   };
 });
 vi.mock(import("../state/session"), async (original) => {
-  const { AuthStandardClientScopes } = await import("@supaterm/contracts");
+  const { AuthStandardClientScopes } = await import("@supaterm/contracts/auth");
   const granted = new Set<string>(AuthStandardClientScopes);
   const hasScope = (environmentId: unknown, scope: string) =>
     environmentId !== null && granted.has(scope);
@@ -1315,7 +1315,10 @@ describe("ChatMarkdown copy", () => {
     range.selectNode(note);
     selection.removeAllRanges();
     selection.addRange(range);
-    expect(chatMarkdownClipboardPayload(selection)?.text).toBe("[^note]: Second.");
+    const payload = chatMarkdownClipboardPayload(selection)!;
+    expect(payload.text).toBe("[^note]: Second.");
+    const pasted = new DOMParser().parseFromString(payload.html, "text/html").body;
+    expect(pasted.textContent?.trim()).toBe("Second.");
   });
 
   it("copies part of inline code without prose escapes", async () => {

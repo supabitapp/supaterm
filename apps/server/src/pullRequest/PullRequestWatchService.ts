@@ -1,10 +1,9 @@
-import {
-  CommandId,
-  ThreadId,
-  type PullRequestChecksState,
-  type PullRequestUnavailableError,
-  type PullRequestWatchUntil,
-} from "@supaterm/contracts";
+import { CommandId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type {
+  PullRequestChecksState,
+  PullRequestUnavailableError,
+} from "@supaterm/contracts/pullRequest";
+import type { PullRequestWatchUntil } from "@supaterm/contracts/threadPullRequest";
 import * as KeyedLock from "@supaterm/shared/KeyedLock";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";

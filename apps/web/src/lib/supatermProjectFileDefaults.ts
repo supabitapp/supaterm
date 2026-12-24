@@ -1,13 +1,13 @@
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ProjectReadFileResult } from "@supaterm/contracts/project";
 import {
   SUPATERM_PROJECT_FILE_NAME,
-  type EnvironmentId,
-  type ProjectReadFileResult,
   type SupatermProjectFile,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/supatermProjectFile";
 import { parseSupatermProjectFile } from "@supaterm/shared/supatermProjectFile";
 import { executeAtomQuery } from "@supaterm/client-runtime/state/runtime";
 import * as Option from "effect/Option";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import {
   getProjectFileQueryAtom,

@@ -12,6 +12,8 @@ export function SecretRevealButton(props: {
   return (
     <Pressable
       onPress={props.onPress}
+      // In a sheet, iOS reports a touch twice, and the row around it would take the second.
+      cancelable={false}
       accessibilityRole="button"
       accessibilityLabel={props.revealed ? gt`Hide secret` : gt`Show secret`}
       className="size-[44px] items-center justify-center android:size-[48px]"

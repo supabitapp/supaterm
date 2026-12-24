@@ -1,4 +1,4 @@
-import type { ProjectIconColor } from "@supaterm/contracts";
+import type { ProjectIconColor } from "@supaterm/contracts/project";
 import { projectIconColorClassName } from "../projectIconColors";
 import { cn } from "~/lib/utils";
 

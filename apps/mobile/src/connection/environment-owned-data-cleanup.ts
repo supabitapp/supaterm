@@ -1,7 +1,7 @@
 import { safeErrorLogAttributes } from "@supaterm/client-runtime/errors";
 import { Persistence } from "@supaterm/client-runtime/platform";
 import { clearIssueCommentDraftsEnvironment } from "@supaterm/client-runtime/state/issues";
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";

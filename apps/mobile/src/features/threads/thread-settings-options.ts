@@ -1,10 +1,10 @@
+import type { AuthMcpClientAccess } from "@supaterm/contracts/auth";
 import {
   clampManagedRuntimeMode,
-  type AuthMcpClientAccess,
   type ManagedPolicySummary,
-  type ProviderRuntimeModeLimit,
-  type RuntimeMode,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/managedPolicy";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
+import type { ProviderRuntimeModeLimit } from "@supaterm/contracts/server";
 import {
   managedRuntimeModeDenial,
   providerRuntimeModeLimitMessage,

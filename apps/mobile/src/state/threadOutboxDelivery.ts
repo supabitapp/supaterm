@@ -16,14 +16,10 @@ import {
 import { threadFamilyRead, type ThreadFamilyRead } from "@supaterm/client-runtime/state/threads";
 import { deriveThreadTitleSeed } from "@supaterm/client-runtime/operations";
 import { translatableMessage } from "@supaterm/client-runtime/errors";
-import {
-  AuthOrchestrationOperateScope,
-  CommandId,
-  DEFAULT_RUNTIME_MODE,
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-  type EnvironmentId,
-  type MessageId,
-} from "@supaterm/contracts";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
+import { CommandId, type EnvironmentId, type MessageId } from "@supaterm/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@supaterm/contracts/chatAttachment";
+import { DEFAULT_RUNTIME_MODE } from "@supaterm/contracts/providerPolicy";
 import { managedRuntimeModeDenial } from "@supaterm/client-runtime/contract-labels";
 import { runAtomCommand } from "@supaterm/client-runtime/state/runtime";
 import * as Cause from "effect/Cause";
@@ -34,7 +30,8 @@ import * as Fiber from "effect/Fiber";
 import * as Latch from "effect/Latch";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { createDebugLogger } from "../lib/debugLog";
 import type { DraftComposerAttachment } from "../lib/composerImages";

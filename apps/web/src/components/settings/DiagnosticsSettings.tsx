@@ -3,13 +3,15 @@ import { ProcessSignalActions } from "./ProcessSignalActions";
 import { resolveUsageAccess } from "@supaterm/client-runtime/state/usage-access";
 import { environmentSession } from "../../state/session";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
-import { AuthOrchestrationOperateScope } from "@supaterm/contracts";
-import { AuthEnvironmentMaintainScope } from "@supaterm/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  AuthEnvironmentMaintainScope,
+} from "@supaterm/contracts/auth";
 import type {
   ServerProcessDiagnosticsEntry,
   ServerProcessResourceHistorySummary,
   ServerProcessSignal,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/server";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import {
   CheckIcon,

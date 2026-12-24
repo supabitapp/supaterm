@@ -8,7 +8,7 @@ import {
   requiresDefaultBranchConfirmation,
 } from "@supaterm/client-runtime/state/vcs";
 import type { ThreadRepositorySection } from "@supaterm/client-runtime/state/thread-repositories";
-import { EnvironmentId, ThreadId } from "@supaterm/contracts";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import { resolveCheckoutBranch } from "@supaterm/client-runtime/checkout-branch";
 import {

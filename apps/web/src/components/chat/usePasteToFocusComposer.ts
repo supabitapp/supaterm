@@ -7,7 +7,7 @@ import { isBrowserSurfaceFocused } from "../../lib/previewFocus";
 import { useOwnerWindow } from "../../lib/ownerWindow";
 import { getTerminalFocusOwner } from "../../lib/terminalFocus";
 import { usePaneInputOwner } from "../../chatPanes/paneScope";
-import type { ThreadId } from "@supaterm/contracts";
+import type { ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { ComposerHandleRef } from "../../composerHandleContext";
 
 /**

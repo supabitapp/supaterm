@@ -114,6 +114,7 @@
     "expo-sharing": "58.0.25",
     "expo-splash-screen": "~58.0.16",
     "expo-sqlite": "~58.0.20",
+    "expo-store-review": "~58.0.3",
     "expo-symbols": "~58.0.5",
     "expo-updates": "~58.0.25",
     "expo-video": "58.0.14",

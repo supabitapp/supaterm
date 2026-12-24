@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { GuestShareId, type ThreadGuestShare } from "@supaterm/contracts";
+import { GuestShareId } from "@supaterm/contracts/baseSchemas";
+import type { ThreadGuestShare } from "@supaterm/contracts/guestShare";
 
 import {
   canShareWithGuest,

@@ -2,7 +2,8 @@ import {
   pullRequestRepositoryKey,
   type AssignableProject,
 } from "@supaterm/client-runtime/pull-request-list-merge";
-import type { EnvironmentId, EnvironmentMachineKind, ProjectId } from "@supaterm/contracts";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@supaterm/contracts/environment";
 
 export interface PickableEnvironment {
   readonly environmentId: EnvironmentId;

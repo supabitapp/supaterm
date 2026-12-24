@@ -1,4 +1,4 @@
-import type { EnvironmentContextRecord } from "@supaterm/contracts";
+import type { EnvironmentContextRecord } from "@supaterm/contracts/composerContext";
 
 import { useEnvironmentLabel, useEnvironmentMachine } from "~/state/environments";
 import { ContextChip, ContextChipLabel } from "./ContextChip";

@@ -1,4 +1,4 @@
-import type { EnvironmentId, ThreadId } from "@supaterm/contracts";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import { offeredPromptSuggestion } from "@supaterm/client-runtime/state/orchestration";
 

@@ -1,9 +1,9 @@
+import { ProjectId } from "@supaterm/contracts/baseSchemas";
 import {
-  ProjectId,
   type ProjectScriptTrigger,
-  TaskFolderError,
   type WorktreeLayoutCommandKind,
-} from "@supaterm/contracts";
+  TaskFolderError,
+} from "@supaterm/contracts/workspaceFolders";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";

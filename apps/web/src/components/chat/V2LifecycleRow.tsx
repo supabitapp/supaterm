@@ -12,7 +12,7 @@ import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { BACKGROUND_WORK_TOOLTIP } from "./threadDetailsPanelStyles";
 import { SubagentTooltipContent } from "./SubagentTooltipContent";
 import { useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { scopeThreadRef, scopeProjectRef } from "@supaterm/client-runtime/environment";
 import { environmentThreadDetails } from "../../state/threads";
 import {
@@ -34,21 +34,18 @@ import {
   formatSubagentDisplayTitle,
   subagentCardDetail,
 } from "@supaterm/client-runtime/state/subagent-display";
-import {
-  ProviderDriverKind,
-  type OrchestrationV2ModelSwitch,
-  type OrchestrationV2Notification,
-  type OrchestrationV2ThreadReference,
-  type OrchestrationV2RemoteTaskChild,
-  type OrchestrationV2TurnItem,
-  type OrchestrationV2Subagent,
-  type ProviderInstanceId,
-  type ServerProvider,
-  type ThreadId,
-  type EnvironmentId,
-  type NodeId,
-  type ScopedThreadRef,
-} from "@supaterm/contracts";
+import type { ThreadId, EnvironmentId, NodeId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type {
+  OrchestrationV2ModelSwitch,
+  OrchestrationV2Notification,
+  OrchestrationV2ThreadReference,
+  OrchestrationV2RemoteTaskChild,
+  OrchestrationV2TurnItem,
+  OrchestrationV2Subagent,
+} from "@supaterm/contracts/orchestrationV2";
+import { ProviderDriverKind, type ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import type { TimestampFormat } from "@supaterm/contracts/settings";
 import {
   ArrowRightIcon,

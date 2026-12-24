@@ -1,6 +1,6 @@
 import { mSource } from "gt-react";
 import { assert, describe, expect, it } from "vite-plus/test";
-import { type ResolvedKeybindingsConfig } from "@supaterm/contracts";
+import type { ResolvedKeybindingsConfig } from "@supaterm/contracts/keybindings";
 import {
   compileResolvedKeybindingsConfig,
   DEFAULT_RESOLVED_KEYBINDINGS,

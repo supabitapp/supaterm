@@ -1,11 +1,10 @@
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
   ORCHESTRATION_PROTOCOL_VERSION,
-  type EnvironmentId,
   type ExecutionEnvironmentDescriptor,
-  type ServerSelfUpdateInput,
-  type ServerSelfUpdateResult,
-  WS_METHODS,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/environment";
+import { WS_METHODS } from "@supaterm/contracts/rpc";
+import type { ServerSelfUpdateInput, ServerSelfUpdateResult } from "@supaterm/contracts/server";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

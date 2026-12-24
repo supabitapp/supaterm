@@ -1,5 +1,5 @@
 import { connectionAddressLabel } from "@supaterm/client-runtime/connection";
-import { resolveEnvironmentMachineKind } from "@supaterm/contracts";
+import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
 
 import type { AppBarMenu } from "../../../components/ui/AppBar.types";
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../../components/EnvironmentMachineSymbol";

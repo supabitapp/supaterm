@@ -1,7 +1,7 @@
-import type { PullRequestDetail } from "@supaterm/contracts";
+import type { PullRequestDetail } from "@supaterm/contracts/pullRequest";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import { useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useMemo } from "react";
 import { useEnvironmentServerConfig, useNavigationThreadShells } from "../../state/entities";
 import { pullRequestStackAtom } from "../../state/pull-requests";

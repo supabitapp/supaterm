@@ -4,13 +4,13 @@ import { getFormattingLocale } from "~/i18n/runtime";
 import type { ChatComposerProps } from "./ChatComposer";
 import type { AttachmentExits } from "./composerAttachmentMotion";
 import { changeQuestionAttachmentPreparation } from "../../questionAttachments";
-import type { ChatFileAttachment } from "@supaterm/contracts";
 import {
+  type ChatFileAttachment,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/chatAttachment";
 import {
   nextPastedTextFileName,
   pastedTextDisposition,

@@ -1,12 +1,12 @@
 import {
   DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE,
   DESKTOP_UPDATE_IN_PROGRESS_TTL_MS,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/desktopBootstrap";
 import type {
   DesktopSshEnvironmentBootstrap,
   DesktopSshEnvironmentEnsureOptions,
   DesktopSshEnvironmentTarget,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/ipc";
 import { DATABASE_MIGRATION_HEADER } from "@supaterm/shared/databaseMigrationLog";
 import { waitForHttpReady as waitForHttpReadyShared } from "@supaterm/shared/httpReadiness";
 import { cliReleaseCdnBaseUrl, cliReleaseDownloadBaseUrl } from "@supaterm/shared/cliRelease";
@@ -34,8 +34,9 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
-import { HttpClient } from "effect/http";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as HttpClient from "effect/http/HttpClient";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as SshAuth from "./auth.ts";
 import {

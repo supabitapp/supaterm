@@ -3,7 +3,7 @@ import {
   type OrchestrationV2Command,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2ThreadProjection,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import type * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
@@ -27,6 +27,7 @@ export const planThreadDeletion = Effect.fn("ThreadDeletion.planThreadDeletion")
     | "runtimeRequests"
     | "subagents"
     | "providerSessions"
+    | "providerThreads"
   >;
   readonly attachmentIds: ReadonlyArray<string>;
   readonly now: DateTime.Utc;
@@ -141,6 +142,20 @@ export const planThreadDeletion = Effect.fn("ThreadDeletion.planThreadDeletion")
       providerInstanceId: run.providerInstanceId,
       occurredAt: now,
       payload: { ...providerTurn, status: "cancelled", completedAt: now },
+    });
+  }
+  for (const providerThread of projection.providerThreads) {
+    // The records include delegated tasks' provider threads, which belong to their child threads.
+    if (providerThread.appThreadId !== command.threadId || providerThread.status !== "active") {
+      continue;
+    }
+    yield* emitEvent({
+      type: "provider-thread.updated",
+      threadId: command.threadId,
+      driver: providerThread.driver,
+      providerInstanceId: providerThread.providerInstanceId,
+      occurredAt: now,
+      payload: { ...providerThread, status: "idle", updatedAt: now },
     });
   }
   for (const request of projection.runtimeRequests.filter(

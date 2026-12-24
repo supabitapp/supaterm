@@ -1,7 +1,7 @@
 import {
   CONFIGURED_LOCAL_SERVER_URLS_MAX_ITEMS,
   PREVIEW_URL_MAX_LENGTH,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/preview";
 import { describe, expect, it } from "vite-plus/test";
 
 import { boundConfiguredLocalServerUrls } from "./portDiscoveryState";

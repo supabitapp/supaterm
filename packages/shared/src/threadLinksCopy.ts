@@ -1,4 +1,5 @@
-import type { EnvironmentId, ScopedThreadRef } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 
 import { relabelThreadLinks as relabelThreadLinksWith, type ThreadLink } from "./threadLinks.ts";
 import { msg, mSource } from "gt-i18n";

@@ -2,14 +2,16 @@ import {
   OrchestrationV2ShellStreamItemBase,
   OrchestrationV2ThreadShell,
   ORCHESTRATION_V2_WS_METHODS,
-  RpcScopeAuthorization,
   withCompactShellStreamItemWire,
+} from "@supaterm/contracts/orchestrationV2";
+import {
+  RpcScopeAuthorization,
   WsOrchestrationV2SubscribeShellRpc,
   WsRpcGroup,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/rpc";
 import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";
-import { RpcSchema } from "effect/rpc";
+import * as RpcSchema from "effect/rpc/RpcSchema";
 import * as Schema from "effect/Schema";
 import * as SchemaParser from "effect/SchemaParser";
 

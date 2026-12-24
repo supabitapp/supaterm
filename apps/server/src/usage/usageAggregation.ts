@@ -7,7 +7,7 @@ import type {
   UsageModelSelector,
   UsageResolution,
   UsageTokenTotals,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/usage";
 
 import { EMPTY_TOTALS, type UsageRecord } from "@supaterm/provider-core/server/usage";
 import { formatUsageDay } from "@supaterm/shared/usageFormat";

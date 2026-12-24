@@ -1,12 +1,11 @@
+import type { ProviderOptionDescriptor, ProviderOptionSelection } from "@supaterm/contracts/model";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import {
-  type ModelSelection,
   OrchestratorMcpFailure,
   type OrchestratorMcpDelegateTaskInput,
   type OrchestratorMcpRuntimeMode,
-  type ProviderOptionDescriptor,
-  type ProviderOptionSelection,
-  type RuntimeMode,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestratorMcp";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import { ACP_SESSION_MODE_OPTION_ID } from "@supaterm/provider-acp/server/sessionConfig";
 import { SLASH_COMMAND_PATTERN } from "@supaterm/shared/messageText";
 import * as Effect from "effect/Effect";

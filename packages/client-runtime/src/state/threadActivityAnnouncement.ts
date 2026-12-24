@@ -1,10 +1,10 @@
+import type { RunId } from "@supaterm/contracts/baseSchemas";
 import {
   isOrchestrationV2RunNotYetRunning,
   isOrchestrationV2RunInProgress,
   type OrchestrationV2Run,
   type OrchestrationV2RunStatus,
-  type RunId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import { latestExecutedRun } from "@supaterm/shared/orchestrationV2ThreadError";
 import { msg, mSource } from "gt-i18n";
 import type { M } from "gt-i18n";

@@ -152,6 +152,27 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 - reason: A skill sent mid-turn joins the running turn as text and the model loads it, as in the Codex CLI. Upstream queues it for its own turn on Claude and Codex (upstream #48547, #64005). Only Claude skills the model may not load itself still wait.
 - revisit: Upstream stops queueing skills the model can load.
 
+### fork-mid-run
+
+- location: `latestForkTargetAtomFamily` in `packages/client-runtime/src/state/threadDetail.ts`
+- reason: `/fork` stays available while a newer run is working and forks from the last finished reply. Upstream hides it until the run ends (upstream #61961). `threadDetail.test.ts` guards it.
+- decided: sweep through 283517ffbe
+- revisit: The maintainer asks for upstream's rule.
+
+### mcp-sign-out-on-save
+
+- location: `singleServerChange` and `saveServer` in `apps/server/src/mcpApps/McpSignIn.ts`
+- reason: The server drops the sign-in at an address a save replaces, for environment and project servers and for the agent tool. Upstream signs out from the client form before it saves. Do not port the client call as well.
+- decided: sweep through 283517ffbe
+- revisit: Upstream moves the sign-out to the server.
+
+### store-notice
+
+- location: `apps/mobile/src/features/app-store`
+- reason: The store update notice is the capsule the Undo notice uses, names the version on iOS and sits in the home notice slot. The rating sheet appears only in the store build. Store links are Supaterm's.
+- decided: sweep through 283517ffbe
+- revisit: never
+
 ### terminal-path-punctuation
 
 - location: `packages/terminal-ghostty/src/links.ts`
@@ -167,7 +188,7 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 
 ### mcp-management
 
-- reason: Supaterm has separate Cursor and Grok drivers. Discovery of the Cursor configuration belongs to Cursor. Keep managed tool locks, atomic sign-in dismissal and Threads approval controls. The Tools page shows on web and mobile while the MCP gateway is on. It has no "Found in your agents" list, so skip changes that only serve importing.
+- reason: Supaterm has separate Cursor and Grok drivers. Discovery of the Cursor configuration belongs to Cursor. Keep managed tool locks, atomic sign-in dismissal and Threads approval controls. The gateway is always on unless a managed policy turns it off, and the Tools page always shows. Mobile uses upstream's matrix across environments. Neither client has a "Found in your agents" list, so skip changes that only serve importing or agent copies.
 - revisit: Provider configuration sources or settings permissions change.
 
 ### sqlite-history

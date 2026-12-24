@@ -1,13 +1,13 @@
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
   USAGE_MERGE_COMPATIBLE_SINCE,
-  type EnvironmentId,
   type UsageBucket,
   type UsageProviderKind,
   type UsageSource,
   type UsageSourceFingerprint,
   type UsageSummary,
   type UsageTokenTotals,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/usage";
 
 export interface EnvironmentUsage {
   readonly environmentId: EnvironmentId;

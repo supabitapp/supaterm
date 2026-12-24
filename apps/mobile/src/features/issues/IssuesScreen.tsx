@@ -14,15 +14,16 @@ import {
 } from "@supaterm/client-runtime/issue-list";
 import { issueTrackerDetailText } from "@supaterm/client-runtime/state/issue-trackers";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   IssueInvolvement,
   IssueListCursors,
   IssueListInput,
   IssueListSort,
   IssueListState,
-} from "@supaterm/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+} from "@supaterm/contracts/issue";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { use, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Keyboard, Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";

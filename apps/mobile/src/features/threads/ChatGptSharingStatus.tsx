@@ -1,5 +1,5 @@
 import * as Dialog from "../../components/ui/Dialog";
-import type { ServerProvider } from "@supaterm/contracts";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import { CHATGPT_USAGE_URL, usesChatGptSharing } from "@supaterm/shared/usageLimits";
 import { Pressable, View } from "react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";

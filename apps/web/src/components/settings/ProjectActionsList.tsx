@@ -1,4 +1,5 @@
-import type { ProjectScript, ResolvedKeybindingsConfig } from "@supaterm/contracts";
+import type { ResolvedKeybindingsConfig } from "@supaterm/contracts/keybindings";
+import type { ProjectScript } from "@supaterm/contracts/project";
 import type { ProjectActions, ProjectFileAction } from "@supaterm/shared/projectScripts";
 import { SettingsIcon } from "@supaterm/icons";
 import { type ReactNode, useId } from "react";

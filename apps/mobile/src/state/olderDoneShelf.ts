@@ -8,7 +8,7 @@ import {
   wantedOlderDonePages,
   type OlderDoneScope,
 } from "@supaterm/client-runtime/state/threads";
-import type { EnvironmentId, ProjectId } from "@supaterm/contracts";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import { useEffect, useMemo, useState } from "react";
 
 import { appAtomRegistry } from "./atom-registry";

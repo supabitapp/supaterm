@@ -1,4 +1,4 @@
-import type { CodexMicroActionSlot, CodexMicroLayout } from "@supaterm/contracts";
+import type { CodexMicroActionSlot, CodexMicroLayout } from "@supaterm/contracts/codexMicro";
 import { useGT, useMessages } from "gt-react";
 import type { ReactNode } from "react";
 

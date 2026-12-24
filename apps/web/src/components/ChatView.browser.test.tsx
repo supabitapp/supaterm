@@ -7,16 +7,18 @@ import {
   scopedThreadKey,
 } from "@supaterm/client-runtime/environment";
 import {
+  EventId,
   MessageId,
   NodeId,
-  ORCHESTRATION_V2_WS_METHODS,
-  WS_METHODS,
-  ProviderInstanceId,
   ProviderSessionId,
   RunId,
   RuntimeRequestId,
   ThreadId,
-} from "@supaterm/contracts";
+  TurnItemId,
+} from "@supaterm/contracts/baseSchemas";
+import { ORCHESTRATION_V2_WS_METHODS } from "@supaterm/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import { WS_METHODS } from "@supaterm/contracts/rpc";
 import { DEFAULT_CLIENT_SETTINGS } from "@supaterm/contracts/settings";
 import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
@@ -37,6 +39,9 @@ import { AppRoot } from "~/AppRoot";
 // The route loads ChatView lazily, and its first transform (React Compiler over ~4k lines)
 // takes 6-11s; importing it here keeps that out of the test's timeout.
 import "~/components/ChatView";
+import { deriveTimelineWorking } from "~/components/ChatView.logic";
+import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { environmentThreadDetails } from "~/state/threads";
 import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import appCss from "~/index.css?inline";
@@ -60,6 +65,7 @@ import {
   dispatchedCommands,
   emitThreadEvent,
   installFakeEnvironment,
+  pushThreadEvent,
   runningRun,
   threadWithHistory,
   type FakeDriver,
@@ -234,7 +240,7 @@ it("a stashed prompt ending in a file chip restores with the chip", async () => 
   await expect.element(page.getByText("render", { exact: true }).first()).toBeVisible();
 
   const editor = page.getByTestId("composer-editor");
-  await userEvent.click(editor);
+  await userEvent.click(editor, { position: { x: 4, y: 4 } });
   await userEvent.keyboard("{ControlOrMeta>}s{/ControlOrMeta}");
   await expect.element(chip).not.toBeInTheDocument();
   await userEvent.keyboard("{ControlOrMeta>}s{/ControlOrMeta}");
@@ -1135,4 +1141,62 @@ it("keeps Codex while it is still being checked", async () => {
   });
 
   await expect.element(page.getByRole("button", { name: "GPT-5.4", exact: true })).toBeVisible();
+});
+
+// ChatView calls this once per render, so its calls count the screen's renders.
+vi.mock(import("~/components/ChatView.logic"), async (original) => {
+  const logic = await original();
+  return { ...logic, deriveTimelineWorking: vi.fn(logic.deriveTimelineWorking) };
+});
+
+it("a tool call's start and finish reach the timeline without rendering the chat screen", async () => {
+  const history = threadWithHistory("tools", 1);
+  const run = { ...history.runs[0]!, status: "running" as const, completedAt: null };
+  const thread = { ...history, runs: [run] };
+  using _environment = installFakeEnvironment([thread]);
+  using _stylesheet = appendAppStylesheet();
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+  await expect.element(page.getByRole("button", { name: "Stop generation" })).toBeVisible();
+  await expect.element(page.getByText("render", { exact: true }).first()).toBeVisible();
+  const command = (id: string, ordinal: number, status: "running" | "completed") =>
+    pushThreadEvent({
+      id: EventId.make(`event-${id}-${status}`),
+      type: "turn-item.updated",
+      threadId: thread.id,
+      occurredAt: thread.items[0]!.updatedAt,
+      payload: {
+        ...thread.items[0]!,
+        id: TurnItemId.make(id),
+        ordinal,
+        status,
+        completedAt: status === "completed" ? thread.items[0]!.updatedAt : null,
+        type: "command_execution",
+        input: id === "warm-up" ? "pwd" : `ls ${id}`,
+        output: "",
+        exitCode: status === "completed" ? 0 : null,
+      } as never,
+    } as never);
+
+  const delivered = () =>
+    appAtomRegistry
+      .get(
+        environmentThreadDetails.quietVisibleTurnItemsAtom(
+          scopeThreadRef(ENVIRONMENT_ID, thread.id),
+        ),
+      )
+      .map((row) => [row.item.id, row.item.status]);
+  // The first tool row releases what the open thread still holds; the count starts after it.
+  command("warm-up", 2, "running");
+  command("warm-up", 2, "completed");
+  await vi.waitFor(() => expect(delivered()).toContainEqual(["warm-up", "completed"]));
+  const renders = vi.mocked(deriveTimelineWorking);
+  renders.mockClear();
+
+  for (const [index, id] of ["first", "second"].entries()) {
+    command(id, index + 3, "running");
+    command(id, index + 3, "completed");
+  }
+  await vi.waitFor(() => expect(delivered()).toContainEqual(["second", "completed"]));
+  await expect.element(page.getByText("Ran ls")).toBeVisible();
+  expect(renders, "ChatView rendered for a tool status change").not.toHaveBeenCalled();
 });

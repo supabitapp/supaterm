@@ -1,4 +1,6 @@
-import { ProjectId, SourceControlProviderKind, type RepositoryIdentity } from "@supaterm/contracts";
+import { ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { RepositoryIdentity } from "@supaterm/contracts/environment";
+import { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 import { describe, expect, it } from "vite-plus/test";
 
 import { pullRequestSyncKey } from "./pullRequestSyncKey.ts";

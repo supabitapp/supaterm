@@ -1,30 +1,18 @@
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { useComposerMenuState } from "../chat/useComposerMenuState";
-import { useOrchestrationCommand } from "../../state/use-orchestration-command";
-import { AuthOrchestrationOperateScope } from "@supaterm/contracts";
+
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { isProjectSymbolIcon } from "@supaterm/contracts/project";
+import type { SidebarProjectGroupingMode } from "@supaterm/contracts/settings";
 import { useEnvironmentsWithScope } from "../../state/session";
-import { mapAtomCommandResult, settlePromise } from "@supaterm/client-runtime/state/runtime";
-import { scopeProjectRef, scopeThreadRef } from "@supaterm/client-runtime/environment";
-import { planProjectRemoval } from "@supaterm/client-runtime/state/projects";
-import {
-  isProjectSymbolIcon,
-  type EnvironmentId,
-  type SidebarProjectGroupingMode,
-} from "@supaterm/contracts";
-import {
-  checkProjectAccess,
-  reportProjectFailure,
-  useProjectGroupUpdate,
-  type ProjectGroupUpdate,
-} from "../../hooks/useProjectGroupUpdate";
+import { useProjectGroupUpdate, type ProjectGroupUpdate } from "../../hooks/useProjectGroupUpdate";
+import { useRemoveProjectMembers } from "../../hooks/useRemoveProjectMembers";
 import { Navigate, useLocation, useNavigate } from "@tanstack/react-router";
 import { TrashIcon } from "@supaterm/icons";
 import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
 
-import { useComposerDraftStore } from "../../composerDraftStore";
-import { releaseProjectDraftUploads } from "../../lib/composerDraftUploads";
 import { persistClientSettingsUpdate, useClientSettings } from "../../hooks/useSettings";
-import { readLocalApi } from "../../localApi";
 import { derivePhysicalProjectKey } from "@supaterm/client-runtime/state/project-grouping";
 import { SCRATCH_PROJECT_TITLE } from "@supaterm/client-runtime/state/scratch-project-title";
 import {
@@ -34,9 +22,7 @@ import {
   type SidebarProjectSnapshot,
 } from "../../sidebarProjectGrouping";
 import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
-import { readThreadShells, waitForProjectRemoval } from "../../state/entities";
 import { refreshProjectFaviconUrl } from "../../state/assets";
-import { projectEnvironment } from "../../state/projects";
 import { useProjectIdentity } from "../../state/projectIdentity";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { Button } from "../ui/button";
@@ -65,10 +51,6 @@ import {
   scopeProjectSettingsGroup,
 } from "./ProjectSettingsPanel.logic";
 import { useSettingsProjectGroups } from "./useSettingsProjectGroups";
-import { readUnloadedThreadCount } from "../../state/olderDoneShelf";
-import { appAtomRegistry } from "../../rpc/atomRegistry";
-import { environmentShell } from "../../state/shell";
-import { shellSnapshotSequence } from "@supaterm/client-runtime/state/shell";
 import { settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { isImeComposing } from "~/lib/imeComposition";
@@ -278,7 +260,6 @@ function ProjectDetail({
   allMembers: ReadonlyArray<SidebarProjectGroupMember>;
   hasOtherMembers: boolean;
 }) {
-  const resolveMessage = useMessages();
   const gt = useGT();
   const navigate = useNavigate({ from: "/settings" });
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -295,9 +276,7 @@ function ProjectDetail({
       (member) => environmentById.get(member.environmentId)?.serverConfig != null,
     ) ?? group.memberProjects[0]!;
   const automaticIdentity = useProjectIdentity(group.title);
-  const deleteProject = useOrchestrationCommand(projectEnvironment.delete, {
-    reportFailure: false,
-  });
+  const removeProjectMembers = useRemoveProjectMembers();
   const projectNameEditedRef = useRef(false);
 
   const faviconPath = group.faviconPath ?? null;
@@ -366,90 +345,7 @@ function ProjectDetail({
     group.memberProjects.some((member) => member.title !== SCRATCH_PROJECT_TITLE);
 
   const removeMembers = async (members: ReadonlyArray<SidebarProjectGroupMember>) => {
-    if (checkProjectAccess(members, gt`Failed to remove project`, resolveMessage)) return;
-    const api = readLocalApi();
-    if (!api) return;
-
-    const threads = readThreadShells();
-    const { projectThreads, isWholeGroup, confirmationMessage, confirmedThreads } =
-      planProjectRemoval(
-        {
-          members,
-          groupMemberCount: group.memberProjects.length,
-          hasOtherMembers,
-          displayName: group.displayName,
-          threads,
-          unloadedThreadCount: readUnloadedThreadCount(members, threads),
-          snapshotSequence: (environmentId) =>
-            shellSnapshotSequence(
-              appAtomRegistry.get(environmentShell.stateValueAtom(environmentId)),
-            ),
-        },
-        resolveMessage,
-      );
-    const confirmed = await settlePromise(() =>
-      api.dialogs.confirm(confirmationMessage, { variant: "destructive" }),
-    );
-    if (confirmed._tag === "Failure" || !confirmed.value) return;
-    if (checkProjectAccess(members, gt`Failed to remove project`, resolveMessage)) return;
-
-    const draftStore = useComposerDraftStore.getState();
-    const remainingMember = allMembers.find(
-      (candidate) =>
-        !members.some(
-          (member) =>
-            member.environmentId === candidate.environmentId && member.id === candidate.id,
-        ),
-    );
-    for (const member of members) {
-      if (checkProjectAccess([member], gt`Failed to remove project`, resolveMessage)) return;
-      const memberThreads = projectThreads.filter(
-        (thread) => thread.environmentId === member.environmentId && thread.projectId === member.id,
-      );
-      const result = mapAtomCommandResult(
-        await deleteProject({
-          environmentId: member.environmentId,
-          input: {
-            projectId: member.id,
-            force: true,
-            ...confirmedThreads(member),
-          },
-        }),
-        () => undefined,
-      );
-      if (result._tag === "Failure") {
-        reportProjectFailure(
-          gt`Failed to remove "${{ title: member.title }}"`,
-          result,
-          resolveMessage,
-        );
-        return;
-      }
-      const projectRef = scopeProjectRef(member.environmentId, member.id);
-      await waitForProjectRemoval(projectRef);
-      releaseProjectDraftUploads(
-        projectRef,
-        memberThreads.map((thread) => scopeThreadRef(thread.environmentId, thread.id)),
-      );
-      if (remainingMember) {
-        const remainingRef = scopeProjectRef(remainingMember.environmentId, remainingMember.id);
-        // A checkout can hold a group draft per thread group besides its ordinary draft.
-        for (
-          let draft = draftStore.getDraftThreadByProjectRef(projectRef);
-          draft;
-          draft = draftStore.getDraftThreadByProjectRef(projectRef)
-        ) {
-          draftStore.setDraftThreadContext(draft.draftId, {
-            projectRef: remainingRef,
-            environmentSelection: "manual",
-            loadBalancedEnvironmentId: null,
-          });
-        }
-      }
-      draftStore.clearProjectDraftThreadId(projectRef);
-    }
-
-    if (isWholeGroup && !hasOtherMembers) {
+    if (await removeProjectMembers(members, group, allMembers)) {
       void navigate({
         to: "/settings/projects",
         search: ({ machine }) => ({ project: undefined, machine, checkout: undefined }),

@@ -1,9 +1,9 @@
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   PullRequestRef,
   PullRequestStack,
   PullRequestMergeMethod,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/pullRequest";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import { ClockIcon, RefreshCwIcon, TriangleAlertIcon, XIcon } from "@supaterm/icons";
 import { useState } from "react";

@@ -5,7 +5,7 @@
  *
  * @module provider-fx/server/skills
  */
-import type { ServerProviderSkill } from "@supaterm/contracts";
+import type { ServerProviderSkill } from "@supaterm/contracts/server";
 import { detachString } from "@supaterm/shared/detachString";
 import { resolveEntryType } from "@supaterm/shared/directoryEntries";
 import * as Effect from "effect/Effect";

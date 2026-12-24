@@ -47,15 +47,14 @@ import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
   AuthFilesystemReadScope,
-  type DesktopWslState,
-  type EnvironmentId,
-  type FilesystemBrowseResult,
-  SourceControlProviderKind,
-  PRIMARY_LOCAL_ENVIRONMENT_ID,
-  type Project,
-  resolveEnvironmentMachineKind,
-  type ScopedProjectRef,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@supaterm/contracts/environment";
+import type { FilesystemBrowseResult } from "@supaterm/contracts/filesystem";
+import { type DesktopWslState, PRIMARY_LOCAL_ENVIRONMENT_ID } from "@supaterm/contracts/ipc";
+import type { Project } from "@supaterm/contracts/project";
+import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
+import { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
 import {
   deriveLogicalProjectKeyFromSettings,
@@ -2095,7 +2094,7 @@ function OpenCommandPaletteDialog(props: {
     actionItems.push({
       kind: "action",
       value: "action:link-pull-request",
-      searchTerms: ["link", "pull request", "pr", "attach", "stack"],
+      searchTerms: ["link", "pull request", "pr", "merge request", "mr", "attach", "stack"],
       title: gt`Link pull request to thread`,
       icon: <PullRequestGlyph.link className={ITEM_ICON_CLASS} />,
       run: async () => {
@@ -2106,7 +2105,7 @@ function OpenCommandPaletteDialog(props: {
       actionItems.push({
         kind: "action",
         value: "action:open-thread-pull-requests",
-        searchTerms: ["pull requests", "issues", "linked", "stack", "prs"],
+        searchTerms: ["pull requests", "merge requests", "issues", "linked", "stack", "prs", "mrs"],
         title: gt`Show linked items`,
         disabled:
           visibleThreadPullRequests(activeThread.pullRequests).length === 0 &&

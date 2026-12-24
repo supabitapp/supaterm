@@ -1,11 +1,6 @@
-import {
-  type OrchestrationV2ThreadShell,
-  ProjectId,
-  ProviderInstanceId,
-  RunId,
-  RuntimeRequestId,
-  ThreadId,
-} from "@supaterm/contracts";
+import { ProjectId, RunId, RuntimeRequestId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@supaterm/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 import { activityRows } from "./mobileActivity.ts";
@@ -124,6 +119,36 @@ describe("activityRows", () => {
       case: "a side chat question reaches the parent instead of its own row",
       threads: [parent, shell("side", { ...child("side", "sideChat"), ...asks("user_input", 1) })],
       expected: [["parent", "user_input"]],
+    },
+    {
+      case: "a finished side chat announces its own result and a finished subagent does not",
+      threads: [
+        parent,
+        ...(["sideChat", "subagent"] as const).map((kind) =>
+          shell(kind, {
+            ...child(kind, kind),
+            activityRunStatus: null,
+            status: "completed",
+            latestRunId: RunId.make(`run:${kind}`),
+            latestRunCompletedAt: at(5),
+          }),
+        ),
+      ],
+      expected: [["sideChat", "completed"]],
+    },
+    {
+      case: "a finished side chat stays quiet while its parent is snoozed",
+      threads: [
+        { ...parent, snoozedUntil: at(600), snoozedAt: at(1) },
+        shell("sideChat", {
+          ...child("sideChat", "sideChat"),
+          activityRunStatus: null,
+          status: "completed",
+          latestRunId: RunId.make("run:sideChat"),
+          latestRunCompletedAt: at(5),
+        }),
+      ],
+      expected: [],
     },
     {
       case: "an archived child cannot put its parent back in the approval queue",

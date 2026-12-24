@@ -1,7 +1,7 @@
 import type { EnvironmentThread } from "@supaterm/client-runtime/state/models";
 import { threadHasCaughtUpTo } from "@supaterm/client-runtime/state/threads";
-import type { ScopedThreadRef } from "@supaterm/contracts";
-import { Atom } from "effect/reactivity";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import * as Atom from "effect/reactivity/Atom";
 import type { AcknowledgedThreadMessage } from "./thread-outbox-model";
 
 export function createAcknowledgedThreadMessageEchoesAtom(input: {

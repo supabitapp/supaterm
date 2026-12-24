@@ -1,10 +1,10 @@
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type {
-  EnvironmentId,
-  ManagedPolicySummary,
-  ServerConfig,
   ServerInstallation,
   ServerSelfUpdateCapability,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/environment";
+import type { ManagedPolicySummary } from "@supaterm/contracts/managedPolicy";
+import type { ServerConfig } from "@supaterm/contracts/server";
 import { managedServerUpdateDenial } from "@supaterm/client-runtime/managed-policy";
 import type { ServerUpdateState } from "@supaterm/client-runtime/state/server";
 import { cliReleaseChannelOf } from "@supaterm/shared/cliRelease";

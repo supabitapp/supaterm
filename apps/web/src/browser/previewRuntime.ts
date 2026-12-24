@@ -1,11 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  AuthTerminalOperateScope,
-  type EnvironmentId,
-  type PreviewRuntime,
-  type PreviewSessionSnapshot,
-} from "@supaterm/contracts";
-import { Atom } from "effect/reactivity";
+import { AuthTerminalOperateScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { PreviewRuntime, PreviewSessionSnapshot } from "@supaterm/contracts/preview";
+import * as Atom from "effect/reactivity/Atom";
 
 import { environmentCatalog } from "~/connection/catalog";
 import { isElectron } from "~/env";

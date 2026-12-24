@@ -9,7 +9,7 @@ import {
   noIssuePicks,
 } from "@supaterm/client-runtime/issue-selection";
 import { isSelected, toggleSelection } from "@supaterm/client-runtime/pull-request-selection";
-import type { IssueLabelCandidate } from "@supaterm/contracts";
+import type { IssueLabelCandidate } from "@supaterm/contracts/issue";
 import { withTextDirectionMark } from "@supaterm/shared/textDirection";
 import { useEffect, useState, useEffectEvent } from "react";
 

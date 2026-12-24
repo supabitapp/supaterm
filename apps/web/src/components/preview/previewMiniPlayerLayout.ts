@@ -1,4 +1,5 @@
-import type { DevicePlatform, PreviewViewportSetting } from "@supaterm/contracts";
+import type { DevicePlatform } from "@supaterm/contracts/device";
+import type { PreviewViewportSetting } from "@supaterm/contracts/preview";
 
 import type { BrowserSurfaceContentPresentation } from "~/browser/browserSurfaceStore";
 import {

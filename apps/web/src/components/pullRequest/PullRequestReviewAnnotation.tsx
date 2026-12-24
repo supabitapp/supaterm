@@ -1,5 +1,5 @@
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   PullRequestActor,
   PullRequestDiffSide,
   PullRequestRef,
@@ -7,7 +7,7 @@ import type {
   PullRequestReviewThread,
   PullRequestThreadCommentsResult,
   PullRequestThreadComment,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/pullRequest";
 import {
   HammerIcon,
   MessageSquareIcon,

@@ -1,12 +1,11 @@
 import * as Schema from "effect/Schema";
 
+import { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import {
-  EnvironmentId,
   ISSUE_LIST_MAX_EXCLUDED_PROJECTS,
   IssueInvolvement,
   IssueListState,
-  ProjectId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/issue";
 
 import { boundPullRequestFilterText } from "../pullRequest/pullRequestListPreferences";
 

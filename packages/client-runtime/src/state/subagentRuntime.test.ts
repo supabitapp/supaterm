@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-  type OrchestrationV2Subagent,
-  type OrchestrationV2SubagentWorkflow,
-} from "@supaterm/contracts";
+import { ThreadId } from "@supaterm/contracts/baseSchemas";
+import type {
+  OrchestrationV2Subagent,
+  OrchestrationV2SubagentWorkflow,
+} from "@supaterm/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 
 import {

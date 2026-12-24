@@ -6,7 +6,9 @@ import {
   threadCanChangeProject,
   threadCanStartHandoff,
 } from "@supaterm/client-runtime/state/peerLinks";
-import type { EnvironmentId } from "@supaterm/contracts";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { THREAD_JUMP_KEYBINDING_COMMANDS } from "@supaterm/contracts/keybindings";
 import { threadRuntimeCanArchive } from "@supaterm/client-runtime/state/models";
 
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
@@ -21,10 +23,6 @@ import {
   type EnvironmentThreadSearchMatch,
   type ShownOrder,
 } from "@supaterm/client-runtime/state/thread-search";
-import {
-  AuthOrchestrationOperateScope,
-  THREAD_JUMP_KEYBINDING_COMMANDS,
-} from "@supaterm/contracts";
 import { useSideChat } from "../threads/useSideChat";
 import {
   foldSearchQuery,
@@ -488,8 +486,8 @@ function PaletteContent(
         ["files", gt`Go to file`, ["open", "files", "browse", "search"]],
         ["agents", gt`Agents`, ["subagents", "agents", "workers"]],
         ["terminal", gt`Open terminal`, ["shell", "console"]],
-        ["review", gt`Review changes`, ["diff", "git", "pull request"]],
-        ["copyThreadReference", gt`Copy PR link or thread`, ["reference", "clipboard"]],
+        ["review", gt`Review changes`, ["diff", "git", "pull request", "merge request"]],
+        ["copyThreadReference", gt`Copy PR link or thread`, ["mr", "reference", "clipboard"]],
       ] as const;
       actions.push(
         ...threadActions.map(([command, title, searchTerms]) => ({

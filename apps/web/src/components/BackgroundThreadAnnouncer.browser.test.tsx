@@ -1,5 +1,5 @@
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
-import { EnvironmentId, RunId, ThreadId } from "@supaterm/contracts";
+import { EnvironmentId, RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -7,7 +7,7 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { AtomRegistry } from "effect/reactivity";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { mSource } from "gt-react";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";

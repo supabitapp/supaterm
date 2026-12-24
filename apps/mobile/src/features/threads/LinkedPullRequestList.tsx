@@ -1,5 +1,5 @@
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
-import type { ThreadPullRequestLink } from "@supaterm/contracts";
+import type { ThreadPullRequestLink } from "@supaterm/contracts/threadPullRequest";
 import {
   capitalizeTerm,
   sourceControlClients,

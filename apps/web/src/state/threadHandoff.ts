@@ -4,11 +4,12 @@ import { supportsThreadHandoff } from "@supaterm/client-runtime/link-request";
 import { resolveAssetUrl } from "@supaterm/client-runtime/state/assets";
 import { createThreadHandoffEnvironmentAtoms } from "@supaterm/client-runtime/state/peerLinks";
 import { awaitAtomResult } from "@supaterm/client-runtime/state/runtime";
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { msg } from "gt-react";
 
 import { createThreadDialog } from "../components/chat/threadOverlayRetention";

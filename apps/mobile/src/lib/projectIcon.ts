@@ -1,6 +1,6 @@
 import type { ProjectFaviconImage } from "@supaterm/client-runtime/project-favicon-cache";
 import { isScratchProject } from "@supaterm/client-runtime/state/projects";
-import type { ProjectIconColor, ProjectIconOverride } from "@supaterm/contracts";
+import type { ProjectIconColor, ProjectIconOverride } from "@supaterm/contracts/project";
 import type { IconNode } from "@supaterm/icons/nodes";
 import { resolveProjectIcon } from "@supaterm/icons/project";
 import { projectMonogram } from "@supaterm/shared/projectMonogram";

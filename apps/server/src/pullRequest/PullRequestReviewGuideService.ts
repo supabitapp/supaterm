@@ -12,21 +12,22 @@ import * as Result from "effect/Result";
 import * as Semaphore from "effect/Semaphore";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 
+import type { RepositoryIdentity } from "@supaterm/contracts/environment";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import {
-  isProviderAvailable,
-  resolveProjectProviderInstanceEnabled,
-  isProviderReviewGuideCapable,
-  type ModelSelection,
   PullRequestOperationError,
   type PullRequestDetail,
   type PullRequestRef,
-  type PullRequestReviewGuide,
-  type PullRequestReviewGuideResult,
-  type PullRequestReviewGuideRun,
   type PullRequestStack,
-  type RepositoryIdentity,
-  type ThreadPullRequestKey,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/pullRequest";
+import type {
+  PullRequestReviewGuide,
+  PullRequestReviewGuideResult,
+  PullRequestReviewGuideRun,
+} from "@supaterm/contracts/pullRequestReviewGuide";
+import { isProviderAvailable, isProviderReviewGuideCapable } from "@supaterm/contracts/server";
+import { resolveProjectProviderInstanceEnabled } from "@supaterm/contracts/settings";
+import type { ThreadPullRequestKey } from "@supaterm/contracts/threadPullRequest";
 import type { ReviewGuideStackLayer } from "@supaterm/provider-core/server/textGeneration";
 import { withoutRemoteUrlCredentials } from "@supaterm/shared/cloneUrl";
 import * as HostProcess from "@supaterm/shared/HostProcess";
@@ -424,11 +425,13 @@ const make = Effect.gen(function* () {
         .execute({
           operation: "PullRequestReviewGuideService.readChange",
           cwd,
-          // Override user diff prefixes so the parser can find headers.
+          // Override user diff settings that hide submodule updates or change the headers the parser reads.
           args: [
             "-c",
             "core.quotePath=false",
             "diff",
+            "--ignore-submodules=none",
+            "--submodule=short",
             ...PATCH_RENDER_PREFIX_ARGS,
             ...args,
             `${baseCommit}...HEAD`,
@@ -440,7 +443,13 @@ const make = Effect.gen(function* () {
     const [nameOnly, patch] = yield* Effect.all(
       [
         diff(["--name-only", "-z"]),
-        diff(["--unified=0", "--no-color", "--no-ext-diff", "--no-textconv"]),
+        diff([
+          "--unified=0",
+          "--inter-hunk-context=0",
+          "--no-color",
+          "--no-ext-diff",
+          "--no-textconv",
+        ]),
       ],
       { concurrency: "unbounded" },
     );

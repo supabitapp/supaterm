@@ -4,14 +4,16 @@ import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
 import {
-  type DefaultAppearancePreference,
   EnvironmentTheme,
-  type ServerSettingsError,
   EnvironmentThemeFile,
   EnvironmentThemeId,
   environmentThemeFileHasColors,
-  THEME_CSS_MAX_LENGTH,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/server";
+import type {
+  DefaultAppearancePreference,
+  ServerSettingsError,
+} from "@supaterm/contracts/settings";
+import { THEME_CSS_MAX_LENGTH } from "@supaterm/contracts/themeLimits";
 import { fromJsonStringPretty } from "@supaterm/shared/schemaJson";
 import type { StoredSidebarRowLayout } from "@supaterm/shared/sidebarRowLayout";
 import { themeCssLoadsRemoteFiles } from "@supaterm/shared/themeCss";

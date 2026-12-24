@@ -1,4 +1,5 @@
-import { EnvironmentId, ThreadId, type ThreadPullRequestLink } from "@supaterm/contracts";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ThreadPullRequestLink } from "@supaterm/contracts/threadPullRequest";
 import {
   decodeComposerContextFragment,
   encodeComposerContextFragment,

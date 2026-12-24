@@ -6,12 +6,12 @@ import {
   PASTED_SECRET_PRIVACY_NOTE,
 } from "@supaterm/client-runtime/secret-request";
 import * as Dialog from "./ui/Dialog";
-import { ComposerContextId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { ComposerContextId } from "@supaterm/contracts/composerContext";
 import { useAtomValue } from "@effect/atom-react";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { settlePromise, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import { useEffect, useState } from "react";
-import type { EnvironmentId } from "@supaterm/contracts";
 import { encodeComposerContextFragment } from "@supaterm/shared/composerContextClipboard";
 import { collectComposerContextReferences } from "@supaterm/shared/composerContextReferences";
 import { ComposerEditor as NativeComposerEditor } from "../native/SupatermComposerEditor";

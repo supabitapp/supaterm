@@ -9,23 +9,20 @@ import * as Dialog from "../../components/ui/Dialog";
 import { CommonActions, useNavigation } from "@react-navigation/native";
 import React, { useEffect, useEffectEvent, useLayoutEffect } from "react";
 
-import type {
-  EnvironmentId,
-  ModelSelection,
-  ProviderOptionSelection,
-  RuntimeMode,
-} from "@supaterm/contracts";
 import {
+  type EnvironmentId,
   CommandId,
-  DEFAULT_RUNTIME_MODE,
   MessageId,
-  repositoryGroupingKeyOf,
   ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import { repositoryGroupingKeyOf } from "@supaterm/contracts/environment";
+import type { ProviderOptionSelection } from "@supaterm/contracts/model";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import { type RuntimeMode, DEFAULT_RUNTIME_MODE } from "@supaterm/contracts/providerPolicy";
 import { threadContextsOutsideEnvironment } from "@supaterm/shared/composerContextReferences";
 import { isTriagePrompt, replaceTriagePlaybookLink } from "@supaterm/shared/triagePrompt";
 import * as Arr from "effect/Array";
-import { pipe } from "effect/Function";
+import * as Function from "effect/Function";
 
 import { useProjects, useServerConfigs } from "../../state/entities";
 import { useLinkedEnvironments } from "../../state/peerLinks";
@@ -450,7 +447,7 @@ function useNewTaskFlowValue(
   const setSubmitting = (value: boolean) =>
     updateFlow({ submitting: value, ...(value ? { environmentSwitch: null } : {}) });
 
-  const projectsForEnvironment = pipe(
+  const projectsForEnvironment = Function.pipe(
     projects,
     Arr.filter((project) => project.environmentId === selectedEnvironmentId),
   );
@@ -584,7 +581,7 @@ function useNewTaskFlowValue(
   const branchesLoading = branchState.isPending && branchState.data === null;
   const allBranchRefs = branchState.refs;
   const defaultBaseBranchName = resolveDefaultWorktreeBaseBranch(allBranchRefs);
-  const availableBranches = pipe(
+  const availableBranches = Function.pipe(
     allBranchRefs,
     Arr.filter((branch) => !branch.isRemote),
   );

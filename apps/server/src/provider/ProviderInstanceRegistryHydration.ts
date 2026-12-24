@@ -2,12 +2,14 @@ import {
   defaultInstanceIdForDriver,
   ProviderDriverKind,
   ProviderInstanceId,
-  providerInstanceConfigEnabledFlag,
-  resolveProviderInstanceEnabled,
   type ProviderInstanceConfig,
   type ProviderInstanceConfigMap,
+} from "@supaterm/contracts/providerInstance";
+import {
+  providerInstanceConfigEnabledFlag,
+  resolveProviderInstanceEnabled,
   ServerSettings,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/settings";
 import * as NodeUtil from "node:util";
 
 import * as HostProcess from "@supaterm/shared/HostProcess";

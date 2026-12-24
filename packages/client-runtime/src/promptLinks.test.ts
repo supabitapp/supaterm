@@ -1,11 +1,8 @@
-import {
-  ProviderDriverKind,
-  ProviderInstanceId,
-  DEFAULT_SERVER_SETTINGS,
-  type RepositoryIdentity,
-  type ThreadPullRequestLink,
-  ProjectId,
-} from "@supaterm/contracts";
+import { ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { RepositoryIdentity } from "@supaterm/contracts/environment";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
+import type { ThreadPullRequestLink } from "@supaterm/contracts/threadPullRequest";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

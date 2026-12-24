@@ -124,7 +124,11 @@ describe("question automatic dismissal", () => {
 describe("database compaction recommendation", () => {
   it.each([
     ["an unconverted database with 2 GiB free", {}, true],
-    ["a database that already shrinks itself", { incrementalVacuumEnabled: true }, false],
+    [
+      "a database that shrinks itself with 2 GiB still free",
+      { incrementalVacuumEnabled: true },
+      true,
+    ],
     ["less than 1 GiB free", { reclaimableBytes: 512 * 1024 ** 2 }, false],
   ] as const)("suggests supaterm doctor for %s", (_name, change, recommended) => {
     expect(

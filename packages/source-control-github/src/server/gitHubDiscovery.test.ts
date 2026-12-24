@@ -1,10 +1,8 @@
-import {
-  DEFAULT_SERVER_SETTINGS,
-  SecretProviderId,
-  SettingsSecretUnresolvedError,
-  SourceControlProviderKind,
-  VcsProcessSpawnError,
-} from "@supaterm/contracts";
+import { SecretProviderId } from "@supaterm/contracts/secretReference";
+import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
+import { SettingsSecretUnresolvedError } from "@supaterm/contracts/settingsSecretValue";
+import { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
+import { VcsProcessSpawnError } from "@supaterm/contracts/vcs";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { assert, it } from "@effect/vitest";

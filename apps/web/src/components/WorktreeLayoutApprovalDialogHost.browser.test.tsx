@@ -1,10 +1,6 @@
-import {
-  AuthFilesystemReadScope,
-  AuthTerminalOperateScope,
-  EnvironmentId,
-  ProjectId,
-  type WorktreeLayoutCommand,
-} from "@supaterm/contracts";
+import { AuthFilesystemReadScope, AuthTerminalOperateScope } from "@supaterm/contracts/auth";
+import { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { WorktreeLayoutCommand } from "@supaterm/contracts/workspaceFolders";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { commands, page, userEvent } from "vite-plus/test/browser";
 

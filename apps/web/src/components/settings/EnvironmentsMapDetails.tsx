@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { connectionStatusTitle } from "@supaterm/client-runtime/connection";
-import { AuthMcpClientAccess, resolveEnvironmentMachineKind } from "@supaterm/contracts";
+import { AuthMcpClientAccess } from "@supaterm/contracts/auth";
+import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
 import * as DateTime from "effect/DateTime";
 import { useGT, useMessages, plural, part, n } from "gt-react";
 import { ArrowRightIcon, PlusIcon } from "@supaterm/icons";

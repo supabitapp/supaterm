@@ -4,7 +4,7 @@ import {
   inferProjectTitleFromPath,
 } from "@supaterm/client-runtime/state/projects";
 import { useAtomValue } from "@effect/atom-react";
-import type { DesktopAppOpenWorkspaceRequest } from "@supaterm/contracts";
+import type { DesktopAppOpenWorkspaceRequest } from "@supaterm/contracts/desktopAppActivation";
 
 import { handleDesktopAppActivationRequest } from "../desktopAppActivation";
 import { newProjectId } from "../lib/utils";

@@ -1,5 +1,12 @@
-import { CommandId, EnvironmentId, MessageId, ProjectId, ThreadId } from "@supaterm/contracts";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import {
+  CommandId,
+  EnvironmentId,
+  MessageId,
+  ProjectId,
+  ThreadId,
+} from "@supaterm/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { scopedThreadKey } from "../lib/scopedEntities";

@@ -3,7 +3,7 @@ import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import Animated from "react-native-reanimated";
 import { PR_ROW_LAYOUT } from "./pullRequestAnimations";
 import { useNavigation } from "@react-navigation/native";
-import type { PullRequestDetail } from "@supaterm/contracts";
+import type { PullRequestDetail } from "@supaterm/contracts/pullRequest";
 import type { MenuAction } from "@react-native-menu/menu";
 import type { ReactNode } from "react";
 import { Platform, Pressable, View } from "react-native";

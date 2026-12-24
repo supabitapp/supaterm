@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { View } from "react-native";
 
 import { EmptyState } from "../../components/ui/EmptyState";

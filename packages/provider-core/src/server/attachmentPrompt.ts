@@ -1,4 +1,7 @@
-import { type ChatAttachment, isProviderSendTurnSupportedImageMimeType } from "@supaterm/contracts";
+import {
+  type ChatAttachment,
+  isProviderSendTurnSupportedImageMimeType,
+} from "@supaterm/contracts/chatAttachment";
 import * as Effect from "effect/Effect";
 
 export function isProviderNativeImageAttachment(attachment: ChatAttachment): boolean {

@@ -1,11 +1,11 @@
 import {
   type AuthSessionState,
-  clientRpcRequiredScopes,
   type EnvironmentAuthorizationError,
-  type EnvironmentId,
-  type ServerConfig,
   sessionGrantsScope,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { clientRpcRequiredScopes } from "@supaterm/contracts/clientRpcPermissions";
+import type { ServerConfig } from "@supaterm/contracts/server";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -19,7 +19,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { HttpClient } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
 
 import { mapRemoteEnvironmentError } from "../connection/errors.ts";
 import type { PreparedConnection, SupervisorConnectionState } from "../connection/model.ts";

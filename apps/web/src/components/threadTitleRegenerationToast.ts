@@ -1,4 +1,4 @@
-import type { ThreadTitleRegenerationOutcome } from "@supaterm/contracts";
+import type { ThreadTitleRegenerationOutcome } from "@supaterm/contracts/threadTitle";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,

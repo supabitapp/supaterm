@@ -4,12 +4,9 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeHttp from "node:http";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { assert, it } from "@effect/vitest";
-import {
-  EventId,
-  type ManagedPolicyDocument,
-  type ProjectTrackedFolder,
-  ThreadId,
-} from "@supaterm/contracts";
+import { EventId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ManagedPolicyDocument } from "@supaterm/contracts/managedPolicy";
+import type { ProjectTrackedFolder } from "@supaterm/contracts/project";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

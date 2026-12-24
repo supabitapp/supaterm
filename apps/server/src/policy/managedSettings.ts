@@ -1,12 +1,13 @@
+import type { McpServerProjectOverride } from "@supaterm/contracts/agentTools";
+import { ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ManagedPolicySetting } from "@supaterm/contracts/managedPolicy";
+import { isRuntimeModeAbove, type RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import {
   DEFAULT_SERVER_SETTINGS,
-  isRuntimeModeAbove,
-  type ManagedPolicySetting,
   ProjectSettingsOverrides,
-  type RuntimeMode,
   ServerSettings,
   WorktreeCleanupRules,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/settings";
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
 import * as SchemaAST from "effect/SchemaAST";
@@ -257,6 +258,41 @@ const clampDefaultRuntimeModes = (
   };
 };
 
+const mapProjectMcpServers = (
+  settings: ServerSettings,
+  map: (
+    server: McpServerProjectOverride,
+    projectId: ProjectId,
+    name: string,
+  ) => McpServerProjectOverride,
+): ServerSettings => ({
+  ...settings,
+  projectSettingsOverrides: Object.fromEntries(
+    Object.entries(settings.projectSettingsOverrides).map(([id, overrides]) => {
+      const projectId = ProjectId.make(id);
+      if (overrides.mcpServers === undefined) return [projectId, overrides];
+      const mcpServers = Object.fromEntries(
+        Object.entries(overrides.mcpServers).map(([name, server]) => [
+          name,
+          map(server, projectId, name),
+        ]),
+      );
+      return [projectId, { ...overrides, mcpServers }];
+    }),
+  ),
+});
+
+/** A project server's own startup choice would otherwise win over the locked `eagerMcpServers`. */
+const withoutProjectStartupChoices = (settings: ServerSettings) =>
+  mapProjectMcpServers(settings, ({ eager: _, ...server }) => server);
+
+/** Puts back the choices the lock hides, which a client saving a whole project entry leaves out. */
+const withStoredStartupChoices = (settings: ServerSettings, stored: ServerSettings) =>
+  mapProjectMcpServers(settings, (server, projectId, name) => {
+    const eager = stored.projectSettingsOverrides[projectId]?.mcpServers?.[name]?.eager;
+    return server.transport === undefined || eager === undefined ? server : { ...server, eager };
+  });
+
 /**
  * Every path a policy can manage, with its built-in default. Fields come from the schema, since
  * optional ones have no default to find; keys from the default cover records.
@@ -429,6 +465,7 @@ export function makeManagedSettings(
     decodedValue: getPath(decoded.value, entry.segments),
   }));
   const lockedPaths = locks.map((entry) => entry.path);
+  const startupLocked = lockedPaths.includes("eagerMcpServers");
   const lockCache = new WeakMap<ServerSettings, ServerSettings>();
 
   const applyLocks = (current: ServerSettings): ServerSettings => {
@@ -456,8 +493,9 @@ export function makeManagedSettings(
               encodeSettings(current),
             ),
           );
+    const derived = startupLocked ? withoutProjectStartupChoices(locked) : locked;
     const result =
-      maxRuntimeMode === undefined ? locked : clampDefaultRuntimeModes(locked, maxRuntimeMode);
+      maxRuntimeMode === undefined ? derived : clampDefaultRuntimeModes(derived, maxRuntimeMode);
     lockCache.set(current, result);
     return result;
   };
@@ -497,7 +535,11 @@ export function makeManagedSettings(
         }, tree),
       after,
     );
-    return { _tag: "Allowed", settings: decodeSettings(kept) };
+    const settings = decodeSettings(kept);
+    return {
+      _tag: "Allowed",
+      settings: startupLocked ? withStoredStartupChoices(settings, current) : settings,
+    };
   };
 
   // The paths keepStored puts back: each default, cut at an atomic setting.

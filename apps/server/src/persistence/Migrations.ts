@@ -227,6 +227,12 @@ const migrationEntries = [
   ],
   [180, "ScheduledTaskCreatedFrom", () => import("./Migrations/180_ScheduledTaskCreatedFrom.ts")],
   [181, "ContextHandoffWindowIndex", () => import("./Migrations/181_ContextHandoffWindowIndex.ts")],
+  [
+    182,
+    "ScopedMessageSearchThreadTriggers",
+    () => import("./Migrations/182_ScopedMessageSearchThreadTriggers.ts"),
+  ],
+  [183, "RefreshEscapeSearchText", () => import("./Migrations/183_RefreshEscapeSearchText.ts")],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -234,7 +240,7 @@ export const migrationManifest = migrationEntries.map(([id, name]) => [id, name]
 // Each of these scans or rewrites every turn item, event, or message. Startup screens warn
 // before these, so tag new ones.
 const LONG_MIGRATION_IDS: ReadonlySet<number> = new Set([
-  2, 3, 10, 11, 14, 15, 17, 20, 21, 23, 26, 45, 47, 48, 139, 153, 161, 163, 165, 168,
+  2, 3, 10, 11, 14, 15, 17, 20, 21, 23, 26, 45, 47, 48, 139, 153, 161, 163, 165, 168, 183,
 ]);
 
 export const LATEST_DEADLINE_BREAKING_MIGRATION_ID = 139;

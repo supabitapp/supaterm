@@ -1,7 +1,5 @@
-import {
-  type OrchestrationV2TurnItem,
-  type UserInputAttachmentAnswerPayload,
-} from "@supaterm/contracts";
+import type { OrchestrationV2TurnItem } from "@supaterm/contracts/orchestrationV2";
+import type { UserInputAttachmentAnswerPayload } from "@supaterm/contracts/providerPolicy";
 import { questionAnswerEntries } from "@supaterm/shared/questionAnswers";
 import { mSource, msg, type M } from "gt-i18n";
 

@@ -1,21 +1,24 @@
 import {
-  ChatAttachment,
   CommandId,
   EnvironmentId,
   MessageId,
-  ModelSelection,
-  OrchestrationMessageContext,
-  OrchestrationV2CreationSource,
   ProjectId,
   RunId,
-  RuntimeMode,
+  ThreadId,
+} from "@supaterm/contracts/baseSchemas";
+import {
+  ChatAttachment,
   PastedTextAttachmentSource,
+  UploadChatAttachment,
+} from "@supaterm/contracts/chatAttachment";
+import { OrchestrationMessageContext } from "@supaterm/contracts/composerContext";
+import { ModelSelection } from "@supaterm/contracts/modelSelection";
+import { OrchestrationV2CreationSource, ThreadGroup } from "@supaterm/contracts/orchestrationV2";
+import { RuntimeMode } from "@supaterm/contracts/providerPolicy";
+import {
   SpeechPostProcessingOptions,
   SpeechTranscriptionOptions,
-  ThreadGroup,
-  ThreadId,
-  UploadChatAttachment,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/speech";
 import * as Schema from "effect/Schema";
 
 import { AudioDestination } from "../speech/audioDestination";

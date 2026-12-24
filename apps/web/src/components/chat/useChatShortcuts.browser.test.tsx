@@ -1,4 +1,4 @@
-import { EnvironmentId, MessageId, ThreadId } from "@supaterm/contracts";
+import { EnvironmentId, MessageId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { DEFAULT_RESOLVED_KEYBINDINGS, isMacPlatform } from "@supaterm/shared/keybindings";
 import { useEffect } from "react";
 import { expect, it, vi } from "vite-plus/test";

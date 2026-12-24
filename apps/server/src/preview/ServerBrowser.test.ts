@@ -7,16 +7,15 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { it } from "@effect/vitest";
-import {
-  EnvironmentId,
-  PreviewTabId,
-  ProviderInstanceId,
-  ThreadId,
-  type PreviewAutomationResizeResult,
-  type PreviewAutomationSnapshot,
-  type PreviewAutomationSnapshotMetadata,
-  type PreviewAutomationStatus,
-} from "@supaterm/contracts";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { PreviewTabId } from "@supaterm/contracts/preview";
+import type {
+  PreviewAutomationResizeResult,
+  PreviewAutomationSnapshot,
+  PreviewAutomationSnapshotMetadata,
+  PreviewAutomationStatus,
+} from "@supaterm/contracts/previewAutomation";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";

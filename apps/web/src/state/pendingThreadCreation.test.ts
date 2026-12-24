@@ -4,9 +4,9 @@ import {
   EnvironmentId,
   MessageId,
   ProjectId,
-  ProviderInstanceId,
   ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { presentThreadShell } from "@supaterm/client-runtime/state/shell";
 import { isThreadWorking } from "@supaterm/client-runtime/state/thread-inbox";
 import { resolveThreadListDurationStartedAt } from "@supaterm/client-runtime/state/thread-timing";

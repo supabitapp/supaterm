@@ -1,4 +1,5 @@
-import { EnvironmentId, ProjectId, ProviderInstanceId } from "@supaterm/contracts";
+import { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
 import { describe, expect, it } from "vite-plus/test";
 import { resolveScopedNewThreadProjectRef } from "./components/Sidebar.logic";

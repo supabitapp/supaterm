@@ -4,11 +4,10 @@ import {
   type CommandId,
   EnvironmentId,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ThreadId,
-  threadMoveMessageId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import { threadMoveMessageId } from "@supaterm/contracts/orchestratorMcp";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

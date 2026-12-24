@@ -1,5 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { OtlpEndpointCheckResult, OtlpSignal, ServerObservability } from "@supaterm/contracts";
+import type {
+  OtlpEndpointCheckResult,
+  OtlpSignal,
+  ServerObservability,
+} from "@supaterm/contracts/server";
 import { useEffect, useEffectEvent, useState } from "react";
 
 import { serverEnvironment } from "../../state/server";

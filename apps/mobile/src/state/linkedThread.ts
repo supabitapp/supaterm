@@ -4,8 +4,9 @@ import {
   type LinkedThreadTarget,
   supportsLinkedClientPairing,
 } from "@supaterm/client-runtime/linked-thread";
-import type { EnvironmentId, OrchestrationV2Subagent } from "@supaterm/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationV2Subagent } from "@supaterm/contracts/orchestrationV2";
+import * as Atom from "effect/reactivity/Atom";
 import { useState } from "react";
 
 import { connectPairingUrl, reachesEnvironment } from "../connection/onboarding";

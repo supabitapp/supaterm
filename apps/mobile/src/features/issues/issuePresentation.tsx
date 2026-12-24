@@ -4,8 +4,8 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
-import type { IssueDetail, IssueLabel, IssueState } from "@supaterm/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { IssueDetail, IssueLabel, IssueState } from "@supaterm/contracts/issue";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { View } from "react-native";
 
 import type { AppSymbolName } from "../../components/ui/AppSymbol";

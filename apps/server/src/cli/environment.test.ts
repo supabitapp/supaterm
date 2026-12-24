@@ -1,8 +1,8 @@
 // oxlint-disable effecttsgo/node-builtin-import -- CLI integration exercises the filesystem boundary.
 import * as NodePath from "node:path";
 
-import { NodeHttpServer } from "@effect/platform-node";
-import type { ExecutionEnvironmentDescriptor } from "@supaterm/contracts";
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
+import type { ExecutionEnvironmentDescriptor } from "@supaterm/contracts/environment";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";

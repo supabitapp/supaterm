@@ -8,12 +8,9 @@ import {
   type RuntimeSubagent,
   type WorkflowOpening,
 } from "@supaterm/client-runtime/state/subagentRuntime";
-import type {
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ServerProvider,
-} from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import { ChevronRightIcon, WorkflowIcon } from "@supaterm/icons";
 import { useState } from "react";
 

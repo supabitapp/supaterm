@@ -1,4 +1,5 @@
-import type { EnvironmentId, ServerConfig, ServerDirectEndpoint } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ServerConfig, ServerDirectEndpoint } from "@supaterm/contracts/server";
 import type { RelayPath } from "@supaterm/shared/relay/loopbackPool";
 import { relayName } from "@supaterm/shared/relay/name";
 import { isRelayAddress } from "@supaterm/shared/relay/protocol";

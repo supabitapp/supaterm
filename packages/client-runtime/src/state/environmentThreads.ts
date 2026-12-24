@@ -1,23 +1,25 @@
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
+import { EnvironmentAuthorizationError } from "@supaterm/contracts/auth";
+import type {
+  RunId,
+  EnvironmentId as EnvironmentIdType,
+  ThreadId as ThreadIdType,
+} from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import {
-  EnvironmentAuthorizationError,
   isOrchestrationV2WorkActive,
   ORCHESTRATION_V2_WS_METHODS,
   OrchestrationV2GetThreadProjectionError,
+  isOrchestrationV2RunInterruptible,
+  isOrchestrationV2RunUnsettled,
   type OrchestrationV2ThreadDetailSnapshot,
   type OrchestrationV2ThreadHistoryPage,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadStreamItem,
   type OrchestrationV2ThreadTextDelta,
   type OrchestrationV2TurnItem,
-  type RunId,
-  type ScopedThreadRef,
-  type EnvironmentId as EnvironmentIdType,
-  type ThreadId as ThreadIdType,
-  isOrchestrationV2RunInterruptible,
-  isOrchestrationV2RunUnsettled,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import { boundedSnapshotProjection } from "@supaterm/shared/orchestrationV2BoundedSnapshot";
 import { pendingBackgroundTurnItems } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import * as Cause from "effect/Cause";
@@ -40,7 +42,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { HttpClient } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
 
 import { observeServerTime } from "../clock.ts";
 import type { ConnectionCatalogEntry } from "../connection/catalog.ts";

@@ -1,4 +1,5 @@
-import type { ClaudeSettings, ProviderInstanceEnvironment } from "@supaterm/contracts";
+import type { ProviderInstanceEnvironment } from "@supaterm/contracts/providerInstance";
+import type { ClaudeSettings } from "@supaterm/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";

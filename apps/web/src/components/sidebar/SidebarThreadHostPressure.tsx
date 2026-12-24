@@ -1,10 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  type EnvironmentId,
-  type ThreadId,
-  hostPressureCulprit,
-  hostPressureRanking,
-} from "@supaterm/contracts";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { hostPressureCulprit, hostPressureRanking } from "@supaterm/contracts/resourceTelemetry";
 import { useGT } from "gt-react";
 import { TriangleAlertIcon } from "@supaterm/icons";
 

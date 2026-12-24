@@ -1,10 +1,10 @@
 import { BearerConnectionTarget } from "@supaterm/client-runtime/connection";
 import { VoiceInputController } from "@supaterm/client-runtime/voice-input";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
   DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
-  EnvironmentId,
   type EnvironmentSpeechStatus,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/speech";
 import { decodeSpeechPcmRequest } from "@supaterm/shared/speech";
 import { expect, it, vi } from "vite-plus/test";
 

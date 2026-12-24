@@ -1,4 +1,5 @@
-import { AuthSessionId, MobilePushError, NonNegativeInt } from "@supaterm/contracts";
+import { AuthSessionId, NonNegativeInt } from "@supaterm/contracts/baseSchemas";
+import { MobilePushError } from "@supaterm/contracts/rpc";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";

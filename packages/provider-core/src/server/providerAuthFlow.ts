@@ -1,11 +1,11 @@
+import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import {
   ProviderSetupError,
   type ProviderAuthInteraction,
   type ProviderAuthMethod,
   type ProviderAuthResponse,
   type ProviderAuthState,
-  type ProviderInstanceId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/providerSetup";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";

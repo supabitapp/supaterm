@@ -1,9 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Effect has no incremental digest.
-import {
-  ProviderDriverKind,
-  type ProviderInstallState,
-  type ServerProviderCompatibilityAdvisory,
-} from "@supaterm/contracts";
+import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import type { ProviderInstallState } from "@supaterm/contracts/providerSetup";
+import type { ServerProviderCompatibilityAdvisory } from "@supaterm/contracts/server";
 import { stripAppImageRuntimeEnv } from "@supaterm/shared/appImageRuntimeEnv";
 import { cliArchiveTarCommand, parseChecksums } from "@supaterm/shared/cliRelease";
 import { compareSemverVersions } from "@supaterm/shared/semver";
@@ -25,8 +23,11 @@ import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as NodeCrypto from "node:crypto";
 import * as ServerConfig from "../config.ts";
 import {

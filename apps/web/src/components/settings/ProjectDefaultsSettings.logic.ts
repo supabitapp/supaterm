@@ -1,4 +1,6 @@
-import type { ModelSelection, ProjectId, ServerProvider } from "@supaterm/contracts";
+import type { ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import type { UnifiedSettings } from "@supaterm/contracts/settings";
 
 import { resolveEffectiveDefaultModelSelection } from "../../modelSelection";

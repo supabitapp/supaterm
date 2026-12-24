@@ -1,5 +1,5 @@
 import { issueStateKind } from "@supaterm/client-runtime/issue-presentation";
-import type { IssueState, IssueTrackerKind } from "@supaterm/contracts";
+import type { IssueState, IssueTrackerKind } from "@supaterm/contracts/issue";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import { CircleCheckIcon, CircleDotIcon, CircleSlashIcon, TicketIcon } from "@supaterm/icons";
 

@@ -2,7 +2,7 @@ import {
   createFilesystemEnvironmentAtoms,
   resolveFilesystemReadAccess,
 } from "@supaterm/client-runtime/state/filesystem";
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { useEnvironmentConnection } from "./presentation";

@@ -1,20 +1,19 @@
 import { APP_DISPLAY_NAME, WEBSITE_URL } from "~/branding";
 import { useBroadcastModeEnabled } from "~/hooks/useBroadcastMode";
+import { GuestMessageId, type RunId, type RuntimeRequestId } from "@supaterm/contracts/baseSchemas";
 import {
   GUEST_MESSAGE_MAX_LENGTH,
   GUEST_HISTORY_ROUTE,
   GUEST_ROUTE_PREFIX,
-  GuestMessageId,
-  type GuestShareView,
-  type GuestThreadModel,
-  type OrchestrationV2ProjectedTurnItem,
-  OrchestrationV2ThreadHistoryPage,
-  type OrchestrationV2ThreadProjection,
   parseGuestLink,
-  type ProviderApprovalDecision,
-  type RunId,
-  type RuntimeRequestId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/guestShare";
+import type { GuestShareView, GuestThreadModel } from "@supaterm/contracts/guestStream";
+import {
+  type OrchestrationV2ProjectedTurnItem,
+  type OrchestrationV2ThreadProjection,
+  OrchestrationV2ThreadHistoryPage,
+} from "@supaterm/contracts/orchestrationV2";
+import type { ProviderApprovalDecision } from "@supaterm/contracts/providerPolicy";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { formatAttachmentSize } from "@supaterm/client-runtime/state/attachments";

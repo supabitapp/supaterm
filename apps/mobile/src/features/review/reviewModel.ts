@@ -3,10 +3,10 @@ import type { ChangeTypes, FileDiffMetadata } from "@pierre/diffs/types";
 import { createReviewMetadataCache } from "@supaterm/client-runtime/review-diff-reuse";
 import type { ThreadCheckpointSummary } from "@supaterm/client-runtime/state/thread-checkpoints";
 import { turnChanges, turnHasChanges } from "@supaterm/client-runtime/state/thread-repositories";
-import type { ReviewDiffPreviewSource } from "@supaterm/contracts";
+import type { ReviewDiffPreviewSource } from "@supaterm/contracts/review";
 import { quoteGitPatchPath } from "@supaterm/shared/gitPatchPath";
 import * as Arr from "effect/Array";
-import { pipe } from "effect/Function";
+import * as Function from "effect/Function";
 import * as Order from "effect/Order";
 import { msg, plural, part, mSource } from "gt-react-native";
 import { type MessageResolver } from "../../i18n/messages";
@@ -576,7 +576,7 @@ export function getReviewSectionIdForCheckpoint(
 export function getReadyReviewCheckpoints(
   checkpoints: ReadonlyArray<ThreadCheckpointSummary>,
 ): ReadonlyArray<ThreadCheckpointSummary> {
-  return pipe(
+  return Function.pipe(
     checkpoints,
     // A plain folder holding repositories never has a ready checkpoint of its own.
     Arr.filter((checkpoint) => checkpoint.status === "ready" || turnHasChanges(checkpoint)),
@@ -739,7 +739,7 @@ export function buildReviewParsedDiff(
         rawFiles.set(header, rawFiles.has(header) ? null : rawFile);
       }
     }
-    const files = pipe(
+    const files = Function.pipe(
       parsedPatches,
       Arr.flatMap((patch) => patch.files),
       Arr.map((file, index) =>

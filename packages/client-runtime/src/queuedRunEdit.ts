@@ -4,8 +4,9 @@
  * once, when the projection reports it, wherever the user is in the app. It also
  * owns the edit's save, because a save outlives the view that started it.
  */
-import type { RunId } from "@supaterm/contracts";
-import { Atom, type AtomRegistry } from "effect/reactivity";
+import type { RunId } from "@supaterm/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { msg, mSource } from "gt-i18n";
 import type { M } from "gt-i18n";
 

@@ -2,6 +2,8 @@ import {
   capitalizeTerm,
   sourceControlClients,
 } from "@supaterm/client-runtime/source-control-clients";
+import type { EnvironmentId, MessageId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ChatFileAttachment, ChatImageAttachment } from "@supaterm/contracts/chatAttachment";
 import {
   COMPOSER_CONTEXT_ELEMENT_STYLES_MAX_CHARS,
   COMPOSER_CONTEXT_PREVIEW_COMMENT_MAX_CHARS,
@@ -11,28 +13,21 @@ import {
   COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS,
   COMPOSER_CONTEXT_SHORT_STRING_MAX_CHARS,
   COMPOSER_CONTEXT_TERMINAL_TEXT_MAX_CHARS,
-} from "@supaterm/contracts";
-import type {
-  ChatFileAttachment,
-  ChatImageAttachment,
-  ComposerContextId,
-  ComposerContextRecord,
-  EnvironmentId,
-  FileContextRecord,
-  ImageContextRecord,
-  KnownComposerContextRecord,
-  MessageId,
-  EnvironmentContextRecord,
-  ModelContextRecord,
-  OrchestrationMessageContext,
-  PreviewAnnotationContextRecord,
-  PreviewAnnotationPayload,
-  ResponseContextRecord,
-  ReviewCommentContextRecord,
-  TerminalContextRecord,
-  ThreadContextRecord,
-  ThreadId,
-} from "@supaterm/contracts";
+  type ComposerContextId,
+  type ComposerContextRecord,
+  type FileContextRecord,
+  type ImageContextRecord,
+  type KnownComposerContextRecord,
+  type EnvironmentContextRecord,
+  type ModelContextRecord,
+  type OrchestrationMessageContext,
+  type PreviewAnnotationContextRecord,
+  type ResponseContextRecord,
+  type ReviewCommentContextRecord,
+  type TerminalContextRecord,
+  type ThreadContextRecord,
+} from "@supaterm/contracts/composerContext";
+import type { PreviewAnnotationPayload } from "@supaterm/contracts/ipc";
 import { upgradeLegacyContextMessage } from "@supaterm/shared/composerContextLegacy";
 import { graphemeCutIndex, trimCutPrefix } from "@supaterm/shared/String";
 import { encodeComposerContextFragment } from "@supaterm/shared/composerContextClipboard";

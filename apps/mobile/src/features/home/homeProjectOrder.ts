@@ -1,6 +1,6 @@
-import type { SidebarProjectGroupingMode } from "@supaterm/contracts";
+import type { SidebarProjectGroupingMode } from "@supaterm/contracts/settings";
 import * as Equivalence from "effect/Equivalence";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { environmentProjects } from "../../state/projects";
 import { environmentThreadShells } from "../../state/threads";

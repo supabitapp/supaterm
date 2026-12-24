@@ -80,11 +80,11 @@ export class ProviderMcpSignInError extends Schema.TaggedError<ProviderMcpSignIn
   }
 }
 
-// ── Labs MCP gateway: sign-ins Supaterm holds for the environment's servers ──
+// ── MCP gateway: sign-ins Supaterm holds for the environment's servers ──
 
 /**
  * Why the gateway can't serve a server. `turned-off`: switched off in settings, which still
- * lists it so a sign-in it holds can be signed out; `labs-off`: the MCP gateway Labs setting is off;
+ * lists it so a sign-in it holds can be signed out; `labs-off`: a policy turns the MCP gateway off, or an older server's Labs switch does;
  * `runs-locally`: a command server, which agents start themselves; `insecure-address`: plain
  * HTTP to another machine, where Supaterm won't send a credential.
  */
@@ -120,7 +120,7 @@ export const McpGatewayServersInput = Schema.Struct({ projectId: Schema.optional
 export type McpGatewayServersInput = typeof McpGatewayServersInput.Type;
 
 export const McpGatewayServers = Schema.Struct({
-  /** The MCP gateway Labs setting. */
+  /** Whether the MCP gateway runs here: no policy, or older server's Labs switch, turns it off. */
   enabled: Schema.Boolean,
   servers: Schema.Array(McpGatewayServer),
   /**

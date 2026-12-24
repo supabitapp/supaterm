@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@supaterm/contracts";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { createContext } from "react";
 
 import { useRightPanelStore } from "../../rightPanelStore";

@@ -1,4 +1,4 @@
-import { isLocalEditorFileUrl } from "@supaterm/contracts";
+import { isLocalEditorFileUrl } from "@supaterm/contracts/editor";
 import { fileBasename, isAbsolutePath, workspaceRelativeFilePath } from "@supaterm/shared/path";
 import {
   inlineCodeFilePathCandidate,

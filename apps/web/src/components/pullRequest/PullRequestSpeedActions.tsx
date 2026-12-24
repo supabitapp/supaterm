@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { type EnvironmentPullRequestEntry } from "@supaterm/client-runtime/pull-request-list-merge";
 import { allowedPullRequestMergeMethods } from "@supaterm/client-runtime/pull-request-actions";
-import type { PullRequestAction, PullRequestSummary } from "@supaterm/contracts";
+import type { PullRequestAction, PullRequestSummary } from "@supaterm/contracts/pullRequest";
 import { createContext, use, type ReactNode } from "react";
 import type { ChangeRequestTerminology } from "@supaterm/client-runtime/source-control-clients";
 

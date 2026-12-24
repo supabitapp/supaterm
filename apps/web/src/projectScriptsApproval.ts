@@ -5,8 +5,8 @@ import {
   AuthOrchestrationOperateScope,
   AuthSettingsWriteScope,
   AuthTerminalOperateScope,
-  type ScopedProjectRef,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/auth";
+import type { ScopedProjectRef } from "@supaterm/contracts/environment";
 import { projectSettingsOverridesForWrite } from "@supaterm/shared/projectSettings";
 import { getMessages, msg } from "gt-react";
 

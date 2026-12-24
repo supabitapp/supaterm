@@ -1,16 +1,20 @@
 import type {
-  ProviderConsumeResetCreditOutcome,
   AcpRegistryListSessionsResult,
   AcpRegistryListProvidersResult,
   AcpRegistryOperationError,
   AcpRegistrySetProviderInput,
+} from "@supaterm/contracts/acpRegistry";
+import type {
   ProviderDriverKind,
   ResolvedProviderInstanceEnvironment,
   ProviderInstanceId,
+} from "@supaterm/contracts/providerInstance";
+import type { ProviderConsumeResetCreditOutcome } from "@supaterm/contracts/providerUsageLimits";
+import type {
   ProviderRuntimeModeLimit,
   ServerProvider,
   ServerProviderWorkspaceSnapshot,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/server";
 import type * as Effect from "effect/Effect";
 import type * as Redacted from "effect/Redacted";
 import type * as Schema from "effect/Schema";

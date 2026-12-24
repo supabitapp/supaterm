@@ -1,4 +1,4 @@
-import { CommandId } from "@supaterm/contracts";
+import { CommandId } from "@supaterm/contracts/baseSchemas";
 import { randomUuidV4 } from "@supaterm/provider-core/server/randomUuid";
 import * as KeyedLock from "@supaterm/shared/KeyedLock";
 import * as DateTime from "effect/DateTime";

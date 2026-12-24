@@ -1,4 +1,4 @@
-import type { PullRequestInvolvement, PullRequestListState } from "@supaterm/contracts";
+import type { PullRequestInvolvement, PullRequestListState } from "@supaterm/contracts/pullRequest";
 import { PlugIcon, SearchIcon } from "@supaterm/icons";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 

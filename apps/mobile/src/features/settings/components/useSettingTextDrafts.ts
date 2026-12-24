@@ -1,4 +1,4 @@
-import type { ServerSettingsPatch } from "@supaterm/contracts";
+import type { ServerSettingsPatch } from "@supaterm/contracts/settings";
 import { useEffect, useEffectEvent, useRef } from "react";
 
 type TextSetting = "branchNamePrefix" | "branchNameInstructions" | "threadTitleInstructions";

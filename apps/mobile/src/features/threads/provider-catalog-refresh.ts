@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { AtomCommandResult } from "@supaterm/client-runtime/state/runtime";
 import {
   isAtomCommandInterrupted,

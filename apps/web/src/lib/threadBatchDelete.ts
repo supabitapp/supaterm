@@ -2,7 +2,7 @@ import {
   isAtomCommandInterrupted,
   type AtomCommandResult,
 } from "@supaterm/client-runtime/state/runtime";
-import type { AsyncResult } from "effect/reactivity";
+import type * as AsyncResult from "effect/reactivity/AsyncResult";
 
 /**
  * Shared-worktree checks must exclude only successful deletions, never the

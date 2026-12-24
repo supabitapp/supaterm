@@ -1,6 +1,7 @@
 import { type EnvironmentConnectionPhase } from "@supaterm/client-runtime/connection";
 import type { MarkedText } from "@supaterm/client-runtime/errors";
-import { EnvironmentId, ThreadId, type ServerConfig } from "@supaterm/contracts";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ServerConfig } from "@supaterm/contracts/server";
 
 export interface EnvironmentRuntimeState {
   readonly connectionState: EnvironmentConnectionPhase;

@@ -12,7 +12,7 @@ import type {
   EnvironmentProject,
   EnvironmentThreadShell,
 } from "@supaterm/client-runtime/state/shell";
-import type { EnvironmentId, ProjectId } from "@supaterm/contracts";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import { foldSearchQuery, rankMessageMatches } from "@supaterm/shared/paletteSearch";
 import { useMemo, useState } from "react";
 

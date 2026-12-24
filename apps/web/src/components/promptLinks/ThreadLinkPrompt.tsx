@@ -1,5 +1,5 @@
 import { parseThreadLinkPrompt } from "@supaterm/shared/promptLinksCopy";
-import type { ScopedThreadRef } from "@supaterm/contracts";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { withoutPromptLinkParams } from "@supaterm/shared/promptLinks";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";

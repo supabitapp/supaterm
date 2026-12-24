@@ -1,6 +1,7 @@
 import * as Option from "effect/Option";
 import { describe, expect, it } from "vite-plus/test";
-import { EnvironmentId, type DeviceHostSummary } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { DeviceHostSummary } from "@supaterm/contracts/device";
 import {
   checkDeviceHostConnections,
   parseDeviceHostDraft,

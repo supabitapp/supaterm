@@ -16,7 +16,7 @@ import type {
   IssueReaction,
   IssueReactionContent,
   IssueState,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/issue";
 import { decodeJsonResult } from "@supaterm/shared/schemaJson";
 import type { TrackerIssueSummary } from "@supaterm/source-control-core/server/IssueTracker";
 

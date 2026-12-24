@@ -1,11 +1,9 @@
 import { describe, expect, it } from "@effect/vitest";
-import {
-  ANTIGRAVITY_DEFAULT_MODEL,
-  DEFAULT_SERVER_SETTINGS,
-  ProjectId,
-  ProviderInstanceId,
-  type ServerConfig,
-} from "@supaterm/contracts";
+import { ProjectId } from "@supaterm/contracts/baseSchemas";
+import { ANTIGRAVITY_DEFAULT_MODEL } from "@supaterm/contracts/model";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerConfig } from "@supaterm/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
 
 import { scheduledTaskDefaultModel } from "./scheduledTaskModel.ts";
 

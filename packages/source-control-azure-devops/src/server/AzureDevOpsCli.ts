@@ -9,10 +9,9 @@ import {
   NonNegativeInt,
   TrimmedNonEmptyString,
   trimAsciiWhitespace,
-  type SourceControlRepositoryVisibility,
-  type VcsError,
-  type VcsProcessExitFailureKind,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import type { SourceControlRepositoryVisibility } from "@supaterm/contracts/sourceControl";
+import type { VcsError, VcsProcessExitFailureKind } from "@supaterm/contracts/vcs";
 
 import * as SourceControlHost from "@supaterm/source-control-core/server/SourceControlHost";
 import * as HostProcess from "@supaterm/shared/HostProcess";

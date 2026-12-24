@@ -3,25 +3,26 @@ import {
   backgroundWorkNeedsUserAction,
 } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import { isThreadPullRequestDismissed, threadPullRequestsOf } from "../threadPullRequests.ts";
+import type {
+  EnvironmentId,
+  MessageId,
+  ProjectId,
+  RunId,
+  ThreadId,
+} from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationProjectShell } from "@supaterm/contracts/orchestrationProject";
 import {
   isOrchestrationV2RunInProgress,
   isOrchestrationV2RunInterruptible,
   isOrchestrationV2RunUnsettled,
-  type ThreadLinkedPullRequest,
-  type EnvironmentId,
-  type MessageId,
-  type OrchestrationProjectShell,
   type OrchestrationV2ProviderGoal,
   type OrchestrationV2RunStatus,
   type OrchestrationV2ProviderFailureClass,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadShell,
-  type ProjectId,
-  type ProviderDriverKind,
-  type ProviderInstanceId,
-  type RunId,
-  type ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
+import type { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ThreadLinkedPullRequest } from "@supaterm/contracts/threadPullRequest";
 import * as DateTime from "effect/DateTime";
 
 import { formatSubagentDisplayTitle } from "./subagentDisplay.ts";
@@ -83,6 +84,18 @@ export type ThreadStructure = Omit<
 export interface EnvironmentThreadStructure {
   readonly environmentId: EnvironmentId;
   readonly projection: ThreadStructure;
+}
+
+/**
+ * The structure without its rows and execution nodes, the only parts a tool call's start and
+ * finish replace. Screen-level readers take this so a tool status change renders the timeline alone.
+ * A streaming message keeps the text it had when the outline last changed; read the live thread for it.
+ */
+export type ThreadOutline = Omit<ThreadStructure, "nodes" | "turnItems" | "visibleTurnItems">;
+
+export interface EnvironmentThreadOutline {
+  readonly environmentId: EnvironmentId;
+  readonly projection: ThreadOutline;
 }
 
 export interface ThreadRunSummary {
@@ -211,18 +224,22 @@ export interface EnvironmentThreadShell {
   readonly reopenedAt: string | null;
   readonly snoozedUntil: string | null;
   readonly snoozedAt: string | null;
-  readonly limitRecovery?: import("@supaterm/contracts").OrchestrationV2LimitRecovery | null;
+  readonly limitRecovery?:
+    | import("@supaterm/contracts/orchestrationV2").OrchestrationV2LimitRecovery
+    | null;
   readonly pinnedAt: string | null;
   readonly autoMarkDoneDisabledAt?: string | null;
   readonly pinOrderKey: string | null;
   readonly activeOrderKey: string | null;
   readonly activeOrderAt?: string | null;
   readonly group?: OrchestrationV2ThreadShell["group"];
-  readonly pullRequests: ReadonlyArray<import("@supaterm/contracts").ThreadPullRequestLink>;
+  readonly pullRequests: ReadonlyArray<
+    import("@supaterm/contracts/threadPullRequest").ThreadPullRequestLink
+  >;
   readonly linkedPullRequest?: ThreadLinkedPullRequest | null;
   readonly branchPullRequest?: ThreadLinkedPullRequest | null;
   /** Absent from rows built before issue linking; the server sends an empty list. */
-  readonly issues?: ReadonlyArray<import("@supaterm/contracts").ThreadIssueLink>;
+  readonly issues?: ReadonlyArray<import("@supaterm/contracts/issue").ThreadIssueLink>;
   /**
    * Server-tracked visited watermark. `undefined` means the environment's
    * server predates visited tracking and clients should fall back to any
@@ -230,7 +247,7 @@ export interface EnvironmentThreadShell {
    */
   readonly lastVisitedAt?: string | null;
   /** Server-tracked open history for search ranking. */
-  readonly opens?: import("@supaterm/contracts").OrchestrationV2ThreadOpens | null;
+  readonly opens?: import("@supaterm/contracts/orchestrationV2").OrchestrationV2ThreadOpens | null;
   readonly titleRegeneration?: { readonly requestId: string; readonly startedAt: string } | null;
   readonly deletedAt: string | null;
   readonly source: OrchestrationV2ThreadShell;

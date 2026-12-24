@@ -1,4 +1,4 @@
-import { type VcsStatusResult } from "@supaterm/contracts";
+import type { VcsStatusResult } from "@supaterm/contracts/git";
 import { assert, describe, it } from "vite-plus/test";
 import {
   buildMenuItems,

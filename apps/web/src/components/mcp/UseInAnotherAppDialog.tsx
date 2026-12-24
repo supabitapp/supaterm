@@ -4,7 +4,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
-import { AuthMcpClientAccess } from "@supaterm/contracts";
+import { AuthMcpClientAccess } from "@supaterm/contracts/auth";
 import {
   managedCapabilityDenial,
   managedRuntimeModeDenial,

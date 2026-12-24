@@ -7,15 +7,14 @@ import * as Path from "effect/Path";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 
+import { GitCommandError, type GitCommandFailureReason } from "@supaterm/contracts/git";
 import {
-  GitCommandError,
   SourceControlProviderError,
   SourceControlRepositoryError,
-  type GitCommandFailureReason,
+  SourceControlProviderKind,
   type SourceControlCloneRepositoryInput,
   type SourceControlCloneRepositoryResult,
   type SourceControlCloneProtocol,
-  SourceControlProviderKind,
   type SourceControlPublishHostInput,
   type SourceControlPublishHostResult,
   type SourceControlPublishRepositoryInput,
@@ -23,7 +22,7 @@ import {
   type SourceControlRepositoryCloneUrls,
   type SourceControlRepositoryInfo,
   type SourceControlRepositoryLookupInput,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/sourceControl";
 
 import * as ServerConfig from "../config.ts";
 import { expandHomePath } from "@supaterm/provider-core/server/pathExpansion";

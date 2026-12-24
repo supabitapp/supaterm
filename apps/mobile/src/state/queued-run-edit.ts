@@ -1,11 +1,7 @@
-import type {
-  ChatAttachment,
-  MessageId,
-  ModelSelection,
-  OrchestrationMessageContext,
-  RunId,
-  UploadChatAttachment,
-} from "@supaterm/contracts";
+import type { MessageId, RunId } from "@supaterm/contracts/baseSchemas";
+import type { ChatAttachment, UploadChatAttachment } from "@supaterm/contracts/chatAttachment";
+import type { OrchestrationMessageContext } from "@supaterm/contracts/composerContext";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import * as Equal from "effect/Equal";
 import { useAtomValue } from "@effect/atom-react";
 import {

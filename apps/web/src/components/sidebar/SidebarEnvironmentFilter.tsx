@@ -1,4 +1,5 @@
-import type { EnvironmentId, EnvironmentMachineKind } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@supaterm/contracts/environment";
 import { useGT } from "gt-react";
 
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";

@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 import * as Context from "effect/Context";
-import type { HostPowerSnapshot } from "@supaterm/contracts";
+import type { HostPowerSnapshot } from "@supaterm/contracts/background";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";

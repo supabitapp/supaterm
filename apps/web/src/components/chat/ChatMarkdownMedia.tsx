@@ -3,10 +3,10 @@ import { mediaFileReference, mediaUrlReference } from "@supaterm/client-runtime/
 import type {
   AssetImageDimensions,
   AssetResource,
-  EnvironmentId,
-  ScopedThreadRef,
   SOURCE_CONTROL_MEDIA_ASSET,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/assets";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { TriangleAlertIcon } from "@supaterm/icons";
 import {
   isWindowsAbsolutePath,

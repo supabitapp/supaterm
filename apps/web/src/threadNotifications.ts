@@ -1,5 +1,5 @@
 import { play, unlock, type Handle } from "@anaarsonist/ruido";
-import type { EnvironmentId, ThreadId } from "@supaterm/contracts";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { ClientSettings } from "@supaterm/contracts/settings";
 import { msg, type Msg } from "gt-react";
 

@@ -1,12 +1,11 @@
 import { useLegendListRef } from "~/hooks/useLegendListRef";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
-  ANTIGRAVITY_DEFAULT_MODEL,
-  type ProviderInstanceId,
-  type EnvironmentId,
-  type ProviderDriverKind,
   type ResolvedKeybindingsConfig,
   MODEL_PICKER_JUMP_KEYBINDING_COMMANDS,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/keybindings";
+import { ANTIGRAVITY_DEFAULT_MODEL } from "@supaterm/contracts/model";
+import type { ProviderInstanceId, ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 import { resolveSelectableModel } from "@supaterm/shared/model";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -937,6 +936,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
           inline
           items={allItemKeys}
           filteredItems={filteredItemKeys}
+          inputValue={searchQuery}
           filter={null}
           autoHighlight
           open

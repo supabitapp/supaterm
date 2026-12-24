@@ -1,5 +1,6 @@
 import { deviceHostTraits } from "@supaterm/client-runtime/device/hub-access";
-import type { DeviceServiceState, ThreadId } from "@supaterm/contracts";
+import type { ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { DeviceServiceState } from "@supaterm/contracts/device";
 
 /** Host identity is part of the selection because Android serials repeat across hosts. */
 export function threadDevicePreviews(state: DeviceServiceState | null, threadId: ThreadId) {

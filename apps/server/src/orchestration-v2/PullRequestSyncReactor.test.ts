@@ -1,26 +1,32 @@
-import { SourceControlProviderKind } from "@supaterm/contracts";
-import * as Stream from "effect/Stream";
 import {
   EventId,
   MessageId,
   ProjectId,
-  ProviderInstanceId,
-  PullRequestOperationError,
   RunId,
   ThreadId,
   TurnItemId,
-  type OrchestrationV2Command as OrchestrationCommand,
-  type OrchestrationV2InternalCommand,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2Run,
-  type OrchestrationV2AppThread,
+} from "@supaterm/contracts/baseSchemas";
+import type {
+  OrchestrationV2Command as OrchestrationCommand,
+  OrchestrationV2InternalCommand,
+  OrchestrationV2DomainEvent,
+  OrchestrationV2Run,
+  OrchestrationV2AppThread,
+} from "@supaterm/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import {
+  PullRequestOperationError,
   type PullRequestRef,
   type PullRequestStack,
   type PullRequestSummary,
-  type ThreadPullRequestKey,
-  type ThreadPullRequestLink,
-  type ThreadPullRequestSnapshot,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/pullRequest";
+import { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
+import type {
+  ThreadPullRequestKey,
+  ThreadPullRequestLink,
+  ThreadPullRequestSnapshot,
+} from "@supaterm/contracts/threadPullRequest";
+import * as Stream from "effect/Stream";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, describe, it } from "@effect/vitest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -31,7 +37,7 @@ import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Struct from "effect/Struct";
-import { TestClock } from "effect/testing";
+import * as TestClock from "effect/testing/TestClock";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";

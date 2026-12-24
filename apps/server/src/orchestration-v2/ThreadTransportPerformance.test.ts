@@ -1,11 +1,9 @@
+import { EventId, ThreadId, TurnItemId } from "@supaterm/contracts/baseSchemas";
 import {
-  EventId,
-  ThreadId,
-  TurnItemId,
   type OrchestrationV2DomainEvent,
-  OrchestrationV2ThreadStreamItem,
   type OrchestrationV2TurnItem,
-} from "@supaterm/contracts";
+  OrchestrationV2ThreadStreamItem,
+} from "@supaterm/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import type * as RpcMessage from "effect/rpc/RpcMessage";

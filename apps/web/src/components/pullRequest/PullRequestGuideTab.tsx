@@ -1,8 +1,6 @@
-import type {
-  EnvironmentId,
-  PullRequestRef,
-  PullRequestReviewGuideStop,
-} from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { PullRequestRef } from "@supaterm/contracts/pullRequest";
+import type { PullRequestReviewGuideStop } from "@supaterm/contracts/pullRequestReviewGuide";
 import { ScrollTextIcon, TriangleAlertIcon } from "@supaterm/icons";
 import { useEffect, useEffectEvent } from "react";
 

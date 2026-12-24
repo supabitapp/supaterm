@@ -111,7 +111,7 @@ Supaterm automatically rebuilds older databases once so they can return unused s
 
 If there isn’t enough free space, Supaterm skips the update and starts normally. If the database was rebuilt but search didn’t finish indexing, Supaterm retries indexing once at the next start. Use `supaterm doctor` to retry a failed repair.
 
-**Settings → Maintenance** also offers **Reclaim** when at least 1 GiB is reclaimable on a machine managed by the desktop app or background service. Wait until your agents are idle before using it because a manual repair restarts the server.
+Supaterm returns freed space to the disk in the background while you keep working. With 1 GiB or more to return, that takes minutes to a few hours. To get it back at once, use **Reclaim** in **Settings → Maintenance** on any client. It appears for a machine managed by the desktop app or background service. Supaterm on that machine goes offline for a few minutes, and running agents stop, so wait until your agents are idle.
 
 For a server you started by hand, quit it (or the desktop app) and run on the host:
 

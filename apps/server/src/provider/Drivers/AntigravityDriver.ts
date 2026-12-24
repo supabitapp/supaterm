@@ -1,14 +1,11 @@
 import * as McpProviderSessions from "@supaterm/provider-core/server/McpProviderSessions";
-import {
-  ANTIGRAVITY_DEFAULT_MODEL,
-  AntigravitySettings,
-  ProviderDriverKind,
-  type ProviderInstallState,
-  ProviderSetupError,
-  RuntimeMode,
-  type ServerProvider,
-  settingsSecretLiteral,
-} from "@supaterm/contracts";
+import { ANTIGRAVITY_DEFAULT_MODEL } from "@supaterm/contracts/model";
+import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import { RuntimeMode } from "@supaterm/contracts/providerPolicy";
+import { type ProviderInstallState, ProviderSetupError } from "@supaterm/contracts/providerSetup";
+import type { ServerProvider } from "@supaterm/contracts/server";
+import { AntigravitySettings } from "@supaterm/contracts/settings";
+import { settingsSecretLiteral } from "@supaterm/contracts/settingsSecretValue";
 import {
   createProviderVersionAdvisory,
   homebrewOwnershipFromCommandPath,
@@ -1232,6 +1229,7 @@ export const AntigravityDriver: ProviderDriver<
         return yield* makeAntigravityAdapter({
           instanceId,
           selfInvocation,
+          environment: processEnvironment,
           makeRuntime,
           withProcess: authFlow.withProcess,
           defaultModel,

@@ -1,11 +1,9 @@
-import {
-  EnvironmentId,
-  MessageId,
-  ThreadId,
-  type OrchestrationV2ShellSnapshot,
-} from "@supaterm/contracts";
+import { EnvironmentId, MessageId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationV2ShellSnapshot } from "@supaterm/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Option from "effect/Option";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 

@@ -1,4 +1,4 @@
-import type { ClientSettings } from "@supaterm/contracts";
+import type { ClientSettings } from "@supaterm/contracts/settings";
 import { useGT, useMessages } from "gt-react";
 
 import { useClientSettings } from "../../../hooks/useSettings";

@@ -1,9 +1,6 @@
-import {
-  IssueTrackerKind,
-  ProjectId,
-  PullRequestOperationError,
-  type PullRequestRef,
-} from "@supaterm/contracts";
+import { ProjectId } from "@supaterm/contracts/baseSchemas";
+import { IssueTrackerKind } from "@supaterm/contracts/issue";
+import { PullRequestOperationError, type PullRequestRef } from "@supaterm/contracts/pullRequest";
 import { describe, it } from "@effect/vitest";
 
 import * as Story from "../testkit/story/Story.ts";

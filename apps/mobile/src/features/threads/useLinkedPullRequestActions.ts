@@ -11,12 +11,12 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@supaterm/client-runtime/state/runtime";
-import {
-  AuthOrchestrationOperateScope,
-  isListedThreadLineage,
-  type ThreadPullRequestKey,
-  type ThreadPullRequestLink,
-} from "@supaterm/contracts";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
+import { isListedThreadLineage } from "@supaterm/contracts/orchestrationV2";
+import type {
+  ThreadPullRequestKey,
+  ThreadPullRequestLink,
+} from "@supaterm/contracts/threadPullRequest";
 import {
   canStartThreadPullRequestWatch,
   normalizeThreadPullRequestKey,

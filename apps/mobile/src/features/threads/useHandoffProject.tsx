@@ -6,12 +6,10 @@ import {
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
-  type EnvironmentId,
-  type ProjectId,
-  type ScopedThreadRef,
-  type ThreadHandoffProjectChoice,
-  type TurnItemId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/auth";
+import type { EnvironmentId, ProjectId, TurnItemId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { ThreadHandoffProjectChoice } from "@supaterm/contracts/rpc";
 import { withoutRemoteUrlCredentials } from "@supaterm/shared/cloneUrl";
 import { useGT } from "gt-react-native";
 import { useState } from "react";

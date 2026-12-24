@@ -1,5 +1,5 @@
 import { usesChatGptSharing } from "@supaterm/shared/usageLimits";
-import type { ServerProvider } from "@supaterm/contracts";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import { useId } from "react";
 import { OpenAI } from "../Icons";
 import { ChatGptUsageButton } from "../settings/ChatGptUsageButton";

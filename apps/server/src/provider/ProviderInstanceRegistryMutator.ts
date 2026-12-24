@@ -2,8 +2,8 @@
 import type {
   ProviderInstanceConfigMap,
   ProviderInstanceId,
-  SecretReference,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/providerInstance";
+import type { SecretReference } from "@supaterm/contracts/secretReference";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 

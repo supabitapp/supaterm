@@ -20,16 +20,15 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useAtomValue } from "@effect/atom-react";
 import { clampFileAttachmentUploadBytes } from "@supaterm/client-runtime/state/attachments";
 import { pastedTextDisposition, replaceTextSelection } from "@supaterm/client-runtime/text-paste";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId, MessageId } from "@supaterm/contracts/baseSchemas";
 import {
-  AuthOrchestrationOperateScope,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-  type EnvironmentId,
-  type MessageId,
-  type ModelSelection,
-  type ServerConfig as SupatermServerConfig,
-  type UsageLimitsReport,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/chatAttachment";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import type { UsageLimitsReport } from "@supaterm/contracts/providerUsageLimits";
+import type { ServerConfig as SupatermServerConfig } from "@supaterm/contracts/server";
 import {
   collectProviderUsageLimits,
   hasProviderUsageLimits,

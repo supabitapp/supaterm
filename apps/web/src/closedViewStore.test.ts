@@ -1,10 +1,7 @@
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
-import {
-  type EnvironmentId,
-  INCOGNITO_BROWSER_PROFILE_ID,
-  type PreviewSessionSnapshot,
-  ThreadId,
-} from "@supaterm/contracts";
+import { type EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { INCOGNITO_BROWSER_PROFILE_ID } from "@supaterm/contracts/browserProfile";
+import type { PreviewSessionSnapshot } from "@supaterm/contracts/preview";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { useClosedViewStore } from "./closedViewStore";

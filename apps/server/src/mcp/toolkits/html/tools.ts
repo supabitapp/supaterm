@@ -1,4 +1,4 @@
-import { OrchestratorMcpFailure } from "@supaterm/contracts";
+import { OrchestratorMcpFailure } from "@supaterm/contracts/orchestratorMcp";
 import {
   HTML_RENDER_COLUMN_WIDTH,
   HTML_RENDER_LAYOUT_GUIDE,
@@ -10,7 +10,9 @@ import {
   HTML_RENDER_TOOL_NAME,
 } from "@supaterm/shared/htmlRender";
 import * as Schema from "effect/Schema";
-import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 
 import * as HtmlRender from "../../../htmlRender/HtmlRender.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";

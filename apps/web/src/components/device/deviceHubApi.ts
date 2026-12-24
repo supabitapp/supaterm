@@ -1,6 +1,6 @@
 import { withDeviceHubQuery } from "@supaterm/client-runtime/state/deviceHubAccess";
 import type { DeviceHubAccess } from "@supaterm/client-runtime/state/deviceHubAccess";
-import type { DevicePlatform } from "@supaterm/contracts";
+import type { DevicePlatform } from "@supaterm/contracts/device";
 
 export interface DeviceAxElement {
   readonly id: string;

@@ -1,11 +1,6 @@
-import {
-  type EnvironmentId,
-  type EnvironmentMachineKind,
-  type VcsListRefsResult,
-  type VcsRef,
-  type ProjectId,
-  type WorktreeSubmodules,
-} from "@supaterm/contracts";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { EnvironmentMachineKind, WorktreeSubmodules } from "@supaterm/contracts/environment";
+import type { VcsListRefsResult, VcsRef } from "@supaterm/contracts/git";
 import { gitCommandErrorDetail, thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import type { ThreadStructureRuntime } from "@supaterm/client-runtime/state/shell";
 import * as Schema from "effect/Schema";

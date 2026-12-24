@@ -1,12 +1,11 @@
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import {
   isNullableProjectSettingsOverride,
   PROJECT_SCOPED_SERVER_SETTING_KEYS,
-  type EnvironmentId,
-  type ProjectId,
   type ProjectScopedServerSettingKey,
   type ServerSettings,
   type ServerSettingsPatch,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/settings";
 import { managedSettingDenial } from "@supaterm/client-runtime/managed-policy";
 import {
   clearProjectSettingsOverrides,

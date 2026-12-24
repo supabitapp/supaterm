@@ -1,4 +1,4 @@
-import type { OrchestrationV2ProjectedTurnItem } from "@supaterm/contracts";
+import type { OrchestrationV2ProjectedTurnItem } from "@supaterm/contracts/orchestrationV2";
 
 import { handoffRequestState } from "./handoffRequest.ts";
 import { linkRequestState } from "./linkRequest.ts";

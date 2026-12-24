@@ -1,11 +1,13 @@
-import type { EnvironmentId, OrchestrationV2ProjectedTurnItem } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationV2ProjectedTurnItem } from "@supaterm/contracts/orchestrationV2";
 import { useAtomValue } from "@effect/atom-react";
 import {
   commandOutputUnavailable,
   type CommandOutputView,
   NO_COMMAND_OUTPUT,
 } from "@supaterm/client-runtime/state/command-output";
-import type { AsyncResult, Atom } from "effect/reactivity";
+import type * as AsyncResult from "effect/reactivity/AsyncResult";
+import type * as Atom from "effect/reactivity/Atom";
 import { TERMINAL_PALETTES, terminalOutputSpans } from "@supaterm/shared/terminalOutput";
 import { useLayoutEffect, useRef } from "react";
 

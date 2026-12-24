@@ -1,5 +1,7 @@
-import { AuthOrchestrationOperateScope, EnvironmentId, type EditorId } from "@supaterm/contracts";
-import { AsyncResult } from "effect/reactivity";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { EditorId } from "@supaterm/contracts/editor";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { act, render as renderUi } from "../../../test/render";

@@ -1,10 +1,7 @@
-import {
-  ANTIGRAVITY_DEFAULT_MODEL,
-  type ProviderInstanceId,
-  type EnvironmentId,
-  type ProviderDriverKind,
-  type ResolvedKeybindingsConfig,
-} from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ResolvedKeybindingsConfig } from "@supaterm/contracts/keybindings";
+import { ANTIGRAVITY_DEFAULT_MODEL } from "@supaterm/contracts/model";
+import type { ProviderInstanceId, ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 import { RegistryContext } from "@effect/atom-react";
 import { memo, useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 import { Badge } from "../ui/badge";

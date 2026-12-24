@@ -2,7 +2,7 @@ import {
   workflowMemberCachedLabel,
   type RuntimeSubagent,
 } from "@supaterm/client-runtime/state/subagentRuntime";
-import { isOrchestrationV2WorkActive } from "@supaterm/contracts";
+import { isOrchestrationV2WorkActive } from "@supaterm/contracts/orchestrationV2";
 import { deriveSubagentElapsedMs } from "@supaterm/shared/orchestrationTiming";
 import { tickTextContent } from "~/lib/tickTextContent";
 import { msg, useMessages } from "gt-react";

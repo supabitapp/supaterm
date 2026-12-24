@@ -1,4 +1,4 @@
-import { type ManagedPolicyDocument } from "@supaterm/contracts";
+import type { ManagedPolicyDocument } from "@supaterm/contracts/managedPolicy";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, expect, it } from "@effect/vitest";

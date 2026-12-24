@@ -1,5 +1,5 @@
+import type { EnvironmentId, ThreadId, TurnItemId } from "@supaterm/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   McpAppCallToolInput,
   McpAppCallToolResult,
   McpAppReadResourceInput,
@@ -7,9 +7,7 @@ import type {
   McpAppToolInfo,
   McpAppToolInfoInput,
   McpAppUpdateModelContextInput,
-  ThreadId,
-  TurnItemId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/mcpApps";
 import { squashAtomCommandFailure, type AtomCommandResult } from "../state/runtime.ts";
 import {
   McpAppHostRefusal,

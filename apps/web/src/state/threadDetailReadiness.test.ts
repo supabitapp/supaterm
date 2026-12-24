@@ -1,7 +1,9 @@
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
-import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@supaterm/contracts";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { createThreadDetailReadiness } from "./threadDetailReadiness";

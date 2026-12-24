@@ -1,4 +1,5 @@
 import { Spinner } from "~/components/ui/spinner";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import type {
   PullRequestActor,
   PullRequestCheck,
@@ -8,8 +9,7 @@ import type {
   PullRequestMergeability,
   PullRequestReviewDecision,
   PullRequestState,
-  ScopedThreadRef,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/pullRequest";
 import { formatDiffCount } from "@supaterm/client-runtime/diff-count";
 import {
   CircleCheckIcon,

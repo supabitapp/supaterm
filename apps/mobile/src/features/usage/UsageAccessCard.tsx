@@ -5,12 +5,12 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
   withProviderUsageAccess,
-  type EnvironmentId,
   type ProviderUsageAccess,
-  type UsageAccessRequest,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/providerInstance";
+import type { UsageAccessRequest } from "@supaterm/contracts/usage";
 import { useAtomValue } from "@effect/atom-react";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";

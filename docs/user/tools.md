@@ -1,20 +1,20 @@
 # MCP servers and skills
 
-Turn on **Settings → Labs → MCP gateway** on the selected environment. Then open
-**Settings → Tools** to add, edit, disable or remove an MCP server. You can also ask an agent
-to set one up and enter any key in a private card.
+Open **Settings → Tools** on the selected environment to add, edit, disable or remove an MCP
+server. You can also ask an agent to set one up and enter any key in a private card.
 Supaterm keeps values marked **Secret** in its secret store. New agent sessions pick up changes.
 
 Servers you add here are shared across supported agents on that environment. If you turn off
 an agent's own server from a sign-in or startup warning, you can turn it back on under
 **Disabled agent servers**. Supaterm leaves the agent's configuration files untouched.
 
-**Needs attention** and **Disabled agent servers** appear in
-**Settings → Providers** when the gateway is off and **Settings → Tools** when it is on.
+**Needs attention** and **Disabled agent servers** appear in **Settings → Tools**.
 If a sign-in there says the session has ended, choose **Open thread** and send a message to start a
 new one, then sign in again.
 
-The mobile app has the same page, and you can add, edit, turn off and remove servers there too.
+The mobile app lists each server once for all your environments. Tap one to sign in, change it, or add
+it to more environments. A server's saved secrets stay on the environment that has them, so adding it
+to another one asks for them again.
 
 You can also edit `<supaterm-home>/userdata/settings.json` (`~/.supaterm/userdata/settings.json`
 by default). Supaterm reads the file as soon as it's saved.
@@ -52,12 +52,11 @@ ask an agent to set its keys again. If a key does end up in the file, Supaterm m
 secrets, and values named like a credential (such as `Authorization` or `API_KEY`) that aren't variable
 references, to the secret store when the file loads. Don't rely on that.
 
-Turn on **Settings → Labs → MCP gateway** to let Supaterm handle OAuth for HTTP servers.
-The gateway starts off. After enabling it, sign in under **Settings → Tools** even if you
-already signed in through an agent. Restart existing agent sessions to switch them over.
-On mobile, the switch is under **Settings → Threads → Labs**.
-Turning off the gateway hides Tools. Agents still load your configured servers directly.
-To edit a server or sign out, turn the gateway back on and open Tools.
+Supaterm signs in to HTTP servers that use OAuth itself through its MCP gateway, and every agent
+that gets your servers reaches them through Supaterm, which keeps the sign-in out of the agent's
+config. If an agent was already signed in to a server you added here, sign in once more under
+**Settings → Tools**. To leave sign-in to an agent, keep the server in that agent's own config
+instead.
 
 If a server needs a client you registered yourself, edit it in Tools and choose **Manual**
 under **Client registration**. You can also supply the client ID and secret under `oauth`
@@ -77,10 +76,11 @@ in the file. Use a `${NAME}` variable for the secret.
 }
 ```
 
-With the gateway off, only Claude and Codex use `oauth`. Other agents connect without it.
+If an administrator turns the gateway off, only Claude and Codex use `oauth`. Other agents connect
+without it.
 
-The gateway can also start command servers on demand in Claude sessions. The first session
-starts the server and saves the tool list Claude receives. Later sessions in the same project,
+The gateway also starts your Supaterm command servers on demand, for every agent that gets them. The
+first session starts the server and saves the tool list the agent receives. Later sessions in the same project,
 including other worktrees, see those tools immediately and start the server on first use.
 Changing the server or its environment can require a new list. Servers that return a list
 in multiple pages start with every session because the next page can depend on that process.
@@ -92,14 +92,20 @@ to get a new list. Each session has its own process, so the server can ask for c
 when it starts. If a connected server exits, the next call starts a new process. If startup
 fails, open the command palette and select **Restart agent session**, or start a new thread.
 
-This applies to servers in Settings → Tools. Servers from Claude's own config, projects and
-plugins stay with Claude. If an administrator manages MCP servers, your settings allow or deny
-specific servers, or your project sets `env` in Claude settings, Claude handles startup. The same
-applies when launch flags change which servers or settings Claude loads.
+A server stops soon after the agent that used it disconnects, or after about ten minutes if Supaterm
+can't tell, and starts again on the next call. Changing or switching off a server stops it in open sessions too;
+restart the agent session to use a changed one.
+An OpenCode 2 server set by URL starts command servers itself, with every session, and Codex starts
+them itself when an administrator manages its settings.
 
-For a server that must start right away to watch files or open a port, turn on
-**Start with every Claude session** in Settings → Tools. This applies to every server with the
-same name across all projects in the environment.
+Servers an agent loads from its own config start as that agent starts them; add one to Supaterm to
+start it on demand. Claude also handles startup for Supaterm's servers if an administrator manages MCP servers,
+your settings allow or deny specific servers, your project sets `env` in Claude settings, or launch
+flags change which servers or settings Claude loads.
+
+If a server must start right away, such as to watch files or open a port, edit it in Settings → Tools
+and turn on **Start with every session**. A server only one project uses has its
+own choice; select the project first.
 
 A server you change in Settings → Tools reaches an open Claude thread with your next message, which
 restarts Claude. If you only added servers and a server the agent started is running, such as a dev
@@ -122,7 +128,7 @@ can still use it.
 ## Per project
 
 Ask an agent to add a server for one project only, or to switch one off there. Select the project
-in **Settings → Tools** to see the servers it adds, sign in to or out of one, or remove it. In the
+in **Settings → Tools** to see the servers it adds, edit or remove one, or sign in to or out of it. In the
 file, `projectSettingsOverrides`, keyed by project id, changes these for one project:
 
 ```json

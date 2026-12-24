@@ -1,9 +1,9 @@
 import {
   ASSISTANT_CITATION_MAX_TEXT_LENGTH,
-  MessageId,
   type AssistantCitation,
-  type ScopedThreadRef,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/assistantCitations";
+import { MessageId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { MessagesSquareIcon, QuoteIcon } from "@supaterm/icons";
 import {
   htmlRenderClearSelectionMessage,

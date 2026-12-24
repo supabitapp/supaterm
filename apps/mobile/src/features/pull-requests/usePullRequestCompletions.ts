@@ -1,4 +1,4 @@
-import { EnvironmentId, ProjectId } from "@supaterm/contracts";
+import { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import {
   debouncedPullRequestCompletionSearch,
   detectPullRequestComposerTrigger,

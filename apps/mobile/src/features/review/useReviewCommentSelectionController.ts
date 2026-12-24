@@ -3,10 +3,10 @@ import { useEffect, useState } from "react";
 import type { NativeSyntheticEvent } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import * as Arr from "effect/Array";
-import { pipe } from "effect/Function";
+import * as Function from "effect/Function";
 import * as Result from "effect/Result";
 
-import type { EnvironmentId, ThreadId } from "@supaterm/contracts";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { appendReviewCommentToDraft } from "../../state/use-thread-composer-state";
 import {
@@ -126,7 +126,7 @@ export function useReviewCommentSelectionController(input: ReviewSelectionInput)
   };
 
   const selectedRowIds = hasActiveTarget
-    ? pipe(
+    ? Function.pipe(
         getSelectedReviewCommentLines(activeCommentTarget),
         Arr.filterMap((line) => {
           const rowId =

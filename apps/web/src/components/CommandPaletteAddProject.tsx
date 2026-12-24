@@ -3,7 +3,7 @@ import {
   type NewProjectPublishTarget,
 } from "@supaterm/client-runtime/operations/projects";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
-import type { SourceControlProviderKind } from "@supaterm/contracts";
+import type { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 import { FolderGitIcon, LinkIcon } from "@supaterm/icons";
 import { type ReactNode, useState } from "react";
 

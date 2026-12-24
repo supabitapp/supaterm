@@ -1,15 +1,15 @@
-import { SourceControlProviderKind } from "@supaterm/contracts";
-import {
-  ProjectId,
-  type PullRequestCheck,
-  type PullRequestComment,
-  type PullRequestDetail,
-  type PullRequestDetailView,
-  type PullRequestReviewThread,
-  type ThreadPullRequestLink,
-} from "@supaterm/contracts";
+import { ProjectId } from "@supaterm/contracts/baseSchemas";
+import type {
+  PullRequestCheck,
+  PullRequestComment,
+  PullRequestDetail,
+  PullRequestDetailView,
+  PullRequestReviewThread,
+} from "@supaterm/contracts/pullRequest";
+import { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
+import type { ThreadPullRequestLink } from "@supaterm/contracts/threadPullRequest";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it } from "vite-plus/test";
 import {
   formatComposerContextReference,

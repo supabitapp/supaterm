@@ -48,7 +48,8 @@ import {
   placeWorkingThreads,
 } from "@supaterm/client-runtime/state/thread-groups";
 
-import { EnvironmentId, ProjectId, ProviderInstanceId, RunId, ThreadId } from "@supaterm/contracts";
+import { EnvironmentId, ProjectId, RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { DraftId } from "../draftId";
 
 import { DEFAULT_RUNTIME_MODE, type Thread } from "../types";

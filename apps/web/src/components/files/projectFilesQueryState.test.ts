@@ -1,5 +1,5 @@
-import type { ProjectReadFileResult } from "@supaterm/contracts";
-import { EnvironmentId } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ProjectReadFileResult } from "@supaterm/contracts/project";
 import { fileContentRevision } from "@supaterm/shared/fileContentRevision";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 

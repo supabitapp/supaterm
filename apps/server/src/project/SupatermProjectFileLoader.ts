@@ -12,7 +12,10 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
-import { SUPATERM_PROJECT_FILE_NAME, type SupatermProjectFile } from "@supaterm/contracts";
+import {
+  SUPATERM_PROJECT_FILE_NAME,
+  type SupatermProjectFile,
+} from "@supaterm/contracts/supatermProjectFile";
 import { SupatermProjectFileFromJson } from "@supaterm/shared/supatermProjectFile";
 
 const decodeSupatermProjectFileJson = Schema.decodeEffect(SupatermProjectFileFromJson);

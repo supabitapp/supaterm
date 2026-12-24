@@ -1,4 +1,4 @@
-import type { ThreadId } from "@supaterm/contracts";
+import type { ThreadId } from "@supaterm/contracts/baseSchemas";
 import { restoreHistoryPageBodies } from "@supaterm/shared/orchestrationV2DedupedBodies";
 import * as Effect from "effect/Effect";
 

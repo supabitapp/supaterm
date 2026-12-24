@@ -1,4 +1,4 @@
-import type { GuestMessageId, GuestShareId } from "@supaterm/contracts";
+import type { GuestMessageId, GuestShareId } from "@supaterm/contracts/baseSchemas";
 import * as Context from "effect/Context";
 
 /**

@@ -1,5 +1,5 @@
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
-import type { ScopedThreadRef } from "@supaterm/contracts";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 
 import { isSplit } from "../chatPanes/layout";

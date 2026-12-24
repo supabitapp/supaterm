@@ -1,4 +1,5 @@
-import { DEFAULT_SERVER_SETTINGS, ProviderInstanceId } from "@supaterm/contracts";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
 import { DEFAULT_CLIENT_SETTINGS, type ClientSettings } from "@supaterm/contracts/settings";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 

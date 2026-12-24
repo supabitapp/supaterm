@@ -1,6 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { RelayGateway } from "@supaterm/client-runtime/relay";
-import type { DesktopRelayViaChange, IrohRoute } from "@supaterm/contracts";
+import type { DesktopRelayViaChange } from "@supaterm/contracts/ipc";
+import type { IrohRoute } from "@supaterm/contracts/relay";
 import * as Effect from "effect/Effect";
 import { afterEach, vi } from "vite-plus/test";
 import { layer } from "./relayGateway.ts";

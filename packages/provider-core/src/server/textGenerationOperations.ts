@@ -2,7 +2,9 @@ import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import { type ChatAttachment, type ModelSelection, TextGenerationError } from "@supaterm/contracts";
+import type { ChatAttachment } from "@supaterm/contracts/chatAttachment";
+import { TextGenerationError } from "@supaterm/contracts/git";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import { formatGeneratedBranchName, sanitizeFeatureBranchName } from "@supaterm/shared/git";
 import { extractJsonObject } from "@supaterm/shared/schemaJson";
 

@@ -1,10 +1,7 @@
-import type {
-  EnvironmentId,
-  ModelSelection,
-  ProjectId,
-  ServerProvider,
-  ServerSettings,
-} from "@supaterm/contracts";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import type { ServerProvider } from "@supaterm/contracts/server";
+import type { ServerSettings } from "@supaterm/contracts/settings";
 
 import { type ProviderInstanceEntry, providerInstanceEntriesFor } from "./providerInstances";
 

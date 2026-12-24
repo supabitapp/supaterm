@@ -18,7 +18,7 @@ import * as Schema from "effect/Schema";
 import {
   DesktopBackendBootstrap,
   type DesktopBackendBootstrap as DesktopBackendBootstrapValue,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/desktopBootstrap";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as NetService from "@supaterm/shared/Net";
 import { DEFAULT_SIGNAL_EXPORT } from "@supaterm/shared/observability";

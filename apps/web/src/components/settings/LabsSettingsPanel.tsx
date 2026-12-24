@@ -1,7 +1,7 @@
 import {
   DEFAULT_WORKFLOW_SKIPPED_RUNS_KEPT,
   MAX_WORKFLOW_SKIPPED_RUNS_KEPT,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/settings";
 import { NumberField, NumberFieldGroup, NumberFieldInput } from "../ui/number-field";
 import { commitNumberFieldOnEnter } from "./commitNumberFieldOnEnter";
 import {
@@ -9,9 +9,8 @@ import {
   managedCapabilityDenial,
 } from "@supaterm/client-runtime/contract-labels";
 import { firstManagedDenial } from "@supaterm/client-runtime/managed-policy";
-import { ArrowRightIcon } from "@supaterm/icons";
 import { Link } from "@tanstack/react-router";
-import { T, useGT, useMessages } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 
 import { threadPopoutsSupported } from "~/threadPopoutStore";
 import { SettingsSwitch } from "./SettingsSwitch";
@@ -38,22 +37,13 @@ export function LabsSettingsPanel() {
   const { connectedEnvironments } = useSettingsScope();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
-  const supported = (
-    feature:
-      | "workflows"
-      | "threadGroups"
-      | "backgroundCompaction"
-      | "simlockDeviceHosts"
-      | "agentMcpServerUpdates",
-  ) =>
+  const supported = (feature: "workflows" | "threadGroups" | "backgroundCompaction") =>
     connectedEnvironments.length > 0 &&
     connectedEnvironments.every(
       (environment) => environment.serverConfig?.environment.capabilities[feature] === true,
     );
   const showThreadGroups = supported("threadGroups");
   const showBackgroundCompaction = supported("backgroundCompaction");
-  const showSimlock = supported("simlockDeviceHosts");
-  const showGateway = supported("agentMcpServerUpdates");
   const showShareLinks = connectedEnvironments.length > 0;
   return (
     <SettingsPageContainer>
@@ -147,96 +137,7 @@ export function LabsSettingsPanel() {
         {showShareLinks ? <ShareLinksRow /> : null}
         <DeleteOldToolCallsRow />
       </SettingsSection>
-      {showGateway || showSimlock ? (
-        <SettingsSection id="alpha" title={gt`Alpha`}>
-          {showGateway ? <McpGatewayRow /> : null}
-          {showSimlock ? <SimlockHostsRow /> : null}
-        </SettingsSection>
-      ) : null}
     </SettingsPageContainer>
-  );
-}
-
-function McpGatewayRow() {
-  const searchableSetting = useSearchableSetting();
-  const { environment } = useSettingsScope();
-  const settings = useScopedSettings();
-  const updateSettings = useUpdateScopedSettings();
-  const gt = useGT();
-  return (
-    <SettingsRow
-      serverScoped
-      {...searchableSetting("mcp-gateway-beta")}
-      settingKeys={["mcpGatewayEnabled"]}
-      description={
-        <span className="grid max-w-prose gap-2 text-pretty">
-          <span>
-            {gt`Supaterm handles HTTP MCP sign-in. Sign in again here if you signed in elsewhere. Once Supaterm knows the tools, Claude starts command servers on first use. To start a server every session, use Settings → Tools. Changes apply when the agent restarts.`}
-          </span>
-          {environment?.serverConfig?.settings.mcpGatewayEnabled && (
-            <Link
-              to="/settings/tools"
-              search={{ machine: environment.environmentId }}
-              className="inline-flex w-fit items-center gap-1 rounded-sm font-medium text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-            >
-              <T>Manage MCP servers</T>
-              <ArrowRightIcon aria-hidden className="size-3.5" />
-            </Link>
-          )}
-        </span>
-      }
-      control={
-        <ScopedSwitch
-          settingKeys={["mcpGatewayEnabled"]}
-          checked={settings.mcpGatewayEnabled}
-          onCheckedChange={(checked) => updateSettings({ mcpGatewayEnabled: Boolean(checked) })}
-          aria-label={gt`MCP gateway`}
-        />
-      }
-    />
-  );
-}
-
-function SimlockHostsRow() {
-  const searchableSetting = useSearchableSetting();
-  const settings = useScopedSettings();
-  const updateSettings = useUpdateScopedSettings();
-  const setting = searchableSetting("simlock-hosts");
-  return (
-    <SettingsRow
-      serverScoped
-      {...setting}
-      settingKeys={["simlockDeviceHostsEnabled"]}
-      description={
-        <T>
-          Add your own{" "}
-          <a
-            href="https://incubator.callstack.com/simlock/"
-            target="_blank"
-            rel="noreferrer"
-            className="underline underline-offset-2"
-          >
-            Simlock
-          </a>{" "}
-          pool in{" "}
-          <Link to="/settings/devices" className="underline underline-offset-2">
-            Devices
-          </Link>{" "}
-          to lease simulators and emulators. This feature may change or break. Supaterm never
-          installs Simlock.
-        </T>
-      }
-      control={
-        <ScopedSwitch
-          settingKeys={["simlockDeviceHostsEnabled"]}
-          checked={settings.simlockDeviceHostsEnabled}
-          onCheckedChange={(checked) =>
-            updateSettings({ simlockDeviceHostsEnabled: Boolean(checked) })
-          }
-          aria-label={setting.title}
-        />
-      }
-    />
   );
 }
 

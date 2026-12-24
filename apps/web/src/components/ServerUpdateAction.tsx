@@ -1,16 +1,16 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   AuthEnvironmentMaintainScope,
-  type AuthSessionState,
   sessionGrantsScope,
-} from "@supaterm/contracts";
+  type AuthSessionState,
+} from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type {
-  DesktopUpdateChannel,
-  EnvironmentId,
   ServerInstallation,
   ServerSelfUpdateCapability,
-} from "@supaterm/contracts";
-import type { AsyncResult } from "effect/reactivity";
+} from "@supaterm/contracts/environment";
+import type { DesktopUpdateChannel } from "@supaterm/contracts/ipc";
+import type * as AsyncResult from "effect/reactivity/AsyncResult";
 import { environmentSession } from "~/state/session";
 import {
   serverUpdateFailureText,

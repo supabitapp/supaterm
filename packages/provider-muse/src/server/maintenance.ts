@@ -1,4 +1,5 @@
-import { ProviderDriverKind, type ServerProvider } from "@supaterm/contracts";
+import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import { compareSemverVersions } from "@supaterm/shared/semver";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

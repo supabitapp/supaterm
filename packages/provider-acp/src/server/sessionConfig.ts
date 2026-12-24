@@ -1,4 +1,4 @@
-import type { ProviderOptionChoice, ProviderOptionDescriptor } from "@supaterm/contracts";
+import type { ProviderOptionChoice, ProviderOptionDescriptor } from "@supaterm/contracts/model";
 import type * as EffectAcpSchema from "effect-acp/compat";
 
 export interface AcpSessionMode {

@@ -1,4 +1,4 @@
-import type { CodexMicroSettings } from "@supaterm/contracts";
+import type { CodexMicroSettings } from "@supaterm/contracts/codexMicro";
 
 import { updateClientSettings } from "../../hooks/useSettings";
 

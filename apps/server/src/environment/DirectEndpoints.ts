@@ -3,7 +3,7 @@
  * Only bound addresses are listed: a loopback-only server lists none, because its loopback
  * address means a different machine to every client.
  */
-import type { ServerDirectEndpoint } from "@supaterm/contracts";
+import type { ServerDirectEndpoint } from "@supaterm/contracts/server";
 import {
   buildTailscaleHttpsBaseUrl,
   probeTailscaleHttpsEndpoint,
@@ -17,7 +17,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
-import { HttpClient } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";

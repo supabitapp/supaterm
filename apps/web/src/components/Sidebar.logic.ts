@@ -1,5 +1,9 @@
 import type { ThreadGroupSection } from "@supaterm/client-runtime/state/thread-groups";
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedProjectRef, ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { ContextMenuItem } from "@supaterm/contracts/ipc";
+import type { ResolvedKeybindingsConfig } from "@supaterm/contracts/keybindings";
+import { isOrchestrationV2RunNotYetRunning } from "@supaterm/contracts/orchestrationV2";
 import {
   scopeProjectRef,
   scopeThreadRef,
@@ -10,14 +14,6 @@ import * as React from "react";
 import { defaultAnimateLayoutChanges, type AnimateLayoutChanges } from "@dnd-kit/sortable";
 import { threadKey as threadEntityKey } from "@supaterm/client-runtime/state/entities";
 import { isShownUnderParent, movedThreadCopyKeys } from "@supaterm/client-runtime/state/threads";
-import {
-  type ContextMenuItem,
-  isOrchestrationV2RunNotYetRunning,
-  type ProjectId,
-  type ResolvedKeybindingsConfig,
-  type ScopedProjectRef,
-  type ScopedThreadRef,
-} from "@supaterm/contracts";
 import type { SidebarProjectSortOrder, SidebarThreadSortOrder } from "@supaterm/contracts/settings";
 import {
   hasUnseenCompletion,

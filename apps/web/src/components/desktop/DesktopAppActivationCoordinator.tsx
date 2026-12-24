@@ -1,4 +1,4 @@
-import type { DesktopAppActivationRequest } from "@supaterm/contracts";
+import type { DesktopAppActivationRequest } from "@supaterm/contracts/desktopAppActivation";
 import { useEffect, useEffectEvent, useState } from "react";
 
 import {

@@ -1,12 +1,11 @@
+import type { MessageId, TurnItemId } from "@supaterm/contracts/baseSchemas";
 import {
   OrchestrationV2ConversationMessage,
   OrchestrationV2TurnItem,
-  type MessageId,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadStreamItem,
   type OrchestrationV2ThreadTextDelta,
-  type TurnItemId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import type * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

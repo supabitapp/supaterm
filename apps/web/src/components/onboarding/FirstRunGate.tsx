@@ -2,7 +2,7 @@ import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { useAtomValue } from "@effect/atom-react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useEffect, useState } from "react";
 
 import { environmentCatalog } from "../../connection/catalog";

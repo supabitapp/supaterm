@@ -24,13 +24,12 @@ import { workEntryDisplay, workEntryReadOutput } from "./MessagesTimeline.logic"
 import { inspectorHasDetail, inspectorRepeatsLabel } from "./V2ItemInspector.logic";
 import { workEntryIconName } from "@supaterm/client-runtime/work-log/entry-icon";
 import { WorkLogDetails, WorkLogRow } from "./WorkLog";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   type OrchestrationV2ThreadReference,
   type OrchestrationV2TurnItem,
-  type ThreadId,
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import {
   getQuestionAnswerHistory,
   getQuestionTextPreview,
@@ -80,7 +79,7 @@ import { useAssetUrls } from "../../assets/assetUrls";
 import { observeResize } from "../../lib/observeResize";
 import { useThreadTitle } from "../../state/threadTitles";
 import { useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { environmentPresentations } from "../../state/presentation";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { useTurnItemDetail } from "../../state/queries";
@@ -201,9 +200,7 @@ export function ThreadReadLabel({
     children: label.title,
   };
   const title = !linked ? (
-    // Not `truncate`: the live row's `background-clip: text` shine paints a right-to-left
-    // scroll container's text at the wrong offset, so this clips without scrolling.
-    <span className="min-w-0 overflow-clip text-ellipsis whitespace-nowrap" dir={dir}>
+    <span className="min-w-0 truncate" dir={dir}>
       {label.title}
     </span>
   ) : label.useLinkedRoute || links.has(label.environmentId) ? (
@@ -1043,7 +1040,7 @@ function QuestionAnswerHistory({
   hidden,
   revealRef,
 }: {
-  answer: import("@supaterm/contracts").UserInputAttachmentAnswerPayload;
+  answer: import("@supaterm/contracts/providerPolicy").UserInputAttachmentAnswerPayload;
   questions: ReturnType<typeof userInputRequestQuestions>;
   hidden: boolean;
   revealRef: ReturnType<typeof findRevealRef>;

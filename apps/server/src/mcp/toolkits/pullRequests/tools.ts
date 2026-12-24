@@ -1,8 +1,10 @@
+import { PositiveInt, TrimmedNonEmptyString, ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
-  McpCapabilityUnavailableError,
   OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,
-  PositiveInt,
+} from "@supaterm/contracts/orchestratorMcp";
+import { McpCapabilityUnavailableError } from "@supaterm/contracts/previewAutomation";
+import {
   PullRequestCheck,
   PullRequestCommentKind,
   PullRequestChecksState,
@@ -12,15 +14,17 @@ import {
   PullRequestMergeMethod,
   PullRequestReviewVerdict,
   PullRequestReviewDecision,
-  PullRequestReviewGuide,
-  PullRequestReviewGuideRun,
   PullRequestState,
   PullRequestUnavailableError,
+} from "@supaterm/contracts/pullRequest";
+import {
+  PullRequestReviewGuide,
+  PullRequestReviewGuideRun,
+} from "@supaterm/contracts/pullRequestReviewGuide";
+import {
   PullRequestWatchUntil,
   ThreadPullRequestLinkSource,
-  TrimmedNonEmptyString,
-  ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/threadPullRequest";
 import * as Schema from "effect/Schema";
 import * as McpSchema from "effect/ai/McpSchema";
 import * as Tool from "effect/ai/Tool";
@@ -856,7 +860,7 @@ const MergePullRequestTool = Tool.make("pull_request_merge", {
     method: Schema.optional(PullRequestMergeMethod),
     auto: Schema.optional(
       Schema.Boolean.annotate({
-        description: "Merge when required checks pass, including later pushes.",
+        description: "Merge when required checks pass. GitLab: a push cancels.",
       }),
     ),
     stack: Schema.optional(

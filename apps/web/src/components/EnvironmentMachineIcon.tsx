@@ -1,4 +1,4 @@
-import type { EnvironmentMachineKind } from "@supaterm/contracts";
+import type { EnvironmentMachineKind } from "@supaterm/contracts/environment";
 import { CloudIcon, type IconProps, LaptopIcon, MonitorIcon, ServerIcon } from "@supaterm/icons";
 import { useId, type FunctionComponent, type SVGProps } from "react";
 import { LinuxIcon } from "./Icons";

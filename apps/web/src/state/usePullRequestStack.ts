@@ -1,12 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  ThreadPullRequestLink,
-  type EnvironmentId,
-  type PullRequestDetail,
-  type PullRequestRef,
-} from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { PullRequestDetail, PullRequestRef } from "@supaterm/contracts/pullRequest";
+import { ThreadPullRequestLink } from "@supaterm/contracts/threadPullRequest";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import * as Schema from "effect/Schema";
 import { allowsSinglePullRequestMerge } from "../components/pullRequest/pullRequestDetail.logic";
 import {

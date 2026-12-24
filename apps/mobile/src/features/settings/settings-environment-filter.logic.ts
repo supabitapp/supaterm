@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 
 /**
  * Toggles one connected environment in the Settings scope. `null` means every environment.

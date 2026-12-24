@@ -1,17 +1,16 @@
+import { type EnvironmentId, TrimmedNonEmptyString } from "@supaterm/contracts/baseSchemas";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import { WS_METHODS } from "@supaterm/contracts/rpc";
 import {
-  type EnvironmentId,
   isProviderWorkspaceSnapshotPending,
-  ProviderInstanceId,
   type ServerConfig,
-  SERVER_SETTINGS_DEFAULTS_DIGEST,
   type ServerConfigStreamEvent,
   type ServerLifecycleReadyPayload,
   type ServerLifecycleWelcomePayload,
   type ServerSelfUpdateOutcome,
   type ServerProviderWorkspaceSnapshot,
-  TrimmedNonEmptyString,
-  WS_METHODS,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/server";
+import { SERVER_SETTINGS_DEFAULTS_DIGEST } from "@supaterm/contracts/settings";
 import { KEYBINDINGS_DEFAULTS_DIGEST } from "@supaterm/shared/keybindings";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

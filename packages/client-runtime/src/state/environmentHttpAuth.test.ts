@@ -1,16 +1,17 @@
 import { describe, expect, it } from "@effect/vitest";
+import type { AuthSessionState } from "@supaterm/contracts/auth";
+import { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import {
-  EnvironmentId,
   ORCHESTRATION_PROTOCOL_HEADER,
   ORCHESTRATION_PROTOCOL_VERSION_TEXT,
-  ProjectId,
-  type AuthSessionState,
+} from "@supaterm/contracts/environment";
+import {
   type OrchestrationV2ShellSnapshot,
+  type OrchestrationV2ThreadHistoryPage,
   OrchestrationV2ThreadDetailSnapshot,
   OrchestrationV2ThreadBoundedSnapshot,
   OrchestrationV2ThreadTranscript,
-  type OrchestrationV2ThreadHistoryPage,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -21,8 +22,8 @@ import * as Schema from "effect/Schema";
 import * as Fiber from "effect/Fiber";
 import * as Queue from "effect/Queue";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { TestClock } from "effect/testing";
-import type { HttpClient } from "effect/http";
+import * as TestClock from "effect/testing/TestClock";
+import type * as HttpClient from "effect/http/HttpClient";
 
 import {
   AVAILABLE_CONNECTION_STATE,

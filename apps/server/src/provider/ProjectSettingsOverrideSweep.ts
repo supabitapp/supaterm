@@ -3,7 +3,7 @@ import * as NodeUtil from "node:util";
 import {
   PROJECT_SCOPED_SERVER_SETTING_KEYS,
   type ProjectSettingsOverrides,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/settings";
 import * as Effect from "effect/Effect";
 
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";

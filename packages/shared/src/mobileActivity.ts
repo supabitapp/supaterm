@@ -1,11 +1,11 @@
+import type { ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
   isListedThreadLineage,
   isOrchestrationV2RunInProgress,
   isOrchestrationV2RunNotYetRunning,
   isProviderNativeSubagentThread,
   type OrchestrationV2ThreadShell,
-  type ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import {
   isSnoozed,
@@ -148,8 +148,9 @@ export function requestOutlivesRun(
 function childActivity(child: OrchestrationV2ThreadShell): ThreadActivity | null {
   if (isProviderNativeSubagentThread(child)) return null;
   const activity = threadActivity(child);
-  if (activity?.kind === "held" || activity?.kind === "result") return null;
-  if (activity?.kind !== "wait" || child.lineage.sideChat === true) return activity;
+  const sideChat = child.lineage.sideChat === true;
+  if (activity?.kind === "held" || (activity?.kind === "result" && !sideChat)) return null;
+  if (activity?.kind !== "wait" || sideChat) return activity;
   const request = child.pendingRuntimeRequest;
   if (!request || requestOutlivesRun(child)) return activity;
   if (request.kind === "user_input" || child.activityRunStatus == null) return null;
@@ -206,7 +207,8 @@ export function isActivityResult(status: ActivityStatus) {
 
 /**
  * One ranked row per listed thread with something to show. Subagents and side chats fold into
- * the listed thread that owns them; `lookup` must resolve those ancestors.
+ * the listed thread that owns them; `lookup` must resolve those ancestors. A finished side chat
+ * also gets a row of its own for its result.
  */
 export function activityRows(
   threads: Iterable<OrchestrationV2ThreadShell>,
@@ -231,6 +233,9 @@ export function activityRows(
     }
     return thread;
   };
+  const seenResult = (thread: OrchestrationV2ThreadShell, result: ActivityResult) =>
+    result.dismissed || (thread.lastVisitedAt != null && millis(thread.lastVisitedAt) >= result.at);
+  const rows: ActivityRow[] = [];
   for (const source of threads) {
     const root = rootOf(source);
     if (!root) continue;
@@ -239,10 +244,22 @@ export function activityRows(
     if (source.id === root.id) entry.own = threadActivity(root);
     else {
       const activity = childActivity(source);
-      if (activity) entry.children.push(activity);
+      if (activity?.kind !== "result") {
+        if (activity) entry.children.push(activity);
+      } else if (!isSnoozed(root, now)) {
+        const { result } = activity;
+        rows.push({
+          thread: source,
+          status: result.status,
+          at: result.at,
+          waits: [],
+          held: null,
+          result,
+          dismissed: seenResult(source, result),
+        });
+      }
     }
   }
-  const rows: ActivityRow[] = [];
   for (const { thread, own, children } of roots.values()) {
     const waits = [own, ...children]
       .flatMap((activity) => (activity?.kind === "wait" ? [activity.wait] : []))
@@ -278,11 +295,7 @@ export function activityRows(
         waits,
         held,
         result,
-        dismissed:
-          result !== null &&
-          shown === result &&
-          (result.dismissed ||
-            (thread.lastVisitedAt != null && millis(thread.lastVisitedAt) >= result.at)),
+        dismissed: result !== null && shown === result && seenResult(thread, result),
       });
   }
   return rows.sort((a, b) => compareActivity({ ...a, id: a.thread.id }, { ...b, id: b.thread.id }));

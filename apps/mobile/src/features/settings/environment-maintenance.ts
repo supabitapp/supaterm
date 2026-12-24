@@ -2,9 +2,9 @@ import {
   AuthEnvironmentMaintainScope,
   sessionGrantsScope,
   type AuthSessionState,
-  type ExecutionEnvironmentCapabilities,
-  type ServerProvider,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/auth";
+import type { ExecutionEnvironmentCapabilities } from "@supaterm/contracts/environment";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import {
   CLI_RELEASES_PAGE_URL,
   cliReleaseChannelOf,

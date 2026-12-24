@@ -1,9 +1,6 @@
-import {
-  EnvironmentId,
-  ThreadId,
-  type DeviceServiceState,
-  type ScopedThreadRef,
-} from "@supaterm/contracts";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { DeviceServiceState } from "@supaterm/contracts/device";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 

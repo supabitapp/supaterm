@@ -20,15 +20,10 @@ import {
   replaceComposerContextReferences,
 } from "@supaterm/shared/composerContextReferences";
 import { composerFileLinksToPlainText } from "@supaterm/shared/composerMentionTokens";
-import {
-  parseGoalCommand,
-  type ChatAttachment as ContractChatAttachment,
-  type EnvironmentId,
-  type KeybindingShortcut,
-  type MessageId,
-  type RunId,
-  type ThreadId,
-} from "@supaterm/contracts";
+import type { EnvironmentId, MessageId, RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ChatAttachment as ContractChatAttachment } from "@supaterm/contracts/chatAttachment";
+import type { KeybindingShortcut } from "@supaterm/contracts/keybindings";
+import { parseGoalCommand } from "@supaterm/contracts/orchestrationV2";
 import { resolveUserMessagePresentation } from "@supaterm/client-runtime/user-message";
 import { Link } from "@tanstack/react-router";
 import {

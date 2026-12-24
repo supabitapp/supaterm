@@ -5,11 +5,9 @@ import {
   isRepositoryRootProject,
 } from "@supaterm/client-runtime/state/project-grouping";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
-import {
-  repositoryGroupingKeyOf,
-  type EnvironmentId,
-  type ServerConfig,
-} from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { repositoryGroupingKeyOf } from "@supaterm/contracts/environment";
+import type { ServerConfig } from "@supaterm/contracts/server";
 import { fileBasename, foldLatinDiacritics } from "@supaterm/shared/path";
 
 import { scopedProjectKey } from "../../lib/scopedEntities";

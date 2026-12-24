@@ -1,9 +1,11 @@
 import { Debouncer } from "@tanstack/react-pacer";
-import { EnvironmentId, PullRequestMergeMethod } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { PullRequestMergeMethod } from "@supaterm/contracts/pullRequest";
 import * as Schema from "effect/Schema";
 import { create } from "zustand";
 
 export const PERSISTED_STATE_KEY = "supaterm:ui-state:v1";
+const TAB_PROJECT_SCOPE_KEY = "supaterm:sidebar-project-scope:v1";
 
 export interface PersistedUiState {
   projectOrder?: string[];
@@ -96,6 +98,26 @@ function readPersistedState(): UiState | null {
   } catch {
     return null;
   }
+}
+
+function writeTabProjectScope(projectKeys: readonly string[]): void {
+  try {
+    window.sessionStorage.setItem(TAB_PROJECT_SCOPE_KEY, JSON.stringify(projectKeys));
+  } catch {}
+}
+
+// Each tab keeps its own project filter across reloads. The shared copy seeds
+// new tabs and app launches, where sessionStorage starts empty.
+function readInitialState(): UiState {
+  const shared = readPersistedState() ?? initialState;
+  try {
+    const raw = window.sessionStorage.getItem(TAB_PROJECT_SCOPE_KEY);
+    if (raw !== null) {
+      return { ...shared, sidebarProjectScopeKeys: sanitizeStringArray(JSON.parse(raw)) };
+    }
+  } catch {}
+  writeTabProjectScope(shared.sidebarProjectScopeKeys);
+  return shared;
 }
 
 export function persistState(state: UiState): boolean {
@@ -238,7 +260,7 @@ const debouncedPersistState = new Debouncer(
 );
 
 export const useUiStateStore = create<UiStateStore>((set) => ({
-  ...(readPersistedState() ?? initialState),
+  ...readInitialState(),
   setDefaultAdvertisedEndpointKey: (key) =>
     set((state) => setDefaultAdvertisedEndpointKey(state, key)),
   setSidebarProjectScopeKeys: (projectKeys) =>
@@ -264,6 +286,7 @@ useUiStateStore.subscribe((state, previous) => {
   }
   if (state.sidebarProjectScopeKeys !== previous.sidebarProjectScopeKeys) {
     pendingPreferences.sidebarProjectScopeKeys = state.sidebarProjectScopeKeys;
+    writeTabProjectScope(state.sidebarProjectScopeKeys);
   }
   if (state.defaultAdvertisedEndpointKey !== previous.defaultAdvertisedEndpointKey) {
     pendingPreferences.defaultAdvertisedEndpointKey = state.defaultAdvertisedEndpointKey;

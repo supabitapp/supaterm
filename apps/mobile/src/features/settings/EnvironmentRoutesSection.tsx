@@ -16,12 +16,8 @@ import {
   connectionRouteLatencyLabel,
   type ConnectionRouteLatency,
 } from "@supaterm/client-runtime/connection";
-import { type EnvironmentId, sessionGrantsScope } from "@supaterm/contracts";
-import {
-  AUTH_SCOPE_OPTIONS,
-  sessionPermissionsUnavailableMessage,
-} from "@supaterm/shared/authScopeOptions";
-import { AsyncResult, Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 import * as Option from "effect/Option";
 import * as Haptics from "expo-haptics";
 import { useContext, useState } from "react";
@@ -40,6 +36,7 @@ import { environmentSession } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { connectionTone } from "../connection/connectionTone";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
+import { SessionPermissions } from "./access/SessionPermissions";
 import { SettingsDragHandle } from "./components/SettingsDragHandle";
 import { SettingsSection } from "./components/SettingsSection";
 import { T, useGT, useMessages } from "gt-react-native";
@@ -79,9 +76,6 @@ export function EnvironmentRoutesSection({
   const prepared = useAtomValue(environmentSession.preparedConnectionValueAtom(environmentId));
   const refusedRouteIds =
     useAtomValue(environmentPresentations.presentationAtom(environmentId))?.refusedRouteIds ?? [];
-  const sessionResult = useAtomValue(environmentSession.sessionStateAtom(environmentId));
-  const session = AsyncResult.getOrElse(sessionResult, () => null);
-  const [permissionsOpen, setPermissionsOpen] = useState(false);
   const reorder = useAtomCommand(environmentCatalog.reorderRoutes, "route reorder");
   const removeRoute = useAtomCommand(environmentCatalog.removeRoute, "route removal");
   const [editing, setEditing] = useState(false);
@@ -234,50 +228,11 @@ export function EnvironmentRoutesSection({
         <SettingsActionRow icon="plus" label={gt`Add route`} onPress={onAddRoute} />
       </SettingsSection>
       <SettingsSection>
-        <SettingsActionRow
-          icon={ROUTE_ICONS.vpn}
-          label={gt`Your permissions`}
-          expanded={permissionsOpen}
-          onPress={() => setPermissionsOpen((open) => !open)}
+        <SessionPermissions
+          environmentId={environmentId}
+          connected={activeRouteId !== null}
+          routeContext
         />
-        {permissionsOpen ? (
-          <View className="gap-2 pl-13 pr-4 pb-3">
-            {activeRouteId !== null &&
-            sessionResult._tag !== "Failure" &&
-            !sessionResult.waiting &&
-            session?.authenticated ? (
-              <>
-                <Text textRole="footnote" className="text-foreground-muted">
-                  <T>
-                    Applies to the route marked In use. Other routes may have different permissions
-                    and have not been checked.
-                  </T>
-                </Text>
-                {AUTH_SCOPE_OPTIONS.map(({ scope, title }) => (
-                  <Text key={scope} textRole="footnote" className="text-foreground">
-                    {sessionGrantsScope(session, scope)
-                      ? gt`${{ scope: messages(title) }}: Allowed`
-                      : gt`${{ scope: messages(title) }}: Not granted`}
-                  </Text>
-                ))}
-              </>
-            ) : (
-              <Text textRole="footnote" className="text-foreground-muted">
-                {sessionPermissionsUnavailableMessage(
-                  {
-                    connected: activeRouteId !== null,
-                    failed: sessionResult._tag === "Failure",
-                    rejected:
-                      sessionResult._tag !== "Failure" &&
-                      !sessionResult.waiting &&
-                      session?.authenticated === false,
-                  },
-                  messages,
-                )}
-              </Text>
-            )}
-          </View>
-        ) : null}
       </SettingsSection>
     </>
   );

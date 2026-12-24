@@ -1,12 +1,8 @@
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
-import {
-  AuthOrchestrationOperateScope,
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  type ProjectScript,
-  type ProjectScriptIcon,
-  type ResolvedKeybindingsConfig,
-} from "@supaterm/contracts";
+import { AuthOrchestrationOperateScope, AuthSettingsWriteScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ResolvedKeybindingsConfig } from "@supaterm/contracts/keybindings";
+import type { ProjectScript, ProjectScriptIcon } from "@supaterm/contracts/project";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,

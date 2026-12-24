@@ -5,14 +5,14 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@supaterm/client-runtime/state/runtime";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import type {
-  EnvironmentId,
   ProviderAuthInteraction,
   ProviderAuthRespondInput,
   ProviderAuthResponse,
-  ProviderInstanceId,
-  ServerProvider,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/providerSetup";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import { lazy, Suspense, useRef, useState } from "react";
 import { CopyIcon } from "@supaterm/icons";
 

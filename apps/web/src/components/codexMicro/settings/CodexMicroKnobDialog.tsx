@@ -1,4 +1,4 @@
-import type { CodexMicroEncoderInput, CodexMicroLayout } from "@supaterm/contracts";
+import type { CodexMicroEncoderInput, CodexMicroLayout } from "@supaterm/contracts/codexMicro";
 import { HandIcon, MousePointerClickIcon, RotateCcwIcon, RotateCwIcon } from "@supaterm/icons";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 

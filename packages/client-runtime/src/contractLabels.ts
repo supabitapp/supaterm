@@ -2,21 +2,23 @@
  * Translatable copies of the English labels in `@supaterm/contracts` helpers. Same ids, same
  * English; apps call these instead of the contracts helpers so the text follows the UI language.
  */
+import type { BrowserImportFailureReason } from "@supaterm/contracts/browserImport";
 import {
-  type BrowserImportFailureReason,
-  isRuntimeModeAbove,
   managedCapabilityDenial as contractsManagedCapabilityDenial,
   managedUpdatesDenial as contractsManagedUpdatesDenial,
   type ManagedPolicySummary,
-  type ProjectCloneSnapshot,
-  type ProjectCloneStage,
-  type ProviderRuntimeModeLimit,
+} from "@supaterm/contracts/managedPolicy";
+import {
   RUN_STOPPED_BY_PROVIDER_REASON,
   RUN_STOPPED_BY_USER_REASON,
-  type RuntimeMode,
+} from "@supaterm/contracts/orchestrationV2";
+import type { ProjectCloneSnapshot, ProjectCloneStage } from "@supaterm/contracts/projectClone";
+import { isRuntimeModeAbove, type RuntimeMode } from "@supaterm/contracts/providerPolicy";
+import type { ProviderRuntimeModeLimit } from "@supaterm/contracts/server";
+import {
   type WorktreeSetupStageId,
   worktreeSetupStageLabel as contractsWorktreeSetupStageLabel,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/worktreeSetup";
 import { msg, type Msg, mSource } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -174,6 +176,8 @@ function managedCapabilityDeniedMessage(
       );
     case "linkedEnvironments":
       return resolve(msg`${{ organization }}'s policy does not allow linked environments.`);
+    case "mcpGateway":
+      return resolve(msg`${{ organization }}'s policy does not allow the MCP gateway.`);
   }
 }
 

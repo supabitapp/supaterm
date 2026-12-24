@@ -1,11 +1,11 @@
+import type { ServerSettingsError } from "@supaterm/contracts/settings";
+import { SettingsSecretValue } from "@supaterm/contracts/settingsSecretValue";
 import {
   CloudSpeechApiKey,
-  SettingsSecretValue,
-  type ServerSettingsError,
   OpenRouterSignInError,
   type OpenRouterSignIn as SignIn,
   type OpenRouterSignInStatus,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/speech";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
@@ -16,7 +16,10 @@ import * as Base64Url from "effect/encoding/Base64Url";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
-import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import { ServerSettingsService } from "../serverSettings.ts";
 

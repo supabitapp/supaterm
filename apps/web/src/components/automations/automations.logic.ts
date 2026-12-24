@@ -1,8 +1,17 @@
+import { EnvironmentId, ScheduledTaskId, type ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import {
   isWebhookDedupeTemplate,
   MAX_WEBHOOK_DELIVERY_AGE_MINUTES,
+  scheduledTaskThreadMode,
+  reportedScheduledRunStatus,
   type ScheduledTaskUpsertSchedule,
-} from "@supaterm/contracts";
+  type ScheduledTask,
+  type ScheduledTaskSchedule,
+  type ScheduledTaskThreadMode,
+  type ScheduledTaskSendMode,
+} from "@supaterm/contracts/scheduledTask";
 import {
   parseMaxDeliveryAge,
   parseWebhookFilterDrafts,
@@ -15,19 +24,6 @@ import {
 } from "@supaterm/client-runtime/scheduled-task-webhook";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import {
-  EnvironmentId,
-  type ProjectId,
-  ScheduledTaskId,
-  type ScheduledTask,
-  type ScheduledTaskSchedule,
-  type ScheduledTaskThreadMode,
-  type ScheduledTaskSendMode,
-  scheduledTaskThreadMode,
-  reportedScheduledRunStatus,
-  type ModelSelection,
-  type RuntimeMode,
-} from "@supaterm/contracts";
 import { formatRelativeTimeLabel } from "@supaterm/client-runtime/relative-time";
 import { scheduleTimeZoneLabel } from "@supaterm/client-runtime/scheduled-task-time-zone";
 import type { TimestampFormat } from "@supaterm/contracts/settings";

@@ -6,10 +6,13 @@ import {
   pullRequestPendingEditsAtom,
   withObservedPullRequestMergeability,
 } from "@supaterm/client-runtime/state/pull-requests";
-import type { EnvironmentId, PullRequestListInput, PullRequestRef } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { PullRequestListInput, PullRequestRef } from "@supaterm/contracts/pullRequest";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { observePullRequestSummaries } from "./pull-request-observations";
 import {

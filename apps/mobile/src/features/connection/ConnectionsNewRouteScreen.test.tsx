@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { buildPairingAppLink } from "@supaterm/shared/remote";
 import { CameraView } from "expo-camera";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";

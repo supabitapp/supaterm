@@ -1,6 +1,9 @@
 import { managedCapabilityDenial } from "@supaterm/client-runtime/contract-labels";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
-import { type WorktreeLayoutCommand, type WorktreeLayoutCommandKind } from "@supaterm/contracts";
+import type {
+  WorktreeLayoutCommand,
+  WorktreeLayoutCommandKind,
+} from "@supaterm/contracts/workspaceFolders";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 

@@ -1,5 +1,6 @@
 import { scopedProjectKey } from "@supaterm/client-runtime/environment";
-import { EnvironmentId, ProjectId, ThreadId, type PullRequestRef } from "@supaterm/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { PullRequestRef } from "@supaterm/contracts/pullRequest";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";

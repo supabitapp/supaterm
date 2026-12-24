@@ -1,12 +1,6 @@
-import {
-  ComposerContextId,
-  type ComposerContextRecord,
-  EnvironmentId,
-  MessageId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-} from "@supaterm/contracts";
+import { EnvironmentId, MessageId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { ComposerContextId, type ComposerContextRecord } from "@supaterm/contracts/composerContext";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
 import { serializeAssistantCitation } from "./assistantCitations.ts";

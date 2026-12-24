@@ -1,6 +1,6 @@
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { resolvePendingThreadRequest } from "@supaterm/client-runtime/state/thread-row-status";
-import type { ScopedThreadRef } from "@supaterm/contracts";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { MessagesSquareIcon } from "@supaterm/icons";
 import { T, useGT } from "gt-react";
 

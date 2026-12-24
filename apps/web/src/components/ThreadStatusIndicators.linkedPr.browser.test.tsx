@@ -1,4 +1,5 @@
-import { EnvironmentId, type ThreadPullRequestLink } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ThreadPullRequestLink } from "@supaterm/contracts/threadPullRequest";
 import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../test/render";

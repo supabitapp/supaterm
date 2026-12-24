@@ -1,11 +1,8 @@
-import type {
-  EnvironmentId,
-  ProviderAuthState,
-  ProviderInstallState,
-  ProviderInstanceId,
-  ServerProvider,
-  ServerSettings,
-} from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ProviderAuthState, ProviderInstallState } from "@supaterm/contracts/providerSetup";
+import type { ServerProvider } from "@supaterm/contracts/server";
+import type { ServerSettings } from "@supaterm/contracts/settings";
 import { resolveProviderInstanceDisplayName as agentName } from "@supaterm/client-runtime/state/provider-instance-display";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import {
@@ -14,7 +11,7 @@ import {
   type AtomCommandResult,
 } from "@supaterm/client-runtime/state/runtime";
 import { vendorCliInstallCommand } from "@supaterm/shared/vendorCliInstall";
-import type { Atom } from "effect/reactivity";
+import type * as Atom from "effect/reactivity/Atom";
 import { msg, T, useGT, useMessages, type M } from "gt-react";
 import { CheckIcon, CopyIcon } from "@supaterm/icons";
 import { useEffect, useRef, useState, type ReactNode } from "react";

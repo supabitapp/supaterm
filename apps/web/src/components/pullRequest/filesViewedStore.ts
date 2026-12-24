@@ -3,11 +3,8 @@ import {
   isAtomCommandInterrupted,
   runAtomCommand,
 } from "@supaterm/client-runtime/state/runtime";
-import type {
-  EnvironmentId,
-  PullRequestFilesViewedResult,
-  PullRequestRef,
-} from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { PullRequestFilesViewedResult, PullRequestRef } from "@supaterm/contracts/pullRequest";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import {

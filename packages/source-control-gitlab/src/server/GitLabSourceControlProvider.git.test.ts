@@ -3,7 +3,8 @@ import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
-import { SourceControlProviderKind, type GitCommandError } from "@supaterm/contracts";
+import type { GitCommandError } from "@supaterm/contracts/git";
+import { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";

@@ -1,23 +1,24 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { expect, it } from "@effect/vitest";
+import { AuthSessionId, EnvironmentId, RpcClientId } from "@supaterm/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type {
+  ServerProviderUsageWindow,
+  UsageLimitSourceSnapshot,
+} from "@supaterm/contracts/providerUsageLimits";
+import { SecretProviderId } from "@supaterm/contracts/secretReference";
 import {
-  AuthSessionId,
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  RpcClientId,
-  SecretProviderId,
-  SecretProviderKind,
   ServerConfigStreamEvent,
-  UsageLimitSourceId,
   applyUsageLimitSourceCheckStamps,
   usageLimitSourceCheckStamps,
   type ServerProvider,
-  type ServerProviderUsageWindow,
+} from "@supaterm/contracts/server";
+import {
+  DEFAULT_SERVER_SETTINGS,
+  SecretProviderKind,
   type ServerSettings as ServerSettingsValue,
-  type UsageLimitSourceSnapshot,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/settings";
+import { UsageLimitSourceId } from "@supaterm/contracts/usageLimitSourceId";
 import * as SecretResolver from "@supaterm/secret-provider-core/server/SecretResolver";
 import { collectLimitAccounts } from "@supaterm/shared/usageLimits";
 import * as DateTime from "effect/DateTime";
@@ -31,7 +32,8 @@ import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
-import { HttpClient, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";

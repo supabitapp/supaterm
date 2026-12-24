@@ -1,4 +1,7 @@
-import { DesktopShellEnvironmentSnapshot, ShellEnvironmentPatch } from "@supaterm/contracts";
+import {
+  DesktopShellEnvironmentSnapshot,
+  ShellEnvironmentPatch,
+} from "@supaterm/contracts/resourceTelemetry";
 import {
   applyShellEnvironment,
   buildEnvironmentCaptureCommand,

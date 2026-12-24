@@ -1,13 +1,9 @@
-import {
-  isRuntimeModeAbove,
-  managedRuntimeModeCeilingMessage,
-  ModelSelection,
-  OrchestrationV2AppThread,
-  ProjectId,
-  ProviderInstanceId,
-  RuntimeMode,
-  ThreadId,
-} from "@supaterm/contracts";
+import { ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { managedRuntimeModeCeilingMessage } from "@supaterm/contracts/managedPolicy";
+import { ModelSelection } from "@supaterm/contracts/modelSelection";
+import { OrchestrationV2AppThread } from "@supaterm/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import { isRuntimeModeAbove, RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

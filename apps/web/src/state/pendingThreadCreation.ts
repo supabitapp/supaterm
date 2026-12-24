@@ -3,7 +3,7 @@ import {
   type PendingThreadCreation,
 } from "@supaterm/client-runtime/pending-thread-creation";
 import { optimisticThreadCreationShell } from "@supaterm/client-runtime/state/thread-creation";
-import type { OrchestrationV2ThreadShell } from "@supaterm/contracts";
+import type { OrchestrationV2ThreadShell } from "@supaterm/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import type { PendingThreadTurn } from "./threadOutbox";
 import { mSource, msg } from "gt-react";

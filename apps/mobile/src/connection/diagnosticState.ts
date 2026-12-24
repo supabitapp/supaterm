@@ -1,9 +1,10 @@
 import type { SupervisorConnectionState } from "@supaterm/client-runtime/connection";
 import { enabledEnvironmentIds } from "@supaterm/client-runtime/state/connections";
 import type { EnvironmentShellStatus } from "@supaterm/client-runtime/state/shell";
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { diagnosticEnvironment, logDiagnostic } from "../lib/diagnosticLog";
 import { appAtomRegistry } from "../state/atom-registry";
 import { environmentShell } from "../state/shell";

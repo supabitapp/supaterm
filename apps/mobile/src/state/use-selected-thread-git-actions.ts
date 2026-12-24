@@ -14,11 +14,11 @@ import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
   EnvironmentAuthorizationError,
-  type GitRunStackedActionResult,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/auth";
+import type { GitRunStackedActionResult } from "@supaterm/contracts/git";
 import { sanitizeFeatureBranchName } from "@supaterm/shared/git";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import { useBranches } from "./queries";
 import { threadEnvironment } from "./threads";

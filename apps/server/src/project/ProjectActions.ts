@@ -4,14 +4,13 @@
  *
  * @module ProjectActions
  */
+import type { Project, ProjectScript } from "@supaterm/contracts/project";
+import type { ServerSettingsError } from "@supaterm/contracts/settings";
 import type {
-  Project,
-  ProjectScript,
   ProjectScriptApproval,
   ProjectScriptTrigger,
-  ServerSettingsError,
   TaskFolderError,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/workspaceFolders";
 import * as Shared from "@supaterm/shared/projectScripts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

@@ -1,5 +1,5 @@
 import * as Predicate from "effect/Predicate";
-import { HttpClientError } from "effect/http";
+import * as HttpClientError from "effect/http/HttpClientError";
 import { isTransportConnectionErrorMessage } from "./errors/transport.ts";
 import {
   directFileAttachmentUploadBytes,

@@ -1,6 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import { AuthStandardClientScopes } from "@supaterm/contracts";
+import { AuthStandardClientScopes } from "@supaterm/contracts/auth";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Clock from "effect/Clock";

@@ -7,8 +7,8 @@ import {
   sidebarRowLayoutEditedAt,
   withoutSidebarRowItem,
 } from "@supaterm/client-runtime/thread-row-layout";
-import type { SidebarThreadRows } from "@supaterm/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { SidebarThreadRows } from "@supaterm/contracts/settings";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useMemo } from "react";
 
 import type { Preferences } from "../../persistence/mobile-preferences";

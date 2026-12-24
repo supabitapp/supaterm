@@ -1,4 +1,4 @@
-import { DEFAULT_CLIENT_SETTINGS } from "@supaterm/contracts";
+import { DEFAULT_CLIENT_SETTINGS } from "@supaterm/contracts/settings";
 import { createMemoryHistory, createRootRoute, createRouter } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { expect, it, vi } from "vite-plus/test";

@@ -7,6 +7,7 @@ import { AppText, type AppTextProps } from "./AppText";
 import { SymbolView, type AppSymbolName } from "./AppSymbol";
 
 export const LIST_ROW_PRESSED_CLASS_NAME = "ios:active:bg-foreground/10";
+export const LIST_ROW_PRESSED_WITHOUT_RIPPLE_CLASS_NAME = `${LIST_ROW_PRESSED_CLASS_NAME} android:active:opacity-70`;
 export const LIST_ROW_RIPPLE_CLASS_NAME = "bg-foreground/10";
 
 export interface ListRowContentProps {
@@ -15,10 +16,14 @@ export interface ListRowContentProps {
   readonly leading?: ReactNode;
   readonly label: string;
   readonly description?: string;
+  /** Why the row's last action failed, in the failure color. */
+  readonly problem?: string | undefined;
   readonly detail?: string;
   /** Rich secondary content under the description, such as scores with emphasized values. */
   readonly meta?: ReactNode;
   readonly disabled?: boolean;
+  /** Keeps what is under the label to one line, for a row that shows all of it when tapped. */
+  readonly oneLine?: boolean;
   readonly labelLines?: number;
   readonly labelEllipsizeMode?: AppTextProps["ellipsizeMode"];
   readonly descriptionLines?: number;
@@ -30,9 +35,11 @@ export function ListRowLayout({
   leading,
   label,
   description,
+  problem,
   detail,
   meta,
   disabled,
+  oneLine,
   labelLines,
   labelEllipsizeMode,
   descriptionLines,
@@ -54,7 +61,7 @@ export function ListRowLayout({
     <AppText
       textRole="footnote"
       className="text-foreground-muted"
-      numberOfLines={descriptionLines}
+      numberOfLines={oneLine ? 1 : descriptionLines}
       ellipsizeMode={descriptionEllipsizeMode}
       lineBreakStrategyIOS="push-out"
     >
@@ -67,7 +74,7 @@ export function ListRowLayout({
         "flex-row items-center gap-3 px-4",
         descriptionBelow && description && "flex-wrap gap-y-1",
         compact ? "min-h-[44px] py-2.5 android:min-h-[48px]" : "min-h-14 py-3",
-        (description || meta) && (compact ? "min-h-16 py-3" : "min-h-18"),
+        (description || problem || meta) && (compact ? "min-h-16 py-3" : "min-h-18"),
       )}
     >
       {icon ? (
@@ -107,6 +114,15 @@ export function ListRowLayout({
           {label}
         </AppText>
         {descriptionBelow ? null : hint}
+        {problem ? (
+          <AppText
+            textRole="footnote"
+            className="text-danger-foreground"
+            numberOfLines={oneLine ? 1 : undefined}
+          >
+            {problem}
+          </AppText>
+        ) : null}
         {detail && stackDetail ? (
           <AppText textRole="footnote" className="text-foreground-muted">
             {detail}

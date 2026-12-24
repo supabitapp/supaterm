@@ -1,7 +1,7 @@
 import type { EnvironmentConnectionPhase } from "@supaterm/client-runtime/connection";
 import type { EnvironmentShellStatus } from "@supaterm/client-runtime/state/shell";
-import type { EnvironmentId, ProjectId } from "@supaterm/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { WorkspaceSelections } from "../../persistence/mobile-preferences";
 import { scopedProjectKey } from "../../lib/scopedEntities";

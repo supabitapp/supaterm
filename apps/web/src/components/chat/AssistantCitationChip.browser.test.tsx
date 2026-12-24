@@ -1,4 +1,5 @@
-import { type AssistantCitation, EnvironmentId, MessageId, ThreadId } from "@supaterm/contracts";
+import type { AssistantCitation } from "@supaterm/contracts/assistantCitations";
+import { EnvironmentId, MessageId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
   serializeAssistantCitation,
   withAssistantCitationComment,

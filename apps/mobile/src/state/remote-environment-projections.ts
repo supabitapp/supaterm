@@ -3,9 +3,10 @@ import type {
   PreparedConnection,
 } from "@supaterm/client-runtime/connection";
 import { connectionCatalogDisplayUrl } from "@supaterm/client-runtime/connection";
-import type { EnvironmentId, ServerConfig } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ServerConfig } from "@supaterm/contracts/server";
 import * as Option from "effect/Option";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { SavedRemoteConnection } from "../lib/connection";
 import type { EnvironmentRuntimeState } from "./remote-runtime-types";

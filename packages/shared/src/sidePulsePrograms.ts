@@ -1,4 +1,8 @@
-import type { SidePulseEffect, SidePulseLedState, SidePulseSettings } from "@supaterm/contracts";
+import type {
+  SidePulseEffect,
+  SidePulseLedState,
+  SidePulseSettings,
+} from "@supaterm/contracts/sidePulse";
 
 export const SIDE_PULSE_LED_COUNT = 8;
 export const SIDE_PULSE_OFF_PROGRAM = "off 1s";

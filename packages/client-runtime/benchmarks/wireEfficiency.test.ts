@@ -1,47 +1,54 @@
-import { CALM_HOST_PRESSURE, OrchestrationV2GetThreadProjectionInput } from "@supaterm/contracts";
-// oxlint-disable effecttsgo/node-builtin-import -- Writes optional benchmark reports and JSON artifacts in Node.
-import * as NodeFS from "node:fs";
-import * as NodePath from "node:path";
-import { describe, expect, it } from "@effect/vitest";
-import { vi } from "vite-plus/test";
 import {
   CheckpointId,
   CheckpointRef,
   CheckpointScopeId,
   CommandId,
   EnvironmentId,
+  NodeId,
+  ProjectId,
+  ProviderSessionId,
+  ThreadId,
+  TurnItemId,
+} from "@supaterm/contracts/baseSchemas";
+import {
   IssueSummariesInput,
   IssueSummary,
   IssueTrackerKind,
-  NodeId,
+  type IssueRef,
+} from "@supaterm/contracts/issue";
+import {
+  OrchestrationV2GetThreadProjectionInput,
   ORCHESTRATION_V2_WS_METHODS,
   OrchestrationV2Command,
   OrchestrationV2GetThreadTitlesInput,
   OrchestrationV2ThreadProjection,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ProviderSessionId,
-  PullRequestRef,
-  PullRequestRefreshSignal,
-  PullRequestSubscribeRefreshesInput,
-  PullRequestSummary,
-  ReviewDiffPreviewInput,
-  ReviewDiffPreviewResult,
-  ServerLifecycleStreamEvent,
-  SourceControlProviderKind,
-  ThreadId,
-  TurnItemId,
-  WS_METHODS,
-  type IssueRef,
   type OrchestrationV2Checkpoint,
   type OrchestrationV2CheckpointScope,
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2ProviderCapabilities,
   type OrchestrationV2ProviderSession,
   type OrchestrationV2TurnItem,
+} from "@supaterm/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import {
+  PullRequestRef,
+  PullRequestRefreshSignal,
+  PullRequestSubscribeRefreshesInput,
+  PullRequestSummary,
+} from "@supaterm/contracts/pullRequest";
+import { CALM_HOST_PRESSURE } from "@supaterm/contracts/resourceTelemetry";
+import { ReviewDiffPreviewInput, ReviewDiffPreviewResult } from "@supaterm/contracts/review";
+import { WS_METHODS } from "@supaterm/contracts/rpc";
+import {
+  ServerLifecycleStreamEvent,
   type ServerConfig as ServerConfigType,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/server";
+import { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
+// oxlint-disable effecttsgo/node-builtin-import -- Writes optional benchmark reports and JSON artifacts in Node.
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
+import { describe, expect, it } from "@effect/vitest";
+import { vi } from "vite-plus/test";
 import { MAX_SOCKET_ACK_WINDOW } from "@supaterm/shared/socketFrameParts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
@@ -53,7 +60,9 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import type { FakeWebSocket } from "../testkit/FakeHost.ts";
 import * as Story from "../testkit/story/Story.ts";

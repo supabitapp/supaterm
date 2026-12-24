@@ -1,4 +1,4 @@
-import type { ServerProvider } from "@supaterm/contracts";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 
 import { reuseProvidersIgnoringCheckedAt } from "./serverProviders.logic";

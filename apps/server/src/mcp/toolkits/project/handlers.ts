@@ -1,18 +1,15 @@
+import { GitRefName, MessageId, ThreadId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import {
-  GitRefName,
   linkOriginIsFenced,
-  MessageId,
-  type ModelSelection,
-  ThreadId,
-  OrchestratorMcpFailure,
   type OrchestrationV2ThreadLaunchWorkspaceStrategy,
-  ProjectId,
-  type TaskFolderError,
-  type Project as ProjectRecord,
-  type ServerProvider,
-  SUPATERM_PROJECT_FILE_NAME,
-} from "@supaterm/contracts";
-import type { Tool } from "effect/ai";
+} from "@supaterm/contracts/orchestrationV2";
+import { OrchestratorMcpFailure } from "@supaterm/contracts/orchestratorMcp";
+import type { Project as ProjectRecord } from "@supaterm/contracts/project";
+import type { ServerProvider } from "@supaterm/contracts/server";
+import { SUPATERM_PROJECT_FILE_NAME } from "@supaterm/contracts/supatermProjectFile";
+import type { TaskFolderError } from "@supaterm/contracts/workspaceFolders";
+import type * as Tool from "effect/ai/Tool";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";

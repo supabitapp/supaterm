@@ -1,16 +1,17 @@
-import {
-  type ChatAttachment,
-  type ChatFileAttachment,
-  type ComposerContextRecord,
-  type GuestMessageAttribution,
-  type OrchestrationMessageContext,
-  type OrchestrationV2Actor,
-  type OrchestrationV2CreationSource,
-  type OrchestrationV2TurnItem,
-  type OrchestrationV2UserMessageInputIntent,
-  type ReviewCommentContextRecord,
-  type ScheduledTaskId,
-} from "@supaterm/contracts";
+import type { ScheduledTaskId } from "@supaterm/contracts/baseSchemas";
+import type { ChatAttachment, ChatFileAttachment } from "@supaterm/contracts/chatAttachment";
+import type {
+  ComposerContextRecord,
+  GuestMessageAttribution,
+  OrchestrationMessageContext,
+  ReviewCommentContextRecord,
+} from "@supaterm/contracts/composerContext";
+import type {
+  OrchestrationV2Actor,
+  OrchestrationV2CreationSource,
+  OrchestrationV2TurnItem,
+  OrchestrationV2UserMessageInputIntent,
+} from "@supaterm/contracts/orchestrationV2";
 import {
   collectComposerContextReferences,
   isAttachmentOnlyBootstrapPrompt,

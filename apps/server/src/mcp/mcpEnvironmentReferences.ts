@@ -1,4 +1,4 @@
-import type { McpServerVariable, ResolvedMcpServer } from "@supaterm/contracts";
+import type { McpServerVariable, ResolvedMcpServer } from "@supaterm/contracts/agentTools";
 
 export const REFERENCE = /\$\{(?:env:)?([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}/g;
 

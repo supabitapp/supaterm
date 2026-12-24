@@ -1,10 +1,8 @@
 import { readActionToRun } from "@supaterm/client-runtime/state/project-actions";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
-import {
-  DEFAULT_SERVER_SETTINGS,
-  type ProjectScript,
-  type SupatermProjectFile,
-} from "@supaterm/contracts";
+import type { ProjectScript } from "@supaterm/contracts/project";
+import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
+import type { SupatermProjectFile } from "@supaterm/contracts/supatermProjectFile";
 import { useFocusEffect } from "@react-navigation/native";
 import { type ProjectActions, resolveProjectActions } from "@supaterm/shared/projectScripts";
 import { useCallback } from "react";

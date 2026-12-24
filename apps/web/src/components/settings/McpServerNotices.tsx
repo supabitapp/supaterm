@@ -10,11 +10,9 @@ import {
   removeMcpServerPatch,
   type McpServerSource,
 } from "@supaterm/client-runtime/tools-settings";
-import {
-  AuthSettingsWriteScope,
-  isManagedSettingPath,
-  type EnvironmentId,
-} from "@supaterm/contracts";
+import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { isManagedSettingPath } from "@supaterm/contracts/managedPolicy";
 import { EllipsisIcon, PencilIcon, Trash2Icon } from "@supaterm/icons";
 import { isAgentMcpServerOff } from "@supaterm/shared/agentTools";
 import { useNavigate } from "@tanstack/react-router";
@@ -63,11 +61,9 @@ export function useMcpServerSettings(environmentId: EnvironmentId) {
     environmentId,
     projectScoped ? projects.map((project) => project.id) : null,
   );
-  const rememberedApprovals = settings?.mcpGatewayEnabled
-    ? settings.codexMcpToolApprovals.filter(
-        ({ projectId }) => !projectScoped || projects.some((project) => project.id === projectId),
-      )
-    : [];
+  const rememberedApprovals = (settings?.codexMcpToolApprovals ?? []).filter(
+    ({ projectId }) => !projectScoped || projects.some((project) => project.id === projectId),
+  );
   const checkouts = projectCheckouts(
     environmentId,
     failures.length || rememberedApprovals.length

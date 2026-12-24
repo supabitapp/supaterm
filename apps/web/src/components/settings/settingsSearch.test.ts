@@ -110,19 +110,14 @@ describe("searchSettings", () => {
     expect(clients(false)).toBe(false);
     expect(clients(true)).toBe(true);
 
-    const mcpItems = (hasMcpGateway: boolean) =>
-      filterAvailableSettingsSearchItems({
-        ...flags,
-        hasAgentMcpServerUpdates: true,
-        hasMcpGateway,
-      })
-        .filter((item) => item.id === "mcp-gateway-beta" || item.to === "/settings/tools")
+    const mcpItems = (hasAgentMcpServerUpdates: boolean) =>
+      filterAvailableSettingsSearchItems({ ...flags, hasAgentMcpServerUpdates })
+        .filter((item) => item.to === "/settings/tools")
         .map((item) => item.id);
-    expect(mcpItems(false)).toEqual(["mcp-gateway-beta"]);
+    expect(mcpItems(false)).toEqual([]);
     expect(mcpItems(true)).toContain("mcp-servers");
 
     const gatedIds = new Set<string>([
-      "mcp-gateway-beta",
       "mcp-servers",
       "follow-change-request-templates",
       "git-fetch-interval",

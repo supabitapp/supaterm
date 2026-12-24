@@ -5,12 +5,12 @@ import {
   mergeWithDefaultKeybindings,
 } from "@supaterm/shared/keybindings";
 
-import {
-  type KeybindingCommand,
-  type KeybindingShortcut,
-  type KeybindingWhenNode,
-  type ResolvedKeybindingsConfig,
-} from "@supaterm/contracts";
+import type {
+  KeybindingCommand,
+  KeybindingShortcut,
+  KeybindingWhenNode,
+  ResolvedKeybindingsConfig,
+} from "@supaterm/contracts/keybindings";
 import {
   findStepFromShortcut,
   formatShortcutLabel,

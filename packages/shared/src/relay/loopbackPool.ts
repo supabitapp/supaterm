@@ -1,4 +1,4 @@
-import type { IrohRoute } from "@supaterm/contracts";
+import type { IrohRoute } from "@supaterm/contracts/relay";
 import { canonicalRelayAddress } from "./protocol.ts";
 
 /** A loopback origin that stands in for one remote host. */

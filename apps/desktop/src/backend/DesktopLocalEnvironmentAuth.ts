@@ -1,6 +1,6 @@
 import { bootstrapRemoteBearerSession } from "@supaterm/client-runtime/authorization";
 import type { RemoteEnvironmentRequestError } from "@supaterm/client-runtime/rpc";
-import { PRIMARY_LOCAL_ENVIRONMENT_ID } from "@supaterm/contracts";
+import { PRIMARY_LOCAL_ENVIRONMENT_ID } from "@supaterm/contracts/ipc";
 import { currentDesktopBootstrapToken } from "@supaterm/shared/desktopBootstrapToken";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

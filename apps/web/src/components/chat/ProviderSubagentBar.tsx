@@ -2,7 +2,7 @@ import {
   formatProviderSubagentStatus,
   type ProviderSubagentStatus,
 } from "@supaterm/client-runtime/state/thread-execution";
-import { isOrchestrationV2WorkActive } from "@supaterm/contracts";
+import { isOrchestrationV2WorkActive } from "@supaterm/contracts/orchestrationV2";
 import { ArrowUpLeftIcon } from "@supaterm/icons";
 import type { ReactNode } from "react";
 

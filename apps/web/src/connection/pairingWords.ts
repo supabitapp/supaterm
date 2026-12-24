@@ -1,4 +1,4 @@
-import type { DesktopBridge, DesktopPairingWordsResult } from "@supaterm/contracts";
+import type { DesktopBridge, DesktopPairingWordsResult } from "@supaterm/contracts/ipc";
 import { looksLikePairingWords } from "@supaterm/shared/iroh/protocol";
 
 type PairingWordsBridge = Pick<DesktopBridge, "joinPairingWords">;

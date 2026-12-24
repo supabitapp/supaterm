@@ -1,4 +1,6 @@
-import type { ContextMenuItem, KeybindingCommand, ThreadGroup } from "@supaterm/contracts";
+import type { ContextMenuItem } from "@supaterm/contracts/ipc";
+import type { KeybindingCommand } from "@supaterm/contracts/keybindings";
+import type { ThreadGroup } from "@supaterm/contracts/orchestrationV2";
 import type { SnoozePreset } from "@supaterm/client-runtime/state/thread-snooze";
 import { msg, mSource } from "gt-react";
 

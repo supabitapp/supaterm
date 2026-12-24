@@ -6,12 +6,14 @@ import type {
   FilesystemEntryMetadata,
   FilesystemGetMetadataInput,
   FilesystemGetMetadataResult,
+} from "@supaterm/contracts/filesystem";
+import type {
   ProjectReadFileInput,
   ProjectReadFileResult,
   ProjectWriteFileInput,
   ProjectWriteFileResult,
-} from "@supaterm/contracts";
-import { SUPATERM_PROJECT_FILE_NAME } from "@supaterm/contracts";
+} from "@supaterm/contracts/project";
+import { SUPATERM_PROJECT_FILE_NAME } from "@supaterm/contracts/supatermProjectFile";
 import { expandHomePath } from "@supaterm/provider-core/server/pathExpansion";
 import { fileContentRevision } from "@supaterm/shared/fileContentRevision";
 import * as HostProcess from "@supaterm/shared/HostProcess";

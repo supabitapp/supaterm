@@ -1,4 +1,5 @@
-import type { EnvironmentId, ThreadContextRecord } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ThreadContextRecord } from "@supaterm/contracts/composerContext";
 import { collectInlineContextIds } from "@supaterm/client-runtime/composer-editor/inline-context-references";
 import type { ReferenceContextRecord } from "../../lib/composerContextRecords";
 import type { ComposerThreadDraftState } from "../../composerDraftStore";

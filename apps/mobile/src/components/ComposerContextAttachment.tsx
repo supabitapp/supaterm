@@ -1,9 +1,10 @@
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import { Button } from "./ui/Button";
 import { settlePromise, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Dialog from "./ui/Dialog";
-import type { ComposerContextRecord, EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ComposerContextRecord } from "@supaterm/contracts/composerContext";
 import { Pressable, View } from "react-native";
 import { Image } from "expo-image";
 import { use, useEffect, useId, useRef, useState } from "react";

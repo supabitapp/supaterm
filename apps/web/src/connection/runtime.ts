@@ -10,7 +10,7 @@ import {
 import { PullRequestDiffLoader } from "@supaterm/client-runtime/state/pull-requests";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { isShareSite } from "../shareSite";
 import { isLocalEnvironmentDisabled } from "../localEnvironment";

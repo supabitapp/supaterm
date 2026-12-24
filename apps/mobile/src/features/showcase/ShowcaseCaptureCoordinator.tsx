@@ -8,7 +8,7 @@ import {
   StackActions,
 } from "@react-navigation/native";
 import { runAtomCommand } from "@supaterm/client-runtime/state/runtime";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { requireOptionalNativeModule } from "expo";
 
 import { connectPairingUrl } from "../../connection/onboarding";

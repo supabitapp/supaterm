@@ -1,4 +1,4 @@
-import type { CodexMicroLightingModel } from "@supaterm/contracts";
+import type { CodexMicroLightingModel } from "@supaterm/contracts/codexMicro";
 import { assert, describe, it } from "@effect/vitest";
 import * as Option from "effect/Option";
 

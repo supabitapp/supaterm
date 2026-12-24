@@ -1,5 +1,6 @@
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
-import { EnvironmentId, ProjectId, ProviderInstanceId } from "@supaterm/contracts";
+import { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { assert, it } from "@effect/vitest";
 
 import {

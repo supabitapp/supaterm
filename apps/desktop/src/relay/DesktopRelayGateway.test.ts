@@ -1,7 +1,8 @@
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import type { DesktopRelayViaChange, IrohRoute } from "@supaterm/contracts";
+import type { DesktopRelayViaChange } from "@supaterm/contracts/ipc";
+import type { IrohRoute } from "@supaterm/contracts/relay";
 import { createIrohHelperClient, type IrohHelperClient } from "@supaterm/shared/iroh/helperClient";
 import type { IrohCommand, IrohEvent } from "@supaterm/shared/iroh/protocol";
 import { DesktopIrohHelper, DesktopIrohHelperError } from "./DesktopIrohHelper.ts";

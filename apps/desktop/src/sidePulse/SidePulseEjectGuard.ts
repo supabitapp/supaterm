@@ -1,4 +1,4 @@
-import type { SidePulseEjectGuardStatus } from "@supaterm/contracts";
+import type { SidePulseEjectGuardStatus } from "@supaterm/contracts/sidePulse";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

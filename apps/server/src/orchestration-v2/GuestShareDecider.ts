@@ -1,16 +1,19 @@
+import type { GuestMessageId, GuestShareId } from "@supaterm/contracts/baseSchemas";
+import type { ChatAttachment } from "@supaterm/contracts/chatAttachment";
+import type {
+  GuestMessageAttribution,
+  OrchestrationMessageContext,
+} from "@supaterm/contracts/composerContext";
 import {
-  type ChatAttachment,
   GUEST_ATTACHMENT_BYTES_LIMIT,
   GUEST_NAME,
   GUEST_QUEUED_MESSAGE_LIMIT,
-  type GuestMessageAttribution,
-  type GuestMessageId,
-  type GuestShareId,
   guestShareAccess,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2ServerCommand,
-  type OrchestrationMessageContext,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/guestShare";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2ServerCommand,
+} from "@supaterm/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import * as Result from "effect/Result";
 

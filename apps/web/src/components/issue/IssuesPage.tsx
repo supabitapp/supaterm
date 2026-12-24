@@ -13,8 +13,8 @@ import {
 import { issueTrackerDetailText } from "@supaterm/client-runtime/state/issue-trackers";
 import { leftOutEnvironmentIds } from "@supaterm/client-runtime/state/presentation";
 import { issueEntryKey } from "@supaterm/client-runtime/state/issues";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   IssueInvolvement,
   IssueListCursors,
   IssueListInput,
@@ -22,8 +22,7 @@ import type {
   IssueListState,
   IssueTrackerKind,
   IssueTrackerSummary,
-  ProjectId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/issue";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import {
   ArrowDownUpIcon,
@@ -37,7 +36,7 @@ import {
   UserCheckIcon,
   UsersIcon,
 } from "@supaterm/icons";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import {
   Fragment,
   useEffect,

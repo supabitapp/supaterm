@@ -42,7 +42,8 @@ import {
   liveWorkEntryLabel,
 } from "./MessagesTimeline.logic";
 import { WorkLogList, WorkLogRow, WorkLogButton } from "./WorkLog";
-import type { WorktreeSetupSnapshot, ToolActivityIcon } from "@supaterm/contracts";
+import type { ToolActivityIcon } from "@supaterm/contracts/providerRuntime";
+import type { WorktreeSetupSnapshot } from "@supaterm/contracts/worktreeSetup";
 import {
   liveThoughtLine,
   resolveViewedImageAsset,
@@ -689,11 +690,14 @@ function LiveActivityContent({
           className={cn(
             "block truncate",
             highlighted && "text-foreground",
-            active && "live-tool-shine",
+            active && "live-tool-shine relative",
           )}
           dir={dir}
         >
           {label}
+          {active ? (
+            <ActivityShimmerOverlay className="truncate">{label}</ActivityShimmerOverlay>
+          ) : null}
         </span>
       }
       trailing={

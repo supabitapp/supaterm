@@ -32,8 +32,8 @@ import type {
   VcsStatusResult,
   VcsStatusStreamEvent,
   VcsStatusSubscriptionInput,
-} from "@supaterm/contracts";
-import { DEFAULT_AUTOMATIC_GIT_FETCH_INTERVAL } from "@supaterm/contracts";
+} from "@supaterm/contracts/git";
+import { DEFAULT_AUTOMATIC_GIT_FETCH_INTERVAL } from "@supaterm/contracts/settings";
 import { mergeGitStatusParts } from "@supaterm/shared/git";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as KeyedLock from "@supaterm/shared/KeyedLock";

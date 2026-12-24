@@ -2,7 +2,7 @@ import {
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2RunAttempt,
   withMessageSenderNote,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import type { ProviderAdapterSessionRuntime } from "@supaterm/provider-core/server/ProviderAdapter";
 import { projectComposerContextForProvider } from "@supaterm/shared/composerContextReferences";
 import * as Effect from "effect/Effect";

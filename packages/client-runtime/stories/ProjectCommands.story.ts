@@ -1,4 +1,5 @@
-import { AuthFilesystemWriteScope, EnvironmentId, ProjectId } from "@supaterm/contracts";
+import { AuthFilesystemWriteScope } from "@supaterm/contracts/auth";
+import { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import { describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 

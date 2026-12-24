@@ -2,7 +2,7 @@ import { formatPercent, formatTokens, formatUsd } from "@supaterm/shared/usageFo
 import { isModelCostUnknown, type ModelTotals } from "@supaterm/shared/usageMerge";
 import { usageTimeline, type UsageTimelineMetric } from "@supaterm/shared/usageTimeline";
 import { usageDisplay, usageRows, type UsageClock } from "@supaterm/shared/usageTimelineCopy";
-import type { UsageSummaryInput } from "@supaterm/contracts";
+import type { UsageSummaryInput } from "@supaterm/contracts/usage";
 import { useRef } from "react";
 
 import {

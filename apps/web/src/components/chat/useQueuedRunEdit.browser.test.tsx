@@ -1,18 +1,12 @@
 import type { ThreadStructure } from "@supaterm/client-runtime/state/shell";
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
-import {
-  EnvironmentId,
-  ChatAttachmentId,
-  ComposerContextId,
-  MessageId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  RunId,
-  ThreadId,
-  type ScopedThreadRef,
-} from "@supaterm/contracts";
+import { EnvironmentId, MessageId, RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { ChatAttachmentId } from "@supaterm/contracts/chatAttachment";
+import { ComposerContextId } from "@supaterm/contracts/composerContext";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useImperativeHandle, useLayoutEffect, useRef, type RefObject } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import {
@@ -187,6 +181,7 @@ function Harness(props: {
       ],
       props.messages,
     ),
+    openQuestionCount: 0,
     promptRef: props.composer?.promptRef ?? { current: "" },
     composerRef: props.composer?.composerRef ?? { current: null },
   });

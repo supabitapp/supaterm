@@ -1,4 +1,4 @@
-import type { PickedElementPayload } from "@supaterm/contracts";
+import type { PickedElementPayload } from "@supaterm/contracts/ipc";
 import { describe, expect, it } from "vite-plus/test";
 
 import { normalizeElementContextSelection } from "./elementContext";

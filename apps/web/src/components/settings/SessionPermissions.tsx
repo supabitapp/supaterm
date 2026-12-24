@@ -1,4 +1,5 @@
-import { type EnvironmentId, sessionGrantsScope } from "@supaterm/contracts";
+import { sessionGrantsScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
   AUTH_SCOPE_OPTIONS,
   sessionPermissionsUnavailableMessage,

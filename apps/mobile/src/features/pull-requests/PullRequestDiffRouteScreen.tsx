@@ -38,7 +38,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { pullRequestReviewKey, reviewDraftReplacement } from "./pullRequestReviewDrafts";
 
 import { RegistryContext } from "@effect/atom-react";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { runAtomCommand } from "@supaterm/client-runtime/state/runtime";
 import { use, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { Platform, StyleSheet, View } from "react-native";

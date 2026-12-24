@@ -2,26 +2,19 @@ import { useAtomValue } from "@effect/atom-react";
 import { useRoute, type RouteProp } from "@react-navigation/native";
 import { useState } from "react";
 import { useMessages } from "gt-react-native";
-import {
-  EnvironmentId,
-  ThreadId,
-  type OrchestrationV2ThreadShell,
-  type ScopedProjectRef,
-  type ScopedThreadRef,
-} from "@supaterm/contracts";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedProjectRef, ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { OrchestrationV2ThreadShell } from "@supaterm/contracts/orchestrationV2";
 import type {
-  EnvironmentThreadStructure,
+  EnvironmentThreadOutline,
   ThreadStructure,
 } from "@supaterm/client-runtime/state/models";
-import {
-  presentThreadShell,
-  type EnvironmentThreadShell,
-} from "@supaterm/client-runtime/state/shell";
+import { presentThreadShell } from "@supaterm/client-runtime/state/shell";
 import {
   deriveLatestThreadRun,
   deriveThreadStructureRuntime,
 } from "@supaterm/client-runtime/state/thread-execution";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { scopedThreadKey } from "../lib/scopedEntities";
 import { useProject, useQuietThreadShell } from "./entities";
@@ -47,8 +40,11 @@ function firstRouteParam(value: string | string[] | undefined): string | null {
   return first === undefined || first.trim().length === 0 ? null : first;
 }
 
-const EMPTY_QUIET_THREAD_ATOM = Atom.make<EnvironmentThreadStructure | null>(null).pipe(
-  Atom.withLabel("mobile-thread-selection-quiet:empty"),
+const EMPTY_THREAD_OUTLINE_ATOM = Atom.make<EnvironmentThreadOutline | null>(null).pipe(
+  Atom.withLabel("mobile-thread-selection-outline:empty"),
+);
+const EMPTY_DETAIL_SHELL_ATOM = Atom.make<ReturnType<typeof threadDetailToShell>>(null).pipe(
+  Atom.withLabel("mobile-thread-selection-detail-shell:empty"),
 );
 
 function latestUserMessageAt(
@@ -64,17 +60,15 @@ function latestUserMessageAt(
   return null;
 }
 
-function threadDetailToShell(
-  environmentId: EnvironmentId,
-  projection: ThreadStructure,
-): EnvironmentThreadShell {
+function threadDetailToShell(projection: ThreadStructure | null) {
+  if (projection === null) return null;
   const thread = projection.thread;
   const latestRun = deriveLatestThreadRun(projection);
   const runtime = deriveThreadStructureRuntime(projection);
   const pendingRequest =
     projection.runtimeRequests.find((request) => request.status === "pending") ?? null;
   const latestRunRecord = projection.runs.at(-1);
-  return presentThreadShell(environmentId, {
+  return {
     id: thread.id,
     projectId: thread.projectId,
     title: thread.title,
@@ -119,7 +113,7 @@ function threadDetailToShell(
     snoozedUntil: thread.snoozedUntil ?? null,
     snoozedAt: thread.snoozedAt ?? null,
     deletedAt: thread.deletedAt,
-  });
+  } satisfies Parameters<typeof presentThreadShell>[1];
 }
 
 function useResolvedThreadSelection(params: ThreadSelectionRouteParams | undefined) {
@@ -174,13 +168,19 @@ function useResolvedThreadSelection(params: ThreadSelectionRouteParams | undefin
   const selectedThreadDetail =
     useAtomValue(
       needsDetail && selectedThreadRef !== null
-        ? environmentThreadDetails.quietThreadAtom(selectedThreadRef)
-        : EMPTY_QUIET_THREAD_ATOM,
+        ? environmentThreadDetails.threadOutlineAtom(selectedThreadRef)
+        : EMPTY_THREAD_OUTLINE_ATOM,
     )?.projection ?? null;
+  // Run status and row counts come from the rows; held while equal so tool updates skip this screen.
+  const selectedThreadDetailShell = useAtomValue(
+    needsDetail && selectedThreadRef !== null
+      ? environmentThreadDetails.structureValueAtom(selectedThreadRef, threadDetailToShell)
+      : EMPTY_DETAIL_SHELL_ATOM,
+  );
   const selectedThread =
     selectedThreadShell ??
-    (selectedThreadRef !== null && selectedThreadDetail !== null
-      ? threadDetailToShell(selectedThreadRef.environmentId, selectedThreadDetail)
+    (selectedThreadRef !== null && selectedThreadDetailShell !== null
+      ? presentThreadShell(selectedThreadRef.environmentId, selectedThreadDetailShell)
       : pendingCreation !== null
         ? pendingThreadCreationShell(pendingCreation.message, resolve)
         : null);

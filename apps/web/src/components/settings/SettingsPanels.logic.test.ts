@@ -1,4 +1,4 @@
-import { DEFAULT_UNIFIED_SETTINGS } from "@supaterm/contracts";
+import { DEFAULT_UNIFIED_SETTINGS } from "@supaterm/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
 import {
   autoMarkDoneDaysField,

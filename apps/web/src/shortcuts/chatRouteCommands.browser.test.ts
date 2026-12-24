@@ -1,6 +1,6 @@
 import { selectProjectGroupingSettings } from "@supaterm/client-runtime/state/project-grouping";
 import { type EnvironmentProject } from "@supaterm/client-runtime/state/models";
-import { EnvironmentId, ProjectId } from "@supaterm/contracts";
+import { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import { compileResolvedKeybindingsConfig } from "@supaterm/shared/keybindings";
 import type { AnyRouter } from "@tanstack/react-router";
 import * as Effect from "effect/Effect";

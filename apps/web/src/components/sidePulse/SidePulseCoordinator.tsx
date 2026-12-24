@@ -1,4 +1,4 @@
-import type { DesktopSidePulseBridge } from "@supaterm/contracts";
+import type { DesktopSidePulseBridge } from "@supaterm/contracts/sidePulse";
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
 import { useEffect, useSyncExternalStore } from "react";
 

@@ -1,7 +1,7 @@
 import {
   COMPOSER_CONTEXT_REVIEW_DIFF_MAX_CHARS,
   COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/composerContext";
 import { describe, expect, it } from "vite-plus/test";
 import { upgradeLegacyContextMessage } from "@supaterm/shared/composerContextLegacy";
 import { isUserAuthoredReviewComment } from "@supaterm/shared/reviewCommentFormat";

@@ -1,4 +1,4 @@
-import type { DesktopUpdateActionResult, DesktopUpdateState } from "@supaterm/contracts";
+import type { DesktopUpdateActionResult, DesktopUpdateState } from "@supaterm/contracts/ipc";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { createDesktopUpdateRestartController } from "./desktopUpdateRestart";

@@ -1,4 +1,4 @@
-import { trimUnescapedCliArgEdges } from "@supaterm/contracts";
+import { trimUnescapedCliArgEdges } from "@supaterm/contracts/baseSchemas";
 import { tokenizeCliArgs } from "@supaterm/shared/cliArgs";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

@@ -14,9 +14,9 @@ import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
-import { ChildProcessSpawner } from "effect/process";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
-import { VcsProcessExitError, VcsProcessSpawnError } from "@supaterm/contracts";
+import { VcsProcessExitError, VcsProcessSpawnError } from "@supaterm/contracts/vcs";
 import * as ProcessRunner from "../processRunner.ts";
 import * as VcsProcess from "./VcsProcess.ts";
 

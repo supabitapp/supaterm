@@ -2,14 +2,11 @@ import type { ForkLatest } from "@supaterm/client-runtime/state/composer-dispatc
 import { threadOpens } from "../../state/threadOpens";
 import { threadPullRequestKeyOf } from "@supaterm/client-runtime/thread-pull-requests";
 import * as Dialog from "../../components/ui/Dialog";
-import type {
-  EnvironmentId,
-  ProjectId,
-  ServerConfig,
-  ServerProvider,
-  ThreadId,
-  ThreadPullRequestLink,
-} from "@supaterm/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@supaterm/contracts/chatAttachment";
+import { COMPOSER_CONTEXT_MAX_RECORDS } from "@supaterm/contracts/composerContext";
+import type { ServerConfig, ServerProvider } from "@supaterm/contracts/server";
+import type { ThreadPullRequestLink } from "@supaterm/contracts/threadPullRequest";
 import {
   isMentionableProvider,
   matchComposerModelItems,
@@ -30,10 +27,6 @@ const EMPTY_THREAD_SHELLS: ReadonlyArray<EnvironmentThreadShell> = [];
 const EMPTY_ENVIRONMENTS: ReadonlyArray<ComposerEnvironmentCandidate> = [];
 const EMPTY_PROJECTS: ReadonlyArray<EnvironmentProject> = [];
 const NO_LINKED_ENVIRONMENTS: ReadonlyMap<EnvironmentId, string> = new Map();
-import {
-  COMPOSER_CONTEXT_MAX_RECORDS,
-  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-} from "@supaterm/contracts";
 import {
   formatComposerContextReference,
   isInsideMarkdownCode,
@@ -75,7 +68,7 @@ import {
   resolveProviderSlashCommandsForCwd,
 } from "@supaterm/client-runtime/providerSkills";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useEffect, useState } from "react";
 
 import type { ComposerEditorSelection } from "../../components/ComposerEditor";

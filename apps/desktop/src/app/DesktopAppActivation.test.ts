@@ -4,13 +4,11 @@ import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
-import {
-  EnvironmentId,
-  ProjectId,
-  ThreadId,
-  type DesktopAppActivationRequest,
-  type DesktopAppActivationResponse,
-} from "@supaterm/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type {
+  DesktopAppActivationRequest,
+  DesktopAppActivationResponse,
+} from "@supaterm/contracts/desktopAppActivation";
 import { resolveDesktopAppControlAddress } from "@supaterm/shared/desktopAppControl";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { it } from "@effect/vitest";

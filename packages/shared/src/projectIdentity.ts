@@ -1,4 +1,4 @@
-import type { ProjectIconColor } from "@supaterm/contracts";
+import type { ProjectIconColor } from "@supaterm/contracts/project";
 
 export interface ProjectIdentity {
   readonly monogram: string;

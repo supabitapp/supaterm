@@ -30,17 +30,17 @@ import {
   type AddProjectRemoteSource,
   type AddProjectRemoteSourceReadiness,
 } from "@supaterm/client-runtime/operations/projects";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef, EnvironmentMachineKind } from "@supaterm/contracts/environment";
+import type { FilesystemBrowseEntry } from "@supaterm/contracts/filesystem";
 import {
-  type ScopedThreadRef,
-  type EnvironmentId,
-  type ProjectId,
-  type EnvironmentMachineKind,
-  type FilesystemBrowseEntry,
   type KeybindingCommand,
-  type SourceControlDiscoveryResult,
-  type SourceControlRepositoryInfo,
   THREAD_JUMP_KEYBINDING_COMMANDS,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/keybindings";
+import type {
+  SourceControlDiscoveryResult,
+  SourceControlRepositoryInfo,
+} from "@supaterm/contracts/sourceControl";
 import { filterFilesystemBrowseEntries } from "@supaterm/client-runtime/state/filesystem";
 import { type ReactNode } from "react";
 import { formatRelativeTimeLabel } from "@supaterm/client-runtime/relative-time";

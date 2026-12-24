@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { MessageId } from "@supaterm/contracts";
+import type { MessageId } from "@supaterm/contracts/baseSchemas";
 import { msg, part, plural, T, useGT, useMessages, type M } from "gt-react-native";
 import { useNavigation } from "@react-navigation/native";
 import { Pressable, View, type ColorValue } from "react-native";

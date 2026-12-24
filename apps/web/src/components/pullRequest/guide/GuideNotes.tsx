@@ -1,4 +1,4 @@
-import type { PullRequestReviewGuideNote } from "@supaterm/contracts";
+import type { PullRequestReviewGuideNote } from "@supaterm/contracts/pullRequestReviewGuide";
 
 import { cn } from "~/lib/utils";
 

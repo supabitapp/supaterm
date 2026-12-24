@@ -1,5 +1,5 @@
 import { bytesToHex } from "@noble/hashes/utils.js";
-import { IrohJoinFailure } from "@supaterm/contracts";
+import { IrohJoinFailure } from "@supaterm/contracts/relay";
 import * as Schema from "effect/Schema";
 import { parseRelayAddress, relayEndpointId } from "../relay/protocol.ts";
 

@@ -1,4 +1,4 @@
-import type { ResourceTelemetryProcess } from "@supaterm/contracts";
+import type { ResourceTelemetryProcess } from "@supaterm/contracts/resourceTelemetry";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

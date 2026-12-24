@@ -1,8 +1,5 @@
-import {
-  type ProviderAuthMethod,
-  type ProviderInstanceId,
-  ProviderSetupError,
-} from "@supaterm/contracts";
+import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import { type ProviderAuthMethod, ProviderSetupError } from "@supaterm/contracts/providerSetup";
 import type { ProviderAuthController } from "@supaterm/provider-core/server/auth";
 import { collectUint8StreamText } from "@supaterm/provider-core/server/collectStreamText";
 import * as ProviderAuthFlow from "@supaterm/provider-core/server/providerAuthFlow";

@@ -1,4 +1,8 @@
-import type { IssueAssigneeCandidate, IssueDetail, IssueLabelCandidate } from "@supaterm/contracts";
+import type {
+  IssueAssigneeCandidate,
+  IssueDetail,
+  IssueLabelCandidate,
+} from "@supaterm/contracts/issue";
 import { foldSearchText } from "@supaterm/shared/path";
 import { foldPullRequestCompletionSearch } from "@supaterm/shared/pullRequestComposerTrigger";
 

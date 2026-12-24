@@ -1,12 +1,9 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
-import type {
-  ProviderInstanceId,
-  ServerSettings,
-  SourceControlWritingStyleMode,
-} from "@supaterm/contracts";
+import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import { isProviderReviewGuideCapable } from "@supaterm/contracts/server";
+import type { ServerSettings, SourceControlWritingStyleMode } from "@supaterm/contracts/settings";
 import { DEFAULT_UNIFIED_SETTINGS } from "@supaterm/contracts/settings";
-import { isProviderReviewGuideCapable } from "@supaterm/contracts";
 import { createModelSelection, pickModelSelection } from "@supaterm/shared/model";
 import {
   resolveReviewGuideModelSelection,
@@ -153,9 +150,11 @@ export function SourceControlWritingSettingsSection() {
     activeSelection.instanceId,
     activeSelection.model,
   );
-  const writerModelDisabledReason = useScopedModelDisabledReason(settings, instanceEntries, {
-    textGeneration: true,
-  });
+  const writerModelDisabledReason = useScopedModelDisabledReason(
+    "sourceControlWriterModelSelection",
+    settings,
+    instanceEntries,
+  );
   const writerInstanceEntry = instanceEntries.find(
     (entry) => entry.instanceId === activeSelection.instanceId,
   );
@@ -190,9 +189,9 @@ export function SourceControlWritingSettingsSection() {
     (entry) => entry.instanceId === reviewGuideSelection.instanceId,
   );
   const reviewGuideModelDisabledReason = useScopedModelDisabledReason(
+    "reviewGuideModelSelection",
     settings,
     reviewGuideEntries,
-    { supportsCapability: isProviderReviewGuideCapable },
   );
 
   return (

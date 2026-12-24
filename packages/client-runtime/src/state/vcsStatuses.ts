@@ -1,9 +1,6 @@
-import {
-  type EnvironmentId,
-  type VcsStatusResult,
-  type VcsStatusSubscriptionInput,
-  WS_METHODS,
-} from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { VcsStatusResult, VcsStatusSubscriptionInput } from "@supaterm/contracts/git";
+import { WS_METHODS } from "@supaterm/contracts/rpc";
 import { applyGitStatusStreamEvent } from "@supaterm/shared/git";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";

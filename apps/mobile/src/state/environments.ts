@@ -4,7 +4,8 @@ import {
   type EnvironmentPresentation as BaseEnvironmentPresentation,
 } from "@supaterm/client-runtime/connection";
 import type { ComposerEnvironmentCandidate } from "@supaterm/client-runtime/composerThreadItems";
-import { resolveEnvironmentMachineKind, type EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
 
 import { environmentCatalog } from "../connection/catalog";
 import { environmentPresentations } from "./presentation";

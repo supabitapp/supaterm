@@ -1,6 +1,6 @@
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
-import type { ScopedProjectRef } from "@supaterm/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { ScopedProjectRef } from "@supaterm/contracts/environment";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import { appAtomRegistry } from "../../state/atom-registry";
 import { readNewThreadProject } from "../../state/new-thread-project";

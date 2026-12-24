@@ -1,8 +1,6 @@
-import type {
-  ModelSelection,
-  OrchestrationV2ThreadLaunchWorkspaceStrategy,
-  RuntimeMode,
-} from "@supaterm/contracts";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import type { OrchestrationV2ThreadLaunchWorkspaceStrategy } from "@supaterm/contracts/orchestrationV2";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import { isWindowsDrivePath } from "@supaterm/shared/path";
 import * as Context from "effect/Context";
 import type * as Duration from "effect/Duration";
@@ -49,13 +47,16 @@ export type AgentTurn = typeof AgentTurn.Type;
 export const AgentResult = Schema.Struct({
   /**
    * How the turn ended. `stopped` is someone ending it on purpose, which is not a reason to try
-   * again; `failed` is the turn dying underneath the agent.
+   * again; `failed` is the turn dying underneath the agent. `unreadable` means the turn failed
+   * but its cause could not be read.
    */
-  ending: Schema.Literals(["completed", "failed", "stopped"]),
+  ending: Schema.Literals(["completed", "failed", "stopped", "unreadable"]),
   detail: Schema.String,
   reply: Schema.String,
   /** What the agent submitted against the output schema, when it did. */
   output: Schema.optional(Schema.Json),
+  /** The turn failed on a provider usage limit, which a try at once only meets again. */
+  usageLimited: Schema.optional(Schema.Boolean),
 });
 export type AgentResult = typeof AgentResult.Type;
 

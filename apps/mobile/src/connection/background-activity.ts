@@ -3,12 +3,9 @@ import {
   EnvironmentRegistry,
 } from "@supaterm/client-runtime/connection";
 import { EnvironmentRpcSubscriptionObserver, request } from "@supaterm/client-runtime/rpc";
-import {
-  type BackgroundScope,
-  type ClientActivityReportInput,
-  type EnvironmentId,
-  WS_METHODS,
-} from "@supaterm/contracts";
+import type { BackgroundScope, ClientActivityReportInput } from "@supaterm/contracts/background";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { WS_METHODS } from "@supaterm/contracts/rpc";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

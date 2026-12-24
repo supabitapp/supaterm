@@ -1,5 +1,6 @@
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
-import type { EnvironmentId, PullRequestDetail, PullRequestRef } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { PullRequestDetail, PullRequestRef } from "@supaterm/contracts/pullRequest";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";

@@ -1,10 +1,6 @@
-import {
-  DEFAULT_CODEX_MICRO_CUSTOM_AGENT_KEYS,
-  EnvironmentId,
-  ProviderInstanceId,
-  RunId,
-  ThreadId,
-} from "@supaterm/contracts";
+import { EnvironmentId, RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { DEFAULT_CODEX_MICRO_CUSTOM_AGENT_KEYS } from "@supaterm/contracts/codexMicro";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/models";
 import { describe, expect, it } from "vite-plus/test";

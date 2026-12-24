@@ -4,7 +4,7 @@ import {
   DEFAULT_SERVER_SETTINGS,
   type DatabaseStorageStatus,
   type StorageCleanupReport,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/settings";
 import { type ReactNode } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -17,7 +17,11 @@ const state = vi.hoisted(() => ({
   run: vi.fn(),
   update: vi.fn(),
   report: null as StorageCleanupReport | null,
-  databaseRecommendations: [] as Array<{ environmentId: string; status: DatabaseStorageStatus }>,
+  databaseRecommendations: [] as Array<{
+    environmentId: string;
+    status: DatabaseStorageStatus;
+    reclaimable: boolean;
+  }>,
   databaseRecommendationKeys: [] as string[],
   extraEnvironments: [] as Array<{ environmentId: string; label: string }>,
 }));
@@ -159,7 +163,6 @@ function resetState() {
   state.databaseRecommendations = [];
   state.databaseRecommendationKeys = [];
   state.extraEnvironments = [];
-  localStorage.removeItem("database-storage-notice-dismissed");
   state.run.mockReset();
   state.update.mockReset();
 }
@@ -301,7 +304,7 @@ it("saves a stepped first age only once it is committed", async () => {
   expect(saves()).toEqual([{ browserArtifactsAfterDays: 10 }]);
 });
 
-it("lists every machine's reclaimable database space and dismisses one machine at a time", async () => {
+it("lists every machine's reclaimable database space with a repair or the command to run", async () => {
   const status = (reclaimableGiB: number, baseDir: string) => ({
     databaseBytes: 4 * 1024 ** 3,
     reclaimableBytes: reclaimableGiB * 1024 ** 3,
@@ -311,14 +314,12 @@ it("lists every machine's reclaimable database space and dismisses one machine a
   using _timers = setup();
   state.extraEnvironments = [{ environmentId: "laptop", label: "Laptop" }];
   state.databaseRecommendations = [
-    { environmentId: "laptop", status: status(3, "/Users/jane/.supaterm") },
-    { environmentId: "env", status: status(2, "/home/jane/.supaterm") },
+    { environmentId: "laptop", status: status(3, "/Users/jane/.supaterm"), reclaimable: false },
+    { environmentId: "env", status: status(2, "/home/jane/.supaterm"), reclaimable: true },
   ];
   await using screen = await render(panel());
   const { container } = screen;
-  const headings = () =>
-    Array.from(container.querySelectorAll("h3"), (heading) => heading.textContent);
-  expect(headings()).toEqual(
+  expect(Array.from(container.querySelectorAll("h3"), (heading) => heading.textContent)).toEqual(
     expect.arrayContaining([
       "Reclaim freed database space",
       "3.0 GiB on Laptop",
@@ -326,19 +327,8 @@ it("lists every machine's reclaimable database space and dismisses one machine a
     ]),
   );
   expect(container.textContent).toContain("supaterm doctor --base-dir /Users/jane/.supaterm");
+  expect(container.textContent).not.toContain("supaterm doctor --base-dir /home/jane/.supaterm");
   expect(state.databaseRecommendationKeys.at(-1)).toBe(JSON.stringify(["env", "laptop"]));
-
-  const dismissButtons = () =>
-    Array.from(container.querySelectorAll("button")).filter(
-      (button) => button.textContent === "Dismiss",
-    );
-  await act(async () => dismissButtons()[0]!.click());
-  expect(headings()).not.toContain("3.0 GiB on Laptop");
-  expect(headings()).toContain("2.0 GiB on Build workstation");
-  expect(JSON.parse(localStorage.getItem("database-storage-notice-dismissed")!)).toEqual([
-    "laptop",
-  ]);
-
-  await act(async () => dismissButtons()[0]!.click());
-  expect(headings()).not.toContain("Reclaim freed database space");
+  await expect.element(screen.getByRole("button", { name: "Reclaim" })).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Dismiss" })).not.toBeInTheDocument();
 });

@@ -1,10 +1,8 @@
-import {
-  type EnvironmentId,
-  OrchestratorMcpFailure,
-  type PeerLinkError,
-  type OrchestrationV2LinkedSender,
-  type RuntimeMode,
-} from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationV2LinkedSender } from "@supaterm/contracts/orchestrationV2";
+import { OrchestratorMcpFailure } from "@supaterm/contracts/orchestratorMcp";
+import type { PeerLinkError } from "@supaterm/contracts/peerLink";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

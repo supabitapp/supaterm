@@ -1,6 +1,6 @@
 import { formatDuration, formatLiveDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import { isActiveSubagentStatus } from "@supaterm/client-runtime/state/subagentRuntime";
-import type { OrchestrationV2Subagent } from "@supaterm/contracts";
+import type { OrchestrationV2Subagent } from "@supaterm/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 
 import { mSource } from "gt-react-native";

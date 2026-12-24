@@ -1,10 +1,10 @@
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
   ChatAttachment,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
-  type EnvironmentId,
-  type OrchestrationMessageContext,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/chatAttachment";
+import type { OrchestrationMessageContext } from "@supaterm/contracts/composerContext";
 import {
   ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
   collectComposerContextReferences,

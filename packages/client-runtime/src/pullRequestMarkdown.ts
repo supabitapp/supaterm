@@ -2,7 +2,7 @@ import { markdownFlowLineLookup } from "@supaterm/shared/markdownChunks";
 import { markdownLinkDestinationScanner } from "@supaterm/shared/markdownLinks";
 import { parseUrl } from "@supaterm/shared/url";
 import * as Effect from "effect/Effect";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import type { Root, RootContent } from "mdast";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
@@ -761,7 +761,8 @@ export function resolveChangeRequestMediaUrl(
   page: { readonly provider: string; readonly url: string },
 ): string {
   const host = sourceControlClients.find(page.provider);
-  if (!/^\/(?![/\\])/u.test(url)) {
+  const pageRelative = host?.pageRelativeLinks === true && url.startsWith("../");
+  if (!pageRelative && !/^\/(?![/\\])/u.test(url)) {
     return host?.referenceFormat ? url.replace(host.referenceFormat, "$1") : url;
   }
   const repositoryUrl = host?.isRepositoryRelativePath?.(url) ? pageRepositoryUrl(page) : null;

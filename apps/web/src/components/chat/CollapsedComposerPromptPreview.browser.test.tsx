@@ -1,7 +1,7 @@
 import "~/index.css";
 
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
-import { EnvironmentId, MessageId, ThreadId } from "@supaterm/contracts";
+import { EnvironmentId, MessageId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { serializeAssistantCitation } from "@supaterm/shared/assistantCitations";
 import { threadContextRecord } from "@supaterm/shared/composerContextReferences";
 import { expect, it } from "vite-plus/test";

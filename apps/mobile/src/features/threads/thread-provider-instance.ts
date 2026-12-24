@@ -6,7 +6,8 @@ import {
   resolveProviderInstanceDisplayName,
   shouldShowInstanceBadge,
 } from "@supaterm/client-runtime/state/provider-instance-display";
-import type { EnvironmentId, ProviderDriverKind } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 
 import type { ThreadListProvider } from "../../state/thread-list-environments";
 export interface ThreadRowProviderInstance {

@@ -5,7 +5,7 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
 import { it } from "@effect/vitest";
-import type { DesktopAppActivationRequest } from "@supaterm/contracts";
+import type { DesktopAppActivationRequest } from "@supaterm/contracts/desktopAppActivation";
 import { resolveDesktopAppControlAddress } from "@supaterm/shared/desktopAppControl";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as ConfigProvider from "effect/ConfigProvider";

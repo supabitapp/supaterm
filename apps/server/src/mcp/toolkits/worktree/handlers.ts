@@ -1,4 +1,4 @@
-import { OrchestratorMcpFailure } from "@supaterm/contracts";
+import { OrchestratorMcpFailure } from "@supaterm/contracts/orchestratorMcp";
 import * as Option from "effect/Option";
 import * as Project from "../../../project/ProjectService.ts";
 import { readThread, unavailable } from "../../threadAccess.ts";

@@ -1,9 +1,6 @@
-import {
-  AuthTerminalOperateScope,
-  type DesktopPortForward,
-  type EnvironmentId,
-  type ThreadId,
-} from "@supaterm/contracts";
+import { AuthTerminalOperateScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { DesktopPortForward } from "@supaterm/contracts/ipc";
 import { useAtomValue } from "@effect/atom-react";
 import { CableIcon, CopyIcon, ExternalLinkIcon, SquareIcon } from "@supaterm/icons";
 

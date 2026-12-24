@@ -11,7 +11,7 @@ import {
   type IssueCapabilities,
   type IssueEvent,
   type IssueViewerPermissions,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/issue";
 import {
   IssueTrackerError,
   type IssueInvolvementFilter,

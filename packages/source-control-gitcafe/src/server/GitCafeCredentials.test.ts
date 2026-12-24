@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { SecretProviderId } from "@supaterm/contracts";
+import { SecretProviderId } from "@supaterm/contracts/secretReference";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";

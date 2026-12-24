@@ -1,4 +1,5 @@
-import { trimAsciiWhitespace, type VcsRef } from "@supaterm/contracts";
+import { trimAsciiWhitespace } from "@supaterm/contracts/baseSchemas";
+import type { VcsRef } from "@supaterm/contracts/git";
 import { refSearchMatcher, sanitizeNewRefName } from "@supaterm/shared/git";
 
 /** An empty base is automatic: the project's default branch, else `main` or `master`. */

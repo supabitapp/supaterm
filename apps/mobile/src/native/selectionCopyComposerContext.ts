@@ -1,4 +1,4 @@
-import type { ComposerContextClipboardFragment } from "@supaterm/contracts";
+import type { ComposerContextClipboardFragment } from "@supaterm/contracts/composerContextClipboard";
 import {
   formatComposerContextReference,
   replaceComposerContextReferences,

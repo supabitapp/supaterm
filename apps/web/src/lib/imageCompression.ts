@@ -3,6 +3,7 @@ import {
   fitImageAttachmentSize,
   IMAGE_ATTACHMENT_MAX_EDGE,
 } from "@supaterm/client-runtime/image-attachment-size";
+import { isHeicImage } from "@supaterm/shared/image";
 import { msg } from "gt-react";
 
 import { translatableError } from "@supaterm/client-runtime/errors";
@@ -36,8 +37,6 @@ const MAX_HEIC_DECODE_PIXELS = 64_000_000;
 const MAX_HEIC_TOP_LEVEL_BOXES = 64;
 const QUALITY_STEPS = [0.92, 0.85, 0.78, 0.68] as const;
 const FALLBACK_SCALE_STEPS = [0.75, 0.55] as const;
-const HEIC_IMAGE_MIME_TYPE = /^image\/hei(?:c|f)$/i;
-const HEIC_IMAGE_EXTENSION = /\.(?:heic|heif)$/i;
 
 export interface CompressedStashImage {
   dataUrl: string;
@@ -56,15 +55,8 @@ export type CompressImageFileResult =
   | { ok: true; file: File; recompressed: boolean }
   | { ok: false; reason: ImageCompressionFailureReason };
 
-/** Finder and some browsers omit the MIME type when dragging HEIC photos. */
 export function isHeicImageFile(file: Pick<File, "name" | "type">): boolean {
-  if (HEIC_IMAGE_MIME_TYPE.test(file.type)) {
-    return true;
-  }
-  return (
-    (file.type === "" || file.type.toLowerCase() === "application/octet-stream") &&
-    HEIC_IMAGE_EXTENSION.test(file.name)
-  );
+  return isHeicImage({ name: file.name, mimeType: file.type });
 }
 
 interface HeicMetadataBox {

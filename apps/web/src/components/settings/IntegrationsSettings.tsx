@@ -6,24 +6,24 @@ import { ScopedSwitch } from "./ScopedSwitch";
 import { DeviceHostsSettings } from "./DeviceHostsSettings";
 import { EasDeviceHostsSettings } from "./EasDeviceHostsSettings";
 import { SimlockDeviceHostsSettings } from "./SimlockDeviceHostsSettings";
+import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
-  AuthSettingsWriteScope,
-  type BrowserAgentOpenTarget,
   BrowserImportFailureReason,
+  type BrowserImportSource,
+} from "@supaterm/contracts/browserImport";
+import {
   BROWSER_PROFILE_MAX_COUNT,
-  type BrowserLinkTarget,
-  type BrowserProfile,
-  BrowserSearchEngine,
-  BROWSER_CUSTOM_SEARCH_URL_MAX_LENGTH,
-  type EnvironmentId,
   BROWSER_PROFILE_NAME_MAX_LENGTH,
-  BROWSER_RECORDING_FRAME_RATES,
-  DEFAULT_BROWSER_AGENT_OPEN_TARGET,
   DEFAULT_BROWSER_PROFILE_ID,
-  DEFAULT_BROWSER_LINK_TARGET,
+  findBrowserProfile,
+  isBuiltInBrowserProfileId,
+  resolveBrowserProfiles,
+  type BrowserProfile,
+} from "@supaterm/contracts/browserProfile";
+import {
+  BROWSER_RECORDING_FRAME_RATES,
   DEFAULT_BROWSER_RECORDING_FRAME_RATE,
-  DEFAULT_BROWSER_SEARCH_ENGINE,
-  DEFAULT_BROWSER_VIEWPORT,
   DEFAULT_PREVIEW_APPEARANCE,
   DEFAULT_PREVIEW_ZOOM_FACTOR,
   FILL_PREVIEW_VIEWPORT,
@@ -31,13 +31,19 @@ import {
   PREVIEW_VIEWPORT_MAX_DIMENSION,
   PREVIEW_VIEWPORT_MIN_DIMENSION,
   PREVIEW_ZOOM_LEVELS,
-  findBrowserProfile,
-  isBuiltInBrowserProfileId,
-  resolveBrowserProfiles,
-  type BrowserImportSource,
   type PreviewAppearancePreference,
   type PreviewViewportSetting,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/preview";
+import {
+  type BrowserAgentOpenTarget,
+  type BrowserLinkTarget,
+  BrowserSearchEngine,
+  BROWSER_CUSTOM_SEARCH_URL_MAX_LENGTH,
+  DEFAULT_BROWSER_AGENT_OPEN_TARGET,
+  DEFAULT_BROWSER_LINK_TARGET,
+  DEFAULT_BROWSER_SEARCH_ENGINE,
+  DEFAULT_BROWSER_VIEWPORT,
+} from "@supaterm/contracts/settings";
 import { managedCapabilityDenial } from "@supaterm/client-runtime/contract-labels";
 import { isValidSearchUrlTemplate } from "@supaterm/shared/preview";
 import { PREVIEW_VIEWPORT_PRESETS } from "@supaterm/shared/previewViewport";

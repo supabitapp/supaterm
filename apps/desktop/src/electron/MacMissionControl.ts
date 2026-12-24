@@ -1,4 +1,4 @@
-import type { MissionControlActivity } from "@supaterm/contracts";
+import type { MissionControlActivity } from "@supaterm/contracts/ipc";
 import type { BrowserWindow } from "electron";
 
 import type { DesktopEnvironment } from "../app/DesktopEnvironment.ts";

@@ -1,7 +1,8 @@
 import { findProjectForChangeRequest } from "@supaterm/client-runtime/change-request-links";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
-import { type EnvironmentId, GitManagerError } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { GitManagerError } from "@supaterm/contracts/git";
 import * as Schema from "effect/Schema";
 
 import { useProjects } from "~/state/entities";

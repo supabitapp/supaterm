@@ -1,4 +1,4 @@
-import { CommandId } from "@supaterm/contracts";
+import { CommandId } from "@supaterm/contracts/baseSchemas";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";

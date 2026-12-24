@@ -1,10 +1,9 @@
+import type { SecretReference } from "@supaterm/contracts/secretReference";
+import { secretSettingsFields, type ServerSettings } from "@supaterm/contracts/settings";
 import {
   isSecretReference,
   secretReferencesInSettings,
-  secretSettingsFields,
-  type SecretReference,
-  type ServerSettings,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/settingsSecretValue";
 import type * as SecretResolver from "@supaterm/secret-provider-core/server/SecretResolver";
 import * as Effect from "effect/Effect";
 

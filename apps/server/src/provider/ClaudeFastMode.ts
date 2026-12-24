@@ -1,4 +1,5 @@
-import { ProviderDriverKind, type ServerProviderModel } from "@supaterm/contracts";
+import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import type { ServerProviderModel } from "@supaterm/contracts/server";
 import { filterCustomModelCapabilities } from "@supaterm/shared/model";
 import { fromLenientJson } from "@supaterm/shared/schemaJson";
 import * as Effect from "effect/Effect";

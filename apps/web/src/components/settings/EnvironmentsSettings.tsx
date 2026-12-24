@@ -5,7 +5,7 @@ import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { useAtom, useAtomValue } from "@effect/atom-react";
 import { Fragment, useState } from "react";
-import { type EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { orderPinnedEnvironmentsFirst } from "@supaterm/client-runtime/state/presentation";
 import {
   isAtomCommandInterrupted,

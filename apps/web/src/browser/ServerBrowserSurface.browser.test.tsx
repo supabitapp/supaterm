@@ -1,6 +1,6 @@
 import "~/index.css";
 
-import { EnvironmentId } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type {
   PreviewStreamControl,
   PreviewStreamEvents,

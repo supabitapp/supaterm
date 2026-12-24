@@ -1,20 +1,18 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Effect has no free-space query.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
-import type {
-  HostDiskSnapshot,
-  HostPressure,
-  HostPressureAgent,
-  HostPressureLevel,
-  HostPressureSevereSince,
-  HostResourcesSnapshot,
-} from "@supaterm/contracts";
+import { ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
+  type HostDiskSnapshot,
+  type HostPressure,
+  type HostPressureAgent,
+  type HostPressureLevel,
+  type HostPressureSevereSince,
+  type HostResourcesSnapshot,
   CALM_HOST_PRESSURE,
   HOST_PRESSURE_KINDS,
   hostPressureRanking,
-  ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/resourceTelemetry";
 import * as AgentScope from "@supaterm/shared/AgentScope";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { windowsPowerShellPath } from "@supaterm/shared/windowsSystem";
@@ -32,7 +30,8 @@ import * as Ref from "effect/Ref";
 import * as Schedule from "effect/Schedule";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as Config from "../config.ts";
 import { macAgentUsage } from "./Model.ts";

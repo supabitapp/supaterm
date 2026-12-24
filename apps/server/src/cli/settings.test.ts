@@ -8,7 +8,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as TestConsole from "effect/testing/TestConsole";
-import type { ManagedPolicyDocument } from "@supaterm/contracts";
+import type { ManagedPolicyDocument } from "@supaterm/contracts/managedPolicy";
 
 import { layerCliRuntime, runCliWith } from "../binCli.ts";
 

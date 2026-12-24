@@ -3,9 +3,9 @@ import {
   PREVIEW_STREAM_VIDEO_DELTA,
   PREVIEW_STREAM_VIDEO_KEY,
   type PreviewStreamCodec,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/preview";
 import * as Effect from "effect/Effect";
-import { constVoid } from "effect/Function";
+import * as Function from "effect/Function";
 import * as Schema from "effect/Schema";
 import type { Page } from "playwright-core";
 
@@ -86,7 +86,9 @@ export const startVideoEncoder = Effect.fn("PreviewVideoEncoder.start")(function
 ) {
   const opening = openPage();
   // Not awaited: a viewer that leaves must not wait for a page still opening or stuck.
-  const close = Effect.sync(() => void opening.then((page) => page.close()).catch(constVoid));
+  const close = Effect.sync(
+    () => void opening.then((page) => page.close()).catch(Function.constVoid),
+  );
   yield* Effect.addFinalizer(() => close);
   const attempt = <A>(run: (page: Page) => Promise<A>) =>
     Effect.tryPromise({

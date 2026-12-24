@@ -1,6 +1,6 @@
 import { useState } from "react";
 import * as Option from "effect/Option";
-import type { SshDeviceHostConfig } from "@supaterm/contracts";
+import type { SshDeviceHostConfig } from "@supaterm/contracts/device";
 import { CheckIcon, ChevronDownIcon, MonitorIcon, XIcon } from "@supaterm/icons";
 import { Button, InlineButton } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";

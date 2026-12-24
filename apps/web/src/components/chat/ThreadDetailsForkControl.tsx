@@ -1,5 +1,5 @@
 import { T } from "gt-react";
-import type { RunId, ThreadId } from "@supaterm/contracts";
+import type { RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { GitForkIcon } from "@supaterm/icons";
 import { useState } from "react";
 

@@ -3,7 +3,7 @@ import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import { GraphQL } from "effect/graphql";
+import * as GraphQL from "effect/graphql/GraphQL";
 import type {
   PullRequestStackMembership,
   PullRequestActor,
@@ -36,7 +36,7 @@ import type {
   PullRequestLabelCandidateList,
   PullRequestState,
   PullRequestThreadComment,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/pullRequest";
 import { quoteGitPatchPath } from "@supaterm/shared/gitPatchPath";
 import { decodeJsonResult } from "@supaterm/shared/schemaJson";
 import {
@@ -66,6 +66,7 @@ import {
 import type { PullRequestActionSummaryBase } from "./pullRequestMutations.graphql.ts";
 import type {
   CheckContext,
+  DeploymentReviewers,
   LabelCandidates,
   PullRequestActivity,
   PullRequestActivityLegacy,
@@ -87,6 +88,7 @@ import type {
   ReviewerCandidates,
   ReviewerCandidatesLegacy,
   ViewerPermissions,
+  WaitingWorkflowRuns,
 } from "./pullRequestReads.graphql.ts";
 import type {
   ConversationComment,
@@ -158,6 +160,11 @@ interface LatestReviewFields {
   readonly isMinimized?: boolean | undefined;
 }
 
+interface VerdictReviewFields {
+  readonly latestReviews: Parameters<typeof nodesOf<LatestReviewFields>>[0];
+  readonly latestOpinionatedReviews: Parameters<typeof nodesOf<LatestReviewFields>>[0];
+}
+
 /** Run numbers count up per workflow file, whatever its name; database ids exceed int32. */
 interface WorkflowRunFields {
   readonly event: string;
@@ -178,6 +185,7 @@ interface CheckFields {
   readonly description?: string | null | undefined;
   readonly detailsUrl?: string | null | undefined;
   readonly targetUrl?: string | null | undefined;
+  readonly pendingDeploymentRequest?: DeploymentReviewers | null | undefined;
   /**
    * What tells two same-named checks apart, and which run of one is the newest. Empty for an
    * app-provided check run, which belongs to no workflow, and absent on a commit status.
@@ -288,6 +296,7 @@ const RawWorkflowRunsSchema = Schema.Struct({
   workflow_runs: Schema.Array(
     Schema.Struct({
       id: Schema.Int,
+      node_id: Schema.optional(Schema.String),
       pull_requests: Schema.optional(Schema.Array(Schema.Struct({ number: Schema.Int }))),
       name: Schema.optional(Schema.NullOr(Schema.String)),
       html_url: Schema.optional(Schema.NullOr(Schema.String)),
@@ -485,7 +494,7 @@ export interface GitHubHeadWorkflowRun {
   readonly id: number;
   readonly name: string;
   readonly url: string | null;
-  readonly state: "queued" | "running" | "startup-failure";
+  readonly state: "queued" | "running" | "startup-failure" | "awaiting-review";
 }
 
 export interface GitHubPullRequestHead {
@@ -657,6 +666,15 @@ export function toPullRequestActionSummary(
 }
 
 /**
+ * A reviewer's later comment replaces their verdict in `latestReviews`, while
+ * `latestOpinionatedReviews` leaves out reviewers without push access, so a verdict in either
+ * counts.
+ */
+function verdictReviewsOf(pr: VerdictReviewFields): ReadonlyArray<LatestReviewFields> {
+  return [...nodesOf(pr.latestReviews), ...nodesOf(pr.latestOpinionatedReviews)];
+}
+
+/**
  * Prefer GitHub's reviewDecision; only use latest reviews when it is absent (e.g. bot approvals).
  * A review a maintainer hid casts no verdict.
  */
@@ -715,10 +733,14 @@ function hasTeamReviewRequest(raw: ReadonlyArray<ReviewRequestFields> | undefine
   );
 }
 
+const hasDeploymentReviewers = (check: Pick<CheckFields, "pendingDeploymentRequest">) =>
+  (check.pendingDeploymentRequest?.reviewers.totalCount ?? 0) > 0;
+
 function toCheckStatus(raw: CheckFields): PullRequestCheckStatus {
   // Commit statuses report a single `state`; check runs report `status` plus a `conclusion`
   // that only exists once the run has completed.
   const status = raw.status?.trim().toUpperCase();
+  if (status === "WAITING" && hasDeploymentReviewers(raw)) return "action-required";
   if (status !== undefined && status !== "COMPLETED" && status !== "") {
     return "pending";
   }
@@ -748,6 +770,8 @@ function toCheckStatus(raw: CheckFields): PullRequestCheckStatus {
 const UNSET_TIMESTAMP = "0001-01-01T00:00:00Z";
 
 const STILL_RUNNING = "9999-12-31T23:59:59Z";
+// A reviewer hold outranks finished runs but yields to a same-named job still running.
+const STILL_HELD = "9999-12-31T23:59:58Z";
 
 function realTimestamp(value: string | null | undefined): string | null {
   const at = trimmed(value);
@@ -762,9 +786,10 @@ function isNamelessCheck(raw: CheckFields): boolean {
 const PULL_REQUEST_EVENTS = new Set(["pull_request", "pull_request_target"]);
 
 /**
- * An unfinished run outranks finished runs of the same check (push and pull_request both run it).
- * A newer pull request run supersedes an older one's cancelled checks, even renamed ones; other
- * events can run one commit in different scopes, so their runs replace nothing.
+ * An unfinished run, a reviewer-held one included, outranks finished runs of the same check (push
+ * and pull_request both run it). A newer pull request run supersedes an older one's cancelled
+ * checks, even renamed ones; other events can run one commit in different scopes, so their runs
+ * replace nothing.
  */
 function toCheckEntries(raw: ReadonlyArray<CheckFields> | null | undefined): ReadonlyArray<{
   readonly check: PullRequestCheck;
@@ -807,7 +832,9 @@ function toCheckEntries(raw: ReadonlyArray<CheckFields> | null | undefined): Rea
         at:
           status === "pending"
             ? STILL_RUNNING
-            : (realTimestamp(check.completedAt) ?? realTimestamp(check.startedAt)),
+            : check.status?.trim().toUpperCase() === "WAITING"
+              ? STILL_HELD
+              : (realTimestamp(check.completedAt) ?? realTimestamp(check.startedAt)),
       },
     ];
   });
@@ -1077,7 +1104,7 @@ function toRow(
       nodeId: node.id,
       ...toListItem({
         ...node,
-        latestReviews: nodesOf(node.latestReviews),
+        latestReviews: verdictReviewsOf(node),
         reviewRequests,
         labels: nodesOf(node.labels),
         // The rollup arrives as one enum. Dressed as a single check here so it is read the same
@@ -1180,7 +1207,7 @@ export interface GitHubPullRequestSummary {
 
 /** The summary a linked thread keeps current, from one slice of the batched read. */
 export function toPullRequestSummary(
-  pr: PullRequestSummaryFieldsBase & Parameters<typeof toStackMembership>[0],
+  pr: PullRequestSummaryFieldsBase & VerdictReviewFields & Parameters<typeof toStackMembership>[0],
 ): GitHubPullRequestSummary {
   return {
     number: pr.number,
@@ -1197,7 +1224,7 @@ export function toPullRequestSummary(
     additions: pr.additions,
     deletions: pr.deletions,
     changedFiles: pr.changedFiles,
-    reviewDecision: toReviewDecisionWithReviews(pr.reviewDecision, nodesOf(pr.latestReviews)),
+    reviewDecision: toReviewDecisionWithReviews(pr.reviewDecision, verdictReviewsOf(pr)),
     // One enum for the head commit, dressed as a single check like the search row's.
     checksState: rollupChecksState(commitRollupStates(pr.commits)),
     mergeability: toMergeability(pr.mergeable),
@@ -1427,7 +1454,10 @@ const UNFINISHED_WORKFLOW_RUN_STATES = new Map<string, GitHubHeadWorkflowRun["st
  */
 export function decodeHeadWorkflowRunsJson(
   raw: string,
-): Result.Result<ReadonlyArray<GitHubHeadWorkflowRun>, DecodeFailure> {
+): Result.Result<
+  ReadonlyArray<GitHubHeadWorkflowRun & { readonly waitingNodeId?: string }>,
+  DecodeFailure
+> {
   const decoded = decodeWorkflowRuns(raw);
   if (!Result.isSuccess(decoded)) return Result.fail(decoded.failure);
   const lineageOf = (run: (typeof decoded.success.workflow_runs)[number]) =>
@@ -1463,8 +1493,25 @@ export function decodeHeadWorkflowRunsJson(
                   ? `${url}/attempts/${run.run_attempt}`
                   : url,
               state,
+              ...(run.status === "waiting" && run.node_id ? { waitingNodeId: run.node_id } : {}),
             },
           ];
+    }),
+  );
+}
+
+/** Jobs held for reviewers, by the node ID of each run that waits on nothing else. */
+export function toJobsAwaitingReview(result: WaitingWorkflowRuns.Result) {
+  return new Map(
+    nodesOf(result).flatMap((run) => {
+      if (run.__typename !== "WorkflowRun") return [];
+      const waiting = run.checkSuite.checkRuns;
+      const jobs = nodesOf(waiting);
+      return jobs.length > 0 &&
+        jobs.length === waiting?.totalCount &&
+        jobs.every(hasDeploymentReviewers)
+        ? [[run.id, jobs] as const]
+        : [];
     }),
   );
 }

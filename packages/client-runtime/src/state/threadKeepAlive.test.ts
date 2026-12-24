@@ -3,15 +3,12 @@ import {
   type EnvironmentThreadState,
   ThreadSyncError,
 } from "./threadState.ts";
-import {
-  EnvironmentId,
-  MessageId,
-  RunId,
-  ThreadId,
-  type OrchestrationV2ThreadShell,
-} from "@supaterm/contracts";
+import { EnvironmentId, MessageId, RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@supaterm/contracts/orchestrationV2";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { describe, expect, it } from "vite-plus/test";
 
 import { v2Projection } from "./orchestrationV2TestFixtures.ts";

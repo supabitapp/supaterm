@@ -1,11 +1,7 @@
 import { isProviderCheckPending } from "@supaterm/client-runtime/state/provider-instance-display";
-import {
-  ClaudeSettings,
-  CodexSettings,
-  type ExecutionEnvironmentPlatformOs,
-  type ServerProvider,
-  type ServerSettings,
-} from "@supaterm/contracts";
+import type { ExecutionEnvironmentPlatformOs } from "@supaterm/contracts/environment";
+import type { ServerProvider } from "@supaterm/contracts/server";
+import { ClaudeSettings, CodexSettings, type ServerSettings } from "@supaterm/contracts/settings";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 

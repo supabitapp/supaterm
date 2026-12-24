@@ -1,4 +1,4 @@
-import type { UsageProviderKind } from "@supaterm/contracts";
+import type { UsageProviderKind } from "@supaterm/contracts/usage";
 import type { TranscriptUsageFormat } from "@supaterm/provider-core/server/usage";
 import { piUsageFormat } from "@supaterm/provider-pi/server/usage";
 import { grokUsageFormat } from "@supaterm/provider-grok/server/usage";

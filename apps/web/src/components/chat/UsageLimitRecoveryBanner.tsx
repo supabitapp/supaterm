@@ -1,8 +1,8 @@
-import {
-  type OrchestrationV2LimitRecovery,
-  type OrchestrationV2LimitRecoveryUpdate,
-  type RunId,
-} from "@supaterm/contracts";
+import type { RunId } from "@supaterm/contracts/baseSchemas";
+import type {
+  OrchestrationV2LimitRecovery,
+  OrchestrationV2LimitRecoveryUpdate,
+} from "@supaterm/contracts/orchestrationV2";
 import { GaugeIcon } from "@supaterm/icons";
 import { type TimestampFormat } from "@supaterm/contracts/settings";
 import { deadlineStore } from "@supaterm/client-runtime/clock";

@@ -1,4 +1,5 @@
-import type { OrchestrationProjectShell, SourceControlProviderKind } from "@supaterm/contracts";
+import type { OrchestrationProjectShell } from "@supaterm/contracts/orchestrationProject";
+import type { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 import { canonicalizeGitCafePullRequestUrl } from "@supaterm/source-control-definitions/registry";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";

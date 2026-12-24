@@ -9,7 +9,7 @@ import {
   type SidebarRowLine,
   type StoredSidebarRowLayout,
 } from "@supaterm/shared/sidebarRowLayout";
-import type { ServerSettings, SidebarThreadRows } from "@supaterm/contracts";
+import type { ServerSettings, SidebarThreadRows } from "@supaterm/contracts/settings";
 import { msg } from "gt-i18n";
 
 export type {

@@ -2,7 +2,7 @@ import {
   chunkTerminalWrite,
   terminalWritePhase,
   type TerminalWriteInput,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/terminal";
 
 import { encodeTerminalPaste } from "./terminalInput";
 

@@ -1,4 +1,4 @@
-import type { RuntimeMode } from "@supaterm/contracts";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import {
   type IconComponent,
   LockIcon,

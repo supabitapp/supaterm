@@ -1,4 +1,5 @@
-import { buildRemoteOpenUrl, type EditorId, type EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { buildRemoteOpenUrl, type EditorId } from "@supaterm/contracts/editor";
 import { useEffect, useEffectEvent } from "react";
 
 import { usePreferredEditor } from "../../editorPreferences";

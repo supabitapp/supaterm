@@ -20,7 +20,6 @@ import { use, type ComponentProps } from "react";
 import { Platform, View } from "react-native";
 import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
 import { deriveProjectGroupLabel } from "@supaterm/client-runtime/state/project-grouping";
-import { hasMcpGateway } from "@supaterm/client-runtime/tools-settings";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAdaptiveWorkspaceLayout } from "../layout/adaptive-workspace-context";
@@ -198,6 +197,9 @@ function useSettingsIndexSections(): SettingsListSection[] {
           value: String(Object.keys(savedConnectionsById).length),
           valuePosition: "trailing",
         }),
+        page("SettingsAccess", "person.2", gt`Sharing & access`, {
+          disabled: Object.keys(savedConnectionsById).length === 0,
+        }),
       ],
     },
     {
@@ -226,9 +228,7 @@ function useSettingsIndexSections(): SettingsListSection[] {
           accessibilityLabel: [gt`Threads`, gt`Settings`].join(", "),
         }),
         page("SettingsScheduledTasks", "clock", gt`Scheduled tasks`),
-        ...(selectedTargets.some(hasMcpGateway)
-          ? [serverPage("SettingsTools", "wrench.and.screwdriver", gt`Tools`)]
-          : []),
+        serverPage("SettingsTools", "wrench.and.screwdriver", gt`Tools`),
       ],
     },
     {

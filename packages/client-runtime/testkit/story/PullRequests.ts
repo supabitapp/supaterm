@@ -1,6 +1,6 @@
+import { ProjectId, type EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { IssueLinkedThreadsResult } from "@supaterm/contracts/issue";
 import {
-  IssueLinkedThreadsResult,
-  ProjectId,
   PullRequestActivity,
   PullRequestChecks,
   PullRequestDetail,
@@ -13,18 +13,17 @@ import {
   PullRequestRefreshSignal,
   PullRequestStack,
   PullRequestSummary,
-  SourceControlProviderKind,
-  WS_METHODS,
-  type EnvironmentId,
+  PullRequestSubmitReviewInput,
   type PullRequestActionInput,
   type PullRequestListEntry,
   type PullRequestListInput,
   type PullRequestListStatsInput,
   type PullRequestRef,
   type PullRequestRefreshSignal as PullRequestRefreshSignalType,
-  PullRequestSubmitReviewInput,
   type PullRequestUpdateInput,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/pullRequest";
+import { WS_METHODS } from "@supaterm/contracts/rpc";
+import { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 import { expect } from "@effect/vitest";
 import { vi } from "vite-plus/test";
 import * as PullRequestRefreshes from "../../src/state/pullRequestRefreshes.ts";
@@ -36,7 +35,9 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import { createIssueEnvironmentAtoms } from "../../src/state/issues.ts";
 import {

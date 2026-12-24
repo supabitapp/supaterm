@@ -5,16 +5,19 @@ import type {
 import {
   CommandId,
   EnvironmentId,
+  ThreadId,
+  type ProjectId,
+} from "@supaterm/contracts/baseSchemas";
+import {
   isProviderNativeSubagentThread,
-  isRuntimeModeAbove,
+  type OrchestrationV2ThreadShell,
+} from "@supaterm/contracts/orchestrationV2";
+import {
   OrchestratorMcpFailure,
   orchestratorMcpReadOnlySubagentSend,
-  type ProjectId,
-  type ProviderInstanceId,
-  type RuntimeMode,
-  ThreadId,
-  type OrchestrationV2ThreadShell,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestratorMcp";
+import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import { isRuntimeModeAbove, type RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import {
   hasThreadLinks,
   parseThreadLinkHref,

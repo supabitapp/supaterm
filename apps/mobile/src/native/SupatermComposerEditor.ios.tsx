@@ -1,5 +1,5 @@
 import { PASTED_TEXT_ATTACHMENT_THRESHOLD_BYTES } from "@supaterm/client-runtime/text-paste";
-import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@supaterm/contracts";
+import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@supaterm/contracts/chatAttachment";
 import { collectComposerInlineTokens } from "@supaterm/shared/composerInlineTokens";
 import { composerSkillLabels } from "../lib/composerContext";
 import { composerEditorChips } from "../lib/composerEditorChips";

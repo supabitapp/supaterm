@@ -1,4 +1,4 @@
-import type { ClientSettings, VoiceMicrophoneEntry } from "@supaterm/contracts";
+import type { ClientSettings, VoiceMicrophoneEntry } from "@supaterm/contracts/settings";
 
 import type { BrowserMicrophone } from "./browserMicrophones";
 

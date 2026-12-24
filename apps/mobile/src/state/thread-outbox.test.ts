@@ -5,19 +5,21 @@ import {
   EnvironmentRpcUnavailableError,
   RemoteEnvironmentAuthTimeoutError,
 } from "@supaterm/client-runtime/rpc";
+import { EnvironmentAuthorizationError } from "@supaterm/contracts/auth";
 import {
   CommandId,
-  EnvironmentAuthorizationError,
   EnvironmentId,
   MessageId,
-  OrchestrationDispatchCommandError,
   ProjectId,
+  ThreadId,
+} from "@supaterm/contracts/baseSchemas";
+import {
   PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
-  ProviderInstanceId,
-  ThreadId,
-} from "@supaterm/contracts";
-import { AtomRegistry } from "effect/reactivity";
+} from "@supaterm/contracts/chatAttachment";
+import { OrchestrationDispatchCommandError } from "@supaterm/contracts/orchestrationDispatch";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as RpcClientError from "effect/rpc/RpcClientError";
 import * as Socket from "effect/socket/Socket";
 import { onTestFinished, vi } from "vite-plus/test";

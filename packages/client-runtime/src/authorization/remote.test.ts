@@ -5,7 +5,8 @@ import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 
-import { EnvironmentAuthInvalidError, ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts/environment";
+import { EnvironmentAuthInvalidError } from "@supaterm/contracts/environmentHttp";
 import {
   bootstrapRemoteBearerSession,
   issueRemoteWebSocketTicket,

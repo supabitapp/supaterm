@@ -1,4 +1,5 @@
-import { EnvironmentId, ThreadId, ScopedThreadRef } from "@supaterm/contracts";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { ScopedThreadRef } from "@supaterm/contracts/environment";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { create } from "zustand";

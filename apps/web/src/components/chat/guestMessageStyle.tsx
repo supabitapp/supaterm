@@ -1,4 +1,4 @@
-import type { GuestMessageId } from "@supaterm/contracts";
+import type { GuestMessageId } from "@supaterm/contracts/baseSchemas";
 import { useGT } from "gt-react";
 import { createContext, use } from "react";
 

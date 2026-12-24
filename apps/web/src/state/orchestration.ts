@@ -1,4 +1,4 @@
-import { ORCHESTRATION_V2_WS_METHODS } from "@supaterm/contracts";
+import { ORCHESTRATION_V2_WS_METHODS } from "@supaterm/contracts/orchestrationV2";
 import { createOrchestrationEnvironmentAtoms } from "@supaterm/client-runtime/state/orchestration";
 import { createEnvironmentRpcCommand } from "@supaterm/client-runtime/state/runtime";
 

@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { splitFilePathPosition } from "@supaterm/shared/fileLinks";
 
 import type { MarkdownFileLinkMeta } from "../../markdown-links";

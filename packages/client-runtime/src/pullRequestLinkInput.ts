@@ -1,4 +1,4 @@
-import type { RepositoryIdentity } from "@supaterm/contracts";
+import type { RepositoryIdentity } from "@supaterm/contracts/environment";
 import { canonicalizeGitCafePullRequestUrl } from "@supaterm/source-control-definitions/registry";
 
 import { sourceControlClients, type ChangeRequestTerminology } from "./sourceControlClients.ts";

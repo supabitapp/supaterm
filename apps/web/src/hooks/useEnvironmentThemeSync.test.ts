@@ -1,4 +1,4 @@
-import type { EnvironmentTheme } from "@supaterm/contracts";
+import type { EnvironmentTheme } from "@supaterm/contracts/server";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 const NIGHTFALL_THEME = {

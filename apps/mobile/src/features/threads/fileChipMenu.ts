@@ -1,6 +1,6 @@
 import { formatFilePathForClipboard } from "@supaterm/client-runtime/media-actions";
 import { fileBasename } from "@supaterm/shared/path";
-import type { ThreadId } from "@supaterm/contracts";
+import type { ThreadId } from "@supaterm/contracts/baseSchemas";
 import { resolveMarkdownLinkPresentation } from "../../lib/markdownLinks";
 import type { MarkdownFileContextMenu } from "../../native/SelectableMarkdownText.types";
 import { hostPreviewMimeTypeFromExtension } from "@supaterm/shared/filePreview";

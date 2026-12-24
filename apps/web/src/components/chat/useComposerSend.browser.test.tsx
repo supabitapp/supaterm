@@ -2,12 +2,11 @@ import { scopedThreadKey, scopeThreadRef } from "@supaterm/client-runtime/enviro
 import {
   EnvironmentId,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   RuntimeRequestId,
   ThreadId,
-} from "@supaterm/contracts";
-import { AsyncResult } from "effect/reactivity";
+} from "@supaterm/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useLayoutEffect } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 

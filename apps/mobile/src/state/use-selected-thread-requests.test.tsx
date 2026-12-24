@@ -79,7 +79,7 @@ vi.mock("./use-thread-detail", () => ({
   }),
 }));
 
-import { ApprovalRequestId, EnvironmentId, ThreadId } from "@supaterm/contracts";
+import { ApprovalRequestId, EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { questionAttachmentDraftKey } from "./question-attachments";
 import { useSelectedThreadRequests } from "./use-selected-thread-requests";
 

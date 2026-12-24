@@ -2,6 +2,7 @@ import {
   buildProjectGroups,
   memberIconFallbacks,
   pickableProjectGroups,
+  projectDisplayNamesByKey,
   resolveScratchProjectScopeKey,
 } from "@supaterm/client-runtime/state/project-grouping";
 import type {
@@ -12,12 +13,12 @@ import {
   getThreadSortTimestamp,
   toSortableTimestamp,
 } from "@supaterm/client-runtime/state/thread-sort";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@supaterm/contracts/environment";
 import type {
-  EnvironmentId,
-  ScopedProjectRef,
   SidebarProjectGroupingMode,
   SidebarProjectSortOrder,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/settings";
 import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
 
@@ -94,6 +95,20 @@ export function homeProjectIconFallbacksByKey(scopes: ReadonlyArray<HomeProjectS
           : [];
       }),
     ),
+  );
+}
+
+export function homeProjectDisplayNamesByKey(
+  projects: ReadonlyArray<EnvironmentProject>,
+  scopes: ReadonlyArray<HomeProjectScope>,
+) {
+  return projectDisplayNamesByKey(
+    projects,
+    scopes.map((scope) => ({
+      key: scope.key,
+      label: scope.title,
+      memberProjectRefs: scope.projectRefs,
+    })),
   );
 }
 

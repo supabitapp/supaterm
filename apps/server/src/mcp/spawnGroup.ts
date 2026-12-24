@@ -1,7 +1,8 @@
 // oxlint-disable effecttsgo/node-builtin-import -- randomUUID only makes dispatch command ids unique; nothing replays or seeds them
 import * as NodeCrypto from "node:crypto";
 
-import { CommandId, sameThreadGroup, type ThreadGroup, type ThreadId } from "@supaterm/contracts";
+import { CommandId, type ThreadId } from "@supaterm/contracts/baseSchemas";
+import { sameThreadGroup, type ThreadGroup } from "@supaterm/contracts/orchestrationV2";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";

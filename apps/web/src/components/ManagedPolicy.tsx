@@ -1,5 +1,5 @@
 import { BuildingIcon } from "@supaterm/icons";
-import type { ManagedPolicySummary } from "@supaterm/contracts";
+import type { ManagedPolicySummary } from "@supaterm/contracts/managedPolicy";
 import { T, Var } from "gt-react";
 import type { ReactNode } from "react";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";

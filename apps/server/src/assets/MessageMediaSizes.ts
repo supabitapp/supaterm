@@ -1,4 +1,4 @@
-import type { OrchestrationV2MessageMediaSizes } from "@supaterm/contracts";
+import type { OrchestrationV2MessageMediaSizes } from "@supaterm/contracts/orchestrationV2";
 import {
   classifyMarkdownImageSource,
   markdownImageSizeKey,

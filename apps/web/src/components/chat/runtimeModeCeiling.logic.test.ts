@@ -1,4 +1,5 @@
-import type { ManagedPolicySummary, RuntimeMode } from "@supaterm/contracts";
+import type { ManagedPolicySummary } from "@supaterm/contracts/managedPolicy";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import { describe, expect, it } from "vite-plus/test";
 
 import { capRuntimeModeOptions } from "./runtimeModeCeiling.logic";

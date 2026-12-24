@@ -14,9 +14,12 @@ import { SelectionMark } from "./SelectionMark";
 export function ListChoiceRow(
   props: ListRowContentProps & {
     readonly descriptionInLabel?: boolean;
+    /** A checkbox row is one of several that can be selected at once. */
     readonly role?: "radio" | "checkbox";
     readonly selected: boolean;
     readonly separated?: boolean;
+    /** Drawn as disabled while it can still be pressed. */
+    readonly dimmed?: boolean;
     readonly onPress: () => void;
   },
 ) {
@@ -41,6 +44,7 @@ export function ListChoiceRow(
       ) : null}
       <ListRowLayout
         {...props}
+        disabled={props.disabled || props.dimmed}
         accessory={<SelectionMark selected={props.selected} role={role} />}
       />
     </RowPressable>

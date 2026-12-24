@@ -1,4 +1,5 @@
-import type { ThreadId, WorktreeSetupSnapshot } from "@supaterm/contracts";
+import type { ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { WorktreeSetupSnapshot } from "@supaterm/contracts/worktreeSetup";
 import {
   holdWorktreeSetupSnapshot,
   worktreeSetupPlacement,

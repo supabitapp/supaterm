@@ -3,11 +3,12 @@ import type {
   PreparedConnection,
 } from "@supaterm/client-runtime/connection";
 import { PrimaryConnectionTarget } from "@supaterm/client-runtime/connection";
-import type { ServerConfig } from "@supaterm/contracts";
-import { EnvironmentId } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ServerConfig } from "@supaterm/contracts/server";
 import { describe, expect, it } from "@effect/vitest";
 import * as Option from "effect/Option";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import {
   createRemoteEnvironmentProjectionAtoms,

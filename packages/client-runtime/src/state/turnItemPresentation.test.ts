@@ -1,11 +1,9 @@
+import { RunId, ThreadId, TurnItemId } from "@supaterm/contracts/baseSchemas";
 import {
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
-  RunId,
-  ThreadId,
-  TurnItemId,
   type OrchestrationV2Run,
   type OrchestrationV2TurnItem,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 

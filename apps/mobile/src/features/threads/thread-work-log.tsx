@@ -46,18 +46,18 @@ import {
 } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import {
-  ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
   type EnvironmentId,
   type RunId,
-  type ScopedThreadRef,
-  type ServerSettings,
   type ThreadId,
   type TurnItemId,
   MessageId,
-  type ToolActivityIcon,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import { ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE } from "@supaterm/contracts/orchestrationV2";
+import type { ToolActivityIcon } from "@supaterm/contracts/providerRuntime";
+import type { ServerSettings } from "@supaterm/contracts/settings";
 import { useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import * as DateTime from "effect/DateTime";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { workspacePreparationRetryRunIds } from "@supaterm/client-runtime/state/turn-item-presentation";
@@ -813,6 +813,10 @@ function ThreadWorkGroupList(props: {
         dataKey={props.groupId}
         keyExtractor={workLogRowKey}
         estimatedItemSize={props.rowSizing.estimatedRowHeight + WORK_ROW_GAP}
+        estimatedListSize={{ height, width: 0 }}
+        showImmediately={
+          initialScrollIndex === undefined && props.rowSizing.fixedRowHeight !== undefined
+        }
         getFixedItemSize={getFixedItemSize}
         initialScrollIndex={initialScrollIndex}
         recycleItems={false}
@@ -1219,7 +1223,9 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
   return (
     <Animated.View
       className="overflow-hidden"
-      {...(!takesOverStep && isFreshRow(row.createdAt) ? { entering: motion.entering } : {})}
+      {...(!takesOverStep && !row.groupedToolDetail && isFreshRow(row.createdAt)
+        ? { entering: motion.entering }
+        : {})}
     >
       <WorkLogPressable
         trailing={
@@ -1469,7 +1475,7 @@ export function ThreadWorkGroupToggle(props: {
   readonly summaryKind: ToolGroupSummaryKind;
   readonly summaryToolIcon?: "browser" | "device" | "supaterm" | "pull-request";
   readonly themeAppearance: "light" | "dark";
-  readonly toolSurface?: import("@supaterm/contracts").ToolActivitySurface;
+  readonly toolSurface?: import("@supaterm/contracts/providerRuntime").ToolActivitySurface;
   readonly toolSourceKey?: string | undefined;
   readonly toolIcon?: ToolActivityIcon;
   readonly hasFailure: boolean;

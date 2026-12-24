@@ -1,9 +1,11 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { Atom, AsyncResult } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { settlePromise, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import * as Dialog from "../components/ui/Dialog";
 import { filePreviewDelimiter, parseDelimitedPreview } from "@supaterm/shared/delimitedPreview";
-import type { AssetResource, EnvironmentId } from "@supaterm/contracts";
+import type { AssetResource } from "@supaterm/contracts/assets";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { downloadWithRetry, readFilePreviewResponse } from "@supaterm/client-runtime/file-preview";
 import {
   isFilePreviewDecodeError,

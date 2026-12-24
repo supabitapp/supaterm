@@ -1,13 +1,12 @@
 import {
   guestShareAccess,
   guestShareDuration,
-  isManagedSettingPath,
-  managedCapabilityDenial,
   type GuestShareAccess,
   type GuestShareDuration,
-  type ServerConfig,
   type ThreadGuestShare,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/guestShare";
+import { isManagedSettingPath, managedCapabilityDenial } from "@supaterm/contracts/managedPolicy";
+import type { ServerConfig } from "@supaterm/contracts/server";
 import * as DateTime from "effect/DateTime";
 import { msg } from "gt-i18n";
 

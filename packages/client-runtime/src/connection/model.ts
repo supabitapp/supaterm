@@ -1,8 +1,5 @@
-import {
-  type ClientConnectionMethod,
-  EnvironmentId,
-  type ExecutionEnvironmentDescriptor,
-} from "@supaterm/contracts";
+import { type ClientConnectionMethod, EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ExecutionEnvironmentDescriptor } from "@supaterm/contracts/environment";
 import { RelayTunnelFailure } from "@supaterm/shared/relay/protocol";
 import * as Schema from "effect/Schema";
 
@@ -78,6 +75,7 @@ export const ConnectionFailureCause = Schema.Literals([
   "session_expired",
   "session_revoked",
   "missing_credential",
+  "server_error",
 ]);
 export type ConnectionFailureCause = typeof ConnectionFailureCause.Type;
 

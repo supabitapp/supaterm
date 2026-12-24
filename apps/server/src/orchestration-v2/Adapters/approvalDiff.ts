@@ -1,4 +1,4 @@
-import { APPROVAL_DIFF_MAX_CHARS } from "@supaterm/contracts";
+import { APPROVAL_DIFF_MAX_CHARS } from "@supaterm/contracts/orchestrationV2";
 
 import { TRUNCATION_MARKER } from "../WireProjection.ts";
 

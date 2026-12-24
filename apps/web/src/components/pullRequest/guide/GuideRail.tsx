@@ -1,4 +1,4 @@
-import type { PullRequestReviewGuideStop } from "@supaterm/contracts";
+import type { PullRequestReviewGuideStop } from "@supaterm/contracts/pullRequestReviewGuide";
 import { CheckIcon } from "@supaterm/icons";
 
 import { cn } from "~/lib/utils";

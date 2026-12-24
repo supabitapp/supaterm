@@ -1,6 +1,6 @@
 import { parseThreadKey, threadKey } from "@supaterm/client-runtime/state/entities";
-import type { ScopedThreadRef } from "@supaterm/contracts";
-import { Atom } from "effect/reactivity";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import * as Atom from "effect/reactivity/Atom";
 
 import { scopedThreadKey } from "../lib/scopedEntities";
 import type { PendingThreadCreationOutcome } from "./pending-thread-creation";

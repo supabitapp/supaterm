@@ -1,9 +1,7 @@
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
-import {
-  AuthOrchestrationOperateScope,
-  type EditorId,
-  type EnvironmentId,
-} from "@supaterm/contracts";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { EditorId } from "@supaterm/contracts/editor";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 
 import { useOpenInPreferredEditor } from "../editorPreferences";

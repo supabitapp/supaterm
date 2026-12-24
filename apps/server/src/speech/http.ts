@@ -5,15 +5,16 @@ import {
   AuthOrchestrationOperateScope,
   AuthSettingsWriteScope,
   type AuthEnvironmentScope,
+} from "@supaterm/contracts/auth";
+import {
   EnvironmentAuthenticatedPrincipal,
   EnvironmentHttpApi,
-  type EnvironmentSpeechModels,
   EnvironmentVoiceBodyLimit,
-  isManagedSettingPath,
-  isOpenRouterCallback,
-  requiredScopesForServerSettingsPatch,
-  TextGenerationError,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/environmentHttp";
+import { TextGenerationError } from "@supaterm/contracts/git";
+import { isManagedSettingPath } from "@supaterm/contracts/managedPolicy";
+import { requiredScopesForServerSettingsPatch } from "@supaterm/contracts/settings";
+import { type EnvironmentSpeechModels, isOpenRouterCallback } from "@supaterm/contracts/speech";
 import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

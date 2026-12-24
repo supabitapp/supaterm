@@ -5,14 +5,12 @@ import {
   scopedThreadKey,
   scopeThreadRef,
 } from "@supaterm/client-runtime/environment";
-import {
-  type OrchestrationV2ThreadFamily,
-  PANE_FOCUS_KEYBINDING_COMMANDS,
-  type ScopedThreadRef,
-} from "@supaterm/contracts";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import { PANE_FOCUS_KEYBINDING_COMMANDS } from "@supaterm/contracts/keybindings";
+import type { OrchestrationV2ThreadFamily } from "@supaterm/contracts/orchestrationV2";
 import { linkOptions, useNavigate, useParams, useRouter } from "@tanstack/react-router";
 import * as Effect from "effect/Effect";
-import { AtomRegistry } from "effect/reactivity";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { useEffect, useEffectEvent, useRef } from "react";
 
 import { isCommandPaletteOpen } from "../commandPaletteBus";

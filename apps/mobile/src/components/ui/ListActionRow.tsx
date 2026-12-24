@@ -19,6 +19,8 @@ export function ListActionRow({
   leading,
   label,
   description,
+  problem,
+  oneLine,
   detail,
   meta,
   labelLines,
@@ -46,7 +48,7 @@ export function ListActionRow({
     <RowPressable
       accessibilityRole="button"
       accessibilityLabel={[label, detail].filter(Boolean).join(", ")}
-      accessibilityHint={accessibilityHint ?? description}
+      accessibilityHint={accessibilityHint ?? problem ?? description}
       android_ripple={{ color: rippleStyle.backgroundColor }}
       unstable_pressDelay={Platform.OS === "android" ? 50 : undefined}
       {...props}
@@ -64,6 +66,8 @@ export function ListActionRow({
         leading={leading}
         label={label}
         description={description}
+        problem={problem}
+        oneLine={oneLine}
         detail={detail}
         meta={meta}
         labelLines={labelLines}

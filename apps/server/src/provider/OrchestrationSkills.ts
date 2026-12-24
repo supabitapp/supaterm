@@ -1,7 +1,10 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Windows directory junctions require an explicit link type
 import * as NodeFSP from "node:fs/promises";
 import * as HostProcess from "@supaterm/shared/HostProcess";
-import { OrchestrationSkillsError, type OrchestrationSkillsStatus } from "@supaterm/contracts";
+import {
+  OrchestrationSkillsError,
+  type OrchestrationSkillsStatus,
+} from "@supaterm/contracts/orchestrationSkills";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";

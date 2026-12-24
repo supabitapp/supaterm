@@ -1,12 +1,8 @@
-import {
-  CommandId,
-  type EnvironmentId,
-  type ModelSelection,
-  type ScopedThreadRef,
-  type ThreadId,
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-} from "@supaterm/contracts";
-import { Atom } from "effect/reactivity";
+import { CommandId, type EnvironmentId, type ThreadId } from "@supaterm/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@supaterm/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import * as Atom from "effect/reactivity/Atom";
 import {
   squashAtomCommandFailure,
   type AtomCommandResult,

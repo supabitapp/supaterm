@@ -1,7 +1,7 @@
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { isWindowsAbsolutePath } from "@supaterm/shared/path";
 import { useState } from "react";
 

@@ -28,11 +28,11 @@ import {
   toCanonicalThemeColor,
 } from "@supaterm/shared/themeColors";
 import { setAppliedThemeSyntax } from "./themeSyntax";
-import type { EnvironmentTheme } from "@supaterm/contracts";
+import type { EnvironmentTheme } from "@supaterm/contracts/server";
 import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import {
   APP_THEME_VARIABLES,
   BUILT_IN_THEMES,

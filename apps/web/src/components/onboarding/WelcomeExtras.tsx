@@ -1,4 +1,5 @@
-import { AuthSettingsWriteScope, type EnvironmentId } from "@supaterm/contracts";
+import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { CheckIcon, SmartphoneIcon, UsersIcon } from "@supaterm/icons";
 import { T, useGT } from "gt-react";
 import { useId, useState, type ReactNode } from "react";

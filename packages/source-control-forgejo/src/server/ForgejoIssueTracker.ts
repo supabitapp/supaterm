@@ -15,7 +15,7 @@ import {
   type IssueInvolvement,
   type IssueLinkedPullRequest,
   type IssueViewerPermissions,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/issue";
 import { decodeJsonResult } from "@supaterm/shared/schemaJson";
 import {
   IssueTrackerError,

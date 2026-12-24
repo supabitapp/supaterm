@@ -1,20 +1,24 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- A synchronous digest inside the pure usage summary builder.
 import * as NodeCrypto from "node:crypto";
+import { isManagedDriverAllowed } from "@supaterm/contracts/managedPolicy";
 import {
   defaultInstanceIdForDriver,
-  isManagedDriverAllowed,
   isProviderUsageAllowed,
   ProviderInstanceId,
+} from "@supaterm/contracts/providerInstance";
+import {
   resolveProviderInstanceEnabled,
-  USAGE_CONTRACT_VERSION,
   type ServerSettings as ServerSettingsValue,
+} from "@supaterm/contracts/settings";
+import {
+  USAGE_CONTRACT_VERSION,
+  UsageSummary,
+  UsageReadError,
   type UsageProviderKind,
   type UsageSource,
   type UsagePricing,
-  UsageSummary,
   type UsageSummaryInput,
-  UsageReadError,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/usage";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -32,7 +36,8 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
-import { HttpClient, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import { ATOMIC_WRITE_TEMP_PREFIX, writeFileStringAtomically } from "@supaterm/shared/atomicWrite";
 import { formatMalformedUsageWarning } from "@supaterm/shared/usageFormat";

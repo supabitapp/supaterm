@@ -1,15 +1,16 @@
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
 import {
-  AuthOrchestrationOperateScope,
   CommandId,
   EnvironmentId,
   MessageId,
   ProjectId,
-  ProviderInstanceId,
   ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 import * as Cause from "effect/Cause";
-import { AsyncResult, type Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import type * as Atom from "effect/reactivity/Atom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { threadOutboxRetryDelayMs, type QueuedThreadMessage } from "./thread-outbox-model";
 
@@ -57,7 +58,9 @@ const state = vi.hoisted(() => ({
     shellThreadFamilies: false,
     providers: [{ instanceId: "codex", driver: "codex", models: [] }],
     environment: { capabilities: {} },
-    managedPolicy: undefined as import("@supaterm/contracts").ManagedPolicySummary | undefined,
+    managedPolicy: undefined as
+      | import("@supaterm/contracts/managedPolicy").ManagedPolicySummary
+      | undefined,
   },
 }));
 vi.mock("react-native", () => ({ Alert: { alert: vi.fn() } }));

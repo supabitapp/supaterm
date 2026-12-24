@@ -3,9 +3,9 @@ import {
   AuthAccessReadScope,
   AuthAccessWriteScope,
   type AuthEnvironmentScope,
-  type EnvironmentId,
-  type ServerConfig,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ServerConfig } from "@supaterm/contracts/server";
 import { ChevronDownIcon, SmartphoneIcon } from "@supaterm/icons";
 import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
@@ -22,7 +22,7 @@ import {
   invitationDetails,
   resolvePairingShareValue,
   type DeviceInvitation,
-} from "../settings/pairingUrls";
+} from "@supaterm/client-runtime/environment-access";
 import { Button } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { BrandQrCode } from "./BrandQrCode";

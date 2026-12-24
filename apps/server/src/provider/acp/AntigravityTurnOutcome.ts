@@ -3,7 +3,7 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import * as NodeSqlite from "node:sqlite";
 
-import type { OrchestrationV2ProviderFailure } from "@supaterm/contracts";
+import type { OrchestrationV2ProviderFailure } from "@supaterm/contracts/orchestrationV2";
 import { makeProviderFailure } from "@supaterm/provider-core/server/failure";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

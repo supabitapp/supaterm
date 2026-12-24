@@ -1,7 +1,7 @@
 import {
   PULL_REQUEST_CHANGE_BATCH_LIMIT,
   type PullRequestLabelCandidate,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/pullRequest";
 import { foldPullRequestCompletionSearch } from "@supaterm/shared/pullRequestComposerTrigger";
 
 /** Picks that differ from the host, keyed by candidate. Nothing is sent until the picker closes. */

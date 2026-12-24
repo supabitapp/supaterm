@@ -6,7 +6,7 @@ import {
   scheduledTaskBaseBranches,
   scheduledTaskWorktreeBaseRef,
 } from "@supaterm/client-runtime/scheduled-task-worktree";
-import { trimAsciiWhitespace } from "@supaterm/contracts";
+import { trimAsciiWhitespace } from "@supaterm/contracts/baseSchemas";
 import { sanitizeNewRefName } from "@supaterm/shared/git";
 import * as Haptics from "expo-haptics";
 import { useMemo, useState } from "react";

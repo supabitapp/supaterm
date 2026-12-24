@@ -1,4 +1,5 @@
-import { AuthStandardClientScopes, EnvironmentId } from "@supaterm/contracts";
+import { AuthStandardClientScopes } from "@supaterm/contracts/auth";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { createRef } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";

@@ -9,7 +9,7 @@ import {
 } from "@supaterm/shared/observability";
 import * as OtelEnvironment from "@supaterm/shared/otelEnvironment";
 import { parsePersistedServerObservabilitySettings } from "@supaterm/shared/serverSettings";
-import { DesktopBackendBootstrap } from "@supaterm/contracts";
+import { DesktopBackendBootstrap } from "@supaterm/contracts/desktopBootstrap";
 import * as Config from "effect/Config";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

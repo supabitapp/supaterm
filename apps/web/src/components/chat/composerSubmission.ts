@@ -1,4 +1,4 @@
-import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@supaterm/contracts";
+import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@supaterm/contracts/chatAttachment";
 import { expandAssistantCitationsForProvider } from "@supaterm/shared/assistantCitations";
 import { mSource, msg, plural, part } from "gt-react";
 

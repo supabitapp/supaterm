@@ -2,9 +2,9 @@ import { resolveUserMessagePresentation } from "@supaterm/client-runtime/user-me
 import {
   EnvironmentContextRecord,
   ModelContextRecord,
-  type OrchestrationMessageContext,
   ThreadContextRecord,
-} from "@supaterm/contracts";
+  type OrchestrationMessageContext,
+} from "@supaterm/contracts/composerContext";
 import {
   ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
   collectComposerContextReferences,
@@ -16,7 +16,7 @@ import {
 } from "@supaterm/shared/composerContextLegacy";
 import { restoreTrailingTokenSpace } from "@supaterm/shared/composerInlineTokens";
 import { trimMessageText } from "@supaterm/shared/messageText";
-import { Schema } from "effect";
+import * as Schema from "effect/Schema";
 import type { ReferenceContextRecord } from "../../lib/composerContextRecords";
 import { collectComposerPromptInlineTokens } from "@supaterm/client-runtime/composer-editor/mentions";
 

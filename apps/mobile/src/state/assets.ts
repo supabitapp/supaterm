@@ -14,11 +14,13 @@ import {
 } from "@supaterm/client-runtime/state/assets";
 import { executeAtomQuery, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import { useState } from "react";
-import type { AssetResource, EnvironmentId } from "@supaterm/contracts";
+import type { AssetResource } from "@supaterm/contracts/assets";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { Atom, AsyncResult } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";

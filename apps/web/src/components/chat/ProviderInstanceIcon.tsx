@@ -7,7 +7,7 @@ import {
   providerInstanceTabMetrics,
 } from "@supaterm/client-runtime/state/provider-instance-display";
 
-import { ProviderDriverKind } from "@supaterm/contracts";
+import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 import { AntigravityIcon, ClaudeAI, Icon, OpenAI } from "../Icons";
 
 import { cn } from "~/lib/utils";

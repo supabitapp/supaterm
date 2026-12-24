@@ -1,28 +1,32 @@
 import {
+  type McpServerConfig,
+  type McpServerProjectOverride,
+  type McpServerTransport,
+  type McpServerName,
+  type ResolvedMcpServer,
+  mcpServerTransportSummary,
+  mcpServerVariableRecord,
+} from "@supaterm/contracts/agentTools";
+import type { ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { managedCapabilityDenial, isManagedSettingPath } from "@supaterm/contracts/managedPolicy";
+import {
   type McpGatewayServerInput,
-  type ServerSettingsPatch,
   type McpGatewayServers,
   type McpGatewayServersInput,
   type McpServerIcons as McpServerIconsResult,
   type McpGatewaySignInCompleteInput,
   type McpGatewaySignInStartResult,
-  type McpServerConfig,
-  type McpServerTransport,
-  type McpServerName,
-  type ServerSettings as ServerSettingsValue,
-  isManagedSettingPath,
-  mcpServerTransportSummary,
-  mcpServerVariableRecord,
-  ProviderMcpSignInError,
-  type ResolvedMcpServer,
   type ProviderMcpSignInCompleteInput,
   type ProviderMcpSignInCompleteResult,
   type ProviderMcpSignInStartInput,
   type ProviderMcpSignInStartResult,
-  type ProjectId,
-  type ServerSettingsError,
-  type ThreadId,
-} from "@supaterm/contracts";
+  ProviderMcpSignInError,
+} from "@supaterm/contracts/provider";
+import type {
+  ServerSettingsPatch,
+  ServerSettings as ServerSettingsValue,
+  ServerSettingsError,
+} from "@supaterm/contracts/settings";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as KeyedLock from "@supaterm/shared/KeyedLock";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
@@ -52,30 +56,41 @@ import { resolveAgentTools } from "../mcp/resolveAgentTools.ts";
 import * as ProviderSessionManager from "../orchestration-v2/ProviderSessionManager.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 
-type ServerChange = {
+export type ServerChange = {
   readonly name: McpServerName;
   readonly threadId: ThreadId | undefined;
 } & (
-  | { readonly projectId?: never; readonly config: McpServerConfig | null }
-  | { readonly projectId: ProjectId; readonly config: null }
+  | {
+      readonly projectId?: never;
+      readonly config: McpServerConfig | null;
+      /** Whether it starts with every session; undefined leaves that as it is. */
+      readonly eager?: boolean | undefined;
+    }
+  | { readonly projectId: ProjectId; readonly config: McpServerProjectOverride | null }
 );
 
 export function singleServerChange(patch: ServerSettingsPatch): ServerChange | undefined {
-  if (Object.keys(patch).length !== 1) return;
-  if (patch.removeProjectMcpServer) {
-    return { ...patch.removeProjectMcpServer, threadId: undefined, config: null };
+  const { mcpServers, setMcpServerEager, removeProjectMcpServer, setProjectMcpServer, ...rest } =
+    patch;
+  if (Object.values(rest).some((value) => value !== undefined)) return;
+  const projectChange = removeProjectMcpServer ?? setProjectMcpServer;
+  if (projectChange) {
+    if (mcpServers || setMcpServerEager || (removeProjectMcpServer && setProjectMcpServer)) return;
+    const { projectId, name } = projectChange;
+    return { projectId, name, threadId: undefined, config: setProjectMcpServer?.server ?? null };
   }
-  if (!patch.mcpServers) return;
-  const changes = Object.entries(patch.mcpServers);
+  if (!mcpServers) return;
+  const changes = Object.entries(mcpServers);
   if (changes.length !== 1) return;
   const [name, config] = changes[0]!;
-  return { name, config, threadId: undefined };
+  if (setMcpServerEager && setMcpServerEager.name !== name) return;
+  return { name, config, threadId: undefined, eager: setMcpServerEager?.eager };
 }
 
 /**
  * Signs an agent's MCP server in through the session that reported it needs
  * one. Agents keep the credential themselves, so this never starts a session.
- * With the Labs MCP gateway, Supaterm signs a server it can relay in itself and keeps the token.
+ * With the MCP gateway on, Supaterm signs a server it can relay in itself and keeps the token.
  */
 export class McpSignIn extends Context.Service<
   McpSignIn,
@@ -179,12 +194,9 @@ const make = Effect.gen(function* () {
     },
     Effect.ignoreCause({ log: true }),
   );
-  const gatewayEnabled = Option.isNone(settings)
-    ? Effect.succeed(false)
-    : settings.value.getSettings.pipe(
-        Effect.map((current) => current.mcpGatewayEnabled),
-        Effect.orElseSucceed(() => false),
-      );
+  const gatewayDenial = Option.isNone(settings)
+    ? undefined
+    : managedCapabilityDenial(settings.value.managedPolicy, "mcpGateway");
   /**
    * Who runs each sign-in, fixed when it starts, so completion can't switch owners. Each start
    * stores a new entry, so a completion clears only its own, never a newer attempt's.
@@ -195,13 +207,13 @@ const make = Effect.gen(function* () {
     `${input.threadId}\u0000${input.providerThreadId}\u0000${input.server}`;
 
   /**
-   * The server, when Supaterm signs it in itself for the gateway rather than the agent: Labs on now,
-   * and the card's provider thread on the provider instance the gateway routed for.
+   * The server, when Supaterm signs it in itself for the gateway rather than the agent: no
+   * policy turns it off, and the card's provider thread on the provider instance the gateway routed for.
    */
   const gatewayTarget = Effect.fn("McpSignIn.gatewayTarget")(function* (
     input: ProviderMcpSignInStartInput,
   ) {
-    if (Option.isNone(gateway) || Option.isNone(oauth) || !(yield* gatewayEnabled)) {
+    if (Option.isNone(gateway) || Option.isNone(oauth) || gatewayDenial !== undefined) {
       return undefined;
     }
     const projection = yield* threadManagement.getThreadRecords(input.threadId, [
@@ -482,7 +494,7 @@ const make = Effect.gen(function* () {
         if (owners.get(key) === attempt) owners.delete(key);
       };
       if (attempt.owner === "supaterm") {
-        // Labs, the provider instance and the server must all still route through Supaterm.
+        // The provider instance and the server must all still route through Supaterm.
         const target = yield* gatewayTarget(input);
         if (target === undefined) {
           forget();
@@ -545,7 +557,7 @@ const make = Effect.gen(function* () {
     const summaries = new Map(
       saved.map((server) => [server.name, mcpServerTransportSummary(server.transport)] as const),
     );
-    return { enabled: current.mcpGatewayEnabled, servers, switchedOn, summaries };
+    return { enabled: gatewayDenial === undefined, servers, switchedOn, summaries };
   });
   const serversFor = ({ server, projectId }: McpGatewayServerInput) =>
     configuredServers(projectId).pipe(
@@ -680,9 +692,7 @@ const make = Effect.gen(function* () {
     const server = servers.find((candidate) => candidate.name === name);
     if (server === undefined) return yield* notConfigured(input);
     const unavailable = unavailableReason(enabled, switchedOn, server);
-    if (unavailable === "labs-off") {
-      return yield* fail(name, "Turn on Labs → MCP gateway to sign servers in here.");
-    }
+    if (gatewayDenial !== undefined) return yield* fail(name, gatewayDenial);
     if (unavailable !== undefined || Option.isNone(oauth)) {
       return yield* fail(name, `Supaterm can't sign ${name} in for the gateway.`);
     }
@@ -736,7 +746,7 @@ const make = Effect.gen(function* () {
     return false;
   });
 
-  // Labs off doesn't block it: every sign-in needs a way out.
+  // The gateway being off doesn't block it: every sign-in needs a way out.
   const gatewaySignOut = Effect.fn("McpSignIn.gatewaySignOut")(function* (
     input: McpGatewayServerInput,
   ) {
@@ -790,16 +800,17 @@ const make = Effect.gen(function* () {
 
   const beforeServerSaved = Effect.fn("McpSignIn.beforeServerSaved")(function* (input: {
     readonly current: ServerSettingsValue;
+    readonly projectId: ProjectId | undefined;
     readonly name: string;
     readonly previous: McpServerTransport | undefined;
-    readonly next: McpServerConfig | null;
+    readonly next: McpServerTransport | undefined;
   }) {
     const before = input.previous;
-    const after = input.next?.transport;
+    const after = input.next;
     if (Option.isNone(oauth) || after?.type !== "http") return;
     if (before !== undefined && (yield* sameGrant(input.name, before, after))) return;
-    // A project's own server there shares the grant, which is then in use, not left over.
-    if (yield* otherConfigUses(input.current, input.name, after)) return;
+    // Another config's server there shares the grant, which is then in use, not left over.
+    if (yield* otherConfigUses(input.current, input.name, after, input.projectId)) return;
     const [added] = yield* expanded([{ name: input.name, transport: after }]);
     if (added === undefined || !(yield* oauth.value.holdsToken(added))) return;
     yield* oauth.value.signOut(added).pipe(
@@ -816,11 +827,11 @@ const make = Effect.gen(function* () {
     readonly projectId: ProjectId | undefined;
     readonly name: string;
     readonly previous: McpServerTransport | undefined;
-    readonly next: McpServerConfig | null;
+    readonly next: McpServerTransport | undefined;
   }) {
     if (Option.isNone(oauth)) return;
     const before = input.previous;
-    const after = input.next?.transport;
+    const after = input.next;
     if (
       before?.type === "http" &&
       (after === undefined || !(yield* sameGrant(input.name, before, after)))
@@ -844,6 +855,7 @@ const make = Effect.gen(function* () {
       }
     }
     if (input.threadId === undefined || after?.type !== "http" || Option.isNone(settings)) return;
+    if (gatewayDenial !== undefined) return;
     // The server this thread reaches under that name, a project's own one included: only the one
     // just saved is announced.
     const read = yield* Effect.all([
@@ -878,16 +890,24 @@ const make = Effect.gen(function* () {
       projectId === undefined
         ? current.mcpServers[input.name]?.transport
         : current.projectSettingsOverrides[projectId]?.mcpServers?.[input.name]?.transport;
+    const next = input.config?.transport;
     if (!isManagedSettingPath(managedPolicy, `mcpServers.${input.name}`)) {
-      yield* beforeServerSaved({ current, name: input.name, previous, next: input.config });
+      yield* beforeServerSaved({ current, projectId, name: input.name, previous, next });
     }
     // Once the save commits, its cleanup must run: cancelled in between, an old address's grant
     // would outlive the server it belonged to.
     return yield* Effect.gen(function* () {
       const saved = yield* settings.value.updateSettings(
         projectId === undefined
-          ? { mcpServers: { [input.name]: input.config } }
-          : { removeProjectMcpServer: { projectId, name: input.name } },
+          ? {
+              mcpServers: { [input.name]: input.config },
+              ...(input.eager === undefined
+                ? {}
+                : { setMcpServerEager: { name: input.name, eager: input.eager } }),
+            }
+          : input.config === null
+            ? { removeProjectMcpServer: { projectId, name: input.name } }
+            : { setProjectMcpServer: { projectId, name: input.name, server: input.config } },
       );
       yield* serverSaved({
         current,
@@ -895,7 +915,7 @@ const make = Effect.gen(function* () {
         threadId: input.threadId,
         name: input.name,
         previous,
-        next: input.config,
+        next,
       });
       return saved;
     }).pipe(Effect.uninterruptible);

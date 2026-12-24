@@ -1,4 +1,4 @@
-import type { ProjectIconOverride } from "@supaterm/contracts";
+import type { ProjectIconOverride } from "@supaterm/contracts/project";
 import { Folder, Rocket } from "@supaterm/icons/nodes";
 import { describe, expect, it } from "vite-plus/test";
 

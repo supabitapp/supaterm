@@ -8,7 +8,7 @@ import {
   MIN_CODE_FONT_SIZE,
   MIN_INTERFACE_FONT_SIZE,
   MIN_PROMPT_FONT_SIZE,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/settings";
 import { mSource, msg } from "gt-react";
 
 import type { MessageResolver } from "./i18n/messages";

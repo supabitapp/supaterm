@@ -1,4 +1,4 @@
-import type { ScheduledTaskWebhookEndpoint } from "@supaterm/contracts";
+import type { ScheduledTaskWebhookEndpoint } from "@supaterm/contracts/scheduledTask";
 import { isLocalLoopbackHost } from "@supaterm/shared/hostClassification";
 import { isRelayAddress } from "@supaterm/shared/relay/protocol";
 import type { PreparedConnection } from "./connection/model.ts";

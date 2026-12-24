@@ -1,4 +1,4 @@
-import { AuthStandardClientScopes } from "@supaterm/contracts";
+import { AuthStandardClientScopes } from "@supaterm/contracts/auth";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";

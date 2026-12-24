@@ -1,4 +1,5 @@
-import type { ClientSettings, CodexMicroDeviceState } from "@supaterm/contracts";
+import type { CodexMicroDeviceState } from "@supaterm/contracts/codexMicro";
+import type { ClientSettings } from "@supaterm/contracts/settings";
 import { T, useGT, useMessages } from "gt-react";
 
 import { useClientSettings } from "../../../hooks/useSettings";

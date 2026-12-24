@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { UsageProviderKind } from "@supaterm/contracts";
+import type { UsageProviderKind } from "@supaterm/contracts/usage";
 import { enumerateDays } from "@supaterm/shared/usageFormat";
 import * as Linking from "expo-linking";
 import { useMessages } from "gt-react-native";

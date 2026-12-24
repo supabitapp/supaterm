@@ -1,8 +1,6 @@
-import type {
-  OrchestrationThreadSearchMatch,
-  OrchestrationV2SearchThreadResult,
-  ScopedThreadRef,
-} from "@supaterm/contracts";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { OrchestrationV2SearchThreadResult } from "@supaterm/contracts/orchestrationV2";
+import type { OrchestrationThreadSearchMatch } from "@supaterm/contracts/threadSearch";
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
 import {
   findMessagePhrase,

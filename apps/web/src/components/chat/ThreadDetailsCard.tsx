@@ -7,7 +7,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import type { ScopedThreadRef } from "@supaterm/contracts";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { ScrollArea } from "../ui/scroll-area";
 import { TooltipProvider } from "../ui/tooltip";
 import { cn } from "../../lib/utils";
@@ -24,6 +24,34 @@ import {
 import { observeResize } from "../../lib/observeResize";
 import { useGT } from "gt-react";
 import { useOwnerWindow } from "../../lib/ownerWindow";
+
+// Environment and workspace stay visible at compact density so they remain reachable by scrolling
+// without pushing previously compact cards into essential density.
+function compactRetainedWorkspaceHeight(element: HTMLElement) {
+  const ignoredUnits = new Set<HTMLElement>();
+  let total = 0;
+  for (const block of element.querySelectorAll<HTMLElement>(
+    "[data-thread-details-block-id='environment'], [data-thread-details-block-id='workspace']",
+  )) {
+    const unit = block.closest<HTMLElement>("[data-thread-details-unit]");
+    if (unit && ignoredUnits.has(unit)) continue;
+    const hasOtherVisibleBlock =
+      unit !== null &&
+      Array.from(unit.querySelectorAll<HTMLElement>("[data-thread-details-block-id]")).some(
+        (candidate) =>
+          candidate.dataset.threadDetailsBlockId !== "environment" &&
+          candidate.dataset.threadDetailsBlockId !== "workspace" &&
+          candidate.offsetHeight > 0,
+      );
+    if (unit && !hasOtherVisibleBlock) {
+      ignoredUnits.add(unit);
+      total += unit.offsetHeight;
+    } else {
+      total += block.offsetHeight;
+    }
+  }
+  return total;
+}
 
 export function ThreadDetailsCard({
   threadRef,
@@ -95,8 +123,12 @@ export function ThreadDetailsCard({
       const lists = element.querySelectorAll<HTMLElement>(
         "[data-thread-relationships-panel], [data-thread-details-pr-list], [data-thread-details-issue-list], [data-thread-automations-panel], [data-thread-details-server-overflow], [data-thread-details-repository-overflow], [data-thread-details-task-list]",
       );
-      const fittingHeight =
-        next - Array.from(lists).reduce((sum, list) => sum + list.offsetHeight, 0);
+      const fittingHeight = Math.max(
+        0,
+        next -
+          Array.from(lists).reduce((sum, list) => sum + list.offsetHeight, 0) -
+          (density === "compact" ? compactRetainedWorkspaceHeight(element) : 0),
+      );
       setMeasurements((current) => {
         const heights = current.key === measurementKey ? current.heights : { full: 0, compact: 0 };
         return current.key === measurementKey && heights[density] === fittingHeight

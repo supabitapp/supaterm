@@ -1,8 +1,8 @@
 import { ConnectionBlockedError } from "@supaterm/client-runtime/connection";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { Persistence } from "@supaterm/client-runtime/platform";
-import { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { EnvironmentId, type OrchestrationSkillsStatus } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationSkillsStatus } from "@supaterm/contracts/orchestrationSkills";
 import { runOrchestrationSkillsAction, orchestrationSkillsView } from "./orchestrationSkills.ts";
 
 const environments = ["local", "remote"].map((label) => ({

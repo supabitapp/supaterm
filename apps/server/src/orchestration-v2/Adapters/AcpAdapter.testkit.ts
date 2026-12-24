@@ -1,17 +1,18 @@
 import {
   MessageId,
-  type ModelSelection,
   NodeId,
   ProjectId,
-  type ProviderInstanceId,
   RunAttemptId,
   RunId,
-  type OrchestrationV2ProviderThread,
   type ThreadId,
-  ProviderDriverKind,
-  ProviderReplayEntry,
+} from "@supaterm/contracts/baseSchemas";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import {
+  type OrchestrationV2ProviderThread,
   type ProviderReplayTranscript,
-} from "@supaterm/contracts";
+  ProviderReplayEntry,
+} from "@supaterm/contracts/orchestrationV2";
+import { type ProviderInstanceId, ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 import type * as DateTime from "effect/DateTime";
 import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
 import * as Effect from "effect/Effect";

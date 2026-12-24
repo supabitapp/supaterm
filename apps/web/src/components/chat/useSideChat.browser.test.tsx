@@ -1,11 +1,7 @@
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
-import {
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
-  type ScopedThreadRef,
-} from "@supaterm/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { useLayoutEffect } from "react";
 import { expect, it, vi } from "vite-plus/test";
 

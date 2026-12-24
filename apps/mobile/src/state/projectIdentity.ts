@@ -1,5 +1,5 @@
 import { assignProjectColors, preferredProjectColor } from "@supaterm/shared/projectIdentity";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { environmentProjects } from "./projects";
 

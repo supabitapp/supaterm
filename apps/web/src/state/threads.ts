@@ -18,8 +18,8 @@ import { isBranchPullRequestLinkedElsewhere } from "@supaterm/client-runtime/thr
 import { runAtomCommand } from "@supaterm/client-runtime/state/runtime";
 import { withOptimisticThreadCreations } from "@supaterm/client-runtime/state/thread-creation";
 import { createChildThreadApprovalsAtom } from "@supaterm/client-runtime/state/thread-requests";
-import type { EnvironmentId } from "@supaterm/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 
 import { environmentCatalog } from "../connection/catalog";
 import { appAtomRegistry } from "../rpc/atomRegistry";

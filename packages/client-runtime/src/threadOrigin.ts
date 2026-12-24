@@ -1,12 +1,12 @@
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import {
-  type EnvironmentId,
   type OrchestrationV2AppThread,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2ThreadReference,
   type OrchestrationV2WorkflowOrigin,
-  type ScopedThreadRef,
   sideChatContextThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 
 /** Where a thread came from, for the one link that leads back there. */
 export type ThreadOrigin =

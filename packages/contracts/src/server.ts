@@ -89,6 +89,7 @@ export const ServerProviderAuth = Schema.Struct({
   profileId: Schema.optional(TrimmedNonEmptyString),
   workspaceId: Schema.optional(TrimmedNonEmptyString),
   endpoint: Schema.optional(TrimmedNonEmptyString),
+  endpointUnknown: Schema.optional(Schema.Boolean),
 });
 export type ServerProviderAuth = typeof ServerProviderAuth.Type;
 

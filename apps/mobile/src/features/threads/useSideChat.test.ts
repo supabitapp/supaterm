@@ -1,11 +1,8 @@
-import {
-  EnvironmentId,
-  ProviderInstanceId,
-  ThreadId,
-  type ModelSelection,
-  type RuntimeMode,
-  type ServerConfig,
-} from "@supaterm/contracts";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
+import type { ServerConfig } from "@supaterm/contracts/server";
 import { createElement, useLayoutEffect } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { expect, it, vi } from "vite-plus/test";

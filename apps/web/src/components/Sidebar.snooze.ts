@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { TimestampFormat } from "@supaterm/contracts/settings";
 import {
   pickSnoozePreset as pickSharedSnoozePreset,

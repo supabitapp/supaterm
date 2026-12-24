@@ -1,17 +1,18 @@
+import { AuthStandardClientScopes, type AuthEnvironmentScope } from "@supaterm/contracts/auth";
+import { ClientActivityReportInput } from "@supaterm/contracts/background";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
-  AuthStandardClientScopes,
-  ClientActivityReportInput,
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
   ORCHESTRATION_PROTOCOL_VERSION,
+  type ExecutionEnvironmentDescriptor,
+} from "@supaterm/contracts/environment";
+import { WS_METHODS } from "@supaterm/contracts/rpc";
+import {
   ServerConfig,
   ServerConfigStreamEvent,
-  WS_METHODS,
-  type AuthEnvironmentScope,
-  type ExecutionEnvironmentDescriptor,
   type ServerConfig as ServerConfigType,
   type ServerConfigStreamEvent as ServerConfigStreamEventType,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

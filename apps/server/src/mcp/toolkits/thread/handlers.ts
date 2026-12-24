@@ -2,14 +2,16 @@ import { graphemePrefixByCodePoints } from "@supaterm/shared/graphemes";
 
 import {
   type CommandId,
-  type ProviderUserInputAnswers,
   type RuntimeRequestId,
-  ThreadId,
-  type OrchestrationV2ThreadProjection,
   type RunId,
-  OrchestratorMcpFailure,
-  type OrchestrationV2Command,
-} from "@supaterm/contracts";
+  ThreadId,
+} from "@supaterm/contracts/baseSchemas";
+import type {
+  OrchestrationV2ThreadProjection,
+  OrchestrationV2Command,
+} from "@supaterm/contracts/orchestrationV2";
+import { OrchestratorMcpFailure } from "@supaterm/contracts/orchestratorMcp";
+import type { ProviderUserInputAnswers } from "@supaterm/contracts/providerPolicy";
 import { INDEFINITE_SNOOZE_UNTIL } from "@supaterm/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -498,9 +500,14 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
     Effect.gen(function* () {
       const { threads, projection, caller } = yield* readThread(input.threadId);
       const common = { commandId: yield* newCommandId(), threadId: projection.thread.id };
-      if (input.action === "mark_done") {
+      const byOwnAgent = caller?.id === projection.thread.id;
+      if (input.action === "mark_done" || (input.action === "archive" && byOwnAgent)) {
         return yield* threads
-          .markThreadDone({ ...common, byOwnAgent: caller?.id === projection.thread.id })
+          .closeThread({
+            ...common,
+            action: input.action === "archive" ? "archive" : "mark-done",
+            byOwnAgent,
+          })
           .pipe(Effect.mapError(dispatchFailure));
       }
       let command: OrchestrationV2Command;

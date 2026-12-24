@@ -9,23 +9,23 @@ import * as Schedule from "effect/Schedule";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import {
+  EnvironmentInternalError,
+  EnvironmentRequestInvalidError,
+} from "@supaterm/contracts/environmentHttp";
+import type { SettingsSecretValue } from "@supaterm/contracts/settingsSecretValue";
+import {
   CloudSpeechError,
   OpenRouterSignInError,
   isOpenRouterCallback,
-  EnvironmentInternalError,
-  EnvironmentRequestInvalidError,
   SPEECH_STREAM_PATH,
-} from "@supaterm/contracts";
-import type {
-  CloudSpeechModelId,
-  CloudSpeechProvider,
-  EnvironmentSpeechModelDownload,
-  SettingsSecretValue,
-  SpeechAcceleration,
-  SpeechModelUnloadTimeout,
-  SpeechTranscriptionOptions,
-  SpeechPostProcessingOptions,
-} from "@supaterm/contracts";
+  type CloudSpeechModelId,
+  type CloudSpeechProvider,
+  type EnvironmentSpeechModelDownload,
+  type SpeechAcceleration,
+  type SpeechModelUnloadTimeout,
+  type SpeechTranscriptionOptions,
+  type SpeechPostProcessingOptions,
+} from "@supaterm/contracts/speech";
 import { msg } from "gt-i18n";
 
 import type { PreparedConnection } from "../connection/model.ts";

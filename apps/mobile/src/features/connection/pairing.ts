@@ -1,4 +1,4 @@
-import type { IrohRelayUrls } from "@supaterm/contracts";
+import type { IrohRelayUrls } from "@supaterm/contracts/relay";
 import { readHostedPairingRequest, setPairingTokenOnUrl } from "@supaterm/shared/remote";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-react-native";

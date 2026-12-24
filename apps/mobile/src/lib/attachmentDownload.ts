@@ -1,6 +1,6 @@
 import { logDiagnostic } from "./diagnosticLog";
 import { loadExpoFileSystem } from "./expoFileSystem";
-import type { ChatFileAttachment } from "@supaterm/contracts";
+import type { ChatFileAttachment } from "@supaterm/contracts/chatAttachment";
 import type { Directory } from "expo-file-system";
 import type { SharingOptions } from "expo-sharing";
 

@@ -1,16 +1,15 @@
 import { applyThreadPullRequestLinkUpdate } from "../threadPullRequests.ts";
+import type { MessageId, TurnItemId } from "@supaterm/contracts/baseSchemas";
 import {
   applyOrchestrationV2ThreadVisit,
   isOrchestrationV2RunUnsettled,
   isQueuedProviderThreadPlaceholder,
-  type MessageId,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2Run,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadTextDelta,
   type OrchestrationV2TurnItem,
-  type TurnItemId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import type * as DateTime from "effect/DateTime";
 import {
   restoreSubagentBodies,

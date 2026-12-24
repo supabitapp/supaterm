@@ -1,5 +1,5 @@
 import { Pressable } from "react-native";
-import type { EnvironmentMachineKind } from "@supaterm/contracts";
+import type { EnvironmentMachineKind } from "@supaterm/contracts/environment";
 import type { EnvironmentConnectionPhase } from "@supaterm/client-runtime/connection";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import { AppText as Text } from "../../components/ui/AppText";

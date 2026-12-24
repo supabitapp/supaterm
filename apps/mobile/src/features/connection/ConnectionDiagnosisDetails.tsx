@@ -8,9 +8,9 @@ import {
   type EnvironmentPresentation,
   usableRoutes,
 } from "@supaterm/client-runtime/connection";
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import Constants from "expo-constants";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";

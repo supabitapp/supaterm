@@ -1,10 +1,10 @@
 import type {
   PreviewAnnotationContextRecord,
-  PreviewAnnotationPayload,
   ReviewCommentContextRecord,
   TerminalContextRecord,
-  UserInputQuestion,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/composerContext";
+import type { PreviewAnnotationPayload } from "@supaterm/contracts/ipc";
+import type { UserInputQuestion } from "@supaterm/contracts/providerRuntime";
 import {
   formatModelContextText,
   projectComposerContextForProvider,

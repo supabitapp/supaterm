@@ -3,7 +3,8 @@ import { linkedThreadRouteParams } from "./linkedThreadSurface";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import type { EnvironmentShellStatus } from "@supaterm/client-runtime/state/shell";
 import type { EnvironmentThreadState } from "@supaterm/client-runtime/state/threads";
-import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@supaterm/contracts";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import * as Option from "effect/Option";
 import type { DraftId } from "./composerDraftStore";
 
@@ -70,6 +71,18 @@ export function resolveThreadRouteRenderState(input: {
 }): ThreadRouteRenderState {
   if (input.pendingThreadExists) return "ready";
   if (input.draftThreadExists || (input.serverThreadExists && !input.serverThreadDeleted)) {
+    return "ready";
+  }
+  // Lists leave some threads out, and only a live list proves one is gone. Until then a saved
+  // conversation opens as a listed thread does.
+  const saved = Option.getOrUndefined(input.unlistedThreadDetail.data)?.thread;
+  if (
+    !input.bootstrapComplete &&
+    !input.serverThreadExists &&
+    input.unlistedThreadDetail.status !== "deleted" &&
+    saved?.deletedAt === null &&
+    saved.archivedAt === null
+  ) {
     return "ready";
   }
   if (input.environmentUnreachable) {

@@ -1,15 +1,17 @@
+import { TrimmedNonEmptyString } from "@supaterm/contracts/baseSchemas";
+import type { RepositoryIdentity } from "@supaterm/contracts/environment";
+import type {
+  PullRequestAction,
+  PullRequestActor,
+  PullRequestListedAction,
+  PullRequestReviewVerdict,
+} from "@supaterm/contracts/pullRequest";
+import { secretSetting } from "@supaterm/contracts/settings";
+import { SettingsSecretValue } from "@supaterm/contracts/settingsSecretValue";
 import {
-  type PullRequestAction,
-  type PullRequestActor,
-  type PullRequestListedAction,
-  type PullRequestReviewVerdict,
-  type RepositoryIdentity,
-  secretSetting,
-  SettingsSecretValue,
   SourceControlProviderKind,
   type SourceControlProviderInfo,
-  TrimmedNonEmptyString,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/sourceControl";
 import {
   canonicalRepositoryPath,
   normalizeGitRemoteUrl,
@@ -359,6 +361,11 @@ export interface SourceControlDefinition {
    * repository's web URL rather than its origin.
    */
   readonly isRepositoryRelativePath?: (path: string) => boolean;
+  /**
+   * True when the host leaves a `../` link in change request or issue text as written, so it
+   * resolves against the page's own URL.
+   */
+  readonly pageRelativeLinks?: boolean;
   /** True when activity alone cannot reliably tell whether the viewer has approved. */
   readonly omitsReviewVerdicts?: boolean;
   /** Where the host lists a change request's checks. Absent means the change request's own page. */

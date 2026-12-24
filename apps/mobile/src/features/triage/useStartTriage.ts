@@ -5,7 +5,7 @@ import {
   settlePromise,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import * as Clipboard from "expo-clipboard";
 import { useRef, useState } from "react";
 

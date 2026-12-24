@@ -1,9 +1,6 @@
-import {
-  DEFAULT_IROH_RELAY_URLS,
-  EnvironmentId,
-  MAX_IROH_DIRECT_ADDRS,
-  ORCHESTRATION_PROTOCOL_VERSION,
-} from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts/environment";
+import { DEFAULT_IROH_RELAY_URLS, MAX_IROH_DIRECT_ADDRS } from "@supaterm/contracts/relay";
 import { describe, expect, it } from "@effect/vitest";
 import * as Option from "effect/Option";
 
@@ -21,7 +18,7 @@ import {
   connectionRouteAddress,
   connectionRouteId,
   connectionRouteKind,
-  connectionRouteLabel,
+  connectionRouteLabelText,
   connectionRoutes,
   entryWithRoutes,
   insertRoute,
@@ -354,7 +351,7 @@ describe("relay route advertisements", () => {
       };
 
       expect(connectionRouteKind(saved)).toBe("relay");
-      expect(connectionRouteLabel(saved)).toBe("Encrypted Relay");
+      expect(connectionRouteLabelText(saved)).toBe("Encrypted Relay");
       expect(connectionRouteAddress(saved)).toBeNull();
       expect(routeHttpBaseUrl(saved)).toBe(relayEndpoint);
     },

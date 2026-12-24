@@ -1,5 +1,6 @@
-import type { OrchestrationV2CommandOutputFrame } from "@supaterm/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import type { OrchestrationV2CommandOutputFrame } from "@supaterm/contracts/orchestrationV2";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import {
   appendTerminalOutput,
   EMPTY_TERMINAL_OUTPUT,

@@ -1,4 +1,4 @@
-import type { DeviceHostSummary } from "@supaterm/contracts";
+import type { DeviceHostSummary } from "@supaterm/contracts/device";
 
 export const deviceHostTraits = (kind: DeviceHostSummary["kind"] | undefined) => ({
   pooled: kind === "simlock",

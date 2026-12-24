@@ -8,7 +8,7 @@ import {
   providerInstanceTabMetrics,
 } from "@supaterm/client-runtime/state/provider-instance-display";
 import { useId, useState } from "react";
-import { resolveOfficialAcpRegistryIconUrl } from "@supaterm/contracts";
+import { resolveOfficialAcpRegistryIconUrl } from "@supaterm/contracts/acpRegistry";
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
 import { AppText as Text } from "./ui/AppText";
 import { cn } from "../lib/cn";

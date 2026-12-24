@@ -6,14 +6,13 @@ import {
   type OverviewSubagentStopTarget,
   type SubagentShellTimingSource,
 } from "@supaterm/client-runtime/state/thread-subagents";
+import type { NodeId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
   isOrchestrationV2WorkActive,
-  type NodeId,
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadShell,
   type OrchestrationV2TurnItemStatus,
-  type ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 
 export type PanelSubagentStopTarget = OverviewSubagentStopTarget;

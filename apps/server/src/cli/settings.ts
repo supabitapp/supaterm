@@ -1,16 +1,20 @@
 import {
-  BranchNamingMode,
   ENVIRONMENT_NAME_MAX_LENGTH,
+  ThreadEnvMode,
+  WorktreeSubmodules,
+} from "@supaterm/contracts/environment";
+import { RuntimeMode } from "@supaterm/contracts/providerPolicy";
+import { PullRequestMergeMethod } from "@supaterm/contracts/pullRequest";
+import {
   MAX_IROH_RELAY_URL_LENGTH,
   MAX_IROH_RELAY_URLS,
   normalizeIrohRelayUrl,
-  PullRequestMergeMethod,
+} from "@supaterm/contracts/relay";
+import {
+  BranchNamingMode,
   ResponseStreamingMode,
-  RuntimeMode,
   ServerSettingsPatch,
-  ThreadEnvMode,
-  WorktreeSubmodules,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/settings";
 import { resolveWorktreeSupatermHome } from "@supaterm/shared/devHome";
 import { fromJsonStringPretty } from "@supaterm/shared/schemaJson";
 import { applyServerSettingsPatch } from "@supaterm/shared/serverSettings";
@@ -21,7 +25,9 @@ import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { Argument, Command, Flag } from "effect/cli";
+import * as Argument from "effect/cli/Argument";
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
 
 import { baseDirFlag } from "./config.ts";
 import { jsonFlag, printJson } from "./json.ts";

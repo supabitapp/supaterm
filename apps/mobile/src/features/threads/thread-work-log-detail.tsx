@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from "react";
 import { ScrollView, Text as RNText, View } from "react-native";
-import type { AssetImageDimensions, EnvironmentId } from "@supaterm/contracts";
+import type { AssetImageDimensions } from "@supaterm/contracts/assets";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { withOccurrenceKeys } from "@supaterm/shared/occurrenceKeys";
 import {
   isJsonToolText,

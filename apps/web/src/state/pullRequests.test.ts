@@ -1,4 +1,12 @@
-import { SourceControlProviderKind } from "@supaterm/contracts";
+import { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type {
+  PullRequestDetail,
+  PullRequestListEntry,
+  PullRequestListInput,
+  PullRequestListResult,
+  PullRequestSummary,
+} from "@supaterm/contracts/pullRequest";
+import { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 import { it as effectIt } from "@effect/vitest";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
 import {
@@ -6,19 +14,11 @@ import {
   pullRequestPendingEditsAtom,
   type PullRequestAnswerHandlers,
 } from "@supaterm/client-runtime/state/pull-requests";
-import {
-  EnvironmentId,
-  ProjectId,
-  type PullRequestDetail,
-  type PullRequestListEntry,
-  type PullRequestListInput,
-  type PullRequestListResult,
-  type PullRequestSummary,
-} from "@supaterm/contracts";
 import * as Cause from "effect/Cause";
 import * as TestClock from "effect/testing/TestClock";
 import * as Effect from "effect/Effect";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 const listAnswers = vi.hoisted(() => new Map<string, unknown>());

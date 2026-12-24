@@ -1,4 +1,4 @@
-import { EnvironmentId, ProjectId, RunId, ThreadId } from "@supaterm/contracts";
+import { EnvironmentId, ProjectId, RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 import {
   collapseThreadGroups,

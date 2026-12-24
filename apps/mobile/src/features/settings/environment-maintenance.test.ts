@@ -1,4 +1,4 @@
-import { AuthEnvironmentMaintainScope } from "@supaterm/contracts";
+import { AuthEnvironmentMaintainScope } from "@supaterm/contracts/auth";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { canMaintainEnvironment, findEnvironmentUpdate } from "./environment-maintenance";

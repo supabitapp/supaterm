@@ -1,4 +1,5 @@
-import { type EnvironmentId, isListedThreadLineage } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { isListedThreadLineage } from "@supaterm/contracts/orchestrationV2";
 
 import type { EnvironmentProject, EnvironmentThreadShell } from "./models.ts";
 import { mSource, msg, plural, part } from "gt-i18n";

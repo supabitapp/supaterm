@@ -1,4 +1,4 @@
-import type { ExecutionEnvironmentPlatformOs } from "@supaterm/contracts";
+import type { ExecutionEnvironmentPlatformOs } from "@supaterm/contracts/environment";
 
 export type PendingModifier = "ctrl" | "meta";
 export type HostPlatform = "mac" | "linux" | "windows" | "unknown";

@@ -1,10 +1,7 @@
-import type {
-  KeybindingCommand,
-  ProjectId,
-  EnvironmentId,
-  ServerSettings,
-} from "@supaterm/contracts";
-import { AuthSettingsWriteScope, EnvironmentAuthorizationError } from "@supaterm/contracts";
+import { AuthSettingsWriteScope, EnvironmentAuthorizationError } from "@supaterm/contracts/auth";
+import type { ProjectId, EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { KeybindingCommand } from "@supaterm/contracts/keybindings";
+import type { ServerSettings } from "@supaterm/contracts/settings";
 import type { UnifiedSettings } from "@supaterm/contracts/settings";
 import {
   isAtomCommandInterrupted,
@@ -19,7 +16,7 @@ import {
   savedProjectScripts,
 } from "@supaterm/shared/projectScripts";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useRef } from "react";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import {

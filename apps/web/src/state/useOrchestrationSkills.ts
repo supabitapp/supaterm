@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AuthProvidersManageScope } from "@supaterm/contracts";
+import { AuthProvidersManageScope } from "@supaterm/contracts/auth";
 import type { createServerEnvironmentAtoms } from "@supaterm/client-runtime/state/server";
 import { settlePromise, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import { useAtomCommand } from "./use-atom-command";

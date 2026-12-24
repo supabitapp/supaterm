@@ -18,7 +18,10 @@ import {
   makeCopilotSubagentRouting,
 } from "./copilotAcp.ts";
 import { prefersHttpMcpTransport } from "./mcpTransport.ts";
-import { defaultInstanceIdForDriver, ProviderDriverKind } from "@supaterm/contracts";
+import {
+  defaultInstanceIdForDriver,
+  ProviderDriverKind,
+} from "@supaterm/contracts/providerInstance";
 import { readCustomModelEntries } from "@supaterm/shared/model";
 import type { AcpRegistrySettings } from "../settings.ts";
 import * as HostProcess from "@supaterm/shared/HostProcess";
@@ -423,6 +426,7 @@ export const makeAcpRegistryAdapter = Effect.fn("makeAcpRegistryAdapter")(functi
     instanceId: options.instanceId,
     flavor,
     selfInvocation: options.selfInvocation,
+    environment: options.environment,
     ...(options.continuationRequests === undefined
       ? {}
       : { continuationRequests: options.continuationRequests }),

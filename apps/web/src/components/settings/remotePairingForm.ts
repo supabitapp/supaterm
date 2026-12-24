@@ -1,4 +1,4 @@
-import type { IrohRelayUrls } from "@supaterm/contracts";
+import type { IrohRelayUrls } from "@supaterm/contracts/relay";
 import {
   buildPairingUrl,
   getPairingTokenFromUrl,

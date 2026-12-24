@@ -27,7 +27,7 @@ import {
   type ZipEntry,
   type ZipTreeRow,
 } from "@supaterm/client-runtime/zip/tree";
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { filePreviewDelimiter, parseDelimitedPreview } from "@supaterm/shared/delimitedPreview";
 import {
   decodeFilePreviewText,

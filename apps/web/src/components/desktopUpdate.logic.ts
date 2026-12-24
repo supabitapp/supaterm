@@ -4,7 +4,7 @@ import type {
   DesktopUpdateActionResult,
   DesktopUpdateReleasesBehind,
   DesktopUpdateState,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/ipc";
 import { desktopUpdateChannelOf } from "@supaterm/shared/cliRelease";
 
 import { channelSwitchLabel } from "./sidebar/updateEverything.logic";

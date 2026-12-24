@@ -1,4 +1,4 @@
-import type { KeybindingCommand, ResolvedKeybindingsConfig } from "@supaterm/contracts";
+import type { KeybindingCommand, ResolvedKeybindingsConfig } from "@supaterm/contracts/keybindings";
 import type { UsageTimelineMetric } from "@supaterm/shared/usageTimeline";
 import { resolveShortcutCommand, type ShortcutEventLike } from "../../keybindings";
 import { msg } from "gt-react";

@@ -1,4 +1,4 @@
-import type { ThreadId } from "@supaterm/contracts";
+import type { ThreadId } from "@supaterm/contracts/baseSchemas";
 import * as KeyedLock from "@supaterm/shared/KeyedLock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

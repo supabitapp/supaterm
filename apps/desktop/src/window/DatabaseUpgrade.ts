@@ -1,7 +1,7 @@
 import type {
   DatabaseMigrationProgress,
   DesktopDatabaseMigrationProgress,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/server";
 import { compactSteps } from "@supaterm/shared/databaseMigrationLog";
 import { msg } from "gt-i18n";
 import { m } from "../i18n/messages.ts";

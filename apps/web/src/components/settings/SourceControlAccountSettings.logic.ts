@@ -1,8 +1,8 @@
+import type { RepositoryIdentity } from "@supaterm/contracts/environment";
 import type {
-  RepositoryIdentity,
   SourceControlProviderAuth,
   SourceControlProviderKind,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/sourceControl";
 import {
   type HostCredentialSettings,
   hostAccountsFor,

@@ -1,4 +1,4 @@
-import type { DesktopBridge } from "@supaterm/contracts";
+import type { DesktopBridge } from "@supaterm/contracts/ipc";
 
 import { registerMenuAction } from "../shortcuts/dispatcher";
 import { focusedThreadPopout } from "../threadPopoutStore";

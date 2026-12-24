@@ -2,11 +2,8 @@ import {
   formatProviderSubagentStatus,
   type ProviderSubagentStatus,
 } from "@supaterm/client-runtime/state/thread-execution";
-import {
-  isOrchestrationV2WorkActive,
-  type EnvironmentId,
-  type ThreadId,
-} from "@supaterm/contracts";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { isOrchestrationV2WorkActive } from "@supaterm/contracts/orchestrationV2";
 import { useState } from "react";
 import { View } from "react-native";
 

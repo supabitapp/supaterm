@@ -1,5 +1,6 @@
-import { RunId } from "@supaterm/contracts";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import { RunId } from "@supaterm/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

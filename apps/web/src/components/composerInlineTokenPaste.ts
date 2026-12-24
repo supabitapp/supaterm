@@ -1,5 +1,5 @@
-import { ComposerContextId } from "@supaterm/contracts";
-import type { ComposerContextClipboardFragment } from "@supaterm/contracts";
+import { ComposerContextId } from "@supaterm/contracts/composerContext";
+import type { ComposerContextClipboardFragment } from "@supaterm/contracts/composerContextClipboard";
 import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
   decodeComposerContextFragment,

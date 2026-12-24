@@ -12,7 +12,8 @@ import {
   resolveLatestMergeBackRun,
   sideChatBringBackBlockedReason,
 } from "@supaterm/client-runtime/state/thread-workflows";
-import { AuthOrchestrationOperateScope, type ThreadId } from "@supaterm/contracts";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
+import type { ThreadId } from "@supaterm/contracts/baseSchemas";
 import { T, useGT, Var, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";

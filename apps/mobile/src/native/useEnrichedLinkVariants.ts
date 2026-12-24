@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { Image } from "react-native";
 import type { LinkPillContent, MarkdownStyle } from "react-native-enriched-markdown";
 import { changeRequestReferenceLabel } from "@supaterm/client-runtime/change-request-links";
-import type { ComposerContextRecord } from "@supaterm/contracts";
+import type { ComposerContextRecord } from "@supaterm/contracts/composerContext";
 import type { MessageResolver } from "../i18n/messages";
 import {
   contextChipAccent,

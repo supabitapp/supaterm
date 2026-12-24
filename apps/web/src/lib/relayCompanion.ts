@@ -3,7 +3,7 @@ import {
   RELAY_COMPANION_REQUEST_LIMIT,
   canonicalRelayAddress,
 } from "@supaterm/shared/relay/protocol";
-import { type IrohRoute, RelayCompanionReply } from "@supaterm/contracts";
+import { type IrohRoute, RelayCompanionReply } from "@supaterm/contracts/relay";
 import { relayPath, type RelayReport } from "@supaterm/shared/relay/loopbackPool";
 import { after } from "@supaterm/shared/relay/timer";
 import * as Schema from "effect/Schema";

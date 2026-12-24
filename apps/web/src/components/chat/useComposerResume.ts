@@ -1,4 +1,5 @@
-import { type EnvironmentId, type RunId, type RuntimeMode } from "@supaterm/contracts";
+import type { EnvironmentId, RunId } from "@supaterm/contracts/baseSchemas";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import {
   isAtomCommandInterrupted,

@@ -1,3 +1,4 @@
+import { graphemeBounds, graphemeSegmenter } from "@supaterm/shared/graphemes";
 import { type ClipboardEvent, type ComponentProps, useLayoutEffect, useRef } from "react";
 
 import { observeResize } from "~/lib/observeResize";
@@ -119,7 +120,7 @@ function measureSlack(head: HTMLElement) {
   if (!(scale > 0)) return 0;
   // Range offsets count UTF-16 units; only grapheme boundaries are valid cuts.
   const boundaries = [0];
-  for (const part of graphemeSegmenter.segment(text.data)) {
+  for (const part of graphemeSegmenter().segment(text.data)) {
     boundaries.push(part.index + part.segment.length);
   }
   const widthTo = (boundary: number) => {
@@ -151,7 +152,6 @@ const DEFAULT_TAIL = 10;
 const MAX_SEGMENT_TAIL = 16;
 const MIN_WORD_TAIL = 4;
 const WORD_BREAK = /[-_./]/;
-const graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
 export function splitForMiddleTruncate(
   value: string,
@@ -159,7 +159,7 @@ export function splitForMiddleTruncate(
 ): { head: string; tail: string } | null {
   // Graphemes, not code points: head and tail render as separate flex items, so a cut
   // inside a combining sequence or a joined emoji would render its pieces as broken glyphs.
-  const chars = Array.from(graphemeSegmenter.segment(value), (part) => part.segment);
+  const chars = Array.from(graphemeSegmenter().segment(value), (part) => part.segment);
   let keep = tail ?? DEFAULT_TAIL;
   if (tail === undefined) {
     const slash = chars.lastIndexOf("/");
@@ -190,8 +190,7 @@ export function splitForMiddleTruncate(
     }
     if (snapped > 0) cut = snapped;
   }
-  // Segmenter splits some dependent vowel signs (Myanmar ာ) off their letter; move before the letter.
-  while (cut > 0 && /^\p{M}/u.test(chars[cut]!)) cut -= 1;
-  if (cut === 0) return null;
-  return { head: chars.slice(0, cut).join(""), tail: chars.slice(cut).join("") };
+  const boundary = graphemeBounds(value, chars.slice(0, cut).join("").length).start;
+  if (boundary === 0) return null;
+  return { head: value.slice(0, boundary), tail: value.slice(boundary) };
 }

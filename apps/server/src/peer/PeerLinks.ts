@@ -2,18 +2,20 @@ import {
   AuthMcpClientAccess,
   AuthMcpRegistrationError,
   AuthMcpTokenError,
-  EnvironmentHttpApi,
-  EnvironmentId,
-  type ExecutionEnvironmentCapabilities,
-  IrohRelayUrls,
-  managedCapabilityDenial,
   MCP_PEER_LINK_SOFTWARE_ID,
+} from "@supaterm/contracts/auth";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ExecutionEnvironmentCapabilities } from "@supaterm/contracts/environment";
+import { EnvironmentHttpApi } from "@supaterm/contracts/environmentHttp";
+import { managedCapabilityDenial } from "@supaterm/contracts/managedPolicy";
+import {
   type PeerLink,
   type PeerLinkCreateInput,
-  PeerLinkError,
   type PeerLinkName,
   type PeerLinkSummary,
-} from "@supaterm/contracts";
+  PeerLinkError,
+} from "@supaterm/contracts/peerLink";
+import { IrohRelayUrls } from "@supaterm/contracts/relay";
 import * as NodeSqliteClient from "@supaterm/shared/nodeSqliteClient";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";

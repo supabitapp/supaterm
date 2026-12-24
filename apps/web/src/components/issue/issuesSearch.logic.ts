@@ -1,11 +1,7 @@
 import { pullRequestFilterProjects } from "@supaterm/client-runtime/pull-request-project-filter";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/models";
-import {
-  ISSUE_LIST_MAX_EXCLUDED_PROJECTS,
-  type EnvironmentId,
-  type IssueListInput,
-  type ProjectId,
-} from "@supaterm/contracts";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import { ISSUE_LIST_MAX_EXCLUDED_PROJECTS, type IssueListInput } from "@supaterm/contracts/issue";
 import type { IssueListTarget } from "@supaterm/client-runtime/state/issues";
 
 import { boundPullRequestFilterText } from "../pullRequest/pullRequestListPreferences";

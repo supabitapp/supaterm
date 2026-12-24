@@ -1,8 +1,8 @@
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
   SUPATERM_PROJECT_FILE_NAME,
-  type EnvironmentId,
   type SupatermProjectFile,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/supatermProjectFile";
 import { parseSupatermProjectFile } from "@supaterm/shared/supatermProjectFile";
 
 import { useProjectFileQuery } from "~/components/files/projectFilesQueryState";

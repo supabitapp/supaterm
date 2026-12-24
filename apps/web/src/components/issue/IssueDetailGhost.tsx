@@ -1,4 +1,4 @@
-import type { IssueListEntry } from "@supaterm/contracts";
+import type { IssueListEntry } from "@supaterm/contracts/issue";
 import { ExternalLinkIcon } from "@supaterm/icons";
 
 import { cn } from "~/lib/utils";

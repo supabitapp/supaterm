@@ -1,4 +1,4 @@
-import type { OrchestrationV2ProviderFailureClass } from "@supaterm/contracts";
+import type { OrchestrationV2ProviderFailureClass } from "@supaterm/contracts/orchestrationV2";
 import {
   CHATGPT_USAGE_LIMIT_CODE,
   CHATGPT_WORKSPACE_ADMIN_REQUEST,

@@ -1,4 +1,5 @@
-import type { EnvironmentId, SshDeviceHostConfig } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { SshDeviceHostConfig } from "@supaterm/contracts/device";
 import { msg } from "gt-react";
 
 import { translatableError } from "@supaterm/client-runtime/errors";

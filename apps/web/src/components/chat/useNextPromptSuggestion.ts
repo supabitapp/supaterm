@@ -1,7 +1,8 @@
-import type { EnvironmentId, OrchestrationV2Run, RunId, ThreadId } from "@supaterm/contracts";
+import type { EnvironmentId, RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationV2Run } from "@supaterm/contracts/orchestrationV2";
 import { offeredPromptSuggestion } from "@supaterm/client-runtime/state/orchestration";
 import { useAtom } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { orchestrationEnvironment } from "~/state/orchestration";
 import { useEnvironmentQuery } from "~/state/query";

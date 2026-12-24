@@ -1,4 +1,4 @@
-import { TrimmedNonEmptyString } from "@supaterm/contracts";
+import { TrimmedNonEmptyString } from "@supaterm/contracts/baseSchemas";
 import { compareSemverVersions, parseSemver } from "@supaterm/shared/semver";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";

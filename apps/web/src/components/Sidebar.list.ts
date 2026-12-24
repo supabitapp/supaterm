@@ -15,7 +15,7 @@ import {
   sortWorkingThreadsBySend,
 } from "@supaterm/client-runtime/state/thread-inbox";
 import { threadsAttention } from "@supaterm/client-runtime/state/thread-row-status";
-import { ThreadId, type EnvironmentId, type ProjectId } from "@supaterm/contracts";
+import { ThreadId, type EnvironmentId, type ProjectId } from "@supaterm/contracts/baseSchemas";
 import type { DraftId } from "../draftId";
 import {
   applySidebarThreadDrop,

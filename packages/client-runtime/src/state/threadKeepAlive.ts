@@ -1,6 +1,8 @@
-import type { EnvironmentId, OrchestrationV2ThreadShell, ThreadId } from "@supaterm/contracts";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@supaterm/contracts/orchestrationV2";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { arrayElementsEqual } from "./entities.ts";
 import type { EnvironmentThreadState } from "./threadState.ts";

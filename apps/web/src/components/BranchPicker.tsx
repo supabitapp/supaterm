@@ -1,5 +1,5 @@
 import { useLegendListRef } from "~/hooks/useLegendListRef";
-import type { VcsRef } from "@supaterm/contracts";
+import type { VcsRef } from "@supaterm/contracts/git";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import { useAtomValue } from "@effect/atom-react";
 import { useId, useRef, useState, type ComponentProps, type ReactNode } from "react";

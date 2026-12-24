@@ -1,6 +1,6 @@
 import { useOwnerWindow } from "../../lib/ownerWindow";
 import { useStableCallback } from "../../hooks/useStableCallback";
-import { type EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { type EnvironmentConnectionPresentation } from "@supaterm/client-runtime/connection";
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";

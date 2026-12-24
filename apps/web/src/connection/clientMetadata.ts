@@ -1,9 +1,9 @@
 import type {
   AuthClientMetadataDeviceType,
   AuthClientPresentationMetadata,
-  ClientOs,
-  DesktopBridge,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/auth";
+import type { ClientOs } from "@supaterm/contracts/baseSchemas";
+import type { DesktopBridge } from "@supaterm/contracts/ipc";
 
 export interface BrowserIdentity {
   readonly userAgent: string;

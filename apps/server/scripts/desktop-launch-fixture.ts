@@ -8,16 +8,16 @@ import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   CommandId,
-  DEFAULT_MODEL,
-  DEFAULT_RUNTIME_MODE,
   EventId,
   MessageId,
   ProjectId,
-  ProviderInstanceId,
   ThreadId,
   TurnItemId,
-  type OrchestrationV2DomainEvent,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import { DEFAULT_MODEL } from "@supaterm/contracts/model";
+import type { OrchestrationV2DomainEvent } from "@supaterm/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import { DEFAULT_RUNTIME_MODE } from "@supaterm/contracts/providerPolicy";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

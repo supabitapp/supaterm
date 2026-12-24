@@ -1,8 +1,5 @@
-import {
-  isManagedSettingPath,
-  type ManagedPolicySummary,
-  type ProviderDriverKind,
-} from "@supaterm/contracts";
+import { isManagedSettingPath, type ManagedPolicySummary } from "@supaterm/contracts/managedPolicy";
+import type { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 import { cliReleaseChannelOf } from "@supaterm/shared/cliRelease";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";

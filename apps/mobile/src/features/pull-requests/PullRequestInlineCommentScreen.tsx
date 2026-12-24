@@ -1,10 +1,10 @@
 import { settlePromise } from "@supaterm/client-runtime/state/runtime";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useInlineConfirm } from "../../lib/useInlineConfirm";
 import { useFocusEffect, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { useRef, useState } from "react";
 import { View } from "react-native";
-import type { PullRequestReviewPosition } from "@supaterm/contracts";
+import type { PullRequestReviewPosition } from "@supaterm/contracts/pullRequest";
 import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { uuidv4 } from "../../lib/uuid";

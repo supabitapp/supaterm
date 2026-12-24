@@ -1,11 +1,10 @@
 import { assert, it } from "@effect/vitest";
-import {
-  ProjectId,
-  ThreadId,
-  type OrchestrationProjectShell,
-  type OrchestrationV2ShellStreamItem,
-  type OrchestrationV2ThreadShell,
-} from "@supaterm/contracts";
+import { ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationProjectShell } from "@supaterm/contracts/orchestrationProject";
+import type {
+  OrchestrationV2ShellStreamItem,
+  OrchestrationV2ThreadShell,
+} from "@supaterm/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

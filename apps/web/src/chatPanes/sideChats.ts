@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@supaterm/contracts";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 
 import type { DraftId } from "../draftId";
 import type { ThreadRouteTarget } from "../threadRoutes";

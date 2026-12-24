@@ -3,7 +3,7 @@ import type {
   GitStackedAction,
   VcsAutoPullBlock,
   VcsStatusResult,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/git";
 import { type ChangeRequestTerminology, sourceControlClients } from "../sourceControlClients.ts";
 import { mSource, msg, plural, select, part } from "gt-i18n";
 import type { M } from "gt-i18n";

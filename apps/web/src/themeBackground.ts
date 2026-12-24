@@ -1,6 +1,6 @@
 import { resolveAssetUrl } from "@supaterm/client-runtime/state/assets";
 import { executeAtomQuery } from "@supaterm/client-runtime/state/runtime";
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 
 import { appAtomRegistry, subscribeAtomChanges } from "./rpc/atomRegistry";
 import { assetEnvironment } from "./state/assets";

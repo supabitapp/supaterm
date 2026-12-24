@@ -3,14 +3,10 @@ import type * as NodeChildProcess from "node:child_process";
 import * as NodeEvents from "node:events";
 
 import type { ProcessExit } from "@muse-code/sdk";
-import {
-  type ModelSelection,
-  type OrchestrationV2ProviderThread,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ProviderSessionId,
-  ThreadId,
-} from "@supaterm/contracts";
+import { ProviderSessionId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import type { OrchestrationV2ProviderThread } from "@supaterm/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
 import * as AdapterHarness from "@supaterm/provider-testing/adapterHarness";
 import * as HostProcess from "@supaterm/shared/HostProcess";

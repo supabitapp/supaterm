@@ -1,6 +1,6 @@
 import { TimelineRowCtx } from "./timelineRowContext";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
-import type { ToolActivityIcon } from "@supaterm/contracts";
+import type { ToolActivityIcon } from "@supaterm/contracts/providerRuntime";
 import { toolActivityFaviconUrl } from "@supaterm/shared/favicon";
 import { getProjectFaviconCacheKey } from "@supaterm/shared/projectFavicon";
 import { use, useState, type ReactElement } from "react";

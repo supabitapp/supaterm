@@ -7,10 +7,12 @@ import {
   RenamedKeybindingCommand,
   ResolvedKeybindingRule,
   ResolvedKeybindingsConfig,
+} from "@supaterm/contracts/keybindings";
+import {
   type ServerRemoveKeybindingInput,
   type ServerUpsertKeybindingInput,
   ServerConfigIssue,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/server";
 import * as Array from "effect/Array";
 import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
@@ -138,6 +140,20 @@ const SAVED_DEFAULT_MOVES: ReadonlyArray<SavedDefaultMove> = [
     marker: "sidebar-tab-order-v1",
     from: { key: "ctrl+shift+tab", command: "thread.recent.previous", when: "isDesktop" },
     to: { key: "ctrl+shift+tab", command: "thread.previous", when: "isDesktop" },
+  },
+  // Configs saved before Ctrl+Tab was a default already hold these commands, which the backfill of
+  // missing defaults skips. Only a command still on its stock rule gets the new one.
+  {
+    marker: "thread-tab-defaults-v1",
+    from: { key: "mod+shift+]", command: "thread.next" },
+    to: { key: "mod+shift+]", command: "thread.next" },
+    alongside: { key: "ctrl+tab", command: "thread.next", when: "isDesktop" },
+  },
+  {
+    marker: "thread-tab-defaults-v1",
+    from: { key: "mod+shift+[", command: "thread.previous" },
+    to: { key: "mod+shift+[", command: "thread.previous" },
+    alongside: { key: "ctrl+shift+tab", command: "thread.previous", when: "isDesktop" },
   },
   {
     marker: "mark-done-shortcut-v1",
@@ -560,16 +576,16 @@ const make = Effect.gen(function* () {
     return configState;
   });
 
-  const revalidateAndEmit = upsertSemaphore.withPermits(1)(
-    Effect.gen(function* () {
-      const previousState = yield* Ref.get(lastEmittedStateRef);
-      const configState = yield* reloadConfigState;
-      if (!(previousState && isSameKeybindingsConfigState(previousState, configState))) {
-        yield* emitChange(configState);
-      }
-      return configState;
-    }),
-  );
+  const reloadAndEmitIfChanged = Effect.gen(function* () {
+    const previousState = yield* Ref.get(lastEmittedStateRef);
+    const configState = yield* reloadConfigState;
+    if (!(previousState && isSameKeybindingsConfigState(previousState, configState))) {
+      yield* emitChange(configState);
+    }
+    return configState;
+  });
+
+  const revalidateAndEmit = upsertSemaphore.withPermits(1)(reloadAndEmitIfChanged);
 
   const syncDefaultKeybindingsOnStartup = upsertSemaphore.withPermits(1)(
     Effect.gen(function* () {
@@ -587,7 +603,6 @@ const make = Effect.gen(function* () {
           "skipping startup keybindings default sync because config is not a JSON array",
           { path: keybindingsConfigPath },
         );
-        yield* Cache.invalidate(resolvedConfigCache, resolvedConfigCacheKey);
         return;
       }
       const entries = savedEntries.value.map(renameSavedCommand);
@@ -682,9 +697,9 @@ const make = Effect.gen(function* () {
               : entry;
           }),
         ]);
+        yield* reloadAndEmitIfChanged;
       }
       if (pendingMoves.length > 0) yield* completeSavedDefaultMoves(pendingMoves);
-      yield* Cache.invalidate(resolvedConfigCache, resolvedConfigCacheKey);
     }),
   );
 
@@ -811,10 +826,13 @@ const make = Effect.gen(function* () {
 
     const startup = Effect.gen(function* () {
       yield* startWatcher;
-      yield* syncDefaultKeybindingsOnStartup;
-      yield* Cache.invalidate(resolvedConfigCache, resolvedConfigCacheKey);
-      const initialState = yield* loadConfigStateFromCacheOrDisk;
+      const initialState = yield* reloadConfigState;
       yield* Ref.set(lastEmittedStateRef, initialState);
+      // Its synced file writes can take tens of milliseconds; clients get what it adds as a change.
+      yield* syncDefaultKeybindingsOnStartup.pipe(
+        Effect.ignoreCause({ log: true }),
+        Effect.forkIn(watcherScope),
+      );
     });
 
     const startupExit = yield* Effect.exit(startup);

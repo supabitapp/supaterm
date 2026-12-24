@@ -1,6 +1,6 @@
 // The server logs these around pending migrations; the desktop reads them from its output tail,
 // which keeps only the last few thousand characters, so each progress line also marks a running upgrade.
-import type { DatabaseMigrationProgress } from "@supaterm/contracts";
+import type { DatabaseMigrationProgress } from "@supaterm/contracts/server";
 
 export const DATABASE_MIGRATION_HEADER = "x-supaterm-database-migration";
 export const compactSteps = ["prune-events", "vacuum", "rebuild-search", "checkpoint"] as const;

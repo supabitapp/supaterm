@@ -1,12 +1,11 @@
+import type { ProjectId } from "@supaterm/contracts/baseSchemas";
 import {
   SCRIPT_RUN_COMMAND_PATTERN,
   type KeybindingCommand,
-  type ProjectId,
-  type ProjectScript,
-  type ProjectScriptTrigger,
-  type ProjectSettingsOverrides,
-  type ServerSettings,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/keybindings";
+import type { ProjectScript } from "@supaterm/contracts/project";
+import type { ProjectSettingsOverrides, ServerSettings } from "@supaterm/contracts/settings";
+import type { ProjectScriptTrigger } from "@supaterm/contracts/workspaceFolders";
 import {
   type ProjectFileAction,
   replacesFileScript,

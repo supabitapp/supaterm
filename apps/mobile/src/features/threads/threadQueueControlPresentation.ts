@@ -1,4 +1,4 @@
-import type { EnvironmentId, RunId, ThreadId } from "@supaterm/contracts";
+import type { EnvironmentId, RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { assistantCitationsToPlainText } from "@supaterm/shared/assistantCitations";
 import {
   isAttachmentOnlyBootstrapPrompt,

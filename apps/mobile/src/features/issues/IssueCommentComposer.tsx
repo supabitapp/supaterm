@@ -5,7 +5,8 @@ import {
   finishIssueCommentPost,
   issueCommentDraftAtom,
 } from "@supaterm/client-runtime/state/issues";
-import type { EnvironmentId, IssueCommentAudience } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { IssueCommentAudience } from "@supaterm/contracts/issue";
 import { Menu } from "../../components/ui/Menu";
 import { useContext, useState } from "react";
 import { TextInput, View } from "react-native";

@@ -2,7 +2,7 @@ import { ThreadHandoffDialogHost } from "../components/chat/ThreadHandoffDialog"
 import { ThreadWorkspaceDialogHost } from "../components/chat/ThreadWorkspaceDialog";
 import { CheckIcon, CopyIcon } from "@supaterm/icons";
 import { useBroadcastMode } from "~/hooks/useBroadcastMode";
-import { type ServerLifecycleWelcomePayload } from "@supaterm/contracts";
+import type { ServerLifecycleWelcomePayload } from "@supaterm/contracts/server";
 import {
   Outlet,
   Link,

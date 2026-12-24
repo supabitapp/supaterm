@@ -1,16 +1,17 @@
 import {
   EnvironmentId,
   NodeId,
-  ProviderDriverKind,
   ProviderSessionId,
   RuntimeRequestId,
   ThreadId,
   TurnItemId,
-  type OrchestrationV2ThreadProjection,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationV2ThreadProjection } from "@supaterm/contracts/orchestrationV2";
+import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import { derivePendingThreadRequests } from "@supaterm/client-runtime/state/thread-requests";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useLayoutEffect } from "react";
 import { act, render as renderUi, type Screen } from "../../../test/render";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -142,6 +143,7 @@ function Probe({ serverProjection }: { serverProjection: OrchestrationV2ThreadPr
     environmentId,
     activeThreadId: threadId,
     serverProjection,
+    pendingRequests: derivePendingThreadRequests(serverProjection),
     supportsQuestionAttachments: false,
     composerDraftTarget: DraftId.make("draft"),
     setComposerDraftPrompt: vi.fn(),

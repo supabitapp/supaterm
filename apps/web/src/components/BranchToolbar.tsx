@@ -1,13 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { scopeProjectRef, scopeThreadRef } from "@supaterm/client-runtime/environment";
-import type {
-  EnvironmentId,
-  ProjectId,
-  ScopedThreadRef,
-  SourceControlProviderKind,
-  ThreadId,
-} from "@supaterm/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 import { type ReactNode, type Ref, memo, useImperativeHandle, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 

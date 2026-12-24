@@ -4,9 +4,10 @@ import {
   createLinkedPullRequestSummaryAtomFamily,
   pullRequestDetailToVcsStatus,
 } from "@supaterm/client-runtime/state/pull-requests";
-import type { EnvironmentId, PullRequestSummary } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { PullRequestSummary } from "@supaterm/contracts/pullRequest";
 import * as Effect from "effect/Effect";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { use, useMemo } from "react";
 
 import { connectionAtomRuntime } from "../connection/runtime";

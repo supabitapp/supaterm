@@ -1,12 +1,10 @@
 import * as TestClock from "effect/testing/TestClock";
-import {
-  type DesktopSshEnvironmentTarget,
-  EnvironmentId,
-  DEFAULT_SERVER_SETTINGS,
-  type ServerConfig,
-  type OrchestrationV2ShellSnapshot,
-  ORCHESTRATION_PROTOCOL_VERSION,
-} from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts/environment";
+import type { DesktopSshEnvironmentTarget } from "@supaterm/contracts/ipc";
+import type { OrchestrationV2ShellSnapshot } from "@supaterm/contracts/orchestrationV2";
+import type { ServerConfig } from "@supaterm/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
 import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

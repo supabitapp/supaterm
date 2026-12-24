@@ -1,4 +1,4 @@
-import type { ComposerContextId, ComposerContextKind } from "@supaterm/contracts";
+import type { ComposerContextId, ComposerContextKind } from "@supaterm/contracts/composerContext";
 import {
   collectComposerContextReferences,
   formatComposerContextReference,

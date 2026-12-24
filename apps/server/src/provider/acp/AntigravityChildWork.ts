@@ -8,7 +8,7 @@ import * as NodeURL from "node:url";
 import type {
   OrchestrationV2NativeChildStep,
   OrchestrationV2NativeChildWork,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import type {
   AcpPromptBackgroundActivity,
   AcpSubagentTranscriptEntry,

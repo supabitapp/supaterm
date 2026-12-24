@@ -1,6 +1,133 @@
 import * as RelayAccess from "./relay/RelayAccess.ts";
 import * as OrchestrationSkills from "./provider/OrchestrationSkills.ts";
-import { OrchestrationDispatchCommandError } from "@supaterm/contracts";
+import {
+  AcpRegistryOperationError,
+  type AcpRegistryDisableProviderInput,
+  type AcpRegistryListProvidersInput,
+  type AcpRegistrySetProviderInput,
+} from "@supaterm/contracts/acpRegistry";
+import type { ApplicationStoredEvent } from "@supaterm/contracts/applicationEvent";
+import {
+  AssetWorkspaceContextNotFoundError,
+  AssetWorkspaceContextResolutionError,
+  SOURCE_CONTROL_MEDIA_ASSET,
+} from "@supaterm/contracts/assets";
+import {
+  authScopeResponse,
+  AuthAccessStreamError,
+  AuthOrchestrationOperateScope,
+  AuthTerminalOperateScope,
+  AuthProvidersManageScope,
+  AuthSettingsWriteScope,
+  EnvironmentAuthorizationError,
+  type AuthAccessStreamEvent,
+  type AuthEnvironmentScope,
+} from "@supaterm/contracts/auth";
+import {
+  CommandId,
+  AuthSessionId,
+  RpcClientId,
+  ProjectId,
+  ThreadId,
+  type MessageId,
+} from "@supaterm/contracts/baseSchemas";
+import {
+  PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES,
+  ChatAttachmentId,
+  PersistChatAttachmentsError,
+} from "@supaterm/contracts/chatAttachment";
+import {
+  OrchestrationGetFullThreadDiffError,
+  OrchestrationGetTurnDiffError,
+} from "@supaterm/contracts/checkpointDiff";
+import type { EditorId, FileManagerRevealKind } from "@supaterm/contracts/editor";
+import {
+  type ExecutionEnvironmentCapabilities,
+  ORCHESTRATION_PROTOCOL_QUERY_PARAM,
+  HTTP_USAGE_LIMIT_SOURCES_CAPABILITY,
+  ORCHESTRATION_PROTOCOL_VERSION,
+  CLIENT_CAPABILITIES_QUERY_PARAM,
+  GIT_REF_NAMES_CAPABILITY,
+  SETTINGS_SECRET_REFERENCES_CAPABILITY,
+  withEnvironmentUptime,
+} from "@supaterm/contracts/environment";
+import {
+  type FilesystemBrowseFailure,
+  FilesystemBrowseError,
+} from "@supaterm/contracts/filesystem";
+import {
+  type GitActionProgressEvent,
+  type GitRunStackedActionResult,
+  type GitRunStackedActionInput,
+  type GitManagerServiceError,
+  refsForTrimmingClients,
+} from "@supaterm/contracts/git";
+import type { ResolvedKeybindingsConfig } from "@supaterm/contracts/keybindings";
+import { OrchestrationDispatchCommandError } from "@supaterm/contracts/orchestrationDispatch";
+import type { OrchestrationProjectShell } from "@supaterm/contracts/orchestrationProject";
+import {
+  OrchestrationV2SearchThreadError,
+  ORCHESTRATION_V2_WS_METHODS,
+  OrchestrationV2DispatchCommandError,
+  OrchestrationV2GetShellSnapshotError,
+  OrchestrationV2GetThreadProjectionError,
+  OrchestrationV2ThreadLaunchError,
+  type OrchestrationV2SearchThreadInput,
+  type OrchestrationV2ThreadProjection,
+  type OrchestrationV2GetArchivedShellSnapshotInput,
+  type OrchestrationV2ShellSnapshot,
+  type OrchestrationV2ShellStreamItem,
+  type OrchestrationV2ThreadStreamItem,
+} from "@supaterm/contracts/orchestrationV2";
+import type { DiscoveredLocalServerList } from "@supaterm/contracts/preview";
+import {
+  type ProjectEntriesFailure,
+  type ProjectFileFailure,
+  type ProjectFileOperation,
+  type ProjectMutation,
+  ProjectListEntriesError,
+  ProjectReadFileError,
+  ProjectSearchContentsError,
+  ProjectSearchEntriesError,
+  ProjectWriteFileError,
+  ProjectMutationError,
+} from "@supaterm/contracts/project";
+import { ProviderUploadFeedbackError } from "@supaterm/contracts/provider";
+import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import { ProviderSetupError } from "@supaterm/contracts/providerSetup";
+import type { UsageLimitSourceSnapshot } from "@supaterm/contracts/providerUsageLimits";
+import type { PullRequestRef } from "@supaterm/contracts/pullRequest";
+import {
+  type RelayConnectionInfo,
+  relayAdvertisementFrom,
+  withRelayAdvertisement,
+} from "@supaterm/contracts/relay";
+import { type RpcScopeAuthorization, WS_METHODS, WsRpcGroup } from "@supaterm/contracts/rpc";
+import type { ScheduledTaskListResult } from "@supaterm/contracts/scheduledTask";
+import {
+  type CompactServerConfig,
+  type ServerConfig as ClientServerConfig,
+  type ServerConfigStreamEvent,
+  type ServerDirectEndpoint,
+  type ServerIrohEndpoints,
+  type ServerLifecycleStreamEvent,
+  type ServerProvider,
+  compactProviderModelCapabilities,
+  serverConfigSnapshotDigest,
+  serverConfigSnapshotUnchangedEvent,
+  serverProviderCheckStamps,
+  serverProviderDeltas,
+  usageLimitSourceCheckStamps,
+} from "@supaterm/contracts/server";
+import {
+  SERVER_SETTINGS_DEFAULTS_DIGEST,
+  diffServerSettingsWire,
+  encodeSparseServerSettings,
+  type ServerSettings as ContractServerSettings,
+} from "@supaterm/contracts/settings";
+import type { TerminalMetadataStreamEvent } from "@supaterm/contracts/terminal";
+import { OrchestrationSearchThreadsError } from "@supaterm/contracts/threadSearch";
+import { WorkflowRequestError } from "@supaterm/contracts/workflow";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- A synchronous digest inside the pure provider mapping.
 import * as NodeCrypto from "node:crypto";
 import * as HostProcess from "@supaterm/shared/HostProcess";
@@ -39,117 +166,13 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { rpcInitialItems } from "./rpcInitialItems.ts";
 import { subscribeChatGptHandoff } from "./provider/CodexChatGptHandoff.ts";
-import {
-  AcpRegistryOperationError,
-  CommandId,
-  authScopeResponse,
-  AuthAccessStreamError,
-  type AuthAccessStreamEvent,
-  AuthOrchestrationOperateScope,
-  AuthTerminalOperateScope,
-  AuthProvidersManageScope,
-  AuthSettingsWriteScope,
-  type AuthEnvironmentScope,
-  WorkflowRequestError,
-  AuthSessionId,
-  ProviderDriverKind,
-  type DiscoveredLocalServerList,
-  type EditorId,
-  type ExecutionEnvironmentCapabilities,
-  type RpcScopeAuthorization,
-  type FileManagerRevealKind,
-  type GitActionProgressEvent,
-  type GitRunStackedActionResult,
-  type GitRunStackedActionInput,
-  type GitManagerServiceError,
-  type MessageId,
-  type AcpRegistryDisableProviderInput,
-  type AcpRegistryListProvidersInput,
-  type AcpRegistrySetProviderInput,
-  OrchestrationGetFullThreadDiffError,
-  OrchestrationSearchThreadsError,
-  OrchestrationV2SearchThreadError,
-  type OrchestrationV2SearchThreadInput,
-  type OrchestrationV2ThreadProjection,
-  OrchestrationGetTurnDiffError,
-  ORCHESTRATION_V2_WS_METHODS,
-  ORCHESTRATION_PROTOCOL_QUERY_PARAM,
-  HTTP_USAGE_LIMIT_SOURCES_CAPABILITY,
-  ORCHESTRATION_PROTOCOL_VERSION,
-  CLIENT_CAPABILITIES_QUERY_PARAM,
-  GIT_REF_NAMES_CAPABILITY,
-  PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES,
-  refsForTrimmingClients,
-  SETTINGS_SECRET_REFERENCES_CAPABILITY,
-  OrchestrationV2DispatchCommandError,
-  OrchestrationV2GetShellSnapshotError,
-  OrchestrationV2GetThreadProjectionError,
-  OrchestrationV2ThreadLaunchError,
-  type OrchestrationProjectShell,
-  type OrchestrationV2GetArchivedShellSnapshotInput,
-  type OrchestrationV2ShellSnapshot,
-  type OrchestrationV2ShellStreamItem,
-  type OrchestrationV2ThreadStreamItem,
-  type ApplicationStoredEvent,
-  type ProjectEntriesFailure,
-  type ProjectFileFailure,
-  type ProjectFileOperation,
-  type ProjectMutation,
-  ProjectListEntriesError,
-  ProjectReadFileError,
-  ProjectSearchContentsError,
-  ProjectSearchEntriesError,
-  ProjectWriteFileError,
-  ProjectMutationError,
-  ProviderUploadFeedbackError,
-  ProviderSetupError,
-  type CompactServerConfig,
-  type ResolvedKeybindingsConfig,
-  SERVER_SETTINGS_DEFAULTS_DIGEST,
-  type ScheduledTaskListResult,
-  type ServerConfig as ClientServerConfig,
-  type ServerConfigStreamEvent,
-  type ServerDirectEndpoint,
-  type ServerIrohEndpoints,
-  type RelayConnectionInfo,
-  relayAdvertisementFrom,
-  withEnvironmentUptime,
-  withRelayAdvertisement,
-  type ServerLifecycleStreamEvent,
-  type ServerProvider,
-  type ServerSettings as ContractServerSettings,
-  compactProviderModelCapabilities,
-  diffServerSettingsWire,
-  encodeSparseServerSettings,
-  serverConfigSnapshotDigest,
-  serverConfigSnapshotUnchangedEvent,
-  serverProviderCheckStamps,
-  serverProviderDeltas,
-  type UsageLimitSourceSnapshot,
-  usageLimitSourceCheckStamps,
-  type FilesystemBrowseFailure,
-  FilesystemBrowseError,
-  AssetWorkspaceContextNotFoundError,
-  AssetWorkspaceContextResolutionError,
-  SOURCE_CONTROL_MEDIA_ASSET,
-  ChatAttachmentId,
-  PersistChatAttachmentsError,
-  RpcClientId,
-  EnvironmentAuthorizationError,
-  ProjectId,
-  ThreadId,
-  type TerminalMetadataStreamEvent,
-  type PullRequestRef,
-  WS_METHODS,
-  WsRpcGroup,
-} from "@supaterm/contracts";
-import {
-  HttpRouter,
-  HttpServerRequest,
-  HttpServerRespondable,
-  HttpServerResponse,
-} from "effect/http";
-import { RpcGroup, RpcSerialization, RpcServer } from "effect/rpc";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerRespondable from "effect/http/HttpServerRespondable";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import * as RpcGroup from "effect/rpc/RpcGroup";
+import * as RpcSerialization from "effect/rpc/RpcSerialization";
+import * as RpcServer from "effect/rpc/RpcServer";
 
 import * as CheckpointDiffQuery from "./checkpointing/CheckpointDiffQuery.ts";
 import * as CheckpointStore from "./checkpointing/CheckpointStore.ts";

@@ -1,4 +1,5 @@
-import { ComposerContextRecord, EnvironmentId, ForwardCompatibleArray } from "@supaterm/contracts";
+import { EnvironmentId, ForwardCompatibleArray } from "@supaterm/contracts/baseSchemas";
+import { ComposerContextRecord } from "@supaterm/contracts/composerContext";
 import {
   collectComposerContextReferences,
   toKindScopedComposerContextId,

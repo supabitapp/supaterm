@@ -1,13 +1,12 @@
+import { AuthAccessWriteScope, type AuthEnvironmentScope } from "@supaterm/contracts/auth";
+import { AuthSessionId } from "@supaterm/contracts/baseSchemas";
 import {
-  AuthAccessWriteScope,
-  type AuthEnvironmentScope,
-  AuthSessionId,
   EnvironmentAuthenticatedAuth,
   EnvironmentAuthenticatedPrincipal,
   EnvironmentHttpApi,
   EnvironmentVoiceBodyLimit,
-  RelayPreparationError,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/environmentHttp";
+import { RelayPreparationError } from "@supaterm/contracts/relay";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

@@ -1,11 +1,9 @@
+import { CommandId, type MessageId, type ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
-  CommandId,
   isOrchestrationV2RunSettled,
-  type MessageId,
   type OrchestrationV2Run,
   type OrchestrationV2ThreadProjection,
-  type ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";

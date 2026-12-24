@@ -19,15 +19,14 @@ import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
   EnvironmentAuthorizationError,
-  EnvironmentId,
-  type ScopedThreadRef,
-  ThreadId,
   sessionGrantsScope,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/auth";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { resolveWorktreeCleanup } from "@supaterm/shared/projectSettings";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useRouter } from "@tanstack/react-router";
 
 import { getFallbackThreadIdAfterDelete, pinOrderKeyBetween } from "../components/Sidebar.logic";
@@ -84,6 +83,7 @@ import { useAtomQueryRunner } from "../state/use-atom-query-runner";
 import { closeBackgroundPane, isThreadShownInSplit, useChatPaneStore } from "../chatPanes/store";
 import { msg, type M, getMessages, useMessages, part, plural } from "gt-react";
 import {
+  gitCommandErrorDetail,
   markedTextEnglish,
   thrownErrorMessage,
   type MarkedText,
@@ -816,7 +816,9 @@ export function useThreadActions() {
     if (cleanupFailure) {
       const removalFailed = removeResult._tag === "Failure";
       const error = squashAtomCommandFailure(cleanupFailure);
-      const message = error instanceof Error ? error.message : m(msg("An error occurred."));
+      const message =
+        gitCommandErrorDetail(error) ??
+        (error instanceof Error ? error.message : m(msg("An error occurred.")));
       console.error("Worktree cleanup failed after thread deletion", {
         threadId: threadRef.threadId,
         projectCwd: threadProject.workspaceRoot,

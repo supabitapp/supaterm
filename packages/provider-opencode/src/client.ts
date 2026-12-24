@@ -1,4 +1,4 @@
-import { ProviderDriverKind } from "@supaterm/contracts";
+import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 import { defineProviderClient } from "@supaterm/provider-core/client";
 
 import { OpenCodeSettings } from "./settings.ts";

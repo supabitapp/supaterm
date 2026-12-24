@@ -1,25 +1,28 @@
 import {
+  GuestShareId,
+  MessageId,
+  NodeId,
+  ProviderSessionId,
+  RunId,
+  RuntimeRequestId,
+  TurnItemId,
+} from "@supaterm/contracts/baseSchemas";
+import {
   GUEST_COMMAND_OUTPUT_ROUTE,
   GUEST_MEDIA_ROUTE,
   GUEST_HISTORY_ROUTE,
   GUEST_RENDER_ROUTE,
   GUEST_ROUTE_PREFIX,
-  GuestShareId,
-  GuestStreamEvent,
-  MessageId,
-  NodeId,
+} from "@supaterm/contracts/guestShare";
+import { GuestStreamEvent, type GuestShareView } from "@supaterm/contracts/guestStream";
+import {
   OrchestrationV2ThreadHistoryPage,
-  ProviderDriverKind,
-  ProviderSessionId,
-  RunId,
-  RuntimeRequestId,
-  TurnItemId,
-  type GuestShareView,
   type OrchestrationV2ExecutionNode,
   type OrchestrationV2Run,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
+import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import { describe, expect, it, vi } from "vite-plus/test";

@@ -1,4 +1,4 @@
-import { trimAsciiWhitespace } from "@supaterm/contracts";
+import { trimAsciiWhitespace } from "@supaterm/contracts/baseSchemas";
 import { resolveCheckoutBranch } from "@supaterm/client-runtime/checkout-branch";
 import { sanitizeFeatureBranchName } from "@supaterm/shared/git";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";

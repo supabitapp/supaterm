@@ -8,7 +8,7 @@ import {
   presentConnectionDiagnosis,
   usableRoutes,
 } from "@supaterm/client-runtime/connection";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { ChevronRightIcon } from "@supaterm/icons";
 
 import { APP_VERSION } from "~/branding";

@@ -10,9 +10,9 @@ import {
   inlinePullRequestState,
   savedPullRequestKey,
 } from "@supaterm/client-runtime/state/pull-requests";
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import * as Equal from "effect/Equal";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useMemo } from "react";
 
 import type { InlineLinkState } from "../lib/composerChipPresentation";

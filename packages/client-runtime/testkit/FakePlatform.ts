@@ -1,13 +1,12 @@
 import * as Socket from "effect/socket/Socket";
-import {
-  type DesktopSshEnvironmentTarget,
-  type EnvironmentId,
-  type OrchestrationV2ShellSnapshot,
-  type OrchestrationV2ThreadDetailSnapshot,
-  type ServerConfig,
-  type ThreadId,
-  type VcsListRefsResult,
-} from "@supaterm/contracts";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { VcsListRefsResult } from "@supaterm/contracts/git";
+import type { DesktopSshEnvironmentTarget } from "@supaterm/contracts/ipc";
+import type {
+  OrchestrationV2ShellSnapshot,
+  OrchestrationV2ThreadDetailSnapshot,
+} from "@supaterm/contracts/orchestrationV2";
+import type { ServerConfig } from "@supaterm/contracts/server";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";

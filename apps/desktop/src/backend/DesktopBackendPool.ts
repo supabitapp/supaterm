@@ -6,7 +6,7 @@
 import {
   DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE,
   DESKTOP_UPDATE_IN_PROGRESS_TTL_MS,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/desktopBootstrap";
 import * as NetService from "@supaterm/shared/Net";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -25,8 +25,8 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as SynchronizedRef from "effect/SynchronizedRef";
 
 import * as FileSystem from "effect/FileSystem";
-import { HttpClient } from "effect/http";
-import { ChildProcessSpawner } from "effect/process";
+import * as HttpClient from "effect/http/HttpClient";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as DesktopBackendConfiguration from "./DesktopBackendConfiguration.ts";
 import * as DesktopBackendManager from "./DesktopBackendManager.ts";
@@ -232,7 +232,7 @@ export const layer = Layer.effect(
             "WSL backend is still unavailable",
             `${reason}\n\nSupaterm will use the Windows backend for this launch and retry WSL the next time the app starts.`,
           );
-          yield* appSettings.applyWslWindowsFallbackInMemory;
+          yield* appSettings.useWindowsForLaunch;
           return true;
         }
 
@@ -244,8 +244,8 @@ export const layer = Layer.effect(
           `${reason}\n\nFalling back to the Windows backend so Supaterm can open. Re-enable the WSL backend from Settings → Sharing & access → Network & server once the WSL distro is fixed.`,
         );
         // Clearing wslBackendEnabled alone would leave a stale wslOnly:true that silently re-traps
-        // the user in wsl-only mode the next time they enable WSL. If the persisted write fails,
-        // keep this process recoverable by applying the fallback to in-memory settings.
+        // the user in wsl-only mode the next time they enable WSL. If this write fails, include the
+        // permanent fallback in the next settings save.
         yield* appSettings.applyWslWindowsFallback.pipe(
           Effect.catch((error) =>
             logBackendPoolWarning(

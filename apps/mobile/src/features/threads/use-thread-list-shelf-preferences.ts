@@ -3,7 +3,7 @@ import { toggleCollapsedThreadGroup } from "@supaterm/client-runtime/state/threa
 import { toggleThreadGroupCollapse } from "@supaterm/client-runtime/state/thread-groups";
 import { useMemo } from "react";
 import type { ThreadListGroupHeading } from "./threadList";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 

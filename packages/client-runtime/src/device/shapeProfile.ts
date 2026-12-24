@@ -1,4 +1,4 @@
-import type { DevicePlatform } from "@supaterm/contracts";
+import type { DevicePlatform } from "@supaterm/contracts/device";
 
 export interface DeviceShapeProfile {
   readonly id: "ios-phone" | "ios-tablet" | "android-phone" | "android-tablet";

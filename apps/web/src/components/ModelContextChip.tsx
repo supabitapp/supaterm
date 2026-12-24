@@ -1,4 +1,4 @@
-import type { ModelContextRecord } from "@supaterm/contracts";
+import type { ModelContextRecord } from "@supaterm/contracts/composerContext";
 import { useGT } from "gt-react";
 
 import { ProviderInstanceIcon } from "./chat/ProviderInstanceIcon";

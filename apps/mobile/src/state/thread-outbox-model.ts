@@ -18,19 +18,22 @@ import {
   EnvironmentId,
   IsoDateTime,
   MessageId,
-  ModelSelection,
   NonNegativeInt,
-  OrchestrationMessageContext,
   ProjectId,
-  RuntimeMode,
   ThreadId,
-  VoiceTranscriptionDestination,
-  type ModelSelection as ModelSelectionType,
   type ProjectId as ProjectIdType,
+} from "@supaterm/contracts/baseSchemas";
+import { OrchestrationMessageContext } from "@supaterm/contracts/composerContext";
+import {
+  ModelSelection,
+  type ModelSelection as ModelSelectionType,
+} from "@supaterm/contracts/modelSelection";
+import {
+  RuntimeMode,
   type RuntimeMode as RuntimeModeType,
-  type ServerProvider,
-  type ServerProviderModel,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/providerPolicy";
+import type { ServerProvider, ServerProviderModel } from "@supaterm/contracts/server";
+import { VoiceTranscriptionDestination } from "@supaterm/contracts/settings";
 import * as Schema from "effect/Schema";
 import { VoiceTranscriptionError } from "@supaterm/client-runtime/voice-input";
 import { normalizeQueuedCodexEffort } from "@supaterm/shared/model";

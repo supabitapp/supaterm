@@ -1,6 +1,6 @@
 import { settlePromise, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import { useEffect, useRef, useState } from "react";
-import { AuthProvidersManageScope } from "@supaterm/contracts";
+import { AuthProvidersManageScope } from "@supaterm/contracts/auth";
 import type { createServerEnvironmentAtoms } from "@supaterm/client-runtime/state/server";
 import { useAtomCommand } from "./use-atom-command";
 import { readEnvironmentScope, useEnvironmentsWithScope } from "./session";

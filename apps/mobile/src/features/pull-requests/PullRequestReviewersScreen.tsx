@@ -1,6 +1,6 @@
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
 import { AppBar, type AppBarSearch } from "../../components/ui/AppBar";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { KeyboardPaddedBody } from "../../components/ui/KeyboardPaddedBody";
 import { usePullRequestConnected } from "./usePullRequestConnected";
@@ -21,7 +21,7 @@ import {
   selectionChanges,
   toggleSelection,
 } from "@supaterm/client-runtime/pull-request-selection";
-import type { PullRequestReviewerCandidate } from "@supaterm/contracts";
+import type { PullRequestReviewerCandidate } from "@supaterm/contracts/pullRequest";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";

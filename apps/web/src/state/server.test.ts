@@ -4,14 +4,17 @@ import {
   SshConnectionTarget,
   type EnvironmentConnectionPhase,
 } from "@supaterm/client-runtime/connection";
-import { EnvironmentId, type KeybindingRule, type ServerConfig } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { KeybindingRule } from "@supaterm/contracts/keybindings";
+import type { ServerConfig } from "@supaterm/contracts/server";
 import {
   DEFAULT_KEYBINDINGS,
   DEFAULT_RESOLVED_KEYBINDINGS,
   compileResolvedKeybindingsConfig,
   extractKeybindingOverrides,
 } from "@supaterm/shared/keybindings";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {

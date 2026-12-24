@@ -1,11 +1,9 @@
 import { promptLinkSourceControl } from "@supaterm/client-runtime/prompt-links";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
-import {
-  type ModelSelection,
-  repositoryGroupingKeyOf,
-  type ServerProvider,
-} from "@supaterm/contracts";
+import { repositoryGroupingKeyOf } from "@supaterm/contracts/environment";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import { trimMessageText } from "@supaterm/shared/messageText";
 import {
   buildNewThreadLink,

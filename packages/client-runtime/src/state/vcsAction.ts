@@ -1,21 +1,25 @@
 import {
   EnvironmentId,
   type EnvironmentId as EnvironmentIdType,
+  type ThreadId,
+  type ProjectId,
+} from "@supaterm/contracts/baseSchemas";
+import {
   GitActionProgressPhase,
+  GitStackedAction,
   type GitActionProgressEvent,
   type GitRunStackedActionInput,
   type GitRunStackedActionResult,
-  GitStackedAction,
-  type ThreadId,
-  type ProjectId,
-  WS_METHODS,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/git";
+import { WS_METHODS } from "@supaterm/contracts/rpc";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import * as Persistence from "../platform/persistence.ts";

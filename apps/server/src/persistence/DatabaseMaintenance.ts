@@ -135,8 +135,7 @@ type RepairTarget = {
   readonly autoVacuum: number;
 };
 
-type ReclaimRequest = {
-  readonly file: FileSystem.File.Info;
+type ReclaimRequest = RepairTarget & {
   readonly requestedAt: number;
   readonly restart: Effect.Effect<void>;
 };
@@ -145,15 +144,15 @@ type CompactTarget = { readonly file: FileSystem.File.Info } & (
   | { readonly _tag: "Doctor"; readonly autoVacuum: number }
   | { readonly _tag: "Startup" }
   | { readonly _tag: "ResumeSearch" }
-  | { readonly _tag: "ReclaimOnExit"; readonly requestedAt: number }
+  | { readonly _tag: "ReclaimOnExit"; readonly autoVacuum: number; readonly requestedAt: number }
 );
 
 function expectedAutoVacuum(target: CompactTarget) {
   switch (target._tag) {
     case "Doctor":
+    case "ReclaimOnExit":
       return target.autoVacuum;
     case "Startup":
-    case "ReclaimOnExit":
       return 0;
     case "ResumeSearch":
       return 2;
@@ -474,6 +473,7 @@ const runRequestedReclaim = Effect.fn("DatabaseMaintenance.runRequestedReclaim")
         maintenance.compact(paths.dbPath, {
           _tag: "ReclaimOnExit",
           file: request.file,
+          autoVacuum: request.autoVacuum,
           requestedAt: request.requestedAt,
         }),
       ),

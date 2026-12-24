@@ -1,9 +1,9 @@
+import type { ChatAttachment } from "@supaterm/contracts/chatAttachment";
 import {
-  type ChatAttachment,
   isCompactionCommandMessage,
   type OrchestrationV2Actor,
   type OrchestrationV2CreationSource,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import { assistantCitationsToPlainText } from "@supaterm/shared/assistantCitations";
 import { isAttachmentOnlyBootstrapPrompt } from "@supaterm/shared/composerContextReferences";
 

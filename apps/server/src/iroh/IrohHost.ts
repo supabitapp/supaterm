@@ -1,8 +1,8 @@
 import {
   DEFAULT_IROH_LOOKUP_URL,
-  type IrohRelayUrls,
   publishesIrohHomeRelay,
-} from "@supaterm/contracts";
+  type IrohRelayUrls,
+} from "@supaterm/contracts/relay";
 import type { IrohOffer } from "@supaterm/shared/iroh/helperClient";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";

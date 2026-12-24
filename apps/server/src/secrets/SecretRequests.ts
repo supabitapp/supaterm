@@ -1,16 +1,16 @@
 // Answers wait in the secret store until delivered; orchestration records only request status.
 // Delivery moves the value to an owner-only file that the agent's shell commands read.
 // A secret the user pasted in chat goes straight to such a file, with no card.
+import { CommandId, ThreadId, SecretRef } from "@supaterm/contracts/baseSchemas";
 import {
-  CommandId,
-  SecretRequestError,
   type OrchestrationV2TurnItem,
-  type SecretReference,
-  type SecretRequestAnswerInput,
-  ThreadId,
-  SecretRef,
   isOrchestrationV2RunSettled,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
+import type { SecretReference } from "@supaterm/contracts/secretReference";
+import {
+  SecretRequestError,
+  type SecretRequestAnswerInput,
+} from "@supaterm/contracts/secretRequest";
 
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

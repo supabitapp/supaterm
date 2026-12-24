@@ -1,4 +1,4 @@
-import type { UsageModelPriceOverride } from "@supaterm/contracts";
+import type { UsageModelPriceOverride } from "@supaterm/contracts/settings";
 import { msg } from "gt-react";
 
 export const USAGE_PRICE_FIELDS = [

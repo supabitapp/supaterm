@@ -1,4 +1,4 @@
-import { ServerSettingsError, type ServerSettings } from "@supaterm/contracts";
+import { ServerSettingsError, type ServerSettings } from "@supaterm/contracts/settings";
 import { writeFileStringAtomically } from "@supaterm/shared/atomicWrite";
 import { fromJsonStringPretty, fromLenientJson } from "@supaterm/shared/schemaJson";
 import { resolveSymlinkTarget } from "@supaterm/shared/symlink";

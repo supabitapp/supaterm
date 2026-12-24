@@ -14,7 +14,8 @@ import {
   uploadPreviewStreamFiles,
   type PreviewStreamSelectMenu,
 } from "@supaterm/client-runtime/preview/server-browser-stream";
-import type { EnvironmentId, PreviewStreamHostSetup } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { PreviewStreamHostSetup } from "@supaterm/contracts/preview";
 import {
   useEffect,
   useEffectEvent,

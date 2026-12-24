@@ -2,7 +2,7 @@ import {
   pastedSecretNameProblem,
   SECRET_REQUEST_PRIVACY_NOTE,
 } from "@supaterm/client-runtime/secret-request";
-import type { SecretReference } from "@supaterm/contracts";
+import type { SecretReference } from "@supaterm/contracts/secretReference";
 import { T, useGT, useMessages } from "gt-react";
 import {
   ChevronDownIcon,

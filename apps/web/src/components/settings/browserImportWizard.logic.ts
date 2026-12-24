@@ -1,4 +1,7 @@
-import type { BrowserImportFailureReason, BrowserImportSource } from "@supaterm/contracts";
+import type {
+  BrowserImportFailureReason,
+  BrowserImportSource,
+} from "@supaterm/contracts/browserImport";
 import { msg, plural, part, mSource } from "gt-react";
 import { type MessageResolver } from "../../i18n/messages";
 

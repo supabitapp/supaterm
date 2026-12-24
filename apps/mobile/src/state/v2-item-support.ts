@@ -6,8 +6,8 @@ import {
   v2ItemSupportEqual,
   type V2ItemSupport,
 } from "@supaterm/client-runtime/state/item-support";
-import type { EnvironmentId, ThreadId, TurnItemId } from "@supaterm/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId, ThreadId, TurnItemId } from "@supaterm/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 
 import { environmentThreadDetails } from "./threads";
 

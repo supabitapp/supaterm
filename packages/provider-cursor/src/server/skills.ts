@@ -5,7 +5,7 @@
  * a composer menu.
  */
 
-import type { ServerProviderSkill } from "@supaterm/contracts";
+import type { ServerProviderSkill } from "@supaterm/contracts/server";
 import * as ByteSize from "effect/ByteSize";
 import { detachString } from "@supaterm/shared/detachString";
 import { compareEntryNames, resolveEntryType } from "@supaterm/shared/directoryEntries";

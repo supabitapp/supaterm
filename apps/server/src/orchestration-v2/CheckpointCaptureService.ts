@@ -1,6 +1,5 @@
+import { CheckpointScopeId, CommandId, RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
-  CheckpointScopeId,
-  CommandId,
   isOrchestrationV2RunSettled,
   type OrchestrationV2Checkpoint,
   type OrchestrationV2CheckpointScope,
@@ -8,9 +7,7 @@ import {
   type OrchestrationV2ProviderThread,
   type OrchestrationV2Run,
   type OrchestrationV2TurnItem,
-  RunId,
-  ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

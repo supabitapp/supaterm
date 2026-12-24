@@ -1,4 +1,4 @@
-import type { IrohRelayUrls, IrohRoute } from "@supaterm/contracts";
+import type { IrohRelayUrls, IrohRoute } from "@supaterm/contracts/relay";
 import {
   type RelayPath,
   type RelayReport,

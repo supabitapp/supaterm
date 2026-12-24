@@ -1,5 +1,5 @@
 import { textDirection } from "~/textDirection";
-import type { ResolvedKeybindingsConfig } from "@supaterm/contracts";
+import type { ResolvedKeybindingsConfig } from "@supaterm/contracts/keybindings";
 import { CheckIcon, FolderIcon, SettingsIcon } from "@supaterm/icons";
 import { T, useGT, plural, part } from "gt-react";
 import type { KeyboardEvent, MouseEvent } from "react";

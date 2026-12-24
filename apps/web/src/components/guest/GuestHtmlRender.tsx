@@ -1,4 +1,4 @@
-import { GUEST_RENDER_ROUTE } from "@supaterm/contracts";
+import { GUEST_RENDER_ROUTE } from "@supaterm/contracts/guestShare";
 import {
   type HtmlRenderReference,
   HTML_RENDER_COLUMN_WIDTH,
@@ -14,9 +14,11 @@ import {
 import { T, Var } from "gt-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import { useHtmlRenderReveal } from "~/hooks/useHtmlRenderReveal";
 import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
 import { observeResize } from "~/lib/observeResize";
 import type { GuestConnection } from "./guestConnection";
+import { cn } from "~/lib/utils";
 
 /**
  * A visual the agent published, as the guest sees it. The frame is sandboxed, so its scripts run
@@ -38,6 +40,8 @@ export function GuestHtmlRender({
   const [width, setWidth] = useState(HTML_RENDER_COLUMN_WIDTH);
   const [contentHeight, setContentHeight] = useState<number>();
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const reveal = useHtmlRenderReveal(frameRef, contentHeight !== undefined || loaded);
   // The theme rides in the fragment for the first paint; later changes are posted. The page sits
   // inline among the shared messages, so its scrollIntoView calls are contained.
   const [src] = useState(
@@ -125,7 +129,8 @@ export function GuestHtmlRender({
           src={src}
           title={reference.title}
           sandbox="allow-scripts allow-forms allow-popups allow-downloads"
-          className="block size-full rounded-lg border border-border"
+          onLoad={() => setLoaded(true)}
+          className={cn("block size-full rounded-lg border border-border", reveal)}
         />
       )}
     </div>

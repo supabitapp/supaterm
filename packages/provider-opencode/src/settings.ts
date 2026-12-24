@@ -1,11 +1,11 @@
+import { TrimmedString } from "@supaterm/contracts/baseSchemas";
+import { CustomModelSetting } from "@supaterm/contracts/model";
 import {
-  CustomModelSetting,
   makeBinaryPathSetting,
   makeProviderSettingsSchema,
   secretSetting,
-  SettingsSecretValue,
-  TrimmedString,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/settings";
+import { SettingsSecretValue } from "@supaterm/contracts/settingsSecretValue";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

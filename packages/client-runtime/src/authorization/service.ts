@@ -1,8 +1,5 @@
-import {
-  type ClientConnectionMethod,
-  EnvironmentId,
-  type ExecutionEnvironmentDescriptor,
-} from "@supaterm/contracts";
+import { type ClientConnectionMethod, EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ExecutionEnvironmentDescriptor } from "@supaterm/contracts/environment";
 import {
   resolveDirectBearerWebSocketConnection,
   resolveRemoteWebSocketConnectionUrl,

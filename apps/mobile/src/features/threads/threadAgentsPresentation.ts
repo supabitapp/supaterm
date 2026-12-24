@@ -11,13 +11,12 @@ import {
   type SubagentWorkflowGroup,
 } from "@supaterm/client-runtime/state/subagentRuntime";
 import { REASONING_EFFORT_OPTION_IDS } from "@supaterm/client-runtime/state/thread-execution";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
   orchestrationV2SubagentDisplayStatus,
-  type EnvironmentId,
   type OrchestrationV2Subagent,
-  type ServerProvider,
-  type ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import { splitsSurrogatePair } from "@supaterm/shared/assistantCitations";
 import { resolveSelectableModel } from "@supaterm/shared/model";
 import { mSource, msg } from "gt-react-native";

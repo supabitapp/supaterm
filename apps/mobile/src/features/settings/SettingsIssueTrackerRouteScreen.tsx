@@ -6,11 +6,8 @@ import {
   issueTrackerSummary,
 } from "@supaterm/client-runtime/state/issue-trackers";
 import { configuredSecretSources } from "@supaterm/client-runtime/secret-request";
-import {
-  AuthProvidersManageScope,
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-} from "@supaterm/contracts";
+import { AuthProvidersManageScope, AuthSettingsWriteScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { T, useGT, useMessages } from "gt-react-native";
 import type { ReactNode } from "react";
 import { View } from "react-native";

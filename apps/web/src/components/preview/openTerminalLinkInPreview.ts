@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@supaterm/contracts";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { isAtomCommandInterrupted } from "@supaterm/client-runtime/state/runtime";
 import * as Schema from "effect/Schema";
 

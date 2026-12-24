@@ -1,4 +1,5 @@
-import { PROVIDER_DISPLAY_NAMES, type ServerProvider } from "@supaterm/contracts";
+import { PROVIDER_DISPLAY_NAMES } from "@supaterm/contracts/model";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import { foldSearchText } from "@supaterm/shared/path";
 import { compareSemverVersions, parseSemver } from "@supaterm/shared/semver";
 

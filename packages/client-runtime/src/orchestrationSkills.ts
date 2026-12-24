@@ -1,4 +1,5 @@
-import type { EnvironmentId, OrchestrationSkillsStatus } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationSkillsStatus } from "@supaterm/contracts/orchestrationSkills";
 
 export interface OrchestrationSkillsEnvironment {
   readonly environmentId: EnvironmentId;

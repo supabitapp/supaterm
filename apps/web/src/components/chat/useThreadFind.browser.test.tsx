@@ -7,13 +7,11 @@ import {
 } from "@tanstack/react-router";
 import { useLayoutEffect } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
-import {
-  EnvironmentId,
-  RunId,
-  ThreadId,
-  type OrchestrationV2SearchThreadInput,
-  type OrchestrationV2SearchThreadResult,
-} from "@supaterm/contracts";
+import { EnvironmentId, RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type {
+  OrchestrationV2SearchThreadInput,
+  OrchestrationV2SearchThreadResult,
+} from "@supaterm/contracts/orchestrationV2";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@supaterm/shared/keybindings";
 import { act, fakeTimers, render } from "../../../test/render";
 import { PaneScopeProvider, usePaneInputOwner } from "../../chatPanes/paneScope";

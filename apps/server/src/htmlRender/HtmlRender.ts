@@ -1,4 +1,4 @@
-import type { ThreadId } from "@supaterm/contracts";
+import type { ThreadId } from "@supaterm/contracts/baseSchemas";
 import * as McpProviderSessions from "@supaterm/provider-core/server/McpProviderSessions";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { safeDecodeURIComponent } from "@supaterm/shared/markdownLinks";

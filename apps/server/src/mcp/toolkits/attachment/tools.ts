@@ -3,18 +3,19 @@ import {
   AgentAttachmentCreateUploadUrlInput,
   AttachmentCreateUploadUrlResult,
   AttachmentDeleteInput,
-  MessageId,
-  RunId,
-  ThreadId,
-  OrchestrationV2RunStatus,
+} from "@supaterm/contracts/assets";
+import { MessageId, RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { OrchestrationV2RunStatus } from "@supaterm/contracts/orchestrationV2";
+import {
   OrchestratorMcpClientRequestId,
   OrchestratorMcpFailure,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestratorMcp";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
-import { Tool, Toolkit } from "effect/ai";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 import * as ServerSecretStore from "../../../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../../../config.ts";
 import * as DocumentText from "../../../provider/DocumentText.ts";

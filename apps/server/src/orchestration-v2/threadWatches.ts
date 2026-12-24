@@ -1,8 +1,8 @@
+import type { OrchestrationV2AppThread } from "@supaterm/contracts/orchestrationV2";
 import type {
-  OrchestrationV2AppThread,
   ThreadPullRequestLink,
   ThreadPullRequestWatch,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/threadPullRequest";
 
 /** The link with its watch replaced, or removed when `watch` is undefined. */
 export function withPullRequestWatch(

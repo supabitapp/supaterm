@@ -1,7 +1,8 @@
 import { type AtomCommandResult, runAtomCommand } from "@supaterm/client-runtime/state/runtime";
-import { AuthPreviewOperateScope, type EnvironmentId } from "@supaterm/contracts";
+import { AuthPreviewOperateScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ClientSettings } from "@supaterm/contracts/settings";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { environmentCatalog } from "~/connection/catalog";
 import {

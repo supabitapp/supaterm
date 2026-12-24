@@ -1,3 +1,4 @@
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
   CODEX_MICRO_AGENT_KEYS,
   type CodexMicroAction,
@@ -6,8 +7,7 @@ import {
   type CodexMicroLightingModel,
   type CodexMicroSlotStatus,
   type CodexMicroThreadRef,
-  type EnvironmentId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/codexMicro";
 import { parseScopedThreadKey, scopedThreadKey } from "@supaterm/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/models";
 import { effectiveSnoozed } from "@supaterm/client-runtime/state/thread-snooze";

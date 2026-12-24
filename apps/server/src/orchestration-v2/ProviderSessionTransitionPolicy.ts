@@ -1,4 +1,6 @@
-import type { ModelSelection, ProviderDriverKind, RuntimeMode } from "@supaterm/contracts";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import type { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import { modelSelectionsEqual } from "@supaterm/shared/model";
 
 import type { ProviderContinuationIdentity } from "@supaterm/provider-core/server/driver";

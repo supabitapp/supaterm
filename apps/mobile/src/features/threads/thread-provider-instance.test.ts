@@ -1,6 +1,8 @@
-import { EnvironmentId, ThreadId, type ServerConfig } from "@supaterm/contracts";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ServerConfig } from "@supaterm/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import { createThreadMovePlanner } from "./threadOrder";
 import { makeThreadShellFixture } from "../../test-fixtures";

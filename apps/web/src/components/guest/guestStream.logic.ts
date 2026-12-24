@@ -1,19 +1,22 @@
+import type { GuestMessageId, NodeId } from "@supaterm/contracts/baseSchemas";
+import type { ChatAttachment } from "@supaterm/contracts/chatAttachment";
 import {
-  type ChatAttachment,
   GUEST_ATTACHMENT_ROUTE,
   GUEST_MEDIA_ROUTE,
   GUEST_MESSAGE_MAX_ATTACHMENT_BYTES,
   GUEST_MESSAGE_MAX_ATTACHMENTS,
+} from "@supaterm/contracts/guestShare";
+import {
   GuestStreamEvent,
   guestRequestAction,
-  type GuestMessageId,
   type GuestShareView,
-  type NodeId,
-  type OrchestrationV2ExecutionNode,
-  type OrchestrationV2ProjectedTurnItem,
-  type OrchestrationV2ThreadProjection,
-  type OrchestrationV2ThreadHistoryPage,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/guestStream";
+import type {
+  OrchestrationV2ExecutionNode,
+  OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2ThreadProjection,
+  OrchestrationV2ThreadHistoryPage,
+} from "@supaterm/contracts/orchestrationV2";
 import { imageMimeType } from "@supaterm/shared/image";
 import { mSource, msg } from "gt-react";
 

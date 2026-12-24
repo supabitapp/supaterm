@@ -3,10 +3,10 @@ import { relayName } from "@supaterm/shared/relay/name";
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "@supaterm/icons";
 import { useAtomValue } from "@effect/atom-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
-import {
-  type DesktopDiscoveredSshHost,
-  type DesktopSshEnvironmentTarget,
-} from "@supaterm/contracts";
+import type {
+  DesktopDiscoveredSshHost,
+  DesktopSshEnvironmentTarget,
+} from "@supaterm/contracts/ipc";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,

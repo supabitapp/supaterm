@@ -1,9 +1,9 @@
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
-  EnvironmentId,
-  ProviderDriverKind,
   type ServerSelfUpdateCapability,
   ORCHESTRATION_PROTOCOL_VERSION,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/environment";
+import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

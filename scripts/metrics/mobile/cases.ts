@@ -1,6 +1,6 @@
 // oxlint-disable effecttsgo/global-json-in-effect -- probe windows are wall-clock; the probe types its own JSON.
 
-import type { ThreadId } from "@supaterm/contracts";
+import type { ThreadId } from "@supaterm/contracts/baseSchemas";
 import * as Clock from "effect/Clock";
 import * as Console from "effect/Console";
 import type * as SecureRandom from "effect/crypto/SecureRandom";

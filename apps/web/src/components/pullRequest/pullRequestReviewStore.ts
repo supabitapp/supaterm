@@ -1,4 +1,7 @@
-import { type PullRequestRef, PullRequestReviewCommentDraft } from "@supaterm/contracts";
+import {
+  type PullRequestRef,
+  PullRequestReviewCommentDraft,
+} from "@supaterm/contracts/pullRequest";
 import * as Schema from "effect/Schema";
 import { create } from "zustand";
 import { persist, type PersistStorage } from "zustand/middleware";

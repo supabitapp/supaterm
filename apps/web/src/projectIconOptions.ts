@@ -1,4 +1,4 @@
-import { ProjectMonogramText } from "@supaterm/contracts";
+import { ProjectMonogramText } from "@supaterm/contracts/project";
 import { PROJECT_ICONS, type ProjectIcon } from "@supaterm/icons/project";
 import { countProjectMonogramGraphemes } from "@supaterm/shared/projectMonogram";
 import * as Schema from "effect/Schema";

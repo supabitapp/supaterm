@@ -1,4 +1,4 @@
-import { PreviewCaptureFailure } from "@supaterm/contracts";
+import { PreviewCaptureFailure } from "@supaterm/contracts/previewCapture";
 import * as Cause from "effect/Cause";
 import type { PreviewManagerError } from "./Manager.ts";
 

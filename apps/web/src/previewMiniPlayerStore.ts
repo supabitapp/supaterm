@@ -1,5 +1,6 @@
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
-import type { DevicePlatform, ScopedThreadRef } from "@supaterm/contracts";
+import type { DevicePlatform } from "@supaterm/contracts/device";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { create } from "zustand";
 
 export interface PreviewMiniPlayerPosition {

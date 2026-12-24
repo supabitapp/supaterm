@@ -1,8 +1,8 @@
-import { AuthSettingsWriteScope } from "@supaterm/contracts";
+import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
+import type { SshDeviceHostConfig } from "@supaterm/contracts/device";
 import { readEnvironmentScope } from "../../state/session";
 import { useRef, useState } from "react";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
-import type { SshDeviceHostConfig } from "@supaterm/contracts";
 import { deviceEnvironment } from "../../state/device";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {

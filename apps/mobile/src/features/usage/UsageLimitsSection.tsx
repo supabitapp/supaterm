@@ -3,11 +3,9 @@ import { environmentIdsKey } from "@supaterm/client-runtime/state/usage";
 import { usageLimitsShowUsedAtom } from "../../state/preferences";
 import { RegistryContext, useAtomMount, useAtomValue } from "@effect/atom-react";
 import { normalizeProviderAccentColor } from "@supaterm/client-runtime/state/provider-instance-display";
-import {
-  type EnvironmentId,
-  type ServerProvider,
-  type ServerProviderUsageWindow,
-} from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ServerProviderUsageWindow } from "@supaterm/contracts/providerUsageLimits";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import {
   paceOf,
   paceRemainingPercent,
@@ -15,7 +13,7 @@ import {
   usageLimitDisplayPercent,
 } from "@supaterm/shared/usageLimits";
 import { type ReactNode, use, useContext, useRef, useState } from "react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { Pressable, View } from "react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 

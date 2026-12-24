@@ -65,14 +65,9 @@ import {
   resolveThreadActivityTimestamp,
   sortSnoozedThreads,
 } from "@supaterm/client-runtime/state/thread-sort";
-import {
-  isListedThreadLineage,
-  sameThreadGroup,
-  ThreadId,
-  type EnvironmentId,
-  type ProjectIconColor,
-  type ProjectId,
-} from "@supaterm/contracts";
+import { ThreadId, type EnvironmentId, type ProjectId } from "@supaterm/contracts/baseSchemas";
+import { isListedThreadLineage, sameThreadGroup } from "@supaterm/contracts/orchestrationV2";
+import type { ProjectIconColor } from "@supaterm/contracts/project";
 import type { MenuAction } from "@react-native-menu/menu";
 import { msg, plural, part as gtPart, mSource, type M } from "gt-react-native";
 

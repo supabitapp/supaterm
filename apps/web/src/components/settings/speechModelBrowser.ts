@@ -1,4 +1,4 @@
-import type { EnvironmentSpeechModel, SpeechBenchmarkTier } from "@supaterm/contracts";
+import type { EnvironmentSpeechModel, SpeechBenchmarkTier } from "@supaterm/contracts/speech";
 import { speechModelMatchesSearch } from "@supaterm/client-runtime/speech-model-search";
 import { recommendSpeechModels } from "@supaterm/shared/speech";
 

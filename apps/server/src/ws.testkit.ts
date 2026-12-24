@@ -1,5 +1,6 @@
 import { UsageLimitSources } from "./usage/UsageLimitSources.ts";
-import { AuthSessionId, VcsProcessSpawnError } from "@supaterm/contracts";
+import { AuthSessionId } from "@supaterm/contracts/baseSchemas";
+import { VcsProcessSpawnError } from "@supaterm/contracts/vcs";
 import * as SecretProviderConfigChoices from "@supaterm/secret-provider-core/server/SecretProviderConfigChoices";
 import * as SecretResolver from "@supaterm/secret-provider-core/server/SecretResolver";
 import * as RelayAccess from "./relay/RelayAccess.ts";

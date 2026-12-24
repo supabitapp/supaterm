@@ -1,4 +1,4 @@
-import { IssueTrackerKind } from "@supaterm/contracts";
+import { IssueTrackerKind } from "@supaterm/contracts/issue";
 
 export const JIRA_KIND = IssueTrackerKind.make("jira");
 export const JIRA_HOST = "atlassian.net";

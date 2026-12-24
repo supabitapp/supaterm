@@ -15,18 +15,17 @@ import {
   threadCanMoveNow,
 } from "@supaterm/client-runtime/state/peerLinks";
 import { isAtomCommandInterrupted } from "@supaterm/client-runtime/state/runtime";
+import type { EnvironmentId, RunId } from "@supaterm/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   HOST_PRESSURE_KINDS,
+  hostPressureRanking,
   type HostPressure,
   type HostPressureAgent,
   type HostPressureKind,
-  type RunId,
-  hostPressureRanking,
-} from "@supaterm/contracts";
-import { AsyncResult } from "effect/reactivity";
+} from "@supaterm/contracts/resourceTelemetry";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT, useMessages } from "gt-react-native";
-import { useEffect, useEffectEvent, createContext, use, useState } from "react";
+import { createContext, type ReactNode, use, useState } from "react";
 import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
@@ -70,6 +69,8 @@ const CollapseWarning = createContext<() => void>(() => {});
 export function HostPressurePill(props: {
   readonly onOpenThread: OpenThread;
   readonly onCollapsedHeightChange: (height: number | null) => void;
+  /** Shown while no machine is strained. It reports a null height when it shows nothing. */
+  readonly fallback: ReactNode;
 }) {
   const m = useMessages();
   const configs = useServerConfigs();
@@ -102,13 +103,7 @@ export function HostPressurePill(props: {
               ]
             : [];
         });
-  const shown = strained.length > 0;
-  const releaseClearance = useEffectEvent(() => props.onCollapsedHeightChange(null));
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- the pill also leaves without an event, when pressure clears or its machine disconnects
-  useEffect(() => {
-    if (!shown) releaseClearance();
-  }, [shown]);
-  if (!shown) return null;
+  if (strained.length === 0) return props.fallback;
   const only = strained.length === 1 ? strained[0]! : null;
   const title = m(
     only === null ? hostPressureSummary(strained) : hostPressureTitle(only.kinds[0]!, only.label),

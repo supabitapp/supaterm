@@ -12,7 +12,7 @@ import type {
   PullRequestLabel,
   PullRequestListState,
   PullRequestMergeMethod,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/pullRequest";
 
 import { sortChecks } from "@supaterm/source-control-core/server/pullRequestChecks";
 

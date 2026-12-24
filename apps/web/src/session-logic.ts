@@ -1,23 +1,23 @@
 import { formatSearchToolLabel, formatReadToolLabel } from "@supaterm/shared/toolActivityCopy";
 import type { ThreadStructure, ThreadStructureRuntime } from "@supaterm/client-runtime/state/shell";
+import type { AssetResource } from "@supaterm/contracts/assets";
+import type { RunId, ThreadId, TurnItemId } from "@supaterm/contracts/baseSchemas";
 import {
-  type AssetResource,
   type OrchestrationV2Checkpoint,
   type OrchestrationV2ExecutionNode,
   type OrchestrationV2PlanArtifact,
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2RunAttempt,
   type OrchestrationV2TurnItem,
-  type RunId,
-  type ToolActivitySurface,
-  type ToolActivityIcon,
-  type ToolActivitySource,
-  type ThreadId,
-  type TurnItemId,
+  type OrchestrationV2RunStatus,
   isOrchestrationV2RunUnsettled,
   isOrchestrationV2RunNotYetRunning,
-  type OrchestrationV2RunStatus,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
+import type {
+  ToolActivitySurface,
+  ToolActivityIcon,
+  ToolActivitySource,
+} from "@supaterm/contracts/providerRuntime";
 import { extractToolActivityPresentation } from "@supaterm/client-runtime/work-log/tool-presentation";
 import { classifyToolActivity, collectToolFilePaths } from "@supaterm/shared/toolActivity";
 import type { HtmlRenderReference } from "@supaterm/shared/htmlRender";
@@ -71,7 +71,7 @@ export type WorkLogToolLifecycleStatus =
   | "stopped";
 
 export interface WorkLogEntry {
-  readonly questionAnswer?: import("@supaterm/contracts").UserInputAttachmentAnswerPayload;
+  readonly questionAnswer?: import("@supaterm/contracts/providerPolicy").UserInputAttachmentAnswerPayload;
   readonly id: string;
   readonly createdAt: string;
   readonly runId?: RunId | null;
@@ -225,7 +225,9 @@ export type TaskListPlan = OrchestrationV2PlanArtifact;
 // The server never closes a todo list when its run ends, so a step of an ended run that was
 // still running is shown as not started. A later turn can update a list an earlier run wrote;
 // lists from older servers do not name that run, so they count as live while any run is.
-export function findLatestTaskList(projection: ThreadStructure | null): TaskListPlan | null {
+export function findLatestTaskList(
+  projection: Pick<ThreadStructure, "runs" | "plans"> | null,
+): TaskListPlan | null {
   if (projection === null) return null;
   const runOrdinals = new Map<RunId | null, number>(
     projection.runs.map((run) => [run.id, run.ordinal]),

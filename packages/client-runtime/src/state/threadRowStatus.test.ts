@@ -1,9 +1,6 @@
-import {
-  EnvironmentId,
-  OrchestrationV2ThreadShell,
-  ProviderInstanceId,
-  RunId,
-} from "@supaterm/contracts";
+import { EnvironmentId, RunId } from "@supaterm/contracts/baseSchemas";
+import { OrchestrationV2ThreadShell } from "@supaterm/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";

@@ -1,4 +1,4 @@
-import type { ThreadGroup } from "@supaterm/contracts";
+import type { ThreadGroup } from "@supaterm/contracts/orchestrationV2";
 import {
   legacyThreadPullRequestKey,
   threadPullRequestKeyOf,

@@ -2,13 +2,13 @@ import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 import type * as Scope from "effect/Scope";
 
+import { CheckpointRef } from "@supaterm/contracts/baseSchemas";
+import type { VcsInitInput } from "@supaterm/contracts/git";
 import type {
   VcsError,
-  VcsInitInput,
   VcsListRemotesResult,
   VcsRepositoryIdentity,
-} from "@supaterm/contracts";
-import { CheckpointRef } from "@supaterm/contracts";
+} from "@supaterm/contracts/vcs";
 import * as VcsProcess from "./VcsProcess.ts";
 
 export const CHECKPOINT_REFS_PREFIX = "refs/supaterm/orchestration-v2/checkpoints";

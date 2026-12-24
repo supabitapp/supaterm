@@ -8,8 +8,8 @@ import {
   AuthAccessReadScope,
   AuthAccessWriteScope,
   AuthMcpClientAccess,
-  type EnvironmentId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import { useId, useState } from "react";
 

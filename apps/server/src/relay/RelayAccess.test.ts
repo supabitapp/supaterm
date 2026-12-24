@@ -1,11 +1,10 @@
+import type { ManagedPolicyDocument } from "@supaterm/contracts/managedPolicy";
 import {
   DEFAULT_IROH_RELAY_URLS,
-  DEFAULT_SERVER_SETTINGS,
-  type ManagedPolicyDocument,
   type RelayConnectionInfo,
   type RelayHostStatus,
-  type ServerSettings,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/relay";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@supaterm/contracts/settings";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";

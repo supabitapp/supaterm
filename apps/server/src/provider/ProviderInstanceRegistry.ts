@@ -1,18 +1,20 @@
 import {
   isProviderUsageAllowed,
-  providerInstanceConfigEnabledFlag,
   ProviderInstanceId,
   type ProviderInstanceConfig,
   type ProviderInstanceConfigMap,
   type ProviderInstanceEnvironment,
   type ProviderDriverKind,
   type ResolvedProviderInstanceEnvironment,
-  type SecretReference,
+} from "@supaterm/contracts/providerInstance";
+import type { SecretReference } from "@supaterm/contracts/secretReference";
+import type { ServerProvider } from "@supaterm/contracts/server";
+import { providerInstanceConfigEnabledFlag } from "@supaterm/contracts/settings";
+import {
   secretReferencesInSettings,
-  type ServerProvider,
-  type SettingsSecretSlot,
   withSettingsSecrets,
-} from "@supaterm/contracts";
+  type SettingsSecretSlot,
+} from "@supaterm/contracts/settingsSecretValue";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

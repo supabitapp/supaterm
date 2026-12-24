@@ -2,7 +2,7 @@ import type {
   CodexMicroDeviceState,
   CodexMicroInputEvent,
   DesktopCodexMicroBridge,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/codexMicro";
 import { ipcRenderer } from "electron";
 
 import * as IpcChannels from "./CodexMicroChannels.ts";

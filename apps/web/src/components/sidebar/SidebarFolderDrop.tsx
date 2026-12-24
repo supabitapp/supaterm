@@ -1,7 +1,7 @@
 import {
   DESKTOP_APP_ACTIVATION_PROTOCOL_VERSION,
   DesktopAppActivationPlatform,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/desktopAppActivation";
 import * as Schema from "effect/Schema";
 import { FolderPlusIcon } from "@supaterm/icons";
 import { useState, type DragEvent, type ReactNode } from "react";

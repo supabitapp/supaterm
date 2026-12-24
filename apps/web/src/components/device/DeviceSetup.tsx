@@ -1,8 +1,9 @@
 import { DeviceHostUpdates } from "./DeviceHostUpdates";
-import type { DevicePlatform, DeviceServiceState, EnvironmentId } from "@supaterm/contracts";
+import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { DevicePlatform, DeviceServiceState } from "@supaterm/contracts/device";
 import { CheckIcon, CircleAlertIcon } from "@supaterm/icons";
 
-import { AuthSettingsWriteScope } from "@supaterm/contracts";
 import { useAtomMount } from "@effect/atom-react";
 import { useState } from "react";
 

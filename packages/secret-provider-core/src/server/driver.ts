@@ -1,9 +1,9 @@
-import type { SecretProviderConfigChoice, SecretProviderKind } from "@supaterm/contracts";
+import type { SecretProviderConfigChoice, SecretProviderKind } from "@supaterm/contracts/settings";
 import type * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
-import type { ChildProcessSpawner } from "effect/process";
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import type { SecretProviderDefinition } from "../shared/definition.ts";
 

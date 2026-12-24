@@ -1,6 +1,6 @@
 import { textDirection } from "~/textDirection";
 import { useAtomValue } from "@effect/atom-react";
-import { resolveEnvironmentMachineKind } from "@supaterm/contracts";
+import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
 import { fileBasename, foldSearchText } from "@supaterm/shared/path";
 import { CheckIcon, ChevronDownIcon, FolderIcon, LayersIcon } from "@supaterm/icons";
 import { Fragment, useState, type ReactNode } from "react";

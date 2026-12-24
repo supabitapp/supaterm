@@ -5,7 +5,7 @@ import * as Schema from "effect/Schema";
 import {
   type SourceControlProviderDiscoveryItem,
   SourceControlProviderKind,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/sourceControl";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { readSourceControlHostSettings } from "@supaterm/source-control-core/shared/definition";
 import * as SourceControlHost from "@supaterm/source-control-core/server/SourceControlHost";

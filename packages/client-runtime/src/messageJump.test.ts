@@ -1,4 +1,4 @@
-import { MessageId } from "@supaterm/contracts";
+import { MessageId } from "@supaterm/contracts/baseSchemas";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { createMessageJumpRunner, type MessageJumpView } from "./messageJump.ts";
 

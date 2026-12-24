@@ -1,16 +1,16 @@
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import {
-  type IssueActor,
-  type IssueCapabilities,
-  type IssueComment,
-  type IssueEvent,
-  type IssueInvolvement,
-  type IssueState,
-  type IssueViewerPermissions,
-  type StandaloneIssueTrackerDescriptor,
-} from "@supaterm/contracts";
+import type {
+  IssueActor,
+  IssueCapabilities,
+  IssueComment,
+  IssueEvent,
+  IssueInvolvement,
+  IssueState,
+  IssueViewerPermissions,
+  StandaloneIssueTrackerDescriptor,
+} from "@supaterm/contracts/issue";
 import type {
   IssueTrackerError,
   StandaloneIssueTrackerApi,

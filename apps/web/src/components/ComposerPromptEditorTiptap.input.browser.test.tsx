@@ -13,7 +13,8 @@ import {
 } from "@supaterm/client-runtime/composer-editor/draft-history-cache";
 
 import { page, userEvent } from "vite-plus/test/browser";
-import { type ServerProviderSkill, EnvironmentId, MessageId, ThreadId } from "@supaterm/contracts";
+import { EnvironmentId, MessageId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ServerProviderSkill } from "@supaterm/contracts/server";
 import { collectComposerContextReferences } from "@supaterm/shared/composerContextReferences";
 import type { Editor } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";

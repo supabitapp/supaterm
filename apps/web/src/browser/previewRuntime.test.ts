@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const { Atom, local, relay, withoutTunnel, state } = await vi.hoisted(async () => {
   const { Atom } = await import("effect/reactivity");
-  const { EnvironmentId } = await import("@supaterm/contracts");
+  const { EnvironmentId } = await import("@supaterm/contracts/baseSchemas");
   return {
     Atom,
     local: EnvironmentId.make("local"),

@@ -1,5 +1,5 @@
 import { projectEntryPath, projectPanelPath } from "@supaterm/client-runtime/project-entry-path";
-import type { ProjectEntry } from "@supaterm/contracts";
+import type { ProjectEntry } from "@supaterm/contracts/project";
 import { isWindowsAbsolutePath, isHostPath } from "@supaterm/shared/path";
 
 export interface FileBreadcrumb {

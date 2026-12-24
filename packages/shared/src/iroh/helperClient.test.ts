@@ -1,4 +1,4 @@
-import { DEFAULT_IROH_LOOKUP_URL } from "@supaterm/contracts";
+import { DEFAULT_IROH_LOOKUP_URL } from "@supaterm/contracts/relay";
 import { describe, expect, it } from "vite-plus/test";
 import { createIrohHelperClient, IrohHelperError, IrohJoinError } from "./helperClient.ts";
 import type { IrohCommand, IrohEvent } from "./protocol.ts";

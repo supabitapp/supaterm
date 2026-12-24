@@ -13,12 +13,10 @@ import {
 import { T, useGT, useMessages, Var } from "gt-react";
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import type {
-  EnvironmentId,
-  OrchestrationV2ThreadReference,
-  ScheduledTask,
-} from "@supaterm/contracts";
-import { AuthOrchestrationOperateScope, reportedScheduledRunStatus } from "@supaterm/contracts";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationV2ThreadReference } from "@supaterm/contracts/orchestrationV2";
+import { type ScheduledTask, reportedScheduledRunStatus } from "@supaterm/contracts/scheduledTask";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import {
   isAtomCommandInterrupted,
@@ -152,6 +150,10 @@ export function AutomationTable({
       </Table>
     </div>
   );
+}
+
+export function automationActionsId(environmentId: EnvironmentId, taskId: ScheduledTask["id"]) {
+  return `automation-actions-${environmentId}:${taskId}`;
 }
 
 function AutomationRow({
@@ -364,6 +366,7 @@ function AutomationRow({
       <TableCell>
         <Menu>
           <MenuTrigger
+            id={automationActionsId(environmentId, task.id)}
             render={
               <Button
                 size="icon-sm"

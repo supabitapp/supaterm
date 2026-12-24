@@ -1,8 +1,8 @@
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
-  EnvironmentId,
   ORCHESTRATION_PROTOCOL_VERSION,
   type ExecutionEnvironmentDescriptor,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/environment";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

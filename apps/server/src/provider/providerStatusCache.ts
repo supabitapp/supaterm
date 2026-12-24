@@ -1,8 +1,8 @@
+import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import {
-  type ProviderInstanceId,
   type ServerProvider,
   ServerProvider as ServerProviderSchema,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/server";
 import { causeErrorTag } from "@supaterm/shared/observability";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

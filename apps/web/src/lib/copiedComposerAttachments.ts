@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 
 let latestCopy: { environmentId: EnvironmentId; files: ReadonlyMap<string, File> } | null = null;
 

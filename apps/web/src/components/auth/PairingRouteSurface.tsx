@@ -1,6 +1,6 @@
 import { connectionAddressLabel } from "@supaterm/client-runtime/connection";
 import { Alert, AlertDescription } from "../ui/alert";
-import type { AuthSessionState } from "@supaterm/contracts";
+import type { AuthSessionState } from "@supaterm/contracts/auth";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import React, { startTransition, useEffect, useEffectEvent, useRef, useState } from "react";
 

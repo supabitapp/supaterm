@@ -1,5 +1,6 @@
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
-import { AuthOrchestrationOperateScope, type ThreadPinnedMessage } from "@supaterm/contracts";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
+import type { ThreadPinnedMessage } from "@supaterm/contracts/orchestrationV2";
 import { useState } from "react";
 import { View } from "react-native";
 import * as Dialog from "../../components/ui/Dialog";

@@ -1,6 +1,8 @@
-import type { DevicePlatform, EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { DevicePlatform } from "@supaterm/contracts/device";
 import { useAtomValue } from "@effect/atom-react";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { getDocumentActivity, subscribeDocumentActivity } from "~/lib/documentActivity";

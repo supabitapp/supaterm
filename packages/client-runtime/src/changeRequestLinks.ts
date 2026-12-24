@@ -1,9 +1,6 @@
-import type {
-  EnvironmentId,
-  ProjectId,
-  PullRequestRef,
-  RepositoryIdentity,
-} from "@supaterm/contracts";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { RepositoryIdentity } from "@supaterm/contracts/environment";
+import type { PullRequestRef } from "@supaterm/contracts/pullRequest";
 import { canonicalRepositoryPath } from "@supaterm/shared/git";
 import type { ChangeRequestLink } from "@supaterm/source-control-core/shared/definition";
 
@@ -113,6 +110,7 @@ export function resolvePullRequestPreviewTarget({
   url,
   link = sourceControlClients.parseChangeRequestUrl(url)?.link ?? null,
   projectId,
+  lendHostProject = false,
 }: {
   environmentId: EnvironmentId | null;
   projects: ReadonlyArray<ChangeRequestProject>;
@@ -120,11 +118,16 @@ export function resolvePullRequestPreviewTarget({
   url: string;
   link?: ChangeRequestLink | null;
   projectId?: ProjectId | undefined;
+  lendHostProject?: boolean | undefined;
 }): { environmentId: EnvironmentId; input: PullRequestRef } | null {
   if (!pullRequestsEnabled || environmentId === null || !link) return null;
-  const candidates = projects.filter((candidate) => candidate.environmentId === environmentId);
+  const candidates = projects
+    .filter((candidate) => candidate.environmentId === environmentId)
+    .sort((left, right) => Number(right.id === projectId) - Number(left.id === projectId));
+  const ownProject = findProjectForChangeRequest(candidates, link);
   const project =
-    findProjectForChangeRequest(candidates, link) ??
+    ownProject ??
+    (lendHostProject ? findProjectOnChangeRequestHost(candidates, link) : undefined) ??
     candidates.find((candidate) => candidate.id === projectId && !candidate.repositoryIdentity);
   if (project === undefined) return null;
   return {
@@ -133,7 +136,10 @@ export function resolvePullRequestPreviewTarget({
       projectId: project.id,
       host: link.authority ?? link.host,
       repository:
-        sourceControlClients.repositorySelector(project.repositoryIdentity) ?? link.repository,
+        (ownProject === undefined
+          ? null
+          : sourceControlClients.repositorySelector(ownProject.repositoryIdentity)) ??
+        link.repository,
       number: link.number,
     },
   };

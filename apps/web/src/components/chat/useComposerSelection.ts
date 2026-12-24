@@ -1,16 +1,14 @@
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
-import type { UnifiedSettings } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import { RuntimeMode } from "@supaterm/contracts/providerPolicy";
+import type { ServerProvider } from "@supaterm/contracts/server";
+import type { UnifiedSettings } from "@supaterm/contracts/settings";
 import { createModelSelection, normalizeSelectionOptions } from "@supaterm/shared/model";
 import type { ComposerThreadTarget, DraftSessionState } from "../../composerDraftStore";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { useApplyThreadModelPick } from "./useApplyThreadModelPick";
-import {
-  type EnvironmentId,
-  type ModelSelection,
-  ProviderInstanceId,
-  type ServerProvider,
-  RuntimeMode,
-} from "@supaterm/contracts";
 import type { deriveThreadStructureRuntime } from "@supaterm/client-runtime/state/thread-execution";
 import { useNavigate } from "@tanstack/react-router";
 import { toastManager } from "../ui/toast";

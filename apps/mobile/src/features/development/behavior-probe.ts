@@ -352,7 +352,7 @@ Object.assign(globalThis, {
       });
     },
 
-    async removeEnvironment(id: import("@supaterm/contracts").EnvironmentId) {
+    async removeEnvironment(id: import("@supaterm/contracts/baseSchemas").EnvironmentId) {
       const { runAtomCommand } =
         require("@supaterm/client-runtime/state/runtime") as typeof import("@supaterm/client-runtime/state/runtime");
       const { appAtomRegistry } =

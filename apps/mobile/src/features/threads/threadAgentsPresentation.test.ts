@@ -3,7 +3,8 @@ import {
   deriveWorkflowGroups,
   projectedSubagentsToRuntime,
 } from "@supaterm/client-runtime/state/subagentRuntime";
-import { EnvironmentId, ThreadId, type OrchestrationV2SubagentWorkflow } from "@supaterm/contracts";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationV2SubagentWorkflow } from "@supaterm/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 
 import {

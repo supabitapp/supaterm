@@ -1,9 +1,11 @@
-import { type ChatAttachment, MessageId, OrchestratorMcpFailure } from "@supaterm/contracts";
+import { MessageId } from "@supaterm/contracts/baseSchemas";
+import type { ChatAttachment } from "@supaterm/contracts/chatAttachment";
+import { OrchestratorMcpFailure } from "@supaterm/contracts/orchestratorMcp";
 import { stableStringify } from "@supaterm/shared/stableStringify";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import * as Hex from "effect/encoding/Hex";
-import type { Tool } from "effect/ai";
+import type * as Tool from "effect/ai/Tool";
 import * as AssetSigner from "../../../assets/AssetSigner.ts";
 import * as Upload from "../../../assets/AttachmentUpload.ts";
 import * as Claims from "../../../orchestration-v2/AttachmentClaims.ts";

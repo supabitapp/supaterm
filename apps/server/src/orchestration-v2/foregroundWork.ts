@@ -1,4 +1,5 @@
-import type { OrchestrationV2DomainEvent, RunId, ThreadId } from "@supaterm/contracts";
+import type { RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationV2DomainEvent } from "@supaterm/contracts/orchestrationV2";
 
 // Feed each consumer's events in commit order. A tool finishing while its run is still
 // running cannot end background work. The run transition itself triggers a fresh read.

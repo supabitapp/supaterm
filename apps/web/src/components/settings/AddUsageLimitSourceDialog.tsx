@@ -1,4 +1,6 @@
-import type { EnvironmentId, SecretReference, UnifiedSettings } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { SecretReference } from "@supaterm/contracts/secretReference";
+import type { UnifiedSettings } from "@supaterm/contracts/settings";
 import { parseUrl } from "@supaterm/shared/url";
 import { T, useGT, Var } from "gt-react";
 import { useId, useState } from "react";

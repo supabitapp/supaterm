@@ -1,26 +1,26 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date, effecttsgo/global-timers -- Playwright callbacks run outside the Effect runtime.
 
-import {
-  type BrowserRecordingFrameRate,
-  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
-  type PreviewAutomationClickInput,
-  type PreviewAutomationConsoleEntry,
-  type PreviewAutomationDragInput,
-  type PreviewAutomationEvaluateInput,
-  type PreviewAutomationHoverInput,
-  type PreviewAutomationNetworkEntry,
-  type PreviewAutomationPressInput,
-  type PreviewAutomationScrollInput,
-  type PreviewAutomationSelectInput,
-  type PreviewAutomationSelectResult,
-  type PreviewAutomationSnapshot,
-  type PreviewAutomationSnapshotMetadata,
-  type PreviewAutomationSnapshotStage,
-  type PreviewAutomationTypeInput,
-  type PreviewAutomationUploadInput,
-  type PreviewAutomationWaitForInput,
-} from "@supaterm/contracts";
-import { constVoid } from "effect/Function";
+import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@supaterm/contracts/chatAttachment";
+import type { BrowserRecordingFrameRate } from "@supaterm/contracts/preview";
+import type {
+  PreviewAutomationClickInput,
+  PreviewAutomationConsoleEntry,
+  PreviewAutomationDragInput,
+  PreviewAutomationEvaluateInput,
+  PreviewAutomationHoverInput,
+  PreviewAutomationNetworkEntry,
+  PreviewAutomationPressInput,
+  PreviewAutomationScrollInput,
+  PreviewAutomationSelectInput,
+  PreviewAutomationSelectResult,
+  PreviewAutomationSnapshot,
+  PreviewAutomationSnapshotMetadata,
+  PreviewAutomationSnapshotStage,
+  PreviewAutomationTypeInput,
+  PreviewAutomationUploadInput,
+  PreviewAutomationWaitForInput,
+} from "@supaterm/contracts/previewAutomation";
+import * as Function from "effect/Function";
 import { MousePointer, MousePointerFilled } from "@supaterm/icons/nodes";
 import * as Schema from "effect/Schema";
 import type { CDPSession, ConsoleMessage, Frame, Locator, Page } from "playwright-core";
@@ -394,7 +394,7 @@ const openReaders = async (page: Page, cdp: CDPSession) => {
         // The frame may have moved to another process; the next snapshot opens a new session.
         if (session !== cdp) {
           frameSessions.delete(frame);
-          void session.detach().catch(constVoid);
+          void session.detach().catch(Function.constVoid);
         }
         throw cause;
       }
@@ -670,7 +670,7 @@ export const captureViewport = async (
         ? undefined
         : Math.min(1, Math.max(0.01, options.quality / 100)),
     );
-    shrunk.catch(constVoid);
+    shrunk.catch(Function.constVoid);
     return await Promise.race([
       shrunk,
       new Promise<string>((resolve) => {
@@ -821,7 +821,7 @@ const capture = async (
           ),
     ),
   ]);
-  void pageAndScreenshot.catch(constVoid);
+  void pageAndScreenshot.catch(Function.constVoid);
   // Leaves time for the second read; a frame that never loads holds the tree until then.
   const tree = await track("accessibility tree", () =>
     input.page.ariaSnapshot({
@@ -845,7 +845,7 @@ const capture = async (
     );
     if (!iframe) throw pageChanged();
     const frame = await track("frames", () => iframe.contentFrame());
-    void iframe.dispose().catch(constVoid);
+    void iframe.dispose().catch(Function.constVoid);
     if (frame && unread.includes(frame)) throw frameUnanswered();
   }
   const [page, { full, data }] = await pageAndScreenshot;
@@ -978,13 +978,14 @@ const clickTarget = async (
     locator === null
       ? page.mouse.click(point.x, point.y, options)
       : locator.click({ ...options, timeout: timeout() });
-  let onDialog = constVoid;
+  let onDialog = Function.constVoid;
   const dialogOpened = new Promise<"dialog">((resolve) => {
     onDialog = () => resolve("dialog");
     page.once("dialog", onDialog);
   });
   try {
-    if ((await Promise.race([clicked, dialogOpened])) === "dialog") void clicked.catch(constVoid);
+    if ((await Promise.race([clicked, dialogOpened])) === "dialog")
+      void clicked.catch(Function.constVoid);
   } finally {
     page.off("dialog", onDialog);
   }
@@ -1185,7 +1186,7 @@ const focusedChildFrame = async (page: Page, remaining: () => number) => {
 const focusedTextTarget = async (page: Page, remaining: () => number) => {
   const main = await pageAnswer(page.evaluateHandle(textTarget, null), remaining());
   if (main.asElement() || page.frames().length === 1) return main;
-  await main.dispose().catch(constVoid);
+  await main.dispose().catch(Function.constVoid);
   const frame = await focusedChildFrame(page, remaining);
   if (frame === null) return null;
   await focusFrameChain(page, frame, remaining);
@@ -1520,7 +1521,7 @@ export const stopUnresponsiveScript = async (cdp: CDPSession, budgetMs = Infinit
   });
   const responsive = await Promise.race([answered, expired]).finally(() => clearTimeout(timer));
   // Not awaited: a renderer blocked on something other than script may never acknowledge it.
-  if (!responsive) void cdp.send("Runtime.terminateExecution").catch(constVoid);
+  if (!responsive) void cdp.send("Runtime.terminateExecution").catch(Function.constVoid);
 };
 
 export const evaluate = async (
@@ -1533,7 +1534,7 @@ export const evaluate = async (
   const expired = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
       timedOut = true;
-      void cdp.send("Runtime.terminateExecution").catch(constVoid);
+      void cdp.send("Runtime.terminateExecution").catch(Function.constVoid);
       reject(
         new ServerBrowserOperationError({
           tag: "PreviewAutomationTimeoutError",
@@ -1557,7 +1558,7 @@ export const evaluate = async (
     ]);
     for (const objectId of handles) {
       if (objectId !== undefined)
-        void cdp.send("Runtime.releaseObject", { objectId }).catch(constVoid);
+        void cdp.send("Runtime.releaseObject", { objectId }).catch(Function.constVoid);
     }
     return response;
   };
@@ -1574,7 +1575,7 @@ export const evaluate = async (
       ? runEvaluation({ ...params, replMode: true })
       : classic;
   });
-  void evaluation.catch(constVoid);
+  void evaluation.catch(Function.constVoid);
   const result = await Promise.race([evaluation, expired]).finally(() => clearTimeout(timer));
   if (result.exceptionDetails) {
     const { exception, text } = result.exceptionDetails;

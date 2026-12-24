@@ -1,4 +1,4 @@
-import { ClientSettingsSchema, type ClientSettings } from "@supaterm/contracts";
+import { ClientSettingsSchema, type ClientSettings } from "@supaterm/contracts/settings";
 import { decodeClientSettingsJson } from "@supaterm/shared/clientSettingsFile";
 import { fromLenientJson } from "@supaterm/shared/schemaJson";
 import { resolveSymlinkTarget } from "@supaterm/shared/symlink";

@@ -1,4 +1,5 @@
-import { resolveEnvironmentMachineKind, type EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
 import { useNavigate } from "@tanstack/react-router";
 import { ChevronRightIcon, LayersIcon } from "@supaterm/icons";
 import type { ReactNode } from "react";
@@ -32,6 +33,7 @@ interface ScopeChoice {
   secondary?: string;
   icon: ReactNode;
   search: SettingsScopeSearch;
+  action?: ReactNode;
 }
 
 export function SettingsScopeNotice({
@@ -39,6 +41,7 @@ export function SettingsScopeNotice({
   target,
   targetId,
   eligibleEnvironmentIds,
+  renderProjectAction,
   inline = false,
 }: {
   children?: string;
@@ -46,6 +49,8 @@ export function SettingsScopeNotice({
   target: "environment" | "all" | "project" | "checkout";
   targetId?: string;
   eligibleEnvironmentIds?: readonly EnvironmentId[];
+  /** A project row's own control, shown on hover, on focus and always on touch. Phones leave it out. */
+  renderProjectAction?: (group: SidebarProjectSnapshot) => ReactNode;
 }) {
   const gt = useGT();
   const { selectScope, search, groups } = useSettingsScope();
@@ -109,6 +114,7 @@ export function SettingsScopeNotice({
               />
             ),
             search: selectProjectAxis(search, group.projectKey),
+            action: renderProjectAction?.(group),
           }))
         : target === "environment"
           ? environments
@@ -133,53 +139,70 @@ export function SettingsScopeNotice({
                 search: {},
               },
             ];
-    return choices.map((choice) => (
-      <button
-        key={JSON.stringify(choice.search)}
-        type="button"
-        className={cn(
-          ITEM_ROW_CLASSNAME,
-          "flex w-full min-w-0 cursor-pointer items-center gap-3 text-left outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-          target === "project" && "[content-visibility:auto]",
-          target === "project" &&
-            (projectList
-              ? "py-2.5 [contain-intrinsic-block-size:auto_56px]"
-              : "[contain-intrinsic-block-size:auto_44px]"),
-        )}
-        onClick={() => {
-          if (targetId)
-            void navigate({
-              to: pathname,
-              search: () => ({
-                project: undefined,
-                machine: undefined,
-                checkout: undefined,
-                ...choice.search,
-              }),
-              hash: targetId,
-            });
-          else selectScope(choice.search);
-        }}
-      >
-        {choice.icon}
-        <span
-          className={cn("flex min-w-0 flex-1", projectList ? "flex-col" : "items-baseline gap-2")}
+    return choices.map((choice) => {
+      const key = JSON.stringify(choice.search);
+      const row = (
+        <button
+          key={key}
+          type="button"
+          className={cn(
+            ITEM_ROW_CLASSNAME,
+            "flex w-full min-w-0 cursor-pointer items-center gap-3 text-left outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+            target === "project" && "[content-visibility:auto]",
+            target === "project" &&
+              (projectList
+                ? "py-2.5 [contain-intrinsic-block-size:auto_56px]"
+                : "[contain-intrinsic-block-size:auto_44px]"),
+            choice.action && "first:rounded-[inherit] group-hover/choice:bg-accent/50",
+          )}
+          onClick={() => {
+            if (targetId)
+              void navigate({
+                to: pathname,
+                search: () => ({
+                  project: undefined,
+                  machine: undefined,
+                  checkout: undefined,
+                  ...choice.search,
+                }),
+                hash: targetId,
+              });
+            else selectScope(choice.search);
+          }}
         >
-          <span className="min-w-0 truncate text-sm font-medium" dir={textDirection(choice.label)}>
-            {choice.label}
-          </span>
-          {choice.secondary ? (
-            <SharedTooltipTrigger
-              render={<span className="flex min-w-16 flex-1 text-xs text-muted-foreground" />}
-              label={choice.secondary}
+          {choice.icon}
+          <span
+            className={cn("flex min-w-0 flex-1", projectList ? "flex-col" : "items-baseline gap-2")}
+          >
+            <span
+              className="min-w-0 truncate text-sm font-medium"
+              dir={textDirection(choice.label)}
             >
-              <MiddleTruncate dir="ltr" value={choice.secondary} showTitle={false} />
-            </SharedTooltipTrigger>
-          ) : null}
-        </span>
-        <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-      </button>
-    ));
+              {choice.label}
+            </span>
+            {choice.secondary ? (
+              <SharedTooltipTrigger
+                render={<span className="flex min-w-16 flex-1 text-xs text-muted-foreground" />}
+                label={choice.secondary}
+              >
+                <MiddleTruncate dir="ltr" value={choice.secondary} showTitle={false} />
+              </SharedTooltipTrigger>
+            ) : null}
+          </span>
+          {choice.action ? <span aria-hidden className="hidden w-6 shrink-0 sm:block" /> : null}
+          <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        </button>
+      );
+      if (!choice.action) return row;
+      return (
+        <div key={key} className="group/choice relative first:rounded-t-xl last:rounded-b-xl">
+          {row}
+          <span className="absolute inset-y-0 end-11 hidden items-center opacity-0 transition-opacity group-focus-within/choice:opacity-100 group-hover/choice:opacity-100 pointer-coarse:opacity-100 sm:flex">
+            {choice.action}
+          </span>
+        </div>
+      );
+    });
   };
   const notice = (
     <div className="space-y-3">

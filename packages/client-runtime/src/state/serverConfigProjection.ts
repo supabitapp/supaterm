@@ -1,17 +1,19 @@
+import { withEnvironmentUptime } from "@supaterm/contracts/environment";
+import { withRelayAdvertisement } from "@supaterm/contracts/relay";
+import { worstHostPressureLevel } from "@supaterm/contracts/resourceTelemetry";
 import {
   applyServerProviderCheckStamps,
   applyServerProviderDeltas,
-  applyServerSettingsWirePatch,
   applyUsageLimitSourceCheckStamps,
   expandCompactServerConfig,
   expandProviderModelCapabilities,
-  worstHostPressureLevel,
   type ServerConfig,
   type ServerConfigStreamEvent,
-  withEnvironmentUptime,
+} from "@supaterm/contracts/server";
+import {
+  applyServerSettingsWirePatch,
   withLegacyPromptSuggestions,
-  withRelayAdvertisement,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/settings";
 import { mergeWithDefaultKeybindings } from "@supaterm/shared/keybindings";
 import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";

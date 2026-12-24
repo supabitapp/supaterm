@@ -6,10 +6,9 @@ import {
 } from "@supaterm/client-runtime/providerSkills";
 import type {
   PullRequestContextMetadata,
-  ServerProviderSkill,
   ThreadContextRecord,
-  ServerProviderSlashCommand,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/composerContext";
+import type { ServerProviderSkill, ServerProviderSlashCommand } from "@supaterm/contracts/server";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/models";
 import type { ComposerTriggerKind } from "@supaterm/shared/composerTrigger";
 import { formatProviderSkillDisplayName } from "@supaterm/shared/inlineSkills";

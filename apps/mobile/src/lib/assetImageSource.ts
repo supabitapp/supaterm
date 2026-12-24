@@ -1,9 +1,6 @@
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
-import {
-  SOURCE_CONTROL_MEDIA_ASSET,
-  type AssetResource,
-  type EnvironmentId,
-} from "@supaterm/contracts";
+import { SOURCE_CONTROL_MEDIA_ASSET, type AssetResource } from "@supaterm/contracts/assets";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ImageSource } from "expo-image";
 
 /**

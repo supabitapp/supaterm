@@ -2,11 +2,13 @@ import {
   ASSISTANT_CITATION_MAX_COMMENT_LENGTH,
   ASSISTANT_CITATION_MAX_TEXT_LENGTH,
   type AssistantCitation,
+} from "@supaterm/contracts/assistantCitations";
+import {
   type EnvironmentId,
-  MessageId,
   type ThreadId,
   type TurnItemId,
-} from "@supaterm/contracts";
+  MessageId,
+} from "@supaterm/contracts/baseSchemas";
 import { StackActions } from "@react-navigation/native";
 import { withAssistantCitationComment } from "@supaterm/shared/assistantCitations";
 import { getMessages, msg, mSource, type M } from "gt-react-native";

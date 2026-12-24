@@ -22,6 +22,7 @@
   "2a1bb6d6e945a5e9": "Copiar detalhes",
   "36376190a4b2e0fa": "Sair",
   "8ac85f6f6b935f15": "O servidor não gerou saída.",
+  "7ac6c5e098aabe51": "O tempo de espera do wslpath pela resposta do WSL se esgotou.",
   "f09a70ad4b43bb41": "Esta versão do Supaterm não é compatível com o histórico de migrações do banco de dados. Use a versão que gravou dados nele pela última vez ou instale uma atualização compatível.",
   "b4083a48aa3b4572": "Configurar Acesso Total ao Disco",
   "fe3d15a71fec9929": "Configurar Monitoramento de Entrada",

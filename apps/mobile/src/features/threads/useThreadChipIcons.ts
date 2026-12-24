@@ -1,12 +1,15 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef, scopeThreadRef } from "@supaterm/client-runtime/environment";
-import type { ComposerContextRecord, EnvironmentId, ScopedThreadRef } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ComposerContextRecord } from "@supaterm/contracts/composerContext";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import type { MobileThemeAppearance } from "../../lib/mobileTheme";
 import { projectMonogramColorAtom } from "../../state/projectIdentity";
 import { projectColorKey } from "@supaterm/shared/projectIdentity";
 import { parseThreadLinkHref } from "@supaterm/shared/threadLinks";
 import * as Equal from "effect/Equal";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { threadChipTargets, type ThreadChipTarget } from "../../lib/enrichedLinkPresentation";

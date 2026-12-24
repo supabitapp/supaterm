@@ -1,10 +1,11 @@
-import { EnvironmentId, type VcsListRefsResult } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { VcsListRefsResult } from "@supaterm/contracts/git";
 import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Ref from "effect/Ref";
-import { AtomRegistry } from "effect/reactivity";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Persistence from "../platform/persistence.ts";
 import { commitVcsRefsRefresh } from "./vcs.ts";
 import {

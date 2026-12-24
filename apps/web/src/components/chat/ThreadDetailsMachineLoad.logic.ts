@@ -1,5 +1,5 @@
 import type { HostStorageSummary } from "@supaterm/client-runtime/host-storage";
-import type { HostResourcesSnapshot } from "@supaterm/contracts";
+import type { HostResourcesSnapshot } from "@supaterm/contracts/resourceTelemetry";
 
 export interface HostLoadSample {
   readonly sampledAt: number;

@@ -1,4 +1,4 @@
-import type { ServerSettings } from "@supaterm/contracts";
+import type { ServerSettings } from "@supaterm/contracts/settings";
 import type { ComponentProps } from "react";
 
 import { SettingsSwitch } from "./SettingsSwitch";

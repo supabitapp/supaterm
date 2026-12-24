@@ -1,11 +1,12 @@
-import { SERVER_EXIT_CODE_INCOMPATIBLE_DATABASE } from "@supaterm/contracts";
+import { SERVER_EXIT_CODE_INCOMPATIBLE_DATABASE } from "@supaterm/contracts/desktopBootstrap";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Runtime from "effect/Runtime";
 import * as Schema from "effect/Schema";
-import { Command, GlobalFlag } from "effect/cli";
+import * as Command from "effect/cli/Command";
+import * as GlobalFlag from "effect/cli/GlobalFlag";
 import * as CliError from "effect/cli/CliError";
 
 import { awaitServiceLauncherStop } from "../service/serviceLauncherClient.ts";

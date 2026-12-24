@@ -1,13 +1,11 @@
 import type { OptimisticProjectFile } from "@supaterm/client-runtime/state/projects";
-import {
-  AuthFilesystemReadScope,
-  EnvironmentId,
-  type AuthSessionState,
-  ProjectReadFileError,
-  type ProjectReadFileResult,
-} from "@supaterm/contracts";
+import { AuthFilesystemReadScope, type AuthSessionState } from "@supaterm/contracts/auth";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { ProjectReadFileError, type ProjectReadFileResult } from "@supaterm/contracts/project";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const authorizationMocks = vi.hoisted(() => ({

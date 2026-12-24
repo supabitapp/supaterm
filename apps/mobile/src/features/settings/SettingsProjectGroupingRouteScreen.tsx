@@ -2,12 +2,10 @@ import { THREAD_GROUPING_OPTIONS } from "@supaterm/client-runtime/state/thread-g
 import { useMobileThreadGrouping } from "../../state/thread-grouping";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useAtomValue } from "@effect/atom-react";
-import {
-  AuthSettingsWriteScope,
-  isManagedSettingPath,
-  type SidebarProjectGroupingMode,
-} from "@supaterm/contracts";
-import { AsyncResult } from "effect/reactivity";
+import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
+import { isManagedSettingPath } from "@supaterm/contracts/managedPolicy";
+import type { SidebarProjectGroupingMode } from "@supaterm/contracts/settings";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 

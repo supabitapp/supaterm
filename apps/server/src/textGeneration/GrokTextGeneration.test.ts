@@ -12,7 +12,7 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import { createModelSelection } from "@supaterm/shared/model";
 import { expect } from "vite-plus/test";
-import { ProviderInstanceId } from "@supaterm/contracts";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { GrokSettings } from "@supaterm/provider-grok/settings";
 
 import * as ServerConfig from "../config.ts";

@@ -1,13 +1,14 @@
 import { DeviceToolVersions } from "../device/DeviceToolVersions";
 import { DeviceHostAvailability } from "../device/DeviceHostAvailability";
 import { useAtomValue } from "@effect/atom-react";
-import { AsyncResult } from "effect/reactivity";
-import { AuthSettingsWriteScope } from "@supaterm/contracts";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { SshDeviceHostConfig } from "@supaterm/contracts/device";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { Tooltip, TooltipTrigger, TooltipPopup } from "../ui/tooltip";
 import { AppleIcon, AndroidIcon } from "../Icons";
 import { Spinner } from "../ui/spinner";
-import type { EnvironmentId, SshDeviceHostConfig } from "@supaterm/contracts";
 import { randomUUID } from "../../lib/utils";
 import { useInlineConfirm } from "../../hooks/useInlineConfirm";
 import { useState } from "react";

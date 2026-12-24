@@ -6,7 +6,7 @@ import {
 } from "@supaterm/client-runtime/state/thread-timing";
 import type { ThreadGroupStatus } from "@supaterm/client-runtime/state/thread-groups";
 import type { ThreadAttention } from "@supaterm/client-runtime/state/thread-row-status";
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
   CircleAlertIcon,
   CircleCheckIcon,

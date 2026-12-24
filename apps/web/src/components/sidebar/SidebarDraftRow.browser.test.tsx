@@ -1,5 +1,5 @@
 import { scopeProjectRef, scopeThreadRef } from "@supaterm/client-runtime/environment";
-import { EnvironmentId, MessageId, ProjectId, ThreadId } from "@supaterm/contracts";
+import { EnvironmentId, MessageId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { Profiler, type DragEvent as ReactDragEvent } from "react";
 import { expect, it, vi } from "vite-plus/test";
 

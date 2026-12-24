@@ -1,10 +1,7 @@
 import { resolveProviderProbeTimeoutMs } from "@supaterm/provider-core/server/snapshotProbe";
-import {
-  ProviderDriverKind,
-  type CustomModelSetting,
-  type ServerProvider,
-  type ServerProviderModel,
-} from "@supaterm/contracts";
+import type { CustomModelSetting } from "@supaterm/contracts/model";
+import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import type { ServerProvider, ServerProviderModel } from "@supaterm/contracts/server";
 import type { PiSettings } from "../settings.ts";
 import { causeErrorTag } from "@supaterm/shared/observability";
 import { resolveSpawnCommand } from "@supaterm/shared/shell";

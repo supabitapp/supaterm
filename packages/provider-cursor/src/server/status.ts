@@ -1,11 +1,7 @@
 import { resolveProviderProbeTimeoutMs } from "@supaterm/provider-core/server/snapshotProbe";
 import type { SDKModel, SDKUser } from "@cursor/sdk";
-import type {
-  ModelCapabilities,
-  ProviderOptionDescriptor,
-  ServerProviderAuth,
-  ServerProviderModel,
-} from "@supaterm/contracts";
+import type { ModelCapabilities, ProviderOptionDescriptor } from "@supaterm/contracts/model";
+import type { ServerProviderAuth, ServerProviderModel } from "@supaterm/contracts/server";
 import type { CursorSettings } from "../settings.ts";
 import { createModelCapabilities } from "@supaterm/shared/model";
 import * as DateTime from "effect/DateTime";

@@ -1,4 +1,5 @@
-import type { EnvironmentId, ServerConfig } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ServerConfig } from "@supaterm/contracts/server";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 

@@ -1,9 +1,9 @@
+import type { ExecutionEnvironmentDescriptor } from "@supaterm/contracts/environment";
 import {
-  type ExecutionEnvironmentDescriptor,
   ORCHESTRATION_V2_WS_METHODS,
   type OrchestrationV2ShellSnapshot,
   type OrchestrationV2ShellStreamItem,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import { describe, expect, it } from "@effect/vitest";
 import type * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";

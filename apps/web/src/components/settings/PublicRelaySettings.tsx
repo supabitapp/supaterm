@@ -1,10 +1,7 @@
-import {
-  type EnvironmentId,
-  type ManagedPolicySummary,
-  type RelayHostStatus,
-  type ServerSettings,
-  type ServerSettingsPatch,
-} from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ManagedPolicySummary } from "@supaterm/contracts/managedPolicy";
+import type { RelayHostStatus } from "@supaterm/contracts/relay";
+import type { ServerSettings, ServerSettingsPatch } from "@supaterm/contracts/settings";
 import { managedCapabilityDenial } from "@supaterm/client-runtime/contract-labels";
 
 import { managedSettingDenial } from "@supaterm/client-runtime/managed-policy";

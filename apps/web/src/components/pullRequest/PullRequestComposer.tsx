@@ -1,5 +1,6 @@
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
-import type { EnvironmentId, PullRequestDetailView, PullRequestRef } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { PullRequestDetailView, PullRequestRef } from "@supaterm/contracts/pullRequest";
 import { MessageSquareIcon, TrashIcon, XIcon } from "@supaterm/icons";
 import { useRef, useState } from "react";
 

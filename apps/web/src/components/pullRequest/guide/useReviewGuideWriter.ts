@@ -1,4 +1,5 @@
-import type { EnvironmentId, PullRequestRef } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { PullRequestRef } from "@supaterm/contracts/pullRequest";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";

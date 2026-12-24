@@ -1,9 +1,10 @@
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import type { AtomCommandResult } from "@supaterm/client-runtime/state/runtime";
-import { ENVIRONMENT_NAME_MAX_LENGTH, type EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { ENVIRONMENT_NAME_MAX_LENGTH } from "@supaterm/contracts/environment";
 import { relayName } from "@supaterm/shared/relay/name";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT, useMessages } from "gt-react-native";
 import { View } from "react-native";
 

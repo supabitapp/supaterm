@@ -1,5 +1,5 @@
 import { connectionStatusTitle, isEnvironmentConnected } from "@supaterm/client-runtime/connection";
-import { resolveEnvironmentMachineKind } from "@supaterm/contracts";
+import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
 
 import {
   useClientSettings,

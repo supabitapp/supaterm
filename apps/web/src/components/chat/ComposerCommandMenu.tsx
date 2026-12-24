@@ -6,14 +6,13 @@ import {
   resolveProviderSkillSourceKind,
   type ProviderSkillSourceKind,
 } from "@supaterm/client-runtime/providerSkills";
-import {
-  type ProjectEntry,
-  type ProviderDriverKind,
-  type PullRequestContextMetadata,
-  type ThreadContextRecord,
-  type ServerProviderSkill,
-  type ServerProviderSlashCommand,
-} from "@supaterm/contracts";
+import type {
+  PullRequestContextMetadata,
+  ThreadContextRecord,
+} from "@supaterm/contracts/composerContext";
+import type { ProjectEntry } from "@supaterm/contracts/project";
+import type { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import type { ServerProviderSkill, ServerProviderSlashCommand } from "@supaterm/contracts/server";
 import {
   BlocksIcon,
   FolderIcon,

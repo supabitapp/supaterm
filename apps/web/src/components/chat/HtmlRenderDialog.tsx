@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@supaterm/contracts";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import {
   HTML_RENDER_COLUMN_WIDTH,
   htmlRenderFitHeight,
@@ -37,6 +37,7 @@ export function HtmlRenderDialog(props: {
         title={title}
         threadRef={props.threadRef}
         className="block size-full outline-none"
+        awaitingHeight={contentHeight === undefined}
         onContentHeight={(height) => setContentHeight(height)}
         {...(props.onComplete ? { onComplete: props.onComplete } : {})}
         onSelection={props.onSelection}

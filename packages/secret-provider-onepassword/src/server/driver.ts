@@ -1,4 +1,4 @@
-import type { SecretProviderConfigChoice } from "@supaterm/contracts";
+import type { SecretProviderConfigChoice } from "@supaterm/contracts/settings";
 import { spawnAndCollect } from "@supaterm/provider-core/server/snapshotProbe";
 import { defineSecretProviderDriver } from "@supaterm/secret-provider-core/server/driver";
 import { resolveSpawnCommand } from "@supaterm/shared/shell";
@@ -7,7 +7,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
-import { ChildProcess } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
 import * as Schema from "effect/Schema";
 
 import { accountFromSignInAddress, definition, OnePasswordAccount } from "../shared/definition.ts";

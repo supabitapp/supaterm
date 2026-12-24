@@ -1,10 +1,10 @@
+import type { AssetResource } from "@supaterm/contracts/assets";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type {
-  AssetResource,
   OrchestrationV2FileSearchResult,
   OrchestrationV2ThreadReference,
   OrchestrationV2TurnItem,
-} from "@supaterm/contracts";
-import { EnvironmentId, ThreadId } from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import { commandItemOutput } from "@supaterm/shared/commandOutput";
 import { MCP_APP_OUTPUT_KEY } from "@supaterm/shared/mcpApp";
 import { viewedImagePreviewPath } from "@supaterm/shared/mediaPreview";

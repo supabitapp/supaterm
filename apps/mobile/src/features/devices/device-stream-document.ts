@@ -1,6 +1,6 @@
 import type { DeviceHubAccess } from "@supaterm/client-runtime/device/hub-access";
 import { isMarked } from "@supaterm/client-runtime/errors";
-import type { DevicePlatform } from "@supaterm/contracts";
+import type { DevicePlatform } from "@supaterm/contracts/device";
 import type { PlatformOSType } from "react-native";
 
 export interface DeviceStreamConfiguration {

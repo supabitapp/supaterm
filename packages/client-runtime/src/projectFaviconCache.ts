@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { mediaMimeType } from "@supaterm/shared/mediaPreview";
 import {
   getProjectFaviconCacheKey,

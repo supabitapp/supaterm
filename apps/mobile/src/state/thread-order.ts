@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { deadlineStore, minuteTick } from "@supaterm/client-runtime/clock";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import {
   reconcilePendingThreadOrder,

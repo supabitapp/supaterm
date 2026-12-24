@@ -1,4 +1,4 @@
-import { EnvironmentId, MessageId, ThreadId } from "@supaterm/contracts";
+import { EnvironmentId, MessageId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
   serializeAssistantCitation,
   withAssistantCitationComment,

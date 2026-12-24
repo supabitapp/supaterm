@@ -1,11 +1,7 @@
-import {
-  AuthStandardClientScopes,
-  DEFAULT_IROH_RELAY_URLS,
-  EnvironmentId,
-  type AuthEnvironmentScope,
-  type IrohRoute,
-  ORCHESTRATION_PROTOCOL_VERSION,
-} from "@supaterm/contracts";
+import { AuthStandardClientScopes, type AuthEnvironmentScope } from "@supaterm/contracts/auth";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts/environment";
+import { DEFAULT_IROH_RELAY_URLS, type IrohRoute } from "@supaterm/contracts/relay";
 import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

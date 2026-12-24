@@ -1,4 +1,4 @@
-import { SIDE_PULSE_EFFECTS } from "@supaterm/contracts";
+import { SIDE_PULSE_EFFECTS } from "@supaterm/contracts/sidePulse";
 import { msg } from "gt-react";
 
 import type { SettingsSearchItem } from "../settings/settingsSearch";

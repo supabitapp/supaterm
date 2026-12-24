@@ -1,4 +1,5 @@
-import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS, type AssistantCitation } from "@supaterm/contracts";
+import type { AssistantCitation } from "@supaterm/contracts/assistantCitations";
+import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@supaterm/contracts/chatAttachment";
 import { serializeAssistantCitation } from "@supaterm/shared/assistantCitations";
 import { msg, mSource, type M } from "gt-react-native";
 

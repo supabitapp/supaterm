@@ -13,7 +13,8 @@ import {
   settlePromise,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import * as Dialog from "../../components/ui/Dialog";
 import { pendingThreadCreationLabel } from "@supaterm/client-runtime/pending-thread-creation";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
@@ -38,6 +39,7 @@ import {
 import type { WorktreeSetupCardProps } from "./worktree-setup-state";
 import type { ComposerTextPaste } from "../../native/SupatermComposerEditor.types";
 import { type EnvironmentConnectionPhase } from "@supaterm/client-runtime/connection";
+import type { ThreadStructureVisibleTurnItem } from "@supaterm/client-runtime/state/models";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import type { HandoffEndpoints } from "@supaterm/client-runtime/handoff";
 import { queuedRunEditBlockedReason } from "@supaterm/client-runtime/queued-run-edit";
@@ -55,17 +57,21 @@ import {
   deriveContentSideInsets,
   type NativeLayoutMetrics,
 } from "../../lib/reserved-regions";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
 import type {
   EnvironmentId,
   MessageId,
-  ModelSelection,
-  RepositoryIdentity,
   RuntimeRequestId,
-  ScopedThreadRef,
-  ServerConfig as SupatermServerConfig,
-  UsageLimitsReport,
   RunId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import type { RepositoryIdentity, ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import {
+  isProviderNativeSubagentThread,
+  type OrchestrationV2ProviderSession,
+} from "@supaterm/contracts/orchestrationV2";
+import type { UsageLimitsReport } from "@supaterm/contracts/providerUsageLimits";
+import type { ServerConfig as SupatermServerConfig } from "@supaterm/contracts/server";
 import {
   appendCodexArtifactTemplateUsePrompt,
   type CodexArtifactTemplate,
@@ -93,7 +99,6 @@ import {
   type ProviderSubagentStatus,
 } from "@supaterm/client-runtime/state/thread-execution";
 import { formatModelSlugName, resolveSelectableModel } from "@supaterm/shared/model";
-import { AuthOrchestrationOperateScope, isProviderNativeSubagentThread } from "@supaterm/contracts";
 import type { QueuedRunEdit } from "../../state/queued-run-edit";
 import type { FollowUpBehavior } from "../../lib/followUpBehavior";
 import type { ActiveTurnComposerAction } from "@supaterm/client-runtime/state/composer-dispatch";
@@ -181,7 +186,7 @@ import { acknowledgedThreadMessagesAtom } from "../../state/acknowledged-thread-
 import { pendingThreadCreationMessage } from "../../state/pending-thread-creation";
 import {
   useQuietThreadStructure,
-  useQuietVisibleTurnItems,
+  useQuietVisibleTurnItemsValue,
   useTimelineVisibleTurnItems,
 } from "../../state/use-thread-detail";
 import {
@@ -258,10 +263,10 @@ import { resolveThreadFeedSubmissionAnchor } from "./thread-feed-scroll-position
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
 import { useGlobalVoiceInput } from "../voice-input/VoiceInputProvider";
 import type { VoiceMessageRecording } from "../voice-input/voiceInputSession";
-import type { OrchestrationV2ProviderSession } from "@supaterm/contracts";
 import { useGT, useMessages, useLocale, plural, part } from "gt-react-native";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { threadOpens } from "../../state/threadOpens";
+import { reviewPrompt } from "../app-store/reviewPrompt";
 
 export interface ThreadDetailScreenProps {
   readonly draftMode?: {
@@ -522,6 +527,16 @@ const COMPOSER_HEIGHT_SETTLE_MS = COMPOSER_TRANSITION_DURATION_MS + 40;
 const EMPTY_TIMELINE_SEQUENCE_ATOM = Atom.make(0).pipe(
   Atom.withLabel("mobile-thread-timeline-sequence:empty"),
 );
+
+const selectHasUserMessage = (rows: ReadonlyArray<ThreadStructureVisibleTurnItem>) =>
+  rows.some(({ item }) => item.type === "user_message");
+
+const selectHasCompactableMessage = (rows: ReadonlyArray<ThreadStructureVisibleTurnItem>) =>
+  rows.some(
+    ({ item }) =>
+      item.type === "user_message" &&
+      ((item.attachments?.length ?? 0) > 0 || item.text.trim().toLowerCase() !== "/compact"),
+  );
 
 /**
  * Isolated sibling that owns `isolatedTimelineVisibleTurnItemsAtom` and `buildThreadFeed` so
@@ -841,6 +856,9 @@ function ThreadDetailBody(
     AuthOrchestrationOperateScope,
   );
   const visitThread = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
+  const latestRun = props.selectedThread.latestRun;
+  const settledRun = props.selectedThread.pendingBackgroundTasks.length === 0 ? latestRun : null;
+  useFocusEffect(useCallback(() => reviewPrompt.threadShown(settledRun), [settledRun]));
   const anyRunStop = useAtomValue(
     selectedThreadDetailRef === null
       ? NO_RUN_STOP_ATOM
@@ -1250,13 +1268,11 @@ function ThreadDetailBody(
     devicePreviewCount > 0 ||
     browserTabCount > 0;
   const selectedThreadFeed = props.selectedThreadFeed;
-  const quietVisibleTurnItems = useQuietVisibleTurnItems(
-    selectedThreadFeed === undefined ? selectedThreadDetailRef : null,
-  );
+  const rowsRef = selectedThreadFeed === undefined ? selectedThreadDetailRef : null;
+  const rowsHaveUserMessage = useQuietVisibleTurnItemsValue(rowsRef, selectHasUserMessage);
   const hasUserMessage =
     selectedThreadFeed === undefined
-      ? props.pendingCreationMessage != null ||
-        quietVisibleTurnItems.some(({ item }) => item.type === "user_message")
+      ? props.pendingCreationMessage != null || rowsHaveUserMessage
       : selectedThreadFeed.some(
           (entry) => entry.type === "message" && entry.message.role === "user",
         );
@@ -1282,6 +1298,10 @@ function ThreadDetailBody(
     (draftKey: string) =>
       composerTakesCommands && selectedThreadDetailRef !== null && forkDraftKey === draftKey,
   );
+  const rowsHaveCompactableMessage = useQuietVisibleTurnItemsValue(
+    rowsRef,
+    selectHasCompactableMessage,
+  );
   const hasCompactableConversation =
     (selectedThreadFeed !== undefined
       ? selectedThreadFeed.some(
@@ -1291,11 +1311,7 @@ function ThreadDetailBody(
             ((entry.message.attachments?.length ?? 0) > 0 ||
               entry.message.text.trim().toLowerCase() !== "/compact"),
         )
-      : quietVisibleTurnItems.some(
-          ({ item }) =>
-            item.type === "user_message" &&
-            ((item.attachments?.length ?? 0) > 0 || item.text.trim().toLowerCase() !== "/compact"),
-        )) ||
+      : rowsHaveCompactableMessage) ||
     (props.historyControls?.hasMoreHistory === true &&
       props.selectedThread.latestUserMessageAt !== null);
   const composerChrome = composerExpanded

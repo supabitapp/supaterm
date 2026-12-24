@@ -1,4 +1,7 @@
-import { type PullRequestReaction, type PullRequestReactionContent } from "@supaterm/contracts";
+import type {
+  PullRequestReaction,
+  PullRequestReactionContent,
+} from "@supaterm/contracts/pullRequest";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

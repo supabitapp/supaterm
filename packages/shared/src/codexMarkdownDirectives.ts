@@ -1,4 +1,4 @@
-import type { OrchestrationV2ProjectedTurnItem } from "@supaterm/contracts";
+import type { OrchestrationV2ProjectedTurnItem } from "@supaterm/contracts/orchestrationV2";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";

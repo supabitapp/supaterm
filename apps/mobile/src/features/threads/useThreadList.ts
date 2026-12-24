@@ -7,7 +7,8 @@ import {
 import { withoutOfflineEnvironmentThreads } from "@supaterm/client-runtime/state/presentation";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import type { OlderDoneScope } from "@supaterm/client-runtime/state/threads";
-import type { EnvironmentId, SidebarThreadGrouping } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { SidebarThreadGrouping } from "@supaterm/contracts/settings";
 import type { SnoozePresetSetting } from "@supaterm/contracts/settings";
 import { useLocale, useMessages } from "gt-react-native";
 import { useMemo, useSyncExternalStore } from "react";

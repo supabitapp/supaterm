@@ -4,7 +4,7 @@ import {
   pastedSecretsInEdit,
   uniquePastedSecretName,
 } from "@supaterm/client-runtime/secret-request";
-import type { EnvironmentId, ThreadId } from "@supaterm/contracts";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { useGT } from "gt-react-native";
 import { useRef } from "react";
 

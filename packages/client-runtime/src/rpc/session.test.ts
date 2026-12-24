@@ -1,15 +1,15 @@
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts/environment";
+import { WS_METHODS } from "@supaterm/contracts/rpc";
 import {
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
   ServerConfig,
-  type ServerConfig as ServerConfigType,
   ServerConfigStreamEvent,
-  type ServerConfigStreamEvent as ServerConfigStreamEventType,
   ServerProvider,
-  UsageLimitSourceId,
-  WS_METHODS,
-  ORCHESTRATION_PROTOCOL_VERSION,
-} from "@supaterm/contracts";
+  type ServerConfig as ServerConfigType,
+  type ServerConfigStreamEvent as ServerConfigStreamEventType,
+} from "@supaterm/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
+import { UsageLimitSourceId } from "@supaterm/contracts/usageLimitSourceId";
 import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

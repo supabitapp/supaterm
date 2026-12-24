@@ -1,9 +1,10 @@
-import type { UsageProviderKind } from "@supaterm/contracts";
+import type { UsageProviderKind } from "@supaterm/contracts/usage";
 import type {
   TranscriptUsageFormat,
   UsageRecord,
   UsageSpeed,
 } from "@supaterm/provider-core/server/usage";
+import { PI_FAUX_PROVIDER } from "@supaterm/provider-pi/server/usage";
 import * as Schema from "effect/Schema";
 
 import { CLAUDE_SYNTHETIC_MODEL } from "../provider/Drivers/claudeUsage.ts";
@@ -291,6 +292,7 @@ function makeFileDecoder(
   ): UsageRecord[] | null => {
     const records: UsageRecord[] = [];
     const isClaude = provider === "claude";
+    const isPi = provider === "pi";
     const isLegacyGrok = provider === "grok" && version < 17;
     const supportsUnresolvedTier = version >= 7;
     for (let i = 0; i < rows.length; i++) {
@@ -342,6 +344,7 @@ function makeFileDecoder(
       }
 
       if (isClaude && model === CLAUDE_SYNTHETIC_MODEL) continue;
+      if (isPi && model.startsWith(`${PI_FAUX_PROVIDER}/`)) continue;
 
       const calls = Math.trunc(modelCalls);
       const record: {

@@ -4,16 +4,15 @@ import {
   combinePullRequestFilters,
   parsePullRequestQuery,
 } from "@supaterm/client-runtime/pull-request-query";
+import { ProjectId, type EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
-  ProjectId,
   resolvePullRequestAuthorFilter,
-  type EnvironmentId,
   type PullRequestDiffStat,
   type PullRequestListEntry,
   type PullRequestListInput,
   type PullRequestListResult,
   type PullRequestListStatsInput,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/pullRequest";
 import type { PullRequestListControls } from "../../persistence/mobile-preferences";
 import { foldPullRequestCompletionSearch } from "@supaterm/shared/pullRequestComposerTrigger";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";

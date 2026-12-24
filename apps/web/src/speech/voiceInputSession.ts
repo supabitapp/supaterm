@@ -10,18 +10,18 @@ import {
   type VoiceInputState,
 } from "@supaterm/client-runtime/voice-input";
 import type { PreparedConnection } from "@supaterm/client-runtime/connection";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { EnvironmentInternalError } from "@supaterm/contracts/environmentHttp";
+import { type ClientSettings, DEFAULT_CLIENT_SETTINGS } from "@supaterm/contracts/settings";
 import type {
   CloudSpeechModelId,
   CloudSpeechProvider,
-  ClientSettings,
-  EnvironmentId,
   EnvironmentSpeechStatus,
   SpeechCustomWords,
   SpeechPostProcessingOptions,
   SpeechStreamText,
   SpeechTranscriptionOptions,
-} from "@supaterm/contracts";
-import { DEFAULT_CLIENT_SETTINGS, EnvironmentInternalError } from "@supaterm/contracts";
+} from "@supaterm/contracts/speech";
 import { resolveSpeechVocabulary } from "@supaterm/shared/speech";
 import * as Schema from "effect/Schema";
 import { useEffect, useSyncExternalStore } from "react";

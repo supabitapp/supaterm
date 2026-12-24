@@ -1,14 +1,13 @@
+import { GUEST_SHARE_SITE_URL, GuestShareCreateError } from "@supaterm/contracts/guestShare";
+import { managedCapabilityDenial } from "@supaterm/contracts/managedPolicy";
 import {
   DEFAULT_IROH_LOOKUP_URL,
   effectiveIrohRelayUrls,
-  GUEST_SHARE_SITE_URL,
-  GuestShareCreateError,
-  type IrohRelayUrls,
-  managedCapabilityDenial,
   normalizeIrohRelayUrls,
   publishesIrohHomeRelay,
-  type ServerSettings as Settings,
-} from "@supaterm/contracts";
+  type IrohRelayUrls,
+} from "@supaterm/contracts/relay";
+import type { ServerSettings as Settings } from "@supaterm/contracts/settings";
 import type { IrohHelperClient } from "@supaterm/shared/iroh/helperClient";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as Context from "effect/Context";

@@ -2,7 +2,7 @@
 import * as NodeCrypto from "node:crypto";
 import * as NodeZlib from "node:zlib";
 import { type ActivityStatus, compactActivityRow } from "@supaterm/shared/mobileActivity";
-import { MobilePushError } from "@supaterm/contracts";
+import { MobilePushError } from "@supaterm/contracts/rpc";
 import { batchedPushRevision, pushGateways, type pushKeys } from "@supaterm/shared/mobilePush";
 import * as Effect from "effect/Effect";
 

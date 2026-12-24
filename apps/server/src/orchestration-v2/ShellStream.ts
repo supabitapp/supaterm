@@ -1,24 +1,23 @@
-import type {
-  ApplicationStoredEvent,
-  OrchestrationProjectShell,
-  OrchestrationV2OlderDoneCount,
-  OrchestrationV2OlderDoneThreads,
-  OrchestrationV2ShellSnapshot,
-  OrchestrationV2ThreadShell,
-  OrchestrationV2ThreadShellPatch,
-  OrchestrationV2ThreadShellSnapshot,
-  OrchestrationV2ShellStreamItem,
-  OrchestrationV2StoredEvent,
-  ProjectId,
-} from "@supaterm/contracts";
+import type { ApplicationStoredEvent } from "@supaterm/contracts/applicationEvent";
+import { type ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
+  type OrchestrationProjectShell,
+  OrchestrationProjectShell as ProjectShellSchema,
+} from "@supaterm/contracts/orchestrationProject";
+import {
+  type OrchestrationV2OlderDoneCount,
+  type OrchestrationV2OlderDoneThreads,
+  type OrchestrationV2ShellSnapshot,
+  type OrchestrationV2ThreadShell,
+  type OrchestrationV2ThreadShellPatch,
+  type OrchestrationV2ThreadShellSnapshot,
+  type OrchestrationV2ShellStreamItem,
+  type OrchestrationV2StoredEvent,
   isListedThreadLineage,
   isLiveSubagentShell,
   isMovedThreadId,
   isOlderDoneThreadShell,
-  OrchestrationProjectShell as ProjectShellSchema,
-  ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import * as NodeSqliteClient from "@supaterm/shared/nodeSqliteClient";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- a synchronous digest of a few project rows.
 import * as NodeCrypto from "node:crypto";

@@ -2,7 +2,7 @@ import type {
   OtlpEndpointCheckInput,
   OtlpEndpointCheckResult,
   OtlpSignal,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/server";
 import { redactConfiguredUrl } from "@supaterm/shared/observability";
 import { layerOtlpSerialization } from "@supaterm/shared/observability";
 import * as Clock from "effect/Clock";
@@ -10,8 +10,9 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import { FetchHttpClient, HttpClient } from "effect/http";
-import { OtlpSerialization } from "effect/observability";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as OtlpSerialization from "effect/observability/OtlpSerialization";
 
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";

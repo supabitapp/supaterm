@@ -2,15 +2,19 @@ import { graphemePrefix } from "@supaterm/shared/graphemes";
 import type {
   OrchestrationV2Notification,
   OrchestrationV2ThreadProjection,
+} from "@supaterm/contracts/orchestrationV2";
+import type {
   PullRequestCheck,
   PullRequestComment,
   PullRequestDetail,
-  ThreadPullRequestWatch,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/pullRequest";
+import type { ThreadPullRequestWatch } from "@supaterm/contracts/threadPullRequest";
 import {
   threadPullRequestKeysEqual,
   threadPullRequestsOf,
 } from "../sourceControl/threadPullRequests.ts";
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Effect's Crypto digest is effectful; a sync hash keeps evaluatePullRequestWatch pure.
+import * as NodeCrypto from "node:crypto";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -56,7 +60,14 @@ const isFailedCheck = (check: PullRequestCheck) =>
 
 // A GitHub Actions job's URL extends its workflow run's URL; their names need not match.
 const workflowRunOf = (url: string | null) => url?.match(/^.*\/actions\/runs\/\d+/)?.[0] ?? null;
-const approvalKey = (check: PullRequestCheck) => workflowRunOf(check.url) ?? check.name;
+const isRunJob = (check: PullRequestCheck) => /\/actions\/runs\/\d+\/job/.test(check.url ?? "");
+// A fork approval holds a whole run. An environment holds one job, and a run can have several.
+// Older versions saved the bare run URL for both.
+const approvalKey = (check: PullRequestCheck) => {
+  const run = workflowRunOf(check.url);
+  if (run === null) return check.name;
+  return isRunJob(check) ? `${run} ${check.name}` : `${run}/`;
+};
 
 const runningReview = Schema.Struct({
   status: Schema.Literal("running"),
@@ -79,8 +90,24 @@ const decodeCodexProgress = Schema.decodeUnknownOption(
   ),
 );
 
-function isReviewAcknowledgement(remark: PullRequestComment): boolean {
-  const login = remark.author?.login.toLowerCase().replace(/\[bot\]$/, "");
+const botLogin = (remark: PullRequestComment) =>
+  remark.author?.login.toLowerCase().replace(/\[bot\]$/, "");
+
+/** Identifies the failed pre-merge checks in a CodeRabbit summary; null when it lists none. */
+function preMergeFailuresDigest(body: string): string | null {
+  const start = body.indexOf("Failed checks");
+  if (start === -1) return null;
+  const end = body.indexOf("<!-- pre_merge_checks_walkthrough_end -->", start);
+  return NodeCrypto.createHash("sha256")
+    .update(body.slice(start, end === -1 ? undefined : end))
+    .digest("base64url");
+}
+
+function isReviewAcknowledgement(
+  remark: PullRequestComment,
+  reported: ThreadPullRequestWatch["reportedPreMergeFailures"],
+): boolean {
+  const login = botLogin(remark);
   if (login === "chatgpt-codex-connector" && remark.kind === "issue-comment") {
     const header = remark.body.slice(0, 2_000);
     const state =
@@ -93,12 +120,25 @@ function isReviewAcknowledgement(remark: PullRequestComment): boolean {
       Option.isSome(decodeCodexProgress(state))
     );
   }
-  return (
-    login === "coderabbitai" &&
+  if (login !== "coderabbitai") return false;
+  if (
     /<!-- This is an auto-generated reply by CodeRabbit -->[\s\S]*?<summary>[^\p{L}<]*Actions? performed<\/summary>\s*(?:<dl>\s*<dd>\s*<br>\s*)?(?:Full review|Review) triggered\./u.test(
       remark.body.slice(0, 1_000),
     )
-  );
+  ) {
+    return true;
+  }
+  // Other notices share this marker, such as "Too many files!", which the agent can act on.
+  if (
+    !/<!-- This is an auto-generated comment: rate limited by coderabbit\.ai -->\s*> \[!WARNING\]\s*> ## Review limit reached\s/.test(
+      remark.body.slice(0, 2_000),
+    )
+  ) {
+    return false;
+  }
+  // The notice sits above the last walkthrough, whose failed checks may not have been reported.
+  const failures = preMergeFailuresDigest(remark.body);
+  return failures === null || (reported?.remarkId === remark.id && reported.digest === failures);
 }
 
 export function evaluatePullRequestWatch(
@@ -136,6 +176,12 @@ export function evaluatePullRequestWatch(
   const unread = detail.checks.some((check) => check.placeholder === true);
   const checks = detail.checks.filter((check) => check.placeholder !== true);
   const failed = checks.filter(isFailedCheck);
+  const held = checks.filter((check) => check.status === "action-required");
+  const unfinished = checks.filter((check) => check.status === "pending" || held.includes(check));
+  const newlyAwaiting: PullRequestCheck[] = [];
+  // What passed before a hold is not news on the first read, or when an older version told of it.
+  let passedEarlier = watch.headSha === null && held.length > 0;
+  const failedBefore = failedChecks;
   const pending = checks.filter((check) => check.status === "pending").map((check) => check.name);
   const notStarted = checks.filter((check) => check.notStarted === true);
   const hasOtherPendingChecks = checks.some(
@@ -147,7 +193,7 @@ export function evaluatePullRequestWatch(
   const unannounced = hasOtherPendingChecks
     ? []
     : notStarted.filter((check) => !notStartedAnnounced.includes(notStartedKey(check)));
-  const newlyFailed = failed.filter((check) => !failedChecks.includes(check.name));
+  const newlyFailed = failed.filter((check) => !failedBefore.includes(check.name));
   // The baseline hides failures from before the watch, but CI running at the start can fail
   // before the first read.
   const reportsNewFailures =
@@ -160,16 +206,16 @@ export function evaluatePullRequestWatch(
 
     // Even the first read can find blocked CI. Runs on one head can appear in separate reads.
     const awaitingNow = new Set<string>();
-    const newlyAwaiting: PullRequestCheck[] = [];
-    for (const check of checks) {
-      if (check.status !== "action-required") continue;
+    for (const check of held) {
       const key = approvalKey(check);
       if (awaitingNow.has(key)) continue;
       awaitingNow.add(key);
-      if (!awaitingApproval.includes(key)) newlyAwaiting.push(check);
+      if (awaitingApproval.includes(workflowRunOf(key) ?? "")) passedEarlier = true;
+      else if (!awaitingApproval.includes(key)) newlyAwaiting.push(check);
     }
 
-    // Approval reads can omit gated runs. Keep each hold until its jobs finish.
+    // Reads can omit a hold. Keep a run's until its jobs show up, and a check's until it has a
+    // result. GitHub shows one of several same-named checks, so any result under the name counts.
     const nameUnfinished = (name: string) => {
       const matching = checks.filter((check) => check.name === name);
       return (
@@ -192,11 +238,13 @@ export function evaluatePullRequestWatch(
     );
     awaitingApproval = [
       ...awaitingNow,
-      ...awaitingApproval.filter(
-        (key) =>
-          !awaitingNow.has(key) &&
-          (workflowRunOf(key) === key ? !finished.has(key) : nameUnfinished(key)),
-      ),
+      ...awaitingApproval.filter((key) => {
+        const run = workflowRunOf(key);
+        if (awaitingNow.has(key)) return false;
+        if (run === null) return nameUnfinished(key);
+        if (key.startsWith(`${run} `)) return nameUnfinished(key.slice(run.length + 1));
+        return !finished.has(run) && !held.some((check) => workflowRunOf(check.url) === run);
+      }),
     ];
 
     // Without this the agent keeps waiting for checks that already ran.
@@ -207,9 +255,6 @@ export function evaluatePullRequestWatch(
           : { kind: "checks-failed", failed: newlyFailed },
       );
     }
-    if (newlyAwaiting.length > 0) {
-      changes.push({ kind: "checks-awaiting-approval", checks: newlyAwaiting });
-    }
     // An incomplete read keeps failures it did not show, so they are not reported again.
     failedChecks = [
       ...failed.map((check) => check.name),
@@ -219,9 +264,15 @@ export function evaluatePullRequestWatch(
     ];
   }
   const required = checks.filter((check) => check.required === true);
-  const gate = required.length > 0 ? required : checks;
+  // Holds this read shows leave the other checks to pass alone. Required ones wait for a held
+  // workflow run, whose jobs may be required, but not for an optional job.
+  const gate = required.length > 0 ? required : checks.filter((check) => !held.includes(check));
+  const apart = checks
+    .filter((check) => required.length === 0 || (check.required !== true && isRunJob(check)))
+    .map(approvalKey);
   const passedNow =
-    awaitingApproval.length === 0 &&
+    gate.length > 0 &&
+    awaitingApproval.every((key) => apart.includes(key)) &&
     gate.every((check) => check.status !== "pending" && !isFailedCheck(check));
   if (checks.length > 0 && !(unread && passedNow)) {
     const gateNames = gate.map((check) => check.name);
@@ -237,7 +288,11 @@ export function evaluatePullRequestWatch(
       failed.length === 0 &&
       awaitingApproval.length === 0 &&
       checks.every((check) => check.status !== "pending");
-    if (gatePassed && (!checksBaseline || (watch.checksPending === true && settledGreen))) {
+    const ranBefore = watch.checksPending === true || failedBefore.length > 0;
+    const news = checksBaseline
+      ? watch.checksPending === true && (required.length === 0 || settledGreen)
+      : required.length > 0 || ranBefore || !passedEarlier;
+    if (gatePassed && news) {
       changes.push({
         kind: "checks-passed",
         count: gate.length,
@@ -261,7 +316,7 @@ export function evaluatePullRequestWatch(
       }
       owedChecks = [];
     } else if (gatePassed || reportsNewFailures) {
-      owedChecks = [...new Set([...owedChecks, ...pending])];
+      owedChecks = [...new Set([...owedChecks, ...unfinished.map((check) => check.name)])];
     }
     passed = passedNow;
     // Without required checks, told names add up, so a varying check list cannot wake twice.
@@ -273,6 +328,8 @@ export function evaluatePullRequestWatch(
           ? gateNames
           : [...new Set([...told, ...gateNames])];
   }
+  const awaiting = changes.some((change) => change.kind === "checks-passed") ? held : newlyAwaiting;
+  if (awaiting.length > 0) changes.push({ kind: "checks-awaiting-approval", checks: awaiting });
 
   // Only a head never read with checks waits for them; a legacy watch's clock starts at its next
   // push. CI can register late on any host, so every host waits, but running out of time is news
@@ -321,7 +378,16 @@ export function evaluatePullRequestWatch(
       remark.author?.login.toLowerCase() !== own
     );
   });
-  const actionable = fresh.filter((remark) => !isReviewAcknowledgement(remark));
+  let reportedPreMergeFailures = watch.reportedPreMergeFailures;
+  const actionable = fresh.filter(
+    (remark) => !isReviewAcknowledgement(remark, watch.reportedPreMergeFailures),
+  );
+  for (const remark of actionable) {
+    if (remark.kind !== "issue-comment" || botLogin(remark) !== "coderabbitai") continue;
+    const digest = preMergeFailuresDigest(remark.body);
+    if (digest !== null) reportedPreMergeFailures = { remarkId: remark.id, digest };
+    else if (reportedPreMergeFailures?.remarkId === remark.id) reportedPreMergeFailures = undefined;
+  }
   if (actionable.length > 0) changes.push({ kind: "remarks", remarks: actionable });
   const latest = Math.max(through, ...fresh.map((remark) => Date.parse(activeAt(remark))));
   const atLatest = fresh.filter((remark) => Date.parse(activeAt(remark)) === latest);
@@ -377,6 +443,7 @@ export function evaluatePullRequestWatch(
       awaitingApproval,
       remarksThrough,
       remarkIds,
+      ...(reportedPreMergeFailures !== undefined && { reportedPreMergeFailures }),
       conflicting,
       rebaseRequired,
       mergeQueueRemovalId,

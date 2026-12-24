@@ -3,20 +3,20 @@ import type { ConnectionPersistenceError } from "@supaterm/client-runtime/platfo
 import type { AtomCommandResult } from "@supaterm/client-runtime/state/runtime";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
+import type { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type {
-  DesktopBridge,
   DesktopAppActivationFailure,
   DesktopAppActivationRequest,
   DesktopAppOpenWorkspaceRequest,
   DesktopAppAddConnectionRequest,
   DesktopAppActivationPlatform,
   DesktopAppActivationResponse,
-  EnvironmentId,
+} from "@supaterm/contracts/desktopAppActivation";
+import type {
   ExecutionEnvironmentPlatformOs,
-  ProjectId,
   ScopedProjectRef,
-  ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/environment";
+import type { DesktopBridge } from "@supaterm/contracts/ipc";
 import { joinPairingWords, pairingWordsIn } from "./connection/pairingWords";
 
 export interface DesktopAppActivationProject {

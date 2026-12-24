@@ -1,4 +1,4 @@
-import { CommandId, type ThreadId } from "@supaterm/contracts";
+import { CommandId, type ThreadId } from "@supaterm/contracts/baseSchemas";
 import * as IdAllocator from "@supaterm/provider-core/server/IdAllocator";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

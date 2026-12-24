@@ -1,4 +1,4 @@
-import type { DeviceHostSummary, DeviceSummary } from "@supaterm/contracts";
+import type { DeviceHostSummary, DeviceSummary } from "@supaterm/contracts/device";
 import { PlayIcon, PowerIcon, SearchIcon, SmartphoneIcon, TabletIcon } from "@supaterm/icons";
 import { T, useGT } from "gt-react";
 import { type ReactNode, useState } from "react";

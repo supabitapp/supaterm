@@ -1,6 +1,6 @@
 import { useRouter } from "@tanstack/react-router";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
-import type { ScopedProjectRef } from "@supaterm/contracts";
+import type { ScopedProjectRef } from "@supaterm/contracts/environment";
 
 import { useComposerDraftStore } from "../composerDraftStore";
 import { resolveThreadRouteTarget } from "../threadRoutes";

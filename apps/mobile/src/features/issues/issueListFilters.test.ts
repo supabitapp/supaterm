@@ -1,7 +1,8 @@
 import { expect, it } from "vite-plus/test";
 
 import { issueProjectChoiceKey, issueProjectChoices } from "@supaterm/client-runtime/issue-list";
-import { EnvironmentId, IssueListInput, ProjectId } from "@supaterm/contracts";
+import { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import { IssueListInput } from "@supaterm/contracts/issue";
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
 

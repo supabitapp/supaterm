@@ -1,4 +1,5 @@
-import type { AuthSessionId, MobilePushError } from "@supaterm/contracts";
+import type { AuthSessionId } from "@supaterm/contracts/baseSchemas";
+import type { MobilePushError } from "@supaterm/contracts/rpc";
 import { clearingPushRevision, pushKeys } from "@supaterm/shared/mobilePush";
 import * as Effect from "effect/Effect";
 import { type makePostPush, sealAlert } from "./delivery.ts";

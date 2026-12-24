@@ -2,7 +2,8 @@ import { Spinner } from "~/components/ui/spinner";
 
 import { Toast } from "@base-ui/react/toast";
 import { useState, type CSSProperties, type ComponentPropsWithoutRef, type ReactNode } from "react";
-import { type ScopedThreadRef, type ThreadId } from "@supaterm/contracts";
+import type { ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import {
   ChevronDownIcon,
   ChevronUpIcon,

@@ -1,11 +1,6 @@
-import {
-  AntigravitySettings,
-  ClaudeSettings,
-  type CloudSpeechProvider,
-  CodexSettings,
-  isProviderDriverKind,
-  ProviderDriverKind,
-} from "@supaterm/contracts";
+import { isProviderDriverKind, ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import { AntigravitySettings, ClaudeSettings, CodexSettings } from "@supaterm/contracts/settings";
+import type { CloudSpeechProvider } from "@supaterm/contracts/speech";
 import { acpRegistryClient } from "@supaterm/provider-acp-registry/client";
 import { makeProviderClientRegistry, type ProviderIcon } from "@supaterm/provider-core/client";
 import { modelShortName } from "@supaterm/provider-core/modelShortName";

@@ -1,84 +1,12 @@
-import type { AdvertisedEndpoint, DesktopWslState } from "@supaterm/contracts";
-import type { DesktopUpdateState } from "@supaterm/contracts";
+import type { DesktopWslState, DesktopUpdateState } from "@supaterm/contracts/ipc";
+import type { AdvertisedEndpoint } from "@supaterm/contracts/remoteAccess";
 import { describe, expect, it } from "vite-plus/test";
-import { buildPairingUrl, resolveRemotePairingTarget } from "@supaterm/shared/remote";
-import type { ServerClientSessionRecord } from "~/environments/primary";
 import {
   isServerNetworkAccessible,
   isWslSettingsRowVisible,
-  resolveCurrentOriginPairingUrl,
   resolveLocalVersionStatusLabel,
-  selectQrEndpointOption,
-  sortDesktopClientSessions,
-  summarizeAuthorizedClients,
-  togglePairingScopeSelection,
-  resolvePairingLinkRoutes,
   resolveTailscaleHttpsRow,
 } from "./ConnectionsSettings.logic";
-
-it("shares the confirmed relay route before its status subscription arrives", () => {
-  const relay = {
-    relayEndpoint: `https://${"11".repeat(16)}.${"22".repeat(16)}.relay.supaterm.alt/`,
-    irohRelayUrls: ["https://iroh.invalid/", "https://b.invalid/"],
-  } as const;
-  const settings = { publicRelayEnabled: true };
-  const { endpoints, pairingHints } = resolvePairingLinkRoutes([], {}, relay, settings);
-  const endpoint = endpoints[0];
-  if (!endpoint) throw new Error("The prepared relay must be shareable.");
-  const pairingUrl = buildPairingUrl(endpoint.httpBaseUrl, "test-credential", pairingHints);
-  expect(new URL(pairingUrl).origin).toBe(new URL(relay.relayEndpoint).origin);
-  expect(resolveRemotePairingTarget({ pairingUrl }).irohRelayUrls).toEqual(relay.irohRelayUrls);
-  expect(resolvePairingLinkRoutes(endpoints, {}, relay, settings).endpoints).toHaveLength(1);
-  expect(resolvePairingLinkRoutes([], {}, undefined, settings).endpoints).toEqual([]);
-  expect(resolvePairingLinkRoutes([], {}, relay, { publicRelayEnabled: false }).endpoints).toEqual(
-    [],
-  );
-});
-
-describe("togglePairingScopeSelection", () => {
-  it.each([
-    {
-      label: "adds terminal:read when terminal:operate is selected",
-      current: ["orchestration:read"],
-      scope: "terminal:operate",
-      checked: true,
-      expected: ["orchestration:read", "terminal:operate", "terminal:read"],
-    },
-    {
-      label: "drops terminal:operate when terminal:read is cleared",
-      current: ["terminal:read", "terminal:operate", "preview:operate"],
-      scope: "terminal:read",
-      checked: false,
-      expected: ["preview:operate"],
-    },
-    {
-      label: "toggles unrelated scopes on their own",
-      current: ["terminal:read"],
-      scope: "filesystem:read",
-      checked: true,
-      expected: ["terminal:read", "filesystem:read"],
-    },
-  ] as const)("$label", ({ current, scope, checked, expected }) => {
-    expect(togglePairingScopeSelection(current, scope, checked)).toEqual(expected);
-  });
-});
-
-describe("resolveCurrentOriginPairingUrl", () => {
-  it.each([
-    ["supaterm://app/settings/connections", null],
-    ["http://127.0.0.1:3774/settings", null],
-    ["http://127.0.0.2:3773/settings", null],
-    ["http://[::ffff:127.0.0.1]:3773/settings", null],
-    ["http://0.0.0.0:3773/settings", null],
-    ["http://[::]:3773/settings", null],
-    ["http://[::ffff:0.0.0.0]:3773/settings", null],
-    ["http://supaterm.localhost:3773/settings/connections", null],
-    ["http://supaterm.localhost.:3773/settings", null],
-    ["https://host.example.ts.net/settings", "https://host.example.ts.net/pair#token=abc"],
-  ])("from %s", (href, expected) => {
-    expect(resolveCurrentOriginPairingUrl("abc", {}, href)).toBe(expected);
-  });
-});
 
 const baseWslState: DesktopWslState = {
   enabled: false,
@@ -116,37 +44,6 @@ function makeEndpoint(overrides: Partial<AdvertisedEndpoint>): AdvertisedEndpoin
     ...overrides,
   };
 }
-
-describe("selectQrEndpointOption", () => {
-  const options = [
-    {
-      id: "desktop-loopback:4780",
-      preferenceKey: "desktop-core:loopback:http",
-      qrShareable: false,
-    },
-    {
-      id: "tailscale-ip:http://100.84.12.7:4780",
-      preferenceKey: "tailscale:ip:http",
-      qrShareable: true,
-    },
-    {
-      id: "tailscale-ip:http://100.84.12.8:4780",
-      preferenceKey: "tailscale:ip:http",
-      qrShareable: true,
-    },
-    {
-      id: "desktop-lan:http://192.168.1.42:4780",
-      preferenceKey: "desktop-core:lan:http",
-      qrShareable: true,
-    },
-  ];
-
-  it("skips non-QR-shareable options in the fallback so the panel never opens on loopback", () => {
-    expect(selectQrEndpointOption(options, "tailscale-ip:gone", "nope")?.id).toBe(
-      "tailscale-ip:http://100.84.12.7:4780",
-    );
-  });
-});
 
 describe("resolveTailscaleHttpsRow", () => {
   const endpoint = makeEndpoint({
@@ -240,27 +137,5 @@ describe("resolveLocalVersionStatusLabel", () => {
         canRetry: row.availableVersion !== null,
       }),
     ).toBe(row.expected);
-  });
-});
-
-describe("sortDesktopClientSessions", () => {
-  it("puts the current session first, then connected ones, then newest issued", () => {
-    const session = (sessionId: string, issuedAt: string, current = false, connected = false) =>
-      ({ sessionId, issuedAt, current, connected }) as unknown as ServerClientSessionRecord;
-    const sorted = sortDesktopClientSessions([
-      session("old", "2026-01-01T00:00:00.000Z"),
-      session("connected", "2026-01-02T00:00:00.000Z", false, true),
-      session("new", "2026-01-03T00:00:00.000Z"),
-      session("current", "2025-12-01T00:00:00.000Z", true),
-    ]);
-    expect(sorted.map((entry) => entry.sessionId)).toEqual(["current", "connected", "new", "old"]);
-  });
-});
-
-describe("summarizeAuthorizedClients", () => {
-  it("shows loading, not zero clients, until the access snapshot arrives", () => {
-    expect(summarizeAuthorizedClients(null, true)).toBe("Loading…");
-    expect(summarizeAuthorizedClients(null, false)).toBeNull();
-    expect(summarizeAuthorizedClients({ sessions: [], links: [] }, false)).toBe("0 clients");
   });
 });

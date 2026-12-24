@@ -1,7 +1,8 @@
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import { canPerformPullRequestAction } from "@supaterm/client-runtime/pull-request-actions";
 import { useAtomCommand } from "~/state/use-atom-command";
-import type { EnvironmentId, PullRequestDetailView, PullRequestRef } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { PullRequestDetailView, PullRequestRef } from "@supaterm/contracts/pullRequest";
 import { SendIcon } from "@supaterm/icons";
 import { useEffect, useState, type RefObject } from "react";
 

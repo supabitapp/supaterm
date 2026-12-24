@@ -1,9 +1,7 @@
 import { scopedProjectKey } from "@supaterm/client-runtime/environment";
-import type {
-  EnvironmentId,
-  ScopedProjectRef,
-  SidebarProjectGroupingMode,
-} from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@supaterm/contracts/environment";
+import type { SidebarProjectGroupingMode } from "@supaterm/contracts/settings";
 import {
   buildProjectGroups,
   derivePhysicalProjectKey,

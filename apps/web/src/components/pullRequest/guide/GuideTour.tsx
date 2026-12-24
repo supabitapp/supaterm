@@ -1,4 +1,6 @@
-import type { EnvironmentId, PullRequestRef, PullRequestReviewGuide } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { PullRequestRef } from "@supaterm/contracts/pullRequest";
+import type { PullRequestReviewGuide } from "@supaterm/contracts/pullRequestReviewGuide";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 
 import { resolveShortcutCommand, type ShortcutMatchContext } from "~/keybindings";

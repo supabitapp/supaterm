@@ -1,15 +1,17 @@
 import type {
-  ModelSelection,
+  ProviderSessionId,
+  ProviderThreadId,
+  ThreadId,
+} from "@supaterm/contracts/baseSchemas";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import type {
   OrchestrationV2DomainEvent,
   OrchestrationV2ProviderThread,
   OrchestrationV2ProviderTurnTokenUsage,
   OrchestrationV2Run,
   OrchestrationV2ThreadProjection,
-  ProviderInstanceId,
-  ProviderSessionId,
-  ProviderThreadId,
-  ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { modelSelectionsEqual } from "@supaterm/shared/model";
 import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
 

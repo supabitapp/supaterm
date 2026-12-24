@@ -1,9 +1,6 @@
-import {
-  EnvironmentId,
-  ThreadId,
-  type ThreadPullRequestLink,
-  type VcsStatusResult,
-} from "@supaterm/contracts";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { VcsStatusResult } from "@supaterm/contracts/git";
+import type { ThreadPullRequestLink } from "@supaterm/contracts/threadPullRequest";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
@@ -71,7 +68,7 @@ vi.mock(import("../state/vcs"), async (original) => {
 vi.mock(import("../state/pullRequests"), async (importOriginal) => {
   const original = await importOriginal();
   const { AsyncResult, Atom } = await import("effect/reactivity");
-  const { ProjectId } = await import("@supaterm/contracts");
+  const { ProjectId } = await import("@supaterm/contracts/baseSchemas");
   const summaries = Atom.family((number: number) =>
     Atom.make(() => {
       state.queries.push(`pr:${number}`);

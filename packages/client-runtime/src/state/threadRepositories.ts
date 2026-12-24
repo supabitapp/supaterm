@@ -1,20 +1,19 @@
+import type { CheckpointScopeId, RunId } from "@supaterm/contracts/baseSchemas";
+import type { ThreadTurnRepositoryDiff } from "@supaterm/contracts/checkpointDiff";
+import type { VcsStatusResult } from "@supaterm/contracts/git";
 import {
   repositoryRewindCheckpoint,
+  type OrchestrationV2Checkpoint,
+  type OrchestrationV2CheckpointFileTotals,
+  type OrchestrationV2CheckpointScope,
+  type OrchestrationV2ThreadLaunchWorkspaceStrategy,
+  type OrchestrationV2ThreadProjection,
+} from "@supaterm/contracts/orchestrationV2";
+import {
   TASK_FOLDER_DEFAULT_REPOSITORIES_MAX,
   type TaskFolder,
-} from "@supaterm/contracts";
-import type {
-  CheckpointScopeId,
-  OrchestrationV2Checkpoint,
-  OrchestrationV2CheckpointFileTotals,
-  OrchestrationV2CheckpointScope,
-  OrchestrationV2ThreadLaunchWorkspaceStrategy,
-  OrchestrationV2ThreadProjection,
-  RunId,
-  ThreadTurnRepositoryDiff,
-  VcsStatusResult,
-  WorkspaceFolder,
-} from "@supaterm/contracts";
+  type WorkspaceFolder,
+} from "@supaterm/contracts/workspaceFolders";
 import { fileBasename, isAbsolutePath } from "@supaterm/shared/path";
 import { msg, part, plural, mSource } from "gt-i18n";
 import type { M } from "gt-i18n";

@@ -1,4 +1,5 @@
-import { ProviderDriverKind, type ProviderInstallState } from "@supaterm/contracts";
+import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import type { ProviderInstallState } from "@supaterm/contracts/providerSetup";
 import { collectUint8StreamText } from "@supaterm/provider-core/server/collectStreamText";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import {
