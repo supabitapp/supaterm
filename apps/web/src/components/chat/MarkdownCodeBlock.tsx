@@ -112,6 +112,7 @@ function MarkdownCodeBlockTitleContent({
     );
   }
 
+  if (language === "" || language === "text") return null;
   const fileName = syntheticFileNameForLanguageId(language);
   if (!hasSpecificPierreIconForFileName(fileName)) {
     return <span className="truncate">{language}</span>;
@@ -250,7 +251,7 @@ export function MarkdownCodeBlock({
                 render={
                   <Button
                     type="button"
-                    variant={wrapped ? "secondary" : "ghost-muted"}
+                    variant="ghost-muted"
                     size="icon-xs"
                     aria-pressed={wrapped}
                     onClick={() => setWrapOverride(!wrapped)}
@@ -258,7 +259,7 @@ export function MarkdownCodeBlock({
                   />
                 }
               >
-                <WrapTextIcon className="size-3" />
+                <WrapTextIcon className={cn("size-3", wrapped && "text-foreground")} />
               </TooltipTrigger>
               <TooltipPopup side="top">{wrapLabel}</TooltipPopup>
             </Tooltip>

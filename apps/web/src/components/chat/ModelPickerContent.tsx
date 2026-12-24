@@ -862,7 +862,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     keybindings,
     props.terminalOpen,
   );
-  const searchPlaceholder = gt`Search models...`;
+  const searchPlaceholder = gt`Search models…`;
   const modelListExtraData = {
     favoritesSet,
     modelJumpLabelByKey,

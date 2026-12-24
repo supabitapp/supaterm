@@ -191,8 +191,8 @@ function AssistantForkButton({
       render={
         <Button
           type="button"
-          size="xs"
-          variant="ghost"
+          size="icon-xs"
+          variant="ghost-muted"
           disabled={busy}
           onClick={() => {
             setBusy(true);
@@ -208,6 +208,7 @@ function AssistantForkButton({
           <T>Fork from this response</T>
         </>
       }
+      side="bottom"
     >
       <GitForkIcon className={cn("size-3", busy && "motion-safe:animate-pulse")} />
     </SharedTooltipTrigger>
@@ -265,24 +266,27 @@ function AssistantMessageMeta({
       {projectedItem && projectedItem.item.status !== "completed" ? (
         <AssistantStatusBadge status={projectedItem.item.status} />
       ) : null}
-      <AssistantCopyButton
-        message={message}
-        showCopyButton={showCopyButton}
-        streaming={copyStreaming}
-      />
-      {projectedItem?.item.type === "assistant_message" ? (
-        <AssistantForkButton projectedItem={projectedItem} />
-      ) : null}
-      {!message.streaming && projectedItem ? (
-        <AssistantReplyButton message={message} itemId={projectedItem.sourceItemId} />
-      ) : null}
-      {isPinnableProjectedItem(projectedItem) && !message.streaming ? (
-        <MessagePinButton projectedItem={projectedItem} />
-      ) : null}
+      <div className="flex items-center gap-0.5 empty:hidden">
+        <AssistantCopyButton
+          message={message}
+          showCopyButton={showCopyButton}
+          streaming={copyStreaming}
+        />
+        {projectedItem?.item.type === "assistant_message" ? (
+          <AssistantForkButton projectedItem={projectedItem} />
+        ) : null}
+        {!message.streaming && projectedItem ? (
+          <AssistantReplyButton message={message} itemId={projectedItem.sourceItemId} />
+        ) : null}
+        {isPinnableProjectedItem(projectedItem) && !message.streaming ? (
+          <MessagePinButton projectedItem={projectedItem} tooltipSide="bottom" />
+        ) : null}
+      </div>
       {!message.streaming && (
         <SharedTooltipTrigger
           render={<p className="text-muted-foreground text-xs tabular-nums" />}
           label={formatChatTimestampTooltip(message.updatedAt, ctx.timestampFormat, m)}
+          side="bottom"
         >
           {formatDayAwareTimestamp(message.updatedAt, ctx.timestampFormat, undefined, undefined, m)}
         </SharedTooltipTrigger>
@@ -319,8 +323,8 @@ function AssistantReplyButton({ message, itemId }: { message: ChatMessage; itemI
       render={
         <Button
           type="button"
-          size="xs"
-          variant="ghost"
+          size="icon-xs"
+          variant="ghost-muted"
           onClick={(event) => reply(event.currentTarget.ownerDocument)}
           aria-label={gt`Reply to this response`}
         />
@@ -330,6 +334,7 @@ function AssistantReplyButton({ message, itemId }: { message: ChatMessage; itemI
           <T>Reply to this response</T>
         </>
       }
+      side="bottom"
     >
       <ReplyIcon className="size-3" />
     </SharedTooltipTrigger>
@@ -363,7 +368,14 @@ function AssistantCopyButton({
     return null;
   }
 
-  return <MessageCopyButton text={assistantCopyState.text ?? ""} variant="ghost" />;
+  return (
+    <MessageCopyButton
+      text={assistantCopyState.text ?? ""}
+      size="icon-xs"
+      variant="ghost"
+      tooltipSide="bottom"
+    />
+  );
 }
 
 export function HtmlRenderTimelineRow({

@@ -584,12 +584,13 @@ function AutomationMessageRow({
               {typeof revertTurnCount === "number" && (
                 <RevertUserMessageButton turnCount={revertTurnCount} messageId={row.message.id} />
               )}
-              <MessageCopyButton text={text} variant="ghost" />
+              <MessageCopyButton text={text} size="icon-xs" variant="ghost" />
               {promptLink !== null && (
                 <MessageCopyButton
                   text={promptLink}
                   label={gt`Copy prompt link`}
                   icon={LinkIcon}
+                  size="icon-xs"
                   variant="ghost"
                 />
               )}
@@ -1108,6 +1109,7 @@ function UserTimelineRow({
                   },
                 }
               : {})}
+            size="icon-xs"
             variant="ghost"
           />
         )}
@@ -1116,6 +1118,7 @@ function UserTimelineRow({
             text={promptLink}
             label={gt`Copy prompt link`}
             icon={LinkIcon}
+            size="icon-xs"
             variant="ghost"
           />
         )}
@@ -1412,8 +1415,8 @@ function RevertUserMessageButton({
       render={
         <Button
           type="button"
-          size="xs"
-          variant="ghost"
+          size="icon-xs"
+          variant="ghost-muted"
           disabled={activity.isRevertingCheckpoint || activity.isWorking}
           onClick={() => ctx.onRevertToTurnCount(turnCount, messageId)}
           aria-label={gt`Edit from here`}

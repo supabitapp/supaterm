@@ -268,15 +268,15 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
           </CommandList>
         ) : (
           <div className="px-5 pt-3.5 pb-7">
-            <p className="text-secondary-label text-xs">
+            <p className="text-secondary-label text-sm">
               {props.isLoading
                 ? props.triggerKind === "skill" ||
                   props.triggerKind === "slash-command" ||
                   props.triggerKind === "slash-skill"
-                  ? gt`Searching workspace skills...`
+                  ? gt`Searching workspace skills…`
                   : props.triggerKind === "pull-request"
-                    ? gt`Finding pull request...`
-                    : gt`Searching workspace files...`
+                    ? gt`Finding pull request…`
+                    : gt`Searching workspace files…`
                 : (props.emptyStateText ??
                   (props.triggerKind === "skill"
                     ? gt`No skills found.`
@@ -383,7 +383,7 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
         />
       ) : null}
       <span className="flex min-w-0 flex-1 items-center gap-2">
-        <span className="min-w-0 max-w-[45%] shrink-0 truncate font-sans text-xs font-medium">
+        <span className="min-w-0 max-w-[45%] shrink-0 truncate font-sans text-sm font-medium">
           {commandMenuSkill ? (
             <>
               <span className="text-secondary-label">/skill:</span>
@@ -400,7 +400,7 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
               <span
                 ref={descriptionRef}
                 dir={props.item.type === "path" ? "ltr" : "auto"}
-                className="min-w-0 flex-1 truncate text-left text-secondary-label text-xs"
+                className="min-w-0 flex-1 truncate text-left text-secondary-label text-sm"
               />
             }
           >

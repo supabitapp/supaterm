@@ -62,26 +62,28 @@ export function ScrollToEndPill({
         elementRef.current = node;
       }}
       inert={presence.exiting}
-      className="chat-scroll-to-bottom pointer-events-none absolute z-30 flex justify-center py-1.5 transition-[translate,scale] duration-200 ease-drawer data-enter:starting:translate-y-1 data-enter:starting:scale-95 data-ending-style:translate-y-1 data-ending-style:scale-95 data-ending-style:duration-150 data-ending-style:ease-in motion-reduce:transition-none"
+      className="chat-scroll-to-bottom pointer-events-none absolute z-30 flex justify-center py-1.5 transition-[translate,scale,opacity] duration-200 ease-drawer data-enter:starting:translate-y-1 data-enter:starting:scale-95 data-enter:starting:opacity-0 data-ending-style:translate-y-1 data-ending-style:scale-95 data-ending-style:opacity-0 data-ending-style:duration-150 data-ending-style:ease-in motion-reduce:transition-none"
       style={{ bottom }}
     >
-      <Button
-        data-scroll-to-end="true"
-        onPointerDown={(event) => event.preventDefault()}
-        onClick={onScrollToEnd}
-        className="pointer-events-auto"
-        size="xs"
-        variant="glass"
-      >
-        <ChevronDownIcon className="size-3.5" />
-        <T>Scroll to end</T>
-        {summary === null ? null : (
-          <span className="text-muted-foreground">
-            <span aria-hidden>· </span>
-            {summary}
-          </span>
-        )}
-      </Button>
+      {/* The outline fill is translucent in dark. */}
+      <span className="pointer-events-auto flex rounded-full bg-background">
+        <Button
+          data-scroll-to-end="true"
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={onScrollToEnd}
+          size="sm-pill"
+          variant="outline"
+        >
+          <ChevronDownIcon className="size-3.5" />
+          <T>Scroll to end</T>
+          {summary === null ? null : (
+            <span className="text-muted-foreground">
+              <span aria-hidden>· </span>
+              {summary}
+            </span>
+          )}
+        </Button>
+      </span>
     </div>
   );
 }

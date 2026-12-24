@@ -74,7 +74,7 @@ import {
 } from "../../providerInstances";
 import { formatShortTimestamp } from "../../timestampFormat";
 import { getTriggerDisplayModelName } from "./providerIconUtils";
-import { ProviderInstanceIcon, providerTextColor } from "./ProviderInstanceIcon";
+import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { cn } from "~/lib/utils";
 import { ThreadNameLink } from "./ThreadNameLink";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
@@ -870,9 +870,6 @@ function HandoffEndpoint(props: {
       : model !== undefined && model.length > 0
         ? model
         : (entry?.displayName ?? props.instanceId);
-  const labelColor = providerTextColor(
-    entry?.driverKind ?? ProviderDriverKind.make(props.instanceId),
-  );
   return (
     <SharedTooltipTrigger
       render={
@@ -890,12 +887,7 @@ function HandoffEndpoint(props: {
             size="compact"
             indicatorBackground="var(--background)"
           />
-          <span
-            className={cn("min-w-0 wrap-anywhere font-medium", labelColor.className)}
-            style={labelColor.style}
-          >
-            {label}
-          </span>
+          <span className="min-w-0 wrap-anywhere font-medium text-foreground">{label}</span>
         </span>
       }
       label={

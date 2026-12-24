@@ -29,7 +29,13 @@ export function useMessagePinned(
   return projectedItem !== undefined && ctx.pinnedItemIds.has(projectedItem.sourceItemId);
 }
 
-export function MessagePinButton({ projectedItem }: { projectedItem: PinnableProjectedItem }) {
+export function MessagePinButton({
+  projectedItem,
+  tooltipSide = "top",
+}: {
+  projectedItem: PinnableProjectedItem;
+  tooltipSide?: "top" | "bottom";
+}) {
   const gt = useGT();
   const ctx = use(TimelineRowCtx);
   const pinned = ctx.pinnedItemIds.has(projectedItem.sourceItemId);
@@ -42,8 +48,8 @@ export function MessagePinButton({ projectedItem }: { projectedItem: PinnablePro
         render={
           <Button
             type="button"
-            size="xs"
-            variant="ghost"
+            size="icon-xs"
+            variant="ghost-muted"
             aria-label={label}
             aria-pressed={pinned}
             onClick={() => onToggle(projectedItem, pinned)}
@@ -55,7 +61,7 @@ export function MessagePinButton({ projectedItem }: { projectedItem: PinnablePro
           className={cn("size-3", pinned && "text-info")}
         />
       </TooltipTrigger>
-      <TooltipPopup side="top">{label}</TooltipPopup>
+      <TooltipPopup side={tooltipSide}>{label}</TooltipPopup>
     </Tooltip>
   );
 }

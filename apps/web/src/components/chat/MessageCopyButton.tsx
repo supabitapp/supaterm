@@ -18,6 +18,7 @@ export const MessageCopyButton = memo(function MessageCopyButton({
   extraFlavors,
   size = "xs",
   variant = "outline",
+  tooltipSide = "top",
   className,
 }: {
   text: string;
@@ -26,6 +27,7 @@ export const MessageCopyButton = memo(function MessageCopyButton({
   extraFlavors?: Readonly<Record<string, string>>;
   size?: "xs" | "icon-xs";
   variant?: "outline" | "ghost";
+  tooltipSide?: "top" | "bottom";
   className?: string;
 }) {
   const m = useMessages();
@@ -60,6 +62,7 @@ export const MessageCopyButton = memo(function MessageCopyButton({
           <p>{label}</p>
         </>
       }
+      side={tooltipSide}
     >
       <Icon className={cn("size-3", isCopied && "text-primary")} />
     </SharedTooltipTrigger>

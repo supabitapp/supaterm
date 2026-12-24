@@ -1879,6 +1879,19 @@ code,
   margin: 0.65rem 0;
 }
 
+/* A table's copy button fades in under it, so the gap below a table is that button's
+   height (1.75rem below the sm breakpoint, 1.5rem from it) and a hairline each side. */
+.chat-markdown .chat-markdown-table-container {
+  --table-copy-room: 1.875rem;
+  margin-bottom: var(--table-copy-room);
+}
+
+@media (min-width: 40rem) {
+  .chat-markdown .chat-markdown-table-container {
+    --table-copy-room: 1.625rem;
+  }
+}
+
 /* Must follow the block margins, which tie on specificity. A message's first and last
    block sit flush, and a quote or alert does not leak its inner margins. */
 .chat-markdown > :first-child,
@@ -1889,6 +1902,12 @@ code,
 .chat-markdown > :last-child,
 .chat-markdown :is(blockquote, [data-markdown-alert]) > :last-child {
   margin-bottom: 0;
+}
+
+/* A last table keeps its copy button inside its own block. */
+.chat-markdown > .chat-markdown-table-container:last-child,
+.chat-markdown :is(blockquote, [data-markdown-alert]) > .chat-markdown-table-container:last-child {
+  padding-bottom: var(--table-copy-room);
 }
 
 .chat-markdown-math-display .katex-display {
@@ -2079,6 +2098,26 @@ code,
   margin-block: 0 0.15em;
   margin-inline: calc(-1 * var(--list-gutter, 1.25rem)) 0.35em;
   vertical-align: middle;
+}
+
+/* The boxes are read-only, and a native disabled checkbox draws a finished task as unavailable. */
+@media (forced-colors: none) {
+  .chat-markdown li.task-list-item input[type="checkbox"] {
+    appearance: none;
+    width: 0.875rem;
+    height: 0.875rem;
+    border: 1px solid color-mix(in srgb, currentcolor 55%, transparent);
+    border-radius: 0.25rem;
+    opacity: 1;
+  }
+
+  /* The tick is cut out of the fill, so it takes the colour of whatever the list sits on. */
+  .chat-markdown li.task-list-item input[type="checkbox"]:checked {
+    border-color: var(--foreground);
+    background-color: var(--foreground);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cmask id='m'%3E%3Crect width='14' height='14' fill='white'/%3E%3Cpath d='M3.75 7.25 6 9.5 10.25 4.75' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/mask%3E%3Crect width='14' height='14' mask='url(%23m)'/%3E%3C/svg%3E")
+      center / 100% 100% no-repeat;
+  }
 }
 
 /* Markdown assumes inline images — GitHub comments lay button images out in a row — and the
@@ -2390,6 +2429,7 @@ code,
 .chat-markdown :is(th, td) {
   max-width: 24rem;
   overflow-wrap: break-word;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Formula cells keep their natural width and scroll with the table. */

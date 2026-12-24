@@ -87,10 +87,7 @@ export const ModelListRow = memo(function ModelListRow(props: {
         ) : null}
       </div>
 
-      <div className="flex shrink-0 items-center gap-1.5">
-        {props.isSelected ? (
-          <CheckIcon className="size-3.5 text-foreground" weight="bold" aria-hidden />
-        ) : null}
+      <div className="ms-auto flex shrink-0 items-center gap-1">
         <SharedTooltipTrigger
           render={
             <Button
@@ -121,6 +118,11 @@ export const ModelListRow = memo(function ModelListRow(props: {
           align="center"
         />
         {props.jumpLabel ? <Kbd variant="plain">{props.jumpLabel}</Kbd> : null}
+        <span className="flex size-3.5 shrink-0 items-center justify-center">
+          {props.isSelected ? (
+            <CheckIcon className="size-3.5 text-foreground" weight="bold" aria-hidden />
+          ) : null}
+        </span>
       </div>
     </ComboboxItem>
   );

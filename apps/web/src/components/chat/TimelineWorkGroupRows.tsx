@@ -1,5 +1,5 @@
 import { useMcpServerIcon } from "./McpServerIconsContext";
-import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
+import { approvalPathLabel, TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
 import {
   workEntryIconName,
   toolGroupSummaryIconName,
@@ -75,6 +75,18 @@ import type { TimestampFormat } from "@supaterm/contracts/settings";
 import { WORK_GROUP_CLOSE_MS, WORK_GROUP_OPEN_MS } from "./workGroupDisclosure";
 import { T, useGT, useMessages, plural, part } from "gt-react";
 
+const visibleGroupEntries = (
+  groupedEntries: Extract<MessagesTimelineRow, { kind: "work" }>["groupedEntries"],
+) =>
+  groupedEntries.filter(
+    (entry) => entry.itemType !== "reasoning" || workEntryIsVisibleInGroup(entry),
+  );
+
+function soleGroupEntry(entries: ReadonlyArray<TimelineWorkEntry>) {
+  const [entry, ...rest] = entries;
+  return entry && rest.length === 0 && entry.itemType !== "reasoning" ? entry : null;
+}
+
 export const WorkGroupSection = memo(function WorkGroupSection({
   anchorKey,
   groupedEntries,
@@ -88,13 +100,23 @@ export const WorkGroupSection = memo(function WorkGroupSection({
 }) {
   const gt = useGT();
   const { workspaceRoot, routeThreadKey } = use(TimelineRowCtx);
-  const nonEmptyEntries = groupedEntries.filter(
-    (entry) => entry.itemType !== "reasoning" || workEntryIsVisibleInGroup(entry),
-  );
+  const nonEmptyEntries = visibleGroupEntries(groupedEntries);
 
   if (nonEmptyEntries.length === 0) return null;
   if (isExpandedToolGroup && nonEmptyEntries.every((entry) => entry.itemType === "reasoning")) {
     return <ReasoningTraceContent entries={nonEmptyEntries} />;
+  }
+  const onlyEntry = isExpandedToolGroup ? soleGroupEntry(nonEmptyEntries) : null;
+  if (onlyEntry) {
+    return (
+      <SimpleWorkEntryRow
+        key={onlyEntry.id}
+        workEntry={onlyEntry}
+        workspaceRoot={workspaceRoot}
+        groupAnchorKey={anchorKey}
+        headless
+      />
+    );
   }
   if (isExpandedToolGroup) {
     return (
@@ -719,20 +741,22 @@ export function LiveWorkEntryTimelineRow({
     ctx.activeThreadEnvironmentId,
     ctx.threadRef !== null,
   );
-  const label = liveWorkEntryLabel(
+  const item = row.entry.projectedItem?.item;
+  const liveLabel = liveWorkEntryLabel(
     row.entry,
     ctx.workspaceRoot,
     row.active,
     messages,
     ctx.windowsHost,
   );
+  const label = approvalPathLabel(item, liveLabel, ctx.workspaceRoot) ?? liveLabel;
   const threadLabel = threadReadLabel(label, row.entry, threadTarget, messages);
 
-  const item = row.entry.projectedItem?.item;
   const pendingApproval =
     item?.type === "approval_request" ? ctx.pendingApprovals.get(item.requestId) : undefined;
   if (pendingApproval) return <TimelinePendingApprovalRow approval={pendingApproval} />;
 
+  const { expandedEntries } = ctx.workGroupViewState;
   const failed = workEntryDisplayIndicatesToolFailure(row.entry);
 
   const thoughtLine = row.thought
@@ -759,7 +783,12 @@ export function LiveWorkEntryTimelineRow({
           : undefined
       }
       aria-expanded={row.expanded}
-      onClick={() => ctx.onToggleWorkGroup(row.groupId, row.id)}
+      onClick={() => {
+        const onlyEntry = soleGroupEntry(visibleGroupEntries(row.groupedEntries));
+        if (onlyEntry && row.expanded) expandedEntries.delete(onlyEntry.id);
+        else if (onlyEntry) expandedEntries.add(onlyEntry.id);
+        ctx.onToggleWorkGroup(row.groupId, row.id);
+      }}
     >
       {thoughtLine ? (
         // Stays mounted while the group is open, so it slides against the group's entries.
