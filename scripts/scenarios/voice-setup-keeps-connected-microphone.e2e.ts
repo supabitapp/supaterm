@@ -104,23 +104,13 @@ test(
     });
 
     await supaterm.open(thread);
-    const threadPath = new URL(await browser.url()).pathname;
     const voice = screen.getByRole("button", "Voice input", { exact: true });
-    await voice.tap();
-    const destination = screen.getByRole("combobox", "Transcribe with");
-    await destination.tap();
-    // The only paired environment is the first choice after Off.
-    await screen.getByRole("option").nth(1).tap();
-    await app.open(threadPath);
-    await voice.tap();
-
-    const download = screen.getByRole("button", "Download model", { exact: true });
-    await download.waitFor();
+    await voice.waitFor();
     await browser.evaluate(() => {
       window.voiceSetupDevices.holdNext();
       return null;
     });
-    await download.tap();
+    await voice.tap();
     await screen.getByText("Voice input is ready", { exact: true }).waitFor();
     await browser.evaluate(async () => {
       await window.voiceSetupDevices.held;
