@@ -1,5 +1,5 @@
 import { SettingsGroup } from "./SettingsGroup";
-import { ChevronRightIcon } from "@supaterm/icons";
+import { ChevronDownIcon, ChevronRightIcon } from "@supaterm/icons";
 import type { ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
@@ -25,53 +25,38 @@ export function FoldedSettingsSection({
   readonly summary?: string | null;
   readonly expandedDescription?: ReactNode;
   readonly control?: ReactNode;
-  readonly headerPlacement?: "inside" | "outside" | "pane";
+  readonly headerPlacement?: "inside" | "pane";
   readonly children: ReactNode;
 }) {
   const [open, setOpen] = useOpenOnSearchTarget(id);
   const targetRef = useSettingsSearchTarget<HTMLElement>(id);
 
-  if (headerPlacement !== "inside") {
-    const pane = headerPlacement === "pane";
+  if (headerPlacement === "pane") {
     return (
       <section id={id} ref={targetRef} tabIndex={-1} className="outline-none">
         <Collapsible open={open} onOpenChange={setOpen}>
-          <div className={pane ? undefined : "space-y-2"}>
-            <div
-              data-settings-scroll-target
-              data-slot="settings-section-header"
-              className={cn(
-                "flex items-center justify-between gap-4",
-                pane ? SETTINGS_PANE_HEADER_CLASS : "min-h-7",
-              )}
-            >
-              <h2
-                className={
-                  pane ? SETTINGS_PANE_HEADING_CLASS : "text-sm font-semibold text-foreground"
-                }
-              >
-                <CollapsibleTrigger
+          <div
+            data-settings-scroll-target
+            data-slot="settings-section-header"
+            className={cn("flex items-center justify-between gap-4", SETTINGS_PANE_HEADER_CLASS)}
+          >
+            <h2 className={SETTINGS_PANE_HEADING_CLASS}>
+              <CollapsibleTrigger className="-mx-2 -my-1.5 flex min-h-7 items-center gap-2 rounded-md px-2 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                {title}
+                <ChevronDownIcon
+                  aria-hidden
                   className={cn(
-                    "-mx-2 flex min-h-7 items-center gap-2 rounded-md px-2 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                    pane && "-my-1.5",
+                    "size-4 shrink-0 transition-transform duration-150 motion-reduce:transition-none",
+                    open && "rotate-180",
                   )}
-                >
-                  {title}
-                  <ChevronRightIcon
-                    aria-hidden
-                    className={cn(
-                      "size-4 shrink-0 transition-transform duration-150 motion-reduce:transition-none",
-                      open && "rotate-90",
-                    )}
-                  />
-                </CollapsibleTrigger>
-              </h2>
-              {control}
-            </div>
-            <CollapsiblePanel>
-              <SettingsGroup>{children}</SettingsGroup>
-            </CollapsiblePanel>
+                />
+              </CollapsibleTrigger>
+            </h2>
+            {control}
           </div>
+          <CollapsiblePanel>
+            <SettingsGroup>{children}</SettingsGroup>
+          </CollapsiblePanel>
         </Collapsible>
       </section>
     );

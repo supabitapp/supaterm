@@ -749,14 +749,13 @@ export function LiveWorkEntryTimelineRow({
     messages,
     ctx.windowsHost,
   );
-  const label = approvalPathLabel(item, liveLabel, ctx.workspaceRoot) ?? liveLabel;
+  const label = approvalPathLabel(item, liveLabel, ctx.workspaceRoot, messages)?.text ?? liveLabel;
   const threadLabel = threadReadLabel(label, row.entry, threadTarget, messages);
 
   const pendingApproval =
     item?.type === "approval_request" ? ctx.pendingApprovals.get(item.requestId) : undefined;
   if (pendingApproval) return <TimelinePendingApprovalRow approval={pendingApproval} />;
 
-  const { expandedEntries } = ctx.workGroupViewState;
   const failed = workEntryDisplayIndicatesToolFailure(row.entry);
 
   const thoughtLine = row.thought
@@ -783,12 +782,7 @@ export function LiveWorkEntryTimelineRow({
           : undefined
       }
       aria-expanded={row.expanded}
-      onClick={() => {
-        const onlyEntry = soleGroupEntry(visibleGroupEntries(row.groupedEntries));
-        if (onlyEntry && row.expanded) expandedEntries.delete(onlyEntry.id);
-        else if (onlyEntry) expandedEntries.add(onlyEntry.id);
-        ctx.onToggleWorkGroup(row.groupId, row.id);
-      }}
+      onClick={() => ctx.onToggleWorkGroup(row.groupId, row.id)}
     >
       {thoughtLine ? (
         // Stays mounted while the group is open, so it slides against the group's entries.
@@ -858,7 +852,7 @@ export function LiveWorkEntryTimelineRow({
           )
         }
         dir={thoughtPreview === null ? undefined : thoughtPreviewDirection(thoughtPreview)}
-        iconName={workEntryIconName(row.entry)}
+        iconName={item?.type === "approval_request" ? "shield" : workEntryIconName(row.entry)}
         toolIcon={row.entry.toolIcon ?? row.entry.toolSource?.icon ?? serverIcon}
         failed={failed}
         active={row.active}

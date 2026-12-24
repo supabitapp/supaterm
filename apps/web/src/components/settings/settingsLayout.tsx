@@ -206,7 +206,7 @@ export function SettingsSearchTarget({
   );
 }
 
-export const SETTINGS_PICKER_TRIGGER_CLASSNAME = "min-w-0 max-w-none shrink-0";
+export const SETTINGS_PICKER_TRIGGER_CLASSNAME = "min-w-0 max-w-none shrink-0 last:-me-2.25";
 
 export function PolicyTooltip({ children }: { readonly children: string }) {
   const gt = useGT();
@@ -467,6 +467,7 @@ export function SettingsRow({
   resetAction,
   onResetOverride,
   control,
+  field,
   serverScoped = false,
   devicePreference = false,
   settingKeys = EMPTY_SETTING_KEYS,
@@ -485,6 +486,8 @@ export function SettingsRow({
   resetAction?: ReactNode;
   onResetOverride?: () => void;
   control?: ReactNode;
+  /** A control that spans the row under the title, locked together with `control`. */
+  field?: ReactNode;
   serverScoped?: boolean;
   /** Saved on this device, so a project cannot override it and the row is read-only there. */
   devicePreference?: boolean;
@@ -586,6 +589,18 @@ export function SettingsRow({
     ) : (
       control
     );
+  const renderedField =
+    reason !== undefined && field ? (
+      <SettingsInertControl
+        reason={reason}
+        labelledBy={titleId}
+        className="w-full min-w-0 *:min-w-0 *:flex-1"
+      >
+        {field}
+      </SettingsInertControl>
+    ) : (
+      field
+    );
   const customized =
     context !== null &&
     settingKeys.some((key) =>
@@ -641,7 +656,7 @@ export function SettingsRow({
       data-slot="settings-row"
       className={cn(
         "group/settings-row @container/settings-row rounded-xl px-3 sm:px-4 aria-disabled:opacity-64 aria-disabled:[&_*]:text-muted-foreground",
-        children ? "pt-3 pb-1" : titleAs === "note" ? "py-1.5" : "py-3",
+        children || field ? "pt-3 pb-1" : titleAs === "note" ? "py-1.5" : "py-3",
         className,
       )}
     >
@@ -693,6 +708,7 @@ export function SettingsRow({
           </div>
         ) : null}
       </div>
+      {renderedField ? <div className="pt-2 pb-2">{renderedField}</div> : null}
       {unavailable && children ? (
         <div inert className="opacity-50">
           {children}

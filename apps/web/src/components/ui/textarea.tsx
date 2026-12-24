@@ -36,7 +36,7 @@ function Textarea({
         render={(defaultProps) => (
           <textarea
             className={cn(
-              "min-h-17.5 max-h-64 w-full rounded-[inherit] px-[calc(--spacing(3)-1px)] py-[calc(--spacing(1.5)-1px)] outline-none wrap-anywhere max-sm:min-h-20.5",
+              "min-h-17.5 max-h-64 w-full rounded-[inherit] placeholder:text-placeholder px-[calc(--spacing(3)-1px)] py-[calc(--spacing(1.5)-1px)] outline-none wrap-anywhere max-sm:min-h-20.5",
               autoGrow ? "field-sizing-content" : "field-sizing-fixed resize-none",
               size === "sm" &&
                 "min-h-16.5 px-[calc(--spacing(2.5)-1px)] py-[calc(--spacing(1)-1px)] max-sm:min-h-19.5",

@@ -4306,6 +4306,7 @@ function ChatViewContent(props: ChatViewProps) {
             preview={canvasPreview}
             findBarOpen={isThreadFindActive}
             composerOverlayElement={isDraftHeroState ? null : composerOverlayElement}
+            laneCentered={isDraftHeroState && canvasPreview === null}
             data-chat-workspace-drop-target="true"
             onDragEnter={(event) =>
               makeWorkspaceFileDropHandlers(workspaceFileDropHost).onDragEnter(event)
@@ -4514,6 +4515,9 @@ function ChatViewContent(props: ChatViewProps) {
                 isDraftHeroState
                   ? "pointer-events-none absolute inset-0 z-20 flex flex-col before:basis-[max(0px,calc(50%-5rem))] *:shrink-0 [@media(max-height:34rem)]:before:basis-[max(0px,calc(100%-12rem))]"
                   : "pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-0 before:-z-10 before:h-[calc(env(safe-area-inset-bottom)+1rem)] before:bg-background after:pointer-events-none after:absolute after:inset-x-0 after:bottom-[calc(env(safe-area-inset-bottom)+1rem)] after:-z-10 after:h-14 after:bg-linear-to-t after:from-background after:to-transparent sm:pt-2 sm:before:h-[calc(env(safe-area-inset-bottom)+1.25rem)] sm:after:bottom-[calc(env(safe-area-inset-bottom)+1.25rem)]",
+                !isDraftHeroState &&
+                  showComposerModelStrip &&
+                  "before:h-[calc(env(safe-area-inset-bottom)+3.25rem)] after:bottom-[calc(env(safe-area-inset-bottom)+3.25rem)] sm:before:h-[calc(env(safe-area-inset-bottom)+3.25rem)] sm:after:bottom-[calc(env(safe-area-inset-bottom)+3.25rem)]",
               )}
             >
               <div ref={draftHeroTransitionGroupRef} className="chat-composer-lane w-full">

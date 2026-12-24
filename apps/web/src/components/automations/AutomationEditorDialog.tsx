@@ -23,7 +23,6 @@ import type {
   ScheduledTaskSendMode,
   ScheduledTaskThreadMode,
   ScheduledTaskUpsertInput,
-  ServerProvider,
   ThreadId,
 } from "@supaterm/contracts";
 import {
@@ -76,14 +75,12 @@ import {
 } from "@supaterm/client-runtime/scheduled-task-send-mode";
 import { scheduledTaskDestinationRows } from "@supaterm/client-runtime/scheduled-task-destination";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
-import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
 import { threadFamilies } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { WorktreeBaseBranchPicker } from "../WorktreeBaseBranchPicker";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
-import { SETTINGS_PICKER_TRIGGER_CLASSNAME } from "../settings/settingsLayout";
 import { TraitsPicker } from "../chat/TraitsPicker";
 import { createModelSelection } from "@supaterm/shared/model";
 import { cn } from "../../lib/utils";
@@ -112,6 +109,7 @@ import {
 } from "../ui/dialog";
 import { DisclosureChevron } from "../ui/disclosure-chevron";
 import { Input } from "../ui/input";
+import { InputGroup } from "../ui/input-group";
 import { Label } from "../ui/label";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
@@ -296,20 +294,6 @@ function WebhookFiltersField({
   );
 }
 
-function offersModelSelection(
-  providers: ReadonlyArray<ServerProvider>,
-  selection: DraftState["modelSelection"],
-) {
-  return (
-    selection !== null &&
-    providers.some(
-      (provider) =>
-        provider.instanceId === selection.instanceId &&
-        provider.models.some((model) => model.slug === selection.model),
-    )
-  );
-}
-
 /** Labelled field: a caption sitting above its control. */
 function Field({
   label,
@@ -340,9 +324,9 @@ function Field({
 
 function FieldGroup({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <section aria-label={label} className="space-y-4">
-      <h3 className="text-xs font-medium text-muted-foreground">{label}</h3>
-      {children}
+    <section aria-label={label} className="space-y-3">
+      <h3 className="text-sm font-semibold text-foreground">{label}</h3>
+      <div className="space-y-4">{children}</div>
     </section>
   );
 }
@@ -906,7 +890,7 @@ export function AutomationEditorDialog({
         </DialogHeader>
 
         <DialogPanel>
-          <fieldset disabled={saving || !canOperate} className="space-y-5">
+          <fieldset disabled={saving || !canOperate} className="space-y-5 pt-2">
             {!canOperate ? (
               <p className="text-sm text-muted-foreground">
                 <T>This connection does not have permission to manage automations.</T>
@@ -942,7 +926,15 @@ export function AutomationEditorDialog({
                   }
                 />
               </Field>
-              <Field label={gt`Prompt`} htmlFor="scheduled-task-prompt">
+              <Field
+                label={gt`Prompt`}
+                htmlFor="scheduled-task-prompt"
+                description={
+                  draft.scheduleMode === "webhook"
+                    ? gt`Each request runs the prompt. Use ${{ bodyPath: "{{body.path}}" }}, ${{ headerName: "{{headers.name}}" }}, ${{ queryName: "{{query.name}}" }}, ${{ body: "{{body}}" }} or ${{ request: "{{request}}" }} in the prompt; only what it names reaches the agent.`
+                    : undefined
+                }
+              >
                 <Textarea
                   size="sm"
                   id="scheduled-task-prompt"
@@ -956,7 +948,7 @@ export function AutomationEditorDialog({
                 />
               </Field>
               <Field label={gt`Model`}>
-                <div className="flex min-h-8 flex-wrap items-center gap-1.5 rounded-lg border border-input bg-background px-1 shadow-xs/5 sm:min-h-7 dark:bg-input/32 sm:[&>button]:h-6.5">
+                <InputGroup className="flex-wrap">
                   <ProviderModelPicker
                     environmentId={environmentId}
                     // The saved selection only seeds new threads; bound runs ignore it.
@@ -967,7 +959,8 @@ export function AutomationEditorDialog({
                     instanceEntries={instanceEntries}
                     modelOptionsByInstance={modelOptionsByInstance}
                     isComposerOwned={false}
-                    triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+                    size="setting"
+                    triggerClassName="min-w-0 max-w-none shrink-0"
                     onInstanceModelChange={(instanceId, model) => {
                       if (
                         instanceId === activeSelection?.instanceId &&
@@ -988,7 +981,8 @@ export function AutomationEditorDialog({
                       modelOptions={activeSelection.options ?? []}
                       allowPromptInjectedEffort={false}
                       disabled={saving || !connected}
-                      triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+                      size="setting"
+                      triggerClassName="min-w-0 max-w-none shrink-0"
                       onModelOptionsChange={(options) =>
                         setDraft((current) => ({
                           ...current,
@@ -1001,7 +995,7 @@ export function AutomationEditorDialog({
                       }
                     />
                   ) : null}
-                </div>
+                </InputGroup>
               </Field>
             </FieldGroup>
             <Separator />
@@ -1073,9 +1067,6 @@ export function AutomationEditorDialog({
                 {draft.scheduleMode === "webhook" ? (
                   <div className="space-y-4">
                     <WebhookEndpointField environmentId={environmentId} task={liveTask} />
-                    <p className="text-xs text-muted-foreground">
-                      {gt`Each request runs the prompt. Use ${{ bodyPath: "{{body.path}}" }}, ${{ headerName: "{{headers.name}}" }}, ${{ queryName: "{{query.name}}" }}, ${{ body: "{{body}}" }} or ${{ request: "{{request}}" }} in the prompt; only what it names reaches the agent.`}
-                    </p>
                     <WebhookFiltersField
                       filters={draft.filters}
                       onChange={(filters) => setDraft((current) => ({ ...current, filters }))}
@@ -1408,10 +1399,6 @@ export function AutomationEditorDialog({
                         (entry) => entry.environmentId === id,
                       );
                       if (!next) return;
-                      const nextProviders =
-                        appAtomRegistry.get(
-                          serverEnvironment.providersValueAtom(next.environmentId),
-                        ) ?? EMPTY_SERVER_PROVIDERS;
                       setEnvironmentId(next.environmentId);
                       setDraft((current) => ({
                         ...unbindDraftFromThread(current),
@@ -1419,9 +1406,7 @@ export function AutomationEditorDialog({
                           projectsOn(next.environmentId),
                           scope,
                         ),
-                        modelSelection: offersModelSelection(nextProviders, current.modelSelection)
-                          ? current.modelSelection
-                          : null,
+                        modelSelection: null,
                         baseRef: "",
                         startFromOrigin: true,
                         repositories: undefined,

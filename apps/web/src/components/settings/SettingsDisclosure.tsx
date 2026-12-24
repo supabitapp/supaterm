@@ -1,4 +1,4 @@
-import { ChevronRightIcon } from "@supaterm/icons";
+import { ChevronDownIcon } from "@supaterm/icons";
 import type { ReactNode } from "react";
 import { cn } from "../../lib/utils";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
@@ -31,11 +31,11 @@ export function SettingsDisclosure({
               </span>
             ) : null}
           </span>
-          <ChevronRightIcon
+          <ChevronDownIcon
             aria-hidden
             className={cn(
               "size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none",
-              open && "rotate-90",
+              open && "rotate-180",
             )}
           />
         </CollapsibleTrigger>

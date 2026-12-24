@@ -226,12 +226,10 @@ function itemState({
   item,
   auth,
   authAccount,
-  hasSettings,
 }: {
   readonly item: VcsDiscoveryItem | SourceControlProviderDiscoveryItem;
   readonly auth: SourceControlProviderAuth | null;
   readonly authAccount: string | null;
-  readonly hasSettings: boolean;
 }) {
   if (item.status !== "available") {
     return (
@@ -274,10 +272,7 @@ function itemState({
       </span>
     );
   }
-  if (!item.executable) {
-    return <span>{hasSettings ? <T>Signed out. Add a token below.</T> : <T>Signed out</T>}</span>;
-  }
-  if (auth.accounts?.some((entry) => entry.authenticated)) {
+  if (item.executable && auth.accounts?.some((entry) => entry.authenticated)) {
     return (
       <span>
         {optionLabel(auth.detail) ?? (
@@ -365,7 +360,7 @@ function DiscoveryItemRow({
         label={item.label}
         icon={mark ? <mark.Icon className="size-4.5 text-foreground/80" /> : null}
         dotClassName={itemStatusDot(item)}
-        summary={itemState({ item, auth, authAccount, hasSettings })}
+        summary={itemState({ item, auth, authAccount })}
         toggleLabel={hasDetails ? gt`Toggle ${{ label: item.label }} details` : null}
       >
         {version ? (

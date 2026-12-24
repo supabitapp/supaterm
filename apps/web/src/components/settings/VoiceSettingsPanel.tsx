@@ -653,6 +653,7 @@ function CleanupModelRow() {
                   lockedProvider={null}
                   instanceEntries={instanceEntries}
                   modelOptionsByInstance={modelOptionsByInstance}
+                  size="setting"
                   triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
                   getModelDisabledReason={modelDisabledReason}
                   onInstanceModelChange={(instanceId, model) =>
@@ -665,6 +666,7 @@ function CleanupModelRow() {
                   model={selection.model}
                   modelOptions={selection.options ?? []}
                   allowPromptInjectedEffort={false}
+                  size="setting"
                   triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
                   onModelOptionsChange={(options) =>
                     setModel(createModelSelection(selection.instanceId, selection.model, options))

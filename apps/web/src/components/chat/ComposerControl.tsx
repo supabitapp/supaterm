@@ -7,11 +7,12 @@ import { ChevronDownIcon, type IconComponent } from "@supaterm/icons";
 import { cn } from "~/lib/utils";
 import { Separator } from "../ui/separator";
 
-export type ComposerControlSize = "sm" | "xs";
+export type ComposerControlSize = "sm" | "xs" | "setting";
 
 /**
  * The composer toolbar's control look. `sm` is the expanded toolbar; `xs` is the dimmer resting
- * strip. This is an app control, not a restyled Button, so it owns its classes.
+ * strip; `setting` sits in a settings row or form field and reads like its ghost select. This is
+ * an app control, not a restyled Button, so it owns its classes.
  */
 function composerControlClassName(
   size: ComposerControlSize,
@@ -24,7 +25,9 @@ function composerControlClassName(
     "[&_:is([data-composer-control-label],[data-chat-provider-model-picker-label])]:[text-box:trim-both_cap_alphabetic] supports-[text-box:trim-both_cap_alphabetic]:[&_:is([data-composer-control-label],[data-chat-provider-model-picker-label])]:py-1.5",
     size === "xs"
       ? "h-7 gap-1 px-1.75 font-normal text-muted-foreground text-sm hover:text-foreground sm:h-6 sm:text-xs [&_svg:not([class*='size-'])]:size-4 sm:[&_svg:not([class*='size-'])]:size-3.5 [&_svg]:mx-0 [&_svg[data-composer-control-chevron]]:ms-0 [&_svg[data-composer-control-chevron]]:-me-1"
-      : "h-7 gap-1.5 px-2.5 font-medium text-secondary-label [&_svg:not([class*='text-'])]:text-muted-foreground hover:text-foreground sm:text-sm [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4",
+      : size === "setting"
+        ? "h-7 gap-1.5 px-2.5 font-normal text-muted-foreground hover:text-foreground sm:h-6.5 sm:text-sm [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4"
+        : "h-7 gap-1.5 px-2.5 font-medium text-secondary-label [&_svg:not([class*='text-'])]:text-muted-foreground hover:text-foreground sm:text-sm [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4",
     activeBackground
       ? "aria-pressed:bg-accent aria-pressed:text-accent-foreground aria-pressed:hover:bg-accent/80"
       : undefined,
@@ -94,11 +97,11 @@ export function ComposerControlChevron({
       aria-hidden="true"
       className={cn(
         "size-3 shrink-0",
-        size === "xs" ? "text-current opacity-50" : "text-icon-muted",
+        size === "sm" ? "text-icon-muted" : "text-current opacity-50",
         className,
       )}
       data-composer-control-chevron
-      weight="bold"
+      weight={size === "setting" ? "regular" : "bold"}
     />
   );
 }

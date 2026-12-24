@@ -1221,6 +1221,7 @@ export function ProviderInstanceCard({
   ) : null;
 
   if (mode === "list") {
+    const listDetailClassName = selected ? "text-foreground/80" : "text-muted-foreground";
     return (
       <div
         data-slot="settings-row"
@@ -1253,7 +1254,7 @@ export function ProviderInstanceCard({
                 {displayName}
               </span>
               {versionLabel ? (
-                <code className="max-w-24 shrink-0 truncate text-xs text-muted-foreground">
+                <code className={cn("max-w-24 shrink-0 truncate text-xs", listDetailClassName)}>
                   {versionLabel}
                 </code>
               ) : null}
@@ -1262,7 +1263,10 @@ export function ProviderInstanceCard({
             <span
               className={
                 enabled || updateProgress
-                  ? "mt-0.5 flex min-w-0 items-center gap-1.5 text-xs leading-normal text-muted-foreground"
+                  ? cn(
+                      "mt-0.5 flex min-w-0 items-center gap-1.5 text-xs leading-normal",
+                      listDetailClassName,
+                    )
                   : "sr-only"
               }
             >

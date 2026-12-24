@@ -1619,6 +1619,22 @@ html[data-theme-id] [data-app-sidebar] {
   );
 }
 
+/* Dark palettes tune muted text for the canvas; settings cards sit lighter than it. */
+[data-settings-page-scroll] [data-slot="settings-group"] {
+  @variant dark {
+    --contrast-muted-foreground: color-mix(
+      in oklab,
+      color-mix(
+        in oklab,
+        color-mix(in oklab, var(--muted-foreground) 88%, var(--foreground))
+          var(--appearance-contrast-base),
+        var(--background)
+      ),
+      var(--appearance-contrast-target) var(--appearance-contrast-boost)
+    );
+  }
+}
+
 body {
   /* Reference the theme token (not a literal stack) so the Settings ->
      Appearance runtime override of --font-sans reaches all interface text. */
@@ -2115,7 +2131,7 @@ code,
   .chat-markdown li.task-list-item input[type="checkbox"]:checked {
     border-color: var(--foreground);
     background-color: var(--foreground);
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cmask id='m'%3E%3Crect width='14' height='14' fill='white'/%3E%3Cpath d='M3.75 7.25 6 9.5 10.25 4.75' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/mask%3E%3Crect width='14' height='14' mask='url(%23m)'/%3E%3C/svg%3E")
+    mask: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 14 14%27%3E%3Cmask id=%27m%27%3E%3Crect width=%2714%27 height=%2714%27 fill=%27white%27/%3E%3Cpath d=%27M3.75 7.25 6 9.5 10.25 4.75%27 fill=%27none%27 stroke=%27black%27 stroke-width=%271.75%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/mask%3E%3Crect width=%2714%27 height=%2714%27 mask=%27url%28%23m%29%27/%3E%3C/svg%3E")
       center / 100% 100% no-repeat;
   }
 }

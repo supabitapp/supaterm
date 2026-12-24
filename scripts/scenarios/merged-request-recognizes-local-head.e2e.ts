@@ -68,7 +68,7 @@ test(
     });
     await supaterm.open("/");
     await browser.locator('[role="combobox"][aria-label^="Branch:"]:visible').first().click();
-    await screen.getByPlaceholder("Search refs...").fill("#42");
+    await screen.getByPlaceholder("Search refs…").fill("#42");
     const checkout = /Checkout (?:merge|pull|change) request/i;
     // The warning toast dismisses itself, so record whether it ever appears.
     await browser.evaluate(() => {

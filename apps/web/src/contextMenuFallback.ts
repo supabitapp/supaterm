@@ -450,9 +450,9 @@ export function showContextMenuFallback<T extends string>(
           // The comma gives screen readers a pause between label and detail.
           button.setAttribute("aria-label", `${item.label}, ${item.detail}`);
           const detail = document.createElement("span");
-          detail.className = "ms-auto shrink-0 ps-4 text-secondary-label text-xs tabular-nums";
+          detail.className = "ms-auto shrink-0 ps-4 text-secondary-label tabular-nums";
           detail.style.cssText =
-            "margin-inline-start:auto;flex-shrink:0;padding-inline-start:1rem;color:var(--contrast-secondary-label);font-size:0.75rem;font-variant-numeric:tabular-nums;";
+            "margin-inline-start:auto;flex-shrink:0;padding-inline-start:1rem;color:var(--contrast-secondary-label);font-variant-numeric:tabular-nums;";
           detail.textContent = item.detail;
           button.appendChild(detail);
         }

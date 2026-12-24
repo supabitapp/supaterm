@@ -5,7 +5,15 @@ import { PlusIcon, SearchIcon } from "@supaterm/icons";
 import { openCommandPalette } from "../../commandPaletteBus";
 import { Button } from "../ui/button";
 import { PullRequestListGhost } from "./PullRequestGhosts";
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "../ui/empty";
+import { PullRequestGlyph } from "./pullRequestIcons";
 import { T, useGT, Var } from "gt-react";
 
 function shortQuery(query: string): string {
@@ -26,42 +34,11 @@ export function QuotedSearchQuery({ query }: { query: string }) {
   );
 }
 
-function BranchMark({ joined }: { joined: boolean }) {
+function PullRequestEmptyMedia() {
   return (
-    <svg
-      aria-hidden
-      viewBox="0 0 120 72"
-      className="h-20 w-32 text-muted-foreground/60"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M10 58h100" className="text-muted-foreground/30" stroke="currentColor" />
-      <circle cx="10" cy="58" r="5" fill="currentColor" fillOpacity={0.25} />
-      <circle cx="110" cy="58" r="5" fill="currentColor" fillOpacity={0.25} />
-      {joined ? (
-        <path d="M30 58c0-18 8-26 24-26h12c16 0 24 8 24 26" />
-      ) : (
-        <>
-          <path d="M30 58c0-18 8-26 24-26h4" />
-          <path
-            d="M90 58c0-18-8-26-24-26h-4"
-            strokeDasharray="2 7"
-            className="text-muted-foreground/50"
-          />
-        </>
-      )}
-      <circle
-        cx="60"
-        cy="32"
-        r={joined ? 5 : 4}
-        fill={joined ? "currentColor" : "none"}
-        fillOpacity={0.25}
-        className={joined ? undefined : "text-muted-foreground/45"}
-      />
-    </svg>
+    <EmptyMedia variant="icon">
+      <PullRequestGlyph.pullRequest />
+    </EmptyMedia>
   );
 }
 
@@ -93,7 +70,7 @@ export function PullRequestListEmptyState({
   if (!hasProjects) {
     return (
       <Empty>
-        <BranchMark joined={false} />
+        <PullRequestEmptyMedia />
         <EmptyHeader>
           <EmptyTitle>
             <T>No projects in this workspace</T>
@@ -124,7 +101,7 @@ export function PullRequestListEmptyState({
   if (query.length > 0) {
     return (
       <Empty>
-        <BranchMark joined={false} />
+        <PullRequestEmptyMedia />
         <EmptyHeader className="max-w-[min(100%,24rem)]">
           <EmptyTitle>
             <T>No pull requests match</T>
@@ -153,7 +130,7 @@ export function PullRequestListEmptyState({
 
   return (
     <Empty>
-      <BranchMark joined={false} />
+      <PullRequestEmptyMedia />
       <EmptyHeader>
         <EmptyTitle>{filtered ? gt`Nothing under these filters` : gt`No pull requests`}</EmptyTitle>
         <EmptyDescription>

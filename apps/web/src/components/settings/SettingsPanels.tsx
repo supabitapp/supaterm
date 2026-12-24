@@ -1840,19 +1840,20 @@ export function ThreadsSettingsPanel() {
                 aria-label={gt`Automatically mark inactive threads as Done`}
               />
             }
-          >
-            {settings.sidebarAutoMarkDoneAfterDays !== null ? (
-              <div className="flex pt-2 pb-2">
-                <DaysField
-                  label={gt`Automatically mark inactive threads as Done`}
-                  value={settings.sidebarAutoMarkDoneAfterDays}
-                  onCommit={(days, options) =>
-                    updateSettings({ sidebarAutoMarkDoneAfterDays: days }, options)
-                  }
-                />
-              </div>
-            ) : null}
-          </SettingsRow>
+            field={
+              settings.sidebarAutoMarkDoneAfterDays !== null ? (
+                <div className="flex">
+                  <DaysField
+                    label={gt`Automatically mark inactive threads as Done`}
+                    value={settings.sidebarAutoMarkDoneAfterDays}
+                    onCommit={(days, options) =>
+                      updateSettings({ sidebarAutoMarkDoneAfterDays: days }, options)
+                    }
+                  />
+                </div>
+              ) : null
+            }
+          />
           {settings.sidebarAutoMarkDoneAfterDays !== null ? (
             <SettingsRow
               serverScoped
@@ -1933,6 +1934,7 @@ export function ThreadsSettingsPanel() {
                   lockedProvider={null}
                   instanceEntries={textGenerationModelInstanceEntries}
                   modelOptionsByInstance={textGenerationModelOptionsByInstance}
+                  size="setting"
                   triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
                   {...(mixedTextGenerationModel ? { triggerLabel: gt`Mixed` } : {})}
                   getModelDisabledReason={textGenerationModelDisabledReason}
@@ -1979,6 +1981,7 @@ export function ThreadsSettingsPanel() {
                     model={textGenModel}
                     modelOptions={textGenModelOptions}
                     allowPromptInjectedEffort={false}
+                    size="setting"
                     triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
                     onModelOptionsChange={(nextOptions) => {
                       updateSettings({

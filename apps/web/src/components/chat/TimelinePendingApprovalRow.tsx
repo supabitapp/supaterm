@@ -7,11 +7,13 @@ import type { OrchestrationV2TurnItem } from "@supaterm/contracts";
 import { msg, T, useMessages, type Msg } from "gt-react";
 import { ShieldIcon } from "@supaterm/icons";
 import { memo, use } from "react";
+import type { MessageResolver } from "~/i18n/messages";
 import { formatWorkspaceRelativePath } from "../../filePathDisplay";
 import { type PendingApproval } from "../../session-logic";
 import { ApprovalText } from "./ApprovalText";
 import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
 import { InlineDiff } from "./InlineDiff";
+import { workEntryPathLabel } from "./MessagesTimeline.logic";
 import { PushHooksApprovalDetails } from "./PushHooksApprovalDetails";
 import { TimelineRowCtx } from "./timelineRowContext";
 
@@ -41,12 +43,19 @@ export function approvalPathLabel(
   item: OrchestrationV2TurnItem | undefined,
   label: string,
   workspaceRoot: string | undefined,
-): string | null {
+  resolve: MessageResolver,
+): { text: string; path: string; tail: number } | null {
   if (item?.type !== "approval_request") return null;
   const path = approvalFilePath(item.requestKind, item.prompt);
   if (path === null || path !== label.trim()) return null;
   const relative = formatWorkspaceRelativePath(path, workspaceRoot);
-  return relative === path ? null : relative;
+  const text =
+    item.status === "completed"
+      ? resolve(msg`Approved ${{ path: relative }}`)
+      : item.status === "cancelled"
+        ? resolve(msg`Not approved · ${{ path: relative }}`)
+        : relative;
+  return workEntryPathLabel(text, relative);
 }
 
 export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalRow({

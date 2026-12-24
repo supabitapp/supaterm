@@ -30,7 +30,7 @@ export function PullRequestCompactFilterMenu<Value extends string>({
   outlined?: boolean;
   small?: boolean;
   iconOnly?: boolean;
-  compactIn?: "pr-list" | "issue-list";
+  compactIn?: "pr-list";
   value: Value;
   options: ReadonlyArray<PullRequestFilterOption<Value>>;
   onChange: (value: Value) => void;
@@ -55,7 +55,6 @@ export function PullRequestCompactFilterMenu<Value extends string>({
         className={cn(
           "min-w-0",
           compactIn === "pr-list" && "@max-lg/pr-list:aspect-square",
-          compactIn === "issue-list" && "@max-lg/issue-list:aspect-square",
           className,
         )}
       >
@@ -64,12 +63,7 @@ export function PullRequestCompactFilterMenu<Value extends string>({
         ) : triggerLabel ? (
           <>
             {triggerIcon}
-            <span
-              className={cn(
-                compactIn === "pr-list" && "@max-lg/pr-list:hidden",
-                compactIn === "issue-list" && "@max-lg/issue-list:hidden",
-              )}
-            >
+            <span className={cn(compactIn === "pr-list" && "@max-lg/pr-list:hidden")}>
               {triggerLabel}
             </span>
           </>

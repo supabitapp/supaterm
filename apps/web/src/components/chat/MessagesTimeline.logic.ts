@@ -168,17 +168,21 @@ export function workEntryDisplayLabel(
 
 const graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
-/** A path label's `tail` counts the graphemes after its last "/", so a middle cut keeps the file name. */
-function pathLabel(text: string): { text: string; tail: number } {
-  const fileName = text.slice(text.lastIndexOf("/") + 1);
-  return { text, tail: Array.from(graphemeSegmenter.segment(fileName)).length };
+/** The `path` inside `text`, whose `tail` counts its file name's graphemes so a middle cut keeps them. */
+export function workEntryPathLabel(
+  text: string,
+  path: string,
+): { text: string; path: string; tail: number } {
+  const cut = text.includes(path) ? path : text;
+  const fileName = cut.slice(cut.lastIndexOf("/") + 1);
+  return { text, path: cut, tail: Array.from(graphemeSegmenter.segment(fileName)).length };
 }
 
 export function workEntryDisplay(
   entry: WorkLogEntry,
   workspaceRoot: string | undefined,
   resolve: MessageResolver = mSource,
-): { text: string; tail?: number } {
+): { text: string; path?: string; tail?: number } {
   if (entry.itemType === "system_notice") return { text: entry.label };
   if (entry.itemType === "reasoning" || entry.tone === "thinking") {
     const thought = entry.detail?.trim().replace(/\s+/g, " ");
@@ -208,7 +212,10 @@ export function workEntryDisplay(
   }
   const readPaths = action === "read" ? workEntryReadPaths(entry, workspaceRoot) : [];
   if (action === "read" && readPaths[0]) {
-    return pathLabel(formatReadToolLabel(readPaths[0], readPaths.length - 1, resolve));
+    return workEntryPathLabel(
+      formatReadToolLabel(readPaths[0], readPaths.length - 1, resolve),
+      readPaths[0],
+    );
   }
   const providerRetry =
     entry.projectedItem?.item.type === "error" && entry.projectedItem.item.retry !== undefined;
@@ -226,7 +233,7 @@ export function workEntryDisplay(
   const [firstPath] = entry.changedFiles ?? [];
   if (firstPath) {
     const path = formatWorkspaceRelativePath(firstPath, workspaceRoot);
-    return pathLabel(
+    return workEntryPathLabel(
       entry.changedFiles!.length === 1
         ? (workEntryFileLabel(entry, resolve, path) ?? path)
         : resolve(
@@ -238,6 +245,7 @@ export function workEntryDisplay(
               },
             )}`,
           ),
+      path,
     );
   }
   if (action === "read" && !entry.viewedImagePath) {

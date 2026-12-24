@@ -5,6 +5,8 @@ import {
   type ThreadId,
 } from "@supaterm/contracts";
 import { contextMenuSourceOf } from "~/contextMenuSource";
+import { isElectron } from "~/env";
+import { cn } from "~/lib/utils";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import {
@@ -97,6 +99,12 @@ function resolveRenameCommit(input: {
   if (trimmed === input.originalTitle) return { action: "noop" };
   return { action: "commit", title: trimmed };
 }
+
+// In the desktop title bar the space around a crumb has to keep dragging the window.
+const BREADCRUMB_HIT_AREA_CLASS = cn(
+  "before:absolute before:-inset-x-1 before:[-webkit-app-region:no-drag]",
+  isElectron ? "before:-inset-y-1.5" : "before:-inset-y-2.5",
+);
 
 export const ChatHeader = memo(function ChatHeader({
   activeThreadEnvironmentId,
@@ -358,7 +366,11 @@ export const ChatHeader = memo(function ChatHeader({
                       type="button"
                       aria-label={gt`New thread in ${{ project: activeProjectName }}`}
                       onClick={onNewThreadInProject}
-                      className="relative inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-sm text-muted-foreground transition-colors before:absolute before:-inset-x-1 before:-inset-y-3.5 before:[-webkit-app-region:no-drag] hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                      className={cn(
+                        BREADCRUMB_HIT_AREA_CLASS,
+                        !isElectron && "before:-inset-y-3.5",
+                        "relative inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                      )}
                     />
                   }
                   label={
@@ -403,7 +415,10 @@ export const ChatHeader = memo(function ChatHeader({
                     type="button"
                     aria-label={originDescription ?? originTitle}
                     onClick={onOpenOrigin}
-                    className="relative inline-flex min-w-0 max-w-full cursor-pointer items-center rounded-sm text-muted-foreground transition-colors before:absolute before:-inset-x-1 before:-inset-y-2.5 before:[-webkit-app-region:no-drag] hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    className={cn(
+                      BREADCRUMB_HIT_AREA_CLASS,
+                      "relative inline-flex min-w-0 max-w-full cursor-pointer items-center rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                    )}
                   />
                 }
                 label={originDescription ?? originTitle}
@@ -466,7 +481,10 @@ export const ChatHeader = memo(function ChatHeader({
                   aria-haspopup="menu"
                   onClick={openMenuFromTitle}
                   onDoubleClick={canOperateThread ? handleTitleDoubleClick : undefined}
-                  className="group/thread-title relative inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1 rounded-sm text-left before:absolute before:-inset-x-1 before:-inset-y-2.5 before:[-webkit-app-region:no-drag] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  className={cn(
+                    BREADCRUMB_HIT_AREA_CLASS,
+                    "group/thread-title relative inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1 rounded-sm text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                  )}
                 />
               }
               label={<div dir={textDirection(activeThreadTitle)}>{activeThreadTitle}</div>}

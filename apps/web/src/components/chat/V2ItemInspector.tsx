@@ -17,7 +17,7 @@ import {
   turnItemOutputText,
 } from "@supaterm/client-runtime/work-log/item-detail";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
-import { CheckIcon, CircleDotIcon, CircleIcon, ExternalLinkIcon } from "@supaterm/icons";
+import { ExternalLinkIcon } from "@supaterm/icons";
 import { memo, type ReactNode, Suspense, use } from "react";
 
 import { canOpenLinksInApp, resolveLinkTarget } from "../../browser/browserLinkTarget";
@@ -45,6 +45,7 @@ import {
 } from "./CommandOutputPanel";
 import { resolveExternalWebLinkHref } from "./externalLinkContextMenu";
 import type { ExpandedImagePreview } from "./ExpandedImagePreview";
+import { PLAN_STEP_STATUS_ICON, PLAN_STEP_STATUS_LABEL } from "./planStepStatus";
 import { ShellCommandBlock } from "./ShellCommandBlock";
 import type { TurnItemSource } from "./timelineRowContext";
 import {
@@ -409,29 +410,24 @@ function ToolCallBody(
 
 type PlanStep = Extract<OrchestrationV2TurnItem, { type: "todo_list" }>["steps"][number];
 
-const PLAN_STEP_PRESENTATION = {
-  completed: { Icon: CheckIcon, className: "text-muted-foreground" },
-  running: { Icon: CircleDotIcon, className: "text-foreground" },
-  pending: { Icon: CircleIcon, className: "text-secondary-label" },
-} satisfies Record<PlanStep["status"], { Icon: typeof CheckIcon; className: string }>;
+const PLAN_STEP_CLASS = {
+  completed: "text-muted-foreground",
+  running: "text-foreground",
+  pending: "text-secondary-label",
+} satisfies Record<PlanStep["status"], string>;
 
 function PlanSteps({ steps }: { readonly steps: ReadonlyArray<PlanStep> }) {
-  const gt = useGT();
-  const statusLabels = {
-    completed: gt`Completed`,
-    running: gt`In progress`,
-    pending: gt`Pending`,
-  } satisfies Record<PlanStep["status"], string>;
+  const m = useMessages();
   return (
     <ul className="flex flex-col gap-1 text-sm leading-relaxed">
       {steps.map((step) => {
-        const { Icon, className } = PLAN_STEP_PRESENTATION[step.status];
+        const Icon = PLAN_STEP_STATUS_ICON[step.status];
         return (
-          <li key={step.id} className={cn("flex items-start gap-2", className)}>
+          <li key={step.id} className={cn("flex items-start gap-2", PLAN_STEP_CLASS[step.status])}>
             <span className="flex h-lh shrink-0 items-center">
               <Icon
                 role="img"
-                aria-label={statusLabels[step.status]}
+                aria-label={m(PLAN_STEP_STATUS_LABEL[step.status])}
                 className="size-3.5 text-icon-muted"
               />
             </span>

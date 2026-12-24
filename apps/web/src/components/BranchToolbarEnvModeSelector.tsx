@@ -273,13 +273,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
         {...(displayMode === "toolbar" ? composerFloatingLayerProps : {})}
         side={displayMode === "toolbar" ? "top" : "bottom"}
         align="start"
-        className={
-          displayMode === "panel"
-            ? "w-(--anchor-width)"
-            : showPreviousWorktree
-              ? "w-[min(21rem,calc(100vw-2rem))]"
-              : undefined
-        }
+        className={displayMode === "panel" ? "w-(--anchor-width)" : "w-80"}
       >
         <ComboboxSearchInput
           autoFocus
@@ -291,12 +285,14 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
         </ComboboxEmpty>
         <ComboboxList>
           {(item: (typeof envModeItems)[number]) => (
-            <ComboboxItem key={item.value} value={item}>
+            <ComboboxItem key={item.value} variant="check" value={item}>
               {item.value === PREVIOUS_WORKTREE_SELECT_VALUE ? (
                 <>
-                  <PreviousWorktreeItemContent branch={previousWorktreeBranch} />
+                  <span className="min-w-0 flex-1">
+                    <PreviousWorktreeItemContent branch={previousWorktreeBranch} />
+                  </span>
                   {previousWorktreeShortcut ? (
-                    <Kbd variant="plain" className="ms-auto" aria-hidden>
+                    <Kbd variant="plain" aria-hidden>
                       {previousWorktreeShortcut}
                     </Kbd>
                   ) : null}

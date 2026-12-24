@@ -375,6 +375,7 @@ export function SourceControlWritingSettingsSection() {
                   lockedProvider={null}
                   instanceEntries={instanceEntries}
                   modelOptionsByInstance={modelOptionsByInstance}
+                  size="setting"
                   triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
                   triggerAriaLabel={gt`Source control writer model`}
                   {...(mixedWriterModel ? { triggerLabel: gt`Mixed` } : {})}
@@ -419,6 +420,7 @@ export function SourceControlWritingSettingsSection() {
                   model={activeSelection.model}
                   modelOptions={activeSelection.options ?? []}
                   allowPromptInjectedEffort={false}
+                  size="setting"
                   triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
                   onModelOptionsChange={(options) =>
                     updateSettings({
@@ -510,6 +512,7 @@ export function SourceControlWritingSettingsSection() {
                       lockedProvider={null}
                       instanceEntries={reviewGuideEntries}
                       modelOptionsByInstance={reviewGuideModelOptionsByInstance}
+                      size="setting"
                       triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
                       triggerAriaLabel={gt`Review guide model`}
                       {...(mixedReviewGuideModel ? { triggerLabel: gt`Mixed` } : {})}
@@ -544,6 +547,7 @@ export function SourceControlWritingSettingsSection() {
                       model={reviewGuideSelection.model}
                       modelOptions={reviewGuideSelection.options ?? []}
                       allowPromptInjectedEffort={false}
+                      size="setting"
                       triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
                       onModelOptionsChange={(options) =>
                         updateSettings({

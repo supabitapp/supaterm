@@ -223,7 +223,7 @@ function ThreadRowContext({
     { key: "environment", label: item.threadSearch.environmentLabel },
   ].flatMap(({ key, label }) => (label && label !== item.matchHint?.text ? [{ key, label }] : []));
   return parts.length > 0 ? (
-    <span className="flex max-w-[45%] shrink-0 gap-1 overflow-hidden text-muted-foreground/70 text-xs">
+    <span className="flex max-w-[45%] shrink-0 gap-1 overflow-hidden text-muted-foreground text-xs">
       {parts.map(({ key, label }, index) => (
         <Fragment key={key}>
           {index > 0 ? <span>·</span> : null}
@@ -272,7 +272,7 @@ function CommandPaletteResultContent({
     item.matchHint ? (
       <SearchMatchHintLine hint={item.matchHint} />
     ) : (
-      <span className="min-w-0 text-muted-foreground/70 text-xs">{item.description}</span>
+      <span className="min-w-0 text-muted-foreground text-xs">{item.description}</span>
     )
   ) : null;
 
@@ -295,7 +295,7 @@ function CommandPaletteResultContent({
           )}
           {inlineDescription ? (
             <span
-              className="min-w-0 max-w-[45%] shrink-0 truncate text-muted-foreground/70 text-xs"
+              className="min-w-0 max-w-[45%] shrink-0 truncate text-muted-foreground text-xs"
               dir={
                 typeof inlineDescription === "string" ? textDirection(inlineDescription) : undefined
               }
@@ -387,7 +387,7 @@ const CommandPaletteResultRow = memo(function CommandPaletteResultRow(props: {
         />
       ) : null}
       {props.item.timestamp ? (
-        <span className="min-w-12 shrink-0 text-right text-xs tabular-nums text-muted-foreground/70">
+        <span className="min-w-12 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
           {props.item.timestamp}
         </span>
       ) : null}

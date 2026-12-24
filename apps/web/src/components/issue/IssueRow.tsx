@@ -76,7 +76,7 @@ function IssueRowImpl({
           "@container/issue-row-meta",
         )}
       >
-        <IssueStateGlyph state={entry.state} />
+        <IssueStateGlyph state={entry.state} className="mt-0.75 self-start" />
         <PullRequestRowLines
           number={<span className={PULL_REQUEST_ROW_NUMBER_CLASS}>{entry.displayKey}</span>}
           title={entry.title}

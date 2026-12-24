@@ -79,39 +79,40 @@ export function WorktreesDirectoryRow() {
           />
         ) : null
       }
-    >
-      <SharedTooltipTrigger
-        render={<span className="mt-2 flex min-w-0 pb-2 [&_input:not(:focus)]:text-ellipsis" />}
-        label={directory}
-        disabled={mixed || !directory}
-        variant="path"
-      >
-        <Input
-          key={`${scopeKey}:${mixed}:${settings.worktreesDirectory}`}
-          size="sm"
-          aria-label={gt`Worktree location`}
-          autoCapitalize="none"
-          spellCheck={false}
-          placeholder={mixed ? gt`Mixed` : (defaultDirectory ?? gt`Default`)}
-          dir="ltr"
-          defaultValue={mixed ? "" : settings.worktreesDirectory}
-          onFocus={(event) => {
-            draft.current = event.target.value;
-          }}
-          onChange={(event) => {
-            edited.current = true;
-            draft.current = resolvePastedPath(draft.current, event.target.value);
-            event.target.value = draft.current;
-          }}
-          onBlur={(event) => {
-            const value = event.target.value.trim();
-            if (edited.current && (mixed || value !== settings.worktreesDirectory))
-              updateSettings({ worktreesDirectory: value });
-            edited.current = false;
-          }}
-        />
-      </SharedTooltipTrigger>
-    </SettingsRow>
+      field={
+        <SharedTooltipTrigger
+          render={<span className="flex min-w-0 [&_input:not(:focus)]:text-ellipsis" />}
+          label={directory}
+          disabled={mixed || !directory}
+          variant="path"
+        >
+          <Input
+            key={`${scopeKey}:${mixed}:${settings.worktreesDirectory}`}
+            size="sm"
+            aria-label={gt`Worktree location`}
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder={mixed ? gt`Mixed` : (defaultDirectory ?? gt`Default`)}
+            dir="ltr"
+            defaultValue={mixed ? "" : settings.worktreesDirectory}
+            onFocus={(event) => {
+              draft.current = event.target.value;
+            }}
+            onChange={(event) => {
+              edited.current = true;
+              draft.current = resolvePastedPath(draft.current, event.target.value);
+              event.target.value = draft.current;
+            }}
+            onBlur={(event) => {
+              const value = event.target.value.trim();
+              if (edited.current && (mixed || value !== settings.worktreesDirectory))
+                updateSettings({ worktreesDirectory: value });
+              edited.current = false;
+            }}
+          />
+        </SharedTooltipTrigger>
+      }
+    />
   );
 }
 

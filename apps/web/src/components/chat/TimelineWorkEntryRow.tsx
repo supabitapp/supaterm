@@ -263,12 +263,6 @@ export function ThreadReadLabel({
 const toolCallExpandedBodyClassName =
   "max-h-64 cursor-text overflow-auto whitespace-pre-wrap break-words font-mono text-secondary-label text-(length:--font-size-code,var(--text-2xs)) leading-relaxed select-text";
 
-function splitLeadingVerb(label: string): { verb: string; value: string } | null {
-  const space = label.indexOf(" ");
-  const verb = label.slice(0, space);
-  return space <= 0 || verb.includes("/") ? null : { verb, value: label.slice(space + 1) };
-}
-
 const stopRowToggle = (e: { stopPropagation: () => void }) => e.stopPropagation();
 
 function ReasoningTraceEntry({
@@ -470,15 +464,17 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
   const showsReasoningHeading = isReasoning && expanded;
   const item = workEntry.projectedItem?.item;
   const approvalPath =
-    displayLabel === undefined ? approvalPathLabel(item, display.text, workspaceRoot) : null;
+    displayLabel === undefined
+      ? approvalPathLabel(item, display.text, workspaceRoot, messages)
+      : null;
   const previewText = showsReasoningHeading
     ? workEntry.toolLifecycleStatus === "inProgress"
       ? gt`Thinking`
       : gt`Thought`
-    : questionHeading || approvalPath || display.text;
-  const pathTail = showsReasoningHeading || questionHeading ? undefined : display.tail;
-  const pathLabel = pathTail === undefined ? null : splitLeadingVerb(previewText);
-  const pathTailProps = pathTail === undefined ? {} : { tail: pathTail };
+    : questionHeading || approvalPath?.text || display.text;
+  const { path: labelPath, tail: pathTail } =
+    showsReasoningHeading || questionHeading ? {} : (approvalPath ?? display);
+  const pathStart = labelPath === undefined ? -1 : previewText.indexOf(labelPath);
   const thoughtPreview =
     isReasoning && !expanded ? sliceThoughtPreviewSource(workEntry.detail ?? previewText) : null;
   const labelOnly = item !== undefined && inspectorRepeatsLabel(item, previewText);
@@ -616,7 +612,11 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     showFailedIndicator &&
     (workEntrySignalsSevereFailure(workEntry) || !workLogEntryIsToolLike(workEntry));
   const entryIconName =
-    showWarningIndicator || showDestructiveRowStyle ? "circle-alert" : workEntryIconName(workEntry);
+    showWarningIndicator || showDestructiveRowStyle
+      ? "circle-alert"
+      : item?.type === "approval_request"
+        ? "shield"
+        : workEntryIconName(workEntry);
   const entryToolIcon =
     showWarningIndicator || showDestructiveRowStyle
       ? undefined
@@ -860,13 +860,16 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
                 </>
               ) : threadLabel ? (
                 <ThreadReadLabel label={threadLabel} linked={ctx.threadRef !== null} />
-              ) : pathLabel !== null ? (
-                <span className="flex min-w-0 items-baseline gap-1">
-                  <span className="shrink-0">{pathLabel.verb} </span>
-                  <MiddleTruncate dir="ltr" value={pathLabel.value} {...pathTailProps} />
+              ) : labelPath !== undefined && pathTail !== undefined && pathStart >= 0 ? (
+                <span className="flex min-w-0 items-baseline">
+                  <span className="shrink-0 whitespace-pre!">
+                    {previewText.slice(0, pathStart)}
+                  </span>
+                  <MiddleTruncate dir="ltr" value={labelPath} tail={pathTail} />
+                  <span className="shrink-0 whitespace-pre!">
+                    {previewText.slice(pathStart + labelPath.length)}
+                  </span>
                 </span>
-              ) : pathTail !== undefined || approvalPath ? (
-                <MiddleTruncate dir="ltr" value={previewText} {...pathTailProps} />
               ) : (
                 threadNames.parts.map((part) =>
                   typeof part === "string" ? part : threadLink(part),

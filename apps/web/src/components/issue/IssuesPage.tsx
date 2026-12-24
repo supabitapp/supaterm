@@ -84,7 +84,6 @@ import {
   PreviewPanelInline,
   PreviewPanelSibling,
 } from "~/components/preview/PreviewPanelLayout";
-import { PageEmptyState } from "~/components/PageEmptyState";
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "~/components/WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "~/components/WorkspacePageContainer";
 import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
@@ -740,18 +739,30 @@ export function IssuesPage() {
       </EmptyHeader>
     </Empty>
   ) : nothingMatches ? (
-    <div className="flex flex-1 flex-col items-center justify-center py-12">
-      <PageEmptyState
-        icon={<IssueGlyph.issue />}
-        title={gt`No issues match`}
-        description={<QuotedSearchQuery query={debouncedQuery} />}
-      >
+    <Empty>
+      <EmptyMedia variant="icon">
+        <IssueGlyph.issue />
+      </EmptyMedia>
+      <EmptyHeader className="max-w-[min(100%,24rem)]">
+        <EmptyTitle>
+          <T>No issues match</T>
+        </EmptyTitle>
+        <EmptyDescription className="max-w-full">
+          <QuotedSearchQuery query={debouncedQuery} />
+          <T>Try fewer words, or change the filters.</T>
+        </EmptyDescription>
+      </EmptyHeader>
+      <div className="flex flex-wrap justify-center gap-2">
         <Button size="sm" variant="outline" onClick={() => updateQuery("")}>
           <SearchIcon className="size-3.5" />
           <T>Clear search</T>
         </Button>
-      </PageEmptyState>
-    </div>
+        <Button size="sm" variant="outline" disabled={list.isPending} onClick={list.refresh}>
+          <RefreshIcon size="sm" refreshing={list.isPending} />
+          {list.isPending ? gt`Checking…` : gt`Check again`}
+        </Button>
+      </div>
+    </Empty>
   ) : (
     <div className="flex flex-col gap-6">
       {list.error ? (
@@ -806,24 +817,27 @@ export function IssuesPage() {
                 )}
               </p>
             ) : null}
-            {group.rows.map((row, index) => {
-              return (
-                <Fragment key={`${row.environmentId}:${issueEntryKey(row)}`}>
-                  {index > 0 ? <Separator /> : null}
-                  <IssueRow
-                    entry={row}
-                    selected={row === panelListEntry}
-                    showScope={showScope}
-                    showTracker={showTracker}
-                    {...(enabledEnvironments.length > 1 && environmentLabels.has(row.environmentId)
-                      ? { environmentLabel: environmentLabels.get(row.environmentId) }
-                      : {})}
-                    onSelect={selectEntry}
-                    onIntent={prefetchEntry}
-                  />
-                </Fragment>
-              );
-            })}
+            <div>
+              {group.rows.map((row, index) => {
+                return (
+                  <Fragment key={`${row.environmentId}:${issueEntryKey(row)}`}>
+                    {index > 0 ? <Separator /> : null}
+                    <IssueRow
+                      entry={row}
+                      selected={row === panelListEntry}
+                      showScope={showScope}
+                      showTracker={showTracker}
+                      {...(enabledEnvironments.length > 1 &&
+                      environmentLabels.has(row.environmentId)
+                        ? { environmentLabel: environmentLabels.get(row.environmentId) }
+                        : {})}
+                      onSelect={selectEntry}
+                      onIntent={prefetchEntry}
+                    />
+                  </Fragment>
+                );
+              })}
+            </div>
             {group.more.map((environmentId) => {
               const page = held.get(environmentId);
               const moreFailure = page ? issueMoreFailureForHost(page, group.tracker.host) : null;
@@ -865,7 +879,7 @@ export function IssuesPage() {
         {presence.present ? panelControls : null}
         <PreviewPanelGroup className="min-h-0 flex-1" maximized={rightPanelMaximized}>
           <PreviewPanelSibling>
-            <div className="@container/issue-list flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden bg-background">
+            <div className="@container/pr-list flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden bg-background">
               <WorkspacePageHeader
                 electron={isElectron}
                 reserveNativeControls={!rightPanelState.isOpen}
@@ -894,7 +908,7 @@ export function IssuesPage() {
               <div className="topbar-scroll-fade scrollbar-gutter-both scrollbar-corner-inset min-h-0 flex-1 overflow-y-auto">
                 <WorkspacePageContainer width="expanded" className="min-h-full gap-4">
                   <div className="flex flex-wrap items-center gap-2">
-                    <div className="min-w-0 flex-1 basis-[calc(100%-3rem)] @3xl/issue-list:min-w-48 @3xl/issue-list:basis-0">
+                    <div className="min-w-0 flex-1 basis-[calc(100%-3rem)] @3xl/pr-list:min-w-48 @3xl/pr-list:basis-0">
                       <PullRequestSearchInput
                         value={search.q ?? ""}
                         label={gt`Search issues`}
@@ -907,7 +921,7 @@ export function IssuesPage() {
                         onSubmit={updateQuery}
                       />
                     </div>
-                    <div className="@3xl/issue-list:order-last">
+                    <div className="@3xl/pr-list:order-last">
                       <Button
                         size="icon"
                         variant="outline"
@@ -923,7 +937,7 @@ export function IssuesPage() {
                       triggerIcon={<ArrowDownUpIcon aria-hidden className="size-4" />}
                       triggerLabel={gt({ context: "verb, button that sorts a list" })`Sort`}
                       outlined
-                      compactIn="issue-list"
+                      compactIn="pr-list"
                       value={search.order ?? "updated"}
                       options={resolveFilterOptions(SORT_OPTIONS, resolve)}
                       onChange={(order) =>
@@ -1128,10 +1142,10 @@ function FilterMenu<Value extends string>({
         aria-label={name}
         title={name}
         render={<Button variant="outline" />}
-        className="min-w-0 @max-lg/issue-list:aspect-square"
+        className="min-w-0 @max-lg/pr-list:aspect-square"
       >
         <PullRequestFilterOptionIcon option={current} className="size-4" />
-        <span className="truncate @max-lg/issue-list:hidden">{triggerLabel ?? current.label}</span>
+        <span className="truncate @max-lg/pr-list:hidden">{triggerLabel ?? current.label}</span>
       </MenuTrigger>
       <MenuPopup align="start">
         <MenuRadioGroup value={value} onValueChange={(next) => onChange(next as Value)}>

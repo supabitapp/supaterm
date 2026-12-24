@@ -174,7 +174,6 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
         headerAction={
           canManage ? (
             <AddServerButton
-              variant="outline"
               lockedReason={addLockedReason}
               disabledReason={editDisabledReason}
               disabled={!canEdit}
@@ -185,7 +184,6 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
         emptyAction={
           canManage ? (
             <AddServerButton
-              variant="default"
               lockedReason={addLockedReason}
               disabledReason={editDisabledReason}
               disabled={!canEdit}
@@ -253,13 +251,11 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
 }
 
 function AddServerButton({
-  variant,
   lockedReason,
   disabledReason,
   disabled,
   onAdd,
 }: {
-  readonly variant: "outline" | "default";
   readonly lockedReason: string | undefined;
   readonly disabledReason: string | undefined;
   readonly disabled: boolean;
@@ -267,7 +263,7 @@ function AddServerButton({
 }) {
   return (
     <EditControl lockedReason={lockedReason} disabledReason={disabledReason}>
-      <Button size="sm" variant={variant} disabled={disabled} onClick={onAdd}>
+      <Button size="sm" variant="outline" disabled={disabled} onClick={onAdd}>
         <PlusIcon aria-hidden />
         <T>Add server</T>
       </Button>

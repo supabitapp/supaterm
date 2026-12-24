@@ -248,7 +248,7 @@ function AggregateCard({
   return (
     <div className="min-w-0 p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-        <div className="text-sm font-medium">{label}</div>
+        <div className="text-base font-medium sm:text-sm">{label}</div>
         <div className="text-xs tabular-nums text-muted-foreground">
           {gt`${plural(
             { count: aggregate.processCount },
@@ -288,7 +288,9 @@ function HealthSource({ label, health }: { label: string; health: ResourceTeleme
   return (
     <div className="border-t border-border/50 py-3">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <div className="text-sm font-medium text-foreground wrap-anywhere">{label}</div>
+        <div className="text-base font-medium text-foreground sm:text-sm wrap-anywhere">
+          {label}
+        </div>
         <SourceStatusBadge
           label=""
           status={health.status}
@@ -302,7 +304,7 @@ function HealthSource({ label, health }: { label: string; health: ResourceTeleme
           }
         />
       </div>
-      <div className="mt-1 text-xs leading-relaxed text-muted-foreground wrap-anywhere">
+      <div className="mt-1 text-sm leading-relaxed text-muted-foreground sm:text-xs wrap-anywhere">
         {expectedInBrowser
           ? gt`Available when this page runs inside the desktop app.`
           : Option.match(health.lastError, {
@@ -471,31 +473,31 @@ function ProcessTreeName({
         <span className="size-5" aria-hidden />
       )}
       <span className={cn("size-1.5 rounded-full", categoryDotClass(process.category))} />
-      <SharedTooltipTrigger
-        render={
-          <span dir="ltr" className="min-w-0 truncate font-medium text-foreground">
-            {name}
-          </span>
-        }
-        label={
-          <>
-            <div>{process.command || process.name}</div>
-            <div className="text-muted-foreground">{gt`PID ${{ pid: process.identity.pid }}`}</div>
-          </>
-        }
-        variant="code"
-      />
+      <div className="min-w-0">
+        <SharedTooltipTrigger
+          render={
+            <span dir="ltr" className="block truncate font-medium text-foreground">
+              {name}
+            </span>
+          }
+          label={process.command || process.name}
+          variant="code"
+        />
+        <span className="block tabular-nums text-muted-foreground @min-[59rem]/diagnostics:hidden">
+          {gt`PID ${{ pid: process.identity.pid }}`}
+        </span>
+      </div>
     </div>
   );
 }
 
 function IoRateCell({
   bytesPerSecond,
-  total,
+  totalBytes,
   semantics,
 }: {
   bytesPerSecond: number;
-  total: string;
+  totalBytes: number;
   semantics: string;
 }) {
   return (
@@ -505,16 +507,8 @@ function IoRateCell({
         diagnosticsZeroClass(bytesPerSecond),
       )}
     >
-      <SharedTooltipTrigger
-        render={<span>{formatRate(bytesPerSecond)}</span>}
-        label={
-          <div className="space-y-0.5">
-            <div>{total}</div>
-            <div className="text-muted-foreground">{semantics}</div>
-          </div>
-        }
-        className="text-left"
-      />
+      <SharedTooltipTrigger render={<span>{formatRate(bytesPerSecond)}</span>} label={semantics} />
+      <span className="block text-muted-foreground">{formatBytes(totalBytes)}</span>
     </td>
   );
 }
@@ -539,7 +533,7 @@ function ProcessActions({
   onSignal: (process: ResourceTelemetryProcess, signal: ServerProcessSignal) => void;
 }) {
   if (!canSignalProcess(process)) {
-    return <span className="text-3xs text-muted-foreground/35">-</span>;
+    return <span className="text-xs text-muted-foreground">-</span>;
   }
   const isSignaling = signalingKeys.has(processIdentityKey(process));
   return (
@@ -562,7 +556,6 @@ function ProcessTable({
   signalingKeys: ReadonlySet<string>;
   onSignal: (process: ResourceTelemetryProcess, signal: ServerProcessSignal) => void;
 }) {
-  const gt = useGT();
   const messages = useMessages();
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
   const visible = visibleResourceTelemetryProcesses(processes, collapsed);
@@ -606,9 +599,15 @@ function ProcessTable({
               </th>
               <th className="w-24 px-3 text-right">
                 <T>Read/s</T>
+                <span className="block font-normal">
+                  <T context="bytes since the process started">Total</T>
+                </span>
               </th>
               <th className="w-24 px-3 text-right">
                 <T>Write/s</T>
+                <span className="block font-normal">
+                  <T context="bytes since the process started">Total</T>
+                </span>
               </th>
               <th className={cn("w-20 px-3 text-right", TREE_PID_CELL_CLASS)}>
                 <T>PID</T>
@@ -649,12 +648,12 @@ function ProcessTable({
                 </td>
                 <IoRateCell
                   bytesPerSecond={process.ioReadBytesPerSecond}
-                  total={gt`Read total ${{ bytes: formatBytes(process.ioReadBytes) }}`}
+                  totalBytes={process.ioReadBytes}
                   semantics={ioSemanticsLabel(process.ioSemantics, messages)}
                 />
                 <IoRateCell
                   bytesPerSecond={process.ioWriteBytesPerSecond}
-                  total={gt`Write total ${{ bytes: formatBytes(process.ioWriteBytes) }}`}
+                  totalBytes={process.ioWriteBytes}
                   semantics={ioSemanticsLabel(process.ioSemantics, messages)}
                 />
                 <td
@@ -1044,10 +1043,10 @@ function ResourceTelemetryDiagnosticsBody({
         <div className="@container/resources overflow-hidden rounded-[inherit]">
           <div className="flex flex-col gap-3 border-b border-border/60 px-4 py-3 @lg/resources:flex-row @lg/resources:items-center @lg/resources:justify-between">
             <div>
-              <div className="text-sm font-medium text-foreground">
+              <div className="text-base font-medium text-foreground sm:text-sm">
                 <T>Supaterm system footprint</T>
               </div>
-              <p className="mt-1 max-w-xl text-xs leading-relaxed text-muted-foreground">
+              <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-xs">
                 <T>
                   Live native counters for the server, providers, terminals, desktop processes, and
                   the monitor itself.
@@ -1180,7 +1179,7 @@ function ResourceTelemetryDiagnosticsBody({
       >
         <div className="grid grid-cols-1 overflow-hidden rounded-[inherit] @min-[36rem]/host:grid-cols-2 @min-[36rem]/host:divide-x @min-[36rem]/host:divide-border/60">
           <div className="px-4 py-4 sm:px-5">
-            <div className="mb-3 flex items-center gap-2 text-sm font-medium text-foreground">
+            <div className="mb-3 flex items-center gap-2 text-base font-medium text-foreground sm:text-sm">
               <span className="flex size-6 items-center justify-center rounded-md bg-muted/60">
                 <BatteryIcon className="size-3.5" />
               </span>
@@ -1244,10 +1243,10 @@ function ResourceTelemetryDiagnosticsBody({
               </>
             ) : (
               <div className="rounded-xl border border-dashed border-border/70 bg-muted/20 px-4 py-5">
-                <div className="text-sm font-medium text-foreground">
+                <div className="text-base font-medium text-foreground sm:text-sm">
                   <T>Desktop host signals not connected</T>
                 </div>
-                <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-muted-foreground">
+                <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-muted-foreground sm:text-xs">
                   <T>
                     Power, idle, lock, and thermal state are supplied by the desktop host. Process
                     telemetry remains fully active in this browser session.
@@ -1257,7 +1256,7 @@ function ResourceTelemetryDiagnosticsBody({
             )}
           </div>
           <div className="border-t border-border/60 px-4 py-4 sm:px-5 @min-[36rem]/host:border-t-0">
-            <div className="mb-3 flex items-center gap-2 text-sm font-medium text-foreground">
+            <div className="mb-3 flex items-center gap-2 text-base font-medium text-foreground sm:text-sm">
               <span className="flex size-6 items-center justify-center rounded-md bg-muted/60">
                 <GaugeIcon className="size-3.5" />
               </span>

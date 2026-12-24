@@ -14,7 +14,7 @@ export const DIAGNOSTICS_STICKY_CELL_CLASS = cn(
 );
 
 export function diagnosticsZeroClass(value: number): string {
-  return value > 0 ? "text-foreground" : "text-muted-foreground/60";
+  return value > 0 ? "text-foreground" : "text-muted-foreground";
 }
 
 export function DiagnosticsTableHead({

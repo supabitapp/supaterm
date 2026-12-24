@@ -113,7 +113,7 @@ function KeybindingPill({ shortcut }: { shortcut: KeybindingShortcut }) {
   return (
     <KbdGroup className="flex-wrap justify-end">
       {parts.map((part, index) => (
-        <Kbd key={index === parts.length - 1 ? "key" : part} variant="raised">
+        <Kbd key={index === parts.length - 1 ? "key" : part} variant="key">
           {part}
         </Kbd>
       ))}
@@ -1017,43 +1017,38 @@ function WhenClauseControl({
 
   return (
     <Popover open={popover.open} onOpenChange={handleOpenChange}>
-      <SharedTooltipTrigger
-        disabled={!text.cutOff}
-        label={<WhenExpressionTooltipLabel expression={expression} />}
-        render={
-          <PopoverTrigger
-            render={
-              <button
-                type="button"
-                className="group/when -mx-1.5 inline-flex min-h-10 max-w-[calc(100%+0.75rem)] min-w-0 cursor-pointer items-center outline-none pointer-coarse:min-h-11"
-              />
-            }
-            aria-label={editLabel}
-            onPointerEnter={text.measure}
-            onFocus={text.measure}
-          />
-        }
+      <span
+        className={cn(
+          "-mx-1.5 flex min-w-0 max-w-[calc(100%+0.75rem)] items-center",
+          variant === "cell" &&
+            expression.length === 0 &&
+            "opacity-0 transition-opacity group-focus-within/row:opacity-100 group-hover/row:opacity-100 has-data-popup-open:opacity-100 pointer-coarse:opacity-100",
+        )}
       >
-        <span
-          className={cn(
-            "inline-flex min-w-0 items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground transition-[color,background-color,opacity] group-hover/when:bg-accent group-hover/when:text-foreground group-focus-visible/when:ring-2 group-focus-visible/when:ring-ring group-focus-visible/when:ring-inset group-data-popup-open/when:bg-accent group-data-popup-open/when:text-foreground",
-            variant === "cell" &&
-              expression.length === 0 &&
-              "opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 group-data-popup-open/when:opacity-100 pointer-coarse:opacity-100",
-          )}
+        <SharedTooltipTrigger
+          disabled={!text.cutOff}
+          label={<WhenExpressionTooltipLabel expression={expression} />}
+          render={
+            <PopoverTrigger
+              render={<Button variant="ghost-muted" size="xs" className="min-w-0 shrink" />}
+              aria-label={editLabel}
+              onPointerEnter={text.measure}
+              onFocus={text.measure}
+            />
+          }
         >
           {expression ? (
-            <span ref={text.ref} dir="ltr" className="truncate font-mono">
+            <span ref={text.ref} dir="ltr" className="truncate font-mono font-normal">
               {expression}
             </span>
           ) : (
-            <span className="truncate">{gt`Always`}</span>
+            <span className="truncate font-normal">{gt`Always`}</span>
           )}
           {variant === "field" ? (
             <ChevronDownIcon aria-hidden className="size-3 shrink-0 opacity-60" />
           ) : null}
-        </span>
-      </SharedTooltipTrigger>
+        </SharedTooltipTrigger>
+      </span>
       <PopoverContent
         align="start"
         sideOffset={6}
