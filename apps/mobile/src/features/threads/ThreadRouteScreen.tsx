@@ -47,6 +47,7 @@ import {
 import type { ProjectScript } from "@supaterm/contracts/project";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
+import { threadLinkWebFallback } from "@supaterm/client-runtime/thread-web-links";
 import type { MessageJump, MessageJumpHandlers } from "@supaterm/client-runtime/message-jump";
 import {
   projectScriptCwd,
@@ -54,6 +55,7 @@ import {
   projectScriptTerminalInput,
 } from "@supaterm/shared/projectScripts";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
+import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { useConnectionsReady, workspaceConnections } from "../../state/workspace";
 import { useEnvironmentShellReadiness, useShellRemovedThread } from "../../state/shell";
 import { restoredNewTaskDraftKey } from "../../state/new-task-draft-key";
@@ -274,6 +276,7 @@ type ThreadRouteScreenRouteProps = StaticScreenProps<{
   readonly draft?: NewTaskDraftRouteParams;
   readonly inspector?: ThreadInspectorTarget;
   readonly prompt?: string | string[];
+  readonly at?: string | string[];
 }>;
 
 interface ThreadRouteScreenProps extends ThreadRouteScreenRouteProps {
@@ -288,6 +291,7 @@ function ThreadRouteMessage(props: {
   readonly detail: string;
   readonly subtitle?: string;
   readonly children: ReactNode;
+  readonly below?: ReactNode;
 }) {
   // iOS draws the header over this view. Even padding keeps the block centered on the whole screen
   // while text too large to fit still starts below the header and scrolls.
@@ -316,6 +320,9 @@ function ThreadRouteMessage(props: {
             {props.detail}
           </Text>
           <View className="mt-6 flex-row justify-center gap-2 self-stretch">{props.children}</View>
+          {props.below ? (
+            <View className="mt-2 flex-row justify-center self-stretch">{props.below}</View>
+          ) : null}
         </View>
       </ScreenScrollView>
     </ThreadRouteFallbackLayout>
@@ -366,14 +373,30 @@ function ThreadUnavailableScreen(props: {
   readonly onReconnect: () => void;
   readonly onOpenConnections: () => void;
   readonly onAddEnvironment: () => void;
+  readonly webTarget: ReturnType<typeof threadLinkWebFallback>;
 }) {
   const gt = useGT();
-  const { environment } = props;
+  const { environment, webTarget } = props;
   if (props.reason === "unknown-environment") {
     return (
       <ThreadRouteMessage
         title={gt`Environment not added`}
-        detail={gt`Add it to open this thread.`}
+        detail={
+          webTarget
+            ? gt`Add it to open this thread, or open the thread in your browser at ${{ address: webTarget.origin }}.`
+            : gt`Add it to open this thread.`
+        }
+        below={
+          webTarget ? (
+            <ThreadRouteButton
+              tone="secondary"
+              label={gt`Open in browser`}
+              onPress={() => {
+                void tryOpenExternalUrl(webTarget.url);
+              }}
+            />
+          ) : undefined
+        }
       >
         <ThreadRouteButton
           tone="primary"
@@ -765,6 +788,11 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
       onAddEnvironment={() => {
         void navigation.navigate("ConnectionsNew", { linked: environmentId });
       }}
+      webTarget={threadLinkWebFallback({
+        webOrigin: firstRouteParam(params.at),
+        environmentId,
+        threadId: threadIdRaw,
+      })}
     />,
   );
 }

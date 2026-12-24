@@ -68,6 +68,7 @@ import {
 import { environmentShell, shellCachesReadAtom } from "./state/shell";
 import { OverlayPortalHost } from "./components/ui/OverlayPortal";
 import {
+  appSchemeURL,
   consumeInitialAppURL,
   restoreDraftLinkState,
   takeCachedAndroidNotificationPath,
@@ -169,22 +170,24 @@ const appLinking = {
   prefixes: [Linking.createURL("/"), "supaterm://", "supaterm-dev://", "supaterm-preview://"],
   config: { initialRouteName: "Home" },
   filter: shouldHandleAppLink,
-  ...(Platform.OS === "android" && {
-    subscribe(listener: (url: string) => void) {
-      const subscription = Linking.addEventListener("url", ({ url }) => {
-        if (rootNavigationRef.isReady()) takeCachedAndroidNotificationPath(Linking, url);
-        listener(url);
-      });
-      return () => subscription.remove();
-    },
-  }),
-  getInitialURL: async () =>
-    (await consumeInitialAppURL({
+  subscribe(listener: (url: string) => void) {
+    const subscription = Linking.addEventListener("url", ({ url }) => {
+      if (Platform.OS === "android" && rootNavigationRef.isReady()) {
+        takeCachedAndroidNotificationPath(Linking, url);
+      }
+      listener(appSchemeURL(url));
+    });
+    return () => subscription.remove();
+  },
+  getInitialURL: async () => {
+    const url = await consumeInitialAppURL({
       getInitialURL: () => Linking.getInitialURL(),
       clearInitialURL: () => Linking.clearInitialURL(),
       consumeNativeLaunchIntent: () => consumeAndroidLaunchIntent("url"),
       isAndroid: Platform.OS === "android",
-    })) ?? (await launchWorkspaceURL()),
+    });
+    return url === null ? await launchWorkspaceURL() : appSchemeURL(url);
+  },
   getActionFromState: (
     state: Parameters<typeof getActionFromState>[0],
     options: Parameters<typeof getActionFromState>[1],

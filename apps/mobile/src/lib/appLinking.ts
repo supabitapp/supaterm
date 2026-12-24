@@ -1,4 +1,5 @@
 import type { NavigationState, PartialState } from "@react-navigation/native";
+import { promptLinkAppPath, promptLinkDeepLink } from "@supaterm/shared/promptLinks";
 
 /**
  * The Expo dev client launches the app via
@@ -12,6 +13,16 @@ export function shouldHandleAppLink(url: string): boolean {
     !url.includes("://expo-sharing") &&
     !/^supaterm(-dev|-preview)?:\/*$/.test(url)
   );
+}
+
+/**
+ * A link on app.supaterm.com as the app's own scheme link. React Navigation matches only scheme
+ * paths and keeps a fragment in the last path segment, so the link's web address becomes a query.
+ */
+export function appSchemeURL(url: string): string {
+  if (!/^https:/i.test(url)) return url;
+  const appPath = promptLinkAppPath(url);
+  return appPath === null ? url : promptLinkDeepLink(appPath);
 }
 
 /**
