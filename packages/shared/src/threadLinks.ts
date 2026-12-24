@@ -11,6 +11,7 @@ import {
   remarkKeepWindowsPathDestinations,
   UNFINISHED_DRIVE_PATH,
 } from "./markdownWindowsPaths.ts";
+import { NON_THREAD_SEGMENTS, readHostedThreadLink } from "./promptLinks.ts";
 import { parseUrl } from "./url.ts";
 
 export const THREAD_LINK_PROTOCOL = "supaterm-thread";
@@ -164,19 +165,6 @@ export interface ThreadLink {
   readonly threadId: ThreadId;
 }
 
-const NON_THREAD_SEGMENTS = new Set([
-  ".well-known",
-  "api",
-  "assets",
-  "attachments",
-  "draft",
-  "linked",
-  "mcp",
-  "oauth",
-  "projects",
-  "settings",
-]);
-
 function parseAppThreadLink(href: string, appOrigins: ReadonlyArray<string>): ThreadLink | null {
   const url = parseUrl(href);
   if (!url || url.origin === "null" || url.search || url.hash) return null;
@@ -194,11 +182,25 @@ function parseAppThreadLink(href: string, appOrigins: ReadonlyArray<string>): Th
   }
 }
 
+// A hosted link carrying a prompt fills a draft: it is a prompt link, not a mention of the thread.
+function parseHostedThreadLink(href: string): ThreadLink | null {
+  const hosted = readHostedThreadLink(href);
+  if (hosted === null || hosted.search !== "") return null;
+  const environmentId = Option.getOrNull(decodeEnvironmentId(hosted.environmentId));
+  const threadId = Option.getOrNull(decodeThreadId(hosted.threadId));
+  return environmentId === null || threadId === null ? null : { environmentId, threadId };
+}
+
 export function parseThreadLinkHref(
   href: string,
   appOrigins: ReadonlyArray<string> = [],
 ): ThreadLink | null {
-  if (appOrigins.length > 0 && /^https?:/i.test(href)) return parseAppThreadLink(href, appOrigins);
+  if (/^https?:/i.test(href)) {
+    return (
+      parseHostedThreadLink(href) ??
+      (appOrigins.length > 0 ? parseAppThreadLink(href, appOrigins) : null)
+    );
+  }
   if (href.startsWith(V1_PREFIX)) {
     const threadId = Option.getOrNull(decodeThreadId(href.slice(V1_PREFIX.length)));
     return threadId === null ? null : { environmentId: null, threadId };

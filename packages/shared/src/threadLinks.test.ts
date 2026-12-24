@@ -81,10 +81,15 @@ describe("thread links", () => {
     expect(parseThreadLinkHref("supaterm-thread://v2/env-1/thread:a/b%3A1")).toEqual(
       ref("env-1", "thread:a/b%3A1"),
     );
+    expect(
+      parseThreadLinkHref("https://app.supaterm.com/env-1/mcp%3A1#at=https://box.test:4433"),
+    ).toEqual(ref("env-1", "mcp:1"));
   });
 
   it("rejects other links and an empty id", () => {
     expect(parseThreadLinkHref("https://supaterm.com")).toBeNull();
+    expect(parseThreadLinkHref("https://app.supaterm.com/env-1/mcp%3A1?prompt=go")).toBeNull();
+    expect(parseThreadLinkHref("https://app.supaterm.com/settings/general")).toBeNull();
     expect(parseThreadLinkHref("supaterm-thread://v1/")).toBeNull();
     expect(parseThreadLinkHref("supaterm-thread://v1/ ")).toBeNull();
     expect(parseThreadLinkHref("supaterm-thread://v2/env-1")).toBeNull();
