@@ -16,7 +16,6 @@ import sidePulsePoster from "../assets/device-sidepulse.webp";
 import Layout from "../layouts/Layout.astro";
 import { STATUS_COLORS } from "../lib/deviceModels/codexMicroDemo";
 import { SIDE_PULSE_COLORS } from "../lib/deviceModels/sidePulseEffects";
-import { SITE_COLORS } from "../lib/site";
 
 // The keycap legends the app's own Codex Micro layout shows, drawn onto the model's keys.
 const keycapIcons = {
@@ -49,14 +48,12 @@ const keyColors = [
 ---
 
 <Layout
-  colors={SITE_COLORS}
   title="Features | Supaterm"
   description="Supaterm works with your favorite gadgets. See what your agents are doing on SidePulse and Codex Micro."
 >
   <section class="sec-hardware">
     <div class="container">
       <div class="section-head">
-        <div class="eyebrow">Features</div>
         <h1 class="display">Works with your favorite gadgets.</h1>
       </div>
 
@@ -222,11 +219,8 @@ const keyColors = [
     position: relative;
     aspect-ratio: 4 / 3;
     overflow: hidden;
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    background:
-      radial-gradient(ellipse 70% 60% at 50% 42%, color-mix(in oklch, var(--fg) 5%, transparent), transparent),
-      var(--sidebar);
+    border-radius: 20px;
+    background: var(--stage);
     user-select: none;
   }
 
@@ -260,7 +254,7 @@ const keyColors = [
   }
 
   .device-copy h2 {
-    font-size: clamp(26px, 2.6vw, 34px);
+    font-size: clamp(28px, 2.8vw, 36px);
   }
 
   .device-copy p {

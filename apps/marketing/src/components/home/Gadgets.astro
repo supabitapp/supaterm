@@ -1,0 +1,101 @@
+---
+import { ArrowRight, iconSvgElements } from "@supaterm/icons/nodes";
+import { Image } from "astro:assets";
+import codexMicroPoster from "../../assets/device-codex-micro.webp";
+import sidePulsePoster from "../../assets/device-sidepulse.webp";
+
+const gadgets = [
+  {
+    href: "/features#sidepulse",
+    name: "SidePulse",
+    text: "shows the most urgent state across your threads.",
+    image: sidePulsePoster,
+    alt: "A SidePulse Pro in the SD card slot of a MacBook Pro, its LEDs glowing cyan",
+  },
+  {
+    href: "/features#codex-micro",
+    name: "Codex Micro",
+    text: "gives six threads a key each.",
+    image: codexMicroPoster,
+    alt: "A Codex Micro keyboard with its six agent keys lit orange, blue, green, white, and red",
+  },
+];
+---
+
+<section class="gadgets">
+  <div class="container">
+    <div class="section-head">
+      <h2 class="display">Works with your favorite gadgets.</h2>
+    </div>
+    <div class="gadget-grid">
+      {gadgets.map((gadget) => (
+        <a class="gadget" href={gadget.href}>
+          <Image
+            src={gadget.image}
+            alt={gadget.alt}
+            widths={[640, gadget.image.width]}
+            sizes="(max-width: 720px) calc(100vw - 40px), min(578px, 50vw)"
+            quality={88}
+            loading="lazy"
+          />
+          <p>
+            <span><strong>{gadget.name}</strong> {gadget.text}</span>
+            <svg fill="currentColor" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(ArrowRight)}></svg>
+          </p>
+        </a>
+      ))}
+    </div>
+  </div>
+</section>
+
+<style>
+  .gadgets { padding: 96px 0; }
+
+  .gadget-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+
+  .gadget img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+    border-radius: 24px;
+    background: var(--stage);
+  }
+
+  .gadget:focus-visible { border-radius: 24px; }
+
+  .gadget p {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px 4px 0;
+    color: var(--fg-muted);
+    font-size: 17px;
+  }
+
+  .gadget strong { color: var(--fg); font-weight: 600; }
+
+  .gadget svg {
+    flex: none;
+    color: var(--fg);
+    transition: translate 150ms ease-out;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .gadget:hover svg { translate: 4px 0; }
+  }
+
+  @media (max-width: 720px) {
+    .gadgets { padding: 64px 0; }
+    .gadget-grid { grid-template-columns: 1fr; gap: 32px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .gadget svg { transition: none; }
+  }
+</style>

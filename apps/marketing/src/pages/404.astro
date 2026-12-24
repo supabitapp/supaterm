@@ -1,15 +1,14 @@
 ---
 import FloatingB from "../components/FloatingB.astro";
+import Scene from "../components/Scene.astro";
 import Layout from "../layouts/Layout.astro";
 ---
 
 <Layout title="Page not found | Supaterm" description="This page doesn't exist on supaterm.com.">
-  <section class="not-found">
-    <div class="dot-grid" aria-hidden="true"></div>
+  <section class="not-found on-scene">
+    <Scene><FloatingB state="error" loops={3} /></Scene>
 
-    <div class="container not-found-inner">
-      <div class="not-found-mark"><FloatingB state="error" loops={3} /></div>
-      <p class="eyebrow" data-rise>Error 404</p>
+    <div class="container">
       <h1 class="not-found-title display" data-rise style="--d:90ms">This page has been severed.</h1>
       <p class="not-found-sub" data-rise style="--d:180ms">
         <span class="not-found-path" hidden>Nothing lives at <code></code>. </span>The link may be out of date, or the page has moved.
@@ -33,43 +32,27 @@ import Layout from "../layouts/Layout.astro";
 
 <style>
   .not-found {
-    --mark-height: clamp(200px, 22vw, 280px);
-    --dot-size: calc(var(--mark-height) / 80);
-    --grid-fade: radial-gradient(ellipse 70% 60% at 50% 40%, black 30%, transparent 100%);
+    --dot-size: clamp(2px, 0.22vw, 3px);
     flex: 1;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    padding: 56px 0 88px;
+    min-height: max(100svh, 720px);
+    padding: calc(var(--nav-height) + clamp(24px, 5svh, 56px)) 0 88px;
     position: relative;
-    overflow: hidden;
-  }
-
-  .not-found-inner {
-    position: relative;
-    text-align: center;
-  }
-
-  .not-found-mark {
-    display: grid;
-    place-content: center;
-    height: var(--mark-height);
-    margin-bottom: 32px;
+    isolation: isolate;
   }
 
   .not-found-title {
-    font-size: clamp(34px, 4.6vw, 60px);
-    margin: 14px auto 18px;
-    max-width: 16ch;
+    font-size: clamp(40px, 6vw, 80px);
+    margin-bottom: 18px;
+    max-width: 9ch;
     text-wrap: balance;
   }
 
   .not-found-sub {
-    color: var(--fg-muted);
     font-size: clamp(16px, 1.3vw, 18px);
-    max-width: 52ch;
-    margin: 0 auto 32px;
-    text-wrap: balance;
+    max-width: 25em;
+    margin-bottom: 28px;
+    font-weight: 500;
+    text-wrap: pretty;
   }
 
   .not-found-sub code {
@@ -82,7 +65,6 @@ import Layout from "../layouts/Layout.astro";
   .not-found-actions {
     display: flex;
     flex-wrap: wrap;
-    justify-content: center;
     gap: 12px;
   }
 </style>

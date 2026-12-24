@@ -1,0 +1,328 @@
+---
+import { ArrowRight, Download, iconSvgElements, Smartphone } from "@supaterm/icons/nodes";
+// Regenerate with `vp run screenshots:marketing` (scene: scripts/marketing-hero.scene.ts).
+import desktopScreenshot from "../../assets/app-desktop.webp";
+import { releaseUrl } from "../../lib/releases";
+import { ANDROID_PLAY_STORE_URL, IOS_APP_STORE_URL, TAGLINE } from "../../lib/site";
+import FloatingB from "../FloatingB.astro";
+import PlatformIcon from "../PlatformIcon.astro";
+import Scene from "../Scene.astro";
+
+interface Props {
+  description: string;
+}
+
+const { description } = Astro.props;
+
+const platforms = [
+  { id: "mac", name: "macOS" },
+  { id: "win", name: "Windows" },
+  { id: "linux", name: "Linux" },
+] as const;
+
+const downloads = {
+  mac: { href: releaseUrl("stable", "arm64.dmg"), label: "Download" },
+  win: { href: releaseUrl("stable", "x64.exe"), label: "Download" },
+  linux: { href: "/download#linux", label: "Download" },
+  other: { href: "/download", label: "Download" },
+  ios: { href: IOS_APP_STORE_URL, label: "Download for iOS" },
+  android: { href: ANDROID_PLAY_STORE_URL, label: "Download for Android" },
+};
+---
+
+<section class="hero on-scene">
+  <script is:inline>
+    // Set the platform before first paint so platform-only hero content never flashes.
+    {
+      const ua = navigator.userAgent;
+      // iPadOS Safari reports a Mac user agent; only touch support tells it apart.
+      const ios = /iPhone|iPad|iPod/i.test(ua) || (/Mac/i.test(ua) && navigator.maxTouchPoints > 1);
+      const os = ios ? "ios" : /Android/i.test(ua) ? "android"
+        : /Win/i.test(ua) ? "win" : /Mac/i.test(ua) ? "mac" : /Linux/i.test(ua) ? "linux" : "other";
+      document.documentElement.dataset.platform = os;
+    }
+  </script>
+  <Scene><FloatingB state="thinking" intro /></Scene>
+
+  <div class="container hero-copy">
+    <h1 class="hero-title display">
+      {TAGLINE.map((line, index) => (
+        <span data-rise style={{ "--d": `${index * 90}ms` }}>{index > 0 && " "}{line}</span>
+      ))}
+    </h1>
+    <p class="hero-sub" data-rise style="--d:300ms">{description}</p>
+
+    <div class="dock" data-rise style="--d:400ms">
+      <fieldset class="dock-platforms">
+        <legend>Operating system</legend>
+        {platforms.map(({ id, name }) => (
+          <label class="dock-platform">
+            <input type="radio" name="platform" value={id} checked={id === "mac"} />
+            <PlatformIcon platform={id} />
+            <span>{name}</span>
+          </label>
+        ))}
+      </fieldset>
+      <a id="download-btn" class="dock-download" href={downloads.mac.href}>
+        <svg fill="currentColor" class="dock-arrow" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(Download)}></svg>
+        <svg fill="currentColor" class="dock-phone" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(Smartphone)}></svg>
+        <span id="download-label">Download</span>
+      </a>
+      <a class="dock-more" href="/download">
+        All builds
+        <svg fill="currentColor" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(ArrowRight)}></svg>
+      </a>
+    </div>
+    <script is:inline define:vars={{ downloads }}>
+      const link = document.getElementById("download-btn");
+      const choose = (platform) => {
+        link.href = downloads[platform].href;
+        document.getElementById("download-label").textContent = downloads[platform].label;
+      };
+      const os = document.documentElement.dataset.platform;
+      choose(os);
+      for (const input of document.querySelectorAll('.dock input[name="platform"]')) {
+        input.checked = input.value === os;
+        input.addEventListener("change", () => choose(input.value));
+      }
+    </script>
+  </div>
+
+  <div class="container hero-window" data-rise style="--d:520ms">
+    <picture>
+      <!-- Match the hidden mobile layout without requesting a screenshot. -->
+      <source
+        media="(max-width: 820px)"
+        srcset="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+      />
+      <img
+        src={desktopScreenshot.src}
+        alt="Supaterm with threads from six open-source projects, and an agent explaining a React fix beside its pull request"
+        width={desktopScreenshot.width}
+        height={desktopScreenshot.height}
+        loading="eager"
+        decoding="async"
+      />
+    </picture>
+  </div>
+</section>
+
+<style>
+  .hero {
+    --view: clamp(640px, 100svh - 100px, 980px);
+    --scene-height: calc(var(--view) * 1.4);
+    --mark-height: clamp(150px, 15vw, 220px);
+    --dot-size: calc(var(--mark-height) / 72);
+    position: relative;
+  }
+
+  .hero > :global(.scene) {
+    bottom: auto;
+    height: var(--scene-height);
+  }
+
+  /* While the opening zoom plays, the page's entrances wait (paused on their first frame). */
+  :global(html[data-intro] [data-rise]) { animation-play-state: paused; }
+
+  .hero-copy {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-height: var(--view);
+    padding-top: calc(var(--nav-height) + clamp(24px, 5svh, 56px));
+  }
+
+  .hero-title {
+    font-size: clamp(56px, 6.8vw, 104px);
+    letter-spacing: -0.045em;
+    line-height: 0.98;
+  }
+
+  .hero-title span { display: block; }
+
+  .hero-sub {
+    max-width: 27em;
+    margin-top: 22px;
+    font-size: 18px;
+    font-weight: 500;
+    line-height: 1.45;
+    text-wrap: pretty;
+  }
+
+  .dock {
+    display: flex;
+    gap: 7px;
+    margin-top: 28px;
+    padding: 7px;
+    border-radius: 20px;
+    background: var(--ink);
+  }
+
+  .dock-platforms {
+    display: flex;
+    min-width: 0;
+    padding: 4px;
+    border: 0;
+    border-radius: 13px;
+    background: var(--surface);
+  }
+
+  .dock-platforms legend {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .dock-platform {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 42px;
+    padding: 0 14px;
+    border-radius: 9px;
+    color: var(--fg-muted);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 150ms ease-out, color 150ms ease-out;
+  }
+
+  .dock-platform input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .dock svg { flex: none; }
+
+  .dock-platform svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .dock-platform:has(:checked) {
+    background: var(--cream);
+    color: var(--ink);
+  }
+
+  .dock-platform:has(:focus-visible) {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+  }
+
+  .dock-platform:not(:has(:checked)) span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .dock-download {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 50px;
+    padding: 0 24px 0 20px;
+    border-radius: 13px;
+    background: var(--gold);
+    color: var(--ink);
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    transition: background-color 150ms ease-out, transform 150ms ease-out;
+  }
+
+  .dock-download svg {
+    width: 19px;
+    height: 19px;
+  }
+
+  .dock-download:active { transform: scale(0.97); }
+
+  .dock-download:focus-visible {
+    border-radius: 13px;
+    outline-color: var(--cream);
+  }
+
+  .dock-phone,
+  :global(html:is([data-platform="ios"], [data-platform="android"])) :is(.dock-arrow, .dock-platforms) {
+    display: none;
+  }
+
+  :global(html:is([data-platform="ios"], [data-platform="android"])) .dock-phone { display: block; }
+
+  .dock-more {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0 16px 0 12px;
+    font-size: 15px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .dock-platform:hover:not(:has(:checked)) { color: var(--cream); }
+    .dock-download:hover { background: color-mix(in oklch, var(--gold) 80%, white); }
+    .dock-more:hover { color: var(--gold); }
+  }
+
+  .hero-window img {
+    width: 100%;
+    height: auto;
+    border-radius: 16px;
+    background: var(--stage);
+    box-shadow:
+      0 0 0 1px rgb(13 31 45 / 0.5),
+      0 12px 24px -8px rgb(13 31 45 / 0.35),
+      0 48px 80px -24px rgb(13 31 45 / 0.45);
+  }
+
+  @media (max-width: 820px) {
+    .hero {
+      --mark-height: 136px;
+      --view: max(100svh, 760px);
+    }
+
+    .hero > :global(.scene) {
+      bottom: 0;
+      height: auto;
+    }
+
+    .hero-copy { padding-top: calc(var(--nav-height) + 20px); }
+
+    .hero-title { font-size: min(11vw, 72px); }
+
+    .hero-sub {
+      margin-top: 16px;
+      font-size: 16px;
+    }
+
+    .dock { margin-top: 22px; }
+    .dock-more { display: none; }
+    .dock-platform { padding: 0 12px; }
+    .dock-download { padding: 0 18px 0 16px; }
+
+    .hero-window { display: none; }
+  }
+
+  @media (max-width: 374px) {
+    .dock-platform span { display: none; }
+    .dock-platform { padding: 0 10px; }
+    .dock-download { padding: 0 14px 0 12px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dock-platform,
+    .dock-download { transition: none; }
+  }
+</style>

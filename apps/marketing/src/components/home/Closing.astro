@@ -1,0 +1,112 @@
+---
+import { Download, iconSvgElements } from "@supaterm/icons/nodes";
+import { Image } from "astro:assets";
+import appIcon from "../../assets/app-icon.webp";
+import sceneWide from "../../assets/scene-wide.webp";
+import CommandLine from "../CommandLine.astro";
+---
+
+<section class="closing">
+  <div class="container closing-inner">
+    <div class="closing-copy">
+      <h2 class="display">Get Supaterm.</h2>
+      <p>Free and open source. You only pay the agents you already use.</p>
+      <a class="btn btn-primary btn-lg" href="/download">
+        <svg fill="currentColor" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(Download)}></svg>
+        Choose your download
+      </a>
+      <div class="closing-command">
+        <span>Try it without installing</span>
+        <CommandLine command="npx supaterm@latest" />
+      </div>
+    </div>
+    <div class="closing-window" aria-hidden="true">
+      <div class="closing-bar"><i></i><i></i><i></i></div>
+      <div class="closing-scene" style={{ backgroundImage: `url(${sceneWide.src})` }}>
+        <Image src={appIcon} alt="" width={132} height={132} densities={[1, 2]} format="webp" quality={90} loading="lazy" />
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .closing {
+    padding: 96px 0;
+    background: var(--tint);
+  }
+
+  .closing-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    align-items: center;
+    gap: 64px;
+  }
+
+  .closing-copy {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .closing h2 {
+    font-size: clamp(48px, 6vw, 80px);
+    letter-spacing: -0.045em;
+  }
+
+  .closing-copy > p {
+    max-width: 30ch;
+    margin: 16px 0 28px;
+    color: var(--fg-muted);
+    font-size: 19px;
+    line-height: 1.45;
+  }
+
+  .closing-command {
+    display: grid;
+    gap: 8px;
+    margin-top: 28px;
+    color: var(--fg-muted);
+    font-size: 14px;
+  }
+
+  .closing-window {
+    overflow: hidden;
+    border-radius: 16px;
+    background: var(--ink);
+    box-shadow:
+      0 0 0 1px var(--border-strong),
+      0 40px 64px -24px rgb(13 31 45 / 0.45);
+  }
+
+  .closing-bar {
+    display: flex;
+    gap: 8px;
+    padding: 13px 15px;
+  }
+
+  .closing-bar i {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: rgb(255 246 223 / 0.24);
+  }
+
+  .closing-scene {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 16 / 10;
+    background-position: 0 18%;
+    background-size: 150% auto;
+    image-rendering: pixelated;
+  }
+
+  .closing-scene img {
+    image-rendering: auto;
+    filter: drop-shadow(0 16px 20px rgb(13 31 45 / 0.45));
+  }
+
+  @media (max-width: 860px) {
+    .closing { padding: 64px 0; }
+    .closing-inner { grid-template-columns: minmax(0, 1fr); gap: 44px; }
+  }
+</style>

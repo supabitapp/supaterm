@@ -182,7 +182,7 @@ export function mountFloatingB(el: HTMLElement, cover: HTMLCanvasElement | null 
   }
   function frame(now: number) {
     scheduled = false;
-    if (visible && moving && !introOn && !el.hasAttribute("data-idle")) {
+    if (visible && moving && !introOn) {
       const step = Math.min(100, now - last) / (seconds * 1000);
       loopsLeft -= step;
       if (loopsLeft <= 0) {
@@ -225,30 +225,13 @@ export function mountFloatingB(el: HTMLElement, cover: HTMLCanvasElement | null 
     // Out of the hero so no ancestor's stacking can sit above it; its CSS background held the page
     // until now, and from here the zoom draws the backdrop itself.
     document.body.append(coverCanvas);
+    const sky = getComputedStyle(coverCanvas).backgroundColor;
     coverCanvas.style.background = "transparent";
     coverCanvas.style.display = "block";
     const cx = context2d(coverCanvas);
-    const bg = getComputedStyle(document.body).backgroundColor || "#16181d";
-    // The hero's own glow (index.astro .hero: an ellipse min(90vw, 640px) x 360px at 50% 330px).
-    const heroEl = document.querySelector(".hero");
-    const glowColour =
-      heroEl && getComputedStyle(heroEl).getPropertyValue("--accent-surface").trim();
     function backdrop(W: number, H: number) {
-      cx.fillStyle = bg;
+      cx.fillStyle = sky;
       cx.fillRect(0, 0, W, H);
-      if (!heroEl || !glowColour) return;
-      const top = heroEl.getBoundingClientRect().top;
-      const rx = Math.min(0.9 * W, 640);
-      const ry = 360;
-      cx.save();
-      cx.translate(W / 2, top + 330);
-      cx.scale(rx / ry, 1);
-      const g = cx.createRadialGradient(0, 0, 0, 0, 0, ry);
-      g.addColorStop(0, glowColour);
-      g.addColorStop(1, "transparent");
-      cx.fillStyle = g;
-      cx.fillRect(-W, -H, 2 * W, 2 * H);
-      cx.restore();
     }
     const HOLD = 0.06;
     const ZOOM = 0.75;

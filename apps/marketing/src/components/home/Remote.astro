@@ -1,0 +1,224 @@
+---
+import { ArrowRight, Check, iconSvgElements, Lock, LockOpen, Monitor, Smartphone } from "@supaterm/icons/nodes";
+
+const words = ["violin", "garden", "tiger", "lamp"];
+---
+
+<section id="relay" class="remote">
+  <div class="container">
+    <div class="remote-head">
+      <div class="section-head">
+        <h2 class="display"><a class="title-link" href="#relay">End-to-end encrypted. No account needed.</a></h2>
+        <p>With Iroh, you can pair your devices with four words. They connect directly when possible. If they need a relay, it can’t read your messages.</p>
+      </div>
+      <ul class="words" aria-label="Example pairing words">
+        {words.map((word) => <li>{word}</li>)}
+      </ul>
+    </div>
+
+    <div class="remote-card">
+      <div
+        class="path"
+        role="img"
+        aria-label="Your phone encrypts the prompt. It travels directly or through a relay, and your desktop decrypts it."
+      >
+        <div class="node">
+          <div class="node-head">
+            <svg fill="currentColor" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(Smartphone)}></svg>
+            Your phone
+          </div>
+          <code>fix the flaky login test</code>
+          <span class="node-tag">
+            <svg fill="currentColor" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(Lock)}></svg>
+            Encrypted on your phone
+          </span>
+        </div>
+
+        <div class="routes">
+          <span class="route">Direct</span>
+          <span class="route route--fallback">Relay fallback</span>
+        </div>
+
+        <div class="node">
+          <div class="node-head">
+            <svg fill="currentColor" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(Monitor)}></svg>
+            Your desktop
+          </div>
+          <code>fix the flaky login test</code>
+          <span class="node-tag">
+            <svg fill="currentColor" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(LockOpen)}></svg>
+            Decrypted on your desktop
+          </span>
+        </div>
+      </div>
+
+      <div class="remote-foot">
+        {["Pair with a QR code", "No VPN required", "No router setup"].map((point) => (
+          <span><svg fill="currentColor" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(Check)}></svg>{point}</span>
+        ))}
+        <a href="/docs/remote-access">
+          Set up remote access
+          <svg fill="currentColor" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(ArrowRight)}></svg>
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .remote {
+    padding: 96px 0;
+    background: var(--tint);
+  }
+
+  .remote-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 48px;
+    margin-bottom: 40px;
+  }
+
+  .remote-head .section-head { max-width: 640px; margin: 0; }
+
+  .words {
+    display: grid;
+    flex: none;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    list-style: none;
+  }
+
+  .words li {
+    padding: 14px 22px;
+    border-radius: 14px;
+    background: var(--ink);
+    color: var(--gold);
+    font-family: var(--font-mono);
+    font-size: 20px;
+  }
+
+  .remote-card {
+    padding: 32px;
+    border-radius: 24px;
+    background: var(--surface);
+    box-shadow: 0 0 0 1px var(--border);
+  }
+
+  .path {
+    display: grid;
+    grid-template-columns: 1fr minmax(210px, 0.8fr) 1fr;
+    align-items: center;
+  }
+
+  .node {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+    padding: 24px;
+    border-radius: 16px;
+    background: var(--tint);
+  }
+
+  .node-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+  }
+
+  .node code {
+    padding: 12px 14px;
+    overflow: hidden;
+    border-radius: 10px;
+    background: var(--surface);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .node-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--fg-muted);
+    font-size: 14px;
+  }
+
+  .routes { display: grid; gap: 32px; }
+
+  .route {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .route::before,
+  .route::after {
+    content: "";
+    flex: 1;
+    border: 0 solid var(--gold);
+    border-top-width: 4px;
+  }
+
+  .route--fallback { color: var(--fg-muted); }
+
+  .route--fallback::before,
+  .route--fallback::after {
+    border-top: 3px dashed #93a7b4;
+  }
+
+  .remote-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 24px;
+    margin-top: 24px;
+    color: var(--fg-muted);
+    font-size: 15px;
+  }
+
+  .remote-foot :is(span, a) {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+  }
+
+  .remote-foot a {
+    min-height: 44px;
+    margin-left: auto;
+    color: var(--fg);
+    font-weight: 600;
+  }
+
+  @media (max-width: 960px) {
+    .remote-head { flex-direction: column; align-items: flex-start; gap: 28px; }
+    .words { grid-template-columns: repeat(4, auto); }
+  }
+
+  @media (max-width: 860px) {
+    .path { grid-template-columns: 1fr; }
+    .routes { grid-template-columns: 1fr 1fr; gap: 0; }
+    .route { flex-direction: column; gap: 6px; height: 112px; }
+    .route::before,
+    .route::after { border-width: 0 0 0 4px; }
+    .route--fallback::before,
+    .route--fallback::after { border-top: 0; border-left: 3px dashed #93a7b4; }
+    .remote-foot { flex-direction: column; align-items: flex-start; }
+    .remote-foot a { margin-left: 0; }
+  }
+
+  @media (max-width: 640px) {
+    .remote { padding: 64px 0; }
+    .remote-card { padding: 16px; }
+    .words { grid-template-columns: 1fr 1fr; width: 100%; }
+    .words li { font-size: 18px; }
+  }
+</style>

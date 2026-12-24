@@ -1,0 +1,422 @@
+---
+import { ArrowRight, ArrowUp, CalendarClock, iconSvgElements } from "@supaterm/icons/nodes";
+import sceneTall from "../../assets/scene-tall.webp";
+import StoreBadges from "../StoreBadges.astro";
+
+const agents = [
+  { icon: "claude-ai-icon", name: "Claude Code" },
+  { icon: "openai_dark", name: "Codex" },
+  { icon: "antigravity", name: "Antigravity" },
+  { icon: "opencode-dark", name: "OpenCode" },
+  { icon: "cursor_light", name: "Cursor" },
+  { icon: "grok-dark", name: "Grok" },
+  { icon: "meta", name: "Muse Code" },
+];
+
+const diff = [
+  { line: 3312, kind: "", code: "case 'dialog':" },
+  { line: 3313, kind: "", code: "  listenToNonDelegatedEvent('cancel', domElement);" },
+  { line: 3314, kind: "", code: "  listenToNonDelegatedEvent('close', domElement);" },
+  { line: 3315, kind: "add", code: "  listenToNonDelegatedEvent('beforetoggle', domElement);" },
+  { line: 3316, kind: "add", code: "  listenToNonDelegatedEvent('toggle', domElement);" },
+];
+
+const automations = [
+  { name: "Update dependencies", when: "Mon 09:00" },
+  { name: "Triage new issues", when: "On webhook" },
+  { name: "Look for flaky tests", when: "Every 6 hours" },
+];
+---
+
+<section id="agents" class="agents">
+  <div class="container">
+    <div class="section-head">
+      <ul class="agent-tiles" aria-label="Supported coding agents">
+        {agents.map((agent) => (
+          <li><img src={`/harnesses/${agent.icon}.svg`} alt={agent.name} width="30" height="30" /></li>
+        ))}
+      </ul>
+      <h2 class="display">Bring the agents you already use.</h2>
+      <p>Sign in with your own subscriptions. Switch provider or model in the middle of a thread.</p>
+    </div>
+
+    <div class="cards">
+      <article class="card card--narrow card--stacked">
+        <div class="card-copy">
+          <h3>Hand off part of the job</h3>
+          <p>Type @ and a model name. Your agent gives that part to it, in its own worktree if you ask.</p>
+        </div>
+        <div class="app composer" aria-hidden="true">
+          <p>Fix the race in the job queue, then have <span class="mention">@codex</span> review it in a separate worktree</p>
+          <div class="composer-bar">
+            <img src="/harnesses/claude-ai-icon.svg" alt="" width="16" height="16" />
+            <span>Opus 5.5</span>
+            <span class="composer-send"><svg fill="currentColor" width="16" height="16" viewBox="0 0 24 24" set:html={iconSvgElements(ArrowUp)}></svg></span>
+          </div>
+        </div>
+      </article>
+
+      <article class="card card--wide">
+        <div class="card-copy">
+          <h3>Review where you talk</h3>
+          <p>The diff sits beside the thread. Comment on a line and it goes back to the agent.</p>
+        </div>
+        <div class="app diff" aria-hidden="true">
+          <div class="diff-head"><span>ReactDOMComponent.js</span><span class="diff-count">+2</span></div>
+          <div class="diff-lines">
+            {diff.map((row) => (
+              <div class:list={["diff-line", row.kind]}><span>{row.line}</span><code>{row.code}</code></div>
+            ))}
+          </div>
+          <div class="diff-comment">
+            <p>Does this also cover popovers?</p>
+            <span>Send to agent</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="card card--wide">
+        <div class="card-copy">
+          <h3>Put the chores on a schedule</h3>
+          <p>Run a prompt at a set time, on an interval or from a webhook.</p>
+          <a class="card-link" href="/docs/automations">
+            Set up an automation
+            <svg fill="currentColor" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(ArrowRight)}></svg>
+          </a>
+        </div>
+        <div class="app schedule" aria-hidden="true">
+          <div class="schedule-head">Automations</div>
+          {automations.map((automation) => (
+            <div class="schedule-row">
+              <svg fill="currentColor" width="18" height="18" viewBox="0 0 24 24" set:html={iconSvgElements(CalendarClock)}></svg>
+              <span>{automation.name}</span>
+              <span class="schedule-when">{automation.when}</span>
+            </div>
+          ))}
+        </div>
+      </article>
+
+      <article id="mobile" class="card card--narrow card--phone">
+        <div class="card-copy">
+          <h3>Answer from your phone</h3>
+          <p>Approve steps, review pull requests and steer threads.</p>
+          <StoreBadges class="card-stores" />
+        </div>
+        <div class="phone" style={{ backgroundImage: `url(${sceneTall.src})` }} aria-hidden="true">
+          <div class="approval">
+            <strong>Fix the job queue</strong>
+            <code>git push</code>
+            <div><span>Decline</span><span class="approve">Approve</span></div>
+          </div>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<style>
+  .agents { padding: 104px 0 96px; }
+
+  .agent-tiles {
+    display: flex;
+    margin-bottom: 24px;
+    list-style: none;
+  }
+
+  .agent-tiles li {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    border-radius: 15px;
+    background: var(--ink);
+    box-shadow: 0 0 0 3px var(--bg);
+  }
+
+  .agent-tiles li + li { margin-left: -5px; }
+  .agent-tiles li:nth-child(3n + 1) { rotate: -5deg; }
+  .agent-tiles li:nth-child(3n + 2) { rotate: 3deg; translate: 0 3px; }
+  .agent-tiles li:nth-child(3n) { rotate: 6deg; translate: 0 -2px; }
+  .agent-tiles img { width: 30px; height: 30px; object-fit: contain; }
+
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 20px;
+  }
+
+  .card {
+    display: flex;
+    gap: 28px;
+    min-height: 348px;
+    padding: 32px 0 0 32px;
+    overflow: hidden;
+    border-radius: 24px;
+    background: var(--surface);
+    box-shadow: 0 0 0 1px var(--border);
+  }
+
+  .card--narrow { grid-column: span 5; }
+  .card--wide { grid-column: span 7; }
+
+  .card--stacked {
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .card-copy {
+    flex: 0 0 218px;
+    padding-bottom: 32px;
+  }
+
+  .card--stacked .card-copy {
+    flex: none;
+    max-width: 380px;
+    padding: 0 32px 0 0;
+  }
+
+  .card h3 {
+    font-size: 25px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.12;
+    text-wrap: balance;
+  }
+
+  .card-copy p {
+    margin-top: 10px;
+    color: var(--fg-muted);
+    font-size: 16px;
+    line-height: 1.45;
+    text-wrap: pretty;
+  }
+
+  .card-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 44px;
+    margin-top: 6px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .app {
+    flex: 1;
+    min-width: 0;
+    border-radius: 14px 0 0;
+    background: #1d1f24;
+    color: #e4e6ea;
+    font-size: 14px;
+    box-shadow: 0 20px 48px -12px rgb(13 31 45 / 0.4);
+    user-select: none;
+  }
+
+  .composer {
+    flex: none;
+    margin: 0 32px 32px 0;
+    padding: 18px;
+    border-radius: 18px;
+  }
+
+  .composer > p {
+    min-height: 66px;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  .mention {
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: rgb(255 210 51 / 0.16);
+    color: var(--gold);
+    font-weight: 600;
+  }
+
+  .composer-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+    font-weight: 500;
+  }
+
+  .composer-send {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    margin-left: auto;
+    border-radius: 50%;
+    background: #e4e6ea;
+    color: #1d1f24;
+  }
+
+  .diff { padding-top: 6px; }
+
+  .diff-head {
+    display: flex;
+    gap: 10px;
+    padding: 12px 18px;
+    font-weight: 600;
+  }
+
+  .diff-count { color: #63d29a; }
+
+  .diff-line {
+    display: flex;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 26px;
+    white-space: pre;
+  }
+
+  .diff-line span {
+    flex: none;
+    width: 56px;
+    padding-right: 14px;
+    color: #8b9099;
+    text-align: right;
+  }
+
+  .diff-line code { font: inherit; }
+
+  .diff-line.add {
+    background: rgb(72 190 130 / 0.17);
+    box-shadow: inset 3px 0 #48be82;
+  }
+
+  .diff-comment {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 14px 24px 0 56px;
+    padding: 10px 10px 10px 16px;
+    border-radius: 12px;
+    background: #2b2e35;
+  }
+
+  .diff-comment span {
+    flex: none;
+    padding: 7px 12px;
+    border-radius: 8px;
+    background: #e4e6ea;
+    color: #1d1f24;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .schedule-head {
+    padding: 18px 20px 12px;
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  .schedule-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 17px 20px;
+    border-top: 1px solid rgb(255 255 255 / 0.08);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .schedule-row svg { flex: none; color: var(--gold); }
+
+  .schedule-when {
+    margin-left: auto;
+    color: #a3a8b0;
+    font-weight: 400;
+  }
+
+  .card--phone { gap: 20px; }
+  .card--phone .card-copy { flex: 1 1 0; min-width: 0; }
+  .card-stores { flex-direction: column; align-items: flex-start; margin-top: 20px; }
+
+  .phone {
+    align-self: flex-end;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    width: 212px;
+    height: 304px;
+    margin-right: 32px;
+    padding: 76px 10px 0;
+    border: 7px solid var(--ink);
+    border-bottom: 0;
+    border-radius: 34px 34px 0 0;
+    background-position: 78% 82%;
+    background-size: 330px auto;
+    image-rendering: pixelated;
+  }
+
+  .approval {
+    display: grid;
+    gap: 9px;
+    padding: 13px;
+    border-radius: 18px;
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 14px;
+    letter-spacing: -0.01em;
+  }
+
+  .approval code {
+    padding: 6px 9px;
+    border-radius: 7px;
+    background: var(--tint);
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+
+  .approval div { display: flex; gap: 6px; }
+
+  .approval div span {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    height: 32px;
+    border-radius: 9px;
+    background: var(--tint);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .approval div .approve { background: var(--gold); }
+
+  @media (max-width: 1040px) {
+    .card--narrow,
+    .card--wide { grid-column: 1 / -1; }
+
+    .card { min-height: 300px; }
+  }
+
+  @media (max-width: 640px) {
+    .agents { padding: 72px 0 64px; }
+
+    .agent-tiles li { width: 48px; height: 48px; border-radius: 13px; }
+    .agent-tiles img { width: 26px; height: 26px; }
+
+    .card {
+      flex-direction: column;
+      gap: 24px;
+      min-height: 0;
+      padding: 24px 0 0 24px;
+    }
+
+    .card-copy,
+    .card--stacked .card-copy {
+      flex: none;
+      padding: 0 24px 0 0;
+    }
+
+    .app { padding-bottom: 20px; }
+    .composer { margin: 0 24px 24px 0; padding-bottom: 18px; }
+    .card--phone .card-copy { flex: none; }
+    .card-stores { flex-direction: row; }
+    .phone { align-self: center; margin: 0 24px 0 0; }
+  }
+</style>
