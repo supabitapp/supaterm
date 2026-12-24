@@ -70,6 +70,7 @@ import {
   type IconComponent,
   MessagesSquareIcon,
   PencilIcon,
+  RedoIcon,
   LinkIcon,
 } from "@supaterm/icons";
 
@@ -401,27 +402,11 @@ function UserVideoAttachment({
 }
 
 export function UserMessageRow({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
-  const gt = useGT();
   const ctx = use(TimelineRowCtx);
   const { onOpenThread } = ctx;
   const item = row.projectedItem?.item;
   const modelSwitch = item?.type === "user_message" ? item.modelSwitch : undefined;
-  const modelSwitchNote = useModelSwitchNote(ctx.activeThreadEnvironmentId, modelSwitch);
-  const note =
-    modelSwitchNote ??
-    (row.waitingForStep ? (
-      <SharedTooltipTrigger
-        render={
-          <span
-            tabIndex={0}
-            className="-mx-1 min-w-0 rounded-sm px-1 text-end text-xs text-muted-foreground outline-none transition-opacity delay-150 duration-300 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring starting:opacity-0"
-          />
-        }
-        label={gt`The agent reads new messages between steps.`}
-      >
-        <T>Waiting to be read</T>
-      </SharedTooltipTrigger>
-    ) : null);
+  const note = useModelSwitchNote(ctx.activeThreadEnvironmentId, modelSwitch);
   const specialRow =
     ctx.workflowOpening?.messageId === row.message.id ? (
       <WorkflowOpeningBlock
@@ -1388,15 +1373,55 @@ function UserTimelineRow({
 
 function UserMessageDeliveryMarker({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
   const gt = useGT();
-  const problem = resolveUserMessageDelivery({
-    intent: row.message.inputIntent,
+  const intent = row.message.inputIntent;
+  const delivery = resolveUserMessageDelivery({
+    intent,
     status: row.projectedItem?.item.status,
+    continuesSteer: row.continuesSteer === true,
   });
-  if (problem === null) return null;
+  if (delivery === null) return null;
+  const failed = delivery.state === "failed";
+  const cancelled = delivery.state === "cancelled";
+  const unread = delivery.state === "unread";
+  const className =
+    "me-1 flex items-center justify-end gap-1 text-xs leading-none text-muted-foreground";
+  const problem = failed ? (
+    <span className="text-destructive">{gt`Not sent`}</span>
+  ) : cancelled ? (
+    <span className="text-destructive">{gt({ context: "steer status" })`Cancelled`}</span>
+  ) : null;
+  if (!delivery.isSteer) return <div className={className}>{problem}</div>;
   return (
-    <p className="me-1 text-right text-xs leading-none text-destructive">
-      {problem === "failed" ? gt`Not sent` : gt({ context: "steer status" })`Cancelled`}
-    </p>
+    <SharedTooltipTrigger
+      render={
+        <div
+          tabIndex={0}
+          className={cn(
+            className,
+            "me-0 rounded-sm px-1 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+          )}
+          data-user-message-intent={intent}
+        />
+      }
+      label={
+        unread
+          ? gt`Waiting for the agent to read this. It reads steers between steps, after a running command finishes.`
+          : cancelled
+            ? gt`Stopped before the agent confirmed reading this. It may not have been delivered.`
+            : failed
+              ? gt`Not sent`
+              : intent === "promoted_queued_to_steer"
+                ? gt`Originally queued, then promoted to steer the active turn`
+                : gt`Steered the active turn`
+      }
+    >
+      <RedoIcon aria-hidden="true" className="size-3" />
+      {unread
+        ? gt`Steer · waiting to be read`
+        : gt({ context: "noun, a message that steers the running turn" })`Steer`}
+      {problem ? <span aria-hidden="true">·</span> : null}
+      {problem}
+    </SharedTooltipTrigger>
   );
 }
 

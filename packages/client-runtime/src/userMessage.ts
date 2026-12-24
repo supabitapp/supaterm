@@ -137,17 +137,30 @@ export function resolveUserMessagePresentation(message: {
   };
 }
 
-type GroupableUserMessage = Parameters<typeof resolveUserMessagePresentation>[0];
+type GroupableUserMessage = Parameters<typeof resolveUserMessagePresentation>[0] & {
+  readonly inputIntent?: OrchestrationV2UserMessageInputIntent;
+};
 
-/** The delivery problem a user message is labeled with, or null for none. */
+export function isSteerIntent(intent: OrchestrationV2UserMessageInputIntent | undefined) {
+  return intent === "steer" || intent === "promoted_queued_to_steer";
+}
+
+/** What the label on a user message says about its delivery, or null for no label. */
 export function resolveUserMessageDelivery(input: {
   readonly intent: OrchestrationV2UserMessageInputIntent | undefined;
   readonly status: OrchestrationV2TurnItem["status"] | undefined;
-}): "failed" | "cancelled" | null {
+  readonly continuesSteer: boolean;
+}): {
+  readonly isSteer: boolean;
+  readonly state: "unread" | "cancelled" | "failed" | "delivered";
+} | null {
+  const isSteer = isSteerIntent(input.intent);
   // A queued message whose turn could not start is failed.
-  if (input.status === "failed") return "failed";
-  const isSteer = input.intent === "steer" || input.intent === "promoted_queued_to_steer";
-  return isSteer && input.status === "cancelled" ? "cancelled" : null;
+  if (input.status === "failed") return { isSteer, state: "failed" };
+  if (!isSteer) return null;
+  if (input.status === "cancelled") return { isSteer, state: "cancelled" };
+  if (input.continuesSteer) return null;
+  return { isSteer, state: input.status === "pending" ? "unread" : "delivered" };
 }
 
 export function resolveUserMessageGrouping(
@@ -157,8 +170,13 @@ export function resolveUserMessageGrouping(
 ) {
   const isOwnMessage = (value: GroupableUserMessage | undefined) =>
     value?.role === "user" && resolveUserMessagePresentation(value).attribution === null;
+  const groupedWithPrevious = isOwnMessage(message) && isOwnMessage(previous);
   return {
-    groupedWithPrevious: isOwnMessage(message) && isOwnMessage(previous),
+    groupedWithPrevious,
     groupedWithNext: isOwnMessage(message) && isOwnMessage(next),
+    continuesSteer:
+      groupedWithPrevious &&
+      isSteerIntent(message?.inputIntent) &&
+      isSteerIntent(previous?.inputIntent),
   };
 }
