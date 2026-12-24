@@ -9,6 +9,7 @@ const MAX_FADED_ROWS_PER_UPDATE = 40;
 
 type RowPosition = {
   top: number;
+  contentTop: number;
   left: number;
   width: number;
   height: number;
@@ -19,6 +20,12 @@ type RowPosition = {
 // place and in at its new one instead of sliding.
 const crossesWorking = (from: RowPosition, to: RowPosition) =>
   from.section !== to.section && (from.section === "working" || to.section === "working");
+
+// A heading pads its top only under a row, so its box can grow while its label stays still.
+const contentInset = (node: HTMLElement) =>
+  node.dataset.sidebarHeading === undefined
+    ? 0
+    : Number.parseFloat(getComputedStyle(node).paddingTop);
 
 function progress(animation: Animation) {
   return animation.playState === "finished"
@@ -38,7 +45,7 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
   const entering = new Map<HTMLElement, { animation: Animation; travel: number }>();
   const exiting = new Map<HTMLElement, Animation>();
   let released: {
-    tops: Map<HTMLElement, number>;
+    contentTops: Map<HTMLElement, number>;
     /** Where each row but the dragged one sits without its drag transform. */
     homes: Map<HTMLElement, number>;
     scrollTop: number;
@@ -233,6 +240,7 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
             node,
             {
               top: node.offsetTop,
+              contentTop: node.offsetTop + contentInset(node),
               left: node.offsetLeft,
               width: node.offsetWidth,
               height: node.offsetHeight,
@@ -282,9 +290,14 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
       if (!shouldAnimate) clearFades();
       else {
         for (const [node, position] of next) {
-          const previousTop = crossed.has(node) ? undefined : positions!.get(node)?.top;
-          if (previousTop === undefined || previousTop + originDelta === position.top) continue;
-          movedDelta.set(node, originDelta + previousTop + remainingOffset(node) - position.top);
+          const previousTop = crossed.has(node) ? undefined : positions!.get(node)?.contentTop;
+          if (previousTop === undefined || previousTop + originDelta === position.contentTop) {
+            continue;
+          }
+          movedDelta.set(
+            node,
+            originDelta + previousTop + remainingOffset(node) - position.contentTop,
+          );
         }
         for (const [node, position] of positions!) {
           if (kept(node)) continue;
@@ -351,11 +364,11 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
       if (released !== null) {
         if (!reducedMotion?.matches) {
           for (const [node, position] of next) {
-            const top = released.tops.get(node);
+            const top = released.contentTops.get(node);
             if (top === undefined) continue;
-            if (!shelfToggled) move(node, top - position.top);
+            if (!shelfToggled) move(node, top - position.contentTop);
             else if (visible({ ...position, top }, 0, previousViewport))
-              move(node, top - position.top + originDelta);
+              move(node, top - position.contentTop + originDelta);
           }
         }
         released = null;
@@ -371,7 +384,12 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
         (node): node is HTMLElement => node instanceof HTMLElement && !exiting.has(node),
       );
       released = {
-        tops: new Map(rows.map((node) => [node, node.getBoundingClientRect().top - origin])),
+        contentTops: new Map(
+          rows.map((node) => [
+            node,
+            node.getBoundingClientRect().top - origin + contentInset(node),
+          ]),
+        ),
         homes: new Map(
           rows.filter((node) => node !== dragged).map((node) => [node, node.offsetTop]),
         ),
