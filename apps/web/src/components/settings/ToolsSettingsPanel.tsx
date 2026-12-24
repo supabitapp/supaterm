@@ -35,7 +35,12 @@ import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
 import { EditControl, McpServerActions, useMcpServerSettings } from "./McpServerNotices";
 import { useMcpServerDialog } from "./McpServerDialog";
-import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
+import {
+  SettingsEmptyRow,
+  SettingsPageContainer,
+  SettingsRow,
+  SettingsSection,
+} from "./settingsLayout";
 import { useSettingsScope } from "./SettingsScopeContext";
 import {
   classifyMcpServerGroup,
@@ -168,12 +173,24 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
         title={gt`MCP servers`}
         headerAction={
           canManage ? (
-            <EditControl lockedReason={addLockedReason} disabledReason={editDisabledReason}>
-              <Button size="sm" disabled={!canEdit} onClick={servers.add}>
-                <PlusIcon aria-hidden />
-                <T>Add server</T>
-              </Button>
-            </EditControl>
+            <AddServerButton
+              variant="outline"
+              lockedReason={addLockedReason}
+              disabledReason={editDisabledReason}
+              disabled={!canEdit}
+              onAdd={servers.add}
+            />
+          ) : null
+        }
+        emptyAction={
+          canManage ? (
+            <AddServerButton
+              variant="default"
+              lockedReason={addLockedReason}
+              disabledReason={editDisabledReason}
+              disabled={!canEdit}
+              onAdd={servers.add}
+            />
           ) : null
         }
       />
@@ -235,6 +252,29 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
   );
 }
 
+function AddServerButton({
+  variant,
+  lockedReason,
+  disabledReason,
+  disabled,
+  onAdd,
+}: {
+  readonly variant: "outline" | "default";
+  readonly lockedReason: string | undefined;
+  readonly disabledReason: string | undefined;
+  readonly disabled: boolean;
+  readonly onAdd: () => void;
+}) {
+  return (
+    <EditControl lockedReason={lockedReason} disabledReason={disabledReason}>
+      <Button size="sm" variant={variant} disabled={disabled} onClick={onAdd}>
+        <PlusIcon aria-hidden />
+        <T>Add server</T>
+      </Button>
+    </EditControl>
+  );
+}
+
 function ServerStartup({
   server,
   environmentId,
@@ -285,6 +325,7 @@ function McpServerRows({
   title,
   description,
   headerAction,
+  emptyAction,
 }: {
   readonly environmentId: EnvironmentId;
   /** Set for one project's own servers; the environment's otherwise. */
@@ -303,6 +344,8 @@ function McpServerRows({
   readonly title: string;
   readonly description?: ReactNode;
   readonly headerAction?: ReactNode;
+  /** Replaces the header action while the list is empty, so the empty row carries the way in. */
+  readonly emptyAction?: ReactNode;
 }) {
   const m = useMessages();
   const projectId = project?.id;
@@ -317,13 +360,8 @@ function McpServerRows({
     // An older server ignores the project and lists the environment's servers, shown below anyway.
     if (query.data.projectId !== projectId || query.data.servers.length === 0) return null;
   }
-  const section = (rows: ReactNode) => (
-    <SettingsSection
-      id={sectionId}
-      title={title}
-      description={description}
-      headerAction={headerAction}
-    >
+  const section = (rows: ReactNode, action = headerAction) => (
+    <SettingsSection id={sectionId} title={title} description={description} headerAction={action}>
       {rows}
     </SettingsSection>
   );
@@ -367,7 +405,7 @@ function McpServerRows({
     return section(
       <>
         {notice}
-        <SettingsRow
+        <SettingsEmptyRow
           title={<T>No MCP servers</T>}
           description={
             canManage ? (
@@ -376,8 +414,10 @@ function McpServerRows({
               <T>No MCP servers configured on this environment.</T>
             )
           }
+          action={emptyAction}
         />
       </>,
+      emptyAction ? null : headerAction,
     );
   }
 

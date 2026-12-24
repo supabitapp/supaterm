@@ -1225,7 +1225,7 @@ export function ProviderInstanceCard({
       <div
         data-slot="settings-row"
         className={cn(
-          "group relative flex min-h-13 items-center gap-3 px-3 py-1.5 transition-colors sm:px-4",
+          "group relative flex h-13 items-center gap-3 px-3 transition-colors sm:px-4",
           selected
             ? "bg-foreground/[0.07] forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
             : "hover:bg-foreground/[0.04]",
@@ -1248,8 +1248,8 @@ export function ProviderInstanceCard({
           />
           {titleIconNode}
           <span className="min-w-0 flex-1">
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-              <span className="line-clamp-2 text-sm font-medium wrap-anywhere" dir="auto">
+            <span className="flex min-w-0 items-center gap-x-2">
+              <span className="truncate text-sm font-medium" dir="auto">
                 {displayName}
               </span>
               {versionLabel ? (
@@ -1262,19 +1262,19 @@ export function ProviderInstanceCard({
             <span
               className={
                 enabled || updateProgress
-                  ? "mt-0.5 flex items-start gap-1.5 text-xs leading-normal text-muted-foreground"
+                  ? "mt-0.5 flex min-w-0 items-center gap-1.5 text-xs leading-normal text-muted-foreground"
                   : "sr-only"
               }
             >
               {statusDotNode && !updateProgress ? (
-                <span className="flex h-[1.45em] shrink-0 items-center">{statusDotNode}</span>
+                <span className="flex shrink-0 items-center">{statusDotNode}</span>
               ) : null}
               <ProviderStatusDiagnostic detail={statusDiagnostic}>
                 <span
                   tabIndex={statusDiagnostic ? 0 : undefined}
                   aria-live="polite"
                   className={cn(
-                    "line-clamp-2 wrap-anywhere",
+                    "min-w-0 truncate",
                     statusDiagnostic && "pointer-events-auto relative",
                   )}
                 >
@@ -1554,7 +1554,7 @@ export function ProviderInstanceCard({
           <FoldedSettingsSection
             key={instanceId}
             id={`provider-instance-${instanceId}-runtime`}
-            title={gt`Runtime`}
+            title={gt`Launch options`}
             headerPlacement="outside"
           >
             {runtime ?? runtimeFields}
@@ -1562,7 +1562,7 @@ export function ProviderInstanceCard({
         </div>
       ) : !driverOption || deriveProviderSettingsFields(driverOption).length > 0 ? (
         <SettingsSection
-          title={gt`Runtime`}
+          title={gt`Launch options`}
           inert={readOnly}
           aria-disabled={readOnly || undefined}
           className={readOnly ? "opacity-50 select-none" : undefined}
@@ -1572,7 +1572,7 @@ export function ProviderInstanceCard({
       ) : null}
 
       <SettingsSection
-        title={gt`Environment`}
+        title={gt`Environment variables`}
         inert={readOnly || instanceLocks?.wholeEnvironment}
         aria-disabled={readOnly || instanceLocks?.wholeEnvironment || undefined}
         className={readOnly ? "opacity-50 select-none" : undefined}
@@ -1608,14 +1608,23 @@ export function ProviderInstanceCard({
       ) : null}
 
       {driverOption !== undefined ? (
-        <SettingsSection title={gt`Models`}>
+        <SettingsSection
+          title={
+            <>
+              {gt`Models`}
+              {modelsForDisplay.length > 0 ? (
+                <span className="tabular-nums"> · {modelsForDisplay.length}</span>
+              ) : null}
+            </>
+          }
+          description={
+            <T>
+              Model preferences and custom models are saved on the selected environment and shared
+              across connected devices.
+            </T>
+          }
+        >
           <div className="px-3 py-3 sm:px-4">
-            <p className="mb-3 text-xs text-muted-foreground">
-              <T>
-                Model preferences and custom models are saved on the selected environment and shared
-                across connected devices.
-              </T>
-            </p>
             <ProviderModelsSection
               canManageCustomModels={!readOnly}
               canWritePreferences={canWriteSettings}

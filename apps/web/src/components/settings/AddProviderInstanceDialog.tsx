@@ -214,6 +214,9 @@ export function AddProviderInstanceDialog({
   const driverOption = providerClients.get(driver) ?? DEFAULT_DRIVER_OPTION;
   // A policy that owns this driver's launch settings also rules out ChatGPT's own runtime.
   const driverLocks = managedInstanceLocks(managedPolicy, driver, m);
+  const canShowMoreProviders = moreDriverOptions.length > 0 || acpRegistryAllowed;
+  const offersChatGptAccount =
+    offerChatGptAccount && driver === "codex" && !driverLocks?.configKeys.has("setupMode");
   const isAcpRegistry = driver === ACP_REGISTRY_DRIVER_KIND;
   const showRegistrySearch =
     !createdInstanceId &&
@@ -504,48 +507,52 @@ export function AddProviderInstanceDialog({
                 <div id="add-instance-driver-label" className="text-sm font-medium text-foreground">
                   {gt({ context: "wizard step" })`Provider`}
                 </div>
-                <ProviderOptionGrid
-                  options={featuredDriverOptions}
-                  value={driver}
-                  disabled={isPreparingRegistryAgent}
-                  onValueChange={selectDriver}
-                  aria-labelledby="add-instance-driver-label"
-                />
-                {offerChatGptAccount &&
-                driver === "codex" &&
-                !driverLocks?.configKeys.has("setupMode") ? (
-                  <Button
-                    variant="ghost-muted"
-                    size="xs"
-                    className="w-fit"
-                    onClick={() => setAddingChatGptAccount(true)}
-                  >
-                    <T>Connect a ChatGPT account instead</T>
-                  </Button>
-                ) : null}
+                <div className="grid gap-3">
+                  <ProviderOptionGrid
+                    options={featuredDriverOptions}
+                    value={driver}
+                    disabled={isPreparingRegistryAgent}
+                    onValueChange={selectDriver}
+                    aria-labelledby="add-instance-driver-label"
+                  />
+                  {showMoreProviders && moreDriverOptions.length > 0 ? (
+                    <ProviderOptionGrid
+                      options={moreDriverOptions}
+                      value={driver}
+                      disabled={isPreparingRegistryAgent}
+                      onValueChange={selectDriver}
+                      aria-label={gt`More providers`}
+                    />
+                  ) : null}
+                </div>
               </div>
 
-              {wizardStep === 0 && (moreDriverOptions.length > 0 || acpRegistryAllowed) ? (
+              {wizardStep === 0 && (canShowMoreProviders || offersChatGptAccount) ? (
                 <Collapsible open={showMoreProviders} onOpenChange={setShowMoreProviders}>
-                  <div className="flex pt-2">
-                    <CollapsibleTrigger render={<Button variant="ghost-muted" size="xs" />}>
-                      {showMoreProviders ? gt`Show less` : gt`Show more`}
-                      <ChevronDownIcon
-                        aria-hidden
-                        className={cn("transition-transform", showMoreProviders && "rotate-180")}
-                      />
-                    </CollapsibleTrigger>
+                  {/* The ghost padding would inset both labels from the grid's edges. */}
+                  <div className="-mx-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-2">
+                    {canShowMoreProviders ? (
+                      <CollapsibleTrigger render={<Button variant="ghost-muted" size="xs" />}>
+                        {showMoreProviders ? gt`Show less` : gt`Show more`}
+                        <ChevronDownIcon
+                          aria-hidden
+                          className={cn("transition-transform", showMoreProviders && "rotate-180")}
+                        />
+                      </CollapsibleTrigger>
+                    ) : null}
+                    {offersChatGptAccount ? (
+                      <Button
+                        variant="ghost-muted"
+                        size="xs"
+                        onClick={() => setAddingChatGptAccount(true)}
+                      >
+                        <T>Connect a ChatGPT account instead</T>
+                      </Button>
+                    ) : null}
                   </div>
                   {/* WizardPanel already animates its height, so the fold opens without its own. */}
                   <CollapsiblePanel animate={false}>
-                    <div className="space-y-4 pt-4">
-                      <ProviderOptionGrid
-                        options={moreDriverOptions}
-                        value={driver}
-                        disabled={isPreparingRegistryAgent}
-                        onValueChange={selectDriver}
-                        aria-label={gt`More providers`}
-                      />
+                    <div className="space-y-4 pt-4 empty:hidden">
                       {!acpRegistryAllowed ? null : (
                         <div className="flex items-center gap-3 text-xs text-muted-foreground">
                           <div aria-hidden className="flex-1 border-t border-border/70" />
@@ -579,7 +586,7 @@ export function AddProviderInstanceDialog({
                               <T>Search registry</T>
                             </Button>
                           </div>
-                          <SettingsGroup variant="plain">
+                          <SettingsGroup variant="plain" className="-mx-3 sm:-mx-4">
                             <ProviderSettingsForm
                               definition={driverOption}
                               value={configDraft}
@@ -663,7 +670,7 @@ export function AddProviderInstanceDialog({
 
               <SettingsGroup
                 variant="plain"
-                className={cn(wizardStep !== identityStep && "hidden")}
+                className={cn("-mx-3 sm:-mx-4", wizardStep !== identityStep && "hidden")}
               >
                 <SettingsRow
                   title={
@@ -746,7 +753,10 @@ export function AddProviderInstanceDialog({
               </SettingsGroup>
 
               {!isAcpRegistry && driverSettingsFields.length > 0 ? (
-                <SettingsGroup variant="plain" className={cn(wizardStep !== 2 && "hidden")}>
+                <SettingsGroup
+                  variant="plain"
+                  className={cn("-mx-3 sm:-mx-4", wizardStep !== 2 && "hidden")}
+                >
                   <ProviderSettingsForm
                     definition={driverOption}
                     value={configDraft}
