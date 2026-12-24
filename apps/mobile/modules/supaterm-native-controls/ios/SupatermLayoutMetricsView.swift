@@ -19,8 +19,8 @@ final class SupatermLayoutMetricsView: ExpoView {
     if #available(iOS 27.1, *) {
       hasHinge = nil
       addInteraction(UIHingeInteraction { [weak self] _, update in
-        // An iPhone without a hinge still gets one, with an unknown status, when the view joins
-        // a window late. Capability survives detachment and does not follow the hinge angle.
+        // UIKit also hands an iPhone without a hinge a `UIHinge`, with an unknown status, when
+        // the view joins a window late.
         guard let self, self.window != nil, self.hasHinge != true,
           let hinge = update.hinge, hinge.status != .unknown
         else { return }
@@ -41,7 +41,7 @@ final class SupatermLayoutMetricsView: ExpoView {
     publishMetrics()
   }
 
-  /// UIKit reports no known hinge status on devices without a hinge. Without this,
+  /// A device without a hinge never reports a known hinge status. Without this,
   /// an ordinary iPhone never publishes and the navigator never attaches.
   private func assumeNoHingeIfSilent() {
     guard window != nil, hasHinge == nil else { return }
