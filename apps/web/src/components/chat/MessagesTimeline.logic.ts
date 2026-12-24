@@ -1,3 +1,4 @@
+import { approvalTextParts } from "@supaterm/client-runtime/state/thread-requests";
 import {
   dynamicToolTitle,
   formatSearchToolLabel,
@@ -81,6 +82,7 @@ import {
   isOrchestrationV2WorkActive,
   type OrchestrationV2ThreadReference,
   type OrchestrationV2ProjectedTurnItem,
+  type OrchestrationV2TurnItem,
 } from "@supaterm/contracts/orchestrationV2";
 import type { WorktreeSetupSnapshot } from "@supaterm/contracts/worktreeSetup";
 import type { ThreadRunSummary } from "@supaterm/client-runtime/state/shell";
@@ -170,17 +172,50 @@ export function workEntryDisplayLabel(
 
 const graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
-/** A path label's `tail` counts the graphemes after its last "/", so a middle cut keeps the file name. */
-function pathLabel(text: string): { text: string; tail: number } {
-  const fileName = text.slice(text.lastIndexOf("/") + 1);
-  return { text, tail: Array.from(graphemeSegmenter.segment(fileName)).length };
+/** The `path` inside `text`, whose `tail` counts its file name's graphemes so a middle cut keeps them. */
+function workEntryPathLabel(
+  text: string,
+  path: string,
+): { text: string; path: string; tail: number } {
+  const cut = text.includes(path) ? path : text;
+  const fileName = cut.slice(cut.lastIndexOf("/") + 1);
+  return { text, path: cut, tail: Array.from(graphemeSegmenter.segment(fileName)).length };
+}
+
+const ABSOLUTE_PATH = /^(?:[/~]|[A-Za-z]:[\\/])/;
+
+export function approvalFilePath(requestKind: string, detail: string | undefined): string | null {
+  if (requestKind !== "file-change" && requestKind !== "file-read") return null;
+  const text = detail?.trim();
+  if (!text || text.includes("\n")) return null;
+  if (/\s/.test(text) && !ABSOLUTE_PATH.test(text)) return null;
+  const { parts, hiddenLength } = approvalTextParts(text);
+  return hiddenLength === 0 && parts.every((part) => !part.named) ? text : null;
+}
+
+function approvalPathLabel(
+  item: OrchestrationV2TurnItem | undefined,
+  workspaceRoot: string | undefined,
+  resolve: MessageResolver,
+) {
+  if (item?.type !== "approval_request") return null;
+  const path = approvalFilePath(item.requestKind, item.prompt);
+  if (path === null) return null;
+  const relative = formatWorkspaceRelativePath(path, workspaceRoot);
+  const text =
+    item.status === "completed"
+      ? resolve(msg`Approved ${{ path: relative }}`)
+      : item.status === "cancelled"
+        ? resolve(msg`Not approved · ${{ path: relative }}`)
+        : relative;
+  return workEntryPathLabel(text, relative);
 }
 
 export function workEntryDisplay(
   entry: WorkLogEntry,
   workspaceRoot: string | undefined,
   resolve: MessageResolver = mSource,
-): { text: string; tail?: number } {
+): { text: string; path?: string; tail?: number } {
   if (entry.itemType === "system_notice") return { text: entry.label };
   if (entry.itemType === "reasoning" || entry.tone === "thinking") {
     const thought = entry.detail?.trim().replace(/\s+/g, " ");
@@ -210,7 +245,10 @@ export function workEntryDisplay(
   }
   const readPaths = action === "read" ? workEntryReadPaths(entry, workspaceRoot) : [];
   if (action === "read" && readPaths[0]) {
-    return pathLabel(formatReadToolLabel(readPaths[0], readPaths.length - 1, resolve));
+    return workEntryPathLabel(
+      formatReadToolLabel(readPaths[0], readPaths.length - 1, resolve),
+      readPaths[0],
+    );
   }
   const providerRetry =
     entry.projectedItem?.item.type === "error" && entry.projectedItem.item.retry !== undefined;
@@ -223,12 +261,16 @@ export function workEntryDisplay(
   const compactDetail = entry.detail?.trim();
   const detailIsSearchOutput = isSearch && /[\r\n]/.test(compactDetail ?? "");
   if (compactDetail && !providerRetry && action !== "read" && !detailIsSearchOutput) {
-    return { text: compactDetail };
+    return (
+      approvalPathLabel(entry.projectedItem?.item, workspaceRoot, resolve) ?? {
+        text: compactDetail,
+      }
+    );
   }
   const [firstPath] = entry.changedFiles ?? [];
   if (firstPath) {
     const path = formatWorkspaceRelativePath(firstPath, workspaceRoot);
-    return pathLabel(
+    return workEntryPathLabel(
       entry.changedFiles!.length === 1
         ? (workEntryFileLabel(entry, resolve, path) ?? path)
         : resolve(
@@ -240,6 +282,7 @@ export function workEntryDisplay(
               },
             )}`,
           ),
+      path,
     );
   }
   if (action === "read" && !entry.viewedImagePath) {

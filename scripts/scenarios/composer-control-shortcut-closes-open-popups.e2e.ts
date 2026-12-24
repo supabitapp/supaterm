@@ -21,7 +21,7 @@ test(
     await modeTrigger.focus();
 
     await browser.keyboard.press("ControlOrMeta+Shift+G");
-    const branchSearch = browser.locator('input[placeholder="Search refs..."]');
+    const branchSearch = browser.locator('input[placeholder="Search refs…"]');
     await expect(branchSearch).toBeFocused();
 
     await browser.keyboard.press("ControlOrMeta+Shift+A");

@@ -19,7 +19,12 @@ import { Button } from "../ui/button";
 import { FileActionsList, SavedActionsList } from "./ProjectActionsList";
 import { useProjectActionApprovals } from "./useProjectActionApprovals";
 import { useProjectScriptSettings } from "./useProjectScriptSettings";
-import { SettingsRow, SettingsSection, useSettingsControlLock } from "./settingsLayout";
+import {
+  SettingsInertControl,
+  SettingsRow,
+  SettingsSection,
+  useSettingsControlLock,
+} from "./settingsLayout";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { part, plural, T, useGT } from "gt-react";
 
@@ -65,7 +70,8 @@ export function ProjectActionsSettings() {
   ].join(", ");
   const mixed = new Set(actionTargets.map((entry) => JSON.stringify(entry.actions))).size > 1;
   const showsFileActions = !mixed && actions.file.some((action) => action.status !== "replaced");
-  const empty = !mixed && !showsFileActions && actions.saved.length === 0;
+  const empty = !mixed && actions.saved.length === 0;
+  const mixedNotice = mixed && !unreadable;
   const [request, setRequest] = useState<ProjectScriptEditorRequest | null>(null);
   const { saving, reset, remove, submit, turnOn } = useProjectScriptSettings(
     actionTargets.map(({ candidate, config, member, actions: { file } }) => ({
@@ -116,6 +122,17 @@ export function ProjectActionsSettings() {
     approvals.pendingCount > 0 ||
     approvals.failed ||
     (showsFileActions && !approvals.loading);
+  const addAction = (
+    <Button
+      size="sm"
+      variant="outline"
+      disabled={saving || targets.length === 0}
+      onClick={() => setRequest({ scriptId: null, initial: EMPTY_PROJECT_SCRIPT_INPUT })}
+    >
+      <PlusIcon className="size-3.5" />
+      {gt`Add action`}
+    </Button>
+  );
   return (
     <>
       {showsFileSection ? (
@@ -192,37 +209,45 @@ export function ProjectActionsSettings() {
             ? gt`Inherited by every project on this environment unless overridden.`
             : undefined
         }
+        headerAction={
+          <SettingsInertControl reason={actionsLock.reason}>{addAction}</SettingsInertControl>
+        }
       >
-        {mixed && unreadable ? null : mixed ? (
-          <SettingsRow
-            title={gt`Different actions across checkouts`}
-            description={gt`Narrow the selection above to one checkout to edit its list. Adding an action here adds it to every selected checkout.`}
-          />
-        ) : (
-          <SavedActionsList {...listProps} />
-        )}
+        {mixed ? null : <SavedActionsList {...listProps} />}
         <SettingsRow
           serverScoped
           settingKeys={ACTION_SETTING_KEYS}
           mixed={mixed}
-          title={empty ? <T>No actions configured.</T> : gt`Add action`}
+          titleAs={mixedNotice ? "heading" : "note"}
+          title={
+            mixedNotice ? (
+              gt`Different actions across checkouts`
+            ) : isEnvironmentScope ? (
+              empty ? (
+                <T>
+                  No actions yet. An action runs a command in each project’s checkout or worktree,
+                  with an optional shortcut.
+                </T>
+              ) : (
+                <T>
+                  Actions run in each project’s checkout or worktree, with an optional shortcut.
+                </T>
+              )
+            ) : empty ? (
+              <T>
+                No actions yet. An action runs a command in this checkout or its worktree, with an
+                optional shortcut.
+              </T>
+            ) : (
+              <T>Actions run in this checkout or its worktree, with an optional shortcut.</T>
+            )
+          }
           description={
-            isEnvironmentScope
-              ? gt`Runs in each project's checkout or worktree, with an optional shortcut.`
-              : gt`Runs in this checkout or its worktree, with an optional shortcut.`
+            mixedNotice
+              ? gt`Narrow the selection above to one checkout to edit its list. Adding an action here adds it to every selected checkout.`
+              : undefined
           }
           onResetOverride={() => void reset()}
-          control={
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={saving || targets.length === 0}
-              onClick={() => setRequest({ scriptId: null, initial: EMPTY_PROJECT_SCRIPT_INPUT })}
-            >
-              <PlusIcon className="size-3.5" />
-              {empty ? gt`Add action` : gt({ context: "verb, adds a project action" })`Add`}
-            </Button>
-          }
         />
       </SettingsSection>
       {target && (

@@ -123,6 +123,8 @@ export function AutomationsPage() {
   const empty =
     states.some((state) => state.tasks?.length === 0) &&
     states.every((state) => state.offline || state.error !== null || state.tasks?.length === 0);
+  const firstRun =
+    empty && !hasTaskLink && scope.kind === "all" && !states.some((state) => state.hasAnyTask);
   const linkedState = states.find((state) => state.environment.environmentId === linkEnvironmentId);
   const linkedTask =
     search.taskId === undefined
@@ -174,27 +176,33 @@ export function AutomationsPage() {
               </h1>
             </WorkspaceBreadcrumbItem>
           </WorkspaceBreadcrumb>
-          <Button
-            variant="default"
-            disabled={!creationEnvironment}
-            onClick={() => creationEnvironment && openForCreate(creationEnvironment.environmentId)}
-          >
-            <PlusIcon />
-            <T>New automation</T>
-          </Button>
+          {firstRun && creationEnvironment ? null : (
+            <Button
+              variant="default"
+              disabled={!creationEnvironment}
+              onClick={() =>
+                creationEnvironment && openForCreate(creationEnvironment.environmentId)
+              }
+            >
+              <PlusIcon />
+              <T>New automation</T>
+            </Button>
+          )}
         </WorkspacePageHeader>
 
         <div className="topbar-scroll-fade scrollbar-gutter-both flex-1 overflow-y-auto">
           <WorkspacePageContainer width="wide">
-            <ScopeSentence
-              lead={gt`Showing automations for`}
-              presentation="filters"
-              value={search}
-              scope={scope}
-              groups={groups}
-              environments={availableEnvironments}
-              onChange={(next) => void navigate({ search: automationsScopeSearch(next) })}
-            />
+            {firstRun ? null : (
+              <ScopeSentence
+                lead={gt`Showing automations for`}
+                presentation="filters"
+                value={search}
+                scope={scope}
+                groups={groups}
+                environments={availableEnvironments}
+                onChange={(next) => void navigate({ search: automationsScopeSearch(next) })}
+              />
+            )}
             {linkUnavailable ? (
               <SettingsGroup>
                 <AutomationUnavailableNotice />
@@ -234,6 +242,7 @@ export function AutomationsPage() {
             {empty ? (
               <NoAutomationsNotice
                 filtered={states.some((state) => state.hasAnyTask)}
+                primaryAction={firstRun}
                 creationEnvironment={creationEnvironment}
                 onCreate={openForCreate}
               />
@@ -445,10 +454,12 @@ function AutomationUnavailableNotice() {
 
 function NoAutomationsNotice({
   filtered,
+  primaryAction,
   creationEnvironment,
   onCreate,
 }: {
   readonly filtered: boolean;
+  readonly primaryAction: boolean;
   readonly creationEnvironment: EnvironmentPresentation | undefined;
   readonly onCreate: (environmentId: EnvironmentId, template?: AutomationTemplate) => void;
 }) {
@@ -467,12 +478,12 @@ function NoAutomationsNotice({
       >
         {creationEnvironment ? (
           <Button
-            variant="outline"
-            aria-label={gt`Create automation on ${{ environment: creationEnvironment.label }}`}
+            variant={primaryAction ? "default" : "outline"}
+            aria-label={gt`New automation on ${{ environment: creationEnvironment.label }}`}
             onClick={() => onCreate(creationEnvironment.environmentId)}
           >
             <PlusIcon />
-            <T>Create automation</T>
+            <T>New automation</T>
           </Button>
         ) : null}
       </PageEmptyState>
@@ -484,16 +495,19 @@ function NoAutomationsNotice({
       {!filtered ? (
         <PageEmptyTiles title={gt`How a run works`} wide>
           <PageEmptyTile
+            plain
             icon={<AlarmClockIcon />}
             title={gt`On schedule`}
             description={gt`The automation starts at its scheduled time as long as the environment is running.`}
           />
           <PageEmptyTile
+            plain
             icon={<GitBranchIcon />}
             title={gt`In its workspace`}
             description={gt`A project checkout or a fresh worktree, with the model you chose.`}
           />
           <PageEmptyTile
+            plain
             icon={<MessageSquareIcon />}
             title={gt`As a thread`}
             description={gt`It lands in the sidebar as a thread, like any other run.`}

@@ -58,6 +58,7 @@ export function ChatCanvas({
   preview,
   composerOverlayElement,
   findBarOpen = false,
+  laneCentered = false,
   rightPanelOpen,
   children,
   ...props
@@ -71,6 +72,8 @@ export function ChatCanvas({
   preview: ChatCanvasPreview | null;
   composerOverlayElement: HTMLElement | null;
   findBarOpen?: boolean;
+  /** The lane has nothing beside it to keep clear of, as on an empty draft. */
+  laneCentered?: boolean;
 }) {
   const elementRef = useRef<HTMLDivElement | null>(null);
   const widthProbeRef = useRef<HTMLDivElement | null>(null);
@@ -226,7 +229,9 @@ export function ChatCanvas({
           {
             "--chat-timeline-gutter": `${measurements.timelineGutter}px`,
             "--chat-lane-inset-start": `${layout.chat.insetStart}px`,
-            "--chat-lane-inset-end": model.chatLaneInsetEnd,
+            "--chat-lane-inset-end": laneCentered
+              ? "var(--chat-lane-inset-start)"
+              : model.chatLaneInsetEnd,
             ...htmlPreviewLane,
           } as CSSProperties
         }

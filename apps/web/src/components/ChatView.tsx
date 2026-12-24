@@ -4107,14 +4107,16 @@ function ChatViewContent(props: ChatViewProps) {
     keybindings,
     "rightPanel.toggleMaximized",
   );
+  const panelTogglesInMenu =
+    splitPaneId !== null || (isMobileViewport && paneScope !== null && !poppedOut);
   const paneActions =
     paneScope && !poppedOut ? (
       <ChatPaneActions
         paneId={paneScope.paneId}
         shortcuts={{ paneClosable: splitPaneId !== null }}
-        panelMenu={splitPaneId ? <PanelMenuItems {...panelToggleControlProps} /> : null}
+        panelMenu={panelTogglesInMenu ? <PanelMenuItems {...panelToggleControlProps} /> : null}
         attention={
-          splitPaneId !== null &&
+          panelTogglesInMenu &&
           panelToggleControlProps.showThreadPanelControl &&
           panelToggleControlProps.threadPanelHasAttention
         }
@@ -4324,9 +4326,9 @@ function ChatViewContent(props: ChatViewProps) {
                 ) : null
               }
             />
-            {splitPaneId === null ? (
+            {panelTogglesInMenu ? null : (
               <PanelLayoutControls {...panelToggleControlProps} showRightPanelControl={false} />
-            ) : null}
+            )}
             {paneActions}
             {paneScope?.topRight !== false ? <ChatToolsToggleSlot /> : null}
           </TooltipProvider>
@@ -4348,6 +4350,7 @@ function ChatViewContent(props: ChatViewProps) {
             preview={canvasPreview}
             findBarOpen={isThreadFindActive}
             composerOverlayElement={isDraftHeroState ? null : composerOverlayElement}
+            laneCentered={isDraftHeroState && canvasPreview === null}
             data-chat-workspace-drop-target="true"
             onDragEnter={(event) =>
               makeWorkspaceFileDropHandlers(workspaceFileDropHost).onDragEnter(event)
@@ -4555,7 +4558,12 @@ function ChatViewContent(props: ChatViewProps) {
                 TIMELINE_SELECTION_DRAG_LOCK_CLASS,
                 isDraftHeroState
                   ? "pointer-events-none absolute inset-0 z-20 flex flex-col before:basis-[max(0px,calc(50%-5rem))] *:shrink-0 [@media(max-height:34rem)]:before:basis-[max(0px,calc(100%-12rem))]"
-                  : "pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2",
+                  : cn(
+                      "pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-0 before:-z-10 before:h-(--composer-floor) before:bg-background after:pointer-events-none after:absolute after:inset-x-0 after:bottom-(--composer-floor) after:-z-10 after:h-14 after:bg-linear-to-t after:from-background after:to-transparent sm:pt-2",
+                      showComposerModelStrip
+                        ? "[--composer-floor:calc(env(safe-area-inset-bottom)+3.25rem)]"
+                        : "[--composer-floor:calc(env(safe-area-inset-bottom)+1rem)] sm:[--composer-floor:calc(env(safe-area-inset-bottom)+1.25rem)]",
+                    ),
               )}
             >
               <div ref={draftHeroTransitionGroupRef} className="chat-composer-lane w-full">

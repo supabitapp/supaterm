@@ -57,7 +57,7 @@ test(
         await screen.getByRole("button", "Confirm delete", { exact: true }).tap();
       };
       await runCleanup();
-      await screen.getByRole("button", /^Last run/).tap();
+      await screen.getByRole("button", /^Results/).tap();
       await screen.getByText(/^8\.\d{2} MB$/).waitFor();
       const orphanRow = screen
         .getByRole("table", "Last run results")

@@ -152,152 +152,166 @@ export function ProjectIconPicker({
         </Toggle>
       </ToggleGroup>
 
-      {draft.mode !== "emoji" ? (
-        <div>
-          <div className="mb-2 text-xs font-medium text-muted-foreground">
-            <T>Color</T>
-          </div>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label={gt`Icon color`}>
-            {PROJECT_ICON_COLORS.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                aria-label={m(option.label)}
-                aria-pressed={draft.color === option.value}
-                className={cn(
-                  "flex size-6 items-center justify-center rounded-full border border-transparent outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                  draft.color === option.value && "border-foreground/64",
-                )}
-                onClick={() => onDraftChange({ ...draft, color: option.value })}
-              >
-                <span className={cn("size-4 rounded-full", option.swatchClassName)} />
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : null}
-
-      {draft.mode === "icon" ? (
-        <>
-          {/* Native search inputs clear on Escape even during IME composition. */}
-          <Input
-            type="text"
-            role="searchbox"
-            value={query}
-            aria-label={gt`Search icons`}
-            placeholder={gt`Search icons`}
-            onChange={(event) => setQuery(event.currentTarget.value)}
-            onKeyDown={(event) => {
-              if (event.key !== "Escape" || event.nativeEvent.isComposing || event.keyCode === 229)
-                return;
-              if (!query && !event.repeat) return;
-              event.stopPropagation();
-              setQuery("");
-            }}
-          />
-          {/* A fixed height keeps the centered dialog still as results change; the wrapper
-              sizes it because ScrollArea's own `size-full` beats a height class. */}
-          <div className="h-64">
-            <ScrollArea scrollFade>
-              {icons.length === 0 ? (
-                <p className="py-8 text-center text-sm text-muted-foreground">
-                  <T>No icons found.</T>
-                </p>
-              ) : (
-                <div className="grid grid-cols-8 gap-1 p-0.5 sm:grid-cols-10">
-                  {icons.map((icon) => (
-                    <button
-                      key={icon.name}
-                      type="button"
-                      aria-label={iconLabel(icon.name)}
-                      aria-pressed={draft.iconName === icon.name}
-                      className={cn(
-                        "flex aspect-square items-center justify-center rounded-md border border-transparent outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring forced-colors:aria-pressed:outline-2 forced-colors:aria-pressed:outline-solid forced-colors:aria-pressed:-outline-offset-2 forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-dashed forced-colors:focus-visible:-outline-offset-2 forced-colors:aria-pressed:focus-visible:outline-4 forced-colors:aria-pressed:focus-visible:outline-double forced-colors:aria-pressed:focus-visible:-outline-offset-4",
-                        draft.iconName === icon.name && "border-border bg-accent",
-                        selectedColorClassName,
-                      )}
-                      onClick={() => onDraftChange({ ...draft, iconName: icon.name })}
-                    >
-                      <NodeIcon node={icon.node} className="size-5" />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </ScrollArea>
-          </div>
-        </>
-      ) : draft.mode === "monogram" ? (
-        <div className="flex items-center gap-4 py-2">
-          <ProjectMonogram
-            text={validMonogram ? monogram : automatic.monogram}
-            color={draft.color}
-            className="size-12"
-          />
-          <div className="flex-1 space-y-2">
-            <label htmlFor="project-monogram" className="text-sm font-medium">
-              <T>Letters</T>
-            </label>
-            <Input
-              id="project-monogram"
-              onKeyDown={enterKeyDown}
-              value={draft.letters}
-              onChange={(event) => onDraftChange({ ...draft, letters: event.currentTarget.value })}
-              aria-describedby="project-monogram-hint"
-              aria-invalid={!validMonogram}
-              autoComplete="off"
-            />
-            <p id="project-monogram-hint" className="text-xs text-muted-foreground">
-              <T>One or two letters or numbers.</T>
-            </p>
-          </div>
-        </div>
-      ) : (
-        <>
-          <ScrollArea scrollFade className="max-h-64">
-            <div className="grid grid-cols-8 gap-1 p-0.5 sm:grid-cols-10">
-              {PROJECT_EMOJIS.map((option) => (
+      {/* One height for every mode keeps the centered dialog and its mode toggle still. */}
+      <div className="flex h-100 flex-col gap-4">
+        {draft.mode !== "emoji" ? (
+          <div>
+            <div className="mb-2 text-xs font-medium text-muted-foreground">
+              <T>Color</T>
+            </div>
+            <div
+              className="-ms-1 grid w-fit grid-cols-9 gap-1.5"
+              role="group"
+              aria-label={gt`Icon color`}
+            >
+              {PROJECT_ICON_COLORS.map((option) => (
                 <button
-                  key={option.emoji}
+                  key={option.value}
                   type="button"
                   aria-label={m(option.label)}
-                  aria-pressed={draft.emoji === option.emoji}
+                  aria-pressed={draft.color === option.value}
                   className={cn(
-                    "flex aspect-square items-center justify-center rounded-md border border-transparent text-xl outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring forced-colors:aria-pressed:outline-2 forced-colors:aria-pressed:outline-solid forced-colors:aria-pressed:-outline-offset-2 forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-dashed forced-colors:focus-visible:-outline-offset-2 forced-colors:aria-pressed:focus-visible:outline-4 forced-colors:aria-pressed:focus-visible:outline-double forced-colors:aria-pressed:focus-visible:-outline-offset-4",
-                    draft.emoji === option.emoji && "border-border bg-accent",
+                    "flex size-6 items-center justify-center rounded-full border border-transparent outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                    draft.color === option.value && "border-foreground/64",
                   )}
-                  onClick={() => {
-                    setCustomEmoji("");
-                    setPickedEmoji(option.emoji);
-                    onDraftChange({ ...draft, emoji: option.emoji });
-                  }}
+                  onClick={() => onDraftChange({ ...draft, color: option.value })}
                 >
-                  {option.emoji}
+                  <span className={cn("size-4 rounded-full", option.swatchClassName)} />
                 </button>
               ))}
             </div>
-          </ScrollArea>
-          <div>
-            <div className="mb-2 text-xs font-medium text-muted-foreground">
-              <T>Or paste any emoji</T>
-            </div>
+          </div>
+        ) : null}
+
+        {draft.mode === "icon" ? (
+          <>
+            {/* Native search inputs clear on Escape even during IME composition. */}
             <Input
-              value={customEmoji}
-              onKeyDown={enterKeyDown}
-              aria-label={gt`Custom emoji`}
-              placeholder={gt`Paste an emoji`}
-              aria-invalid={invalidCustomEmoji}
-              onChange={(event) => {
-                const value = event.currentTarget.value;
-                setCustomEmoji(value);
-                onDraftChange({
-                  ...draft,
-                  emoji: value.trim() ? (firstEmoji(value) ?? value) : pickedEmoji,
-                });
+              type="text"
+              role="searchbox"
+              value={query}
+              aria-label={gt`Search icons`}
+              placeholder={gt`Search icons`}
+              onChange={(event) => setQuery(event.currentTarget.value)}
+              onKeyDown={(event) => {
+                if (
+                  event.key !== "Escape" ||
+                  event.nativeEvent.isComposing ||
+                  event.keyCode === 229
+                )
+                  return;
+                if (!query && !event.repeat) return;
+                event.stopPropagation();
+                setQuery("");
               }}
             />
+            {/* The wrapper sizes the list because ScrollArea's own `size-full` beats a height class. */}
+            <div className="min-h-0 flex-1">
+              <ScrollArea scrollFade>
+                {icons.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-muted-foreground">
+                    <T>No icons found.</T>
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-8 gap-1 p-0.5 sm:grid-cols-10">
+                    {icons.map((icon) => (
+                      <button
+                        key={icon.name}
+                        type="button"
+                        aria-label={iconLabel(icon.name)}
+                        aria-pressed={draft.iconName === icon.name}
+                        className={cn(
+                          "flex aspect-square items-center justify-center rounded-md border border-transparent outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring forced-colors:aria-pressed:outline-2 forced-colors:aria-pressed:outline-solid forced-colors:aria-pressed:-outline-offset-2 forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-dashed forced-colors:focus-visible:-outline-offset-2 forced-colors:aria-pressed:focus-visible:outline-4 forced-colors:aria-pressed:focus-visible:outline-double forced-colors:aria-pressed:focus-visible:-outline-offset-4",
+                          draft.iconName === icon.name && "border-border bg-accent",
+                          selectedColorClassName,
+                        )}
+                        onClick={() => onDraftChange({ ...draft, iconName: icon.name })}
+                      >
+                        <NodeIcon node={icon.node} className="size-5" />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </ScrollArea>
+            </div>
+          </>
+        ) : draft.mode === "monogram" ? (
+          <div className="flex items-center gap-4 py-2">
+            <ProjectMonogram
+              text={validMonogram ? monogram : automatic.monogram}
+              color={draft.color}
+              className="size-12"
+            />
+            <div className="flex-1 space-y-2">
+              <label htmlFor="project-monogram" className="text-sm font-medium">
+                <T>Letters</T>
+              </label>
+              <Input
+                id="project-monogram"
+                onKeyDown={enterKeyDown}
+                value={draft.letters}
+                onChange={(event) =>
+                  onDraftChange({ ...draft, letters: event.currentTarget.value })
+                }
+                aria-describedby="project-monogram-hint"
+                aria-invalid={!validMonogram}
+                autoComplete="off"
+              />
+              <p id="project-monogram-hint" className="text-xs text-muted-foreground">
+                <T>One or two letters or numbers.</T>
+              </p>
+            </div>
           </div>
-        </>
-      )}
+        ) : (
+          <>
+            <div>
+              <ScrollArea scrollFade className="max-h-64">
+                <div className="grid grid-cols-8 gap-1 p-0.5 sm:grid-cols-10">
+                  {PROJECT_EMOJIS.map((option) => (
+                    <button
+                      key={option.emoji}
+                      type="button"
+                      aria-label={m(option.label)}
+                      aria-pressed={draft.emoji === option.emoji}
+                      className={cn(
+                        "flex aspect-square items-center justify-center rounded-md border border-transparent text-xl outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring forced-colors:aria-pressed:outline-2 forced-colors:aria-pressed:outline-solid forced-colors:aria-pressed:-outline-offset-2 forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-dashed forced-colors:focus-visible:-outline-offset-2 forced-colors:aria-pressed:focus-visible:outline-4 forced-colors:aria-pressed:focus-visible:outline-double forced-colors:aria-pressed:focus-visible:-outline-offset-4",
+                        draft.emoji === option.emoji && "border-border bg-accent",
+                      )}
+                      onClick={() => {
+                        setCustomEmoji("");
+                        setPickedEmoji(option.emoji);
+                        onDraftChange({ ...draft, emoji: option.emoji });
+                      }}
+                    >
+                      {option.emoji}
+                    </button>
+                  ))}
+                </div>
+              </ScrollArea>
+            </div>
+            <div>
+              <div className="mb-2 text-xs font-medium text-muted-foreground">
+                <T>Or paste any emoji</T>
+              </div>
+              <Input
+                value={customEmoji}
+                onKeyDown={enterKeyDown}
+                aria-label={gt`Custom emoji`}
+                placeholder={gt`Paste an emoji`}
+                aria-invalid={invalidCustomEmoji}
+                onChange={(event) => {
+                  const value = event.currentTarget.value;
+                  setCustomEmoji(value);
+                  onDraftChange({
+                    ...draft,
+                    emoji: value.trim() ? (firstEmoji(value) ?? value) : pickedEmoji,
+                  });
+                }}
+              />
+            </div>
+          </>
+        )}
+      </div>
     </>
   );
 }

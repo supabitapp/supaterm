@@ -1,6 +1,5 @@
-import type { OrchestrationV2PlanStep } from "@supaterm/contracts/orchestrationV2";
-import { CheckIcon, ChevronDownIcon, CircleDotIcon, CircleIcon } from "@supaterm/icons";
-import { msg, useGT, useMessages, type Msg } from "gt-react";
+import { ChevronDownIcon } from "@supaterm/icons";
+import { useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
 import { textDirection } from "~/textDirection";
@@ -9,14 +8,9 @@ import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import { type TaskListPlan } from "../../session-logic";
 import { Button } from "../ui/button";
 import { ScrollArea } from "../ui/scroll-area";
+import { PLAN_STEP_STATUS_ICON, PLAN_STEP_STATUS_LABEL } from "./planStepStatus";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import { THREAD_DETAILS_PANEL_BORDERLESS_INSET_CLASS } from "./threadDetailsPanelStyles";
-
-const STATUS_LABEL = {
-  pending: msg({ context: "task step that has not started" })`Pending`,
-  running: msg("Running"),
-  completed: msg("Completed"),
-} satisfies Record<OrchestrationV2PlanStep["status"], string | Msg>;
 
 /** The agent's latest task list; collapsed, or in a short card, it keeps only the current step. */
 export function ThreadDetailsTasks({
@@ -105,49 +99,42 @@ export function ThreadDetailsTasks({
       >
         <ul className={cn("flex flex-col text-xs", THREAD_DETAILS_PANEL_BORDERLESS_INSET_CLASS)}>
           {!expanded && !current ? (
-            <li className="py-1 text-muted-foreground/60">{gt`All done`}</li>
+            <li className="py-1 text-muted-foreground">{gt`All done`}</li>
           ) : null}
-          {(expanded ? plan.steps : current ? [current] : []).map((step) => (
-            <li key={step.id} className="flex min-w-0 items-start gap-2 py-1">
-              <span
-                aria-hidden
-                className={cn(
-                  "flex h-4 shrink-0 items-center [&>svg]:size-3.5",
-                  step.status === "completed"
-                    ? "text-success"
-                    : step.status === "running"
-                      ? "text-primary"
-                      : "text-muted-foreground/40",
-                )}
-              >
-                {step.status === "completed" ? (
-                  <CheckIcon />
-                ) : step.status === "running" ? (
-                  <CircleDotIcon />
-                ) : (
-                  <CircleIcon />
-                )}
-              </span>
-              <span
-                className={cn(
-                  "min-w-0 flex-1 text-pretty wrap-anywhere",
-                  step.status === "completed"
-                    ? "text-muted-foreground/60"
-                    : step.status === "running"
-                      ? "text-foreground/90"
-                      : "text-muted-foreground",
-                )}
-              >
-                <span className="sr-only">{m(STATUS_LABEL[step.status])}: </span>
-                {step.text}
-              </span>
-              {step.durationMs !== undefined ? (
-                <span className="shrink-0 text-3xs/4 text-muted-foreground/50 tabular-nums">
-                  {formatDuration(step.durationMs, m)}
+          {(expanded ? plan.steps : current ? [current] : []).map((step) => {
+            const StatusIcon = PLAN_STEP_STATUS_ICON[step.status];
+            return (
+              <li key={step.id} className="flex min-w-0 items-start gap-2 py-1">
+                <span
+                  aria-hidden
+                  className={cn(
+                    "flex h-4 shrink-0 items-center [&>svg]:size-3.5",
+                    step.status === "completed"
+                      ? "text-success"
+                      : step.status === "running"
+                        ? "text-primary"
+                        : "text-muted-foreground/40",
+                  )}
+                >
+                  <StatusIcon />
                 </span>
-              ) : null}
-            </li>
-          ))}
+                <span
+                  className={cn(
+                    "min-w-0 flex-1 text-pretty wrap-anywhere",
+                    step.status === "running" ? "text-foreground/90" : "text-muted-foreground",
+                  )}
+                >
+                  <span className="sr-only">{m(PLAN_STEP_STATUS_LABEL[step.status])}: </span>
+                  {step.text}
+                </span>
+                {step.durationMs !== undefined ? (
+                  <span className="shrink-0 text-2xs text-muted-foreground tabular-nums">
+                    {formatDuration(step.durationMs, m)}
+                  </span>
+                ) : null}
+              </li>
+            );
+          })}
         </ul>
       </ScrollArea>
     </ThreadDetailsSection>

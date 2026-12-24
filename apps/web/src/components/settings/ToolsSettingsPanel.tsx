@@ -29,7 +29,12 @@ import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
 import { EditControl, McpServerActions, useMcpServerSettings } from "./McpServerNotices";
 import { useMcpServerDialog } from "./McpServerDialog";
-import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
+import {
+  SettingsEmptyRow,
+  SettingsPageContainer,
+  SettingsRow,
+  SettingsSection,
+} from "./settingsLayout";
 import { useSettingsScope } from "./SettingsScopeContext";
 import {
   classifyMcpServerGroup,
@@ -159,7 +164,7 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
         headerAction={
           canManage ? (
             <EditControl lockedReason={addLockedReason} disabledReason={editDisabledReason}>
-              <Button size="sm" disabled={!canEdit} onClick={servers.add}>
+              <Button size="sm" variant="outline" disabled={!canEdit} onClick={servers.add}>
                 <PlusIcon aria-hidden />
                 <T>Add server</T>
               </Button>
@@ -272,13 +277,8 @@ function McpServerRows({
     // An older server ignores the project and lists the environment's servers, shown below anyway.
     if (query.data.projectId !== projectId || query.data.servers.length === 0) return null;
   }
-  const section = (rows: ReactNode) => (
-    <SettingsSection
-      id={sectionId}
-      title={title}
-      description={description}
-      headerAction={headerAction}
-    >
+  const section = (rows: ReactNode, action = headerAction) => (
+    <SettingsSection id={sectionId} title={title} description={description} headerAction={action}>
       {rows}
     </SettingsSection>
   );
@@ -322,7 +322,7 @@ function McpServerRows({
     return section(
       <>
         {notice}
-        <SettingsRow
+        <SettingsEmptyRow
           title={<T>No MCP servers</T>}
           description={
             canManage ? (
@@ -331,8 +331,10 @@ function McpServerRows({
               <T>No MCP servers configured on this environment.</T>
             )
           }
+          action={headerAction}
         />
       </>,
+      null,
     );
   }
 

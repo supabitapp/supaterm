@@ -1,6 +1,8 @@
 import { sourceControlInstallHintText } from "@supaterm/client-runtime/contract-labels";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
+import { SettingsStatusPanel } from "./SettingsStatusPanel";
 import { SettingsStatusRow } from "./SettingsStatusRow";
+import { ExternalLinkIcon } from "@supaterm/icons";
 import * as Duration from "effect/Duration";
 import * as Option from "effect/Option";
 import { useState, type ReactNode } from "react";
@@ -31,8 +33,7 @@ import { useLiveRefresh } from "../../hooks/useLiveRefresh";
 import { cn } from "../../lib/utils";
 import { useEnvironmentQuery } from "../../state/query";
 import { sourceControlEnvironment } from "../../state/sourceControl";
-import { Badge } from "../ui/badge";
-import { Button } from "../ui/button";
+import { Button, InlineButton } from "../ui/button";
 import { Collapsible, CollapsibleContent } from "../ui/collapsible";
 import {
   Empty,
@@ -70,7 +71,7 @@ import { useSearchableSetting, sourceControlHostSettingsSearchId } from "./setti
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import { sourceControlIcon } from "~/sourceControlPresentation";
-import { T, useMessages, useGT, msg, Var } from "gt-react";
+import { T, useMessages, useGT, Var } from "gt-react";
 import { type MessageResolver } from "../../i18n/messages";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
@@ -135,19 +136,6 @@ function isProviderDiscoveryItem(
   return "auth" in item;
 }
 
-function authPresentation(auth: SourceControlProviderAuth): {
-  readonly label: string;
-  readonly badge: "secondary" | null;
-} {
-  if (auth.status === "authenticated") {
-    return { label: msg("Authenticated"), badge: null };
-  }
-  if (auth.status === "unauthenticated") {
-    return { label: msg("Not authenticated"), badge: "secondary" };
-  }
-  return { label: msg("Status unknown"), badge: null };
-}
-
 function RedactedAccount(props: { readonly account: string | null }) {
   const gt = useGT();
   return (
@@ -180,99 +168,136 @@ function itemMark(item: VcsDiscoveryItem | SourceControlProviderDiscoveryItem) {
   return host ? { Icon: sourceControlIcon(host) } : null;
 }
 
-function itemSummary({
+const CODE_CHIP_CLASS = "rounded bg-muted px-1 py-px text-xs box-decoration-clone sm:text-2xs";
+const HINT_CLASS =
+  "text-pretty text-sm leading-relaxed text-muted-foreground wrap-anywhere sm:text-xs";
+const HINT_TOKEN = /(`[^`]*`|https?:\/\/[^\s<>`]*[^\s<>`.,;:!?)])/;
+
+function InstallHint({ text }: { readonly text: string }) {
+  const parts = text.split("`").length % 2 === 0 ? [text] : text.split(HINT_TOKEN);
+  return (
+    <p className={HINT_CLASS}>
+      {parts.map((part, index) =>
+        index % 2 === 0 ? (
+          part
+        ) : part.startsWith("`") ? (
+          // oxlint-disable-next-line react/no-array-index-key -- parts never reorder and two may read alike
+          <code key={index} dir="ltr" className={CODE_CHIP_CLASS}>
+            {part.slice(1, -1)}
+          </code>
+        ) : (
+          <InlineButton
+            // oxlint-disable-next-line react/no-array-index-key -- parts never reorder and two may read alike
+            key={index}
+            render={<a href={part} target="_blank" rel="noreferrer noopener" />}
+          >
+            {part.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+            <ExternalLinkIcon aria-hidden className="size-3" />
+          </InlineButton>
+        ),
+      )}
+    </p>
+  );
+}
+
+function itemState({
   item,
   auth,
   authAccount,
-  resolve,
 }: {
   readonly item: VcsDiscoveryItem | SourceControlProviderDiscoveryItem;
   readonly auth: SourceControlProviderAuth | null;
   readonly authAccount: string | null;
-  readonly resolve: MessageResolver;
 }) {
-  const installHint = sourceControlInstallHintText(item.installHint, resolve);
   if (item.status !== "available") {
     return (
       <span>
-        <T>
-          Unavailable. <Var>{installHint}</Var>
-        </T>
+        <T>Not installed</T>
       </span>
     );
   }
-
-  if (auth) {
-    if (auth.status === "authenticated") {
-      const authDetail = optionLabel(auth.detail);
-      return (
-        <>
-          <span>
-            <T>Authenticated</T>
-          </span>
-          {authAccount ? (
-            <>
-              <span aria-hidden>
-                <T context="authenticated as an account">as</T>
-              </span>
-              <RedactedAccount account={authAccount} />
-            </>
-          ) : null}
-          {authDetail ? <span>· {authDetail}</span> : null}
-        </>
-      );
-    }
-
-    if (!item.executable && auth.status === "unauthenticated") {
-      return (
-        <span>
-          <T>
-            Available. <Var>{installHint}</Var>
-          </T>
-        </span>
-      );
-    }
-
-    if (auth.status === "unauthenticated" && auth.accounts?.some((entry) => entry.authenticated)) {
-      return (
-        <span>
-          {optionLabel(auth.detail) ?? (
-            <T>
-              Every <Var>{item.label}</Var> host is turned off.
-            </T>
-          )}
-        </span>
-      );
-    }
-
-    if (auth.status === "unauthenticated") {
-      return (
-        <span>
-          <T>
-            <Var>{item.label}</Var> is not authenticated on this server. Sign in or configure
-            credentials using the{" "}
-            <code className="rounded bg-muted px-1 py-px text-2xs">
-              <Var>{item.executable}</Var>
-            </code>{" "}
-            tool on the server host to enable change request features.
-          </T>
-        </span>
-      );
-    }
-    const authDetail = optionLabel(auth.detail);
+  if (auth === null) {
     return (
       <span>
-        <T>
-          Could not verify <Var>{item.label}</Var>. <Var>{authDetail ?? installHint}</Var>
-        </T>
+        <T>Installed</T>
       </span>
     );
   }
-
+  if (auth.status === "authenticated") {
+    const authDetail = optionLabel(auth.detail);
+    return (
+      <>
+        <span>
+          {authAccount ? (
+            <T>
+              Connected as{" "}
+              <Var>
+                <RedactedAccount account={authAccount} />
+              </Var>
+            </T>
+          ) : (
+            <T>Connected</T>
+          )}
+        </span>
+        {authDetail ? <span>· {authDetail}</span> : null}
+      </>
+    );
+  }
+  if (auth.status === "unknown") {
+    return (
+      <span>
+        <T>Status unknown</T>
+      </span>
+    );
+  }
+  if (item.executable && auth.accounts?.some((entry) => entry.authenticated)) {
+    return (
+      <span>
+        {optionLabel(auth.detail) ?? (
+          <T>
+            Every <Var>{item.label}</Var> host is turned off.
+          </T>
+        )}
+      </span>
+    );
+  }
   return (
     <span>
-      <T>Available</T>
+      <T>Signed out</T>
     </span>
+  );
+}
+
+function itemHint({
+  item,
+  auth,
+  hasSettings,
+  resolve,
+}: {
+  readonly item: VcsDiscoveryItem | SourceControlProviderDiscoveryItem;
+  readonly auth: SourceControlProviderAuth | null;
+  readonly hasSettings: boolean;
+  readonly resolve: MessageResolver;
+}) {
+  const installHint = sourceControlInstallHintText(item.installHint, resolve);
+  if (item.status !== "available") return <InstallHint text={installHint} />;
+  if (auth === null || auth.status === "authenticated") return null;
+  if (auth.status === "unknown") {
+    return <InstallHint text={optionLabel(auth.detail) ?? installHint} />;
+  }
+  if (!item.executable) return hasSettings ? null : <InstallHint text={installHint} />;
+  if (auth.accounts?.some((entry) => entry.authenticated)) return null;
+  return (
+    <p className={HINT_CLASS}>
+      <T>
+        <Var>{item.label}</Var> is not authenticated on this server. Sign in or configure
+        credentials using the{" "}
+        <code className={CODE_CHIP_CLASS}>
+          <Var>{item.executable}</Var>
+        </code>{" "}
+        tool on the server host to enable change request features.
+      </T>
+    </p>
   );
 }
 
@@ -288,10 +313,11 @@ function DiscoveryItemRow({
   const messages = useMessages();
   const version = optionLabel(item.version);
   const auth = isProviderDiscoveryItem(item) ? item.auth : null;
-  const authStatus = auth ? authPresentation(auth) : null;
   const authAccount = auth ? optionLabel(auth.account) : null;
   const [isExpanded, setIsExpanded] = useState(false);
-  const hasDetails = children !== undefined;
+  const hasSettings = children !== undefined;
+  const hint = itemHint({ item, auth, hasSettings, resolve: messages });
+  const hasDetails = hasSettings || hint !== null;
   const searchTargetId = useSettingsSearchTargetId();
 
   const [expandedForSearchTargetId, setExpandedForSearchTargetId] = useState<string | null>(null);
@@ -312,21 +338,21 @@ function DiscoveryItemRow({
         label={item.label}
         icon={mark ? <mark.Icon className="size-4.5 text-foreground/80" /> : null}
         dotClassName={itemStatusDot(item)}
-        summary={itemSummary({ item, auth, authAccount, resolve: messages })}
+        summary={itemState({ item, auth, authAccount })}
         toggleLabel={hasDetails ? gt`Toggle ${{ label: item.label }} details` : null}
       >
         {version ? (
-          <code className="text-xs text-muted-foreground wrap-anywhere">{version}</code>
-        ) : null}
-        {authStatus?.badge ? (
-          <Badge variant={authStatus.badge} size="sm">
-            {messages(authStatus.label)}
-          </Badge>
+          <code className="min-w-0 flex-1 basis-0 truncate text-xs text-muted-foreground">
+            {version}
+          </code>
         ) : null}
       </SettingsStatusRow>
       {hasDetails ? (
         <CollapsibleContent>
-          <div className="px-3 pb-4 pt-1 sm:px-4">{children}</div>
+          <SettingsStatusPanel>
+            {hint !== null && hasSettings ? <div className="pb-3">{hint}</div> : hint}
+            {children}
+          </SettingsStatusPanel>
         </CollapsibleContent>
       ) : null}
     </Collapsible>
@@ -356,9 +382,11 @@ function GitFetchIntervalSettings() {
   return (
     <SettingsSearchTarget id={setting.id} className="grid gap-3">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0 space-y-1">
+        <div className="min-w-0 space-y-0.5">
           <div className="flex min-w-0 items-center gap-1">
-            <span className="text-xs font-medium text-foreground">{setting.title}</span>
+            <span className="text-base font-medium text-foreground sm:text-sm">
+              {setting.title}
+            </span>
             <PolicyTooltip>
               {gt`This interval is configured for Git only. The shared Background activity policy still decides whether Git refreshes may run when the timer fires. Custom intervals appear as Advanced in Maintenance settings.`}
             </PolicyTooltip>
@@ -383,7 +411,7 @@ function GitFetchIntervalSettings() {
               ) : null}
             </span>
           </div>
-          <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground">
+          <p className="max-w-prose text-pretty text-sm leading-normal text-muted-foreground sm:text-xs">
             <T>
               Refresh remote branches in the background. Set to 0 to avoid automatic Git prompts.
             </T>
@@ -596,7 +624,7 @@ export function SourceControlSettingsPanel() {
             id={environmentId === null ? searchableSetting("source-control").id : undefined}
             title={
               <>
-                {gt`Version Control`}
+                {gt`Version control`}
                 {environmentSuffix}
               </>
             }
@@ -617,7 +645,7 @@ export function SourceControlSettingsPanel() {
               id={searchableSetting("source-control").id}
               title={
                 <>
-                  {gt`Version Control`}
+                  {gt`Version control`}
                   {environmentSuffix}
                 </>
               }

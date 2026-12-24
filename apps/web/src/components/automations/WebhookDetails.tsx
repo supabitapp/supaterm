@@ -274,9 +274,14 @@ export function WebhookEndpointField({
   const endpoint = task?.webhook;
   if (!task || !endpoint) {
     return (
-      <p className="text-sm text-muted-foreground">
-        <T>The URL appears after you save.</T>
-      </p>
+      <div className="space-y-1.5">
+        <Label>
+          <T>Webhook URL</T>
+        </Label>
+        <p className="text-xs text-muted-foreground">
+          <T>The URL appears after you save.</T>
+        </p>
+      </div>
     );
   }
   const {
@@ -308,6 +313,9 @@ export function WebhookEndpointField({
   };
   return (
     <div className="space-y-1.5">
+      <Label>
+        <T>Webhook URL</T>
+      </Label>
       <div className="flex items-center gap-2">
         <Input
           readOnly

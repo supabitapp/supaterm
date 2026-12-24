@@ -9,6 +9,10 @@ import { pickSnoozePreset, resolveSnoozePresets, type SnoozePreset } from "../Si
 import { Menu, MenuItem, MenuItemDetail, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { cn } from "~/lib/utils";
+import {
+  SIDEBAR_ROW_ACTION_CLASS_NAME,
+  SIDEBAR_ROW_ACTION_MUTED_CLASS_NAME,
+} from "./sidebarRowLayout";
 
 export function SidebarSnoozeButton({
   open,
@@ -44,10 +48,9 @@ export function SidebarSnoozeButton({
                   onDoubleClick={(event) => event.stopPropagation()}
                   onPointerDown={(event) => event.stopPropagation()}
                   className={cn(
-                    "inline-flex h-5 cursor-pointer items-center justify-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                    onDismissWoke
-                      ? "text-info-foreground"
-                      : "text-muted-foreground/65 hover:text-foreground",
+                    SIDEBAR_ROW_ACTION_CLASS_NAME,
+                    "data-popup-open:bg-foreground/8",
+                    onDismissWoke ? "text-info-foreground" : SIDEBAR_ROW_ACTION_MUTED_CLASS_NAME,
                   )}
                 />
               }

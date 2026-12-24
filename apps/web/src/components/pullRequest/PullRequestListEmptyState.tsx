@@ -5,49 +5,80 @@ import { PlusIcon, SearchIcon } from "@supaterm/icons";
 import { openCommandPalette } from "../../commandPaletteBus";
 import { Button } from "../ui/button";
 import { PullRequestListGhost } from "./PullRequestGhosts";
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "../ui/empty";
+import { PullRequestGlyph } from "./pullRequestIcons";
 import { part, plural, T, useGT, Var } from "gt-react";
+import type { ReactNode } from "react";
 
 function shortQuery(query: string): string {
   return query.length <= 48 ? query : `${graphemePrefix(query, 48).trimEnd()}…`;
 }
 
-function BranchMark({ joined }: { joined: boolean }) {
+export function SearchEmptyState({
+  icon,
+  title,
+  query,
+  hint,
+  action,
+  refreshing,
+  onClearQuery,
+  onRefresh,
+}: {
+  icon: ReactNode;
+  title: ReactNode;
+  query: string;
+  hint: ReactNode;
+  action?: ReactNode;
+  refreshing: boolean;
+  onClearQuery: () => void;
+  onRefresh: () => void;
+}) {
+  const gt = useGT();
   return (
-    <svg
-      aria-hidden
-      viewBox="0 0 120 72"
-      className="h-20 w-32 text-muted-foreground/60"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M10 58h100" className="text-muted-foreground/30" stroke="currentColor" />
-      <circle cx="10" cy="58" r="5" fill="currentColor" fillOpacity={0.25} />
-      <circle cx="110" cy="58" r="5" fill="currentColor" fillOpacity={0.25} />
-      {joined ? (
-        <path d="M30 58c0-18 8-26 24-26h12c16 0 24 8 24 26" />
-      ) : (
-        <>
-          <path d="M30 58c0-18 8-26 24-26h4" />
-          <path
-            d="M90 58c0-18-8-26-24-26h-4"
-            strokeDasharray="2 7"
-            className="text-muted-foreground/50"
-          />
-        </>
-      )}
-      <circle
-        cx="60"
-        cy="32"
-        r={joined ? 5 : 4}
-        fill={joined ? "currentColor" : "none"}
-        fillOpacity={0.25}
-        className={joined ? undefined : "text-muted-foreground/45"}
-      />
-    </svg>
+    <Empty>
+      <EmptyMedia variant="icon">{icon}</EmptyMedia>
+      <EmptyHeader className="max-w-[min(100%,24rem)]">
+        <EmptyTitle>{title}</EmptyTitle>
+        <EmptyDescription className="max-w-full">
+          <span className="flex max-w-full justify-center">
+            <T>
+              “
+              <span dir="auto" className="line-clamp-1 min-w-0 text-start break-all">
+                <Var>{query}</Var>
+              </span>
+              ”
+            </T>
+          </span>
+          {hint}
+        </EmptyDescription>
+      </EmptyHeader>
+      <div className="flex flex-wrap justify-center gap-2">
+        {action}
+        <Button size="sm" variant="outline" onClick={onClearQuery}>
+          <SearchIcon className="size-3.5" />
+          <T>Clear search</T>
+        </Button>
+        <Button size="sm" variant="outline" disabled={refreshing} onClick={onRefresh}>
+          <RefreshIcon size="sm" refreshing={refreshing} />
+          {refreshing ? gt`Checking…` : gt`Check again`}
+        </Button>
+      </div>
+    </Empty>
+  );
+}
+
+function PullRequestEmptyMedia() {
+  return (
+    <EmptyMedia variant="icon">
+      <PullRequestGlyph.pullRequest />
+    </EmptyMedia>
   );
 }
 
@@ -80,13 +111,13 @@ export function PullRequestListEmptyState({
   const shownQuery = shortQuery(query);
   const loadMoreButton = canLoadMore ? (
     <Button size="sm" variant="outline" disabled={loadingMore} onClick={onLoadMore}>
-      {loadingMore ? gt`Loading...` : gt`Load more pull requests`}
+      {loadingMore ? gt`Loading…` : gt`Load more pull requests`}
     </Button>
   ) : null;
   if (!hasProjects) {
     return (
       <Empty>
-        <BranchMark joined={false} />
+        <PullRequestEmptyMedia />
         <EmptyHeader>
           <EmptyTitle>
             <T>No projects in this workspace</T>
@@ -118,64 +149,46 @@ export function PullRequestListEmptyState({
     const searchError = searchErrors[0];
     const otherErrorCount = searchErrors.length - 1;
     return (
-      <Empty>
-        <BranchMark joined={false} />
-        <EmptyHeader>
-          <EmptyTitle>
-            {searchError ? (
+      <SearchEmptyState
+        icon={<PullRequestGlyph.pullRequest />}
+        title={searchError ? <T>Could not finish searching</T> : <T>No pull requests match</T>}
+        query={shownQuery}
+        hint={
+          searchError === undefined ? (
+            canLoadMore ? (
               <T>
-                Could not finish searching for “<Var>{shownQuery}</Var>”
+                Nothing loaded so far matches it. Load more pull requests to search older ones, or
+                try fewer words.
               </T>
             ) : (
               <T>
-                Nothing matches “<Var>{shownQuery}</Var>”
+                The hosts were searched for it. Try fewer words, or search by number, author or
+                branch.
               </T>
-            )}
-          </EmptyTitle>
-          <EmptyDescription>
-            {searchError === undefined ? (
-              canLoadMore ? (
-                <T>
-                  Nothing loaded so far matches it. Load more pull requests to search older ones, or
-                  try fewer words.
-                </T>
-              ) : (
-                <T>
-                  The hosts were searched for it. Try fewer words, or search by number, author or
-                  branch.
-                </T>
-              )
-            ) : otherErrorCount === 0 ? (
-              searchError.message
-            ) : (
-              gt`${{ error: searchError.message }} ${plural(
-                { count: otherErrorCount },
-                {
-                  one: part`${{ count: otherErrorCount }} more project could not be searched.`,
-                  other: part`${{ count: otherErrorCount }} more projects could not be searched.`,
-                },
-              )}`
-            )}
-          </EmptyDescription>
-        </EmptyHeader>
-        <div className="flex flex-wrap justify-center gap-2">
-          {loadMoreButton}
-          <Button size="sm" variant="outline" onClick={onClearQuery}>
-            <SearchIcon className="size-3.5" />
-            <T>Clear search</T>
-          </Button>
-          <Button size="sm" variant="outline" disabled={refreshing} onClick={onRefresh}>
-            <RefreshIcon size="sm" refreshing={refreshing} />
-            {refreshing ? gt`Checking...` : gt`Check again`}
-          </Button>
-        </div>
-      </Empty>
+            )
+          ) : otherErrorCount === 0 ? (
+            searchError.message
+          ) : (
+            gt`${{ error: searchError.message }} ${plural(
+              { count: otherErrorCount },
+              {
+                one: part`${{ count: otherErrorCount }} more project could not be searched.`,
+                other: part`${{ count: otherErrorCount }} more projects could not be searched.`,
+              },
+            )}`
+          )
+        }
+        action={loadMoreButton}
+        refreshing={refreshing}
+        onClearQuery={onClearQuery}
+        onRefresh={onRefresh}
+      />
     );
   }
 
   return (
     <Empty>
-      <BranchMark joined={false} />
+      <PullRequestEmptyMedia />
       <EmptyHeader>
         <EmptyTitle>{filtered ? gt`Nothing under these filters` : gt`No pull requests`}</EmptyTitle>
         <EmptyDescription>
@@ -188,7 +201,7 @@ export function PullRequestListEmptyState({
         {loadMoreButton}
         <Button size="sm" variant="outline" disabled={refreshing} onClick={onRefresh}>
           <RefreshIcon size="sm" refreshing={refreshing} />
-          {refreshing ? gt`Checking...` : gt`Check again`}
+          {refreshing ? gt`Checking…` : gt`Check again`}
         </Button>
       </div>
     </Empty>

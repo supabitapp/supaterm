@@ -369,19 +369,20 @@ export function UsagePage() {
           entry.serverConfig?.environment.capabilities.usageLimitSources,
       )?.[0]
     : undefined;
-  const providerSettings = providerEnvironment ? (
+  const providerSettingsLink = providerEnvironment ? (
+    <Link
+      to="/settings/providers"
+      search={{ environmentId: providerEnvironment }}
+      hash="usage-providers"
+      hashScrollIntoView={false}
+    />
+  ) : null;
+  const providerSettings = providerSettingsLink ? (
     <Button
       variant="ghost-muted"
       size="sm"
       aria-label={gt`Usage providers`}
-      render={
-        <Link
-          to="/settings/providers"
-          search={{ environmentId: providerEnvironment }}
-          hash="usage-providers"
-          hashScrollIntoView={false}
-        />
-      }
+      render={providerSettingsLink}
     >
       <SlidersHorizontalIcon aria-hidden />
       <span className="hidden @4xl/usage-header:inline">{gt`Usage providers`}</span>
@@ -565,7 +566,18 @@ export function UsagePage() {
                   : gt`Select an environment to see usage.`}
               </p>
             ) : showingLimits ? (
-              <UsageLimitsSection now={limitsNow} accessPrompts={accessPrompts} />
+              <UsageLimitsSection
+                now={limitsNow}
+                accessPrompts={accessPrompts}
+                emptyAction={
+                  providerSettingsLink ? (
+                    <Button variant="outline" size="sm" render={providerSettingsLink}>
+                      <SlidersHorizontalIcon aria-hidden />
+                      {gt`Usage providers`}
+                    </Button>
+                  ) : null
+                }
+              />
             ) : accessPrompts.length > 0 ? (
               <UsageAccessQuestion prompts={accessPrompts} />
             ) : shown === null ? (

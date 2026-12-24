@@ -47,6 +47,7 @@ import {
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Input } from "../ui/input";
+import { Label } from "../ui/label";
 import { Radio, RadioGroup } from "../ui/radio-group";
 import { WizardFooter, WizardHeader, WizardPanel, WizardPopup, WizardSteps } from "../ui/wizard";
 import { WorkLogRow } from "./WorkLog";
@@ -377,10 +378,10 @@ function LinkRequestDialog(props: {
                   />
                 ) : null}
                 {asksAddress ? (
-                  <label className="block space-y-1.5">
-                    <span className="block text-xs font-medium text-foreground">
+                  <label className="grid gap-1.5">
+                    <Label render={<span />}>
                       <T>Address</T>
-                    </span>
+                    </Label>
                     <Input
                       value={address}
                       onChange={(event) => setAddress(event.target.value)}
@@ -420,10 +421,10 @@ function LinkRequestDialog(props: {
                         onUseCode={() => setManualFor(targetKey)}
                       />
                     ) : (
-                      <label className="block space-y-1.5">
-                        <span className="block text-xs font-medium text-foreground">
+                      <label className="grid gap-1.5">
+                        <Label render={<span />}>
                           <T>Pairing code</T>
-                        </span>
+                        </Label>
                         <Input
                           data-broadcast-field
                           value={pairingCode}
@@ -519,10 +520,10 @@ function MachinePicker(props: {
   const gt = useGT();
   const labelId = useId();
   return (
-    <div className="space-y-2">
-      <span id={labelId} className="block text-xs font-medium">
+    <div className="grid gap-2">
+      <Label id={labelId} render={<span />}>
         {gt({ context: "label for a list of machines to choose from" })`Machine`}
-      </span>
+      </Label>
       <RadioGroup
         aria-labelledby={labelId}
         value={props.value}

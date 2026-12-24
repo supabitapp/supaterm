@@ -3,13 +3,13 @@ import {
   OPTIONAL_NAVIGATION_ENTRIES,
 } from "@supaterm/client-runtime/navigation-entries";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { ChartColumnIcon, ChevronDownIcon, ClockIcon } from "@supaterm/icons";
+import { ChartColumnIcon, ClockIcon } from "@supaterm/icons";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import { IssueGlyph } from "../issue/issuePresentation";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
-import { Button } from "../ui/button";
 import { Menu, MenuCheckboxItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { SettingResetButton, SettingsRow } from "./settingsLayout";
+import { SettingsMenuTrigger } from "./SettingsMenuTrigger";
 import { useSearchableSetting } from "./settingsSearch";
 
 const NAVIGATION_ENTRY_ICONS = {
@@ -23,13 +23,14 @@ export function SidebarNavigationSettings() {
   const gt = useGT();
   const m = useMessages();
   const setting = useSearchableSetting();
+  const row = setting("navigation-entries");
   const [hidden, setHidden] = useHiddenNavigationEntries();
   const visibleCount = OPTIONAL_NAVIGATION_ENTRIES.filter(
     (entry) => !hidden.includes(entry),
   ).length;
   return (
     <SettingsRow
-      {...setting("navigation-entries")}
+      {...row}
       devicePreference
       description={<T>Choose sidebar links for this device. Settings is always visible.</T>}
       resetAction={
@@ -44,19 +45,13 @@ export function SidebarNavigationSettings() {
         <Menu>
           <MenuTrigger
             render={
-              <Button
-                variant="ghost"
-                size="comfortable"
-                className="-mx-2 -my-1.5 w-[calc(100%+1rem)] justify-between @min-[32rem]/settings-row:w-56 @min-[32rem]/settings-row:justify-end"
-                aria-label={gt`Navigation entries: ${{ enabled: visibleCount }} of ${{ total: OPTIONAL_NAVIGATION_ENTRIES.length }} on`}
-              />
+              <SettingsMenuTrigger label={row.title}>
+                <T>
+                  <Var>{visibleCount}</Var> of <Var>{OPTIONAL_NAVIGATION_ENTRIES.length}</Var> on
+                </T>
+              </SettingsMenuTrigger>
             }
-          >
-            <T>
-              <Var>{visibleCount}</Var> of <Var>{OPTIONAL_NAVIGATION_ENTRIES.length}</Var> on
-            </T>
-            <ChevronDownIcon aria-hidden className="size-3" />
-          </MenuTrigger>
+          />
           <MenuPopup align="end">
             {OPTIONAL_NAVIGATION_ENTRIES.map((entry) => {
               const Icon = NAVIGATION_ENTRY_ICONS[entry];

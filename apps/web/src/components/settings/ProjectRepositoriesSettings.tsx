@@ -43,7 +43,7 @@ import {
 } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
-import { MiddleTruncate } from "../ui/middle-truncate";
+import { ProjectCheckoutPath, ProjectCheckoutTitle } from "./ProjectCheckoutLabel";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
 import { msg, T, useGT, Var, useMessages, type Msg } from "gt-react";
 
@@ -68,16 +68,38 @@ export function ProjectRepositoriesSettings({
     (member) => !member.isScratch && member.trackedFolders !== undefined,
   );
   if (checkouts.length === 0) return null;
+  const spansEnvironments = members.some(
+    (member) => member.environmentId !== members[0]!.environmentId,
+  );
   return (
-    <SettingsSection id="project-repositories" title={gt`Repositories`}>
+    <SettingsSection
+      id="project-repositories"
+      title={gt`Repositories`}
+      description={
+        <T>
+          Repositories inside a checkout join the project automatically. Add a folder to bring in
+          one from somewhere else.
+        </T>
+      }
+    >
       {checkouts.map((member) => (
-        <CheckoutRepositories key={member.physicalProjectKey} member={member} />
+        <CheckoutRepositories
+          key={member.physicalProjectKey}
+          member={member}
+          showEnvironment={spansEnvironments}
+        />
       ))}
     </SettingsSection>
   );
 }
 
-function CheckoutRepositories({ member }: { member: SidebarProjectGroupMember }) {
+function CheckoutRepositories({
+  member,
+  showEnvironment,
+}: {
+  member: SidebarProjectGroupMember;
+  showEnvironment: boolean;
+}) {
   const m = useMessages();
   const gt = useGT();
   const environmentId = member.environmentId;
@@ -150,8 +172,8 @@ function CheckoutRepositories({ member }: { member: SidebarProjectGroupMember })
   return (
     <>
       <SettingsRow
-        title={member.environmentLabel ?? gt`Environment`}
-        description={<MiddleTruncate dir="ltr" value={member.workspaceRoot} className="flex" />}
+        title={<ProjectCheckoutTitle member={member} showEnvironment={showEnvironment} />}
+        description={<ProjectCheckoutPath workspaceRoot={member.workspaceRoot} />}
         control={
           <Button
             size="sm"
@@ -164,52 +186,43 @@ function CheckoutRepositories({ member }: { member: SidebarProjectGroupMember })
           </Button>
         }
       />
-      {folders.length === 0 ? (
-        <p className="px-3 py-2 text-base text-muted-foreground sm:px-4 sm:text-sm">
-          <T>
-            Repositories inside this folder are part of the project as soon as they are there. Add a
-            folder to bring in one from somewhere else.
-          </T>
-        </p>
-      ) : (
-        folders.map((folder) => (
-          <SettingsRow
-            key={folder.path}
-            className="py-2"
-            title={
-              <span className="flex min-w-0 items-center gap-2">
-                <span className="min-w-0 truncate" dir={textDirection(folder.name)}>
-                  {folder.name}
-                </span>
-                {folder.state ? (
-                  <Badge size="sm" variant={folder.state === "missing" ? "warning" : "outline"}>
-                    {m(FOLDER_STATE_LABELS[folder.state])}
-                  </Badge>
-                ) : null}
+      {folders.map((folder) => (
+        <SettingsRow
+          key={folder.path}
+          className="py-2"
+          title={
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="min-w-0 truncate" dir={textDirection(folder.name)}>
+                {folder.name}
               </span>
-            }
-            description={
-              <code className="block max-w-full truncate font-mono">
-                {trackedFolderDisplayPath(folder.path, member.workspaceRoot)}
-              </code>
-            }
-            control={
-              // A repository inside the project folder is there for as long as it is on disk.
-              folder.discovered === true ? null : (
-                <Button
-                  size="xs"
-                  variant="ghost"
-                  disabled={disabled}
-                  aria-label={gt`Remove ${{ name: folder.name }} from the project`}
-                  onClick={() => void save({ untrack: folder.path }, gt`Failed to remove folder`)}
-                >
-                  <T>Remove</T>
-                </Button>
-              )
-            }
-          />
-        ))
-      )}
+              {folder.state ? (
+                <Badge size="sm" variant={folder.state === "missing" ? "warning" : "outline"}>
+                  {m(FOLDER_STATE_LABELS[folder.state])}
+                </Badge>
+              ) : null}
+            </span>
+          }
+          description={
+            <code className="block max-w-full truncate font-mono">
+              {trackedFolderDisplayPath(folder.path, member.workspaceRoot)}
+            </code>
+          }
+          control={
+            // A repository inside the project folder is there for as long as it is on disk.
+            folder.discovered === true ? null : (
+              <Button
+                size="xs"
+                variant="ghost"
+                disabled={disabled}
+                aria-label={gt`Remove ${{ name: folder.name }} from the project`}
+                onClick={() => void save({ untrack: folder.path }, gt`Failed to remove folder`)}
+              >
+                <T>Remove</T>
+              </Button>
+            )
+          }
+        />
+      ))}
       {suggested.map((folder) => (
         <SettingsRow
           key={folder.path}

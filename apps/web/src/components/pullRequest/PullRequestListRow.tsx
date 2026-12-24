@@ -84,20 +84,20 @@ export function PullRequestRowLines({
 }) {
   const page = layout === "page";
   return (
-    <span className="min-w-0 flex-1">
-      <span
-        className={cn(
-          "flex min-w-0 items-center gap-1.5",
-          page &&
-            "@max-md/issue-list:flex-wrap @max-md/issue-list:gap-y-1 @max-md/pr-list:flex-wrap @max-md/pr-list:gap-y-1",
-        )}
-      >
+    <span
+      className={cn(
+        "min-w-0 flex-1",
+        page &&
+          "@max-md/pr-list:grid @max-md/pr-list:grid-cols-[auto_minmax(0,1fr)_auto_auto] @max-md/pr-list:items-center @max-md/pr-list:gap-x-1.5 @max-md/pr-list:gap-y-1",
+      )}
+    >
+      <span className={cn("flex min-w-0 items-center gap-1.5", page && "@max-md/pr-list:contents")}>
         {page ? null : number}
         <span
           className={cn(
             "min-w-0 truncate text-sm",
             page &&
-              "@max-md/issue-list:w-full @max-md/issue-list:line-clamp-2 @max-md/issue-list:whitespace-normal @max-md/issue-list:wrap-anywhere @max-md/pr-list:w-full @max-md/pr-list:line-clamp-2 @max-md/pr-list:whitespace-normal @max-md/pr-list:wrap-anywhere",
+              "@max-md/pr-list:col-span-4 @max-md/pr-list:line-clamp-2 @max-md/pr-list:whitespace-normal @max-md/pr-list:wrap-anywhere",
           )}
           dir={textDirection(title)}
         >
@@ -108,29 +108,48 @@ export function PullRequestRowLines({
           <span className="flex shrink-0 items-center gap-1 text-2xs">{signals}</span>
         ) : null}
         {status ? (
-          <span className="ml-auto flex shrink-0 items-center gap-1.5 text-2xs">{status}</span>
+          <span
+            className={cn(
+              "ml-auto flex shrink-0 items-center gap-1.5 text-2xs",
+              page && "@max-md/pr-list:col-start-3 @max-md/pr-list:row-start-2",
+            )}
+          >
+            {status}
+          </span>
         ) : null}
       </span>
       <span
         className={cn(
           "flex min-w-0 items-center gap-1.5 overflow-hidden text-2xs text-muted-foreground",
-          metaStatus && "@max-md/pr-list:flex-wrap @max-md/pr-list:gap-y-1",
+          page && "@max-md/pr-list:contents",
           metaClassName,
         )}
       >
-        {meta}
-        {metaStatus ? (
-          <span className="ml-auto flex min-w-0 max-w-3/5 shrink-0 items-center gap-2 pl-2 @max-md/pr-list:ml-0 @max-md/pr-list:max-w-none @max-md/pr-list:basis-full @max-md/pr-list:justify-between @max-md/pr-list:pl-0">
+        <span
+          className={cn(
+            "flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden",
+            page && "@max-md/pr-list:col-start-2 @max-md/pr-list:row-start-2",
+          )}
+        >
+          {meta}
+        </span>
+        {metaStatus || updatedAt ? (
+          <span
+            className={cn(
+              "ml-auto flex shrink-0 items-center gap-2",
+              metaStatus && "min-w-0 max-w-3/5 pl-2",
+              page &&
+                (metaStatus
+                  ? "@max-md/pr-list:col-span-4 @max-md/pr-list:row-start-3 @max-md/pr-list:ml-0 @max-md/pr-list:max-w-none @max-md/pr-list:pl-0"
+                  : "@max-md/pr-list:col-start-4 @max-md/pr-list:row-start-2"),
+            )}
+          >
             {metaStatus}
             {updatedAt ? (
-              <span className="shrink-0 whitespace-nowrap tabular-nums">
+              <span className="ml-auto shrink-0 whitespace-nowrap tabular-nums">
                 <RelativeTime timestamp={updatedAt} />
               </span>
             ) : null}
-          </span>
-        ) : updatedAt ? (
-          <span className="ml-auto shrink-0 whitespace-nowrap tabular-nums">
-            <RelativeTime timestamp={updatedAt} />
           </span>
         ) : null}
       </span>

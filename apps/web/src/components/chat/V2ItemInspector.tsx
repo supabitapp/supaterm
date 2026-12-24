@@ -45,6 +45,7 @@ import {
 } from "./CommandOutputPanel";
 import { resolveExternalWebLinkHref } from "./externalLinkContextMenu";
 import type { ExpandedImagePreview } from "./ExpandedImagePreview";
+import { PLAN_STEP_STATUS_ICON, PLAN_STEP_STATUS_LABEL } from "./planStepStatus";
 import { ShellCommandBlock } from "./ShellCommandBlock";
 import type { TurnItemSource } from "./timelineRowContext";
 import {
@@ -407,6 +408,39 @@ function ToolCallBody(
   );
 }
 
+type PlanStep = Extract<OrchestrationV2TurnItem, { type: "todo_list" }>["steps"][number];
+
+const PLAN_STEP_CLASS = {
+  completed: "text-muted-foreground",
+  running: "text-foreground",
+  pending: "text-secondary-label",
+} satisfies Record<PlanStep["status"], string>;
+
+function PlanSteps({ steps }: { readonly steps: ReadonlyArray<PlanStep> }) {
+  const m = useMessages();
+  return (
+    <ul className="flex flex-col gap-1 text-sm leading-relaxed">
+      {steps.map((step) => {
+        const Icon = PLAN_STEP_STATUS_ICON[step.status];
+        return (
+          <li key={step.id} className={cn("flex items-start gap-2", PLAN_STEP_CLASS[step.status])}>
+            <span className="flex h-lh shrink-0 items-center">
+              <Icon
+                role="img"
+                aria-label={m(PLAN_STEP_STATUS_LABEL[step.status])}
+                className="size-3.5 text-icon-muted"
+              />
+            </span>
+            <span className="min-w-0" dir="auto">
+              {step.text}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspectorProps) {
   const gt = useGT();
   const m = useMessages();
@@ -639,16 +673,7 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
       {item.type === "error" ? (
         <StructuredValue value={providerErrorPresentation(item, m, locale).detail} />
       ) : null}
-      {item.type === "todo_list" ? (
-        <StructuredValue
-          value={item.steps
-            .map(
-              (step) =>
-                `${step.status === "completed" ? "✓" : step.status === "running" ? "◉" : "○"} ${step.text}`,
-            )
-            .join("\n")}
-        />
-      ) : null}
+      {item.type === "todo_list" ? <PlanSteps steps={item.steps} /> : null}
     </div>
   );
 });

@@ -47,7 +47,7 @@ test(
 
       await addDevice.tap();
       await create.tap();
-      await expect(screen.getByRole("heading", "Connect a device")).toBeVisible();
+      await expect(screen.getByRole("heading", "Pair a device")).toBeVisible();
     } finally {
       release.resolve();
       await browser.unroute(pairingToken);

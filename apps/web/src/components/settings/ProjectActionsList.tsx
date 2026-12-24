@@ -1,7 +1,7 @@
 import type { ResolvedKeybindingsConfig } from "@supaterm/contracts/keybindings";
 import type { ProjectScript } from "@supaterm/contracts/project";
 import type { ProjectActions, ProjectFileAction } from "@supaterm/shared/projectScripts";
-import { SettingsIcon } from "@supaterm/icons";
+import { PencilIcon } from "@supaterm/icons";
 import { type ReactNode, useId } from "react";
 import { shortcutLabelForCommand } from "../../keybindings";
 import { commandForProjectScript, projectScriptTriggers } from "../../projectScripts";
@@ -59,7 +59,7 @@ function ProjectActionRow({
         disabled={disabled || off}
         onClick={() => onEdit(script)}
       >
-        <SettingsIcon className="size-3.5" />
+        <PencilIcon className="size-3.5" />
       </Button>
     </>
   );
@@ -72,19 +72,30 @@ function ProjectActionRow({
           <span id={nameId} dir={textDirection(script.name)} className="min-w-0 truncate">
             {script.name}
           </span>
-          {script.previewUrl ? (
-            <span className="shrink-0 rounded-sm border border-border/60 px-1.5 py-px text-2xs font-normal text-muted-foreground max-sm:hidden">
-              <T>preview · desktop only</T>
+          {runsWhen.length > 0 || script.previewUrl ? (
+            <span className="flex shrink-0 items-center gap-1.5 @max-[32rem]/settings-row:hidden">
+              {runsWhen.map((when) => (
+                <Badge key={when} size="sm" variant="outline">
+                  {m(AUTOMATIC_COMMAND_LABELS[when])}
+                </Badge>
+              ))}
+              {script.previewUrl ? (
+                <Badge size="sm" variant="outline">
+                  <T>preview · desktop only</T>
+                </Badge>
+              ) : null}
             </span>
           ) : null}
         </span>
       }
       description={
-        <span className="flex flex-wrap gap-x-2 ps-6">
+        <span className="block ps-6">
           {runsWhen.length > 0 ? (
-            <span>{runsWhen.map((when) => m(AUTOMATIC_COMMAND_LABELS[when])).join(" · ")}</span>
+            <span className="block @min-[32rem]/settings-row:hidden">
+              {runsWhen.map((when) => m(AUTOMATIC_COMMAND_LABELS[when])).join(" · ")}
+            </span>
           ) : null}
-          <code className="max-w-full truncate font-mono">{script.command}</code>
+          <code className="block truncate font-mono">{script.command}</code>
         </span>
       }
       control={

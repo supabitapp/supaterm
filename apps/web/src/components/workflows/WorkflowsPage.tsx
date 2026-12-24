@@ -241,6 +241,11 @@ export function WorkflowsPage() {
     );
   };
 
+  const showsNotice =
+    !(editing && fileEnvironmentId !== null) &&
+    !starting &&
+    (away !== null || needsUpdate || unavailableOnServer || environmentId === null);
+
   return (
     <SidebarInset
       {...workspaceAreaProps("workflows", 1)}
@@ -248,7 +253,7 @@ export function WorkflowsPage() {
     >
       <div className="flex min-h-0 min-w-0 flex-1">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
-          <WorkspacePageHeader electron={isElectron} className="border-b">
+          <WorkspacePageHeader electron={isElectron} className={cn(!showsNotice && "border-b")}>
             <WorkspaceBreadcrumb ariaLabel={gt`Workflows breadcrumb`} className="flex-1">
               <WorkspaceBreadcrumbItem current={!editing}>
                 {editing ? (
@@ -414,14 +419,11 @@ export function WorkflowsPage() {
           ) : unavailableOnServer ? (
             <WorkflowsEmpty
               title={gt`Workflows are off`}
-              description={
-                <T>
-                  Turn them on for this server in{" "}
-                  <Link to="/settings/labs" className="underline underline-offset-2">
-                    Settings → Labs
-                  </Link>
-                  .
-                </T>
+              description={gt`Turn them on for this server in Settings → Labs.`}
+              actions={
+                <Button variant="outline" size="sm" render={<Link to="/settings/labs" />}>
+                  <T>Open Labs settings</T>
+                </Button>
               }
             />
           ) : environmentId === null ? (

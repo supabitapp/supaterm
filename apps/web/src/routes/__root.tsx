@@ -42,6 +42,8 @@ import { ChatGptWelcomeCoordinator } from "../components/settings/ChatGptWelcome
 import { ThemeEditorHost } from "../components/settings/ThemeEditorHost";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { Button } from "../components/ui/button";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../components/ui/empty";
+import { SidebarInset } from "../components/ui/sidebar";
 import { StandalonePage, StandalonePageHeader } from "../components/ui/standalone-page";
 import { SharedTooltipProvider } from "../components/ui/shared-tooltip";
 import { AnchoredToastProvider, ToastProvider } from "../components/ui/toast";
@@ -121,22 +123,26 @@ export const Route = createRootRoute({
 
 function RootRouteNotFoundView() {
   return (
-    <main className="flex min-h-0 min-w-0 flex-1 items-center justify-center p-6">
-      <div className="flex max-w-sm flex-col items-center gap-4 text-center">
-        <h1 className="text-lg font-medium text-foreground">
-          <T>Page not found</T>
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          <T>
-            This link doesn't point to a page in <Var>{APP_DISPLAY_NAME}</Var>. Go home to choose a
-            project or start a thread.
-          </T>
-        </p>
-        <Button render={<Link to="/" replace />}>
-          <T>Go home</T>
-        </Button>
-      </div>
-    </main>
+    <SidebarInset className="min-h-0 overflow-hidden overscroll-y-none">
+      <Empty className="flex-1">
+        <EmptyHeader className="max-w-md">
+          <EmptyTitle>
+            <T>Page not found</T>
+          </EmptyTitle>
+          <EmptyDescription>
+            <T>
+              This link doesn’t point to a page in <Var>{APP_DISPLAY_NAME}</Var>. Go home to choose
+              a project or start a thread.
+            </T>
+          </EmptyDescription>
+          <div className="mt-5 flex justify-center">
+            <Button size="sm" render={<Link to="/" replace />}>
+              <T>Go home</T>
+            </Button>
+          </div>
+        </EmptyHeader>
+      </Empty>
+    </SidebarInset>
   );
 }
 

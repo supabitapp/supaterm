@@ -68,7 +68,7 @@ test(
       () => document.documentElement.dataset.refsRevision ?? null,
     );
     // Searched before the fetch, so only a reload of the open list can show the new branch.
-    await screen.getByPlaceholder("Search refs...").fill("review-target");
+    await screen.getByPlaceholder("Search refs…").fill("review-target");
 
     await git(
       "-C",

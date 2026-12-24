@@ -6,6 +6,10 @@ import { useInlineConfirm } from "~/hooks/useInlineConfirm";
 import { cn } from "~/lib/utils";
 
 import { InlineConfirmTooltip } from "../InlineConfirm";
+import {
+  SIDEBAR_ROW_ACTION_CLASS_NAME,
+  SIDEBAR_ROW_ACTION_MUTED_CLASS_NAME,
+} from "./sidebarRowLayout";
 
 export function SidebarDoneButton({
   stopsFirst,
@@ -45,7 +49,9 @@ export function SidebarDoneButton({
           }}
           onPointerDown={onPointerDown}
           className={cn(
-            "inline-flex h-5 shrink-0 cursor-pointer items-center gap-1 rounded-sm text-muted-foreground/65 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+            SIDEBAR_ROW_ACTION_CLASS_NAME,
+            SIDEBAR_ROW_ACTION_MUTED_CLASS_NAME,
+            "gap-1 px-1",
             armed && "text-destructive hover:text-destructive",
           )}
         />

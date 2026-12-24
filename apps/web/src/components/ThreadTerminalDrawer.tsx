@@ -1541,10 +1541,22 @@ interface ThreadTerminalDrawerProps {
   terminalLaunchLocationsById?: ReadonlyMap<string, TerminalLaunchLocation>;
 }
 
-function FloatingTerminalToolbar({ children }: { children: ReactNode }) {
+function FloatingTerminalToolbar({
+  children,
+  revealOnPointer = false,
+}: {
+  children: ReactNode;
+  revealOnPointer?: boolean;
+}) {
   return (
-    <div className="pointer-events-none absolute right-2 top-2 z-20">
-      <div className="pointer-events-auto inline-flex items-center overflow-hidden rounded-md border border-border/80 bg-background shadow-xs">
+    <div
+      className={cn(
+        "pointer-events-none absolute right-2 top-2 z-20",
+        revealOnPointer &&
+          "opacity-0 transition-opacity duration-150 ease-out group-data-[pointer=active]/terminal:opacity-100 hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100",
+      )}
+    >
+      <div className="pointer-events-auto inline-flex items-center gap-0.5 rounded-lg border border-border/80 bg-background p-0.5 shadow-xs">
         {children}
       </div>
     </div>
@@ -1554,27 +1566,27 @@ function FloatingTerminalToolbar({ children }: { children: ReactNode }) {
 interface TerminalActionButtonProps {
   label: string;
   shortcut: string | undefined;
-  className: string;
   onClick: () => void;
   children: ReactNode;
   disabled?: boolean;
+  destructive?: boolean;
 }
 
 function TerminalActionButton({
   label,
   shortcut,
-  className,
   onClick,
   children,
   disabled,
+  destructive = false,
 }: TerminalActionButtonProps) {
   return (
     <Tooltip>
       <TooltipTrigger
         render={
-          <button
-            type="button"
-            className={cn(className, disabled && "opacity-64 cursor-not-allowed")}
+          <Button
+            size="icon-xs"
+            variant={destructive ? "ghost-destructive" : "ghost"}
             onClick={disabled ? undefined : onClick}
             aria-label={label}
             aria-disabled={disabled}
@@ -1897,26 +1909,14 @@ export default function ThreadTerminalDrawer({
     : splitVerticalShortcutLabel;
   const hideTerminalButton = onHideTerminal && (
     <TerminalActionButton
-      className={
-        hasTerminalSidebar
-          ? "inline-flex h-full items-center border-l border-border/70 px-1 text-foreground/90 transition-colors hover:bg-accent/70"
-          : "p-1 text-foreground/90 transition-colors hover:bg-accent"
-      }
       onClick={onHideTerminal}
       label={gt`Hide terminal`}
       shortcut={toggleShortcutLabel}
     >
-      <XIcon className="size-3.25" />
+      <XIcon />
     </TerminalActionButton>
   );
-  const onSplitTerminalAction = () => {
-    if (!canOperateTerminal || hasReachedSplitLimit) return;
-    onSplitTerminal();
-  };
-  const onSplitTerminalVerticalAction = () => {
-    if (!canOperateTerminal || hasReachedSplitLimit) return;
-    onSplitTerminalVertical();
-  };
+  const splitDisabled = !canOperateTerminal || hasReachedSplitLimit;
   const onNewTerminalAction = () => {
     if (!canOperateTerminal) return;
     onNewTerminal();
@@ -1937,6 +1937,45 @@ export default function ThreadTerminalDrawer({
         onCloseTerminal(terminalId, threadRef);
     });
   };
+  const terminalActions = (
+    <>
+      <TerminalActionButton
+        disabled={splitDisabled}
+        onClick={onSplitTerminal}
+        label={splitTerminalActionLabel}
+        shortcut={splitTerminalShortcut}
+      >
+        <ColumnsIcon />
+      </TerminalActionButton>
+      <TerminalActionButton
+        disabled={splitDisabled}
+        onClick={onSplitTerminalVertical}
+        label={splitTerminalVerticalActionLabel}
+        shortcut={splitTerminalVerticalShortcut}
+      >
+        <RowsIcon />
+      </TerminalActionButton>
+      <TerminalActionButton
+        disabled={!canOperateTerminal}
+        onClick={onNewTerminalAction}
+        label={gt`New terminal`}
+        shortcut={newShortcutLabel}
+      >
+        <PlusIcon />
+      </TerminalActionButton>
+      {hideTerminalButton}
+      <div aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-border" />
+      <TerminalActionButton
+        destructive
+        disabled={!canOperateTerminal}
+        onClick={() => confirmCloseTerminal(resolvedActiveTerminalId)}
+        label={gt`Close terminal`}
+        shortcut={closeShortcutLabel}
+      >
+        <TrashIcon />
+      </TerminalActionButton>
+    </>
+  );
 
   const handleResizePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
@@ -2114,59 +2153,7 @@ export default function ThreadTerminalDrawer({
       {resizeHandle}
 
       {!hasTerminalSidebar && (
-        <div className="pointer-events-none absolute right-2 top-2 z-20 opacity-0 transition-opacity duration-150 ease-out group-data-[pointer=active]/terminal:opacity-100 hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100">
-          <div className="pointer-events-auto inline-flex items-center overflow-hidden rounded-md border border-border/80 bg-background shadow-xs">
-            <TerminalActionButton
-              disabled={!canOperateTerminal}
-              className={`p-1 text-foreground/90 transition-colors ${
-                hasReachedSplitLimit
-                  ? "cursor-not-allowed opacity-64 hover:bg-transparent"
-                  : "hover:bg-accent"
-              }`}
-              onClick={onSplitTerminalAction}
-              label={splitTerminalActionLabel}
-              shortcut={splitTerminalShortcut}
-            >
-              <ColumnsIcon className="size-3.25" />
-            </TerminalActionButton>
-            <div className="h-4 w-px bg-border/80" />
-            <TerminalActionButton
-              disabled={!canOperateTerminal}
-              className={`p-1 text-foreground/90 transition-colors ${
-                hasReachedSplitLimit
-                  ? "cursor-not-allowed opacity-64 hover:bg-transparent"
-                  : "hover:bg-accent"
-              }`}
-              onClick={onSplitTerminalVerticalAction}
-              label={splitTerminalVerticalActionLabel}
-              shortcut={splitTerminalVerticalShortcut}
-            >
-              <RowsIcon className="size-3.25" />
-            </TerminalActionButton>
-            <div className="h-4 w-px bg-border/80" />
-            <TerminalActionButton
-              disabled={!canOperateTerminal}
-              className="p-1 text-foreground/90 transition-colors hover:bg-accent"
-              onClick={onNewTerminalAction}
-              label={gt`New terminal`}
-              shortcut={newShortcutLabel}
-            >
-              <PlusIcon className="size-3.25" />
-            </TerminalActionButton>
-            <div className="h-4 w-px bg-border/80" />
-            <TerminalActionButton
-              disabled={!canOperateTerminal}
-              className="p-1 text-foreground/90 transition-colors hover:bg-accent"
-              onClick={() => confirmCloseTerminal(resolvedActiveTerminalId)}
-              label={gt`Close terminal`}
-              shortcut={closeShortcutLabel}
-            >
-              <TrashIcon className="size-3.25" />
-            </TerminalActionButton>
-            {hideTerminalButton && <div className="h-4 w-px bg-border/80" />}
-            {hideTerminalButton}
-          </div>
-        </div>
+        <FloatingTerminalToolbar revealOnPointer>{terminalActions}</FloatingTerminalToolbar>
       )}
 
       <div className="min-h-0 w-full flex-1">
@@ -2200,56 +2187,10 @@ export default function ThreadTerminalDrawer({
           </div>
 
           {hasTerminalSidebar && (
-            <aside className="flex w-36 min-w-36 flex-col border border-border/70 bg-muted/10">
-              <div className="flex h-[22px] items-stretch justify-end border-b border-border/70">
-                {/* Sits above the taller touch resize handle so its buttons keep their taps. */}
-                <div className="inline-flex h-full items-stretch any-pointer-coarse:relative any-pointer-coarse:z-30">
-                  <TerminalActionButton
-                    disabled={!canOperateTerminal}
-                    className={`inline-flex h-full items-center px-1 text-foreground/90 transition-colors ${
-                      hasReachedSplitLimit
-                        ? "cursor-not-allowed opacity-64 hover:bg-transparent"
-                        : "hover:bg-accent/70"
-                    }`}
-                    onClick={onSplitTerminalAction}
-                    label={splitTerminalActionLabel}
-                    shortcut={splitTerminalShortcut}
-                  >
-                    <ColumnsIcon className="size-3.25" />
-                  </TerminalActionButton>
-                  <TerminalActionButton
-                    disabled={!canOperateTerminal}
-                    className={`inline-flex h-full items-center border-l border-border/70 px-1 text-foreground/90 transition-colors ${
-                      hasReachedSplitLimit
-                        ? "cursor-not-allowed opacity-64 hover:bg-transparent"
-                        : "hover:bg-accent/70"
-                    }`}
-                    onClick={onSplitTerminalVerticalAction}
-                    label={splitTerminalVerticalActionLabel}
-                    shortcut={splitTerminalVerticalShortcut}
-                  >
-                    <RowsIcon className="size-3.25" />
-                  </TerminalActionButton>
-                  <TerminalActionButton
-                    disabled={!canOperateTerminal}
-                    className="inline-flex h-full items-center border-l border-border/70 px-1 text-foreground/90 transition-colors hover:bg-accent/70"
-                    onClick={onNewTerminalAction}
-                    label={gt`New terminal`}
-                    shortcut={newShortcutLabel}
-                  >
-                    <PlusIcon className="size-3.25" />
-                  </TerminalActionButton>
-                  <TerminalActionButton
-                    disabled={!canOperateTerminal}
-                    className="inline-flex h-full items-center border-l border-border/70 px-1 text-foreground/90 transition-colors hover:bg-accent/70"
-                    onClick={() => confirmCloseTerminal(resolvedActiveTerminalId)}
-                    label={gt`Close terminal`}
-                    shortcut={closeShortcutLabel}
-                  >
-                    <TrashIcon className="size-3.25" />
-                  </TerminalActionButton>
-                  {hideTerminalButton}
-                </div>
+            <aside className="flex w-42 min-w-42 flex-col border border-border/70 bg-muted/10 sm:w-36 sm:min-w-36">
+              {/* Sits above the taller touch resize handle so its buttons keep their taps. */}
+              <div className="flex items-center justify-end gap-0.5 border-b border-border/70 p-0.5 any-pointer-coarse:relative any-pointer-coarse:z-30">
+                {terminalActions}
               </div>
 
               <div className="min-h-0 flex-1 overflow-y-auto px-1 py-1">

@@ -441,7 +441,7 @@ function FontFamilySettingsRow({
       />
     ) : (
       <Input
-        size="comfortable"
+        size="sm"
         aria-label={`${title} family`}
         aria-invalid={draftPending || undefined}
         autoCapitalize="off"
@@ -504,7 +504,7 @@ function FontFamilySettingsRow({
           }
         }}
       >
-        <SelectTrigger size="comfortable" className="min-w-0!" aria-label={size.label}>
+        <SelectTrigger size="sm" className="min-w-0!" aria-label={size.label}>
           <SelectValue>{size.value} px</SelectValue>
         </SelectTrigger>
         <SelectPopup align="end" alignItemWithTrigger={false}>

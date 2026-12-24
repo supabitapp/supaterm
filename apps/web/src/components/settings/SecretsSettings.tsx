@@ -28,6 +28,7 @@ import { useSettingsScope } from "./SettingsScopeContext";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
 import { useSearchableSetting } from "./settingsSearch";
 import {
+  SettingsEmptyRow,
   SettingsLoadingNotice,
   SettingsPageContainer,
   SettingsRow,
@@ -124,7 +125,7 @@ function EnvironmentSecretProviders({
     <>
       <SettingsSection
         {...searchableSetting("secret-providers")}
-        headerAction={addProvider}
+        headerAction={entries.length === 0 ? null : addProvider}
         description={
           projectScoped ? (
             <T>Environment-wide setting. Select an environment to change it.</T>
@@ -132,9 +133,10 @@ function EnvironmentSecretProviders({
         }
       >
         {entries.length === 0 ? (
-          <SettingsRow
-            title={gt`No secret providers configured.`}
+          <SettingsEmptyRow
+            title={gt`No secret providers`}
             description={gt`Add a 1Password account, then pick it as the source of a provider variable.`}
+            action={addProvider}
           />
         ) : (
           entries.map(([id, config]) => {

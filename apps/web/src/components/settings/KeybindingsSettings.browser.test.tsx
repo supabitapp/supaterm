@@ -2,7 +2,7 @@ import "~/index.css";
 
 import { RegistryProvider } from "@effect/atom-react";
 import { expect, it, vi } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../../test/render";
 import { compileResolvedKeybindingsConfig } from "@supaterm/shared/keybindings";
@@ -147,6 +147,11 @@ it("finds a command with no shortcut in search and assigns one", async () => {
 });
 
 it("re-enables Save when a When editor closes on an expression it could not parse", async () => {
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
+  await using _viewport = {
+    [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height),
+  };
+  await page.viewport(1280, 800);
   await using screen = await render(
     <RegistryProvider>
       <KeybindingsSettingsPanel />

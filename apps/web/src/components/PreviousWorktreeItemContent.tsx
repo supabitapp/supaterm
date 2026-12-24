@@ -5,8 +5,8 @@ import { T } from "gt-react";
 
 export function PreviousWorktreeItemContent({ branch }: { branch: string | null }) {
   return (
-    <span className="flex min-w-0 items-start gap-1.5">
-      <HistoryIcon className="mt-1 size-3" />
+    <span className="flex min-w-0 items-start gap-2">
+      <HistoryIcon className="mt-0.5 size-4" />
       <span className="flex min-w-0 flex-col">
         <span>
           <T>Previous worktree</T>

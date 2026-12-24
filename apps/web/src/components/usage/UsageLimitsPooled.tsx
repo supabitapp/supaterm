@@ -7,8 +7,9 @@ import {
   hasLimitBalances,
 } from "@supaterm/shared/usageLimits";
 import { collectExternalUsageLinks, collectLimitNotices } from "@supaterm/shared/usageLimitsCopy";
-import { ExternalLinkIcon, TriangleAlertIcon } from "@supaterm/icons";
+import { ExternalLinkIcon, GaugeIcon, TriangleAlertIcon } from "@supaterm/icons";
 import { T, useGT, useMessages } from "gt-react";
+import type { ReactNode } from "react";
 import { useNowMinuteMs } from "../../hooks/useNowMinute";
 import { updateClientSettings, useClientSettings } from "../../hooks/useSettings";
 import { environmentPresentations } from "../../state/presentation";
@@ -18,6 +19,7 @@ import { Label } from "../ui/label";
 import { Switch } from "../ui/switch";
 import { OpenAI } from "../Icons";
 import { Alert, AlertTitle } from "../ui/alert";
+import { PageEmptyState } from "../PageEmptyState";
 import { UsageAccessQuestion, type UsageAccessPrompt } from "./UsageAccessDialog";
 import { HttpQuotaLedger } from "./HttpQuotaLedger";
 import { UsageLimitRunway } from "./UsageLimitRunway";
@@ -52,9 +54,11 @@ function ManageUsageButton({ link }: { readonly link: ExternalUsageLink }) {
 export function UsageLimitsSection({
   now: refreshedAt,
   accessPrompts,
+  emptyAction,
 }: {
   readonly now: number;
   readonly accessPrompts: readonly UsageAccessPrompt[];
+  readonly emptyAction?: ReactNode;
 }) {
   const now = Math.max(refreshedAt, useNowMinuteMs());
   const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
@@ -120,7 +124,15 @@ export function UsageLimitsSection({
       {prompts.length > 0 ? (
         <UsageAccessQuestion prompts={prompts} />
       ) : !hasBalances && externalLinks.length === 0 && notices.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{gt`No limits reported.`}</p>
+        <div className="flex min-h-[min(44rem,calc(100dvh-14rem))] flex-col items-center justify-center py-8">
+          <PageEmptyState
+            icon={<GaugeIcon />}
+            title={gt`No limits reported`}
+            description={gt`Limits appear here once a provider reports them.`}
+          >
+            {emptyAction}
+          </PageEmptyState>
+        </div>
       ) : null}
       <LimitNotices notices={notices} />
     </div>

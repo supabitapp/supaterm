@@ -693,12 +693,12 @@ export function EnvironmentProviderSettings({
         {...searchableSetting("providers")}
         variant="plain"
         headerAction={
-          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+          <div className="-ms-2 flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1">
             <ProviderUpdatesAction />
             <SharedTooltipTrigger
               render={
                 <Button
-                  size="xs"
+                  size="sm"
                   variant="ghost-muted"
                   disabled={isRefreshingProviders || !canRefreshProviders}
                   aria-busy={isRefreshingProviders}
@@ -759,12 +759,12 @@ export function EnvironmentProviderSettings({
 
           <div
             data-provider-detail
-            className="min-w-0 bg-background @min-[44rem]/providers:min-h-0 [&_[data-slot=settings-section-header]]:px-3 sm:[&_[data-slot=settings-section-header]]:px-4 [&_[data-slot=settings-section-header]_h2]:text-sm"
+            className="min-w-0 bg-background @min-[44rem]/providers:min-h-0"
           >
             {selectedRow ? (
               <ScrollArea scrollFade chainVerticalScroll className="@min-[44rem]/providers:h-full">
                 {/* Flat sections run dividers edge to edge and inset text like the list beside them. */}
-                <div className="space-y-3 pt-2 pb-4">
+                <div className="pt-2 pb-4 [&>*:not(:first-child)]:border-t [&>*:not(:first-child)]:border-border/60 dark:[&>*:not(:first-child)]:border-white/8">
                   {renderProviderInstance(selectedRow, "editor")}
                 </div>
               </ScrollArea>

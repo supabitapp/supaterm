@@ -26,17 +26,13 @@ import { useEnvironmentProvidersIgnoringCheckedAt } from "../../state/environmen
 import { EMPTY_SERVER_PROVIDERS } from "../../state/server";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import { TraitsPicker } from "../chat/TraitsPicker";
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { Select, SelectItem, SelectPopup } from "../ui/select";
+import { SettingsSelectTrigger } from "./SettingsSelectTrigger";
 import { SettingsSwitch } from "./SettingsSwitch";
 import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
 import { Button } from "../ui/button";
-import {
-  SETTINGS_PICKER_TRIGGER_CLASSNAME,
-  SettingResetButton,
-  SettingsRow,
-  SettingsSection,
-} from "./settingsLayout";
+import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { T, useGT, msg, useMessages } from "gt-react";
 
@@ -233,17 +229,9 @@ export function SourceControlWritingSettingsSection() {
               });
             }}
           >
-            <SelectTrigger
-              size="sm"
-              className="w-full @min-[32rem]/settings-row:w-56"
-              aria-label={gt`Commit and pull request writing`}
-            >
-              <SelectValue>
-                {(value: SourceControlWritingStyleMode | null) =>
-                  value === null ? gt`Mixed` : messages(MODE_OPTIONS[value].label)
-                }
-              </SelectValue>
-            </SelectTrigger>
+            <SettingsSelectTrigger label={gt`Commit and pull request writing`}>
+              {modeMixed ? gt`Mixed` : messages(MODE_OPTIONS[style.mode].label)}
+            </SettingsSelectTrigger>
             <SelectPopup align="end" alignItemWithTrigger={false}>
               {(Object.keys(MODE_OPTIONS) as SourceControlWritingStyleMode[]).map((mode) => (
                 <SelectItem key={mode} hideIndicator value={mode}>
@@ -381,7 +369,7 @@ export function SourceControlWritingSettingsSection() {
                   lockedProvider={null}
                   instanceEntries={instanceEntries}
                   modelOptionsByInstance={modelOptionsByInstance}
-                  triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+                  size="setting"
                   triggerAriaLabel={gt`Source control writer model`}
                   {...(mixedWriterModel ? { triggerLabel: gt`Mixed` } : {})}
                   {...(environmentId
@@ -425,7 +413,7 @@ export function SourceControlWritingSettingsSection() {
                   model={activeSelection.model}
                   modelOptions={activeSelection.options ?? []}
                   allowPromptInjectedEffort={false}
-                  triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+                  size="setting"
                   onModelOptionsChange={(options) =>
                     updateSettings({
                       sourceControlWriterModelSelection: createModelSelection(
@@ -516,7 +504,7 @@ export function SourceControlWritingSettingsSection() {
                       lockedProvider={null}
                       instanceEntries={reviewGuideEntries}
                       modelOptionsByInstance={reviewGuideModelOptionsByInstance}
-                      triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+                      size="setting"
                       triggerAriaLabel={gt`Review guide model`}
                       {...(mixedReviewGuideModel ? { triggerLabel: gt`Mixed` } : {})}
                       getModelDisabledReason={reviewGuideModelDisabledReason}
@@ -550,7 +538,7 @@ export function SourceControlWritingSettingsSection() {
                       model={reviewGuideSelection.model}
                       modelOptions={reviewGuideSelection.options ?? []}
                       allowPromptInjectedEffort={false}
-                      triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+                      size="setting"
                       onModelOptionsChange={(options) =>
                         updateSettings({
                           reviewGuideModelSelection: createModelSelection(

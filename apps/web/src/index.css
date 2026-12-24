@@ -1631,6 +1631,22 @@ html[data-theme-id] [data-app-sidebar] {
   );
 }
 
+/* Dark palettes tune muted text for the canvas; settings cards sit lighter than it. */
+[data-settings-page-scroll] [data-slot="settings-group"] {
+  @variant dark {
+    --contrast-muted-foreground: color-mix(
+      in oklab,
+      color-mix(
+        in oklab,
+        color-mix(in oklab, var(--muted-foreground) 88%, var(--foreground))
+          var(--appearance-contrast-base),
+        var(--background)
+      ),
+      var(--appearance-contrast-target) var(--appearance-contrast-boost)
+    );
+  }
+}
+
 body {
   /* Reference the theme token (not a literal stack) so the Settings ->
      Appearance runtime override of --font-sans reaches all interface text. */
@@ -1895,6 +1911,17 @@ code,
   margin: 0.65rem 0;
 }
 
+/* A table's copy button fades in under it, so the gap below a table is that button's
+   height (1.75rem below the sm breakpoint, 1.5rem from it) and a hairline each side. */
+.chat-markdown .chat-markdown-table-container {
+  --table-copy-room: 1.875rem;
+  margin-bottom: var(--table-copy-room);
+
+  @variant sm {
+    --table-copy-room: 1.625rem;
+  }
+}
+
 /* Must follow the block margins, which tie on specificity. A message's first and last
    block sit flush, and a quote or alert does not leak its inner margins. */
 .chat-markdown > :first-child,
@@ -1905,6 +1932,12 @@ code,
 .chat-markdown > :last-child,
 .chat-markdown :is(blockquote, [data-markdown-alert]) > :last-child {
   margin-bottom: 0;
+}
+
+/* A last table keeps its copy button inside its own block. */
+.chat-markdown > .chat-markdown-table-container:last-child,
+.chat-markdown :is(blockquote, [data-markdown-alert]) > .chat-markdown-table-container:last-child {
+  padding-bottom: var(--table-copy-room);
 }
 
 .chat-markdown-math-display .katex-display {
@@ -2095,6 +2128,26 @@ code,
   margin-block: 0 0.15em;
   margin-inline: calc(-1 * var(--list-gutter, 1.25rem)) 0.35em;
   vertical-align: middle;
+}
+
+/* The boxes are read-only, and a native disabled checkbox draws a finished task as unavailable. */
+@media (forced-colors: none) {
+  .chat-markdown li.task-list-item input[type="checkbox"] {
+    appearance: none;
+    width: 0.875rem;
+    height: 0.875rem;
+    border: 1px solid color-mix(in srgb, currentcolor 55%, transparent);
+    border-radius: 0.25rem;
+    opacity: 1;
+  }
+
+  /* The tick is cut out of the fill, so it takes the colour of whatever the list sits on. */
+  .chat-markdown li.task-list-item input[type="checkbox"]:checked {
+    border-color: var(--foreground);
+    background-color: var(--foreground);
+    mask: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 14 14%27%3E%3Cmask id=%27m%27%3E%3Crect width=%2714%27 height=%2714%27 fill=%27white%27/%3E%3Cpath d=%27M3.75 7.25 6 9.5 10.25 4.75%27 fill=%27none%27 stroke=%27black%27 stroke-width=%271.75%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/mask%3E%3Crect width=%2714%27 height=%2714%27 mask=%27url%28%23m%29%27/%3E%3C/svg%3E")
+      center / 100% 100% no-repeat;
+  }
 }
 
 /* Markdown assumes inline images — GitHub comments lay button images out in a row — and the
@@ -2402,6 +2455,7 @@ code,
 .chat-markdown :is(th, td) {
   max-width: 24rem;
   overflow-wrap: break-word;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Formula cells keep their natural width and scroll with the table. */

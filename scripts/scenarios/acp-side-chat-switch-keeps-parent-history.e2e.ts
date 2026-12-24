@@ -215,7 +215,7 @@ test(
       await sidePane.getByText(SIDE_TOKEN, { exact: true }).waitFor({ timeout: 30_000 });
 
       await sidePane.getByRole("button", "Fork Model").tap();
-      await screen.getByPlaceholder("Search models...").fill("Target Model");
+      await screen.getByPlaceholder("Search models…").fill("Target Model");
       await screen.getByRole("option", /Target Model/).tap();
 
       const sideComposer = sidePane.getByRole("textbox");

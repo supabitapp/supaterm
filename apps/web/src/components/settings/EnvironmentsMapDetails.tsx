@@ -111,7 +111,7 @@ export function FleetDetails(props: FleetDetailsProps) {
       tabIndex={-1}
       role="group"
       aria-label={gt`Details`}
-      className="min-h-20 border-t border-border/60 text-xs outline-none"
+      className="border-t border-border/60 text-xs outline-none"
       onKeyDown={(event) => {
         if (event.key !== "Escape" || selection === null || event.target !== panel.current) return;
         event.stopPropagation();
@@ -172,7 +172,7 @@ export function FleetDetails(props: FleetDetailsProps) {
 
 function Heading({ children, detail }: { children: ReactNode; detail?: ReactNode }) {
   return (
-    <div className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+    <div className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 last:mb-0">
       <h3 className="text-sm font-medium text-foreground">{children}</h3>
       {detail ? <span className="text-muted-foreground">{detail}</span> : null}
     </div>
@@ -526,7 +526,7 @@ function LinkAnother({
   const canLink = useAtomValue(peerLinkEnvironment.link.permissionAtom(node.environmentId));
   if (!canLink || node.linking !== "ready") return null;
   return (
-    <Button size="xs" onClick={() => onLinkFrom(node.id)}>
+    <Button size="xs" variant="outline" onClick={() => onLinkFrom(node.id)}>
       <PlusIcon className="size-3" />
       {gt({ context: "verb, links an environment" })`Link`}
     </Button>
@@ -636,21 +636,21 @@ function NodeDetails({
   }
   const out = links.filter((edge) => edge.from === node.id);
   const incoming = links.filter((edge) => edge.to === node.id);
-  const linkedFrom = (
-    <LinkList
-      title={gt`${plural(
-        { count: incoming.length },
-        {
-          "=0": "No known machine links here",
-          one: part`Linked from ${n} machine`,
-          other: part`Linked from ${n} machines`,
-        },
-      )}`}
-      edges={incoming}
-      labelOf={(edge) => labelOf(edge.from)}
-      onSelect={onSelect}
-    />
-  );
+  const linkedFrom =
+    incoming.length === 0 ? null : (
+      <LinkList
+        title={gt`${plural(
+          { count: incoming.length },
+          {
+            one: part`Linked from ${n} machine`,
+            other: part`Linked from ${n} machines`,
+          },
+        )}`}
+        edges={incoming}
+        labelOf={(edge) => labelOf(edge.from)}
+        onSelect={onSelect}
+      />
+    );
   if (node.kind === "target") {
     return (
       <div className={SECTION}>
@@ -715,24 +715,31 @@ function NodeDetails({
       <div className={cn(SECTION, "space-y-3 border-t border-border/60")}>
         {environment && saved !== null ? <Reconnect environment={environment} /> : null}
         {note ? <p className="max-w-2xl text-muted-foreground">{note}</p> : null}
-        <LinkList
-          title={
-            loaded
-              ? gt`${plural(
-                  { count: out.length },
-                  {
-                    "=0": "Links to no one",
-                    one: part`Links to ${n} machine`,
-                    other: part`Links to ${n} machines`,
-                  },
-                )}`
-              : null
-          }
-          action={<LinkAnother node={node} onLinkFrom={onLinkFrom} />}
-          edges={out}
-          labelOf={(edge) => labelOf(edge.to)}
-          onSelect={onSelect}
-        />
+        {loaded && out.length === 0 && incoming.length === 0 ? (
+          <div className="flex min-h-6 items-center gap-3">
+            <p className="text-muted-foreground">{gt`No links yet`}</p>
+            <LinkAnother node={node} onLinkFrom={onLinkFrom} />
+          </div>
+        ) : (
+          <LinkList
+            title={
+              loaded
+                ? gt`${plural(
+                    { count: out.length },
+                    {
+                      "=0": "Links to no one",
+                      one: part`Links to ${n} machine`,
+                      other: part`Links to ${n} machines`,
+                    },
+                  )}`
+                : null
+            }
+            action={<LinkAnother node={node} onLinkFrom={onLinkFrom} />}
+            edges={out}
+            labelOf={(edge) => labelOf(edge.to)}
+            onSelect={onSelect}
+          />
+        )}
         {linkedFrom}
       </div>
     </>

@@ -323,8 +323,8 @@ describe("automation permissions", () => {
     state.permissions = new Set([remoteId]);
     await renderPage();
 
-    expect(byLabel("Create automation on Local")).toHaveLength(0);
-    const createButton = byLabel("Create automation on Remote")[0]!;
+    expect(byLabel("New automation on Local")).toHaveLength(0);
+    const createButton = byLabel("New automation on Remote")[0]!;
     const useTemplate = page.getByRole("button", { name: "Use template" }).first();
     state.permissions.delete(remoteId);
     await click(createButton);

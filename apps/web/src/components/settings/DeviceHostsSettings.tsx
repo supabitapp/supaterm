@@ -9,7 +9,7 @@ import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { Tooltip, TooltipTrigger, TooltipPopup } from "../ui/tooltip";
 import { AppleIcon, AndroidIcon } from "../Icons";
 import { Spinner } from "../ui/spinner";
-import { randomUUID } from "../../lib/utils";
+import { cn, randomUUID } from "../../lib/utils";
 import { useInlineConfirm } from "../../hooks/useInlineConfirm";
 import { useState } from "react";
 import { deviceEnvironment, deviceHostStatesAtom } from "../../state/device";
@@ -27,7 +27,13 @@ import {
 } from "@supaterm/icons";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { Menu, MenuTrigger, MenuPopup, MenuItem } from "../ui/menu";
-import { SettingsRow } from "./settingsLayout";
+import {
+  SettingsEmptyRow,
+  SettingsGroupNote,
+  SettingsInertControl,
+  SettingsSection,
+  useSettingsControlLock,
+} from "./settingsLayout";
 
 import { useSettingsScope } from "./SettingsScopeContext";
 import { toastManager } from "../ui/toast";
@@ -68,6 +74,10 @@ export function DeviceHostsSettings(props: { environmentId: EnvironmentId | null
     hosts: environment.serverConfig?.settings.deviceHosts ?? [],
   }));
   const groupedHosts = groupDeviceHosts(hostEnvironments);
+  const { reason: lockedReason, unavailable } = useSettingsControlLock({
+    serverScoped: true,
+    settingKeys: ["deviceHosts"],
+  });
   const save = async (
     host: SshDeviceHostConfig,
     remove = false,
@@ -137,102 +147,108 @@ export function DeviceHostsSettings(props: { environmentId: EnvironmentId | null
     },
     onRemove: (host: SshDeviceHostConfig) => void save(host, true),
   };
+  const addButton = (
+    <Button
+      size="sm"
+      variant="outline"
+      disabled={!canConfigure || projectScope || busy || !props.environmentId || editing !== null}
+      onClick={() => {
+        setOriginalHost(null);
+        setEditing({ kind: "ssh", id: randomUUID(), label: "", target: "" });
+      }}
+    >
+      <PlusIcon aria-hidden /> <T>Add host</T>
+    </Button>
+  );
+  const addAction = <SettingsInertControl reason={lockedReason}>{addButton}</SettingsInertControl>;
+  const description = gt`Remote machines with simulators or emulators, reached over SSH.`;
+  const empty =
+    props.environmentId !== null && hostEnvironments.every(({ hosts }) => hosts.length === 0);
   return (
-    <SettingsRow
+    <SettingsSection
       id="device-hosts"
       title={gt`Device hosts`}
-      serverScoped
-      settingKeys={["deviceHosts"]}
-      description={gt`Remote machines with simulators or emulators, reached over SSH.`}
-      control={
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={
-            !canConfigure || projectScope || busy || !props.environmentId || editing !== null
-          }
-          onClick={() => {
-            setOriginalHost(null);
-            setEditing({ kind: "ssh", id: randomUUID(), label: "", target: "" });
-          }}
-        >
-          <PlusIcon className="size-3.5" /> <T>Add host</T>
-        </Button>
-      }
+      description={empty ? undefined : description}
+      headerAction={empty ? undefined : addAction}
     >
-      <div className="pt-1 pb-2">
-        {!props.environmentId ? (
-          <p className="text-sm text-muted-foreground">
-            <T>Connect a selected environment to manage device hosts.</T>
-          </p>
-        ) : (
-          <>
-            {hostEnvironments.length > 1 && groupedHosts === null ? (
-              <div className="space-y-2">
-                {hostEnvironments.map((environment) => (
-                  <FoldedSettingsSection
-                    key={environment.environmentId}
-                    id={`device-hosts-${environment.environmentId}`}
-                    title={
-                      <>
-                        <span dir="auto" className="block max-w-64 truncate">
-                          {environment.labels.primary}
+      {!props.environmentId ? (
+        <SettingsGroupNote>
+          <T>Connect a selected environment to manage device hosts.</T>
+        </SettingsGroupNote>
+      ) : empty ? (
+        <SettingsEmptyRow
+          title={gt`No device hosts`}
+          description={description}
+          action={addAction}
+        />
+      ) : (
+        <div
+          inert={unavailable}
+          className={cn("@container/settings-row px-3 py-0.5 sm:px-4", unavailable && "opacity-50")}
+        >
+          {hostEnvironments.length > 1 && groupedHosts === null ? (
+            <div className="space-y-2 py-2.5">
+              {hostEnvironments.map((environment) => (
+                <FoldedSettingsSection
+                  key={environment.environmentId}
+                  id={`device-hosts-${environment.environmentId}`}
+                  title={
+                    <>
+                      <span dir="auto" className="block max-w-64 truncate">
+                        {environment.labels.primary}
+                      </span>
+                      {environment.labels.secondary ? (
+                        <span
+                          dir="ltr"
+                          className="block max-w-64 truncate text-xs font-normal text-muted-foreground"
+                        >
+                          {environment.labels.secondary}
                         </span>
-                        {environment.labels.secondary ? (
-                          <span
-                            dir="ltr"
-                            className="block max-w-64 truncate text-xs font-normal text-muted-foreground"
-                          >
-                            {environment.labels.secondary}
-                          </span>
-                        ) : null}
-                      </>
-                    }
-                    summary={
-                      summarizeLabels(environment.hosts.map((host) => host.label)) ||
-                      gt`No device hosts`
-                    }
-                  >
-                    <div className="px-3 sm:px-4 [&>p]:py-2">
-                      <DeviceHostList environments={[environment]} {...listActions} />
-                    </div>
-                  </FoldedSettingsSection>
-                ))}
-              </div>
-            ) : (
-              <DeviceHostList
-                environments={hostEnvironments}
-                groups={groupedHosts ?? undefined}
-                compact={hostEnvironments.length > 1}
-                {...listActions}
-              />
-            )}
-            {editing ? (
-              <DeviceHostEditor
-                key={editing.id}
-                host={editing}
-                isNew={originalHost === null}
-                removed={
-                  originalHost !== null &&
-                  deviceHostRemoved(
-                    connectedEnvironments.flatMap((environment) =>
-                      environment.serverConfig
-                        ? [environment.serverConfig.settings.deviceHosts]
-                        : [],
-                    ),
-                    originalHost,
-                  )
-                }
-                targets={targets}
-                busy={busy}
-                onSave={(host) => void save(host, false, originalHost ?? undefined)}
-                onClose={() => setEditing(null)}
-              />
-            ) : null}
-          </>
-        )}
-      </div>
-    </SettingsRow>
+                      ) : null}
+                    </>
+                  }
+                  summary={
+                    summarizeLabels(environment.hosts.map((host) => host.label)) ||
+                    gt`No device hosts`
+                  }
+                >
+                  <div className="px-3 sm:px-4 [&>p]:py-2">
+                    <DeviceHostList environments={[environment]} {...listActions} />
+                  </div>
+                </FoldedSettingsSection>
+              ))}
+            </div>
+          ) : (
+            <DeviceHostList
+              environments={hostEnvironments}
+              groups={groupedHosts ?? undefined}
+              compact={hostEnvironments.length > 1}
+              {...listActions}
+            />
+          )}
+        </div>
+      )}
+      {editing ? (
+        <DeviceHostEditor
+          key={editing.id}
+          host={editing}
+          isNew={originalHost === null}
+          removed={
+            originalHost !== null &&
+            deviceHostRemoved(
+              connectedEnvironments.flatMap((environment) =>
+                environment.serverConfig ? [environment.serverConfig.settings.deviceHosts] : [],
+              ),
+              originalHost,
+            )
+          }
+          targets={targets}
+          busy={busy}
+          onSave={(host) => void save(host, false, originalHost ?? undefined)}
+          onClose={() => setEditing(null)}
+        />
+      ) : null}
+    </SettingsSection>
   );
 }
 

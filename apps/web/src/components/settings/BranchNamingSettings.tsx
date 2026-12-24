@@ -8,9 +8,10 @@ import {
 } from "@supaterm/contracts/settings";
 
 import { Input } from "../ui/input";
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { Select, SelectItem, SelectPopup } from "../ui/select";
 import { Textarea } from "../ui/textarea";
 import { SettingsRow, SettingResetButton } from "./settingsLayout";
+import { SettingsSelectTrigger } from "./SettingsSelectTrigger";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { useSearchableSetting } from "./settingsSearch";
 import {
@@ -84,18 +85,11 @@ export function BranchNamingSettings() {
               }
             }}
           >
-            <SelectTrigger
-              className="@min-[32rem]/settings-row:w-56"
-              aria-label={gt`Worktree branch naming`}
-            >
-              <SelectValue>
-                {(value: BranchNamingChoice | null) =>
-                  value === null
-                    ? gt({ context: "values differ across targets" })`Mixed`
-                    : messages(MODES[value])
-                }
-              </SelectValue>
-            </SelectTrigger>
+            <SettingsSelectTrigger label={gt`Worktree branch naming`}>
+              {modeMixed
+                ? gt({ context: "values differ across targets" })`Mixed`
+                : messages(MODES[choice])}
+            </SettingsSelectTrigger>
             <SelectPopup align="end" alignItemWithTrigger={false}>
               {BRANCH_NAMING_CHOICES.map((mode) => (
                 <SelectItem key={mode} value={mode}>
@@ -127,6 +121,7 @@ export function BranchNamingSettings() {
             <Input
               dir="ltr"
               key={`${scopeKey}:${prefixMixed}:${settings.branchNamePrefix}`}
+              size="sm"
               className="@min-[32rem]/settings-row:w-56"
               aria-label={gt`Branch prefix`}
               autoCapitalize="none"

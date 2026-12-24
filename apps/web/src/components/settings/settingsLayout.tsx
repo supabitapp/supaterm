@@ -5,7 +5,15 @@ import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ServerSettings } from "@supaterm/contracts/settings";
 import { usePrimaryEnvironmentId, usePrimaryEnvironment } from "../../state/environments";
 import { useEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
-import { BuildingIcon, InfoIcon, UndoIcon } from "@supaterm/icons";
+import {
+  BuildingIcon,
+  ChevronRightIcon,
+  ExternalLinkIcon,
+  InfoIcon,
+  UndoIcon,
+} from "@supaterm/icons";
+import { useRender } from "@base-ui/react/use-render";
+import { mergeProps } from "@base-ui/react/merge-props";
 import { T } from "gt-react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import {
@@ -199,8 +207,6 @@ export function SettingsSearchTarget({
   );
 }
 
-export const SETTINGS_PICKER_TRIGGER_CLASSNAME = "min-w-0 max-w-none shrink-0";
-
 export function PolicyTooltip({ children }: { readonly children: string }) {
   const gt = useGT();
   return (
@@ -224,6 +230,18 @@ export function PolicyTooltip({ children }: { readonly children: string }) {
 
 export const SETTINGS_HEADING_CLASS = "text-sm font-medium text-muted-foreground";
 
+export const SETTINGS_PANE_HEADER_CLASS = "px-3 pt-5 sm:px-4";
+export const SETTINGS_PANE_HEADING_CLASS = "text-xs font-medium text-muted-foreground";
+
+const SETTINGS_SECTION_HEADING = {
+  section: { header: "min-h-7", title: cn("min-h-7", SETTINGS_HEADING_CLASS) },
+  paneTitle: {
+    header: "min-h-7 px-3 sm:px-4",
+    title: "min-h-7 text-base font-semibold text-foreground",
+  },
+  pane: { header: SETTINGS_PANE_HEADER_CLASS, title: SETTINGS_PANE_HEADING_CLASS },
+};
+
 export function SettingsSection({
   title,
   hideTitle = false,
@@ -232,6 +250,7 @@ export function SettingsSection({
   headerAction,
   description,
   variant = "grouped",
+  heading = "section",
   children,
   className,
   ...sectionProps
@@ -244,6 +263,7 @@ export function SettingsSection({
   headerAction?: ReactNode;
   description?: ReactNode;
   variant?: "grouped" | "plain";
+  heading?: keyof typeof SETTINGS_SECTION_HEADING;
   children: ReactNode;
 }) {
   const targetRef = useSettingsSearchTarget<HTMLElement>(sectionProps.id);
@@ -253,7 +273,7 @@ export function SettingsSection({
       {...sectionProps}
       ref={targetRef}
       tabIndex={sectionProps.id ? -1 : sectionProps.tabIndex}
-      className={cn(!hideTitle && "space-y-2", className)}
+      className={cn(!hideTitle && heading === "section" && "space-y-2", className)}
     >
       {hideTitle ? (
         <h2 className="sr-only">{title}</h2>
@@ -261,13 +281,16 @@ export function SettingsSection({
         <div
           data-settings-scroll-target
           data-slot="settings-section-header"
-          className="flex min-h-7 flex-wrap items-center justify-between gap-x-4 gap-y-1"
+          className={cn(
+            "flex flex-wrap items-center justify-between gap-x-4 gap-y-1",
+            SETTINGS_SECTION_HEADING[heading].header,
+          )}
         >
           <div className="flex min-w-0 items-center gap-1">
             <h2
               className={cn(
-                "flex min-h-7 items-center gap-2 wrap-anywhere",
-                SETTINGS_HEADING_CLASS,
+                "flex items-center gap-2 wrap-anywhere",
+                SETTINGS_SECTION_HEADING[heading].title,
               )}
             >
               {icon}
@@ -302,12 +325,104 @@ export function SettingsUnavailableGroup({
   if (message === undefined) return children;
 
   return (
-    <div className="border-border/60 bg-muted/20 py-1.5">
-      <div className="flex items-start gap-2 px-3 py-2 text-xs leading-relaxed text-muted-foreground sm:px-4">
+    <div className="border-border/60 bg-muted/20">
+      <div className="flex items-start gap-2 px-3 py-2.5 text-sm leading-normal text-muted-foreground sm:px-4 sm:text-xs">
         <InfoIcon className="mt-0.5 size-3.5 shrink-0 text-warning" />
         <p>{message}</p>
       </div>
-      <div className="[&_h3]:opacity-64 [&_p]:opacity-64">{children}</div>
+      <div className="*:border-t *:border-border/50 dark:*:border-white/8 [&_h3]:opacity-64 [&_p]:opacity-64 [&>[data-slot=settings-row]]:rounded-none">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+const SETTINGS_ROW_TITLE_CLASS =
+  "min-w-0 text-base font-medium text-balance text-foreground wrap-anywhere sm:text-sm";
+const SETTINGS_ROW_DESCRIPTION_CLASS =
+  "min-w-0 max-w-prose text-pretty text-sm leading-normal text-muted-foreground wrap-break-word sm:text-xs";
+
+export function SettingsLinkRow({
+  title,
+  description,
+  trailing = "chevron",
+  className,
+  render,
+  ...props
+}: Omit<useRender.ComponentProps<"a">, "title" | "children" | "ref"> & {
+  title: ReactNode;
+  description?: ReactNode;
+  trailing?: "chevron" | "external";
+}) {
+  const targetRef = useSettingsSearchTarget<HTMLElement>(props.id);
+  const TrailingIcon = trailing === "external" ? ExternalLinkIcon : ChevronRightIcon;
+  const slotProps = {
+    "data-slot": "settings-link-row",
+    className: cn(
+      "flex w-full cursor-pointer items-center justify-between gap-3 px-3 py-3 text-start outline-none first:rounded-t-xl last:rounded-b-xl hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4",
+      className,
+    ),
+    children: (
+      <>
+        <span className="flex min-h-8 min-w-0 flex-col justify-center gap-0.5 sm:min-h-7">
+          <span className={SETTINGS_ROW_TITLE_CLASS}>{title}</span>
+          {description ? (
+            <span className={cn(SETTINGS_ROW_DESCRIPTION_CLASS, "font-normal")}>{description}</span>
+          ) : null}
+        </span>
+        <TrailingIcon
+          aria-hidden
+          className={cn(
+            "size-4 shrink-0 text-muted-foreground",
+            trailing === "chevron" && "rtl:rotate-180",
+          )}
+        />
+      </>
+    ),
+  };
+  return useRender({
+    defaultTagName: "a",
+    ref: targetRef,
+    render,
+    props: mergeProps<"a">(slotProps, props),
+  });
+}
+
+const SETTINGS_NOTE_TEXT_CLASS =
+  "text-pretty text-sm leading-normal text-muted-foreground sm:text-xs";
+
+export function SettingsGroupNote({ className, ...props }: ComponentPropsWithoutRef<"p">) {
+  return (
+    <p
+      data-slot="settings-group-note"
+      {...props}
+      className={cn("px-3 py-2.5 sm:px-4", SETTINGS_NOTE_TEXT_CLASS, className)}
+    />
+  );
+}
+
+export function SettingsEmptyRow({
+  title,
+  description,
+  action,
+  className,
+  ...props
+}: Omit<ComponentPropsWithoutRef<"div">, "title" | "children"> & {
+  title: ReactNode;
+  description: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <div
+      data-slot="settings-empty-row"
+      {...props}
+      className={cn("flex flex-wrap items-center gap-x-6 gap-y-2 px-3 py-3 sm:px-4", className)}
+    >
+      <div className="min-w-0 flex-[1_1_12rem] space-y-0.5">
+        <p className={SETTINGS_ROW_TITLE_CLASS}>{title}</p>
+        <p className={SETTINGS_ROW_DESCRIPTION_CLASS}>{description}</p>
+      </div>
+      {action ? <div className="ms-auto flex shrink-0 items-center gap-2">{action}</div> : null}
     </div>
   );
 }
@@ -345,11 +460,13 @@ function projectOverrides(
  */
 export function SettingsRow({
   title,
+  titleAs = "heading",
   description,
   status,
   resetAction,
   onResetOverride,
   control,
+  field,
   serverScoped = false,
   devicePreference = false,
   settingKeys = EMPTY_SETTING_KEYS,
@@ -362,11 +479,14 @@ export function SettingsRow({
   ...rowProps
 }: Omit<ComponentPropsWithoutRef<"div">, "title"> & {
   title: ReactNode;
+  titleAs?: "heading" | "note";
   description?: ReactNode;
   status?: ReactNode;
   resetAction?: ReactNode;
   onResetOverride?: () => void;
   control?: ReactNode;
+  /** A control that spans the row under the title, locked together with `control`. */
+  field?: ReactNode;
   serverScoped?: boolean;
   /** Saved on this device, so a project cannot override it and the row is read-only there. */
   devicePreference?: boolean;
@@ -468,6 +588,18 @@ export function SettingsRow({
     ) : (
       control
     );
+  const renderedField =
+    reason !== undefined && field ? (
+      <SettingsInertControl
+        reason={reason}
+        labelledBy={titleId}
+        className="w-full min-w-0 *:min-w-0 *:flex-1"
+      >
+        {field}
+      </SettingsInertControl>
+    ) : (
+      field
+    );
   const customized =
     context !== null &&
     settingKeys.some((key) =>
@@ -524,45 +656,60 @@ export function SettingsRow({
       tabIndex={rowProps.tabIndex ?? -1}
       data-slot="settings-row"
       className={cn(
-        "@container/settings-row rounded-xl px-3 sm:px-4 aria-disabled:opacity-64 aria-disabled:[&_*]:text-muted-foreground",
-        children ? "pt-3 pb-1" : "py-3",
+        "group/settings-row @container/settings-row rounded-xl px-3 sm:px-4 aria-disabled:opacity-64 aria-disabled:[&_*]:text-muted-foreground",
+        children || field ? "pt-3 pb-1" : titleAs === "note" ? "py-1.5" : "py-3",
         className,
       )}
     >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 @min-[32rem]/settings-row:grid @min-[32rem]/settings-row:grid-cols-[minmax(0,1fr)_auto] @min-[32rem]/settings-row:gap-x-6">
-        <div className="contents @min-[32rem]/settings-row:block @min-[32rem]/settings-row:min-w-0 @min-[32rem]/settings-row:space-y-0.5">
-          <div className="flex min-h-5 min-w-0 flex-[1_1_8rem] items-center gap-1.5">
-            <h3 id={titleId} className="min-w-0 text-sm font-medium text-foreground wrap-anywhere">
-              {title}
-            </h3>
+      <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-2 sm:min-h-7 @min-[32rem]/settings-row:grid @min-[32rem]/settings-row:grid-cols-[minmax(0,1fr)_auto] @min-[32rem]/settings-row:gap-x-6">
+        <div
+          className={cn(
+            "min-w-0 space-y-0.5",
+            description || status ? "flex-[1_1_10rem]" : "flex-[1_1_8rem]",
+          )}
+        >
+          <div className="flex min-h-5 min-w-0 items-center gap-1.5">
+            {titleAs === "note" ? (
+              <p id={titleId} className={cn("min-w-0", SETTINGS_NOTE_TEXT_CLASS)}>
+                {title}
+              </p>
+            ) : (
+              <h3 id={titleId} className={SETTINGS_ROW_TITLE_CLASS}>
+                {title}
+              </h3>
+            )}
             {renderedReset ? (
-              <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
+              <span className="flex size-5 shrink-0 items-center justify-center">
                 {renderedReset}
               </span>
             ) : null}
             {renderedInheritance ? (
-              <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
+              <span
+                className={cn(
+                  "flex size-5 shrink-0 items-center justify-center",
+                  inheritance.state === "default" &&
+                    overridingProjects.length === 0 &&
+                    "opacity-0 transition-opacity duration-150 group-hover/settings-row:opacity-100 group-focus-within/settings-row:opacity-100 has-data-popup-open:opacity-100 pointer-coarse:opacity-100 motion-reduce:transition-none",
+                )}
+              >
                 {renderedInheritance}
               </span>
             ) : null}
           </div>
-          {description ? (
-            <p className="order-last min-w-0 max-w-prose basis-full text-pretty text-xs leading-normal text-muted-foreground wrap-break-word">
-              {description}
-            </p>
-          ) : null}
+          {description ? <p className={SETTINGS_ROW_DESCRIPTION_CLASS}>{description}</p> : null}
           {status ? (
-            <div className="order-last basis-full pt-0.5 text-xs text-muted-foreground wrap-anywhere empty:hidden">
+            <div className="pt-0.5 text-sm text-muted-foreground wrap-anywhere empty:hidden sm:text-xs">
               {status}
             </div>
           ) : null}
         </div>
         {renderedControl ? (
-          <div className="ms-auto flex min-w-0 max-w-full items-center justify-end gap-2 @max-[32rem]/settings-row:has-[input:not([type=hidden],[type=checkbox],[type=radio])]:basis-full @min-[32rem]/settings-row:[&_[data-slot=select-trigger]]:min-w-40">
+          <div className="ms-auto flex min-w-0 max-w-full items-center justify-end gap-2 @max-[32rem]/settings-row:has-[input:not([type=hidden],[type=checkbox],[type=radio])]:basis-full @min-[32rem]/settings-row:[&_[data-slot=select-trigger]:not([data-settings-value])]:min-w-40">
             {renderedControl}
           </div>
         ) : null}
       </div>
+      {renderedField ? <div className="py-2">{renderedField}</div> : null}
       {unavailable && children ? (
         <div inert className="opacity-50">
           {children}
@@ -663,11 +810,12 @@ export function SettingsInertControl({
   className,
   children,
 }: {
-  reason: string;
+  reason: string | undefined;
   labelledBy?: string;
   className?: string;
   children: ReactNode;
 }) {
+  if (reason === undefined) return children;
   return (
     <SharedTooltipTrigger
       render={

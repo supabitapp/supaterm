@@ -8,6 +8,7 @@ import { useGT, useMessages } from "gt-react";
 import { type KeyboardEventHandler, useId, useRef, useState } from "react";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
+import { Label } from "../ui/label";
 import { type InvitationInput, parsePairingUrlFields } from "./remotePairingForm";
 
 export function usePairingInvitation(bridge: DesktopBridge | undefined) {
@@ -51,6 +52,7 @@ export function PairingInvitationField({
   disabled,
   invalid,
   describedBy,
+  size = "comfortable",
   onChange,
   onKeyDown,
 }: {
@@ -59,22 +61,28 @@ export function PairingInvitationField({
   readonly disabled: boolean;
   readonly invalid: boolean;
   readonly describedBy?: string | undefined;
+  readonly size?: "default" | "comfortable";
   readonly onChange: (value: InvitationInput, error?: string) => void;
   readonly onKeyDown: KeyboardEventHandler<HTMLInputElement>;
 }) {
   const gt = useGT();
   const id = useId();
   const pasted = typeof value !== "string";
+  const label = wordsSupported && !pasted ? gt`Pairing words` : gt`Invitation`;
   const input = useRef<HTMLInputElement>(null);
   const clear = () => {
     onChange("");
     input.current?.focus();
   };
   return (
-    <div className="space-y-2">
-      <label className="block text-sm text-muted-foreground" htmlFor={id}>
-        {wordsSupported && !pasted ? gt`Pairing words` : gt`Invitation`}
-      </label>
+    <div className={size === "default" ? "grid gap-1.5" : "space-y-2"}>
+      {size === "default" ? (
+        <Label htmlFor={id}>{label}</Label>
+      ) : (
+        <label className="block text-sm text-muted-foreground" htmlFor={id}>
+          {label}
+        </label>
+      )}
       <div className="flex items-center gap-2">
         <Input
           data-broadcast-field
@@ -82,7 +90,7 @@ export function PairingInvitationField({
           ref={input}
           nativeInput
           autoFocus
-          size="comfortable"
+          size={size}
           aria-invalid={invalid}
           aria-readonly={pasted}
           aria-describedby={describedBy}

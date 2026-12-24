@@ -25,21 +25,17 @@ import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import { runtimeModeConfig, runtimeModeOptions } from "../chat/runtimeModeConfig";
 import { PULL_REQUEST_MERGE_METHOD_LABELS } from "../pullRequest/pullRequestDetail.logic";
 import { TraitsPicker } from "../chat/TraitsPicker";
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { Select, SelectItem, SelectPopup } from "../ui/select";
 import { toastManager } from "../ui/toast";
 import { SettingsSwitch } from "./SettingsSwitch";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { resolveDefaultModelSettingsPresentation } from "./ProjectDefaultsSettings.logic";
 import type { ProjectSettingsCategory } from "./ProjectSettingsPanel";
 import { ProjectSourceControlAccountRow } from "./SourceControlAccountSettings";
+import { SettingsSelectTrigger } from "./SettingsSelectTrigger";
 import { useSearchableSetting } from "./settingsSearch";
 import { useSettingsScope } from "./SettingsScopeContext";
-import {
-  SETTINGS_PICKER_TRIGGER_CLASSNAME,
-  SettingResetButton,
-  SettingsRow,
-  SettingsSection,
-} from "./settingsLayout";
+import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useScopedModelDisabledReason } from "./useScopedModelAvailability";
 import {
   useScopedSettings,
@@ -175,6 +171,8 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
     updateSettings({ defaultModelSelection: value });
   };
 
+  const workspaceMode = mixedWorkspace ? null : (effective?.defaultThreadEnvMode ?? null);
+
   const modelRow = (
     <SettingsRow
       serverScoped
@@ -211,7 +209,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
               lockedProvider={null}
               instanceEntries={entries}
               modelOptionsByInstance={modelOptions}
-              triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+              size="setting"
               {...(mixedModel
                 ? {
                     triggerLabel: automaticModel
@@ -239,7 +237,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
                 modelOptions={selection.options ?? []}
                 closeOnClick={false}
                 allowPromptInjectedEffort={false}
-                triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+                size="setting"
                 onModelOptionsChange={(options) =>
                   setModel(createModelSelection(selection.instanceId, selection.model, options))
                 }
@@ -273,23 +271,19 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
       }
       control={
         <Select
-          value={mixedWorkspace ? null : (effective?.defaultThreadEnvMode ?? null)}
+          value={workspaceMode}
           onValueChange={(value) => {
             if (value === "local" || value === "worktree")
               updateSettings({ defaultThreadEnvMode: value });
           }}
         >
-          <SelectTrigger size="sm" aria-label={gt`Default workspace`}>
-            <SelectValue>
-              {(value: string | null) =>
-                value === "local" || value === "worktree"
-                  ? resolveEnvModeLabel(value, messages)
-                  : unavailable
-                    ? gt({ context: "setting value cannot be read" })`Unavailable`
-                    : gt({ context: "values differ across targets" })`Mixed`
-              }
-            </SelectValue>
-          </SelectTrigger>
+          <SettingsSelectTrigger label={gt`Default workspace`}>
+            {workspaceMode
+              ? resolveEnvModeLabel(workspaceMode, messages)
+              : unavailable
+                ? gt({ context: "setting value cannot be read" })`Unavailable`
+                : gt({ context: "values differ across targets" })`Mixed`}
+          </SettingsSelectTrigger>
           <SelectPopup align="end" alignItemWithTrigger={false}>
             <SelectItem value="local">{resolveEnvModeLabel("local", messages)}</SelectItem>
             <SelectItem value="worktree">{resolveEnvModeLabel("worktree", messages)}</SelectItem>
@@ -324,7 +318,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
               lockedProvider={null}
               instanceEntries={entries}
               modelOptionsByInstance={fallbackModelOptions}
-              triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+              size="setting"
               triggerAriaLabel={gt`Fallback model`}
               {...(mixedFallback
                 ? { triggerLabel: gt({ context: "values differ across targets" })`Mixed` }
@@ -358,7 +352,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
                 model={fallbackSelection.model}
                 modelOptions={fallbackSelection.options ?? []}
                 allowPromptInjectedEffort={false}
-                triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+                size="setting"
                 onModelOptionsChange={(options) =>
                   updateSettings({
                     fallbackModelSelection: createModelSelection(
@@ -421,16 +415,16 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
                   if (value) updateSettings({ defaultRuntimeMode: value });
                 }}
               >
-                <SelectTrigger size="sm" aria-label={gt`Default permissions`}>
-                  {!mixedPermissions && (
-                    <PermissionIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                <SettingsSelectTrigger label={gt`Default permissions`}>
+                  {mixedPermissions ? (
+                    gt({ context: "values differ across targets" })`Mixed`
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5">
+                      <PermissionIcon className="size-3.5 shrink-0" />
+                      {messages(runtimeModeConfig[settings.defaultRuntimeMode].label)}
+                    </span>
                   )}
-                  <SelectValue>
-                    {mixedPermissions
-                      ? gt({ context: "values differ across targets" })`Mixed`
-                      : messages(runtimeModeConfig[settings.defaultRuntimeMode].label)}
-                  </SelectValue>
-                </SelectTrigger>
+                </SettingsSelectTrigger>
                 <SelectPopup align="end" alignItemWithTrigger={false}>
                   {runtimeModeOptions.map((mode) => {
                     const option = runtimeModeConfig[mode];
@@ -573,17 +567,13 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
                     updateSettings({ pullRequestMergeMethod: value });
                 }}
               >
-                <SelectTrigger size="sm" aria-label={gt`Default pull request merge method`}>
-                  <SelectValue>
-                    {(value: string | null) =>
-                      value === "merge" || value === "squash" || value === "rebase"
-                        ? messages(PULL_REQUEST_MERGE_METHOD_LABELS[value])
-                        : value === "last"
-                          ? gt`Last selected`
-                          : gt({ context: "values differ across targets" })`Mixed`
-                    }
-                  </SelectValue>
-                </SelectTrigger>
+                <SettingsSelectTrigger label={gt`Default pull request merge method`}>
+                  {mixedMergeMethod
+                    ? gt({ context: "values differ across targets" })`Mixed`
+                    : settings.pullRequestMergeMethod === null
+                      ? gt`Last selected`
+                      : messages(PULL_REQUEST_MERGE_METHOD_LABELS[settings.pullRequestMergeMethod])}
+                </SettingsSelectTrigger>
                 <SelectPopup align="end" alignItemWithTrigger={false}>
                   <SelectItem value="last">
                     <T>Last selected</T>
@@ -657,6 +647,7 @@ export function WorktreeSubmodulesRow() {
   const effective = target
     ? resolveProjectSettings(target.settings, null, null, null).settings
     : null;
+  const submodules = mixedSubmodules ? null : (effective?.worktreeSubmodules ?? null);
 
   return (
     <SettingsRow
@@ -674,25 +665,18 @@ export function WorktreeSubmodulesRow() {
       }
       control={
         <Select
-          value={mixedSubmodules ? null : (effective?.worktreeSubmodules ?? null)}
+          value={submodules}
           onValueChange={(value) => {
             if (isWorktreeSubmodules(value)) updateSettings({ worktreeSubmodules: value });
           }}
         >
-          <SelectTrigger
-            className="@min-[32rem]/settings-row:w-56"
-            aria-label={gt`Worktree submodules`}
-          >
-            <SelectValue>
-              {(value: string | null) =>
-                isWorktreeSubmodules(value)
-                  ? messages(WORKTREE_SUBMODULES_LABELS[value])
-                  : unavailable
-                    ? gt({ context: "setting value cannot be read" })`Unavailable`
-                    : gt({ context: "values differ across targets" })`Mixed`
-              }
-            </SelectValue>
-          </SelectTrigger>
+          <SettingsSelectTrigger label={gt`Worktree submodules`}>
+            {submodules
+              ? messages(WORKTREE_SUBMODULES_LABELS[submodules])
+              : unavailable
+                ? gt({ context: "setting value cannot be read" })`Unavailable`
+                : gt({ context: "values differ across targets" })`Mixed`}
+          </SettingsSelectTrigger>
           <SelectPopup align="end" alignItemWithTrigger={false}>
             {WORKTREE_SUBMODULES_OPTIONS.map((option) => (
               <SelectItem key={option} value={option}>

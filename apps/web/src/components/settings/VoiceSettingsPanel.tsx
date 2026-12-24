@@ -155,7 +155,6 @@ import { SpeechLanguageSelect } from "./SpeechLanguageSelect";
 import { filterSpeechModels, type SpeechModelSort } from "./speechModelBrowser";
 import { AdvancedSettings } from "./AdvancedSettings";
 import {
-  SETTINGS_PICKER_TRIGGER_CLASSNAME,
   SettingsInertControl,
   SettingsPageContainer,
   SettingsRow,
@@ -332,7 +331,12 @@ function ModelCard(props: ModelCardProps) {
               <XIcon className="size-3.5" />
             </Button>
           ) : model.state === "downloadable" ? (
-            <Button size="sm" variant="outline" disabled={props.busy} onClick={props.onDownload}>
+            <Button
+              size="sm"
+              variant={props.recommendation === "recommended" ? "default" : "ghost-muted"}
+              disabled={props.busy}
+              onClick={props.onDownload}
+            >
               <DownloadIcon />
               <T>Download</T>
             </Button>
@@ -417,7 +421,7 @@ function DictionaryEditor(props: {
   return (
     <>
       <div className="flex items-start gap-2">
-        <div className="flex min-w-0 flex-1 [&_textarea]:min-h-0 [&_textarea]:placeholder-shown:whitespace-nowrap">
+        <div className="flex min-w-0 flex-1 [&_textarea]:min-h-0 [&_textarea]:resize-none [&_textarea]:placeholder-shown:whitespace-nowrap">
           <Textarea
             ref={termInputRef}
             value={termDraft}
@@ -525,7 +529,6 @@ function DictionaryEditor(props: {
 /** Device-saved editor content, locked with the reason its row shows while a project is selected. */
 function DeviceEditorLock({ children }: { children: ReactNode }) {
   const { reason } = useSettingsControlLock({ devicePreference: true });
-  if (reason === undefined) return children;
   return (
     <SettingsInertControl reason={reason} className="block w-full">
       {children}
@@ -647,7 +650,7 @@ function CleanupModelRow() {
                   lockedProvider={null}
                   instanceEntries={instanceEntries}
                   modelOptionsByInstance={modelOptionsByInstance}
-                  triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+                  size="setting"
                   getModelDisabledReason={modelDisabledReason}
                   onInstanceModelChange={(instanceId, model) =>
                     setModel(pickModelSelection(selection, instanceId, model))
@@ -659,7 +662,7 @@ function CleanupModelRow() {
                   model={selection.model}
                   modelOptions={selection.options ?? []}
                   allowPromptInjectedEffort={false}
-                  triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+                  size="setting"
                   onModelOptionsChange={(options) =>
                     setModel(createModelSelection(selection.instanceId, selection.model, options))
                   }
@@ -1197,7 +1200,7 @@ function SpeechModelBrowser(props: {
         </Menu>
       </div>
       <div
-        className="mt-2 mb-2 max-h-96 divide-y divide-border/60 overflow-y-auto rounded-lg border border-border/60"
+        className="mt-2 mb-2 max-h-96 divide-y divide-border/60 overflow-y-auto rounded-lg border border-border/60 dark:divide-white/8 dark:border-white/10"
         role="region"
         aria-label={gt`Transcription models`}
         tabIndex={0}
@@ -1606,10 +1609,15 @@ export function VoiceSettingsPanel() {
                         <CloudSpeechLogo provider={destination.cloudProvider} />
                       ) : destination.environmentId ? (
                         <MonitorIcon aria-hidden className="size-4" />
-                      ) : (
+                      ) : destination.firstRunSetup ? null : (
                         <MicOffIcon aria-hidden className="size-4" />
                       )}
-                      <span className="truncate">
+                      <span
+                        className={cn(
+                          "truncate",
+                          destinationValue === UNSET && "text-muted-foreground",
+                        )}
+                      >
                         {destination.device ? (
                           appleSpeechLabel
                         ) : destination.cloudProvider ? (
@@ -1624,7 +1632,7 @@ export function VoiceSettingsPanel() {
                         ) : destination.environmentId ? (
                           (chosenEnvironment?.label ?? gt`Chosen environment (unavailable)`)
                         ) : destination.firstRunSetup ? (
-                          gt`Not set`
+                          gt`Choose where to transcribe`
                         ) : (
                           gt`Off`
                         )}

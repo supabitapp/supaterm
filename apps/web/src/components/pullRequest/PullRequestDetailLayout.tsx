@@ -38,7 +38,7 @@ export function PullRequestDetailHeaderBody({
         {checkout}
       </div>
       <div className="mt-4 flex min-h-5 min-w-0 items-center gap-2 text-xs text-muted-foreground">
-        <span className="flex min-w-0 flex-1 items-center gap-1.5 font-mono text-xs text-muted-foreground/70">
+        <span className="flex min-w-0 flex-1 items-center gap-1.5 font-mono text-xs text-muted-foreground">
           {base}
           <ArrowLeftIcon
             aria-label={gt({

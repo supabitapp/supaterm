@@ -27,22 +27,19 @@ export function SettingsStatusRow({
           aria-hidden
         >
           {icon}
-          <span
-            className={cn(
-              "pointer-events-none absolute -left-0.5 -top-0.5 size-2 rounded-full ring-2 ring-background",
-              dotClassName,
-            )}
-          />
+          <span className="pointer-events-none absolute -left-1 -top-1 flex size-3 items-center justify-center rounded-full bg-background before:absolute before:inset-0 before:rounded-full before:bg-(--settings-surface)">
+            <span className={cn("relative size-2 rounded-full", dotClassName)} />
+          </span>
         </span>
       ) : (
         <span className={cn("size-2 shrink-0 rounded-full", dotClassName)} aria-hidden />
       )}
       <div className="min-w-0 flex-1 space-y-0.5">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-          <span className="truncate text-sm font-medium text-foreground">{label}</span>
+          <span className="truncate text-base font-medium text-foreground sm:text-sm">{label}</span>
           {children}
         </div>
-        <p className="flex min-w-0 flex-wrap items-center gap-x-1 text-xs leading-normal text-muted-foreground wrap-anywhere">
+        <p className="flex min-w-0 flex-wrap items-center gap-x-1 text-sm leading-normal text-muted-foreground wrap-anywhere sm:text-xs">
           {summary}
         </p>
       </div>
@@ -59,7 +56,9 @@ export function SettingsStatusRow({
         >
           <ChevronDownIcon className="size-4 transition-transform group-data-panel-open:rotate-180 motion-reduce:transition-none" />
         </CollapsibleTrigger>
-      ) : null}
+      ) : (
+        <span aria-hidden className="size-11 shrink-0 self-center sm:size-10" />
+      )}
     </div>
   );
 }
