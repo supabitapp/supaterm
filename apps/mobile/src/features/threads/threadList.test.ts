@@ -2380,6 +2380,7 @@ describe("grouped inbox", () => {
     expect(names(rows())).toEqual([
       "list-pinned-shelf",
       "pinned",
+      "list-divider",
       "list-group-header",
       "draft",
       "queued",
@@ -2440,6 +2441,69 @@ describe("grouped inbox", () => {
         pendingTasks: [],
       }).filter((row) => row.type === "list-group-header" || row.type === "list-thread"),
     ).toEqual([expect.objectContaining({ type: "list-group-header", count: 3, expanded: false })]);
+  });
+
+  it("keeps a thread group whole above the projects while its threads run", () => {
+    const group = { id: "g", name: "Group" };
+    const running = {
+      status: "running" as const,
+      activeRunId: null,
+      providerInstanceId: ProviderInstanceId.make("codex"),
+      providerName: "Codex",
+      lastError: null,
+      updatedAt: NOW,
+    };
+    const idle = makeThread({ id: ThreadId.make("idle"), title: "idle", group });
+    const busy = makeThread({ id: ThreadId.make("busy"), title: "busy", group, runtime: running });
+    const alone = makeThread({ id: ThreadId.make("alone"), title: "alone" });
+    const pinned = makeThread({ id: ThreadId.make("pinned"), title: "pinned", pinnedAt: NOW });
+    const rows = (toggledGroupKeys: ReadonlySet<string>) =>
+      buildThreadListRowItems({
+        ...buildThreadListItems({
+          grouping: byProject([
+            {
+              key: "project",
+              label: "Project",
+              memberProjectRefs: [{ environmentId, projectId: alone.projectId }],
+            },
+          ]),
+          threads: [idle, busy, alone, pinned],
+          environmentId: null,
+          searchQuery: "",
+          now: NOW,
+          toggledGroupKeys,
+        }),
+        pendingTasks: [],
+      });
+    const names = (list: ReadonlyArray<ThreadListRowItem>) =>
+      list.map((row) => (row.type === "list-thread" ? row.item.thread.id : row.type));
+    const open = rows(new Set());
+    expect(names(open).toSorted()).toEqual([
+      "alone",
+      "busy",
+      "idle",
+      "list-divider",
+      "list-group",
+      "list-group-header",
+      "list-pinned-shelf",
+      "pinned",
+    ]);
+    expect(names(open).slice(0, 4)).toEqual([
+      "list-pinned-shelf",
+      "pinned",
+      "list-divider",
+      "list-group",
+    ]);
+    expect(names(open).slice(6)).toEqual(["list-group-header", "alone"]);
+    expect(open[3]).toMatchObject({ heading: { count: 2 } });
+    expect(names(rows(new Set(["g"])))).toEqual([
+      "list-pinned-shelf",
+      "pinned",
+      "list-divider",
+      "list-group",
+      "list-group-header",
+      "alone",
+    ]);
   });
 
   it("moves the project icon from rows to their project header", () => {

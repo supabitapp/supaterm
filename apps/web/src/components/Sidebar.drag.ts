@@ -110,7 +110,10 @@ function placeInActive(
     after >= 0
       ? after
       : inbox.findLastIndex((item) => isActiveRow(item) || item.kind === "draft") + 1;
-  return [...inbox.slice(0, at), { ...dragged, section: "active" }, ...inbox.slice(at)];
+  // Only a drop into a thread group is placed here while projects list below the groups.
+  const firstProject = inbox.findIndex((item) => item.kind === "group");
+  const slot = firstProject < 0 ? at : Math.min(at, firstProject);
+  return [...inbox.slice(0, slot), { ...dragged, section: "active" }, ...inbox.slice(slot)];
 }
 
 export function restrictBelowSidebarLabel(

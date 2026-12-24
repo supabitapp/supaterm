@@ -5,6 +5,7 @@ type ScrollAnchorItem = ThreadListRowItem;
 
 const ACTIVE_SECTION_HEADERS: ReadonlySet<ScrollAnchorItem["type"]> = new Set([
   "list-pinned-shelf",
+  "list-divider",
   "list-active-header",
   "list-group-header",
 ]);

@@ -91,6 +91,7 @@ import {
   ThreadListPinnedShelfHeader,
   ThreadListActiveShelfHeader,
   ThreadListGroupHeader,
+  ThreadListDivider,
   ThreadListThreadGroupHeader,
   ThreadListWorkingShelfHeader,
 } from "../threads/thread-list-items";
@@ -654,6 +655,7 @@ export function HomeScreen(props: HomeScreenProps) {
         />
       );
     }
+    if (item.type === "list-divider") return <ThreadListDivider pane={listPane} />;
     if (item.type === "list-group") {
       return (
         <ThreadListThreadGroupHeader
@@ -691,7 +693,6 @@ export function HomeScreen(props: HomeScreenProps) {
           count={item.count}
           attention={item.attention}
           disabled={item.disabled}
-          divider={item.divider}
           expanded={item.expanded}
           onToggle={toggleGroup}
         />
