@@ -1,0 +1,23 @@
+name: Start the device daemon
+description: Start the device daemon the scenario engine can talk to and point the scenarios at it
+inputs:
+  platform:
+    description: ios or android
+    required: true
+runs:
+  using: composite
+  steps:
+    # The scenario engine writes element references the 0.22 daemon refuses, and the 0.22 client
+    # it runs with accepts an older daemon only over HTTP. Drop the pin once the two agree.
+    - shell: bash
+      env:
+        PLATFORM: ${{ inputs.platform }}
+      run: |
+        npx --yes agent-device@0.21.43 devices --platform "$PLATFORM" --daemon-server-mode http
+        token="$(jq -er .token ~/.agent-device/daemon.json)"
+        port="$(jq -er .httpPort ~/.agent-device/daemon.json)"
+        echo "::add-mask::$token"
+        {
+          echo "AGENT_DEVICE_DAEMON_AUTH_TOKEN=$token"
+          echo "AGENT_DEVICE_DAEMON_BASE_URL=http://127.0.0.1:$port"
+        } >> "$GITHUB_ENV"
