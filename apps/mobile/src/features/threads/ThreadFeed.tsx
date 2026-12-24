@@ -4511,7 +4511,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       : null;
   const setupAnchorIndex =
     worktreeSetup || props.preparingWorktree
-      ? resolveWorktreeSetupAnchorIndex(presentedFeed, handedOffSetup)
+      ? resolveWorktreeSetupAnchorIndex(presentedFeed, props.worktreeSetup?.snapshot ?? null)
       : -1;
   // As on web, setup still running after the agent took the turn rides on the live Working row.
   const setupFoldRowId =

@@ -20,23 +20,32 @@ describe("Spec: Run Execution", () => {
 
   it.effect("starts the turn after a restored worktree's setup script fails", () => {
     const t1 = Thread.ref("restored-setup-fails");
-    let setupRuns = 0;
+    let setupPending = true;
     const worktreePath = "/tmp/restored-worktree";
     return Story.make({
       name: "restored-setup",
       worktreeSetup: {
         pending: (thread) =>
           Effect.sync(() =>
-            setupRuns > 0
-              ? undefined
-              : {
+            setupPending
+              ? {
                   worktreePath,
-                  project: { id: thread.projectId, workspaceRoot: "/tmp/project", scripts: [] },
-                },
+                  project: {
+                    id: thread.projectId,
+                    title: "Project",
+                    workspaceRoot: "/tmp/project",
+                    defaultModelSelection: null,
+                    scripts: [],
+                    createdAt: "2026-01-01T00:00:00.000Z",
+                    updatedAt: "2026-01-01T00:00:00.000Z",
+                    deletedAt: null,
+                  },
+                }
+              : undefined,
           ),
         run: () =>
           Effect.sync(() => {
-            setupRuns += 1;
+            setupPending = false;
             return {
               status: "started" as const,
               scriptId: "prepare",
@@ -56,7 +65,7 @@ describe("Spec: Run Execution", () => {
       Story.emit(Provider.turnCompleted(t1)),
       Story.runs(t1, ["completed"]),
       Story.projection(t1, (p) => {
-        assert.equal(setupRuns, 1);
+        assert.isFalse(setupPending);
         assert.isFalse(p.turnItems.some((item) => item.type === "error"));
       }),
     );

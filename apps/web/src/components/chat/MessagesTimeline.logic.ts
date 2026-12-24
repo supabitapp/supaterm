@@ -12,8 +12,7 @@ import {
 } from "@supaterm/client-runtime/turn-fold-replies";
 import {
   worktreeSetupAgentStarted,
-  worktreeSetupEndedBeforeAgent,
-  worktreeSetupSettledTurn,
+  worktreeSetupPlacement,
 } from "@supaterm/client-runtime/worktree-setup";
 import { resolveUserMessagePresentation } from "@supaterm/client-runtime/user-message";
 import { agentRequestIsLogRow } from "@supaterm/client-runtime/agent-request";
@@ -2909,18 +2908,15 @@ export function deriveMessagesTimelineRows(
     const workingRowIndex = setupOwnsWorkingSlot
       ? nextRows.findIndex((row) => row.kind === "working")
       : -1;
-    // A setup that settles after a follow-up belongs to that turn: above the reply when the agent
-    // waited for it, else at the end.
-    const lateTurn = setupHandedOff
-      ? worktreeSetupSettledTurn(
-          input.worktreeSetup,
-          userRows.map((row) => row.sentAt),
-        )
-      : -1;
-    if (lateTurn > 0) {
-      const insertAt = worktreeSetupEndedBeforeAgent(input.worktreeSetup)
-        ? userRows[lateTurn]!.index + 1
-        : (userRows[lateTurn + 1]?.index ?? nextRows.length);
+    const { turn, at } = worktreeSetupPlacement(
+      input.worktreeSetup,
+      userRows.map((row) => row.sentAt),
+    );
+    if (setupHandedOff && turn > 0) {
+      const insertAt =
+        at === "prompt"
+          ? userRows[turn]!.index + 1
+          : (userRows[turn + 1]?.index ?? nextRows.length);
       nextRows.splice(insertAt, 0, setupRow);
     } else if (workingRowIndex >= 0) {
       nextRows.splice(workingRowIndex + 1, 0, setupRow);

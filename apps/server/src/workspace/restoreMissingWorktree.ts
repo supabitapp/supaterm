@@ -457,7 +457,7 @@ export class ThreadWorktreeRestore extends Context.Service<
     readonly restoreLeased: (thread: WorktreeThread) => Effect.Effect<void, RestoreError>;
     /** Records that a recreated checkout still needs its setup. */
     readonly markSetupPending: (worktreePath: string) => Effect.Effect<void>;
-    /** A checkout this service recreated whose setup has not succeeded yet. */
+    /** A checkout this service recreated whose setup has not finished yet. */
     readonly pendingSetup: (
       thread: Pick<WorktreeThread, "projectId" | "worktreePath">,
     ) => Effect.Effect<RecreatedWorktree | undefined>;
@@ -483,8 +483,8 @@ export const layerThreadWorktreeRestore = Layer.effect(
     const projects = yield* ProjectService.ProjectService;
     const { stateDir } = yield* ServerConfig.ServerConfig;
     // Sends and terminals restore before dispatch, so turn start finds the checkout present and
-    // runs setup from this marker. It lives on disk, is keyed by checkout and is cleared only
-    // once setup succeeds, so a failed, stopped or restarted setup runs again on the next turn.
+    // runs setup from this marker. It lives on disk, is keyed by checkout and is cleared once
+    // setup finishes, even in failure, so only a stopped or restarted setup runs again.
     const pendingSetupDir = path.join(stateDir, "pending-worktree-setup");
     const digest = yield* Digest.Digest;
     const pendingSetupMarker = Effect.fn("ThreadWorktreeRestore.pendingSetupMarker")(
@@ -493,7 +493,7 @@ export const layerThreadWorktreeRestore = Layer.effect(
           .digest(Digest.sha256, new TextEncoder().encode(path.resolve(worktreePath)))
           .pipe(Effect.map((hash) => path.join(pendingSetupDir, Hex.encode(hash)))),
     );
-    // The marker stays until setup succeeds, so this keeps a second thread sharing the checkout
+    // The marker stays until setup finishes, so this keeps a second thread sharing the checkout
     // from starting the same setup while the first one runs.
     const setupRunning = new Set<string>();
     const setupPendingInMemory = new Set<string>();

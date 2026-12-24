@@ -1,4 +1,4 @@
-import { ThreadId, type WorktreeSetupSnapshot, type WorktreeSetupStage } from "@supaterm/contracts";
+import { ThreadId, type WorktreeSetupSnapshot } from "@supaterm/contracts";
 import {
   CheckpointRef,
   NodeId,
@@ -5046,7 +5046,7 @@ it("keeps the working header in place across worktree setup handoff", () => {
       streaming: false,
     },
   } as const;
-  const settledSetupRows = (endedAt: string, agent: WorktreeSetupStage = stage("agent", "done")) =>
+  const settledSetupRows = (endedAt: string, setup: Partial<WorktreeSetupSnapshot> = {}) =>
     deriveMessagesTimelineRows({
       timelineEntries: [userEntry, assistantEntry, followUpEntry, followUpReply],
       latestRun: {
@@ -5062,7 +5062,8 @@ it("keeps the working header in place across worktree setup handoff", () => {
         ...snapshot,
         phase: "done",
         endedAt,
-        stages: [{ ...stage("setup-script", "done"), status: "failed" }, agent],
+        stages: [{ ...stage("setup-script", "done"), status: "failed" }, stage("agent", "done")],
+        ...setup,
       },
     }).flatMap((row): string[] =>
       row.kind === "message" ? [row.message.id] : row.kind === "worktree-setup" ? [row.kind] : [],
@@ -5074,13 +5075,23 @@ it("keeps the working header in place across worktree setup handoff", () => {
     "assistant-2",
     "worktree-setup",
   ]);
-  // A restored worktree's setup, which the follow-up's agent waited for.
-  expect(
+  // The agent waited for the script: a restore's follow-up, then a first launch's own prompt.
+  const waitedForScript = (startedAt: string) =>
     settledSetupRows("2026-01-01T00:01:05Z", {
-      ...stage("agent", "done"),
-      startedAt: "2026-01-01T00:01:05Z",
-    }),
-  ).toEqual(["user-1", "assistant-1", "user-2", "worktree-setup", "assistant-2"]);
+      startedAt,
+      stages: [
+        { ...stage("setup-script", "done"), status: "failed", endedAt: "2026-01-01T00:01:05Z" },
+        { ...stage("agent", "done"), startedAt: "2026-01-01T00:01:05Z" },
+      ],
+    });
+  expect(waitedForScript("2026-01-01T00:01:02Z")).toEqual([
+    "user-1",
+    "assistant-1",
+    "user-2",
+    "worktree-setup",
+    "assistant-2",
+  ]);
+  expect(waitedForScript(snapshot.startedAt)[1]).toBe("worktree-setup");
   expect(settledSetupRows("2026-01-01T00:00:40Z")).toEqual([
     "user-1",
     "worktree-setup",
