@@ -55,18 +55,29 @@ test(
       await failure.getByRole("button", "Dismiss notification", { exact: true }).tap();
       await failure.waitFor({ state: "detached" });
     }
+    if ((await git("log", "-1", "--format=%s")).stdout.trim() !== "Commit the first file") {
+      throw new Error("Git did not record the first commit");
+    }
+    await openCommit();
+    const lockError = screen
+      .getByRole("dialog", "Commit changes", { exact: true })
+      .getByText(/Git index is locked.*removed\.$/);
+    await lockError.waitFor();
+    await screen.getByRole("button", "Cancel", { exact: true }).tap();
     await runPromise(
       Effect.flatMap(FileSystem.FileSystem, (fs) =>
         fs.remove(`${project}/.git/index.lock`, { force: true }),
       ),
     );
-    if ((await git("log", "-1", "--format=%s")).stdout.trim() !== "Commit the first file") {
-      throw new Error("Git did not record the first commit");
-    }
     await openCommit();
-    // The file list can show the lock error for a while yet; the message field is what this proves.
     await message.waitFor();
+    await expect(
+      screen.getByRole("button", "Open later.txt in editor"),
+      "The file list still reports the removed index lock",
+    ).toBeVisible();
     await app.screenshot("message-after-commit-with-index-error");
     expect(await message.inputValue()).toBe("");
+    expect(await lockError.isVisible()).toBe(false);
+    await expect(screen.getByRole("button", "Commit", { exact: true })).toBeEnabled();
   },
 );
