@@ -378,7 +378,7 @@ export function createMobileThemeVariables(
     "--color-border": c.border,
     "--color-focus": c.focus,
     "--color-border-subtle": withAlpha(c.border, 0.7),
-    "--color-separator": withAlpha(c.border, 0.55),
+    "--color-separator": themeColorWithAlpha(c.text, appearance === "dark" ? 0.1 : 0.08),
     "--color-subtle": c.muted,
     "--color-subtle-strong": c.secondary,
     "--color-inline-skill-background": c.accentSurface,

@@ -13,7 +13,8 @@ import { openSettings, pushSettingsPage } from "../settings-navigation";
 export function SettingsRow(props: {
   readonly accessibilityLabel?: string;
   readonly disabled?: boolean;
-  readonly icon: ComponentProps<typeof ListRow>["icon"];
+  readonly icon?: ComponentProps<typeof ListRow>["icon"];
+  readonly accessory?: ComponentProps<typeof ListRow>["accessory"];
   readonly label: string;
   readonly value?: string;
   readonly valuePosition?: "below" | "trailing";
@@ -63,5 +64,12 @@ export function SettingsRow(props: {
       </RowPressable>
     );
   }
-  return <ListRow {...content} accessibilityLabel={accessibilityLabel} onPress={onPress} />;
+  return (
+    <ListRow
+      {...content}
+      accessory={props.accessory}
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+    />
+  );
 }

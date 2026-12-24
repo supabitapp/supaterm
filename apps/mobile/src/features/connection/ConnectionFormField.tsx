@@ -14,9 +14,10 @@ export function ConnectionFormField({ label, className, ...inputProps }: Connect
       <AppText
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
-        className="text-2xs font-supaterm-bold tracking-[0.8px] text-foreground-muted"
+        textRole="footnote"
+        className="text-foreground-muted"
       >
-        {label.toUpperCase()}
+        {label}
       </AppText>
       <AppTextInput
         {...inputProps}

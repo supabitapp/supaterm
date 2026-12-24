@@ -4,6 +4,7 @@ import * as Haptics from "expo-haptics";
 import { useRef } from "react";
 import { View } from "react-native";
 
+import { cn } from "../../lib/cn";
 import { AppText as Text } from "./AppText";
 import { SymbolView } from "./AppSymbol";
 import { NativeThemeHost } from "./NativeThemeHost.android";
@@ -25,11 +26,31 @@ export function SliderRow(props: SliderRowProps) {
     props.onChange(next);
   };
   return (
-    <View className={props.disabled ? "gap-2 p-4 opacity-45" : "gap-2 p-4"}>
-      <View className="flex-row items-center gap-4">
-        <SymbolView name={props.icon} size={24} tintColorClassName="accent-icon" />
-        <Text className="min-w-0 flex-1 text-base">{props.label}</Text>
-        <Text className="text-sm text-foreground-muted">{props.valueLabel}</Text>
+    <View className="gap-1 px-4 pt-2.5 pb-1">
+      <View className="flex-row items-center gap-3">
+        <View className="size-6 items-center justify-center">
+          <SymbolView
+            name={props.icon}
+            size={24}
+            tintColorClassName={props.disabled ? "accent-icon-muted" : "accent-icon"}
+          />
+        </View>
+        <Text
+          textRole="body"
+          className={cn(
+            "min-w-0 flex-1",
+            props.disabled ? "text-foreground-muted" : "text-foreground",
+          )}
+        >
+          {props.label}
+        </Text>
+        <Text
+          textRole="footnote"
+          className="text-foreground-muted"
+          style={{ fontVariant: ["tabular-nums"] }}
+        >
+          {props.valueLabel}
+        </Text>
       </View>
       <View
         accessible

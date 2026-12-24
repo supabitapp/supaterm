@@ -20,6 +20,7 @@ export function PullRequestBodyToggle(props: {
             <Defs>
               <LinearGradient id="body-fade" x1="0%" y1="0%" x2="0%" y2="100%">
                 <Stop offset="0" stopColor={fadeColor} stopOpacity={0} />
+                <Stop offset="0.45" stopColor={fadeColor} />
                 <Stop offset="1" stopColor={fadeColor} />
               </LinearGradient>
             </Defs>

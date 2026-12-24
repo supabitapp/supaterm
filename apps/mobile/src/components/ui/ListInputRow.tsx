@@ -1,6 +1,6 @@
 import { plainTypedText } from "@supaterm/client-runtime/typed-text";
 import { useGT } from "gt-react-native";
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 import { Pressable, useWindowDimensions, View } from "react-native";
 
 import { cn } from "../../lib/cn";
@@ -22,6 +22,8 @@ type ListInputRowProps = {
   /** The environment holds a value it doesn't send; typing replaces it. */
   readonly stored?: boolean;
   readonly multiline?: boolean;
+  readonly onSubmit?: () => void;
+  readonly accessory?: ReactNode;
 } & (
   | { readonly label: string; readonly accessibilityLabel?: string }
   | { readonly label?: undefined; readonly accessibilityLabel: string }
@@ -87,6 +89,8 @@ export function ListInputRow(props: ListInputRowProps) {
             )}
             style={multiline ? undefined : PLAIN_INPUT_LINE_STYLE}
             textAlignVertical={multiline ? "top" : "center"}
+            onSubmitEditing={props.onSubmit}
+            returnKeyType={props.onSubmit ? "done" : undefined}
             {...(verbatim
               ? {
                   autoCapitalize: "none",
@@ -114,6 +118,7 @@ export function ListInputRow(props: ListInputRowProps) {
             onSubmitEditing={() => undefined}
           />
         )}
+        {props.accessory}
       </View>
     </Pressable>
   );

@@ -27,25 +27,20 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ListActionRow } from "../../components/ui/ListActionRow";
+import { RowAction, RowActions, type RowActionItem } from "../../components/ui/RowActions";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { McpSignInSheet, type McpSignInTarget } from "../threads/McpSignInSheet";
+import { SettingsNote } from "./components/SettingsNote";
+import { SettingsRow } from "./components/SettingsRow";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
 import { SettingsSection } from "./components/SettingsSection";
 import { McpServerNotices, useMcpServerSettings } from "./McpServerNotices";
-import {
-  RowAction,
-  RowActions,
-  StatusRow,
-  ToolRow,
-  useFailureAlert,
-  useRemoveMcpServer,
-  type ToolAction,
-} from "./McpServerRows";
+import { StatusRow, ToolRow, useFailureAlert, useRemoveMcpServer } from "./McpServerRows";
 import { McpServerSheet } from "./McpServerSheet";
 import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-environment-filter";
 
@@ -69,12 +64,14 @@ export function SettingsToolsRouteScreen() {
         contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
-        {targets.length === 0 ? (
-          <Text className="px-2 text-base text-foreground-muted">
-            {selectedTargets.length === 0
-              ? gt`Use the filter above to select a connected environment.`
-              : gt`The MCP gateway is off. Turn it on in Labs to use sign-ins here.`}
-          </Text>
+        {selectedTargets.length === 0 ? (
+          <SettingsNote>{gt`Use the filter above to select a connected environment.`}</SettingsNote>
+        ) : targets.length === 0 ? (
+          <SettingsSection
+            footer={gt`The MCP gateway is off. Turn it on in Labs to use sign-ins here.`}
+          >
+            <SettingsRow label={gt`MCP gateway`} target="SettingsThreads" />
+          </SettingsSection>
         ) : (
           targets.map((target) => <EnvironmentTools key={target.environmentId} target={target} />)
         )}
@@ -136,7 +133,7 @@ function EnvironmentTools({ target }: { readonly target: SettingsTarget }) {
     if (!canManage || !state) return null;
     const label = gt`Start with every Claude session`;
     return (
-      <View className="min-h-12 flex-row items-center gap-3">
+      <View className="min-h-[44px] flex-row items-center gap-3 android:min-h-[48px]">
         <Text textRole="body" className="flex-1 text-foreground">
           {label}
         </Text>
@@ -277,19 +274,21 @@ function McpServerSection(props: {
   const listFooter = add === undefined ? footer : {};
 
   if (query.data === null || query.data.servers.length === 0) {
+    const emptyFooter =
+      query.data === null
+        ? listFooter
+        : {
+            footer: [
+              canManage
+                ? gt`Add MCP servers here to be shared across agents.`
+                : gt`No MCP servers configured on this environment.`,
+              ...(add === undefined ? notices : []),
+            ].join("\n"),
+          };
     return (
       <View className="gap-6">
-        <SettingsSection title={props.title} {...listFooter}>
-          {query.data !== null ? (
-            <ToolRow
-              title={gt`No MCP servers`}
-              detail={
-                canManage
-                  ? gt`Add MCP servers here to be shared across agents.`
-                  : gt`No MCP servers configured on this environment.`
-              }
-            />
-          ) : query.error === null ? (
+        <SettingsSection title={props.title} {...emptyFooter}>
+          {query.data !== null ? null : query.error === null ? (
             <StatusRow>
               <AppActivityIndicator size="small" />
               <Text textRole="body" className="flex-1 text-foreground-muted">
@@ -387,7 +386,7 @@ function McpServerRow(props: {
     setRunning(false);
   };
 
-  const actions: ToolAction[] = [];
+  const actions: RowActionItem[] = [];
   if (props.canManage) {
     if (server.signIn === "signed-in") {
       actions.push({
@@ -485,7 +484,7 @@ function McpServerRow(props: {
         : {})}
       trailing={
         actions.length > 0 ? (
-          <RowActions name={server.name} actions={actions} opensOnTap={onEdit !== undefined} />
+          <RowActions name={server.name} actions={actions} menuOnly={onEdit !== undefined} />
         ) : undefined
       }
     />

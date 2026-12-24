@@ -82,6 +82,21 @@ vi.mock("../settings/appearance/AppearancePreferencesProvider", () => ({
 vi.mock("../settings/components/SettingsScreen", () => ({ SettingsScreen: "SettingsScreen" }));
 vi.mock("../../components/ui/AppText", () => ({ AppText: "Text", AppTextInput: "TextInput" }));
 vi.mock("../../components/ui/FrostedCutout", () => ({ FrostedCutout: "FrostedCutout" }));
+vi.mock("../../components/ui/ListSection", () => ({ ListRowSeparator: "ListRowSeparator" }));
+vi.mock("../../components/ui/Button", async () => {
+  const { createElement } = await import("react");
+  return {
+    Button: (props: { readonly label: string; readonly onPress: () => void }) =>
+      createElement("Pressable", { accessibilityLabel: props.label, onPress: props.onPress }),
+  };
+});
+vi.mock("../../components/ui/RowActions", async () => {
+  const { createElement } = await import("react");
+  return {
+    RowAction: (props: { readonly label: string; readonly onPress: () => void }) =>
+      createElement("Pressable", { accessibilityLabel: props.label, onPress: props.onPress }),
+  };
+});
 vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: "SymbolView" }));
 vi.mock("@effect/atom-react", () => ({
   useAtomValue: (atom: unknown) =>

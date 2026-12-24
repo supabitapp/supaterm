@@ -1,7 +1,12 @@
 import { errorDisplayMessage, type MarkedText } from "@supaterm/client-runtime/errors";
 import * as Dialog from "../../components/ui/Dialog";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
-import { NavigationRow } from "../../components/ui/NavigationRow";
+import { ListActionRow } from "../../components/ui/ListActionRow";
+import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
+import { ListRow } from "../../components/ui/ListRow";
+import { ListRowLayout } from "../../components/ui/ListRowLayout";
+import { LIST_SECTION_RADIUS, ListSection } from "../../components/ui/ListSection";
+import { SettingsNote } from "../settings/components/SettingsNote";
 import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { Button } from "../../components/ui/Button";
@@ -67,15 +72,13 @@ import {
   type NavigationState,
   type ParamListBase,
 } from "@react-navigation/native";
-import { SymbolView } from "../../components/ui/AppSymbol";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Platform, Pressable, View } from "react-native";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Order from "effect/Order";
 import { AsyncResult } from "effect/reactivity";
-import { cn } from "../../lib/cn";
 import { useProjects, useServerConfigs, waitForProject } from "../../state/entities";
 import { filesystemEnvironment } from "../../state/filesystem";
 import { waitForHandoffClone } from "../../state/projectClones";
@@ -181,20 +184,6 @@ function sourceFromParam(value: string | string[] | undefined): AddProjectRemote
   return parseAddProjectRemoteSource(stringParam(value));
 }
 
-function SectionTitle(props: { readonly children: string }) {
-  return (
-    <Text
-      className={
-        Platform.OS === "android"
-          ? "px-4 text-sm font-supaterm-medium text-primary-text"
-          : "px-1 text-2xs font-supaterm-bold tracking-[0.7px] text-foreground-muted"
-      }
-    >
-      {Platform.OS === "android" ? props.children : props.children.toUpperCase()}
-    </Text>
-  );
-}
-
 function AddProjectShell(props: { readonly children: ReactNode; readonly title: string }) {
   const insets = useSafeAreaInsets();
 
@@ -206,98 +195,13 @@ function AddProjectShell(props: { readonly children: ReactNode; readonly title: 
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{
-          paddingHorizontal: Platform.OS === "android" ? 16 : 20,
-          paddingTop: 16,
-          paddingBottom: Math.max(insets.bottom, 18) + 18,
-          gap: Platform.OS === "android" ? 16 : 10,
-        }}
+        showsVerticalScrollIndicator={false}
+        contentContainerClassName="gap-6 px-5 pt-4"
+        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {props.children}
       </ScrollView>
     </SettingsScreen>
-  );
-}
-
-function ListSection(props: { readonly children: ReactNode }) {
-  return (
-    <View
-      className={
-        Platform.OS === "android"
-          ? "overflow-hidden rounded-[28px] bg-grouped-card"
-          : "overflow-hidden rounded-[24px] bg-grouped-card"
-      }
-    >
-      {props.children}
-    </View>
-  );
-}
-
-function ListRow(props: {
-  readonly title: string;
-  readonly subtitle?: string | null;
-  readonly icon: ReactNode;
-  readonly disabled?: boolean;
-  readonly selected?: boolean;
-  readonly isFirst?: boolean;
-  readonly right?: ReactNode;
-  readonly onPress?: () => void;
-}) {
-  if (Platform.OS === "android") {
-    return (
-      <NavigationRow
-        className="bg-grouped-card"
-        title={props.title}
-        subtitle={props.subtitle}
-        leading={props.icon}
-        trailing={props.right}
-        disabled={props.disabled}
-        onPress={props.onPress}
-        accessibilityRole={props.selected !== undefined ? "radio" : "button"}
-        accessibilityState={props.selected !== undefined ? { checked: props.selected } : undefined}
-      />
-    );
-  }
-  return (
-    <Pressable
-      disabled={props.disabled}
-      onPress={props.onPress}
-      className={cn(
-        "bg-grouped-card px-3.5 py-2.5 active:opacity-70",
-        !props.isFirst && "border-t border-border-subtle",
-        props.disabled && "opacity-[0.45]",
-      )}
-    >
-      <View className="flex-row items-center gap-3">
-        <View
-          className={
-            props.selected
-              ? "h-7 w-7 items-center justify-center rounded-full bg-primary"
-              : "h-7 w-7 items-center justify-center"
-          }
-        >
-          {props.icon}
-        </View>
-        <View className="flex-1 gap-0.5">
-          <Text className="text-base leading-snug font-supaterm-bold">{props.title}</Text>
-          {props.subtitle ? (
-            <Text className="text-sm leading-snug text-foreground-muted" numberOfLines={2}>
-              {props.subtitle}
-            </Text>
-          ) : null}
-        </View>
-        {"right" in props ? (
-          props.right
-        ) : !props.disabled ? (
-          <SymbolView
-            name="chevron.right"
-            size={13}
-            tintColorClassName="accent-chevron"
-            type="monochrome"
-          />
-        ) : null}
-      </View>
-    </Pressable>
   );
 }
 
@@ -510,7 +414,10 @@ function EmptyEnvironmentState() {
   const navigation = useNavigation();
 
   return (
-    <View className="items-center gap-3 rounded-2xl bg-grouped-card px-5 py-8">
+    <View
+      className="items-center gap-3 border-continuous bg-grouped-card px-5 py-8"
+      style={{ borderRadius: LIST_SECTION_RADIUS }}
+    >
       <Text className="text-center text-lg font-supaterm-bold">{gt`Environment unavailable`}</Text>
       <Text className="text-center text-sm leading-normal text-foreground-muted">
         {gt`Start or reconnect an environment before adding a project.`}
@@ -526,62 +433,18 @@ function EmptyEnvironmentState() {
   );
 }
 
-function SourceControlRow(props: {
-  readonly source: AddProjectRemoteSource;
-  readonly selectedEnvironmentId: EnvironmentId;
-  readonly ready: boolean;
-  readonly hint: string;
-  readonly isFirst: boolean;
-}) {
-  const messages = useMessages();
-  const gt = useGT();
-  const navigation = useNavigation();
-  const title =
-    props.source === "url"
-      ? gt`Git URL`
-      : gt`${{ provider: addProjectRemoteSourceLabel(props.source, messages) }} repository`;
-  const subtitle =
-    props.source === "url"
-      ? gt`Clone from a remote URL`
-      : gt`Clone ${{ provider: addProjectRemoteSourceLabel(props.source, messages) }} ${{ hint: props.hint }}`;
-  const icon =
-    props.source === "url" ? (
-      <SymbolView
-        name="link"
-        size={Platform.OS === "android" ? 24 : 17}
-        tintColorClassName="accent-icon"
-        type="monochrome"
-      />
-    ) : (
-      <SourceControlIcon
-        icon={sourceControlClients.get(props.source).icon}
-        size={Platform.OS === "android" ? 24 : 18}
-        colorClassName="accent-icon"
-      />
-    );
-
-  if (!props.ready) {
-    return (
-      <ListRow title={title} subtitle={props.hint} icon={icon} disabled isFirst={props.isFirst} />
-    );
-  }
-
-  return (
-    <ListRow
-      title={title}
-      subtitle={subtitle}
-      icon={icon}
-      isFirst={props.isFirst}
-      onPress={() =>
-        navigation.dispatch(
-          StackActions.push("AddProjectRepository", {
-            environmentId: props.selectedEnvironmentId,
-            source: props.source,
-          }),
-        )
-      }
-    />
-  );
+function remoteSourceMark(source: AddProjectRemoteSource) {
+  return source === "url"
+    ? ({ icon: "link" } as const)
+    : {
+        leading: (
+          <SourceControlIcon
+            icon={sourceControlClients.get(source).icon}
+            size={22}
+            colorClassName="accent-icon"
+          />
+        ),
+      };
 }
 
 export function AddProjectSourceScreen(props: { readonly environmentId?: string | string[] }) {
@@ -609,78 +472,66 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
         }),
   );
   const readiness = buildAddProjectRemoteSourceReadiness(discoveryState.data, messages);
+  const providersResolved = discoveryState.data !== null || !discoveryState.isPending;
+  const sources: ReadonlyArray<AddProjectRemoteSource> = [
+    "url",
+    ...(providersResolved ? sortAddProjectProviderSources(readiness) : []),
+  ];
+  const canClone = (source: AddProjectRemoteSource) => canCloneProject && readiness(source).ready;
+  const cloneableSources = sources.filter(canClone);
+  const unavailableSources = sources.filter((source) => !canClone(source));
+  const sourceName = (source: AddProjectRemoteSource) =>
+    source === "url" ? gt`Git URL` : addProjectRemoteSourceLabel(source, messages);
 
   return (
     <AddProjectShell title={gt`Add project`}>
       {selectedEnvironment === null ? <EmptyEnvironmentState /> : null}
 
       {environmentOptions.length > 1 || (selectedEnvironment !== null && !isConnected) ? (
-        <>
-          <SectionTitle>{gt`Environments`}</SectionTitle>
-          <ListSection>
-            {environmentOptions.map((environment, index) => (
-              <ListRow
-                key={environment.environmentId}
-                title={environment.label}
-                subtitle={
-                  canCreateProjectInEnvironment(environment.connectionState)
-                    ? undefined
-                    : environmentStatusText(
-                        {
-                          phase: environment.connectionState,
-                          error: environment.connectionError,
-                          ...(environment.i18nConnectionError === undefined
-                            ? {}
-                            : { i18nError: environment.i18nConnectionError }),
-                          traceId: environment.connectionErrorTraceId,
-                        },
-                        messages,
-                      )
-                }
-                icon={
-                  <EnvironmentMachineSymbol
-                    kind={environment.machine}
-                    size={Platform.OS === "android" ? 24 : 17}
-                    tintColorClassName="accent-icon"
-                  />
-                }
-                selected={environment.environmentId === selectedEnvironment?.environmentId}
-                disabled={!canCreateProjectInEnvironment(environment.connectionState)}
-                isFirst={index === 0}
-                right={
-                  environment.environmentId === selectedEnvironment?.environmentId ? (
-                    <SymbolView
-                      name="checkmark"
-                      size={Platform.OS === "android" ? 20 : 14}
-                      tintColorClassName="accent-icon"
-                      type="monochrome"
-                    />
-                  ) : null
-                }
-                onPress={() => setSelectedEnvironmentId(environment.environmentId)}
-              />
-            ))}
-          </ListSection>
-        </>
+        <ListSection title={gt`Environments`} separated separatorInset="text">
+          {environmentOptions.map((environment) => (
+            <ListChoiceRow
+              key={environment.environmentId}
+              leading={
+                <EnvironmentMachineSymbol
+                  kind={environment.machine}
+                  size={22}
+                  tintColorClassName="accent-icon"
+                />
+              }
+              label={environment.label}
+              description={
+                canCreateProjectInEnvironment(environment.connectionState)
+                  ? undefined
+                  : environmentStatusText(
+                      {
+                        phase: environment.connectionState,
+                        error: environment.connectionError,
+                        ...(environment.i18nConnectionError === undefined
+                          ? {}
+                          : { i18nError: environment.i18nConnectionError }),
+                        traceId: environment.connectionErrorTraceId,
+                      },
+                      messages,
+                    )
+              }
+              selected={environment.environmentId === selectedEnvironment?.environmentId}
+              disabled={!canCreateProjectInEnvironment(environment.connectionState)}
+              onPress={() => setSelectedEnvironmentId(environment.environmentId)}
+            />
+          ))}
+        </ListSection>
       ) : null}
 
       {selectedEnvironment ? (
         <>
-          <ListSection>
+          <ListSection separated separatorInset="text">
             {selectedEnvironment.newProjectsRoot !== null ? (
               <ListRow
-                title={gt`New project`}
-                subtitle={gt`Start a new Git repository from a name`}
+                icon="plus"
+                label={gt`New project`}
+                description={gt`Start a new Git repository from a name`}
                 disabled={!isConnected}
-                icon={
-                  <SymbolView
-                    name="plus"
-                    size={Platform.OS === "android" ? 24 : 17}
-                    tintColorClassName="accent-icon"
-                    type="monochrome"
-                  />
-                }
-                isFirst
                 onPress={() =>
                   navigation.dispatch(
                     StackActions.push("AddProjectNew", {
@@ -691,21 +542,13 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
               />
             ) : null}
             <ListRow
-              title={gt`Local folder`}
-              subtitle={
+              icon="folder.badge.plus"
+              label={gt`Local folder`}
+              description={
                 canCreateProject
                   ? gt`Browse a folder on disk`
                   : gt`This connection cannot add projects.`
               }
-              icon={
-                <SymbolView
-                  name="folder.badge.plus"
-                  size={Platform.OS === "android" ? 24 : 17}
-                  tintColorClassName="accent-icon"
-                  type="monochrome"
-                />
-              }
-              isFirst={selectedEnvironment.newProjectsRoot === null}
               disabled={!isConnected || !canCreateProject}
               onPress={() =>
                 navigation.dispatch(
@@ -715,25 +558,57 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
                 )
               }
             />
-            {(["url", ...sortAddProjectProviderSources(readiness)] as AddProjectRemoteSource[]).map(
-              (candidate) => (
-                <SourceControlRow
-                  key={candidate}
-                  source={candidate}
-                  selectedEnvironmentId={selectedEnvironment.environmentId}
-                  ready={canCloneProject && readiness(candidate).ready}
-                  hint={
-                    !canCloneProject
-                      ? gt`This connection cannot clone projects.`
-                      : readiness(candidate).ready
-                        ? addProjectRemoteSourcePathHint(candidate, messages)
-                        : (readiness(candidate).hint ?? "")
-                  }
-                  isFirst={false}
-                />
-              ),
-            )}
+            {cloneableSources.map((source) => (
+              <ListRow
+                key={source}
+                {...remoteSourceMark(source)}
+                label={
+                  source === "url"
+                    ? sourceName(source)
+                    : gt`${{ provider: sourceName(source) }} repository`
+                }
+                description={
+                  source === "url"
+                    ? gt`Clone from a remote URL`
+                    : gt`Clone ${{ provider: sourceName(source) }} ${{ hint: addProjectRemoteSourcePathHint(source, messages) }}`
+                }
+                onPress={() =>
+                  navigation.dispatch(
+                    StackActions.push("AddProjectRepository", {
+                      environmentId: selectedEnvironment.environmentId,
+                      source,
+                    }),
+                  )
+                }
+              />
+            ))}
           </ListSection>
+          {unavailableSources.length > 0 ? (
+            <ListSection
+              title={gt`Unavailable`}
+              separated
+              separatorInset="text"
+              footer={
+                canCloneProject
+                  ? gt`Tap a provider to see how to set it up.`
+                  : gt`This connection cannot clone projects.`
+              }
+            >
+              {unavailableSources.map((source) => {
+                const setupHint = (readiness(source).hint ?? "").replaceAll("`", "");
+                return (
+                  <ListActionRow
+                    key={source}
+                    {...remoteSourceMark(source)}
+                    label={sourceName(source)}
+                    accessibilityHint={canCloneProject && setupHint ? setupHint : undefined}
+                    disabled={!canCloneProject}
+                    onPress={() => Dialog.alert(sourceName(source), setupHint)}
+                  />
+                );
+              })}
+            </ListSection>
+          ) : null}
           {discoveryState.isPending ? (
             <AppActivityIndicator colorClassName="accent-icon-muted" />
           ) : null}
@@ -1060,7 +935,7 @@ export function AddProjectRepositoryScreen(props: {
     >
       {error ? <ErrorBanner message={error} /> : null}
       {environment ? (
-        <>
+        <View className="gap-3">
           <TextInput
             className="h-12 min-h-12 rounded-[24px] px-4 py-0 text-base leading-snug"
             value={repositoryInput}
@@ -1081,7 +956,7 @@ export function AddProjectRepositoryScreen(props: {
             onPress={() => void lookupRepository()}
             loading={isSubmitting}
           />
-        </>
+        </View>
       ) : (
         <EmptyEnvironmentState />
       )}
@@ -1137,76 +1012,61 @@ function FolderBrowser(props: {
     browseFilterQuery,
   );
 
+  const missingCloneParent =
+    browseState.error !== null &&
+    isMissingCloneParentBrowseFailure({
+      cloning: props.cloning === true,
+      failure: browseState.failure,
+    });
+
   return (
-    <>
-      <SectionTitle>{gt`Browse folders`}</SectionTitle>
-      {!canReadFiles && !fileAccess.isPending ? (
-        <ErrorBanner
-          message={fileAccess.error ?? gt`This connection cannot browse host folders.`}
+    <ListSection
+      title={gt`Browse folders`}
+      separated
+      separatorInset="text"
+      problem={
+        !canReadFiles && !fileAccess.isPending
+          ? (fileAccess.error ?? gt`This connection cannot browse host folders.`)
+          : missingCloneParent
+            ? undefined
+            : (browseState.error ?? undefined)
+      }
+      footer={
+        missingCloneParent ? gt`This folder does not exist yet. Cloning creates it.` : undefined
+      }
+    >
+      {fileAccess.isPending || (browseState.isPending && browseState.data === null) ? (
+        <View className="items-center py-5">
+          <AppActivityIndicator colorClassName="accent-icon-muted" />
+        </View>
+      ) : null}
+      {browsePath.canBrowseUp ? (
+        <ListActionRow
+          icon="arrow.turn.left.up"
+          label=".."
+          onPress={() => {
+            if (browsePath.parentPath) {
+              void props.navigateToBrowsePath({
+                browseDirectoryPath: browsePath.parentPath,
+              });
+            }
+          }}
         />
       ) : null}
-      {browseState.error === null ? null : isMissingCloneParentBrowseFailure({
-          cloning: props.cloning === true,
-          failure: browseState.failure,
-        }) ? (
-        <Text className="text-sm text-foreground-muted">
-          {gt`This folder does not exist yet. Cloning creates it.`}
-        </Text>
-      ) : (
-        <ErrorBanner message={browseState.error} />
-      )}
-      <ListSection>
-        {fileAccess.isPending || (browseState.isPending && browseState.data === null) ? (
-          <View className="items-center py-5">
-            <AppActivityIndicator colorClassName="accent-icon-muted" />
-          </View>
-        ) : null}
-        {browsePath.canBrowseUp ? (
-          <ListRow
-            title=".."
-            icon={
-              <SymbolView
-                name="arrow.turn.left.up"
-                size={Platform.OS === "android" ? 24 : 17}
-                tintColorClassName="accent-icon-muted"
-                type="monochrome"
-              />
-            }
-            isFirst
-            right={null}
-            onPress={() => {
-              if (browsePath.parentPath) {
-                void props.navigateToBrowsePath({
-                  browseDirectoryPath: browsePath.parentPath,
-                });
-              }
-            }}
-          />
-        ) : null}
-        {visibleBrowseEntries.map((entry, index) => (
-          <ListRow
-            key={entry.fullPath}
-            title={entry.name}
-            icon={
-              <SymbolView
-                name="folder"
-                size={Platform.OS === "android" ? 24 : 17}
-                tintColorClassName="accent-icon-muted"
-                type="monochrome"
-              />
-            }
-            isFirst={index === 0 && !browsePath.canBrowseUp}
-            right={null}
-            onPress={() => {
-              void props.navigateToBrowsePath({
-                browseDirectoryPath: browsePath.directoryPath,
-                selectedDirectoryName: entry.name,
-              });
-            }}
-          />
-        ))}
-      </ListSection>
-    </>
+      {visibleBrowseEntries.map((entry) => (
+        <ListActionRow
+          key={entry.fullPath}
+          icon="folder"
+          label={entry.name}
+          onPress={() => {
+            void props.navigateToBrowsePath({
+              browseDirectoryPath: browsePath.directoryPath,
+              selectedDirectoryName: entry.name,
+            });
+          }}
+        />
+      ))}
+    </ListSection>
   );
 }
 
@@ -1254,37 +1114,23 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
   const showMachines =
     environmentOptions.length > 1 || (environment === null && environmentOptions.length > 0);
   const machineRows = showMachines ? (
-    <ListSection>
-      {environmentOptions.map((option, index) => {
-        const selected = option.environmentId === environment?.environmentId;
-        return (
-          <ListRow
-            key={option.environmentId}
-            title={option.label}
-            icon={
-              <EnvironmentMachineSymbol
-                kind={option.machine}
-                size={Platform.OS === "android" ? 24 : 17}
-                tintColorClassName="accent-icon"
-              />
-            }
-            selected={selected}
-            disabled={isSubmitting}
-            isFirst={index === 0}
-            right={
-              selected ? (
-                <SymbolView
-                  name="checkmark"
-                  size={Platform.OS === "android" ? 20 : 14}
-                  tintColorClassName="accent-icon"
-                  type="monochrome"
-                />
-              ) : null
-            }
-            onPress={() => setSelectedEnvironmentId(option.environmentId)}
-          />
-        );
-      })}
+    <ListSection title={gt`Environments`} separated separatorInset="text">
+      {environmentOptions.map((option) => (
+        <ListChoiceRow
+          key={option.environmentId}
+          leading={
+            <EnvironmentMachineSymbol
+              kind={option.machine}
+              size={22}
+              tintColorClassName="accent-icon"
+            />
+          }
+          label={option.label}
+          selected={option.environmentId === environment?.environmentId}
+          disabled={isSubmitting}
+          onPress={() => setSelectedEnvironmentId(option.environmentId)}
+        />
+      ))}
     </ListSection>
   ) : null;
 
@@ -1362,46 +1208,47 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
       {error ? <ErrorBanner message={error} /> : null}
       {environment ? (
         <>
-          <TextInput
-            className="h-12 min-h-12 rounded-[24px] px-4 py-0 text-base leading-snug"
-            value={name}
-            onChangeText={setName}
-            autoCorrect={false}
-            autoFocus
-            placeholder={gt`Project name`}
-            returnKeyType="done"
-            onSubmitEditing={() => void submit()}
-          />
-          {pathPreview !== null ? (
-            <Text className="px-1 text-sm leading-snug text-foreground-muted" numberOfLines={2}>
-              {trimmedName.length > 0
-                ? showMachines
-                  ? gt`Creates ${{ path: pathPreview }} on ${{ environment: environment.label }}`
-                  : gt`Creates ${{ path: pathPreview }}`
-                : showMachines
-                  ? gt`Goes in ${{ path: environment.newProjectsRoot }} on ${{ environment: environment.label }}`
-                  : gt`Goes in ${{ path: environment.newProjectsRoot }}`}
-            </Text>
-          ) : null}
+          <View className="gap-2">
+            <TextInput
+              className="h-12 min-h-12 rounded-[24px] px-4 py-0 text-base leading-snug"
+              value={name}
+              onChangeText={setName}
+              autoCorrect={false}
+              autoFocus
+              placeholder={gt`Project name`}
+              returnKeyType="done"
+              onSubmitEditing={() => void submit()}
+            />
+            {pathPreview !== null ? (
+              <SettingsNote>
+                {trimmedName.length > 0
+                  ? showMachines
+                    ? gt`Creates ${{ path: pathPreview }} on ${{ environment: environment.label }}`
+                    : gt`Creates ${{ path: pathPreview }}`
+                  : showMachines
+                    ? gt`Goes in ${{ path: environment.newProjectsRoot }} on ${{ environment: environment.label }}`
+                    : gt`Goes in ${{ path: environment.newProjectsRoot }}`}
+              </SettingsNote>
+            ) : null}
+          </View>
           {machineRows}
           {publishTarget !== null ? (
-            <ListSection>
-              <ListRow
-                title={gt`Create private repository on ${{ provider: publishTarget.definition.label }}`}
-                subtitle={
-                  trimmedName.length > 0 && pathPreview !== null
-                    ? getNewProjectRepository(publishTarget, pathPreview)
-                    : publishTarget.owner
-                }
-                icon={
+            <ListSection separated separatorInset="text">
+              <ListActionRow
+                leading={
                   <SourceControlIcon
                     icon={publishTarget.definition.icon}
-                    size={Platform.OS === "android" ? 24 : 18}
+                    size={22}
                     colorClassName="accent-icon"
                   />
                 }
-                isFirst
-                right={
+                label={gt`Create private repository on ${{ provider: publishTarget.definition.label }}`}
+                description={
+                  trimmedName.length > 0 && pathPreview !== null
+                    ? getNewProjectRepository(publishTarget, pathPreview)
+                    : (publishTarget.owner ?? undefined)
+                }
+                accessory={
                   <ThemedSwitch
                     accessibilityLabel={gt`Create private repository on ${{ provider: publishTarget.definition.label }}`}
                     value={publishes}
@@ -1411,35 +1258,22 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
                 onPress={() => setPublishes((current) => !current)}
               />
               {publishes && publishTargets.length > 1
-                ? publishTargets.map((target) => {
-                    const selected = target.definition.kind === publishTarget.definition.kind;
-                    return (
-                      <ListRow
-                        key={target.definition.kind}
-                        title={target.definition.label}
-                        icon={
-                          <SourceControlIcon
-                            icon={target.definition.icon}
-                            size={Platform.OS === "android" ? 24 : 17}
-                            colorClassName="accent-icon"
-                          />
-                        }
-                        selected={selected}
-                        disabled={isSubmitting}
-                        right={
-                          selected ? (
-                            <SymbolView
-                              name="checkmark"
-                              size={Platform.OS === "android" ? 20 : 14}
-                              tintColorClassName="accent-icon"
-                              type="monochrome"
-                            />
-                          ) : null
-                        }
-                        onPress={() => setPublishKind(target.definition.kind)}
-                      />
-                    );
-                  })
+                ? publishTargets.map((target) => (
+                    <ListChoiceRow
+                      key={target.definition.kind}
+                      leading={
+                        <SourceControlIcon
+                          icon={target.definition.icon}
+                          size={22}
+                          colorClassName="accent-icon"
+                        />
+                      }
+                      label={target.definition.label}
+                      selected={target.definition.kind === publishTarget.definition.kind}
+                      disabled={isSubmitting}
+                      onPress={() => setPublishKind(target.definition.kind)}
+                    />
+                  ))
                 : null}
             </ListSection>
           ) : null}
@@ -1451,17 +1285,9 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
           />
           <ListSection>
             <ListRow
-              title={gt`Add existing project`}
-              subtitle={gt`Open a folder or clone a repository`}
-              icon={
-                <SymbolView
-                  name="folder.badge.plus"
-                  size={Platform.OS === "android" ? 24 : 17}
-                  tintColorClassName="accent-icon"
-                  type="monochrome"
-                />
-              }
-              isFirst
+              icon="folder.badge.plus"
+              label={gt`Add existing project`}
+              description={gt`Open a folder or clone a repository`}
               onPress={() =>
                 navigation.canGoBack()
                   ? navigation.goBack()
@@ -1572,22 +1398,22 @@ export function AddProjectLocalFolderScreen(props: {
               }
             />
           ) : null}
-          {workspace ? (
-            <Text className="text-sm text-foreground-secondary">{environment.label}</Text>
-          ) : null}
-          <ProjectPathInput value={pathInput} onChangeText={setPathInput} onSubmit={submitPath} />
-          <PrimaryActionButton
-            label={workspace ? gt`Use folder` : gt`Add project`}
-            disabled={
-              !canCreateProject ||
-              isBrowseNavigating ||
-              isSubmitting ||
-              (workspace !== undefined &&
-                !canCreateProjectInEnvironment(environment.connectionState))
-            }
-            onPress={submitPath}
-            loading={isSubmitting}
-          />
+          <View className="gap-3">
+            {workspace ? <SettingsNote>{environment.label}</SettingsNote> : null}
+            <ProjectPathInput value={pathInput} onChangeText={setPathInput} onSubmit={submitPath} />
+            <PrimaryActionButton
+              label={workspace ? gt`Use folder` : gt`Add project`}
+              disabled={
+                !canCreateProject ||
+                isBrowseNavigating ||
+                isSubmitting ||
+                (workspace !== undefined &&
+                  !canCreateProjectInEnvironment(environment.connectionState))
+              }
+              onPress={submitPath}
+              loading={isSubmitting}
+            />
+          </View>
           <FolderBrowser
             environment={environment}
             navigateToBrowsePath={navigateToBrowsePath}
@@ -1782,33 +1608,34 @@ export function AddProjectDestinationScreen(props: {
     <AddProjectShell title={gt`Clone destination`}>
       {error ? <ErrorBanner message={error} /> : null}
       {repositoryTitle ? (
-        <View className="rounded-[24px] bg-grouped-card px-4 py-3">
-          <Text className="text-base font-supaterm-bold">{repositoryTitle}</Text>
-          <Text className="mt-0.5 text-xs text-foreground-muted" numberOfLines={2}>
-            {remoteUrl}
-          </Text>
-        </View>
+        <ListSection>
+          <ListRowLayout
+            label={repositoryTitle}
+            description={remoteUrl ?? undefined}
+            descriptionLines={2}
+          />
+        </ListSection>
       ) : null}
       {environment ? (
         <>
-          <ProjectPathInput value={pathInput} onChangeText={setPathInput} onSubmit={submitPath} />
-          <PrimaryActionButton
-            label={
-              clonedProject
-                ? gt`Move`
-                : props.handoff
-                  ? gt`Add project and move`
-                  : gt`Clone project`
-            }
-            disabled={!canCloneProject || isBrowseNavigating || isSubmitting || !remoteUrl}
-            onPress={submitPath}
-            loading={isSubmitting}
-          />
-          {!canCloneProject ? (
-            <Text className="text-sm text-foreground-muted">
-              {gt`This connection cannot clone projects.`}
-            </Text>
-          ) : null}
+          <View className="gap-3">
+            <ProjectPathInput value={pathInput} onChangeText={setPathInput} onSubmit={submitPath} />
+            <PrimaryActionButton
+              label={
+                clonedProject
+                  ? gt`Move`
+                  : props.handoff
+                    ? gt`Add project and move`
+                    : gt`Clone project`
+              }
+              disabled={!canCloneProject || isBrowseNavigating || isSubmitting || !remoteUrl}
+              onPress={submitPath}
+              loading={isSubmitting}
+            />
+            {!canCloneProject ? (
+              <SettingsNote>{gt`This connection cannot clone projects.`}</SettingsNote>
+            ) : null}
+          </View>
           <FolderBrowser
             environment={environment}
             navigateToBrowsePath={navigateToBrowsePath}

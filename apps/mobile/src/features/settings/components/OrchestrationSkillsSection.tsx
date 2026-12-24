@@ -1,8 +1,8 @@
 import type { OrchestrationSkillsEnvironment } from "@supaterm/client-runtime/orchestrationSkills";
 import { useOrchestrationSkills } from "../../../state/useOrchestrationSkills";
 import { serverEnvironment } from "../../../state/server";
-import { AppText as Text } from "../../../components/ui/AppText";
-import { SettingsRow } from "./SettingsRow";
+import { ListActionRow } from "../../../components/ui/ListActionRow";
+import { WORD_JOINER } from "../../../lib/typography";
 import { SettingsSection } from "./SettingsSection";
 import { useGT } from "gt-react-native";
 
@@ -15,11 +15,13 @@ export function OrchestrationSkillsSection({
   const skills = useOrchestrationSkills(environments, serverEnvironment);
   const busy = skills.pending !== null;
   return (
-    <SettingsSection title={gt`Orchestration skills`}>
-      <Text className="p-4 text-sm text-foreground-muted">
-        {gt`Install ${{ commitee: "supaterm-commitee" }} and ${{ advisor: "supaterm-advisor" }} skills.`}
-      </Text>
-      <SettingsRow
+    <SettingsSection
+      title={gt`Orchestration skills`}
+      footer={skills.notices.join("\n")}
+      separated
+      separatorInset="text"
+    >
+      <ListActionRow
         icon="arrow.down.circle"
         label={
           skills.installed
@@ -28,33 +30,32 @@ export function OrchestrationSkillsSection({
               ? gt`Installing…`
               : gt({ context: "verb, installs the skills" })`Install`
         }
+        description={gt`Install ${{ commitee: `supaterm-${WORD_JOINER}commitee` }} and ${{ advisor: `supaterm-${WORD_JOINER}advisor` }} skills.`}
+        loading={skills.pending === "Install"}
         disabled={busy || !skills.canInstall}
         onPress={() => void skills.request("Install")}
       />
+      {skills.error ? (
+        <ListActionRow
+          icon="arrow.clockwise"
+          label={gt`Retry`}
+          description={gt`Retry the selected environments.`}
+          disabled={busy}
+          onPress={() => void skills.request("Status")}
+        />
+      ) : null}
       {skills.canUninstall ? (
-        <SettingsRow
+        <ListActionRow
           icon="trash"
+          tone="danger"
           label={
             skills.pending === "Uninstall"
               ? gt`Uninstalling…`
               : gt({ context: "verb, removes the skills" })`Uninstall`
           }
-          disabled={busy || !skills.canUninstall}
-          onPress={() => void skills.request("Uninstall")}
-        />
-      ) : null}
-      {skills.notices.map((notice) => (
-        <Text key={notice} className="p-4 text-sm text-foreground-muted">
-          {notice}
-        </Text>
-      ))}
-      {skills.error ? (
-        <SettingsRow
-          icon="arrow.clockwise"
-          label={gt`Retry`}
-          value={gt`Retry the selected environments.`}
+          loading={skills.pending === "Uninstall"}
           disabled={busy}
-          onPress={() => void skills.request("Status")}
+          onPress={() => void skills.request("Uninstall")}
         />
       ) : null}
     </SettingsSection>
