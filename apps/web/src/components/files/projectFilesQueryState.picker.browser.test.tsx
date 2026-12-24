@@ -67,11 +67,13 @@ function resetSearches() {
 }
 
 describe("useProjectFilePickerQuery", () => {
-  it("ignores stale Enter/click while a narrower search loads and opens the highlighted result once it arrives", async () => {
+  it("waits for a narrower search after Enter, then opens its result, unless the query changes again", async () => {
     const registry = resetSearches();
     const initial = searchAtom("");
     const narrowedMulti = searchAtom("d");
     const narrowedSingle = searchAtom("de");
+    const narrowedAgain = searchAtom("del");
+    const narrowedLast = searchAtom("delt");
     const setOpen = vi.fn();
 
     // Isolated picker test; no router navigation is exercised.
@@ -101,28 +103,31 @@ describe("useProjectFilePickerQuery", () => {
 
     await userEvent.type(search, "e");
     await vi.waitFor(() => expect(searches.requested).toContain("de"));
-
     await userEvent.keyboard("{Enter}");
-    await screen.getByRole("option", { name: /alpha\.ts/ }).click();
+    await userEvent.type(search, "l");
+    await vi.waitFor(() => expect(searches.requested).toContain("del"));
+    registry.set(narrowedSingle, fileResults("src/other.ts"));
+    registry.set(narrowedAgain, fileResults("src/delta.ts"));
+    await expect.element(screen.getByRole("option", { name: /alpha\.ts/ })).not.toBeInTheDocument();
+    expect(openFile).not.toHaveBeenCalled();
+
+    await userEvent.type(search, "t");
+    await vi.waitFor(() => expect(searches.requested).toContain("delt"));
+    await userEvent.keyboard("{Enter}");
     expect(openFile).not.toHaveBeenCalled();
     expect(setOpen).not.toHaveBeenCalled();
 
-    await userEvent.keyboard("{ArrowDown}");
-
-    registry.set(narrowedSingle, fileResults("src/delta.ts"));
-    await expect
-      .element(screen.getByRole("option", { name: /delta\.ts/ }))
-      .toHaveAttribute("data-active", "true");
-
-    await userEvent.keyboard("{Enter}");
-    expect(openFile).toHaveBeenCalledExactlyOnceWith(activeThreadRef, "src/delta.ts");
+    registry.set(narrowedLast, fileResults("src/delta-two.ts"));
+    await vi.waitFor(() =>
+      expect(openFile).toHaveBeenCalledExactlyOnceWith(activeThreadRef, "src/delta-two.ts"),
+    );
     expect(setOpen).toHaveBeenCalledWith(false);
   });
 
-  it("ignores a click on a kept result until the first narrower search completes", async () => {
+  it("opens a kept file when clicked while a narrower search loads", async () => {
     const registry = resetSearches();
     const initial = searchAtom("");
-    const narrowed = searchAtom("b");
+    searchAtom("b");
     const setOpen = vi.fn();
 
     // Isolated picker test; no router navigation is exercised.
@@ -142,15 +147,6 @@ describe("useProjectFilePickerQuery", () => {
 
     await userEvent.type(screen.getByPlaceholder("Search files…"), "b");
     await vi.waitFor(() => expect(searches.requested).toContain("b"));
-    await userEvent.keyboard("{Enter}");
-    expect(openFile).not.toHaveBeenCalled();
-
-    await screen.getByRole("option", { name: /beta\.ts/ }).click();
-    expect(openFile).not.toHaveBeenCalled();
-    expect(setOpen).not.toHaveBeenCalled();
-
-    registry.set(narrowed, fileResults("src/beta.ts"));
-    await expect.element(screen.getByRole("option", { name: /alpha\.ts/ })).not.toBeInTheDocument();
     await screen.getByRole("option", { name: /beta\.ts/ }).click();
     expect(openFile).toHaveBeenCalledExactlyOnceWith(activeThreadRef, "src/beta.ts");
     expect(setOpen).toHaveBeenCalledWith(false);
