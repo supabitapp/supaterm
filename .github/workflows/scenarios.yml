@@ -22,7 +22,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        # prettier-ignore
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -38,6 +39,28 @@ jobs:
       - uses: ./.github/actions/setup-chromium
         with:
           playwright: scripts/node_modules/playwright-core
+
+      # The dev server compiles a missing helper while it starts, over a minute on every shard.
+      - id: helpers
+        name: Restore the Rust helpers
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: &rust_helpers |
+            native/resource-monitor/target/release/supaterm-resource-monitor
+            native/iroh/target/release/supaterm-iroh
+          key: scenario-rust-helpers-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.cargo/config.toml', 'native/resource-monitor/**', 'native/iroh/**') }}
+      - name: Build the Rust helpers
+        if: steps.helpers.outputs.cache-hit != 'true'
+        run: |
+          vp run build:resource-monitor
+          vp run build:iroh
+      # Saved here, not at the end of the job, so a failed scenario does not cost the next run a build.
+      - name: Save the Rust helpers
+        if: steps.helpers.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *rust_helpers
+          key: ${{ steps.helpers.outputs.cache-primary-key }}
 
       # Some runners restrict unprivileged user namespaces, so the server's browser sandbox cannot start.
       - name: Allow the server browser's sandbox
