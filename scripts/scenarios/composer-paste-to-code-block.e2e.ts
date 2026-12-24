@@ -27,7 +27,6 @@ test(
       editor.dispatchEvent(
         new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
       );
-      editor.blur();
       return null;
     });
     const pasteUnfocused = (text: string, html: string) =>
