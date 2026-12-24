@@ -1,0 +1,48 @@
+name: Wait for iOS simulator runtimes
+description: Wait until a fresh macOS runner has stopped swapping its iOS runtime images, so a simulator can boot
+inputs:
+  device-type:
+    description: CoreSimulator device type identifier that must have an available runtime
+    required: true
+runs:
+  using: composite
+  steps:
+    # A fresh macOS VM swaps its iOS runtime images shortly after boot, and
+    # booting during the swap takes CoreSimulatorService down mid-boot. Some VMs
+    # keep an unusable duplicate for good; their swaps come nine minutes apart,
+    # so ten quiet minutes mean the swapping is over.
+    - shell: bash
+      env:
+        DEVICE_TYPE: ${{ inputs.device-type }}
+      run: |
+        last=""
+        changed=$SECONDS
+        while (( SECONDS < 35 * 60 )); do
+          if runtimes="$(xcrun simctl runtime list -j)" && available="$(xcrun simctl list runtimes -j)"; then
+            ios='[.[] | select(.platformIdentifier == "com.apple.platform.iphonesimulator")]'
+            images="$(jq -r "$ios"' | map("\(.version) \(.identifier) \(.state)") | sort | join(", ")' <<< "$runtimes")"
+            quiet="$(jq -r "$ios"' |
+              if length > 0 and all(.state == "Ready") then 60
+              elif length > 0 and (group_by(.build) | all(any(.state == "Ready"))) then 600
+              else empty end
+            ' <<< "$runtimes")"
+            compatible="$(jq -r --arg type "$DEVICE_TYPE" '
+              [.runtimes[] | select(.isAvailable and any(.supportedDeviceTypes[]?; .identifier == $type)) | .identifier]
+              | sort | join(", ")
+            ' <<< "$available")"
+            current="iOS images: ${images:-none}. CoreSimulator for $DEVICE_TYPE: ${compatible:-none}"
+            if [ "$current" != "$last" ]; then
+              echo "$(date -u +%H:%M:%S) $current"
+              last="$current"
+              changed=$SECONDS
+            elif [ -n "$quiet" ] && [ -n "$compatible" ] && (( SECONDS - changed >= quiet )); then
+              exit 0
+            fi
+          else
+            changed=$SECONDS
+          fi
+          sleep 5
+        done
+        xcrun simctl runtime list
+        xcrun simctl list runtimes
+        exit 1
