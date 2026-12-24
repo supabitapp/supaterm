@@ -49,6 +49,8 @@ import {
   DialogTrigger,
 } from "../ui/dialog";
 import { Input } from "../ui/input";
+import { Label } from "../ui/label";
+import { ScrollArea } from "../ui/scroll-area";
 import { Radio, RadioGroup } from "../ui/radio-group";
 import { Spinner } from "../ui/spinner";
 import { stackedThreadToast, toastManager } from "../ui/toast";
@@ -60,7 +62,6 @@ import {
 } from "@supaterm/client-runtime/environment-access";
 import { msg, T, useGT, useMessages } from "gt-react";
 
-const permissionList = "divide-y divide-border overflow-hidden rounded-xl border";
 const permissionRow =
   "flex cursor-pointer gap-3 px-3.5 py-2.5 hover:bg-muted/50 has-disabled:cursor-default";
 
@@ -98,12 +99,14 @@ const PERMISSION_PRESETS = [
 export function CreatePairingLinkDialog({
   environmentId,
   triggerRef,
+  triggerVariant = "default",
   mode,
   delegatableScopes,
   onCreated,
 }: {
   readonly environmentId: EnvironmentId;
   readonly triggerRef: RefObject<HTMLButtonElement | null>;
+  readonly triggerVariant?: "default" | "outline";
   readonly mode: PairingMode;
   readonly delegatableScopes: ReadonlyArray<AuthEnvironmentScope>;
   readonly onCreated: (invitation: DeviceInvitation) => void;
@@ -126,6 +129,7 @@ export function CreatePairingLinkDialog({
     serverEnvironment.prepareRelay.permissionAtom(environmentId),
   );
   const permissionsId = useId();
+  const labelId = useId();
   const [open, setOpen] = useState(false);
   const [label, setLabel] = useState("");
   const [preset, setPreset] = useState<(typeof PERMISSION_PRESETS)[number]["value"]>("standard");
@@ -243,7 +247,7 @@ export function CreatePairingLinkDialog({
     >
       <DialogTrigger
         render={
-          <Button ref={triggerRef} size="sm">
+          <Button ref={triggerRef} size="sm" variant={triggerVariant}>
             <PlusIcon aria-hidden />
             <T>Pair a device</T>
           </Button>
@@ -270,15 +274,17 @@ export function CreatePairingLinkDialog({
             </DialogDescription>
           </DialogHeader>
           <DialogPanel>
-            <label className="block space-y-2">
-              <span className="flex items-baseline justify-between gap-2 text-sm font-medium">
-                <T>Device name</T>
-                <span className="text-xs font-normal text-muted-foreground">
+            <div className="grid gap-1.5">
+              <div className="flex items-baseline justify-between gap-2">
+                <Label htmlFor={labelId}>
+                  <T>Device name</T>
+                </Label>
+                <span className="text-xs text-muted-foreground">
                   <T>Optional</T>
                 </span>
-              </span>
+              </div>
               <Input
-                size="comfortable"
+                id={labelId}
                 value={label}
                 onChange={(event) => setLabel(event.target.value)}
                 placeholder={gt`e.g. Living room iPad`}
@@ -286,12 +292,12 @@ export function CreatePairingLinkDialog({
                 disabled={pending}
                 autoComplete="off"
               />
-            </label>
-            <div className="space-y-2">
+            </div>
+            <div className="grid gap-1.5">
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                <span id={permissionsId} className="text-sm font-medium">
+                <Label id={permissionsId} render={<span />}>
                   <T>Permissions</T>
-                </span>
+                </Label>
                 {supportsPush && canShare(AuthOrchestrationReadScope) ? (
                   <a
                     inert={!selectedScopes.includes(AuthOrchestrationReadScope)}
@@ -314,7 +320,7 @@ export function CreatePairingLinkDialog({
                   setPreset(value);
                 }}
               >
-                <div className={permissionList}>
+                <div className="divide-y divide-border overflow-hidden rounded-xl border">
                   {PERMISSION_PRESETS.map((option) => {
                     const { value, label, icon: Icon } = option;
                     return (
@@ -343,37 +349,42 @@ export function CreatePairingLinkDialog({
               </RadioGroup>
             </div>
             {preset === "custom" ? (
-              <div className={permissionList}>
-                {AUTH_SCOPE_OPTIONS.filter(({ scope }) => canShare(scope)).map(
-                  ({ scope, title, description }) => (
-                    <label key={scope} className={`${permissionRow} min-h-11 items-start`}>
-                      <Checkbox
-                        className="mt-0.5"
-                        checked={selectedScopes.includes(scope)}
-                        disabled={pending}
-                        onCheckedChange={(checked) =>
-                          setCustomScopes((current) =>
-                            togglePairingScopeSelection(current, scope, checked === true),
-                          )
-                        }
-                      />
-                      <span className="min-w-0 space-y-0.5">
-                        <span className="block text-xs font-medium">{m(title)}</span>
-                        <span className="block text-xs leading-5 text-muted-foreground">
-                          {m(description)}
-                        </span>
-                        {scope === AuthTerminalOperateScope && selectedScopes.includes(scope) ? (
-                          <span className="block text-xs text-warning-foreground">
-                            <T>
-                              Terminal commands can read or change files within the server account’s
-                              permissions.
-                            </T>
+              <div className="overflow-hidden rounded-xl border">
+                <ScrollArea scrollFade chainVerticalScroll className="sm:max-h-64">
+                  <div className="divide-y divide-border">
+                    {AUTH_SCOPE_OPTIONS.filter(({ scope }) => canShare(scope)).map(
+                      ({ scope, title, description }) => (
+                        <label key={scope} className={`${permissionRow} min-h-11 items-start`}>
+                          <Checkbox
+                            className="mt-0.5"
+                            checked={selectedScopes.includes(scope)}
+                            disabled={pending}
+                            onCheckedChange={(checked) =>
+                              setCustomScopes((current) =>
+                                togglePairingScopeSelection(current, scope, checked === true),
+                              )
+                            }
+                          />
+                          <span className="min-w-0 space-y-0.5">
+                            <span className="block text-xs font-medium">{m(title)}</span>
+                            <span className="block text-xs leading-5 text-muted-foreground">
+                              {m(description)}
+                            </span>
+                            {scope === AuthTerminalOperateScope &&
+                            selectedScopes.includes(scope) ? (
+                              <span className="block text-xs text-warning-foreground">
+                                <T>
+                                  Terminal commands can read or change files within the server
+                                  account’s permissions.
+                                </T>
+                              </span>
+                            ) : null}
                           </span>
-                        ) : null}
-                      </span>
-                    </label>
-                  ),
-                )}
+                        </label>
+                      ),
+                    )}
+                  </div>
+                </ScrollArea>
               </div>
             ) : null}
           </DialogPanel>
@@ -398,12 +409,11 @@ export function CreatePairingLinkDialog({
             )}
           </div>
           <DialogFooter variant="bare">
-            <Button size="comfortable" variant="outline" onClick={close}>
+            <Button variant="outline" onClick={close}>
               <T>Cancel</T>
             </Button>
             <Button
               type="submit"
-              size="comfortable"
               className="w-full sm:w-auto sm:min-w-44"
               disabled={pending || !canCreate}
               aria-busy={pending}

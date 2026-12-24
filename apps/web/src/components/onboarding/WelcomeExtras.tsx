@@ -32,7 +32,7 @@ export function WelcomeExtras({
     (skills.pending !== null || skills.installed || skills.canInstall || skills.error);
   if (!showSkills && devices === null) return null;
   return (
-    <WelcomeSection title={gt`Extras`}>
+    <WelcomeSection twoLineFirstRow title={gt`Extras`}>
       {showSkills ? (
         <ExtraRow
           icon={<UsersIcon className="size-4" />}

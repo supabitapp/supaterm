@@ -358,7 +358,7 @@ export function SettingsSidebarNav({
                 >
                   <XIcon className="size-3" />
                 </Button>
-              ) : (
+              ) : narrow ? null : (
                 <Kbd>/</Kbd>
               )}
             </div>
@@ -406,14 +406,15 @@ export function SettingsSidebarNav({
                     onClick={() => handleSearchResultClick(item)}
                   >
                     <PickerRowContent
+                      className="items-start"
                       icon={<SettingsSectionIcon to={item.to} />}
                       title={
-                        <span className="text-sm font-medium text-sidebar-foreground max-md:line-clamp-2 max-md:whitespace-normal md:truncate">
+                        <span className="line-clamp-2 text-sm font-medium whitespace-normal text-sidebar-foreground max-md:text-base max-md:text-foreground">
                           {messages(item.title)}
                         </span>
                       }
                       description={
-                        <span className="truncate text-xs text-sidebar-muted-foreground">
+                        <span className="truncate text-xs text-sidebar-muted-foreground max-md:text-sm">
                           {messages(SETTINGS_SECTION_LABELS[item.to])}
                         </span>
                       }
@@ -443,6 +444,10 @@ export function SettingsSidebarNav({
               />
             ))}
           </div>
+          <div
+            aria-hidden
+            className="h-[max(1rem,env(safe-area-inset-bottom))] shrink-0 md:hidden"
+          />
         </SidebarGroup>
       </SidebarContent>
     </nav>
@@ -474,32 +479,38 @@ function SettingsNavGroup({
     if (current !== undefined) setExpanded(true);
   }
   const foldable = group.foldable === true;
+  const open = narrow || expanded;
   const label = messages(group.heading);
   return (
     <div className="flex flex-col gap-1 max-md:border-t max-md:border-sidebar-border max-md:pt-2 max-md:first:border-t-0 max-md:first:pt-0">
-      <h3 id={headingId} className={cn(!foldable && "sr-only")}>
-        {foldable ? (
+      <h3
+        id={headingId}
+        className={cn(
+          !foldable && "sr-only",
+          foldable &&
+            narrow &&
+            "flex min-h-8 items-end px-2.5 pt-2 text-sm font-medium text-sidebar-muted-foreground",
+        )}
+      >
+        {foldable && !narrow ? (
           <button
             type="button"
             aria-expanded={expanded}
             data-settings-section=""
-            className="flex min-h-7 max-md:min-h-11 w-full cursor-pointer items-center justify-between max-md:justify-start gap-2 rounded-md px-2 text-xs font-medium text-sidebar-muted-foreground outline-none hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11"
+            className="flex min-h-7 w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2 text-xs font-medium text-sidebar-muted-foreground outline-none hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11"
             onClick={() => setExpanded(!expanded)}
           >
             {label}
             <ChevronRightIcon
               aria-hidden
-              className={cn(
-                "size-3 shrink-0 max-md:order-first max-md:size-4",
-                expanded ? "rotate-90" : "rtl:rotate-180",
-              )}
+              className={cn("size-3 shrink-0", expanded ? "rotate-90" : "rtl:rotate-180")}
             />
           </button>
         ) : (
           label
         )}
       </h3>
-      {expanded ? (
+      {open ? (
         <div role="group" aria-labelledby={headingId}>
           <SidebarMenu size={narrow ? "flush" : "compact"}>
             {group.paths.map((to) => {
@@ -522,7 +533,7 @@ function SettingsNavGroup({
                     className={cn(
                       "truncate",
                       narrow
-                        ? "group-has-[[data-mcp-warning]]/menu-item:me-11"
+                        ? "text-base text-foreground group-has-[[data-mcp-warning]]/menu-item:me-11"
                         : "group-has-[[data-mcp-warning]]/menu-item:me-7",
                     )}
                   >

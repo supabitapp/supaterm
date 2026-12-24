@@ -220,7 +220,7 @@ export function FontFamilyPicker({
     >
       <ComboboxTrigger
         aria-label={ariaLabel}
-        render={<SelectButton size="comfortable" className="min-w-0" />}
+        render={<SelectButton size="sm" className="min-w-0" />}
       >
         {fontFamilyLabel(selectedFamily.length === 0 ? defaultFamily : selectedFamily, messages)}
       </ComboboxTrigger>

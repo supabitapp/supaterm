@@ -10,7 +10,7 @@ test(
     await supaterm.open("/");
     const trigger = browser.locator('[role="combobox"][aria-label^="Branch:"]:visible').first();
     await trigger.click();
-    const search = browser.locator('input[placeholder="Search refs..."]');
+    const search = browser.locator('input[placeholder="Search refs…"]');
     await search.click();
 
     await browser.keyboard.press("ControlOrMeta+u");

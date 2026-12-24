@@ -13,6 +13,7 @@ import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
+import { Label } from "../ui/label";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { CloudOffIcon } from "@supaterm/icons";
 import { T, useGT, useMessages } from "gt-react";
@@ -143,10 +144,10 @@ export function LinkMachineSelect({
   const gt = useGT();
   const labelId = useId();
   return (
-    <div className="space-y-1.5">
-      <span id={labelId} className="block text-xs font-medium text-foreground">
+    <div className="grid gap-1.5">
+      <Label id={labelId} render={<span />}>
         <T>Machine</T>
-      </span>
+      </Label>
       <Select
         value={value}
         disabled={disabled}

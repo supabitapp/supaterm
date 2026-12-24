@@ -18,6 +18,7 @@ export function PullRequestCompactFilterMenu<Value extends string>({
   outlined = false,
   small = false,
   iconOnly = false,
+  collapsible = false,
   value,
   options,
   onChange,
@@ -29,6 +30,7 @@ export function PullRequestCompactFilterMenu<Value extends string>({
   outlined?: boolean;
   small?: boolean;
   iconOnly?: boolean;
+  collapsible?: boolean;
   value: Value;
   options: ReadonlyArray<PullRequestFilterOption<Value>>;
   onChange: (value: Value) => void;
@@ -37,13 +39,12 @@ export function PullRequestCompactFilterMenu<Value extends string>({
   const gt = useGT();
   const current = options.find((option) => option.value === value) ?? options[0];
   if (!current) return null;
+  const labelWithValue = gt`${{ label }}: ${{ value: current.label }}`;
   return (
     <Menu>
       <MenuTrigger
-        aria-label={
-          triggerLabel || iconOnly ? gt`${{ label }}: ${{ value: current.label }}` : label
-        }
-        title={iconOnly ? gt`${{ label }}: ${{ value: current.label }}` : undefined}
+        aria-label={triggerLabel || iconOnly ? labelWithValue : label}
+        title={iconOnly || collapsible ? labelWithValue : undefined}
         render={
           outlined ? (
             <Button variant="outline" size={iconOnly ? "icon" : small ? "xs" : "default"} />
@@ -51,14 +52,14 @@ export function PullRequestCompactFilterMenu<Value extends string>({
             <Button variant="ghost-muted" size="sm" />
           )
         }
-        className={cn("min-w-0", className)}
+        className={cn("min-w-0", collapsible && "@max-lg/pr-list:aspect-square", className)}
       >
         {iconOnly ? (
           <current.Icon aria-hidden className="size-4" />
         ) : triggerLabel ? (
           <>
             {triggerIcon}
-            <span>{triggerLabel}</span>
+            <span className={cn(collapsible && "@max-lg/pr-list:hidden")}>{triggerLabel}</span>
           </>
         ) : (
           <>

@@ -147,7 +147,25 @@ export function SidebarRowLayoutRow() {
         )
       }
       control={
-        <div className="flex w-full items-center gap-2 sm:w-auto">
+        <div className="flex items-center justify-end gap-4">
+          <Select
+            value={rows}
+            onValueChange={(value) => {
+              const option = THREAD_ROWS_OPTIONS.find((entry) => entry.value === value);
+              if (option) saveSidebarThreadRows(option.value);
+            }}
+          >
+            <SettingsSelectTrigger label={gt`Sidebar thread rows`}>
+              {messages(THREAD_ROWS_OPTIONS.find((option) => option.value === rows)!.label)}
+            </SettingsSelectTrigger>
+            <SelectPopup align="end" alignItemWithTrigger={false}>
+              {THREAD_ROWS_OPTIONS.map((option) => (
+                <SelectItem hideIndicator key={option.value} value={option.value}>
+                  {messages(option.label)}
+                </SelectItem>
+              ))}
+            </SelectPopup>
+          </Select>
           {rows === "detailed" ? (
             <Dialog
               onOpenChange={(open) => {
@@ -190,24 +208,6 @@ export function SidebarRowLayoutRow() {
               </DialogPopup>
             </Dialog>
           ) : null}
-          <Select
-            value={rows}
-            onValueChange={(value) => {
-              const option = THREAD_ROWS_OPTIONS.find((entry) => entry.value === value);
-              if (option) saveSidebarThreadRows(option.value);
-            }}
-          >
-            <SettingsSelectTrigger label={gt`Sidebar thread rows`}>
-              {messages(THREAD_ROWS_OPTIONS.find((option) => option.value === rows)!.label)}
-            </SettingsSelectTrigger>
-            <SelectPopup align="end" alignItemWithTrigger={false}>
-              {THREAD_ROWS_OPTIONS.map((option) => (
-                <SelectItem hideIndicator key={option.value} value={option.value}>
-                  {messages(option.label)}
-                </SelectItem>
-              ))}
-            </SelectPopup>
-          </Select>
         </div>
       }
     />

@@ -130,7 +130,7 @@ export function BranchPicker({
         <ComboboxSearchInput
           dir="ltr"
           pending={isLoadingRefs || isFetchingNextPage}
-          placeholder={gt`Search refs...`}
+          placeholder={gt`Search refs…`}
           value={query}
           onChange={(event) => {
             onQueryChange(event.target.value);
@@ -150,11 +150,9 @@ export function BranchPicker({
           }}
         />
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <ComboboxEmpty>
-            {isLoadingRefs ? gt`Loading refs...` : <T>No refs found.</T>}
-          </ComboboxEmpty>
+          <ComboboxEmpty>{isLoadingRefs ? gt`Loading refs…` : <T>No refs found.</T>}</ComboboxEmpty>
           <div className="relative flex min-h-0 w-full max-h-56 flex-1 flex-col overflow-hidden">
-            <ComboboxListVirtualized className="flex size-full min-h-0 min-w-0 flex-col">
+            <ComboboxListVirtualized flush className="flex size-full min-h-0 min-w-0 flex-col">
               <LegendList<string>
                 ref={branchScrollRef}
                 data={filteredItems}
@@ -166,7 +164,7 @@ export function BranchPicker({
                 renderItem={({ item, index }) =>
                   renderItem(item, index, branchJumpLabels.get(item) ?? null)
                 }
-                estimatedItemSize={28}
+                estimatedItemSize={32}
                 drawDistance={336}
                 onScroll={updateBranchListScrollFades}
                 onLayout={updateBranchListScrollFades}
@@ -174,7 +172,10 @@ export function BranchPicker({
                 onEndReached={fetchNextBranchPage}
                 onEndReachedThreshold={0.5}
                 className={cn(
-                  "min-h-0 max-h-56 scrollbar-gutter-stable overflow-x-hidden overscroll-y-contain ps-1 pe-0 py-2",
+                  "min-h-0 max-h-56 overflow-x-hidden overscroll-y-contain py-1",
+                  showTopBranchScrollFade || showBottomBranchScrollFade
+                    ? "scrollbar-gutter-stable ps-1 pe-0"
+                    : "px-1",
                   getVirtualizedScrollFadeClassName({
                     top: showTopBranchScrollFade,
                     bottom: showBottomBranchScrollFade,
@@ -219,7 +220,7 @@ export function BranchPicker({
           ) : null}
           {notice ? <ComboboxStatus>{notice}</ComboboxStatus> : null}
           {isFetchingNextPage ? (
-            <ComboboxStatus>{gt`Loading more refs...`}</ComboboxStatus>
+            <ComboboxStatus>{gt`Loading more refs…`}</ComboboxStatus>
           ) : statusText ? (
             <ComboboxStatus>{statusText}</ComboboxStatus>
           ) : null}
@@ -263,8 +264,8 @@ export function BranchPickerRefItem({
           : null;
   return (
     <ComboboxItem
+      variant="check"
       disabled={disabled}
-      hideIndicator
       key={itemValue}
       index={index}
       value={value ?? itemValue}
@@ -273,7 +274,7 @@ export function BranchPickerRefItem({
     >
       <div className="flex w-full min-w-0 items-center justify-between gap-2">
         <MiddleTruncate dir="ltr" value={itemValue} className="flex-1" />
-        {badge && <span className="shrink-0 text-3xs text-muted-foreground/45">{badge}</span>}
+        {badge && <span className="shrink-0 text-2xs text-muted-foreground">{badge}</span>}
         {jumpLabel ? (
           <Kbd variant="plain" aria-hidden>
             {jumpLabel}

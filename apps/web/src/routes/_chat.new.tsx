@@ -1,10 +1,8 @@
 import { parseNewThreadLink } from "@supaterm/client-runtime/prompt-links";
 import { createFileRoute } from "@tanstack/react-router";
-import { NewThreadLinkView } from "../components/promptLinks/NewThreadLinkView";
+import { LinkFailedPage, NewThreadLinkView } from "../components/promptLinks/NewThreadLinkView";
 import { useRawLocationSearch } from "../components/promptLinks/useRawLocationSearch";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../components/ui/empty";
-import { SidebarInset } from "../components/ui/sidebar";
-import { T, useMessages } from "gt-react";
+import { useMessages } from "gt-react";
 import { useFormattingLocale } from "../i18n/I18nProvider";
 
 function NewThreadLinkRoute() {
@@ -13,18 +11,7 @@ function NewThreadLinkRoute() {
   const locale = useFormattingLocale();
   const parsed = parseNewThreadLink(search, resolve, { locale });
   if (!parsed.ok) {
-    return (
-      <SidebarInset className="min-h-0 overflow-hidden overscroll-y-none">
-        <Empty className="flex-1">
-          <EmptyHeader className="max-w-md">
-            <EmptyTitle>
-              <T>Could not open the link</T>
-            </EmptyTitle>
-            <EmptyDescription>{parsed.error}</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      </SidebarInset>
-    );
+    return <LinkFailedPage description={parsed.error} />;
   }
   return <NewThreadLinkView key={search} link={parsed.value} />;
 }

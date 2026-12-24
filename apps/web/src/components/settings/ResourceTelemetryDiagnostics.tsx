@@ -17,12 +17,8 @@ import type {
 import type { ServerProcessSignal } from "@supaterm/contracts/server";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import {
-  ActivityIcon,
   BatteryIcon,
-  CpuIcon,
-  DatabaseIcon,
   GaugeIcon,
-  HardDriveIcon,
   TriangleAlertIcon,
   ChevronDownIcon,
   ChevronRightIcon,
@@ -64,6 +60,12 @@ import {
   shouldShowResourceMonitorRetry,
   visibleResourceTelemetryProcesses,
 } from "./ResourceTelemetryDiagnostics.logic";
+import {
+  DIAGNOSTICS_STICKY_CELL_CLASS,
+  DIAGNOSTICS_WIDE_ONLY_CELL_CLASS,
+  DiagnosticsTableHead,
+  diagnosticsZeroClass,
+} from "./DiagnosticsTableHead";
 import { StatBlock } from "./StatBlock";
 import { SettingsSection } from "./settingsLayout";
 import { T, useGT, msg, useMessages, Var, plural, part, mSource } from "gt-react";
@@ -76,6 +78,9 @@ const HISTORY_WINDOWS = [
   { windowMs: 30 * 60_000, bucketMs: 60_000 },
   { windowMs: 60 * 60_000, bucketMs: 2 * 60_000 },
 ] as const;
+
+// Below this width a PID column leaves the name column under 220px, which truncates nested names.
+const TREE_PID_CELL_CLASS = "hidden @min-[59rem]/diagnostics:table-cell";
 
 function formatRate(value: number): string {
   return `${formatBytes(value)}/s`;
@@ -243,7 +248,7 @@ function AggregateCard({
   return (
     <div className="min-w-0 p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-        <div className="text-sm font-medium">{label}</div>
+        <div className="text-base font-medium sm:text-sm">{label}</div>
         <div className="text-xs tabular-nums text-muted-foreground">
           {gt`${plural(
             { count: aggregate.processCount },
@@ -283,7 +288,9 @@ function HealthSource({ label, health }: { label: string; health: ResourceTeleme
   return (
     <div className="border-t border-border/50 py-3">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <div className="text-sm font-medium text-foreground wrap-anywhere">{label}</div>
+        <div className="text-base font-medium text-foreground sm:text-sm wrap-anywhere">
+          {label}
+        </div>
         <SourceStatusBadge
           label=""
           status={health.status}
@@ -297,7 +304,7 @@ function HealthSource({ label, health }: { label: string; health: ResourceTeleme
           }
         />
       </div>
-      <div className="mt-1 text-xs leading-relaxed text-muted-foreground wrap-anywhere">
+      <div className="mt-1 text-sm leading-relaxed text-muted-foreground sm:text-xs wrap-anywhere">
         {expectedInBrowser
           ? gt`Available when this page runs inside the desktop app.`
           : Option.match(health.lastError, {
@@ -466,16 +473,51 @@ function ProcessTreeName({
         <span className="size-5" aria-hidden />
       )}
       <span className={cn("size-1.5 rounded-full", categoryDotClass(process.category))} />
-      <SharedTooltipTrigger
-        render={
-          <span dir="ltr" className="min-w-0 truncate font-medium text-foreground">
-            {name}
-          </span>
-        }
-        label={process.command || process.name}
-        variant="code"
-      />
+      <div className="min-w-0">
+        <SharedTooltipTrigger
+          render={
+            <span dir="ltr" className="block truncate font-medium text-foreground">
+              {name}
+            </span>
+          }
+          label={process.command || process.name}
+          variant="code"
+        />
+        <span className="block tabular-nums text-muted-foreground @min-[59rem]/diagnostics:hidden">
+          {gt`PID ${{ pid: process.identity.pid }}`}
+        </span>
+      </div>
     </div>
+  );
+}
+
+function IoRateCell({
+  bytesPerSecond,
+  totalBytes,
+  semantics,
+}: {
+  bytesPerSecond: number;
+  totalBytes: number;
+  semantics: string;
+}) {
+  return (
+    <td
+      className={cn(
+        "px-3 py-2 text-right font-mono tabular-nums",
+        diagnosticsZeroClass(bytesPerSecond),
+      )}
+    >
+      <SharedTooltipTrigger render={<span>{formatRate(bytesPerSecond)}</span>} label={semantics} />
+      <span className="block text-muted-foreground">{formatBytes(totalBytes)}</span>
+    </td>
+  );
+}
+
+function BytesCell({ bytes }: { bytes: number }) {
+  return (
+    <td className={cn("px-3 py-2 text-right font-mono tabular-nums", diagnosticsZeroClass(bytes))}>
+      {formatBytes(bytes)}
+    </td>
   );
 }
 
@@ -499,7 +541,7 @@ function ProcessActions({
   onSignal: (process: ResourceTelemetryProcess, signal: ServerProcessSignal) => void;
 }) {
   if (!canSignalProcess(process)) {
-    return <span className="text-3xs text-muted-foreground/35">-</span>;
+    return <span className="text-xs text-muted-foreground">-</span>;
   }
   const isSignaling = signalingKeys.has(processIdentityKey(process));
   return (
@@ -542,65 +584,51 @@ function ProcessTable({
     <div className="border-t border-border/60">
       <ScrollArea
         chainVerticalScroll
-        scrollFade
         hideScrollbars
         className="max-h-[min(68vh,48rem)] w-full max-w-full"
       >
-        <table className="w-full min-w-[1320px] table-fixed text-left text-xs">
-          <colgroup>
-            <col className="w-[20%]" />
-            <col className="w-[10%]" />
-            <col className="w-[7%]" />
-            <col className="w-[8%]" />
-            <col className="w-[9%]" />
-            <col className="w-[9%]" />
-            <col className="w-[9%]" />
-            <col className="w-[10%]" />
-            <col className="w-[8%]" />
-            <col className="w-[6%]" />
-            <col className="w-[4%]" />
-          </colgroup>
-          <thead className="sticky top-0 z-10 border-b border-border/60 bg-card text-xs text-muted-foreground">
+        <table className="w-full min-w-[54rem] table-fixed text-left text-xs">
+          <DiagnosticsTableHead sticky>
             <tr>
-              <th className="px-4 py-2 font-semibold sm:pl-5">
+              <th className="px-4 sm:pl-5">
                 <T>Process</T>
               </th>
-              <th className="px-3 py-2 font-semibold">
+              <th className="w-28 px-3">
                 <T>Category</T>
               </th>
-              <th className="px-3 py-2 text-right font-semibold">
+              <th className="w-18 px-3 text-right">
                 <T>CPU</T>
               </th>
-              <th className="px-3 py-2 text-right font-semibold">
-                <T>CPU Time</T>
+              <th className="w-20 px-3 text-right">
+                <T>CPU time</T>
               </th>
-              <th className="px-3 py-2 text-right font-semibold">
+              <th className="w-22 px-3 text-right">
                 <T>Memory</T>
               </th>
-              <th className="px-3 py-2 text-right font-semibold">
+              <th className="w-24 px-3 text-right">
                 <T>Read/s</T>
+                <span className="block font-normal">
+                  <T context="bytes since the process started">Total</T>
+                </span>
               </th>
-              <th className="px-3 py-2 text-right font-semibold">
+              <th className="w-24 px-3 text-right">
                 <T>Write/s</T>
+                <span className="block font-normal">
+                  <T context="bytes since the process started">Total</T>
+                </span>
               </th>
-              <th className="px-3 py-2 text-right font-semibold">
-                <T>Read Total</T>
-              </th>
-              <th className="px-3 py-2 text-right font-semibold">
-                <T>Write Total</T>
-              </th>
-              <th className="px-3 py-2 text-right font-semibold">
+              <th className={cn("w-20 px-3 text-right", TREE_PID_CELL_CLASS)}>
                 <T>PID</T>
               </th>
-              <th className="px-2 py-2 text-right font-semibold sm:pr-4">
+              <th className={cn("w-24 px-2 text-right sm:pr-4", DIAGNOSTICS_STICKY_CELL_CLASS)}>
                 <T>Kill</T>
               </th>
             </tr>
-          </thead>
+          </DiagnosticsTableHead>
           <tbody className="divide-y divide-border/50">
             {visible.length === 0 ? (
               <tr>
-                <td colSpan={11} className="px-4 py-5 text-xs text-muted-foreground sm:px-5">
+                <td colSpan={9} className="px-4 py-5 text-xs text-muted-foreground sm:px-5">
                   <T>Waiting for the native process monitor.</T>
                 </td>
               </tr>
@@ -626,25 +654,25 @@ function ProcessTable({
                 <td className="px-3 py-2 text-right font-mono tabular-nums">
                   {formatBytes(process.residentBytes)}
                 </td>
-                <td className="px-3 py-2 text-right font-mono tabular-nums text-info-foreground">
-                  {formatRate(process.ioReadBytesPerSecond)}
-                </td>
-                <td className="px-3 py-2 text-right font-mono tabular-nums text-warning-foreground">
-                  {formatRate(process.ioWriteBytesPerSecond)}
-                </td>
-                <td className="px-3 py-2 text-right font-mono tabular-nums text-muted-foreground">
-                  {formatBytes(process.ioReadBytes)}
-                </td>
-                <td className="px-3 py-2 text-right font-mono tabular-nums text-muted-foreground">
-                  <SharedTooltipTrigger
-                    render={<span>{formatBytes(process.ioWriteBytes)}</span>}
-                    label={ioSemanticsLabel(process.ioSemantics, messages)}
-                  />
-                </td>
-                <td className="px-3 py-2 text-right font-mono tabular-nums text-muted-foreground">
+                <IoRateCell
+                  bytesPerSecond={process.ioReadBytesPerSecond}
+                  totalBytes={process.ioReadBytes}
+                  semantics={ioSemanticsLabel(process.ioSemantics, messages)}
+                />
+                <IoRateCell
+                  bytesPerSecond={process.ioWriteBytesPerSecond}
+                  totalBytes={process.ioWriteBytes}
+                  semantics={ioSemanticsLabel(process.ioSemantics, messages)}
+                />
+                <td
+                  className={cn(
+                    "px-3 py-2 text-right font-mono tabular-nums text-muted-foreground",
+                    TREE_PID_CELL_CLASS,
+                  )}
+                >
                   {process.identity.pid}
                 </td>
-                <td className="px-2 py-2 text-right sm:pr-4">
+                <td className={cn("px-2 py-2 text-right sm:pr-4", DIAGNOSTICS_STICKY_CELL_CLASS)}>
                   <ProcessActions
                     process={process}
                     canMaintainEnvironment={canMaintainEnvironment}
@@ -675,49 +703,38 @@ function HistoryProcessTable({
         hideScrollbars
         className="max-h-[28rem] w-full max-w-full"
       >
-        <table className="w-full min-w-[1020px] table-fixed text-left text-xs">
-          <colgroup>
-            <col className="w-[24%]" />
-            <col className="w-[11%]" />
-            <col className="w-[10%]" />
-            <col className="w-[10%]" />
-            <col className="w-[11%]" />
-            <col className="w-[11%]" />
-            <col className="w-[11%]" />
-            <col className="w-[7%]" />
-            <col className="w-[5%]" />
-          </colgroup>
-          <thead className="sticky top-0 z-10 border-b border-border/60 bg-card text-xs text-muted-foreground">
+        <table className="w-full min-w-[52rem] table-fixed text-left text-xs">
+          <DiagnosticsTableHead sticky>
             <tr>
-              <th className="px-4 py-2 font-semibold sm:pl-5">
+              <th className="px-4 sm:pl-5">
                 <T>Process</T>
               </th>
-              <th className="px-3 py-2 font-semibold">
+              <th className="w-32 px-3">
                 <T>Category</T>
               </th>
-              <th className="px-3 py-2 text-right font-semibold">
-                <T>CPU Time</T>
+              <th className="w-20 px-3 text-right">
+                <T>CPU time</T>
               </th>
-              <th className="px-3 py-2 text-right font-semibold">
+              <th className="w-20 px-3 text-right">
                 <T>Peak CPU</T>
               </th>
-              <th className="px-3 py-2 text-right font-semibold">
-                <T>Peak Mem</T>
+              <th className="w-24 px-3 text-right">
+                <T>Peak memory</T>
               </th>
-              <th className="px-3 py-2 text-right font-semibold">
+              <th className="w-22 px-3 text-right">
                 <T>Read</T>
               </th>
-              <th className="px-3 py-2 text-right font-semibold">
+              <th className="w-22 px-3 text-right">
                 <T>Write</T>
               </th>
-              <th className="px-3 py-2 text-right font-semibold">
+              <th className="w-20 px-3 text-right">
                 <T>Samples</T>
               </th>
-              <th className="px-3 py-2 text-right font-semibold sm:pr-5">
+              <th className={cn("w-20 px-3 text-right sm:pr-5", DIAGNOSTICS_WIDE_ONLY_CELL_CLASS)}>
                 <T>PID</T>
               </th>
             </tr>
-          </thead>
+          </DiagnosticsTableHead>
           <tbody className="divide-y divide-border/50">
             {processes !== null && processes.length === 0 ? (
               <tr>
@@ -751,16 +768,17 @@ function HistoryProcessTable({
                 <td className="px-3 py-2 text-right font-mono tabular-nums">
                   {formatBytes(process.peakRssBytes)}
                 </td>
-                <td className="px-3 py-2 text-right font-mono tabular-nums text-info-foreground">
-                  {formatBytes(process.ioReadBytes)}
-                </td>
-                <td className="px-3 py-2 text-right font-mono tabular-nums text-warning-foreground">
-                  {formatBytes(process.ioWriteBytes)}
-                </td>
+                <BytesCell bytes={process.ioReadBytes} />
+                <BytesCell bytes={process.ioWriteBytes} />
                 <td className="px-3 py-2 text-right font-mono tabular-nums text-muted-foreground">
                   {process.sampleCount}
                 </td>
-                <td className="px-3 py-2 text-right font-mono tabular-nums text-muted-foreground sm:pr-5">
+                <td
+                  className={cn(
+                    "px-3 py-2 text-right font-mono tabular-nums text-muted-foreground sm:pr-5",
+                    DIAGNOSTICS_WIDE_ONLY_CELL_CLASS,
+                  )}
+                >
                   {process.identity.pid}
                 </td>
               </tr>
@@ -779,37 +797,29 @@ function AttributionTable({
 }) {
   return (
     <div className="overflow-x-auto border-t border-border/60">
-      <table className="w-full min-w-[720px] table-fixed text-left text-xs">
-        <colgroup>
-          <col className="w-[22%]" />
-          <col className="w-[28%]" />
-          <col className="w-[14%]" />
-          <col className="w-[14%]" />
-          <col className="w-[10%]" />
-          <col className="w-[12%]" />
-        </colgroup>
-        <thead className="border-b border-border/60 text-xs text-muted-foreground">
+      <table className="w-full min-w-[40rem] table-fixed text-left text-xs">
+        <DiagnosticsTableHead>
           <tr>
-            <th className="px-4 py-2 font-semibold sm:pl-5">
+            <th className="w-[24%] px-4 sm:pl-5">
               <T>Component</T>
             </th>
-            <th className="px-3 py-2 font-semibold">
+            <th className="px-3">
               <T>Operation</T>
             </th>
-            <th className="px-3 py-2 text-right font-semibold">
-              <T>Logical Read</T>
+            <th className="w-24 px-3 text-right">
+              <T>Logical read</T>
             </th>
-            <th className="px-3 py-2 text-right font-semibold">
-              <T>Logical Write</T>
+            <th className="w-24 px-3 text-right">
+              <T>Logical write</T>
             </th>
-            <th className="px-3 py-2 text-right font-semibold">
+            <th className="w-20 px-3 text-right">
               <T>Count</T>
             </th>
-            <th className="px-3 py-2 text-right font-semibold sm:pr-5">
+            <th className="w-20 px-3 text-right sm:pr-5">
               <T>Time</T>
             </th>
           </tr>
-        </thead>
+        </DiagnosticsTableHead>
         <tbody className="divide-y divide-border/50">
           {entries !== null && entries.length === 0 ? (
             <tr>
@@ -824,12 +834,8 @@ function AttributionTable({
                 {entry.component}
               </td>
               <td className="truncate px-3 py-2 text-muted-foreground">{entry.operation}</td>
-              <td className="px-3 py-2 text-right font-mono tabular-nums text-info-foreground">
-                {formatBytes(entry.logicalReadBytes)}
-              </td>
-              <td className="px-3 py-2 text-right font-mono tabular-nums text-warning-foreground">
-                {formatBytes(entry.logicalWriteBytes)}
-              </td>
+              <BytesCell bytes={entry.logicalReadBytes} />
+              <BytesCell bytes={entry.logicalWriteBytes} />
               <td className="px-3 py-2 text-right font-mono tabular-nums">{entry.count}</td>
               <td className="px-3 py-2 text-right font-mono tabular-nums text-muted-foreground sm:pr-5">
                 {formatDurationSeconds(entry.durationMs / 1_000)}s
@@ -987,7 +993,6 @@ function ResourceTelemetryDiagnosticsBody({
     <>
       <SettingsSection
         title={gt`Resource monitor`}
-        icon={<ActivityIcon className="size-4 text-muted-foreground" />}
         headerAction={
           <div className="flex items-center gap-2">
             {snapshot ? (
@@ -1018,10 +1023,10 @@ function ResourceTelemetryDiagnosticsBody({
         <div className="@container/resources overflow-hidden rounded-[inherit]">
           <div className="flex flex-col gap-3 border-b border-border/60 px-4 py-3 @lg/resources:flex-row @lg/resources:items-center @lg/resources:justify-between">
             <div>
-              <div className="text-sm font-medium text-foreground">
+              <div className="text-base font-medium text-foreground sm:text-sm">
                 <T>Supaterm system footprint</T>
               </div>
-              <p className="mt-1 max-w-xl text-xs leading-relaxed text-muted-foreground">
+              <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-xs">
                 <T>
                   Live native counters for the server, providers, terminals, desktop processes, and
                   the monitor itself.
@@ -1143,7 +1148,6 @@ function ResourceTelemetryDiagnosticsBody({
       <SettingsSection
         title={gt`Host & collection`}
         className="@container/host"
-        icon={<GaugeIcon className="size-4 text-muted-foreground" />}
         headerAction={
           collectorNeedsRetry ? (
             <Button size="xs" variant="outline" disabled={isRetrying} onClick={retryCollector}>
@@ -1155,7 +1159,7 @@ function ResourceTelemetryDiagnosticsBody({
       >
         <div className="grid grid-cols-1 overflow-hidden rounded-[inherit] @min-[36rem]/host:grid-cols-2 @min-[36rem]/host:divide-x @min-[36rem]/host:divide-border/60">
           <div className="px-4 py-4 sm:px-5">
-            <div className="mb-3 flex items-center gap-2 text-sm font-medium text-foreground">
+            <div className="mb-3 flex items-center gap-2 text-base font-medium text-foreground sm:text-sm">
               <span className="flex size-6 items-center justify-center rounded-md bg-muted/60">
                 <BatteryIcon className="size-3.5" />
               </span>
@@ -1219,10 +1223,10 @@ function ResourceTelemetryDiagnosticsBody({
               </>
             ) : (
               <div className="rounded-xl border border-dashed border-border/70 bg-muted/20 px-4 py-5">
-                <div className="text-sm font-medium text-foreground">
+                <div className="text-base font-medium text-foreground sm:text-sm">
                   <T>Desktop host signals not connected</T>
                 </div>
-                <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-muted-foreground">
+                <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-muted-foreground sm:text-xs">
                   <T>
                     Power, idle, lock, and thermal state are supplied by the desktop host. Process
                     telemetry remains fully active in this browser session.
@@ -1232,7 +1236,7 @@ function ResourceTelemetryDiagnosticsBody({
             )}
           </div>
           <div className="border-t border-border/60 px-4 py-4 sm:px-5 @min-[36rem]/host:border-t-0">
-            <div className="mb-3 flex items-center gap-2 text-sm font-medium text-foreground">
+            <div className="mb-3 flex items-center gap-2 text-base font-medium text-foreground sm:text-sm">
               <span className="flex size-6 items-center justify-center rounded-md bg-muted/60">
                 <GaugeIcon className="size-3.5" />
               </span>
@@ -1283,7 +1287,6 @@ function ResourceTelemetryDiagnosticsBody({
 
       <SettingsSection
         title={gt`Resource timeline`}
-        icon={<HardDriveIcon className="size-4 text-muted-foreground" />}
         headerAction={
           <div className="flex items-center gap-2">
             <HistoryWindowSelector selectedWindowMs={windowMs} onSelect={setWindowMs} />
@@ -1313,7 +1316,6 @@ function ResourceTelemetryDiagnosticsBody({
 
       <SettingsSection
         title={gt`Live process tree`}
-        icon={<CpuIcon className="size-4 text-muted-foreground" />}
         headerAction={
           snapshot ? (
             <span className="text-xs text-muted-foreground">
@@ -1336,7 +1338,6 @@ function ResourceTelemetryDiagnosticsBody({
 
       <SettingsSection
         title={gt`Instrumented application I/O`}
-        icon={<DatabaseIcon className="size-4 text-muted-foreground" />}
         headerAction={
           <span className="text-xs text-muted-foreground">
             <T>Logical bytes by operation</T>

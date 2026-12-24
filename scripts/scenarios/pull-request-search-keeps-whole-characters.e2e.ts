@@ -16,15 +16,15 @@ test(
     await supaterm.project("demo");
     await supaterm.open(`/pull-requests?${new URLSearchParams({ q: QUERY })}`);
 
-    const title = screen.getByText(/^Nothing matches/);
-    await title.waitFor({ timeout: 60_000 });
+    await screen.getByText("No pull requests match").waitFor({ timeout: 60_000 });
+    const shown = screen.getByText(/^“a/);
     await app.screenshot("no-matches");
-    await expect(title).toHaveText(`Nothing matches “${KEPT}…”`);
+    await expect(shown).toHaveText(`“${KEPT}…”`);
 
     await supaterm.open(`/pull-requests?${new URLSearchParams({ q: FLAG_QUERY })}`);
-    const flagTitle = screen.getByText(/^Nothing matches “b/);
-    await flagTitle.waitFor({ timeout: 60_000 });
+    const flagShown = screen.getByText(/^“b/);
+    await flagShown.waitFor({ timeout: 60_000 });
     await app.screenshot("flag");
-    await expect(flagTitle).toHaveText(`Nothing matches “${FLAG_KEPT}…”`);
+    await expect(flagShown).toHaveText(`“${FLAG_KEPT}…”`);
   },
 );

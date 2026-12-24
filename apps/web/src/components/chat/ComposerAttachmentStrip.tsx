@@ -749,7 +749,7 @@ export function ComposerAttachButton({
       >
         {icon}
       </SharedTooltipTrigger>
-      <MenuPopup align="start" {...composerFloatingLayerProps}>
+      <MenuPopup align="end" {...composerFloatingLayerProps}>
         <MenuItem onClick={onOpenPicker}>
           <FileIcon />
           <T context="attach menu item, opens a file picker">Files…</T>

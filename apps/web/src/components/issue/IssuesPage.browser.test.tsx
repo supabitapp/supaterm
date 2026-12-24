@@ -12,7 +12,7 @@ import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { Profiler } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
+import { page as browserPage, userEvent } from "vite-plus/test/browser";
 
 import { act, fakeTimers, render } from "../../../test/render";
 
@@ -201,7 +201,16 @@ function setup(search: object = selectedIssue) {
 const panel = () =>
   selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, ISSUES_PANEL_REF);
 
+async function desktopViewport() {
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
+  await browserPage.viewport(1280, 800);
+  return {
+    [Symbol.asyncDispose]: () => browserPage.viewport(viewport.width, viewport.height),
+  };
+}
+
 it("answers the right panel commands that keys, menus and devices send", async () => {
+  await using _viewport = await desktopViewport();
   using _setup = setup({});
   useRightPanelStore.getState().openIssue(ISSUES_PANEL_REF, {
     environmentId: "local",
@@ -366,6 +375,7 @@ describe("IssuesPage selection", () => {
   });
 
   it("does not add a history entry for every character typed into the search", async () => {
+    await using _viewport = await desktopViewport();
     using setupState = setup();
     setupState.registry.set(answers, [[environmentId, issuePage("7", "Selected issue", "next")]]);
     const ui = () => (

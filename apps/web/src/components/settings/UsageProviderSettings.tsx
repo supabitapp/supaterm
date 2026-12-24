@@ -18,7 +18,7 @@ import {
 import { Button } from "../ui/button";
 import { AddUsageLimitSourceDialog } from "./AddUsageLimitSourceDialog";
 import { useSearchableSetting } from "./settingsSearch";
-import { SettingsRow, SettingsSection } from "./settingsLayout";
+import { SettingsEmptyRow, SettingsRow, SettingsSection } from "./settingsLayout";
 
 const CLI_PROXY_NAME = "CLI Proxy";
 
@@ -46,12 +46,12 @@ export function UsageProviderSettings({
         headerAction={
           !readOnly ? (
             <div className="flex flex-wrap justify-end gap-2">
-              <Button size="xs" variant="outline" onClick={() => setAdding("cliproxy")}>
-                <PlusIcon className="size-3" aria-hidden />
+              <Button size="sm" variant="outline" onClick={() => setAdding("cliproxy")}>
+                <PlusIcon aria-hidden />
                 <T>Add hub</T>
               </Button>
-              <Button size="xs" variant="outline" onClick={() => setAdding("http")}>
-                <PlusIcon className="size-3" aria-hidden />
+              <Button size="sm" variant="outline" onClick={() => setAdding("http")}>
+                <PlusIcon aria-hidden />
                 <T>Add HTTP source</T>
               </Button>
             </div>
@@ -59,7 +59,14 @@ export function UsageProviderSettings({
         }
       >
         {entries.length === 0 ? (
-          <SettingsRow title={gt`No usage sources configured.`} />
+          <SettingsEmptyRow
+            title={gt`No usage sources`}
+            description={
+              readOnly
+                ? gt`Hubs and HTTP endpoints show account quotas next to your providers.`
+                : gt`Add a hub or an HTTP endpoint to see account quotas next to your providers.`
+            }
+          />
         ) : (
           entries.map(([id, source]) => {
             const kindLabel = source.kind === "http" ? gt`HTTP quota source` : CLI_PROXY_NAME;

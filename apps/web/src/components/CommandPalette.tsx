@@ -319,7 +319,7 @@ import {
   threadJumpIndexFromCommand,
 } from "../keybindings";
 import { CommandDialog, CommandDialogPopup, CommandFooterAction } from "./ui/command";
-import { Button } from "./ui/button";
+import { Badge } from "./ui/badge";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import { ComposerHandleContext, useComposerHandleContext } from "../composerHandleContext";
 import { createFocusedComposerRef } from "../chatPanes/paneScope";
@@ -1535,33 +1535,8 @@ function OpenCommandPaletteDialog(props: {
       const description =
         source === "url"
           ? gt`Clone from a remote URL`
-          : gt`Clone ${{ source: label }} ${{ hint: addProjectRemoteSourcePathHint(source, messages) }}`;
+          : gt`Clone ${{ hint: addProjectRemoteSourcePathHint(source, messages) }}`;
       const readiness = readinessBySource(source);
-      const disabledHint = readiness.hint;
-
-      const titleTrailingContent = readiness.ready ? undefined : (
-        <span className="ml-auto">
-          <SharedTooltipTrigger
-            render={
-              <Button
-                variant="warning-outline"
-                size="micro"
-                onClick={() => {
-                  openSourceControlSettings();
-                }}
-              >
-                <T>Setup Required</T>
-              </Button>
-            }
-            label={
-              disabledHint ??
-              gt`Open Settings -> Source control & issues to configure this provider.`
-            }
-            side="left"
-            align="end"
-          />
-        </span>
-      );
 
       if (!readiness.ready) {
         sourceItems.push({
@@ -1570,10 +1545,23 @@ function OpenCommandPaletteDialog(props: {
           searchTerms: ["clone", "remote", "repository", "repo", "git", label, "setup required"],
           title,
           description,
-          disabled: true,
           icon: remoteProjectSourceIcon(source, ITEM_ICON_CLASS),
-          ...(titleTrailingContent ? { titleTrailingContent } : {}),
-          run: async () => {},
+          titleTrailingContent: (
+            <SharedTooltipTrigger
+              render={<Badge className="-my-px" variant="secondary" />}
+              label={
+                readiness.hint ??
+                gt`Open Settings -> Source control & issues to configure this provider.`
+              }
+              side="left"
+              align="end"
+            >
+              <T>Set up</T>
+            </SharedTooltipTrigger>
+          ),
+          run: async () => {
+            openSourceControlSettings();
+          },
         });
         continue;
       }
@@ -1585,7 +1573,6 @@ function OpenCommandPaletteDialog(props: {
         title,
         description,
         icon: remoteProjectSourceIcon(source, ITEM_ICON_CLASS),
-        ...(titleTrailingContent ? { titleTrailingContent } : {}),
         keepOpen: true,
         run: async () => {
           startAddProjectClone(environmentId, source);
@@ -1790,7 +1777,7 @@ function OpenCommandPaletteDialog(props: {
       kind: "submenu",
       value: "action:new-thread-in",
       searchTerms: ["new thread", "project", "pick", "choose", "select"],
-      title: gt`New thread in...`,
+      title: gt`New thread in…`,
       icon: <SquarePenIcon className={ITEM_ICON_CLASS} />,
       addonIcon: <SquarePenIcon className={ADDON_ICON_CLASS} />,
       shortcutCommand: "projectPicker.toggle",
@@ -2386,7 +2373,7 @@ function OpenCommandPaletteDialog(props: {
 
   for (const direction of [1, -1] as const) {
     const title =
-      direction === 1 ? gt`Focus Next Workspace Area` : gt`Focus Previous Workspace Area`;
+      direction === 1 ? gt`Focus next workspace area` : gt`Focus previous workspace area`;
     actionItems.push({
       kind: "action",
       value: `action:workspace-focus:${direction}`,

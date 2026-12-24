@@ -21,6 +21,6 @@ describe("formatBytes", () => {
 
 describe("formatBytesRatio", () => {
   it("formats both sides in the total's unit", () => {
-    expect(formatBytesRatio(549_755_813_888, 1_099_511_627_776)).toBe("0.50/1.00");
+    expect(formatBytesRatio(549_755_813_888, 1_099_511_627_776)).toBe("0.50 / 1.00 TB");
   });
 });

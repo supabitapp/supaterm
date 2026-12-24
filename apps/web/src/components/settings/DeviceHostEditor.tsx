@@ -4,6 +4,7 @@ import type { SshDeviceHostConfig } from "@supaterm/contracts/device";
 import { CheckIcon, ChevronDownIcon, MonitorIcon, XIcon } from "@supaterm/icons";
 import { Button, InlineButton } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
+import { DisclosureChevron } from "../ui/disclosure-chevron";
 import { Input } from "../ui/input";
 import { Spinner } from "../ui/spinner";
 import {
@@ -86,6 +87,9 @@ function DeviceHostEditorForm({
 }) {
   const gt = useGT();
   const [draft, setDraft] = useState(host);
+  const [sshOptionsOpen, setSshOptionsOpen] = useState(
+    host.port !== undefined || host.identityFile !== undefined,
+  );
   const [expandedChecks, setExpandedChecks] = useState<{ key: string; open: boolean } | null>(null);
   const { checks, testConnection } = useHostConnectionChecks(targets);
   const connectionKey = deviceHostConnectionKey(draft);
@@ -128,7 +132,7 @@ function DeviceHostEditorForm({
         </DialogDescription>
       </DialogHeader>
       <DialogPanel>
-        <label className="block space-y-1.5 text-sm">
+        <label className="flex flex-col gap-1.5 text-sm">
           <span>
             <T>Name</T>
           </span>
@@ -144,7 +148,7 @@ function DeviceHostEditorForm({
             placeholder={EXAMPLE_HOST_NAME}
           />
         </label>
-        <label className="block space-y-1.5 text-sm">
+        <label className="flex flex-col gap-1.5 text-sm">
           <span>
             <T>SSH target</T>
           </span>
@@ -160,57 +164,61 @@ function DeviceHostEditorForm({
             placeholder={gt`user@host or SSH alias`}
           />
         </label>
-        <details
-          open={host.port !== undefined || host.identityFile !== undefined || undefined}
-          className="text-sm"
+        <Collapsible
+          open={sshOptionsOpen}
+          onOpenChange={setSshOptionsOpen}
+          render={<div className="text-sm" />}
         >
-          <summary className="cursor-pointer text-muted-foreground">
+          <CollapsibleTrigger className="-my-1 flex items-center gap-1.5 rounded-sm py-1 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
+            <DisclosureChevron open={sshOptionsOpen} />
             <T>SSH options</T>
-          </summary>
-          <div className="mt-3 grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
-            <label className="block space-y-1.5">
-              <span>
-                <T>Identity file</T>
-              </span>
-              <Input
-                dir="ltr"
-                value={draft.identityFile ?? ""}
-                disabled={busy}
-                onChange={(event) => {
-                  const identityFile = event.target.value;
-                  setDraft((current) => {
-                    const { identityFile: _, ...rest } = current;
-                    return identityFile ? { ...rest, identityFile } : rest;
-                  });
-                }}
-                placeholder={gt`SSH config default`}
-              />
-            </label>
-            <label className="block space-y-1.5">
-              <span>
-                <T>Port</T>
-              </span>
-              <Input
-                type="number"
-                min={1}
-                max={65535}
-                value={draft.port ?? ""}
-                disabled={busy}
-                onChange={(event) => {
-                  const port = event.target.value;
-                  setDraft((current) => {
-                    const { port: _, ...rest } = current;
-                    return port ? { ...rest, port: Number(port) } : rest;
-                  });
-                }}
-                placeholder={gt({ context: "uses the default SSH port" })`Default`}
-              />
-            </label>
-          </div>
-          <p className="mt-2 text-xs text-muted-foreground">
-            <T>Optional. Resolved separately on each environment.</T>
-          </p>
-        </details>
+          </CollapsibleTrigger>
+          <CollapsiblePanel>
+            <div className="mt-3 grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
+              <label className="flex flex-col gap-1.5">
+                <span>
+                  <T>Identity file</T>
+                </span>
+                <Input
+                  dir="ltr"
+                  value={draft.identityFile ?? ""}
+                  disabled={busy}
+                  onChange={(event) => {
+                    const identityFile = event.target.value;
+                    setDraft((current) => {
+                      const { identityFile: _, ...rest } = current;
+                      return identityFile ? { ...rest, identityFile } : rest;
+                    });
+                  }}
+                  placeholder={gt`SSH config default`}
+                />
+              </label>
+              <label className="flex flex-col gap-1.5">
+                <span>
+                  <T>Port</T>
+                </span>
+                <Input
+                  type="number"
+                  min={1}
+                  max={65535}
+                  value={draft.port ?? ""}
+                  disabled={busy}
+                  onChange={(event) => {
+                    const port = event.target.value;
+                    setDraft((current) => {
+                      const { port: _, ...rest } = current;
+                      return port ? { ...rest, port: Number(port) } : rest;
+                    });
+                  }}
+                  placeholder={gt({ context: "uses the default SSH port" })`Default`}
+                />
+              </label>
+            </div>
+            <p className="mt-2 pb-1 text-xs text-muted-foreground">
+              <T>Optional. Resolved separately on each environment.</T>
+            </p>
+          </CollapsiblePanel>
+        </Collapsible>
         <Collapsible
           open={checksOpen}
           onOpenChange={(open) => setExpandedChecks({ key: connectionKey, open })}

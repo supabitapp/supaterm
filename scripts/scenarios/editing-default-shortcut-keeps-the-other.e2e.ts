@@ -29,7 +29,7 @@ test(
       await search.fill("Command Palette");
       await screen.getByRole("button", "Edit shortcut for Search: Enter").waitFor();
 
-      const command = "Focus Next Workspace Area";
+      const command = "Focus next workspace area";
       await search.fill(command);
       const unchanged = screen.getByRole(
         "button",

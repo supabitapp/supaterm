@@ -141,6 +141,7 @@ function PhonePairing({
             <CreatePairingLinkDialog
               environmentId={environmentId}
               triggerRef={triggerRef}
+              triggerVariant="outline"
               mode={mode}
               delegatableScopes={scopes}
               onCreated={setInvitation}

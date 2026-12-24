@@ -3,6 +3,7 @@ import type { EnvironmentSpeechModel, SpeechBenchmarkTier } from "@supaterm/cont
 import { T, useLocale, Var } from "gt-react";
 
 import { useFormattingLocale } from "../../i18n/I18nProvider";
+import { cn } from "../../lib/utils";
 import { compareLanguageLabels } from "./SpeechLanguageSelect";
 
 export function useSpeechModelSizeFormatter() {
@@ -56,6 +57,11 @@ export function orderSpeechLanguages(
   );
 }
 
+const FACT_CELLS = [
+  "col-start-2 row-start-1 @min-[28rem]/model:col-start-3",
+  "col-start-2 row-start-2 @min-[28rem]/model:col-start-4 @min-[28rem]/model:row-start-1",
+];
+
 export function ModelBenchmarks({
   model,
   languages,
@@ -65,7 +71,7 @@ export function ModelBenchmarks({
   model: EnvironmentSpeechModel;
   languages: readonly string[];
   tier: SpeechBenchmarkTier | undefined;
-  /** Plain facts, such as language count and size, shown after the scores. */
+  /** Plain facts, such as language count and size, in the trailing columns after the scores. */
   facts: readonly string[];
 }) {
   const locale = useLocale();
@@ -80,29 +86,33 @@ export function ModelBenchmarks({
           (code): code is string => code !== undefined,
         );
   return (
-    <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground tabular-nums">
-      {visible.map((code) => {
-        const score = data?.accuracy[code];
-        return (
-          <span key={code}>
-            {score ? (
-              <T>
-                <Var>{speechLanguageLabel(code, locale)}</Var>:{" "}
-                <strong className="font-medium text-foreground">
-                  <Var>{score.grade}</Var>
-                </strong>{" "}
-                (<Var>{decimal.format(score.errorPercent)}</Var>% error)
-              </T>
-            ) : (
-              <T>
-                <Var>{speechLanguageLabel(code, locale)}</Var>: not benchmarked
-              </T>
-            )}
-          </span>
-        );
-      })}
+    <div className="mt-1 grid grid-cols-[minmax(0,1fr)_6rem] gap-x-3 gap-y-0.5 text-xs text-muted-foreground tabular-nums @min-[28rem]/model:grid-cols-[10.5rem_8.5rem_6.5rem_auto]">
+      {visible.length > 0 ? (
+        <div className="col-start-1 row-start-1 flex min-w-0 flex-col gap-y-0.5">
+          {visible.map((code) => {
+            const score = data?.accuracy[code];
+            return (
+              <span key={code}>
+                {score ? (
+                  <T>
+                    <Var>{speechLanguageLabel(code, locale)}</Var>:{" "}
+                    <strong className="font-medium text-foreground">
+                      <Var>{score.grade}</Var>
+                    </strong>{" "}
+                    (<Var>{decimal.format(score.errorPercent)}</Var>% error)
+                  </T>
+                ) : (
+                  <T>
+                    <Var>{speechLanguageLabel(code, locale)}</Var>: not benchmarked
+                  </T>
+                )}
+              </span>
+            );
+          })}
+        </div>
+      ) : null}
       {data ? (
-        <span>
+        <span className="col-start-1 row-start-2 min-w-0 @min-[28rem]/model:col-start-2 @min-[28rem]/model:row-start-1">
           {seconds === undefined ? (
             <T>Speed: update server for this benchmark</T>
           ) : seconds === null ? (
@@ -118,8 +128,13 @@ export function ModelBenchmarks({
           )}
         </span>
       ) : null}
-      {facts.map((fact) => (
-        <span key={fact}>{fact}</span>
+      {facts.map((fact, index) => (
+        <span
+          key={fact}
+          className={cn("min-w-0", FACT_CELLS[FACT_CELLS.length - facts.length + index])}
+        >
+          {fact}
+        </span>
       ))}
     </div>
   );

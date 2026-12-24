@@ -21,7 +21,9 @@ import { useEnvironmentQuery } from "../../state/query";
 import { issueTrackerEnvironment } from "../../state/issueTrackers";
 import { useProjects, useServerConfigs } from "../../state/entities";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { cn } from "../../lib/utils";
 import { JiraIcon, LinearIcon } from "../Icons";
+import { SettingsStatusPanel } from "./SettingsStatusPanel";
 import { SettingsStatusRow } from "./SettingsStatusRow";
 
 import { Badge } from "../ui/badge";
@@ -37,6 +39,8 @@ import { useSearchableSetting } from "./settingsSearch";
 import { T, useGT, useMessages } from "gt-react";
 
 type TrackerIcon = ElementType<{ className?: string }>;
+
+const FIELD_WIDTH_CLASS = "w-full min-w-0 @min-[32rem]/settings-row:w-56";
 
 /** Web art per tracker kind; the server supplies everything else about a tracker. */
 const TRACKER_ICONS: Partial<Record<string, TrackerIcon>> = {
@@ -177,7 +181,9 @@ function TrackerRow({
 
   const inputId = `issue-tracker-${tracker.tracker}-${tracker.accountId ?? ""}-${environmentId}`;
   const usable = tracker.connected && tracker.account !== null;
-  const summary = issueTrackerSummary(tracker, bindings, messages);
+  const summary = tracker.connected
+    ? issueTrackerSummary(tracker, bindings, messages)
+    : gt`Not connected`;
 
   return (
     <Collapsible>
@@ -201,7 +207,7 @@ function TrackerRow({
       <CollapsibleContent keepMounted>
         {/* Locked while saving, so an edit made mid-request is not overwritten by the saved value. */}
         <fieldset disabled={!canEdit || busy} className="contents">
-          <div className="pb-1 sm:ps-7">
+          <SettingsStatusPanel>
             <CredentialFieldRows
               tracker={tracker}
               inputId={inputId}
@@ -236,7 +242,7 @@ function TrackerRow({
                 </>
               }
               control={
-                <div className="flex w-full min-w-0 items-center gap-2 @min-[32rem]/settings-row:w-56">
+                <div className={cn("flex items-center gap-2", FIELD_WIDTH_CLASS)}>
                   <TrackerTokenInput
                     key={JSON.stringify(tracker.secretReference ?? tracker.connected)}
                     id={inputId}
@@ -277,7 +283,7 @@ function TrackerRow({
                 onAdd={(token, values) => submit(token, values, true)}
               />
             ) : null}
-          </div>
+          </SettingsStatusPanel>
         </fieldset>
       </CollapsibleContent>
     </Collapsible>
@@ -352,7 +358,7 @@ function ProjectBindings({
               >
                 <SelectTrigger
                   aria-label={gt`${{ tracker: tracker.displayName }} ${{ scope: tracker.scopeNoun }} for ${{ project: project.title }}`}
-                  className="w-full @min-[32rem]/settings-row:w-56"
+                  className={FIELD_WIDTH_CLASS}
                   size="sm"
                 >
                   <SelectValue>
@@ -408,7 +414,7 @@ function CredentialFieldRows({
       key={field.key}
       title={<label htmlFor={`${inputId}-${field.key}`}>{field.label}</label>}
       control={
-        <div className="w-full min-w-0 @min-[32rem]/settings-row:w-56">
+        <div className={FIELD_WIDTH_CLASS}>
           <Input
             id={`${inputId}-${field.key}`}
             size="sm"
@@ -514,19 +520,21 @@ function AddAccountRow({
           </>
         }
         control={
-          <TrackerTokenInput
-            id={inputId}
-            label={tracker.credential.label}
-            environmentId={environmentId}
-            onSave={async (token) => {
-              const added = await onAdd(token, values);
-              if (added) {
-                setAdding(false);
-                setValues({});
-              }
-              return added;
-            }}
-          />
+          <div className={cn("flex items-center gap-2", FIELD_WIDTH_CLASS)}>
+            <TrackerTokenInput
+              id={inputId}
+              label={tracker.credential.label}
+              environmentId={environmentId}
+              onSave={async (token) => {
+                const added = await onAdd(token, values);
+                if (added) {
+                  setAdding(false);
+                  setValues({});
+                }
+                return added;
+              }}
+            />
+          </div>
         }
       />
     </>

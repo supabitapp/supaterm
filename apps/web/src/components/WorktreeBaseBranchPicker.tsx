@@ -1,7 +1,7 @@
 import { trimAsciiWhitespace, type EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT, useMessages, plural, part } from "gt-react";
-import { ChevronDownIcon, GitBranchIcon } from "@supaterm/icons";
+import { GitBranchIcon } from "@supaterm/icons";
 import { useEffect, useEffectEvent, useState } from "react";
 
 import { usePaginatedBranches } from "../state/queries";
@@ -15,8 +15,8 @@ import {
   shouldIncludeBranchPickerItem,
 } from "./BranchToolbar.logic";
 import { MiddleTruncate } from "./ui/middle-truncate";
-import { Button } from "./ui/button";
 import { ComboboxTrigger } from "./ui/combobox";
+import { SelectButton } from "./ui/select";
 
 const hasStatusSnapshot = (result: AsyncResult.AsyncResult<unknown, unknown>) =>
   result._tag !== "Initial";
@@ -159,15 +159,11 @@ export function WorktreeBaseBranchPicker({
         ) : null;
       }}
     >
-      <ComboboxTrigger
-        id={id}
-        disabled={disabled || !cwd}
-        render={<Button variant="outline" size="sm" />}
-        className="w-full justify-between "
-      >
-        <GitBranchIcon className="size-3.5 shrink-0 text-muted-foreground" />
-        <MiddleTruncate dir="ltr" value={label} className="flex-1 text-left" />
-        <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" />
+      <ComboboxTrigger id={id} disabled={disabled || !cwd} render={<SelectButton size="sm" />}>
+        <span className="flex min-w-0 items-center gap-2">
+          <GitBranchIcon />
+          <MiddleTruncate dir="ltr" value={label} />
+        </span>
       </ComboboxTrigger>
     </BranchPicker>
   );

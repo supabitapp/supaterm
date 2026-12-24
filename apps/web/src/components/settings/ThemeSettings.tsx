@@ -471,7 +471,7 @@ export function ThemeLibrary({
           <div className="flex flex-wrap items-center justify-end gap-2">
             <Button
               size="xs"
-              variant="ghost"
+              variant="outline"
               onClick={() =>
                 openThemeEditor({
                   editingThemeId: null,

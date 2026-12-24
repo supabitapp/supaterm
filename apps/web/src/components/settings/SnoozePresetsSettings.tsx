@@ -279,7 +279,7 @@ function SnoozePresetList(props: {
 
   return (
     <div
-      className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-3 gap-y-2 pt-3 pb-2 @min-[40rem]/settings-row:grid-cols-[auto_minmax(0,1fr)_auto_auto] @min-[40rem]/settings-row:gap-y-0"
+      className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-3 gap-y-3 pt-3 pb-2 @min-[40rem]/settings-row:grid-cols-[auto_minmax(0,1fr)_auto_auto] @min-[40rem]/settings-row:gap-y-2"
       onBlur={(event) => {
         const list = event.currentTarget;
         const next = event.relatedTarget;
@@ -299,7 +299,7 @@ function SnoozePresetList(props: {
             key={props.keys[index]}
             role="group"
             aria-label={gt`Snooze option ${{ number: index + 1 }}`}
-            className="col-span-full grid grid-cols-subgrid items-center text-xs text-muted-foreground"
+            className="col-span-full grid grid-cols-subgrid items-center gap-y-1 text-xs text-muted-foreground @max-[40rem]/settings-row:not-first:border-t @max-[40rem]/settings-row:not-first:border-border/50 @max-[40rem]/settings-row:not-first:pt-3"
           >
             <SnoozePresetFields preset={preset} onChange={(next) => props.onChange(index, next)} />
             {preview.tone === "menu" ? (
@@ -317,7 +317,7 @@ function SnoozePresetList(props: {
             )}
             <Button
               variant="ghost-muted"
-              size="icon-xl"
+              size="icon-sm"
               aria-label={gt`Remove snooze option ${{ number: index + 1 }}`}
               onClick={() => props.onRemove(index)}
             >
@@ -333,7 +333,7 @@ function SnoozePresetList(props: {
             : gt`Menu now: ${{ options: menuOrder.join(" · ") }}`}
         </p>
       ) : null}
-      <div className="col-span-full flex flex-wrap items-center">
+      <div className="col-span-full -ms-2 flex flex-wrap items-center">
         <Button
           variant="ghost-muted"
           size="sm-touch"
@@ -368,7 +368,7 @@ function SnoozePresetFields(props: {
   // misclick on "When" can be undone without retyping it.
   const [memory, setMemory] = useState<KindMemory>({ minutes: 60, time: "09:00" });
   return (
-    <div className="col-span-full grid min-w-0 items-center gap-2 @min-[26rem]/settings-row:grid-cols-[9rem_1fr] @min-[40rem]/settings-row:col-span-1">
+    <div className="col-span-full grid min-w-0 items-center gap-2 @min-[26rem]/settings-row:grid-cols-[9rem_16rem] @min-[40rem]/settings-row:col-span-1">
       <Select
         value={when}
         items={Object.fromEntries(WHEN_VALUES.map((value) => [value, m(WHEN_LABELS[value])]))}
@@ -402,15 +402,15 @@ function SnoozePresetFields(props: {
           onChange={(minutes) => onChange({ ...preset, minutes })}
         />
       ) : (
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="text-xs text-muted-foreground">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="shrink-0 text-xs text-muted-foreground">
             {gt({ context: "before a time of day, as in: Monday at 09:00" })`at`}
           </span>
           <Input
             nativeInput
             size="sm"
             type="time"
-            className="min-w-0 flex-1 @min-[26rem]/settings-row:max-w-36"
+            className="min-w-0 flex-1"
             aria-label={gt({ context: "time of day" })`Time`}
             value={preset.time}
             onChange={(event) => {
@@ -443,10 +443,10 @@ function DurationFields(props: { minutes: number; onChange: (minutes: number) =>
     setDraft(amount);
   }
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2">
+    <div className="flex min-w-0 items-center gap-2">
       <NumberField
         size="sm"
-        className="w-32 grow @min-[26rem]/settings-row:grow-0"
+        className="min-w-0 flex-1"
         min={1}
         max={maxAmount}
         step={1}
@@ -485,7 +485,7 @@ function DurationFields(props: { minutes: number; onChange: (minutes: number) =>
       >
         <SelectTrigger
           size="sm"
-          className="w-24 min-w-0 grow @min-[26rem]/settings-row:w-28 @min-[26rem]/settings-row:grow-0"
+          className="w-28 min-w-0 shrink-0"
           aria-label={gt({ context: "unit of time" })`Unit`}
         >
           <SelectValue />

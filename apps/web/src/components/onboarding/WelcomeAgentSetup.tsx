@@ -526,7 +526,7 @@ export function SetupAgentRow({
   readonly open: boolean;
   // Queued behind the open agent.
   readonly waiting: boolean;
-  // The first agent to set up gets the filled Set up button.
+  // Until an agent is ready, the first agent to set up gets the filled Set up button.
   readonly primary: boolean;
   readonly canSetUp: boolean;
   // Whether this agent has a terminal command to fall back on.

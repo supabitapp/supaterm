@@ -20,6 +20,7 @@ import {
 } from "./ConnectionsSettings.logic";
 import { formatDesktopSshTarget } from "./EnvironmentRow";
 import { Input } from "../ui/input";
+import { Label } from "../ui/label";
 import { CommandShortcut } from "../ui/command";
 import {
   Autocomplete,
@@ -385,10 +386,10 @@ export function AddEnvironmentDialog({
   const renderRemoteFields = () => (
     <div className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]">
-        <label className="block">
-          <span className="mb-1.5 block text-xs font-medium text-foreground">
+        <label className="grid gap-1.5">
+          <Label render={<span />}>
             <T>Host</T>
-          </span>
+          </Label>
           <Input
             dir="ltr"
             value={savedBackendForm.host}
@@ -399,10 +400,10 @@ export function AddEnvironmentDialog({
             spellCheck={false}
           />
         </label>
-        <label className="block">
-          <span className="mb-1.5 block text-xs font-medium text-foreground">
+        <label className="grid gap-1.5">
+          <Label render={<span />}>
             <T>Pairing code</T>
-          </span>
+          </Label>
           <Input
             data-broadcast-field
             value={savedBackendForm.pairingCode}
@@ -422,13 +423,10 @@ export function AddEnvironmentDialog({
   const renderSshFields = () => (
     <div className="space-y-4">
       <div className="space-y-3">
-        <div className="block">
-          <label
-            htmlFor="saved-backend-ssh-host"
-            className="mb-1.5 block text-xs font-medium text-foreground"
-          >
+        <div className="grid gap-1.5">
+          <Label htmlFor="saved-backend-ssh-host">
             <T>SSH host or alias</T>
-          </label>
+          </Label>
           <Autocomplete
             items={filteredDiscoveredSshHosts}
             itemToStringValue={sshHostSuggestionValue}
@@ -506,10 +504,10 @@ export function AddEnvironmentDialog({
           </Autocomplete>
         </div>
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_7rem]">
-          <label className="block">
-            <span className="mb-1.5 block text-xs font-medium text-foreground">
+          <label className="grid gap-1.5">
+            <Label render={<span />}>
               <T>Username</T>
-            </span>
+            </Label>
             <Input
               value={savedBackendSshUsername}
               onChange={(event) => setSavedBackendSshUsername(event.target.value)}
@@ -519,10 +517,10 @@ export function AddEnvironmentDialog({
               spellCheck={false}
             />
           </label>
-          <label className="block">
-            <span className="mb-1.5 block text-xs font-medium text-foreground">
+          <label className="grid gap-1.5">
+            <Label render={<span />}>
               <T>Port</T>
-            </span>
+            </Label>
             <Input
               value={savedBackendSshPort}
               onChange={(event) => setSavedBackendSshPort(event.target.value)}
@@ -599,6 +597,7 @@ export function AddEnvironmentDialog({
               renderRemoteFields()
             ) : (
               <PairingInvitationField
+                size="default"
                 wordsSupported={Boolean(desktopBridge)}
                 value={invitation.value}
                 disabled={isAddingSavedBackend}
@@ -619,24 +618,25 @@ export function AddEnvironmentDialog({
         </DialogPanel>
         <DialogFooter variant="bare">
           {mode !== "pair" || typeof invitation.value === "string" ? (
-            <Button
-              variant="ghost-muted"
-              className="mr-auto"
-              disabled={isAddingSavedBackend}
-              onClick={() => changeMode(mode === "pair" ? "manual" : "pair")}
-            >
-              {mode === "pair" ? (
-                <>
-                  {desktopBridge ? gt`Address or SSH` : gt`Address and code`}
-                  <ChevronRightIcon aria-hidden />
-                </>
-              ) : (
-                <>
-                  <ChevronLeftIcon aria-hidden />
-                  <T>Back to pairing</T>
-                </>
-              )}
-            </Button>
+            <div className="flex flex-col sm:-ms-3 sm:me-auto">
+              <Button
+                variant="ghost-muted"
+                disabled={isAddingSavedBackend}
+                onClick={() => changeMode(mode === "pair" ? "manual" : "pair")}
+              >
+                {mode === "pair" ? (
+                  <>
+                    {desktopBridge ? gt`Address or SSH` : gt`Address and code`}
+                    <ChevronRightIcon aria-hidden />
+                  </>
+                ) : (
+                  <>
+                    <ChevronLeftIcon aria-hidden />
+                    <T>Back to pairing</T>
+                  </>
+                )}
+              </Button>
+            </div>
           ) : null}
           <Button disabled={submitDisabled} onClick={() => void handleAddSavedBackend()}>
             {isAddingSavedBackend ? gt`Connecting…` : routeTarget ? gt`Add route` : gt`Connect`}

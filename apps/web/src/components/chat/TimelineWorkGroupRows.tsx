@@ -97,6 +97,18 @@ export const WorkGroupSection = memo(function WorkGroupSection({
   if (isExpandedToolGroup && nonEmptyEntries.every((entry) => entry.itemType === "reasoning")) {
     return <ReasoningTraceContent entries={nonEmptyEntries} />;
   }
+  const [firstEntry] = nonEmptyEntries;
+  if (isExpandedToolGroup && firstEntry && nonEmptyEntries.length === 1) {
+    return (
+      <SimpleWorkEntryRow
+        key={firstEntry.id}
+        workEntry={firstEntry}
+        workspaceRoot={workspaceRoot}
+        groupAnchorKey={anchorKey}
+        headless
+      />
+    );
+  }
   if (isExpandedToolGroup) {
     return (
       <ExpandedWorkGroupEntries
@@ -723,6 +735,7 @@ export function LiveWorkEntryTimelineRow({
     ctx.activeThreadEnvironmentId,
     ctx.threadRef !== null,
   );
+  const item = row.entry.projectedItem?.item;
   const label = liveWorkEntryLabel(
     row.entry,
     ctx.workspaceRoot,
@@ -732,7 +745,6 @@ export function LiveWorkEntryTimelineRow({
   );
   const threadLabel = threadReadLabel(label, row.entry, threadTarget, messages);
 
-  const item = row.entry.projectedItem?.item;
   const pendingApproval =
     item?.type === "approval_request" ? ctx.pendingApprovals.get(item.requestId) : undefined;
   if (pendingApproval) return <TimelinePendingApprovalRow approval={pendingApproval} />;
@@ -833,7 +845,7 @@ export function LiveWorkEntryTimelineRow({
           )
         }
         dir={thoughtPreview === null ? undefined : thoughtPreviewDirection(thoughtPreview)}
-        iconName={workEntryIconName(row.entry)}
+        iconName={item?.type === "approval_request" ? "shield" : workEntryIconName(row.entry)}
         toolIcon={row.entry.toolIcon ?? row.entry.toolSource?.icon ?? serverIcon}
         failed={failed}
         active={row.active}

@@ -80,7 +80,7 @@ test(
 
     await supaterm.open("/");
     await browser.locator('[role="combobox"][aria-label^="Branch:"]:visible').first().click();
-    await screen.getByPlaceholder("Search refs...").fill("#42");
+    await screen.getByPlaceholder("Search refs…").fill("#42");
     const checkout = /Checkout (?:merge|pull|change) request/i;
     await screen.getByRole("option", checkout).tap();
     await screen.getByRole("combobox", "Workspace").getByText("Current worktree").waitFor();

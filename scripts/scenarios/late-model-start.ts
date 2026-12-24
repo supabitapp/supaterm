@@ -67,7 +67,7 @@ export async function openComparison(supaterm: Supaterm, browser: Browser, scree
   await newThread.tap();
   const picker = browser.locator("[data-chat-provider-model-picker]").first();
   await picker.tap();
-  await screen.getByPlaceholder("Search models...").fill("Multi turn");
+  await screen.getByPlaceholder("Search models…").fill("Multi turn");
   await browser.keyboard.down("Shift");
   await screen.getByRole("option", /^Multi turn/).tap();
   await browser.keyboard.up("Shift");

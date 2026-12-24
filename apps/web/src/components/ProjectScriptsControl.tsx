@@ -306,7 +306,7 @@ export default function ProjectScriptsControl({
           label={gt`Add project script`}
         >
           <PlusIcon className="size-3.5" />
-          <span className="not-sr-only ml-0.5">{gt`Add project script`}</span>
+          <span className="not-sr-only">{gt`Add project script`}</span>
         </SharedTooltipTrigger>
       )}
 

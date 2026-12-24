@@ -784,7 +784,8 @@ export const TraitsPicker = memo(function TraitsPicker({
                   data-composer-shortcut={isComposerOwned ? "composer.effort" : undefined}
                   size={size}
                   className={cn(
-                    "min-w-0 max-w-40 shrink justify-start sm:max-w-48",
+                    "min-w-0 justify-start",
+                    size !== "setting" && "max-w-40 shrink sm:max-w-48",
                     size === "sm" && "px-2",
                     triggerClassName,
                   )}

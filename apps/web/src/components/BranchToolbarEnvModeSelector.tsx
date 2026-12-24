@@ -153,7 +153,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
     const lockedRow = (
       <span
         className={cn(
-          "inline-flex h-7 min-w-0 items-center gap-1 border border-transparent px-1.75 font-normal text-muted-foreground/70 text-sm sm:h-6 sm:text-xs",
+          "inline-flex h-7 min-w-0 items-center gap-1 border border-transparent px-1.75 font-normal text-muted-foreground text-sm sm:h-6 sm:text-xs",
           displayMode === "panel" && THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS,
         )}
         data-composer-context-control
@@ -271,37 +271,39 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
       </SharedTooltipTrigger>
       <ComboboxPopup
         {...(displayMode === "toolbar" ? composerFloatingLayerProps : {})}
-        className={
-          displayMode === "panel"
-            ? "w-(--anchor-width)"
-            : showPreviousWorktree
-              ? "w-[min(21rem,calc(100vw-2rem))]"
-              : undefined
-        }
+        side={displayMode === "toolbar" ? "top" : "bottom"}
+        align="start"
+        className={displayMode === "panel" ? "w-(--anchor-width)" : "w-80"}
       >
         <ComboboxSearchInput
           autoFocus
           aria-label={gt`Search workspaces`}
-          placeholder={gt`Search workspaces...`}
+          placeholder={gt`Search workspaces…`}
         />
         <ComboboxEmpty>
           <T>No matches found.</T>
         </ComboboxEmpty>
         <ComboboxList>
           {(item: (typeof envModeItems)[number]) => (
-            <ComboboxItem key={item.value} value={item}>
+            <ComboboxItem key={item.value} variant="check" value={item}>
               {item.value === PREVIOUS_WORKTREE_SELECT_VALUE ? (
                 <>
-                  <PreviousWorktreeItemContent branch={previousWorktreeBranch} />
+                  <span className="min-w-0 flex-1">
+                    <PreviousWorktreeItemContent branch={previousWorktreeBranch} />
+                  </span>
                   {previousWorktreeShortcut ? (
-                    <Kbd variant="plain" className="ms-auto" aria-hidden>
+                    <Kbd variant="plain" aria-hidden>
                       {previousWorktreeShortcut}
                     </Kbd>
                   ) : null}
                 </>
               ) : (
                 <>
-                  <FolderIcon className="size-3" />
+                  {item.value === "worktree" || activeWorktreePath ? (
+                    <FolderGitIcon className="size-4" />
+                  ) : (
+                    <FolderIcon className="size-4" />
+                  )}
                   {item.label}
                 </>
               )}

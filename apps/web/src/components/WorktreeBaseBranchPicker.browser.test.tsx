@@ -90,7 +90,7 @@ describe("WorktreeBaseBranchPicker", () => {
     await userEvent.click(screen.getByRole("combobox"));
     await expect.element(page.getByRole("option", { name: "develop" })).toBeInTheDocument();
 
-    await userEvent.type(page.getByPlaceholder("Search refs..."), "main");
+    await userEvent.type(page.getByPlaceholder("Search refs…"), "main");
     await screen.rerender(picker());
 
     await expect.element(page.getByRole("option", { name: "develop" })).not.toBeInTheDocument();

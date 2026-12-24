@@ -328,7 +328,7 @@ export function WelcomePage({
         {projectsOpen ? (
           <span />
         ) : (
-          <span className="text-sm text-muted-foreground/60">
+          <span className="text-sm text-muted-foreground">
             {gt`Projects · after your first agent is ready`}
           </span>
         )}
@@ -417,7 +417,7 @@ function WelcomeHeadline({
   const [bright, muted] =
     readyCount > 0
       ? [
-          gt`You're set.`,
+          gt`You’re set.`,
           gt`${plural(
             { count: readyCount },
             {
@@ -755,7 +755,7 @@ function AgentsSection({
         }
       />
       <div className="mt-10 border-t border-border/60">
-        <WelcomeSection title={gt`Agents`}>
+        <WelcomeSection title={gt`Agents`} twoLineFirstRow>
           {firstClass.map((provider) => (
             <SetupAgentRow
               key={provider.instanceId}
@@ -769,7 +769,7 @@ function AgentsSection({
                 setup.queue.includes(provider.instanceId) &&
                 needsWork(provider.instanceId)
               }
-              primary={toSetUp[0] === provider && openId === null}
+              primary={readyCount === 0 && toSetUp[0] === provider && openId === null}
               canSetUp={canSetUp}
               terminalAvailable={
                 canOperateTerminal && terminalCommandFor(provider, serverConfig) !== null
@@ -921,25 +921,27 @@ function FindProjectsSection({
     useImportSourcesLabel(environmentId);
   if (importSourceCount === 0) return null;
   return (
-    <WelcomeSection title={gt`Projects`}>
-      <div className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-2 py-1">
+    <WelcomeSection title={gt`Projects`} twoLineFirstRow>
+      <div className="flex min-h-10 items-center gap-3 py-1">
         <RowIcon>
           <FileSearchIcon className="size-4" />
         </RowIcon>
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-medium text-foreground">
-            <T>Bring in your projects</T>
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
+          <span className="min-w-0 grow basis-56">
+            <span className="block text-sm font-medium text-foreground">
+              <T>Bring in your projects</T>
+            </span>
+            <span className="block text-xs text-muted-foreground">
+              <T>
+                Supaterm can read your <Var>{importSourcesLabel}</Var> session history to find the
+                folders you worked in, and their git remotes.
+              </T>
+            </span>
           </span>
-          <span className="block text-xs text-muted-foreground">
-            <T>
-              Supaterm can read your <Var>{importSourcesLabel}</Var> session history to find the
-              folders you worked in, and their git remotes.
-            </T>
-          </span>
-        </span>
-        <Button size="sm" variant="outline" disabled={disabled} onClick={onFind}>
-          <T>Find my projects</T>
-        </Button>
+          <Button size="xs" variant="outline" disabled={disabled} onClick={onFind}>
+            <T>Find my projects</T>
+          </Button>
+        </div>
       </div>
     </WelcomeSection>
   );
@@ -1023,7 +1025,7 @@ function ProjectsSection({
     selected.length < candidates.length &&
     !(selected.length === defaultKeys.length && defaultKeys.every((key) => selectedKeys.has(key)));
   return (
-    <WelcomeSection title={gt`Projects`}>
+    <WelcomeSection title={gt`Projects`} twoLineFirstRow>
       <div className="flex min-h-10 items-center gap-3 py-1">
         <label className="flex min-w-0 flex-1 items-center gap-3">
           <RowIcon>

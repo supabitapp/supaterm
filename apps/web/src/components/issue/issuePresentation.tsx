@@ -60,11 +60,11 @@ export function IssueStateGlyph({ state, className }: { state: IssueState; class
   return (
     <Tooltip>
       {/* The list row is itself a button, so the trigger stays a span. */}
-      <TooltipTrigger render={<span className="inline-flex shrink-0" />}>
+      <TooltipTrigger render={<span className={cn("inline-flex shrink-0", className)} />}>
         <presentation.Icon
           role="img"
           aria-label={presentation.label}
-          className={cn("size-4 shrink-0", presentation.toneClassName, className)}
+          className={cn("size-4 shrink-0", presentation.toneClassName)}
         />
       </TooltipTrigger>
       <TooltipPopup>{presentation.label}</TooltipPopup>

@@ -48,5 +48,5 @@ export function formatBytes(value: number): string {
 
 export function formatBytesRatio(used: number, total: number): string {
   const { unitIndex, rounded, digits } = scaleBytes(total);
-  return `${formatFixed(used / 1_024 ** unitIndex, digits)}/${formatFixed(rounded, digits)}`;
+  return `${formatFixed(used / 1_024 ** unitIndex, digits)} / ${formatFixed(rounded, digits)} ${BYTE_UNITS[unitIndex]}`;
 }

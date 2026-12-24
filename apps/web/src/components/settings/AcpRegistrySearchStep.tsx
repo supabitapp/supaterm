@@ -197,26 +197,28 @@ export function AcpRegistrySearchStep({
             value={query}
           />
         </InputGroup>
-        <Button
-          disabled={preparingId !== null}
-          onClick={onManualConfiguration}
-          size="sm"
-          type="button"
-          variant="ghost-muted"
-        >
-          <T>Enter manually</T>
-        </Button>
-        {onLocalConfiguration ? (
+        <div className="-mx-2.5 flex flex-wrap items-center gap-x-2 sm:ms-0">
           <Button
             disabled={preparingId !== null}
-            onClick={onLocalConfiguration}
+            onClick={onManualConfiguration}
             size="sm"
             type="button"
-            variant="outline"
+            variant="ghost-muted"
           >
-            <T>Local ACP command</T>
+            <T>Enter manually</T>
           </Button>
-        ) : null}
+          {onLocalConfiguration ? (
+            <Button
+              disabled={preparingId !== null}
+              onClick={onLocalConfiguration}
+              size="sm"
+              type="button"
+              variant="ghost-muted"
+            >
+              <T>Local ACP command</T>
+            </Button>
+          ) : null}
+        </div>
       </form>
 
       <div className="sr-only" role="status">

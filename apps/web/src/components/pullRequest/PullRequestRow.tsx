@@ -44,7 +44,7 @@ const LABEL_SLOTS = [
 function PullRequestRowLabels({ labels }: { labels: EnvironmentPullRequestEntry["labels"] }) {
   if (labels.length === 0) return null;
   return (
-    <span className="flex min-w-0 items-center gap-1">
+    <span className="hidden min-w-0 items-center gap-1 @lg/pr-row-meta:flex @max-md/pr-list:hidden">
       {LABEL_SLOTS.map((slot, index) => {
         const label = labels[index];
         if (!label) return null;
@@ -320,7 +320,7 @@ function PullRequestRowImpl({
               ) : null}
               <PullRequestRowAuthor
                 actor={entry.author}
-                className="min-w-3.5 max-w-40"
+                className="max-w-40 shrink-0"
                 labelClassName="sr-only @xs/pr-row-meta:not-sr-only @xs/pr-row-meta:truncate"
               />
               {showProjectTitle ? <span className="truncate">{entry.repository}</span> : null}

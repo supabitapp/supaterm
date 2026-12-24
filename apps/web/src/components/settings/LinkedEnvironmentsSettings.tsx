@@ -74,11 +74,12 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Input } from "../ui/input";
+import { Label } from "../ui/label";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { LinkAccessPicker } from "./LinkAccessPicker";
 import { LinkAddressWarning, LinkMachineSelect, LinkPairingWait } from "./LinkMachineSelect";
-import { SettingsRow, SettingsSection } from "./settingsLayout";
+import { SettingsEmptyRow, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useSearchableSetting } from "./settingsSearch";
 import { T, useGT, Var, useMessages, getMessages } from "gt-react";
@@ -116,7 +117,13 @@ export function LinkedEnvironmentsSections() {
   const { hosts, listByHost } = usePeerLinkLists();
   const sources = usePeerLinkSources(hosts);
   const { presentationById } = useEnvironments();
+  const [request, setRequest] = useState<LinkRequest | null>(null);
+  if (request && !sources.some((source) => source.environmentId === request.environmentId)) {
+    setRequest(null);
+  }
   if (hosts.length === 0) return null;
+  const LinkDialog =
+    request?.kind === "several" ? LinkSeveralEnvironmentsDialog : LinkEnvironmentDialog;
   const groups = hosts.flatMap((source) => {
     const list = listByHost.get(source.environmentId);
     if (list?.state !== "loaded" || list.links.length === 0) return [];
@@ -154,23 +161,34 @@ export function LinkedEnvironmentsSections() {
     );
   });
   const empty = !pending && groups.length === 0 && notices.length === 0;
+  const actions =
+    sources.length > 0 ? (
+      <LinkActions
+        sources={sources}
+        showSeveral={presentationById.size > 2}
+        onPick={(kind, environmentId) => setRequest({ kind, environmentId, open: true })}
+      />
+    ) : null;
   return (
-    <SettingsSection
-      id={search.id}
-      title={search.title}
-      variant={empty ? "plain" : "grouped"}
-      description={
-        empty ? gt`Link two machines so agents on one can work on the other.` : undefined
-      }
-      headerAction={
-        sources.length > 0 ? (
-          <LinkActions sources={sources} showSeveral={presentationById.size > 2} />
-        ) : null
-      }
-    >
+    <SettingsSection id={search.id} title={search.title} headerAction={empty ? null : actions}>
+      {empty ? (
+        <SettingsEmptyRow
+          title={gt`No linked environments`}
+          description={gt`Link two machines so agents on one can work on the other.`}
+          action={actions}
+        />
+      ) : null}
       {groups.length > 0 ? <LinkedEnvironmentsTable>{groups}</LinkedEnvironmentsTable> : null}
       {notices}
       {pending ? <SettingsRow title={gt`Loading linked environments…`} role="status" /> : null}
+      {request ? (
+        <LinkDialog
+          key={request.environmentId}
+          environmentId={request.environmentId}
+          open={request.open}
+          onOpenChange={(open) => setRequest({ ...request, open })}
+        />
+      ) : null}
     </SettingsSection>
   );
 }
@@ -308,50 +326,37 @@ function LinkedEnvironmentRow({
   );
 }
 
+interface LinkRequest {
+  readonly kind: "single" | "several";
+  readonly environmentId: EnvironmentId;
+  readonly open: boolean;
+}
+
 function LinkActions({
   sources,
   showSeveral,
+  onPick,
 }: {
   readonly sources: ReadonlyArray<EnvironmentPresentation>;
   readonly showSeveral: boolean;
+  readonly onPick: (kind: LinkRequest["kind"], environmentId: EnvironmentId) => void;
 }) {
   const gt = useGT();
-  const [request, setRequest] = useState<{
-    kind: "single" | "several";
-    environmentId: EnvironmentId;
-    open: boolean;
-  } | null>(null);
-  if (request && !sources.some((source) => source.environmentId === request.environmentId)) {
-    setRequest(null);
-  }
-  const LinkDialog =
-    request?.kind === "several" ? LinkSeveralEnvironmentsDialog : LinkEnvironmentDialog;
   return (
     <div className="flex items-center gap-2">
       {showSeveral ? (
         <LinkFromButton
           sources={sources}
           variant="ghost-muted"
-          onPick={(environmentId) => setRequest({ kind: "several", environmentId, open: true })}
+          onPick={(environmentId) => onPick("several", environmentId)}
         >
           {gt`Link several…`}
         </LinkFromButton>
       ) : null}
-      <LinkFromButton
-        sources={sources}
-        onPick={(environmentId) => setRequest({ kind: "single", environmentId, open: true })}
-      >
-        <PlusIcon className="size-3" />
+      <LinkFromButton sources={sources} onPick={(environmentId) => onPick("single", environmentId)}>
+        <PlusIcon aria-hidden />
         {gt({ context: "verb, links an environment" })`Link`}
       </LinkFromButton>
-      {request ? (
-        <LinkDialog
-          key={request.environmentId}
-          environmentId={request.environmentId}
-          open={request.open}
-          onOpenChange={(open) => setRequest({ ...request, open })}
-        />
-      ) : null}
     </div>
   );
 }
@@ -371,7 +376,7 @@ function LinkFromButton({
   const only = sources.length === 1 ? sources[0] : undefined;
   const button = (
     <Button
-      size="xs"
+      size="sm"
       variant={variant}
       onClick={only ? () => onPick(only.environmentId) : undefined}
     >
@@ -742,10 +747,10 @@ export function LinkEnvironmentDialog({
               </p>
             ) : null}
             {needsAddress && through === null ? (
-              <label className="block space-y-1.5">
-                <span className="block text-xs font-medium text-foreground">
+              <label className="grid gap-1.5">
+                <Label render={<span />}>
                   <T>Address</T>
-                </span>
+                </Label>
                 <Input
                   value={address}
                   onChange={(event) => {
@@ -780,10 +785,10 @@ export function LinkEnvironmentDialog({
                 onUseCode={() => setManualFor(targetKey)}
               />
             ) : (
-              <label className="block space-y-1.5">
-                <span className="block text-xs font-medium text-foreground">
+              <label className="grid gap-1.5">
+                <Label render={<span />}>
                   <T>Pairing code</T>
-                </span>
+                </Label>
                 <Input
                   data-broadcast-field
                   value={pairingCode}

@@ -8,7 +8,7 @@ export function SettingsGroup({
   className,
   ...props
 }: ComponentProps<"div"> & {
-  variant?: "grouped" | "plain";
+  variant?: "grouped" | "plain" | "bleed";
   divided?: boolean;
 }) {
   return (
@@ -18,11 +18,11 @@ export function SettingsGroup({
       className={cn(
         "relative overflow-visible text-foreground",
         variant === "grouped"
-          ? "rounded-xl border border-border/60 bg-card/40 shadow-xs/5 in-data-settings-page-scroll:border-transparent in-data-settings-page-scroll:bg-foreground/[0.035] in-data-settings-page-scroll:shadow-none dark:in-data-settings-page-scroll:bg-foreground/5"
-          : "space-y-1",
+          ? "rounded-xl border border-border/60 bg-(--settings-surface) shadow-xs/5 [--settings-surface:color-mix(in_oklab,var(--card)_40%,transparent)] in-data-settings-page-scroll:border-transparent in-data-settings-page-scroll:shadow-none in-data-settings-page-scroll:[--settings-surface:color-mix(in_oklab,var(--contrast-foreground)_3.5%,transparent)] dark:in-data-settings-page-scroll:[--settings-surface:color-mix(in_oklab,var(--contrast-foreground)_5%,transparent)]"
+          : cn("space-y-1", variant === "bleed" && "-mx-3 sm:-mx-4"),
         variant === "grouped" &&
           divided &&
-          "*:not-first:border-t *:not-first:border-border/50 [&>[data-slot=settings-row]]:rounded-none",
+          "*:not-first:border-t *:not-first:border-border/50 dark:*:not-first:border-white/8 [&>[data-slot=settings-row]]:rounded-none",
         className,
       )}
     />

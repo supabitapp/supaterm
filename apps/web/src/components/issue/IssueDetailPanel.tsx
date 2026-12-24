@@ -1098,13 +1098,13 @@ export function IssueDetailPanel({
                   key={`e:${item.event.id}`}
                   className="px-1 text-xs text-muted-foreground"
                 >
-                  <PullRequestActorLabel actor={item.event.actor} />
+                  <PullRequestActorLabel actor={item.event.actor} className="max-w-2/5 shrink-0" />
                   <IssueEventText
                     event={item.event}
                     sentence={issueEventSentence(item.event, messages)}
                     onOpen={openEventSource}
                   />
-                  <span>
+                  <span className="shrink-0 whitespace-nowrap">
                     <RelativeTime timestamp={item.event.createdAt} />
                   </span>
                 </PullRequestMetaLine>

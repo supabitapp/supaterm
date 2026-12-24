@@ -14,7 +14,7 @@ Configure these under **Settings → Maintenance** (per environment):
 
 ## Diagnostics view
 
-Open **Settings → Maintenance → View diagnostics** and select an environment to inspect:
+Open **Settings → Maintenance → Diagnostics** and select an environment to inspect:
 
 - Live child processes of the server, with controls to signal or stop them
 - CPU and memory resource history

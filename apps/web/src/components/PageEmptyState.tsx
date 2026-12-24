@@ -25,7 +25,7 @@ export function PageEmptyState({
     >
       <EmptyMedia variant="icon">{icon}</EmptyMedia>
       <div className="flex max-w-120 flex-col gap-1.5">
-        <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+        <h2 className="text-base font-semibold text-balance text-foreground">{title}</h2>
         <p className="text-balance text-sm text-muted-foreground">{description}</p>
       </div>
       {children}
@@ -64,16 +64,23 @@ export function PageEmptyTile({
   title,
   description,
   aside,
+  plain = false,
   children,
 }: {
   icon: ReactNode;
   title: ReactNode;
   description: ReactNode;
   aside?: ReactNode;
+  plain?: boolean;
   children?: ReactNode;
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1 rounded-xl border border-border/60 bg-card/40 p-3 shadow-xs/5">
+    <div
+      className={cn(
+        "flex min-w-0 flex-col gap-1",
+        !plain && "rounded-xl border border-border/60 bg-card/40 p-3 shadow-xs/5",
+      )}
+    >
       {aside ? (
         <span className="mb-1 flex flex-wrap items-center justify-between gap-2 text-muted-foreground [&>svg]:size-3.5 [&>svg]:shrink-0">
           {icon}

@@ -22,7 +22,7 @@ import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { SimlockDeviceHostEditor } from "./SimlockDeviceHostEditor";
-import { SettingsRow } from "./settingsLayout";
+import { SettingsRow, SettingsSection } from "./settingsLayout";
 import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
 import {
   newSimlockDeviceHost,
@@ -124,58 +124,62 @@ export function SimlockDeviceHostsSettings() {
       gt`Simlock host not removed everywhere`,
     );
 
+  const empty = rows.size === 0;
   return (
-    <SettingsRow
-      id="simlock-device-hosts"
-      title={gt`Simlock pool`}
-      serverScoped
-      settingKeys={["simlockDeviceHosts"]}
-      control={
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={disabled || editing !== null}
-          onClick={() => setEditing({ host: newSimlockDeviceHost(randomUUID()), isNew: true })}
-        >
-          <PlusIcon className="size-3.5" /> {gt`Add Simlock host`}
-        </Button>
-      }
-    >
-      {rows.size > 0 ? (
-        <ul className="divide-y divide-border/40 pt-1 pb-2">
-          {Array.from(rows.values(), ({ host, members }) => (
-            <SimlockHostRow
-              key={host.id}
-              host={host}
-              members={members}
-              everywhere={members.length === environments.length}
-            >
-              <Menu>
-                <MenuTrigger
-                  render={
-                    <Button
-                      size="icon-sm"
-                      variant="ghost-muted"
-                      disabled={disabled}
-                      aria-label={gt`${{ host: host.label }} options`}
-                    />
-                  }
-                >
-                  <EllipsisVerticalIcon />
-                </MenuTrigger>
-                <MenuPopup align="end">
-                  <MenuItem onClick={() => setEditing({ host, isNew: false })}>
-                    <T context="verb, menu item">Edit</T>
-                  </MenuItem>
-                  <MenuItem variant="destructive" {...confirm.bind(host.id, () => remove(host))}>
-                    {confirm.armed === host.id ? gt`Confirm remove` : gt`Remove`}
-                  </MenuItem>
-                </MenuPopup>
-              </Menu>
-            </SimlockHostRow>
-          ))}
-        </ul>
-      ) : null}
+    <SettingsSection title={gt`Simlock pool`}>
+      <SettingsRow
+        id="simlock-device-hosts"
+        title={empty ? gt`No Simlock hosts` : gt`Simlock hosts`}
+        description={gt`Borrow simulators, emulators, and physical devices from a Simlock gateway.`}
+        serverScoped
+        settingKeys={["simlockDeviceHosts"]}
+        control={
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={disabled || editing !== null}
+            onClick={() => setEditing({ host: newSimlockDeviceHost(randomUUID()), isNew: true })}
+          >
+            <PlusIcon className="size-3.5" /> {gt`Add Simlock host`}
+          </Button>
+        }
+      >
+        {empty ? null : (
+          <ul className="divide-y divide-border/40 pt-1 pb-2">
+            {Array.from(rows.values(), ({ host, members }) => (
+              <SimlockHostRow
+                key={host.id}
+                host={host}
+                members={members}
+                everywhere={members.length === environments.length}
+              >
+                <Menu>
+                  <MenuTrigger
+                    render={
+                      <Button
+                        size="icon-sm"
+                        variant="ghost-muted"
+                        disabled={disabled}
+                        aria-label={gt`${{ host: host.label }} options`}
+                      />
+                    }
+                  >
+                    <EllipsisVerticalIcon />
+                  </MenuTrigger>
+                  <MenuPopup align="end">
+                    <MenuItem onClick={() => setEditing({ host, isNew: false })}>
+                      <T context="verb, menu item">Edit</T>
+                    </MenuItem>
+                    <MenuItem variant="destructive" {...confirm.bind(host.id, () => remove(host))}>
+                      {confirm.armed === host.id ? gt`Confirm remove` : gt`Remove`}
+                    </MenuItem>
+                  </MenuPopup>
+                </Menu>
+              </SimlockHostRow>
+            ))}
+          </ul>
+        )}
+      </SettingsRow>
       {editing && canEdit ? (
         <SimlockDeviceHostEditor
           key={`${editing.host.id}:${ids}`}
@@ -188,7 +192,7 @@ export function SimlockDeviceHostsSettings() {
           onClose={() => setEditing(null)}
         />
       ) : null}
-    </SettingsRow>
+    </SettingsSection>
   );
 }
 
