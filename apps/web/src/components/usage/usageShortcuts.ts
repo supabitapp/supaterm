@@ -1,9 +1,9 @@
 import type { KeybindingCommand, ResolvedKeybindingsConfig } from "@supaterm/contracts";
-import type { UsageChartMetric } from "./UsageProviderChart";
+import type { UsageTimelineMetric } from "@supaterm/shared/usageTimeline";
 import { resolveShortcutCommand, type ShortcutEventLike } from "../../keybindings";
 import { msg } from "gt-react";
 
-export type UsageMetric = UsageChartMetric | "limits";
+export type UsageMetric = UsageTimelineMetric | "limits";
 export const METRIC_OPTIONS = [
   { value: "cost", label: msg("Cost"), command: "usage.cost" },
   { value: "tokens", label: msg("Tokens"), command: "usage.tokens" },

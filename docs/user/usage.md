@@ -7,8 +7,9 @@ Track token usage, cache savings, estimated API-equivalent cost, and pooled subs
 
 ## Understand your usage
 
-Usage combines Codex, Claude Code, Grok, Cursor, OpenCode, Antigravity, Pi, and Muse Code history from your selected environments. Estimates use API-equivalent rates and are not your subscription bill. **Premium** is what Fast and Ultrafast requests cost above standard rates, and **Other** is provider-reported cost that cannot be split. Select a model under **Breakdown** for its trend, cache hit rate, and cost per million tokens.
+Usage combines Codex, Claude Code, Grok, Cursor, OpenCode, Antigravity, Pi, and Muse Code history from your selected environments. Estimates use API-equivalent rates and are not your subscription bill. **Premium** is what Fast and Ultrafast requests cost above standard rates, and **Other** is provider-reported cost that cannot be split. On web and desktop, select a model for its trend, cache hit rate, and cost per million tokens.
 
+- **Read one day or hour**: Every agent and model shares one timeline. On web and desktop, hover a day to see what each one used. On mobile, touch and hold a chart, then slide. The faded last bar is today, which is still filling up, so averages and trends leave it out.
 - **Cache savings** compare the price of cached input with the full input price. A provider can report the total charge even when those rates are missing. Usage then shows **Unavailable** for savings. A partial amount covers only the cached input with known rates.
 - **Usage access**: Supaterm includes enabled agents by default. It reads local session history, including sessions outside Supaterm, and may use the agent's sign-in to check account limits or reset credits. To exclude an agent, turn off **Usage access** in **Settings → Providers** on web or desktop. Each environment remembers its own choices.
 - **Environments**: On web and desktop, the environment dropdown filters costs and tokens. Results appear as each environment responds. Refresh to rescan history when recent work or a new model's cost is missing.
@@ -34,7 +35,7 @@ supaterm usage cost --since 2026-09-01 --until 2026-09-26
 
 ## Custom model prices and filtering
 
-- **Custom prices and model mapping**: On web or desktop, open the environment dropdown on **Usage** and choose **Model prices**, or select an unpriced model under **Breakdown** and choose **Set price**. Enter USD per million input and output tokens; cache read and write rates use the input rate when blank. Set **Map to** to count a preview or alias model ID under a target model. **Apply to** chooses which environments get the change, and **Retry failed saves** finishes it on environments that were offline.
+- **Custom prices and model mapping**: On web or desktop, open the environment dropdown on **Usage** and choose **Model prices**, or select an unpriced model and choose **Set price**. Enter USD per million input and output tokens; cache read and write rates use the input rate when blank. Set **Map to** to count a preview or alias model ID under a target model. **Apply to** chooses which environments get the change, and **Retry failed saves** finishes it on environments that were offline.
 - **Filter models**: Add `usageModelFilter` to `<Supaterm home>/userdata/settings.json`. `include` keeps only the listed models and `exclude` leaves them out. `provider` is one of `claude`, `codex`, `cursor`, `grok`, `opencode`, `antigravity`, `pi`, or `muse`; omit it to match any provider. Filters apply before **Map to**.
 
 ```json

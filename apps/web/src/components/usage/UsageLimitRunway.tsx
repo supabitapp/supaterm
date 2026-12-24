@@ -17,13 +17,11 @@ import { cn } from "../../lib/utils";
 import { resolveHour12 } from "../../timestampFormat";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { ResetCredits, barColor } from "./UsageLimits";
+import { LANE_GRID } from "./usageLanes";
 
 type RunwayDisplay = ReturnType<typeof runwayDisplay>;
 type LaneDisplay = RunwayDisplay["lanes"][number];
 type RowDisplay = LaneDisplay["rows"][number];
-
-const LANE_GRID =
-  "@2xl/runway:grid @2xl/runway:grid-cols-[13rem_minmax(0,1fr)_12rem] @2xl/runway:gap-x-5";
 
 const TITLE_TONE: Record<RunwayOutlook["kind"], string> = {
   spent: "font-medium text-destructive",
@@ -144,7 +142,7 @@ function RunwayRowView({
   return (
     <li
       className={cn(
-        "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-b border-border/60 py-3 last:border-b-0 @2xl/runway:py-2",
+        "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-b border-border/60 py-3 last:border-b-0 @2xl/lanes:py-2",
         LANE_GRID,
       )}
     >
@@ -182,7 +180,7 @@ function RunwayRowView({
         aria-label={[title, name, facts, balance, verdict.title, verdict.detail]
           .filter(Boolean)
           .join(". ")}
-        className="relative order-last col-span-full h-9 touch-pan-y @2xl/runway:order-none @2xl/runway:col-span-1"
+        className="relative order-last col-span-full h-9 touch-pan-y @2xl/lanes:order-none @2xl/lanes:col-span-1"
         onPointerDown={track}
         onPointerMove={track}
         onPointerLeave={() => onProbe(null)}
@@ -217,7 +215,7 @@ function RunwayRowView({
           </div>
         )}
       </div>
-      <div className="text-end text-xs text-muted-foreground tabular-nums @2xl/runway:text-start">
+      <div className="text-end text-xs text-muted-foreground tabular-nums @2xl/lanes:text-start">
         <div
           className={cn(
             "text-sm",
@@ -231,7 +229,7 @@ function RunwayRowView({
         {verdict.detail}
       </div>
       {speaksForAccount && credits?.availableCount ? (
-        <div className="order-last col-span-full justify-self-end text-xs text-muted-foreground @2xl/runway:col-span-1 @2xl/runway:col-start-3 @2xl/runway:justify-self-start">
+        <div className="order-last col-span-full justify-self-end text-xs text-muted-foreground @2xl/lanes:col-span-1 @2xl/lanes:col-start-3 @2xl/lanes:justify-self-start">
           {redeem ? (
             <ResetCredits
               key={JSON.stringify(redeem)}
@@ -347,15 +345,15 @@ export function UsageLimitRunway({
     m,
   );
   return (
-    <div className="@container/runway flex min-w-0 flex-col gap-8">
-      <header className="flex flex-col gap-x-6 gap-y-3 @2xl/runway:flex-row @2xl/runway:items-start @2xl/runway:justify-between">
+    <div className="@container/lanes flex min-w-0 flex-col gap-8">
+      <header className="flex flex-col gap-x-6 gap-y-3 @2xl/lanes:flex-row @2xl/lanes:items-start @2xl/lanes:justify-between">
         <div className="flex min-w-0 flex-col gap-1">
           <h2 className="text-2xl font-semibold tracking-tight text-balance wrap-anywhere">
             {headline}
           </h2>
           {detail ? <p className="text-sm text-pretty text-muted-foreground">{detail}</p> : null}
         </div>
-        <div className="shrink-0 self-end @2xl/runway:mt-2 @2xl/runway:self-start">{aside}</div>
+        <div className="shrink-0 self-end @2xl/lanes:mt-2 @2xl/lanes:self-start">{aside}</div>
       </header>
       {lanes.map((lane) => (
         <RunwayLaneView

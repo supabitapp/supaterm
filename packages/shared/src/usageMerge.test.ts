@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/global-date -- A fixed instant keeps calendar-window assertions deterministic.
 import {
   USAGE_CONTRACT_VERSION,
   USAGE_MERGE_COMPATIBLE_SINCE,
@@ -10,7 +11,10 @@ import {
 import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
+import { makeWindow } from "./usageFormat.ts";
 import { mergeUsage, type EnvironmentUsage } from "./usageMerge.ts";
+import { usageMix, usageTimeline } from "./usageTimeline.ts";
+import { usageDisplay } from "./usageTimelineCopy.ts";
 
 const decodeSummary = Schema.decodeUnknownSync(UsageSummary);
 
@@ -393,5 +397,68 @@ describe("mergeUsage", () => {
         expect(merged.duplicateSources).toEqual([`windows: ${windows.homePath}`]);
       }
     });
+  });
+});
+
+describe("usage timeline", () => {
+  const now = new Date("2026-08-20T12:00:00Z");
+  const merge = (buckets: readonly UsageBucket[]) =>
+    mergeUsage(
+      [
+        environment(
+          "a",
+          summary(buckets, [
+            { provider: "claude", hostId: "a", homePath: "/claude" },
+            { provider: "codex", hostId: "a", homePath: "/codex" },
+          ]),
+        ),
+      ],
+      USAGE_CONTRACT_VERSION,
+    );
+  const window = (days: number) => ({ ...makeWindow(days, now), timeZone: "UTC" });
+  const on = (date: number, costUsd: number, overrides: Partial<UsageBucket> = {}) =>
+    bucket({ day: `2026-08-${String(date).padStart(2, "0")}` as UsageDay, costUsd, ...overrides });
+  const detail = (buckets: readonly UsageBucket[], days: number) => {
+    const merged = merge(buckets);
+    const timeline = usageTimeline(merged, window(days), "cost");
+    return usageDisplay(merged, timeline, { locale: "en", hour12: true }).detail;
+  };
+
+  it("lines every agent and model up with the same days and ranks them by the metric", () => {
+    const merged = merge([
+      on(18, 4),
+      on(20, 6, { model: "claude-opus-5" }),
+      on(20, 3, {
+        provider: "codex",
+        model: "gpt-6-astra",
+        totals: { ...bucket().totals, cachedInputTokens: 90_000 },
+      }),
+    ]);
+    const cost = usageTimeline(merged, window(3), "cost");
+    const rows = (list: typeof cost.models | typeof cost.providers) =>
+      list.map(({ amounts }) => amounts.map((amount) => amount.costUsd));
+
+    expect(cost.periods).toEqual(["2026-08-18", "2026-08-19", "2026-08-20"]);
+    expect(rows(cost.providers)).toEqual([
+      [4, 0, 6],
+      [0, 0, 3],
+    ]);
+    expect(rows(cost.models)).toEqual([
+      [0, 0, 6],
+      [4, 0, 0],
+      [0, 0, 3],
+    ]);
+    expect(usageTimeline(merged, window(3), "tokens").providers[0]?.totals.provider).toBe("codex");
+    expect(usageMix(merged, "tokens").reduce((sum, row) => sum + row.share, 0)).toBeCloseTo(1);
+  });
+
+  it("compares full weeks only, leaving today out", () => {
+    const steady = Array.from({ length: 14 }, (_, index) => on(6 + index, index < 7 ? 10 : 15));
+    expect(detail([...steady, on(20, 500)], 30)).toContain(
+      "The last 7 days were 50% higher than the 7 before.",
+    );
+    expect(detail(steady.slice(7), 30)).toContain("The busiest day was");
+    expect(detail([on(20, 5)], 7)).toBe("The busiest day was Thu, Aug 20, at $5.00.");
+    expect(detail([], 30)).toBe("No activity in this window.");
   });
 });
