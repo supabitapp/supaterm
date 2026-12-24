@@ -7,7 +7,14 @@ import * as FileSystem from "effect/FileSystem";
 import * as Stream from "effect/Stream";
 
 import { SCENARIO_HOME } from "../e2e.config.ts";
-import { rpcClient, runPromise, test, WEB } from "./supaterm.ts";
+import {
+  rpcClient,
+  runPromise,
+  TERMINAL_COPY,
+  TERMINAL_SELECT_ALL,
+  test,
+  WEB,
+} from "./supaterm.ts";
 
 const PROBE = String.raw`import { writeFileSync } from "node:fs";
 const block = "Build output ".padEnd(72, ".").concat("\n").repeat(2048);
@@ -102,15 +109,10 @@ test(
       };
     });
 
-    await supaterm.open("/settings/appearance");
-    await screen.getByRole("combobox", "Sidebar thread rows", { exact: true }).tap();
-    await screen.getByRole("option", "Detailed", { exact: true }).tap();
-    await screen.getByRole("button", "Customize", { exact: true }).waitFor();
-    await supaterm.open(thread);
+    await supaterm.open(thread, { sidebarThreadRows: "detailed" });
     // Opens the probe's terminal; the drawer toggle can race the terminal list and start a shell.
     await screen.getByRole("button", "1 terminal process running. Open terminal").tap();
     const input = screen.getByLabel("Terminal input");
-    const mac = await browser.evaluate(() => /mac/i.test(navigator.platform));
     const terminalText = async () => {
       await browser.evaluate(() => {
         delete document.body.dataset.terminalCopy;
@@ -124,8 +126,8 @@ test(
         return null;
       });
       await input.focus();
-      await browser.keyboard.press(mac ? "Meta+A" : "Control+Shift+A");
-      await browser.keyboard.press(mac ? "Meta+Shift+C" : "Control+Shift+C");
+      await browser.keyboard.press(TERMINAL_SELECT_ALL);
+      await browser.keyboard.press(TERMINAL_COPY);
       return browser.evaluate(() => document.body.dataset.terminalCopy ?? "");
     };
     await expect.poll(terminalText).toContain("Press b to run the build");

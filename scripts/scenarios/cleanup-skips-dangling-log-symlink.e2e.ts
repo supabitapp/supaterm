@@ -13,7 +13,7 @@ const decodeSettings = Schema.decodeSync(
 test(
   "Cleanup removes expired rotated logs even with a dangling symlink in the log directory",
   WEB,
-  async ({ supaterm, app, browser, screen }) => {
+  async ({ supaterm, app, screen }) => {
     await supaterm.project("rotated-log-cleanup");
     const settingsPath = `${SCENARIO_HOME}/userdata/settings.json`;
     const logFixture = `${SCENARIO_HOME}/userdata/logs/00-cleanup-fixture`;
@@ -43,8 +43,9 @@ test(
       await deleteNow();
       await screen.getByRole("button", "Deleting…", { exact: true }).waitFor({ state: "hidden" });
       await screen.getByRole("button", /^Last run/).tap();
-      const logsResult = browser
-        .locator('#storage-cleanup-last-run [data-slot="table-row"]')
+      const logsResult = screen
+        .getByRole("table", "Last run results")
+        .getByRole("row")
         .filter({ has: screen.getByText("Rotated logs", { exact: true }) });
       await logsResult.getByText("No expired files", { exact: true }).waitFor();
 

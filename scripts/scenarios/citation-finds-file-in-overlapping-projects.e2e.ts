@@ -30,7 +30,7 @@ test(
         await expect
           .poll(() =>
             browser.evaluate(() => {
-              const dialog = document.querySelector('[data-slot="dialog-popup"]');
+              const dialog = document.querySelector('[role="dialog"]');
               for (const host of dialog?.querySelectorAll("*") ?? []) {
                 const content = host.shadowRoot?.querySelector("[data-content]");
                 if (content) return content.textContent ?? "";
