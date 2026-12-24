@@ -1,17 +1,19 @@
 import type { UsageProviderKind, UsageSummaryInput } from "@supaterm/contracts";
 import { usageLoadingState } from "@supaterm/client-runtime/state/usage-progress";
 import type { EnvironmentUsageStatus } from "@supaterm/client-runtime/state/usage-selection";
-import { formatTokens } from "@supaterm/shared/usageFormat";
+import { formatTokens, type UsageCalendarCell } from "@supaterm/shared/usageFormat";
 import { usageSourceMessages } from "@supaterm/shared/usageFormatCopy";
 import type { MergedUsage } from "@supaterm/shared/usageMerge";
 import {
-  usagePreviewCount,
   usageTimeline,
   type UsageTimeline,
   type UsageTimelineMetric,
 } from "@supaterm/shared/usageTimeline";
 import {
+  foldUsageModels,
+  usageDayFigure,
   usageDisplay,
+  usageWeekdays,
   usageFigures,
   usagePeriodLabel,
   usageRows,
@@ -30,8 +32,9 @@ import { Skeleton } from "../ui/skeleton";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import {
   figureClass,
-  UsageAverageKey,
+  UsageTypicalKey,
   UsageAxis,
+  UsageDayGrid,
   UsageMix,
   UsageRowPlot,
   UsageTotalPlot,
@@ -162,6 +165,7 @@ export function UsageSpend({
   const { locale } = clock;
   const [breakdown, setBreakdown] = useState<"model" | "time">("model");
   const [showAllModels, setShowAllModels] = useState(false);
+  const [day, setDay] = useState<UsageCalendarCell | null>(null);
   const loading = usageLoading(showingKept, selectedEnvironments, refreshingUsage, hiddenProviders);
   const loadingFigures = figureClass(loading.partial);
   const timeline = usageTimeline(merged, shownWindow, metric);
@@ -180,10 +184,11 @@ export function UsageSpend({
   const awaited = [...loading.reading].filter((provider) => !reported.has(provider));
   const rows = usageRows(timeline, probe, locale, m);
   const showProviders = timeline.providers.length + awaited.length > 1;
-  const previewCount = usagePreviewCount(rows.models.length, MODEL_PREVIEW_ROWS);
-  const models = rows.models.slice(0, showAllModels ? undefined : previewCount);
+  const { shown, folded } = foldUsageModels(rows.models, MODEL_PREVIEW_ROWS, metric, locale);
+  const models = showAllModels ? rows.models : shown;
   const empty = timeline.idle && awaited.length === 0;
-  const highlight = rows.picked ?? display.peak;
+  const { calendar } = timeline;
+  const calendarPeak = day ?? calendar?.peak ?? null;
 
   return (
     <div aria-busy={loading.partial} className="@container/lanes flex min-w-0 flex-col gap-8">
@@ -235,7 +240,9 @@ export function UsageSpend({
                 axis={<UsageAxis ref={axisRef} timeline={timeline} clock={clock} probe={probe} />}
               />
               <div className="border-y border-border/60">
-                <div className={cn(LANE_ROW, showProviders && "last:border-b")}>
+                <div
+                  className={cn(LANE_ROW, (showProviders || calendar !== null) && "last:border-b")}
+                >
                   <div className="self-start">
                     <div className="text-sm">
                       <T>Total</T>
@@ -243,8 +250,8 @@ export function UsageSpend({
                     <div
                       className={cn("text-xs text-muted-foreground tabular-nums", loadingFigures)}
                     >
-                      {display.average === null ? null : (
-                        <UsageAverageKey>{display.average}</UsageAverageKey>
+                      {display.typical === null ? null : (
+                        <UsageTypicalKey>{display.typical}</UsageTypicalKey>
                       )}
                     </div>
                   </div>
@@ -253,6 +260,7 @@ export function UsageSpend({
                       timeline={timeline}
                       clock={clock}
                       probe={probe}
+                      peakLabel={display.peak}
                       loadingProviders={loading.providers}
                     />
                   </div>
@@ -262,10 +270,37 @@ export function UsageSpend({
                       loadingFigures,
                     )}
                   >
-                    <div className="text-sm text-foreground">{highlight?.value}</div>
-                    {highlight?.other}
+                    <div className="text-sm text-foreground">{rows.picked?.value}</div>
+                    {rows.picked?.other}
                   </div>
                 </div>
+                {calendar === null ? null : (
+                  <div className={cn(LANE_ROW, showProviders && "last:border-b")}>
+                    <div className="self-start">
+                      <div className="text-sm">{gt`Each day`}</div>
+                      <div
+                        className={cn("text-xs text-muted-foreground tabular-nums", loadingFigures)}
+                      >
+                        {calendarPeak === null
+                          ? null
+                          : usageDayFigure(calendarPeak, metric, locale)}
+                      </div>
+                    </div>
+                    <div className={LANE_PLOT}>
+                      <UsageDayGrid calendar={calendar} onHoverDay={setDay} />
+                    </div>
+                    <div
+                      aria-hidden
+                      className="hidden text-3xs text-muted-foreground @2xl/lanes:block"
+                    >
+                      {usageWeekdays(locale).map((weekday, slot) => (
+                        <div key={weekday} className="flex h-3 items-center">
+                          {slot % 2 === 0 ? weekday : null}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 {showProviders ? (
                   <ul>
                     {rows.providers.map(({ provider, detail, amounts, value, other }) => (
@@ -308,7 +343,7 @@ export function UsageSpend({
                 title={
                   breakdown === "model"
                     ? gt({ context: "section heading, AI models" })`Models`
-                    : timeline.hourly
+                    : timeline.unit === "hour"
                       ? gt({ context: "section heading, usage per hour" })`Hours`
                       : gt({ context: "section heading, usage per day" })`Days`
                 }
@@ -329,7 +364,7 @@ export function UsageSpend({
                     }}
                   >
                     <Toggle value="model">{gt`Model`}</Toggle>
-                    <Toggle value="time">{timeline.hourly ? gt`Hour` : gt`Day`}</Toggle>
+                    <Toggle value="time">{timeline.unit === "hour" ? gt`Hour` : gt`Day`}</Toggle>
                   </ToggleGroup>
                 }
               />
@@ -364,7 +399,7 @@ export function UsageSpend({
                       />
                     ))}
                   </ul>
-                  {rows.models.length > previewCount ? (
+                  {folded !== null ? (
                     <Button
                       variant="ghost-muted"
                       size="sm"
@@ -373,13 +408,17 @@ export function UsageSpend({
                     >
                       {showAllModels
                         ? gt`Show less`
-                        : gt`Show all ${{ count: rows.models.length }} models`}
+                        : gt`Show ${{ count: folded.count }} more models · ${{ amount: folded.amount }}`}
                     </Button>
                   ) : null}
                 </>
               ) : (
                 <PeriodTable
-                  timeline={timeline}
+                  timeline={
+                    timeline.unit === "week"
+                      ? usageTimeline(merged, shownWindow, metric, "day")
+                      : timeline
+                  }
                   clock={clock}
                   loadingProviders={loading.providers}
                 />
@@ -405,7 +444,7 @@ function PeriodTable({
 }) {
   const gt = useGT();
   const m = useMessages();
-  const { hourly, periods, amounts, metric, providers } = timeline;
+  const { unit, periods, amounts, metric, providers } = timeline;
   const { locale } = clock;
   // Newest first; idle periods add nothing to a table.
   const rows = periods.flatMap((_, index) =>
@@ -425,7 +464,7 @@ function PeriodTable({
         </colgroup>
         <thead>
           <tr className="border-b border-border/60 text-right text-xs text-muted-foreground">
-            <th className="py-2 text-left font-normal">{hourly ? gt`Hour` : gt`Day`}</th>
+            <th className="py-2 text-left font-normal">{unit === "hour" ? gt`Hour` : gt`Day`}</th>
             {showProviders
               ? providers.map(({ totals: { provider } }) => (
                   <th key={provider} className="py-2 pl-4 font-normal">

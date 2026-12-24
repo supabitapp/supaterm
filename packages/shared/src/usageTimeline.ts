@@ -1,15 +1,24 @@
+// oxlint-disable effecttsgo/global-date -- Weeks start on a calendar Monday, read from UTC day strings.
 import type { UsageSummaryInput } from "@supaterm/contracts";
 
-import { enumerateDays, enumerateHourStarts, periodAverage } from "./usageFormat.ts";
+import { buildUsageCalendar, enumerateDays, enumerateHourStarts } from "./usageFormat.ts";
 import type { MergedUsage, ModelTotals, ProviderTotals, UsageAmount } from "./usageMerge.ts";
 
 export type UsageTimelineMetric = "cost" | "tokens";
 
-/** Weekly totals smooth out weekends, so a trend compares two whole weeks. */
-const TREND_DAYS = 7;
-const MAX_TREND = 9;
+export type UsageTimelineUnit = "hour" | "day" | "week";
+
+/** The calendar's rows, Monday first. */
+export const USAGE_WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+
+const WEEK_DAYS = USAGE_WEEKDAYS.length;
+/** Past this many days a bar is thinner than its gaps, so days are added up into weeks. */
+const MAX_DAILY_BARS = 31;
 /** Few enough bars to print a value on each. */
 const LABELED_BARS = 7;
+/** Fewer earlier weeks, or active days, say little about what is typical. */
+const MIN_TYPICAL_WEEKS = 3;
+const MIN_TYPICAL_DAYS = 3;
 
 export interface UsageTimelineRow<Totals> {
   readonly totals: Totals;
@@ -30,50 +39,123 @@ export interface UsageSpeedRow {
   readonly share: number;
 }
 
-const NOTHING: UsageAmount = { costUsd: 0, totalTokens: 0 };
-
 export function usageAmount(amount: UsageAmount, metric: UsageTimelineMetric): number {
   return metric === "cost" ? amount.costUsd : amount.totalTokens;
 }
 
-function usagePeriods(window: UsageSummaryInput) {
-  return window.resolution === "hour" &&
-    window.sinceTime !== undefined &&
-    window.untilTime !== undefined
-    ? { hourly: true, periods: enumerateHourStarts(window.sinceTime, window.untilTime) }
-    : { hourly: false, periods: enumerateDays(window.sinceDay, window.untilDay) };
+const isActive = (value: number) => value > 0;
+const total = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0);
+
+function median(values: readonly number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1
+    ? (sorted[middle] ?? 0)
+    : ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2;
 }
 
 /**
- * Change of the last seven full days against the seven before. Null when usage started partway
- * through the earlier week, or was so low then that the ratio says nothing.
+ * The last seven full days beside a typical earlier week. A median, because a few heavy days would
+ * drag an average away from every real week. Weeks before the first usage are not quiet weeks.
  */
-function weeklyTrend(settled: readonly number[]): number | null {
-  const start = settled.length - 2 * TREND_DAYS;
-  const first = settled.findIndex((value) => value > 0);
-  if (start < 0 || first < 0 || first > start) return null;
-  const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
-  const before = sum(settled.slice(start, start + TREND_DAYS));
-  const trend = sum(settled.slice(-TREND_DAYS)) / before - 1;
-  return trend <= MAX_TREND ? trend : null;
+function compareWeek(settled: readonly number[]) {
+  const first = settled.findIndex(isActive);
+  const weeks: number[] = [];
+  for (let end = settled.length; first >= 0 && end - WEEK_DAYS >= first; end -= WEEK_DAYS) {
+    weeks.push(total(settled.slice(end - WEEK_DAYS, end)));
+  }
+  const [recent = 0, ...earlier] = weeks;
+  const typical = earlier.length < MIN_TYPICAL_WEEKS ? 0 : median(earlier);
+  return typical > 0 ? { recent, typical } : null;
 }
 
+interface UsageBin {
+  /** The hours or days added up in this bar, oldest first. */
+  readonly parts: readonly string[];
+  readonly complete: boolean;
+}
+
+function usageBins(parts: readonly string[], unit: UsageTimelineUnit): readonly UsageBin[] {
+  // Today is still filling up.
+  if (unit !== "week") {
+    return parts.map((part, index) => ({
+      parts: [part],
+      complete: unit === "hour" || index < parts.length - 1,
+    }));
+  }
+  const weeks: string[][] = [];
+  for (const day of parts) {
+    const week = weeks.at(-1);
+    if (week === undefined || new Date(`${day}T00:00:00Z`).getUTCDay() === 1) weeks.push([day]);
+    else week.push(day);
+  }
+  return weeks.map((week, index) => ({
+    parts: week,
+    complete: week.length === WEEK_DAYS && index < weeks.length - 1,
+  }));
+}
+
+/** Two or three round values below the tallest bar. */
+function usageGridlines(max: number, metric: UsageTimelineMetric): readonly number[] {
+  if (max <= 0) return [];
+  const magnitude = 10 ** Math.floor(Math.log10(max / 2));
+  const fit = max / 2 / magnitude;
+  const step = Math.max(
+    (fit >= 5 ? 5 : fit >= 2 ? 2 : 1) * magnitude,
+    metric === "cost" ? 0.01 : 1,
+  );
+  return [1, 2, 3, 4].flatMap((count) => (count * step <= max ? [count * step] : []));
+}
+
+/** `unit` overrides the bar size the window would get. */
 export function usageTimeline(
   merged: MergedUsage,
   window: UsageSummaryInput,
   metric: UsageTimelineMetric,
+  unit?: UsageTimelineUnit,
 ) {
-  const { hourly, periods } = usagePeriods(window);
-  const byPeriod = new Map(
+  const hourly =
+    window.resolution === "hour" &&
+    window.sinceTime !== undefined &&
+    window.untilTime !== undefined;
+  const parts = hourly
+    ? enumerateHourStarts(window.sinceTime!, window.untilTime!)
+    : enumerateDays(window.sinceDay, window.untilDay);
+  const shownUnit = unit ?? (hourly ? "hour" : parts.length > MAX_DAILY_BARS ? "week" : "day");
+  const bins = usageBins(parts, shownUnit);
+  const byPart = new Map(
     hourly
       ? merged.hourly.map((hour) => [hour.hourStart, hour] as const)
       : merged.daily.map((day) => [day.day, day] as const),
   );
-  const amounts = periods.map((period): UsageAmount => byPeriod.get(period) ?? NOTHING);
+  const binned = (read: (part: string) => UsageAmount | undefined) =>
+    bins.map((bin): UsageAmount => {
+      let costUsd = 0;
+      let totalTokens = 0;
+      for (const part of bin.parts) {
+        const amount = read(part);
+        costUsd += amount?.costUsd ?? 0;
+        totalTokens += amount?.totalTokens ?? 0;
+      }
+      return { costUsd, totalTokens };
+    });
+
+  const partValues = parts.map((part) => {
+    const amount = byPart.get(part);
+    return amount === undefined ? 0 : usageAmount(amount, metric);
+  });
+  const settledParts = hourly ? partValues : partValues.slice(0, -1);
+  const busiestValue = Math.max(0, ...partValues);
+  const busiest = parts[partValues.indexOf(busiestValue)];
+
+  const amounts = binned((part) => byPart.get(part));
   const values = amounts.map((amount) => usageAmount(amount, metric));
   const max = Math.max(0, ...values);
-  // Today is still filling up, so it would drag averages and trends down.
-  const settledCount = hourly ? values.length : values.length - 1;
+  // Idle days are left out: with quiet weekends, a figure for "every day" describes no real day.
+  const activeDays = settledParts.filter(isActive);
+  const typicalDay = hourly || activeDays.length < MIN_TYPICAL_DAYS ? 0 : median(activeDays);
+  const week = hourly ? null : compareWeek(settledParts);
+
   const descending = (a: UsageAmount, b: UsageAmount) =>
     usageAmount(b, metric) - usageAmount(a, metric) ||
     b.costUsd - a.costUsd ||
@@ -83,40 +165,41 @@ export function usageTimeline(
     .sort(descending)
     .flatMap((totals): UsageTimelineRow<ProviderTotals>[] =>
       totals.costUsd > 0 || totals.totalTokens > 0
-        ? [
-            {
-              totals,
-              amounts: periods.map(
-                (period) => byPeriod.get(period)?.byProvider.get(totals.provider) ?? NOTHING,
-              ),
-            },
-          ]
+        ? [{ totals, amounts: binned((part) => byPart.get(part)?.byProvider.get(totals.provider)) }]
         : [],
     );
   const models = [...merged.models]
     .sort(descending)
     .map((totals): UsageTimelineRow<ModelTotals> => ({
       totals,
-      amounts: periods.map((period) => totals.byPeriod.get(period) ?? NOTHING),
+      amounts: binned((part) => totals.byPeriod.get(part)),
     }));
-  const average = periodAverage(values, settledCount < values.length);
   return {
     /** Nothing ran. Usage without a known price is not idle, though it costs nothing here. */
     idle: merged.costUsd <= 0 && merged.totalTokens <= 0,
     costUnknown: merged.records > 0 && merged.costQuality.unpricedShare >= 1,
-    hourly,
-    periods,
+    unit: shownUnit,
+    /** Where each bar starts. */
+    periods: bins.map((bin) => bin.parts[0] ?? ""),
+    complete: bins.map((bin) => bin.complete),
+    partCount: parts.length,
+    activeParts: partValues.filter(isActive).length,
     timeZone: window.timeZone,
     referenceTime: window.untilTime,
     metric,
     amounts,
     max,
-    settledCount,
-    labelsBars: periods.length <= LABELED_BARS,
+    gridlines: bins.length <= LABELED_BARS ? [] : usageGridlines(max, metric),
+    labelsBars: bins.length <= LABELED_BARS,
     peak: max > 0 ? values.indexOf(max) : null,
-    // Zero when it would print as zero.
-    average: average >= (metric === "cost" ? 0.005 : 0.5) ? average : 0,
-    trend: hourly ? null : weeklyTrend(values.slice(0, settledCount)),
+    /** What one bar usually comes to; zero when there is too little history to say. */
+    typical: shownUnit === "week" ? (week?.typical ?? 0) : typicalDay,
+    typicalDay,
+    week,
+    busiest:
+      busiest === undefined || busiestValue <= 0 ? null : { part: busiest, value: busiestValue },
+    /** Weekly bars hide single days, so the same columns also list each day. */
+    calendar: shownUnit === "week" ? buildUsageCalendar(parts, partValues) : null,
     providers,
     models,
   };
@@ -142,10 +225,10 @@ export function usageMix(merged: MergedUsage, metric: UsageTimelineMetric): read
       totalTokens: 0,
     },
   ];
-  const total = usageAmount(merged, metric);
+  const whole = usageAmount(merged, metric);
   return rows
     .flatMap((row) =>
-      usageAmount(row, metric) > 0 ? [{ ...row, share: usageAmount(row, metric) / total }] : [],
+      usageAmount(row, metric) > 0 ? [{ ...row, share: usageAmount(row, metric) / whole }] : [],
     )
     .sort((a, b) => b.share - a.share);
 }
@@ -172,33 +255,26 @@ export function usageRowsMax(
   return max;
 }
 
-/** Models shown before "Show all"; hiding just one or two would not save the space the button takes. */
-export function usagePreviewCount(total: number, preview: number): number {
-  return total <= preview + 2 ? total : preview;
-}
-
 /** Wide slots would turn a week into seven slabs. */
 export function usageBarShare(count: number): number {
-  return count <= LABELED_BARS ? 0.42 : count <= 31 ? 0.7 : 0.76;
+  return count <= LABELED_BARS ? 0.42 : count <= 14 ? 0.56 : 0.7;
 }
 
-/** Bars on a canvas one unit wide per period and 100 tall. The period still filling up is its own path. */
+/** Bars on a canvas one unit wide per period and 100 tall. Bars still filling up are their own path. */
 export function usageBars(
-  { settledCount, metric }: Pick<UsageTimeline, "settledCount" | "metric">,
+  { complete, metric }: Pick<UsageTimeline, "complete" | "metric">,
   amounts: readonly UsageAmount[],
   max: number,
 ) {
   const width = usageBarShare(amounts.length);
   const scale = max > 0 ? 100 / max : 0;
-  const bar = (amount: UsageAmount, index: number) => {
+  const paths = { complete: "", partial: "" };
+  amounts.forEach((amount, index) => {
     const value = usageAmount(amount, metric);
-    if (value <= 0) return "";
+    if (value <= 0) return;
     const left = (index + (1 - width) / 2).toFixed(3);
-    return `M${left} 100V${(100 - Math.max(3, value * scale)).toFixed(2)}h${width}V100z`;
-  };
-  const paths = amounts.map(bar);
-  return {
-    settled: paths.slice(0, settledCount).join(""),
-    filling: paths.slice(settledCount).join(""),
-  };
+    paths[complete[index] === true ? "complete" : "partial"] +=
+      `M${left} 100V${(100 - Math.max(3, value * scale)).toFixed(2)}h${width}V100z`;
+  });
+  return paths;
 }

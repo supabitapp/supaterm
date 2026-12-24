@@ -21,7 +21,7 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import {
-  UsageAverageKey,
+  UsageTypicalKey,
   UsageAxis,
   UsageMix,
   UsagePeriodsForReaders,
@@ -63,7 +63,7 @@ export function UsageModelDialog({
   const clock: UsageClock = { locale, hour12 };
   const display = usageDisplay(usage, timeline, clock, m);
   const { axisRef, probe, scope } = useUsageProbe(timeline.periods.length);
-  const highlight = usageRows(timeline, probe, locale, m).picked ?? display.peak;
+  const { picked } = usageRows(timeline, probe, locale, m);
   const hitRate = cacheHitRate(model);
   const perMillion = costPerMillionTokens(model);
   const popupRef = useRef<HTMLDivElement>(null);
@@ -115,15 +115,22 @@ export function UsageModelDialog({
               <div className="flex items-baseline justify-between gap-4 text-xs text-muted-foreground tabular-nums">
                 <h3 className="text-sm font-medium text-foreground">{display.title}</h3>
                 <span>
-                  <span className="text-foreground">{highlight?.value}</span> {highlight?.other}
+                  <span className="text-foreground">{picked?.value}</span> {picked?.other}
                 </span>
               </div>
-              <UsageTotalPlot timeline={timeline} clock={clock} probe={probe} />
-              <UsageAxis ref={axisRef} timeline={timeline} clock={clock} probe={probe} />
+              <div className={timeline.gridlines.length > 0 ? "ps-12" : undefined}>
+                <UsageTotalPlot
+                  timeline={timeline}
+                  clock={clock}
+                  probe={probe}
+                  peakLabel={display.peak}
+                />
+                <UsageAxis ref={axisRef} timeline={timeline} clock={clock} probe={probe} />
+              </div>
               <UsagePeriodsForReaders timeline={timeline} clock={clock} caption={display.title} />
-              {display.average === null ? null : (
+              {display.typical === null ? null : (
                 <div className="text-xs text-muted-foreground tabular-nums">
-                  <UsageAverageKey>{display.average}</UsageAverageKey>
+                  <UsageTypicalKey>{display.typical}</UsageTypicalKey>
                 </div>
               )}
             </section>

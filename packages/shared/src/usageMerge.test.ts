@@ -446,15 +446,44 @@ describe("usage timeline", () => {
     expect(usageMix(merged, "tokens").reduce((sum, row) => sum + row.share, 0)).toBeCloseTo(1);
   });
 
-  it("compares full weeks only, leaving today out", () => {
-    const steady = Array.from({ length: 14 }, (_, index) => on(6 + index, index < 7 ? 10 : 15));
-    const trend = (buckets: readonly UsageBucket[], days: number) =>
-      usageTimeline(merge(buckets), window(days), "cost").trend;
+  const daily = (count: number, cost: (daysAgo: number) => number) =>
+    Array.from({ length: count }, (_, index) => {
+      const day = new Date(now.getTime() - index * 86_400_000).toISOString().slice(0, 10);
+      return bucket({ day: day as UsageDay, costUsd: cost(index) });
+    });
+  const timelineOf = (buckets: readonly UsageBucket[], days: number) =>
+    usageTimeline(merge(buckets), window(days), "cost");
 
-    expect(trend([...steady, on(20, 500)], 30)).toBeCloseTo(0.5);
-    expect(trend(steady.slice(7), 30)).toBeNull();
-    expect(trend(steady, 7)).toBeNull();
-    expect(trend(steady.slice(6), 30)).toBeNull();
+  it("calls a week typical only from full weeks of real history, leaving today out", () => {
+    const spiky = daily(29, (ago) => (ago === 0 ? 500 : ago === 20 ? 90 : ago <= 7 ? 15 : 10));
+
+    expect(timelineOf(spiky, 30).week).toEqual({ recent: 105, typical: 70 });
+    expect(
+      timelineOf(
+        daily(20, () => 10),
+        30,
+      ).week,
+    ).toBeNull();
+    expect(timelineOf(spiky, 7).week).toBeNull();
+  });
+
+  it("ignores idle days when it names a typical one", () => {
+    const weekdaysOnly = daily(30, (ago) => (ago % 7 < 2 ? 0 : 20));
+    expect(timelineOf(weekdaysOnly, 30).typicalDay).toBe(20);
+  });
+
+  it("adds long windows up into calendar weeks without losing a day", () => {
+    const { unit, periods, complete, amounts, models, calendar } = timelineOf(
+      daily(90, () => 1),
+      90,
+    );
+    const costs = amounts.map((amount) => amount.costUsd);
+
+    expect([unit, periods[0], periods[1]]).toEqual(["week", "2026-05-23", "2026-05-25"]);
+    expect(costs.reduce((sum, cost) => sum + cost, 0)).toBe(90);
+    expect(costs.filter((_, index) => complete[index])).toEqual(Array(12).fill(7));
+    expect(models[0]?.amounts).toEqual(amounts);
+    expect(calendar?.weeks).toHaveLength(periods.length);
   });
 
   it("tells usage without a known price apart from no usage and from free usage", () => {

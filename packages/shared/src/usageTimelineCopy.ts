@@ -4,6 +4,7 @@ import { msg, mSource, part, plural, type M } from "gt-i18n";
 import {
   formatCount,
   dateTimeFormatter,
+  enumerateDays,
   formatDayShort,
   formatHourShort,
   formatLocale,
@@ -23,9 +24,11 @@ import {
   type UsageTimelineMetric,
 } from "./usageTimeline.ts";
 
-const WEEK = 7;
-const MONTH = 31;
 const TICK_HOURS = 6;
+/** Day-to-day swings alone move a week this much, so a smaller change is not news. */
+const SIMILAR_WEEK = 0.2;
+const MAX_WEEK_CHANGE = 9;
+const SMALL_MODEL_SHARE = 0.02;
 
 export interface UsageClock {
   readonly locale: string;
@@ -39,47 +42,52 @@ function dayFormat(locale: string, options: Intl.DateTimeFormatOptions) {
   return (day: string) => format.format(utc(day));
 }
 
+const addDays = (day: string, days: number) =>
+  new Date(utc(day).getTime() + days * 86_400_000).toISOString().slice(0, 10);
+
 const dayName = (day: string, locale: string) =>
   dayFormat(locale, { weekday: "short", month: "short", day: "numeric" })(day);
 
 /** Labels for the round marks inside a timeline: hours, weekdays, Mondays, or months. */
 export function usageTicks(
-  { hourly, periods, timeZone }: Pick<UsageTimeline, "hourly" | "periods" | "timeZone">,
+  { unit, periods, timeZone, labelsBars }: UsageTimeline,
   { locale, hour12 }: UsageClock,
 ): readonly { readonly index: number; readonly label: string }[] {
-  const every = (marks: (period: string) => boolean, label: (period: string) => string) =>
-    periods.flatMap((period, index) => (marks(period) ? [{ index, label: label(period) }] : []));
-  if (hourly) {
-    const hour = dateTimeFormatter("en-US", {
-      timeZone,
-      hour: "2-digit",
-      hourCycle: "h23",
+  const every = (label: (period: string) => string | null) =>
+    periods.flatMap((period, index) => {
+      const text = label(period);
+      return text === null ? [] : [{ index, label: text }];
     });
-    return every(
-      (period) => Number(hour.format(new Date(period))) % TICK_HOURS === 0,
-      (period) => formatHourShort(period, timeZone, hour12, locale),
+  if (unit === "hour") {
+    const hour = dateTimeFormatter("en-US", { timeZone, hour: "2-digit", hourCycle: "h23" });
+    return every((period) =>
+      Number(hour.format(new Date(period))) % TICK_HOURS === 0
+        ? formatHourShort(period, timeZone, hour12, locale)
+        : null,
     );
   }
-  if (periods.length <= WEEK) return every(() => true, dayFormat(locale, { weekday: "short" }));
-  if (periods.length <= MONTH) {
-    return every(
-      (day) => utc(day).getUTCDay() === 1,
-      (day) => formatDayShort(day, locale),
-    );
+  if (unit === "week") {
+    const month = dayFormat(locale, { month: "short" });
+    return periods.flatMap((start, index) => {
+      const next = periods[index + 1] ?? addDays(start, 7);
+      const first = enumerateDays(start, addDays(next, -1)).find((day) => day.endsWith("-01"));
+      return first === undefined ? [] : [{ index, label: month(first) }];
+    });
   }
-  return every((day) => day.endsWith("-01"), dayFormat(locale, { month: "short" }));
+  if (labelsBars) return every(dayFormat(locale, { weekday: "short" }));
+  return every((day) => (utc(day).getUTCDay() === 1 ? formatDayShort(day, locale) : null));
 }
 
-/** Names one period, for a pointer or finger resting on it. */
+/** Names one bar, for a pointer or finger resting on it. */
 export function usagePeriodLabel(
-  { hourly, periods, timeZone, referenceTime, settledCount }: UsageTimeline,
+  { unit, periods, timeZone, referenceTime }: UsageTimeline,
   index: number,
   { locale, hour12 }: UsageClock,
   resolve: M = mSource,
 ): string {
   const period = periods[index];
   if (period === undefined) return "";
-  if (hourly) {
+  if (unit === "hour") {
     return formatRelativeHourShort(
       period,
       referenceTime ?? period,
@@ -89,8 +97,31 @@ export function usagePeriodLabel(
       locale,
     );
   }
-  const day = dayName(period, locale);
-  return index >= settledCount ? resolve(msg`${{ day }} so far`) : day;
+  const day =
+    unit === "week"
+      ? resolve(msg`Week of ${{ day: formatDayShort(period, locale) }}`)
+      : dayName(period, locale);
+  return index === periods.length - 1 ? resolve(msg`${{ day }} so far`) : day;
+}
+
+/** One calendar day and what it came to. */
+export function usageDayFigure(
+  { day, value }: { readonly day: string; readonly value: number },
+  metric: UsageTimelineMetric,
+  locale: string,
+): string {
+  return `${dayName(day, locale)} · ${metric === "cost" ? formatUsd(value, locale) : formatTokens(value, locale)}`;
+}
+
+/** A round gridline value, without the cents it does not have. */
+export function formatUsageGridline(value: number, metric: UsageTimelineMetric, locale: string) {
+  if (metric === "tokens") return formatTokens(value, locale);
+  return new Intl.NumberFormat(formatLocale(locale), {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
+    maximumFractionDigits: Number.isInteger(value) ? 0 : 2,
+  }).format(value);
 }
 
 /** Whole dollars once cents stop mattering, for prose and chart labels. */
@@ -163,15 +194,25 @@ function speedLabel(kind: UsageSpeedRow["kind"], resolve: M) {
   }
 }
 
-function trendSentence(trend: number, locale: string, resolve: M) {
-  const percent = formatPercent(Math.abs(trend), 0, locale);
-  if (Math.abs(trend) < 0.01) {
-    return resolve(msg("The last 7 full days were about the same as the 7 before."));
+function weekSentence(
+  { recent, typical }: NonNullable<UsageTimeline["week"]>,
+  brief: (value: number) => string,
+  locale: string,
+  resolve: M,
+) {
+  const change = recent / typical - 1;
+  if (change > MAX_WEEK_CHANGE) return null;
+  const amounts = { recent: brief(recent), typical: brief(typical) };
+  if (Math.abs(change) < SIMILAR_WEEK) {
+    return resolve(
+      msg`The last 7 full days came to ${{ recent: amounts.recent }}, close to the typical week in this period (${{ typical: amounts.typical }}).`,
+    );
   }
+  const percent = formatPercent(Math.abs(change), 0, locale);
   return resolve(
-    trend > 0
-      ? msg`The last 7 full days were ${{ percent }} higher than the 7 before.`
-      : msg`The last 7 full days were ${{ percent }} lower than the 7 before.`,
+    change > 0
+      ? msg`The last 7 full days came to ${{ recent: amounts.recent }}, ${{ percent }} more than the typical week in this period (${{ typical: amounts.typical }}).`
+      : msg`The last 7 full days came to ${{ recent: amounts.recent }}, ${{ percent }} less than the typical week in this period (${{ typical: amounts.typical }}).`,
   );
 }
 
@@ -181,42 +222,39 @@ export function usageDisplay(
   clock: UsageClock,
   resolve: M = mSource,
 ) {
-  const { metric, hourly, average, trend, peak, max, periods, labelsBars, idle, costUnknown } =
-    timeline;
-  const { locale } = clock;
+  const { metric, unit, typical, typicalDay, week, busiest, peak, max, periods } = timeline;
+  const { locale, hour12 } = clock;
   const brief = (value: number) => formatUsageBrief(value, metric, locale);
-  const rate = () => {
-    const amount = brief(average);
-    return resolve(
-      hourly ? msg`${{ amount }} an hour on average.` : msg`${{ amount }} a day on average.`,
+  const busiestSentence = ({ part: period, value }: NonNullable<UsageTimeline["busiest"]>) =>
+    resolve(
+      unit === "hour"
+        ? msg`The busiest hour was ${{ time: usagePeriodLabel(timeline, periods.indexOf(period), clock, resolve) }}, at ${{ amount: brief(value) }}.`
+        : msg`The busiest day was ${{ time: dayName(period, locale) }}, at ${{ amount: brief(value) }}.`,
     );
-  };
-  const busiest = (index: number) => {
-    const time = hourly
-      ? usagePeriodLabel(timeline, index, clock, resolve)
-      : dayName(periods[index] ?? "", locale);
-    return resolve(
-      hourly
-        ? msg`The busiest hour was ${{ time }}, at ${{ amount: brief(max) }}.`
-        : msg`The busiest day was ${{ time }}, at ${{ amount: brief(max) }}.`,
-    );
-  };
   const detail = () => {
-    if (idle) return [resolve(msg("No activity in this window."))];
-    if (peak === null) {
+    if (timeline.idle) return [resolve(msg("No activity in this window."))];
+    if (busiest === null) {
       return [
         resolve(
-          costUnknown
+          timeline.costUnknown
             ? msg("None of this usage has a known price.")
             : msg("This usage had no API cost."),
         ),
       ];
     }
     return [
-      average > 0 ? rate() : null,
-      trend === null ? busiest(peak) : trendSentence(trend, locale, resolve),
+      unit === "hour"
+        ? resolve(
+            msg`Active in ${{ active: timeline.activeParts }} of the past ${{ hours: timeline.partCount }} hours.`,
+          )
+        : typicalDay > 0 && (unit === "day" || week === null)
+          ? resolve(msg`A typical active day is ${{ amount: brief(typicalDay) }}.`)
+          : null,
+      (week === null ? null : weekSentence(week, brief, locale, resolve)) ??
+        busiestSentence(busiest),
     ];
   };
+  const { costUnknown } = timeline;
   const unpriced = resolve(msg({ context: "model with no known price" })`Unpriced`);
   const { value, other } = usageFigures(merged, metric, locale, resolve);
   // Some agents report more reasoning than output.
@@ -227,30 +265,35 @@ export function usageDisplay(
       .filter((sentence) => sentence !== null)
       .join(" "),
     facts: [
+      metric === "cost" && !costUnknown ? resolve(msg("API estimate")) : null,
       metric === "cost"
         ? other
         : costUnknown
           ? unpriced
           : resolve(msg`${{ amount: other }} API estimate`),
       usageSessionsLabel(merged.sessions, locale, resolve),
-      metric === "cost" && !costUnknown ? resolve(msg("API estimate")) : null,
     ]
       .filter((fact) => fact !== null)
       .join(" · "),
-    title: hourly
-      ? resolve(msg("Past 24 hours"))
-      : resolve(msg`Past ${{ count: periods.length }} days`),
-    average: average > 0 ? resolve(msg`${{ amount: brief(average) }} average`) : null,
-    // A week labels every bar already.
-    peak:
-      peak === null || labelsBars
+    title:
+      unit === "hour"
+        ? resolve(msg("Past 24 hours"))
+        : resolve(msg`Past ${{ count: timeline.partCount }} days`),
+    typical:
+      typical <= 0
         ? null
-        : {
-            value: brief(max),
-            other: resolve(
-              msg`Highest ${{ period: hourly ? usagePeriodLabel(timeline, peak, clock, resolve) : formatDayShort(periods[peak] ?? "", locale) }}`,
-            ),
-          },
+        : unit === "week"
+          ? resolve(msg`${{ amount: brief(typical) }} typical week`)
+          : resolve(msg`${{ amount: brief(typical) }} typical day`),
+    /** Printed on the tallest bar when the others carry no value of their own. */
+    peak:
+      peak === null || timeline.labelsBars
+        ? null
+        : `${brief(max)} · ${
+            unit === "hour"
+              ? formatHourShort(periods[peak] ?? "", timeline.timeZone, hour12, locale)
+              : formatDayShort(periods[peak] ?? "", locale)
+          }`,
     mix: usageMix(merged, metric).map((row) => {
       const { value, other } = usageFigures(row, metric, locale, resolve);
       const percent = formatPercent(row.share, undefined, locale);
@@ -281,7 +324,9 @@ export function usageDisplay(
             msg`Cache savings ${{ amount: formatCacheSavings(merged.costQuality, resolve, locale) }}`,
           )
         : null,
-    premium: resolve(msg`Premium ${{ amount: formatUsd(merged.speedCost.premium, locale) }}`),
+    premium: resolve(
+      msg`${{ amount: formatUsd(merged.speedCost.premium, locale) }} extra for speed`,
+    ),
     unpriced:
       merged.costQuality.unpricedShare > 0 && !costUnknown
         ? resolve(
@@ -334,9 +379,43 @@ export function usageRows(
         provider: totals.provider,
         model: totals.model,
         detail: unknown && metric === "cost" ? unpriced : share(totals),
+        small:
+          !unknown &&
+          (metric === "cost" ? totals.costShare : totals.tokenShare) < SMALL_MODEL_SHARE,
+        unknown,
+        totals: { costUsd: totals.costUsd, totalTokens: totals.totalTokens },
         amounts: split,
         ...(unknown ? withoutCost(known) : known),
       };
     }),
   };
+}
+
+type UsageModelRow = ReturnType<typeof usageRows>["models"][number];
+
+/** Splits off models too small to read as bars. Unpriced ones stay, since only a price fixes them. */
+export function foldUsageModels(
+  models: readonly UsageModelRow[],
+  limit: number,
+  metric: UsageTimelineMetric,
+  locale: string,
+) {
+  const folded = models.filter((model, index) => !model.unknown && (model.small || index >= limit));
+  // Hiding one row would not save the space its button takes.
+  if (folded.length < 2) return { shown: models, folded: null };
+  const totals = { costUsd: 0, totalTokens: 0 };
+  for (const model of folded) {
+    totals.costUsd += model.totals.costUsd;
+    totals.totalTokens += model.totals.totalTokens;
+  }
+  return {
+    shown: models.filter((model) => !folded.includes(model)),
+    folded: { count: folded.length, amount: usageFigures(totals, metric, locale).value },
+  };
+}
+
+/** Short weekday names, Monday first like the calendar's rows. */
+export function usageWeekdays(locale: string): readonly string[] {
+  const name = dayFormat(locale, { weekday: "short" });
+  return enumerateDays("2024-01-01", "2024-01-07").map(name);
 }

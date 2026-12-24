@@ -11,15 +11,31 @@ export const PROVIDER_LABEL: Record<UsageProviderKind, string> = {
   muse: "Muse Code",
 };
 
-export function providerColors(scheme: "light" | "dark"): Record<UsageProviderKind, string> {
-  return {
+// Any two stay apart under red-green color blindness (OKLab distance 8 or more), so check all
+// pairs again before changing one. Keep in step with web's PROVIDER_PRESENTATION.
+const COLORS: Record<"light" | "dark", Record<UsageProviderKind, string>> = {
+  light: {
     claude: "#d97757",
-    codex: scheme === "dark" ? "#e6e6e6" : "#3c3c43",
-    grok: scheme === "dark" ? "#a1a1aa" : "#52525b",
-    cursor: "#8b8b8b",
-    opencode: "#5b9bbd",
-    antigravity: "#8c7bd1",
-    pi: "#4d9f8a",
-    muse: "#0866ff",
-  };
+    codex: "#3c3c43",
+    grok: "#bb206f",
+    cursor: "#7e5a1a",
+    opencode: "#216e91",
+    antigravity: "#4f26ba",
+    pi: "#49a490",
+    muse: "#3c6ff7",
+  },
+  dark: {
+    claude: "#d97757",
+    codex: "#e6e6e6",
+    grok: "#aa4a77",
+    cursor: "#bac52f",
+    opencode: "#43d2e8",
+    antigravity: "#8248dd",
+    pi: "#22a38f",
+    muse: "#6791f5",
+  },
+};
+
+export function providerColors(scheme: "light" | "dark"): Record<UsageProviderKind, string> {
+  return COLORS[scheme];
 }

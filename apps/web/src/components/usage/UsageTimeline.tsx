@@ -1,14 +1,21 @@
 import type { UsageProviderKind } from "@supaterm/contracts";
+import type {
+  UsageCalendar,
+  UsageCalendarCell,
+  UsageCalendarLevel,
+} from "@supaterm/shared/usageFormat";
 import type { UsageAmount } from "@supaterm/shared/usageMerge";
 import {
   usageAmount,
   usageBars,
   usageBarShare,
+  USAGE_WEEKDAYS,
   type UsageTimeline,
 } from "@supaterm/shared/usageTimeline";
 import {
   formatUsageBrief,
   usageFigures,
+  formatUsageGridline,
   usagePeriodLabel,
   usageTicks,
   type UsageClock,
@@ -129,7 +136,7 @@ export function UsageRowPlot({
   readonly probe: number | null;
 }) {
   const count = amounts.length;
-  const { settled, filling } = usageBars(timeline, amounts, max);
+  const bars = usageBars(timeline, amounts, max);
   return (
     <PlotFrame count={count} probe={probe} className="h-9">
       <svg
@@ -138,8 +145,8 @@ export function UsageRowPlot({
         className="absolute inset-0 size-full"
         fill={color}
       >
-        <path d={settled} />
-        <path d={filling} opacity={0.45} />
+        <path d={bars.complete} />
+        <path d={bars.partial} opacity={0.45} />
       </svg>
     </PlotFrame>
   );
@@ -150,25 +157,49 @@ export function UsageTotalPlot({
   timeline,
   clock,
   probe,
+  peakLabel,
   loadingProviders,
 }: {
   readonly timeline: UsageTimeline;
   readonly clock: UsageClock;
   readonly probe: number | null;
+  readonly peakLabel: string | null;
   readonly loadingProviders?: ReadonlySet<UsageProviderKind>;
 }) {
-  const { periods, amounts, metric, max, average, settledCount, labelsBars, providers } = timeline;
+  const {
+    periods,
+    amounts,
+    metric,
+    max,
+    peak,
+    typical,
+    gridlines,
+    complete,
+    labelsBars,
+    providers,
+  } = timeline;
   const count = periods.length;
   return (
-    <PlotFrame count={count} probe={probe} className={cn("h-40", labelsBars && "pt-6")}>
+    <PlotFrame count={count} probe={probe} className="h-44 pt-6">
       <div className="relative flex h-full">
+        {gridlines.map((value) => (
+          <div
+            key={value}
+            className="absolute inset-x-0 h-px bg-foreground/10"
+            style={{ bottom: `${(value / max) * 100}%` }}
+          >
+            <span className="absolute end-full -translate-y-1/2 pe-2 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+              {formatUsageGridline(value, metric, clock.locale)}
+            </span>
+          </div>
+        ))}
         {amounts.map((amount, index) => {
           const total = usageAmount(amount, metric);
           if (total <= 0) return <div key={periods[index]} className="flex-1" />;
           return (
             <div
               key={periods[index]}
-              className="flex min-w-0 flex-1 flex-col items-center justify-end"
+              className="relative flex min-w-0 flex-1 flex-col items-center justify-end"
             >
               {labelsBars ? (
                 <span className="z-1 mb-1 rounded-sm bg-background px-1 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
@@ -178,7 +209,7 @@ export function UsageTotalPlot({
               <div
                 className={cn(
                   "flex min-h-0.5 shrink-0 flex-col-reverse gap-px overflow-hidden rounded-t-xs",
-                  index >= settledCount && "opacity-45",
+                  complete[index] === true || "opacity-45",
                 )}
                 style={{
                   height: `${(total / max) * 100}%`,
@@ -202,14 +233,63 @@ export function UsageTotalPlot({
             </div>
           );
         })}
-        {average > 0 && average <= max ? (
+        {typical > 0 ? (
           <div
             className="absolute inset-x-0 border-t border-dashed border-muted-foreground/70"
-            style={{ bottom: `${(average / max) * 100}%` }}
+            style={{ bottom: `${(typical / max) * 100}%` }}
           />
         ) : null}
+        {peakLabel === null || peak === null || probe !== null ? null : (
+          <span
+            className="absolute bottom-full mb-1 -translate-x-1/2 text-xs whitespace-nowrap text-foreground tabular-nums"
+            style={{ left: `clamp(3rem, ${((peak + 0.5) / count) * 100}%, calc(100% - 3rem))` }}
+          >
+            {peakLabel}
+          </span>
+        )}
       </div>
     </PlotFrame>
+  );
+}
+
+const LEVEL_CLASS: Record<UsageCalendarLevel, string> = {
+  0: "bg-muted",
+  1: "bg-foreground/20",
+  2: "bg-foreground/40",
+  3: "bg-foreground/65",
+  4: "bg-foreground/90",
+};
+
+/** Each day under its week's bar, so weekday habits and odd days stay visible. */
+export function UsageDayGrid({
+  calendar,
+  onHoverDay,
+}: {
+  readonly calendar: UsageCalendar;
+  readonly onHoverDay: (day: UsageCalendarCell | null) => void;
+}) {
+  return (
+    <div aria-hidden dir="ltr" className="flex" onPointerLeave={() => onHoverDay(null)}>
+      {calendar.weeks.map((week) => (
+        <div key={week.find((cell) => cell !== null)?.day} className="flex min-w-0 flex-1 flex-col">
+          {USAGE_WEEKDAYS.map((weekday, slot) => {
+            const cell = week[slot] ?? null;
+            return (
+              <div
+                key={weekday}
+                className="h-3 p-px"
+                onPointerEnter={() => onHoverDay(cell)}
+                onPointerDown={() => onHoverDay(cell)}
+              >
+                {cell === null ? null : (
+                  <div className={cn("h-full rounded-xs", LEVEL_CLASS[cell.level])} />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -243,7 +323,7 @@ export function UsagePeriodsForReaders({
   );
 }
 
-export function UsageAverageKey({ children }: { readonly children: string }) {
+export function UsageTypicalKey({ children }: { readonly children: string }) {
   return (
     <span className="flex items-center gap-1.5">
       <span aria-hidden className="w-3 border-t border-dashed border-muted-foreground" />
