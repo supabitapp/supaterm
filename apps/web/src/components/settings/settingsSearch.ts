@@ -1571,6 +1571,16 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("outside agents chatgpt claude codex hosted bot oauth server address copy")],
   },
   {
+    id: "thread-links-open-app",
+    title: msg("Open thread links in the app"),
+    to: "/settings/access",
+    searchTerms: [
+      msg(
+        "outside agents thread link url app.supaterm.com universal deep link web address browser",
+      ),
+    ],
+  },
+  {
     id: "preview-tunnel",
     title: msg("Preview tunnel"),
     to: "/settings/access",

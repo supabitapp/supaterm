@@ -7,6 +7,7 @@ import {
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
+import { savedThreadWebLinkRef } from "@supaterm/client-runtime/thread-web-links";
 import { promptLinkAppPath } from "@supaterm/shared/promptLinks";
 import { readPairingAppLink, resolveRemotePairingTarget } from "@supaterm/shared/remote";
 import { useRouter } from "@tanstack/react-router";
@@ -27,7 +28,8 @@ import { useClientSettings } from "../../hooks/useSettings";
 import { useOpenChangeRequestLink } from "../../lib/openPullRequestLink";
 import { selectActiveRightPanelSurface, useRightPanelStore } from "../../rightPanelStore";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
-import { resolveThreadRouteTarget } from "../../threadRoutes";
+import { environmentCatalog } from "../../connection/catalog";
+import { buildThreadRouteParams, resolveThreadRouteTarget } from "../../threadRoutes";
 import { assetEnvironment } from "../../state/assets";
 import { readProject, readThreadShell } from "../../state/entities";
 import { useEnvironmentHttpBaseUrl, usePrimaryEnvironment } from "../../state/environments";
@@ -227,6 +229,17 @@ export function DesktopWebLinkCoordinator() {
     if (appPath !== null) {
       // router.navigate would reserialize the prompt query before history keeps it.
       router.history.push(appPath);
+      return;
+    }
+    const savedThread = savedThreadWebLinkRef(
+      url,
+      appAtomRegistry.get(environmentCatalog.catalogValueAtom).entries,
+    );
+    if (savedThread !== null) {
+      await router.navigate({
+        to: "/$environmentId/$threadId",
+        params: buildThreadRouteParams(savedThread),
+      });
       return;
     }
     const routeParams = router.state.matches.at(-1)?.params ?? {};

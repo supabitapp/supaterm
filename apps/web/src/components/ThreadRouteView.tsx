@@ -5,7 +5,10 @@ import {
   scopeThreadRef,
 } from "@supaterm/client-runtime/environment";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
-import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { connectionAddressLabel } from "@supaterm/client-runtime/connection";
+import { threadLinkWebFallback } from "@supaterm/client-runtime/thread-web-links";
+import { THREAD_LINK_WEB_ORIGIN_PARAM } from "@supaterm/shared/promptLinks";
+import { Link, useLocation, useNavigate, useRouterState } from "@tanstack/react-router";
 import { use, useEffect, useRef, useState } from "react";
 import { BackgroundThreadContext } from "./chat/backgroundThread";
 import { environmentTurnedOff } from "@supaterm/client-runtime/state/connections";
@@ -49,8 +52,12 @@ import {
   resolveThreadRouteRenderState,
   type ThreadRouteRenderState,
   type ThreadRouteTarget,
+  isThreadRoutePathname,
 } from "../threadRoutes";
-import { T, useMessages } from "gt-react";
+import { getMessages, msg, T, useMessages } from "gt-react";
+import { readLocalApi } from "../localApi";
+import { useRawLocationSearch } from "./promptLinks/useRawLocationSearch";
+import { toastManager } from "./ui/toast";
 
 /**
  * Keeps the family of an open thread the shell leaves out (an older Done thread) in the shell
@@ -314,7 +321,7 @@ export function ThreadRouteView({
     return (
       <>
         <ChatPanePageHeader splitOnly />
-        <UnreachableEnvironmentState />
+        <UnreachableEnvironmentState threadRef={serverThreadRef} />
       </>
     );
   }
@@ -367,19 +374,25 @@ export function ThreadRouteView({
   return (
     <>
       <ChatPanePageHeader splitOnly />
-      <ThreadLoadState renderState={renderState} loadFailure={loadFailure} />
+      <ThreadLoadState
+        threadRef={target.threadRef}
+        renderState={renderState}
+        loadFailure={loadFailure}
+      />
     </>
   );
 }
 
 function ThreadLoadState({
+  threadRef,
   renderState,
   loadFailure,
 }: {
+  threadRef: ScopedThreadRef;
   renderState: ThreadRouteRenderState;
   loadFailure: ThreadSyncError | null;
 }) {
-  if (renderState === "unreachable") return <UnreachableEnvironmentState />;
+  if (renderState === "unreachable") return <UnreachableEnvironmentState threadRef={threadRef} />;
   if (loadFailure !== null) return <ThreadLoadFailedState error={loadFailure} />;
   return renderState === "loading" ? <ThreadTimelineLoading /> : null;
 }
@@ -398,7 +411,30 @@ function ThreadLoadFailedState({ error }: { error: ThreadSyncError }) {
   );
 }
 
-function UnreachableEnvironmentState() {
+function openThreadInBrowser(url: string) {
+  void readLocalApi()
+    ?.shell.openExternal(url)
+    .catch(async () => {
+      const m = await getMessages();
+      toastManager.add({ type: "error", title: m(msg("Unable to open the link")) });
+    });
+}
+
+/** A link's web address only ever opens in the browser: anyone may have written it. */
+function UnreachableEnvironmentState({ threadRef }: { threadRef: ScopedThreadRef | null }) {
+  const search = useRawLocationSearch();
+  const routeShowsThread = useLocation({
+    select: (location) => threadRef !== null && isThreadRoutePathname(location.pathname, threadRef),
+  });
+  const webFallback =
+    threadRef !== null && routeShowsThread
+      ? threadLinkWebFallback({
+          webOrigin: new URLSearchParams(search).get(THREAD_LINK_WEB_ORIGIN_PARAM),
+          environmentId: threadRef.environmentId,
+          threadId: threadRef.threadId,
+          ownOrigin: window.location.origin,
+        })
+      : null;
   return (
     <Empty className="flex-1">
       <EmptyHeader>
@@ -408,11 +444,27 @@ function UnreachableEnvironmentState() {
         <EmptyDescription>
           <T>This thread is on an environment this app is not connected to.</T>
         </EmptyDescription>
+        {webFallback ? (
+          <EmptyDescription dir="ltr">
+            {connectionAddressLabel(webFallback.origin)}
+          </EmptyDescription>
+        ) : null}
       </EmptyHeader>
       <EmptyContent>
-        <Button render={<Link to="/settings/connections" />} size="sm">
-          <T>Open Environments</T>
-        </Button>
+        <div className="flex flex-wrap justify-center gap-2">
+          {webFallback ? (
+            <Button size="sm" onClick={() => openThreadInBrowser(webFallback.url)}>
+              <T>Open in browser</T>
+            </Button>
+          ) : null}
+          <Button
+            render={<Link to="/settings/connections" />}
+            size="sm"
+            variant={webFallback ? "outline" : "default"}
+          >
+            <T>Open Environments</T>
+          </Button>
+        </div>
       </EmptyContent>
     </Empty>
   );

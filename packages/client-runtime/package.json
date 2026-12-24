@@ -201,6 +201,7 @@
     "./change-request-links": "./src/changeRequestLinks.ts",
     "./thread-pull-requests": "./src/threadPullRequests.ts",
     "./thread-reference": "./src/threadReference.ts",
+    "./thread-web-links": "./src/threadWebLinks.ts",
     "./pull-request-project-filter": "./src/pullRequestProjectFilter.ts",
     "./file-preview": "./src/filePreview.ts",
     "./device/frame": "./src/device/frame.ts",

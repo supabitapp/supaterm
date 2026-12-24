@@ -197,7 +197,10 @@ describe("DesktopDeepLinks", () => {
       );
 
       assert.isTrue(Exit.isSuccess(exit));
-      assert.deepEqual([...listeners.keys()], ["open-url", "open-file", "second-instance"]);
+      assert.deepEqual(
+        [...listeners.keys()],
+        ["open-url", "continue-activity", "open-file", "second-instance"],
+      );
     }).pipe(
       Effect.provide(makeDesktopDeepLinksLayer()),
       Effect.provideService(ElectronApp.ElectronApp, makeListenerApp(listeners)),

@@ -177,11 +177,20 @@ function accessNetworkSettings(
   const canUseMcp = canWriteAccess && capabilities?.mcpApprovalCodes === true;
   const previewTunnelEnabled =
     config && capabilities?.previewTunnelSetting ? allowsPreviewTunnel(config) : null;
-  if (!isPrimaryAccess && previewTunnelEnabled === null && !canUseMcp) return null;
+  const threadLinksOpenApp =
+    config && capabilities?.threadLinksSetting ? config.settings.threadLinksOpenApp : null;
+  if (
+    !isPrimaryAccess &&
+    previewTunnelEnabled === null &&
+    threadLinksOpenApp === null &&
+    !canUseMcp
+  )
+    return null;
   return {
     mcpUrl: isPrimaryAccess && environment ? localEnvironmentMcpUrl(environment) : null,
     canUseMcp,
     previewTunnelEnabled,
+    threadLinksOpenApp,
   };
 }
 
@@ -263,6 +272,10 @@ export function AccessSettings() {
         "mcp-url": accessEnvironment && !network?.mcpUrl ? "connections-environment" : undefined,
         "preview-tunnel":
           accessEnvironment?.serverConfig && network?.previewTunnelEnabled == null
+            ? "connections-environment"
+            : undefined,
+        "thread-links-open-app":
+          accessEnvironment?.serverConfig && network?.threadLinksOpenApp == null
             ? "connections-environment"
             : undefined,
         "network-and-server":
@@ -455,6 +468,7 @@ function AccessSettingsContent({
     (state) => state.setDefaultAdvertisedEndpointKey,
   );
   const updateAccessSettings = useUpdateEnvironmentSettings(accessEnvironmentId);
+  const canWriteAccessSettings = useEnvironmentScope(accessEnvironmentId, AuthSettingsWriteScope);
   const canMaintain = useEnvironmentScope(accessEnvironmentId, AuthEnvironmentMaintainScope);
   const canManageLocalBackend = isPrimaryAccess && !isLocalEnvironmentDisabled() && canMaintain;
   const updatePrimarySettings = useUpdatePrimarySettings();
@@ -752,6 +766,7 @@ function AccessSettingsContent({
   const previewTunnelDenial =
     managedCapabilityDenial(accessPolicy, "previewTunnel", m) ??
     managedSettingDenial([accessPolicy], ["enablePreviewTunnel"], m);
+  const threadLinksDenial = managedSettingDenial([accessPolicy], ["threadLinksOpenApp"], m);
   const relayStatus = usePublicRelayStatus(accessEnvironmentId);
   const relayEndpointUrl =
     relayStatus?.state === "registered" ? relayStatus.relayEndpoint : undefined;
@@ -1324,6 +1339,7 @@ function AccessSettingsContent({
                   "wsl-backend",
                   "mcp-url",
                   "preview-tunnel",
+                  "thread-links-open-app",
                 ]}
                 summary={
                   canManageLocalBackend ? (
@@ -1417,6 +1433,23 @@ function AccessSettingsContent({
                   <SettingsRow
                     title={gt`MCP access`}
                     control={<UseInAnotherAppDialog environment={accessEnvironment} />}
+                  />
+                ) : null}
+                {network.threadLinksOpenApp !== null ? (
+                  <SettingsRow
+                    {...searchableSetting("thread-links-open-app")}
+                    description={gt`Links that outside agents get for threads go through app.supaterm.com, which opens Supaterm where it is installed. Turn off to use this environment's web address.`}
+                    managed={threadLinksDenial}
+                    control={
+                      <SettingsSwitch
+                        checked={network.threadLinksOpenApp}
+                        disabled={!canWriteAccessSettings}
+                        aria-label={gt`Open thread links in the app`}
+                        onCheckedChange={(enabled) =>
+                          void updateAccessSettings({ threadLinksOpenApp: enabled })
+                        }
+                      />
+                    }
                   />
                 ) : null}
               </SettingsDisclosure>

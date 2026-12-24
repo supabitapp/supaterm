@@ -6,6 +6,7 @@ import * as Exit from "effect/Exit";
 import * as ElectronApp from "../electron/ElectronApp.ts";
 import { make, type DesktopOpenEvent } from "./DesktopOpenEvents.ts";
 
+const HOSTED_THREAD_LINK = "https://app.supaterm.com/env-1/thread-1#at=https://box.test:4433";
 const PAIR_LINK = "supaterm://pair?pairingUrl=https%3A%2F%2Fvps.example.com%2F%23token%3Dabc";
 
 it.effect("captures supported OS events synchronously and drains them in arrival order", () =>
@@ -42,7 +43,16 @@ it.effect("captures supported OS events synchronously and drains them in arrival
     const launch = { stageLabel: null, execPath: "/tmp/supaterm" };
     listeners.get("second-instance")!({}, ["supaterm", "https://example.com/last"], "/tmp", launch);
     listeners.get("open-url")!(event, "mailto:ignored@example.com");
-    expect(prevented).toBe(3);
+    const browsing = "NSUserActivityTypeBrowsingWeb";
+    listeners.get("continue-activity")!(event, browsing, {}, { webpageURL: HOSTED_THREAD_LINK });
+    listeners.get("continue-activity")!(
+      event,
+      browsing,
+      {},
+      { webpageURL: "https://example.com/" },
+    );
+    listeners.get("continue-activity")!(event, "com.example.handoff", {}, {});
+    expect(prevented).toBe(4);
     const received: DesktopOpenEvent[] = [];
     yield* events
       .subscribe((entry) => received.push(entry))
@@ -56,6 +66,7 @@ it.effect("captures supported OS events synchronously and drains them in arrival
         argv: ["supaterm", "https://example.com/last"],
         additionalData: launch,
       },
+      { type: "url", url: HOSTED_THREAD_LINK },
     ]);
     listeners.get("open-url")!(event, "https://example.com/live");
     expect(received.at(-1)).toEqual({ type: "url", url: "https://example.com/live" });

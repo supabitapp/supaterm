@@ -9,7 +9,7 @@ import { parseUrl } from "./url.ts";
  * GitHub make clickable; that origin only forwards them to `supaterm://`, which carries the same
  * paths, such as `/new?prompt=…&repo=owner/name`, into desktop and mobile.
  */
-const PROMPT_LINK_ORIGIN = "https://app.supaterm.com";
+export const PROMPT_LINK_ORIGIN = "https://app.supaterm.com";
 
 export const PROMPT_LINK_MAX_PROMPT_LENGTH = 8_000;
 
