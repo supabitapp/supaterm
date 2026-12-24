@@ -27,9 +27,7 @@ test(
       await supaterm.open("/settings/keybindings");
       const search = screen.getByLabel("Search keybindings");
       await search.fill("Command Palette");
-      await screen
-        .getByRole("button", "Edit shortcut for Command Palette: Toggle: Enter")
-        .waitFor();
+      await screen.getByRole("button", "Edit shortcut for Search: Enter").waitFor();
 
       const command = "Focus Next Workspace Area";
       await search.fill(command);
