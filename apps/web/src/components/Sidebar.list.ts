@@ -112,7 +112,7 @@ const draftItem = ({ draftId }: SidebarListedDraft): SidebarListItem => ({
   draftId,
 });
 
-/** Each group's drafts and waiting threads, newest first. Thread groups list whole, above them. */
+/** Each group's drafts and waiting threads, newest first. */
 function groupedInboxItems(
   input: SidebarInboxInput,
   grouping: InboxGrouping,
@@ -134,9 +134,7 @@ function groupedInboxItems(
         latestUserMessageAt: null,
         latestRun: null,
       })),
-      ...input.active.flatMap((thread) =>
-        thread.group ? [] : [{ ...thread, key: keyOf(thread) }],
-      ),
+      ...input.active.map((thread) => ({ ...thread, key: keyOf(thread) })),
     ],
     grouping,
     resolve,
@@ -175,13 +173,18 @@ export function buildSidebarInboxItems(
   return [
     ...(input.grouping === null
       ? [...input.drafts.map(draftItem), ...rowsOf(input.active, "active", input.threadGroupLayout)]
-      : [
+      : // Someone made a thread group, so it stays whole above the automatic groups.
+        [
           ...rowsOf(
             input.active.filter((thread) => thread.group),
             "active",
             input.threadGroupLayout,
           ),
-          ...groupedInboxItems(input, input.grouping, resolve),
+          ...groupedInboxItems(
+            { ...input, active: input.active.filter((thread) => !thread.group) },
+            input.grouping,
+            resolve,
+          ),
         ]),
     ...(input.working.length === 0
       ? []

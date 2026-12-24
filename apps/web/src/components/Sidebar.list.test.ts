@@ -10,7 +10,12 @@ import {
   previewDraggedInbox,
 } from "./Sidebar.list";
 import { makeThreadFixture } from "../test-fixtures";
-import { resolveSidebarDropTarget, sidebarListItemId, type SidebarSection } from "./Sidebar.logic";
+import {
+  planSidebarThreadDrop,
+  resolveSidebarDropTarget,
+  sidebarListItemId,
+  type SidebarSection,
+} from "./Sidebar.logic";
 
 const byProject = (projects: InboxGrouping["projects"]): InboxGrouping => ({
   by: "project",
@@ -344,7 +349,25 @@ it("keeps thread groups whole above the projects, and drops into them there", ()
     threadGroupLayout,
   });
   expect(resolveSidebarDropTarget(items, "env:b", "env:a2")?.threadGroup).toBe("launch");
-  expect(resolveSidebarDropTarget(items, "env:a1", "env:b")?.threadGroup).toBeNull();
+  const leaving = resolveSidebarDropTarget(items, "env:a1", "env:b")!;
+  expect(leaving.threadGroup).toBeNull();
+  // The next member takes the leaving thread's key, so the group keeps its place.
+  expect(
+    planSidebarThreadDrop({
+      activeKey: "env:a1",
+      activeSection: "active",
+      target: leaving,
+      pinnedOrder: [],
+      pinnedKeysById: new Map(),
+      reorderableKeys: new Set(["env:a1", "env:a2"]),
+      activeOrder: ["env:a1", "env:a2", "env:b"],
+      activeKeysById: new Map([
+        ["env:a1", "a"],
+        ["env:a2", "b"],
+      ]),
+      activeTimeOrdered: true,
+    }),
+  ).toMatchObject({ kind: "move-active", assignments: [{ id: "env:a2", orderKey: "a" }] });
   expect(
     resolveSidebarDropTarget(items, "thread-group:active:launch", "sidebar-group:project:p"),
   ).toBeNull();

@@ -815,16 +815,28 @@ export function planSidebarThreadDrop(input: {
       if (input.activeTimeOrdered) {
         // Under a project, the inbox stays time-ordered: threads can enter it, not be arranged
         // inside it.
-        return activeSection === "active"
-          ? { kind: "none" }
-          : {
-              kind: "move-active",
-              order: null,
-              assignments: [],
-              unpin: activePinned,
-              reopen: activeDone,
-              unsnooze: activeSection === "snoozed",
-            };
+        // A thread that leaves the top of its group hands its key down, so the group stays put.
+        const own = activeKeysById.get(activeKey);
+        if (activeSection === "active") {
+          return target.heir === undefined || own == null || !writable.has(target.heir)
+            ? { kind: "none" }
+            : {
+                kind: "move-active",
+                order: target.activeOrder,
+                assignments: [{ id: target.heir, orderKey: own }],
+                unpin: false,
+                reopen: false,
+                unsnooze: false,
+              };
+        }
+        return {
+          kind: "move-active",
+          order: null,
+          assignments: [],
+          unpin: activePinned,
+          reopen: activeDone,
+          unsnooze: activeSection === "snoozed",
+        };
       }
       const order = target.activeOrder;
       if (

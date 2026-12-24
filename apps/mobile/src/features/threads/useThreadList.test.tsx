@@ -458,6 +458,7 @@ it("anchors a scrolled thread list only when new active chats are inserted", () 
       snoozedCount,
       snoozedShelfHeaderIndex: snoozedCount === 0 ? null : ids.length - 1,
       inboxGroups: null,
+      inboxGroupsIndex: ids.length,
       doneCount: 1,
       doneShelfHeaderIndex: ids.length - 1,
     });

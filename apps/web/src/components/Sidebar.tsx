@@ -2616,10 +2616,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       if (
         group === undefined ||
         target.section !== source ||
+        target.heir !== undefined ||
         (!(timeOrdered && target.section === "active") &&
-          (target.heir !== undefined ||
-            order.length !== current.length ||
-            order.some((key, index) => key !== current[index])))
+          (order.length !== current.length || order.some((key, index) => key !== current[index])))
       )
         return null;
     }
@@ -2704,7 +2703,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       // Stored keys, not sort keys: an unpinned row gaining its implied key is not a foreign write.
       keysAtDrop:
         target.section === "active"
-          ? new Map([...threadByKey].map(([key, thread]) => [key, thread.activeOrderKey ?? null]))
+          ? new Map(
+              listedThreads.map((thread) => [
+                threadShellKey(thread),
+                thread.activeOrderKey ?? null,
+              ]),
+            )
           : pinnedKeysById,
       assignedKeys: new Map(assignments.map(({ id, orderKey }) => [id, orderKey])),
       ...(group ? { group } : {}),

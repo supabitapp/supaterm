@@ -2380,6 +2380,7 @@ describe("grouped inbox", () => {
     expect(names(rows())).toEqual([
       "list-pinned-shelf",
       "pinned",
+      "list-divider",
       "list-group-header",
       "draft",
       "queued",
@@ -2477,14 +2478,28 @@ describe("grouped inbox", () => {
     const names = (list: ReadonlyArray<ThreadListRowItem>) =>
       list.map((row) => (row.type === "list-thread" ? row.item.thread.id : row.type));
     const open = rows(new Set());
-    expect(names(open).slice(0, 3)).toEqual(["list-pinned-shelf", "pinned", "list-group"]);
-    expect(names(open).slice(3, 5).sort()).toEqual(["busy", "idle"]);
-    expect(names(open).slice(5)).toEqual(["list-group-header", "alone"]);
-    expect(open[2]).toMatchObject({ divider: true, heading: { count: 2 } });
-    expect(open[5]).toMatchObject({ divider: false, count: 1 });
+    expect(names(open).toSorted()).toEqual([
+      "alone",
+      "busy",
+      "idle",
+      "list-divider",
+      "list-group",
+      "list-group-header",
+      "list-pinned-shelf",
+      "pinned",
+    ]);
+    expect(names(open).slice(0, 4)).toEqual([
+      "list-pinned-shelf",
+      "pinned",
+      "list-divider",
+      "list-group",
+    ]);
+    expect(names(open).slice(6)).toEqual(["list-group-header", "alone"]);
+    expect(open[3]).toMatchObject({ heading: { count: 2 } });
     expect(names(rows(new Set(["g"])))).toEqual([
       "list-pinned-shelf",
       "pinned",
+      "list-divider",
       "list-group",
       "list-group-header",
       "alone",

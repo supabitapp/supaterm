@@ -551,8 +551,6 @@ interface ThreadListGroupListItem {
   readonly type: "list-group";
   readonly key: string;
   readonly heading: ThreadListGroupHeading;
-  /** Ends the Pinned section above, as on a group header. */
-  readonly divider: boolean;
   readonly sharedWakeLabelText: string | undefined;
   /** The minute the heading's snooze menu shows preset times for. */
   readonly snoozePresetMinute: string | undefined;
@@ -608,6 +606,8 @@ interface ThreadListShelves {
   readonly workingShelfHeaderIndex: number | null;
   /** What replaces the Needs you section. Thread groups list whole, above these. */
   readonly inboxGroups: readonly ThreadListInboxGroup[] | null;
+  /** Index in `items` of the first row of `inboxGroups`, below the thread groups. */
+  readonly inboxGroupsIndex: number;
   readonly snoozedCount: number;
   readonly snoozedShelfHeaderIndex: number | null;
   /** Done threads in scope, including rows hidden by collapse/paging. */
@@ -719,11 +719,16 @@ export interface ThreadListGroupHeaderListItem {
   readonly attention: readonly ThreadAttention[];
   readonly expanded: boolean;
   readonly disabled: boolean;
-  /** Ends the Pinned section above, which has no other boundary when the list is grouped. */
-  readonly divider: boolean;
+}
+
+/** Ends the Pinned section, which has no other boundary when the list is grouped. */
+interface ThreadListDividerListItem {
+  readonly type: "list-divider";
+  readonly key: "list-divider";
 }
 
 export type ThreadListRowItem =
+  | ThreadListDividerListItem
   | ThreadListGroupHeaderListItem
   | ThreadListGroupListItem
   | ThreadListThreadRow
@@ -745,6 +750,8 @@ export function threadListRowsAreEqual(
   item: ThreadListRowItem,
 ): boolean {
   switch (item.type) {
+    case "list-divider":
+      return previous.type === item.type;
     case "list-group-header":
       return (
         previous.type === item.type &&
@@ -754,8 +761,7 @@ export function threadListRowsAreEqual(
         previous.count === item.count &&
         previous.attention.join() === item.attention.join() &&
         previous.expanded === item.expanded &&
-        previous.disabled === item.disabled &&
-        previous.divider === item.divider
+        previous.disabled === item.disabled
       );
     case "list-thread":
       return (
@@ -778,7 +784,6 @@ export function threadListRowsAreEqual(
     case "list-group":
       return (
         previous.type === "list-group" &&
-        previous.divider === item.divider &&
         previous.sharedWakeLabelText === item.sharedWakeLabelText &&
         previous.snoozePresetMinute === item.snoozePresetMinute &&
         threadGroupHeadingsEqual(previous.heading, item.heading)
@@ -952,9 +957,8 @@ function buildShelfListItems(
   const pinnedEnd = input.pinnedRowCount;
   const shelfDisabled = input.shelfPreferencesLoading === true;
   const result: ThreadListRowItem[] = [];
-  const appendSection = (shelf: ThreadListShelf, start: number, end: number, divider = false) => {
+  const appendSection = (shelf: ThreadListShelf, start: number, end: number) => {
     let cursor = start;
-    let leads = true;
     for (const { index, heading } of input.groupHeadings) {
       if (heading.section !== shelf) continue;
       while (cursor < index) result.push(threadItems[cursor++]!);
@@ -962,7 +966,6 @@ function buildShelfListItems(
         type: "list-group",
         key: `list-${heading.key}`,
         heading,
-        divider: divider && leads,
         sharedWakeLabelText:
           heading.sharedWakeAt !== null && input.snoozeLabelNow !== undefined
             ? snoozeWakeLabel(
@@ -973,7 +976,6 @@ function buildShelfListItems(
             : undefined,
         snoozePresetMinute: heading.section === "snoozed" ? undefined : input.snoozeLabelNow,
       });
-      leads = false;
     }
     while (cursor < end) result.push(threadItems[cursor++]!);
   };
@@ -988,10 +990,11 @@ function buildShelfListItems(
     appendSection("pinned", 0, pinnedEnd);
   }
   if (input.inboxGroups !== null) {
-    let index = activeEnd - input.inboxGroups.reduce((sum, group) => sum + group.rowCount, 0);
-    const listed = result.length;
-    appendSection("active", pinnedEnd, index, pinnedCount > 0);
-    const followsPinned = pinnedCount > 0 && result.length === listed;
+    let index = input.inboxGroupsIndex;
+    if (pinnedCount > 0 && input.listedActiveCount + input.pendingTasks.length > 0) {
+      result.push({ type: "list-divider", key: "list-divider" });
+    }
+    appendSection("active", pinnedEnd, index);
     for (const group of input.inboxGroups) {
       result.push({
         type: "list-group-header",
@@ -1004,7 +1007,6 @@ function buildShelfListItems(
         attention: group.attention,
         expanded: !group.collapsed,
         disabled: shelfDisabled,
-        divider: followsPinned && group === input.inboxGroups[0],
       });
       const showProjectIcon = group.projectKey === null;
       result.push(
@@ -1378,13 +1380,6 @@ function buildThreadListShelfLayout(
     sortInboxThreadsByReturn(active, input.inboxReturnAt, listedThreads),
     true,
   );
-  const orderedInbox =
-    groups === null
-      ? returnedInbox
-      : [
-          ...returnedInbox.filter((thread) => thread.group),
-          ...groups.flatMap((group) => group.threads),
-        ];
   const orderedWorking = adjacentGroupMembers(sortWorkingThreadsBySend(working), true);
   const orderedSnoozed = adjacentGroupMembers(sortSnoozedThreads(snoozed), true);
   const orderedDone = sortDoneThreadsReusingLast(done);
@@ -1468,7 +1463,18 @@ function buildThreadListShelfLayout(
   };
   addRows("pinned", orderedPinned, input.pinnedShelfExpanded !== false);
   const pinnedRowCount = items.length;
-  addRows("active", orderedInbox, groups !== null || input.activeShelfExpanded !== false);
+  addRows(
+    "active",
+    groups === null ? returnedInbox : returnedInbox.filter((thread) => thread.group),
+    groups !== null || input.activeShelfExpanded !== false,
+  );
+  const inboxGroupsIndex = items.length;
+  if (groups !== null)
+    addRows(
+      "active",
+      groups.flatMap((group) => group.threads),
+      true,
+    );
   const workingShelfHeaderIndex = orderedWorking.length > 0 ? items.length : null;
   addRows("working", orderedWorking, input.workingShelfExpanded === true);
   const snoozedShelfHeaderIndex = orderedSnoozed.length > 0 ? items.length : null;
@@ -1489,6 +1495,7 @@ function buildThreadListShelfLayout(
     workingShelfHeaderIndex,
     inboxGroups:
       groups?.map(({ threads, ...group }) => ({ ...group, rowCount: threads.length })) ?? null,
+    inboxGroupsIndex,
     snoozedCount: orderedSnoozed.length,
     snoozedShelfHeaderIndex,
     doneCount: doneTotal,

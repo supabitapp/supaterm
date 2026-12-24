@@ -91,6 +91,7 @@ import {
   ThreadListPinnedShelfHeader,
   ThreadListActiveShelfHeader,
   ThreadListGroupHeader,
+  ThreadListDivider,
   ThreadListThreadGroupHeader,
   ThreadListWorkingShelfHeader,
 } from "./thread-list-items";
@@ -631,11 +632,12 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
           />
         );
       }
+      case "list-divider":
+        return <ThreadListDivider pane="sidebar" />;
       case "list-group":
         return (
           <ThreadListThreadGroupHeader
             heading={item.heading}
-            divider={item.divider}
             sharedWakeLabelText={item.sharedWakeLabelText}
             {...threadGroupHeadingPermissions({
               heading: item.heading,
@@ -667,7 +669,6 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             count={item.count}
             attention={item.attention}
             disabled={item.disabled}
-            divider={item.divider}
             expanded={item.expanded}
             onToggle={toggleGroup}
             pane="sidebar"
