@@ -30,7 +30,7 @@ An agent that needs a token or password shows a private card in the thread on we
 
 ## Add a secret to a message
 
-Type `/secret`, or choose **Secret…** (**Add Secret** on mobile) from the attach menu. Enter the value and a name such as `API_KEY`, then select **Add to message**.
+Type `/secret` anywhere in the message, or choose **Secret…** (**Add Secret** on mobile) from the attach menu. Enter the value and a name such as `API_KEY`, then select **Add to message**.
 
 - The value goes to a private file on the server. Your message carries only the name and the file's location. The agent's commands can read the file for about 24 hours.
 - With a secret provider and permission to manage providers, you can enter a 1Password reference instead. Supaterm reads it once, when you add it.

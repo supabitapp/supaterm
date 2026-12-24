@@ -549,7 +549,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     if (!target) return;
     const before = target.text[target.start - 1];
     const prefix = before !== undefined && !/\s/u.test(before) ? " " : "";
-    insertComposerDraftText(composerDraftKey, `${prefix}${reference} `, target);
+    const suffix = /^\s/u.test(target.text.slice(target.start)) ? "" : " ";
+    insertComposerDraftText(composerDraftKey, `${prefix}${reference}${suffix}`, target);
   };
   const mentionableEnvironments = useMentionableEnvironments();
   const composerMenu = useComposerCommandMenu({

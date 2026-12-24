@@ -246,6 +246,7 @@ import {
 import {
   canReferenceThread,
   toKindScopedComposerContextId,
+  isInsideMarkdownCode,
 } from "@supaterm/shared/composerContextReferences";
 import {
   shouldUseCompactComposerPrimaryActions,
@@ -1612,7 +1613,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     sideChatAvailable: props.sideChatAvailable === true,
     freshSessionAvailable: props.onFreshSession !== undefined,
     forkAvailable: props.onForkLatest !== undefined,
-    secretAvailable: canStorePastedSecrets && !requiresSelections,
+    secretAvailable:
+      canStorePastedSecrets &&
+      !requiresSelections &&
+      composerTrigger !== null &&
+      !isInsideMarkdownCode(
+        activePendingProgress?.customAnswer ?? prompt,
+        composerTrigger.rangeEnd,
+      ),
     selectedProvider,
     selectedProviderSkills:
       composerTrigger &&
@@ -1635,7 +1643,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     highlightedItemId: composerHighlightedItemId,
     currentSearchKey: composerMenuSearchKey,
     highlightedSearchKey: composerHighlightedSearchKey,
-    defaultToFirst: !isSlashSkillTrigger,
+    defaultToFirst: !isSlashSkillTrigger || composerMenuItems[0]?.type === "slash-command",
   });
   const activeComposerMenuItem =
     composerMenuItems.find((item) => item.id === activeComposerMenuItemId) ?? null;

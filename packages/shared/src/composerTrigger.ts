@@ -192,7 +192,7 @@ function detectComposerPathTrigger(token: string, tokenStart: number, cursor: nu
 
 /**
  * Detect an active trigger (@path, #pull-request, $skill, /command at prompt
- * start, /skill elsewhere) at the cursor position.
+ * start, /skill or /secret elsewhere) at the cursor position.
  */
 export function detectComposerTrigger(text: string, cursorInput: number): ComposerTrigger | null {
   const cursor = clampCursor(text, cursorInput);
@@ -222,6 +222,15 @@ export function detectComposerTrigger(text: string, cursorInput: number): Compos
   const skillTrigger = detectComposerSkillTrigger(token, tokenStart, cursor);
   if (skillTrigger !== undefined) return skillTrigger;
   return detectComposerPathTrigger(token, tokenStart, cursor);
+}
+
+/** `/secret` adds to a message, so unlike other commands it also completes after the prompt start. */
+export function isInlineSecretCommandTrigger(trigger: ComposerTrigger): boolean {
+  return (
+    trigger.kind === "slash-skill" &&
+    trigger.query !== "" &&
+    "secret".startsWith(trigger.query.toLowerCase())
+  );
 }
 
 /**

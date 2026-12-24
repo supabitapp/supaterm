@@ -25,8 +25,8 @@ export function nativeWorkspaceColumnsSupportedFor(metrics: NativeLayoutMetrics 
 export function useNativeWorkspaceColumnsReady() {
   const metrics = useNativeLayoutMetrics();
   const metricsDeadline = useNativeLayoutMetricsDeadline();
-  // UIKit only reports a hinge on devices that have one, so a phone without one waits out a
-  // native timer for every launch. An earlier launch's answer skips that wait.
+  // UIKit only reports a known hinge status on devices that have a hinge, so a phone without one
+  // waits out a native timer for every launch. An earlier launch's answer skips that wait.
   const waiting =
     !(Platform.OS === "ios" && Platform.isPad) &&
     !!nativeControls?.ViewPrototypes?.SupatermNativeControls_LayoutMetrics &&
