@@ -6,8 +6,11 @@ import * as Schema from "effect/Schema";
 
 export type StorePlatform = "ios" | "android";
 
+/** The one build with a store listing; development and preview builds have their own ids. */
+export const STORE_APP_ID = "com.supaterm.mobile";
+
 const APP_STORE_PAGE = "https://apps.apple.com/app/id6823077549";
-const PLAY_STORE_PAGE = "https://play.google.com/store/apps/details?id=com.supaterm.mobile";
+const PLAY_STORE_PAGE = `https://play.google.com/store/apps/details?id=${STORE_APP_ID}`;
 
 export const storePageUrl = (platform: StorePlatform): string =>
   platform === "ios" ? APP_STORE_PAGE : PLAY_STORE_PAGE;

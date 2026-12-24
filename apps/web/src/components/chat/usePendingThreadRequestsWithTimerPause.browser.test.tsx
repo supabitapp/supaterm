@@ -8,6 +8,7 @@ import {
 } from "@supaterm/contracts/baseSchemas";
 import type { OrchestrationV2ThreadProjection } from "@supaterm/contracts/orchestrationV2";
 import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import { derivePendingThreadRequests } from "@supaterm/client-runtime/state/thread-requests";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -142,6 +143,7 @@ function Probe({ serverProjection }: { serverProjection: OrchestrationV2ThreadPr
     environmentId,
     activeThreadId: threadId,
     serverProjection,
+    pendingRequests: derivePendingThreadRequests(serverProjection),
     supportsQuestionAttachments: false,
     composerDraftTarget: DraftId.make("draft"),
     setComposerDraftPrompt: vi.fn(),

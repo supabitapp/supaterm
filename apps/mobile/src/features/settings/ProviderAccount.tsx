@@ -312,9 +312,9 @@ export function ProviderAccount({
       }}
     />
   ) : !active && unavailable ? (
-    <Text className="text-sm text-foreground-muted">
-      {provider.enabled ? gt`Not installed` : gt({ context: "provider status" })`Disabled`}
-    </Text>
+    provider.enabled ? (
+      <Text className="text-sm text-foreground-muted">{gt`Not installed`}</Text>
+    ) : null
   ) : !active && auth.error ? (
     <Button
       label={gt`Retry`}

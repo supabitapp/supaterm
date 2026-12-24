@@ -333,14 +333,12 @@ const layerPolicyWatch = Layer.effectDiscard(
     yield* settings.streamChanges.pipe(
       Stream.runForEach((current) =>
         gateway.policyChanged((threadId, server) =>
-          current.mcpGatewayEnabled
-            ? projections.getThreadShell(threadId).pipe(
-                Effect.map((thread) =>
-                  gatewayStillAllows(current, thread, server, settings.managedPolicy),
-                ),
-                Effect.orElseSucceed(() => undefined),
-              )
-            : Effect.succeed(false),
+          projections.getThreadShell(threadId).pipe(
+            Effect.map((thread) =>
+              gatewayStillAllows(current, thread, server, settings.managedPolicy),
+            ),
+            Effect.orElseSucceed(() => undefined),
+          ),
         ),
       ),
       Effect.forkScoped,

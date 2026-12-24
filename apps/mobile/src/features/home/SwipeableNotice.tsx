@@ -91,7 +91,7 @@ export function SwipeableNotice(props: {
       <GestureDetector gesture={gesture}>
         <Animated.View
           collapsable={false}
-          className={props.wide ? "w-full" : "self-center"}
+          className={props.wide ? "w-full" : "max-w-full self-center"}
           style={animatedStyle}
           onLayout={(event) => {
             height.set(event.nativeEvent.layout.height);

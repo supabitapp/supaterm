@@ -1268,7 +1268,7 @@ it.live("resolves a path inside a git worktree of the project's repository to th
     const other = project("project-other", otherRoot);
     for (const file of ["pkg/index.ts", "pkg/new.ts"]) {
       const error = yield* Effect.flip(resolveFrom([alias, other], repo, file));
-      assert.strictEqual(error._tag, "ThreadUsageError");
+      assert.strictEqual(error._tag, "CliProjectAmbiguousError");
       assert.include(error.message, "sample-alias (project-alias)");
       assert.include(error.message, "other-alias (project-other)");
     }

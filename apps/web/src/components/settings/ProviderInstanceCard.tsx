@@ -14,8 +14,8 @@ import {
   seedEnvironmentDraft,
   withEnvironmentRowSecret,
 } from "@supaterm/client-runtime/provider-environment-variables";
+import { managedInstanceLocks } from "@supaterm/client-runtime/managed-policy";
 import {
-  managedInstanceLocks,
   managedProviderEnableDenial,
   readCodexSetupMode,
   readProviderConfigText,

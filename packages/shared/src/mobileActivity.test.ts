@@ -121,6 +121,22 @@ describe("activityRows", () => {
       expected: [["parent", "user_input"]],
     },
     {
+      case: "a finished side chat announces its own result and a finished subagent does not",
+      threads: [
+        parent,
+        ...(["sideChat", "subagent"] as const).map((kind) =>
+          shell(kind, {
+            ...child(kind, kind),
+            activityRunStatus: null,
+            status: "completed",
+            latestRunId: RunId.make(`run:${kind}`),
+            latestRunCompletedAt: at(5),
+          }),
+        ),
+      ],
+      expected: [["sideChat", "completed"]],
+    },
+    {
       case: "an archived child cannot put its parent back in the approval queue",
       threads: [
         parent,

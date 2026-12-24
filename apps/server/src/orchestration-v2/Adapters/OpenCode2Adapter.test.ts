@@ -2117,6 +2117,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
           ...opening,
           ...reqData("session.get", { sessionID: SESSION }, sessionInfo()),
           ...openRequests(),
+          ...activeSeq(),
           ...req("rpc.call", "<any>", { output: null }),
           ...reqData("job.list", { kind: "shell" }, []),
           ...req("job.list", query, { status: 404, body: {} }),

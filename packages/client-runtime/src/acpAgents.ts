@@ -118,8 +118,7 @@ export function acpAgentChoices(
 ) {
   const labels = (ids: ReadonlyArray<EnvironmentId>) =>
     environments
-      .filter(({ environmentId }) => ids.includes(environmentId))
-      .map(({ label }) => label)
+      .flatMap(({ environmentId, label }) => (ids.includes(environmentId) ? [label] : []))
       .join(", ");
   const answered = searches.filter(({ agents }) => agents !== null);
   const found = new Map<string, AcpRegistrySearchAgent>();

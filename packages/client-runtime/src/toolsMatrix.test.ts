@@ -12,6 +12,7 @@ import { environmentFormChoice, settleFormSave, toggleFormEnvironment } from "./
 import {
   addsWithoutForm,
   buildToolRows,
+  gatewayOffNote,
   saveServerDraftTo,
   toolAddSource,
   toolCellActions,
@@ -243,5 +244,45 @@ describe("tools matrix", () => {
     const different = environment("a", { mcpServers: { docs: http("https://other.example") } });
     expect(targets(different).complete).toBe(false);
     expect(targets(back, { ...draft, url: "https://new.example" }).complete).toBe(false);
+  });
+
+  it("says why sign-in is unavailable when a policy turns the gateway off", () => {
+    const off = (signIn: "signed-in" | "signed-out") => ({
+      name: signIn,
+      summary: "https://docs.example",
+      unavailable: "labs-off" as const,
+      signIn,
+    });
+    const policyOff = (id: string, signIns: ReadonlyArray<"signed-in" | "signed-out">) =>
+      environment(
+        id,
+        {},
+        {
+          policy: {
+            organization: "Example Corp",
+            lockedSettings: [],
+            limits: { mcpGateway: false },
+          },
+          gateway: read({ enabled: false, servers: signIns.map(off) }),
+        },
+      );
+    const note = (environments: ReadonlyArray<ToolsEnvironment>) => {
+      const text = gatewayOffNote(environments);
+      return text === null ? null : mSource(text);
+    };
+
+    expect(note([policyOff("a", ["signed-out"])])).toBe(
+      "The MCP gateway is off, so you can't sign in here.",
+    );
+    expect(note([policyOff("a", ["signed-in"])])).toBe(
+      "The MCP gateway is off, so agents don't use these sign-ins.",
+    );
+    expect(note([policyOff("a", ["signed-in", "signed-out"])])).toBe(
+      "The MCP gateway is off, so you can't sign in here and agents don't use these sign-ins.",
+    );
+    expect(note([policyOff("a", ["signed-out"]), environment("b", {})])).toBe(
+      "The MCP gateway is off on a, so sign-ins aren't used there.",
+    );
+    expect(note([policyOff("a", []), environment("b", {})])).toBeNull();
   });
 });

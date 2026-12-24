@@ -22,7 +22,7 @@ CLAUDE_CONFIG_DIR=~/.claude_personal claude auth login
 
 Add a second Claude instance with **Add provider** in **Settings → Providers**, pointing **CLAUDE_CONFIG_DIR path** to `~/.claude_personal` (leave empty for the default directory). Always use `CLAUDE_CONFIG_DIR` rather than `HOME` so system keychain paths stay intact.
 
-- To share installed plugins and marketplaces with your default account, set **CLAUDE_CODE_PLUGIN_CACHE_DIR path** on the second account to `~/.claude/plugins`. Use the plugins folder on the server. Updates and plugin data are shared. Enable plugins in each account and sign in to connected services separately if prompted. Clear the field to use the environment variable or the account's own plugins folder.
+- To share installed plugins and marketplaces with your default account, set **Shared plugins folder** on the second account to `~/.claude/plugins`. Use the plugins folder on the server. Updates and plugin data are shared. Enable plugins in each account and sign in to connected services separately if prompted. Clear the field to use the environment variable or the account's own plugins folder.
 - Existing threads can only switch between Claude instances sharing the same config directory.
 - Put API keys and endpoint overrides in **Environment variables** (not **Launch arguments**).
 - Paths in `--settings` and `--append-system-prompt-file` expand `~` to the server's home directory; other relative paths resolve from the thread's workspace.
@@ -48,7 +48,7 @@ Add a second Claude instance with **Add provider** in **Settings → Providers**
 ## Skills and MCP sign-in
 
 - **Skills**: Loaded from `<CLAUDE_CONFIG_DIR>/skills`, the project's `.claude/skills` (config dir wins on name collisions), and enabled Claude plugins (e.g. `plugin:review`). Invoke via `$`. Send `disable-model-invocation` skills one per message.
-- **MCP OAuth**: When a Claude MCP server needs sign-in, open **Settings → Providers** (or **Settings → Tools** with the MCP gateway on), select **Sign in** next to the server, approve in your browser, and paste the final redirect URL into Supaterm (**Finish sign-in**). Connectors added on `claude.ai` authenticate there instead.
+- **MCP OAuth**: When a Claude MCP server needs sign-in, open **Settings → Tools**, select **Sign in** next to the server, approve in your browser, and paste the final redirect URL into Supaterm (**Finish sign-in**). Connectors added on `claude.ai` authenticate there instead.
 
 ## Claude in Chrome
 

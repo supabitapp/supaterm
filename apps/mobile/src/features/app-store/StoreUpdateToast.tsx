@@ -20,24 +20,27 @@ export function StoreUpdateToast(props: {
   const shown =
     update !== null &&
     AsyncResult.isSuccess(preferences) &&
-    preferences.value.dismissedStoreUpdate !== update;
+    preferences.value.dismissedStoreUpdate !== update.id;
   const releaseClearance = useEffectEvent(() => props.onCollapsedHeightChange(null));
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- the notice slot also empties without an event, when the machine load pill leaves and no update is offered
   useEffect(() => {
     if (!shown) releaseClearance();
   }, [shown]);
   if (!shown) return null;
-  const message = gt`Update available`;
+  const message =
+    update.version === null
+      ? gt`Update available`
+      : gt`Update ${{ version: update.version }} available`;
   return (
     <SwipeableNotice
-      key={update}
+      key={update.id}
       label={message}
-      onDismiss={() => void savePreferences({ dismissedStoreUpdate: update })}
+      onDismiss={() => void savePreferences({ dismissedStoreUpdate: update.id })}
     >
       <Toast
+        variant="capsule"
         message={message}
-        icon="arrow.down.circle"
-        singleLine
+        icon="arrow.up.circle"
         action={{ label: gt`Update`, onPress: openStorePage }}
         onCollapsedHeightChange={props.onCollapsedHeightChange}
       />

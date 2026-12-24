@@ -38,7 +38,7 @@ import {
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import * as PendingSettleScripts from "./PendingSettleScripts.ts";
+import * as PendingDoneScripts from "./PendingDoneScripts.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ThreadDoneService from "./ThreadDoneService.ts";
 
@@ -401,10 +401,7 @@ it.effect(
         new Set(
           shell.threads
             .filter((thread) =>
-              ThreadDoneService.isAutoMarkDoneCandidate(
-                thread,
-                DateTime.toEpochMillis(now),
-              ),
+              ThreadDoneService.isAutoMarkDoneCandidate(thread, DateTime.toEpochMillis(now)),
             )
             .map((thread) => thread.id),
         ),
@@ -531,7 +528,7 @@ it.effect("a shared branch lookup settles only threads that linked the PR before
       },
     };
     const dependencies = Layer.mergeAll(
-      PendingSettleScripts.layer,
+      PendingDoneScripts.layer,
       pullRequestServiceTestLayer(),
       gitManagerTestLayer({
         branchPullRequest: () =>
@@ -569,7 +566,7 @@ it.effect("a shared branch lookup settles only threads that linked the PR before
       const store = yield* ProjectionStore.ProjectionStoreV2;
       const fs = yield* FileSystem.FileSystem;
       yield* projects.create({
-        projectId: ProjectId.make("project:settlement"),
+        projectId: ProjectId.make("project:completion"),
         commandId: CommandId.make("settlement:project"),
         title: "Fork",
         workspaceRoot: yield* fs.makeTempDirectoryScoped(),

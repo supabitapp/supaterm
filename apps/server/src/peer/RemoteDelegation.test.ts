@@ -626,7 +626,7 @@ const boxToolkitLayer = (thread: BoxThread, options?: BoxOptions) => {
               Effect.as({ sequence: 0, storedEvents: [] }),
             )
           : Effect.die(`The box does not expect ${command.type}`),
-    markThreadDone: (input) =>
+    closeThread: (input) =>
       Effect.gen(function* () {
         const refusal = yield* Ref.get(thread.doneRefusal);
         if (refusal !== null) {
@@ -746,7 +746,7 @@ const boxToolkitLayer = (thread: BoxThread, options?: BoxOptions) => {
           ),
         sendToThread: (input) =>
           there(mocked.sendToThread(input), (real) => real.sendToThread(input)),
-        markThreadDone: mocked.markThreadDone,
+        closeThread: mocked.closeThread,
       }),
     ),
   );
@@ -3303,7 +3303,8 @@ it.effect("a parent marked Done marks its task's thread there Done after a resta
           yield* taskResult(before, task.taskId);
           yield* endParentRun(before);
           yield* Ref.set(b.descriptor, descriptorOf("environment-elsewhere", "Elsewhere"));
-          yield* before.threads.markThreadDone({
+          yield* before.threads.closeThread({
+            action: "mark-done",
             threadId: parentThreadId,
             commandId: CommandId.make("command:mark-done:laptop-parent"),
             byOwnAgent: false,
@@ -3367,7 +3368,8 @@ it.effect.each([
       yield* Ref.set(thread.doneRefusal, refusal);
       // The box sleeps through the first attempt only when the parent is to change meanwhile.
       if (undo) yield* Ref.set(b.descriptor, descriptorOf("environment-elsewhere", "Elsewhere"));
-      const marked = yield* a.threads.markThreadDone({
+      const marked = yield* a.threads.closeThread({
+        action: "mark-done",
         threadId: parentThreadId,
         commandId: CommandId.make("command:mark-done:laptop-parent"),
         byOwnAgent: false,
@@ -3413,7 +3415,8 @@ it.effect("a Done whose answer is lost is sent again, though the box answers rea
       yield* taskResult(a, delegated.taskId);
       yield* endParentRun(a);
       yield* Ref.set(b.loseReply, true);
-      const marked = yield* a.threads.markThreadDone({
+      const marked = yield* a.threads.closeThread({
+        action: "mark-done",
         threadId: parentThreadId,
         commandId: CommandId.make("command:mark-done:laptop-parent"),
         byOwnAgent: false,

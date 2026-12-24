@@ -382,7 +382,7 @@ describe("evaluatePullRequestWatch", () => {
     for (const before of [running, omitted, started]) {
       const settled = evaluatePullRequestWatch(before.next, held, noRemarks);
       assert.deepEqual(settled.changes, [
-        { kind: "checks-passed", count: 1, required: false },
+        { kind: "checks-passed", count: 1, required: false, pending: [] },
         { kind: "checks-awaiting-approval", checks: [deploy] },
       ]);
       assert.isFalse(settled.next.checksPending);
@@ -410,7 +410,7 @@ describe("evaluatePullRequestWatch", () => {
     );
     for (const before of [late, failing]) {
       assert.deepEqual(evaluatePullRequestWatch(before.next, held, noRemarks).changes, [
-        { kind: "checks-passed", count: 1, required: false },
+        { kind: "checks-passed", count: 1, required: false, pending: [] },
         { kind: "checks-awaiting-approval", checks: [deploy] },
       ]);
     }
@@ -424,7 +424,7 @@ describe("evaluatePullRequestWatch", () => {
       [both, [deploy, preview]],
     ] as const) {
       assert.deepEqual(evaluatePullRequestWatch(alone.next, detail(read), noRemarks).changes, [
-        { kind: "checks-passed", count: 1, required: false },
+        { kind: "checks-passed", count: 1, required: false, pending: [] },
         { kind: "checks-awaiting-approval", checks: holds },
       ]);
     }
@@ -434,7 +434,12 @@ describe("evaluatePullRequestWatch", () => {
     for (const status of ["action-required", "pending"] as const) {
       const optional = { checks: [required, check("lint", "pending"), { ...deploy, status }] };
       const passed = evaluatePullRequestWatch(running.next, detail(optional), noRemarks);
-      assert.deepEqual(passed.changes[0], { kind: "checks-passed", count: 1, required: true });
+      assert.deepEqual(passed.changes[0], {
+        kind: "checks-passed",
+        count: 1,
+        required: true,
+        pending: status === "pending" ? ["lint", deploy.name] : ["lint"],
+      });
       // The same required checks are not told twice when the owed check goes away.
       const gone = detail({ checks: [required, deploy] });
       assert.deepEqual(evaluatePullRequestWatch(passed.next, gone, noRemarks).changes, []);
@@ -447,7 +452,7 @@ describe("evaluatePullRequestWatch", () => {
       const deployed = detail({ checks: [required, { ...deploy, status: "success" }] });
       assert.deepEqual(missed.changes, []);
       assert.deepEqual(evaluatePullRequestWatch(missed.next, deployed, noRemarks).changes, [
-        { kind: "checks-passed", count: 2, required: false },
+        { kind: "checks-passed", count: 2, required: false, pending: [] },
       ]);
     }
     const gated = detail({ checks: [required, { ...deploy, required: true }] });
@@ -499,18 +504,18 @@ describe("evaluatePullRequestWatch", () => {
       noRemarks,
     );
     assert.deepEqual(early.changes, [
-      { kind: "checks-passed", count: 2, required: false },
+      { kind: "checks-passed", count: 2, required: false, pending: [] },
       { kind: "checks-awaiting-approval", checks: [production] },
     ]);
     const second = detail({ checks: [test, deployed, production] });
     const next = evaluatePullRequestWatch(missed.next, second, noRemarks);
     assert.deepEqual(next.changes, [
-      { kind: "checks-passed", count: 2, required: false },
+      { kind: "checks-passed", count: 2, required: false, pending: [] },
       { kind: "checks-awaiting-approval", checks: [production] },
     ]);
     const done = detail({ checks: [test, deployed, { ...production, status: "success" }] });
     assert.deepEqual(evaluatePullRequestWatch(next.next, done, noRemarks).changes, [
-      { kind: "checks-passed", count: 3, required: false },
+      { kind: "checks-passed", count: 3, required: false, pending: [] },
     ]);
   });
 

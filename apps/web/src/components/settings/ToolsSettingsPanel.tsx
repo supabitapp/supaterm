@@ -34,6 +34,8 @@ import { useSettingsScope } from "./SettingsScopeContext";
 import {
   classifyMcpServerGroup,
   configOf,
+  GATEWAY_OFF_MESSAGES,
+  gatewayOffImpact,
   MCP_SERVER_GROUP_LABELS,
   sortMcpServers,
   mcpServerNote,
@@ -334,9 +336,15 @@ function McpServerRows({
     );
   }
 
+  const offImpact = gatewayOffImpact(query.data.enabled, query.data.servers);
   const servers = sortMcpServers(query.data.servers);
   return section(
     <>
+      {offImpact !== null ? (
+        <p className="px-4 py-2 text-xs text-muted-foreground first:rounded-t-xl">
+          {m(GATEWAY_OFF_MESSAGES[offImpact])}
+        </p>
+      ) : null}
       {notice}
       <div className="@container/servers divide-y divide-border/50">
         {servers.map((server) => (

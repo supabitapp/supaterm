@@ -4,8 +4,8 @@ import {
   editArgumentRow,
   newArgumentRow,
 } from "@supaterm/client-runtime/argument-rows";
+import { PlusIcon, XIcon } from "@supaterm/icons";
 import { T, useGT } from "gt-react";
-import { PlusIcon, XIcon } from "lucide-react";
 import { type ClipboardEvent, type ReactNode, useState } from "react";
 
 import { Button } from "../ui/button";
@@ -74,7 +74,7 @@ export function ArgumentRows({
           {rows.map((row, index) => {
             if (readOnly) {
               return (
-                <code key={row.id} className="block min-w-0 truncate text-xs">
+                <code key={row.id} className="block text-xs wrap-anywhere whitespace-pre-wrap">
                   {row.value}
                 </code>
               );
@@ -82,6 +82,7 @@ export function ArgumentRows({
             const input = {
               size: "sm",
               font: "mono",
+              className: "min-w-0 flex-1",
               value: row.value,
               autoFocus: row.id === addedId,
               autoComplete: "off",
@@ -98,7 +99,7 @@ export function ArgumentRows({
                 )}
                 <Button
                   type="button"
-                  size="icon-micro"
+                  size="icon-sm"
                   variant="ghost-destructive"
                   onClick={() => onChange(rows.filter(({ id }) => id !== row.id))}
                   aria-label={gt`Remove argument ${{ number: index + 1 }}`}

@@ -4,9 +4,6 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeChildProcess from "node:child_process";
 
 import { withTerminalLease } from "../workspace/workspaceLease.ts";
-import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
-import type { ResourceMonitorProcessTableEntry } from "@supaterm/contracts/resourceTelemetry";
-import { ClaudeSettings, CodexSettings } from "@supaterm/contracts/settings";
 import {
   ProviderInstanceId,
   type ProviderInstanceEnvironmentVariable,

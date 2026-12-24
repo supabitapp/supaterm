@@ -47,6 +47,8 @@ import type { createServerEnvironmentAtoms } from "./state/server.ts";
 import {
   configOf,
   type EnvironmentMcpFailures,
+  GATEWAY_OFF_MESSAGES,
+  gatewayOffImpact,
   type McpServerCommands,
   type McpServerFailure,
   mcpServerNote,
@@ -1128,6 +1130,26 @@ export function saveServerDraftTo(
     );
     return result;
   });
+}
+
+/** Says where the gateway being off affects sign-ins, or null when it affects none. */
+export function gatewayOffNote(environments: ReadonlyArray<ToolsEnvironment>): string | Msg | null {
+  const affected = environments.flatMap(({ gateway, projects, label }) => {
+    const impact =
+      gateway.data === null
+        ? null
+        : gatewayOffImpact(gateway.data.enabled, [
+            ...gateway.data.servers,
+            ...[...projects.values()].flatMap((read) => read.data?.servers ?? []),
+          ]);
+    return impact === null ? [] : [{ label, impact }];
+  });
+  if (affected.length === 0) return null;
+  return environments.length === 1
+    ? GATEWAY_OFF_MESSAGES[affected[0]!.impact]
+    : msg`The MCP gateway is off on ${{
+        environments: affected.map(({ label }) => label).join(", "),
+      }}, so sign-ins aren't used there.`;
 }
 
 /** The connected environments whose servers couldn't be read, to try again. */

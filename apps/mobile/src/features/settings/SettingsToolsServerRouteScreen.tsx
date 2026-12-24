@@ -7,6 +7,7 @@ import {
 import {
   addCopiedServer,
   addsWithoutForm,
+  gatewayOffNote,
   isToolWriteAction,
   refreshToolsEnvironment,
   toolActionLabel,
@@ -241,6 +242,12 @@ function ServerSections(props: {
   const lockLines = locks.every(({ text }) => text === locks[0]?.text)
     ? locks.slice(0, 1).map(({ text }) => text)
     : locks.map(({ label, text }) => `${label}: ${text}`);
+  const gatewayOff = gatewayOffNote(
+    row.cells.flatMap((cell) =>
+      cell.gateway?.unavailable === "labs-off" ? [cell.environment] : [],
+    ),
+  );
+  const environmentsFooter = [...lockLines, ...(gatewayOff === null ? [] : [m(gatewayOff)])];
 
   return (
     <>
@@ -282,7 +289,7 @@ function ServerSections(props: {
       <SettingsSection
         separated
         {...(single ? {} : { title: gt`Environments` })}
-        {...(lockLines.length > 0 ? { footer: lockLines.join("\n") } : {})}
+        {...(environmentsFooter.length > 0 ? { footer: environmentsFooter.join("\n") } : {})}
       >
         {shownEnvironments.flatMap((environment) => {
           const cells = row.cells.filter(

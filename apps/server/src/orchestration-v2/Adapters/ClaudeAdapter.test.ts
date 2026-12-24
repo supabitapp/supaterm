@@ -504,7 +504,7 @@ it.effect("leaves servers from Claude's own config to Claude and routes only Sup
         tools: agentTools(
           [
             { name: "files", transport: files },
-            { name: "watcher", transport: files },
+            { name: "watcher", transport: files, eager: true },
           ],
           [],
           ["disabled"],
@@ -522,7 +522,6 @@ it.effect("leaves servers from Claude's own config to Claude and routes only Sup
       },
       directory,
       routes,
-      eager: ["watcher"],
       unit: undefined,
       spawn: undefined,
       pid: () => undefined,
@@ -8042,6 +8041,7 @@ describe("ClaudeAdapter rollback", () => {
           sourceRunHasAssistantMessage: Effect.succeed(reply !== undefined),
           sourceProviderThread: h.providerThread,
           sourceProviderTurns: [previous, boundary, active],
+          sourceActive: true,
           providerTurnId: boundary.id,
           targetThreadId: ThreadId.make("thread-claude-fork-before-wake"),
         };

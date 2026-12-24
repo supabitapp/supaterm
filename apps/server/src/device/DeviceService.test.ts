@@ -1453,17 +1453,15 @@ it.effect("reconciles SSH and opt-in Simlock hosts without publishing no-op chan
       maxLeaseMinutes: 60,
     } as const;
     const identity = service.simlockIdentity({ gatewayUrl: pool.gatewayUrl, hostId: pool.id });
-    expect(yield* update({ simlockDeviceHosts: [pool] })).toEqual(removed);
-    expect((yield* identity.pipe(Effect.flip)).reason).toContain("disabled");
-    const enabled = yield* update({ simlockDeviceHostsEnabled: true });
-    expect(enabled.hosts.map((entry) => entry.kind)).toEqual(["local", "simlock"]);
+    const pooled = yield* update({ simlockDeviceHosts: [pool] });
+    expect(pooled.hosts.map((entry) => entry.kind)).toEqual(["local", "simlock"]);
     expect(yield* identity).toEqual({
       gatewayUrl: pool.gatewayUrl,
       signedInAs: "worker",
       tokenSource: "settings",
     });
-    const disabled = yield* update({ simlockDeviceHostsEnabled: false });
-    expect(disabled.hosts.map((entry) => entry.kind)).toEqual(["local"]);
+    const emptied = yield* update({ simlockDeviceHosts: [] });
+    expect(emptied.hosts.map((entry) => entry.kind)).toEqual(["local"]);
   }).pipe(
     Effect.scoped,
     Effect.provide(

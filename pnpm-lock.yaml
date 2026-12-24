@@ -356,7 +356,7 @@ packageExtensionsChecksum: sha256-GmTQFNfgJiAEdUdYAqEwW75+6uCXBNC4YYdsP91zt7U=
 pnpmfileChecksum: sha256-a56FB/lnIE999fWv18EACQlvQL9oEI8OID0YiG108Ck=
 
 patchedDependencies:
-  '@cursor/sdk@1.7.0': 1bfc998a89fe3660e12f57d9d5e313d38294b0ebf22733aa588b3eb57ec4a884
+  '@cursor/sdk@1.7.0': 423daf2dcc5640434e5d5341b10e59af4a602ddc5bf88dbed55d29a72f4d652d
   '@effect/platform-node-shared@4.2.0': 393050df0c8016bd28dd54bd330bd658ad48bc1a7b0fc25c007d772fc430f987
   '@electron-webauthn/macos@1.3.1': cfa83f4c518e00964bddb1e020b9b6bc439716b12695f2b922b814f38f70b56b
   '@exodus/bytes@1.15.1': ceab67463db8cb74dcb2ced48eff4cc8ae9de925ae4cd2173a59a0dfba667bd8
@@ -757,6 +757,9 @@ importers:
       expo-sqlite:
         specifier: ~58.0.20
         version: 58.0.20(@types/react@19.3.0)(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
+      expo-store-review:
+        specifier: ~58.0.3
+        version: 58.0.3(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))
       expo-symbols:
         specifier: ~58.0.5
         version: 58.0.5(@types/react@19.3.0)(expo-font@58.0.12(@types/react@19.3.0)(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0))(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
@@ -895,7 +898,7 @@ importers:
         version: 0.7.1
       '@cursor/sdk':
         specifier: 1.7.0
-        version: 1.7.0(patch_hash=1bfc998a89fe3660e12f57d9d5e313d38294b0ebf22733aa588b3eb57ec4a884)(zod@4.6.7)
+        version: 1.7.0(patch_hash=423daf2dcc5640434e5d5341b10e59af4a602ddc5bf88dbed55d29a72f4d652d)(zod@4.6.7)
       '@effect/platform-node':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca))(redis@6.2.1)
@@ -1859,7 +1862,7 @@ importers:
     dependencies:
       '@cursor/sdk':
         specifier: 1.7.0
-        version: 1.7.0(patch_hash=1bfc998a89fe3660e12f57d9d5e313d38294b0ebf22733aa588b3eb57ec4a884)(zod@4.6.7)
+        version: 1.7.0(patch_hash=423daf2dcc5640434e5d5341b10e59af4a602ddc5bf88dbed55d29a72f4d652d)(zod@4.6.7)
       '@supaterm/contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -9641,6 +9644,12 @@ packages:
       react: '*'
       react-native: '*'
 
+  expo-store-review@58.0.3:
+    resolution: {integrity: sha512-gyWrg9nFL0N6Jl+FOj5Q0TJT17X6BkkIep3zQLRG/PHxqAul0vY3KCOXqIYBigCUg94hSFzQbvbaFP5Yhkq9Hg==}
+    peerDependencies:
+      expo: '*'
+      react-native: '*'
+
   expo-structured-headers@58.0.1:
     resolution: {integrity: sha512-wIduvAIUdGQk82osLjFiYYq3TFHUdG4RgmN+C//EySxn/2PTu0RsJsdgBtXrp/OT3YGeesNgfzb1mFxq5Zhp0g==}
 
@@ -14755,7 +14764,7 @@ snapshots:
   '@cursor/sdk-win32-x64@1.7.0':
     optional: true
 
-  '@cursor/sdk@1.7.0(patch_hash=1bfc998a89fe3660e12f57d9d5e313d38294b0ebf22733aa588b3eb57ec4a884)(zod@4.6.7)':
+  '@cursor/sdk@1.7.0(patch_hash=423daf2dcc5640434e5d5341b10e59af4a602ddc5bf88dbed55d29a72f4d652d)(zod@4.6.7)':
     dependencies:
       '@statsig/js-client': 3.31.0
       zod: 4.6.7
@@ -20575,6 +20584,11 @@ snapshots:
       await-lock: 2.2.2
       expo: 58.1.5(b86df3c1071bb0f017daf9d0cb1c4c7b)
       react: 19.3.0
+      react-native: 0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1)
+
+  expo-store-review@58.0.3(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1)):
+    dependencies:
+      expo: 58.1.5(b86df3c1071bb0f017daf9d0cb1c4c7b)
       react-native: 0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1)
 
   expo-structured-headers@58.0.1: {}

@@ -38,9 +38,6 @@ const EMPTY_QUIET_VISIBLE_TURN_ITEMS: ReadonlyArray<ThreadStructureVisibleTurnIt
   [],
 );
 const EMPTY_VALUE_ATOM = Atom.make(null).pipe(Atom.withLabel("mobile-thread-value:empty"));
-const EMPTY_QUIET_VISIBLE_TURN_ITEMS_ATOM = Atom.make(EMPTY_QUIET_VISIBLE_TURN_ITEMS).pipe(
-  Atom.withLabel("mobile-thread-quiet-visible-turn-items:empty"),
-);
 const EMPTY_THREAD_STATUS_ATOM = Atom.make<EnvironmentThreadState["status"]>(
   EMPTY_ENVIRONMENT_THREAD_STATE.status,
 ).pipe(Atom.withLabel("mobile-thread-status:empty"));
@@ -98,7 +95,7 @@ export function useThreadHasForkSource(ref: ScopedThreadRef | null): boolean {
 }
 
 /** The structure without rows and nodes, held through tool starts and finishes; see ThreadOutline. */
-export function useThreadOutline(ref: ScopedThreadRef | null): EnvironmentThreadOutline | null {
+function useThreadOutline(ref: ScopedThreadRef | null): EnvironmentThreadOutline | null {
   return useAtomValue(
     ref === null ? EMPTY_THREAD_OUTLINE_ATOM : environmentThreadDetails.threadOutlineAtom(ref),
   );
@@ -120,7 +117,7 @@ export function useThreadStructureValue<A>(
   return ref === null ? select(null) : (value as A);
 }
 
-/** As `useThreadStructureValue`, over the rows `useQuietVisibleTurnItems` returns. */
+/** As `useThreadStructureValue`, over rows that keep their value through streamed text deltas. */
 export function useQuietVisibleTurnItemsValue<A>(
   ref: ScopedThreadRef | null,
   select: (rows: ReadonlyArray<ThreadStructureVisibleTurnItem>) => A,
@@ -162,17 +159,6 @@ export function useSelectedThreadComposerMetadata() {
       : environmentThreadDetails.queuedCountAtom(selectedThreadRef),
   );
   return { reportedModelSelection, queuedCount };
-}
-
-/** Keeps its value through streamed assistant text and reasoning deltas. */
-export function useQuietVisibleTurnItems(
-  ref: ScopedThreadRef | null,
-): ReadonlyArray<ThreadStructureVisibleTurnItem> {
-  return useAtomValue(
-    ref === null
-      ? EMPTY_QUIET_VISIBLE_TURN_ITEMS_ATOM
-      : environmentThreadDetails.quietVisibleTurnItemsAtom(ref),
-  );
 }
 
 /**

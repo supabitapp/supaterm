@@ -181,10 +181,6 @@ vi.mock("@supaterm/client-runtime/environment", () => ({
   scopeProjectRef: (environmentId: string, projectId: string) => ({ environmentId, projectId }),
   scopeThreadRef: (environmentId: string, threadId: string) => ({ environmentId, threadId }),
 }));
-vi.mock("@supaterm/contracts/providerPolicy", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@supaterm/contracts/providerPolicy")>()),
-  DEFAULT_RUNTIME_MODE: "default",
-}));
 vi.mock("@supaterm/contracts/settings", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@supaterm/contracts/settings")>()),
   DEFAULT_SERVER_SETTINGS: {},

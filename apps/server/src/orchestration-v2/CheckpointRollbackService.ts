@@ -663,7 +663,7 @@ export const layer: Layer.Layer<
         thread: committed.thread,
         ordinals: committed.runsToRollback.map((run) => run.ordinal),
       });
-    });
+    }, Effect.scoped);
 
     return CheckpointRollbackServiceV2.of({
       // The inner execute owns the rollback span; this wrapper selects the workspace lease.

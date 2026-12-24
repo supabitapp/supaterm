@@ -13,6 +13,7 @@ import {
   resolveCurrentOriginPairingUrl,
   resolvePairingLinkRoutes,
   resolvePairingShareValue,
+  savedRelayConnection,
   selectPairingShareOption,
   togglePairingScopeSelection,
 } from "./environmentAccess.ts";
@@ -174,7 +175,11 @@ describe("selectPairingShareOption", () => {
 
 describe("connectedPairingEndpoints", () => {
   const environmentId = EnvironmentId.make("env");
-  const bearer = (httpBaseUrl: string, learned = false): ConnectionRoute => ({
+  const bearer = (
+    httpBaseUrl: string,
+    learned = false,
+    relayUrls?: readonly [string, ...Array<string>],
+  ): ConnectionRoute => ({
     target: new BearerConnectionTarget({
       environmentId,
       label: "Host",
@@ -188,6 +193,7 @@ describe("connectedPairingEndpoints", () => {
         httpBaseUrl,
         wsBaseUrl: httpBaseUrl.replace("http", "ws"),
         ...(learned ? { learned: true } : {}),
+        ...(relayUrls === undefined ? {} : { iroh: { relayUrls } }),
       }),
     ),
   });
@@ -228,6 +234,39 @@ describe("connectedPairingEndpoints", () => {
         prepared: { httpBaseUrl: relayEndpoint },
       }).map(({ id }) => id),
     ).toEqual(["public-relay"]);
+  });
+
+  it("keeps the host's own relays in a link made over the Encrypted Relay", () => {
+    const customRelays = ["https://custom-relay.invalid/"] as const;
+    const entry = { ...bearer(relayEndpoint, false, customRelays), enabled: true };
+    const relayLink = (relay: ReturnType<typeof savedRelayConnection>) => {
+      if (relay === null) return null;
+      const { pairingHints } = resolvePairingLinkRoutes(
+        connectedPairingEndpoints({
+          entry,
+          directEndpoints: undefined,
+          prepared: { httpBaseUrl: relayEndpoint },
+        }),
+        { environmentId },
+        relay,
+        { publicRelayEnabled: true },
+      );
+      return resolveRemotePairingTarget({
+        pairingUrl: resolvePairingShareValue("CODE", relay.relayEndpoint, pairingHints).value,
+      });
+    };
+
+    expect(relayLink({ relayEndpoint, irohRelayUrls: customRelays })).toMatchObject({
+      httpBaseUrl: relayEndpoint,
+      irohRelayUrls: customRelays,
+    });
+    expect(relayLink(savedRelayConnection(entry))).toMatchObject({
+      httpBaseUrl: relayEndpoint,
+      irohRelayUrls: customRelays,
+    });
+    expect(
+      savedRelayConnection({ ...bearer("http://192.168.1.5:3773/"), enabled: true }),
+    ).toBeNull();
   });
 
   it("offers nothing when the environment is only known by a loopback address", () => {

@@ -33,7 +33,7 @@ import { ArgumentsSection } from "./ArgumentsSection";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 
-export const HIDDEN_VALUE = "••••••••";
+const HIDDEN_VALUE = "••••••••";
 
 const footerOf = (...lines: ReadonlyArray<string | undefined>) =>
   lines.filter(Boolean).join("\n") || undefined;

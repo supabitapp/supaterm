@@ -1,5 +1,6 @@
 import {
   type McpServerConfig,
+  type McpServerProjectOverride,
   type McpServerTransport,
   type McpServerName,
   type ResolvedMcpServer,
@@ -55,7 +56,7 @@ import { resolveAgentTools } from "../mcp/resolveAgentTools.ts";
 import * as ProviderSessionManager from "../orchestration-v2/ProviderSessionManager.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 
-type ServerChange = {
+export type ServerChange = {
   readonly name: McpServerName;
   readonly threadId: ThreadId | undefined;
 } & (
@@ -65,19 +66,25 @@ type ServerChange = {
       /** Whether it starts with every session; undefined leaves that as it is. */
       readonly eager?: boolean | undefined;
     }
-  | { readonly projectId: ProjectId; readonly config: null }
+  | { readonly projectId: ProjectId; readonly config: McpServerProjectOverride | null }
 );
 
 export function singleServerChange(patch: ServerSettingsPatch): ServerChange | undefined {
-  if (Object.keys(patch).length !== 1) return;
-  if (patch.removeProjectMcpServer) {
-    return { ...patch.removeProjectMcpServer, threadId: undefined, config: null };
+  const { mcpServers, setMcpServerEager, removeProjectMcpServer, setProjectMcpServer, ...rest } =
+    patch;
+  if (Object.values(rest).some((value) => value !== undefined)) return;
+  const projectChange = removeProjectMcpServer ?? setProjectMcpServer;
+  if (projectChange) {
+    if (mcpServers || setMcpServerEager || (removeProjectMcpServer && setProjectMcpServer)) return;
+    const { projectId, name } = projectChange;
+    return { projectId, name, threadId: undefined, config: setProjectMcpServer?.server ?? null };
   }
-  if (!patch.mcpServers) return;
-  const changes = Object.entries(patch.mcpServers);
+  if (!mcpServers) return;
+  const changes = Object.entries(mcpServers);
   if (changes.length !== 1) return;
   const [name, config] = changes[0]!;
-  return { name, config, threadId: undefined };
+  if (setMcpServerEager && setMcpServerEager.name !== name) return;
+  return { name, config, threadId: undefined, eager: setMcpServerEager?.eager };
 }
 
 /**
@@ -793,16 +800,17 @@ const make = Effect.gen(function* () {
 
   const beforeServerSaved = Effect.fn("McpSignIn.beforeServerSaved")(function* (input: {
     readonly current: ServerSettingsValue;
+    readonly projectId: ProjectId | undefined;
     readonly name: string;
     readonly previous: McpServerTransport | undefined;
-    readonly next: McpServerConfig | null;
+    readonly next: McpServerTransport | undefined;
   }) {
     const before = input.previous;
-    const after = input.next?.transport;
+    const after = input.next;
     if (Option.isNone(oauth) || after?.type !== "http") return;
     if (before !== undefined && (yield* sameGrant(input.name, before, after))) return;
-    // A project's own server there shares the grant, which is then in use, not left over.
-    if (yield* otherConfigUses(input.current, input.name, after)) return;
+    // Another config's server there shares the grant, which is then in use, not left over.
+    if (yield* otherConfigUses(input.current, input.name, after, input.projectId)) return;
     const [added] = yield* expanded([{ name: input.name, transport: after }]);
     if (added === undefined || !(yield* oauth.value.holdsToken(added))) return;
     yield* oauth.value.signOut(added).pipe(
@@ -819,11 +827,11 @@ const make = Effect.gen(function* () {
     readonly projectId: ProjectId | undefined;
     readonly name: string;
     readonly previous: McpServerTransport | undefined;
-    readonly next: McpServerConfig | null;
+    readonly next: McpServerTransport | undefined;
   }) {
     if (Option.isNone(oauth)) return;
     const before = input.previous;
-    const after = input.next?.transport;
+    const after = input.next;
     if (
       before?.type === "http" &&
       (after === undefined || !(yield* sameGrant(input.name, before, after)))
@@ -882,8 +890,9 @@ const make = Effect.gen(function* () {
       projectId === undefined
         ? current.mcpServers[input.name]?.transport
         : current.projectSettingsOverrides[projectId]?.mcpServers?.[input.name]?.transport;
+    const next = input.config?.transport;
     if (!isManagedSettingPath(managedPolicy, `mcpServers.${input.name}`)) {
-      yield* beforeServerSaved({ current, name: input.name, previous, next: input.config });
+      yield* beforeServerSaved({ current, projectId, name: input.name, previous, next });
     }
     // Once the save commits, its cleanup must run: cancelled in between, an old address's grant
     // would outlive the server it belonged to.
@@ -896,7 +905,9 @@ const make = Effect.gen(function* () {
                 ? {}
                 : { setMcpServerEager: { name: input.name, eager: input.eager } }),
             }
-          : { removeProjectMcpServer: { projectId, name: input.name } },
+          : input.config === null
+            ? { removeProjectMcpServer: { projectId, name: input.name } }
+            : { setProjectMcpServer: { projectId, name: input.name, server: input.config } },
       );
       yield* serverSaved({
         current,
@@ -904,7 +915,7 @@ const make = Effect.gen(function* () {
         threadId: input.threadId,
         name: input.name,
         previous,
-        next: input.config,
+        next,
       });
       return saved;
     }).pipe(Effect.uninterruptible);

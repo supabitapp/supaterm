@@ -1003,6 +1003,55 @@ it.effect("removing a project server signs out only its unshared address", () =>
   );
 });
 
+it.effect("a settings save that moves a server drops the sign-in at its old address", () => {
+  const projectId = ProjectId.make("project-a");
+  const name = McpServerName.make("notes");
+  const transport = { type: "http" as const, url: "https://notes.example/mcp", headers: [] };
+  const moved = {
+    enabled: true,
+    transport: { ...transport, url: "https://moved.example/mcp" },
+  };
+  const own = { name: McpServerName.make("private"), transport };
+  return withToolsHarness(
+    true,
+    {
+      extraServers: { notes: { enabled: true, transport } },
+      projectSettingsOverrides: {
+        [projectId]: { mcpServers: { private: { enabled: true, transport } } },
+      },
+    },
+    ({ service, calls }) =>
+      Effect.gen(function* () {
+        const save = (patch: Parameters<typeof McpSignIn.singleServerChange>[0]) => {
+          const change = McpSignIn.singleServerChange(patch);
+          return change === undefined
+            ? Effect.die("the patch was not saved as a server change")
+            : service.saveServer(change);
+        };
+        yield* service.gatewaySignInStart({ server: name });
+        yield* service.gatewaySignInComplete({ server: name, callbackUrl });
+        yield* service.gatewaySignInStart({ server: own.name, projectId });
+        yield* service.gatewaySignInComplete({ server: own.name, projectId, callbackUrl });
+
+        const saved = yield* save({
+          mcpServers: { [name]: moved },
+          setMcpServerEager: { name, eager: true },
+        });
+        assert.deepInclude(calls.signedOut, { name, transport });
+        assert.deepStrictEqual(saved.mcpServers[name], moved);
+        assert.include(saved.eagerMcpServers, name);
+
+        yield* save({ setProjectMcpServer: { projectId, name: own.name, server: moved } });
+        assert.deepInclude(calls.signedOut, own);
+        assert.deepStrictEqual(yield* service.gatewayServers({ projectId }), {
+          enabled: true,
+          servers: [{ name: own.name, summary: moved.transport.url, signIn: "signed-out" }],
+          projectId,
+        });
+      }),
+  );
+});
+
 it.effect("keeps a sign-in a project's own server at the same address still uses", () => {
   const url = "https://shared.example/mcp";
   const shared = { enabled: true, transport: { type: "http" as const, url, headers: [] } };

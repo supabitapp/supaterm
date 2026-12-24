@@ -34,7 +34,7 @@ import {
 } from "../../hooks/useSettings";
 
 import { cn } from "../../lib/utils";
-import { managedInstanceLocks } from "@supaterm/client-runtime/provider-instance-settings";
+import { managedInstanceLocks } from "@supaterm/client-runtime/managed-policy";
 import { useManagedPolicy } from "../../state/managedPolicy";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { Button } from "../ui/button";

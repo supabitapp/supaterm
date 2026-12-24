@@ -40,11 +40,11 @@ import {
   withProviderDraftArguments,
   withProviderDraftText,
 } from "./providerInstanceDraft.ts";
+import { managedInstanceLocks } from "./managedPolicy.ts";
 import { deriveAvailableInstanceId, deriveInstanceId } from "./providerInstanceIds.ts";
 import {
   canManageProviderAccount,
   describeProviderInstance,
-  managedInstanceLocks,
   managedProviderEnableDenial,
   readProviderConfigText,
   type ProviderInstanceDescription,
@@ -571,21 +571,25 @@ function describeNewProvider(
   draft: NewProviderDraft,
   resolve: M = mSource,
 ) {
-  const descriptions = environments.filter(isReady).map(({ config, providers }) =>
-    describeProviderInstance(
-      {
-        config,
-        providers,
-        projectIds: null,
-        row: {
-          instanceId: ProviderInstanceId.make("new"),
-          explicitInstance: newProviderInstance(draft),
-          driver: draft.driver,
-          isDefault: false,
-        },
-      },
-      resolve,
-    ),
+  const descriptions = environments.flatMap((environment) =>
+    isReady(environment)
+      ? [
+          describeProviderInstance(
+            {
+              config: environment.config,
+              providers: environment.providers,
+              projectIds: null,
+              row: {
+                instanceId: ProviderInstanceId.make("new"),
+                explicitInstance: newProviderInstance(draft),
+                driver: draft.driver,
+                isDefault: false,
+              },
+            },
+            resolve,
+          ),
+        ]
+      : [],
   );
   const [first] = descriptions;
   if (first === undefined) return undefined;
@@ -600,21 +604,6 @@ function describeNewProvider(
         },
       };
 }
-
-export const MULTIPLE_ACCOUNTS_FAQ_URL =
-  "https://github.com/supabitapp/supaterm/blob/main/docs/user/faq.md#can-i-add-a-bunch-of-accounts-for-one-provider";
-
-/** Whether an environment already has a signed-in account of a provider that discourages several. */
-export const hasSignedInAccount = (
-  environments: ReadonlyArray<Pick<ProvidersEnvironment, "providers">>,
-  driver: ProviderDriverKind,
-): boolean =>
-  (driver === "codex" || driver === "claudeAgent") &&
-  environments.some(({ providers }) =>
-    providers.some(
-      (provider) => provider.driver === driver && provider.auth.status === "authenticated",
-    ),
-  );
 
 /** The Add provider form. Each provider keeps what was entered for it, so Back loses nothing. */
 export interface NewProviderForm {

@@ -31,12 +31,13 @@ export interface ToastProps {
 
 export function Toast(props: ToastProps) {
   const gt = useGT();
-  const { fontScale } = useWindowDimensions();
+  const { fontScale, width } = useWindowDimensions();
   const { onCollapsedHeightChange } = props;
   // A one-line message keeps its action on the same row. Descriptions and
-  // accessibility text sizes need the full width, so the action moves below.
+  // large text on a narrow phone need the full width, so the action moves below.
   // Explicit single-line notices reserve the action's width and truncate the text.
-  const inlineAction = props.singleLine || (!props.description && fontScale < 1.5);
+  const inlineAction =
+    props.singleLine || (!props.description && fontScale < 1.5 && width / fontScale >= 260);
   const message =
     props.singleLine && props.description
       ? `${props.message}: ${props.description}`
@@ -53,7 +54,7 @@ export function Toast(props: ToastProps) {
   }, [props.message]);
   return (
     <GlassSurface
-      className={capsule ? "self-center py-1.5 pl-4 pr-1.5" : "p-3"}
+      className={capsule ? "max-w-full self-center py-1.5 pl-4 pr-1.5" : "p-3"}
       style={{ borderRadius: MOBILE_SHAPE.toast }}
     >
       <View
@@ -88,7 +89,7 @@ export function Toast(props: ToastProps) {
             />
           )}
           <View
-            className={cn("min-w-0", capsule ? "shrink" : "flex-1")}
+            className={cn("min-w-0 shrink", !capsule && "grow")}
             accessibilityLiveRegion="polite"
           >
             <AppText

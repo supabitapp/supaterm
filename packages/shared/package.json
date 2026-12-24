@@ -164,6 +164,7 @@
     "./markdownListIndentation": "./src/markdownListIndentation.ts",
     "./markdownWindowsPaths": "./src/markdownWindowsPaths.ts",
     "./markdownPipeline": "./src/markdownPipeline.ts",
+    "./markdownSanitizeTags": "./src/markdownSanitizeTags.ts",
     "./threadFindText": "./src/threadFindText.ts",
     "./threadSearch": "./src/threadSearch.ts",
     "./markdownLinks": "./src/markdownLinks.ts",

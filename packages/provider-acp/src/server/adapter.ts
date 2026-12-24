@@ -3709,7 +3709,6 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               driver,
               providerThread: refreshed,
             });
-            yield* refreshSettledGoal(sessionId, { allowBufferedWake: true });
           },
         );
         // Drops specific finished detached awaited commands from a settled thread's roster when

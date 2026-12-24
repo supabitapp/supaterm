@@ -688,13 +688,15 @@ it("notifies when a side chat finishes", async () => {
   });
   state.shells.set("one", sideChat(thread.latestTurn));
   app.start();
+  using _timers = fakeTimers();
   // Its requests notify through the parent, so only the result is its own.
   state.shells.set("one", sideChat(thread.latestTurn, true));
   state.shells.set(
     "one",
     sideChat({ turnId: "turn", state: "completed", completedAt: "2026-09-13T07:00:01.000Z" }),
   );
-  await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(1));
+  await vi.advanceTimersByTimeAsync(WORKING_EXIT_GRACE_MS);
+  expect(TestNotification.sent).toHaveLength(1);
   expect(TestNotification.sent[0]?.title).toBe("Thread completed");
   expect(TestNotification.sent[0]?.options.body).toBe("Side question");
   TestNotification.sent[0]!.dispatchEvent(new Event("click"));

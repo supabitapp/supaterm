@@ -13,6 +13,7 @@ import { exhaustedUsageWindow } from "@supaterm/shared/usageLimits";
 import { fallbackTextGenerationModelSelection } from "@supaterm/shared/serverSettings";
 import * as ServerSettings from "../serverSettings.ts";
 import type { ProviderTextGeneration } from "@supaterm/provider-core/server/textGeneration";
+import * as TextGenerationOperations from "@supaterm/provider-core/server/textGenerationOperations";
 
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";

@@ -326,19 +326,39 @@ export function sortMcpServers(servers: ReadonlyArray<McpGatewayServer>) {
   );
 }
 
-/** The servers sorted into the groups that have any, for clients that list each group on its own. */
-export function groupMcpServers(servers: ReadonlyArray<McpGatewayServer>) {
-  const sorted = sortMcpServers(servers);
-  return MCP_SERVER_GROUPS.flatMap((group) => {
-    const members = sorted.filter((server) => classifyMcpServerGroup(server) === group);
-    return members.length > 0 ? [{ group, servers: members }] : [];
-  });
+/** Which OAuth-backed servers are affected while the MCP gateway is off. */
+export function gatewayOffImpact(
+  enabled: boolean,
+  servers: ReadonlyArray<McpGatewayServer>,
+): "sign-in-and-use" | "sign-in" | "use" | null {
+  if (enabled) return null;
+  let hasSignedIn = false;
+  let hasSignedOut = false;
+  for (const server of servers) {
+    if (server.unavailable !== "labs-off") continue;
+    if (server.signIn === "signed-in") hasSignedIn = true;
+    else if (server.signIn === "signed-out") hasSignedOut = true;
+  }
+  if (hasSignedIn && hasSignedOut) return "sign-in-and-use";
+  if (hasSignedOut) return "sign-in";
+  if (hasSignedIn) return "use";
+  return null;
 }
 
 export const MCP_SERVER_GROUP_LABELS: Readonly<Record<McpServerGroup, string | Msg>> = {
   "signed-in": msg({ context: "MCP server group heading" })`Signed in`,
   "needs-sign-in": msg({ context: "MCP server group heading" })`Needs sign-in`,
   other: msg({ context: "MCP server group heading" })`Other servers`,
+};
+
+export const GATEWAY_OFF_MESSAGES: Readonly<
+  Record<NonNullable<ReturnType<typeof gatewayOffImpact>>, string | Msg>
+> = {
+  "sign-in": msg("The MCP gateway is off, so you can't sign in here."),
+  use: msg("The MCP gateway is off, so agents don't use these sign-ins."),
+  "sign-in-and-use": msg(
+    "The MCP gateway is off, so you can't sign in here and agents don't use these sign-ins.",
+  ),
 };
 
 /** A row note's short label and the full explanation behind it. */

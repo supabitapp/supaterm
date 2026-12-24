@@ -176,6 +176,8 @@ function managedCapabilityDeniedMessage(
       );
     case "linkedEnvironments":
       return resolve(msg`${{ organization }}'s policy does not allow linked environments.`);
+    case "mcpGateway":
+      return resolve(msg`${{ organization }}'s policy does not allow the MCP gateway.`);
   }
 }
 

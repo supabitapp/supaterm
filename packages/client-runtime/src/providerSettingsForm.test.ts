@@ -1,19 +1,23 @@
 import { describe, expect, it } from "vite-plus/test";
 import { TrimmedString } from "@supaterm/contracts/baseSchemas";
 import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
-import { makeProviderSettingsSchema } from "@supaterm/contracts/settings";
+import { ClaudeSettings, makeProviderSettingsSchema } from "@supaterm/contracts/settings";
 import { SettingsSecretValue } from "@supaterm/contracts/settingsSecretValue";
 import * as Schema from "effect/Schema";
 import { sourceControlClients } from "./sourceControlClients.ts";
 
 import { providerClients } from "./providerClients.ts";
+import { withProviderConfig } from "./providerInstanceSettings.ts";
 import {
   deriveProviderSettingsFields,
   nextProviderConfigWithFieldValue,
+  readProviderConfigString,
   reconcileRowsDraft,
   seedRowsDraft,
   toCommandArgumentRows,
 } from "./providerSettingsForm.ts";
+
+const decodeClaudeSettings = Schema.decodeUnknownSync(ClaudeSettings);
 
 describe("ProviderSettingsForm helpers", () => {
   it("links the Bitbucket API token description to token creation with the required scopes", () => {
@@ -69,6 +73,39 @@ describe("ProviderSettingsForm helpers", () => {
       { key: "token", secret: true, acceptsSecretReference: undefined },
       { key: "apiKey", secret: true, acceptsSecretReference: true },
     ]);
+  });
+
+  it("labels the Claude plugins folder by what it does", () => {
+    const claude = providerClients.get(ProviderDriverKind.make("claudeAgent"));
+    if (claude === undefined) throw new Error("Claude has no client definition");
+
+    expect(
+      deriveProviderSettingsFields(claude).find(({ key }) => key === "pluginCachePath"),
+    ).toMatchObject({ label: "Shared plugins folder", placeholder: "~/.claude/plugins" });
+  });
+
+  it("saves the Claude plugins folder into the provider config and clears it when emptied", () => {
+    const driver = ProviderDriverKind.make("claudeAgent");
+    const claude = providerClients.get(driver);
+    if (claude === undefined) throw new Error("Claude has no client definition");
+    const field = deriveProviderSettingsFields(claude).find(({ key }) => key === "pluginCachePath");
+    if (field === undefined) throw new Error("Claude has no plugins folder field");
+    const instance = { driver, config: { homePath: "~/.claude-work" } };
+
+    const saved = withProviderConfig(
+      instance,
+      nextProviderConfigWithFieldValue(instance.config, field, "~/.claude/plugins"),
+    );
+    expect(saved.config).toEqual({
+      homePath: "~/.claude-work",
+      pluginCachePath: "~/.claude/plugins",
+    });
+    expect(decodeClaudeSettings(saved.config).pluginCachePath).toBe("~/.claude/plugins");
+    expect(readProviderConfigString(saved.config, field.key)).toBe("~/.claude/plugins");
+
+    expect(
+      withProviderConfig(saved, nextProviderConfigWithFieldValue(saved.config, field, " ")).config,
+    ).toEqual({ homePath: "~/.claude-work" });
   });
 
   it("preserves unknown config keys while omitting empty configurable fields", () => {

@@ -1099,9 +1099,9 @@ effectIt.effect.each(
       expect((yield* scanner.listeningAgentThreads(new Set([thread])))?.has(thread)).toBe(true);
 
       listeners = [4800];
-      expect(yield* scanner.hasAgentServerForThreads(new Set([thread]))).toBe(false);
+      expect((yield* scanner.listeningAgentThreads(new Set([thread])))?.has(thread)).toBe(false);
       listeners = [4800, 4900];
-      expect(yield* scanner.hasAgentServerForThreads(new Set([thread]))).toBe(true);
+      expect((yield* scanner.listeningAgentThreads(new Set([thread])))?.has(thread)).toBe(true);
 
       // The MCP server exits. Unix reparents its dev server, here to a user service manager.
       listeners = [4600];

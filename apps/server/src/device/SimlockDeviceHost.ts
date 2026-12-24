@@ -215,10 +215,6 @@ export const checkIdentity = Effect.fn("SimlockDeviceHost.checkIdentity")(
   ) {
     const secrets = yield* SecretResolver.SecretResolver;
     const current = yield* settings.getSettings;
-    if (!current.simlockDeviceHostsEnabled)
-      return yield* new DeviceSimlockIdentityError({
-        reason: "Simlock device hosts are disabled.",
-      });
     const environment = yield* HostProcess.Environment;
     const gatewayUrl = input.gatewayUrl || machineSimlockToken(environment)?.gatewayUrl;
     if (!gatewayUrl)

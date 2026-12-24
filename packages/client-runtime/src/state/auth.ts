@@ -10,7 +10,6 @@ import { canFallBackToPairingLink } from "@supaterm/contracts/environmentHttp";
 import { RelayPreparationError } from "@supaterm/contracts/relay";
 import { WS_METHODS } from "@supaterm/contracts/rpc";
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 import type * as HttpClient from "effect/http/HttpClient";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -20,7 +19,6 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import type { PreparedConnection } from "../connection/model.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
-import { ManagedRelayDpopSigner } from "../relay/managedRelay.ts";
 import { subscribe } from "../rpc/client.ts";
 import {
   connectedEnvironment,
@@ -143,20 +141,6 @@ export function createAuthEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | HttpClient.HttpClient | R, E>,
 ) {
   return {
-    /** This client's device key, which an environment knows it by; null while unknown. */
-    deviceKeyAtom: runtime
-      .atom(
-        Effect.serviceOption(ManagedRelayDpopSigner).pipe(
-          Effect.flatMap(
-            Option.match({
-              onNone: () => Effect.succeed(null),
-              onSome: (signer): Effect.Effect<string | null, unknown> => signer.thumbprint,
-            }),
-          ),
-          Effect.orElseSucceed(() => null),
-        ),
-      )
-      .pipe(Atom.map((result) => AsyncResult.getOrElse(result, () => null))),
     createPairingCredential: createEnvironmentCommand(runtime, {
       label: "environment-data:server:auth-create-pairing-credential",
       execute: (input: AuthCreatePairingCredentialInput) =>

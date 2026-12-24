@@ -61,11 +61,9 @@ export function useMcpServerSettings(environmentId: EnvironmentId) {
     environmentId,
     projectScoped ? projects.map((project) => project.id) : null,
   );
-  const rememberedApprovals = settings?.mcpGatewayEnabled
-    ? settings.codexMcpToolApprovals.filter(
-        ({ projectId }) => !projectScoped || projects.some((project) => project.id === projectId),
-      )
-    : [];
+  const rememberedApprovals = (settings?.codexMcpToolApprovals ?? []).filter(
+    ({ projectId }) => !projectScoped || projects.some((project) => project.id === projectId),
+  );
   const checkouts = projectCheckouts(
     environmentId,
     failures.length || rememberedApprovals.length

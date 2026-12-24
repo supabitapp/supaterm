@@ -36,6 +36,7 @@ import {
 import { parseUrl } from "@supaterm/shared/url";
 import { sessionPermissionsUnavailableMessage } from "@supaterm/shared/authScopeOptions";
 import * as DateTime from "effect/DateTime";
+import * as Option from "effect/Option";
 import { mSource, msg, part as gtPart, plural, type M, type Msg } from "gt-i18n";
 
 import type { ConnectionCatalogEntry } from "./connection/catalog.ts";
@@ -561,19 +562,31 @@ export function resolvePairingLinkRoutes(
   relay: RelayConnectionInfo | undefined,
   settings: Pick<ServerSettings, "publicRelayEnabled"> | undefined,
 ) {
-  if (
-    relay === undefined ||
-    endpoints.some((endpoint) => endpoint.id === RELAY_PAIRING_ENDPOINT_ID) ||
-    !settings?.publicRelayEnabled
-  )
-    return { endpoints, pairingHints };
+  if (relay === undefined) return { endpoints, pairingHints };
+  const listed = endpoints.some((endpoint) => endpoint.id === RELAY_PAIRING_ENDPOINT_ID);
+  if (!listed && !settings?.publicRelayEnabled) return { endpoints, pairingHints };
   return {
-    endpoints: [...endpoints, createRelayPairingEndpoint(relay.relayEndpoint)],
+    endpoints: listed ? endpoints : [...endpoints, createRelayPairingEndpoint(relay.relayEndpoint)],
     pairingHints: {
       ...pairingHints,
       ...(relay.irohRelayUrls === undefined ? {} : { irohRelayUrls: relay.irohRelayUrls }),
     },
   };
+}
+
+/** The relay address this client saved for an environment, with the relays saved alongside it. */
+export function savedRelayConnection(entry: ConnectionCatalogEntry): RelayConnectionInfo | null {
+  for (const route of connectionRoutes(entry)) {
+    const profile = Option.getOrNull(route.profile);
+    if (profile?._tag !== "BearerConnectionProfile") continue;
+    const url = parseUrl(profile.httpBaseUrl);
+    if (url === null || !parseRelayAddress(url.origin)) continue;
+    return {
+      relayEndpoint: profile.httpBaseUrl,
+      ...(profile.iroh === undefined ? {} : { irohRelayUrls: profile.iroh.relayUrls }),
+    };
+  }
+  return null;
 }
 
 export type DeviceInvitation = AuthPairingCredentialResult &

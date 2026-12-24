@@ -22,6 +22,7 @@
   "2a1bb6d6e945a5e9": "Copier les détails",
   "36376190a4b2e0fa": "Quitter",
   "8ac85f6f6b935f15": "Le serveur n’a écrit aucune sortie.",
+  "7ac6c5e098aabe51": "Le délai d’attente de wslpath a expiré sans réponse de WSL.",
   "f09a70ad4b43bb41": "Cette version de Supaterm ne prend pas en charge l’historique des migrations de la base de données. Utilisez la version qui a écrit en dernier dans la base ou installez une mise à jour compatible.",
   "b4083a48aa3b4572": "Configurer l’accès complet au disque",
   "fe3d15a71fec9929": "Configurer la surveillance de l’entrée",

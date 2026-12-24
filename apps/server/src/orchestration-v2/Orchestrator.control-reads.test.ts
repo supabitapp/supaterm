@@ -3018,7 +3018,6 @@ const finishedThreadToSettle = Effect.fn(function* (threadId: ThreadId, queueWak
     title: "Long history",
     modelSelection,
     runtimeMode: "full-access",
-    interactionMode: "default",
     branch: null,
     worktreePath: null,
     createdBy: "user",
@@ -3060,7 +3059,7 @@ const finishedThreadToSettle = Effect.fn(function* (threadId: ThreadId, queueWak
   return run;
 });
 
-it.effect.each(["thread.settle", "thread.auto-mark-done"] as const)(
+it.effect.each(["thread.mark-done", "thread.auto-mark-done"] as const)(
   "%s does not read finished runs or answered requests",
   (type) =>
     Effect.gen(function* () {
@@ -3070,11 +3069,11 @@ it.effect.each(["thread.settle", "thread.auto-mark-done"] as const)(
       yield* finishedThreadToSettle(threadId, false);
       const base = { commandId: CommandId.make("settle-long-history"), threadId };
       yield* orchestrator.dispatch(
-        type === "thread.settle"
+        type === "thread.mark-done"
           ? { type, ...base }
           : { type, ...base, snapshotAt: (yield* projections.getThread(threadId)).updatedAt },
       );
-      assert.equal((yield* projections.getThread(threadId)).doneOverride, "settled");
+      assert.equal((yield* projections.getThread(threadId)).doneOverride, "done");
     }).pipe(Effect.provide(layerTest)),
 );
 
@@ -3113,7 +3112,7 @@ it.effect("background work blocks settling when an automatic message is queued a
     });
     const blocked = yield* orchestrator
       .dispatch({
-        type: "thread.settle",
+        type: "thread.mark-done",
         commandId: CommandId.make("settle-under-queue"),
         threadId,
       })
@@ -4200,7 +4199,6 @@ it.effect("control and workspace commands do not read finished runs or answered 
       title: "Control guards",
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       createdBy: "user",
@@ -4353,7 +4351,7 @@ it.effect("a send to a thread with an unused fork does not read its finished run
   }).pipe(Effect.provide(layerTest)),
 );
 
-/** A thread whose stable run sits below 25 failed ones. */
+/** A thread whose stable run sits below 25 rolled-back ones. */
 const forkSourceThread = Effect.fn(function* () {
   const orchestrator = yield* Orchestrator.OrchestratorV2;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
@@ -4367,7 +4365,6 @@ const forkSourceThread = Effect.fn(function* () {
     title: "Fork source",
     modelSelection,
     runtimeMode: "full-access",
-    interactionMode: "default",
     branch: null,
     worktreePath: null,
     createdBy: "user",
@@ -4470,8 +4467,8 @@ const forkSourceThread = Effect.fn(function* () {
     )
     INSERT INTO orchestration_v2_projection_runs
       (run_id, thread_id, ordinal, provider, status, requested_at, completed_at, payload_json)
-    SELECT 'failed-' || i, thread_id, ordinal + i, provider, 'failed', requested_at, completed_at,
-      json_set(payload_json, '$.id', 'failed-' || i, '$.ordinal', ordinal + i, '$.status', 'failed')
+    SELECT 'undone-' || i, thread_id, ordinal + i, provider, 'rolled_back', requested_at, completed_at,
+      json_set(payload_json, '$.id', 'undone-' || i, '$.ordinal', ordinal + i, '$.status', 'rolled_back')
     FROM copies, orchestration_v2_projection_runs WHERE run_id = ${run.id}`;
   return { threadId, run };
 });

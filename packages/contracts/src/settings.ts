@@ -275,11 +275,7 @@ export const DEFAULT_BROWSER_VIEWPORT: PreviewViewportSetting = FILL_PREVIEW_VIE
 export const BrowserAgentOpenTarget = Schema.Literals(["panel", "floating", "background"]);
 export type BrowserAgentOpenTarget = typeof BrowserAgentOpenTarget.Type;
 export const DEFAULT_BROWSER_AGENT_OPEN_TARGET: BrowserAgentOpenTarget = "floating";
-export {
-  BROWSER_RECORDING_FRAME_RATES,
-  BrowserRecordingFrameRate,
-  DEFAULT_BROWSER_RECORDING_FRAME_RATE,
-} from "./preview.ts";
+export { BrowserRecordingFrameRate } from "./preview.ts";
 export const BrowserLinkTarget = Schema.Literals(["system", "app"]);
 export type BrowserLinkTarget = typeof BrowserLinkTarget.Type;
 export const DEFAULT_BROWSER_LINK_TARGET: BrowserLinkTarget = "system";
@@ -773,7 +769,7 @@ export const ClaudeSettings = makeProviderSettingsSchema(
     ),
     pluginCachePath: Schema.optionalKey(TrimmedString).pipe(
       Schema.annotateKey({
-        title: "CLAUDE_CODE_PLUGIN_CACHE_DIR path",
+        title: "Shared plugins folder",
         description:
           "Share installed plugins and marketplaces across Claude accounts. Each account chooses which plugins to enable.",
         providerSettingsForm: { placeholder: "~/.claude/plugins", clearWhenEmpty: "omit" },

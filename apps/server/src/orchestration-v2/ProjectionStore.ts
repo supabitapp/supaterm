@@ -44,8 +44,10 @@ import {
   OrchestrationV2TurnItemJson as OrchestrationV2TurnItemJsonSchema,
   ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES,
   orchestrationV2RunWorkStartedAt,
+  isForkableSourceRunStatus,
   isOrchestrationV2RunInterruptible,
   isOrchestrationV2RunInProgress,
+  OrchestrationV2RunStatus,
   type OrchestrationV2ThreadLinkMetadata,
   type OrchestrationV2SearchThreadInput,
   type OrchestrationV2SearchThreadResult,
@@ -1942,6 +1944,9 @@ const shellIndexLineage = (row: {
 });
 
 const encodeIdList = Schema.encodeSync(Schema.fromJsonString(Schema.Array(Schema.String)));
+const FORKABLE_RUN_STATUSES = encodeIdList(
+  OrchestrationV2RunStatus.literals.filter(isForkableSourceRunStatus),
+);
 const encodeRowIdList = Schema.encodeSync(Schema.fromJsonString(Schema.Array(Schema.Number)));
 // Bucket sizes must match the `>> 10` / `>> 26` trigger shifts in 161_TimelineHistoryReadIndexes.ts.
 const ORDINAL_FINE_BUCKET_SIZE = 1024;
@@ -5396,8 +5401,13 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             WHERE checkpoint_id = ${point.checkpointId} AND +thread_id = ${threadId}`;
         case "latest_stable":
           return sql`SELECT run_id FROM orchestration_v2_projection_runs
-            WHERE thread_id = ${threadId} AND +status = 'completed'
-              AND json_extract(payload_json, '$.checkpointId') IS NOT NULL
+            WHERE thread_id = ${threadId}
+              AND +status IN (SELECT value FROM json_each(${FORKABLE_RUN_STATUSES}))
+              AND NOT (
+                +status = 'cancelled'
+                AND json_extract(payload_json, '$.startedAt') IS NULL
+                AND json_extract(payload_json, '$.restartContinuationOfRunId') IS NULL
+              )
             ORDER BY ordinal DESC LIMIT 1`;
       }
     };

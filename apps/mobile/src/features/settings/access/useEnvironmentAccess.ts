@@ -8,6 +8,7 @@ import {
   type PairingShareOption,
   resolvePairingLinkRoutes,
   resolvePairingShareValue,
+  savedRelayConnection,
 } from "@supaterm/client-runtime/environment-access";
 import { AuthAccessReadScope, AuthAccessWriteScope } from "@supaterm/contracts/auth";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
@@ -69,12 +70,13 @@ export function useEnvironmentAccess(environmentId: EnvironmentId) {
 
 /**
  * One pairing URL per address another device could use, the Encrypted Relay first; empty when none
- * is known. `relay` is what the environment answered when it was asked to bring its relay up.
+ * is known. `preparedRelay` is what the environment answered when it was asked to bring its relay up; without
+ * an answer, the relay address this phone saved is shared.
  */
 export function usePairingShareOptions(
   environmentId: EnvironmentId,
   credential: string | null,
-  relay: RelayConnectionInfo | null,
+  preparedRelay: RelayConnectionInfo | null,
 ): ReadonlyArray<PairingShareOption> {
   const gt = useGT();
   const messages = useMessages();
@@ -82,6 +84,7 @@ export function usePairingShareOptions(
   const { presentation } = useEnvironmentPresentation(environmentId);
   const prepared = Option.getOrNull(usePreparedConnection(environmentId));
   if (credential === null || entry === undefined) return [];
+  const relay = preparedRelay ?? savedRelayConnection(entry);
   const directEndpoints = presentation?.serverConfig?.directEndpoints;
   const routes = resolvePairingLinkRoutes(
     connectedPairingEndpoints({ entry, directEndpoints, prepared }, messages),

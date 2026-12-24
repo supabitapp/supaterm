@@ -503,7 +503,11 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
       const byOwnAgent = caller?.id === projection.thread.id;
       if (input.action === "mark_done" || (input.action === "archive" && byOwnAgent)) {
         return yield* threads
-          .closeThread({ ...common, action: input.action, byOwnAgent })
+          .closeThread({
+            ...common,
+            action: input.action === "archive" ? "archive" : "mark-done",
+            byOwnAgent,
+          })
           .pipe(Effect.mapError(dispatchFailure));
       }
       let command: OrchestrationV2Command;

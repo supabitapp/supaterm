@@ -3,7 +3,6 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
-import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
 import type { McpProviderSessionConfig } from "@supaterm/provider-core/server/mcpSession";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -126,7 +125,7 @@ it.live("starts a server on each client's first call, once a thread has saved it
 
       // Switched off, its process stops. Its client's session still works once it is on again.
       const gateway = yield* McpGateway.McpGateway;
-      yield* gateway.policyChanged(DEFAULT_SERVER_SETTINGS);
+      yield* gateway.policyChanged(() => Effect.succeed(false));
       assert.include(yield* parent.call, "call 1");
     }).pipe(
       Effect.provide(

@@ -68,14 +68,15 @@ it("Shift-click adds a project to the filter instead of replacing it", async () 
   const { screen, onSelect, onToggle } = await renderSubmenu(["alpha"]);
   await using _screen = screen;
 
+  const label = page.getByRole("menuitemradio", { name: "Beta" }).getByText("Beta");
   await userEvent.keyboard("{Shift>}");
-  await page.getByRole("menuitemradio", { name: "Beta" }).click();
+  await label.click();
   await userEvent.keyboard("{/Shift}");
 
   expect(onToggle).toHaveBeenCalledExactlyOnceWith("beta");
   expect(onSelect).not.toHaveBeenCalled();
 
-  await page.getByRole("menuitemradio", { name: "Beta" }).click();
+  await label.click();
   expect(onSelect).toHaveBeenCalledExactlyOnceWith("beta");
 });
 

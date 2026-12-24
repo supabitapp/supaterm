@@ -39,6 +39,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
+import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -1449,6 +1450,7 @@ it.layer(layerBase)("OrchestratorMcpService activity", (it) => {
 
       const threads = yield* ThreadManagementService.ThreadManagementService;
       const cards = yield* Queue.unbounded<SecretRequestRecord>();
+      const eventSink = yield* EventSink.EventSinkV2;
       yield* Effect.gen(function* () {
         const service = yield* OrchestratorMcpService.OrchestratorMcpService;
         const ask = (clientRequestId: string) =>
@@ -1468,12 +1470,17 @@ it.layer(layerBase)("OrchestratorMcpService activity", (it) => {
 
         const stopped = yield* ask("stopped");
         yield* Queue.take(cards);
-        yield* store.apply({
-          id: EventId.make("event-mcp-secret-wait-run-done"),
-          type: "run.updated",
-          threadId,
-          occurredAt: now,
-          payload: { ...run, status: "completed", completedAt: now },
+        yield* eventSink.write({
+          commandId: CommandId.make("command-mcp-secret-wait-run-done"),
+          events: [
+            {
+              id: EventId.make("event-mcp-secret-wait-run-done"),
+              type: "run.updated",
+              threadId,
+              occurredAt: now,
+              payload: { ...run, status: "completed", completedAt: now },
+            },
+          ],
         });
         yield* TestClock.adjust("500 millis");
         expect(yield* Fiber.join(stopped)).toMatchObject({ status: "cancelled" });

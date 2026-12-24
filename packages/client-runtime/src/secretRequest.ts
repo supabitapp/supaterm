@@ -318,7 +318,7 @@ export function secretRequestReference(
 }
 
 /** Whether a setting on this environment can name a secret provider reference instead of a value. */
-export const supportsSecretReferences = (
+const supportsSecretReferences = (
   config: Pick<ServerConfig, "secretReferences"> | null | undefined,
 ): boolean => config?.secretReferences === true;
 

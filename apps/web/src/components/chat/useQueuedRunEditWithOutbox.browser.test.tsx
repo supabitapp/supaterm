@@ -124,6 +124,7 @@ function Probe() {
     threadDraftTarget: routeThreadRef,
     activeThreadId: threadId,
     serverProjection: null,
+    openQuestionCount: 0,
     promptRef: { current: "Edited message" },
     composerRef: { current: composer as ChatComposerHandle },
   });

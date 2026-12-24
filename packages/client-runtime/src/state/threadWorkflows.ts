@@ -98,7 +98,9 @@ export function resolveLatestMergeBackRun(projection: Pick<Projection, "runs">):
   return hasNewerActiveRun ? null : latestProviderFinishedRun;
 }
 
-export function resolvePendingMergeBackSourceId(projection: Projection | null) {
+export function resolvePendingMergeBackSourceId(
+  projection: Pick<Projection, "contextTransfers" | "thread"> | null,
+) {
   return (
     projection?.contextTransfers.findLast(
       (transfer) =>

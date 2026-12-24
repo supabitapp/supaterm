@@ -38,6 +38,7 @@ import {
   parseMarkdownSandboxFileLink,
 } from "./markdownLinks.ts";
 import { remarkEndAutolinksAtScriptPunctuation } from "./markdownScriptPunctuationAutolinks.ts";
+import { CHAT_MARKDOWN_TAG_NAMES } from "./markdownSanitizeTags.ts";
 import { isWindowsAbsolutePath, isWindowsDrivePath } from "./path.ts";
 import { THREAD_LINK_PROTOCOL } from "./threadLinks.ts";
 
@@ -343,6 +344,7 @@ function rehypeNormalizeLocalFileLinks() {
 
 const CHAT_MARKDOWN_SANITIZE_SCHEMA = {
   ...defaultSchema,
+  tagNames: CHAT_MARKDOWN_TAG_NAMES,
   attributes: {
     ...defaultSchema.attributes,
     "*": (defaultSchema.attributes?.["*"] ?? []).filter((attribute) => attribute !== "title"),

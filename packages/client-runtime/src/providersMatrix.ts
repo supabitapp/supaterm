@@ -347,7 +347,7 @@ export function buildProviderRows(
         config.settings,
         instance,
         projectIds,
-        config.environment.capabilities.projectProviderInstanceOverrides === true,
+        true,
       );
       const key = providerKey(instance);
       const cells = byProvider.get(key) ?? [];

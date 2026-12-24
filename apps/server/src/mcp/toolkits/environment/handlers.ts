@@ -355,29 +355,10 @@ export const layer = McpToolAccess.toLayer(EnvironmentToolkit, {
             isManagedSettingPath(settings.managedPolicy, "eagerMcpServers")
           )
             return yield* invalid("A policy sets which servers start with every session.");
-          if (projectId !== undefined) {
-            yield* requireProject(projectId);
-            const entry =
-              server === null
-                ? null
-                : yield* projectServerEntry(
-                    server,
-                    current.projectSettingsOverrides[projectId]?.mcpServers?.[name],
-                    current.mcpServers[name],
-                    caller?.id,
-                  );
-            const saved = yield* settings
-              .updateProjectMcpServer(projectId, name, entry)
-              .pipe(Effect.mapError(unavailable));
-            return mcpServersView(saved, projectId);
-          }
-          const config =
-            server === null
-              ? null
-              : yield* mcpServerConfig(server, current.mcpServers[name], caller?.id);
-          const saved = yield* (yield* McpSignIn.McpSignIn)
-            .saveServer({ threadId: scope.thread?.threadId, name, config, eager: server?.eager })
-            .pipe(
+          const threadId = scope.thread?.threadId;
+          const signIn = yield* McpSignIn.McpSignIn;
+          const save = (change: McpSignIn.ServerChange) =>
+            signIn.saveServer(change).pipe(
               Effect.mapError((error) =>
                 error._tag === "ProviderMcpSignInError"
                   ? new OrchestratorMcpFailure({
@@ -387,6 +368,24 @@ export const layer = McpToolAccess.toLayer(EnvironmentToolkit, {
                   : unavailable(),
               ),
             );
+          if (projectId !== undefined) {
+            yield* requireProject(projectId);
+            const config =
+              server === null
+                ? null
+                : yield* projectServerEntry(
+                    server,
+                    current.projectSettingsOverrides[projectId]?.mcpServers?.[name],
+                    current.mcpServers[name],
+                    caller?.id,
+                  );
+            return mcpServersView(yield* save({ threadId, projectId, name, config }), projectId);
+          }
+          const config =
+            server === null
+              ? null
+              : yield* mcpServerConfig(server, current.mcpServers[name], caller?.id);
+          const saved = yield* save({ threadId, name, config, eager: server?.eager });
           return mcpServersView(saved, undefined);
         });
         return yield* scope.thread === undefined

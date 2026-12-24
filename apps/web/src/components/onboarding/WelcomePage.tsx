@@ -89,10 +89,8 @@ import {
 import { terminalEnvironment } from "../../state/terminal";
 import { useThreadRunningTerminalIds } from "../../state/terminalSessions";
 import { useAtomCommand } from "../../state/use-atom-command";
-import {
-  managedInstanceLocks,
-  withProviderEnabled,
-} from "@supaterm/client-runtime/provider-instance-settings";
+import { managedInstanceLocks } from "@supaterm/client-runtime/managed-policy";
+import { withProviderEnabled } from "@supaterm/client-runtime/provider-instance-settings";
 import { getProviderSummary } from "@supaterm/client-runtime/provider-status";
 import { AddProviderInstanceDialog } from "../settings/AddProviderInstanceDialog";
 import { useDesktopCliCommand } from "../settings/CliCommandSettingsRow";

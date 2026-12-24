@@ -683,7 +683,9 @@ const resolveWslStartConfig = Effect.fn("desktop.backendConfiguration.resolveWsl
     ? yield* Effect.all(
         [
           wslEnvironment.getDistroIp(distroForConfig),
-          wslEnvironment.windowsToWslPath(distroForConfig, environment.clientSettingsPath),
+          wslEnvironment
+            .windowsToWslPath(distroForConfig, environment.clientSettingsPath)
+            .pipe(Effect.orElseSucceed(() => Option.none<string>())),
         ],
         { concurrency: 2 },
       )

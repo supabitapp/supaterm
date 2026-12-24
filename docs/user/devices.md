@@ -13,7 +13,7 @@ Open the right panel in a project thread and choose **Device**. First-time setup
 
 ## Host prerequisites
 
-For local and [SSH devices](#ssh-device-hosts), install the tools on the machine that runs the devices. [Simlock pools](#simlock-pools-alpha) and [Expo Simulators](#expo-simulators) provide their own device infrastructure.
+For local and [SSH devices](#ssh-device-hosts), install the tools on the machine that runs the devices. [Simlock pools](#simlock-pools) and [Expo Simulators](#expo-simulators) provide their own device infrastructure.
 
 - **iOS Simulators**: macOS with Xcode.
 - **Android Emulators**: Android SDK Platform-Tools, Android Emulator, Command-line Tools (latest), a virtual device created in Android Studio, and `ffmpeg` with libx264 on `PATH` (or an executable set by `SERVE_EMU_FFMPEG`). Set `ANDROID_HOME` for a custom SDK location.

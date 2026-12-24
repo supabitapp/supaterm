@@ -857,7 +857,8 @@ function ThreadDetailBody(
   );
   const visitThread = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   const latestRun = props.selectedThread.latestRun;
-  useFocusEffect(useCallback(() => reviewPrompt.threadShown(latestRun), [latestRun]));
+  const settledRun = props.selectedThread.pendingBackgroundTasks.length === 0 ? latestRun : null;
+  useFocusEffect(useCallback(() => reviewPrompt.threadShown(settledRun), [settledRun]));
   const anyRunStop = useAtomValue(
     selectedThreadDetailRef === null
       ? NO_RUN_STOP_ATOM

@@ -163,15 +163,19 @@ function AppSettingsSection() {
       {storeUpdate === null ? null : (
         <>
           <ListRowSeparator hasLeading />
-          <SettingsRow
-            icon="arrow.down.circle"
-            label={gt`Update available`}
+          <SettingsActionRow
+            icon="arrow.up.circle"
+            label={
+              storeUpdate.version === null
+                ? gt`Update available`
+                : gt`Update to ${{ version: storeUpdate.version }}`
+            }
             onPress={openStorePage}
           />
         </>
       )}
       <ListRowSeparator hasLeading />
-      <SettingsRow
+      <SettingsActionRow
         icon="star"
         label={gt`Rate Supaterm`}
         onPress={() => void tryOpenExternalUrl(storeReviewUrl(storePlatform))}

@@ -1,6 +1,7 @@
 import {
   ADDED_SIGN_IN_LIMIT_MS,
   addedServerReport,
+  gatewayOffNote,
   toolAddLock,
   toolRowNote,
   toolsLoading,
@@ -46,6 +47,7 @@ export function SettingsToolsRouteScreen() {
     addable.length > 0 || online[0] === undefined || online[0].settings === null
       ? null
       : toolAddLock(online[0], projectSelected);
+  const footer = [addLock, gatewayOffNote(online)].flatMap((line) => line ?? []);
   const open = (serverKey: string, everywhere = false) =>
     pushSettingsPage(navigation, "SettingsToolsServer", { serverKey, everywhere });
   const signIn = useAddedServerSignIn(environments, form !== null, open);
@@ -71,7 +73,7 @@ export function SettingsToolsRouteScreen() {
               renderIcon={(row) => <McpServerIcon icon={row.icon} command={row.command} />}
               note={(row) => toolRowNote(row, online)}
               onOpen={(row) => open(row.key)}
-              {...(addLock === null ? {} : { footer: m(addLock) })}
+              {...(footer.length === 0 ? {} : { footer: footer.map((line) => m(line)).join("\n") })}
             >
               {rows.length > 0 ? null : toolsLoading(online) ? (
                 <View

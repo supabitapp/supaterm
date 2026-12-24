@@ -16,8 +16,6 @@ import {
   newProviderVariablePage,
   type NewProviderVariable,
   updateNewProviderVariable,
-  hasSignedInAccount,
-  MULTIPLE_ACCOUNTS_FAQ_URL,
   type NewProviderOption,
   type NewProviderForm,
   newProviderEnvironmentNote,
@@ -607,7 +605,7 @@ function ProviderDetails(props: {
   const gt = useGT();
   const m = useMessages();
   const { view, form, saving, onChange, scroller } = props;
-  const { chatGpt, provider, description, draft, targets, texts, several } = view;
+  const { chatGpt, description, draft, targets, texts, several } = view;
   const { fixed } = targets;
   const problems = new Set<NewProviderProblem>(form.attempted ? view.problems : []);
   const environmentProblem = environmentFormProblem(targets, form.attempted && !saving, m);
@@ -699,16 +697,6 @@ function ProviderDetails(props: {
           />
         </ListSection>
       )}
-      {hasSignedInAccount(view.picked, draft.driver) ? (
-        <ListSection>
-          <ListActionRow
-            icon="globe"
-            label={gt`More info`}
-            description={gt`We do not recommend managing multiple ${{ provider }} accounts in Supaterm.`}
-            onPress={() => void tryOpenExternalUrl(MULTIPLE_ACCOUNTS_FAQ_URL, "external-link")}
-          />
-        </ListSection>
-      ) : null}
       {chatGpt ? null : (
         <>
           <View onLayout={({ nativeEvent }) => scroller.place("id", nativeEvent.layout.y)}>

@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Fiber from "effect/Fiber";
 import * as Path from "effect/Path";
+import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import * as NodePath from "node:path";
 import * as TestClock from "effect/testing/TestClock";
@@ -452,13 +453,13 @@ it.layer(NodeServices.layer)("ensurePinnedRuntimeInstalled", (it) => {
     }),
   );
 
-  it.effect("fails at once when the release host cannot be reached", () =>
+  it.effect("gives up after its retries when the release host stays unreachable", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-pinned-offline-" });
-      let requests = 0;
-      const error = yield* ensurePinnedRuntimeInstalled({
+      const requested = yield* Queue.unbounded<void>();
+      const install = yield* ensurePinnedRuntimeInstalled({
         baseDir,
         version,
         fs,
@@ -466,7 +467,7 @@ it.layer(NodeServices.layer)("ensurePinnedRuntimeInstalled", (it) => {
         platform: "linux",
         arch: "x64",
         httpClient: HttpClient.make((request) => {
-          requests += 1;
+          Queue.offerUnsafe(requested, undefined);
           return Effect.fail(
             new HttpClientError.HttpClientError({
               reason: new HttpClientError.TransportError({ request }),
@@ -475,9 +476,15 @@ it.layer(NodeServices.layer)("ensurePinnedRuntimeInstalled", (it) => {
         }),
         runner: extractingRunner(fs, path),
         validate: () => Effect.die("must not validate without a download"),
-      }).pipe(Effect.flip);
+      }).pipe(Effect.flip, Effect.forkScoped);
+      for (const backoff of [2, 4, 8]) {
+        yield* Queue.take(requested);
+        yield* TestClock.adjust(Duration.seconds(backoff));
+      }
+      yield* Queue.take(requested);
+      const error = yield* Fiber.join(install);
       assert.instanceOf(error, PinnedRuntimeInstallError);
-      assert.equal(requests, 1);
+      assert.equal(yield* Queue.size(requested), 0);
     }),
   );
 

@@ -26,7 +26,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlSchema from "effect/sql/SqlSchema";
-import { CHAT_MARKDOWN_SANITIZE_SCHEMA } from "@supaterm/shared/markdownHast";
+import { CHAT_MARKDOWN_TAG_NAMES } from "@supaterm/shared/markdownSanitizeTags";
 import { visitMarkdownLines } from "@supaterm/shared/markdownLinks";
 import * as NodeSqliteClient from "@supaterm/shared/nodeSqliteClient";
 import {
@@ -268,7 +268,7 @@ const SNIPPET_LEAD = 24;
 // text. Tags are lowercase and on one line, which leaves Array<Table> and a <b and c> alone.
 const SNIPPET_MARKS =
   /`+|\*\*|\n[^\S\n]*\n|(?<!\\)(?:<(su[bp])>([\d+− -]+)<\/\1>|<!--(?:(?!-->|<!--)[^`\n])*-->|<\/?([a-z][a-z0-9]*)(?:[^\S\n]+(?:open|[a-z][\w:-]*=(?:"[^"`\n]*"|'[^'`\n]*'|[^\s"'=<>`]+)))*[^\S\n]*\/?>)/g;
-const SNIPPET_TAGS = new Set(CHAT_MARKDOWN_SANITIZE_SCHEMA.tagNames);
+const SNIPPET_TAGS = new Set(CHAT_MARKDOWN_TAG_NAMES);
 // Any other tag separates words, as <br> and <td> do.
 const SNIPPET_INLINE_TAG =
   /^(?:a|b|code|del|em|i|ins|kbd|q|s|samp|span|strike|strong|su[bp]|tt|var)$/;

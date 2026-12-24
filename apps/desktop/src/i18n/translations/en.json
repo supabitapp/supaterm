@@ -22,6 +22,7 @@
   "2a1bb6d6e945a5e9": "Copy details",
   "36376190a4b2e0fa": "Quit",
   "8ac85f6f6b935f15": "The server wrote no output.",
+  "7ac6c5e098aabe51": "wslpath timed out waiting for WSL to respond.",
   "f09a70ad4b43bb41": "This version of Supaterm does not support the database’s migration history. Use the build that last wrote to the database or install a compatible update.",
   "b4083a48aa3b4572": "Set up Full Disk Access",
   "fe3d15a71fec9929": "Set up Input Monitoring",
