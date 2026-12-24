@@ -95,8 +95,7 @@ const EnvironmentPreferencesTool = Tool.make("supaterm_environment_preferences_u
     newWorktreesStartFromOrigin: ServerSettingsPatch.fields.newWorktreesStartFromOrigin,
     enableProviderUpdateChecks: ServerSettingsPatch.fields.enableProviderUpdateChecks,
     threadLinksOpenApp: ServerSettingsPatch.fields.threadLinksOpenApp.annotate({
-      description:
-        "Thread links for outside agents open the Supaterm app through app.supaterm.com. False gives this server's web address.",
+      description: "False: outside agents get thread links on this server, not app.supaterm.com.",
     }),
     backgroundActivity: Schema.optionalKey(Schema.Struct({ profile: BackgroundActivityProfile })),
     sourceControlWritingStyle: ServerSettingsPatch.fields.sourceControlWritingStyle,
