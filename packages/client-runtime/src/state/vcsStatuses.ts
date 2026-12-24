@@ -1,16 +1,17 @@
 import {
   type EnvironmentId,
   type VcsStatusResult,
-  type VcsStatusStreamEvent,
   type VcsStatusSubscriptionInput,
   WS_METHODS,
 } from "@supaterm/contracts";
 import { applyGitStatusStreamEvent } from "@supaterm/shared/git";
+import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
-import * as Result from "effect/Result";
+import * as Queue from "effect/Queue";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
@@ -65,61 +66,43 @@ interface CheckoutReaders {
   readonly mode: SubscriptionRef.SubscriptionRef<StatusMode>;
 }
 
-/** The server's status stream for a checkout in one mode. */
-const subscribeVcsStatus = (cwd: string, mode: StatusMode) => {
+/**
+ * The server's status stream for a checkout in one mode. The server ends a stream it cannot open,
+ * as while Git's index is locked, so a failed one is reported and asked for again.
+ */
+const subscribeVcsStatus = (
+  cwd: string,
+  mode: StatusMode,
+  onFailure: (failure: VcsStatusError) => Effect.Effect<void>,
+  resubscribe: Stream.Stream<void>,
+) => {
   const { includeRemote, includeFiles } = decodeStatusMode(mode);
   const input: VcsStatusSubscriptionInput = {
     cwd,
     ...(includeRemote ? {} : { includeRemote: false }),
     omitWorkingTreeFiles: !includeFiles,
   };
-  return subscribe(WS_METHODS.subscribeVcsStatus, input);
-};
-
-// The server ends a stream it cannot open, as while Git's index is locked, so each failure is
-// reported and the stream is asked for again.
-const followVcsStatus = (
-  cwd: string,
-  mode: StatusMode,
-  failures = 0,
-): Stream.Stream<
-  Result.Result<VcsStatusStreamEvent, VcsStatusError>,
-  never,
-  Stream.Services<ReturnType<typeof subscribeVcsStatus>>
-> =>
-  Stream.suspend(() => {
-    let opened = false;
-    return subscribeVcsStatus(cwd, mode).pipe(
-      Stream.map((event) => {
-        opened = true;
-        return Result.succeed(event);
+  return subscribe(WS_METHODS.subscribeVcsStatus, input, {
+    onExpectedFailure: (cause) =>
+      Option.match(Cause.findErrorOption(cause), {
+        onNone: () => Effect.void,
+        onSome: onFailure,
       }),
-      Stream.catch((error) =>
-        Stream.concat(
-          Stream.succeed(Result.fail(error)),
-          Stream.unwrap(
-            Effect.as(
-              Effect.sleep(opened ? 1_000 : Math.min(1_000 * 2 ** failures, 30_000)),
-              followVcsStatus(cwd, mode, opened ? 1 : failures + 1),
-            ),
-          ),
-        ),
-      ),
-    );
+    retryExpectedFailureAfter: "1 second",
+    resubscribe,
   });
+};
 
 export class VcsStatuses extends Context.Service<
   VcsStatuses,
   {
-    /** The checkout's status as one reader of it: its mode joins the subscription's while the stream runs. */
-    readonly changes: (target: VcsStatusTarget) => Stream.Stream<VcsStatusReading>;
     /** Holds a reader's mode on the checkout's subscription for the scope. */
     readonly retain: (target: VcsStatusTarget) => Effect.Effect<void, never, Scope.Scope>;
     /**
      * The checkout's status in the mode its readers need, without adding a reader. Following it
      * while the last read failed asks the server again at once.
      */
-    readonly checkout: (checkout: VcsCheckout) => Stream.Stream<VcsStatusReading>;
+    readonly checkout: (checkout: VcsCheckout) => Stream.Stream<VcsStatusReading, VcsStatusError>;
   }
 >()("@supaterm/client-runtime/state/vcsStatuses") {}
 
@@ -207,36 +190,48 @@ const make = Effect.gen(function* () {
   const statuses = yield* SharedSubscriptions.make({
     lookup: (checkout: VcsCheckout) =>
       Stream.unwrap(
-        Effect.map(readersFor(checkoutKey(checkout)), (state) => {
+        Effect.gen(function* () {
+          const state = yield* readersFor(checkoutKey(checkout));
+          const failures = yield* Queue.unbounded<VcsStatusError>();
           state.activeStreams += 1;
-          return followStreamInEnvironment(
+          const events = followStreamInEnvironment(
             checkout.environmentId,
-            Stream.merge(
-              SubscriptionRef.changes(state.mode).pipe(Stream.changes),
-              Stream.fromPubSub(state.rereads).pipe(
-                Stream.mapEffect(() => SubscriptionRef.get(state.mode)),
-              ),
-            ).pipe(
+            SubscriptionRef.changes(state.mode).pipe(
+              Stream.changes,
               // One live server stream per checkout; a mode change replaces it and keeps the last status.
-              Stream.switchMap((mode) => followVcsStatus(checkout.cwd, mode)),
+              Stream.switchMap((mode) =>
+                subscribeVcsStatus(
+                  checkout.cwd,
+                  mode,
+                  (failure) => Queue.offer(failures, failure),
+                  Stream.fromPubSub(state.rereads),
+                ),
+              ),
             ),
+          );
+          return Stream.merge(
+            Stream.map(events, (event) => ({ event })),
+            Stream.map(Stream.fromQueue(failures), (failure) => ({ failure })),
           ).pipe(
             Stream.mapAccum(
               () => null as VcsStatusResult | null,
               (
                 current,
-                event,
+                read,
               ): readonly [VcsStatusResult | null, ReadonlyArray<VcsStatusReading>] => {
-                state.failed = Result.isFailure(event);
-                if (Result.isFailure(event)) {
-                  return [current, [{ status: current, failure: event.failure }]];
-                }
-                const next = applyGitStatusStreamEvent(current, event.success);
+                if ("failure" in read) return [current, [{ status: current, ...read }]];
+                const next = applyGitStatusStreamEvent(current, read.event);
                 return [next, [{ status: next }]];
               },
             ),
+            Stream.tap((reading) =>
+              Effect.sync(() => {
+                state.failed = reading.failure !== undefined;
+              }),
+            ),
             Stream.ensuring(
               Effect.sync(() => {
+                state.failed = false;
                 state.activeStreams = Math.max(0, state.activeStreams - 1);
                 pruneCheckout(checkoutKey(checkout), state);
               }),
@@ -246,13 +241,15 @@ const make = Effect.gen(function* () {
       ),
     idleTimeToLive: IDLE_TIME_TO_LIVE,
   });
-  // A fresh plain object: Effect compares those by value, so a reader's own fields cannot leak in.
   const checkout = (target: VcsCheckout) =>
     Stream.unwrap(
       Effect.suspend(() => {
         const state = checkouts.get(checkoutKey(target));
         return state?.failed === true ? PubSub.publish(state.rereads, undefined) : Effect.void;
-      }).pipe(Effect.as(statuses({ environmentId: target.environmentId, cwd: target.cwd }))),
+      }).pipe(
+        // A fresh plain object: Effect compares those by value, so a reader's own fields cannot leak in.
+        Effect.as(statuses({ environmentId: target.environmentId, cwd: target.cwd })),
+      ),
     );
   const retain = (target: VcsStatusTarget) => {
     const key = checkoutKey(target);
@@ -263,7 +260,6 @@ const make = Effect.gen(function* () {
     ).pipe(Effect.asVoid);
   };
   return VcsStatuses.of({
-    changes: (target) => Stream.unwrap(Effect.as(retain(target), checkout(target))),
     retain,
     checkout,
   });

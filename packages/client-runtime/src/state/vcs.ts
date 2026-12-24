@@ -296,6 +296,21 @@ const reloadRefsWhenRevisionMoves =
       }),
     );
 
+// A failed read is a failure that keeps the last status, while the stream goes on asking.
+const readingResult = <E>(result: AsyncResult.AsyncResult<VcsStatuses.VcsStatusReading, E>) =>
+  AsyncResult.flatMap(result, (reading, { timestamp, waiting }) => {
+    const success = (status: VcsStatusResult) =>
+      AsyncResult.success<VcsStatusResult, E | VcsStatuses.VcsStatusError>(status, {
+        timestamp,
+        waiting,
+      });
+    return reading.failure === undefined
+      ? success(reading.status)
+      : AsyncResult.fail(reading.failure, {
+          previousSuccess: Option.map(Option.fromNullOr(reading.status), success),
+        });
+  });
+
 export function createVcsEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<
     EnvironmentRegistry | Persistence.EnvironmentCacheStore | VcsStatuses.VcsStatuses | R,
@@ -328,9 +343,10 @@ export function createVcsEnvironmentAtoms<R, E>(
     readonly environmentId: EnvironmentId;
     readonly input: VcsListRefsInput;
   }) => listRefsFamily(JSON.stringify([target.environmentId, target.input]));
-  const checkoutReadings = Atom.family((key: string) => {
+  // One shared stream per checkout, so a reader in another mode shows its last status at once.
+  const checkoutStatus = Atom.family((key: string) => {
     const [environmentId, cwd] = JSON.parse(key) as [EnvironmentId, string];
-    return runtime
+    const readings = runtime
       .atom(
         Stream.unwrap(
           Effect.map(VcsStatuses.VcsStatuses, (statuses) =>
@@ -345,28 +361,10 @@ export function createVcsEnvironmentAtoms<R, E>(
         Atom.setIdleTTL(VCS_STATUS_IDLE_TTL_MS),
         Atom.withLabel(`environment-data:vcs:status-readings:${key}`),
       );
-  });
-  // One shared stream per checkout, so a reader in another mode shows its last status at once.
-  // A failed read shows as a failure while the stream goes on asking; a refresh asks at once.
-  const checkoutStatus = Atom.family((key: string) =>
-    Atom.transform(checkoutReadings(key), (get, readings) =>
-      AsyncResult.flatMap(get(readings), (reading, { timestamp, waiting }) => {
-        const success = (status: VcsStatusResult) =>
-          AsyncResult.success<VcsStatusResult, VcsStatuses.VcsStatusError>(status, {
-            timestamp,
-            waiting,
-          });
-        return reading.failure === undefined
-          ? success(reading.status)
-          : AsyncResult.fail(reading.failure, {
-              previousSuccess: Option.map(Option.fromNullOr(reading.status), success),
-            });
-      }),
-    ).pipe(
-      Atom.setIdleTTL(VCS_STATUS_IDLE_TTL_MS),
+    return Atom.transform(readings, (get) => readingResult(get(readings))).pipe(
       Atom.withLabel(`environment-data:vcs:status:${key}`),
-    ),
-  );
+    );
+  });
   // No idle TTL: a reader's mode leaves the subscription as soon as it unmounts.
   const statusPresence = Atom.family((presenceKey: string) => {
     const [target] = JSON.parse(presenceKey) as [VcsStatuses.VcsStatusTarget];
