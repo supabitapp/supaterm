@@ -14,6 +14,7 @@ import * as Option from "effect/Option";
 import * as Record from "effect/Record";
 import * as Scope from "effect/Scope";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 
 import * as Electron from "electron";
 
@@ -50,6 +51,8 @@ export class DesktopLaunchIcon extends Context.Service<
     readonly start: Effect.Effect<void, never, Scope.Scope>;
     /** Bring B back to the icon at rest and hand the Dock the bundle's icon. */
     readonly settle: Effect.Effect<void>;
+    /** Strike B twice more, as a quick launch does. Does nothing while B is already striking. */
+    readonly replay: Effect.Effect<void, never, Scope.Scope>;
   }
 >()("@supaterm/desktop/app/DesktopLaunchIcon") {}
 
@@ -73,6 +76,7 @@ export const make = Effect.gen(function* () {
   const electronApp = yield* ElectronApp.ElectronApp;
   const electronTheme = yield* ElectronTheme.ElectronTheme;
   const settleRequested = yield* Deferred.make<void>();
+  const striking = yield* Semaphore.make(1);
 
   const animates = Effect.gen(function* () {
     if (environment.platform !== "darwin" || (yield* electronTheme.prefersReducedMotion)) {
@@ -87,6 +91,7 @@ export const make = Effect.gen(function* () {
       readonly scaleFactor: number;
       readonly frames: LaunchIconFrames;
     }>,
+    settled: Effect.Effect<boolean>,
   ) {
     const startedAt = yield* Clock.currentTimeMillis;
     const elapsed = Clock.currentTimeMillis.pipe(Effect.map((now) => (now - startedAt) / 1000));
@@ -104,7 +109,7 @@ export const make = Effect.gen(function* () {
     };
 
     const animating = (seconds: number) =>
-      Deferred.isDone(settleRequested).pipe(
+      settled.pipe(
         Effect.map(
           (settled) =>
             seconds < MAX_ANIMATING_SECONDS && (!settled || seconds < MIN_ANIMATING_SECONDS),
@@ -131,53 +136,59 @@ export const make = Effect.gen(function* () {
   });
 
   // Forked so decoding the icons overlaps the backend's boot instead of delaying it.
-  const start = Effect.gen(function* () {
-    if (!(yield* animates)) return;
-    const paths = yield* assets.launchIconLayers;
-    if (Option.isNone(paths)) return;
-    const images = Record.map(paths.value.layers, (path) =>
-      Electron.nativeImage.createFromPath(path),
-    );
-    if (Object.values(images).some((image) => image.isEmpty())) return;
-    const icon = yield* Effect.tryPromise({
-      try: loadMacApplicationIcon,
-      catch: (cause) => new DockIconLoadError({ cause }),
-    }).pipe(
-      Effect.tapError((error) =>
-        Effect.logWarning("Native Dock icon is unavailable", { cause: error.cause }),
-      ),
-      Effect.option,
-    );
-    if (Option.isNone(icon)) return;
-    const renditions = icon.value.map(({ size, scaleFactor, bitmap }) => {
-      const scale = tileScale(size);
-      const body = bodySizeFor(size, scale);
-      const inTile = (image: Electron.NativeImage) =>
-        placeInTile(
-          image.resize({ width: body, height: body, quality: "best" }).toBitmap(),
-          body,
+  const strikeUntil = Effect.fn("desktop.launchIcon")(
+    function* (settled: Effect.Effect<boolean>) {
+      if (!(yield* animates)) return;
+      const paths = yield* assets.launchIconLayers;
+      if (Option.isNone(paths)) return;
+      const images = Record.map(paths.value.layers, (path) =>
+        Electron.nativeImage.createFromPath(path),
+      );
+      if (Object.values(images).some((image) => image.isEmpty())) return;
+      const icon = yield* Effect.tryPromise({
+        try: loadMacApplicationIcon,
+        catch: (cause) => new DockIconLoadError({ cause }),
+      }).pipe(
+        Effect.tapError((error) =>
+          Effect.logWarning("Native Dock icon is unavailable", { cause: error.cause }),
+        ),
+        Effect.option,
+      );
+      if (Option.isNone(icon)) return;
+      const renditions = icon.value.map(({ size, scaleFactor, bitmap }) => {
+        const scale = tileScale(size);
+        const body = bodySizeFor(size, scale);
+        const inTile = (image: Electron.NativeImage) =>
+          placeInTile(
+            image.resize({ width: body, height: body, quality: "best" }).toBitmap(),
+            body,
+            size,
+            scale,
+          );
+        return {
           size,
-          scale,
-        );
-      return {
-        size,
-        scaleFactor,
-        frames: makeLaunchIconFrames(Record.map(images, inTile), size, bitmap, paths.value.channel),
-      };
-    });
-    yield* animate(renditions).pipe(Effect.ensuring(electronApp.setDockIcon(null)));
-  }).pipe(
+          scaleFactor,
+          frames: makeLaunchIconFrames(
+            Record.map(images, inTile),
+            size,
+            bitmap,
+            paths.value.channel,
+          ),
+        };
+      });
+      yield* animate(renditions, settled).pipe(Effect.ensuring(electronApp.setDockIcon(null)));
+    },
     Effect.catch((error) =>
       Effect.logWarning("Dock launch icon assets are unavailable", { message: error.message }),
     ),
-    Effect.withSpan("desktop.launchIcon"),
-    Effect.forkScoped,
-    Effect.asVoid,
+    striking.withPermitsIfAvailable(1),
+    (strike) => Effect.asVoid(Effect.forkScoped(strike)),
   );
 
   return DesktopLaunchIcon.of({
-    start,
+    start: strikeUntil(Deferred.isDone(settleRequested)),
     settle: Deferred.succeed(settleRequested, undefined).pipe(Effect.asVoid),
+    replay: strikeUntil(Effect.succeed(true)),
   });
 });
 

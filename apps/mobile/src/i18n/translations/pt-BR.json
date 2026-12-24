@@ -361,6 +361,8 @@
   "1b154eba05367b3e": [["count", "plural", { "one": ["Tentou verificar os temas ", ["count"], " vez"], "other": ["Tentou verificar os temas ", ["count"], " vezes"] }]],
   "bc21d23c12125114": [["count", "plural", { "one": ["Definiu o tema ", ["count"], " vez"], "other": ["Definiu o tema ", ["count"], " vezes"] }]],
   "7a12d0cdae17179b": [["count", "plural", { "one": ["Tentou definir o tema ", ["count"], " vez"], "other": ["Tentou definir o tema ", ["count"], " vezes"] }]],
+  "56b93c03a98b26b6": [["count", "plural", { "one": ["Sinalizou no Dock ", ["count"], " vez"], "other": ["Sinalizou no Dock ", ["count"], " vezes"] }]],
+  "82392970a01d1426": [["count", "plural", { "one": ["Tentou sinalizar no Dock ", ["count"], " vez"], "other": ["Tentou sinalizar no Dock ", ["count"], " vezes"] }]],
   "aef5df95b3f3c660": [["count", "plural", { "one": ["Verificou os servidores MCP ", ["count"], " vez"], "other": ["Verificou os servidores MCP ", ["count"], " vezes"] }]],
   "888e374f90f72c5c": [["count", "plural", { "one": ["Tentou verificar os servidores MCP ", ["count"], " vez"], "other": ["Tentou verificar os servidores MCP ", ["count"], " vezes"] }]],
   "e9b9f9db57cc859f": [["count", "plural", { "one": ["Configurou ", ["count"], " servidor MCP"], "other": ["Configurou ", ["count"], " servidores MCP"] }]],

@@ -155,6 +155,7 @@ import * as CheckpointDiffQuery from "./checkpointing/CheckpointDiffQuery.ts";
 import * as CheckpointStore from "./checkpointing/CheckpointStore.ts";
 import * as NativeChildWorkQuery from "./orchestration-v2/NativeChildWorkQuery.ts";
 import * as ServerConfig from "./config.ts";
+import * as DockSignals from "./dockSignals.ts";
 import * as EnvironmentTheme from "./environmentTheme.ts";
 import * as Keybindings from "./keybindings.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
@@ -3342,6 +3343,7 @@ export const layerWsRpc = (
         const reviewGuides = yield* PullRequestReviewGuideService.PullRequestReviewGuideService;
         const pullRequestSync = yield* PullRequestSyncReactor.PullRequestSyncReactor;
         const deviceService = yield* DeviceService.DeviceService;
+        const dockSignals = yield* DockSignals.DockSignals;
         const orchestrationEngine = yield* Orchestrator.OrchestratorV2;
         const random = yield* SecureRandom.SecureRandom;
         const serverCommandId = (tag: string) =>
@@ -4807,6 +4809,7 @@ export const layerWsRpc = (
           [WS_METHODS.subscribePreviewEvents]: (_input) => previewManager.events,
           [WS_METHODS.subscribeHtmlPreviewTheme]: ({ threadId, theme }) =>
             threadViewers.watchPreviewTheme(threadId, theme),
+          [WS_METHODS.subscribeDockSignals]: (_input) => dockSignals.events,
           [WS_METHODS.deviceConfigure]: (input) => deviceService.configure(input),
           [WS_METHODS.deviceTestHost]: (input) => deviceService.testHost(input),
           [WS_METHODS.deviceEasAccount]: (input) => deviceService.easAccount(input),

@@ -361,6 +361,8 @@
   "1b154eba05367b3e": [["count", "plural", { "one": ["Intentó consultar los temas ", ["count"], " vez"], "other": ["Intentó consultar los temas ", ["count"], " veces"] }]],
   "bc21d23c12125114": [["count", "plural", { "one": ["Cambió el tema ", ["count"], " vez"], "other": ["Cambió el tema ", ["count"], " veces"] }]],
   "7a12d0cdae17179b": [["count", "plural", { "one": ["Intentó cambiar el tema ", ["count"], " vez"], "other": ["Intentó cambiar el tema ", ["count"], " veces"] }]],
+  "56b93c03a98b26b6": [["count", "plural", { "one": ["Dio una señal en el Dock ", ["count"], " vez"], "other": ["Dio una señal en el Dock ", ["count"], " veces"] }]],
+  "82392970a01d1426": [["count", "plural", { "one": ["Intentó dar una señal en el Dock ", ["count"], " vez"], "other": ["Intentó dar una señal en el Dock ", ["count"], " veces"] }]],
   "aef5df95b3f3c660": [["count", "plural", { "one": ["Comprobó los servidores MCP ", ["count"], " vez"], "other": ["Comprobó los servidores MCP ", ["count"], " veces"] }]],
   "888e374f90f72c5c": [["count", "plural", { "one": ["Intentó comprobar los servidores MCP ", ["count"], " vez"], "other": ["Intentó comprobar los servidores MCP ", ["count"], " veces"] }]],
   "e9b9f9db57cc859f": [["count", "plural", { "one": ["Configuró ", ["count"], " servidor MCP"], "other": ["Configuró ", ["count"], " servidores MCP"] }]],

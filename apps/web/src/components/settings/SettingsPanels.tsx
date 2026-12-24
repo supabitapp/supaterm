@@ -446,6 +446,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.inAppNotificationsEnabled !== DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled
       ? [gt`In-app notifications`]
       : []),
+    ...(settings.agentDockSignalsEnabled !== DEFAULT_UNIFIED_SETTINGS.agentDockSignalsEnabled
+      ? [gt`Dock signals from agents`]
+      : []),
     ...(settings.sidebarThreadGrouping !== DEFAULT_UNIFIED_SETTINGS.sidebarThreadGrouping
       ? [gt`Thread grouping`]
       : []),
@@ -639,6 +642,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       notificationMode: DEFAULT_UNIFIED_SETTINGS.notificationMode,
       inAppNotificationsEnabled: DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled,
       notificationsOnlyWhenNeeded: DEFAULT_UNIFIED_SETTINGS.notificationsOnlyWhenNeeded,
+      agentDockSignalsEnabled: DEFAULT_UNIFIED_SETTINGS.agentDockSignalsEnabled,
       wordWrap: DEFAULT_UNIFIED_SETTINGS.wordWrap,
       diffFilesCollapsed: DEFAULT_UNIFIED_SETTINGS.diffFilesCollapsed,
       diffIgnoreWhitespace: DEFAULT_UNIFIED_SETTINGS.diffIgnoreWhitespace,
@@ -843,6 +847,19 @@ export function GeneralSettingsPanel() {
             />
           }
         />
+        {isElectron && isMacPlatform(navigator.platform) ? (
+          <SettingsRow
+            {...searchableSetting("agent-dock-signals")}
+            description={gt`Let agents animate, bounce or badge the Dock icon when you ask them to.`}
+            control={
+              <SettingsSwitch
+                checked={settings.agentDockSignalsEnabled}
+                onCheckedChange={(checked) => updateSettings({ agentDockSignalsEnabled: checked })}
+                aria-label={gt`Dock signals from agents`}
+              />
+            }
+          />
+        ) : null}
       </SettingsSection>
 
       <SettingsSection id="confirmations" title={gt`Confirmations`}>

@@ -4,6 +4,7 @@ import { advertisedJsonSchema } from "../../apps/server/src/mcp/advertisedJsonSc
 import { buildCodexAdditionalContext } from "../../apps/server/src/provider/CodexDeveloperInstructions.ts";
 import { AttachmentToolkit } from "../../apps/server/src/mcp/toolkits/attachment/tools.ts";
 import { DeviceToolkit } from "../../apps/server/src/mcp/toolkits/device/tools.ts";
+import { DockToolkit } from "../../apps/server/src/mcp/toolkits/dock/tools.ts";
 import { EnvironmentToolkit } from "../../apps/server/src/mcp/toolkits/environment/tools.ts";
 import { HtmlToolkit } from "../../apps/server/src/mcp/toolkits/html/tools.ts";
 import { IssuesToolkit } from "../../apps/server/src/mcp/toolkits/issues/tools.ts";
@@ -20,6 +21,7 @@ import { WorktreeToolkit } from "../../apps/server/src/mcp/toolkits/worktree/too
 const tools: ReadonlyArray<Tool.Any> = [
   AttachmentToolkit,
   DeviceToolkit,
+  DockToolkit,
   EnvironmentToolkit,
   HtmlToolkit,
   IssuesToolkit,

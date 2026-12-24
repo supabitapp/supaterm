@@ -43,6 +43,8 @@ function layerElectronApp(
       return metrics;
     }),
     setDockIcon: () => Effect.void,
+    bounceDockIcon: Effect.void,
+    setDockBadge: () => Effect.void,
     appendCommandLineSwitch: () => Effect.void,
     removeCommandLineSwitch: () => Effect.void,
     onBeforeQuitForUpdate: () => Effect.void,

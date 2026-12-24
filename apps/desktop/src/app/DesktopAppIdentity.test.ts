@@ -63,6 +63,8 @@ const layerElectronApp = (calls: ElectronAppCalls) =>
       Effect.sync(() => {
         calls.setDockIcon.push(image);
       }),
+    bounceDockIcon: Effect.void,
+    setDockBadge: () => Effect.void,
     appendCommandLineSwitch: () => Effect.void,
     onBeforeQuitForUpdate: () => Effect.void,
     removeCommandLineSwitch: () => Effect.void,

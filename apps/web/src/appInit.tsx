@@ -6,6 +6,7 @@ import { getMessages, msg, onLocaleChange } from "gt-react";
 
 import { startElectronBrowserHost } from "./browser/ElectronBrowserHost";
 import { startClientAppearance } from "./clientAppearance";
+import { startDockSignals } from "./dockSignals";
 import { startThreadOverlayRetention } from "./components/chat/threadOverlayRetention";
 import { startBrowserProfileReporting } from "./browser/BrowserProfileReporter";
 import { startPreviewTitleRecording } from "./browserHistoryStore";
@@ -218,6 +219,7 @@ export function startAppServices(): AppRouter {
   startDefaultThemeAdoption();
   startAgentOpenedPreviews();
   if (isElectron) startElectronBrowserHost();
+  if (isElectron && isMacPlatform(navigator.platform)) startDockSignals();
   startPreviewTitleRecording();
   startBrowserProfileReporting();
   registerOpenFavoriteEditorCommand();

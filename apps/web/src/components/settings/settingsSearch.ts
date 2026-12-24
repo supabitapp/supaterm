@@ -470,6 +470,14 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("notification toast popup completion input approval failure")],
   },
   {
+    id: "agent-dock-signals",
+    title: msg("Dock signals from agents"),
+    to: "/settings/general",
+    searchTerms: [msg("dock icon animation bounce badge agent signal")],
+    desktopOnly: true,
+    macOnly: true,
+  },
+  {
     id: "response-streaming",
     title: msg("Response streaming"),
     to: "/settings/threads",

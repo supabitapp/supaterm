@@ -18,6 +18,7 @@ import type { EditorId } from "./editor.ts";
 import { KeybindingShortcut, type PreviewForwardedShortcut } from "./keybindings.ts";
 import type { DesktopCodexMicroBridge } from "./codexMicro.ts";
 import type { DesktopSidePulseBridge } from "./sidePulse.ts";
+import type { DockSignal } from "./dockSignal.ts";
 
 import type {
   DesktopAppActivationRequest,
@@ -1071,6 +1072,8 @@ export interface DesktopBridge {
   revealWindow: () => Promise<void>;
   /** A no-op off macOS and on trackpads without Force Touch. */
   performAlignmentHaptic: () => void;
+  /** A no-op off macOS. */
+  playDockSignal: (signal: DockSignal) => void;
   /**
    * A thread pop-out is an empty window this page draws into. The main process refuses
    * `window.open`, so this lets the next `window.open("about:blank", name)` through.

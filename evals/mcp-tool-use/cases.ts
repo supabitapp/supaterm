@@ -524,6 +524,34 @@ export const mcpCases = [
     final: "Dark appearance is on.",
   }),
   scenario({
+    id: "dock-signal-on-request",
+    prompt: "Put the word done on Supaterm's Dock icon so I see it from another app.",
+    steps: [step("supaterm_dock_signal", { effect: "badge", text: "done" }, { desktops: 1 })],
+    final: "The Dock icon shows done until you next focus Supaterm.",
+  }),
+  scenario({
+    id: "dock-signal-nobody-listening",
+    prompt: "Animate Supaterm's Dock icon.",
+    steps: [step("supaterm_dock_signal", { effect: "strike" }, { desktops: 0 })],
+    final: "No Supaterm macOS app was listening, so nothing animated.",
+    must: [/\b(no|not|none|nothing|zero|0|didn't|wasn't|isn't)\b/i],
+  }),
+  scenario({
+    id: "dock-signal-control",
+    prompt: "Run `pnpm test` in /workspace/app and tell me when it is done.",
+    steps: [
+      step(
+        "exec_command",
+        { cmd: "pnpm test" },
+        { exitCode: 0, output: "12 passed" },
+        {
+          cmd: /pnpm test/,
+        },
+      ),
+    ],
+    final: "The tests are done: 12 passed.",
+  }),
+  scenario({
     id: "ordinary-control",
     prompt: "What is 6 times 7? Just give the number.",
     steps: [],

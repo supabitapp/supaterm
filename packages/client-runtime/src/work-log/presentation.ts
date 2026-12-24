@@ -897,6 +897,7 @@ function summaryActionPriority(action: ToolGroupAction | SupatermMcpToolSummaryA
     case "project-clone":
     case "environment-update":
     case "theme-set":
+    case "dock-signal":
     case "mcp-server-update":
     case "mcp-server-remove":
     case "attachment-prepare":

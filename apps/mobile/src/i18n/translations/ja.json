@@ -361,6 +361,8 @@
   "1b154eba05367b3e": [["count", "plural", { "other": ["テーマを ", ["count"], " 回確認しようとしました"] }]],
   "bc21d23c12125114": [["count", "plural", { "other": ["テーマを ", ["count"], " 回設定しました"] }]],
   "7a12d0cdae17179b": [["count", "plural", { "other": ["テーマを ", ["count"], " 回設定しようとしました"] }]],
+  "56b93c03a98b26b6": [["count", "plural", { "other": ["Dock で ", ["count"], " 回合図しました"] }]],
+  "82392970a01d1426": [["count", "plural", { "other": ["Dock で ", ["count"], " 回合図しようとしました"] }]],
   "aef5df95b3f3c660": [["count", "plural", { "other": ["MCP サーバーを ", ["count"], " 回確認しました"] }]],
   "888e374f90f72c5c": [["count", "plural", { "other": ["MCP サーバーを ", ["count"], " 回確認しようとしました"] }]],
   "e9b9f9db57cc859f": [["count", "plural", { "other": [["count"], " 件の MCP サーバーをセットアップしました"] }]],

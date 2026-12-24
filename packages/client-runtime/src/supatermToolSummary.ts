@@ -1596,6 +1596,29 @@ export function summarizeSupatermToolCalls(
           );
       break;
     }
+    case "dock-signal": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Signaled on the Dock ${{ count }} time`,
+                other: part`Signaled on the Dock ${{ count }} times`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to signal on the Dock ${{ count }} time`,
+                other: part`Tried to signal on the Dock ${{ count }} times`,
+              },
+            )}`,
+          );
+      break;
+    }
     case "mcp-server-list": {
       const count = selected.length;
       label = done

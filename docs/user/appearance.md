@@ -22,6 +22,15 @@ Turn on **Settings → Appearance → Render math** (per device) to render LaTeX
 
 Panel motion follows your operating system's **Reduce Motion** preference. Turn it on to make panels open and close immediately.
 
+## Dock icon signals
+
+On macOS, you can ask an agent to signal you through Supaterm's Dock icon, for example "bounce the Dock icon when the build finishes" or "put done on the Dock icon". It can replay the launch animation, bounce the icon once, or show a short badge.
+
+- The signal reaches every Supaterm macOS app connected to that environment, including ones connected remotely.
+- A badge stays until you next focus Supaterm. Bounces and badges are skipped while Supaterm is focused.
+- The animation does not play with **Reduce Motion** on, or when the Dock uses a clear or tinted icon style.
+- Turn signals off in **Settings → General → Notifications → Dock signals from agents**.
+
 ## Custom themes
 
 On web and desktop, choose **Create theme** in **Settings → Appearance** to edit a palette, import a Supaterm or VS Code theme, or export your theme as JSON. The editor's color picker can select an area of the app to find the color to change. An imported VS Code theme also colors code with its syntax colors.

@@ -100,7 +100,14 @@ const run = (input: {
     yield* TestClock.adjust(Duration.seconds(3));
     const settled = dockIcons.length;
     yield* TestClock.adjust(Duration.seconds(2));
-    return { atWindow, stillAnimating, settled, dockIcons };
+    // An agent's signal, sent twice at once: the second finds B already striking.
+    yield* launchIcon.replay;
+    yield* launchIcon.replay;
+    yield* TestClock.adjust(Duration.seconds(1));
+    const replaying = dockIcons.length > settled && dockIcons.at(-1) !== null;
+    yield* TestClock.adjust(Duration.seconds(5));
+    const replayed = dockIcons.slice(settled);
+    return { atWindow, stillAnimating, settled, replaying, replayed, dockIcons };
   }).pipe(Effect.scoped);
 
 describe("DesktopLaunchIcon", () => {
@@ -110,17 +117,26 @@ describe("DesktopLaunchIcon", () => {
 
       assert.isAbove(atWindow, 30);
       assert.isTrue(dockIcons.slice(0, atWindow).every((image) => image !== null));
-      assert.isNull(dockIcons.at(-1));
-      assert.equal(dockIcons.length, settled);
+      assert.isNull(dockIcons[settled - 1]);
+    }),
+  );
+
+  it.effect("replays one strike at a time, each handing the Dock back the bundle's icon", () =>
+    Effect.gen(function* () {
+      const { replaying, replayed } = yield* run({});
+
+      assert.isTrue(replaying);
+      assert.equal(replayed.filter((image) => image === null).length, 1);
+      assert.isNull(replayed.at(-1));
     }),
   );
 
   it.effect("keeps animating through a quick launch so B still strikes twice", () =>
     Effect.gen(function* () {
-      const { stillAnimating, dockIcons } = yield* run({ windowShowsAfterSeconds: 0.5 });
+      const { stillAnimating, settled, dockIcons } = yield* run({ windowShowsAfterSeconds: 0.5 });
 
       assert.isTrue(stillAnimating);
-      assert.isNull(dockIcons.at(-1));
+      assert.isNull(dockIcons[settled - 1]);
     }),
   );
 
