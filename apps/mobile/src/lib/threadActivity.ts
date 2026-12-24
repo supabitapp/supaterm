@@ -293,6 +293,7 @@ type ThreadFeedEntryContent =
       readonly hasFailure: boolean;
       readonly live: boolean;
       readonly shimmer: boolean;
+      readonly stepId: string;
 
       readonly thought?: string;
       readonly streamingThoughtItemId?: TurnItemId;
@@ -3251,6 +3252,7 @@ function appendToolGroupRows(
     })(),
     live,
     shimmer,
+    stepId: latestActivity.id,
   });
   if (!expanded) return;
   result.push({

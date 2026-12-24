@@ -94,9 +94,12 @@ import {
 import { notificationChildThreadId } from "@supaterm/client-runtime/state/thread-execution";
 import type { FilePreviewSource } from "../../components/ui/FilePreviewModal";
 import Animated, {
+  Easing,
+  FadeInDown,
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,
+  withTiming,
 } from "react-native-reanimated";
 import { useAssetUrl } from "../../state/assets";
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
@@ -220,7 +223,7 @@ function ShimmerWorkContent(props: {
   );
 }
 
-export function ShimmeringWorkContent(props: {
+interface ShimmeringWorkContentProps {
   readonly className?: string;
   readonly textClassName?: string;
   readonly compact?: boolean;
@@ -232,7 +235,9 @@ export function ShimmeringWorkContent(props: {
   readonly showIcon: boolean;
   readonly themeAppearance?: "light" | "dark";
   readonly toolIcon?: ToolActivityIcon;
-}) {
+}
+
+export function ShimmeringWorkContent(props: ShimmeringWorkContentProps) {
   const [availableWidth, setAvailableWidth] = useState(0);
   const [textWidth, setTextWidth] = useState(0);
   const motionEnabled = useForegroundMotion();
@@ -336,6 +341,85 @@ export function ShimmeringWorkContent(props: {
           </MaskedView>
         </NativeAnimated.View>
       ) : null}
+    </View>
+  );
+}
+
+interface LiveStepContentProps extends ShimmeringWorkContentProps {
+  readonly stepId: string | undefined;
+  readonly threadId: ThreadId | undefined;
+}
+
+interface LiveStep {
+  readonly stepId: string | undefined;
+  readonly label: string;
+  readonly startedAt: number;
+  readonly fade: number;
+}
+
+const STEP_FADE_MIN_AGE_MS = 500;
+const STEP_ENTER = FadeInDown.duration(180)
+  .delay(50)
+  .easing(Easing.bezier(0.32, 0.72, 0, 1))
+  .withInitialValues({ opacity: 0, transform: [{ translateY: 4 }] });
+
+const liveSteps = new Map<ThreadId, LiveStep>();
+
+function startStep(stepId: string | undefined, label: string, fade: number): LiveStep {
+  return { stepId, label, startedAt: Date.now(), fade };
+}
+
+function isSettled(startedAt: number) {
+  "worklet";
+  return Date.now() - startedAt >= STEP_FADE_MIN_AGE_MS;
+}
+
+function stepExit(startedAt: number) {
+  return () => {
+    "worklet";
+    return {
+      initialValues: { opacity: isSettled(startedAt) ? 1 : 0 },
+      animations: {
+        opacity: withTiming(0, { duration: 175, easing: (t) => Math.min(1, t * 2.5) }),
+      },
+    };
+  };
+}
+
+function LiveStepContent({ stepId, threadId, ...content }: LiveStepContentProps) {
+  const { label } = content;
+  const motionEnabled = useForegroundMotion();
+  const [first] = useState(
+    () => (threadId && liveSteps.get(threadId)) ?? startStep(stepId, label, 0),
+  );
+  const [step, setStep] = useState(first);
+  if (step.stepId !== stepId || step.label !== label) {
+    if (step.stepId === stepId || label.startsWith(step.label)) {
+      setStep({ ...step, stepId, label });
+    } else {
+      setStep(
+        startStep(stepId, label, step.fade + (motionEnabled && isSettled(step.startedAt) ? 1 : 0)),
+      );
+    }
+  }
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- publishes the committed step for the component that replaces this one
+  useLayoutEffect(() => {
+    if (!threadId) return;
+    liveSteps.set(threadId, step);
+    return () => {
+      if (liveSteps.get(threadId) === step) liveSteps.delete(threadId);
+    };
+  }, [threadId, step]);
+  return (
+    <View className="min-w-0 flex-1">
+      <Animated.View
+        key={step.fade}
+        className="flex-row"
+        entering={step.fade === first.fade ? undefined : STEP_ENTER}
+        exiting={motionEnabled ? stepExit(step.startedAt) : undefined}
+      >
+        <ShimmeringWorkContent {...content} />
+      </Animated.View>
     </View>
   );
 }
@@ -1128,11 +1212,14 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
   const failed = row.status === "failure";
   const toolIcon = row.workEntry.toolIcon ?? row.workEntry.toolSource?.icon ?? serverIcon;
   const icon = reasoning ? THINKING_ICON : (toolPresentation?.icon ?? workRowSymbolName(row.icon));
+  const isLiveStep = row.live && !expanded && row.groupStandIn !== undefined;
+  const takesOverStep =
+    isLiveStep && props.detailRef != null && liveSteps.has(props.detailRef.threadId);
 
   return (
     <Animated.View
       className="overflow-hidden"
-      {...(isFreshRow(row.createdAt) ? { entering: motion.entering } : {})}
+      {...(!takesOverStep && isFreshRow(row.createdAt) ? { entering: motion.entering } : {})}
     >
       <WorkLogPressable
         trailing={
@@ -1215,7 +1302,19 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
           })
         }
       >
-        {row.live && !expanded ? (
+        {isLiveStep ? (
+          <LiveStepContent
+            stepId={row.id}
+            threadId={props.detailRef?.threadId}
+            environmentId={props.environmentId}
+            icon={icon}
+            iconSubtleColor={props.iconSubtleColor}
+            label={displayText}
+            showIcon
+            themeAppearance={props.themeAppearance}
+            toolIcon={toolIcon}
+          />
+        ) : row.live && !expanded ? (
           <ShimmeringWorkContent
             environmentId={props.environmentId}
             icon={icon}
@@ -1375,6 +1474,7 @@ export function ThreadWorkGroupToggle(props: {
   readonly toolIcon?: ToolActivityIcon;
   readonly hasFailure: boolean;
   readonly shimmer: boolean;
+  readonly stepId: string;
   readonly thought?: string | undefined;
   readonly streamingThoughtItemId?: TurnItemId | undefined;
   readonly onToggle: () => void;
@@ -1452,7 +1552,9 @@ export function ThreadWorkGroupToggle(props: {
             rowSizing={props.rowSizing}
           >
             {props.shimmer ? (
-              <ShimmeringWorkContent
+              <LiveStepContent
+                stepId={props.stepId}
+                threadId={props.detailRef?.threadId}
                 environmentId={props.environmentId}
                 icon={icon}
                 iconSubtleColor={props.iconSubtleColor}
@@ -1520,7 +1622,9 @@ export function ThreadThinkingRow(props: {
       className="-mx-1 min-h-8 flex-row items-center px-1.5 py-0"
       style={{ minHeight: props.rowSizing.estimatedRowHeight }}
     >
-      <ShimmeringWorkContent
+      <LiveStepContent
+        stepId={label === liveLabel ? props.streamingSource?.itemId : label}
+        threadId={props.detailRef?.threadId}
         icon={props.waitingOnSubagents ? "robot" : THINKING_ICON}
         iconNode={
           driver === undefined ? undefined : (
