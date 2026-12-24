@@ -17,13 +17,19 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.pnpm_store.outputs.path }}
-        key: pnpm-full-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}
+        key: pnpm-full-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}
         restore-keys: |
-          pnpm-full-v1-${{ runner.os }}-${{ runner.arch }}-
+          pnpm-full-v2-${{ runner.os }}-${{ runner.arch }}-
 
     - name: Install dependencies
       shell: bash
       run: mise exec -- vp install
+
+    # A new store starts from the previous one, so it would otherwise keep every version ever installed.
+    - name: Drop packages the lockfile no longer uses
+      if: inputs.save == 'true' && steps.store.outputs.cache-hit != 'true'
+      shell: bash
+      run: mise exec -- pnpm store prune
 
     - name: Save full pnpm store
       if: inputs.save == 'true' && steps.store.outputs.cache-hit != 'true'
