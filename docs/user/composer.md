@@ -37,7 +37,7 @@ In the desktop app, when the thread's environment runs on this computer, drag a 
 Choose your default in **Settings → Chat → Follow-up behavior** (per client, also on mobile):
 
 - **Queue**: Holds the message on the server for a later turn. You can edit or remove it before it sends. Use **Move up** or **Move down** to change the order of queued messages.
-- **Steer**: Injects the message into the running turn when the agent supports it. Claude and Codex read it between steps, so it stays below the current work with **Waiting to be read** until then.
+- **Steer**: Injects the message into the running turn when the agent supports it. Claude and Codex read it between steps, so it stays below the current work with **Steer · waiting to be read** until then.
 
 Shortcuts while a turn is running:
 

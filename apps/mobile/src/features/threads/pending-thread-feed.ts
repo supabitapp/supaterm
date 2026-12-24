@@ -129,7 +129,8 @@ export function createThreadFeedGrouping() {
         previous?.terminalAssistant === terminalAssistant &&
         previous.failedRun === failedRun &&
         previous.userMessageGrouping.groupedWithPrevious === grouping.groupedWithPrevious &&
-        previous.userMessageGrouping.groupedWithNext === grouping.groupedWithNext
+        previous.userMessageGrouping.groupedWithNext === grouping.groupedWithNext &&
+        previous.userMessageGrouping.continuesSteer === grouping.continuesSteer
       )
         return previous;
       const row = { ...entry, userMessageGrouping: grouping, terminalAssistant, failedRun };

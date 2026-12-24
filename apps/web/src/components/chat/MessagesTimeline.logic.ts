@@ -15,7 +15,10 @@ import {
   worktreeSetupAgentStarted,
   worktreeSetupPlacement,
 } from "@supaterm/client-runtime/worktree-setup";
-import { resolveUserMessagePresentation } from "@supaterm/client-runtime/user-message";
+import {
+  resolveUserMessagePresentation,
+  isSteerIntent,
+} from "@supaterm/client-runtime/user-message";
 import { agentRequestIsLogRow } from "@supaterm/client-runtime/agent-request";
 import {
   isLiveSubagentTurnItem,
@@ -783,8 +786,8 @@ type MessagesTimelineRowContent =
       groupedWithNext?: boolean;
       /** Another of your messages sits directly above, so the joined corners tighten. */
       groupedWithPrevious?: boolean;
-      /** The last steer the agent has yet to read, which explains the wait for all of them. */
-      waitingForStep?: boolean;
+      /** Follows another steer directly, which already carries the label for both. */
+      continuesSteer?: boolean;
     }
   | {
       kind: "assistant-meta";
@@ -1110,8 +1113,7 @@ function timelineEntryIsSteer(entry: TimelineEntry): boolean {
   return (
     entry.kind === "message" &&
     entry.message.role === "user" &&
-    (entry.message.inputIntent === "steer" ||
-      entry.message.inputIntent === "promoted_queued_to_steer")
+    isSteerIntent(entry.message.inputIntent)
   );
 }
 
@@ -3037,7 +3039,6 @@ export function deriveMessagesTimelineRows(
       showAssistantCopyButton: false,
       assistantCopyStreaming: false,
       revertTurnCount: revertTurnCountByUserMessageId.get(steer.message.id),
-      waitingForStep: steer === pendingSteers.at(-1),
     });
   }
   const result = attachTrailingToolGroupsToAssistant(
@@ -3052,7 +3053,11 @@ export function deriveMessagesTimelineRows(
     const groupedWithNext = timelineRowIsOwnUserMessage(result[index + 1]);
     const groupedWithPrevious = timelineRowIsOwnUserMessage(previous);
     if (!groupedWithNext && !groupedWithPrevious) return row;
-    return { ...row, groupedWithNext, groupedWithPrevious };
+    const continuesSteer =
+      groupedWithPrevious &&
+      isSteerIntent(row.message.inputIntent) &&
+      isSteerIntent(previous.message.inputIntent);
+    return { ...row, groupedWithNext, groupedWithPrevious, continuesSteer };
   });
 }
 
@@ -3591,7 +3596,7 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.revertTurnCount === bm.revertTurnCount &&
         a.groupedWithNext === bm.groupedWithNext &&
         a.groupedWithPrevious === bm.groupedWithPrevious &&
-        a.waitingForStep === bm.waitingForStep
+        a.continuesSteer === bm.continuesSteer
       );
     }
   }

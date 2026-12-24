@@ -1,3 +1,4 @@
+import { isSteerIntent } from "@supaterm/client-runtime/user-message";
 import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import { agentRequestIsLogRow } from "@supaterm/client-runtime/agent-request";
 import { resolveSupatermMcpToolPresentation } from "@supaterm/shared/supatermMcpToolPresentationCopy";
@@ -1494,10 +1495,7 @@ export function messageFoldRunId(
 }
 
 function isSteerMessage(message: ThreadFeedMessage): boolean {
-  return (
-    message.role === "user" &&
-    (message.inputIntent === "steer" || message.inputIntent === "promoted_queued_to_steer")
-  );
+  return message.role === "user" && isSteerIntent(message.inputIntent);
 }
 
 function steerFoldRunId(runId: RunId, steerEntryId: string): RunId {
@@ -2166,7 +2164,7 @@ function splitTrailingActivityGroup(entry: ThreadFeedActivityGroup) {
   return split;
 }
 
-export function isPendingSteer(message: ThreadFeedMessage): boolean {
+function isPendingSteer(message: ThreadFeedMessage): boolean {
   return message.projectedItem?.item.status === "pending" && isSteerMessage(message);
 }
 
