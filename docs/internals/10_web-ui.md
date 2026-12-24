@@ -33,12 +33,12 @@ Style with Tailwind classes in the component that renders the element.
 Each hue in the app already means something, so a new chart or badge borrows a meaning when it
 borrows a color:
 
-- Blue is what you can act on, red is an error, amber a warning, emerald a success, yellow fast
+- Strong blue is what you can act on, red is an error, amber a warning, emerald a success, yellow fast
   mode, and fuchsia a guest.
 - Charts color a bar by who it belongs to. Agents take theirs from
   [`usageProviderColors.ts`](../../packages/shared/src/usageProviderColors.ts), shared with mobile.
 - Gray is every agent together, or none in particular. That is why Codex, whose logo is black or
-  white, still has a hue in charts: drawn in text color it looked like the total.
+  white, is a soft blue in charts: drawn in text color it looked like the total.
 
 ## Text direction
 
