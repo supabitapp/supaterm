@@ -21,7 +21,7 @@ type RowPosition = {
 const crossesWorking = (from: RowPosition, to: RowPosition) =>
   from.section !== to.section && (from.section === "working" || to.section === "working");
 
-// A heading pads its top only under a row, so its box can grow while its label stays still.
+// A heading's top padding can change while its label stays still.
 const contentInset = (node: HTMLElement) =>
   node.dataset.sidebarHeading === undefined
     ? 0
