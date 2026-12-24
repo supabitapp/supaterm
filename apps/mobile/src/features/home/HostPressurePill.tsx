@@ -8,7 +8,6 @@ import {
   hostPressureExplanation,
   hostPressureSummary,
   hostPressureTitle,
-  macOSMemoryMessage,
   shownHostPressureKinds,
 } from "@supaterm/client-runtime/host-pressure-dismissals";
 import {
@@ -30,8 +29,12 @@ import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useEffectEvent, createContext, use, useState } from "react";
 import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 
+import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
+import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText } from "../../components/ui/AppText";
 import * as Dialog from "../../components/ui/Dialog";
+import { IconButton } from "../../components/ui/IconButton";
+import { Menu } from "../../components/ui/Menu";
 import { SwipeableNotice } from "./SwipeableNotice";
 import { Toast } from "../../components/ui/Toast";
 import { formatBytes } from "../../lib/formatBytes";
@@ -133,6 +136,14 @@ export function HostPressurePill(props: {
     >
       <Toast
         message={title}
+        description={
+          expanded
+            ? only?.kinds
+                .slice(1)
+                .map((kind) => m(hostPressureTitle(kind, null)))
+                .join(" · ")
+            : undefined
+        }
         tone="warning"
         singleLine={!expanded}
         expanded={expanded}
@@ -142,7 +153,6 @@ export function HostPressurePill(props: {
         <CollapseWarning value={() => setExpanded(false)}>
           <Details
             strained={strained}
-            machineName={only?.label ?? null}
             canHideUntilClear={canHideUntilClear}
             onHide={hide}
             onOpenThread={(target) => {
@@ -158,113 +168,85 @@ export function HostPressurePill(props: {
 
 function Details(props: {
   readonly strained: ReadonlyArray<Strained>;
-  readonly machineName: string | null;
   readonly canHideUntilClear: boolean;
   readonly onHide: (choice: HostPressureHide) => void;
   readonly onOpenThread: OpenThread;
 }) {
-  const gt = useGT();
-  const m = useMessages();
   const { height } = useWindowDimensions();
   const only = props.strained.length === 1 ? props.strained[0]! : null;
-  const sections =
-    only === null ? [] : kindSections(m, only.kinds, only.pressure, props.machineName);
-  const hasBody = only === null || only.pressure.heaviestAgents.length > 0 || sections.length > 0;
   return (
-    <View className="gap-3">
-      {hasBody ? (
-        <ScrollView style={{ maxHeight: height * 0.45 }} contentContainerClassName="gap-3">
-          {only === null ? (
-            <MachinesDetails strained={props.strained} onOpenThread={props.onOpenThread} />
-          ) : (
-            <SingleMachineDetails
-              entry={only}
-              sections={sections}
-              onOpenThread={props.onOpenThread}
-            />
-          )}
-        </ScrollView>
-      ) : null}
-      <AppText textRole="footnote" className="text-foreground-muted">
-        {gt`Dismiss notice`}
-      </AppText>
-      <View className="-mt-1 flex-row flex-wrap gap-x-5 gap-y-2">
-        {props.canHideUntilClear ? (
-          <HideOption label={gt`Until it clears`} onPress={() => props.onHide("untilClear")} />
-        ) : null}
-        <HideOption label={gt`1 hour`} onPress={() => props.onHide("hour")} />
-        <HideOption label={gt`Tomorrow`} onPress={() => props.onHide("tomorrow")} />
-      </View>
+    <View>
+      <ScrollView
+        alwaysBounceVertical={false}
+        style={{ maxHeight: height * 0.45 }}
+        contentContainerClassName="ml-[20px] gap-3 pl-3"
+      >
+        {only === null ? (
+          <MachinesDetails strained={props.strained} onOpenThread={props.onOpenThread} />
+        ) : (
+          <SingleMachineDetails entry={only} onOpenThread={props.onOpenThread} />
+        )}
+      </ScrollView>
+      <DismissMenu canHideUntilClear={props.canHideUntilClear} onHide={props.onHide} />
     </View>
   );
 }
 
-function HideOption(props: { readonly label: string; readonly onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      hitSlop={12}
-      onPress={props.onPress}
-      className="active:opacity-70"
-    >
-      <AppText textRole="footnote" className="font-supaterm-medium text-primary-text">
-        {props.label}
-      </AppText>
-    </Pressable>
-  );
-}
-
-type KindSection = {
-  readonly kind: HostPressureKind;
-  readonly title: string | null;
-  readonly explanation: string | null;
-};
-
-function kindSections(
-  m: ReturnType<typeof useMessages>,
-  kinds: ReadonlyArray<HostPressureKind>,
-  pressure: HostPressure | null,
-  machineName: string | null,
-): ReadonlyArray<KindSection> {
-  return kinds.flatMap((kind) => {
-    const title = kinds.length > 1 ? m(hostPressureTitle(kind, machineName)) : null;
-    const explanation = hostPressureExplanation(kind, pressure, formatBytes);
-    if (title === null && explanation === null) return [];
-    return [{ kind, title, explanation: explanation === null ? null : m(explanation) }];
-  });
-}
-
-function KindSections(props: {
-  readonly sections: ReadonlyArray<KindSection>;
-  readonly titleClassName: string;
+function DismissMenu(props: {
+  readonly canHideUntilClear: boolean;
+  readonly onHide: (choice: HostPressureHide) => void;
 }) {
-  return props.sections.map((section) => (
-    <View key={section.kind} className="gap-1">
-      {section.title === null ? null : (
-        <AppText textRole="footnote" className={props.titleClassName}>
-          {section.title}
-        </AppText>
-      )}
-      {section.explanation === null ? null : (
-        <AppText textRole="footnote" className="text-foreground-muted">
-          {section.explanation}
-        </AppText>
-      )}
+  const gt = useGT();
+  const label = gt`Dismiss notice`;
+  const choices: ReadonlyArray<{ readonly id: HostPressureHide; readonly title: string }> = [
+    ...(props.canHideUntilClear ? [{ id: "untilClear" as const, title: gt`Until it clears` }] : []),
+    { id: "hour", title: gt`For 1 hour` },
+    { id: "tomorrow", title: gt`Until tomorrow` },
+  ];
+  return (
+    <View className="mt-2 border-t border-border pt-1">
+      <Menu
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        actions={[...choices]}
+        onPressAction={({ nativeEvent }) => {
+          const choice = choices.find(({ id }) => id === nativeEvent.event);
+          if (choice) props.onHide(choice.id);
+        }}
+      >
+        <View className="min-h-[44px] flex-row items-center gap-3">
+          <View className="w-[20px] items-center">
+            <SymbolView name="clock" size={16} tintColorClassName="accent-foreground-muted" />
+          </View>
+          <AppText textRole="footnote" className="text-foreground-muted">
+            {label}
+          </AppText>
+        </View>
+      </Menu>
     </View>
-  ));
+  );
+}
+
+function Explanation(props: { readonly children: string }) {
+  return (
+    <AppText textRole="footnote" className="text-foreground-muted">
+      {props.children}
+    </AppText>
+  );
 }
 
 function SingleMachineDetails(props: {
   readonly entry: Strained;
-  readonly sections: ReadonlyArray<KindSection>;
   readonly onOpenThread: OpenThread;
 }) {
+  const m = useMessages();
   return (
     <>
-      <KindSections
-        sections={props.sections}
-        titleClassName="font-supaterm-medium text-foreground"
-      />
+      {props.entry.kinds.map((kind) => {
+        const explanation = hostPressureExplanation(kind, props.entry.pressure, formatBytes);
+        return explanation === null ? null : <Explanation key={kind}>{m(explanation)}</Explanation>;
+      })}
       <AgentRows entry={props.entry} onOpenThread={props.onOpenThread} />
     </>
   );
@@ -280,12 +262,20 @@ function MachinesDetails(props: {
   );
   return (
     <>
-      <KindSections
-        sections={kindSections(m, kinds, null, null)}
-        titleClassName="text-foreground"
-      />
+      {kinds.map((kind) => {
+        const explanation = hostPressureExplanation(kind, null, formatBytes);
+        if (kinds.length === 1 && explanation === null) return null;
+        return (
+          <View key={kind} className="gap-1">
+            {kinds.length > 1 ? (
+              <AppText textRole="footnote">{m(hostPressureTitle(kind, null))}</AppText>
+            ) : null}
+            {explanation === null ? null : <Explanation>{m(explanation)}</Explanation>}
+          </View>
+        );
+      })}
       {props.strained.map((entry) => (
-        <View key={entry.environmentId} className="gap-2 border-t border-border pt-2">
+        <View key={entry.environmentId} className="gap-1 border-t border-border pt-3">
           <View className="gap-0.5">
             <AppText textRole="footnote" className="font-supaterm-medium text-foreground">
               {entry.label}
@@ -296,11 +286,6 @@ function MachinesDetails(props: {
               </AppText>
             ) : null}
           </View>
-          {entry.kinds.includes("memory") && entry.pressure.macOSMemory ? (
-            <AppText textRole="footnote" className="text-foreground-muted">
-              {m(macOSMemoryMessage(entry.pressure.macOSMemory, formatBytes))}
-            </AppText>
-          ) : null}
           <AgentRows entry={entry} onOpenThread={props.onOpenThread} />
         </View>
       ))}
@@ -310,17 +295,22 @@ function MachinesDetails(props: {
 
 function AgentRows(props: { readonly entry: Strained; readonly onOpenThread: OpenThread }) {
   const rankedBy = hostPressureRanking(props.entry.pressure);
-  return props.entry.pressure.heaviestAgents.map((agent, index) => (
-    <HostPressureAgentRow
-      key={agent.threadId ?? `${agent.agent}:${index}`}
-      environmentId={props.entry.environmentId}
-      agent={agent}
-      rankedBy={rankedBy}
-      canForceStop={props.entry.canForceStop}
-      canMove={props.entry.canMove}
-      onOpenThread={props.onOpenThread}
-    />
-  ));
+  if (props.entry.pressure.heaviestAgents.length === 0) return null;
+  return (
+    <View>
+      {props.entry.pressure.heaviestAgents.map((agent, index) => (
+        <HostPressureAgentRow
+          key={agent.threadId ?? `${agent.agent}:${index}`}
+          environmentId={props.entry.environmentId}
+          agent={agent}
+          rankedBy={rankedBy}
+          canForceStop={props.entry.canForceStop}
+          canMove={props.entry.canMove}
+          onOpenThread={props.onOpenThread}
+        />
+      ))}
+    </View>
+  );
 }
 
 function HostPressureAgentRow(props: {
@@ -365,8 +355,33 @@ function HostPressureAgentRow(props: {
       Dialog.alert(gt`Could not force stop the agent`);
     }
   };
+  const confirmForceStop = (target: NonNullable<typeof threadId>) => {
+    const latestRun = thread?.latestRun ?? null;
+    const runId = latestRun !== null && latestRun.status !== "queued" ? latestRun.runId : null;
+    Dialog.confirm({
+      title: gt`Force stop the agent?`,
+      message: gt`Force stop kills ${{ name }}'s processes and ends its turn.`,
+      confirmText: gt`Force stop`,
+      destructive: true,
+      onConfirm: () => void forceStop(target, runId),
+    });
+  };
+  const actionsLabel = gt`Thread actions for ${{ title: name }}`;
+  const actions = [
+    ...(canMove ? [{ id: "move", title: gt`Move`, image: "arrow.left.arrow.right" }] : []),
+    ...(props.canForceStop && permitted
+      ? [
+          {
+            id: "force-stop",
+            title: gt`Force stop`,
+            image: "stop.fill",
+            attributes: { destructive: true },
+          },
+        ]
+      : []),
+  ];
   return (
-    <View className="flex-row items-center gap-3">
+    <View className="flex-row items-center">
       <Pressable
         accessibilityRole={threadId === null ? undefined : "link"}
         disabled={threadId === null}
@@ -375,54 +390,47 @@ function HostPressureAgentRow(props: {
             ? undefined
             : props.onOpenThread({ environmentId: props.environmentId, threadId })
         }
-        className="min-h-[44px] min-w-0 flex-1 justify-center active:opacity-70"
+        className="min-h-[44px] min-w-0 flex-1 flex-row items-center gap-3 active:opacity-70"
       >
-        <AppText textRole="footnote" numberOfLines={1} className="text-foreground">
+        <AppText
+          textRole="footnote"
+          numberOfLines={1}
+          className={`min-w-0 flex-1 ${threadId === null ? "text-foreground-muted" : "text-foreground"}`}
+        >
           {name}
         </AppText>
+        <AppText textRole="footnote" className="text-foreground-muted tabular-nums">
+          {usage}
+        </AppText>
       </Pressable>
-      <AppText textRole="footnote" className="text-foreground-muted tabular-nums">
-        {usage}
-      </AppText>
-      {threadId !== null && canMove ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={gt`Move ${{ name }} to another machine`}
-          onPress={() => {
-            collapseWarning();
-            navigation.navigate("ThreadHandoff", { environmentId: props.environmentId, threadId });
-          }}
-          className="min-h-[44px] min-w-[44px] items-center justify-center active:opacity-70"
-        >
-          <AppText textRole="footnote" className="font-supaterm-medium text-foreground">
-            {gt`Move`}
-          </AppText>
-        </Pressable>
-      ) : null}
-      {threadId !== null && props.canForceStop && permitted ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={gt`Force stop ${{ name }}`}
-          disabled={stopping}
-          onPress={() => {
-            const latestRun = thread?.latestRun ?? null;
-            const runId =
-              latestRun !== null && latestRun.status !== "queued" ? latestRun.runId : null;
-            Dialog.confirm({
-              title: gt`Force stop the agent?`,
-              message: gt`Force stop kills ${{ name }}'s processes and ends its turn.`,
-              confirmText: gt`Force stop`,
-              destructive: true,
-              onConfirm: () => void forceStop(threadId, runId),
-            });
-          }}
-          className={`min-h-[44px] justify-center active:opacity-70 ${stopping ? "opacity-50" : ""}`}
-        >
-          <AppText textRole="footnote" className="font-supaterm-medium text-danger-foreground">
-            {stopping ? gt`Stopping...` : gt`Force stop`}
-          </AppText>
-        </Pressable>
-      ) : null}
+      <View className="w-12 items-center justify-center android:w-[48px]">
+        {stopping ? (
+          <AppActivityIndicator accessibilityLabel={gt`Force stopping...`} />
+        ) : threadId === null || actions.length === 0 ? null : (
+          <Menu
+            accessible
+            accessibilityRole="button"
+            accessibilityLabel={actionsLabel}
+            actions={actions}
+            onPressAction={({ nativeEvent }) => {
+              if (nativeEvent.event === "force-stop") return confirmForceStop(threadId);
+              collapseWarning();
+              navigation.navigate("ThreadHandoff", {
+                environmentId: props.environmentId,
+                threadId,
+              });
+            }}
+          >
+            <View pointerEvents="none">
+              <IconButton
+                icon="ellipsis"
+                accessibilityLabel={actionsLabel}
+                tintColorClassName="accent-foreground-muted"
+              />
+            </View>
+          </Menu>
+        )}
+      </View>
     </View>
   );
 }

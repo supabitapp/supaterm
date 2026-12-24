@@ -78,8 +78,6 @@
   "883d489d2c10e9c0": ["Für ", ["machine"], " angenommen"],
   "9438f05ee269d191": "Abgelehnt",
   "d507ee6caf81d7fd": "Geschlossen",
-  "aeb534381710c3bd": "macOS kann lokale Agenten und ihre Werkzeuge in den Speicherverbrauch von Supaterm einrechnen.",
-  "dcc2836366ce75b2": ["Lokale Agenten und ihre Werkzeuge belegen etwa ", ["usage"], ". macOS kann dies in den Speicherverbrauch von Supaterm einrechnen."],
   "cd1f04ec5213bc69": ["hat dies als ", ["reason"], " geschlossen"],
   "37e7b53aa3d58048": "hat dies geschlossen",
   "1dde5015333c008e": "hat dies wieder geöffnet",

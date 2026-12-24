@@ -78,8 +78,6 @@
   "883d489d2c10e9c0": ["Godkänd för ", ["machine"]],
   "9438f05ee269d191": "Avböjd",
   "d507ee6caf81d7fd": "Stängd",
-  "aeb534381710c3bd": "macOS kan räkna in lokala agenter och deras verktyg i Supaterms totala minnesanvändning.",
-  "dcc2836366ce75b2": ["Lokala agenter och deras verktyg använder ungefär ", ["usage"], ". macOS kan räkna in detta i Supaterms totala minnesanvändning."],
   "cd1f04ec5213bc69": ["stängde det här som ", ["reason"]],
   "37e7b53aa3d58048": "stängde det här",
   "1dde5015333c008e": "öppnade det här igen",
