@@ -16,7 +16,7 @@ import * as Result from "effect/Result";
 import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 
 import { createEnvironmentRpcCommand, createEnvironmentSubscriptionAtomFamily } from "./runtime.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
@@ -276,14 +276,15 @@ function cachedVcsRefsChanges(
 // A background fetch moves refs without any client command, so lists already open reload on it.
 const reloadRefsWhenRevisionMoves =
   (environmentId: EnvironmentId, cwd: string) =>
-  <E, R>(statuses: Stream.Stream<VcsStatusResult, E, R>) =>
+  <E, R>(readings: Stream.Stream<VcsStatuses.VcsStatusReading, E, R>) =>
     Stream.unwrap(
       Effect.gen(function* () {
         const registry = yield* AtomRegistry.AtomRegistry;
         let started = false;
         let seen: number | undefined;
-        return statuses.pipe(
-          Stream.tap((status) => {
+        return readings.pipe(
+          Stream.tap(({ status, failure }) => {
+            if (status === null || failure !== undefined) return Effect.void;
             const previous = seen;
             seen = status.refsRevision ?? previous;
             // A status cached before any poll has no revision, so the first one can follow a fetch.
@@ -327,8 +328,7 @@ export function createVcsEnvironmentAtoms<R, E>(
     readonly environmentId: EnvironmentId;
     readonly input: VcsListRefsInput;
   }) => listRefsFamily(JSON.stringify([target.environmentId, target.input]));
-  // One shared stream per checkout, so a reader in another mode shows its last status at once.
-  const checkoutStatus = Atom.family((key: string) => {
+  const checkoutReadings = Atom.family((key: string) => {
     const [environmentId, cwd] = JSON.parse(key) as [EnvironmentId, string];
     return runtime
       .atom(
@@ -343,9 +343,30 @@ export function createVcsEnvironmentAtoms<R, E>(
       .pipe(
         // Keeps the shown status for a remount; the service keeps the subscription as long again.
         Atom.setIdleTTL(VCS_STATUS_IDLE_TTL_MS),
-        Atom.withLabel(`environment-data:vcs:status:${key}`),
+        Atom.withLabel(`environment-data:vcs:status-readings:${key}`),
       );
   });
+  // One shared stream per checkout, so a reader in another mode shows its last status at once.
+  // A failed read shows as a failure while the stream goes on asking; a refresh asks at once.
+  const checkoutStatus = Atom.family((key: string) =>
+    Atom.transform(checkoutReadings(key), (get, readings) =>
+      AsyncResult.flatMap(get(readings), (reading, { timestamp, waiting }) => {
+        const success = (status: VcsStatusResult) =>
+          AsyncResult.success<VcsStatusResult, VcsStatuses.VcsStatusError>(status, {
+            timestamp,
+            waiting,
+          });
+        return reading.failure === undefined
+          ? success(reading.status)
+          : AsyncResult.fail(reading.failure, {
+              previousSuccess: Option.map(Option.fromNullOr(reading.status), success),
+            });
+      }),
+    ).pipe(
+      Atom.setIdleTTL(VCS_STATUS_IDLE_TTL_MS),
+      Atom.withLabel(`environment-data:vcs:status:${key}`),
+    ),
+  );
   // No idle TTL: a reader's mode leaves the subscription as soon as it unmounts.
   const statusPresence = Atom.family((presenceKey: string) => {
     const [target] = JSON.parse(presenceKey) as [VcsStatuses.VcsStatusTarget];
