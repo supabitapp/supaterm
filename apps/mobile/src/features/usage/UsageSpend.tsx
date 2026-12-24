@@ -438,9 +438,10 @@ export function UsageSpend({
       <Text className="text-base text-foreground">
         {timeline.idle && scanning ? gt`Scanning provider transcripts…` : display.detail}
       </Text>
-      <Text className="text-sm tabular-nums text-foreground-muted">
-        {[display.facts, display.unpriced].filter(Boolean).join(" · ")}
-      </Text>
+      <Text className="text-sm tabular-nums text-foreground-muted">{display.facts}</Text>
+      {display.unpriced === null ? null : (
+        <Text className="text-sm tabular-nums text-foreground-muted">{display.unpriced}</Text>
+      )}
     </View>
   );
   if (timeline.idle) return summary;
