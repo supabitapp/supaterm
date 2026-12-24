@@ -134,6 +134,7 @@ p{margin:6px 0 0;color:var(--muted);text-wrap:pretty}
 .button:active{transform:scale(.97)}
 @media (hover:hover){.button:hover{background:var(--hover)}}
 .primary,.primary:hover{background:var(--primary);color:var(--primary-fg)}
+main:has(#web){max-width:484px}
 .remember{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;color:var(--muted);font-size:13px}
 .remember label{display:flex;align-items:center;gap:8px;cursor:pointer}
 .remember input{margin:0;accent-color:var(--primary)}
@@ -213,10 +214,10 @@ if (phone) {
 }
 `;
 
-// Anyone can write the web address in the fragment, so the page goes there by itself only for a
-// choice this browser stored, after a pause in which Forget undoes it. No browser says whether an
-// app is installed: losing focus is the only sign it opened. Safari shows an error for a missing
-// app and Firefox may, so only Chromium, which fails silently, tries the app unasked.
+// Anyone can write the web address in the fragment, so the page goes there by itself only when
+// this browser stored that choice, after a pause in which Forget undoes it. No browser says whether
+// an app opened, and Chrome drops repeat launches nobody clicked, so a launch never falls back by
+// itself. Safari shows an error for a missing app, so only Chromium tries the app unasked.
 const THREAD_SCRIPT = `
 const param = ${JSON.stringify(THREAD_LINK_WEB_ORIGIN_PARAM)};
 const ua = navigator.userAgent;
@@ -278,14 +279,7 @@ if (web !== null) {
 if (choice === "browser") {
   description.textContent = "Opening it in your browser…";
   pending = setTimeout(() => location.replace(web), 1500);
-} else if (choice === "app") {
-  let left = false;
-  window.addEventListener("blur", () => (left = true));
-  document.addEventListener("visibilitychange", () => (left = left || document.hidden === true));
-  opening();
-  location.href = app;
-  pending = setTimeout(() => left || location.replace(web), 2000);
-} else if (!android && !ios && /Chrome\\//.test(ua)) {
+} else if (choice === "app" || (!android && !ios && /Chrome\\//.test(ua))) {
   opening();
   location.href = app;
 }

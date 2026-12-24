@@ -30,8 +30,6 @@ interface Browser {
   readonly maxTouchPoints?: number;
   readonly stored?: Map<string, string>;
   readonly getInstalledRelatedApps?: () => Promise<ReadonlyArray<unknown>>;
-  /** The window loses focus before the page's timers run, as it does when an app opens. */
-  readonly appTakesFocus?: boolean;
   /** The person presses Forget before the page's timers run. */
   readonly forgets?: boolean;
 }
@@ -44,7 +42,6 @@ const runPageScript = async (link: string, browser: Browser) => {
   const element = (id: string) => elements.get(id) ?? elements.set(id, {}).get(id)!;
   const stored = browser.stored ?? new Map<string, string>();
   const timers: Array<(() => void) | undefined> = [];
-  const blurs: Array<() => void> = [];
   const { pathname, hash } = new URL(link);
   const location = {
     href: link,
@@ -59,16 +56,14 @@ const runPageScript = async (link: string, browser: Browser) => {
     "document",
     "location",
     "navigator",
-    "window",
     "localStorage",
     "setTimeout",
     "clearTimeout",
     script,
   )(
-    { getElementById: element, addEventListener: () => {} },
+    { getElementById: element },
     location,
     browser,
-    { addEventListener: (_: string, listener: () => void) => void blurs.push(listener) },
     {
       getItem: (key: string) => stored.get(key) ?? null,
       setItem: (key: string, value: string) => void stored.set(key, value),
@@ -77,7 +72,6 @@ const runPageScript = async (link: string, browser: Browser) => {
     (run: () => void) => timers.push(run) - 1,
     (timer: number | undefined) => void (timer === undefined || (timers[timer] = undefined)),
   );
-  if (browser.appTakesFocus) for (const blur of blurs) blur();
   if (browser.forgets) (element("forget").onclick as () => void)();
   for (const run of timers) run?.();
   await Promise.resolve();
@@ -261,18 +255,11 @@ describe("app.supaterm.com link forwarding", () => {
     ["Chromium tries the app and stays", { userAgent: CHROME }, false, APP_LINK, undefined],
     ["Safari waits for a click", { userAgent: SAFARI }, false, THREAD_LINK, undefined],
     [
-      "a remembered app that takes focus keeps the page",
-      { userAgent: SAFARI, appTakesFocus: true },
-      true,
-      APP_LINK,
-      undefined,
-    ],
-    [
-      "a remembered app that never opens gives way to the browser",
+      "a remembered app opens and never gives way",
       { userAgent: SAFARI },
       true,
       APP_LINK,
-      WEB_LINK,
+      undefined,
     ],
   ])("%s", async (_, browser, remembersApp, href, replaced) => {
     const stored = new Map(remembersApp ? [[`supaterm:thread-link:${WEB_ORIGIN}`, "app"]] : []);
