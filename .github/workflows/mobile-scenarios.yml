@@ -1,6 +1,8 @@
 name: Mobile Scenarios
 
 on:
+  schedule:
+    - cron: "41 18 * * *"
   workflow_dispatch:
 
 permissions:
@@ -12,13 +14,11 @@ concurrency:
 
 env:
   IOS_DEVICE_TYPE: com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro
-  # The scenario engine writes element references the 0.22 daemon refuses, and the 0.22 client
-  # it runs with accepts an older daemon only over HTTP. Drop this once the two agree.
-  DEVICE_DAEMON_VERSION: 0.21.43
 
 jobs:
   ios:
     name: iOS Scenarios
+    if: github.repository == 'supabitapp/supaterm'
     runs-on: depot-macos-27
     timeout-minutes: 120
     steps:
@@ -78,15 +78,9 @@ jobs:
           echo "SUPATERM_SCENARIO_IOS_DEVICE=$device" >> "$GITHUB_ENV"
 
       - name: Start the device daemon
-        run: |
-          npx --yes "agent-device@$DEVICE_DAEMON_VERSION" devices --platform ios --daemon-server-mode http
-          token="$(jq -er .token ~/.agent-device/daemon.json)"
-          port="$(jq -er .httpPort ~/.agent-device/daemon.json)"
-          echo "::add-mask::$token"
-          {
-            echo "AGENT_DEVICE_DAEMON_AUTH_TOKEN=$token"
-            echo "AGENT_DEVICE_DAEMON_BASE_URL=http://127.0.0.1:$port"
-          } >> "$GITHUB_ENV"
+        uses: ./.github/actions/start-device-daemon
+        with:
+          platform: ios
 
       - name: Run iOS scenarios
         timeout-minutes: 45
@@ -104,6 +98,102 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-scenarios
+          path: scripts/.e2e/
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7
+
+  android:
+    name: Android Scenarios
+    if: github.repository == 'supabitapp/supaterm'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Mise
+        uses: ./.github/actions/setup-mise
+      - name: Install workspace dependencies
+        run: |
+          mise exec -- pnpm config set virtualStoreType project --location project
+          mise exec -- vp install --filter=@supaterm/mobile... --filter=@supaterm/scripts... --filter=supaterm...
+      - name: Setup Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - id: app-cache
+        name: Restore the Android dev app
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/supaterm/native-clients/artifacts/android
+          key: mobile-scenarios-android-app-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'apps/mobile/package.json', 'apps/mobile/app.config.ts', 'apps/mobile/modules/**', 'apps/mobile/plugins/**', 'native/iroh/**', 'patches/**') }}
+          restore-keys: |
+            mobile-scenarios-android-app-${{ runner.arch }}-
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - name: Setup iroh
+        uses: ./.github/actions/setup-mobile-iroh
+        with:
+          platform: android
+      - name: Build the Android dev app
+        env:
+          SUPATERM_NATIVE_CLIENT_VERBOSE: "1"
+          GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.workers.max=2
+        run: node scripts/mobile-native-client.ts ensure android --prepare
+      - name: Save the Android dev app
+        if: steps.app-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/supaterm/native-clients/artifacts/android
+          key: ${{ steps.app-cache.outputs.cache-primary-key }}
+
+      - name: Expose adb
+        run: echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+      - name: Start the device daemon
+        uses: ./.github/actions/start-device-daemon
+        with:
+          platform: android
+
+      - name: Run Android scenarios
+        timeout-minutes: 45
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        env:
+          SUPATERM_SCENARIO_ANDROID_DEVICE: emulator-5554
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7_pro
+          cores: 2
+          ram-size: 2048M
+          disable-animations: false
+          script: |
+            adb shell settings put global hide_error_dialogs 1
+            vp run scenarios --target android --video off
+
+      - name: Publish summary
+        if: always()
+        run: |
+          if test -f scripts/.e2e/summary.md; then
+            cat scripts/.e2e/summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload traces and screenshots
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-scenarios
           path: scripts/.e2e/
           include-hidden-files: true
           if-no-files-found: ignore
