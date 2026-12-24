@@ -23,7 +23,7 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 ### evals
 
 - paths: `evals/**`
-- reason: Upstream's eval suite needs credentials and blocked a merge in #597. Supaterm keeps its own `evals/`.
+- reason: Upstream's eval suite needs credentials and blocked a merge in #597. Supaterm has no evals.
 - revisit: never
 
 ### hosted-services

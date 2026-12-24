@@ -40,7 +40,6 @@ const RUST = /^native\/(resource-monitor|iroh|iroh-guest)\//;
 // tests read app manifests, assets, and sources (cursor-sdk-packaging,
 // third-party-licenses, brand-assets, build-desktop-artifact).
 const TEST_ONLY_DEPS: Readonly<Record<string, ReadonlyArray<string>>> = {
-  "@supaterm/evals": ["supaterm"],
   "@supaterm/provider-pi": ["@supaterm/client-runtime"],
   "@supaterm/scripts": [
     "@supaterm/desktop",
