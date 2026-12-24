@@ -461,6 +461,24 @@ function ThreadListShelfHeader(
   );
 }
 
+/** Ends the Pinned section where no Needs you heading follows it. */
+function ThreadListSectionDivider(props: { readonly sidebarPane: boolean }) {
+  return (
+    <View
+      className={cn(
+        "my-1.5",
+        props.sidebarPane
+          ? THREAD_LIST_SIDEBAR_INSET_CLASS_NAME
+          : THREAD_LIST_SCREEN_INSET_CLASS_NAME,
+      )}
+    >
+      <View
+        className={cn("h-px", props.sidebarPane ? "bg-drawer-foreground/10" : "bg-foreground/10")}
+      />
+    </View>
+  );
+}
+
 export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: {
   readonly groupKey: string;
   readonly label: string;
@@ -482,20 +500,7 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
   const sidebarPane = props.pane === "sidebar";
   return (
     <>
-      {props.divider ? (
-        <View
-          className={cn(
-            "my-1.5",
-            sidebarPane
-              ? THREAD_LIST_SIDEBAR_INSET_CLASS_NAME
-              : THREAD_LIST_SCREEN_INSET_CLASS_NAME,
-          )}
-        >
-          <View
-            className={cn("h-px", sidebarPane ? "bg-drawer-foreground/10" : "bg-foreground/10")}
-          />
-        </View>
-      ) : null}
+      {props.divider ? <ThreadListSectionDivider sidebarPane={sidebarPane} /> : null}
       <ThreadListSection
         label={props.label}
         count={props.count}
@@ -616,6 +621,7 @@ const GROUP_MENU_ACTION_IDS = {
 
 export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHeader(props: {
   readonly heading: ThreadListGroupHeading;
+  readonly divider: boolean;
   readonly sharedWakeLabelText: string | undefined;
   readonly canEdit: boolean;
   /** Every machine under the heading supports pinning and lets this connection change threads. */
@@ -758,112 +764,120 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
     ...(heading.pullRequestCount > 0 ? [gt`Pull requests: ${{ count: pullRequestLabel }}`] : []),
   ].join(", ");
   return (
-    <View
-      className={cn(
-        "mt-1 flex-row items-center",
-        !sidebarPane && THREAD_LIST_GROUP_INSETS.headingClassName,
-      )}
-      style={{
-        marginLeft: THREAD_LIST_GROUP_INSETS.marginLeft,
-        ...(sidebarPane ? { paddingLeft: THREAD_LIST_SIDEBAR_ROW_STYLE.paddingHorizontal } : {}),
-      }}
-    >
-      {heading.group.icon && heading.group.icon.kind !== "emoji" ? (
-        <ThreadGroupTint
-          color={heading.group.icon.color}
-          heading
-          end={heading.collapsed && !heading.active}
-        />
-      ) : null}
-      <Menu
-        accessibilityLabel={accessibilityLabel}
-        actions={menuActions}
-        style={{ minWidth: 0, flex: 1 }}
-        onPressAction={onMenuAction}
-        shouldOpenOnLongPress
+    <>
+      {props.divider ? <ThreadListSectionDivider sidebarPane={sidebarPane} /> : null}
+      <View
+        className={cn(
+          "mt-1 flex-row items-center",
+          !sidebarPane && THREAD_LIST_GROUP_INSETS.headingClassName,
+        )}
+        style={{
+          marginLeft: THREAD_LIST_GROUP_INSETS.marginLeft,
+          ...(sidebarPane ? { paddingLeft: THREAD_LIST_SIDEBAR_ROW_STYLE.paddingHorizontal } : {}),
+        }}
       >
-        <Pressable
-          accessibilityHint={
-            heading.collapsed ? gt`Shows the group's threads.` : gt`Hides the group's threads.`
-          }
+        {heading.group.icon && heading.group.icon.kind !== "emoji" ? (
+          <ThreadGroupTint
+            color={heading.group.icon.color}
+            heading
+            end={heading.collapsed && !heading.active}
+          />
+        ) : null}
+        <Menu
           accessibilityLabel={accessibilityLabel}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: !heading.collapsed }}
-          className="min-h-[44px] flex-row items-center gap-2 pr-1 android:min-h-[48px]"
-          onPress={() => props.onToggle(heading)}
-          style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+          actions={menuActions}
+          style={{ minWidth: 0, flex: 1 }}
+          onPressAction={onMenuAction}
+          shouldOpenOnLongPress
         >
-          <View style={{ width: projectIconSize, alignItems: "center" }}>
+          <Pressable
+            accessibilityHint={
+              heading.collapsed ? gt`Shows the group's threads.` : gt`Hides the group's threads.`
+            }
+            accessibilityLabel={accessibilityLabel}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: !heading.collapsed }}
+            className="min-h-[44px] flex-row items-center gap-2 pr-1 android:min-h-[48px]"
+            onPress={() => props.onToggle(heading)}
+            style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+          >
+            <View style={{ width: projectIconSize, alignItems: "center" }}>
+              <SymbolView
+                name="chevron.down"
+                size={12}
+                tintColorClassName={mutedTint}
+                type="monochrome"
+                style={{ transform: [{ rotate: heading.collapsed ? "-90deg" : "0deg" }] }}
+              />
+            </View>
+            {heading.group.icon ? <ThreadGroupIcon icon={heading.group.icon} size={18} /> : null}
+            <Text
+              className={cn(
+                "min-w-0 flex-1 text-sm font-supaterm-medium",
+                standsOut ? "text-foreground" : mutedText,
+              )}
+              numberOfLines={1}
+            >
+              {heading.group.name}
+            </Text>
+            {heading.status ? <ThreadStatusGlyph status={heading.status} /> : null}
+            {props.sharedWakeLabelText ? (
+              <View className="shrink-0 flex-row items-center gap-1">
+                <SymbolView
+                  name="clock"
+                  size={11}
+                  tintColorClassName="accent-adaptive-sky-600-400"
+                  type="monochrome"
+                />
+                <Text className="text-xs text-adaptive-sky-600-400" numberOfLines={1}>
+                  {props.sharedWakeLabelText}
+                </Text>
+              </View>
+            ) : null}
+            {heading.pullRequestCount > 0 ? (
+              <View className="shrink-0 flex-row items-center gap-0.5">
+                <SymbolView
+                  name={PullRequestGlyph.pullRequest}
+                  size={11}
+                  tintColorClassName={mutedTint}
+                />
+                <Text className={cn("text-xs tabular-nums", mutedText)}>{pullRequestLabel}</Text>
+              </View>
+            ) : null}
+            <Text className={cn("min-w-3 text-center text-xs tabular-nums", mutedText)}>
+              {countLabel}
+            </Text>
+          </Pressable>
+        </Menu>
+        <Menu
+          accessible
+          accessibilityLabel={gt`Group actions for ${{ name: heading.group.name }}`}
+          accessibilityRole="button"
+          actions={menuActions}
+          style={{ marginRight: THREAD_LIST_GROUP_INSETS.menuMarginRight[props.pane ?? "screen"] }}
+          onPressAction={onMenuAction}
+        >
+          <View
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            className="size-[44px] items-center justify-center android:size-[48px]"
+          >
             <SymbolView
-              name="chevron.down"
-              size={12}
+              name="ellipsis"
+              size={14}
               tintColorClassName={mutedTint}
               type="monochrome"
-              style={{ transform: [{ rotate: heading.collapsed ? "-90deg" : "0deg" }] }}
             />
           </View>
-          {heading.group.icon ? <ThreadGroupIcon icon={heading.group.icon} size={18} /> : null}
-          <Text
-            className={cn(
-              "min-w-0 flex-1 text-sm font-supaterm-medium",
-              standsOut ? "text-foreground" : mutedText,
-            )}
-            numberOfLines={1}
-          >
-            {heading.group.name}
-          </Text>
-          {heading.status ? <ThreadStatusGlyph status={heading.status} /> : null}
-          {props.sharedWakeLabelText ? (
-            <View className="shrink-0 flex-row items-center gap-1">
-              <SymbolView
-                name="clock"
-                size={11}
-                tintColorClassName="accent-adaptive-sky-600-400"
-                type="monochrome"
-              />
-              <Text className="text-xs text-adaptive-sky-600-400" numberOfLines={1}>
-                {props.sharedWakeLabelText}
-              </Text>
-            </View>
-          ) : null}
-          {heading.pullRequestCount > 0 ? (
-            <View className="shrink-0 flex-row items-center gap-0.5">
-              <SymbolView
-                name={PullRequestGlyph.pullRequest}
-                size={11}
-                tintColorClassName={mutedTint}
-              />
-              <Text className={cn("text-xs tabular-nums", mutedText)}>{pullRequestLabel}</Text>
-            </View>
-          ) : null}
-          <Text className={cn("min-w-3 text-center text-xs tabular-nums", mutedText)}>
-            {countLabel}
-          </Text>
-        </Pressable>
-      </Menu>
-      <Menu
-        accessible
-        accessibilityLabel={gt`Group actions for ${{ name: heading.group.name }}`}
-        accessibilityRole="button"
-        actions={menuActions}
-        style={{ marginRight: THREAD_LIST_GROUP_INSETS.menuMarginRight[props.pane ?? "screen"] }}
-        onPressAction={onMenuAction}
-      >
-        <View
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          className="size-[44px] items-center justify-center android:size-[48px]"
-        >
-          <SymbolView name="ellipsis" size={14} tintColorClassName={mutedTint} type="monochrome" />
-        </View>
-      </Menu>
-      {customSnoozeOpen ? (
-        <CustomSnoozeSheet
-          onClose={() => setCustomSnoozeOpen(false)}
-          onSnooze={(snoozedUntil) => run({ snoozedUntil })}
-        />
-      ) : null}
-    </View>
+        </Menu>
+        {customSnoozeOpen ? (
+          <CustomSnoozeSheet
+            onClose={() => setCustomSnoozeOpen(false)}
+            onSnooze={(snoozedUntil) => run({ snoozedUntil })}
+          />
+        ) : null}
+      </View>
+    </>
   );
 });
 

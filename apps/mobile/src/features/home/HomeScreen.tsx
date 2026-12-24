@@ -658,6 +658,7 @@ export function HomeScreen(props: HomeScreenProps) {
       return (
         <ThreadListThreadGroupHeader
           heading={item.heading}
+          divider={item.divider}
           sharedWakeLabelText={item.sharedWakeLabelText}
           {...threadGroupHeadingPermissions({
             heading: item.heading,

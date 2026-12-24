@@ -734,27 +734,24 @@ describe("Working shelf", () => {
       group: group === null ? null : { id: group, name: group },
       running,
     });
-    const place = (splitGroups: boolean) => {
-      const active = [
-        thread("mixed-running", "mixed", true),
-        thread("mixed-idle", "mixed", false),
-        thread("busy-1", "busy", true),
-        thread("busy-2", "busy", true),
-        thread("alone", null, false),
-        thread("running", null, true),
-      ];
-      const working: typeof active = [];
-      placeWorkingThreads(active, working, (entry) => entry.running, splitGroups);
-      return [active.map((entry) => entry.id), working.map((entry) => entry.id)];
-    };
-    expect(place(false)).toEqual([
-      ["mixed-running", "mixed-idle", "busy-1", "busy-2", "alone"],
-      ["running"],
+    const active = [
+      thread("mixed-running", "mixed", true),
+      thread("mixed-idle", "mixed", false),
+      thread("busy-1", "busy", true),
+      thread("busy-2", "busy", true),
+      thread("alone", null, false),
+      thread("running", null, true),
+    ];
+    const working: typeof active = [];
+    placeWorkingThreads(active, working, (entry) => entry.running);
+    expect(active.map((entry) => entry.id)).toEqual([
+      "mixed-running",
+      "mixed-idle",
+      "busy-1",
+      "busy-2",
+      "alone",
     ]);
-    expect(place(true)).toEqual([
-      ["mixed-idle", "alone"],
-      ["mixed-running", "busy-1", "busy-2", "running"],
-    ]);
+    expect(working.map((entry) => entry.id)).toEqual(["running"]);
   });
 
   describe("sortInboxThreadsByReturn", () => {

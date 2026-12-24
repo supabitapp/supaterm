@@ -2442,6 +2442,55 @@ describe("grouped inbox", () => {
     ).toEqual([expect.objectContaining({ type: "list-group-header", count: 3, expanded: false })]);
   });
 
+  it("keeps a thread group whole above the projects while its threads run", () => {
+    const group = { id: "g", name: "Group" };
+    const running = {
+      status: "running" as const,
+      activeRunId: null,
+      providerInstanceId: ProviderInstanceId.make("codex"),
+      providerName: "Codex",
+      lastError: null,
+      updatedAt: NOW,
+    };
+    const idle = makeThread({ id: ThreadId.make("idle"), title: "idle", group });
+    const busy = makeThread({ id: ThreadId.make("busy"), title: "busy", group, runtime: running });
+    const alone = makeThread({ id: ThreadId.make("alone"), title: "alone" });
+    const pinned = makeThread({ id: ThreadId.make("pinned"), title: "pinned", pinnedAt: NOW });
+    const rows = (toggledGroupKeys: ReadonlySet<string>) =>
+      buildThreadListRowItems({
+        ...buildThreadListItems({
+          grouping: byProject([
+            {
+              key: "project",
+              label: "Project",
+              memberProjectRefs: [{ environmentId, projectId: alone.projectId }],
+            },
+          ]),
+          threads: [idle, busy, alone, pinned],
+          environmentId: null,
+          searchQuery: "",
+          now: NOW,
+          toggledGroupKeys,
+        }),
+        pendingTasks: [],
+      });
+    const names = (list: ReadonlyArray<ThreadListRowItem>) =>
+      list.map((row) => (row.type === "list-thread" ? row.item.thread.id : row.type));
+    const open = rows(new Set());
+    expect(names(open).slice(0, 3)).toEqual(["list-pinned-shelf", "pinned", "list-group"]);
+    expect(names(open).slice(3, 5).sort()).toEqual(["busy", "idle"]);
+    expect(names(open).slice(5)).toEqual(["list-group-header", "alone"]);
+    expect(open[2]).toMatchObject({ divider: true, heading: { count: 2 } });
+    expect(open[5]).toMatchObject({ divider: false, count: 1 });
+    expect(names(rows(new Set(["g"])))).toEqual([
+      "list-pinned-shelf",
+      "pinned",
+      "list-group",
+      "list-group-header",
+      "alone",
+    ]);
+  });
+
   it("moves the project icon from rows to their project header", () => {
     const grouped = makeThread({ id: ThreadId.make("grouped"), title: "grouped", createdAt: NOW });
     const other = makeThread({

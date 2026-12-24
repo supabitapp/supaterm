@@ -244,6 +244,7 @@ import {
   resolveAdjacentThreadId,
   resolveSidebarSweepKeys,
   resolveSidebarDropTarget,
+  savedOrderWithThreadGroups,
   resolveSidebarDropVerb,
   resolveSidebarReorderableThreadKeys,
   resolveSidebarThreadSection,
@@ -427,7 +428,6 @@ type SidebarOptimisticDrop = {
 };
 
 interface SidebarThreadPartitionInput {
-  readonly grouped: boolean;
   readonly threads: readonly EnvironmentThreadShell[];
   readonly scope: SidebarScope;
   /** Tasks linked environments run for a listed thread; they show under it. */
@@ -603,7 +603,6 @@ function useSidebarThreads(input: {
 
   const serverThreadKeys = new Set(serverThreadRefs.map(scopedThreadKey));
   const partition = partitionSidebarThreads({
-    grouped: input.grouping !== null,
     threads,
     scope,
     delegatedUnderParent,
@@ -681,7 +680,7 @@ function useSidebarThreads(input: {
   // Collapsed shelves show only the open thread, which lists without its group heading.
   const outlinedSections: SidebarSection[] = [
     ...(pinnedShelfVisible ? (["pinned"] as const) : []),
-    ...(input.grouping === null && activeShelfVisible ? (["active"] as const) : []),
+    ...(activeShelfVisible ? (["active"] as const) : []),
     ...(workingShelfExpanded ? (["working"] as const) : []),
     ...(snoozedShelfExpanded ? (["snoozed"] as const) : []),
     ...(doneShelfExpanded ? (["done"] as const) : []),
@@ -882,7 +881,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     }
   }
   placePinnedGroups(pinned, active);
-  placeWorkingThreads(active, working, isWorking, input.grouped);
+  placeWorkingThreads(active, working, isWorking);
   const sortedPinned = sortPinnedThreadsForSidebar(pinned);
   const sortedActive = sortInboxThreadsByReturn(active, inboxObservation.returnedAt, visible);
   // A pending reorder can split a group, so its members are put back together.
@@ -2520,8 +2519,22 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const dragActivationY = dragState?.activationY;
   // What dropping the dragged row on `overId` does. Null when the drop changes nothing.
   const planDrop = (activeKey: string, overId: string) => {
-    const target = resolveSidebarDropTarget(sidebarListItems, activeKey, overId);
-    if (target === null) return null;
+    const resolved = resolveSidebarDropTarget(sidebarListItems, activeKey, overId);
+    if (resolved === null) return null;
+    // Projects list only their open rows, newest first. The saved order keeps its own.
+    const target =
+      threadGrouping === "none"
+        ? resolved
+        : {
+            ...resolved,
+            activeOrder: savedOrderWithThreadGroups(
+              sidebarListItems,
+              resolved,
+              activeKey,
+              activeKeys,
+            ),
+          };
+    const timeOrdered = threadGrouping !== "none" && target.threadGroup === null;
     const outline = groupOutlines.get(activeKey);
     if (outline) {
       const pinned = target.section === "pinned";
@@ -2572,7 +2585,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       reorderableKeys,
       activeOrder: activeKeys,
       activeKeysById,
-      activeTimeOrdered: threadGrouping !== "none",
+      activeTimeOrdered: timeOrdered,
     });
     // A pin with no key goes to the top of Pinned, and the thread's group would go with it.
     if (
@@ -2603,9 +2616,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       if (
         group === undefined ||
         target.section !== source ||
-        target.heir !== undefined ||
-        order.length !== current.length ||
-        order.some((key, index) => key !== current[index])
+        (!(timeOrdered && target.section === "active") &&
+          (target.heir !== undefined ||
+            order.length !== current.length ||
+            order.some((key, index) => key !== current[index])))
       )
         return null;
     }
@@ -4151,7 +4165,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               marker="active-header"
                               label={needsYouLabel}
                               visible={from !== null}
-                              divider={pinnedThreads.length > 0 && firstRow?.kind === "group"}
+                              divider={
+                                pinnedThreads.length > 0 &&
+                                (firstRow?.kind === "group" || firstRow?.kind === "thread-group")
+                              }
                               isDropTarget={dragTargetSection === "active"}
                             />
                           ),

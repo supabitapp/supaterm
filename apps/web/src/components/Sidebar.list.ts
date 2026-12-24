@@ -112,7 +112,7 @@ const draftItem = ({ draftId }: SidebarListedDraft): SidebarListItem => ({
   draftId,
 });
 
-/** Each group's drafts and waiting threads, newest first. */
+/** Each group's drafts and waiting threads, newest first. Thread groups list whole, above them. */
 function groupedInboxItems(
   input: SidebarInboxInput,
   grouping: InboxGrouping,
@@ -134,7 +134,9 @@ function groupedInboxItems(
         latestUserMessageAt: null,
         latestRun: null,
       })),
-      ...input.active.map((thread) => ({ ...thread, key: keyOf(thread) })),
+      ...input.active.flatMap((thread) =>
+        thread.group ? [] : [{ ...thread, key: keyOf(thread) }],
+      ),
     ],
     grouping,
     resolve,
@@ -173,7 +175,14 @@ export function buildSidebarInboxItems(
   return [
     ...(input.grouping === null
       ? [...input.drafts.map(draftItem), ...rowsOf(input.active, "active", input.threadGroupLayout)]
-      : groupedInboxItems(input, input.grouping, resolve)),
+      : [
+          ...rowsOf(
+            input.active.filter((thread) => thread.group),
+            "active",
+            input.threadGroupLayout,
+          ),
+          ...groupedInboxItems(input, input.grouping, resolve),
+        ]),
     ...(input.working.length === 0
       ? []
       : [
@@ -233,7 +242,11 @@ export function sidebarListLayoutKey(items: readonly SidebarListItem[]): string 
 
 export function previewDraggedInbox(
   input: SidebarInboxInput & {
-    readonly drag: { readonly activeKey: string; readonly occurredAt: string } | null;
+    readonly drag: {
+      readonly activeKey: string;
+      readonly activeSection: SidebarSection;
+      readonly occurredAt: string;
+    } | null;
     readonly threadByKey: ReadonlyMap<string, EnvironmentThreadShell>;
     readonly inboxReturnAt: (thread: EnvironmentThreadShell) => number | undefined;
     readonly workingShelfExpanded: boolean;
@@ -249,7 +262,13 @@ export function previewDraggedInbox(
   const active = withoutDragged(input.active);
   const working = withoutDragged(input.working);
   const visibleWorking = withoutDragged(input.visibleWorking);
-  const returning = applySidebarThreadDrop(dragged, "active", input.drag.occurredAt);
+  const { activeSection } = input.drag;
+  const returned = applySidebarThreadDrop(dragged, "active", input.drag.occurredAt);
+  // Outside its group, a thread from Pinned or Active leaves it. One from a shelf keeps it.
+  const returning =
+    activeSection === "pinned" || activeSection === "active"
+      ? { ...returned, group: null }
+      : returned;
   const returningIsWorking = isThreadWorking(returning);
   return {
     // Ungrouped, an idle thread lands among the Active rows where it is dropped.

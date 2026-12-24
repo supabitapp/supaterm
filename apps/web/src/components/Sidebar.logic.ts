@@ -462,7 +462,7 @@ export function resolveSidebarDropTarget(
   const crosses =
     threadGroup === null
       ? below?.kind === "thread-group" || (below?.kind === "thread" && !loose(below))
-      : loose(before);
+      : loose(before) || moved.slice(0, at).some((item) => item.kind === "group");
   if (section === "active" && crosses) return null;
   // The first member of a row's unit: the row itself, or the first member of its group.
   const lead = (index: number, step: 1 | -1): string | null => {
@@ -522,6 +522,30 @@ export function resolveSidebarDropTarget(
         }
       : {}),
   };
+}
+
+/** The Active order after a drop: thread groups as the drop lists them, then the other threads. */
+export function savedOrderWithThreadGroups(
+  items: readonly SidebarListItem[],
+  target: Pick<SidebarDropTarget, "section" | "activeOrder" | "threadGroup">,
+  activeKey: string,
+  activeKeys: readonly string[],
+): readonly string[] {
+  const grouped = new Set(
+    items.flatMap((item) =>
+      item.kind === "thread" &&
+      item.section === "active" &&
+      item.threadGroup !== undefined &&
+      item.key !== activeKey
+        ? [item.key]
+        : [],
+    ),
+  );
+  if (target.section === "active" && target.threadGroup !== null) grouped.add(activeKey);
+  return [
+    ...target.activeOrder.filter((key) => grouped.has(key)),
+    ...activeKeys.filter((key) => !grouped.has(key)),
+  ];
 }
 
 type SidebarThreadDropPlan =
@@ -789,8 +813,8 @@ export function planSidebarThreadDrop(input: {
   switch (target.section) {
     case "active": {
       if (input.activeTimeOrdered) {
-        // Grouped by project, the inbox stays time-ordered: threads can enter it, not be
-        // arranged inside it.
+        // Under a project, the inbox stays time-ordered: threads can enter it, not be arranged
+        // inside it.
         return activeSection === "active"
           ? { kind: "none" }
           : {

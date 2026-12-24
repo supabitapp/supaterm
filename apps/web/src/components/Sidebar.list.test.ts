@@ -111,7 +111,7 @@ it("previews an unpinned working thread in the Working shelf and preserves colla
       const preview = previewDraggedInbox({
         ...input,
         working: [],
-        drag: { activeKey, occurredAt: now },
+        drag: { activeKey, activeSection: "pinned", occurredAt: now },
         threadByKey: new Map([[activeKey, returning]]),
         inboxReturnAt: () => undefined,
         workingShelfExpanded,
@@ -135,7 +135,7 @@ it("previews an unpinned working thread in the Working shelf and preserves colla
       grouping,
       active: [waiting],
       working: [],
-      drag: { activeKey, occurredAt: now },
+      drag: { activeKey, activeSection: "pinned", occurredAt: now },
       threadByKey: new Map([[activeKey, grouped]]),
       inboxReturnAt: () => undefined,
       workingShelfExpanded: true,
@@ -303,4 +303,49 @@ it("lists drafts with the threads that need the user, under their project when g
   expect(collapse(null)[0]).toMatchObject({ count: 2, attention: ["approval"] });
   // The open thread keeps its row, which shows its status already.
   expect(collapse("env:a")[0]).toMatchObject({ count: 2, attention: [] });
+});
+
+it("keeps thread groups whole above the projects, and drops into them there", () => {
+  const environmentId = EnvironmentId.make("env");
+  const launch = { id: "launch", name: "Launch" };
+  const row = (id: string, group?: typeof launch) =>
+    makeThreadFixture({ environmentId, id: ThreadId.make(id), ...(group ? { group } : {}) });
+  const threadGroupLayout = { ...noThreadGroups, sections: new Set<SidebarSection>(["active"]) };
+  const inboxItems = buildSidebarInboxItems({
+    drafts: [],
+    active: [row("a1", launch), row("a2", launch), row("b")],
+    working: [],
+    visibleWorking: [],
+    grouping: byProject([
+      {
+        key: "p",
+        label: "Project",
+        memberProjectRefs: [{ environmentId, projectId: row("b").projectId }],
+      },
+    ]),
+    collapsedGroups: new Set(),
+    routeThreadKey: null,
+    threadGroupLayout,
+  });
+  expect(inboxItems.map(sidebarListItemId)).toEqual([
+    "thread-group:active:launch",
+    "env:a1",
+    "env:a2",
+    "sidebar-group:project:p",
+    "env:b",
+  ]);
+  const items = buildSidebarListItems({
+    hasThreads: true,
+    pinned: [],
+    snoozed: [],
+    snoozedCount: 0,
+    done: [],
+    inboxItems,
+    threadGroupLayout,
+  });
+  expect(resolveSidebarDropTarget(items, "env:b", "env:a2")?.threadGroup).toBe("launch");
+  expect(resolveSidebarDropTarget(items, "env:a1", "env:b")?.threadGroup).toBeNull();
+  expect(
+    resolveSidebarDropTarget(items, "thread-group:active:launch", "sidebar-group:project:p"),
+  ).toBeNull();
 });

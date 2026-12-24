@@ -635,6 +635,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
         return (
           <ThreadListThreadGroupHeader
             heading={item.heading}
+            divider={item.divider}
             sharedWakeLabelText={item.sharedWakeLabelText}
             {...threadGroupHeadingPermissions({
               heading: item.heading,

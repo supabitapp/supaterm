@@ -551,6 +551,8 @@ interface ThreadListGroupListItem {
   readonly type: "list-group";
   readonly key: string;
   readonly heading: ThreadListGroupHeading;
+  /** Ends the Pinned section above, as on a group header. */
+  readonly divider: boolean;
   readonly sharedWakeLabelText: string | undefined;
   /** The minute the heading's snooze menu shows preset times for. */
   readonly snoozePresetMinute: string | undefined;
@@ -604,7 +606,7 @@ interface ThreadListShelves {
   /** Working threads folded into the Working shelf. */
   readonly workingCount: number;
   readonly workingShelfHeaderIndex: number | null;
-  /** The groups that need the user, which replace the Needs you section. */
+  /** What replaces the Needs you section. Thread groups list whole, above these. */
   readonly inboxGroups: readonly ThreadListInboxGroup[] | null;
   readonly snoozedCount: number;
   readonly snoozedShelfHeaderIndex: number | null;
@@ -776,6 +778,7 @@ export function threadListRowsAreEqual(
     case "list-group":
       return (
         previous.type === "list-group" &&
+        previous.divider === item.divider &&
         previous.sharedWakeLabelText === item.sharedWakeLabelText &&
         previous.snoozePresetMinute === item.snoozePresetMinute &&
         threadGroupHeadingsEqual(previous.heading, item.heading)
@@ -949,8 +952,9 @@ function buildShelfListItems(
   const pinnedEnd = input.pinnedRowCount;
   const shelfDisabled = input.shelfPreferencesLoading === true;
   const result: ThreadListRowItem[] = [];
-  const appendSection = (shelf: ThreadListShelf, start: number, end: number) => {
+  const appendSection = (shelf: ThreadListShelf, start: number, end: number, divider = false) => {
     let cursor = start;
+    let leads = true;
     for (const { index, heading } of input.groupHeadings) {
       if (heading.section !== shelf) continue;
       while (cursor < index) result.push(threadItems[cursor++]!);
@@ -958,6 +962,7 @@ function buildShelfListItems(
         type: "list-group",
         key: `list-${heading.key}`,
         heading,
+        divider: divider && leads,
         sharedWakeLabelText:
           heading.sharedWakeAt !== null && input.snoozeLabelNow !== undefined
             ? snoozeWakeLabel(
@@ -968,6 +973,7 @@ function buildShelfListItems(
             : undefined,
         snoozePresetMinute: heading.section === "snoozed" ? undefined : input.snoozeLabelNow,
       });
+      leads = false;
     }
     while (cursor < end) result.push(threadItems[cursor++]!);
   };
@@ -982,7 +988,10 @@ function buildShelfListItems(
     appendSection("pinned", 0, pinnedEnd);
   }
   if (input.inboxGroups !== null) {
-    let index = pinnedEnd;
+    let index = activeEnd - input.inboxGroups.reduce((sum, group) => sum + group.rowCount, 0);
+    const listed = result.length;
+    appendSection("active", pinnedEnd, index, pinnedCount > 0);
+    const followsPinned = pinnedCount > 0 && result.length === listed;
     for (const group of input.inboxGroups) {
       result.push({
         type: "list-group-header",
@@ -995,7 +1004,7 @@ function buildShelfListItems(
         attention: group.attention,
         expanded: !group.collapsed,
         disabled: shelfDisabled,
-        divider: pinnedCount > 0 && group === input.inboxGroups[0],
+        divider: followsPinned && group === input.inboxGroups[0],
       });
       const showProjectIcon = group.projectKey === null;
       result.push(
@@ -1338,7 +1347,7 @@ function buildThreadListShelfLayout(
   const grouping = input.grouping ?? null;
   const isWorking = input.isWorking ?? isThreadWorking;
   placePinnedGroups(pinned, active);
-  placeWorkingThreads(active, working, isWorking, grouping !== null);
+  placeWorkingThreads(active, working, isWorking);
   const pending =
     input.pendingOrder == null
       ? null
@@ -1357,14 +1366,25 @@ function buildThreadListShelfLayout(
   const isSelected = (thread: EnvironmentThreadShell) =>
     `${thread.environmentId}:${thread.id}` === selectedThreadKey;
   const groups =
-    grouping === null ? null : groupNeedsYou({ ...input, grouping, active, isSelected });
+    grouping === null
+      ? null
+      : groupNeedsYou({
+          ...input,
+          grouping,
+          active: active.filter((thread) => !thread.group),
+          isSelected,
+        });
+  const returnedInbox = adjacentGroupMembers(
+    sortInboxThreadsByReturn(active, input.inboxReturnAt, listedThreads),
+    true,
+  );
   const orderedInbox =
     groups === null
-      ? adjacentGroupMembers(
-          sortInboxThreadsByReturn(active, input.inboxReturnAt, listedThreads),
-          true,
-        )
-      : groups.flatMap((group) => group.threads);
+      ? returnedInbox
+      : [
+          ...returnedInbox.filter((thread) => thread.group),
+          ...groups.flatMap((group) => group.threads),
+        ];
   const orderedWorking = adjacentGroupMembers(sortWorkingThreadsBySend(working), true);
   const orderedSnoozed = adjacentGroupMembers(sortSnoozedThreads(snoozed), true);
   const orderedDone = sortDoneThreadsReusingLast(done);
@@ -1394,9 +1414,9 @@ function buildThreadListShelfLayout(
     threads: ReadonlyArray<EnvironmentThreadShell>,
     expanded: boolean,
   ) => {
-    if (!expanded || (shelf === "active" && groups !== null)) {
+    if (!expanded) {
       for (const thread of threads) {
-        if (expanded || isSelected(thread)) items.push(threadListItem(thread, shelf, now));
+        if (isSelected(thread)) items.push(threadListItem(thread, shelf, now));
       }
       return;
     }
