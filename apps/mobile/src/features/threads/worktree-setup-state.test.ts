@@ -126,6 +126,15 @@ describe("mobile worktree setup handoff", () => {
         userMessages: [latest],
       }),
     ).toBeNull();
+    // The agent woke up by itself, so nobody has replied to the failure yet.
+    expect(
+      resolveVisibleWorktreeSetup({
+        live: settled,
+        recorded: null,
+        runs: [firstRun, run("wake-up", latest.createdAt, latest.createdAt)],
+        userMessages: [firstMessage],
+      }),
+    ).toBe(settled);
   });
 
   it("does not carry a previous thread's progress across navigation", () => {

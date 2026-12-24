@@ -29,16 +29,10 @@ export function resolveVisibleWorktreeSetup(input: {
       sentAt.set(run.userMessageId, DateTime.formatIso(run.requestedAt));
     }
   }
-  const latestFollowUp =
-    sentAt.size > 1 ? Math.max(...[...sentAt.values()].map((at) => Date.parse(at))) : null;
-  if (latestFollowUp !== null && !worktreeSetupSettledAfter(snapshot, latestFollowUp)) return null;
   // A long thread loads without its older messages, but always with its runs.
-  const latestRun = input.runs.length > 1 ? input.runs.at(-1)! : null;
-  if (
-    latestRun !== null &&
-    !worktreeSetupSettledAfter(snapshot, DateTime.toEpochMillis(latestRun.requestedAt))
-  )
-    return null;
+  const hasFollowUp = sentAt.size > 1 || input.runs.length > 1;
+  const latestSentAt = Math.max(...[...sentAt.values()].map((at) => Date.parse(at)));
+  if (hasFollowUp && !worktreeSetupSettledAfter(snapshot, latestSentAt)) return null;
   if (snapshot.phase !== "done") return snapshot;
   if (!input.runs.some((run) => run.startedAt !== null)) return snapshot;
   return snapshot.stages.some((stage) => stage.status === "failed") ? snapshot : null;
@@ -53,6 +47,7 @@ export function worktreeSetupPlacement(
   snapshot: WorktreeSetupSnapshot,
   userMessagesSentAt: ReadonlyArray<string>,
 ): { readonly turn: number; readonly at: "prompt" | "end" } {
+  if (!worktreeSetupAgentStarted(snapshot)) return { turn: 0, at: "prompt" };
   if (agentWaitedForScript(snapshot)) {
     const startedAt = Date.parse(snapshot.startedAt);
     const turn = userMessagesSentAt.findLastIndex((sentAt) => Date.parse(sentAt) <= startedAt);

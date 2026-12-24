@@ -2881,9 +2881,11 @@ export function deriveMessagesTimelineRows(
     input.worktreeSetup !== undefined &&
     worktreeSetupAgentStarted(input.worktreeSetup) &&
     input.latestRun?.startedAt != null;
+  // The run can end without starting, such as when the provider fails to open after setup.
   const setupOwnsWorkingSlot =
     !setupHandedOff &&
-    (input.worktreeSetup?.phase === "running" || input.worktreeSetup?.phase === "done");
+    (input.worktreeSetup?.phase === "running" ||
+      (input.worktreeSetup?.phase === "done" && input.isWorking));
   // A working row carries running background setup as a chip, so the card shows only without one.
   const workingRowCarriesSetup =
     nextRows.some((row) => row.kind === "working") ||
@@ -2897,14 +2899,13 @@ export function deriveMessagesTimelineRows(
       id: WORKTREE_SETUP_ROW_ID,
       createdAt: input.worktreeSetup.startedAt,
       snapshot: input.worktreeSetup,
-      embedded: setupHandedOff,
+      embedded: setupHandedOff || (input.worktreeSetup.phase === "done" && !input.isWorking),
     } as const;
     const userRows = nextRows.flatMap((row, index) =>
       row.kind === "message" && row.message.role === "user"
         ? [{ index, sentAt: row.createdAt }]
         : [],
     );
-    const firstUserRowIndex = userRows[0]?.index ?? -1;
     const workingRowIndex = setupOwnsWorkingSlot
       ? nextRows.findIndex((row) => row.kind === "working")
       : -1;
@@ -2912,31 +2913,23 @@ export function deriveMessagesTimelineRows(
       input.worktreeSetup,
       userRows.map((row) => row.sentAt),
     );
-    if (setupHandedOff && turn > 0) {
-      const insertAt =
-        at === "prompt"
-          ? userRows[turn]!.index + 1
+    const promptIndex = userRows[turn]?.index ?? nextRows.length - 1;
+    const insertAt =
+      workingRowIndex >= 0
+        ? workingRowIndex + 1
+        : at === "prompt"
+          ? promptIndex + 1
           : (userRows[turn + 1]?.index ?? nextRows.length);
-      nextRows.splice(insertAt, 0, setupRow);
-    } else if (workingRowIndex >= 0) {
-      nextRows.splice(workingRowIndex + 1, 0, setupRow);
-    } else {
-      const insertAt = firstUserRowIndex >= 0 ? firstUserRowIndex + 1 : nextRows.length;
-      nextRows.splice(
-        insertAt,
-        0,
-        ...(setupOwnsWorkingSlot
-          ? [
-              {
-                kind: "working",
-                id: "working-indicator-row",
-                createdAt: input.worktreeSetup.startedAt,
-              } as const,
-              setupRow,
-            ]
-          : [setupRow]),
-      );
-    }
+    const workingRow = {
+      kind: "working",
+      id: "working-indicator-row",
+      createdAt: input.worktreeSetup.startedAt,
+    } as const;
+    nextRows.splice(
+      insertAt,
+      0,
+      ...(setupOwnsWorkingSlot && workingRowIndex < 0 ? [workingRow, setupRow] : [setupRow]),
+    );
   }
 
   const latestTimelineEntry = timelineEntries.at(-1);

@@ -5092,6 +5092,38 @@ it("keeps the working header in place across worktree setup handoff", () => {
     "assistant-2",
   ]);
   expect(waitedForScript(snapshot.startedAt)[1]).toBe("worktree-setup");
+  const beforeTurnStarts = (status: "starting" | "failed") => {
+    const rows = deriveMessagesTimelineRows({
+      timelineEntries: [userEntry, assistantEntry, followUpEntry],
+      latestRun: { runId: "turn-2" as never, status, startedAt: null, completedAt: null },
+      isWorking: status === "starting",
+      turnDiffSummaries: [],
+      supportsConversationRollback: false,
+      worktreeSetup: {
+        ...snapshot,
+        phase: "done",
+        startedAt: "2026-01-01T00:01:02Z",
+        endedAt: "2026-01-01T00:01:05Z",
+        stages: [
+          { ...stage("setup-script", "done"), status: "failed", endedAt: "2026-01-01T00:01:05Z" },
+          { ...stage("agent", "done"), startedAt: "2026-01-01T00:01:05Z" },
+        ],
+      },
+    });
+    return {
+      rows: rows.map((row) => (row.kind === "message" ? row.message.id : row.kind)),
+      label: resolveWorktreeSetupLabel(rows, false, false),
+    };
+  };
+  const conversation = ["user-1", "assistant-1", "user-2"];
+  expect(beforeTurnStarts("starting")).toEqual({
+    rows: [...conversation, "working", "worktree-setup"],
+    label: "shown",
+  });
+  expect(beforeTurnStarts("failed")).toEqual({
+    rows: [...conversation, "worktree-setup"],
+    label: null,
+  });
   expect(settledSetupRows("2026-01-01T00:00:40Z")).toEqual([
     "user-1",
     "worktree-setup",
