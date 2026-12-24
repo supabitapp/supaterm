@@ -122,6 +122,12 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 - reason: Keep the approval and code starters, the first-run command, the inbox view switch and the shared answer fields. The run timeline replaces the separate progress track. Port upstream behavior into these controls.
 - revisit: Upstream offers the same creation and review flow.
 
+### file-picker-early-choice
+
+- location: `apps/web/src/components/files/ProjectFilePicker.tsx`, `apps/web/src/components/settings/ProjectFaviconPickerDialog.tsx`
+- reason: A click opens a kept row at once while a newer search loads. In the file picker, Enter waits for that search and opens its highlighted result, unless the query changes. Upstream ignores both while pending. `dd47fede8cc` fixed clicks, and the port in `6f31d8e980f` lost it and rewrote its test. `projectFilesQueryState.picker.browser.test.tsx` guards it, so never take upstream's version of those cases.
+- revisit: Upstream opens a row chosen during a search.
+
 ### created-threads-list
 
 - location: `apps/web/src/components/chat/CreatedThreadsRow.tsx`
