@@ -110,6 +110,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   "line.3.horizontal.decrease": IconNodes.Filter,
   "line.3.horizontal.decrease.circle": IconNodes.Filter,
   "line.3.horizontal.decrease.circle.fill": IconNodes.FilterFilled,
+  key: IconNodes.Key,
   macmini: IconNodes.Server,
   macstudio: IconNodes.Monitor,
   magnifyingglass: IconNodes.Search,

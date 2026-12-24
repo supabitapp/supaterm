@@ -1,4 +1,4 @@
-import type { DesktopDiscoveredSshHost } from "@supaterm/contracts";
+import type { DesktopDiscoveredSshHost } from "@supaterm/contracts/ipc";
 import { resolveEntryType } from "@supaterm/shared/directoryEntries";
 
 import * as Config from "effect/Config";

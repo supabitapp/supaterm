@@ -1,4 +1,4 @@
-import { DEFAULT_IROH_LOOKUP_URL, IrohJoinFailure } from "@supaterm/contracts";
+import { DEFAULT_IROH_LOOKUP_URL, IrohJoinFailure } from "@supaterm/contracts/relay";
 import * as Schema from "effect/Schema";
 import {
   IROH_HELPER_PROTOCOL_VERSION,

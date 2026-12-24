@@ -6,7 +6,7 @@ import * as NodePath from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { ProjectId, RunId, ThreadId } from "@supaterm/contracts";
+import { ProjectId, RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
@@ -15,9 +15,10 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as TestClock from "effect/testing/TestClock";
-import { Command } from "effect/cli";
+import * as Command from "effect/cli/Command";
 import * as TestConsole from "effect/testing/TestConsole";
 import { vi } from "vite-plus/test";
 
@@ -568,8 +569,8 @@ it.effect(
       const projects = [
         { id: ProjectId.make("current-project"), title: "Current", workspaceRoot: cwd },
         { id: ProjectId.make("home-project"), title: "Home", workspaceRoot: home },
-        { id: ProjectId.make("intended-project"), title: "Intended", workspaceRoot },
         { id: ProjectId.make("alias-project"), title: "Alias", workspaceRoot: aliasRoot },
+        { id: ProjectId.make("intended-project"), title: "Intended", workspaceRoot },
         { id: ProjectId.make("nested-project"), title: "Nested", workspaceRoot: nestedRoot },
         {
           id: ProjectId.make("absent-project"),
@@ -621,6 +622,7 @@ it.effect(
         [path.join(aliasRoot, "absent"), "absent-project"],
         [path.join(workspaceRoot, "absent", "plan.ts"), "physical-absent-project"],
         [path.join(cwd, "outside", "absent", "new.ts"), "outside-absent-project"],
+        [path.join(cwd, "models"), "intended-project"],
         [path.join(cwd, "models", "new.ts"), "intended-project"],
         [".", "current-project"],
         ["~/My Project", "intended-project"],
@@ -1031,6 +1033,46 @@ it.effect("configure sets the model, then prints what the thread now uses", () =
   ),
 );
 
+it.effect("done and reopen organize the named thread and report its new state", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-thread-done-" });
+    yield* persistServerRuntimeState({
+      path: path.join(baseDir, "userdata", "server-runtime.json"),
+      state: yield* makePersistedServerRuntimeState({
+        config: { host: "127.0.0.1", devUrl: undefined },
+        port: 3_773,
+      }),
+    });
+    const calls: Array<unknown> = [];
+    const run = Command.runWith(threadCommand, { version: "0.0.0" });
+    const toolSession = provideToolSession((tool, args) => {
+      if (tool !== "supaterm_thread_organize") return Effect.die(`unexpected ${tool} call`);
+      calls.push(args);
+      return Effect.succeed({ structuredContent: { sequence: calls.length } });
+    });
+    yield* run(["done", threadId, "--base-dir", baseDir]).pipe(toolSession);
+    yield* run(["reopen", threadId, "--json", "--base-dir", baseDir]).pipe(toolSession);
+    assert.deepStrictEqual(calls, [
+      { threadId, action: "mark_done" },
+      { threadId, action: "reopen" },
+    ]);
+    assert.deepStrictEqual((yield* TestConsole.logLines).slice(-2), [
+      "Marked done.",
+      JSON.stringify({ threadId, done: false }),
+    ]);
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(
+      Layer.merge(
+        layerCliRuntime,
+        ConfigProvider.layer(ConfigProvider.fromEnv({ env: { SUPATERM_PORT: "3773" } })),
+      ),
+    ),
+  ),
+);
+
 it.effect("show counts the replacement reply even when a withdrawn draft sorts last", () =>
   Effect.gen(function* () {
     const message = { type: "assistant_message", status: "completed", text: "" };
@@ -1220,6 +1262,16 @@ it.live("resolves a path inside a git worktree of the project's repository to th
     assert.strictEqual(aliased._tag, "CliProjectAmbiguousError");
     assert.include(aliased.message, "sample (project-sample)");
     assert.include(aliased.message, "sample-alias (project-alias)");
+
+    const otherRoot = path.join(root, "other-alias");
+    yield* Effect.promise(() => NodeFSP.symlink(repo, otherRoot, "junction"));
+    const other = project("project-other", otherRoot);
+    for (const file of ["pkg/index.ts", "pkg/new.ts"]) {
+      const error = yield* Effect.flip(resolveFrom([alias, other], repo, file));
+      assert.strictEqual(error._tag, "ThreadUsageError");
+      assert.include(error.message, "sample-alias (project-alias)");
+      assert.include(error.message, "other-alias (project-other)");
+    }
 
     // A moved checkout stays listed as prunable, even once its old path exists again.
     yield* fileSystem.rename(feature, path.join(root, "moved-feature"));

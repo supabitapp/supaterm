@@ -1,12 +1,9 @@
-// Labs: agents reach the HTTP MCP servers Supaterm signed in to through Supaterm's own endpoint,
+// Agents reach the HTTP MCP servers Supaterm signed in to through Supaterm's own endpoint,
 // /mcp/up/<name>. Provider config holds only that URL and the session's Supaterm bearer; Supaterm adds
 // the upstream's token on the last hop (McpGatewayHttp).
-import {
-  type McpHttpTransport,
-  type ProviderInstanceId,
-  type ResolvedMcpServer,
-  type ThreadId,
-} from "@supaterm/contracts";
+import type { McpHttpTransport, ResolvedMcpServer } from "@supaterm/contracts/agentTools";
+import type { ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import type { McpProviderSessionTools } from "@supaterm/provider-core/server/mcpSession";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -77,7 +74,7 @@ export class McpGateway extends Context.Service<
      * for pointed at the gateway. Off, or for another provider, the tools come back unchanged.
      */
     readonly route: (input: McpGatewayRouteInput) => Effect.Effect<McpProviderSessionTools>;
-    /** Only the Claude adapter registers command servers, once it knows the CLI environment. */
+    /** Command servers join once their adapter knows what environment the agent gives them. */
     readonly stdio: (
       threadId: ThreadId,
       credentialId: string,
@@ -279,8 +276,12 @@ const make = Effect.gen(function* () {
       }
       for (const command of binding.stdio.values().toArray()) {
         const allowed = yield* allows(threadId, command);
-        if (allowed === undefined) yield* command.reset;
-        else if (!allowed) binding.stdio.closeWhere((route) => route === command);
+        if (allowed) continue;
+        // Claude restarts without a route it lost. Other agents keep theirs, so only the process
+        // stops: requests are refused until the server is switched on again.
+        if (allowed === false && !command.shared) {
+          binding.stdio.closeWhere((route) => route === command);
+        } else yield* command.reset;
       }
     }
   });

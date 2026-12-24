@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import type { RuntimeMode } from "@supaterm/contracts";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 

@@ -1,6 +1,7 @@
 import { canCreateProjectInEnvironment } from "@supaterm/client-runtime/operations/projects";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
-import { AuthSourceControlWriteScope, resolveEnvironmentMachineKind } from "@supaterm/contracts";
+import { AuthSourceControlWriteScope } from "@supaterm/contracts/auth";
+import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
 
 import type { EnvironmentOption } from "../components/BranchToolbar.logic";
 import { useEnvironments } from "../state/environments";

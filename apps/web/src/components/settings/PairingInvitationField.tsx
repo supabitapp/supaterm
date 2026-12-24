@@ -1,4 +1,4 @@
-import type { DesktopBridge } from "@supaterm/contracts";
+import type { DesktopBridge } from "@supaterm/contracts/ipc";
 import { connectionAddressLabel } from "@supaterm/client-runtime/connection";
 import { PAIRING_WORDS_FAILURE_MESSAGES } from "@supaterm/client-runtime/pairingWords";
 import { joinPairingWords, pairingWordsIn } from "../../connection/pairingWords";

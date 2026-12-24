@@ -1,13 +1,15 @@
+import type { ProjectId } from "@supaterm/contracts/baseSchemas";
 import {
   isManagedDriverAllowed,
-  isProviderDriverKind,
-  resolveProjectProviderInstanceEnabled,
   type ManagedPolicySummary,
-  type ModelSelection,
-  type ProjectId,
-  type ServerProvider,
+} from "@supaterm/contracts/managedPolicy";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import { isProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import type { ServerProvider } from "@supaterm/contracts/server";
+import {
+  resolveProjectProviderInstanceEnabled,
   type ServerSettings,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/settings";
 import { normalizeSelectionOptions } from "@supaterm/shared/model";
 import {
   resolveProjectSettings,

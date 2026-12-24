@@ -3,10 +3,10 @@ import {
   type PendingThreadCreation as SharedPendingThreadCreation,
   type PendingThreadCreationOutcome as SharedPendingThreadCreationOutcome,
 } from "@supaterm/client-runtime/pending-thread-creation";
-import { DEFAULT_RUNTIME_MODE } from "@supaterm/contracts";
+import { DEFAULT_RUNTIME_MODE } from "@supaterm/contracts/providerPolicy";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import { asLaunchingThread } from "@supaterm/client-runtime/state/thread-inbox";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { mSource } from "gt-react-native";
 import type { MessageResolver } from "../i18n/messages";

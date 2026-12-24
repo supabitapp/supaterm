@@ -1,11 +1,11 @@
-import {
-  type AssetCreateUrlInput,
-  type AssetCreateUrlResult,
-  type AssetImageDimensions,
-  type AssetResource,
-  EnvironmentId,
-  type ProjectCloneSnapshot,
-} from "@supaterm/contracts";
+import type {
+  AssetCreateUrlInput,
+  AssetCreateUrlResult,
+  AssetImageDimensions,
+  AssetResource,
+} from "@supaterm/contracts/assets";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ProjectCloneSnapshot } from "@supaterm/contracts/projectClone";
 import { mediaMimeTypeFromExtension } from "@supaterm/shared/mediaPreview";
 import { isWindowsAbsolutePath } from "@supaterm/shared/path";
 import {
@@ -20,7 +20,9 @@ import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";

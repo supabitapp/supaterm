@@ -1,12 +1,12 @@
 import {
   STATIC_KEYBINDING_COMMANDS,
-  type ClientSettings,
   type KeybindingCommand,
   type KeybindingShortcut,
   type KeybindingWhenNode,
   type ResolvedKeybindingRule,
   type ResolvedKeybindingsConfig,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/keybindings";
+import type { ClientSettings } from "@supaterm/contracts/settings";
 import {
   DEFAULT_RESOLVED_KEYBINDINGS,
   createKeybindingShortcutMatcher,

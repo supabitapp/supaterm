@@ -1,10 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type {
   CodexMicroAction,
   CodexMicroInputEvent,
   DesktopCodexMicroBridge,
-  EnvironmentId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/codexMicro";
 import {
   isEnvironmentConnected,
   type EnvironmentPresentation,

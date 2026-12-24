@@ -1,8 +1,5 @@
-import {
-  CustomModelSetting,
-  makeBinaryPathSetting,
-  makeProviderSettingsSchema,
-} from "@supaterm/contracts";
+import { CustomModelSetting } from "@supaterm/contracts/model";
+import { makeBinaryPathSetting, makeProviderSettingsSchema } from "@supaterm/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

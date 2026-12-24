@@ -14,7 +14,8 @@ import {
   type WorkflowRunNode,
   withWorkflowRun,
 } from "@supaterm/client-runtime/workflows";
-import { EnvironmentId, type WorkflowQuestion } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { WorkflowQuestion } from "@supaterm/contracts/workflow";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { T, Var, useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";

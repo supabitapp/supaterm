@@ -1,11 +1,7 @@
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
-import {
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  type McpStartupFailure,
-  type ProviderThreadId,
-  type ThreadId,
-} from "@supaterm/contracts";
+import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId, ProviderThreadId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { McpStartupFailure } from "@supaterm/contracts/server";
 import { useAtomValue } from "@effect/atom-react";
 import { isAgentMcpServerOff, isSupatermMcpServer } from "@supaterm/shared/agentTools";
 import { getMessages, T, useGT } from "gt-react";

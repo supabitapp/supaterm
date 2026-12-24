@@ -1,4 +1,5 @@
-import { ORCHESTRATION_PROTOCOL_VERSION, WS_METHODS } from "@supaterm/contracts";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts/environment";
+import { WS_METHODS } from "@supaterm/contracts/rpc";
 import { describe, it } from "@effect/vitest";
 
 import * as Story from "../testkit/story/Story.ts";

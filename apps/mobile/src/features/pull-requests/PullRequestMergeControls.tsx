@@ -7,9 +7,9 @@ import type {
   PullRequestActionInput,
   PullRequestDetail,
   PullRequestMergeMethod,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/pullRequest";
 import { resolveProjectSettings } from "@supaterm/shared/projectSettings";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";

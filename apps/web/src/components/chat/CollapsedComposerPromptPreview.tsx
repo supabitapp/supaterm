@@ -1,5 +1,6 @@
 import { isProviderSkillUserInvocable } from "@supaterm/client-runtime/providerSkills";
-import type { EnvironmentId, ServerProviderSkill } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ServerProviderSkill } from "@supaterm/contracts/server";
 import { assistantCitationLabel } from "@supaterm/shared/assistantCitations";
 import { formatProviderSkillDisplayName } from "@supaterm/shared/inlineSkills";
 import { fileDisplayName } from "@supaterm/shared/path";

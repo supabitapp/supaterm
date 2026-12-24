@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { ScopedThreadRef } from "@supaterm/contracts";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import { useRef, type MouseEvent as ReactMouseEvent, useEffect, useState } from "react";
 

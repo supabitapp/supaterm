@@ -1,4 +1,5 @@
-import type { OrchestrationMessageContext, ServerProviderSkill } from "@supaterm/contracts";
+import type { OrchestrationMessageContext } from "@supaterm/contracts/composerContext";
+import type { ServerProviderSkill } from "@supaterm/contracts/server";
 import type { Ref } from "react";
 import type { StyleProp, TextStyle, ViewStyle } from "react-native";
 

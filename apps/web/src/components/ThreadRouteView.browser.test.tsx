@@ -1,4 +1,5 @@
-import { EnvironmentId, ThreadId, type SideThreadOpenTarget } from "@supaterm/contracts";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { SideThreadOpenTarget } from "@supaterm/contracts/settings";
 import {
   createMemoryHistory,
   createRootRoute,

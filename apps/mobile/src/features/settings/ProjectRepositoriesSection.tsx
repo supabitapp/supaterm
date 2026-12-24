@@ -7,13 +7,12 @@ import {
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
+import { AuthFilesystemReadScope, AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
 import {
-  AuthFilesystemReadScope,
-  AuthOrchestrationOperateScope,
   PROJECT_TRACKED_FOLDERS_MAX,
   type ProjectTrackedFolder,
-  type WorkspaceFolderState,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/project";
+import type { WorkspaceFolderState } from "@supaterm/contracts/workspaceFolders";
 import { useState } from "react";
 import { Pressable } from "react-native";
 

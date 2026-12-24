@@ -4,7 +4,8 @@ import { SessionPermissions } from "./SessionPermissions";
 import { ChevronRightIcon, EllipsisIcon, PencilIcon, PinIcon, PinOffIcon } from "@supaterm/icons";
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
-import { type EnvironmentId, resolveEnvironmentMachineKind } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
 import {
   connectionRoutes,
   routeForTarget,

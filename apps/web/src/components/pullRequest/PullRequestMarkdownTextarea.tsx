@@ -1,10 +1,9 @@
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import type {
-  EnvironmentId,
-  ProjectId,
   PullRequestDetailView,
   PullRequestRef,
   PullRequestReferenceCandidate,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/pullRequest";
 import {
   debouncedPullRequestCompletionSearch,
   detectPullRequestComposerTrigger,

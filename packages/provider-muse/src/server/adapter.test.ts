@@ -3,17 +3,17 @@ import { MspError } from "@muse-code/sdk";
 import {
   EnvironmentId,
   MessageId,
-  MUSE_DEFAULT_MODEL,
   NodeId,
-  type OrchestrationV2ProviderThread,
-  ProviderInstanceId,
   ProviderSessionId,
   ProviderThreadId,
   ProviderTurnId,
   RunAttemptId,
   RunId,
   ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import { MUSE_DEFAULT_MODEL } from "@supaterm/contracts/model";
+import type { OrchestrationV2ProviderThread } from "@supaterm/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import * as McpProviderSessions from "@supaterm/provider-core/server/McpProviderSessions";
 import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
 import type * as ProviderContinuationRequests from "@supaterm/provider-core/server/ProviderContinuationRequests";

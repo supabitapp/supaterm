@@ -7,11 +7,9 @@ import {
   threadChipCopyTarget,
   type ThreadReferenceCopyTarget,
 } from "@supaterm/client-runtime/thread-reference";
-import type {
-  ComposerContextClipboardFragment,
-  ScopedThreadRef,
-  ThreadPullRequestLink,
-} from "@supaterm/contracts";
+import type { ComposerContextClipboardFragment } from "@supaterm/contracts/composerContextClipboard";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { ThreadPullRequestLink } from "@supaterm/contracts/threadPullRequest";
 import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
   encodeComposerContextFragment,
@@ -109,7 +107,16 @@ function pullRequestCopyTarget(url: string, resolve: MessageResolver): ActiveRef
         },
       )} link`,
     ),
-    paletteSearchTerms: ["copy", "pull request", "pr", "mr", "link", "url", "reference"],
+    paletteSearchTerms: [
+      "copy",
+      "pull request",
+      "pr",
+      "merge request",
+      "mr",
+      "link",
+      "url",
+      "reference",
+    ],
     successTitle: resolve(
       msg`${select(
         { term },

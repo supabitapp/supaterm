@@ -1,4 +1,10 @@
-import { ClaudeSettings } from "@supaterm/contracts";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import {
+  ProviderReplayEntry,
+  type ProviderReplayTranscript,
+} from "@supaterm/contracts/orchestrationV2";
+import type { ProviderApprovalDecision } from "@supaterm/contracts/providerPolicy";
+import { ClaudeSettings } from "@supaterm/contracts/settings";
 import {
   query,
   type CanUseTool,
@@ -11,12 +17,6 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { SpawnExecutableResolution } from "@supaterm/shared/shell";
-import {
-  ProviderReplayEntry,
-  type ModelSelection,
-  type ProviderApprovalDecision,
-  type ProviderReplayTranscript,
-} from "@supaterm/contracts";
 import * as Cause from "effect/Cause";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Duration from "effect/Duration";

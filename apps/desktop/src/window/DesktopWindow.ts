@@ -12,7 +12,7 @@ import * as Semaphore from "effect/Semaphore";
 
 import * as Electron from "electron";
 
-import type { DatabaseMigrationProgress } from "@supaterm/contracts";
+import type { DatabaseMigrationProgress } from "@supaterm/contracts/server";
 import { describeDatabaseUpgrade } from "./DatabaseUpgrade.ts";
 
 import * as DesktopAssets from "../app/DesktopAssets.ts";

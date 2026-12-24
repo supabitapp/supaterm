@@ -1,4 +1,7 @@
-import type { PullRequestFileViewedState, PullRequestFilesViewedResult } from "@supaterm/contracts";
+import type {
+  PullRequestFileViewedState,
+  PullRequestFilesViewedResult,
+} from "@supaterm/contracts/pullRequest";
 
 export type FileViewedStates = ReadonlyMap<string, PullRequestFileViewedState>;
 

@@ -1,13 +1,11 @@
 import { managedCapabilityDenial } from "@supaterm/client-runtime/contract-labels";
 import { runAtomCommand, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
-import {
-  AuthFilesystemReadScope,
-  AuthTerminalOperateScope,
-  type EnvironmentId,
-  type ProjectId,
-  type ProjectScriptApproval,
-  type WorktreeLayoutCommand,
-} from "@supaterm/contracts";
+import { AuthFilesystemReadScope, AuthTerminalOperateScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type {
+  ProjectScriptApproval,
+  WorktreeLayoutCommand,
+} from "@supaterm/contracts/workspaceFolders";
 import { getMessages, msg } from "gt-react";
 
 import { appAtomRegistry } from "./rpc/atomRegistry";

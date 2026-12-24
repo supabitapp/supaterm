@@ -1,10 +1,10 @@
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   type ProviderDriverKind,
   type ProviderInstanceId,
   type ProviderUsageAccess,
   withProviderUsageAccess,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/providerInstance";
 import { resolveProviderInstanceDisplayName } from "@supaterm/client-runtime/state/provider-instance-display";
 import { usageAccessReadsLabel } from "@supaterm/client-runtime/state/usage-access";
 import {

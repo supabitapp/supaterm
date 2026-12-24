@@ -4,7 +4,8 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
-import { ProviderDriverKind, TextGenerationError } from "@supaterm/contracts";
+import { TextGenerationError } from "@supaterm/contracts/git";
+import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 import { getModelSelectionStringOptionValue } from "@supaterm/shared/model";
 import {
   brokenVersionDetail,

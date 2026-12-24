@@ -1,4 +1,5 @@
-import { EnvironmentId, type OrchestrationSkillsStatus } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationSkillsStatus } from "@supaterm/contracts/orchestrationSkills";
 import { act, useLayoutEffect } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";

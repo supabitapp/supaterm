@@ -3,7 +3,7 @@ import {
   formatSearchToolLabel,
   formatReadToolLabel,
 } from "@supaterm/shared/toolActivityCopy";
-import type { NonEmptyReadonlyArray } from "effect/Array";
+import type * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import {
   selectRetainedTurnFoldAssistantIds,
@@ -69,18 +69,20 @@ import {
 } from "../../session-logic";
 import { type ChatMessage, type TurnDiffSummary } from "../../types";
 import {
-  isCompactionCommandMessage,
-  isOrchestrationV2WorkActive,
   type MessageId,
-  type OrchestrationV2ThreadReference,
-  type WorktreeSetupSnapshot,
-  type OrchestrationV2ProjectedTurnItem,
   type RunAttemptId,
   type RuntimeRequestId,
-  RunId,
   type ThreadId,
   type TurnItemId,
-} from "@supaterm/contracts";
+  RunId,
+} from "@supaterm/contracts/baseSchemas";
+import {
+  isCompactionCommandMessage,
+  isOrchestrationV2WorkActive,
+  type OrchestrationV2ThreadReference,
+  type OrchestrationV2ProjectedTurnItem,
+} from "@supaterm/contracts/orchestrationV2";
+import type { WorktreeSetupSnapshot } from "@supaterm/contracts/worktreeSetup";
 import type { ThreadRunSummary } from "@supaterm/client-runtime/state/shell";
 import type { ThreadHistoryGapSeam } from "@supaterm/client-runtime/state/threads";
 import type { ToolCallVisibility } from "@supaterm/contracts/settings";
@@ -755,7 +757,7 @@ type MessagesTimelineRowContent =
       id: string;
       createdAt: string;
       projectedItem: OrchestrationV2ProjectedTurnItem;
-      subagents?: NonEmptyReadonlyArray<TimelineSubagent> | undefined;
+      subagents?: Arr.NonEmptyReadonlyArray<TimelineSubagent> | undefined;
       agentDisclosure?: AgentDisclosure | undefined;
       /** On a stopped run's result, the thread whose agent asked for the stop. */
       stoppedBy?: OrchestrationV2ThreadReference | undefined;

@@ -1,4 +1,10 @@
-import { SourceControlProviderKind } from "@supaterm/contracts";
+import type {
+  PullRequestActor,
+  PullRequestCapabilities,
+  PullRequestReaction,
+  PullRequestViewerPermissions,
+} from "@supaterm/contracts/pullRequest";
+import { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 import * as GitHubRequestPolicy from "./GitHubRequestPolicy.ts";
 import { removeAgentCredits } from "@supaterm/source-control-core/server/mergeMessage";
 import * as Arr from "effect/Array";
@@ -8,12 +14,6 @@ import * as Equal from "effect/Equal";
 import * as Exit from "effect/Exit";
 import * as Hash from "effect/Hash";
 import * as Effect from "effect/Effect";
-import type {
-  PullRequestActor,
-  PullRequestCapabilities,
-  PullRequestReaction,
-  PullRequestViewerPermissions,
-} from "@supaterm/contracts";
 
 import * as SourceControlRateLimit from "@supaterm/source-control-core/server/SourceControlRateLimit";
 import * as GitHubPullRequestApi from "./GitHubPullRequestApi.ts";

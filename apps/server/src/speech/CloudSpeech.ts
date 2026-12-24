@@ -1,18 +1,17 @@
+import type { SecretReference } from "@supaterm/contracts/secretReference";
+import type { ServerSettingsError } from "@supaterm/contracts/settings";
+import { SettingsSecretValue, isSecretReference } from "@supaterm/contracts/settingsSecretValue";
 import {
   CloudSpeechApiKey,
   CloudSpeechError,
   CloudSpeechModel,
   CloudSpeechModelId,
-  SettingsSecretValue,
-  isSecretReference,
-  type SecretReference,
-  type ServerSettingsError,
+  EnvironmentSpeechTranscriptionResult,
   type CloudSpeechKeys,
   type CloudSpeechProvider,
-  EnvironmentSpeechTranscriptionResult,
   type SpeechAudioEncoding,
   type SpeechTranscriptionOptions,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/speech";
 import * as SecretResolver from "@supaterm/secret-provider-core/server/SecretResolver";
 import {
   cloudSpeechLanguages,
@@ -25,13 +24,11 @@ import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
-import {
-  FetchHttpClient,
-  Headers,
-  HttpClient,
-  HttpClientRequest,
-  HttpClientResponse,
-} from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as Headers from "effect/http/Headers";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as ServerSettings from "../serverSettings.ts";
 import { requireSettingsSecret } from "../secrets/settingsSecretValue.ts";
 import { applySpeechAliases, speechRecognitionWords } from "./customWords.ts";

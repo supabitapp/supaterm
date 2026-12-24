@@ -1,12 +1,9 @@
 import { THREAD_GROUPING_OPTIONS } from "@supaterm/client-runtime/state/thread-grouping";
 import { THREAD_ROWS_OPTIONS } from "@supaterm/client-runtime/thread-row-layout";
 import { orderPinnedEnvironmentsFirst } from "@supaterm/client-runtime/state/presentation";
-import type {
-  SidebarThreadGrouping,
-  SidebarThreadRows,
-  EnvironmentId,
-  EnvironmentMachineKind,
-} from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@supaterm/contracts/environment";
+import type { SidebarThreadGrouping, SidebarThreadRows } from "@supaterm/contracts/settings";
 import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
 

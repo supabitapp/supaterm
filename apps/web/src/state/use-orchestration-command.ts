@@ -6,10 +6,10 @@ import type {
 import {
   AuthOrchestrationOperateScope,
   EnvironmentAuthorizationError,
-  type EnvironmentId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import { readEnvironmentScope, readEnvironmentScopeDenied } from "./session";
 import { useAtomCommand } from "./use-atom-command";

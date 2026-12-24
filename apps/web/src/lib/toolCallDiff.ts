@@ -1,4 +1,4 @@
-import type { OrchestrationV2TurnItem } from "@supaterm/contracts";
+import type { OrchestrationV2TurnItem } from "@supaterm/contracts/orchestrationV2";
 import { FILE_HEADERS_ONLY, formatPatch, structuredPatch } from "diff";
 import { msg, type M, mSource } from "gt-react";
 import { type MessageResolver } from "../i18n/messages";

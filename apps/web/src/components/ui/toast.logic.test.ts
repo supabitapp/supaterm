@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@supaterm/contracts";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { assert, describe, it } from "vite-plus/test";
 import { shouldRenderThreadScopedToast } from "./toast.logic";
 

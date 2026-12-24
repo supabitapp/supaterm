@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
-import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@supaterm/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import * as ModelManifest from "./ModelManifest.ts";
 import {
   applyProviderCompatibility,

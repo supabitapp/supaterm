@@ -1,4 +1,4 @@
-import type { UsageLimitSourceSnapshot } from "@supaterm/contracts";
+import type { UsageLimitSourceSnapshot } from "@supaterm/contracts/providerUsageLimits";
 import { remainingPercent, usageLimitDisplayPercent } from "@supaterm/shared/usageLimits";
 import { formatResetsIn } from "@supaterm/shared/usageLimitsCopy";
 import { GlobeIcon } from "@supaterm/icons";

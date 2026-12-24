@@ -5,18 +5,18 @@ import {
   isTailnetHost,
   normalizeHostname,
 } from "@supaterm/shared/hostClassification";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ExecutionEnvironmentDescriptor } from "@supaterm/contracts/environment";
+import { parseUrl } from "@supaterm/shared/url";
+import type { DesktopSshEnvironmentTarget } from "@supaterm/contracts/ipc";
 import {
   MAX_IROH_DIRECT_ADDRS,
   relayAdvertisementFrom,
-  type DesktopSshEnvironmentTarget,
-  type EnvironmentId,
-  type ExecutionEnvironmentDescriptor,
   type IrohRelayUrls,
   type IrohRoute,
   type RelayConnectionInfo,
-  type ServerConfig,
-  type ServerIrohEndpoints,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/relay";
+import type { ServerConfig, ServerIrohEndpoints } from "@supaterm/contracts/server";
 import type { RelayVia } from "@supaterm/shared/relay/loopbackPool";
 import { canonicalRelayAddress, isRelayAddress } from "@supaterm/shared/relay/protocol";
 import * as Equal from "effect/Equal";
@@ -135,10 +135,6 @@ function routeUrl(route: ConnectionRoute): URL | null {
   }
 }
 
-function routeHostname(route: ConnectionRoute): string | null {
-  return routeUrl(route)?.hostname ?? null;
-}
-
 /** The saved routes that reach `httpBaseUrl`'s origin. */
 export function routesAt(
   entry: ConnectionCatalogEntry,
@@ -207,7 +203,7 @@ function labelledTailscale(route: ConnectionRoute): boolean {
   return profile?._tag === "BearerConnectionProfile" && profile.network === "tailscale";
 }
 
-export function directAddressKind(hostname: string, tailscale = false): ConnectionRouteKind {
+export function directAddressKind(hostname: string, tailscale = false) {
   if (isLocalLoopbackHost(hostname)) return "loopback";
   if (isTailnetHost(hostname) || (tailscale && isTailnetAddress(hostname))) return "tailnet";
   if (isSharedAddressSpaceHost(hostname)) return "vpn";
@@ -366,16 +362,33 @@ export function savedAddressesKey(entry: ConnectionCatalogEntry): string {
 
 export const ENCRYPTED_RELAY_LABEL = "Encrypted Relay";
 
-export function connectionRouteLabel(route: ConnectionRoute): string {
-  switch (connectionRouteKind(route)) {
+/** What a direct address is called; a public one by its hostname. */
+export function addressLabelText(
+  kind: ReturnType<typeof directAddressKind>,
+  httpBaseUrl: string | null,
+  resolve: M = mSource,
+): string {
+  switch (kind) {
     case "loopback":
-      return msg("This device");
+      return resolve(msg("This device"));
     case "lan":
       return "LAN";
     case "tailnet":
       return "Tailscale";
     case "vpn":
       return "VPN";
+    case "public":
+      return (
+        (httpBaseUrl === null ? null : (parseUrl(httpBaseUrl)?.hostname ?? null)) ??
+        resolve(msg("Remote link"))
+      );
+  }
+}
+
+/** @public */
+export function connectionRouteLabelText(route: ConnectionRoute, resolve: M = mSource): string {
+  const kind = connectionRouteKind(route);
+  switch (kind) {
     case "relay":
       return ENCRYPTED_RELAY_LABEL;
     case "ssh": {
@@ -384,20 +397,8 @@ export function connectionRouteLabel(route: ConnectionRoute): string {
         ? `SSH ${profile.target.username ? `${profile.target.username}@` : ""}${profile.target.hostname}`
         : "SSH";
     }
-    case "public":
-      return routeHostname(route) ?? msg("Remote link");
-  }
-}
-
-/** @public */
-export function connectionRouteLabelText(route: ConnectionRoute, resolve: M = mSource): string {
-  switch (connectionRouteKind(route)) {
-    case "loopback":
-      return resolve(msg("This device"));
-    case "public":
-      return routeHostname(route) ?? resolve(msg("Remote link"));
     default:
-      return connectionRouteLabel(route);
+      return addressLabelText(kind, routeHttpBaseUrl(route), resolve);
   }
 }
 

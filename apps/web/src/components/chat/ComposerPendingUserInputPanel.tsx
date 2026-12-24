@@ -1,4 +1,5 @@
-import { type RuntimeRequestId, type ScopedThreadRef } from "@supaterm/contracts";
+import type { RuntimeRequestId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { ChevronLeftIcon } from "@supaterm/icons";
 import { markdownFieldsDirection, markdownProseDirection, textDirection } from "~/textDirection";
 import {

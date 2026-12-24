@@ -1,5 +1,9 @@
 import { expect, it } from "@effect/vitest";
-import { EnvironmentAuthInvalidError, EnvironmentScopeRequiredError } from "@supaterm/contracts";
+import {
+  EnvironmentAuthInvalidError,
+  EnvironmentInternalError,
+  EnvironmentScopeRequiredError,
+} from "@supaterm/contracts/environmentHttp";
 import type { RelayTunnelFailure } from "@supaterm/shared/relay/protocol";
 
 import { connectionDiagnosisText, presentConnectionDiagnosis } from "./diagnosis.ts";
@@ -89,6 +93,20 @@ it("locates a host authentication rejection after the working relay path", () =>
   expect(diagnosis?.headline).toBe("Supaterm on Mac mini did not accept this device");
   expect(diagnosis?.hops.map((hop) => hop.result)).toEqual(["ok", "ok", "ok", "failed"]);
   expect(diagnosis?.facts).toContainEqual(["Trace ID", "trace-1"]);
+});
+
+it("says the host returned an error when it answered with an internal error", () => {
+  const failure = mapRemoteEnvironmentError(
+    new EnvironmentInternalError({
+      code: "internal_error",
+      reason: "internal_error",
+      traceId: "trace-500",
+    }),
+    "direct",
+  );
+  const diagnosis = diagnose(backoff(failure), "direct");
+  expect(diagnosis?.headline).toBe("Supaterm on Mac mini returned an error");
+  expect(diagnosis?.facts).toContainEqual(["HTTP status", "500"]);
 });
 
 it("locates missing saved credentials on this device", () => {

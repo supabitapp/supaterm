@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { ProviderOptionDescriptor } from "@supaterm/contracts";
+import type { ProviderOptionDescriptor } from "@supaterm/contracts/model";
 import { getSpeedToggle } from "@supaterm/client-runtime/provider-speed-toggle";
 import { buildTraitsTriggerLabel } from "@supaterm/client-runtime/model-traits";
 

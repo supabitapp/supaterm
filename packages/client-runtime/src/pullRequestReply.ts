@@ -1,4 +1,4 @@
-import type { PullRequestState } from "@supaterm/contracts";
+import type { PullRequestState } from "@supaterm/contracts/pullRequest";
 
 interface ObservedPullRequest {
   readonly state: PullRequestState;

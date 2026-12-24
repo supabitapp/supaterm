@@ -6,14 +6,14 @@ import {
 } from "./ThreadDetailsUsage.logic";
 import { limitsNotice, formatDuration } from "@supaterm/shared/usageLimitsCopy";
 import { msg, useGT, useMessages } from "gt-react";
-import {
-  AuthProvidersManageScope,
-  type EnvironmentId,
-  type ProviderInstanceId,
-  type ServerProvider,
-  type ServerProviderUsageWindow,
-  type UsageLimitSourceSnapshots,
-} from "@supaterm/contracts";
+import { AuthProvidersManageScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type {
+  ServerProviderUsageWindow,
+  UsageLimitSourceSnapshots,
+} from "@supaterm/contracts/providerUsageLimits";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import { ChevronDownIcon, TrendingUpIcon } from "@supaterm/icons";
 import {
   type LimitPoolWindow,
@@ -23,7 +23,7 @@ import {
   remainingPercent,
   usageLimitDisplayPercent,
 } from "@supaterm/shared/usageLimits";
-import { groupBy } from "effect/Array";
+import * as Arr from "effect/Array";
 import * as Schema from "effect/Schema";
 import { useRef, useState, type RefObject } from "react";
 import { Link } from "@tanstack/react-router";
@@ -133,7 +133,7 @@ export function ThreadDetailsLimits({
     })),
     ...quotas.map((quota) => ({ ...quota, driver: provider?.driver })),
   ];
-  const groups = groupBy(rows, ({ driver, accountLabel }) =>
+  const groups = Arr.groupBy(rows, ({ driver, accountLabel }) =>
     accountLabel === undefined ? (driver ?? "") : JSON.stringify([driver, accountLabel]),
   );
 

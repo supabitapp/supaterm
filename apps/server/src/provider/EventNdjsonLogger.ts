@@ -4,7 +4,7 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
-import type { ThreadId } from "@supaterm/contracts";
+import type { ThreadId } from "@supaterm/contracts/baseSchemas";
 import type * as ProviderEventLoggers from "@supaterm/provider-core/server/ProviderEventLoggers";
 import { makeAsyncRotatingFileSink, rotationSidecarBase } from "@supaterm/shared/logging";
 import { errorTag } from "@supaterm/shared/observability";

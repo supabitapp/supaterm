@@ -1,6 +1,13 @@
 import * as Dialog from "../components/ui/Dialog";
 import { useEnvironmentServerConfig } from "./entities";
-import { CommandId } from "@supaterm/contracts";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
+import {
+  CommandId,
+  type EnvironmentId,
+  type RuntimeRequestId,
+  type ThreadId,
+} from "@supaterm/contracts/baseSchemas";
+import type { ProviderApprovalDecision } from "@supaterm/contracts/providerPolicy";
 import { uuidv4 } from "../lib/uuid";
 import {
   questionAttachmentDraftKey,
@@ -30,12 +37,6 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { createUserInputAutoDismissPause } from "@supaterm/client-runtime/user-input-auto-dismiss-pause";
 
 import {
-  type EnvironmentId,
-  type ProviderApprovalDecision,
-  type RuntimeRequestId,
-  type ThreadId,
-} from "@supaterm/contracts";
-import {
   type PendingThreadRequests,
   type ThreadUserInputQuestion,
   appendUnsentAnswers,
@@ -48,8 +49,7 @@ import {
   unsentCustomAnswers,
   userInputDraftKey,
 } from "@supaterm/client-runtime/state/thread-requests";
-import { AuthOrchestrationOperateScope } from "@supaterm/contracts";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { environmentThreadDetails, threadEnvironment } from "./threads";
 import {
@@ -493,7 +493,7 @@ export function useSelectedThreadRequests() {
     if (userInputResponsesInFlight.current.has(responseKey)) return;
     const attachmentsByQuestionId = new Map<
       string,
-      import("@supaterm/contracts").UserInputAttachments[string]
+      import("@supaterm/contracts/providerPolicy").UserInputAttachments[string]
     >();
     for (const question of activePendingUserInput.questions) {
       const key = questionAttachmentDraftKey(

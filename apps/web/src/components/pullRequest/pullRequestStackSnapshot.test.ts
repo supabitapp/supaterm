@@ -1,5 +1,5 @@
-import type { ThreadPullRequestLink } from "@supaterm/contracts";
-import { ProjectId } from "@supaterm/contracts";
+import { ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ThreadPullRequestLink } from "@supaterm/contracts/threadPullRequest";
 import { describe, expect, it } from "vite-plus/test";
 import { savedPullRequestStack, pullRequestStackView } from "./pullRequestStackSnapshot";
 

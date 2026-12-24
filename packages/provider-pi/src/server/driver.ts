@@ -3,7 +3,8 @@
  * `~/.pi/agent`, so continuation identity uses the default instance grouping.
  */
 import { expandHomePath } from "@supaterm/provider-core/server/pathExpansion";
-import { ProviderDriverKind, type ServerProvider } from "@supaterm/contracts";
+import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import { PiSettings } from "../settings.ts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

@@ -1,13 +1,15 @@
 import { RegistryContext } from "@effect/atom-react";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import {
   DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  ProviderInstanceId,
   type ServerSettings,
   type ServerSettingsPatch,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/settings";
 import * as Cause from "effect/Cause";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { applyServerSettingsPatch } from "@supaterm/shared/serverSettings";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";

@@ -10,7 +10,7 @@ import * as Schema from "effect/Schema";
 import * as Option from "effect/Option";
 import { attachHiddenVideo, type DeviceFrameSink } from "./frame.ts";
 import { type DeviceHubAccess, withDeviceHubQuery } from "./hubAccess.ts";
-import type { DevicePlatform } from "@supaterm/contracts";
+import type { DevicePlatform } from "@supaterm/contracts/device";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 

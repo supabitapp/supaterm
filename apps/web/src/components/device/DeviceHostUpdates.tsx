@@ -1,4 +1,5 @@
-import type { DeviceServiceState, EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { DeviceServiceState } from "@supaterm/contracts/device";
 import { useState } from "react";
 import { Button } from "~/components/ui/button";
 import { deviceEnvironment } from "~/state/device";

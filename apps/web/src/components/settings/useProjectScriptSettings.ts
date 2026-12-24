@@ -1,15 +1,12 @@
+import { EnvironmentAuthorizationError } from "@supaterm/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ResolvedKeybindingsConfig } from "@supaterm/contracts/keybindings";
+import type { ProjectScript } from "@supaterm/contracts/project";
 import {
-  EnvironmentAuthorizationError,
   requiredScopesForServerSettingsPatch,
   type ServerSettingsPatch,
-} from "@supaterm/contracts";
-import {
-  type EnvironmentId,
-  type ProjectId,
-  type ProjectScript,
-  type ResolvedKeybindingsConfig,
   type ServerSettings,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/settings";
 import { readEnvironmentScope } from "../../state/session";
 import {
   isAtomCommandInterrupted,
@@ -25,7 +22,7 @@ import {
 } from "@supaterm/shared/projectScripts";
 import { clearProjectSettingsOverrides } from "@supaterm/shared/projectSettings";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useRef, useState } from "react";
 
 import {

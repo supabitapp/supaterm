@@ -1,10 +1,10 @@
+import type { ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
   isOrchestrationV2WorkActive,
-  type OrchestrationV2Subagent,
   orchestrationV2SubagentDisplayStatus,
+  type OrchestrationV2Subagent,
   type OrchestrationV2ThreadShell,
-  type ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 
 import type { ThreadStructure } from "./models.ts";

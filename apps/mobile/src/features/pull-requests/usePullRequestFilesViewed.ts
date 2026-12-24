@@ -1,7 +1,7 @@
 import { usePullRequestConnected } from "./usePullRequestConnected";
 import { RegistryContext, useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
-import type { PullRequestDetail } from "@supaterm/contracts";
+import type { PullRequestDetail } from "@supaterm/contracts/pullRequest";
 import { use, useState } from "react";
 import {
   composerPullRequests,

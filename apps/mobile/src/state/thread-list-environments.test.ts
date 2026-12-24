@@ -1,12 +1,9 @@
-import {
-  EnvironmentId,
-  ProviderInstanceId,
-  ProviderDriverKind,
-  type ServerConfig,
-  type ServerProvider,
-} from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { ProviderInstanceId, ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import type { ServerConfig, ServerProvider } from "@supaterm/contracts/server";
 import { describe, expect, it } from "@effect/vitest";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { createThreadListEnvironmentsAtom } from "./thread-list-environments";
 
 const ID = EnvironmentId.make("one");

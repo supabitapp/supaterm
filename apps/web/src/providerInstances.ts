@@ -1,17 +1,21 @@
-import { pipe } from "effect/Function";
+import * as Function from "effect/Function";
+import type { ProjectId } from "@supaterm/contracts/baseSchemas";
+import { DEFAULT_MODEL_BY_PROVIDER } from "@supaterm/contracts/model";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import {
-  DEFAULT_MODEL_BY_PROVIDER,
   defaultInstanceIdForDriver,
-  resolveProjectProviderInstanceEnabled,
-  type ModelSelection,
-  type ProjectId,
-  type ProviderDriverKind,
   ProviderInstanceId,
-  type ServerProvider,
-  type ServerProviderModel,
+  type ProviderDriverKind,
+} from "@supaterm/contracts/providerInstance";
+import type {
+  ServerProvider,
+  ServerProviderModel,
+  ServerProviderState,
+} from "@supaterm/contracts/server";
+import {
+  resolveProjectProviderInstanceEnabled,
   type ServerSettings,
-  type ServerProviderState,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/settings";
 import {
   isProviderSnapshotHealthy,
   isProviderSnapshotPickerReady,
@@ -189,7 +193,7 @@ export function providerInstanceEntriesFor(
   settings: Pick<ServerSettings, "providerInstances" | "projectSettingsOverrides">,
   projectId: ProjectId | null,
 ): ReadonlyArray<ProviderInstanceEntry> {
-  return pipe(
+  return Function.pipe(
     deriveProviderInstanceEntries(providers),
     (entries) => applyProviderInstanceSettings(entries, settings, projectId),
     sortProviderInstanceEntries,

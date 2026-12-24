@@ -1,10 +1,8 @@
 import { useEnvironmentProvidersIgnoringCheckedAt } from "../../state/environments";
-import {
-  DEFAULT_SERVER_SETTINGS,
-  type EnvironmentId,
-  type ModelSelection,
-  type WorktreeSubmodules,
-} from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { WorktreeSubmodules } from "@supaterm/contracts/environment";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
 import { autoPullBlockMessage } from "@supaterm/client-runtime/state/vcs";
 import { managedRuntimeModeDenial } from "@supaterm/client-runtime/contract-labels";
 import { createModelSelection, pickModelSelection } from "@supaterm/shared/model";
@@ -155,7 +153,11 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
     ? resolveProjectSettings(target.settings, null, null, null).settings
     : null;
 
-  const modelDisabledReason = useScopedModelDisabledReason(settings, entries);
+  const modelDisabledReason = useScopedModelDisabledReason(
+    "defaultModelSelection",
+    settings,
+    entries,
+  );
   const effortDisabledReason = selection
     ? modelDisabledReason(selection.instanceId, selection.model)
     : null;

@@ -1,18 +1,20 @@
+import { AgentToolsList } from "@supaterm/contracts/agentTools";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import {
-  AgentToolsList,
-  DEFAULT_SERVER_SETTINGS,
   HostResourcesSnapshot,
-  ProviderInstanceId,
   ResourceTelemetryHistory,
   ResourceTelemetryHistoryInput,
+} from "@supaterm/contracts/resourceTelemetry";
+import { WS_METHODS } from "@supaterm/contracts/rpc";
+import {
   ServerProcessResourceHistoryInput,
   ServerProcessResourceHistoryResult,
   ServerProviderUpdatedPayload,
   ServerSelfUpdateError,
-  WS_METHODS,
   type ServerConfig,
   type ServerSelfUpdateOutcome,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
@@ -169,6 +171,16 @@ describe("Spec: Server Self-Update Recovery", () => {
       Server.connect(host),
       Server.startUpdate(host, "0.0.31", { mode: "loss", loss: "cancel", awaitInstalling: true }),
       Server.cancelUpdate(host),
+    );
+  });
+
+  it.effect("sends a settings save while a server update is still running", () => {
+    const host = Server.updateHost("env-update-settings-save", "boot-service");
+
+    return Story.make({ name: "update-settings-save", hosts: [host] })(
+      Server.connect(host),
+      Server.startUpdate(host, "0.0.31", { mode: "loss", loss: "cancel", awaitInstalling: true }),
+      Server.expectSettingsSaveSent(host),
     );
   });
 

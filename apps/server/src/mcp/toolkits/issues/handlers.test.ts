@@ -2,20 +2,22 @@ import {
   CommandId,
   EnvironmentId,
   EventId,
-  IssueTrackerKind,
   MessageId,
-  ORCHESTRATION_PROTOCOL_VERSION,
   ProjectId,
-  ProviderInstanceId,
   RunId,
-  SourceControlProviderKind,
   ThreadId,
+} from "@supaterm/contracts/baseSchemas";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts/environment";
+import {
+  IssueTrackerKind,
   type IssueDetail,
   type IssueTrackerProjectBinding,
-  type OrchestrationProjectShell,
-  type OrchestrationV2DomainEvent,
   type ThreadIssueLink,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/issue";
+import type { OrchestrationProjectShell } from "@supaterm/contracts/orchestrationProject";
+import type { OrchestrationV2DomainEvent } from "@supaterm/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 import { describe, expect, it } from "@effect/vitest";
 import {
   IssueTrackerError,
@@ -27,7 +29,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
-import type { Tool } from "effect/ai";
+import type * as Tool from "effect/ai/Tool";
 
 import * as McpToolkitSupport from "../../../../testkit/McpToolkitSupport.ts";
 import * as IssueService from "../../../issue/IssueService.ts";

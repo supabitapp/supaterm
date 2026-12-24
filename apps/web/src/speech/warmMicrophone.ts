@@ -1,4 +1,4 @@
-import type { ClientSettings, VoiceMicrophoneWarmth } from "@supaterm/contracts";
+import type { ClientSettings, VoiceMicrophoneWarmth } from "@supaterm/contracts/settings";
 import { getClientSettings, subscribeClientSettings } from "../hooks/useSettings";
 import { chooseRecordingMicrophone } from "./browserMicrophones";
 import { microphoneEntryKey, microphoneOrder } from "./microphoneOrder";

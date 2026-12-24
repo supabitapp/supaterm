@@ -1,4 +1,4 @@
-import type { PullRequestCheck } from "@supaterm/contracts";
+import type { PullRequestCheck } from "@supaterm/contracts/pullRequest";
 
 import type { GitHubHeadWorkflowRun, GitHubWorkflowRunApproval } from "./gitHubPullRequestJson.ts";
 
@@ -87,6 +87,16 @@ export function withMissingWorkflowChecks(
         ];
       }
       if (runningRunIds.has(run.id)) return [];
+      if (run.state === "awaiting-review") {
+        return [
+          {
+            name: run.name,
+            status: "action-required",
+            description: "This job is waiting for its environment's reviewers.",
+            url: run.url,
+          },
+        ];
+      }
       return run.state === "queued" && !startedRunIds.has(run.id)
         ? [
             {

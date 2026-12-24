@@ -1,12 +1,14 @@
 import { expect, it } from "@effect/vitest";
 import {
-  type OrchestrationV2CommandOutputFrame,
-  type OrchestrationV2ThreadProjection,
   ProviderSessionId,
   ProviderThreadId,
   ThreadId,
   TurnItemId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import type {
+  OrchestrationV2CommandOutputFrame,
+  OrchestrationV2ThreadProjection,
+} from "@supaterm/contracts/orchestrationV2";
 import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
 import {
   appendTerminalOutput,

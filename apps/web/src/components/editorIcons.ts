@@ -1,4 +1,4 @@
-import type { EditorId } from "@supaterm/contracts";
+import type { EditorId } from "@supaterm/contracts/editor";
 import { FolderIcon, type IconComponent } from "@supaterm/icons";
 
 import { isMacPlatform, isWindowsPlatform } from "~/lib/utils";

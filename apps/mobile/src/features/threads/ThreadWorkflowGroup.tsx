@@ -6,7 +6,8 @@ import {
   type SubagentWorkflowGroup,
 } from "@supaterm/client-runtime/state/subagentRuntime";
 import type { ThreadSubagentOverviewRow } from "@supaterm/client-runtime/state/thread-subagents";
-import { ThreadId, type EnvironmentId, type OrchestrationV2Subagent } from "@supaterm/contracts";
+import { ThreadId, type EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationV2Subagent } from "@supaterm/contracts/orchestrationV2";
 import { deriveSubagentElapsedMs } from "@supaterm/shared/orchestrationTiming";
 import { formatDuration, formatLiveDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import { T, useGT, useMessages, select } from "gt-react-native";

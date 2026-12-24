@@ -13,7 +13,7 @@ import {
   mediaUrlReference,
   mediaReferenceFileName,
 } from "@supaterm/client-runtime/media-reference";
-import type { EnvironmentId, ThreadId } from "@supaterm/contracts";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { normalizeNativeMarkdownUrl, resolveMarkdownLinkPresentation } from "./markdownLinks";
 import { resolveMobileMarkdownMediaSource } from "./markdownMediaSource";
 

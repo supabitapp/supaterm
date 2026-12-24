@@ -1,16 +1,14 @@
+import type { EnvironmentId, RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationGetTurnDiffResult } from "@supaterm/contracts/checkpointDiff";
 import {
   ORCHESTRATION_V2_WS_METHODS,
-  type EnvironmentId,
   type OrchestrationV2CommandOutputFrame,
   type OrchestrationV2PromptSuggestion,
   type OrchestrationV2Run,
   type OrchestrationV2RunStatus,
-  type RunId,
-  type ThreadId,
   type OrchestrationV2ThreadLinkMetadata,
-  type OrchestrationGetTurnDiffResult,
   type OrchestrationV2GetTurnItemInput,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import { latestExecutedRun } from "@supaterm/shared/orchestrationV2ThreadError";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -21,8 +19,8 @@ import * as RequestResolver from "effect/RequestResolver";
 import * as Stream from "effect/Stream";
 import * as Struct from "effect/Struct";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import type { HttpClient } from "effect/http";
-import { Atom } from "effect/reactivity";
+import type * as HttpClient from "effect/http/HttpClient";
+import * as Atom from "effect/reactivity/Atom";
 
 import {
   applyCommandOutputFrame,

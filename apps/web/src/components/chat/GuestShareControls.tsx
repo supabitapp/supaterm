@@ -14,19 +14,19 @@ import {
   isCreatedGuestShareLive,
   resolveGuestShareChoice,
 } from "@supaterm/client-runtime/state/guest-share";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
   type GuestShareAccess,
   type GuestShareDuration,
-  guestShareAccess,
-  type ScopedThreadRef,
   type ThreadGuestShare,
-} from "@supaterm/contracts";
+  guestShareAccess,
+} from "@supaterm/contracts/guestShare";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { CheckIcon, CopyIcon, LinkIcon, SmartphoneIcon, TriangleAlertIcon } from "@supaterm/icons";
 import { useId, useRef, useState } from "react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { type ClipboardTarget, useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useDeadlinePassed } from "~/hooks/useDeadline";

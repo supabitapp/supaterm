@@ -1,10 +1,6 @@
-import {
-  EnvironmentId,
-  ProjectId,
-  SourceControlProviderKind,
-  type PullRequestDetailView,
-  type PullRequestDiffResult,
-} from "@supaterm/contracts";
+import { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { PullRequestDetailView, PullRequestDiffResult } from "@supaterm/contracts/pullRequest";
+import { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 

@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { describe, expect, it } from "@effect/vitest";
 import * as Option from "effect/Option";
 

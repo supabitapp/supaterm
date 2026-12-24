@@ -1,5 +1,5 @@
 import { scopedThreadKey, scopeThreadRef } from "@supaterm/client-runtime/environment";
-import { EnvironmentId, ThreadId } from "@supaterm/contracts";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { beforeEach, expect, it } from "vite-plus/test";
 
 import { selectThreadRightPanelState, useRightPanelStore } from "../rightPanelStore";

@@ -1,12 +1,12 @@
 import type {
-  OrchestrationV2DomainEvent,
   ProviderSessionId,
   ProviderThreadId,
   ProviderTurnId,
   RunAttemptId,
   RunId,
   ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationV2DomainEvent } from "@supaterm/contracts/orchestrationV2";
 import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";

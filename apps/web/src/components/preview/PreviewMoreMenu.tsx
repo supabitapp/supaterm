@@ -1,4 +1,5 @@
-import type { DesktopPreviewColorScheme, KeybindingCommand } from "@supaterm/contracts";
+import type { DesktopPreviewColorScheme } from "@supaterm/contracts/ipc";
+import type { KeybindingCommand } from "@supaterm/contracts/keybindings";
 import { EllipsisVerticalIcon, MinusIcon, PlusIcon, RotateCcwIcon } from "@supaterm/icons";
 import { useId, type ReactNode } from "react";
 
@@ -93,7 +94,7 @@ interface Props {
   deviceToolbarVisible: boolean;
   onToggleDeviceToolbar: () => void;
   nativePictureInPicture: boolean;
-  profileName: string | undefined;
+  profileLabel: ReactNode;
   findShortcutLabel?: string | null;
   move?: { readonly label: string; readonly onMove: () => void };
 }
@@ -128,7 +129,7 @@ export function PreviewMoreMenu({
   deviceToolbarVisible,
   onToggleDeviceToolbar,
   nativePictureInPicture,
-  profileName,
+  profileLabel,
   findShortcutLabel,
   move,
 }: Props) {
@@ -153,7 +154,7 @@ export function PreviewMoreMenu({
         </MenuItem>
         {actions.openDevTools ? (
           <MenuItem onClick={actions.openDevTools} disabled={disabled}>
-            <T>Open DevTools</T>
+            <T>Toggle DevTools</T>
           </MenuItem>
         ) : null}
         {actions.toggleNativePictureInPicture ? (
@@ -229,11 +230,11 @@ export function PreviewMoreMenu({
         </MenuItem>
         <MenuSeparator />
         <MenuGroup>
-          {profileName ? (
+          {profileLabel ? (
             <MenuGroupLabel className="max-w-64">
-              <span className="block truncate">
+              <span className="block wrap-anywhere">
                 <T>
-                  Profile: <Var>{profileName}</Var>
+                  Profile: <Var>{profileLabel}</Var>
                 </T>
               </span>
             </MenuGroupLabel>

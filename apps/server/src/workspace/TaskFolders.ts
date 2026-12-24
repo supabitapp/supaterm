@@ -1,26 +1,33 @@
 import {
-  GitCommandError,
-  isRuntimeModeAbove,
-  linkOriginIsFenced,
-  managedPolicyDeniedMessage,
-  managedRuntimeModeDenial,
-  type OrchestrationV2LinkOrigin,
   type ProjectId,
-  type ProjectTrackedFolder,
-  type RuntimeMode,
-  TASK_FOLDER_DEFAULT_REPOSITORIES_MAX,
-  type TaskFolder,
-  TaskFolderError,
-  type TaskFolderRepository,
   type ThreadId,
+  trimAsciiWhitespace,
+} from "@supaterm/contracts/baseSchemas";
+import {
+  GitCommandError,
   type VcsCreateWorktreeInput,
   type VcsCreateWorktreeResult,
   type VcsRemoveWorktreeInput,
+} from "@supaterm/contracts/git";
+import {
+  managedPolicyDeniedMessage,
+  managedRuntimeModeDenial,
+} from "@supaterm/contracts/managedPolicy";
+import {
+  linkOriginIsFenced,
+  type OrchestrationV2LinkOrigin,
+} from "@supaterm/contracts/orchestrationV2";
+import type { ProjectTrackedFolder } from "@supaterm/contracts/project";
+import { isRuntimeModeAbove, type RuntimeMode } from "@supaterm/contracts/providerPolicy";
+import { SUPATERM_PROJECT_FILE_NAME } from "@supaterm/contracts/supatermProjectFile";
+import {
+  TASK_FOLDER_DEFAULT_REPOSITORIES_MAX,
+  TaskFolderError,
+  type TaskFolder,
+  type TaskFolderRepository,
   type WorkspaceLayoutCommandsResult,
   type WorktreeLayoutCommandKind,
-  SUPATERM_PROJECT_FILE_NAME,
-  trimAsciiWhitespace,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/workspaceFolders";
 import { isNetworkPath, isSameOrInsideProjectPath, isWslSharePath } from "@supaterm/shared/path";
 import { resolveProjectSettings } from "@supaterm/shared/projectSettings";
 import {
@@ -1077,7 +1084,7 @@ const make = Effect.gen(function* () {
       if (!(yield* exists(checkout.worktreePath))) {
         if (laidOut) {
           yield* git
-            .pruneWorktrees({ cwd: checkout.repositoryPath })
+            .pruneWorktrees({ cwd: checkout.repositoryPath, path: checkout.worktreePath })
             .pipe(Effect.ignoreCause({ log: true }));
         }
         return true;
@@ -1572,7 +1579,10 @@ const make = Effect.gen(function* () {
               layoutStarted
                 ? Effect.forEach(
                     checkedOutFrom,
-                    (cwd) => git.pruneWorktrees({ cwd }).pipe(Effect.ignoreCause({ log: true })),
+                    (cwd) =>
+                      git
+                        .pruneWorktrees({ cwd, path: mapped(empty, cwd) })
+                        .pipe(Effect.ignoreCause({ log: true })),
                     { concurrency: REPOSITORY_CONCURRENCY, discard: true },
                   )
                 : Effect.void,

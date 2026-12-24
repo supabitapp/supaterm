@@ -1,5 +1,5 @@
 import type { DeviceHubAccess } from "@supaterm/client-runtime/state/deviceHubAccess";
-import type { DevicePermission, DeviceSummary, DeviceTextSize } from "@supaterm/contracts";
+import type { DevicePermission, DeviceSummary, DeviceTextSize } from "@supaterm/contracts/device";
 import { ChevronDownIcon, XIcon } from "@supaterm/icons";
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";

@@ -1,10 +1,10 @@
 import { useAtomCommand } from "~/state/use-atom-command";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   PullRequestReaction,
   PullRequestReactionContent,
   PullRequestRef,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/pullRequest";
 import { SmilePlusIcon } from "@supaterm/icons";
 import { useState } from "react";
 

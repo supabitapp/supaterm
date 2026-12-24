@@ -1,4 +1,5 @@
-import type { SecretReference, SecretSourceCheckResult } from "@supaterm/contracts";
+import type { SecretReference } from "@supaterm/contracts/secretReference";
+import type { SecretSourceCheckResult } from "@supaterm/contracts/settingsSecretValue";
 import * as SecretResolver from "@supaterm/secret-provider-core/server/SecretResolver";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

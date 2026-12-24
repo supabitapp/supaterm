@@ -3,7 +3,8 @@ import {
   createPreviewStreamClient,
   type PreviewStreamClient,
 } from "@supaterm/client-runtime/preview/server-browser-stream";
-import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@supaterm/contracts";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
 import { previewPdfAssetUrl } from "@supaterm/shared/preview";
 import { type RefObject, useSyncExternalStore } from "react";

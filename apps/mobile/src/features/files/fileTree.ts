@@ -1,4 +1,4 @@
-import type { ProjectEntry } from "@supaterm/contracts";
+import type { ProjectEntry } from "@supaterm/contracts/project";
 
 export interface FileTreeNode {
   readonly path: string;

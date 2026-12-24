@@ -19,13 +19,10 @@ import {
   runAttachmentUploadCycle,
   verifyPersistedAttachmentUpload,
 } from "@supaterm/client-runtime/state/attachments";
-import {
-  CommandId,
-  ChatAttachment,
-  AttachmentCreateUploadUrlInput,
-  type EnvironmentId,
-  type ScopedThreadRef,
-} from "@supaterm/contracts";
+import { AttachmentCreateUploadUrlInput } from "@supaterm/contracts/assets";
+import { CommandId, type EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { ChatAttachment } from "@supaterm/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { remapComposerContextAttachments } from "@supaterm/shared/composerContextReferences";
 import { resolveDefaultWorktreeBaseBranch } from "@supaterm/shared/git";
 import { resolveAssetUrl } from "@supaterm/client-runtime/state/assets";
@@ -34,7 +31,7 @@ import { normalizeThreadPullRequestKey } from "@supaterm/client-runtime/thread-p
 import { attachmentUploadError } from "@supaterm/client-runtime/state/attachment-uploads";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useSyncExternalStore } from "react";
 
 import { appAtomRegistry } from "../rpc/atomRegistry";

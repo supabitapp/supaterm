@@ -2,13 +2,11 @@ import { hasPendingKeys } from "~/components/chat/pendingKeys";
 import { countPreparingComposerImages } from "~/components/chat/preparingComposerImages";
 import { pastedSecretReferenceFiles } from "@supaterm/client-runtime/secret-request";
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
-import {
-  DEFAULT_SERVER_SETTINGS,
-  type EnvironmentId,
-  type ScopedProjectRef,
-  type ServerConfig,
-  type SupatermProjectFile,
-} from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@supaterm/contracts/environment";
+import type { ServerConfig } from "@supaterm/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
+import type { SupatermProjectFile } from "@supaterm/contracts/supatermProjectFile";
 import { resolveNewThreadEnvMode, resolveProjectSettings } from "@supaterm/shared/projectSettings";
 import { flushSync } from "react-dom";
 import { create } from "zustand";

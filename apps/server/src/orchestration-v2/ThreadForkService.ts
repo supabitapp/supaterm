@@ -1,5 +1,5 @@
+import { ContextTransferId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
-  ContextTransferId,
   isForkableSourceRunStatus,
   OrchestrationV2Actor,
   OrchestrationV2AppThread,
@@ -12,8 +12,7 @@ import {
   OrchestrationV2ThreadProjection,
   sideChatContextThreadId,
   ThreadGroup,
-  ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

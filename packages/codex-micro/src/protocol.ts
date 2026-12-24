@@ -6,7 +6,7 @@ import {
   CodexMicroAgentKey,
   type CodexMicroJoystickDirection,
   type CodexMicroLightingModel,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/codexMicro";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 

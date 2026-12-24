@@ -1,8 +1,6 @@
-import type {
-  ProviderUsageLimitsUpdate,
-  ServerProvider,
-  ServerSettingsError,
-} from "@supaterm/contracts";
+import type { ProviderUsageLimitsUpdate } from "@supaterm/contracts/providerUsageLimits";
+import type { ServerProvider } from "@supaterm/contracts/server";
+import type { ServerSettingsError } from "@supaterm/contracts/settings";
 import type * as Effect from "effect/Effect";
 import type * as Stream from "effect/Stream";
 import type { ProviderMaintenanceCapabilities } from "./maintenance.ts";

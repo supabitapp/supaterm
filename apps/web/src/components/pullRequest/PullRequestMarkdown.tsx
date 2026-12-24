@@ -6,12 +6,9 @@ import {
   resolveChangeRequestMediaUrl,
 } from "@supaterm/client-runtime/pull-request-markdown";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
-import {
-  SOURCE_CONTROL_MEDIA_ASSET,
-  type AssetResource,
-  type EnvironmentId,
-  type ScopedThreadRef,
-} from "@supaterm/contracts";
+import { SOURCE_CONTROL_MEDIA_ASSET, type AssetResource } from "@supaterm/contracts/assets";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import type { PluggableList } from "unified";
 
@@ -40,6 +37,7 @@ export const PullRequestMarkdownContext = createContext<{
   repository: string | null;
   /** The change request or issue, whose forge the body's root-relative links belong to. */
   page: { readonly provider: string; readonly url: string } | null;
+  projectId?: ProjectId | undefined;
 } | null>(null);
 
 /** The list page panel that links in thread-less markdown open in; the Issues page provides its own. */
@@ -171,6 +169,7 @@ function PullRequestBodySegmentView({
         cwd={cwd}
         threadRef={threadRef}
         pullRequestPanelRef={threadRef ?? listPanelRef}
+        projectId={context?.projectId}
         environmentId={environmentId}
         {...(segment.kind === "markdown" && segment.footnotes
           ? {

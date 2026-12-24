@@ -1,5 +1,5 @@
 import type { LegendListRef } from "@legendapp/list/react";
-import { MessageId } from "@supaterm/contracts";
+import { MessageId } from "@supaterm/contracts/baseSchemas";
 import { createRef, useState } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 

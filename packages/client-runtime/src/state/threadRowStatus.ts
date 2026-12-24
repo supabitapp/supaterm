@@ -1,4 +1,4 @@
-import { isOrchestrationV2RunUnsettled } from "@supaterm/contracts";
+import { isOrchestrationV2RunUnsettled } from "@supaterm/contracts/orchestrationV2";
 import { type EnvironmentThreadShell, resolveThreadConnectionStatus } from "./models.ts";
 import { hasUnseenRunFailure } from "./threadSnooze.ts";
 

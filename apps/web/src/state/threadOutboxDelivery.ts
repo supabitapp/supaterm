@@ -1,7 +1,6 @@
-import type { AtomRegistry } from "effect/reactivity";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Schema from "effect/Schema";
-import type { EnvironmentId, ThreadId } from "@supaterm/contracts";
-import { MessageId } from "@supaterm/contracts";
+import { type EnvironmentId, type ThreadId, MessageId } from "@supaterm/contracts/baseSchemas";
 
 import {
   createThreadOutboxManager,

@@ -6,8 +6,11 @@ import {
   reconcileThreadPullRequestSnapshots,
   type ObservedPullRequestStatus,
 } from "@supaterm/client-runtime/state/pull-requests";
-import type { EnvironmentId, PullRequestPreview, ThreadPullRequestLink } from "@supaterm/contracts";
-import { Atom, type AtomRegistry } from "effect/reactivity";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { PullRequestPreview } from "@supaterm/contracts/pullRequest";
+import type { ThreadPullRequestLink } from "@supaterm/contracts/threadPullRequest";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 const MAX_OBSERVATIONS = 500;
 

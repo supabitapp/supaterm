@@ -45,7 +45,9 @@ Once projects open, **Extras** offers optional features you can turn off later i
 
 Select **Find my projects** to scan directories used by Claude Code, Codex, and Pi (turn on Pi under **Add more agents** to include Pi sessions).
 
-- Git repositories active in the last 30 days with at least three conversations are pre-selected (excluding already-added projects, Codex scratch directories, and `Downloads`). Use **Review all** to customize the selection.
+- Git repositories active in the last 30 days with at least three conversations are pre-selected (excluding already-added projects). Use **Review all** to customize the selection.
+- Your home directory, the system temporary directory, and `Downloads` are never offered on their own. Add one as a project first, for example `supaterm project add ~`, and it appears in **Review all** with its conversations.
+- Codex chats kept in its scratch folder count toward their Codex project.
 - Conversations active in the last 30 days are imported so you can continue them in Supaterm. A Pi conversation imports the branch Pi reopens.
 
 ### Import limits

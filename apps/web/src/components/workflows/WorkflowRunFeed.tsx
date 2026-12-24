@@ -6,13 +6,12 @@ import {
   atomCommandFailureMessage,
   type AtomCommandResult,
 } from "@supaterm/client-runtime/state/runtime";
-import {
-  EnvironmentId,
-  ThreadId,
-  type WorkflowQuestion,
-  type WorkflowRun,
-  type WorkflowRunReference,
-} from "@supaterm/contracts";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type {
+  WorkflowQuestion,
+  WorkflowRun,
+  WorkflowRunReference,
+} from "@supaterm/contracts/workflow";
 import { formatModelSlugName } from "@supaterm/shared/model";
 import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import {

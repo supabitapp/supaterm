@@ -7,9 +7,9 @@ import {
   type DescriptionDraft,
 } from "@supaterm/client-runtime/pull-request-editing";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
-import type { PullRequestDetail } from "@supaterm/contracts";
+import type { PullRequestDetail } from "@supaterm/contracts/pullRequest";
 import { setMarkdownTaskChecked } from "@supaterm/shared/markdownTaskList";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useRef, useState } from "react";
 import * as Dialog from "../../components/ui/Dialog";
 import { composerPullRequests } from "../../state/pull-requests";

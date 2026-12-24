@@ -1,4 +1,5 @@
-import type { ScopedThreadRef, SourceControlProviderKind } from "@supaterm/contracts";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 import { ExternalLinkIcon, TriangleAlertIcon } from "@supaterm/icons";
 
 import { useOpenLink } from "~/browser/useOpenLink";

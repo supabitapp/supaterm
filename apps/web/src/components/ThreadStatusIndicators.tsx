@@ -1,5 +1,5 @@
 import { useAtomMount } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { contextMenuSourceOf } from "../contextMenuSource";
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
 
@@ -14,15 +14,15 @@ import {
   visibleThreadPullRequests,
 } from "@supaterm/shared/threadPullRequests";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
-import {
-  type EnvironmentId,
-  type ProjectId,
-  type PullRequestSummary,
-  type ScopedThreadRef,
-  type ThreadLinkedPullRequest,
-  type ThreadPullRequestLink,
-  type VcsStatusResult,
-} from "@supaterm/contracts";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { VcsStatusResult } from "@supaterm/contracts/git";
+import type { ThreadIssueLink } from "@supaterm/contracts/issue";
+import type { PullRequestSummary } from "@supaterm/contracts/pullRequest";
+import type {
+  ThreadLinkedPullRequest,
+  ThreadPullRequestLink,
+} from "@supaterm/contracts/threadPullRequest";
 import { FolderGitIcon, TerminalIcon } from "@supaterm/icons";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { readRightPanelSheetShown } from "~/hooks/useRightPanelSheetLayout";
@@ -97,7 +97,6 @@ import { changeRequestTermKind, type ChangeRequestTermKind } from "./pullRequest
 import { ThreadDetailsIssueRows } from "./chat/ThreadDetailsIssueRows";
 import { IssueGlyph, issueStatePresentation } from "./issue/issuePresentation";
 import { useSidebarLinkedIssueState } from "../state/issues";
-import type { ThreadIssueLink } from "@supaterm/contracts";
 
 export interface PrStatusIndicator {
   label: string;

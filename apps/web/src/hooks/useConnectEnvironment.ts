@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { useGT } from "gt-react";
 
 import { toastManager } from "../components/ui/toast";

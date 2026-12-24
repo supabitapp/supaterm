@@ -1,11 +1,7 @@
-import {
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ProviderAuthState,
-  type ProviderInstallState,
-  type ServerProvider,
-} from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ProviderAuthState, ProviderInstallState } from "@supaterm/contracts/providerSetup";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import { userEvent } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";
 

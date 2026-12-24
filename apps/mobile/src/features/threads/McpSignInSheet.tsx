@@ -1,12 +1,12 @@
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { useAtomValue } from "@effect/atom-react";
-import {
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  type ProjectId,
-  type ProviderThreadId,
-  type ThreadId,
-} from "@supaterm/contracts";
+import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
+import type {
+  EnvironmentId,
+  ProjectId,
+  ProviderThreadId,
+  ThreadId,
+} from "@supaterm/contracts/baseSchemas";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import { isSupatermMcpServer } from "@supaterm/shared/agentTools";
 import {
@@ -57,6 +57,7 @@ export function McpSignInSheet(props: {
   readonly target: McpSignInTarget;
   /** Offers to stop asking, in every chat on the environment, from a chat's own notice. */
   readonly dismissible?: boolean;
+  readonly onShown?: () => void;
   readonly onClose: () => void;
 }) {
   const gt = useGT();
@@ -119,9 +120,10 @@ export function McpSignInSheet(props: {
   const [error, setError] = useState<string | null>(null);
   // A result that lands after the sheet closed must not open a browser or report anything.
   const closed = useRef(false);
+  const [open, setOpen] = useState(true);
   const close = () => {
     closed.current = true;
-    props.onClose();
+    setOpen(false);
   };
 
   const failed = (result: AtomCommandResult<unknown, unknown> & { readonly _tag: "Failure" }) => {
@@ -184,7 +186,15 @@ export function McpSignInSheet(props: {
   };
 
   return (
-    <Sheet title={gt`Sign in to ${{ server }}`} onClose={close}>
+    <Sheet
+      title={gt`Sign in to ${{ server }}`}
+      open={open}
+      onShown={props.onShown}
+      onClose={() => {
+        closed.current = true;
+        props.onClose();
+      }}
+    >
       <ScrollView
         className="flex-1 bg-sheet-solid"
         contentInsetAdjustmentBehavior="automatic"

@@ -1,4 +1,5 @@
-import { type UnifiedSettings, UsageLimitSourceId } from "@supaterm/contracts";
+import type { UnifiedSettings } from "@supaterm/contracts/settings";
+import { UsageLimitSourceId } from "@supaterm/contracts/usageLimitSourceId";
 
 export function sourceIdFromUrl(
   url: string,

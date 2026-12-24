@@ -1,4 +1,5 @@
-import { EnvironmentId, RuntimeRequestId, type ProviderApprovalOption } from "@supaterm/contracts";
+import { EnvironmentId, RuntimeRequestId } from "@supaterm/contracts/baseSchemas";
+import type { ProviderApprovalOption } from "@supaterm/contracts/providerPolicy";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { act, render } from "../../../test/render";

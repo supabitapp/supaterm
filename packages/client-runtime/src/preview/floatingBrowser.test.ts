@@ -1,4 +1,4 @@
-import type { PreviewNavStatus } from "@supaterm/contracts";
+import type { PreviewNavStatus } from "@supaterm/contracts/preview";
 import { describe, expect, it } from "vite-plus/test";
 
 import { shouldShowFloatingBrowser } from "./floatingBrowser.ts";

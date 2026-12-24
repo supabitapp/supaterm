@@ -1,17 +1,14 @@
 import {
   ASSISTANT_CITATION_MAX_COMMENT_LENGTH,
   ASSISTANT_CITATION_MAX_TEXT_LENGTH,
-  EnvironmentId,
-  MessageId,
-  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-  RunId,
-  ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/assistantCitations";
+import { EnvironmentId, MessageId, RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@supaterm/contracts/chatAttachment";
 import {
   collectAssistantCitations,
   serializeAssistantCitation,
 } from "@supaterm/shared/assistantCitations";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { expect, it, vi } from "vite-plus/test";
 
 const navigation = vi.hoisted(() => ({ opened: [] as unknown[] }));

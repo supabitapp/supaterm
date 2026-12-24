@@ -8,13 +8,14 @@ import { View } from "react-native";
 import { useResolveClassNames } from "uniwind";
 import type { ProjectFaviconImage as ProjectFaviconSourceImage } from "@supaterm/client-runtime/project-favicon-cache";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/models";
-import type { EnvironmentId, ProjectIconOverride } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ProjectIconOverride } from "@supaterm/contracts/project";
 import {
   getProjectFaviconCacheKey,
   getProjectFaviconResourceKey,
 } from "@supaterm/shared/projectFavicon";
 import { useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { projectColorKey } from "@supaterm/shared/projectIdentity";
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
 import { projectFaviconUrlAtom } from "../state/assets";

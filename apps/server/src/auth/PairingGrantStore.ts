@@ -1,14 +1,14 @@
 import {
   AuthStandardClientScopes,
-  type AuthEnvironmentScope,
-  type AuthMcpClientAccess,
-  type AuthPairingLink,
   mcpApprovalCode,
   PAIRING_CODE_ALPHABET,
   PAIRING_CODE_LENGTH,
   parseMcpApprovalCode,
+  type AuthEnvironmentScope,
+  type AuthMcpClientAccess,
+  type AuthPairingLink,
   type ServerAuthBootstrapMethod,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/auth";
 import {
   DESKTOP_BOOTSTRAP_TOKEN_WINDOW_MS,
   isValidDesktopBootstrapToken,

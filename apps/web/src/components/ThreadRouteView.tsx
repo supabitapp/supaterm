@@ -4,7 +4,7 @@ import {
   scopedThreadKey,
   scopeThreadRef,
 } from "@supaterm/client-runtime/environment";
-import type { ScopedThreadRef } from "@supaterm/contracts";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { use, useEffect, useRef, useState } from "react";
 import { BackgroundThreadContext } from "./chat/backgroundThread";
@@ -310,6 +310,14 @@ export function ThreadRouteView({
   }, [background, bootstrapComplete, navigate, navigating, renderState, target]);
 
   if (hidden) return null;
+  if (visibility === "pending" && environmentUnreachable) {
+    return (
+      <>
+        <ChatPanePageHeader splitOnly />
+        <UnreachableEnvironmentState />
+      </>
+    );
+  }
   if (visibility === "pending" || (draftRedirect && hidingAnywhere && draftRedirectShell === null))
     return <ChatPanePageHeader splitOnly />;
   if (target.kind === "draft") {

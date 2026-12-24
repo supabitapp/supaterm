@@ -1,7 +1,7 @@
 import { resolveFilesystemReadAccess } from "@supaterm/client-runtime/state/filesystem";
 import { projectPanelPath } from "@supaterm/client-runtime/project-entry-path";
 import { environmentSession } from "../../state/session";
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { AppBar } from "../../components/ui/AppBar";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { useState } from "react";

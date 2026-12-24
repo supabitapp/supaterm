@@ -1,9 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import { MISSING_FILE_ACCESS_MESSAGE } from "@supaterm/client-runtime/state/assets";
-import type { AssetResource, EnvironmentId } from "@supaterm/contracts";
+import type { AssetResource } from "@supaterm/contracts/assets";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { Image } from "expo-image";
 import { createContext, useContext, useId, useState, type ReactElement } from "react";
 import { fetch } from "expo/fetch";

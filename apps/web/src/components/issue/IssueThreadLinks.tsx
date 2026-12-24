@@ -1,14 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import { visibleLinkedThreads } from "@supaterm/client-runtime/state/threads";
-import { AuthOrchestrationOperateScope, threadIssueKeysEqual } from "@supaterm/contracts";
-import type {
-  EnvironmentId,
-  IssueDetail,
-  IssueRef,
-  ScopedThreadRef,
-  ThreadId,
-} from "@supaterm/contracts";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import { threadIssueKeysEqual, type IssueDetail, type IssueRef } from "@supaterm/contracts/issue";
 import { LinkIcon, UnlinkIcon, MessageSquareIcon } from "@supaterm/icons";
 import { useRef, useState } from "react";
 

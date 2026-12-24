@@ -1,7 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
-import { DEFAULT_TERMINAL_ID, type TerminalSessionSnapshot } from "@supaterm/contracts";
+import { DEFAULT_TERMINAL_ID, type TerminalSessionSnapshot } from "@supaterm/contracts/terminal";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { type PtyExitEvent, type PtyProcess } from "@supaterm/shared/PtyAdapter";
 import { SpawnExecutableResolution } from "@supaterm/shared/shell";

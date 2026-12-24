@@ -3,9 +3,8 @@ import type {
   McpServerOAuth,
   McpServerProjectOverride,
   McpServerVariable,
-  ProjectSettingsOverrides,
-  ServerSettings,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/agentTools";
+import type { ProjectSettingsOverrides, ServerSettings } from "@supaterm/contracts/settings";
 
 import { namesEnvironmentVariables } from "./mcp/mcpEnvironmentReferences.ts";
 

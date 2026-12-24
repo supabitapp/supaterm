@@ -4,9 +4,9 @@ import {
   EnvironmentId,
   MessageId,
   ProjectId,
-  ProviderInstanceId,
   ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 
 import type { ComposerDraft, ComposerDraftWorkspaceSelection } from "./use-composer-drafts";
 import {

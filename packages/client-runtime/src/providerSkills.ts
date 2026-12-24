@@ -1,15 +1,15 @@
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ProjectReadFileResult } from "@supaterm/contracts/project";
+import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import {
-  type EnvironmentId,
-  type ProjectReadFileResult,
   isProviderWorkspaceSnapshotCurrent,
   isProviderWorkspaceSnapshotPending,
   PROVIDER_WORKSPACE_SNAPSHOT_TTL_MS,
-  type ProviderInstanceId,
   type ServerProvider,
   type ServerProviderSkill,
   type ServerProviderSlashCommand,
-} from "@supaterm/contracts";
-import { Atom } from "effect/reactivity";
+} from "@supaterm/contracts/server";
+import * as Atom from "effect/reactivity/Atom";
 
 import { deadlineStore } from "./clock.ts";
 import { maskMarkdownFrontmatter } from "@supaterm/shared/markdownFrontmatter";

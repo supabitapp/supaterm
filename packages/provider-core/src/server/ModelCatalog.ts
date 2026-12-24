@@ -1,8 +1,6 @@
-import type {
-  ModelCapabilities,
-  ProviderDriverKind,
-  ServerProviderModel,
-} from "@supaterm/contracts";
+import type { ModelCapabilities } from "@supaterm/contracts/model";
+import type { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import type { ServerProviderModel } from "@supaterm/contracts/server";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 

@@ -12,20 +12,19 @@ import {
 } from "@supaterm/client-runtime/state/thread-subagents";
 import type { SubagentWorkflowGroup } from "@supaterm/client-runtime/state/subagentRuntime";
 import { threadFamilyRead } from "@supaterm/client-runtime/state/threads";
+import type { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationProjectShell } from "@supaterm/contracts/orchestrationProject";
 import {
   isOrchestrationV2WorkActive,
-  type EnvironmentId,
-  type OrchestrationProjectShell,
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadShell,
-  type ProjectId,
-  type ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import { deriveSubagentElapsedMs } from "@supaterm/shared/orchestrationTiming";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import * as DateTime from "effect/DateTime";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import * as Haptics from "expo-haptics";
 import { part, plural, T, useGT, useMessages, Var } from "gt-react-native";
 import { use, useState } from "react";

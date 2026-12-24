@@ -4,7 +4,7 @@ import {
   type GuestHoldRequest,
   type GuestRespondRequest,
   type GuestStopRequest,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/guestShare";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { getMessages, msg } from "gt-react";

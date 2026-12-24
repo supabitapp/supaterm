@@ -1,9 +1,6 @@
 import { graphemePrefix } from "@supaterm/shared/graphemes";
-import {
-  ProviderSetupError,
-  type ProviderAuthMethod,
-  type ProviderInstanceId,
-} from "@supaterm/contracts";
+import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import { ProviderSetupError, type ProviderAuthMethod } from "@supaterm/contracts/providerSetup";
 import type { AcpRegistrySettings } from "../settings.ts";
 import * as NodeUtil from "node:util";
 import * as Cause from "effect/Cause";

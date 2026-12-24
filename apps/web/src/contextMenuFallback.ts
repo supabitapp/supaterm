@@ -1,4 +1,4 @@
-import type { ContextMenuItem, ContextMenuSource } from "@supaterm/contracts";
+import type { ContextMenuItem, ContextMenuSource } from "@supaterm/contracts/ipc";
 import {
   Archive,
   Check,

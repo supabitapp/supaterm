@@ -1,16 +1,16 @@
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import type {
-  EnvironmentId,
   PreviewAppearancePreference,
   PreviewOpenInput,
   PreviewRuntime,
   PreviewSessionSnapshot,
   PreviewViewportSetting,
   PreviewZoomFactor,
-  ScopedThreadRef,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/preview";
 import type { AtomCommandResult } from "@supaterm/client-runtime/state/runtime";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import { resolveBrowserDefaults } from "~/browser/browserDefaults";
 import { BrowserSettingsReadError, isBrowserSettingsReadError } from "~/browser/openFileInPreview";

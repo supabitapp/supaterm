@@ -5,7 +5,7 @@ import {
   canEditPullRequestMaintainerEdits,
 } from "@supaterm/client-runtime/pull-request-editing";
 import { canReactPullRequestComment } from "@supaterm/client-runtime/pull-request-reactions";
-import type { PullRequestComment, PullRequestDetail } from "@supaterm/contracts";
+import type { PullRequestComment, PullRequestDetail } from "@supaterm/contracts/pullRequest";
 import { usePullRequestConnected } from "./usePullRequestConnected";
 import { composerPullRequests } from "../../state/pull-requests";
 import { pullRequestTarget, type PullRequestParams } from "./usePullRequestDiff";

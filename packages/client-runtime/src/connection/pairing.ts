@@ -1,4 +1,5 @@
-import type { EnvironmentId, IrohRelayUrls, IrohRoute } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { IrohRelayUrls, IrohRoute } from "@supaterm/contracts/relay";
 import { isLocalLoopbackHost } from "@supaterm/shared/hostClassification";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";

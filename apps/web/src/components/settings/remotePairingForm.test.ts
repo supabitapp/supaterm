@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { buildPairingUrl, resolveRemotePairingTarget } from "@supaterm/shared/remote";
 import { describe, expect, it } from "vite-plus/test";
 import {

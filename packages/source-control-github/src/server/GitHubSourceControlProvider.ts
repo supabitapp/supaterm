@@ -1,28 +1,25 @@
-import { SourceControlProviderKind } from "@supaterm/contracts";
+import { TrimmedNonEmptyString, trimAsciiWhitespace } from "@supaterm/contracts/baseSchemas";
+import {
+  SourceControlProviderKind,
+  SourceControlProviderError,
+  type ChangeRequest,
+  type SourceControlRepositoryCloneUrls,
+} from "@supaterm/contracts/sourceControl";
 import * as Cache from "effect/Cache";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
-import {
-  GraphQL,
-  GraphQLClient,
-  GraphQLClientError,
-  GraphQLGroup,
-  GraphQLResolver,
-} from "effect/graphql";
+import * as GraphQL from "effect/graphql/GraphQL";
+import * as GraphQLClient from "effect/graphql/GraphQLClient";
+import * as GraphQLClientError from "effect/graphql/GraphQLClientError";
+import * as GraphQLGroup from "effect/graphql/GraphQLGroup";
+import * as GraphQLResolver from "effect/graphql/GraphQLResolver";
 import * as Option from "effect/Option";
 import * as RequestResolver from "effect/RequestResolver";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import {
-  SourceControlProviderError,
-  TrimmedNonEmptyString,
-  trimAsciiWhitespace,
-  type ChangeRequest,
-  type SourceControlRepositoryCloneUrls,
-} from "@supaterm/contracts";
 import { GH_RESOLVED_CONFIG_ARGS, normalizeGitRemoteUrl } from "@supaterm/shared/git";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { decodeJsonResult } from "@supaterm/shared/schemaJson";

@@ -1,6 +1,8 @@
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
-import { EnvironmentId, ProjectId, type ScopedThreadRef } from "@supaterm/contracts";
-import { AsyncResult, type AtomRegistry } from "effect/reactivity";
+import { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import {
   readPullRequestDetailSnapshot,

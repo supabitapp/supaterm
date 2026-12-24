@@ -1,11 +1,8 @@
 import { useId } from "react";
 import { ArrowDownIcon, ArrowUpIcon, PencilIcon, PlusIcon, StarIcon, XIcon } from "@supaterm/icons";
 import { memo, useEffect, useRef, useState } from "react";
-import {
-  ProviderDriverKind,
-  type ProviderInstanceId,
-  type ServerProviderModel,
-} from "@supaterm/contracts";
+import { ProviderDriverKind, type ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerProviderModel } from "@supaterm/contracts/server";
 import { isReasoningControl } from "@supaterm/client-runtime/model-traits";
 import { type CustomModelDefinition, normalizeCustomModelSlug } from "@supaterm/shared/model";
 import { foldSearchText } from "@supaterm/shared/path";

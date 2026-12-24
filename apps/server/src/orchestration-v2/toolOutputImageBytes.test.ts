@@ -1,4 +1,5 @@
-import { NodeId, ThreadId, TurnItemId, type OrchestrationV2TurnItem } from "@supaterm/contracts";
+import { NodeId, ThreadId, TurnItemId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationV2TurnItem } from "@supaterm/contracts/orchestrationV2";
 import { toolOutputImages } from "@supaterm/shared/toolOutput";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";

@@ -1,4 +1,4 @@
-import { DEFAULT_SPEECH_POST_PROCESSING_PROMPT } from "@supaterm/contracts";
+import { DEFAULT_SPEECH_POST_PROCESSING_PROMPT } from "@supaterm/contracts/speech";
 import { buildTranscriptionPostProcessingPrompt } from "../../apps/server/src/textGeneration/TranscriptionPostProcessing.ts";
 import { textCase } from "../text.ts";
 

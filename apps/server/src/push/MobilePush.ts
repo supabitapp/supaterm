@@ -1,10 +1,7 @@
-import {
-  AuthOrchestrationReadScope,
-  type AuthSessionId,
-  type OrchestrationV2DomainEvent,
-  MobilePushError,
-  type MobilePushInput,
-} from "@supaterm/contracts";
+import { AuthOrchestrationReadScope } from "@supaterm/contracts/auth";
+import type { AuthSessionId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationV2DomainEvent } from "@supaterm/contracts/orchestrationV2";
+import { MobilePushError, type MobilePushInput } from "@supaterm/contracts/rpc";
 import { pushKeys, pushPublicKey } from "@supaterm/shared/mobilePush";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

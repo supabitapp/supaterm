@@ -1,5 +1,6 @@
 import { serviceTierSpeed } from "@supaterm/client-runtime/model-traits";
-import type { ProviderDriverKind, ProviderOptionDescriptor } from "@supaterm/contracts";
+import type { ProviderOptionDescriptor } from "@supaterm/contracts/model";
+import type { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 import { getProviderOptionCurrentValue } from "@supaterm/shared/model";
 import { ZapFilledIcon } from "@supaterm/icons";
 import { UltrafastIcon } from "../Icons";

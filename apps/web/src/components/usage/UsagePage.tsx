@@ -4,12 +4,9 @@ import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { Link } from "@tanstack/react-router";
 import { useAtomValue } from "@effect/atom-react";
 import type { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
-import { Atom } from "effect/reactivity";
-import {
-  USAGE_CONTRACT_VERSION,
-  type EnvironmentId,
-  type UsageProviderKind,
-} from "@supaterm/contracts";
+import * as Atom from "effect/reactivity/Atom";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { USAGE_CONTRACT_VERSION, type UsageProviderKind } from "@supaterm/contracts/usage";
 import { ChevronDownIcon, CircleAlertIcon, SlidersHorizontalIcon } from "@supaterm/icons";
 import { Fragment, useEffect, useEffectEvent, useRef, useState } from "react";
 import { settlePromise } from "@supaterm/client-runtime/state/runtime";

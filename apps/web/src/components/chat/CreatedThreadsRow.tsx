@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef, scopeThreadRef } from "@supaterm/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/models";
 import { resolveThreadCurrentPullRequestLink } from "@supaterm/client-runtime/thread-pull-requests";
-import type { EnvironmentId, ProjectId } from "@supaterm/contracts";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import { CheckIcon } from "@supaterm/icons";
 import { useGT } from "gt-react";
 import { use } from "react";

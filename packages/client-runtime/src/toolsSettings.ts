@@ -1,23 +1,20 @@
-import {
-  isManagedSettingPath,
-  type EnvironmentId,
-  type ManagedPolicySummary,
-  type McpGatewayServer,
-  type McpServerConfig,
-  type McpServerTransport,
-  type McpStartupFailure,
-  type ProjectId,
-  type ProviderInstanceId,
-  type ServerConfig,
-  type ServerProvider,
-  type ServerSettings,
-  type ServerSettingsPatch,
-} from "@supaterm/contracts";
+import type {
+  McpServerConfig,
+  McpServerProjectOverride,
+  McpServerTransport,
+} from "@supaterm/contracts/agentTools";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import { isManagedSettingPath, type ManagedPolicySummary } from "@supaterm/contracts/managedPolicy";
+import type { McpGatewayServer } from "@supaterm/contracts/provider";
+import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { McpStartupFailure, ServerConfig, ServerProvider } from "@supaterm/contracts/server";
+import type { ServerSettings, ServerSettingsPatch } from "@supaterm/contracts/settings";
 import { isAgentMcpServerOff, isSupatermMcpServer } from "@supaterm/shared/agentTools";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, type Msg } from "gt-i18n";
 
 import type { EnvironmentPresentation } from "./connection/presentation.ts";
+import type { AtomCommandResult } from "./state/runtime.ts";
 
 const MCP_SERVER_GROUPS = ["signed-in", "needs-sign-in", "other"] as const;
 export type McpServerGroup = (typeof MCP_SERVER_GROUPS)[number];
@@ -41,23 +38,20 @@ export interface McpServerNote {
   readonly unreachableReason?: McpGatewayServer["unreachableReason"];
 }
 
-/** Settings → Tools shows only for environments with the MCP gateway on. */
+/** Settings → Tools shows for every environment whose server can change MCP servers. */
 export function hasMcpGateway({
   serverConfig,
 }: {
-  readonly serverConfig: Pick<ServerConfig, "environment" | "settings"> | null;
+  readonly serverConfig: Pick<ServerConfig, "environment"> | null;
 }): boolean {
-  return (
-    serverConfig?.environment.capabilities.agentMcpServerUpdates === true &&
-    serverConfig.settings.mcpGatewayEnabled
-  );
+  return serverConfig?.environment.capabilities.agentMcpServerUpdates === true;
 }
 
 /** Own entries only: a name such as `constructor` would otherwise read `Object.prototype`. */
-export function configOf(
-  configs: Readonly<Record<string, McpServerConfig>>,
+export function configOf<Config extends McpServerConfig>(
+  configs: Readonly<Record<string, Config>>,
   name: string,
-): McpServerConfig | undefined {
+): Config | undefined {
   return Object.hasOwn(configs, name) ? configs[name] : undefined;
 }
 
@@ -65,14 +59,24 @@ export function configOf(
 export function projectMcpServerConfigs(
   settings: Pick<ServerSettings, "projectSettingsOverrides"> | null,
   projectId: ProjectId,
-): Readonly<Record<string, McpServerConfig>> {
+): Readonly<Record<string, McpServerConfig & Pick<McpServerProjectOverride, "eager">>> {
   return Object.fromEntries(
     Object.entries(settings?.projectSettingsOverrides[projectId]?.mcpServers ?? {}).flatMap(
-      ([name, { enabled, transport }]) =>
-        transport === undefined ? [] : [[name, { enabled, transport }]],
+      ([name, { transport, ...entry }]) =>
+        transport === undefined ? [] : [[name, { ...entry, transport }]],
     ),
   );
 }
+
+/** Saves one server: a project's own, or the environment's without `projectId`. */
+export const saveMcpServerPatch = (
+  name: string,
+  server: McpServerConfig & Pick<McpServerProjectOverride, "eager">,
+  projectId: ProjectId | undefined,
+): ServerSettingsPatch =>
+  projectId === undefined
+    ? { mcpServers: { [name]: server } }
+    : { setProjectMcpServer: { projectId, name, server } };
 
 /** An MCP server an agent couldn't start in a thread, and the provider that reported it. */
 export interface McpServerFailure extends McpStartupFailure {
@@ -106,8 +110,6 @@ export interface EnvironmentMcpFailures {
   readonly environmentId: EnvironmentId;
   readonly label: string;
   readonly failures: ReadonlyArray<McpServerFailure>;
-  /** Settings lists them under Tools with the MCP gateway on, and under Providers with it off. */
-  readonly gateway: boolean;
 }
 
 /** The connected environments with servers that need attention. */
@@ -135,7 +137,6 @@ export function createMcpFailuresAtom(input: {
               environmentId,
               label: environment.entry.target.label,
               failures,
-              gateway: settings.mcpGatewayEnabled,
             },
           ];
     });
@@ -198,6 +199,17 @@ export function removeMcpServerPatch(name: string, source: McpServerSource): Ser
     ? { removeProjectMcpServer: { projectId: source.projectId, name } }
     : { mcpServers: { [name]: null } };
 }
+
+/** The client's commands for one environment, as removing and saving a server use them. */
+export interface McpServerCommands {
+  readonly save: (patch: ServerSettingsPatch) => Promise<AtomCommandResult<unknown, unknown>>;
+}
+
+export const removeMcpServer = (
+  name: string,
+  source: McpServerSource,
+  { save }: McpServerCommands,
+): Promise<AtomCommandResult<unknown, unknown>> => save(removeMcpServerPatch(name, source));
 
 /** What the Remove confirmation says will happen. */
 export function removeMcpServerCopy(source: McpServerSource): string {
@@ -303,21 +315,9 @@ function serverSortRank(server: McpGatewayServer): number {
   }
 }
 
-/** Whether a command server starts with every Claude session; null where that can't be chosen. */
-export function mcpServerStartup(
-  settings: Pick<ServerSettings, "mcpGatewayEnabled" | "eagerMcpServers"> | null,
-  policy: ManagedPolicySummary | undefined,
-  name: string,
-  server: McpServerConfig | undefined,
-) {
-  if (!settings?.mcpGatewayEnabled || server?.transport.type !== "stdio") return null;
-  return {
-    value: settings.eagerMcpServers?.includes(name) ?? false,
-    disabled:
-      isManagedSettingPath(policy, "eagerMcpServers") ||
-      isManagedSettingPath(policy, `mcpServers.${name}`),
-  };
-}
+/** Whether the user picks which command servers start with every session. Without the gateway all do. */
+export const canSetMcpStartup = (policy: ManagedPolicySummary | undefined) =>
+  policy?.limits?.mcpGateway !== false && !isManagedSettingPath(policy, "eagerMcpServers");
 
 export function sortMcpServers(servers: ReadonlyArray<McpGatewayServer>) {
   return [...servers].sort(

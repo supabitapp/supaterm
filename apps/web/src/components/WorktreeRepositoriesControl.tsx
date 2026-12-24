@@ -4,7 +4,7 @@ import {
   type WorktreeRepositoryChoice,
 } from "@supaterm/client-runtime/state/thread-repositories";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
-import { trimAsciiWhitespace } from "@supaterm/contracts";
+import { trimAsciiWhitespace } from "@supaterm/contracts/baseSchemas";
 import { foldSearchText } from "@supaterm/shared/path";
 import { FolderGitIcon } from "@supaterm/icons";
 import { T, useGT, useMessages } from "gt-react";

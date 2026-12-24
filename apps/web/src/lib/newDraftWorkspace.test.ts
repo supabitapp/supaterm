@@ -1,11 +1,7 @@
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
-import {
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  ProjectId,
-  type SupatermProjectFile,
-  ThreadId,
-} from "@supaterm/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
+import type { SupatermProjectFile } from "@supaterm/contracts/supatermProjectFile";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { Project } from "../types";

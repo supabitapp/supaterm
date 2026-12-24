@@ -3,7 +3,7 @@ import type {
   OrchestrationV2RunAttempt,
   OrchestrationV2TurnItem,
   OrchestrationV2UserMessageInputIntent,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 
 type TimelineRun = Pick<OrchestrationV2Run, "id" | "status"> & {
   readonly startedAt?: OrchestrationV2Run["startedAt"] | string;

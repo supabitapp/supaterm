@@ -1,10 +1,9 @@
 import * as Dialog from "../../components/ui/Dialog";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
   ComposerContextId,
   COMPOSER_CONTEXT_TERMINAL_TEXT_MAX_CHARS,
-  type EnvironmentId,
-  type ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/composerContext";
 import { formatComposerContextReference } from "@supaterm/shared/composerContextReferences";
 import { withOccurrenceKeys } from "@supaterm/shared/occurrenceKeys";
 import { useState } from "react";

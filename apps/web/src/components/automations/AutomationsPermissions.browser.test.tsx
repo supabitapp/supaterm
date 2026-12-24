@@ -1,13 +1,13 @@
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
 import {
-  AuthOrchestrationOperateScope,
-  DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   ProjectId,
-  ProviderInstanceId,
   ScheduledTaskId,
   ThreadId,
-  type ScheduledTask,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ScheduledTask } from "@supaterm/contracts/scheduledTask";
+import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
 import { type ReactNode } from "react";
 import { act, render as renderUi, type Screen } from "../../../test/render";
 import { describe, expect, it, vi } from "vite-plus/test";

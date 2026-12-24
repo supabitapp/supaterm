@@ -1,13 +1,12 @@
-import {
-  DEFAULT_SERVER_SETTINGS,
-  type EnvironmentId,
-  type EnvironmentTheme,
-  type ServerConfig,
-  type ServerConfigStreamEvent,
-  type ServerLifecycleWelcomePayload,
-  type ServerProvider,
-  type ServerSettings,
-} from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type {
+  EnvironmentTheme,
+  ServerConfig,
+  ServerConfigStreamEvent,
+  ServerLifecycleWelcomePayload,
+  ServerProvider,
+} from "@supaterm/contracts/server";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@supaterm/contracts/settings";
 import {
   AVAILABLE_CONNECTION_STATE,
   presentConnectionState,
@@ -18,7 +17,8 @@ import { createOutdatedServerUpdateCommand } from "@supaterm/client-runtime/stat
 import { createEnvironmentServerConfigsAtom } from "@supaterm/client-runtime/state/shell";
 import { mergeWithDefaultKeybindings } from "@supaterm/shared/keybindings";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { isConnectedWithConfig } from "../components/settings/scopedSettings";
 import { environmentCatalog } from "../connection/catalog";

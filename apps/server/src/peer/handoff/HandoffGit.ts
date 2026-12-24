@@ -1,10 +1,8 @@
-import {
-  MAX_HANDOFF_SUBAGENT_BRANCHES,
-  SUPATERM_PROJECT_FILE_NAME,
-  trimAsciiWhitespace,
-  VcsProcessTimeoutError,
-  type WorktreeSubmodules,
-} from "@supaterm/contracts";
+import { trimAsciiWhitespace } from "@supaterm/contracts/baseSchemas";
+import type { WorktreeSubmodules } from "@supaterm/contracts/environment";
+import { MAX_HANDOFF_SUBAGENT_BRANCHES } from "@supaterm/contracts/orchestratorMcp";
+import { SUPATERM_PROJECT_FILE_NAME } from "@supaterm/contracts/supatermProjectFile";
+import { VcsProcessTimeoutError } from "@supaterm/contracts/vcs";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as KeyedLock from "@supaterm/shared/KeyedLock";
 import { resolveProjectFileBackedSetting } from "@supaterm/shared/projectSettings";

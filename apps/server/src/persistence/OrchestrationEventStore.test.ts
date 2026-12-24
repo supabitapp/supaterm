@@ -1,12 +1,6 @@
-import {
-  EventId,
-  NodeId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-  TurnItemId,
-  type OrchestrationV2DomainEvent,
-} from "@supaterm/contracts";
+import { EventId, NodeId, ThreadId, TurnItemId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationV2DomainEvent } from "@supaterm/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { assert, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

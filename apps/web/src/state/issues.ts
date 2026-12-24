@@ -8,8 +8,9 @@ import {
 } from "@supaterm/client-runtime/state/issues";
 import { useAtomValue } from "@effect/atom-react";
 import { useMessages } from "gt-react";
-import type { EnvironmentId, IssueState, ThreadIssueLink } from "@supaterm/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { IssueState, ThreadIssueLink } from "@supaterm/contracts/issue";
+import * as Atom from "effect/reactivity/Atom";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";

@@ -1,11 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
 import * as Effect from "effect/Effect";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { useId, useState } from "react";
 import {
   resolveOfficialAcpRegistryIconUrl,
   officialAcpRegistryIconUrlForAgentId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/acpRegistry";
 
 import { cn } from "../../lib/utils";
 import { CurrentColorFilter } from "../CurrentColorFilter";

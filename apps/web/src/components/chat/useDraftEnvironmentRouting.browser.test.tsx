@@ -3,14 +3,14 @@ import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
 import { PrimaryConnectionTarget } from "@supaterm/client-runtime/connection";
 import { chooseLoadBalancedEnvironment } from "@supaterm/client-runtime/load-balancing";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import type { EnvironmentPresentation } from "../../state/environments";
-import type {
-  ProjectReadFileResult,
-  ServerProvider,
-  VcsListRefsInput,
-  VcsRef,
-} from "@supaterm/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { VcsListRefsInput, VcsRef } from "@supaterm/contracts/git";
+import type { ProjectReadFileResult } from "@supaterm/contracts/project";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import {
   scopedThreadKey,
   scopeProjectRef,
@@ -18,13 +18,6 @@ import {
 } from "@supaterm/client-runtime/environment";
 import { createModelSelection } from "@supaterm/shared/model";
 import { DEFAULT_UNIFIED_SETTINGS } from "@supaterm/contracts/settings";
-import {
-  EnvironmentId,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-} from "@supaterm/contracts";
 import { threadContextRecord } from "@supaterm/shared/composerContextReferences";
 import { expect, it, vi } from "vite-plus/test";
 

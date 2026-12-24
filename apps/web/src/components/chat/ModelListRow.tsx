@@ -1,4 +1,4 @@
-import { type ProviderDriverKind, type ProviderInstanceId } from "@supaterm/contracts";
+import type { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { memo } from "react";
 import { CheckIcon, StarIcon } from "@supaterm/icons";
 import { getDisplayModelName, getProviderRowLabel } from "./providerIconUtils";

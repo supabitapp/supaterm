@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { useEnvironmentLabel } from "../../state/environments";
 import { AddProviderInstanceDialog } from "../settings/AddProviderInstanceDialog";
 

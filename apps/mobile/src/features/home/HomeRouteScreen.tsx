@@ -1,5 +1,5 @@
 import { uuidv4 } from "../../lib/uuid";
-import { use } from "react";
+import { use, useEffect } from "react";
 import { NativePrimaryColumnContext } from "../../native/v5-workspace-context";
 import { useNavigation } from "@react-navigation/native";
 import { useState } from "react";
@@ -22,6 +22,7 @@ import {
   useAdaptiveWorkspaceLayout,
   useWorkspacePaneState,
 } from "../layout/AdaptiveWorkspaceLayout";
+import { reviewPrompt } from "../app-store/reviewPrompt";
 import { HomeScreen } from "./HomeScreen";
 import { runWhenHomeCovered, useHomeRouteVisible } from "./home-route-visibility";
 import { useThreadListFilter } from "./useThreadListFilter";
@@ -50,6 +51,10 @@ export function HomeRouteScreen() {
   const navigation = useNavigation();
   const selectTab = useSelectWorkspaceTab();
   const workspace = useWorkspaceTabControls();
+  // Split views keep the thread open beside the list, so nothing marks the end of reading it.
+  const listAlone = visible && !layout.usesSplitView;
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- asks the store for its rating sheet when a finished thread closes, and drops the ask if the list is covered first
+  useEffect(() => (listAlone ? reviewPrompt.threadListShown() : undefined), [listAlone]);
   const threadsTab = useWorkspaceTabsSelector((state) => state.tabs.threads);
   const [localSearchQuery, setLocalSearchQuery] = useState("");
   const [selection, setSelection] = useState<ThreadSelectionState>(IDLE_THREAD_SELECTION);

@@ -43,13 +43,10 @@ import {
 } from "@supaterm/client-runtime/state/models";
 import { scopeThreadRef, scopedThreadKey } from "@supaterm/client-runtime/environment";
 import { toServerClock } from "@supaterm/client-runtime/clock";
-import {
-  AuthOrchestrationOperateScope,
-  type ContextMenuSource,
-  type EnvironmentMachineKind,
-  type ProjectIconColor,
-  type ScopedThreadRef,
-} from "@supaterm/contracts";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
+import type { EnvironmentMachineKind, ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { ContextMenuSource } from "@supaterm/contracts/ipc";
+import type { ProjectIconColor } from "@supaterm/contracts/project";
 import {
   AlarmClockIcon,
   ArrowRightLeftIcon,

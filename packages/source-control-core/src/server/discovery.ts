@@ -1,13 +1,15 @@
 import * as NodeUtil from "node:util";
+import type {
+  SourceControlProviderAuth,
+  SourceControlProviderDiscoveryItem,
+  SourceControlProviderInfo,
+  SourceControlProviderKind,
+} from "@supaterm/contracts/sourceControl";
 import {
   VcsProcessExitError,
   VcsProcessSpawnError,
   VcsProcessTimeoutError,
-  type SourceControlProviderAuth,
-  type SourceControlProviderDiscoveryItem,
-  type SourceControlProviderInfo,
-  type SourceControlProviderKind,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/vcs";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { SpawnExecutableResolution } from "@supaterm/shared/shell";
 import type * as Cause from "effect/Cause";

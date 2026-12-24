@@ -1,13 +1,8 @@
-import {
-  AcpRegistryOperationError,
-  EnvironmentId,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-  type ServerProvider,
-} from "@supaterm/contracts";
-import { AsyncResult } from "effect/reactivity";
+import { AcpRegistryOperationError } from "@supaterm/contracts/acpRegistry";
+import { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerProvider } from "@supaterm/contracts/server";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";

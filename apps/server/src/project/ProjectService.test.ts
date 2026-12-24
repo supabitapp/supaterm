@@ -1,15 +1,11 @@
 import { assert, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import {
-  CommandId,
-  type Project,
-  ProjectId,
-  type ProjectTrackedFolder,
-  ProviderInstanceId,
-  ServerSettingsError,
-  SUPATERM_PROJECT_FILE_NAME,
-} from "@supaterm/contracts";
+import { CommandId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { Project, ProjectTrackedFolder } from "@supaterm/contracts/project";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import { ServerSettingsError } from "@supaterm/contracts/settings";
+import { SUPATERM_PROJECT_FILE_NAME } from "@supaterm/contracts/supatermProjectFile";
 import * as NodeSqliteClient from "@supaterm/shared/nodeSqliteClient";
 import { savedProjectScripts } from "@supaterm/shared/projectScripts";
 import * as Cause from "effect/Cause";
@@ -24,7 +20,7 @@ import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
-import { TestClock } from "effect/testing";
+import * as TestClock from "effect/testing/TestClock";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as ServerConfig from "../config.ts";

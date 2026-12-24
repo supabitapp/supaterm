@@ -1,10 +1,9 @@
 import {
   HttpQuotaResponse,
-  type ServerSettings,
-  resolveProviderInstanceEnabled,
-  UsageLimitSourceId,
   type UsageLimitSourceSnapshot,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/providerUsageLimits";
+import { type ServerSettings, resolveProviderInstanceEnabled } from "@supaterm/contracts/settings";
+import { UsageLimitSourceId } from "@supaterm/contracts/usageLimitSourceId";
 import type { ProviderInstance } from "@supaterm/provider-core/server/driver";
 import { isLocalLoopbackHost } from "@supaterm/shared/hostClassification";
 import * as DateTime from "effect/DateTime";
@@ -13,7 +12,10 @@ import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as HttpClientError from "effect/http/HttpClientError";
-import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import { ProviderInstanceRegistry } from "../provider/ProviderInstanceRegistry.ts";
 

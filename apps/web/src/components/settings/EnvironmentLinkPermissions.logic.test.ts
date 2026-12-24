@@ -1,4 +1,5 @@
-import { EnvironmentId, type PeerLinkSummary } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { PeerLinkSummary } from "@supaterm/contracts/peerLink";
 import * as DateTime from "effect/DateTime";
 import { mSource } from "gt-react";
 import { describe, expect, it } from "vite-plus/test";

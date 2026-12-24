@@ -1,4 +1,4 @@
-import { EnvironmentHttpApi } from "@supaterm/contracts";
+import { EnvironmentHttpApi } from "@supaterm/contracts/environmentHttp";
 import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

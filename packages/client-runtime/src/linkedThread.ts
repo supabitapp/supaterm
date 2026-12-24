@@ -1,14 +1,13 @@
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type {
-  EnvironmentId,
-  IrohRelayUrls,
   OrchestrationV2ProjectedTurnItem,
   OrchestrationV2ThreadHistoryPage,
   OrchestrationV2ThreadProjection,
   OrchestrationV2ThreadStreamItem,
-  PeerLinkClientPairingResult,
-  ServerConfig,
-  ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
+import type { PeerLinkClientPairingResult } from "@supaterm/contracts/peerLink";
+import type { IrohRelayUrls } from "@supaterm/contracts/relay";
+import type { ServerConfig } from "@supaterm/contracts/server";
 import * as Deferred from "effect/Deferred";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

@@ -2,7 +2,7 @@
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 
-import { GitCommandError } from "@supaterm/contracts";
+import { GitCommandError } from "@supaterm/contracts/git";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";

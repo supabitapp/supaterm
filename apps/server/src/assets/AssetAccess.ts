@@ -1,5 +1,6 @@
-import type { AssetResource, EnvironmentTheme, ThemedAssetUrl } from "@supaterm/contracts";
 import {
+  type AssetResource,
+  type ThemedAssetUrl,
   AssetAttachmentNotFoundError,
   AssetSourceControlMediaUrlValidationError,
   AssetPreviewTypeValidationError,
@@ -14,11 +15,10 @@ import {
   AssetWorkspaceResolutionError,
   AssetWorkspaceRootNormalizationError,
   SOURCE_CONTROL_MEDIA_ASSET,
-  ThreadId,
   NativeAppIconReference,
-  TurnItemId,
-  EnvironmentThemeId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/assets";
+import { ThreadId, TurnItemId } from "@supaterm/contracts/baseSchemas";
+import { type EnvironmentTheme, EnvironmentThemeId } from "@supaterm/contracts/server";
 import {
   hostPreviewMimeTypeFromExtension,
   isWorkspaceAudioPreviewPath,

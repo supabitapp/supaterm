@@ -2,12 +2,12 @@ import {
   EventId,
   MessageId,
   NodeId,
-  ProviderInstanceId,
   RunAttemptId,
   RunId,
   ThreadId,
   TurnItemId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";

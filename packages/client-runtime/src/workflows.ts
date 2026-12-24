@@ -1,8 +1,8 @@
 import { mSource, msg, part, plural } from "gt-i18n";
 import type { M } from "gt-i18n";
+import type { IssueRef } from "@supaterm/contracts/issue";
+import type { PullRequestRef } from "@supaterm/contracts/pullRequest";
 import {
-  type IssueRef,
-  type PullRequestRef,
   WorkflowIssueAddress,
   WorkflowPullRequestAddress,
   WorkflowReferenceKind,
@@ -15,7 +15,7 @@ import {
   type WorkflowRunSubject,
   type WorkflowStep,
   type WorkflowSummary,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/workflow";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { markdownLinkDestinationScanner } from "@supaterm/shared/markdownLinks";

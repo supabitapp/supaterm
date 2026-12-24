@@ -9,17 +9,15 @@ import { draftThreadShell } from "./draft-thread-shell";
 import { connectionTone } from "../connection/connectionTone";
 import { runtimeConnectionErrorText } from "../connection/environmentStatusText";
 import { AppBar } from "../../components/ui/AppBar";
-import { ThreadId } from "@supaterm/contracts";
-import {
-  AuthOrchestrationOperateScope,
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-  resolveEnvironmentMachineKind,
-} from "@supaterm/contracts";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
+import { ThreadId } from "@supaterm/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@supaterm/contracts/chatAttachment";
+import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
 
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtomValue } from "@effect/atom-react";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { pickableProjectGroups } from "@supaterm/client-runtime/state/project-grouping";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import { settlePromise, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
@@ -613,7 +611,7 @@ export function NewTaskDraftScreen(props: {
 
   async function handleStart(
     recording?: VoiceMessageRecording,
-  ): Promise<import("@supaterm/contracts").MessageId | null> {
+  ): Promise<import("@supaterm/contracts/baseSchemas").MessageId | null> {
     const selectedProject = flow.selectedProject;
     const draftKey = flow.draftKey;
     if (

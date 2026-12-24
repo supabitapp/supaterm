@@ -5,7 +5,8 @@ import {
 } from "@supaterm/client-runtime/side-thread";
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
 import type { LinkedThreadTarget } from "@supaterm/client-runtime/linked-thread";
-import type { OrchestrationV2ThreadHandoff, ScopedThreadRef } from "@supaterm/contracts";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { OrchestrationV2ThreadHandoff } from "@supaterm/contracts/orchestrationV2";
 import { useNavigate } from "@tanstack/react-router";
 
 import { useOwnerWindow } from "./ownerWindow";

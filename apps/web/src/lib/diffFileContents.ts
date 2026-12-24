@@ -3,15 +3,17 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@supaterm/client-runtime/state/runtime";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   PullRequestDiffFileContentsInput,
   PullRequestDiffFileContentsResult,
   PullRequestRef,
+} from "@supaterm/contracts/pullRequest";
+import type {
   ReviewDiffFileContentsInput,
   ReviewDiffFileContentsResult,
   ReviewDiffPreviewSourceKind,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/review";
 
 import { GIT_IGNORED_WHITESPACE, resolveFileDiffPath } from "./diffRendering";
 import { msg, getMessages } from "gt-react";

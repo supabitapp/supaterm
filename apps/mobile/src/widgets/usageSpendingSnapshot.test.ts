@@ -1,4 +1,5 @@
-import { EnvironmentId, type UsageProviderKind, type UsageSummary } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { UsageProviderKind, UsageSummary } from "@supaterm/contracts/usage";
 import { enumerateDays } from "@supaterm/shared/usageFormat";
 import type { DailyTotals } from "@supaterm/shared/usageMerge";
 import { describe, expect, it } from "vite-plus/test";

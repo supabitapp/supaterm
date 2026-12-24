@@ -1,31 +1,35 @@
-import { SourceControlProviderKind } from "@supaterm/contracts";
-import { assert, describe, expect, it } from "@effect/vitest";
-import * as DateTime from "effect/DateTime";
 import {
-  DEFAULT_SERVER_SETTINGS,
-  GitManagerError,
   ProjectId,
   EnvironmentId,
   EventId,
-  ProviderInstanceId,
   ProviderSessionId,
   MessageId,
   RuntimeRequestId,
   RunId,
-  type OrchestrationV2Run,
   ThreadId,
   TurnItemId,
-  type OrchestrationProjectShell,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2Command,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2ShellSnapshot,
-  type OrchestrationV2ThreadShell,
-  type PullRequestSummary,
+} from "@supaterm/contracts/baseSchemas";
+import { GitManagerError } from "@supaterm/contracts/git";
+import type { OrchestrationProjectShell } from "@supaterm/contracts/orchestrationProject";
+import type {
+  OrchestrationV2Run,
+  OrchestrationV2AppThread,
+  OrchestrationV2Command,
+  OrchestrationV2DomainEvent,
+  OrchestrationV2ShellSnapshot,
+  OrchestrationV2ThreadShell,
+} from "@supaterm/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { PullRequestSummary } from "@supaterm/contracts/pullRequest";
+import {
+  DEFAULT_SERVER_SETTINGS,
   type ServerSettings as ContractServerSettings,
   type ServerSettingsPatch,
-  type ThreadPullRequestLink,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/settings";
+import { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
+import type { ThreadPullRequestLink } from "@supaterm/contracts/threadPullRequest";
+import { assert, describe, expect, it } from "@effect/vitest";
+import * as DateTime from "effect/DateTime";
 import { applyServerSettingsPatch } from "@supaterm/shared/serverSettings";
 import * as KeyedLock from "@supaterm/shared/KeyedLock";
 import { resolveProjectActions } from "@supaterm/shared/projectScripts";
@@ -44,7 +48,7 @@ import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
-import { TestClock } from "effect/testing";
+import * as TestClock from "effect/testing/TestClock";
 
 import * as GitManager from "../git/GitManager.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";

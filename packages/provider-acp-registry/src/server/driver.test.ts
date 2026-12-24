@@ -1,11 +1,9 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import {
-  AcpRegistryOperationError,
-  DEFAULT_SERVER_SETTINGS,
-  ProviderInstanceId,
-  type ServerProvider,
-} from "@supaterm/contracts";
+import { AcpRegistryOperationError } from "@supaterm/contracts/acpRegistry";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerProvider } from "@supaterm/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
 import { ACP_EMPTY_OPTION_VALUE } from "@supaterm/provider-acp/server/sessionConfig";
 import * as IdAllocator from "@supaterm/provider-core/server/IdAllocator";
 import * as McpProviderSessions from "@supaterm/provider-core/server/McpProviderSessions";

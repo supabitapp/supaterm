@@ -5,8 +5,9 @@ import {
   groupIconNames,
   groupIconColorLabels,
 } from "@supaterm/client-runtime/thread-group-editor";
-import { ProjectIconColor, type ProjectIconOverride, type ThreadGroup } from "@supaterm/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { ThreadGroup } from "@supaterm/contracts/orchestrationV2";
+import { ProjectIconColor, type ProjectIconOverride } from "@supaterm/contracts/project";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";

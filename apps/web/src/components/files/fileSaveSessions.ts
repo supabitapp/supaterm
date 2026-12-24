@@ -1,9 +1,7 @@
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
-import {
-  AuthFilesystemWriteScope,
-  type EnvironmentId,
-  ProjectWriteFileError,
-} from "@supaterm/contracts";
+import { AuthFilesystemWriteScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { ProjectWriteFileError } from "@supaterm/contracts/project";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
@@ -13,7 +11,7 @@ import {
 } from "@supaterm/client-runtime/state/runtime";
 import { fileContentRevision } from "@supaterm/shared/fileContentRevision";
 import * as Schema from "effect/Schema";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { getMessages, msg } from "gt-react";
 import { useEffect } from "react";
 

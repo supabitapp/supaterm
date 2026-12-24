@@ -7,12 +7,11 @@ import {
   deriveThreadStructureRuntime,
 } from "@supaterm/client-runtime/state/thread-execution";
 import { createVisibleTurnItemsProjector } from "@supaterm/client-runtime/state/thread-requests";
-import {
-  EnvironmentId,
-  type OrchestrationV2ProjectedTurnItem,
-  type OrchestrationV2ThreadProjection,
-  type RunId,
-} from "@supaterm/contracts";
+import { EnvironmentId, type RunId } from "@supaterm/contracts/baseSchemas";
+import type {
+  OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2ThreadProjection,
+} from "@supaterm/contracts/orchestrationV2";
 import { useLocale } from "gt-react";
 import { useRef, useState, type ReactNode } from "react";
 
@@ -124,7 +123,9 @@ export function ReadOnlyThreadTimeline(props: {
     activeThreadKey: threadKey,
     // Not a server thread: new turns follow the end instead of anchoring near the top.
     isServerThread: false,
-    serverProjection: null,
+    detailLoaded: false,
+    conversationRows: [],
+    workRows: [],
     threadStatus: "live",
     activeActivityRun: activityRun,
     activeRunningTurnId: runningRunId,

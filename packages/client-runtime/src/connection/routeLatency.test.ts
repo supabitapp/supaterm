@@ -1,11 +1,14 @@
 import * as Layer from "effect/Layer";
-import { type IrohRoute, EnvironmentId, ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts/environment";
+import type { IrohRoute } from "@supaterm/contracts/relay";
 import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
-import { HttpClient, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as TestClock from "effect/testing/TestClock";
 
 import { makeFakePlatform, layerWithoutSockets } from "../../testkit/FakePlatform.ts";

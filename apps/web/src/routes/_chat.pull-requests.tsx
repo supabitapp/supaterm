@@ -1,4 +1,4 @@
-import { EnvironmentId, ProjectId } from "@supaterm/contracts";
+import { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import { createFileRoute } from "@tanstack/react-router";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";

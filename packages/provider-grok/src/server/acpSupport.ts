@@ -1,6 +1,6 @@
 import type * as EffectAcpSchema from "effect-acp/compat";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import type { ProviderApprovalOption, RuntimeMode } from "@supaterm/contracts";
+import type { ProviderApprovalOption, RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import type { GrokSettings } from "../settings.ts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

@@ -1,12 +1,9 @@
+import { EnvironmentId, MessageId, ThreadId, TurnItemId } from "@supaterm/contracts/baseSchemas";
 import {
-  EnvironmentId,
-  MessageId,
   OrchestrationMessageContext,
-  ThreadId,
-  TurnItemId,
   type PreviewAnnotationContextRecord,
-  type PreviewAnnotationPayload,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/composerContext";
+import type { PreviewAnnotationPayload } from "@supaterm/contracts/ipc";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 

@@ -1,5 +1,5 @@
 import type { DeviceHubAccess } from "@supaterm/client-runtime/device/hub-access";
-import type { PreviewStreamHostSetup } from "@supaterm/contracts";
+import type { PreviewStreamHostSetup } from "@supaterm/contracts/preview";
 import type {
   PreviewStreamControl,
   PreviewStreamDownload,

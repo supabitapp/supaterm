@@ -6,14 +6,14 @@ import {
 } from "@supaterm/client-runtime/pull-request-editing";
 import type { ChangeRequestTerminology } from "@supaterm/client-runtime/source-control-clients";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import type {
-  EnvironmentId,
   PullRequestAction,
   PullRequestDetail,
   PullRequestMergeMethod,
   PullRequestRef,
-  ScopedThreadRef,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/pullRequest";
 import {
   ArrowUpRightIcon,
   BookOpenIcon,

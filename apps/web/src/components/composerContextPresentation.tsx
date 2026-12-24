@@ -8,15 +8,15 @@ import {
   resolveReviewCommentSectionTitle,
 } from "@supaterm/shared/reviewCommentFormat";
 import { ReadOnlySourcePreview } from "./files/AttachmentFilePreview";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ChatAttachment } from "@supaterm/contracts/chatAttachment";
 import type {
-  ChatAttachment,
   ComposerContextId,
   EnvironmentContextRecord,
   ModelContextRecord,
-  PreviewAnnotationPayload,
   ThreadContextRecord,
-} from "@supaterm/contracts";
-import type { EnvironmentId, ProjectId } from "@supaterm/contracts";
+} from "@supaterm/contracts/composerContext";
+import type { PreviewAnnotationPayload } from "@supaterm/contracts/ipc";
 import { formatAttachmentSize } from "@supaterm/client-runtime/state/attachments";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { videoMimeType } from "@supaterm/shared/video";

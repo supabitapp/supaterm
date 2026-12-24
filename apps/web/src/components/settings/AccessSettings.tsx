@@ -2,6 +2,22 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useAccessEnvironment } from "./useAccessEnvironment";
 import { connectionStatusTitle, localEnvironmentMcpUrl } from "@supaterm/client-runtime/connection";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
+import {
+  type AccessClientSession,
+  createRelayPairingEndpoint,
+  delegatableScopes,
+  type DeviceInvitation,
+  endpointDefaultPreferenceKey,
+  environmentAccessLists,
+  invitationDetails,
+  isTailscaleHttpsEndpoint,
+  resolvePairingLinkRoutes,
+  resolvePairingShareValue,
+  resolveShareableOrigin,
+  revokedOtherClientsMessage,
+  selectPairingEndpoint,
+  summarizeAuthorizedClients,
+} from "@supaterm/client-runtime/environment-access";
 import { SessionPermissions } from "./SessionPermissions";
 import { CircleAlertIcon, EllipsisIcon, PencilIcon, PinIcon, PinOffIcon } from "@supaterm/icons";
 import { useAtomValue } from "@effect/atom-react";
@@ -10,15 +26,12 @@ import {
   AuthSettingsWriteScope,
   AuthAccessWriteScope,
   AuthEnvironmentMaintainScope,
-  type AuthClientSession,
-  type AuthPairingLink,
-  type AdvertisedEndpoint,
-  type DesktopServerExposureState,
-  type DesktopWslState,
-  type EnvironmentId,
-  allowsPreviewTunnel,
-  resolveEnvironmentMachineKind,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { DesktopServerExposureState, DesktopWslState } from "@supaterm/contracts/ipc";
+import { allowsPreviewTunnel } from "@supaterm/contracts/managedPolicy";
+import type { AdvertisedEndpoint } from "@supaterm/contracts/remoteAccess";
+import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
 import { managedCapabilityDenial } from "@supaterm/client-runtime/contract-labels";
 import {
   isAtomCommandInterrupted,
@@ -35,25 +48,13 @@ import {
 import { SettingsDisclosure } from "./SettingsDisclosure";
 import { useSetEnvironmentPinned } from "../../hooks/useEnvironmentPin";
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
-import { invitationDetails, resolvePairingShareValue, type DeviceInvitation } from "./pairingUrls";
 import { PairingLinkCreatedDialog } from "./PairingLinkCreatedDialog";
 import {
   applyWslEnableSelection,
   isWslSettingsRowVisible,
   resolveLocalVersionStatusLabel,
-  createRelayPairingEndpoint,
-  resolvePairingLinkRoutes,
-  resolveShareableOrigin,
   resolveTailscaleHttpsRow,
-  sortDesktopPairingLinks,
-  summarizeAuthorizedClients,
-  sortDesktopClientSessions,
-  toDesktopPairingLinkRecord,
-  toDesktopClientSessionRecord,
-  selectPairingEndpoint,
   isServerNetworkAccessible,
-  isTailscaleHttpsEndpoint,
-  endpointDefaultPreferenceKey,
   resolveTailscaleServeBaseUrl,
 } from "./ConnectionsSettings.logic";
 import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
@@ -102,7 +103,6 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Button } from "../ui/button";
 import { connectionPhaseDotClassName } from "../ConnectionStatusDot";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
-import type { ServerClientSessionRecord } from "~/environments/primary";
 import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { useUiStateStore } from "~/uiStateStore";
 import {
@@ -121,7 +121,11 @@ import {
   desktopNetworkAccessStateAtom,
   refreshDesktopNetworkAccessState,
 } from "~/state/desktopNetworkAccess";
-import { desktopWslAccessStateAtom, refreshDesktopWslState } from "~/state/desktopWslState";
+import {
+  desktopWslAccessStateAtom,
+  refreshDesktopWslState,
+  setDesktopWslState,
+} from "~/state/desktopWslState";
 import { useDesktopUpdateState } from "~/state/desktopUpdate";
 import {
   type EnvironmentPresentation,
@@ -142,7 +146,7 @@ import {
 } from "./AuthorizedClientsSettings";
 import { ITEM_ROW_CLASSNAME } from "./itemRows";
 import { LocalEnvironmentMcpUrlRow } from "./SavedEnvironmentRows";
-import { T, useGT, useMessages, Var, plural, part } from "gt-react";
+import { T, useGT, useMessages, Var } from "gt-react";
 
 const DEFAULT_TAILSCALE_SERVE_PORT = 443;
 const EMPTY_ADVERTISED_ENDPOINTS: ReadonlyArray<AdvertisedEndpoint> = [];
@@ -393,9 +397,6 @@ function AccessSettingsContent({
   const { environments } = useEnvironments();
   const primaryEnvironment = usePrimaryEnvironment();
   const primaryEnvironmentId = primaryEnvironment?.environmentId ?? null;
-  const currentSessionScopes = accessSessionState.data?.authenticated
-    ? (accessSessionState.data.scopes ?? null)
-    : null;
   const currentAuthPolicy = desktopBridge ? null : (accessSessionState.data?.auth.policy ?? null);
   const [desktopServerExposureMutationError, setDesktopServerExposureMutationError] = useState<
     string | null
@@ -495,24 +496,12 @@ function AccessSettingsContent({
     desktopAccessManagementMutationError ?? authAccessChanges.error;
   const isLoadingDesktopAccessManagement =
     authAccessChanges.isPending && authAccessChanges.data === null;
-  const desktopPairingLinks = (() => {
-    const event = authAccessChanges.data;
-    if (event?.type !== "snapshot") return [];
-    return sortDesktopPairingLinks(
-      event.payload.pairingLinks.map((pairingLink: AuthPairingLink) =>
-        toDesktopPairingLinkRecord(pairingLink),
-      ),
-    );
-  })();
-  const desktopClientSessions = (() => {
-    const event = authAccessChanges.data;
-    if (event?.type !== "snapshot") return [];
-    return sortDesktopClientSessions(
-      event.payload.clientSessions.map((clientSession: AuthClientSession) =>
-        toDesktopClientSessionRecord(clientSession),
-      ),
-    );
-  })();
+  const accessLists =
+    authAccessChanges.data?.type === "snapshot"
+      ? environmentAccessLists(authAccessChanges.data.payload)
+      : null;
+  const visibleDesktopPairingLinks = accessLists?.pairingLinks ?? [];
+  const desktopClientSessions = accessLists?.clientSessions ?? [];
   const isLocalBackendNetworkAccessible = desktopBridge
     ? desktopServerExposureState?.mode === "network-accessible"
     : isServerNetworkAccessible({
@@ -692,9 +681,7 @@ function AccessSettingsContent({
     setRevokingDesktopPairingLinkId(null);
   };
 
-  const handleRevokeDesktopClientSession = async (
-    sessionId: ServerClientSessionRecord["sessionId"],
-  ) => {
+  const handleRevokeDesktopClientSession = async (sessionId: AccessClientSession["sessionId"]) => {
     if (
       accessEnvironmentId === null ||
       !readEnvironmentScope(accessEnvironmentId, AuthAccessWriteScope)
@@ -733,10 +720,7 @@ function AccessSettingsContent({
     if (result._tag === "Success") {
       toastManager.add({
         type: "success",
-        title:
-          result.value === 1
-            ? gt`Revoked 1 other client`
-            : gt`${plural({ count: result.value }, { other: part`Revoked ${{ count: result.value }} clients` })}`,
+        title: revokedOtherClientsMessage(result.value, m),
         description: gt`Other paired clients will need a new pairing link before reconnecting.`,
       });
     } else if (!isAtomCommandInterrupted(result)) {
@@ -757,7 +741,6 @@ function AccessSettingsContent({
     setIsRevokingOtherDesktopClients(false);
   };
 
-  const visibleDesktopPairingLinks = desktopPairingLinks;
   const visibleDesktopNetworkAdvertisedEndpoints = isLocalBackendNetworkAccessible
     ? desktopAdvertisedEndpoints.filter((endpoint) => !isTailscaleHttpsEndpoint(endpoint))
     : [];
@@ -819,7 +802,7 @@ function AccessSettingsContent({
       const endpointUrl =
         endpoint?.httpBaseUrl ??
         desktopServerExposureState?.endpointUrl ??
-        (isPrimaryAccess ? resolveShareableOrigin() : null);
+        (isPrimaryAccess ? resolveShareableOrigin(window.location.href) : null);
       return resolvePairingShareValue(credential, endpointUrl, routes.pairingHints);
     });
   const handleSetDefaultAdvertisedEndpoint = (endpoint: AdvertisedEndpoint) => {
@@ -861,11 +844,10 @@ function AccessSettingsContent({
       return;
     setIsUpdatingWslBackend(true);
     setDesktopWslMutationError(null);
-    const settled = await settlePromise(async () => {
-      await apply();
-      refreshDesktopWslState();
-    });
-    if (settled._tag === "Failure") {
+    const settled = await settlePromise(apply);
+    if (settled._tag === "Success") {
+      setDesktopWslState(settled.value);
+    } else {
       const error = Cause.squash(settled.cause);
       const message =
         error instanceof Error
@@ -956,7 +938,7 @@ function AccessSettingsContent({
     if (change.kind === "disable") {
       void applyWslSettingChange(async () => {
         const next = await desktopBridge.setWslBackendEnabled(false);
-        if (change.wasWslOnly) {
+        if (next.wslOnly) {
           return await desktopBridge.setWslOnly(false);
         }
         return next;
@@ -1150,6 +1132,7 @@ function AccessSettingsContent({
         </div>
       ) : null}
       <PairingClientsList
+        environmentId={accessEnvironmentId}
         relaySettings={accessServerConfig?.settings}
         pairingHints={pairingHints}
         servedByEnvironment={isPrimaryAccess}
@@ -1254,7 +1237,7 @@ function AccessSettingsContent({
                   environmentId={accessEnvironmentId}
                   triggerRef={pairingLinkTriggerRef}
                   mode={relayActive ? "words" : "direct"}
-                  delegatableScopes={currentSessionScopes ?? []}
+                  delegatableScopes={delegatableScopes(accessSessionState.data)}
                   onCreated={handleCreated}
                 />
               ) : null}

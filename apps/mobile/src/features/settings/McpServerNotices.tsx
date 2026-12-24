@@ -8,11 +8,9 @@ import {
   type McpServerFailure,
   type McpServerSource,
 } from "@supaterm/client-runtime/tools-settings";
-import {
-  AuthSettingsWriteScope,
-  isManagedSettingPath,
-  type EnvironmentId,
-} from "@supaterm/contracts";
+import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { isManagedSettingPath } from "@supaterm/contracts/managedPolicy";
 import { isAgentMcpServerOff } from "@supaterm/shared/agentTools";
 import { useGT } from "gt-react-native";
 import { useState } from "react";

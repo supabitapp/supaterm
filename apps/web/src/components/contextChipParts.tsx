@@ -1,4 +1,5 @@
-import type { EnvironmentId, ProjectId, PullRequestContextMetadata } from "@supaterm/contracts";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { PullRequestContextMetadata } from "@supaterm/contracts/composerContext";
 import {
   CircleDashedIcon,
   FilmIcon,

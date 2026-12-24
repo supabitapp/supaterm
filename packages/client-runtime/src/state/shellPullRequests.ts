@@ -1,9 +1,9 @@
+import type { ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
   OrchestrationV2ShellHttpSnapshot,
   type OrchestrationV2ShellSnapshot,
-  type ThreadId,
-  ThreadPullRequestLink,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
+import { ThreadPullRequestLink } from "@supaterm/contracts/threadPullRequest";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";

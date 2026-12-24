@@ -3,7 +3,7 @@ import * as NodeChildProcess from "node:child_process";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it as effectIt } from "@effect/vitest";
 import * as HostProcess from "@supaterm/shared/HostProcess";
-import { DesktopHostTelemetryMessage } from "@supaterm/contracts";
+import { DesktopHostTelemetryMessage } from "@supaterm/contracts/resourceTelemetry";
 import * as Schema from "effect/Schema";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

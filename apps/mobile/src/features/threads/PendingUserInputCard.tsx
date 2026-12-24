@@ -2,7 +2,7 @@ import { Button } from "../../components/ui/Button";
 import { questionAttachmentDraftKey } from "../../state/question-attachments";
 import { QuestionAttachments, QuestionAttachmentStrip } from "./QuestionAttachments";
 import * as Haptics from "expo-haptics";
-import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@supaterm/contracts";
+import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { ThreadUserInputQuestion } from "@supaterm/client-runtime/state/thread-requests";
 import {
   markdownFieldsDirection,

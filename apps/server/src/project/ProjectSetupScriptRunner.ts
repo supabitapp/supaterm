@@ -1,10 +1,7 @@
-import {
-  linkOriginIsFenced,
-  ProjectId,
-  type ProjectScript,
-  type ProjectScriptTrigger,
-  ThreadId,
-} from "@supaterm/contracts";
+import { ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { linkOriginIsFenced } from "@supaterm/contracts/orchestrationV2";
+import type { ProjectScript } from "@supaterm/contracts/project";
+import type { ProjectScriptTrigger } from "@supaterm/contracts/workspaceFolders";
 import { splitsSurrogatePair } from "@supaterm/shared/assistantCitations";
 import {
   automaticScriptTerminalId,

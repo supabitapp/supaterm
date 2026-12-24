@@ -1,7 +1,7 @@
 import { textDirection } from "~/textDirection";
 import { foldSearchText } from "@supaterm/shared/path";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
-import type { ContextMenuSource } from "@supaterm/contracts";
+import type { ContextMenuSource } from "@supaterm/contracts/ipc";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
 import { Spinner } from "~/components/ui/spinner";
@@ -19,7 +19,7 @@ import {
   settlePromise,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
-import type { AsyncResult } from "effect/reactivity";
+import type * as AsyncResult from "effect/reactivity/AsyncResult";
 import { type ReactNode, useState } from "react";
 import { observeIntersection } from "~/lib/observeIntersection";
 import { useSettingsScope } from "./SettingsScopeContext";

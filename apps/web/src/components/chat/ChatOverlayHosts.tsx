@@ -1,12 +1,9 @@
-import type {
-  EnvironmentId,
-  MessageId,
-  OrchestrationV2ThreadProjection,
-  ScopedThreadRef,
-} from "@supaterm/contracts";
+import type { EnvironmentId, MessageId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { OrchestrationV2ThreadProjection } from "@supaterm/contracts/orchestrationV2";
 import { rewindFileRestore } from "@supaterm/client-runtime/state/thread-repositories";
 import { useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useRightPanelStore } from "~/rightPanelStore";

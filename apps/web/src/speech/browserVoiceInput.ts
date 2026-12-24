@@ -20,8 +20,9 @@ import type {
   SpeechTranscriptionOptions,
   SpeechStreamText,
   EnvironmentSpeechStatus,
-} from "@supaterm/contracts";
-import type { CloudSpeechModelId, CloudSpeechProvider } from "@supaterm/contracts";
+  CloudSpeechModelId,
+  CloudSpeechProvider,
+} from "@supaterm/contracts/speech";
 import * as Schema from "effect/Schema";
 
 import { readAppleSpeechLocales, resolveAppleSpeechLocale } from "./appleSpeech";

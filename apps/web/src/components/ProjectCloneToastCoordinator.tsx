@@ -6,12 +6,11 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import {
   projectCloneDisplayName,
-  type EnvironmentId,
   type ProjectCloneSnapshot,
-  type ProjectId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/projectClone";
 import { useEffect, useRef } from "react";
 
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";

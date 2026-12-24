@@ -1,16 +1,16 @@
 import * as Equal from "effect/Equal";
-import { isWebhookDedupeTemplate, scheduledTaskThreadMode } from "@supaterm/contracts";
-import type {
-  ModelSelection,
-  ProjectId,
-  RuntimeMode,
-  ScheduledTask,
-  ScheduledTaskThreadMode,
-  ScheduledTaskSendMode,
-  ScheduledTaskUpsertSchedule,
-  ScheduledTaskWebhookSignature,
-  ThreadId,
-} from "@supaterm/contracts";
+import type { ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
+import {
+  isWebhookDedupeTemplate,
+  scheduledTaskThreadMode,
+  type ScheduledTask,
+  type ScheduledTaskThreadMode,
+  type ScheduledTaskSendMode,
+  type ScheduledTaskUpsertSchedule,
+  type ScheduledTaskWebhookSignature,
+} from "@supaterm/contracts/scheduledTask";
 
 import {
   parseMaxDeliveryAge,

@@ -1,4 +1,4 @@
-import type { PullRequestListedAction } from "@supaterm/contracts";
+import type { PullRequestListedAction } from "@supaterm/contracts/pullRequest";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

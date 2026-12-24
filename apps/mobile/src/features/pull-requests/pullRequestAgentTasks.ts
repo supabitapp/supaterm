@@ -3,7 +3,10 @@ import {
   type ChangeRequestTerminology,
 } from "@supaterm/client-runtime/source-control-clients";
 import type { MenuAction } from "@react-native-menu/menu";
-import type { PullRequestDetail, PullRequestLinkedThreadsResult } from "@supaterm/contracts";
+import type {
+  PullRequestDetail,
+  PullRequestLinkedThreadsResult,
+} from "@supaterm/contracts/pullRequest";
 import { mSource, msg, select } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";

@@ -7,13 +7,11 @@ import { ConnectionTraceId } from "./ConnectionTraceId";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { relayName } from "@supaterm/shared/relay/name";
 import type { AtomCommandResult } from "@supaterm/client-runtime/state/runtime";
-import {
-  ENVIRONMENT_NAME_MAX_LENGTH,
-  type EnvironmentId,
-  resolveEnvironmentMachineKind,
-} from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { ENVIRONMENT_NAME_MAX_LENGTH } from "@supaterm/contracts/environment";
+import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 

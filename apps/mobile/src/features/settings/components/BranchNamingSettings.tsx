@@ -1,11 +1,11 @@
 import {
   BRANCH_NAMING_CHOICES,
-  type BranchNamingChoice,
   branchNamingChoiceOf,
   branchNamingChoicePatch,
+  type BranchNamingChoice,
   type BranchNamingMode,
   type ServerSettingsPatch,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/settings";
 import { Fragment } from "react";
 import { View } from "react-native";
 

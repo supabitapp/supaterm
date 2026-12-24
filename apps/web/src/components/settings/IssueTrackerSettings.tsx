@@ -12,14 +12,10 @@ import {
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import { ExternalLinkIcon, PlusIcon, XIcon } from "@supaterm/icons";
 import { useState, type ElementType } from "react";
-import type {
-  EnvironmentId,
-  IssueTrackerConnection,
-  IssueTrackerConnectionList,
-  ProjectId,
-  SettingsSecretValue,
-  SecretReference,
-} from "@supaterm/contracts";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { IssueTrackerConnection, IssueTrackerConnectionList } from "@supaterm/contracts/issue";
+import type { SecretReference } from "@supaterm/contracts/secretReference";
+import type { SettingsSecretValue } from "@supaterm/contracts/settingsSecretValue";
 
 import { useEnvironmentQuery } from "../../state/query";
 import { issueTrackerEnvironment } from "../../state/issueTrackers";

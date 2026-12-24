@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { connectionErrorText } from "@supaterm/client-runtime/connection";
 import { cliReleaseChannelOf, desktopUpdateChannelOf } from "@supaterm/shared/cliRelease";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { APP_VERSION } from "~/branding";
 import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";

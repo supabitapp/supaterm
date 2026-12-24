@@ -6,11 +6,16 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import { Command, Flag } from "effect/cli";
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as ServerConfig from "../config.ts";
-import { installedLauncherVersion, runServicePreflight } from "../service/servicePreflight.ts";
+import {
+  installedLauncherVersion,
+  runningLauncherVersion,
+  runServicePreflight,
+} from "../service/servicePreflight.ts";
 import {
   decodeServiceLauncherContext,
   SERVICE_LAUNCHER_CONTEXT_ENV,
@@ -19,17 +24,21 @@ import { databaseLiveBytes } from "../persistence/databaseMigrationHead.ts";
 import { migrationPrefetchBytes } from "../persistence/Migrations.ts";
 import { AGENT_THREAD_ENV } from "../preview/PortScanner.ts";
 import * as ProcessRunner from "../processRunner.ts";
+import { serviceTaskName } from "../serviceLauncher.ts";
 import { hostShellWord } from "./invocation.ts";
 
 const encodePreflight = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
+// A server can inherit a thread id too, so finding its launcher comes first.
 const preflightInput = Effect.fn("cli.service_preflight.input")(function* (
   providedPath: string | undefined,
   launcherProtocol: number,
 ) {
   const environment = yield* HostProcess.Environment;
   const launcher = decodeServiceLauncherContext(environment[SERVICE_LAUNCHER_CONTEXT_ENV] ?? "");
-  if (launcher === undefined || environment[AGENT_THREAD_ENV]) {
+  if (launcher === undefined) return { databasePath: providedPath, launcherProtocol };
+  const running = launcher.waitsForMigrations ? undefined : yield* runningLauncherVersion;
+  if (running === undefined && environment[AGENT_THREAD_ENV]) {
     return { databasePath: providedPath, launcherProtocol };
   }
   const home = environment.SUPATERM_HOME?.trim();
@@ -40,6 +49,7 @@ const preflightInput = Effect.fn("cli.service_preflight.input")(function* (
     return { databasePath, launcherProtocol };
   }
   const available = yield* HostProcess.AvailableMemoryBytes;
+  const platform = yield* HostProcess.Platform;
   const path = yield* Path.Path;
   const baseDir = path.dirname(path.dirname(databasePath));
   return {
@@ -48,7 +58,10 @@ const preflightInput = Effect.fn("cli.service_preflight.input")(function* (
     trial: {
       // Always pass --base-dir so an outside shell's SUPATERM_HOME cannot redirect the update away
       // from this service.
-      updateCommand: `supaterm update --yes --base-dir ${hostShellWord(yield* HostProcess.Platform, baseDir)}`,
+      updateCommand: `supaterm update ${packageJson.version} --yes --base-dir ${hostShellWord(platform, baseDir)}`,
+      platform,
+      windowsTask: serviceTaskName(environment.USERDOMAIN ?? "", environment.USERNAME ?? ""),
+      runningLauncherVersion: running,
       launcherVersion:
         launcherProtocol === 3
           ? yield* installedLauncherVersion().pipe(Effect.provide(ProcessRunner.layer))

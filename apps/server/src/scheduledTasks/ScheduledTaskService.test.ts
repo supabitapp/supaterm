@@ -6,14 +6,16 @@ import {
   EventId,
   MessageId,
   ProjectId,
-  ProviderInstanceId,
   RunId,
-  ScheduledTaskError,
   ScheduledTaskId,
-  type ScheduledTaskUpsertInput,
   ThreadId,
   TurnItemId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import {
+  ScheduledTaskError,
+  type ScheduledTaskUpsertInput,
+} from "@supaterm/contracts/scheduledTask";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

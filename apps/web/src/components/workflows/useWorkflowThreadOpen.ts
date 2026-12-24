@@ -2,7 +2,7 @@ import {
   type LinkedThreadOpen,
   resolveLinkedThreadOpen,
 } from "@supaterm/client-runtime/linked-thread";
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 
 import { useConnectedEnvironmentIds, useEnvironmentLabel } from "../../state/environments";
 import { useLinkedEnvironments } from "../../state/peerLinks";

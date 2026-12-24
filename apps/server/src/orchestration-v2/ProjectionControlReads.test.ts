@@ -4,8 +4,6 @@ import {
   MessageId,
   NodeId,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderSessionId,
   ProviderThreadId,
   ProviderTurnId,
@@ -13,8 +11,9 @@ import {
   RunId,
   RuntimeRequestId,
   ThreadId,
-  type OrchestrationV2DomainEvent,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationV2DomainEvent } from "@supaterm/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";

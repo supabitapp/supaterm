@@ -5,24 +5,22 @@ import {
   makeQueuedRunsAtom,
   queuedRunEditBlockedReason,
 } from "@supaterm/client-runtime/queued-run-edit";
-import { derivePendingThreadRequests } from "@supaterm/client-runtime/state/thread-requests";
 import type { ComposerDispatchMode } from "@supaterm/client-runtime/state/composer-dispatch";
 import type { ThreadStructure } from "@supaterm/client-runtime/state/shell";
 import { deriveThreadQueueWorkflowState } from "@supaterm/client-runtime/state/thread-workflows";
+import type { EnvironmentId, MessageId, RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   type ChatAttachment,
-  type ComposerContextRecord,
-  type EnvironmentId,
-  type MessageId,
-  type ModelSelection,
-  type OrchestrationMessageContext,
-  type PreviewAnnotationPayload,
-  type ResponseContextRecord,
-  type RunId,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/chatAttachment";
+import type {
+  ComposerContextRecord,
+  OrchestrationMessageContext,
+  ResponseContextRecord,
+} from "@supaterm/contracts/composerContext";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { PreviewAnnotationPayload } from "@supaterm/contracts/ipc";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
 import { errorI18nMessage, resolveMarkedText } from "@supaterm/client-runtime/errors";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
@@ -31,7 +29,7 @@ import {
   stripAttachmentOnlyBootstrapPrompt,
 } from "@supaterm/shared/composerContextReferences";
 import { restoreTrailingTokenSpace } from "@supaterm/shared/composerInlineTokens";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useEffect, type RefObject } from "react";
 import { useAssetUrls } from "../../assets/assetUrls";
 import {
@@ -244,7 +242,8 @@ export function useQueuedRunEdit(input: {
   readonly currentRouteThreadKeyRef: { readonly current: string | null };
   readonly threadDraftTarget: ComposerThreadTarget;
   readonly activeThreadId: ThreadId | null;
-  readonly serverProjection: ThreadStructure | null;
+  readonly serverProjection: Pick<ThreadStructure, "thread" | "runs" | "messages"> | null;
+  readonly openQuestionCount: number;
   readonly promptRef: { current: string };
   readonly composerRef: RefObject<ChatComposerHandle | null>;
 }) {
@@ -256,6 +255,7 @@ export function useQueuedRunEdit(input: {
     threadDraftTarget,
     activeThreadId,
     serverProjection,
+    openQuestionCount,
     promptRef,
     composerRef,
   } = input;
@@ -484,9 +484,7 @@ export function useQueuedRunEdit(input: {
   const resumeBlocked =
     savedEditRun !== undefined &&
     serverProjection !== null &&
-    queuedRunEditBlockedReason({
-      openQuestionCount: derivePendingThreadRequests(serverProjection).userInputs.length,
-    }) !== null;
+    queuedRunEditBlockedReason({ openQuestionCount }) !== null;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- the saved draft and its message load from outside React
   useEffect(() => {
     if (savedEditRun === undefined || savedEditMessage === undefined) return;

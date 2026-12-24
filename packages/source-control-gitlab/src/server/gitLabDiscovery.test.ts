@@ -12,7 +12,7 @@ import { processOutput } from "@supaterm/source-control-testing/TestSourceContro
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { ChildProcessSpawner } from "effect/process";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as GitLabSourceControlProvider from "./GitLabSourceControlProvider.ts";
 

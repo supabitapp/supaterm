@@ -12,15 +12,11 @@ import {
   type SecretRequestSource,
 } from "@supaterm/client-runtime/secret-request";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
-import type {
-  EnvironmentId,
-  IssueTrackerConnection,
-  IssueTrackerConnectionList,
-  ProjectId,
-  SecretProviderId,
-  SettingsSecretValue,
-} from "@supaterm/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { IssueTrackerConnection, IssueTrackerConnectionList } from "@supaterm/contracts/issue";
+import type { SecretProviderId } from "@supaterm/contracts/secretReference";
+import type { SettingsSecretValue } from "@supaterm/contracts/settingsSecretValue";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useNavigation } from "@react-navigation/native";
 import { useState } from "react";
 import { Platform, View } from "react-native";

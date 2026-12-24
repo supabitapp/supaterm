@@ -1,8 +1,5 @@
-import {
-  type ModelCapabilities,
-  ProviderDriverKind,
-  type ProviderOptionDescriptor,
-} from "@supaterm/contracts";
+import type { ModelCapabilities, ProviderOptionDescriptor } from "@supaterm/contracts/model";
+import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 import {
   type CustomModelDefinition,
   createModelCapabilities,

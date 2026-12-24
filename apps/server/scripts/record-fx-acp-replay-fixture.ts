@@ -6,7 +6,8 @@
  */
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { ProviderInstanceId, type ProviderReplayEntry } from "@supaterm/contracts";
+import type { ProviderReplayEntry } from "@supaterm/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { FxSettings } from "@supaterm/provider-fx/settings";
 import { FX_DRIVER_KIND, makeFxAcpRuntime, makeFxAdapter } from "@supaterm/provider-fx/testing";
 import * as HostProcess from "@supaterm/shared/HostProcess";

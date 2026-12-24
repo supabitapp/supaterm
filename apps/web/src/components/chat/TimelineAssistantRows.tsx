@@ -2,7 +2,7 @@ import { type TimelineRow, TimelineRowCtx, TimelineRowActivityCtx } from "./time
 import { MessageAuthorHeading, MESSAGE_HEADING_LEVEL } from "./TimelineRowParts";
 import { resolveAssistantMessageCopyState } from "./MessagesTimeline.logic";
 import { shouldPreserveAssistantLineBreaks } from "@supaterm/shared/markdownPipeline";
-import { MessageId, type TurnItemId } from "@supaterm/contracts";
+import { MessageId, type TurnItemId } from "@supaterm/contracts/baseSchemas";
 import { canForkProjectedAssistantItem } from "@supaterm/client-runtime/state/thread-workflows";
 import {
   agentWorkingDirectories,
@@ -258,7 +258,7 @@ function AssistantMessageMeta({
         "flex items-center gap-2 text-xs tabular-nums transition-opacity duration-150",
         alwaysVisible || pinned
           ? "opacity-100"
-          : "opacity-0 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover/assistant:opacity-100",
+          : "opacity-0 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover/assistant:opacity-100 has-[[aria-describedby]]:opacity-100",
         className,
       )}
     >

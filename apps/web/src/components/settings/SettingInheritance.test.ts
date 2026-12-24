@@ -1,4 +1,5 @@
-import { DEFAULT_SERVER_SETTINGS, EnvironmentId, ProjectId } from "@supaterm/contracts";
+import { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
 import { resolveProjectSettings } from "@supaterm/shared/projectSettings";
 import { describe, expect, it } from "vite-plus/test";
 

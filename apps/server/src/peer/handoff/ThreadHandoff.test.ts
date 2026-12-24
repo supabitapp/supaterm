@@ -1,7 +1,7 @@
 import * as McpPendingUploads from "../../mcp/McpPendingUploads.ts";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- the test routes relay sockets into the peer HTTP server
 import * as NodeHttp from "node:http";
-import { NodeHttpServer } from "@effect/platform-node";
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
@@ -9,17 +9,19 @@ import {
   EnvironmentId,
   EventId,
   NodeId,
-  linkOriginIsFenced,
   MessageId,
-  OrchestratorMcpFailure,
+  ProjectId,
+  ThreadId,
+} from "@supaterm/contracts/baseSchemas";
+import {
+  linkOriginIsFenced,
   OrchestrationV2TurnItem,
   type OrchestrationV2ThreadProjection,
-  type Project,
-  type TaskFolder,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
+import { OrchestratorMcpFailure } from "@supaterm/contracts/orchestratorMcp";
+import type { Project } from "@supaterm/contracts/project";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { TaskFolder } from "@supaterm/contracts/workspaceFolders";
 import { expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
@@ -32,7 +34,7 @@ import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { FetchHttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import { ATTACHMENT_UPLOAD_ROUTE_PREFIX } from "../../assets/AttachmentUpload.ts";
 import * as AssetSigner from "../../assets/AssetSigner.ts";
@@ -1253,7 +1255,7 @@ it.live("a thread still held to a limited link cannot be moved on until it is ad
       const refused = yield* a.handoff
         .start({ threadId, environmentId: box.environmentId })
         .pipe(Effect.flip);
-      expect(refused.message).toContain("limited link");
+      expect(refused.message).toContain("started over a limited link");
       expect((yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff).toBeUndefined();
 
       yield* a.orchestrator.dispatch({

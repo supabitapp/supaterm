@@ -1,4 +1,4 @@
-import type { TurnItemId } from "@supaterm/contracts";
+import type { TurnItemId } from "@supaterm/contracts/baseSchemas";
 import {
   appendTerminalOutput,
   EMPTY_TERMINAL_OUTPUT,

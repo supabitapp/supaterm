@@ -1,4 +1,4 @@
-import { WS_METHODS } from "@supaterm/contracts";
+import { WS_METHODS } from "@supaterm/contracts/rpc";
 import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,

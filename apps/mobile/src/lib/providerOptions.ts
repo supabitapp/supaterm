@@ -5,12 +5,12 @@ import {
 } from "@supaterm/client-runtime/model-traits";
 import type {
   ModelCapabilities,
-  ModelSelection,
-  ProviderInstanceId,
   ProviderOptionDescriptor,
   ProviderOptionSelection,
-  ServerProviderModel,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/model";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerProviderModel } from "@supaterm/contracts/server";
 import {
   buildProviderOptionSelectionsFromDescriptors,
   getProviderOptionDescriptors,

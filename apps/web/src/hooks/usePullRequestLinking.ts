@@ -1,4 +1,6 @@
-import type { EnvironmentId, ScopedThreadRef, ThreadPullRequestLink } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { ThreadPullRequestLink } from "@supaterm/contracts/threadPullRequest";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -10,7 +12,7 @@ import {
 } from "@supaterm/client-runtime/thread-pull-requests";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import { useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { environmentServerConfigsAtom } from "~/state/server";
 import { threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";

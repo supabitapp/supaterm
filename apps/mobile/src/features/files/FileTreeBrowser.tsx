@@ -1,7 +1,7 @@
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { Button } from "../../components/ui/Button";
 import { LegendList } from "@legendapp/list/react-native";
-import type { ProjectEntry } from "@supaterm/contracts";
+import type { ProjectEntry } from "@supaterm/contracts/project";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { DisclosureChevron } from "../../components/ui/DisclosureChevron";
 import { useEffect, useRef, useState } from "react";

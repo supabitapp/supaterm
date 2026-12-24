@@ -1,14 +1,17 @@
+import { resolveTextGenerationProvider } from "@supaterm/client-runtime/provider-instance-settings";
+import type { ProjectId } from "@supaterm/contracts/baseSchemas";
 import {
   DEFAULT_TEXT_GENERATION_MODEL,
   DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER,
+} from "@supaterm/contracts/model";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import {
   defaultInstanceIdForDriver,
-  type ModelSelection,
-  type ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
-  type ServerProvider,
-  type ServerSettings,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/providerInstance";
+import type { ServerProvider } from "@supaterm/contracts/server";
+import type { ServerSettings } from "@supaterm/contracts/settings";
 import {
   type CustomModelDefinition,
   createModelSelection,
@@ -416,19 +419,18 @@ export function resolveAppModelSelectionState(
     instanceId: DEFAULT_TEXT_GENERATION_INSTANCE_ID,
     model: DEFAULT_TEXT_GENERATION_MODEL,
   };
-  const supportedProviders = providers.filter(
-    (provider) => provider.supportsTextGeneration !== false,
+  const provider = resolveTextGenerationProvider(
+    selection.instanceId,
+    scopedEntries
+      ? providers.filter((candidate) =>
+          scopedEntries.some(
+            (scoped) => scoped.instanceId === candidate.instanceId && scoped.enabled,
+          ),
+        )
+      : providers,
   );
-  const entries = deriveProviderInstanceEntries(supportedProviders).filter(
-    (entry) =>
-      !scopedEntries ||
-      scopedEntries.some((scoped) => scoped.instanceId === entry.instanceId && scoped.enabled),
-  );
-  const selectedEntry = entries.find(
-    (entry) => entry.instanceId === selection.instanceId && entry.enabled && entry.isAvailable,
-  );
-  const entry =
-    selectedEntry ?? entries.find((candidate) => candidate.enabled && candidate.isAvailable);
+  const entry = provider && deriveProviderInstanceEntries([provider])[0];
+  const selectedEntry = entry?.instanceId === selection.instanceId ? entry : undefined;
   if (entry) {
     const selectedModel = selectedEntry ? selection.model : null;
     // Use the cheap generation default; the catalog default is the expensive chat flagship.

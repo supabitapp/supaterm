@@ -1,4 +1,4 @@
-import type { UsageSummaryInput } from "@supaterm/contracts";
+import type { UsageSummaryInput } from "@supaterm/contracts/usage";
 
 import {
   buildUsageCalendar,

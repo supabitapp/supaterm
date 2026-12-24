@@ -1,4 +1,4 @@
-import { WS_METHODS } from "@supaterm/contracts";
+import { WS_METHODS } from "@supaterm/contracts/rpc";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

@@ -4,11 +4,12 @@ import {
   ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
   threadContextsOutsideEnvironment,
 } from "@supaterm/shared/composerContextReferences";
-import {
-  AuthOrchestrationOperateScope,
-  type ComposerContextRecord,
-  type PreviewAnnotationPayload,
-} from "@supaterm/contracts";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ComposerContextRecord } from "@supaterm/contracts/composerContext";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { PreviewAnnotationPayload } from "@supaterm/contracts/ipc";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
 import { ensureProjectScriptsApproved } from "../../projectScriptsApproval";
 import { ensureWorktreeLayoutApproved } from "../../worktreeLayoutApproval";
@@ -95,7 +96,6 @@ import {
   type DraftThreadEnvMode,
   type ComposerThreadTarget,
 } from "../../composerDraftStore";
-import type { EnvironmentId, RuntimeMode, ScopedThreadRef } from "@supaterm/contracts";
 import type { CodexFeedbackSubmission } from "@supaterm/client-runtime/state/threads";
 import { type Dispatch, type SetStateAction, useLayoutEffect, useRef, useState } from "react";
 import type { ComposerHandleRef } from "../../composerHandleContext";

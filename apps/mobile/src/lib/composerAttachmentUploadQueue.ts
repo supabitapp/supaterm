@@ -1,4 +1,5 @@
-import type { EnvironmentId, ServerConfig } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ServerConfig } from "@supaterm/contracts/server";
 import { clampFileAttachmentUploadBytes } from "@supaterm/client-runtime/state/attachments";
 import type { AttachmentUploadStatus } from "@supaterm/client-runtime/state/attachment-uploads";
 

@@ -1,4 +1,4 @@
-import type { ProviderApprovalOption } from "@supaterm/contracts";
+import type { ProviderApprovalOption } from "@supaterm/contracts/providerPolicy";
 import { msg } from "gt-react";
 
 import type { MessageResolver, Unresolved } from "~/i18n/messages";

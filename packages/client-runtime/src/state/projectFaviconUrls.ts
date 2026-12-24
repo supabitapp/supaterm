@@ -1,4 +1,5 @@
-import type { EnvironmentId, ThemedAssetUrl } from "@supaterm/contracts";
+import type { ThemedAssetUrl } from "@supaterm/contracts/assets";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ThemeAppearance } from "@supaterm/shared/themePalettes";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

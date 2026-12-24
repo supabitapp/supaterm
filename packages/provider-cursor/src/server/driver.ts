@@ -1,8 +1,6 @@
-import {
-  ProviderDriverKind,
-  ProviderSetupError,
-  type ServerProviderModel,
-} from "@supaterm/contracts";
+import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import { ProviderSetupError } from "@supaterm/contracts/providerSetup";
+import type { ServerProviderModel } from "@supaterm/contracts/server";
 import { CursorSettings } from "../settings.ts";
 import type { SDKModel } from "@cursor/sdk";
 import * as Effect from "effect/Effect";

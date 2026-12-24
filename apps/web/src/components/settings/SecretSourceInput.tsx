@@ -1,11 +1,7 @@
-import {
-  AuthProvidersManageScope,
-  SecretReference,
-  type EnvironmentId,
-  type SecretProviderConfig,
-  type SecretProviderId,
-  type SecretProviderKind,
-} from "@supaterm/contracts";
+import { AuthProvidersManageScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { SecretReference, type SecretProviderId } from "@supaterm/contracts/secretReference";
+import type { SecretProviderConfig, SecretProviderKind } from "@supaterm/contracts/settings";
 import {
   CheckIcon,
   KeyIcon,

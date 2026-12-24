@@ -1,6 +1,6 @@
 import { runAtomCommand } from "@supaterm/client-runtime/state/runtime";
 import { readCodexAuthDelivery } from "@supaterm/shared/codexAuthHandoff";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { toastManager } from "./components/ui/toast";
 import { appAtomRegistry } from "./rpc/atomRegistry";

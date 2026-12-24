@@ -1,14 +1,16 @@
 import { loadExpoFileSystem } from "./expoFileSystem";
 import { requireNativeModule } from "expo";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
-  type ComposerContextClipboardFragment,
-  type ComposerContextRecord,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
+} from "@supaterm/contracts/chatAttachment";
+import {
+  type ComposerContextRecord,
   COMPOSER_CONTEXT_MAX_RECORDS,
-  type EnvironmentId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/composerContext";
+import type { ComposerContextClipboardFragment } from "@supaterm/contracts/composerContextClipboard";
 import {
   decodeComposerContextClipboardHtml,
   decodeComposerContextFragment,

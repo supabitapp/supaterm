@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  EnvironmentId,
-  type ProviderAuthState,
-  type ProviderInstallState,
-} from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ProviderAuthState, ProviderInstallState } from "@supaterm/contracts/providerSetup";
 import {
   PrimaryConnectionTarget,
   type PreparedConnection,

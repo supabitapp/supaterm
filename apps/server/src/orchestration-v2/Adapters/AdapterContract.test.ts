@@ -1,9 +1,5 @@
-import {
-  ClaudeSettings,
-  CodexSettings,
-  ProviderDriverKind,
-  ProviderInstanceId,
-} from "@supaterm/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import { ClaudeSettings, CodexSettings } from "@supaterm/contracts/settings";
 import {
   AcpProviderCapabilities,
   makeAcpAdapter,

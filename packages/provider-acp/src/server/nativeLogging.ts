@@ -1,4 +1,5 @@
-import type { ProviderDriverKind, ThreadId } from "@supaterm/contracts";
+import type { ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 import { causeErrorTag } from "@supaterm/shared/observability";
 import * as Cause from "effect/Cause";
 import * as SecureRandom from "effect/crypto/SecureRandom";

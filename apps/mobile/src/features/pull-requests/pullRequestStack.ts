@@ -1,5 +1,6 @@
 import type { ChangeRequestTerminology } from "@supaterm/client-runtime/source-control-clients";
-import type { PullRequestRef, PullRequestStack, ThreadPullRequestLink } from "@supaterm/contracts";
+import type { PullRequestRef, PullRequestStack } from "@supaterm/contracts/pullRequest";
+import type { ThreadPullRequestLink } from "@supaterm/contracts/threadPullRequest";
 import { msg, select, plural, part, mSource } from "gt-react-native";
 import { type MessageResolver } from "../../i18n/messages";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";

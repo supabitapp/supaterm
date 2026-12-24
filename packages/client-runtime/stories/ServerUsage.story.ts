@@ -1,9 +1,5 @@
-import {
-  DEFAULT_SERVER_SETTINGS,
-  UsageDay,
-  type UsagePricing,
-  type UsageSummaryInput,
-} from "@supaterm/contracts";
+import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
+import { UsageDay, type UsagePricing, type UsageSummaryInput } from "@supaterm/contracts/usage";
 import { describe, expect, it } from "@effect/vitest";
 
 import * as Story from "../testkit/story/Story.ts";

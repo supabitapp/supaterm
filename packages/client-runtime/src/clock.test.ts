@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { deadlineStore, recordServerClock, secondTick, toServerClock } from "./clock.ts";
 

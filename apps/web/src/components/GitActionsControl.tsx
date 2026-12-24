@@ -6,19 +6,17 @@ import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
+} from "@supaterm/contracts/auth";
+import type { ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { GitStackedAction, VcsStatusResult } from "@supaterm/contracts/git";
+import {
   SourceControlProviderKind,
-  type ProjectId,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@supaterm/contracts";
-import type {
-  GitStackedAction,
-  SourceControlCloneProtocol,
-  SourceControlProviderDiscoveryItem,
-  SourceControlPublishRepositoryResult,
-  SourceControlRepositoryVisibility,
-  VcsStatusResult,
-} from "@supaterm/contracts";
+  type SourceControlCloneProtocol,
+  type SourceControlProviderDiscoveryItem,
+  type SourceControlPublishRepositoryResult,
+  type SourceControlRepositoryVisibility,
+} from "@supaterm/contracts/sourceControl";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,

@@ -1,4 +1,4 @@
-import { CommandId, EnvironmentId, MessageId, ThreadId } from "@supaterm/contracts";
+import { CommandId, EnvironmentId, MessageId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -213,7 +213,7 @@ import {
   composerAttachmentsStillUploading,
 } from "../lib/composerAttachmentUploadQueue";
 import type { DraftComposerAttachment } from "../lib/composerImages";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { appAtomRegistry } from "./atom-registry";
 import {
   composerAttachmentUploadRequests,

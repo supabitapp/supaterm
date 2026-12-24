@@ -1,4 +1,4 @@
-import type { ServerEventLoopStall } from "@supaterm/contracts";
+import type { ServerEventLoopStall } from "@supaterm/contracts/server";
 import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
 

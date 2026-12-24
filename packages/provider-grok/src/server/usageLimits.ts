@@ -1,4 +1,4 @@
-import type { ServerProviderUsageWindow } from "@supaterm/contracts";
+import type { ServerProviderUsageWindow } from "@supaterm/contracts/providerUsageLimits";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

@@ -1,6 +1,6 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
-import { ProjectId } from "@supaterm/contracts";
+import { ProjectId } from "@supaterm/contracts/baseSchemas";
 import { DEFAULT_CLIENT_SETTINGS } from "@supaterm/contracts/settings";
 import type * as Context from "effect/Context";
 import { expect, it, vi } from "vite-plus/test";

@@ -1,9 +1,8 @@
-import {
-  type EnvironmentId,
-  isOrchestrationV2RunUnsettled,
-  type ScopedThreadRef,
-} from "@supaterm/contracts";
-import type { Atom, AtomRegistry } from "effect/reactivity";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import { isOrchestrationV2RunUnsettled } from "@supaterm/contracts/orchestrationV2";
+import type * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import { threadKey } from "./entities.ts";
 import type { PageSaveResult } from "./environmentThreads.ts";

@@ -1,4 +1,4 @@
-import type { UsageProviderKind } from "@supaterm/contracts";
+import type { UsageProviderKind } from "@supaterm/contracts/usage";
 import type {
   UsageCalendar,
   UsageCalendarCell,

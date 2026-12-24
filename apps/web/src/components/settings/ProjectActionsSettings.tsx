@@ -1,10 +1,7 @@
 import { scopedSettingsTargetMember } from "./scopedSettings";
-import {
-  AuthFilesystemReadScope,
-  AuthSettingsWriteScope,
-  EnvironmentId,
-  type ProjectScript,
-} from "@supaterm/contracts";
+import { AuthFilesystemReadScope, AuthSettingsWriteScope } from "@supaterm/contracts/auth";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ProjectScript } from "@supaterm/contracts/project";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@supaterm/shared/keybindings";
 import { PlusIcon } from "@supaterm/icons";
 import { useState } from "react";

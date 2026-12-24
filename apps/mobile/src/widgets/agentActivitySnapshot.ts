@@ -1,4 +1,5 @@
-import type { EnvironmentId, OrchestrationV2ShellSnapshot } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationV2ShellSnapshot } from "@supaterm/contracts/orchestrationV2";
 import {
   type ActivityStatus,
   activityCounts,

@@ -41,9 +41,9 @@ import {
 import {
   ASSISTANT_CITATION_MAX_COMMENT_LENGTH,
   type AssistantCitation,
-  type ComposerContextClipboardFragment,
-  type ServerProviderSkill,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/assistantCitations";
+import type { ComposerContextClipboardFragment } from "@supaterm/contracts/composerContextClipboard";
+import type { ServerProviderSkill } from "@supaterm/contracts/server";
 import {
   serializeAssistantCitation,
   withAssistantCitationComment,

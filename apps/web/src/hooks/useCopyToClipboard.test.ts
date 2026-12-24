@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { EnvironmentId, ThreadId, type ThreadPullRequestLink } from "@supaterm/contracts";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ThreadPullRequestLink } from "@supaterm/contracts/threadPullRequest";
 import { COMPOSER_CONTEXT_CLIPBOARD_MIME } from "@supaterm/shared/composerContextClipboard";
 
 import { toastManager } from "../components/ui/toast";

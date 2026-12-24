@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import Constants from "expo-constants";
 
 import { authClientMetadata } from "../../lib/authClientMetadata";

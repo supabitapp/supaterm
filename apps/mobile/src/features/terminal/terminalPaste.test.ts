@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { TERMINAL_WRITE_MAX_LENGTH, type TerminalWriteInput } from "@supaterm/contracts";
+import { TERMINAL_WRITE_MAX_LENGTH, type TerminalWriteInput } from "@supaterm/contracts/terminal";
 import { createTerminalPasteSession } from "./terminalPaste";
 
 function deferred<T>() {

@@ -1,5 +1,9 @@
 import { createListedThreadGroupsCache } from "@supaterm/client-runtime/state/thread-groups";
-import type { SidebarThreadGrouping } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type {
+  SidebarThreadGrouping,
+  SidebarProjectGroupingMode,
+} from "@supaterm/contracts/settings";
 import { useThreadList, useThreadListSnoozePresets } from "../threads/useThreadList";
 import { useSidebarRowThreadKey } from "../threads/useSidebarRowThreadKey";
 import { useContentTopInset } from "../../components/ui/useBarInset";
@@ -20,7 +24,6 @@ import {
 import { pickableProjectGroups } from "@supaterm/client-runtime/state/project-grouping";
 import { threadSearchMatchKey } from "@supaterm/client-runtime/state/thread-search";
 import type { ThreadSelectionState } from "@supaterm/client-runtime/state/thread-selection";
-import { type EnvironmentId, type SidebarProjectGroupingMode } from "@supaterm/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import {
   use,
@@ -106,6 +109,7 @@ import { useThreadListShelfPreferences } from "../threads/use-thread-list-shelf-
 import type { HomeListFilterMenuEnvironment } from "./home-list-filter-menu";
 import {
   buildHomeProjectScopes,
+  homeProjectDisplayNamesByKey,
   findHomeProjectScope,
   homeProjectIconFallbacksByKey,
   type HomeProjectSortOrder,
@@ -413,20 +417,9 @@ export function HomeScreen(props: HomeScreenProps) {
     pickableProjectGroups(projectScopes),
     projectScopeKey,
   );
-  const projectTitleByProjectKey = useMemo(
-    () =>
-      new Map(
-        projectScopes.flatMap((scope) =>
-          scope.projectRefs.map(
-            (projectRef) =>
-              [
-                scopedProjectKey(projectRef.environmentId, projectRef.projectId),
-                scope.title,
-              ] as const,
-          ),
-        ),
-      ),
-    [projectScopes],
+  const projectDisplayNameByKey = useMemo(
+    () => homeProjectDisplayNamesByKey(projects, projectScopes),
+    [projects, projectScopes],
   );
   const environmentLabelsById = useSavedEnvironmentLabels();
   const {
@@ -644,6 +637,7 @@ export function HomeScreen(props: HomeScreenProps) {
                 selectedThreadKey)
           }
           project={projectByKey.get(pendingScopeKey) ?? null}
+          projectDisplayName={projectDisplayNameByKey.get(pendingScopeKey) ?? null}
           projectIconFallbacks={projectIconFallbacksByKey.get(pendingScopeKey)}
           environmentLabel={
             environmentLabelsById.size > 1
@@ -817,6 +811,10 @@ export function HomeScreen(props: HomeScreenProps) {
         timeLabel={item.timeLabel}
         showProjectIcon={item.showProjectIcon}
         project={projectByKey.get(scopedProjectKey(thread.environmentId, thread.projectId)) ?? null}
+        projectDisplayName={
+          projectDisplayNameByKey.get(scopedProjectKey(thread.environmentId, thread.projectId)) ??
+          null
+        }
         projectIconFallbacks={projectIconFallbacksByKey.get(
           scopedProjectKey(thread.environmentId, thread.projectId),
         )}
@@ -888,7 +886,7 @@ export function HomeScreen(props: HomeScreenProps) {
     projectByKey,
     projectIconFallbacksByKey,
     projectScopes,
-    projectTitleByProjectKey: projectTitleByProjectKey,
+    projectDisplayNameByKey,
     providersByEnvironmentId,
     machineByEnvironmentId,
     loadedEnvironmentIds,

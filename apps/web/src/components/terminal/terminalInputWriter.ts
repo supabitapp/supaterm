@@ -3,7 +3,7 @@ import {
   chunkTerminalWrite,
   terminalWritePhase,
   type TerminalWriteInput,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/terminal";
 
 // Servers before v26.10.15 ignore plainWrite, so they hold no paste. Their RPC decoder rejects empty
 // data with this exact string defect before the terminal handler runs.

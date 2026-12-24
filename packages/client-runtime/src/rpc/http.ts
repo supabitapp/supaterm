@@ -7,7 +7,7 @@ import {
   type EnvironmentRequestInvalidError,
   type EnvironmentResourceNotFoundError,
   type EnvironmentScopeRequiredError,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/environmentHttp";
 import { RELAY_ERROR_HEADER, RelayTunnelFailure } from "@supaterm/shared/relay/protocol";
 
 import * as Duration from "effect/Duration";
@@ -16,7 +16,11 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { FetchHttpClient, Headers, HttpClient, HttpClientError, UrlParams } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as Headers from "effect/http/Headers";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientError from "effect/http/HttpClientError";
+import * as UrlParams from "effect/http/UrlParams";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
 
 const isEnvironmentHttpCommonError = Schema.is(EnvironmentHttpCommonError);

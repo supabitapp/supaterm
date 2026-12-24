@@ -1,5 +1,24 @@
 import { managedCapabilityDenial } from "@supaterm/client-runtime/contract-labels";
-import { MAX_WEBHOOK_FILTERS } from "@supaterm/contracts";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
+import {
+  type EnvironmentId,
+  type ProjectId,
+  type ScheduledTaskId,
+  type ThreadId,
+  trimAsciiWhitespace,
+} from "@supaterm/contracts/baseSchemas";
+import { clampManagedRuntimeMode } from "@supaterm/contracts/managedPolicy";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import {
+  MAX_WEBHOOK_FILTERS,
+  MIN_SCHEDULED_TASK_INTERVAL_MS,
+  scheduledTaskThreadMode,
+  type ScheduledTask,
+  type ScheduledTaskSendMode,
+  type ScheduledTaskThreadMode,
+  type ScheduledTaskUpsertInput,
+} from "@supaterm/contracts/scheduledTask";
+import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
 import { PlusIcon, TrashIcon } from "@supaterm/icons";
 import * as Equal from "effect/Equal";
 import { WebhookEndpointField } from "./WebhookDetails";
@@ -15,25 +34,6 @@ import {
 } from "@supaterm/client-runtime/scheduled-task-webhook";
 import { useAtomValue } from "@effect/atom-react";
 import { type ReactNode, useRef, useState } from "react";
-import type {
-  EnvironmentId,
-  ProjectId,
-  ScheduledTask,
-  ScheduledTaskId,
-  ScheduledTaskSendMode,
-  ScheduledTaskThreadMode,
-  ScheduledTaskUpsertInput,
-  ThreadId,
-} from "@supaterm/contracts";
-import {
-  AuthOrchestrationOperateScope,
-  clampManagedRuntimeMode,
-  MIN_SCHEDULED_TASK_INTERVAL_MS,
-  ProviderInstanceId,
-  resolveEnvironmentMachineKind,
-  scheduledTaskThreadMode,
-  trimAsciiWhitespace,
-} from "@supaterm/contracts";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -577,6 +577,7 @@ function ScheduledTaskDestination({
  * a project-scoped page creates into that project by default.
  */
 export function AutomationEditorDialog({
+  finalFocus,
   initialEnvironmentId,
   task,
   template,
@@ -584,6 +585,7 @@ export function AutomationEditorDialog({
   connectedEnvironments,
   onClose,
 }: {
+  readonly finalFocus?: (() => boolean) | undefined;
   readonly initialEnvironmentId: EnvironmentId;
   readonly task: ScheduledTask | null;
   readonly template?: AutomationTemplate | undefined;
@@ -855,7 +857,7 @@ export function AutomationEditorDialog({
         if (!open && !saving) onClose();
       }}
     >
-      <DialogPopup className="max-w-xl">
+      <DialogPopup className="max-w-xl" {...(finalFocus && { finalFocus })}>
         <DialogHeader>
           <DialogTitle>
             {draft.editingId ? <T>Edit automation</T> : <T>New automation</T>}

@@ -14,13 +14,12 @@ import {
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import { threadErrorText } from "@supaterm/client-runtime/state/threads";
-import {
-  type EnvironmentId,
-  type GuestShareAccess,
-  type GuestShareDuration,
-  type ThreadGuestShare,
-  type ThreadId,
-} from "@supaterm/contracts";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type {
+  GuestShareAccess,
+  GuestShareDuration,
+  ThreadGuestShare,
+} from "@supaterm/contracts/guestShare";
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import { useMemo, useState } from "react";
 import { Platform, ScrollView, Share, View } from "react-native";

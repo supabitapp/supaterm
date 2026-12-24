@@ -1,4 +1,7 @@
-import type { TaskFolderError, WorkspaceApproveLayoutCommandsInput } from "@supaterm/contracts";
+import type {
+  TaskFolderError,
+  WorkspaceApproveLayoutCommandsInput,
+} from "@supaterm/contracts/workspaceFolders";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";

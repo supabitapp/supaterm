@@ -4,7 +4,8 @@ import type {
   QueuedThreadRun,
 } from "@supaterm/client-runtime/state/thread-workflows";
 import { resolveUserMessagePresentation } from "@supaterm/client-runtime/user-message";
-import { type ChatAttachment, type EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ChatAttachment } from "@supaterm/contracts/chatAttachment";
 import { Image } from "expo-image";
 import { T, useGT } from "gt-react-native";
 import { useRef } from "react";

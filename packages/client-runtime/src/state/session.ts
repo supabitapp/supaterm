@@ -1,22 +1,25 @@
-import { pipe } from "effect/Function";
+import * as Function from "effect/Function";
 import {
   type AuthEnvironmentScope,
   type AuthSessionState,
+  sessionGrantsScope,
+} from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import {
   EnvironmentAuthInvalidError,
-  type EnvironmentId,
   EnvironmentOperationForbiddenError,
   EnvironmentScopeRequiredError,
-  type ServerConfig,
-  sessionGrantsScope,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/environmentHttp";
+import type { ServerConfig } from "@supaterm/contracts/server";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { HttpClient } from "effect/http";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as HttpClient from "effect/http/HttpClient";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import type { ConnectionRoute } from "../connection/catalog.ts";
@@ -117,7 +120,7 @@ function makeEnvironmentSessionAtoms<R, E>(
   // createServerEnvironmentAtoms(...).configValueAtom instead.
   const initialConfigValueAtom = Atom.family((environmentId: EnvironmentId) =>
     Atom.make((get): ServerConfig | null =>
-      pipe(
+      Function.pipe(
         get(initialConfigAtom(environmentId)),
         AsyncResult.value,
         Option.flatten,

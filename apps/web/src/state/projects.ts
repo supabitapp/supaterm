@@ -10,7 +10,8 @@ import {
   sameProjects,
   type ProjectGroupingSettings,
 } from "@supaterm/client-runtime/state/project-grouping";
-import { WS_METHODS, type EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { WS_METHODS } from "@supaterm/contracts/rpc";
 import { resolvePathLinkTarget } from "@supaterm/shared/fileLinks";
 
 import { environmentCatalog } from "../connection/catalog";
@@ -19,7 +20,8 @@ import { environmentShell, environmentSnapshotAtom, expectsPrimaryEnvironment } 
 import { parseScopedProjectKey } from "@supaterm/client-runtime/environment";
 import { AVAILABLE_CONNECTION_STATE } from "@supaterm/client-runtime/connection";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { primaryEnvironmentIdAtom } from "./primaryEnvironment";
 import { serverEnvironment } from "./server";
 

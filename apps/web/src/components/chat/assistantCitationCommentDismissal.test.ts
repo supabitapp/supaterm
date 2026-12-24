@@ -1,9 +1,5 @@
-import {
-  ASSISTANT_CITATION_MAX_COMMENT_LENGTH,
-  EnvironmentId,
-  MessageId,
-  ThreadId,
-} from "@supaterm/contracts";
+import { ASSISTANT_CITATION_MAX_COMMENT_LENGTH } from "@supaterm/contracts/assistantCitations";
+import { EnvironmentId, MessageId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
   serializeAssistantCitation,
   withAssistantCitationComment,

@@ -1,4 +1,4 @@
-import { FAVICON_DATA_URL_MAX_LENGTH } from "@supaterm/contracts";
+import { FAVICON_DATA_URL_MAX_LENGTH } from "@supaterm/contracts/ipc";
 import rasterizeScript from "./rasterizeFavicon.js?raw";
 
 export const MAX_FAVICON_RESPONSE_BYTES = 100_000;

@@ -1,11 +1,10 @@
 import { Button } from "../../components/ui/Button";
-import {
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  type ProviderApprovalDecision,
-  type ProviderApprovalOption,
-  type RuntimeRequestId,
-} from "@supaterm/contracts";
+import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId, RuntimeRequestId } from "@supaterm/contracts/baseSchemas";
+import type {
+  ProviderApprovalDecision,
+  ProviderApprovalOption,
+} from "@supaterm/contracts/providerPolicy";
 import {
   type ApprovalTextPart,
   approvalTextParts,

@@ -1,4 +1,4 @@
-import type { ProjectScript } from "@supaterm/contracts";
+import type { ProjectScript } from "@supaterm/contracts/project";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 

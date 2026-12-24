@@ -1,10 +1,6 @@
 /// <reference lib="dom" />
-import type {
-  IssueListInput,
-  IssueListResult,
-  IssueTrackerKind,
-  ProjectId,
-} from "@supaterm/contracts";
+import type { ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { IssueListInput, IssueListResult, IssueTrackerKind } from "@supaterm/contracts/issue";
 import { expect } from "e2e";
 
 import { test, WEB } from "./supaterm.ts";

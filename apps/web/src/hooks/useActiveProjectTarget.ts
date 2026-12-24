@@ -1,5 +1,6 @@
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
-import type { EnvironmentId, ScopedThreadRef } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 
 import { useProjects } from "~/state/entities";
 

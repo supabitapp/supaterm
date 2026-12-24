@@ -9,7 +9,9 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as SqlClient from "effect/sql/SqlClient";
-import { IssueTrackerKind, SecretProviderId, type ProjectId } from "@supaterm/contracts";
+import type { ProjectId } from "@supaterm/contracts/baseSchemas";
+import { IssueTrackerKind } from "@supaterm/contracts/issue";
+import { SecretProviderId } from "@supaterm/contracts/secretReference";
 import {
   IssueTrackerError,
   type StandaloneIssueTrackerApi,

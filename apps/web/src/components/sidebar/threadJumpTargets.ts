@@ -1,4 +1,4 @@
-import { THREAD_JUMP_KEYBINDING_COMMANDS } from "@supaterm/contracts";
+import { THREAD_JUMP_KEYBINDING_COMMANDS } from "@supaterm/contracts/keybindings";
 import { useSyncExternalStore } from "react";
 
 import type { SidebarRow } from "../Sidebar.logic";

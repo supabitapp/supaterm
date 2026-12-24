@@ -1,12 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
-import {
-  AuthPreviewOperateScope,
-  AuthTerminalOperateScope,
-  type DiscoveredLocalServer,
-  type EnvironmentId,
-  type ThreadId,
-} from "@supaterm/contracts";
+import { AuthPreviewOperateScope, AuthTerminalOperateScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { DiscoveredLocalServer } from "@supaterm/contracts/preview";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,

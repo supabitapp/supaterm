@@ -1,10 +1,6 @@
 import { scopedThreadKey, scopeThreadRef } from "@supaterm/client-runtime/environment";
-import {
-  type EnvironmentId,
-  type PreviewEvent,
-  type PreviewSessionSnapshot,
-  ThreadId,
-} from "@supaterm/contracts";
+import { type EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { PreviewEvent, PreviewSessionSnapshot } from "@supaterm/contracts/preview";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import {

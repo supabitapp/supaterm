@@ -1,12 +1,12 @@
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
-import { EnvironmentId, ProjectId } from "@supaterm/contracts";
+import { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 const state = vi.hoisted(() => ({ detail: "", sent: [] as unknown[] }));
 
 vi.mock(import("~/state/use-atom-command"), async () => {
-  const { PullRequestOperationError } = await import("@supaterm/contracts");
+  const { PullRequestOperationError } = await import("@supaterm/contracts/pullRequest");
   const { Cause } = await import("effect");
   const { AsyncResult } = await import("effect/reactivity");
   return {

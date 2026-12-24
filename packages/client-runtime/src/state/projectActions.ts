@@ -1,11 +1,10 @@
-import type {
-  ProjectReadFileResult,
-  ProjectScript,
-  SupatermProjectFile,
-} from "@supaterm/contracts";
+import type { ProjectReadFileResult, ProjectScript } from "@supaterm/contracts/project";
+import type { SupatermProjectFile } from "@supaterm/contracts/supatermProjectFile";
 import type { ProjectActions } from "@supaterm/shared/projectScripts";
 import { parseSupatermProjectFile } from "@supaterm/shared/supatermProjectFile";
-import { AsyncResult, type Atom, type AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import type * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { msg, type Msg } from "gt-i18n";
 
 import { executeAtomQuery } from "./runtime.ts";

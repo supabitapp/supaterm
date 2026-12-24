@@ -2,7 +2,7 @@ import {
   OrchestrationV2CommandOutputError,
   type OrchestrationV2CommandOutputFrame,
   type OrchestrationV2SubscribeBackgroundTaskOutputInput,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import { nativeTaskIdFromTurnItem } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import {
   appendTerminalOutput,

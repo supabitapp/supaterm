@@ -2,14 +2,10 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as HostProcess from "@supaterm/shared/HostProcess";
-import {
-  ProjectId,
-  type OrchestrationV2ServerCommand,
-  SecretProviderId,
-  SecretProviderKind,
-  ThreadId,
-  TurnItemId,
-} from "@supaterm/contracts";
+import { ProjectId, ThreadId, TurnItemId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationV2ServerCommand } from "@supaterm/contracts/orchestrationV2";
+import { SecretProviderId } from "@supaterm/contracts/secretReference";
+import { SecretProviderKind } from "@supaterm/contracts/settings";
 import * as SecretResolver from "@supaterm/secret-provider-core/server/SecretResolver";
 import { defineSecretProviderDriver } from "@supaterm/secret-provider-core/server/driver";
 import { defineSecretProvider } from "@supaterm/secret-provider-core/shared/definition";

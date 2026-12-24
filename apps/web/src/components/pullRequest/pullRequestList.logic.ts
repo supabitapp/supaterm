@@ -5,25 +5,24 @@ import {
 } from "@supaterm/client-runtime/thread-pull-requests";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 
-import { resolvePullRequestAuthorFilter } from "@supaterm/contracts";
-import type {
-  EnvironmentId,
-  PullRequestListEntry,
-  PullRequestListResult,
-  ProjectId,
-  RepositoryIdentity,
-  PullRequestAction,
-  PullRequestActor,
-  PullRequestDiffStat,
-  PullRequestInvolvement,
-  PullRequestLabel,
-  PullRequestListCursors,
-  PullRequestListFilters,
-  PullRequestListState,
-  PullRequestState,
-  PullRequestSummary,
-  ThreadPullRequestSnapshot,
-} from "@supaterm/contracts";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { RepositoryIdentity } from "@supaterm/contracts/environment";
+import {
+  resolvePullRequestAuthorFilter,
+  type PullRequestListEntry,
+  type PullRequestListResult,
+  type PullRequestAction,
+  type PullRequestActor,
+  type PullRequestDiffStat,
+  type PullRequestInvolvement,
+  type PullRequestLabel,
+  type PullRequestListCursors,
+  type PullRequestListFilters,
+  type PullRequestListState,
+  type PullRequestState,
+  type PullRequestSummary,
+} from "@supaterm/contracts/pullRequest";
+import type { ThreadPullRequestSnapshot } from "@supaterm/contracts/threadPullRequest";
 
 import { isStalePullRequestReply } from "@supaterm/client-runtime/pull-request-reply";
 import {
@@ -293,15 +292,6 @@ export function pullRequestEntryViewer(
 function isAuthoredByViewer(entry: ScopedEntry, viewers: PullRequestViewers): boolean {
   const viewer = pullRequestEntryViewer(entry, viewers);
   return viewer !== null && normalize(entry.author?.login) === viewer;
-}
-
-export function matchesPullRequestQuery(entry: PullRequestListEntry, query: string): boolean {
-  const normalizedQuery = foldPullRequestCompletionSearch(query.trim());
-  if (normalizedQuery.length === 0) return true;
-  const haystack = foldPullRequestCompletionSearch(
-    `#${entry.number} ${entry.title} ${entry.repository} ${entry.headBranch} ${entry.author?.login ?? ""}`,
-  );
-  return normalizedQuery.split(/\s+/u).every((term) => haystack.includes(term));
 }
 
 export function filterPullRequestsByInvolvement<Entry extends ScopedEntry>(

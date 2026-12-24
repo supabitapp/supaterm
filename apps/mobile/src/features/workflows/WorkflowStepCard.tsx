@@ -16,12 +16,9 @@ import {
 } from "@supaterm/client-runtime/relative-time";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { resolveLinkedThreadOpen } from "@supaterm/client-runtime/linked-thread";
-import {
-  EnvironmentId,
-  ThreadId,
-  type ScopedThreadRef,
-  type WorkflowRunDetail,
-} from "@supaterm/contracts";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { WorkflowRunDetail } from "@supaterm/contracts/workflow";
 import {
   isAtomCommandInterrupted,
   atomCommandFailureMessage,

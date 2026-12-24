@@ -1,4 +1,4 @@
-import type { IssueDetail, IssueEvent, IssueState } from "@supaterm/contracts";
+import type { IssueDetail, IssueEvent, IssueState } from "@supaterm/contracts/issue";
 import { msg, mSource } from "gt-i18n";
 import type { M } from "gt-i18n";
 

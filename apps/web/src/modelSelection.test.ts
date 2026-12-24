@@ -1,9 +1,6 @@
-import {
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-} from "@supaterm/contracts";
+import { ProjectId } from "@supaterm/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import { DEFAULT_UNIFIED_SETTINGS, type UnifiedSettings } from "@supaterm/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
 import { createModelSelection } from "@supaterm/shared/model";

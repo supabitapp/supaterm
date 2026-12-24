@@ -2,19 +2,23 @@ import {
   ApplicationEventMetadata,
   ApplicationProjectEvent,
   type ApplicationStoredEvent,
+} from "@supaterm/contracts/applicationEvent";
+import {
   CommandId,
   EventId,
   IsoDateTime,
-  isKnownOrchestrationV2EventType,
   NonNegativeInt,
-  OrchestrationV2DomainEventJson,
-  OrchestrationV2StoredEvent,
   ProjectId,
-  StoredProjectIcon,
   ThreadId,
   TrimmedString,
+} from "@supaterm/contracts/baseSchemas";
+import {
+  isKnownOrchestrationV2EventType,
+  OrchestrationV2DomainEventJson,
+  OrchestrationV2StoredEvent,
   type OrchestrationV2DomainEvent,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
+import { StoredProjectIcon } from "@supaterm/contracts/project";
 import * as NodeSqliteClient from "@supaterm/shared/nodeSqliteClient";
 import * as Context from "effect/Context";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -22,7 +26,7 @@ import type * as Statement from "effect/sql/Statement";
 import * as SqlSchema from "effect/sql/SqlSchema";
 import * as Effect from "effect/Effect";
 import * as DateTime from "effect/DateTime";
-import { identity } from "effect/Function";
+import * as Function from "effect/Function";
 import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
 import * as Option from "effect/Option";
@@ -803,7 +807,9 @@ const makeEventStore = Effect.gen(function* () {
     ).pipe(
       // Query the next page on the reader while this one decodes.
       Stream.bufferArray({ capacity: 1 }),
-      input?.skipUnknownEventTypes === true ? Stream.filterEffect(keepKnownEventTypeRow) : identity,
+      input?.skipUnknownEventTypes === true
+        ? Stream.filterEffect(keepKnownEventTypeRow)
+        : Function.identity,
       Stream.mapEffect((row) =>
         rowToV2StoredEvent(row).pipe(
           Effect.mapError(

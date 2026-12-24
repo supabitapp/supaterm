@@ -1,17 +1,14 @@
 import { graphemeSegmenter } from "@supaterm/shared/graphemes";
 
-import {
-  type CommandId,
-  type EventId,
-  MAX_SCRIPT_ID_LENGTH,
-  type ModelSelection,
-  type ProjectIconOverride,
-  ProjectId,
-  type ProjectScript,
-  type ProjectTrackedFolder,
-  SCRIPT_RUN_COMMAND_PATTERN,
-  type ThreadEnvMode,
-} from "@supaterm/contracts";
+import { type CommandId, type EventId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ThreadEnvMode } from "@supaterm/contracts/environment";
+import { MAX_SCRIPT_ID_LENGTH, SCRIPT_RUN_COMMAND_PATTERN } from "@supaterm/contracts/keybindings";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import type {
+  ProjectIconOverride,
+  ProjectScript,
+  ProjectTrackedFolder,
+} from "@supaterm/contracts/project";
 import { countProjectMonogramGraphemes } from "@supaterm/shared/projectMonogram";
 import * as DateTime from "effect/DateTime";
 import * as Result from "effect/Result";

@@ -5,8 +5,8 @@ import {
   AuthTokenExchangeGrantType,
   AuthEnvironmentBootstrapTokenType,
   AuthAccessTokenType,
-  EnvironmentHttpApi,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/auth";
+import { EnvironmentHttpApi } from "@supaterm/contracts/environmentHttp";
 import { expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";

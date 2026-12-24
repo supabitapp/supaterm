@@ -3,36 +3,42 @@ import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
 import * as ProjectCloneTracker from "../project/ProjectCloneTracker.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
 import { resolveProjectSettings } from "@supaterm/shared/projectSettings";
+import type { ThreadToolOverrides } from "@supaterm/contracts/agentTools";
+import {
+  CommandId,
+  ProjectId,
+  ThreadId,
+  type MessageId,
+  type RunId,
+  type ScheduledTaskId,
+} from "@supaterm/contracts/baseSchemas";
+import type { ChatAttachment } from "@supaterm/contracts/chatAttachment";
+import type { GitCommandError } from "@supaterm/contracts/git";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import type {
+  OrchestrationV2Actor,
+  OrchestrationV2CreationSource,
+  OrchestrationV2DelegatedFrom,
+  OrchestrationV2WorkflowOrigin,
+  OrchestrationV2LinkOrigin,
+  OrchestrationV2LinkedSender,
+  OrchestrationV2ThreadReference,
+  OrchestrationV2ProviderThreadNativeMetadata,
+  OrchestrationV2ThreadProjection,
+  OrchestrationV2ThreadLaunchInput,
+  ThreadGroup,
+} from "@supaterm/contracts/orchestrationV2";
+import type { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import {
   branchNamingChoiceOf,
-  CommandId,
-  TASK_FOLDER_DEFAULT_REPOSITORIES_MAX,
-  WORKTREE_SETUP_STAGE_ORDER,
-  type ChatAttachment,
-  type MessageId,
-  type ModelSelection,
-  type OrchestrationV2Actor,
-  type OrchestrationV2CreationSource,
-  type OrchestrationV2DelegatedFrom,
-  type OrchestrationV2WorkflowOrigin,
-  type OrchestrationV2LinkOrigin,
-  type OrchestrationV2LinkedSender,
-  type OrchestrationV2ThreadReference,
-  type OrchestrationV2ProviderThreadNativeMetadata,
-  type OrchestrationV2ThreadProjection,
-  type OrchestrationV2ThreadLaunchInput,
-  type ProviderDriverKind,
-  type ThreadGroup,
-  type ThreadToolOverrides,
-  ProjectId,
-  type RunId,
-  type RuntimeMode,
-  type ScheduledTaskId,
   type ServerSettings as ServerSettingsContract,
-  type GitCommandError,
+} from "@supaterm/contracts/settings";
+import {
+  TASK_FOLDER_DEFAULT_REPOSITORIES_MAX,
   TaskFolderError,
-  ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/workspaceFolders";
+import { WORKTREE_SETUP_STAGE_ORDER } from "@supaterm/contracts/worktreeSetup";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -109,7 +115,9 @@ export interface ThreadLaunchInitialMessage {
   readonly linkedSender?: OrchestrationV2LinkedSender;
   readonly text: string;
   readonly attachments: ReadonlyArray<ChatAttachment>;
-  readonly context?: import("@supaterm/contracts").OrchestrationMessageContext | undefined;
+  readonly context?:
+    | import("@supaterm/contracts/composerContext").OrchestrationMessageContext
+    | undefined;
   readonly outputSchema?: Readonly<Record<string, Schema.Json>> | undefined;
 }
 

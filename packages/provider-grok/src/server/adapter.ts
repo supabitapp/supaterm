@@ -8,13 +8,13 @@ import { discoverGrokSkills, leadingGrokSkillMention } from "./skills.ts";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { getModelSelectionStringOptionValue } from "@supaterm/shared/model";
 import { resolveSelfInvocation, type SelfInvocation } from "@supaterm/shared/nodeRuntime";
+import { NonNegativeInt } from "@supaterm/contracts/baseSchemas";
 import {
   defaultInstanceIdForDriver,
-  NonNegativeInt,
   ProviderDriverKind,
-  type RuntimeMode,
-  type ThreadTokenUsageSnapshot,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/providerInstance";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
+import type { ThreadTokenUsageSnapshot } from "@supaterm/contracts/providerRuntime";
 import type { GrokSettings } from "../settings.ts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";

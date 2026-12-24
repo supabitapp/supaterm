@@ -1,4 +1,4 @@
-import type { EnvironmentId, ProjectId } from "@supaterm/contracts";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 
 interface FilterProject {
   readonly id: ProjectId;

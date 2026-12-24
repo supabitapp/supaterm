@@ -1,16 +1,20 @@
-import { ThreadId, type WorktreeSetupSnapshot } from "@supaterm/contracts";
 import {
+  ThreadId,
   CheckpointRef,
   NodeId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderTurnId,
   RunAttemptId,
   TurnItemId,
   RuntimeRequestId,
-  type OrchestrationV2ProjectedTurnItem,
-  type OrchestrationV2TurnItem,
-} from "@supaterm/contracts";
+  MessageId,
+  RunId,
+} from "@supaterm/contracts/baseSchemas";
+import type {
+  OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2TurnItem,
+} from "@supaterm/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { WorktreeSetupSnapshot } from "@supaterm/contracts/worktreeSetup";
 import * as DateTime from "effect/DateTime";
 import {
   deriveTimelineEntriesFromVisibleTurnItems,
@@ -26,7 +30,6 @@ import {
 } from "../../test-fixtures";
 import type { TurnDiffSummary } from "../../types";
 import { describe, expect, it } from "vite-plus/test";
-import { MessageId, RunId } from "@supaterm/contracts";
 import { resolveSupatermMcpToolPresentation } from "@supaterm/shared/supatermMcpToolPresentation";
 import {
   computeStableMessagesTimelineRows,

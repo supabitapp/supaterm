@@ -1,15 +1,14 @@
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { EditorId } from "@supaterm/contracts/editor";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { PreviewAnnotationPayload } from "@supaterm/contracts/ipc";
+import type { IssueTrackerKind } from "@supaterm/contracts/issue";
+import type { ResolvedKeybindingsConfig } from "@supaterm/contracts/keybindings";
+import type { ProjectScript } from "@supaterm/contracts/project";
 import type {
-  EditorId,
-  EnvironmentId,
-  IssueTrackerKind,
-  PreviewAnnotationPayload,
-  ProjectId,
-  ProjectScript,
-  ResolvedKeybindingsConfig,
-  ScopedThreadRef,
   ThreadLinkedPullRequest,
   ThreadPullRequestLink,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/threadPullRequest";
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
 import { lazy, Suspense, useState } from "react";
 import { LinkedThreadPane } from "./LinkedThreadPane";

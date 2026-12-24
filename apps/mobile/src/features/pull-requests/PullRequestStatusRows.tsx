@@ -2,7 +2,7 @@ import { parsePullRequestAnchor } from "@supaterm/shared/pullRequestAnchor";
 import { usePullRequestConnected } from "./usePullRequestConnected";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
-import type { PullRequestAction, PullRequestDetail } from "@supaterm/contracts";
+import type { PullRequestAction, PullRequestDetail } from "@supaterm/contracts/pullRequest";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import Animated from "react-native-reanimated";
 import { PR_ROW_LAYOUT, PR_DISCLOSURE_ENTER, PR_ROW_EXIT } from "./pullRequestAnimations";

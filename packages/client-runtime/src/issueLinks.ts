@@ -1,11 +1,11 @@
+import type { RepositoryIdentity } from "@supaterm/contracts/environment";
 import {
   IssueTrackerKind,
   issueTrackerBindingScopes,
   type IssueRef,
   type ThreadIssueKey,
   type IssueTrackerConnectionList,
-  type RepositoryIdentity,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/issue";
 import { JIRA_KIND, parseJiraIssueUrl } from "@supaterm/issue-tracker-jira/shared/issueUrl";
 import {
   LINEAR_HOST,

@@ -12,7 +12,8 @@ import * as Schema from "effect/Schema";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { Command, Flag } from "effect/cli";
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
 
 import { CASES } from "./mobile-behavior/cases.ts";
 import { DeviceError } from "./mobile-behavior/device.ts";

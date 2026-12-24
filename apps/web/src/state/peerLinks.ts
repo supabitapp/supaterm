@@ -30,11 +30,11 @@ import {
   AuthAccessReadScope,
   AuthAccessWriteScope,
   type AuthMcpClientAccess,
-  type EnvironmentId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import * as Result from "effect/Result";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useContext, useEffect } from "react";
 import { useMessages } from "gt-react";
 

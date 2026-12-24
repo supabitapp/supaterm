@@ -1,4 +1,4 @@
-import type { PreviewViewportSetting } from "@supaterm/contracts";
+import type { PreviewViewportSetting } from "@supaterm/contracts/preview";
 
 export async function commitViewportAndAspectRatio(
   setting: PreviewViewportSetting,

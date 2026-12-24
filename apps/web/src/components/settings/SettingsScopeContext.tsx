@@ -1,11 +1,12 @@
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   SUPATERM_PROJECT_FILE_NAME,
   type SupatermProjectFile,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/supatermProjectFile";
 import { parseSupatermProjectFile } from "@supaterm/shared/supatermProjectFile";
 import { useAtomValue } from "@effect/atom-react";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { createContext, type ReactNode, useContext } from "react";
 
 import { environmentCatalog } from "../../connection/catalog";

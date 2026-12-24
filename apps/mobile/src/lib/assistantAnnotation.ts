@@ -1,10 +1,8 @@
 import {
   ASSISTANT_CITATION_MAX_TEXT_LENGTH,
   type AssistantCitation,
-  type EnvironmentId,
-  type MessageId,
-  type ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/assistantCitations";
+import type { EnvironmentId, MessageId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { collectAssistantCitations } from "@supaterm/shared/assistantCitations";
 
 import type { MarkdownTextSelection } from "../native/SelectableMarkdownText.types";

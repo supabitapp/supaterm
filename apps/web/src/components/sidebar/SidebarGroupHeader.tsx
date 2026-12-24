@@ -1,5 +1,5 @@
 import { textDirection } from "~/textDirection";
-import type { EnvironmentMachineKind } from "@supaterm/contracts";
+import type { EnvironmentMachineKind } from "@supaterm/contracts/environment";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useState } from "react";

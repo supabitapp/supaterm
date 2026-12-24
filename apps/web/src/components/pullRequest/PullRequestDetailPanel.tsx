@@ -14,17 +14,19 @@ import { executeAtomQuery, squashAtomCommandFailure } from "@supaterm/client-run
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
-  type EnvironmentId,
-  type PullRequestAction,
-  type PullRequestMergeMethod,
-  type PullRequestListEntry,
-  type PullRequestUpdateMethod,
-  type PullRequestRef,
-  type PullRequestReviewGuideStop,
-  type PullRequestSummary,
-  resolveEnvironmentMachineKind,
-  type ScopedThreadRef,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type {
+  PullRequestAction,
+  PullRequestMergeMethod,
+  PullRequestListEntry,
+  PullRequestUpdateMethod,
+  PullRequestRef,
+  PullRequestSummary,
+} from "@supaterm/contracts/pullRequest";
+import type { PullRequestReviewGuideStop } from "@supaterm/contracts/pullRequestReviewGuide";
+import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
 import {
   ArrowDownUpIcon,
   ArrowLeftIcon,
@@ -99,6 +101,7 @@ import {
 import { PullRequestDetailGhost, PullRequestTimelineGhost } from "./PullRequestGhosts";
 import { PullRequestCopyableCode } from "./PullRequestCopyableCode";
 import { useStableCallback } from "~/hooks/useStableCallback";
+import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import {
   internPullRequestReference,
@@ -162,6 +165,8 @@ import {
   shouldLoadPullRequestActivity,
   shouldRefreshPullRequestActivity,
   shouldRefreshPullRequestActivityRead,
+  PULL_REQUEST_COMMENT_ORDER_STORAGE_KEY,
+  PullRequestCommentOrderSchema,
 } from "./pullRequestDetail.logic";
 import {
   allowedPullRequestMergeMethods,
@@ -363,6 +368,7 @@ function pullRequestMarkdownContext(
   url: string | null,
   repository: string | null,
   threadRef: ScopedThreadRef | null,
+  projectId: ProjectId,
 ) {
   const changeRequest = provider === null || url === null ? null : { provider, url };
   return {
@@ -372,6 +378,7 @@ function pullRequestMarkdownContext(
     threadRef,
     repository,
     page: changeRequest,
+    projectId,
   };
 }
 
@@ -551,7 +558,11 @@ export function PullRequestDetailPanel({
     else setTab(next);
     onTabChange?.(next);
   };
-  const [timelineOrder, setTimelineOrder] = useState<"newest" | "oldest">("newest");
+  const [timelineOrder, setTimelineOrder] = useLocalStorage(
+    PULL_REQUEST_COMMENT_ORDER_STORAGE_KEY,
+    "newest",
+    PullRequestCommentOrderSchema,
+  );
   const [codeCommitScope, setCodeCommitScope] = useState<{
     readonly pullRequestKey: string;
     readonly oid: string | null;
@@ -756,6 +767,7 @@ export function PullRequestDetailPanel({
     detail?.url ?? null,
     detail?.repository ?? null,
     threadRef,
+    reference.projectId,
   );
   const authorProfileUrl =
     detail?.author && repositoryUrl !== null

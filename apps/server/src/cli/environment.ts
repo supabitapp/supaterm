@@ -1,13 +1,13 @@
+import { AuthMcpClientAccess } from "@supaterm/contracts/auth";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { ENVIRONMENT_NAME_MAX_LENGTH } from "@supaterm/contracts/environment";
 import {
-  AuthMcpClientAccess,
-  ENVIRONMENT_NAME_MAX_LENGTH,
-  EnvironmentId,
-  normalizeIrohRelayUrls,
   type PeerLinkCreateInput,
+  type PeerLinkSummary,
   PeerLinkError,
   peerLinkFailureKind,
-  type PeerLinkSummary,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/peerLink";
+import { normalizeIrohRelayUrls } from "@supaterm/contracts/relay";
 import * as Console from "effect/Console";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

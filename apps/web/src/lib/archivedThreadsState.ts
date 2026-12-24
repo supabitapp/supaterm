@@ -10,8 +10,9 @@ import {
   createArchivedThreadSnapshotsAtomFamily,
   makeArchivedThreadsEnvironmentKey,
 } from "@supaterm/client-runtime/state/threads";
-import type { EnvironmentId, ScopedProjectRef, ScopedThreadRef } from "@supaterm/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedProjectRef, ScopedThreadRef } from "@supaterm/contracts/environment";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import { orchestrationEnvironment } from "../state/orchestration";
 import { serverEnvironment } from "../state/server";

@@ -1,5 +1,5 @@
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
-import { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { type ComponentProps } from "react";
 import { act, render as renderUi, type Screen } from "../../test/render";
 import { describe, expect, it, vi } from "vite-plus/test";

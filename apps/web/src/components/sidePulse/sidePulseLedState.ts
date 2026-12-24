@@ -1,9 +1,6 @@
-import {
-  isListedThreadLineage,
-  SIDE_PULSE_LED_STATES,
-  type EnvironmentId,
-  type SidePulseLedState,
-} from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { isListedThreadLineage } from "@supaterm/contracts/orchestrationV2";
+import { SIDE_PULSE_LED_STATES, type SidePulseLedState } from "@supaterm/contracts/sidePulse";
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
 import {
   threadRuntimeIsUnsettled,

@@ -9,13 +9,11 @@ import {
   selectEnvironmentSpeechModel,
   unloadEnvironmentSpeechModel,
 } from "@supaterm/client-runtime/voice-input";
-import {
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  type EnvironmentSpeechModel,
-} from "@supaterm/contracts";
+import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { EnvironmentSpeechModel } from "@supaterm/contracts/speech";
 import { speechModelDownloadPercent } from "@supaterm/shared/speech";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { type ReactNode, useEffect, useState } from "react";
 import { Platform, Text as NativeText, View } from "react-native";
 import { useFormattingLocale } from "../../i18n/formattingLocale";

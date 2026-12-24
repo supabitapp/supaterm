@@ -1,4 +1,5 @@
-import { EnvironmentId, type IssueDetail } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { IssueDetail } from "@supaterm/contracts/issue";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it, vi } from "vite-plus/test";

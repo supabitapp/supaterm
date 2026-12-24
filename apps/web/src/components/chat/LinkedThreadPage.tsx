@@ -1,5 +1,5 @@
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
-import type { EnvironmentId, ThreadId } from "@supaterm/contracts";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { useEffect } from "react";
 import { usePaneThreadNavigation } from "../../chatPanes/paneScope";
 import { ChatPanePageHeader } from "../chatPanes/ChatPanePageHeader";

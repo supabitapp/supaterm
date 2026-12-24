@@ -4,16 +4,16 @@ import {
   AuthSessionId,
   EventId,
   MessageId,
-  MilestoneId,
   NodeId,
   RuntimeRequestId,
   TurnItemId,
-  type OrchestrationV2DomainEvent,
   ProjectId,
-  ProviderInstanceId,
   RunId,
   ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import { MilestoneId } from "@supaterm/contracts/milestones";
+import type { OrchestrationV2DomainEvent } from "@supaterm/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { pushKeys, pushPublicKey } from "@supaterm/shared/mobilePush";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -23,7 +23,7 @@ import { ServerEnvironmentIdentity } from "../environment/ServerEnvironment.ts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as PubSub from "effect/PubSub";
-import { FetchHttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";

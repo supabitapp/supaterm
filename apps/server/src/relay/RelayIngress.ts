@@ -1,8 +1,11 @@
 import * as Cookies from "effect/http/Cookies";
 import * as Effect from "effect/Effect";
 import * as Headers from "effect/http/Headers";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
-import { GUEST_ROUTE_PREFIX, SPEECH_STREAM_PATH } from "@supaterm/contracts";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import { GUEST_ROUTE_PREFIX } from "@supaterm/contracts/guestShare";
+import { SPEECH_STREAM_PATH } from "@supaterm/contracts/speech";
 import { guestOfTunnelSocket, tunnelTransportOfSocket } from "./tunnelPeer.ts";
 
 const socketOf = ({ source }: HttpServerRequest.HttpServerRequest) =>

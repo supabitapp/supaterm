@@ -1,14 +1,13 @@
+import type { CheckpointRef, ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
   CHECKPOINT_DIFF_TRUNCATED_MARKER,
-  type CheckpointRef,
   OrchestrationGetTurnDiffResult,
   type OrchestrationGetFullThreadDiffInput,
   type OrchestrationGetFullThreadDiffResult,
   type OrchestrationGetTurnDiffInput,
   type OrchestrationGetTurnDiffResult as OrchestrationGetTurnDiffResultType,
-  type ThreadId,
   type ThreadTurnRepositoryDiff,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/checkpointDiff";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";

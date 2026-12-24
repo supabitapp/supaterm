@@ -1,4 +1,4 @@
-import type { ProviderDriverKind } from "@supaterm/contracts";
+import type { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 
 import type {
   HttpTransferMeasurement,

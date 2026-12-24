@@ -1,6 +1,6 @@
 import { Chip } from "../../components/ui/Chip";
 import { PullRequestSectionHeading } from "./PullRequestSectionHeading";
-import type { PullRequestListEntry, PullRequestSummary } from "@supaterm/contracts";
+import type { PullRequestListEntry, PullRequestSummary } from "@supaterm/contracts/pullRequest";
 import { View } from "react-native";
 import { PullRequestCardGroup, PullRequestCardRow } from "./PullRequestControls";
 import { PullRequestStackCard } from "./PullRequestStackCard";

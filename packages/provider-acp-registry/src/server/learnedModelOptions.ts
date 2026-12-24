@@ -1,10 +1,7 @@
-import {
-  ProviderOptionDescriptor,
-  type ProviderInstanceId,
-  type ServerProvider,
-  type ServerProviderModel,
-  type ServerSettings,
-} from "@supaterm/contracts";
+import { ProviderOptionDescriptor } from "@supaterm/contracts/model";
+import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerProvider, ServerProviderModel } from "@supaterm/contracts/server";
+import type { ServerSettings } from "@supaterm/contracts/settings";
 import { createModelCapabilities } from "@supaterm/shared/model";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";

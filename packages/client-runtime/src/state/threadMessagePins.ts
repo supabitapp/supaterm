@@ -1,4 +1,5 @@
-import type { EnvironmentId, ThreadId, ThreadPinnedMessage, TurnItemId } from "@supaterm/contracts";
+import type { EnvironmentId, ThreadId, TurnItemId } from "@supaterm/contracts/baseSchemas";
+import type { ThreadPinnedMessage } from "@supaterm/contracts/orchestrationV2";
 import {
   isPinnableMessageItem,
   pinnedMessageOf,
@@ -7,7 +8,8 @@ import {
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { parseThreadKey, threadKey } from "./entities.ts";
 import type { AtomCommand } from "./runtime.ts";

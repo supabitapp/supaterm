@@ -1,6 +1,6 @@
 import { resolveProviderProbeTimeoutMs } from "@supaterm/provider-core/server/snapshotProbe";
 // The CLI catalog honors ignored/disabled skills and nested plugin skills that flat scans miss.
-import type { ServerProviderSkill } from "@supaterm/contracts";
+import type { ServerProviderSkill } from "@supaterm/contracts/server";
 import type { GrokSettings } from "../settings.ts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

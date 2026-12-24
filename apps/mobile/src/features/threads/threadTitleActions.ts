@@ -7,7 +7,10 @@ import {
   pickSnoozePreset,
   resolveSnoozePresets,
 } from "@supaterm/client-runtime/state/thread-snooze";
-import { isListedThreadLineage, isProviderNativeSubagentThread } from "@supaterm/contracts";
+import {
+  isListedThreadLineage,
+  isProviderNativeSubagentThread,
+} from "@supaterm/contracts/orchestrationV2";
 import type { SnoozePresetSetting } from "@supaterm/contracts/settings";
 
 import type { MessageResolver } from "../../i18n/messages";

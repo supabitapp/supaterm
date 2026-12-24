@@ -1,7 +1,7 @@
 import type {
   PullRequestReviewGuideExcerpt,
   PullRequestReviewGuideStop,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/pullRequestReviewGuide";
 import type { ReviewGuideGenerationResult } from "@supaterm/provider-core/server/textGeneration";
 import { unquoteGitPatchPath } from "@supaterm/shared/gitPatchPath";
 

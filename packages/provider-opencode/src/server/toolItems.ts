@@ -1,4 +1,4 @@
-import type { OrchestrationV2TurnItem } from "@supaterm/contracts";
+import type { OrchestrationV2TurnItem } from "@supaterm/contracts/orchestrationV2";
 import { splitsSurrogatePair } from "@supaterm/shared/assistantCitations";
 import { parseGrepOutput } from "@supaterm/shared/grepOutput";
 import { HTML_RENDER_TOOL_NAME } from "@supaterm/shared/htmlRender";

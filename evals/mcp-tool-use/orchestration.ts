@@ -1,4 +1,4 @@
-import { ORCHESTRATOR_MCP_RUNNING_TASK_NEXT } from "@supaterm/contracts";
+import { ORCHESTRATOR_MCP_RUNNING_TASK_NEXT } from "@supaterm/contracts/orchestratorMcp";
 import { transportFailure } from "../../apps/server/src/peer/PeerMcpClient.ts";
 import { scenario, step } from "./grade.ts";
 

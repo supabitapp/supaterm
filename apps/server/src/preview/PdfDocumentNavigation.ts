@@ -1,4 +1,4 @@
-import { constVoid } from "effect/Function";
+import * as Function from "effect/Function";
 import type { CDPSession } from "playwright-core";
 import { rawAsset } from "../rawAsset.ts";
 
@@ -71,7 +71,7 @@ export async function installPdfDocumentNavigation(
           "base64",
         ),
       });
-    })().catch(() => proceed().catch(constVoid));
+    })().catch(() => proceed().catch(Function.constVoid));
   });
 
   await cdp.send("Fetch.enable", {

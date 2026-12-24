@@ -1,6 +1,7 @@
 import { resolveFilesystemReadAccess } from "@supaterm/client-runtime/state/filesystem";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
-import { type ProjectReadFileResult, SUPATERM_PROJECT_FILE_NAME } from "@supaterm/contracts";
+import type { ProjectReadFileResult } from "@supaterm/contracts/project";
+import { SUPATERM_PROJECT_FILE_NAME } from "@supaterm/contracts/supatermProjectFile";
 import { parseSupatermProjectFile } from "@supaterm/shared/supatermProjectFile";
 import { useMessages } from "gt-react-native";
 

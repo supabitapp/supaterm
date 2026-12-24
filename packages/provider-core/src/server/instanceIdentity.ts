@@ -1,4 +1,5 @@
-import type { ProviderDriverKind, ServerProvider } from "@supaterm/contracts";
+import type { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import type { ServerProvider } from "@supaterm/contracts/server";
 
 import type { ProviderInstance } from "@supaterm/provider-core/server/driver";
 import type { ServerProviderDraft } from "@supaterm/provider-core/server/snapshotProbe";

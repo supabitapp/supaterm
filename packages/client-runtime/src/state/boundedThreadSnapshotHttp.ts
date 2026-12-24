@@ -1,9 +1,9 @@
-import type { ThreadId } from "@supaterm/contracts";
+import type { ThreadId } from "@supaterm/contracts/baseSchemas";
 import { boundedSnapshotProjection } from "@supaterm/shared/orchestrationV2BoundedSnapshot";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { HttpClient } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
 
 import type { PreparedConnection } from "../connection/model.ts";
 import {

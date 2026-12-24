@@ -4,10 +4,10 @@ import {
   CommandId,
   EnvironmentId,
   MessageId,
-  ProviderInstanceId,
   ThreadId,
   TurnItemId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 
 import {
   useComposerDraftStore,

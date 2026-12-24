@@ -1,5 +1,6 @@
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
-import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@supaterm/contracts";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import {
   pullRequestLinkProject,
   resolveLinkPullRequestInput,
@@ -22,7 +23,7 @@ import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { textDirection } from "~/textDirection";
 import { threadPopoutWindow } from "~/threadPopoutStore";
 import { registerChatOverlay } from "../chat/threadOverlayRetention";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { Button } from "../ui/button";
 import {
   Dialog,

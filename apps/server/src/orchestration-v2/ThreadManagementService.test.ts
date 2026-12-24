@@ -5,17 +5,20 @@ import {
   EnvironmentId,
   EventId,
   MessageId,
-  type OrchestrationV2Command,
-  type OrchestrationV2TurnItem,
+  NodeId,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderSessionId,
   ProviderThreadId,
   RunId,
   ThreadId,
   TurnItemId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import type {
+  OrchestrationV2Command,
+  OrchestrationV2Run,
+  OrchestrationV2TurnItem,
+} from "@supaterm/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import * as IdAllocator from "@supaterm/provider-core/server/IdAllocator";
 import * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
 import { checkpointWorkspace } from "@supaterm/provider-testing/replayWorkspace";
@@ -25,8 +28,10 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
@@ -48,6 +53,7 @@ import {
   makeCapturingCodexAdapter,
 } from "../../testkit/CapturingCodexAdapter.ts";
 import {
+  makeDynamicToolItem,
   makeMessage,
   makeProviderSession,
   makeProviderThread,
@@ -105,7 +111,7 @@ const makeLayer = (options?: {
         : Layer.mergeAll(layerCore, layerReceipts, layerSettings, options.worktreeRestore),
     ),
   );
-  const base = Layer.mergeAll(layerCore, layerReceipts, layerSettings, layerMgmt).pipe(
+  const base = Layer.mergeAll(layerDb, layerCore, layerReceipts, layerSettings, layerMgmt).pipe(
     Layer.provideMerge(NodeCrypto.layer),
   );
   return options?.agentScope === undefined ? base : base.pipe(Layer.provide(options.agentScope));
@@ -881,6 +887,111 @@ it.effect(
       });
       expect((yield* waitUnscoped).resultRun?.id).toBe("wake-2");
     }).pipe(Effect.provide(makeLayer())),
+);
+
+// Every run here has ended; `older` sits below the child's newest run.
+it.effect.each([
+  { label: "leaves a finished child alone", stopped: false },
+  {
+    label: "stops a child whose older run still owes a wake",
+    older: {
+      delegatedCompletion: {
+        disposition: "open",
+        nextGeneration: 2,
+        delivery: { generation: 1, messageId: MessageId.make("wake"), taskIds: [] },
+      },
+    },
+    stopped: true,
+  },
+  { label: "stops a child whose older run left work open", openItem: true, stopped: true },
+  {
+    label: "ignores open work of a rolled-back run",
+    older: { status: "rolled_back" },
+    openItem: true,
+    stopped: false,
+  },
+] satisfies ReadonlyArray<{
+  label: string;
+  older?: Partial<OrchestrationV2Run>;
+  openItem?: boolean;
+  stopped: boolean;
+}>)("stopDelegatedTasks $label without reading its finished runs", (scenario) =>
+  Effect.gen(function* () {
+    const threads = yield* ThreadManagementService.ThreadManagementService;
+    const sink = yield* EventSink.EventSinkV2;
+    const receipts = yield* CommandReceiptStore.CommandReceiptStoreV2;
+    const sql = yield* SqlClient.SqlClient;
+    const now = yield* DateTime.now;
+    const parent = makeThread(ThreadId.make("thread:stop-parent"), now);
+    const child = makeThread(ThreadId.make("thread:stop-child"), now);
+    const parentRun = makeRun(parent.id, RunId.make("parent-run"), now);
+    const older = makeRun(child.id, RunId.make("older"), now, {
+      ordinal: 2,
+      completedAt: now,
+      ...("older" in scenario ? scenario.older : {}),
+    });
+    const newest = makeRun(child.id, RunId.make("newest"), now, { ordinal: 3 });
+    yield* sink.write({
+      events: [
+        threadCreatedEvent("parent", parent),
+        threadCreatedEvent("child", child),
+        runEvent("parent-run", "run.created", parentRun),
+        {
+          id: EventId.make("task"),
+          type: "subagent.updated",
+          threadId: parent.id,
+          runId: parentRun.id,
+          occurredAt: now,
+          payload: {
+            id: NodeId.make("task"),
+            threadId: parent.id,
+            runId: parentRun.id,
+            parentNodeId: NodeId.make("parent-node"),
+            origin: "app_owned",
+            createdBy: "agent",
+            driver,
+            providerInstanceId: codexInstanceId,
+            providerThreadId: null,
+            childThreadId: child.id,
+            nativeTaskRef: null,
+            prompt: "Do child work",
+            title: null,
+            model: null,
+            status: "completed",
+            result: "Done",
+            startedAt: now,
+            completedAt: now,
+            updatedAt: now,
+          },
+        },
+        runEvent("older", "run.created", older),
+        runEvent("newest", "run.created", newest),
+        ...("openItem" in scenario
+          ? [
+              turnItemUpdatedEvent(
+                "open-item",
+                makeDynamicToolItem(child.id, TurnItemId.make("open-item"), now, {
+                  runId: older.id,
+                  status: "running",
+                }),
+              ),
+            ]
+          : []),
+      ],
+    });
+    // Reading this run fails.
+    yield* sql`INSERT INTO orchestration_v2_projection_runs
+      (run_id, thread_id, ordinal, provider, status, requested_at, completed_at, payload_json)
+      VALUES ('obsolete-run', ${child.id}, 1, 'codex', 'completed', '1969-01-01T00:00:00.000Z',
+        '1969-01-01T00:00:00.000Z', '{"obsolete":true}')`;
+
+    yield* threads.stopDelegatedTasks({
+      threadId: parent.id,
+      commandId: CommandId.make("stop-parent"),
+    });
+    const receipt = yield* receipts.getByCommandId(CommandId.make(`stop-parent:stop:${child.id}`));
+    expect(Option.isSome(receipt)).toBe(scenario.stopped);
+  }).pipe(Effect.provide(makeLayer())),
 );
 
 it.effect("forceStopThread refuses once a newer run has started without killing anything", () => {

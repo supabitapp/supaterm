@@ -1,5 +1,5 @@
 import { wholeUploadPercent } from "@supaterm/client-runtime/upload-progress";
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { mSource, msg, type Msg } from "gt-react";
 
 import type { MessageResolver } from "../i18n/messages";

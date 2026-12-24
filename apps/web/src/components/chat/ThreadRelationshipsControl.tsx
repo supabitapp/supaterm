@@ -27,20 +27,18 @@ import {
 } from "@supaterm/client-runtime/state/thread-relationships";
 import { isPreferredRemoteSubagent } from "@supaterm/client-runtime/state/thread-subagents";
 import { resolveLatestMergeBackRun } from "@supaterm/client-runtime/state/thread-workflows";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
+import { NodeId, type EnvironmentId, type ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import {
   isProviderNativeSubagentThread,
-  AuthOrchestrationOperateScope,
-  NodeId,
-  type EnvironmentId,
   type OrchestrationV2DelegatedFrom,
   type OrchestrationV2RemoteTaskChild,
-  type ServerProvider,
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadShell,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@supaterm/contracts";
-import { groupBy } from "effect/Array";
+} from "@supaterm/contracts/orchestrationV2";
+import type { ServerProvider } from "@supaterm/contracts/server";
+import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import {
@@ -658,7 +656,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
     active = [],
     previous = [],
     sideChats = [],
-  } = groupBy(visibleRelationships, ({ threadId, edge }) => {
+  } = Arr.groupBy(visibleRelationships, ({ threadId, edge }) => {
     if (isParentThreadRelationship(edge, props.threadId)) return "parent";
     if (graph.nodes.get(threadId)?.thread?.lineage.sideChat === true) return "sideChats";
     if (edge.kind === "fork") return "forks";
@@ -706,7 +704,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
       remoteByChild.set(key, remote);
     }
   }
-  const { remoteActive = [], remotePrevious = [] } = groupBy(
+  const { remoteActive = [], remotePrevious = [] } = Arr.groupBy(
     [...remoteByChild.values()].map((remote) => ({ remote })),
     ({ remote }) => (isFinishedAgentStatus(remote.status) ? "remotePrevious" : "remoteActive"),
   );

@@ -5,7 +5,7 @@ import { workspaceSize } from "./paneDrop";
 import { focusPaneComposer } from "./paneScope";
 import { useChatPaneStore } from "./store";
 import type { SideChatRequest } from "./sideChats";
-import type { ScopedThreadRef } from "@supaterm/contracts";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 
 export function openThreadBeside(target: ThreadRouteTarget, edge: PaneEdge): boolean {
   const { layout, split } = useChatPaneStore.getState();

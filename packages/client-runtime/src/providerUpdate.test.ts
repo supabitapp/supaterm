@@ -1,7 +1,9 @@
-import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@supaterm/contracts";
-import { describe, expect, it } from "vite-plus/test";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerProvider } from "@supaterm/contracts/server";
+import { expect, it } from "vite-plus/test";
 
-import { getProviderSummary, getProviderVersionAdvisoryPresentation } from "./providerStatus";
+import { providerVersionRow } from "./providerPageText.ts";
+import { getProviderVersionAdvisoryPresentation } from "./providerUpdate.ts";
 
 const provider: ServerProvider = {
   instanceId: ProviderInstanceId.make("codex"),
@@ -16,35 +18,6 @@ const provider: ServerProvider = {
   slashCommands: [],
   skills: [],
 };
-
-describe("getProviderSummary", () => {
-  it("does not hide a provider error behind a previous authenticated state", () => {
-    expect(
-      getProviderSummary({
-        ...provider,
-        status: "error",
-        message: "The provider process failed to start.",
-      }),
-    ).toEqual({
-      headline: "Unavailable",
-      detail: "The provider process failed to start.",
-    });
-  });
-
-  it("keeps authentication failures actionable when their provider status is error", () => {
-    expect(
-      getProviderSummary({
-        ...provider,
-        status: "error",
-        auth: { status: "unauthenticated" },
-        message: "Run codex login.",
-      }),
-    ).toEqual({
-      headline: "Not authenticated",
-      detail: "Run codex login.",
-    });
-  });
-});
 
 it("does not suggest copying a command that installs an incompatible latest version", () => {
   const advisory = {
@@ -114,4 +87,41 @@ it("shows compatibility in the version popover even when the installed version i
     emphasis: "normal",
     targetVersion: null,
   });
+});
+
+it("gives a phone one row: update it, or copy the command where Supaterm can't", () => {
+  const behind = {
+    ...provider,
+    versionAdvisory: {
+      status: "behind_latest" as const,
+      currentVersion: "1.0.0",
+      latestVersion: "2.0.0",
+      updateCommand: "npm install -g fixture@latest",
+      canUpdate: true,
+      checkedAt: provider.checkedAt,
+      message: "Install the update now or review provider settings.",
+    },
+  };
+  const row = (value: ServerProvider, locked = false) =>
+    providerVersionRow(value, {
+      enabled: true,
+      locked,
+      dispatching: false,
+      error: null,
+      environment: "Mac mini",
+    });
+  expect(row(provider)).toBeNull();
+  expect(row(behind)).toMatchObject({
+    label: "Update to v2.0.0",
+    does: { kind: "update" },
+    footer: null,
+  });
+  const byHand = { ...behind.versionAdvisory, canUpdate: false };
+  expect(row({ ...behind, versionAdvisory: byHand })).toMatchObject({
+    label: "Copy update command",
+    does: { kind: "copy", command: "npm install -g fixture@latest" },
+    footer: "Run it on Mac mini.",
+  });
+  // A session that can't change the provider isn't told to run the command either.
+  expect(row(behind, true)).toMatchObject({ does: { kind: "explain" } });
 });

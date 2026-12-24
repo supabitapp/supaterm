@@ -1,15 +1,14 @@
+import { type MilestoneEvent, MilestoneId } from "@supaterm/contracts/milestones";
 import {
-  type MilestoneEvent,
-  MilestoneId,
   type WorkflowCounts,
   type WorkflowRunProgress,
+  type WorkflowRunReference,
+  type WorkflowRunSubject,
   WorkflowReferenceKind,
   WorkflowRun,
-  type WorkflowRunReference,
   WorkflowRunStatus,
-  type WorkflowRunSubject,
   WorkflowStep,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/workflow";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";

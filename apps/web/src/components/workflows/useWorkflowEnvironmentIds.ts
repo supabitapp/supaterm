@@ -1,8 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { enabledEnvironmentIds } from "@supaterm/client-runtime/state/connections";
 import { workflowAvailability } from "@supaterm/client-runtime/workflows";
-import type { EnvironmentId } from "@supaterm/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 
 import { environmentCatalog } from "../../connection/catalog";
 import {

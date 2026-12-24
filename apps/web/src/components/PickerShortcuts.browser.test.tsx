@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@supaterm/shared/keybindings";
 import { Fragment, useState, type ReactNode } from "react";
 import { act, render as renderUi, stubGlobal, type Screen } from "../../test/render";

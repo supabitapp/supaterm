@@ -1,11 +1,8 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import {
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-  type OrchestrationV2ThreadProjection,
-} from "@supaterm/contracts";
+import { ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationV2ThreadProjection } from "@supaterm/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import * as IdAllocator from "@supaterm/provider-core/server/IdAllocator";
 import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
 import * as TextGenerationOperations from "@supaterm/provider-core/server/textGenerationOperations";

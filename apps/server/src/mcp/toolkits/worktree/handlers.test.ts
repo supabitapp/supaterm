@@ -4,16 +4,16 @@ import {
   EnvironmentId,
   EventId,
   MessageId,
-  ORCHESTRATION_PROTOCOL_VERSION,
   ProjectId,
-  ProviderInstanceId,
   RunId,
   ThreadId,
-  type ManagedPolicySummary,
-  type OrchestrationV2DomainEvent,
-  type RuntimeMode,
-  type WorktreeMcpHandoffResult,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts/environment";
+import type { ManagedPolicySummary } from "@supaterm/contracts/managedPolicy";
+import type { OrchestrationV2DomainEvent } from "@supaterm/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
+import type { WorktreeMcpHandoffResult } from "@supaterm/contracts/worktreeMcp";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

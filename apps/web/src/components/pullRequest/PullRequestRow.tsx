@@ -1,4 +1,4 @@
-import type { PullRequestAction } from "@supaterm/contracts";
+import type { PullRequestAction } from "@supaterm/contracts/pullRequest";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import { EyeIcon, type IconComponent, SearchIcon } from "@supaterm/icons";

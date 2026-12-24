@@ -80,6 +80,8 @@ function headline(
       return resolve(msg`This device's access to ${{ host }} was revoked`);
     case "missing_credential":
       return resolve(msg`Supaterm on ${{ host }} did not receive this device's sign-in`);
+    case "server_error":
+      return resolve(msg`Supaterm on ${{ host }} returned an error`);
     case null:
       break;
   }
@@ -133,6 +135,13 @@ function steps(
       return [
         resolve(
           msg`Check whether a reverse proxy in front of ${{ host }} is stripping the Authorization header, or pair this device again with a new pairing link from ${{ host }}.`,
+        ),
+      ];
+    case "server_error":
+      return [
+        resolve(msg`Retry. If it keeps failing, restart Supaterm on ${{ host }}.`),
+        resolve(
+          msg`If that doesn't help, copy the diagnostics and check Supaterm's log on ${{ host }} for the trace ID.`,
         ),
       ];
     case "relay-unreachable":

@@ -3,7 +3,7 @@ import {
   SIDE_PULSE_LED_STATES,
   type SidePulseColor,
   type SidePulseEffect,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/sidePulse";
 import { sidePulseEffectUsesColor, sidePulseProgram } from "@supaterm/shared/sidePulsePrograms";
 import { describe, expect, it } from "vite-plus/test";
 

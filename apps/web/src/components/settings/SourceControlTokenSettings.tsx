@@ -1,10 +1,10 @@
+import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { SecretReference } from "@supaterm/contracts/secretReference";
 import {
-  AuthSettingsWriteScope,
   isSecretReference,
-  type EnvironmentId,
-  type SecretReference,
   type SettingsSecretValue,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/settingsSecretValue";
 import { ExternalLinkIcon } from "@supaterm/icons";
 import { useState } from "react";
 

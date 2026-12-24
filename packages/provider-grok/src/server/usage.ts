@@ -1,4 +1,4 @@
-import type { UsageTokenTotals } from "@supaterm/contracts";
+import type { UsageTokenTotals } from "@supaterm/contracts/usage";
 import * as Effect from "effect/Effect";
 import * as Path from "effect/Path";
 

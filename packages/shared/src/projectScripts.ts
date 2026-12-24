@@ -1,14 +1,13 @@
-import {
-  isManagedSettingPath,
-  type ManagedPolicySummary,
-  MAX_SCRIPT_ID_LENGTH,
-  type ProjectId,
-  type ProjectScript,
-  type ProjectScriptTrigger,
-  type ServerSettings,
-  type SupatermProjectFile,
-  type SupatermProjectFileScript,
-} from "@supaterm/contracts";
+import type { ProjectId } from "@supaterm/contracts/baseSchemas";
+import { MAX_SCRIPT_ID_LENGTH } from "@supaterm/contracts/keybindings";
+import { isManagedSettingPath, type ManagedPolicySummary } from "@supaterm/contracts/managedPolicy";
+import type { ProjectScript } from "@supaterm/contracts/project";
+import type { ServerSettings } from "@supaterm/contracts/settings";
+import type {
+  SupatermProjectFile,
+  SupatermProjectFileScript,
+} from "@supaterm/contracts/supatermProjectFile";
+import type { ProjectScriptTrigger } from "@supaterm/contracts/workspaceFolders";
 
 type ProjectScriptSettings = Pick<
   ServerSettings,

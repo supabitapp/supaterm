@@ -33,19 +33,18 @@ import {
 import { useGT, useMessages } from "gt-react-native";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import {
   AuthOrchestrationOperateScope,
   AuthTerminalOperateScope,
   AuthTerminalReadScope,
-  EnvironmentId,
+} from "@supaterm/contracts/auth";
+import { EnvironmentId, MessageId, ThreadId, type RunId } from "@supaterm/contracts/baseSchemas";
+import {
   isProviderNativeSubagentThread,
-  MessageId,
-  type RunId,
-  ThreadId,
-  type ProjectScript,
   type ThreadPinnedMessage,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
+import type { ProjectScript } from "@supaterm/contracts/project";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import type { MessageJump, MessageJumpHandlers } from "@supaterm/client-runtime/message-jump";
@@ -94,7 +93,9 @@ import {
 } from "@supaterm/client-runtime/state/runtime";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import {
-  useSelectedQuietThreadStructure,
+  useQuietVisibleTurnItemsValue,
+  useSelectedThreadOutline,
+  useThreadStructureValue,
   useSelectedThreadDetailError,
   useSelectedThreadDetailHistory,
   useSelectedThreadDetailStatus,
@@ -124,6 +125,10 @@ import { useSelectedThreadRequests } from "../../state/use-selected-thread-reque
 import { useSelectedThreadWorktree } from "../../state/use-selected-thread-worktree";
 import { useMissingWorkspace } from "./useThreadWorkspace";
 import { useThreadComposerState } from "../../state/use-thread-composer-state";
+import type {
+  ThreadStructure,
+  ThreadStructureVisibleTurnItem,
+} from "@supaterm/client-runtime/state/models";
 import { resolveMergeBackTargetThreadId } from "@supaterm/client-runtime/state/thread-relationships";
 import { resolveProjectDisplayTitle } from "@supaterm/client-runtime/state/project-grouping";
 import { scratchProjectDefaultLabel } from "@supaterm/client-runtime/state/scratch-project-title";
@@ -193,6 +198,13 @@ interface ThreadInspectorSelection {
 }
 
 const EMPTY_PINNED_MESSAGES: ReadonlyArray<ThreadPinnedMessage> = [];
+
+const selectHasDeferredTurnWork = (rows: ReadonlyArray<ThreadStructureVisibleTurnItem>) =>
+  rows.some((row) => row.item.deferredWork?.deferredTurn === true);
+
+const selectRetryablePreparation = (structure: ThreadStructure | null) =>
+  structure !== null &&
+  workspacePreparationRetryRunIds(structure.runs, structure.turnItems).size > 0;
 
 function firstRouteParam(value: string | string[] | undefined): string | null {
   const first = Array.isArray(value) ? value[0] : value;
@@ -541,7 +553,7 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
     environmentId && threadIdRaw ? scopeThreadRef(environmentId, ThreadId.make(threadIdRaw)) : null;
   const goBack = useWorkspaceBackNavigation();
   const detailStatus = useSelectedThreadDetailStatus();
-  const detail = useSelectedQuietThreadStructure()?.projection.thread;
+  const detail = useSelectedThreadOutline()?.projection.thread;
   const parentKey =
     hidingAnywhere &&
     selectedThreadShell === null &&
@@ -800,6 +812,7 @@ function ThreadRouteContent(
     selectedThread,
     selectedThreadListed,
     selectedThreadCreation,
+    selectedThreadRef,
     selectedThreadProject,
     selectedEnvironmentConnection,
   } = useThreadSelection();
@@ -816,7 +829,11 @@ function ThreadRouteContent(
     selectedThread?.environmentId ?? null,
     AuthTerminalOperateScope,
   );
-  const selectedThreadDetail = useSelectedQuietThreadStructure()?.projection ?? null;
+  const selectedThreadDetail = useSelectedThreadOutline()?.projection ?? null;
+  const retryablePreparation = useThreadStructureValue(
+    selectedThreadRef,
+    selectRetryablePreparation,
+  );
   const detailHistory = useSelectedThreadDetailHistory();
   const mergeBackTargetThreadId = resolveMergeBackTargetThreadId(selectedThreadDetail);
   const mergeBackRun =
@@ -869,10 +886,10 @@ function ThreadRouteContent(
     label: "load earlier thread history",
     reportFailure: false,
   });
-  const hasDeferredTurnWork =
-    selectedThreadDetail?.visibleTurnItems.some(
-      (row) => row.item.deferredWork?.deferredTurn === true,
-    ) === true;
+  const hasDeferredTurnWork = useQuietVisibleTurnItemsValue(
+    selectedThreadRef,
+    selectHasDeferredTurnWork,
+  );
   const historyControls = (() => {
     const history = detailHistory;
     if (!selectedThread) {
@@ -1479,10 +1496,7 @@ function ThreadRouteContent(
       (selectedThreadCreation?.message.creation?.workspaceMode === "worktree" &&
         selectedThreadCreation.outcome == null),
     hasWorktree: selectedThread?.worktreePath != null,
-    retryablePreparation:
-      selectedThreadDetail !== null &&
-      workspacePreparationRetryRunIds(selectedThreadDetail.runs, selectedThreadDetail.turnItems)
-        .size > 0,
+    retryablePreparation,
     runs: selectedThreadDetail?.runs ?? [],
     userMessages: [
       ...(selectedThreadDetail?.messages ?? []).flatMap((message) =>

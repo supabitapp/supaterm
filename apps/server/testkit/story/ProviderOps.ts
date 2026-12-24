@@ -1,18 +1,19 @@
 import type {
   MessageId,
-  ModelSelection,
-  OrchestrationV2ProviderThread,
-  ProviderApprovalDecision,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderSessionId,
   ProviderThreadId,
   ProviderTurnId,
-  ProviderUserInputAnswers,
   RunId,
   RuntimeRequestId,
   ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import type { OrchestrationV2ProviderThread } from "@supaterm/contracts/orchestrationV2";
+import type { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type {
+  ProviderApprovalDecision,
+  ProviderUserInputAnswers,
+} from "@supaterm/contracts/providerPolicy";
 import * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
 
 interface CallViewBase {
@@ -61,6 +62,7 @@ export interface SteerTurnCallView extends CallViewBase {
   readonly messageId: MessageId;
   readonly text: string;
   readonly requeuedIfUnread: boolean;
+  readonly delegatedCompletion: boolean;
   readonly raw: ProviderAdapter.ProviderAdapterSteerInput;
 }
 

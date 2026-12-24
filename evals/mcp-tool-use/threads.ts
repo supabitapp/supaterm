@@ -1,4 +1,5 @@
-import { ORCHESTRATOR_MCP_RUNNING_TASK_NEXT, ThreadId } from "@supaterm/contracts";
+import { ThreadId } from "@supaterm/contracts/baseSchemas";
+import { ORCHESTRATOR_MCP_RUNNING_TASK_NEXT } from "@supaterm/contracts/orchestratorMcp";
 import { makeSideChatContext } from "../../apps/server/src/orchestration-v2/ContextHandoffService.ts";
 import { scenario, step } from "./grade.ts";
 

@@ -3,7 +3,7 @@
 import type * as NodeHttp from "node:http";
 import type * as NodeStream from "node:stream";
 import { DATABASE_MIGRATION_HEADER } from "@supaterm/shared/databaseMigrationLog";
-import type { DatabaseMigrationProgress, ServerStartupStatus } from "@supaterm/contracts";
+import type { DatabaseMigrationProgress, ServerStartupStatus } from "@supaterm/contracts/server";
 import { rawAsset } from "./rawAsset.ts";
 
 export function guardHttpResponseWriteErrors<T extends NodeHttp.Server>(

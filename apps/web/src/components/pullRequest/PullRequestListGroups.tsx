@@ -1,4 +1,5 @@
-import type { EnvironmentId, PullRequestAction } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { PullRequestAction } from "@supaterm/contracts/pullRequest";
 import { type EnvironmentPullRequestEntry } from "@supaterm/client-runtime/pull-request-list-merge";
 import { EyeIcon, type IconComponent, LayersIcon, PenLineIcon, UsersIcon } from "@supaterm/icons";
 import { Fragment, useDeferredValue, type RefCallback } from "react";

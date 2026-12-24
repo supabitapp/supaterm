@@ -6,7 +6,7 @@ import {
   composerDraftHasUserContent,
   draftThreadHasOpenPreview,
 } from "~/composerDraftStore";
-import type { ScopedProjectRef } from "@supaterm/contracts";
+import type { ScopedProjectRef } from "@supaterm/contracts/environment";
 import { scopedProjectKey, scopeProjectRef } from "@supaterm/client-runtime/environment";
 import { isScratchProject } from "@supaterm/client-runtime/state/projects";
 import {

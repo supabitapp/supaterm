@@ -1,9 +1,6 @@
-import type {
-  BackgroundScope,
-  ChatAttachment,
-  ServerSettings,
-  ServerSettingsError,
-} from "@supaterm/contracts";
+import type { BackgroundScope } from "@supaterm/contracts/background";
+import type { ChatAttachment } from "@supaterm/contracts/chatAttachment";
+import type { ServerSettings, ServerSettingsError } from "@supaterm/contracts/settings";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 import type * as Option from "effect/Option";

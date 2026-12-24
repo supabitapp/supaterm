@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { buildProjectGroups } from "@supaterm/client-runtime/state/project-grouping";
 import { isSettingsScopeConfigPending } from "@supaterm/client-runtime/state/shared-settings";
 import { useLocale, useMessages } from "gt-react-native";

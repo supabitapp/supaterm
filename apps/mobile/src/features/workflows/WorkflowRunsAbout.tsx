@@ -4,7 +4,7 @@ import {
   workflowAvailability,
   workflowRunState,
 } from "@supaterm/client-runtime/workflows";
-import type { WorkflowRunsAboutInput } from "@supaterm/contracts";
+import type { WorkflowRunsAboutInput } from "@supaterm/contracts/workflow";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
 import { Pressable, View } from "react-native";

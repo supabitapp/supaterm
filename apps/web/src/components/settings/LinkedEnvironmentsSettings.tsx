@@ -15,13 +15,10 @@ import {
   linkRequestFailureMessage,
   staleLinkChoices,
 } from "@supaterm/client-runtime/link-request";
-import {
-  AuthAccessWriteScope,
-  type AuthMcpClientAccess,
-  type EnvironmentId,
-  type PeerLinkSummary,
-  resolveEnvironmentMachineKind,
-} from "@supaterm/contracts";
+import { AuthAccessWriteScope, type AuthMcpClientAccess } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { PeerLinkSummary } from "@supaterm/contracts/peerLink";
+import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
 import { ArrowRightIcon, PlusIcon, UnlinkIcon } from "@supaterm/icons";
 import {
   isAtomCommandInterrupted,

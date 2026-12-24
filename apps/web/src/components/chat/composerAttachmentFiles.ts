@@ -1,9 +1,9 @@
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   isProviderSendTurnSupportedImageMimeType,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
-  type ServerConfig,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/chatAttachment";
+import type { ServerConfig } from "@supaterm/contracts/server";
 import {
   indirectUploadRoute,
   type IndirectUploadRoute,

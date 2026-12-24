@@ -2,8 +2,9 @@ import { useAtomValue } from "@effect/atom-react";
 import type { DeviceScreenSize } from "@supaterm/client-runtime/device/stream";
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
 import { shouldShowFloatingBrowser } from "@supaterm/client-runtime/preview/floating-browser";
-import { FILL_PREVIEW_VIEWPORT, type ScopedThreadRef } from "@supaterm/contracts";
-import { Atom } from "effect/reactivity";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import { FILL_PREVIEW_VIEWPORT } from "@supaterm/contracts/preview";
+import * as Atom from "effect/reactivity/Atom";
 import { useState } from "react";
 import { create } from "zustand";
 

@@ -1,5 +1,6 @@
 import { BearerConnectionTarget } from "@supaterm/client-runtime/connection";
-import { DEFAULT_CLIENT_SETTINGS, EnvironmentId } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { DEFAULT_CLIENT_SETTINGS } from "@supaterm/contracts/settings";
 import * as Option from "effect/Option";
 import { expect, it } from "vite-plus/test";
 

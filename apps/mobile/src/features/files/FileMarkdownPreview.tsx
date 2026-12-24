@@ -1,5 +1,5 @@
 import { settlePromise } from "@supaterm/client-runtime/state/runtime";
-import type { EnvironmentId, ThreadId } from "@supaterm/contracts";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { resolveMobileMarkdownMediaSource } from "../../lib/markdownMediaSource";
 import { getBrowseDirectoryPath } from "@supaterm/client-runtime/state/projects";
 import { maskMarkdownFrontmatter } from "@supaterm/shared/markdownFrontmatter";

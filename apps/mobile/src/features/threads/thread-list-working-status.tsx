@@ -3,7 +3,7 @@ import {
   formatRowDuration,
   workingDurationShownMs,
 } from "@supaterm/client-runtime/state/thread-timing";
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { useMessages } from "gt-react-native";
 import { memo } from "react";
 import { Platform, Text as RNText } from "react-native";

@@ -3,7 +3,8 @@ import { useClientSettings } from "~/hooks/useSettings";
 import { useProjectIconFallbacks } from "~/state/projects";
 import { textDirection } from "~/textDirection";
 import { scopeProjectRef, scopeThreadRef } from "@supaterm/client-runtime/environment";
-import type { ThreadContextRecord, ProjectId } from "@supaterm/contracts";
+import type { ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ThreadContextRecord } from "@supaterm/contracts/composerContext";
 import { Link } from "@tanstack/react-router";
 import { MessagesSquareIcon } from "@supaterm/icons";
 

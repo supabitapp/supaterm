@@ -1,4 +1,5 @@
-import type { RepositoryIdentity, SourceControlProviderError } from "@supaterm/contracts";
+import type { RepositoryIdentity } from "@supaterm/contracts/environment";
+import type { SourceControlProviderError } from "@supaterm/contracts/sourceControl";
 import { parseGitRemoteHost } from "@supaterm/source-control-core/shared/definition";
 import { repositoryPathFromRemoteUrl } from "@supaterm/source-control-core/server/SourceControlProvider";
 import { withoutRemoteUrlCredentials } from "@supaterm/shared/cloneUrl";

@@ -17,7 +17,9 @@ import {
   QUEUED_TURN_START_GRACE_MS,
 } from "@supaterm/client-runtime/state/thread-snooze";
 import type { TimestampFormat } from "@supaterm/contracts/settings";
-import type { ProjectIconColor, ScopedProjectRef, ThreadGroup } from "@supaterm/contracts";
+import type { ScopedProjectRef } from "@supaterm/contracts/environment";
+import type { ThreadGroup } from "@supaterm/contracts/orchestrationV2";
+import type { ProjectIconColor } from "@supaterm/contracts/project";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {

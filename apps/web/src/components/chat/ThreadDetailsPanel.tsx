@@ -1,12 +1,8 @@
-import type {
-  EditorId,
-  EnvironmentId,
-  ProjectId,
-  ProjectScript,
-  ResolvedKeybindingsConfig,
-  SourceControlProviderKind,
-  ThreadId,
-} from "@supaterm/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { EditorId } from "@supaterm/contracts/editor";
+import type { ResolvedKeybindingsConfig } from "@supaterm/contracts/keybindings";
+import type { ProjectScript } from "@supaterm/contracts/project";
+import type { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
 import { isScratchProject } from "@supaterm/client-runtime/state/projects";
@@ -50,7 +46,7 @@ import {
 } from "./threadDetailsItems";
 import { ThreadDetailsBlocks } from "./ThreadDetailsBlocks";
 import { useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useClientSettings } from "../../hooks/useSettings";
 import { SlidersHorizontalIcon } from "@supaterm/icons";
 import { serverEnvironment } from "../../state/server";
@@ -162,6 +158,11 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
     scratchWorkspaceRoot !== undefined &&
     project !== null &&
     !isScratchProject(project, scratchWorkspaceRoot);
+  // Until its new worktree exists, `gitCwd` is the project's checkout, whose changes it won't get.
+  const awaitsNewWorktree =
+    props.offersWorkspaceModes &&
+    (props.forceNewWorktree || (props.envMode === "worktree" && props.worktreePath === null));
+  const showChanges = visible.changes && !awaitsNewWorktree;
   const branchToolbarProps = {
     // Workspace modes follow the composer's rule, not this folder's own status.
     showGitControls: props.offersWorkspaceModes,
@@ -195,7 +196,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
       handle={props.handle}
       contentKey={`${order.join()}:${THREAD_DETAILS_ITEMS.filter((item) => visible[item.id])
         .map((item) => item.id)
-        .join()}`}
+        .join()}:${showChanges}`}
       onContextMenu={(event) => {
         // Popups the card opens bubble here through React; they, fields, links, and selected text
         // keep their own menus.
@@ -218,8 +219,8 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
       {(density) => {
         // Section flags follow the rows that will render, so no empty section steals the divider rule.
         const show = {
-          environment: density === "full" && showEnvironment && visible.environment,
-          openIn: density !== "essential" && visible.openIn && props.showOpenInPicker,
+          environment: showEnvironment && visible.environment,
+          openIn: visible.openIn && props.showOpenInPicker,
           scripts: visible.scripts && props.activeProjectActions !== undefined,
           branch: offersGit && folderIsRepo && visible.branch,
           // Without a branch selector, linked pull requests and issues still need somewhere to show.
@@ -229,7 +230,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             offersGit &&
             props.activeProjectName !== undefined &&
             (folderIsRepo || (!tracksFolders && taskFolder === null)) &&
-            (visible.gitActions || (visible.changes && folderIsRepo)),
+            (visible.gitActions || (showChanges && folderIsRepo)),
           // Also for a project that tracks nothing: a thread can change a submodule.
           repositories: offersGit && density !== "essential" && visible.repositories,
           context: !props.draftId && visible.context,
@@ -296,7 +297,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               <GitActionsControl
                 compact={density !== "full"}
                 showActions={visible.gitActions}
-                showChanges={visible.changes}
+                showChanges={showChanges}
                 gitCwd={props.gitCwd}
                 name={props.activeProjectName ?? ""}
                 workspaceMutationId={props.workspaceMutationId}
@@ -365,7 +366,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
         return (
           <>
             <div className="group/details-items">
-              <ThreadDetailsBlocks order={order} blocks={blocks} density={density} />
+              <ThreadDetailsBlocks order={order} blocks={blocks} />
 
               {/* Shown only when no section above has content, so an emptied card can be refilled.
                   `:not(:empty)` instead of `>*` makes WebKit restyle the page for each added icon. */}

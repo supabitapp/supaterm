@@ -1,14 +1,11 @@
+import { ProviderDriverKind, type ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import {
-  AntigravitySettings,
-  ClaudeSettings,
-  CodexSettings,
-  ProviderDriverKind,
   type ProviderInstallCancelInput,
   type ProviderInstallState,
-  type ProviderInstanceId,
-  ProviderSetupError,
   type ProviderSetupInput,
-} from "@supaterm/contracts";
+  ProviderSetupError,
+} from "@supaterm/contracts/providerSetup";
+import { AntigravitySettings, ClaudeSettings, CodexSettings } from "@supaterm/contracts/settings";
 import { resolveCommandPath } from "@supaterm/shared/shell";
 import type { VendorCliInstallDriver } from "@supaterm/shared/vendorCliInstall";
 import * as Context from "effect/Context";

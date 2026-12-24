@@ -3,12 +3,11 @@ import {
   CommandId,
   EnvironmentId,
   MessageId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   RunId,
   ThreadId,
-  type ScopedThreadRef,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { useLayoutEffect } from "react";
 import { act, render as renderUi, type Screen } from "../../../test/render";
 import { describe, expect, it, vi } from "vite-plus/test";

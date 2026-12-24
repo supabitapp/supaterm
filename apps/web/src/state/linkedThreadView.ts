@@ -8,9 +8,12 @@ import {
   resolveLinkedThreadOpen,
   supportsLinkedClientPairing,
 } from "@supaterm/client-runtime/linked-thread";
-import type { IrohRelayUrls, EnvironmentId, ScopedThreadRef, ThreadId } from "@supaterm/contracts";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { IrohRelayUrls } from "@supaterm/contracts/relay";
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { TurnItemSource } from "../components/chat/timelineRowContext";
 import {

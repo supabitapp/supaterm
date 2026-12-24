@@ -1,6 +1,7 @@
 import * as Schema from "effect/Schema";
 import { useSyncExternalStore } from "react";
-import type { EnvironmentId, VoiceTranscriptionDestination } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { VoiceTranscriptionDestination } from "@supaterm/contracts/settings";
 import { randomUUID } from "../lib/utils";
 import { AudioDestination } from "./audioDestination";
 import {

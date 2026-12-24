@@ -1,7 +1,8 @@
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { deviceHostTraits } from "@supaterm/client-runtime/device/hub-access";
 import * as Schema from "effect/Schema";
-import type { DeviceHostSummary, DeviceSummary, EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { DeviceHostSummary, DeviceSummary } from "@supaterm/contracts/device";
 import { useRef, useState } from "react";
 import {
   captureDeviceScreenshot,

@@ -1,11 +1,10 @@
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   IssueListEntry,
   IssueListResult,
   IssueTrackerKind,
   IssueTrackerSummary,
-  ProjectId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/issue";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

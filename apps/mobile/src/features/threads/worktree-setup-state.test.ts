@@ -1,9 +1,5 @@
-import {
-  MessageId,
-  ScheduledTaskId,
-  ThreadId,
-  type WorktreeSetupSnapshot,
-} from "@supaterm/contracts";
+import { MessageId, ScheduledTaskId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { WorktreeSetupSnapshot } from "@supaterm/contracts/worktreeSetup";
 import {
   resolveVisibleWorktreeSetup,
   skippableWorktreePrompt,

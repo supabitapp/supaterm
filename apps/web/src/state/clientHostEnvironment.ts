@@ -1,6 +1,6 @@
 import type { ConnectionTarget } from "@supaterm/client-runtime/connection";
-import type { EnvironmentId } from "@supaterm/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 import { isLoopbackHostname } from "../environments/primary/target";
 import { environmentPresentations } from "./presentation";
 import { hostEnvironmentIdAtom } from "./primaryEnvironment";

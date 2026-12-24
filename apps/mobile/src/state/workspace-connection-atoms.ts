@@ -1,11 +1,11 @@
 import type { EnvironmentPresentation, NetworkStatus } from "@supaterm/client-runtime/connection";
 import type { EnvironmentCatalogState } from "@supaterm/client-runtime/state/connections";
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
   createEnvironmentSummaryAtoms,
   leftOutEnvironmentIds,
 } from "@supaterm/client-runtime/state/presentation";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { projectWorkspaceConnectionState } from "./workspaceModel";
 

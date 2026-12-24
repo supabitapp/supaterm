@@ -2,7 +2,7 @@ import { MousePointer, MousePointerFilled } from "@supaterm/icons/nodes";
 import type {
   DesktopPreviewAnnotationTheme,
   DesktopPreviewRecordingInput,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/ipc";
 
 import {
   DEFAULT_RECORDING_INPUT_OPTIONS,

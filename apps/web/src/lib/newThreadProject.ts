@@ -5,11 +5,9 @@ import {
 } from "@supaterm/client-runtime/state/new-thread-project";
 import { selectProjectGroupingSettings } from "@supaterm/client-runtime/state/project-grouping";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type ScopedProjectRef,
-} from "@supaterm/contracts";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@supaterm/contracts/environment";
 
 import { getClientSettings } from "../hooks/useSettings";
 import { appAtomRegistry } from "../rpc/atomRegistry";

@@ -1,7 +1,7 @@
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
 import { pastedSecretReference } from "@supaterm/client-runtime/secret-request";
 import { atomCommandFailureMessage, runAtomCommand } from "@supaterm/client-runtime/state/runtime";
-import { EnvironmentId, ThreadId, TurnItemId } from "@supaterm/contracts";
+import { EnvironmentId, ThreadId, TurnItemId } from "@supaterm/contracts/baseSchemas";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { expect, it } from "vite-plus/test";

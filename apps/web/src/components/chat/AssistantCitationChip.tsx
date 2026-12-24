@@ -1,5 +1,6 @@
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
-import type { AssistantCitation, ResponseContextRecord } from "@supaterm/contracts";
+import type { AssistantCitation } from "@supaterm/contracts/assistantCitations";
+import type { ResponseContextRecord } from "@supaterm/contracts/composerContext";
 import {
   assistantCitationExcerpt,
   assistantCitationLabel,

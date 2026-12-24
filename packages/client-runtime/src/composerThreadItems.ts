@@ -1,11 +1,10 @@
-import {
-  isListedThreadLineage,
-  type EnvironmentContextRecord,
-  type EnvironmentId,
-  type EnvironmentMachineKind,
-  type ThreadContextRecord,
-  type ThreadId,
-} from "@supaterm/contracts";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type {
+  EnvironmentContextRecord,
+  ThreadContextRecord,
+} from "@supaterm/contracts/composerContext";
+import type { EnvironmentMachineKind } from "@supaterm/contracts/environment";
+import { isListedThreadLineage } from "@supaterm/contracts/orchestrationV2";
 import {
   canReferenceThread,
   environmentContextRecord,

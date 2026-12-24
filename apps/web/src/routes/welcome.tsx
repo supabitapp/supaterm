@@ -7,7 +7,8 @@ import {
   useRouter,
 } from "@tanstack/react-router";
 import { useState } from "react";
-import { EnvironmentId, ProviderInstanceId } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import * as Schema from "effect/Schema";
 import * as Option from "effect/Option";
 

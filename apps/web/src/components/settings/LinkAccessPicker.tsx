@@ -1,4 +1,4 @@
-import { AuthMcpClientAccess } from "@supaterm/contracts";
+import { AuthMcpClientAccess } from "@supaterm/contracts/auth";
 import { useId } from "react";
 
 import { accessConfig } from "../auth/ConnectAgentSurface";

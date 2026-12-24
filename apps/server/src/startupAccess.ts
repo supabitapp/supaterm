@@ -1,7 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import -- The private-network gate guards the node:http server.
 import type * as NodeHttp from "node:http";
 import * as NodeNet from "node:net";
-import type { ServerDirectEndpoint } from "@supaterm/contracts";
+import type { ServerDirectEndpoint } from "@supaterm/contracts/server";
 import { tunnelTransportOfSocket } from "./relay/tunnelPeer.ts";
 import * as Clock from "effect/Clock";
 import * as NodeOS from "node:os";
@@ -17,7 +17,7 @@ import { QrCode } from "@supaterm/shared/qrCode";
 import { buildPairingAppLink, buildPairingUrl } from "@supaterm/shared/remote";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as Effect from "effect/Effect";
-import { HttpServer } from "effect/http";
+import * as HttpServer from "effect/http/HttpServer";
 import * as NetAddress from "effect/net/NetAddress";
 
 import * as ServerConfig from "./config.ts";

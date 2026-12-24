@@ -1,19 +1,17 @@
+import type { CommandId, GuestShareId, NodeId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
-  type CommandId,
-  GUEST_REQUEST_NODE_DEPTH,
   type GuestCancelRequest,
   type GuestHoldRequest,
-  guestRequestAction,
   type GuestRespondRequest,
-  guestShareAccess,
-  type GuestShareId,
   type GuestStopRequest,
-  type NodeId,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2ExecutionNode,
   type ThreadGuestShare,
-  type ThreadId,
-} from "@supaterm/contracts";
+  guestShareAccess,
+} from "@supaterm/contracts/guestShare";
+import { GUEST_REQUEST_NODE_DEPTH, guestRequestAction } from "@supaterm/contracts/guestStream";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2ExecutionNode,
+} from "@supaterm/contracts/orchestrationV2";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 

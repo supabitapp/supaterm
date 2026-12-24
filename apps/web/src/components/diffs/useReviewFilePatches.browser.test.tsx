@@ -1,7 +1,9 @@
 import { RegistryContext } from "@effect/atom-react";
-import type { ReviewDiffPreviewSource } from "@supaterm/contracts";
-import { EnvironmentId } from "@supaterm/contracts";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ReviewDiffPreviewSource } from "@supaterm/contracts/review";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Option from "effect/Option";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";

@@ -1,4 +1,5 @@
-import type { EnvironmentId, PullRequestLinkedThreadsResult } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { PullRequestLinkedThreadsResult } from "@supaterm/contracts/pullRequest";
 
 import type { PaneSplitEdge } from "./chatPanes/layout";
 import type { DraftId } from "./composerDraftStore";

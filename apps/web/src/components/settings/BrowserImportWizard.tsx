@@ -1,6 +1,9 @@
 import { PermissionChecklist, PermissionContinueButton } from "../permissions/PermissionChecklist";
 import { usePermissionStatus } from "../permissions/usePermissionStatus";
-import type { BROWSER_IMPORT_FAILURE_COPY, BrowserImportSource } from "@supaterm/contracts";
+import type {
+  BROWSER_IMPORT_FAILURE_COPY,
+  BrowserImportSource,
+} from "@supaterm/contracts/browserImport";
 import { browserImportFailureMessage } from "@supaterm/client-runtime/contract-labels";
 import { ArrowDownIcon, ArrowRightIcon, CheckIcon, HardDriveIcon } from "@supaterm/icons";
 import { useRef, useState } from "react";

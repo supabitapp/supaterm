@@ -1,10 +1,8 @@
 import { useGT, useMessages } from "gt-react";
-import type {
-  ModelSelection,
-  ProviderInstanceId,
-  ResolvedKeybindingsConfig,
-  RuntimeMode,
-} from "@supaterm/contracts";
+import type { ResolvedKeybindingsConfig } from "@supaterm/contracts/keybindings";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import { createModelSelection } from "@supaterm/shared/model";
 import { type ComponentProps, memo, use } from "react";
 

@@ -1,14 +1,12 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
 import { revisionedQuery } from "@supaterm/client-runtime/state/revisionedQuery";
-import {
-  AuthTerminalOperateScope,
-  EnvironmentId,
-  ProjectId,
-  type ProjectScript,
-} from "@supaterm/contracts";
+import { AuthTerminalOperateScope } from "@supaterm/contracts/auth";
+import { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ProjectScript } from "@supaterm/contracts/project";
 import type { ProjectFileAction } from "@supaterm/shared/projectScripts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { projectScriptTriggers } from "../../projectScripts";
 import { ensureProjectScriptsApproved } from "../../projectScriptsApproval";

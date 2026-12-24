@@ -1,4 +1,5 @@
-import { ATTACHMENT_UPLOAD_URL_TTL_MS, OrchestratorMcpFailure } from "@supaterm/contracts";
+import { ATTACHMENT_UPLOAD_URL_TTL_MS } from "@supaterm/contracts/assets";
+import { OrchestratorMcpFailure } from "@supaterm/contracts/orchestratorMcp";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

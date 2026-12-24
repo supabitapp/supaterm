@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as Terminal from "effect/Terminal";
-import { Prompt } from "effect/cli";
+import * as Prompt from "effect/cli/Prompt";
 
 const choices = {
   relay: ["Encrypted Relay", "Connect across networks without opening a port."],

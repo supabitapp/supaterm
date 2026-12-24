@@ -1,6 +1,7 @@
 import { PlusIcon, XIcon } from "@supaterm/icons";
 import { useState, type SetStateAction } from "react";
-import type { ProviderDriverKind, ServerProviderModel } from "@supaterm/contracts";
+import type { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import type { ServerProviderModel } from "@supaterm/contracts/server";
 import type { CustomModelDefinition } from "@supaterm/shared/model";
 
 import { cn } from "../../lib/utils";

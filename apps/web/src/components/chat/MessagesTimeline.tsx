@@ -7,6 +7,12 @@ import type { ToolCallDiffTarget } from "../../diffPanelStore";
 import { AudioPreviewUnmountContext } from "../files/AudioPreview";
 import { createTimelineMinimapPosition, TimelineMinimap } from "./TimelineMinimap";
 import {
+  expandRunFold,
+  INITIAL_RUN_FOLDS,
+  runFoldsAfterLatestRunChange,
+  toggleRunFold,
+} from "@supaterm/client-runtime/work-log/run-folds";
+import {
   type WorkGroupViewState,
   type TimelineRowSharedState,
   type TimelineRowActivityState,
@@ -69,17 +75,19 @@ import { WorkLogBlock, WorkLogGroupContent, WorkLogRow } from "./WorkLog";
 import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
 import { expandedWorkGroupIds, nextWorkGroupTransition } from "./workGroupDisclosure";
 import { useWorkGroupDisclosures } from "./useWorkGroupDisclosures";
+import type { AssistantCitation } from "@supaterm/contracts/assistantCitations";
 import type {
   RunId,
-  AssistantCitation,
-  WorktreeSetupSnapshot,
-  OrchestrationV2TurnItem,
   ThreadId,
   MessageId,
   EnvironmentId,
   RunAttemptId,
+} from "@supaterm/contracts/baseSchemas";
+import type {
+  OrchestrationV2TurnItem,
   ThreadPinnedMessage,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
+import type { WorktreeSetupSnapshot } from "@supaterm/contracts/worktreeSetup";
 import { deriveTimelineMinimapItems, type TimelineMinimapItem } from "./timelineMinimapItems";
 import { parseScopedThreadKey } from "@supaterm/client-runtime/environment";
 import { resolveWorkGroupScrollAnchor } from "@supaterm/client-runtime/work-log/scroll-anchor";
@@ -536,8 +544,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
     ...timelineListStateFor(listIdentityKey),
     findOpenAtOpening: findOpen,
   }));
-  const [expandedRunIds, setExpandedRunIds] = useState<ReadonlySet<RunId>>(
-    () => listState.rememberedPosition?.disclosures?.runs ?? new Set(),
+  const [runFolds, setRunFolds] = useState(
+    () => listState.rememberedPosition?.disclosures?.runs ?? INITIAL_RUN_FOLDS,
   );
   const [expandedAttemptIds, setExpandedAttemptIds] = useState<ReadonlySet<RunAttemptId>>(
     () => listState.rememberedPosition?.disclosures?.attempts ?? new Set(),
@@ -557,7 +565,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     () => new Map(),
   );
   const [fullscreenAppRowId, setFullscreenAppRowId] = useState<string | null>(null);
-  let paintedExpandedRunIds = expandedRunIds;
+  let paintedRunFolds = runFolds;
   let paintedExpandedAttemptIds = expandedAttemptIds;
   const identityChanged = listState.identity !== listIdentityKey;
   const { rememberedPosition, workGroupViewState } = identityChanged
@@ -576,9 +584,9 @@ const ConversationTimeline = memo(function ConversationTimeline({
     // A viewer pinned in another thread must not keep live follow off here,
     // nor when that thread comes back.
     setFullscreenAppRowId(null);
-    paintedExpandedRunIds = rememberedPosition?.disclosures?.runs ?? new Set();
+    paintedRunFolds = rememberedPosition?.disclosures?.runs ?? INITIAL_RUN_FOLDS;
     paintedExpandedAttemptIds = rememberedPosition?.disclosures?.attempts ?? new Set();
-    setExpandedRunIds(paintedExpandedRunIds);
+    setRunFolds(paintedRunFolds);
     setExpandedAttemptIds(paintedExpandedAttemptIds);
   }
   const [workGroupDisclosures, beginWorkGroupTransition] = useWorkGroupDisclosures(
@@ -589,7 +597,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const citationThreadRef = parseScopedThreadKey(routeThreadKey);
   const openPullRequest = useOpenPrLink(citationThreadRef ?? undefined);
   const expandCitedRun = (runId: RunId) => {
-    setExpandedRunIds((current) => (current.has(runId) ? current : new Set([...current, runId])));
+    setRunFolds((folds) => expandRunFold(folds, runId));
   };
   const [minimapStripMap] = useState(() => new Map<string, HTMLSpanElement>());
   const disclosureSettleRef = useRef<{
@@ -670,15 +678,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
 
   const onToggleTurnFold = (runId: RunId) => {
     preserveDisclosurePosition(`turn-fold:${runId}`);
-    setExpandedRunIds((existing) => {
-      const next = new Set(existing);
-      if (next.has(runId)) {
-        next.delete(runId);
-      } else {
-        next.add(runId);
-      }
-      return next;
-    });
+    setRunFolds((folds) => toggleRunFold(folds, runId));
   };
   const onToggleWorkGroup = (
     groupId: string,
@@ -710,24 +710,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     if (identity !== listIdentityKey || !latestRun || previous?.runId === undefined) {
       return;
     }
-    if (latestRun.runId === previous.runId) {
-      if (previous.status === "running" && latestRun.status === "interrupted") {
-        setExpandedRunIds((existing) => {
-          const next = new Set(existing);
-          next.add(latestRun.runId);
-          return next;
-        });
-      }
-      return;
-    }
-    setExpandedRunIds((existing) => {
-      if (!existing.has(previous.runId)) {
-        return existing;
-      }
-      const next = new Set(existing);
-      next.delete(previous.runId);
-      return next;
-    });
+    setRunFolds((folds) => runFoldsAfterLatestRunChange(folds, previous, latestRun));
   }, [latestRun, listIdentityKey]);
 
   const screenReaderAnnouncements = useClientSettings(
@@ -751,9 +734,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   if (expandedFindRunId !== activeFindRunId) {
     setExpandedFindRunId(activeFindRunId);
     if (activeFindRunId) {
-      setExpandedRunIds((previous) =>
-        previous.has(activeFindRunId) ? previous : new Set(previous).add(activeFindRunId),
-      );
+      setRunFolds((folds) => expandRunFold(folds, activeFindRunId));
     }
   }
   // A cited response folded inside a turn opens its fold once per activation;
@@ -783,9 +764,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     );
     setCitationExpandedFor(citationRequest.key);
     if (citedRunId) {
-      setExpandedRunIds((previous) =>
-        previous.has(citedRunId) ? previous : new Set(previous).add(citedRunId),
-      );
+      setRunFolds((folds) => expandRunFold(folds, citedRunId));
     }
     const citedAttempt = citedEntry.attempt;
     if (citedAttempt?.status === "superseded") {
@@ -794,10 +773,9 @@ const ConversationTimeline = memo(function ConversationTimeline({
       );
     }
   }
-  const visibleExpandedRunIds =
-    !activeFindRunId || paintedExpandedRunIds.has(activeFindRunId)
-      ? paintedExpandedRunIds
-      : new Set(paintedExpandedRunIds).add(activeFindRunId);
+  const { expandedRunIds } = activeFindRunId
+    ? expandRunFold(paintedRunFolds, activeFindRunId)
+    : paintedRunFolds;
 
   const activeFindAttemptId = activeFindMatch
     ? timelineEntries.find((entry) => entry.id === activeFindMatch.entryId)?.attempt?.id
@@ -826,7 +804,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     pendingApprovalRequestIds,
     latestRun,
     runningRunId,
-    expandedRunIds: visibleExpandedRunIds,
+    expandedRunIds,
     subagentRequests,
     expandedAttemptIds: visibleExpandedAttemptIds,
     workGroupDisclosures,
@@ -1200,7 +1178,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
             scrollOffset: element.scrollTop,
             atEnd: isAtEnd,
             disclosures: {
-              runs: paintedExpandedRunIds,
+              runs: paintedRunFolds,
               workGroups: rememberedWorkGroupIds,
               attempts: paintedExpandedAttemptIds,
               workGroupState: workGroupViewState,

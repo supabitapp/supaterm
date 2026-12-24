@@ -1,4 +1,4 @@
-import type { ProjectId } from "@supaterm/contracts";
+import type { ProjectId } from "@supaterm/contracts/baseSchemas";
 import type { SidebarProjectSortOrder, SidebarThreadSortOrder } from "@supaterm/contracts/settings";
 import {
   generateSpreadPinOrderKeys,

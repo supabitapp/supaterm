@@ -1,8 +1,9 @@
 import { linkableMachine, supportsPeerLinks } from "@supaterm/client-runtime/link-request";
 import { DIRECT_LINK_PAIRING } from "@supaterm/client-runtime/state/peerLinks";
 import { waitForAtomValue } from "@supaterm/client-runtime/state/wait-for-atom-value";
-import { sessionHasFullAccess, type EnvironmentId } from "@supaterm/contracts";
-import { Atom } from "effect/reactivity";
+import { sessionHasFullAccess } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { clientHostEnvironmentAtom } from "./clientHostEnvironment";

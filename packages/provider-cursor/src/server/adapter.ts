@@ -12,11 +12,12 @@ import { splitsSurrogatePair } from "@supaterm/shared/assistantCitations";
 import { imageMimeTypeFromBytes } from "@supaterm/shared/image";
 import { formatReadToolLabel, formatSearchToolLabel } from "@supaterm/shared/toolActivity";
 import * as HostProcess from "@supaterm/shared/HostProcess";
+import { mcpServerVariableRecord } from "@supaterm/contracts/agentTools";
+import type { ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ChatAttachment } from "@supaterm/contracts/chatAttachment";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import {
   isOrchestrationV2WorkActive,
-  defaultInstanceIdForDriver,
-  type ChatAttachment,
-  type ModelSelection,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2ExecutionNode,
   type OrchestrationV2PlanArtifact,
@@ -27,11 +28,12 @@ import {
   type OrchestrationV2ProviderTurn,
   type OrchestrationV2Subagent,
   type OrchestrationV2TurnItem,
-  mcpServerVariableRecord,
+} from "@supaterm/contracts/orchestrationV2";
+import {
+  defaultInstanceIdForDriver,
   type ProviderInstanceId,
-  type ServerProviderModel,
-  type ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/providerInstance";
+import type { ServerProviderModel } from "@supaterm/contracts/server";
 import * as Cache from "effect/Cache";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -314,12 +316,32 @@ function cursorBlockedMcpServersNotice(servers: ReadonlyArray<string>): string {
   ].join("\n\n");
 }
 
-const classifyCursorModelRejection =
-  (modelSelection: ModelSelection) => (error: CursorAgentSdk.CursorAgentSdkRunnerError) =>
-    isCursorSdkError(error.cause, "ConfigurationError") &&
-    error.cause.message.startsWith("Cannot use this model:")
+class CursorSandboxUnavailableError extends Schema.TaggedError<CursorSandboxUnavailableError>()(
+  "CursorSandboxUnavailableError",
+  {
+    platform: Schema.String,
+    cause: Schema.Defect(),
+  },
+) {
+  override get message(): string {
+    return this.platform === "win32"
+      ? "Cursor has no command sandbox on Windows, and this thread's access mode needs one. Switch the thread to Supervised, Auto, or Full access."
+      : 'Cursor could not start its command sandbox on this host. On Ubuntu 23.10 and later, AppArmor blocks it until you add a profile: follow "Sandbox blocked on Ubuntu" in https://github.com/supabitapp/supaterm/blob/main/docs/user/cursor.md, then restart Supaterm. Full access runs without the sandbox.';
+  }
+}
+
+// Uncoded SDK rejections are identifiable only by message text.
+const classifyCursorRejection =
+  (modelSelection: ModelSelection, platform: NodeJS.Platform) =>
+  (error: CursorAgentSdk.CursorAgentSdkRunnerError) => {
+    if (CursorAgentSdk.cursorSandboxUnsupported(error.cause)) {
+      return new CursorSandboxUnavailableError({ platform, cause: error.cause });
+    }
+    return isCursorSdkError(error.cause, "ConfigurationError") &&
+      error.cause.message.startsWith("Cannot use this model:")
       ? new CursorModelUnavailableError({ model: modelSelection.model, cause: error.cause })
       : error;
+  };
 
 function stableJson(value: unknown): string {
   try {
@@ -408,10 +430,13 @@ function cursorToolFileName(toolCall: ToolCall): string {
     case "delete":
     case "read":
     case "edit":
-    case "ls":
-      return toolCall.args.path;
+    case "ls": {
+      // Models sometimes emit these without a path; the wire schema needs a non-blank name.
+      const filePath: unknown = toolCall.args.path;
+      return typeof filePath === "string" && filePath.trim().length > 0 ? filePath : toolCall.type;
+    }
     case "generateImage":
-      return toolCall.args.filePath ?? "generated-image";
+      return toolCall.args.filePath?.trim() || "generated-image";
     default:
       return cursorToolName(toolCall);
   }
@@ -1757,7 +1782,7 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
             case "read":
               turnItem = {
                 ...base,
-                title: formatReadToolLabel(toolCall.args.path),
+                title: formatReadToolLabel(toolCall.args.path ?? ""),
                 type: "dynamic_tool",
                 toolName: "Read",
                 input: toolCall.args,
@@ -2889,7 +2914,7 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
             .pipe(
               // The SDK session lives until this session closes it, not until the caller's scope ends.
               Scope.provide(sessionScope),
-              Effect.mapError(classifyCursorModelRejection(openInput.modelSelection)),
+              Effect.mapError(classifyCursorRejection(openInput.modelSelection, platform)),
               Effect.onError(() => emitStartupPhase(undefined)),
             );
           const next = {
@@ -3066,7 +3091,16 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
               runtimePolicy: turnInput.runtimePolicy,
               reportLaunch: true,
             });
-            const mcpSession = yield* mcpSessions.read(turnInput.threadId);
+            const mcpSession = yield* McpProviderSession.withCommandsOnFirstUse(
+              yield* mcpSessions.read(turnInput.threadId),
+              {
+                agent: "cursor",
+                cwd: turnInput.runtimePolicy.cwd ?? process.cwd(),
+                environment: {
+                  ...adapterOptions.environment,
+                },
+              },
+            );
             const known = yield* Ref.get(told);
             // A conversation this process has not sent to was told on its first run.
             const delivered =
@@ -3176,8 +3210,11 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
                   },
                   onBackgroundShell: (shell) => onBackgroundShell(turnInput, shell),
                   onStartupPhase: (phase) => (starting ? emitStartupPhase(phase) : Effect.void),
+                  ...(turnInput.onPromptOffer === undefined
+                    ? {}
+                    : { onPromptReady: turnInput.onPromptOffer }),
                 })
-                .pipe(Effect.mapError(classifyCursorModelRejection(turnInput.modelSelection)));
+                .pipe(Effect.mapError(classifyCursorRejection(turnInput.modelSelection, platform)));
               return {
                 sdkRun,
                 mcpServers,

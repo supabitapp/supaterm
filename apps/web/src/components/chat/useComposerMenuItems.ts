@@ -13,16 +13,11 @@ import {
   matchComposerThreadItems,
 } from "@supaterm/client-runtime/composerThreadItems";
 import { useState } from "react";
-import type {
-  EnvironmentId,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  PullRequestListInput,
-  ServerProvider,
-  ThreadId,
-  ThreadPullRequestLink,
-} from "@supaterm/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { PullRequestListInput } from "@supaterm/contracts/pullRequest";
+import type { ServerProvider } from "@supaterm/contracts/server";
+import type { ThreadPullRequestLink } from "@supaterm/contracts/threadPullRequest";
 import {
   composerPullRequestsFromLinks,
   filterComposerPullRequestMatches,
@@ -30,6 +25,7 @@ import {
 } from "@supaterm/shared/composerPullRequestMatches";
 import type { ComposerTrigger } from "@supaterm/shared/composerTrigger";
 import { formatProviderSkillDisplayName } from "@supaterm/shared/inlineSkills";
+import { matchesPullRequestQuery } from "@supaterm/shared/pullRequestComposerTrigger";
 
 import { basenameOfPath } from "../../pierre-icons";
 import {
@@ -51,10 +47,7 @@ import { useEnvironmentQuery } from "~/state/query";
 import { useComposerPathSearch, useDebouncedValue, useThreadSearch } from "~/state/queries";
 import type { AppModelOption } from "../../modelSelection";
 import type { ProviderInstanceEntry } from "../../providerInstances";
-import {
-  matchesPullRequestQuery,
-  rankPullRequestMatches,
-} from "../pullRequest/pullRequestList.logic";
+import { rankPullRequestMatches } from "../pullRequest/pullRequestList.logic";
 import type { ComposerCommandItem } from "./ComposerCommandMenu";
 import { searchSlashCommandItems } from "./composerSlashCommandSearch";
 import { getDisplayModelName } from "./providerIconUtils";

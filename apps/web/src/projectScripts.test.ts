@@ -1,7 +1,7 @@
 import { shortcutLabelForCommand } from "./keybindings";
 import { describe, expect, it } from "vite-plus/test";
 
-import type { ProjectScript } from "@supaterm/contracts";
+import type { ProjectScript } from "@supaterm/contracts/project";
 import { nextProjectScriptId, type ProjectFileAction } from "@supaterm/shared/projectScripts";
 
 import {

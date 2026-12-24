@@ -1,7 +1,7 @@
 import { deviceHostTraits } from "@supaterm/client-runtime/device/hub-access";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 
-import type { ScopedThreadRef } from "@supaterm/contracts";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { previewPdfAssetUrl } from "@supaterm/shared/preview";
 import { useEnvironmentHttpBaseUrl } from "~/state/environments";
 import { PanelRightIcon, PictureInPictureIcon, XIcon } from "@supaterm/icons";

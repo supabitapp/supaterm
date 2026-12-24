@@ -1,4 +1,4 @@
-import type { MessageId } from "@supaterm/contracts";
+import type { MessageId } from "@supaterm/contracts/baseSchemas";
 import type { ThreadHistoryControls } from "./threadHistoryPrefetch.ts";
 
 export interface MessageJump {

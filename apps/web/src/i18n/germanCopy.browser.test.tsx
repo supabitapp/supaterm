@@ -1,7 +1,7 @@
 import { RegistryContext } from "@effect/atom-react";
-import { EnvironmentId } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
-import { AtomRegistry } from "effect/reactivity";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { getMessages, getTranslationsSnapshot, GTProvider, msg, plural, part } from "gt-react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";

@@ -5,14 +5,14 @@ import * as Duration from "effect/Duration";
 import * as Option from "effect/Option";
 import { useState, type ReactNode } from "react";
 import { textDirection } from "../../textDirection";
+import type { BackgroundActivitySettings } from "@supaterm/contracts/settings";
 import type {
-  BackgroundActivitySettings,
   SourceControlDiscoveryResult,
   SourceControlProviderAuth,
   SourceControlProviderDiscoveryItem,
-  VcsDriverKind,
   VcsDiscoveryItem,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/sourceControl";
+import type { VcsDriverKind } from "@supaterm/contracts/vcs";
 import {
   getBackgroundActivityBaseProfile,
   getBackgroundActivityPresetSettings,

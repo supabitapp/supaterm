@@ -6,7 +6,7 @@ import {
   threadGroupEditTargets,
   threadGroupName,
 } from "@supaterm/client-runtime/state/thread-groups";
-import type { ThreadGroup } from "@supaterm/contracts";
+import type { ThreadGroup } from "@supaterm/contracts/orchestrationV2";
 import { msg, part, plural, getMessages, type M } from "gt-react-native";
 
 import * as Dialog from "../../components/ui/Dialog";

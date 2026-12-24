@@ -1,4 +1,4 @@
-import type { PullRequestReviewGuideResult } from "@supaterm/contracts";
+import type { PullRequestReviewGuideResult } from "@supaterm/contracts/pullRequestReviewGuide";
 import { msg, mSource } from "gt-react-native";
 import { type MessageResolver } from "../../../i18n/messages";
 

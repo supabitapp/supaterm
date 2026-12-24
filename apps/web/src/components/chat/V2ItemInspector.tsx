@@ -1,10 +1,10 @@
 import type { ToolCallDiffTarget } from "../../diffPanelStore";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import type {
-  EnvironmentId,
   OrchestrationV2ProjectedTurnItem,
   OrchestrationV2TurnItem,
-  ScopedThreadRef,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import {
   fileReadExcerpt,
   fileSearchFailureText,

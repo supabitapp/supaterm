@@ -3,7 +3,7 @@ import type {
   ContextMenuItem,
   ContextMenuSource,
   LocalApi,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/ipc";
 
 import { isWebUrl } from "@supaterm/shared/url";
 import { requestConfirmDialog } from "./confirmDialog";

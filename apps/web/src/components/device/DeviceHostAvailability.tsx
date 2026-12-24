@@ -1,4 +1,4 @@
-import type { DevicePlatformAvailability } from "@supaterm/contracts";
+import type { DevicePlatformAvailability } from "@supaterm/contracts/device";
 import { CheckIcon, MinusIcon } from "@supaterm/icons";
 import { useGT } from "gt-react";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";

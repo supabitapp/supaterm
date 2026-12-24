@@ -3,8 +3,8 @@ import {
   type OrchestrationV2AppThread,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2Run,
-  type WorktreeSetupSnapshot,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
+import type { WorktreeSetupSnapshot } from "@supaterm/contracts/worktreeSetup";
 import * as DateTime from "effect/DateTime";
 
 type SetupRun = Pick<OrchestrationV2Run, "startedAt" | "status" | "userMessageId" | "requestedAt">;

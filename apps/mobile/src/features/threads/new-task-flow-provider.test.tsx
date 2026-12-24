@@ -1,18 +1,18 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
+import { AuthFilesystemReadScope } from "@supaterm/contracts/auth";
 import {
-  AuthFilesystemReadScope,
   CommandId,
-  DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   MessageId,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ThreadId,
-  type ServerProvider,
-} from "@supaterm/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+} from "@supaterm/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerProvider } from "@supaterm/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { useEffect, useLayoutEffect } from "react";
 import { Alert } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";

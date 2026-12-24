@@ -12,11 +12,9 @@ import type {
 import { shouldCheckoutNewTaskBranch } from "./new-task-context-presentation";
 import { filterNewTaskBranches } from "./new-task-context-presentation";
 import type { VcsRef } from "@supaterm/client-runtime/state/vcs";
-import {
-  AuthSourceControlWriteScope,
-  resolveEnvironmentMachineKind,
-  type EnvironmentId,
-} from "@supaterm/contracts";
+import { AuthSourceControlWriteScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
 import { LegendList } from "@legendapp/list/react-native";
 import {
   isAtomCommandInterrupted,

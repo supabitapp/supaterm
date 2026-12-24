@@ -1,9 +1,9 @@
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   PullRequestDetailView,
   PullRequestRef,
   PullRequestConversationThread,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/pullRequest";
 import { canResolvePullRequestThread } from "@supaterm/client-runtime/pull-request-editing";
 import { useState } from "react";
 

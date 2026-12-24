@@ -4,15 +4,14 @@ import {
   ACP_REGISTRY_SESSION_CURSOR_MAX_LENGTH,
   AcpRegistryListProvidersResult,
   AcpRegistryOperationError,
-  type AcpRegistryListSessionsResult,
   AcpRegistryProbeResult,
+  type AcpRegistryListSessionsResult,
   type AcpRegistryProbeAuthMethod,
   type AcpRegistryProbeModel,
   type AcpRegistryUrlAuthAction,
-  type ProviderInstanceId,
-  type ServerProviderSkill,
-  type ServerProviderSlashCommand,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/acpRegistry";
+import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerProviderSkill, ServerProviderSlashCommand } from "@supaterm/contracts/server";
 import { AcpRegistrySettings } from "../settings.ts";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";

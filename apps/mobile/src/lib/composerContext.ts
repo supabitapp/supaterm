@@ -7,12 +7,12 @@ import {
   COMPOSER_CONTEXT_MAX_RECORDS,
   COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS,
   ComposerContextId,
-  type ComposerContextRecord,
   OrchestrationMessageContext,
+  type ComposerContextRecord,
   type PullRequestContextMetadata,
   type ReviewCommentContextRecord,
-  type ServerProviderSkill,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/composerContext";
+import type { ServerProviderSkill } from "@supaterm/contracts/server";
 import * as Schema from "effect/Schema";
 import {
   ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,

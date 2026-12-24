@@ -9,12 +9,10 @@ import {
   projectSubdirectory,
 } from "@supaterm/client-runtime/operations/projects";
 import { resolvePastedPath } from "@supaterm/shared/path";
-import {
-  type EnvironmentId,
-  type ProjectIgnoredFile,
-  type ScopedProjectRef,
-  resolveEnvironmentMachineKind,
-} from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@supaterm/contracts/environment";
+import type { ProjectIgnoredFile } from "@supaterm/contracts/project";
+import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
 import {
   type CloneProtocol,
   cloneUrlForProtocol,

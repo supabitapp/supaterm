@@ -1,4 +1,4 @@
-import type { ScopedProjectRef } from "@supaterm/contracts";
+import type { ScopedProjectRef } from "@supaterm/contracts/environment";
 import { resolveProjectSettings } from "@supaterm/shared/projectSettings";
 import { resolveNewThreadModelSelection } from "@supaterm/shared/usageLimits";
 

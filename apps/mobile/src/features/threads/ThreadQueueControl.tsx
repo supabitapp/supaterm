@@ -15,14 +15,10 @@ import {
   queuedRunMoves,
 } from "@supaterm/client-runtime/state/thread-workflows";
 import { isSlashCommand } from "@supaterm/shared/composerTrigger";
-import {
-  AuthOrchestrationOperateScope,
-  parseGoalCommand,
-  type EnvironmentId,
-  type RunId,
-  type ThreadId,
-} from "@supaterm/contracts";
-import { Atom } from "effect/reactivity";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId, RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { parseGoalCommand } from "@supaterm/contracts/orchestrationV2";
+import * as Atom from "effect/reactivity/Atom";
 import * as Haptics from "expo-haptics";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Platform, Pressable, ScrollView, useWindowDimensions, View } from "react-native";

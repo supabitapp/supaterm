@@ -1,11 +1,9 @@
 import { isProviderCheckPending } from "@supaterm/client-runtime/state/provider-instance-display";
-import {
-  AuthProvidersManageScope,
-  type EnvironmentId,
-  isManagedDriverAllowed,
-  type ProviderInstanceId,
-  type ServerProvider,
-} from "@supaterm/contracts";
+import { AuthProvidersManageScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { isManagedDriverAllowed } from "@supaterm/contracts/managedPolicy";
+import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
 import { memo, useRef, useState, useSyncExternalStore } from "react";

@@ -2,7 +2,7 @@ import {
   providerSkillHasFile,
   type ProviderMentionSkill,
 } from "@supaterm/client-runtime/providerSkills";
-import type { ScopedThreadRef } from "@supaterm/contracts";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { formatProviderSkillDisplayName } from "@supaterm/shared/inlineSkills";
 import { Children, cloneElement, isValidElement, type ReactNode } from "react";
 import { matchInlineSkills } from "@supaterm/shared/inlineSkills";

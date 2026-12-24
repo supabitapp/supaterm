@@ -1,12 +1,11 @@
 import { readActionToRun } from "@supaterm/client-runtime/state/project-actions";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ProjectScript } from "@supaterm/contracts/project";
+import type { ServerSettings } from "@supaterm/contracts/settings";
 import {
-  type EnvironmentId,
-  type ProjectId,
-  type ProjectScript,
-  type ServerSettings,
   SUPATERM_PROJECT_FILE_NAME,
   type SupatermProjectFile,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/supatermProjectFile";
 import { type ProjectActions, resolveProjectActions } from "@supaterm/shared/projectScripts";
 
 import { getProjectFileQueryAtom } from "../components/files/projectFilesQueryState";

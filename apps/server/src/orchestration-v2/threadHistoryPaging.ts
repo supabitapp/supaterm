@@ -1,13 +1,11 @@
+import { NonNegativeInt, type ThreadId, type TurnItemId } from "@supaterm/contracts/baseSchemas";
 import {
   isOrchestrationV2RunUnsettled,
   isProviderNativeSubagentThread,
-  NonNegativeInt,
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
-  type ThreadId,
-  type TurnItemId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import { pendingBackgroundTurnItems } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import {
   findTerminalTurnFoldAssistantIndex,

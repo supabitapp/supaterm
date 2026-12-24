@@ -1,8 +1,5 @@
-import type {
-  EnvironmentId,
-  ServerSettingsPatch,
-  UsageModelPriceOverride,
-} from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ServerSettingsPatch, UsageModelPriceOverride } from "@supaterm/contracts/settings";
 import { msg, getMessages } from "gt-react";
 
 export interface UsagePriceTarget {

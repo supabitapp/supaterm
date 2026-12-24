@@ -1,8 +1,6 @@
-import {
-  type AuthSessionState,
-  EnvironmentId,
-  ORCHESTRATION_PROTOCOL_VERSION,
-} from "@supaterm/contracts";
+import type { AuthSessionState } from "@supaterm/contracts/auth";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts/environment";
 import { describe, expect, it } from "@effect/vitest";
 import { relayHttpBaseUrl, relayPublicKey } from "@supaterm/shared/relay/protocol";
 import * as Cause from "effect/Cause";
@@ -15,8 +13,12 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientError from "effect/http/HttpClientError";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as TestClock from "effect/testing/TestClock";
 
 import { makeFakePlatform, layerWithoutSockets } from "../../testkit/FakePlatform.ts";

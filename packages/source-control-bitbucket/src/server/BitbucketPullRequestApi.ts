@@ -21,7 +21,7 @@ import type {
   PullRequestReviewThread,
   PullRequestReviewVerdict,
   PullRequestReviewerCandidateList,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/pullRequest";
 
 import * as BitbucketApi from "./BitbucketApi.ts";
 import { parseDiffFileRevisions } from "@supaterm/source-control-core/server/diffFileRevisions";

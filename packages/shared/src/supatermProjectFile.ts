@@ -1,7 +1,10 @@
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
 
-import { SupatermProjectFile, SUPATERM_PROJECT_FILE_SCHEMA_URL } from "@supaterm/contracts";
+import {
+  SupatermProjectFile,
+  SUPATERM_PROJECT_FILE_SCHEMA_URL,
+} from "@supaterm/contracts/supatermProjectFile";
 
 import { fromLenientJson } from "./schemaJson.ts";
 

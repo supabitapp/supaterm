@@ -1,4 +1,5 @@
-import { EnvironmentHttpApi, type EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { EnvironmentHttpApi } from "@supaterm/contracts/environmentHttp";
 import { isLocalLoopbackHost, normalizeHostname } from "@supaterm/shared/hostClassification";
 import {
   buildTailscaleHttpsBaseUrl,
@@ -11,7 +12,8 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as References from "effect/References";
-import { Command, GlobalFlag } from "effect/cli";
+import * as Command from "effect/cli/Command";
+import * as GlobalFlag from "effect/cli/GlobalFlag";
 import * as CliError from "effect/cli/CliError";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";

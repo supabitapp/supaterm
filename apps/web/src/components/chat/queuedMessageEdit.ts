@@ -1,16 +1,18 @@
 import { resolveQueuedEditExit } from "@supaterm/client-runtime/queued-run-edit";
 import * as Equal from "effect/Equal";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type {
   ChatAttachment,
   ChatFileAttachment,
   ChatImageAttachment,
+} from "@supaterm/contracts/chatAttachment";
+import type {
   ComposerContextId,
   ComposerContextRecord,
-  EnvironmentId,
-  ModelSelection,
   OrchestrationMessageContext,
   ResponseContextRecord,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/composerContext";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import {
   composerDraftHasUserContent,
   composerTargetKey,

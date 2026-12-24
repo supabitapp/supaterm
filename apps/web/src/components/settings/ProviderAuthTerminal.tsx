@@ -1,4 +1,4 @@
-import type { ProviderAuthResponse } from "@supaterm/contracts";
+import type { ProviderAuthResponse } from "@supaterm/contracts/providerSetup";
 import { useEffect, useRef, useState } from "react";
 import { GhosttyTerminalSurface } from "@supaterm/terminal-ghostty/surface";
 import { webGhosttyHost } from "../../terminal/ghostty/host";

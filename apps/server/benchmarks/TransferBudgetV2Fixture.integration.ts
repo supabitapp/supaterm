@@ -1,3 +1,4 @@
+import type { ApplicationProjectEvent } from "@supaterm/contracts/applicationEvent";
 import {
   CheckpointId,
   CheckpointRef,
@@ -8,18 +9,18 @@ import {
   NodeId,
   PlanId,
   ProjectId,
-  ProviderInstanceId,
   ProviderThreadId,
   ProviderTurnId,
   RunId,
   ThreadId,
   TurnItemId,
-  type ApplicationProjectEvent,
-  type ProviderDriverKind,
-  type OrchestrationV2DomainEvent,
-  type RepositoryIdentity,
-  type OrchestrationV2TurnItem,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import type { RepositoryIdentity } from "@supaterm/contracts/environment";
+import type {
+  OrchestrationV2DomainEvent,
+  OrchestrationV2TurnItem,
+} from "@supaterm/contracts/orchestrationV2";
+import { ProviderInstanceId, type ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import {
   diagnosticOutput,

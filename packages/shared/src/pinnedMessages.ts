@@ -1,4 +1,8 @@
-import type { OrchestrationV2TurnItem, ThreadId, ThreadPinnedMessage } from "@supaterm/contracts";
+import type { ThreadId } from "@supaterm/contracts/baseSchemas";
+import type {
+  OrchestrationV2TurnItem,
+  ThreadPinnedMessage,
+} from "@supaterm/contracts/orchestrationV2";
 import {
   isAttachmentOnlyBootstrapPrompt,
   replaceComposerContextReferences,

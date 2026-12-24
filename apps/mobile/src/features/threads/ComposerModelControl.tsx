@@ -1,5 +1,6 @@
 import { getPromptControlledTraits } from "@supaterm/client-runtime/model-traits";
-import type { ModelSelection, ProviderOptionDescriptor } from "@supaterm/contracts";
+import type { ProviderOptionDescriptor } from "@supaterm/contracts/model";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import {
   getProviderOptionCurrentLabel,
   getProviderOptionCurrentValue,

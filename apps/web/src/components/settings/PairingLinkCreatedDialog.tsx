@@ -15,11 +15,11 @@ import { QRCodeSvg } from "../ui/qr-code";
 import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
 import { CopyRelayInvitation } from "./CopyRelayInvitation";
-import type { PairingShare } from "./pairingUrls";
+import type { PairingShare } from "@supaterm/client-runtime/environment-access";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { useNowSecond } from "~/hooks/useNowSecond";
-import { formatExpiresInLabel } from "../../timestampFormat";
+import { formatExpiresInLabel } from "@supaterm/client-runtime/relative-time";
 
 /** The words in order, with keys that stay unique when a word repeats. */
 function numberedWords(value: string) {

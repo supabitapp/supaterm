@@ -10,16 +10,15 @@ import {
 import { resolveAssetUrl } from "@supaterm/client-runtime/state/assets";
 import { previewFileMimeType } from "@supaterm/client-runtime/state/attachments";
 import { settlePromise, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
+import type { AssetResource } from "@supaterm/contracts/assets";
 import {
   AuthFilesystemReadScope,
-  type AssetResource,
-  type ContextMenuItem,
-  type EnvironmentId,
   sessionGrantsScope,
   type SessionGrantInput,
-  type ContextMenuSource,
-} from "@supaterm/contracts";
-import { AsyncResult } from "effect/reactivity";
+} from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ContextMenuItem, ContextMenuSource } from "@supaterm/contracts/ipc";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useRef, useState, type ReactElement } from "react";
 
 import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";

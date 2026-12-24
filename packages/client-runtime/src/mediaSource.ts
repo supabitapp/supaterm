@@ -1,4 +1,5 @@
-import type { AssetResource, ThreadId } from "@supaterm/contracts";
+import type { AssetResource } from "@supaterm/contracts/assets";
+import type { ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
   audioMimeTypeFromExtension,
   mediaMimeType,

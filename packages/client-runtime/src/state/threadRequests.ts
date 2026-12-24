@@ -1,19 +1,24 @@
+import type { EnvironmentId, ThreadId, RuntimeRequestId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import type {
-  EnvironmentId,
-  ModelSelection,
-  ScopedThreadRef,
-  ThreadId,
   OrchestrationV2ThreadProjection,
   OrchestrationV2RuntimeRequest,
   OrchestrationV2UserInputQuestion,
+} from "@supaterm/contracts/orchestrationV2";
+import type {
   ProviderApprovalOption,
   ProviderApprovalPushHooks,
   ProviderApprovalDecision,
   ProviderRequestKind,
-  RuntimeRequestId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/providerPolicy";
+import {
+  canAutoDismissUserInput,
+  canDismissUserInput,
+  userInputAutoDismissAt,
+} from "@supaterm/contracts/userInputAutoDismiss";
 import { projectRenderedReply } from "@supaterm/shared/codexMarkdownDirectives";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { parseThreadKey, threadKey } from "./entities.ts";
 import {
   getProjectionArrayReplacementIndex,
@@ -22,11 +27,6 @@ import {
 import type { EnvironmentThreadShell } from "./models.ts";
 import type { PendingUserInputDraftAnswer } from "./pendingUserInput.ts";
 import * as DateTime from "effect/DateTime";
-import {
-  canAutoDismissUserInput,
-  canDismissUserInput,
-  userInputAutoDismissAt,
-} from "@supaterm/contracts";
 import type { AtomCommandResult } from "./runtime.ts";
 import type { ThreadStructure, ThreadStructureVisibleTurnItem } from "./models.ts";
 import { mSource, msg } from "gt-i18n";

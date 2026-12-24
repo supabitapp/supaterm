@@ -1,4 +1,4 @@
-import type { OrchestrationMessageContext } from "@supaterm/contracts";
+import type { OrchestrationMessageContext } from "@supaterm/contracts/composerContext";
 import { assistantCitationLabel } from "@supaterm/shared/assistantCitations";
 import type { ComposerInlineToken } from "@supaterm/shared/composerInlineTokens";
 import { fileDisplayName } from "@supaterm/shared/path";

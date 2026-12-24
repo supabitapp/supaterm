@@ -1,4 +1,5 @@
-import type { ModelSelection, ServerProvider } from "@supaterm/contracts";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import type { ServerProvider } from "@supaterm/contracts/server";
 
 import type { EnvironmentThreadShell } from "./models.ts";
 import { isProviderCheckPending } from "./providerInstanceDisplay.ts";

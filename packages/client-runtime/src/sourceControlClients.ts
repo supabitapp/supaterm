@@ -6,9 +6,9 @@ import {
 import {
   PullRequestOperationError,
   PullRequestUnavailableError,
-  type ServerSettings,
-  type SourceControlProviderKind,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/pullRequest";
+import type { ServerSettings } from "@supaterm/contracts/settings";
+import type { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 import * as Schema from "effect/Schema";
 
 export {

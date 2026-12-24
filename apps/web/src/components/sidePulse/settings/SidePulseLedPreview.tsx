@@ -1,4 +1,8 @@
-import type { SidePulseEffect, SidePulseLedState, SidePulseSettings } from "@supaterm/contracts";
+import type {
+  SidePulseEffect,
+  SidePulseLedState,
+  SidePulseSettings,
+} from "@supaterm/contracts/sidePulse";
 import { SIDE_PULSE_LED_COUNT, sidePulseProgram } from "@supaterm/shared/sidePulsePrograms";
 import { useEffect, useRef } from "react";
 

@@ -1,15 +1,16 @@
+import { CommandId, type ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
-  CommandId,
   isOrchestrationV2WorkActive,
-  type OrchestrationV2TurnItem,
-  type PullRequestSummary,
-  type ThreadId,
-  type ThreadPullRequestKey,
-  type ThreadPullRequestLink,
-  type ThreadPullRequestSnapshot,
-  type ThreadPullRequestStack,
   isOrchestrationV2RunSettled,
-} from "@supaterm/contracts";
+  type OrchestrationV2TurnItem,
+} from "@supaterm/contracts/orchestrationV2";
+import type { PullRequestSummary } from "@supaterm/contracts/pullRequest";
+import type {
+  ThreadPullRequestKey,
+  ThreadPullRequestLink,
+  ThreadPullRequestSnapshot,
+  ThreadPullRequestStack,
+} from "@supaterm/contracts/threadPullRequest";
 import { canonicalizeGitCafePullRequestUrl } from "@supaterm/source-control-definitions/registry";
 import { makeDrainableWorker } from "@supaterm/shared/DrainableWorker";
 import * as KeyedLock from "@supaterm/shared/KeyedLock";

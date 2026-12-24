@@ -1,5 +1,6 @@
 import type { InboxGrouping } from "@supaterm/client-runtime/state/thread-grouping";
-import { EnvironmentId, ProjectId, ProviderInstanceId, ThreadId } from "@supaterm/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { DraftId } from "../draftId";
 import { expect, it } from "vite-plus/test";
 import {

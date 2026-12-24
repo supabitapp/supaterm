@@ -1,6 +1,6 @@
 import type { EnvironmentConnectionPhase } from "@supaterm/client-runtime/connection";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/models";
-import { EnvironmentId } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { act, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vite-plus/test";

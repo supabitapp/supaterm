@@ -8,14 +8,12 @@ import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import * as WebhookRoute from "./webhookRoute.ts";
-import { EnvironmentHttpApi } from "@supaterm/contracts";
+import { ThreadId } from "@supaterm/contracts/baseSchemas";
+import { EnvironmentHttpApi } from "@supaterm/contracts/environmentHttp";
+import type { ManagedPolicyDocument } from "@supaterm/contracts/managedPolicy";
+import { ScheduledTaskUpsertInput } from "@supaterm/contracts/scheduledTask";
+import { SecretRequestError } from "@supaterm/contracts/secretRequest";
 import { assert, it } from "@effect/vitest";
-import {
-  type ManagedPolicyDocument,
-  ScheduledTaskUpsertInput,
-  SecretRequestError,
-  ThreadId,
-} from "@supaterm/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

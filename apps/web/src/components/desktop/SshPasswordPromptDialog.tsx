@@ -1,5 +1,5 @@
 import { settlePromise } from "@supaterm/client-runtime/state/runtime";
-import type { DesktopSshPasswordPromptRequest } from "@supaterm/contracts";
+import type { DesktopSshPasswordPromptRequest } from "@supaterm/contracts/ipc";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Cause from "effect/Cause";
 import { useId, useRef, useState, useSyncExternalStore } from "react";

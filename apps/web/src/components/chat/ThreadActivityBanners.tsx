@@ -1,13 +1,11 @@
+import type { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   OrchestrationV2PendingBackgroundTask,
   OrchestrationV2ProviderGoal,
   OrchestrationV2ProviderSession,
-  ProjectId,
-  ProviderDriverKind,
-  ThreadId,
-  ThreadPullRequestLink,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
+import type { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import type { ThreadPullRequestLink } from "@supaterm/contracts/threadPullRequest";
 import type { EnvironmentThreadShell, ThreadStructure } from "@supaterm/client-runtime/state/shell";
 import {
   sideThreadOpenIntentOf,

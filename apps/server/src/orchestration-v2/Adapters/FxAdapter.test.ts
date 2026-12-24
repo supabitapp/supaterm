@@ -1,5 +1,7 @@
 import { describe, it } from "@effect/vitest";
-import { ProviderInstanceId, type RuntimeMode, ThreadId } from "@supaterm/contracts";
+import { ThreadId } from "@supaterm/contracts/baseSchemas";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import { AcpScript, makeAcpContractDriver } from "@supaterm/provider-acp/testing";
 import { FxSettings } from "@supaterm/provider-fx/settings";
 import {

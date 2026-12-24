@@ -1,4 +1,4 @@
-import type { ServerProviderUsageWindow } from "@supaterm/contracts";
+import type { ServerProviderUsageWindow } from "@supaterm/contracts/providerUsageLimits";
 import {
   antigravityWindowGroup,
   displayLimitWindows,

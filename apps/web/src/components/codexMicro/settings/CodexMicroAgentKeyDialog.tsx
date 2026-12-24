@@ -1,4 +1,4 @@
-import type { CodexMicroAgentAssignment, CodexMicroAgentKey } from "@supaterm/contracts";
+import type { CodexMicroAgentAssignment, CodexMicroAgentKey } from "@supaterm/contracts/codexMicro";
 import { scopedProjectKey, scopedThreadKey } from "@supaterm/client-runtime/environment";
 import { CheckIcon, MessageSquareIcon } from "@supaterm/icons";
 import { T, useGT, Var } from "gt-react";

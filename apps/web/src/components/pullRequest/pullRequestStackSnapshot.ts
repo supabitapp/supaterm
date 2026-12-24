@@ -1,4 +1,5 @@
-import type { PullRequestRef, PullRequestStack, ThreadPullRequestLink } from "@supaterm/contracts";
+import type { PullRequestRef, PullRequestStack } from "@supaterm/contracts/pullRequest";
+import type { ThreadPullRequestLink } from "@supaterm/contracts/threadPullRequest";
 import { msg, mSource } from "gt-react";
 import { type MessageResolver } from "~/i18n/messages";
 

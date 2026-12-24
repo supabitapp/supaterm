@@ -1,4 +1,4 @@
-import type { ProviderInstanceEnvironment } from "@supaterm/contracts";
+import type { ProviderInstanceEnvironment } from "@supaterm/contracts/providerInstance";
 import { stripAppImageRuntimeEnv } from "@supaterm/shared/appImageRuntimeEnv";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { vendorCliInstallDirectories } from "@supaterm/shared/vendorCliInstall";

@@ -1,4 +1,6 @@
-import { EnvironmentId, WS_METHODS, type ServerConfig } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { WS_METHODS } from "@supaterm/contracts/rpc";
+import type { ServerConfig } from "@supaterm/contracts/server";
 import { describe, expect, it } from "@effect/vitest";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";

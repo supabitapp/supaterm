@@ -1,9 +1,9 @@
-import { isCompactionCommandMessage } from "@supaterm/contracts";
-import type {
-  OrchestrationV2ContextHandoff,
-  OrchestrationV2ProviderThread,
-  RunId,
-} from "@supaterm/contracts";
+import type { RunId } from "@supaterm/contracts/baseSchemas";
+import {
+  isCompactionCommandMessage,
+  type OrchestrationV2ContextHandoff,
+  type OrchestrationV2ProviderThread,
+} from "@supaterm/contracts/orchestrationV2";
 import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
 import { ContextHandoffBudgetError } from "@supaterm/provider-core/server/failure";
 import * as Effect from "effect/Effect";
@@ -41,6 +41,18 @@ export const scheduledResponseContext = (response: string): string => {
   ].join("\n");
 };
 
+const NOTHING_INLINE = {
+  context: "",
+  offered: Effect.void,
+  delivered: Effect.void,
+  unsent: Effect.void,
+  inlineHandoffs: [],
+};
+
+/**
+ * Persist around injection; ambiguous delivery requires a fresh native thread. For inline context,
+ * run offered right before the prompt is sent, and unsent if it is refused before consumption.
+ */
 export const deliverContextHandoffs = Effect.fn("orchestrationV2.deliverContextHandoffs")(
   function* <InjectError = never, PersistError = never, BudgetError = never>(input: {
     readonly handoffs: ReadonlyArray<OrchestrationV2ContextHandoff>;
@@ -62,7 +74,7 @@ export const deliverContextHandoffs = Effect.fn("orchestrationV2.deliverContextH
         handoff.delivery.status === "pending",
     );
     if (pending.length === 0 || (input.deferInline && input.inject === undefined))
-      return { context: "", delivered: Effect.void, unsent: Effect.void, inlineHandoffs: [] };
+      return NOTHING_INLINE;
     const budget = typeof input.budget === "number" ? input.budget : yield* input.budget;
     let coverage = pending
       .map(
@@ -112,8 +124,7 @@ export const deliverContextHandoffs = Effect.fn("orchestrationV2.deliverContextH
       budget,
     });
     if (historyCost(selected.messages, selected.context) > budget) {
-      if (input.deferInline)
-        return { context: "", delivered: Effect.void, unsent: Effect.void, inlineHandoffs: [] };
+      if (input.deferInline) return NOTHING_INLINE;
       return yield* new ContextHandoffBudgetError();
     }
     const omittedItemIds = new Set(selected.omittedItemIds);
@@ -145,6 +156,8 @@ export const deliverContextHandoffs = Effect.fn("orchestrationV2.deliverContextH
           }),
         { discard: true },
       );
+    const unsent = Effect.forEach(pending, input.persist, { discard: true });
+    let offered = persist("pending");
     if (input.inject !== undefined && nativeThreadId !== undefined) {
       if (
         pending.some(
@@ -162,21 +175,21 @@ export const deliverContextHandoffs = Effect.fn("orchestrationV2.deliverContextH
       });
       if (injected) {
         yield* persist("injected");
-        return { context: "", delivered: Effect.void, unsent: Effect.void, inlineHandoffs: [] };
+        return NOTHING_INLINE;
       }
-    } else {
-      yield* persist("pending");
+      // The mark this attempt wrote also covers the inline delivery.
+      offered = Effect.void;
     }
     if (input.deferInline) {
-      // Compaction APIs cannot accept an inline transcript. Keep it available
-      // for the next ordinary turn when native injection is unsupported.
-      yield* Effect.forEach(pending, input.persist, { discard: true });
-      return { context: "", delivered: Effect.void, unsent: Effect.void, inlineHandoffs: [] };
+      // Compaction cannot carry inline transcripts; retain for the next turn if native injection is unsupported.
+      yield* unsent;
+      return NOTHING_INLINE;
     }
     return {
       context: renderHistory(selected.messages, selected.context),
+      offered,
       delivered: persist("inline"),
-      unsent: Effect.forEach(pending, input.persist, { discard: true }),
+      unsent,
       inlineHandoffs: pending,
     };
   },

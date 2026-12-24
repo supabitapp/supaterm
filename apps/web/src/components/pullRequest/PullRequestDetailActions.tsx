@@ -1,10 +1,10 @@
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   PullRequestAction,
   PullRequestMergeMethod,
   PullRequestRef,
   PullRequestUpdateMethod,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/pullRequest";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import {
   pullRequestReviewKey,

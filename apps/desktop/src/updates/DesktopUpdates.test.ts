@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { DesktopUpdateStateSchema } from "@supaterm/contracts";
+import { DesktopUpdateStateSchema } from "@supaterm/contracts/ipc";
 import { ManagedPolicyFileError } from "@supaterm/shared/managedPolicyFile";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

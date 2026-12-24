@@ -1,5 +1,5 @@
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
-import { EnvironmentId, ProjectId } from "@supaterm/contracts";
+import { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("../../state/atom-registry", () => ({}));

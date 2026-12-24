@@ -1,11 +1,7 @@
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
-import {
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-  type ServerProvider,
-} from "@supaterm/contracts";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import { DEFAULT_UNIFIED_SETTINGS } from "@supaterm/contracts/settings";
 import { threadContextRecord } from "@supaterm/shared/composerContextReferences";
 import { createRef, type ComponentProps, type ReactNode } from "react";
@@ -121,6 +117,7 @@ function composerProps(
     onSend: async () => {},
     onPrepareVoiceSend: () => null,
     onSteerNextQueuedMessage: () => false,
+    threadOwesWork: () => false,
     onResume: noop,
     onInterrupt: noop,
     onSelectActivePendingUserInputOption: () => true,

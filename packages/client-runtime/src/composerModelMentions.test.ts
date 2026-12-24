@@ -1,4 +1,4 @@
-import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

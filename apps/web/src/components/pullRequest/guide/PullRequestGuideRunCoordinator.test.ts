@@ -1,13 +1,12 @@
 import { mSource } from "gt-react";
 import type { AnyRouter } from "@tanstack/react-router";
-import {
-  EnvironmentId,
-  ProjectId,
-  type PullRequestRef,
-  type PullRequestReviewGuideResult,
-} from "@supaterm/contracts";
-import { Effect } from "effect";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { PullRequestRef } from "@supaterm/contracts/pullRequest";
+import type { PullRequestReviewGuideResult } from "@supaterm/contracts/pullRequestReviewGuide";
+import * as Effect from "effect/Effect";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { expect, it, vi } from "vite-plus/test";
 
 import { guideRunKey, useGuideRunStore } from "./guideRunStore";

@@ -1,6 +1,6 @@
 import { shouldRetryVoiceTranscription } from "@supaterm/client-runtime/thread-outbox";
 import { VoiceTranscriptionError } from "@supaterm/client-runtime/voice-input";
-import { EnvironmentInternalError } from "@supaterm/contracts";
+import { EnvironmentInternalError } from "@supaterm/contracts/environmentHttp";
 import * as Schema from "effect/Schema";
 import { getMessages, msg, type M } from "gt-react";
 

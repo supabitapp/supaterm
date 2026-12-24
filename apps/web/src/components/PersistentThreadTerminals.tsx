@@ -1,12 +1,9 @@
 import { resolveTerminalSessionLabel } from "@supaterm/shared/terminalLabelsCopy";
 import { useMessages } from "gt-react";
-import {
-  AuthTerminalOperateScope,
-  type EnvironmentId,
-  type ResolvedKeybindingsConfig,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@supaterm/contracts";
+import { AuthTerminalOperateScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { ResolvedKeybindingsConfig } from "@supaterm/contracts/keybindings";
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
 import { projectScriptCwd, projectScriptRuntimeEnv } from "@supaterm/shared/projectScripts";
 import { memo, Suspense, useEffect } from "react";

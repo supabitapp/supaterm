@@ -1,4 +1,5 @@
-import type { ProviderDriverKind, ServerProvider } from "@supaterm/contracts";
+import type { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import { BotIcon, type IconComponent } from "@supaterm/icons";
 import { msg, mSource } from "gt-react";
 import { type MessageResolver } from "../../i18n/messages";

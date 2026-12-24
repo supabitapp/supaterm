@@ -5,7 +5,9 @@ import {
   peerLinkHealth,
   peerLinkHealthText,
 } from "@supaterm/client-runtime/state/peerLinks";
-import type { AuthMcpClientAccess, EnvironmentId, PeerLinkSummary } from "@supaterm/contracts";
+import type { AuthMcpClientAccess } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { PeerLinkSummary } from "@supaterm/contracts/peerLink";
 import type * as DateTime from "effect/DateTime";
 import type { MessageResolver } from "~/i18n/messages";
 import { msg } from "gt-react";

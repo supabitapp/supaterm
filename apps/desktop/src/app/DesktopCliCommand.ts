@@ -1,7 +1,7 @@
 import * as Path from "effect/Path";
 import { CommandResolutionCache, resolveCommandPath } from "@supaterm/shared/shell";
 import * as HostProcess from "@supaterm/shared/HostProcess";
-import type { DesktopCliCommandState } from "@supaterm/contracts";
+import type { DesktopCliCommandState } from "@supaterm/contracts/ipc";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

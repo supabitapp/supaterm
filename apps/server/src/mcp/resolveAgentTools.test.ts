@@ -1,10 +1,7 @@
-import {
-  DEFAULT_SERVER_SETTINGS,
-  ProjectId,
-  ProviderInstanceId,
-  type ServerProvider,
-  type ServerSettings,
-} from "@supaterm/contracts";
+import { ProjectId } from "@supaterm/contracts/baseSchemas";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerProvider } from "@supaterm/contracts/server";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@supaterm/contracts/settings";
 import { isAgentMcpServerOff } from "@supaterm/shared/agentTools";
 import { describe, expect, it } from "vite-plus/test";
 

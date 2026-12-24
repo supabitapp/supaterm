@@ -10,7 +10,7 @@ import {
   noIssuePicks,
 } from "@supaterm/client-runtime/issue-selection";
 import { isSelected, toggleSelection } from "@supaterm/client-runtime/pull-request-selection";
-import type { IssueAssigneeCandidate } from "@supaterm/contracts";
+import type { IssueAssigneeCandidate } from "@supaterm/contracts/issue";
 import { useEffect, useState, useEffectEvent } from "react";
 
 import * as Dialog from "../../components/ui/Dialog";

@@ -1,10 +1,10 @@
+import type { DesktopUpdateState } from "@supaterm/contracts/ipc";
+import type { DesktopUpdateStatusReport } from "@supaterm/contracts/resourceTelemetry";
 import {
   ServerSelfUpdateError,
-  type DesktopUpdateState,
-  type DesktopUpdateStatusReport,
   type ServerSelfUpdateProgressStage,
   type ServerSelfUpdateResult,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/server";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as SecureRandom from "effect/crypto/SecureRandom";

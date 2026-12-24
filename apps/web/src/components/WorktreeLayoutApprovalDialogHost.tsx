@@ -1,4 +1,7 @@
-import type { ProjectScriptTrigger, WorktreeLayoutCommandKind } from "@supaterm/contracts";
+import type {
+  ProjectScriptTrigger,
+  WorktreeLayoutCommandKind,
+} from "@supaterm/contracts/workspaceFolders";
 import { msg, T, useMessages, Var } from "gt-react";
 import { useRef, useSyncExternalStore } from "react";
 

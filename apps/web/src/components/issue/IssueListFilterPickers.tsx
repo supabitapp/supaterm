@@ -1,12 +1,11 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import type { IssueCandidatesTarget } from "@supaterm/client-runtime/state/issues";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import {
   ISSUE_CANDIDATES_QUERY_MAX_LENGTH,
-  type EnvironmentId,
   type IssueInvolvement,
   type IssueListState,
-  type ProjectId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/issue";
 import { FolderGitIcon, LayersIcon, ListFilterIcon, TagIcon, UserIcon } from "@supaterm/icons";
 import { useState, type ReactNode } from "react";
 
@@ -108,7 +107,10 @@ export function IssueFiltersMenu(props: {
                   ? gt`All projects`
                   : gt`${plural(
                       { hidden: props.hiddenProjects.size },
-                      { other: part`${{ hidden: props.hiddenProjects.size }} hidden` },
+                      {
+                        one: part`${{ hidden: props.hiddenProjects.size }} hidden`,
+                        other: part`${{ hidden: props.hiddenProjects.size }} hidden`,
+                      },
                     )}`}
               </span>
             </MenuSubTrigger>

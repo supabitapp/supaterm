@@ -1,5 +1,5 @@
+import { DEFAULT_CLIENT_SETTINGS } from "@supaterm/contracts/settings";
 import {
-  DEFAULT_CLIENT_SETTINGS,
   SIDE_PULSE_EFFECTS,
   type DesktopSidePulseBridge,
   type SidePulseColor,
@@ -8,7 +8,7 @@ import {
   type SidePulseEjectGuardStatus,
   type SidePulseLedState,
   type SidePulseSettings as SidePulseSettingsValue,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/sidePulse";
 import { sidePulseEffectUsesColor, sidePulseLightColor } from "@supaterm/shared/sidePulsePrograms";
 import { mSource, msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { useEffect, useState } from "react";

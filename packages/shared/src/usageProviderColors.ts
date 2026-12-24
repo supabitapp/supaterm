@@ -1,4 +1,4 @@
-import type { UsageProviderKind } from "@supaterm/contracts";
+import type { UsageProviderKind } from "@supaterm/contracts/usage";
 
 /**
  * "Color jobs" in docs/internals/10_web-ui.md says which hues are taken. Any two here stay 8 or

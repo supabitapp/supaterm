@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import type { IrohRoute } from "@supaterm/contracts";
+import type { IrohRoute } from "@supaterm/contracts/relay";
 import * as Effect from "effect/Effect";
 import { relayHttpBaseUrl, relayPublicKey } from "@supaterm/shared/relay/protocol";
 import { layer, RelayGateway, type RelayReport } from "./gateway.ts";

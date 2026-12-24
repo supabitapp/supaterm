@@ -2,7 +2,7 @@ import * as NodeNet from "node:net";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { ProviderSessionId, ThreadId } from "@supaterm/contracts";
+import { ProviderSessionId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { AgentScope } from "@supaterm/shared/AgentScope";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as Deferred from "effect/Deferred";
@@ -27,6 +27,7 @@ const FAKE_WORKER_SCRIPT = `
 const readline = require("node:readline");
 const rawWrite = process.stdout.write.bind(process.stdout);
 const send = (msg) => rawWrite(JSON.stringify(msg) + "\\n");
+let heldSend;
 const mode = process.env.FAKE_WORKER_MODE || "ok";
 
 const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
@@ -65,6 +66,11 @@ rl.on("line", (line) => {
       process.exit(17);
       return;
     }
+    if (req.confirmPrompt) {
+      heldSend = { ...req, confirmPrompt: false };
+      send({ type: "promptReady", sendId: req.id });
+      return;
+    }
     // Emit an early delta before the send response to verify parent buffering/ordering.
     send({ type: "startupPhase", sendId: req.id, phase: "plugins" });
     send({ type: "delta", sendId: req.id, update: { type: "text-delta", text: "early-" } });
@@ -100,6 +106,11 @@ rl.on("line", (line) => {
       shell.unref();
       send({ type: "backgroundShell", sessionId: req.sessionId, event: { type: "started", id: "sh-2", pid: shell.pid, command: "tail -f" } });
     }
+    return;
+  }
+  if (req.type === "confirmPrompt") {
+    send({ type: "response", id: req.id, ok: true, result: null });
+    rl.emit("line", JSON.stringify(heldSend));
     return;
   }
   if (req.type === "stopBackgroundShell") {
@@ -353,6 +364,7 @@ describe("CursorAgentSdkProcessRunner", () => {
           const startupPhases: Array<string> = [];
           const run = yield* session.send({
             message: "hi",
+            onPromptReady: Effect.sync(() => startupPhases.push("prompt ready")),
             onStartupPhase: (phase) => Effect.sync(() => startupPhases.push(phase)),
             onDelta: (update) =>
               Effect.gen(function* () {
@@ -364,7 +376,7 @@ describe("CursorAgentSdkProcessRunner", () => {
               }),
           });
           assert.equal(run.runId, "run-worker-1");
-          assert.deepEqual(startupPhases, ["plugins"]);
+          assert.deepEqual(startupPhases, ["prompt ready", "plugins"]);
           yield* Deferred.await(firstDeltaGate);
 
           const steerOutcome = yield* run.steer!("change course");

@@ -1,4 +1,4 @@
-import { ProviderInstanceId } from "@supaterm/contracts";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { makeAcpContractDriver } from "@supaterm/provider-acp/testing";
 import * as AdapterContract from "@supaterm/provider-testing/adapterContract";
 import { resolveSelfInvocation } from "@supaterm/shared/nodeRuntime";

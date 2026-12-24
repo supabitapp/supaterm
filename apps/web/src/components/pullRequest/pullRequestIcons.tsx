@@ -8,7 +8,7 @@ import {
   TriangleAlertIcon,
   UnlinkIcon,
 } from "@supaterm/icons";
-import type { PullRequestState } from "@supaterm/contracts";
+import type { PullRequestState } from "@supaterm/contracts/pullRequest";
 import { msg } from "gt-react";
 import type { Unresolved } from "~/i18n/messages";
 

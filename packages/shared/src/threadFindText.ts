@@ -28,7 +28,7 @@ import {
   parseComposerContextHref,
 } from "./composerContextReferences.ts";
 import { assistantCitationSearchText, parseAssistantCitationHref } from "./assistantCitations.ts";
-import type { OrchestrationV2ConversationMessage } from "@supaterm/contracts";
+import type { OrchestrationV2ConversationMessage } from "@supaterm/contracts/orchestrationV2";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";

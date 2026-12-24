@@ -13,13 +13,9 @@ import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
  */
 import { selectEnvironmentQueryData } from "@supaterm/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
-import type {
-  EnvironmentId,
-  ProjectId,
-  PullRequestMergeMethod,
-  PullRequestRef,
-  ScopedThreadRef,
-} from "@supaterm/contracts";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { PullRequestMergeMethod, PullRequestRef } from "@supaterm/contracts/pullRequest";
 import {
   ArrowUpRightIcon,
   DiffIcon,
@@ -30,7 +26,7 @@ import {
   SquarePenIcon,
   TriangleAlertIcon,
 } from "@supaterm/icons";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 
 import type { DraftId } from "~/composerDraftStore";

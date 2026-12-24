@@ -1,4 +1,4 @@
-import { IrohRoute } from "@supaterm/contracts";
+import { IrohRoute } from "@supaterm/contracts/relay";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as ElectronWindow from "../../electron/ElectronWindow.ts";

@@ -1,6 +1,6 @@
 import type { FileDiffMetadata } from "@pierre/diffs";
-import { EnvironmentId } from "@supaterm/contracts";
-import { AsyncResult } from "effect/reactivity";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it } from "vite-plus/test";
 
 import { createGitDiffFileContentsLoader } from "./diffFileContents";

@@ -7,12 +7,10 @@ import {
   type PastedSecretSource,
   type SecretRequestSource,
 } from "@supaterm/client-runtime/secret-request";
-import {
-  AuthProvidersManageScope,
-  type EnvironmentId,
-  type SecretProviderId,
-  type ServerSettings,
-} from "@supaterm/contracts";
+import { AuthProvidersManageScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { SecretProviderId } from "@supaterm/contracts/secretReference";
+import type { ServerSettings } from "@supaterm/contracts/settings";
 import { useAtomValue } from "@effect/atom-react";
 import { T, useGT, useMessages } from "gt-react";
 import { useId, useState } from "react";

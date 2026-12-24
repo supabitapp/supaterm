@@ -3,7 +3,8 @@ import {
   workflowReferenceLabel,
   workflowReferencePullRequest,
 } from "@supaterm/client-runtime/workflows";
-import type { EnvironmentId, WorkflowRunReference, WorkflowRunSubject } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { WorkflowRunReference, WorkflowRunSubject } from "@supaterm/contracts/workflow";
 import { useNavigate } from "@tanstack/react-router";
 import { T } from "gt-react";
 import { CircleCheckIcon, CircleDotIcon, ExternalLinkIcon, LinkIcon } from "@supaterm/icons";

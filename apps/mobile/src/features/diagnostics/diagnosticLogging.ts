@@ -1,4 +1,4 @@
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
 import { AppState, Platform } from "react-native";

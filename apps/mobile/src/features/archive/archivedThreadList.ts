@@ -6,7 +6,7 @@ import {
   type EnvironmentProject,
   type EnvironmentThreadShell,
 } from "@supaterm/client-runtime/state/shell";
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
   foldSearchQuery,
   projectSearchPathTerm,

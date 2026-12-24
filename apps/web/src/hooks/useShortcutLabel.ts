@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { KeybindingCommand } from "@supaterm/contracts";
+import type { KeybindingCommand } from "@supaterm/contracts/keybindings";
 
 import { useSyncExternalStore } from "react";
 import { shortcutHintsAvailable, subscribeToHintInputs } from "../shortcutHintState";

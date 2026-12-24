@@ -1,19 +1,17 @@
 import { graphemePrefix } from "@supaterm/shared/graphemes";
-import type {
-  ThreadId,
-  WorktreeSetupSnapshot,
-  WorktreeSetupStage,
-  WorktreeSetupStageId,
-  WorktreeSetupStageStatus,
-  WorktreeSetupSubscribeInput,
-} from "@supaterm/contracts";
+import type { ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
+  type WorktreeSetupSnapshot,
+  type WorktreeSetupStage,
+  type WorktreeSetupStageId,
+  type WorktreeSetupStageStatus,
+  type WorktreeSetupSubscribeInput,
   pendingWorktreeSetupStage,
   WORKTREE_SETUP_DETAIL_MAX_LENGTH,
   WORKTREE_SETUP_ERROR_MAX_LENGTH,
   WORKTREE_SETUP_STAGE_ORDER,
   WORKTREE_SETUP_TAIL_LINE_MAX_LENGTH,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/worktreeSetup";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";

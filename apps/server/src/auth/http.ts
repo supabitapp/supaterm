@@ -3,26 +3,28 @@ import {
   AuthAccessReadScope,
   AuthAccessWriteScope,
   AuthEnvironmentScope,
-  type AuthCreatePairingCredentialInput,
   AuthStandardClientScopes,
   AuthGrantScope,
+  mcpClientScopes,
+  type AuthCreatePairingCredentialInput,
+} from "@supaterm/contracts/auth";
+import {
   EnvironmentAuthInvalidError,
-  type EnvironmentAuthCredentialFailureReason,
-  type EnvironmentAuthInvalidReason,
   EnvironmentHttpApi,
   EnvironmentInternalError,
-  type EnvironmentInternalErrorReason,
   EnvironmentOperationForbiddenError,
-  type EnvironmentOperationForbiddenReason,
   EnvironmentRequestInvalidError,
-  type EnvironmentRequestInvalidReason,
   EnvironmentResourceNotFoundError,
-  type EnvironmentResourceNotFoundReason,
   EnvironmentScopeRequiredError,
   EnvironmentAuthenticatedAuth,
   EnvironmentAuthenticatedPrincipal,
-  mcpClientScopes,
-} from "@supaterm/contracts";
+  type EnvironmentAuthCredentialFailureReason,
+  type EnvironmentAuthInvalidReason,
+  type EnvironmentInternalErrorReason,
+  type EnvironmentOperationForbiddenReason,
+  type EnvironmentRequestInvalidReason,
+  type EnvironmentResourceNotFoundReason,
+} from "@supaterm/contracts/environmentHttp";
 import { parseOAuthScope } from "@supaterm/shared/oauthScope";
 import { causeErrorTag } from "@supaterm/shared/observability";
 import * as Cause from "effect/Cause";
@@ -33,7 +35,8 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Cookies from "effect/http/Cookies";
 import * as HttpEffect from "effect/http/HttpEffect";
-import { HttpServerRequest, HttpServerResponse } from "effect/http";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 
 import type * as ManagedLimits from "../policy/managedLimits.ts";

@@ -9,15 +9,15 @@ import * as NodeModule from "node:module";
 import {
   ManagedPolicyDocument,
   type ManagedPolicySummary,
-  RETIRED_RELAY_URL,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/managedPolicy";
+import { RETIRED_RELAY_URL } from "@supaterm/contracts/relay";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Hex from "effect/encoding/Hex";
-import { pipe } from "effect/Function";
+import * as Function from "effect/Function";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
@@ -83,17 +83,31 @@ export function deniedBy(
   return policy.document?.limits?.[capability] === false ? policy.document.organization : undefined;
 }
 
-/** Links were once a setting; a policy that locked it off still switches them off. */
-const withRetiredLinksSetting = (document: ManagedPolicyDocument): ManagedPolicyDocument => {
-  const retired = document.settings?.linkedEnvironmentsEnabled;
-  if (retired === undefined) return document;
-  const { linkedEnvironmentsEnabled: _retired, ...settings } = document.settings ?? {};
+/**
+ * Settings since removed. A policy that locked one off still applies: links and the MCP gateway
+ * become limits, and Simlock pools a locked empty list.
+ */
+const withRetiredSettings = (document: ManagedPolicyDocument): ManagedPolicyDocument => {
+  const {
+    linkedEnvironmentsEnabled: links,
+    mcpGatewayEnabled: gateway,
+    simlockDeviceHostsEnabled: simlock,
+    ...settings
+  } = document.settings ?? {};
+  if (links === undefined && gateway === undefined && simlock === undefined) return document;
+  const lockedOff = (entry: typeof links) => entry?.locked === true && entry.value === false;
+  const limits = {
+    ...(lockedOff(links) ? { linkedEnvironments: false } : {}),
+    ...(lockedOff(gateway) ? { mcpGateway: false } : {}),
+    ...document.limits,
+  };
   return {
     ...document,
-    settings,
-    ...(retired.locked && retired.value === false
-      ? { limits: { linkedEnvironments: false, ...document.limits } }
-      : {}),
+    settings: {
+      ...settings,
+      ...(lockedOff(simlock) ? { simlockDeviceHosts: { value: [], locked: true } } : {}),
+    },
+    ...(Object.keys(limits).length === 0 ? {} : { limits }),
   };
 };
 
@@ -162,9 +176,9 @@ export const fromDocument = Effect.fn("ManagedPolicy.fromDocument")(function* (
       summary: undefined,
     });
   }
-  const document = pipe(
+  const document = Function.pipe(
     input,
-    withRetiredLinksSetting,
+    withRetiredSettings,
     withRetiredRelayUrl,
     withRenamedPromptSuggestions,
     withoutRetiredIdleTimeout,
@@ -217,6 +231,7 @@ function summarizeLimits(
     previewTunnel,
     worktreeLayoutCommands,
     linkedEnvironments,
+    mcpGateway,
     providers,
     updates,
   } = document.limits ?? {};
@@ -230,6 +245,7 @@ function summarizeLimits(
     ...(previewTunnel === undefined ? {} : { previewTunnel }),
     ...(worktreeLayoutCommands === undefined ? {} : { worktreeLayoutCommands }),
     ...(linkedEnvironments === undefined ? {} : { linkedEnvironments }),
+    ...(mcpGateway === undefined ? {} : { mcpGateway }),
     ...(providers?.allowedDrivers === undefined && Object.keys(lockedInstanceFields).length === 0
       ? {}
       : {

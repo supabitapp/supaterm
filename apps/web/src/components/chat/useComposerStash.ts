@@ -1,6 +1,9 @@
 import { readResizeImageAttachments } from "../../hooks/useResizeImageAttachments";
-import type { EnvironmentId, PreviewAnnotationPayload, ScopedThreadRef } from "@supaterm/contracts";
-import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@supaterm/contracts/chatAttachment";
+import type { ComposerContextRecord } from "@supaterm/contracts/composerContext";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { PreviewAnnotationPayload } from "@supaterm/contracts/ipc";
 import type { PendingUserInputProgress } from "../../pendingUserInput";
 import { pastedSecretReferenceFiles } from "@supaterm/client-runtime/secret-request";
 import {
@@ -76,7 +79,6 @@ import {
   terminalContextRecord,
   type ReferenceContextRecord,
 } from "~/lib/composerContextRecords";
-import type { ComposerContextRecord } from "@supaterm/contracts";
 import { randomUUID } from "~/lib/utils";
 import { pendingDraftWork } from "./pendingDraftWork";
 import { countPreparingComposerImages } from "./preparingComposerImages";

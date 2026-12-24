@@ -3,12 +3,10 @@ import {
   scopeProjectRef,
   scopeThreadRef,
 } from "@supaterm/client-runtime/environment";
-import {
-  DEFAULT_SERVER_SETTINGS,
-  type ScopedProjectRef,
-  type ThreadGroup,
-  type ThreadId,
-} from "@supaterm/contracts";
+import type { ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@supaterm/contracts/environment";
+import type { ThreadGroup } from "@supaterm/contracts/orchestrationV2";
+import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
 import { type AnyRouter, useRouter } from "@tanstack/react-router";
 import {
   composerDraftHasUserContent,

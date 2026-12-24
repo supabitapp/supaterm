@@ -1,5 +1,5 @@
 import type * as NodeNet from "node:net";
-import type { HostPowerSnapshot } from "@supaterm/contracts";
+import type { HostPowerSnapshot } from "@supaterm/contracts/background";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { Message, MessageFlag, systemBus, Variant, type MessageBus } from "@particle/dbus-next";
 import * as Context from "effect/Context";

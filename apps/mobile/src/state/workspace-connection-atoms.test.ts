@@ -6,9 +6,11 @@ import {
 } from "@supaterm/client-runtime/connection";
 import type { EnvironmentCatalogState } from "@supaterm/client-runtime/state/connections";
 import type { EnvironmentShellSummary } from "@supaterm/client-runtime/state/shell";
-import { EnvironmentId, type ServerConfig } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ServerConfig } from "@supaterm/contracts/server";
 import * as Option from "effect/Option";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import { createWorkspaceConnectionAtoms } from "./workspace-connection-atoms";
 import { projectWorkspaceState } from "./workspaceModel";

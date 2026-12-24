@@ -4,7 +4,7 @@ import type {
   CodexMicroKeycapId,
   CodexMicroKeySlot,
   CodexMicroLayout,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/codexMicro";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { useState } from "react";
 

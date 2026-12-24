@@ -11,14 +11,10 @@ import {
   threadPullRequestKeysEqual,
   visibleThreadPullRequests,
 } from "@supaterm/client-runtime/thread-pull-requests";
-import {
-  type EnvironmentId,
-  type ThreadId,
-  type ThreadIssueLink,
-  type ThreadPullRequestLink,
-  threadIssueKeysEqual,
-} from "@supaterm/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { type ThreadIssueLink, threadIssueKeysEqual } from "@supaterm/contracts/issue";
+import type { ThreadPullRequestLink } from "@supaterm/contracts/threadPullRequest";
+import * as Atom from "effect/reactivity/Atom";
 import { CheckIcon, MessageSquareIcon } from "@supaterm/icons";
 import { T, useGT, Var } from "gt-react";
 import { useState } from "react";

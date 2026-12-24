@@ -8,7 +8,8 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
-import { resolveEnvironmentMachineKind, type PeerLinkSummary } from "@supaterm/contracts";
+import type { PeerLinkSummary } from "@supaterm/contracts/peerLink";
+import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
 import * as DateTime from "effect/DateTime";
 import { useState } from "react";
 import { T, Var, useGT, useMessages } from "gt-react-native";

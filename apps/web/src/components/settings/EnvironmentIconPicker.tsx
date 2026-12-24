@@ -1,11 +1,10 @@
+import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
-  AuthSettingsWriteScope,
   ENVIRONMENT_MACHINE_KINDS,
   isEnvironmentMachineKind,
-  resolveEnvironmentMachineKind,
-  type EnvironmentId,
-  type ServerConfig,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/environment";
+import { resolveEnvironmentMachineKind, type ServerConfig } from "@supaterm/contracts/server";
 
 import { useUpdateEnvironmentSettings } from "../../hooks/useSettings";
 import { managedSettingDenial } from "@supaterm/client-runtime/managed-policy";

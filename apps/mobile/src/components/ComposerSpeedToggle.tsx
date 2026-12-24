@@ -3,7 +3,7 @@ import {
   getSpeedToggleNextValue,
   SPEED_TOGGLE_LABELS,
 } from "@supaterm/client-runtime/provider-speed-toggle";
-import type { ProviderOptionDescriptor, ProviderOptionSelection } from "@supaterm/contracts";
+import type { ProviderOptionDescriptor, ProviderOptionSelection } from "@supaterm/contracts/model";
 import { getProviderOptionCurrentValue } from "@supaterm/shared/model";
 import * as Haptics from "expo-haptics";
 import { useGT, useMessages } from "gt-react-native";

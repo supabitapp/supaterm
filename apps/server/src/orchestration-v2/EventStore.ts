@@ -1,11 +1,12 @@
+import type {
+  ApplicationProjectEvent,
+  ApplicationStoredEvent,
+} from "@supaterm/contracts/applicationEvent";
+import { CommandId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
-  type ApplicationProjectEvent,
-  type ApplicationStoredEvent,
-  CommandId,
   OrchestrationV2DomainEvent,
   OrchestrationV2StoredEvent,
-  ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

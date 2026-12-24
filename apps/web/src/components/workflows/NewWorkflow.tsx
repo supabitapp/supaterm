@@ -1,4 +1,4 @@
-import type { WorkflowDefinitionFile } from "@supaterm/contracts";
+import type { WorkflowDefinitionFile } from "@supaterm/contracts/workflow";
 import { CheckIcon, ChevronRightIcon, CircleAlertIcon, FileCodeIcon } from "@supaterm/icons";
 import { useGT } from "gt-react";
 import { useId, useState } from "react";

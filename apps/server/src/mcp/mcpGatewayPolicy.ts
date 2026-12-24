@@ -1,4 +1,6 @@
-import type { ServerSettings, ThreadToolOverrides, ProjectId } from "@supaterm/contracts";
+import type { ThreadToolOverrides } from "@supaterm/contracts/agentTools";
+import type { ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ServerSettings } from "@supaterm/contracts/settings";
 
 import type { StdioServer } from "./StdioMcp.ts";
 import type { McpGatewayUpstream } from "./McpGateway.ts";
@@ -116,7 +118,7 @@ export const gatewayStillAllows = (
   upstream: McpGatewayUpstream | StdioServer,
   policy?: Parameters<typeof resolveAgentTools>[3],
 ): boolean => {
-  if (!settings.mcpGatewayEnabled || thread === null) return false;
+  if (thread === null) return false;
   const server = resolveAgentTools(
     settings,
     thread.projectId,
@@ -141,7 +143,7 @@ export const gatewayCandidate = (
   name: string,
   policy?: Parameters<typeof resolveAgentTools>[3],
 ): McpGatewayUpstream | undefined => {
-  if (!settings.mcpGatewayEnabled || thread === null) return undefined;
+  if (thread === null) return undefined;
   const server = resolveAgentTools(
     settings,
     thread.projectId,

@@ -1,4 +1,4 @@
-import type { ClientSettings } from "@supaterm/contracts";
+import type { ClientSettings } from "@supaterm/contracts/settings";
 import { arrayMove } from "@dnd-kit/sortable";
 import { msg } from "gt-react";
 

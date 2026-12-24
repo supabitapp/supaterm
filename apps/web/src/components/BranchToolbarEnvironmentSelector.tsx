@@ -1,7 +1,7 @@
 import { ThreadDetailsComboboxControl } from "./chat/ThreadDetailsControl";
 import { ComposerContextLabel } from "./ComposerContextLabel";
 import { TooltipShortcutLabel } from "./ui/tooltip";
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { PlusIcon, ScaleIcon } from "@supaterm/icons";
 import { useAtomValue } from "@effect/atom-react";
 import { Fragment, memo, useState } from "react";

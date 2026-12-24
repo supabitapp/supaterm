@@ -1,5 +1,6 @@
-import { EnvironmentId, ThreadId, type AuthSessionState } from "@supaterm/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { AuthSessionState } from "@supaterm/contracts/auth";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { createElement, isValidElement, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 

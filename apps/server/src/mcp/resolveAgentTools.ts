@@ -2,16 +2,20 @@ import {
   type AgentToolsList,
   type AgentToolsMcpServer,
   type AgentToolsSkill,
-  mcpServerTransportSummary,
-  type ProjectId,
-  type ManagedPolicySummary,
-  type ProviderInstanceId,
   type ResolvedMcpServer,
-  type ServerProvider,
-  type ServerSettings,
   type ThreadToolOverrides,
-} from "@supaterm/contracts";
-import { applyThreadToolOverrides, isSkillDisabled } from "@supaterm/shared/agentTools";
+  mcpServerTransportSummary,
+} from "@supaterm/contracts/agentTools";
+import type { ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ManagedPolicySummary } from "@supaterm/contracts/managedPolicy";
+import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerProvider } from "@supaterm/contracts/server";
+import type { ServerSettings } from "@supaterm/contracts/settings";
+import {
+  applyThreadToolOverrides,
+  isSkillDisabled,
+  mcpServerStartsEagerly,
+} from "@supaterm/shared/agentTools";
 import { resolveProjectSettings } from "@supaterm/shared/projectSettings";
 
 import type { McpProviderSessionTools } from "@supaterm/provider-core/server/mcpSession";
@@ -29,7 +33,13 @@ export function resolveAgentTools(
   );
   const servers: ResolvedMcpServer[] = Object.entries(effective.mcpServers)
     .filter(([, server]) => server.enabled)
-    .map(([name, server]) => ({ name, transport: server.transport }))
+    .map(([name, { transport }]) => ({
+      name,
+      transport,
+      ...(transport.type === "stdio" && mcpServerStartsEagerly(settings, projectId, name)
+        ? { eager: true }
+        : {}),
+    }))
     .toSorted((left, right) => left.name.localeCompare(right.name));
   // A server Supaterm itself gives the agent has its own switch; the list only reaches the agent's own.
   const agentServersOff = settings.disabledAgentMcpServers.filter(

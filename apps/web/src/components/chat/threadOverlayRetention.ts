@@ -1,7 +1,7 @@
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
-import type { ScopedThreadRef } from "@supaterm/contracts";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import type { AnyRouter } from "@tanstack/react-router";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { useThreadPopoutStore } from "../../threadPopoutStore";
@@ -34,9 +34,18 @@ export function retainThreadOverlays(
   for (const retain of chatRetainers) retain(shownChatKeys);
 }
 
+let readShownChatKeys = (): ReadonlySet<string> => new Set();
+
+export function retainChatOverlays(keep: (threadKey: string) => boolean): void {
+  const kept = new Set([...readShownChatKeys()].filter(keep));
+  for (const retain of chatRetainers) retain(kept);
+}
+
 /** Chat overlays and find belong to the thread they were opened in, so a thread off screen drops them. */
 export function startThreadOverlayRetention(router: AnyRouter): () => void {
-  const retain = () => retainThreadOverlays(readShownThreadKeys(router));
+  const readShown = () => readShownThreadKeys(router);
+  readShownChatKeys = readShown;
+  const retain = () => retainThreadOverlays(readShown());
   const unsubscribes = [
     router.subscribe("onResolved", retain),
     useChatPaneStore.subscribe(retain),
@@ -51,6 +60,7 @@ export function startThreadOverlayRetention(router: AnyRouter): () => void {
     }),
   ];
   return () => {
+    if (readShownChatKeys === readShown) readShownChatKeys = () => new Set();
     for (const unsubscribe of unsubscribes) unsubscribe();
   };
 }

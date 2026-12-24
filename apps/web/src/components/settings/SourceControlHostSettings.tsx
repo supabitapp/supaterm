@@ -1,5 +1,6 @@
 import * as Equal from "effect/Equal";
-import { AuthSettingsWriteScope, type EnvironmentId } from "@supaterm/contracts";
+import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { SourceControlDefinition } from "@supaterm/client-runtime/source-control-clients";
 import { useState } from "react";
 
@@ -7,7 +8,8 @@ import { useEnvironmentSettings } from "../../hooks/useSettings";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { InlineConfirmButton } from "../InlineConfirm";
-import { ProviderSettingsForm, deriveProviderSettingsFields } from "./ProviderSettingsForm";
+import { deriveProviderSettingsFields } from "@supaterm/client-runtime/provider-settings-form";
+import { ProviderSettingsForm } from "./ProviderSettingsForm";
 import { useManagedPolicy } from "../../state/managedPolicy";
 import { managedByMessage, managedSettingDenial } from "@supaterm/client-runtime/managed-policy";
 import { useEnvironmentScope } from "../../state/session";

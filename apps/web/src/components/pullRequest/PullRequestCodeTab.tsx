@@ -22,8 +22,10 @@ import type {
   SelectedLineRange,
 } from "@pierre/diffs";
 import type { CodeViewAnnotationArgs, CodeViewDiffItem, CodeViewHandle } from "@pierre/diffs/react";
+import { SOURCE_CONTROL_MEDIA_ASSET } from "@supaterm/contracts/assets";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import type {
-  EnvironmentId,
   PullRequestDetailView,
   PullRequestDiffSide,
   PullRequestDiffResult,
@@ -32,9 +34,7 @@ import type {
   PullRequestReviewPosition,
   PullRequestReviewThread,
   PullRequestThreadCommentsResult,
-  ScopedThreadRef,
-} from "@supaterm/contracts";
-import { SOURCE_CONTROL_MEDIA_ASSET } from "@supaterm/contracts";
+} from "@supaterm/contracts/pullRequest";
 import {
   ChevronDownIcon,
   ChevronRightIcon,
@@ -53,7 +53,8 @@ import {
 } from "@supaterm/icons";
 
 import { RegistryContext, useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import * as Schema from "effect/Schema";
 import {
   memo,

@@ -4,12 +4,12 @@ import {
   percentOf,
   summarizeHostStorage,
 } from "@supaterm/client-runtime/host-storage";
-import {
-  type EnvironmentId,
-  type HostPressureLevel,
-  type HostResourcesSnapshot,
-} from "@supaterm/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type {
+  HostPressureLevel,
+  HostResourcesSnapshot,
+} from "@supaterm/contracts/resourceTelemetry";
+import * as Atom from "effect/reactivity/Atom";
 import { useGT, plural, part } from "gt-react";
 import { CpuIcon, HardDriveIcon, type IconComponent, MemoryStickIcon } from "@supaterm/icons";
 import { use, useState, useSyncExternalStore } from "react";

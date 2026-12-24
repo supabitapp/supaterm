@@ -1,3 +1,4 @@
+import { foldSearchText } from "@supaterm/shared/path";
 import { useLegendListRef } from "~/hooks/useLegendListRef";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import { CheckIcon } from "@supaterm/icons";
@@ -143,7 +144,10 @@ export function FontFamilyPicker({
     const matchesQuery = (family: string) =>
       fontFamilyLabel(family, messages).toLowerCase().includes(trimmedQuery);
     const result: string[] = [];
-    if (matchesQuery(defaultFamily) || defaultLabel.toLowerCase().includes(trimmedQuery)) {
+    if (
+      matchesQuery(defaultFamily) ||
+      foldSearchText(defaultLabel).includes(foldSearchText(trimmedQuery))
+    ) {
       result.push(DEFAULT_FONT_VALUE);
     }
     if (!requireMonospace && matchesQuery(SYSTEM_SANS_FONT_FAMILY)) {

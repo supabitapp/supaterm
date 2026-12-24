@@ -1,4 +1,4 @@
-import type { ScheduledTask } from "@supaterm/contracts";
+import type { ScheduledTask } from "@supaterm/contracts/scheduledTask";
 import { msg } from "gt-i18n";
 
 export interface ScheduledTaskTemplate {

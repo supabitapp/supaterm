@@ -1,4 +1,4 @@
-import { ProviderInstanceId } from "@supaterm/contracts";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import * as ProviderContinuationRequests from "@supaterm/provider-core/server/ProviderContinuationRequests";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as Cause from "effect/Cause";

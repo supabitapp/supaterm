@@ -5,7 +5,7 @@ import {
   savedViewSelection,
 } from "@supaterm/client-runtime/saved-views";
 import { useGT, useMessages, select } from "gt-react-native";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { AppText } from "../../../components/ui/AppText";

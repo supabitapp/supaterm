@@ -1,9 +1,9 @@
+import { SecretProviderId } from "@supaterm/contracts/secretReference";
 import {
-  SecretProviderId,
   SecretProviderKind,
   SecretProviderLabel,
   type SecretProviderConfig,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/settings";
 import {
   accountFromSignInAddress,
   OnePasswordSecretProviderConfig,

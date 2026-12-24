@@ -10,8 +10,10 @@ vi.mock("expo-sqlite", () => ({ openDatabaseAsync }));
 import * as MobileDatabase from "./mobile-database";
 
 describe("offline pull request cache", () => {
-  const environmentId = "cached-environment" as import("@supaterm/contracts").EnvironmentId;
-  const otherEnvironment = "other-environment" as import("@supaterm/contracts").EnvironmentId;
+  const environmentId =
+    "cached-environment" as import("@supaterm/contracts/baseSchemas").EnvironmentId;
+  const otherEnvironment =
+    "other-environment" as import("@supaterm/contracts/baseSchemas").EnvironmentId;
   type SQLiteValue = string | number | null | Uint8Array;
 
   interface TestSQLiteDatabase {

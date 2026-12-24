@@ -1,4 +1,4 @@
-import { DEFAULT_CLIENT_SETTINGS, type VoiceMicrophoneEntry } from "@supaterm/contracts";
+import { DEFAULT_CLIENT_SETTINGS, type VoiceMicrophoneEntry } from "@supaterm/contracts/settings";
 import { expect, it, vi } from "vite-plus/test";
 
 import {

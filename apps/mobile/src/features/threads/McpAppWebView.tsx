@@ -2,7 +2,13 @@ import { Button } from "../../components/ui/Button";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import * as Dialog from "../../components/ui/Dialog";
 import { makeMcpAppRequests } from "@supaterm/client-runtime/mcp-apps/requests";
-import type { EnvironmentId, ThreadId, TurnItemId } from "@supaterm/contracts";
+import {
+  type EnvironmentId,
+  type ThreadId,
+  type TurnItemId,
+  CommandId,
+  MessageId,
+} from "@supaterm/contracts/baseSchemas";
 import {
   makeMcpAppHost,
   McpAppHostRefusal,
@@ -12,7 +18,6 @@ import {
   type McpAppHostContext,
 } from "@supaterm/client-runtime/mcp-apps";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
-import { CommandId, MessageId } from "@supaterm/contracts";
 import {
   mcpAppAllowAttribute,
   mcpAppFileName,

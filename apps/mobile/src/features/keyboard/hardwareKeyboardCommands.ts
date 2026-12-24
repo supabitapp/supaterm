@@ -1,4 +1,5 @@
-import { EnvironmentId, ThreadId, type ThreadJumpKeybindingCommand } from "@supaterm/contracts";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ThreadJumpKeybindingCommand } from "@supaterm/contracts/keybindings";
 import { use, useEffect } from "react";
 
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";

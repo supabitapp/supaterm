@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@supaterm/contracts";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 
 export function createThreadNavigation<Location, Args extends ReadonlyArray<unknown> = []>(input: {
   readonly getLocation: () => Location;

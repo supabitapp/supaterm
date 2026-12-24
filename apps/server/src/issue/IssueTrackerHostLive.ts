@@ -9,11 +9,8 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import {
-  SettingsSecretValue,
-  type IssueTrackerAccountId,
-  type IssueTrackerKind,
-} from "@supaterm/contracts";
+import type { IssueTrackerAccountId, IssueTrackerKind } from "@supaterm/contracts/issue";
+import { SettingsSecretValue } from "@supaterm/contracts/settingsSecretValue";
 import {
   IssueTrackerError,
   type IssueTrackerCredential,

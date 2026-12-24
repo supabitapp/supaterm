@@ -1,5 +1,5 @@
 import * as DateTime from "effect/DateTime";
-import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { exhaustedUsageWindow } from "@supaterm/shared/usageLimits";
 import { describe, expect, it } from "vite-plus/test";
 

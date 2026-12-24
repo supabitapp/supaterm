@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import type { Command } from "effect/cli";
+import type * as Command from "effect/cli/Command";
 import * as Layer from "effect/Layer";
 import * as TestConsole from "effect/testing/TestConsole";
 

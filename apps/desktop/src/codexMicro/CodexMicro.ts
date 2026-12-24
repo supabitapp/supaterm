@@ -1,6 +1,5 @@
 import {
   CODEX_MICRO_AUTO_DIM_MS,
-  DEFAULT_CLIENT_SETTINGS,
   type CodexMicroAgentKey,
   type CodexMicroConnectionStatus,
   type CodexMicroDeviceState,
@@ -9,7 +8,8 @@ import {
   type CodexMicroLightingModel,
   type CodexMicroSettings,
   type CodexMicroThreadRef,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/codexMicro";
+import { DEFAULT_CLIENT_SETTINGS } from "@supaterm/contracts/settings";
 import {
   DEVICE_STATUS_METHOD,
   EMPTY_LIGHTING_MODEL,

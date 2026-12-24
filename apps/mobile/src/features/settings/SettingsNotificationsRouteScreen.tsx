@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentConnectionSummary } from "@supaterm/client-runtime/state/presentation";
-import { resolveEnvironmentMachineKind } from "@supaterm/contracts";
+import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
 import native from "@supaterm/mobile-push";
 import { useGT } from "gt-react-native";
 import { Fragment, useEffect, useState } from "react";

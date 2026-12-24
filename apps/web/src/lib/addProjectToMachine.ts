@@ -4,12 +4,9 @@ import {
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import { scopedProjectKey } from "@supaterm/client-runtime/environment";
-import type {
-  EnvironmentId,
-  ProjectCloneSnapshot,
-  ProjectId,
-  ScopedProjectRef,
-} from "@supaterm/contracts";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@supaterm/contracts/environment";
+import type { ProjectCloneSnapshot } from "@supaterm/contracts/projectClone";
 import { create } from "zustand";
 
 import { appAtomRegistry } from "../rpc/atomRegistry";

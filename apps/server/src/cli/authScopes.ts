@@ -1,5 +1,5 @@
-import { AuthGrantScope } from "@supaterm/contracts";
-import { Flag } from "effect/cli";
+import { AuthGrantScope } from "@supaterm/contracts/auth";
+import * as Flag from "effect/cli/Flag";
 
 export const authScopesFlag = (defaults: ReadonlyArray<AuthGrantScope>) => {
   const all = AuthGrantScope.literals.every((scope) => defaults.includes(scope));

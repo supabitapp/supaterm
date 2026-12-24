@@ -4,7 +4,7 @@ import {
   WORKTREE_SETUP_STAGE_ORDER,
   type WorktreeSetupSnapshot,
   type WorktreeSetupStage,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/worktreeSetup";
 import { worktreeSetupStageLabel } from "@supaterm/client-runtime/contract-labels";
 import { worktreeSetupAgentStarted } from "@supaterm/client-runtime/worktree-setup";
 import { useEffect } from "react";

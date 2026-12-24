@@ -7,7 +7,7 @@ import {
   type OrchestrationV2WorkflowAgent,
   type OrchestrationV2WorkflowPhase,
   type OrchestrationV2WorkflowRunHandles,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 
 import { field, text } from "../unknownField.ts";
 

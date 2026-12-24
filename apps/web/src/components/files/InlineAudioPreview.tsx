@@ -1,4 +1,5 @@
-import type { AssetResource, EnvironmentId } from "@supaterm/contracts";
+import type { AssetResource } from "@supaterm/contracts/assets";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { use, useEffect, useRef, useState } from "react";
 
 import { useAssetUrlState } from "~/assets/assetUrls";

@@ -1,12 +1,11 @@
 import {
   EnvironmentId,
   ProjectId,
-  ProviderInstanceId,
   ScheduledTaskId,
-  type ScheduledTask,
-  type ScheduledTaskSchedule,
   ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ScheduledTask, ScheduledTaskSchedule } from "@supaterm/contracts/scheduledTask";
 import { webhookAddress } from "@supaterm/client-runtime/webhook-address";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 

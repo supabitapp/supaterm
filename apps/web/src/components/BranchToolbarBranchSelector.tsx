@@ -12,14 +12,16 @@ import {
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
+} from "@supaterm/contracts/auth";
+import {
   trimAsciiWhitespace,
-  type ContextMenuItem,
   type EnvironmentId,
-  type VcsRef,
-  type ScopedThreadRef,
-  type SourceControlProviderKind,
   type ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { VcsRef } from "@supaterm/contracts/git";
+import type { ContextMenuItem } from "@supaterm/contracts/ipc";
+import type { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 import { GitBranchIcon } from "@supaterm/icons";
 import {
   useEffect,

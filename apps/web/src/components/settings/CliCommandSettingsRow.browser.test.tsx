@@ -1,6 +1,6 @@
 import { RegistryContext } from "@effect/atom-react";
-import type { DesktopCliCommandState } from "@supaterm/contracts";
-import { AtomRegistry } from "effect/reactivity";
+import type { DesktopCliCommandState } from "@supaterm/contracts/ipc";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { expect, it, vi } from "vite-plus/test";
 
 import { act, render, stubGlobal } from "../../../test/render";

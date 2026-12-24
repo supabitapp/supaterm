@@ -1,9 +1,9 @@
 import { uuidv4 } from "../../lib/uuid";
 import * as Dialog from "../../components/ui/Dialog";
 import { useNavigation } from "@react-navigation/native";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Cause from "effect/Cause";
-import { AuthFilesystemReadScope, AuthSourceControlWriteScope } from "@supaterm/contracts";
+import { AuthFilesystemReadScope, AuthSourceControlWriteScope } from "@supaterm/contracts/auth";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,

@@ -1,4 +1,4 @@
-import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { writeFakeCli } from "@supaterm/provider-testing/fakeCli";
 import { expect } from "e2e";
 import * as Duration from "effect/Duration";

@@ -3,7 +3,7 @@ import {
   type KeybindingCommand,
   type KeybindingRule,
   type ResolvedKeybindingsConfig,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/keybindings";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-react";
 import { translatableError } from "@supaterm/client-runtime/errors";

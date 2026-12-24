@@ -1,15 +1,15 @@
 import {
   AuthFilesystemReadScope,
-  type FilesystemBrowseEntry,
-  WS_METHODS,
   sessionGrantsScope,
   type SessionGrantInput,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/auth";
+import type { FilesystemBrowseEntry } from "@supaterm/contracts/filesystem";
+import { WS_METHODS } from "@supaterm/contracts/rpc";
 import { request } from "../rpc/client.ts";
 import { foldSearchText } from "@supaterm/shared/path";
 import { scoreQueryMatch } from "@supaterm/shared/searchRanking";
 import { graphemeCutIndex } from "@supaterm/shared/String";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import {
   connectionErrorText,

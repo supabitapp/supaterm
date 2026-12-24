@@ -1,4 +1,4 @@
-import type { UsageProviderKind } from "@supaterm/contracts";
+import type { UsageProviderKind } from "@supaterm/contracts/usage";
 import { buildUsageCalendar, formatDayShort, formatUsd } from "@supaterm/shared/usageFormat";
 import type { DailyTotals, MergedUsage } from "@supaterm/shared/usageMerge";
 import { msg, mSource } from "gt-react-native";

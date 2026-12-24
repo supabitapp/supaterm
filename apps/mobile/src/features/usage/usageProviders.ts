@@ -1,4 +1,4 @@
-import type { UsageProviderKind } from "@supaterm/contracts";
+import type { UsageProviderKind } from "@supaterm/contracts/usage";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { providerColors } from "./providerColors";
 

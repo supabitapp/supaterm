@@ -1,17 +1,16 @@
+import { type EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   OrchestratorMcpFailure,
-  type OrchestratorMcpEnvironmentLinksResult,
   OrchestratorMcpThreadInterruptInput,
   OrchestratorMcpThreadInterruptResult,
   OrchestratorMcpThreadReadInput,
   OrchestratorMcpThreadReadResult,
   OrchestratorMcpThreadWaitInput,
   OrchestratorMcpThreadWaitResult,
-  type PeerLinkError,
-  RuntimeMode,
-  ThreadId,
-} from "@supaterm/contracts";
+  type OrchestratorMcpEnvironmentLinksResult,
+} from "@supaterm/contracts/orchestratorMcp";
+import type { PeerLinkError } from "@supaterm/contracts/peerLink";
+import { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";

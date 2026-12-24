@@ -1,11 +1,10 @@
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import {
   applyServerProviderCheckStamps,
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   serverProviderCheckStamps,
   type ServerProvider,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 import { buildSubscriptionUsageSnapshot } from "./subscriptionUsageSnapshot";
 

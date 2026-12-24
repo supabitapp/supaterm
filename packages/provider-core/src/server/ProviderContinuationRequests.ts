@@ -1,11 +1,6 @@
-import {
-  type OrchestrationV2Notification,
-  MessageId,
-  ProviderDriverKind,
-  ProviderThreadId,
-  RunId,
-  ThreadId,
-} from "@supaterm/contracts";
+import { MessageId, ProviderThreadId, RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationV2Notification } from "@supaterm/contracts/orchestrationV2";
+import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 import { Quiescence } from "@supaterm/shared/Quiescence";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";

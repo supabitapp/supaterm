@@ -3,20 +3,22 @@ import {
   CheckpointScopeId,
   CommandId,
   MessageId,
-  ModelSelection,
   NodeId,
   NonNegativeInt,
-  OrchestrationV2ProviderThread,
   ProviderSessionId,
   RunAttemptId,
-  ProviderApprovalDecision,
-  ProviderUserInputAnswers,
   ProviderThreadId,
   ProviderTurnId,
   RunId,
   RuntimeRequestId,
   ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import { ModelSelection } from "@supaterm/contracts/modelSelection";
+import { OrchestrationV2ProviderThread } from "@supaterm/contracts/orchestrationV2";
+import {
+  ProviderApprovalDecision,
+  ProviderUserInputAnswers,
+} from "@supaterm/contracts/providerPolicy";
 import * as Context from "effect/Context";
 import * as NodeSqliteClient from "@supaterm/shared/nodeSqliteClient";
 import * as DateTime from "effect/DateTime";

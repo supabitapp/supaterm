@@ -2,12 +2,12 @@ import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
 import { getProjectFaviconResourceKey } from "@supaterm/shared/projectFavicon";
 import type { ThemeAppearance } from "@supaterm/shared/themePalettes";
 import { FolderIcon, ListTreeIcon, NodeIcon } from "@supaterm/icons";
+import type { ThreadGroup } from "@supaterm/contracts/orchestrationV2";
 import {
   isProjectSymbolIcon,
   type ProjectIconOverride,
   type ProjectSymbolIconOverride,
-  type ThreadGroup,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/project";
 import type { ComponentType, ReactNode } from "react";
 import { lazy, Suspense, useState } from "react";
 import { useAtomValue } from "@effect/atom-react";

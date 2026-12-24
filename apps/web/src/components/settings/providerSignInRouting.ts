@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { isLoopbackHost } from "@supaterm/shared/preview";
 
 import { appAtomRegistry } from "../../rpc/atomRegistry";

@@ -1,6 +1,6 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { type ProviderReplayEntry } from "@supaterm/contracts";
+import type { ProviderReplayEntry } from "@supaterm/contracts/orchestrationV2";
 import { GrokSettings } from "@supaterm/provider-grok/settings";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { resolveSelfInvocation } from "@supaterm/shared/nodeRuntime";

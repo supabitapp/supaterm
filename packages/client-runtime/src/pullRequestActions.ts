@@ -2,7 +2,7 @@ import {
   pullRequestActionAllowed,
   type PullRequestAction,
   type PullRequestDetail,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/pullRequest";
 
 export type PullRequestActionSubject = Pick<
   PullRequestDetail,

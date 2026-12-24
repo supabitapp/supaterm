@@ -1,4 +1,4 @@
-import { OrchestratorMcpFailure } from "@supaterm/contracts";
+import { OrchestratorMcpFailure } from "@supaterm/contracts/orchestratorMcp";
 import {
   DEFAULT_STORED_SIDEBAR_ROW_LAYOUT,
   SIDEBAR_ROW_LAYOUT_GUIDE,

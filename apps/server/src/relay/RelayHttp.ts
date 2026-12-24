@@ -1,4 +1,5 @@
-import { AuthAccessWriteScope, EnvironmentHttpApi } from "@supaterm/contracts";
+import { AuthAccessWriteScope } from "@supaterm/contracts/auth";
+import { EnvironmentHttpApi } from "@supaterm/contracts/environmentHttp";
 import * as Effect from "effect/Effect";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";

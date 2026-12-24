@@ -7,7 +7,7 @@ import { showThreadUndoNotice } from "./thread-undo-notice";
 import { canSnooze, effectiveSnoozed } from "@supaterm/client-runtime/state/thread-snooze";
 import { threadRuntimeBlocksDone } from "@supaterm/client-runtime/state/models";
 import { waitForAtomValue } from "@supaterm/client-runtime/state/wait-for-atom-value";
-import { AuthOrchestrationOperateScope } from "@supaterm/contracts";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
 import * as Cause from "effect/Cause";
 import * as Haptics from "expo-haptics";
 import { useRef } from "react";

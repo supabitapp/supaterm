@@ -1,9 +1,7 @@
-import type {
-  OrchestrationV2AppThread,
-  ScopedThreadRef,
-  SideThreadOpenTarget,
-  ThreadId,
-} from "@supaterm/contracts";
+import type { ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { OrchestrationV2AppThread } from "@supaterm/contracts/orchestrationV2";
+import type { SideThreadOpenTarget } from "@supaterm/contracts/settings";
 
 import { scopeThreadRef } from "./environment/scoped.ts";
 

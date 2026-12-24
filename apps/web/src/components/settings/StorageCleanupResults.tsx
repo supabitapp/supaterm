@@ -1,4 +1,4 @@
-import type { StorageCleanupReport, StorageCleanupReportEntry } from "@supaterm/contracts";
+import type { StorageCleanupReport, StorageCleanupReportEntry } from "@supaterm/contracts/settings";
 import { fileDisplayName } from "@supaterm/shared/path";
 import { msg, part, plural, T, useGT, useMessages } from "gt-react";
 

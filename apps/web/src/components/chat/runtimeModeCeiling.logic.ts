@@ -1,8 +1,8 @@
 import {
   clampManagedRuntimeMode,
   type ManagedPolicySummary,
-  type RuntimeMode,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/managedPolicy";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import { managedRuntimeModeDenial } from "@supaterm/client-runtime/contract-labels";
 
 import { mSource } from "gt-react";

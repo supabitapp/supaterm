@@ -1,5 +1,6 @@
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
-import { AuthProvidersManageScope, PROVIDER_DISPLAY_NAMES } from "@supaterm/contracts";
+import { AuthProvidersManageScope } from "@supaterm/contracts/auth";
+import { PROVIDER_DISPLAY_NAMES } from "@supaterm/contracts/model";
 import {
   isAtomCommandInterrupted,
   settlePromise,

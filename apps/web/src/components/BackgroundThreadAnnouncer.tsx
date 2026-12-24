@@ -1,8 +1,8 @@
 import { scopeThreadRef, scopedThreadKey } from "@supaterm/client-runtime/environment";
 import { effectiveSnoozed } from "@supaterm/client-runtime/state/thread-snooze";
-import { isListedThreadLineage } from "@supaterm/contracts";
+import { isListedThreadLineage } from "@supaterm/contracts/orchestrationV2";
 import type { AnyRouter } from "@tanstack/react-router";
-import type { AtomRegistry } from "effect/reactivity";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import { readShownThreadKeys } from "../chatPanes/shownThreads";
 import { useThreadPopoutStore } from "../threadPopoutStore";

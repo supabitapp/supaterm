@@ -1,16 +1,23 @@
 import { bumpMcpGatewayRevision } from "./mcpGatewayRevision.ts";
-import { CommandId, type ModelSelection, type RunId, type ThreadId } from "@supaterm/contracts";
-import * as SecureRandom from "effect/crypto/SecureRandom";
-import * as Effect from "effect/Effect";
-import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
-import { msg } from "gt-i18n";
+import {
+  CommandId,
+  type RunId,
+  type ThreadId,
+  type EnvironmentId,
+} from "@supaterm/contracts/baseSchemas";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import {
   ORCHESTRATION_V2_WS_METHODS,
-  WS_METHODS,
   type OrchestrationV2Command,
-  type EnvironmentId,
   type OrchestrationV2ShellSnapshot,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
+import { WS_METHODS } from "@supaterm/contracts/rpc";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Effect from "effect/Effect";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import { msg } from "gt-i18n";
 
 import { translatableMessage } from "../errors/translatable.ts";
 import { EnvironmentRpcUnavailableError, isLostTransportCause } from "../rpc/client.ts";

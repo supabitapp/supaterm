@@ -1,8 +1,5 @@
-import {
-  DEFAULT_IROH_LOOKUP_URL,
-  DEFAULT_IROH_RELAY_URLS,
-  type DesktopPairingWordsResult,
-} from "@supaterm/contracts";
+import type { DesktopPairingWordsResult } from "@supaterm/contracts/ipc";
+import { DEFAULT_IROH_LOOKUP_URL, DEFAULT_IROH_RELAY_URLS } from "@supaterm/contracts/relay";
 import { irohJoinFailureOf, type IrohJoin } from "@supaterm/shared/iroh/helperClient";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

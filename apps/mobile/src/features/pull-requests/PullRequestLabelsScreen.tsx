@@ -11,9 +11,9 @@ import {
   selectionChanges,
   toggleSelection,
 } from "@supaterm/client-runtime/pull-request-selection";
-import type { PullRequestLabelCandidate } from "@supaterm/contracts";
+import type { PullRequestLabelCandidate } from "@supaterm/contracts/pullRequest";
 import { withTextDirectionMark } from "@supaterm/shared/textDirection";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useEffect, useState } from "react";
 import { Platform, View } from "react-native";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";

@@ -1,10 +1,10 @@
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@supaterm/contracts/chatAttachment";
 import {
-  EnvironmentId,
   ORCHESTRATION_PROTOCOL_VERSION,
-  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   type ExecutionEnvironmentDescriptor,
-  type ServerSettingsError,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/environment";
+import type { ServerSettingsError } from "@supaterm/contracts/settings";
 import { findVoiceDecoder } from "@supaterm/shared/m4a";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { MAX_SOCKET_ACK_WINDOW } from "@supaterm/shared/socketFrameParts";
@@ -287,6 +287,7 @@ const make = Effect.fn("ServerEnvironment.make")(function* <R>(
       workflows: true,
       mcpSignInDismissal: true,
       agentMcpServerUpdates: true,
+      projectMcpServerEdits: true,
       backgroundCompaction: true,
       simlockDeviceHosts: true,
       mcpModeLimitHeader: true,

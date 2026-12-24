@@ -2,7 +2,7 @@ import { useGT, plural, part } from "gt-react-native";
 import {
   MAX_SIDEBAR_AUTO_MARK_DONE_AFTER_DAYS,
   MIN_SIDEBAR_AUTO_MARK_DONE_AFTER_DAYS,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/settings";
 import type { ComponentProps } from "react";
 import { NumberField } from "../../../components/ui/NumberField";
 

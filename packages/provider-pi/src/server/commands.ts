@@ -1,4 +1,4 @@
-import { type ServerProviderSkill, type ServerProviderSlashCommand } from "@supaterm/contracts";
+import type { ServerProviderSkill, ServerProviderSlashCommand } from "@supaterm/contracts/server";
 import * as Predicate from "effect/Predicate";
 
 // Pi RPC get_commands omits TUI builtins. Advertise /compact so Supaterm can map it to RPC compact.

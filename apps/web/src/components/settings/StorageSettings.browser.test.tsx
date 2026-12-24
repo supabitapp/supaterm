@@ -4,7 +4,7 @@ import {
   DEFAULT_SERVER_SETTINGS,
   type DatabaseStorageStatus,
   type StorageCleanupReport,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/settings";
 import { type ReactNode } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";

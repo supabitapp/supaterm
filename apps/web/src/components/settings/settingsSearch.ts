@@ -1,8 +1,12 @@
 import { SUPATERM_TOOLS_TITLE } from "@supaterm/client-runtime/state/shared-settings";
 import { isElectron } from "~/env";
 import { isMacPlatform, isWindowsPlatform, normalizeSearchText } from "~/lib/utils";
-import { STATIC_KEYBINDING_COMMANDS, type KeybindingCommand } from "@supaterm/contracts";
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import {
+  STATIC_KEYBINDING_COMMANDS,
+  type KeybindingCommand,
+} from "@supaterm/contracts/keybindings";
+import { languageSearchTerms } from "@supaterm/client-runtime/locales";
 import type { EnvironmentConnectionPhase } from "@supaterm/client-runtime/connection";
 import {
   sourceControlClients,
@@ -18,6 +22,7 @@ import { SIDE_PULSE_SETTINGS_SEARCH_ITEMS } from "../sidePulse/sidePulseSettings
 import * as Schema from "effect/Schema";
 import { TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "../../appearanceFonts";
 import { writeLocalStorageValue } from "../../hooks/useLocalStorage";
+import { SUPPORTED_LOCALES } from "../../i18n/locales";
 import { commandLabel, commandSearchTerms } from "./KeybindingsSettings.logic";
 import type { ResolvedSettingsScope } from "./settingsScope";
 import { msg, useMessages, type Msg, mSource } from "gt-react";
@@ -78,7 +83,6 @@ export interface SettingsSearchItem {
   readonly peerLinksOnly?: boolean;
   readonly requiresToolApprovals?: boolean;
   readonly requiresAgentMcpServerUpdates?: boolean;
-  readonly requiresMcpGateway?: boolean;
   readonly secretProvidersOnly?: boolean;
   readonly secondary?: boolean;
   readonly keybindingCommand?: KeybindingCommand;
@@ -99,7 +103,6 @@ export interface SettingsSearchAvailability {
   readonly hasPrimaryEnvironment?: boolean;
   readonly hasSecretProvidersEnvironment?: boolean;
   readonly hasAgentMcpServerUpdates?: boolean;
-  readonly hasMcpGateway?: boolean;
 }
 
 export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
@@ -618,15 +621,6 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
-    id: "simlock-hosts",
-    title: msg("Simlock device hosts"),
-    to: "/settings/labs",
-    scope: "environment-defaults",
-    searchTerms: [
-      msg("beta alpha simlock callstack simulator emulator ios android pool lease gateway"),
-    ],
-  },
-  {
     id: "thread-group-tint",
     title: msg("Group color background"),
     to: "/settings/labs",
@@ -637,14 +631,6 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Broadcast mode"),
     to: "/settings/labs",
     searchTerms: [msg("streaming screen sharing privacy secrets")],
-  },
-  {
-    id: "mcp-gateway-beta",
-    requiresAgentMcpServerUpdates: true,
-    title: msg("MCP gateway"),
-    to: "/settings/labs",
-    scope: "environment",
-    searchTerms: [msg("beta mcp server gateway sign in oauth token claude codex connector proxy")],
   },
   {
     id: "thread-popout-windows",
@@ -812,6 +798,7 @@ const SETTINGS_SEARCH_ITEMS = [
       msg(
         "locale translation english deutsch german español spanish français french português portuguese brasil brazilian chinese 中文 japanese 日本語 korean 한국어 russian русский swedish svenska sprache idioma langue 语言 言語 언어 язык",
       ),
+      ...languageSearchTerms(SUPPORTED_LOCALES),
     ],
   },
   {
@@ -1248,7 +1235,7 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "mcp-servers",
-    requiresMcpGateway: true,
+    requiresAgentMcpServerUpdates: true,
     title: msg("MCP servers"),
     to: "/settings/tools",
     scope: "environment",
@@ -1823,7 +1810,6 @@ export function filterAvailableSettingsSearchItems(
         availability.hasFastWorktreeCheckoutEnvironment === true) &&
       (!item.requiresToolApprovals || availability.hasToolApprovals === true) &&
       (!item.peerLinksOnly || availability.hasPeerLinkHost === true) &&
-      (!item.requiresMcpGateway || availability.hasMcpGateway === true) &&
       (!item.deleteOldToolCallsOnly || availability.hasDeleteOldToolCallsEnvironment === true) &&
       (!item.requiresAgentMcpServerUpdates || availability.hasAgentMcpServerUpdates === true) &&
       (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true),

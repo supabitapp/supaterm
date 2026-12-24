@@ -1,5 +1,5 @@
 import { createThreadOutboxManager as createSharedThreadOutboxManager } from "@supaterm/client-runtime/thread-outbox";
-import type { AtomRegistry } from "effect/reactivity";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import type { QueuedThreadMessage } from "./thread-outbox-model";
 import type { ThreadOutboxStorage } from "./thread-outbox-storage";

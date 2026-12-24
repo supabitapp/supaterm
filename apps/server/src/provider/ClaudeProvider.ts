@@ -1,12 +1,12 @@
 import { resolveProviderProbeTimeoutMs } from "@supaterm/provider-core/server/snapshotProbe";
-import {
-  type ClaudeSettings,
-  type ModelCapabilities,
-  type ServerProvider,
-  type ServerProviderModel,
-  type ServerProviderSlashCommand,
-  type ServerProviderResetCredits,
-} from "@supaterm/contracts";
+import type { ModelCapabilities } from "@supaterm/contracts/model";
+import type { ServerProviderResetCredits } from "@supaterm/contracts/providerUsageLimits";
+import type {
+  ServerProvider,
+  ServerProviderModel,
+  ServerProviderSlashCommand,
+} from "@supaterm/contracts/server";
+import type { ClaudeSettings } from "@supaterm/contracts/settings";
 import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
@@ -21,7 +21,8 @@ import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { createModelCapabilities } from "@supaterm/shared/model";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { parseCliArgs } from "@supaterm/shared/cliArgs";
@@ -56,9 +57,9 @@ import {
   claudeLaunchArgParseOptions,
   customClaudeApiEndpointHost,
   discoverClaudeSkills,
+  readClaudeLaunchArgSettings,
   readClaudeSettingsEnv,
 } from "./Drivers/ClaudeSkills.ts";
-import { readClaudeLaunchArgSettings } from "../orchestration-v2/Adapters/ClaudeAdapterSupport.ts";
 import type { ProviderWorkspaceSnapshot } from "@supaterm/provider-core/server/driver";
 import { makeUnavailableUsageLimits } from "@supaterm/provider-core/server/usageLimits";
 import {
@@ -545,14 +546,30 @@ const CLAUDE_LAUNCH_ARG_AUTH_ENV = [
   "ANTHROPIC_BASE_URL",
 ] as const;
 
+// Claude Code drops the whole --settings layer, disableAllHooks included, over any other value.
+const ProbeEnabledPlugins = Schema.Record(
+  Schema.String,
+  Schema.Union([Schema.Boolean, Schema.Array(Schema.String)]),
+);
+const decodeProbeEnabledPlugins = Schema.decodeUnknownOption(ProbeEnabledPlugins);
+
 /**
- * The API key, token, and endpoint of an inline, absolute, or `~/` --settings launch argument,
- * which chat applies. Nothing else is taken: hooks, helpers, and PATH-like env could run code or
- * change what the probe launches. A project-relative file is not machine-wide.
+ * What the probe takes from the --settings launch argument, which chat applies: plugin switches,
+ * and the API key, token, and endpoint of an inline, absolute, or `~/` value. Nothing else is
+ * taken: hooks, helpers, and PATH-like env could run code or change what the probe launches.
+ * Auth in a project-relative file is not machine-wide.
  */
-const readClaudeLaunchArgAuthEnv = Effect.fn("readClaudeLaunchArgAuthEnv")(function* (
+const readClaudeLaunchArgProbeSettings = Effect.fn("readClaudeLaunchArgProbeSettings")(function* (
   claudeSettings: ClaudeSettings,
-): Effect.fn.Return<Record<string, string>, never, FileSystem.FileSystem | Path.Path> {
+  cwd: string | undefined,
+): Effect.fn.Return<
+  {
+    readonly authEnv: Record<string, string>;
+    readonly enabledPlugins: typeof ProbeEnabledPlugins.Type | undefined;
+  },
+  never,
+  FileSystem.FileSystem | Path.Path
+> {
   const path = yield* Path.Path;
   const value =
     parseCliArgs(claudeSettings.launchArgs, claudeLaunchArgParseOptions).flags.settings?.trim() ??
@@ -560,27 +577,30 @@ const readClaudeLaunchArgAuthEnv = Effect.fn("readClaudeLaunchArgAuthEnv")(funct
   const machineWide =
     value.startsWith("{") ||
     (value.length > 0 && path.isAbsolute(expandHomePath(value, yield* HostProcess.HomeDirectory)));
-  if (!machineWide) return {};
   const settings = yield* readClaudeLaunchArgSettings({
     settings: claudeSettings,
-    cwd: null,
+    cwd: cwd ?? null,
     fileSystem: yield* FileSystem.FileSystem,
     path,
   }).pipe(Effect.orElseSucceed(() => undefined));
-  const env: Partial<Record<string, unknown>> = settings?.env ?? {};
-  return Object.fromEntries(
-    CLAUDE_LAUNCH_ARG_AUTH_ENV.flatMap((name) => {
-      const entry = env[name];
-      return typeof entry === "string" ? [[name, entry]] : [];
-    }),
-  );
+  const env: Partial<Record<string, unknown>> = (machineWide ? settings?.env : undefined) ?? {};
+  return {
+    authEnv: Object.fromEntries(
+      CLAUDE_LAUNCH_ARG_AUTH_ENV.flatMap((name) => {
+        const entry = env[name];
+        return typeof entry === "string" ? [[name, entry]] : [];
+      }),
+    ),
+    enabledPlugins: Option.getOrUndefined(decodeProbeEnabledPlugins(settings?.enabledPlugins)),
+  };
 });
 
 const encodeClaudeProbeSettingsFile = Schema.encodeEffect(
   Schema.fromJsonString(
     Schema.Struct({
       disableAllHooks: Schema.Boolean,
-      env: Schema.Record(Schema.String, Schema.String),
+      env: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+      enabledPlugins: Schema.optionalKey(ProbeEnabledPlugins),
     }),
   ),
 );
@@ -605,7 +625,11 @@ const probeClaudeCapabilities = (
   });
   return Effect.gen(function* () {
     const claudeEnvironment = yield* makeClaudeEnvironment(claudeSettings, environment);
-    const launchAuthEnv = yield* readClaudeLaunchArgAuthEnv(claudeSettings);
+    const { authEnv: launchAuthEnv, enabledPlugins } = yield* readClaudeLaunchArgProbeSettings(
+      claudeSettings,
+      cwd,
+    );
+    const hasLaunchAuth = Object.keys(launchAuthEnv).length > 0;
     const executablePath = yield* resolveClaudeSdkExecutablePath(
       claudeSettings.binaryPath,
       claudeEnvironment,
@@ -621,7 +645,7 @@ const probeClaudeCapabilities = (
       : 0;
     // A private file keeps launch credentials off argv and at --settings precedence, as in chat.
     let settingsFile: string | undefined;
-    if (Object.keys(launchAuthEnv).length > 0) {
+    if (hasLaunchAuth || enabledPlugins !== undefined) {
       const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       settingsFile = path.join(
@@ -632,7 +656,8 @@ const probeClaudeCapabilities = (
         settingsFile,
         yield* encodeClaudeProbeSettingsFile({
           ...CLAUDE_CAPABILITIES_PROBE_SETTINGS,
-          env: launchAuthEnv,
+          ...(hasLaunchAuth ? { env: launchAuthEnv } : {}),
+          ...(enabledPlugins === undefined ? {} : { enabledPlugins }),
         }),
         { mode: 0o600 },
       );

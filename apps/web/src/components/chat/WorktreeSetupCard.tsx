@@ -1,10 +1,7 @@
 import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import { worktreeSetupStageLabel } from "@supaterm/client-runtime/contract-labels";
-import {
-  type ScopedThreadRef,
-  type WorktreeSetupSnapshot,
-  type WorktreeSetupStage,
-} from "@supaterm/contracts";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { WorktreeSetupSnapshot, WorktreeSetupStage } from "@supaterm/contracts/worktreeSetup";
 import {
   CheckIcon,
   CircleAlertIcon,

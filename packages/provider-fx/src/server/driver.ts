@@ -1,4 +1,4 @@
-import { TextGenerationError } from "@supaterm/contracts";
+import { TextGenerationError } from "@supaterm/contracts/git";
 import { FxSettings } from "../settings.ts";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import type * as SecureRandom from "effect/crypto/SecureRandom";

@@ -1,6 +1,6 @@
 import { graphemePrefix } from "@supaterm/shared/graphemes";
 
-import { TextGenerationError } from "@supaterm/contracts";
+import { TextGenerationError } from "@supaterm/contracts/git";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 

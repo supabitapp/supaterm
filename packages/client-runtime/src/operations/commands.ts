@@ -1,34 +1,39 @@
 import { remapComposerContextAttachments } from "@supaterm/shared/composerContextReferences";
+import type { ThreadToolOverrides } from "@supaterm/contracts/agentTools";
 import {
-  type ThreadLinkedPullRequest,
   CommandId,
+  MessageId,
+  type NodeId,
+  type ProjectId,
+  type RunId,
+  type RuntimeRequestId,
+  type ThreadId,
+  type TurnItemId,
+} from "@supaterm/contracts/baseSchemas";
+import type { ChatAttachment, UploadChatAttachment } from "@supaterm/contracts/chatAttachment";
+import type { ThreadEnvMode } from "@supaterm/contracts/environment";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import {
   ORCHESTRATION_V2_WS_METHODS,
   OrchestrationV2CheckpointUnavailableError,
-  WS_METHODS,
-  type ChatAttachment,
-  MessageId,
-  type ModelSelection,
-  type NodeId,
+  isOrchestrationV2RunInProgress,
   type OrchestrationV2Command,
   type OrchestrationV2CreationSource,
   type OrchestrationV2GetThreadProjectionInput,
-  type ProjectId,
-  type ProjectIconOverride,
-  type ProjectScript,
-  type ProjectTrackedFolder,
-  type ProviderApprovalDecision,
-  type ProviderUserInputAnswers,
-  type RunId,
-  type RuntimeMode,
-  type RuntimeRequestId,
   type ThreadGroup,
-  type ThreadId,
-  type ThreadToolOverrides,
-  type ThreadEnvMode,
-  type TurnItemId,
-  type UploadChatAttachment,
-  isOrchestrationV2RunInProgress,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
+import type {
+  ProjectIconOverride,
+  ProjectScript,
+  ProjectTrackedFolder,
+} from "@supaterm/contracts/project";
+import type {
+  ProviderApprovalDecision,
+  ProviderUserInputAnswers,
+  RuntimeMode,
+} from "@supaterm/contracts/providerPolicy";
+import { WS_METHODS } from "@supaterm/contracts/rpc";
+import type { ThreadLinkedPullRequest } from "@supaterm/contracts/threadPullRequest";
 import { derivePendingBackgroundWork } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import { visibleThreadPullRequests } from "@supaterm/shared/threadPullRequests";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -146,7 +151,9 @@ export interface VisitThreadInput extends ThreadCommandInput {
 export type MarkThreadUnreadInput = ThreadCommandInput;
 
 export interface UpdateThreadMetadataInput extends ThreadCommandInput {
-  readonly limitRecovery?: import("@supaterm/contracts").OrchestrationV2LimitRecoveryUpdate | null;
+  readonly limitRecovery?:
+    | import("@supaterm/contracts/orchestrationV2").OrchestrationV2LimitRecoveryUpdate
+    | null;
   readonly title?: string;
   readonly modelSelection?: ModelSelection;
   readonly branch?: string | null;
@@ -209,7 +216,7 @@ export interface StartThreadTurnInput extends ThreadCommandInput {
     readonly role: "user";
     readonly text: string;
     readonly attachments: ReadonlyArray<ChatAttachment | UploadChatAttachment>;
-    readonly context?: import("@supaterm/contracts").OrchestrationMessageContext;
+    readonly context?: import("@supaterm/contracts/composerContext").OrchestrationMessageContext;
   };
   readonly modelSelection?: ModelSelection;
   readonly titleSeed?: string;
@@ -244,7 +251,7 @@ export interface RespondToThreadUserInputInput extends ThreadCommandInput {
   readonly requestId: RuntimeRequestId;
   readonly answers: ProviderUserInputAnswers;
   readonly modelSelection?: ModelSelection;
-  readonly attachmentsByQuestionId?: import("@supaterm/contracts").UserInputAttachments;
+  readonly attachmentsByQuestionId?: import("@supaterm/contracts/providerPolicy").UserInputAttachments;
 }
 
 export interface DismissThreadUserInputInput extends ThreadCommandInput {
@@ -310,7 +317,7 @@ export interface EditQueuedRunInput extends ThreadCommandInput {
   readonly edit?: {
     readonly messageId: MessageId;
     readonly attachments: ReadonlyArray<ChatAttachment | UploadChatAttachment>;
-    readonly context?: import("@supaterm/contracts").OrchestrationMessageContext;
+    readonly context?: import("@supaterm/contracts/composerContext").OrchestrationMessageContext;
   };
 }
 

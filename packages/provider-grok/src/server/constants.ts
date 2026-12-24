@@ -1,8 +1,6 @@
-import {
-  type OrchestrationV2ProviderCapabilities,
-  ProviderDriverKind,
-  type RuntimeMode,
-} from "@supaterm/contracts";
+import type { OrchestrationV2ProviderCapabilities } from "@supaterm/contracts/orchestrationV2";
+import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import { AcpProviderCapabilities } from "@supaterm/provider-acp/server/capabilities";
 import { normalizeModelSlug } from "@supaterm/shared/model";
 

@@ -4,31 +4,43 @@ import { acknowledgedThreadMessagesAtom } from "./acknowledged-thread-messages";
 import { useAtomValue } from "@effect/atom-react";
 import {
   EnvironmentId as EnvironmentIdSchema,
-  ModelSelection as ModelSelectionSchema,
+  ForwardCompatibleArray,
+  ForwardCompatibleOptional,
+  ProjectId as ProjectIdSchema,
+  type EnvironmentId,
+  type ProjectId,
+  type ThreadId,
+} from "@supaterm/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@supaterm/contracts/chatAttachment";
+import {
   ComposerContextId,
   ComposerContextRecord,
   COMPOSER_CONTEXT_MAX_RECORDS,
-  ForwardCompatibleArray,
-  ForwardCompatibleOptional,
   OrchestrationMessageContext,
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-  ProjectId as ProjectIdSchema,
-  ProviderOptionSelection as ProviderOptionSelectionSchema,
-  RuntimeMode as RuntimeModeSchema,
+} from "@supaterm/contracts/composerContext";
+import {
   ScopedProjectRef as ScopedProjectRefSchema,
-  type EnvironmentId,
-  type ModelSelection,
-  type ProjectId,
-  type ProviderOptionSelection,
-  type RuntimeMode,
   type ScopedProjectRef,
   type ScopedThreadRef,
-  type ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/environment";
+import {
+  ProviderOptionSelection as ProviderOptionSelectionSchema,
+  type ProviderOptionSelection,
+} from "@supaterm/contracts/model";
+import {
+  ModelSelection as ModelSelectionSchema,
+  type ModelSelection,
+} from "@supaterm/contracts/modelSelection";
+import {
+  RuntimeMode as RuntimeModeSchema,
+  type RuntimeMode,
+} from "@supaterm/contracts/providerPolicy";
 import * as Schema from "effect/Schema";
 
 import { useEffect, useState } from "react";
-import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Option from "effect/Option";
 import { lazyScopedThreadKeySet, parseScopedThreadKey } from "@supaterm/client-runtime/environment";
 import type {

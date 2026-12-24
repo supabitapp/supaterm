@@ -6,7 +6,7 @@ import {
   HTML_RENDER_FULLSCREEN_PARAM,
 } from "@supaterm/shared/htmlRender";
 import { SUPATERM_DARK_THEME_COLORS } from "@supaterm/shared/themePalettes";
-import { EnvironmentId, ThreadId } from "@supaterm/contracts";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 
 import "~/index.css";
 

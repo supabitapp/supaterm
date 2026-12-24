@@ -4,8 +4,8 @@ import { sourceControlClients } from "@supaterm/client-runtime/source-control-cl
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import { useAtomValue } from "@effect/atom-react";
-import type { PullRequestComment } from "@supaterm/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { PullRequestComment } from "@supaterm/contracts/pullRequest";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useRef, useState } from "react";
 import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";

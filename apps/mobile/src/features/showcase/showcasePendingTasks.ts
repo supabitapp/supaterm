@@ -1,11 +1,7 @@
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
-import {
-  CommandId,
-  DEFAULT_RUNTIME_MODE,
-  MessageId,
-  ProviderInstanceId,
-  ThreadId,
-} from "@supaterm/contracts";
+import { CommandId, MessageId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import { DEFAULT_RUNTIME_MODE } from "@supaterm/contracts/providerPolicy";
 
 import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
 

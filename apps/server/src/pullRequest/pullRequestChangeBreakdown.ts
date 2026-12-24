@@ -1,4 +1,4 @@
-import type { PullRequestChangeBreakdown } from "@supaterm/contracts";
+import type { PullRequestChangeBreakdown } from "@supaterm/contracts/pullRequest";
 import { summarizeChangedFiles } from "@supaterm/shared/changedFileKind";
 import type { ProviderFileStats } from "@supaterm/source-control-core/server/PullRequestProvider";
 

@@ -2,21 +2,18 @@ import {
   applyTerminalAttachStreamEvent,
   EMPTY_TERMINAL_SESSION_STATE,
 } from "@supaterm/client-runtime/state/terminal";
-import {
-  EnvironmentId,
-  ThreadId,
-  TerminalProcessChangedError,
-  type ScopedThreadRef,
-  type FilesystemEntryMetadata,
-  type ResolvedKeybindingsConfig,
-  type TerminalSummary,
-} from "@supaterm/contracts";
-import { Cause } from "effect";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { FilesystemEntryMetadata } from "@supaterm/contracts/filesystem";
+import type { ResolvedKeybindingsConfig } from "@supaterm/contracts/keybindings";
+import { TerminalProcessChangedError, type TerminalSummary } from "@supaterm/contracts/terminal";
+import * as Cause from "effect/Cause";
 import {
   compileResolvedKeybindingsConfig,
   DEFAULT_KEYBINDINGS,
 } from "@supaterm/shared/keybindings";
-import { Atom, AsyncResult } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type { GhosttyTerminalSurfaceOptions } from "@supaterm/terminal-ghostty/surface";
 import { AppAtomRegistryProvider, appAtomRegistry } from "../rpc/atomRegistry";
 import { useRightPanelStore } from "../rightPanelStore";

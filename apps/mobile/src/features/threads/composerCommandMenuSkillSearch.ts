@@ -1,4 +1,4 @@
-import type { ServerProviderSkill } from "@supaterm/contracts";
+import type { ServerProviderSkill } from "@supaterm/contracts/server";
 import { providerSkillSearchText } from "@supaterm/client-runtime/providerSkills";
 import { scoreQueryMatch } from "@supaterm/shared/searchRanking";
 

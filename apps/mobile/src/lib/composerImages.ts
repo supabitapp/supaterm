@@ -3,15 +3,15 @@ import {
   clampFileAttachmentUploadBytes,
   fileAttachmentTooLargeMessage,
 } from "@supaterm/client-runtime/state/attachments";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
   isProviderSendTurnSupportedImageMimeType,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
-  type EnvironmentId,
   type PastedTextAttachmentSource,
   type UploadChatImageAttachment,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/chatAttachment";
 import type { AttachmentUploadStatus } from "@supaterm/client-runtime/state/attachment-uploads";
 import type { ImagePickerResult } from "expo-image-picker";
 import type { DocumentPickerResult } from "expo-document-picker";

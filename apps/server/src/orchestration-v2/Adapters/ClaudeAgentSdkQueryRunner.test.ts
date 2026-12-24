@@ -8,12 +8,8 @@ import * as NodePath from "node:path";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import {
-  EnvironmentId,
-  ProviderInstanceId,
-  ProviderSessionId,
-  ThreadId,
-} from "@supaterm/contracts";
+import { EnvironmentId, ProviderSessionId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -31,7 +27,7 @@ import { ProviderEventLoggers } from "@supaterm/provider-core/server/ProviderEve
 import { makeProviderFailure } from "@supaterm/provider-core/server/failure";
 import { signalProcessGroup } from "@supaterm/provider-core/server/processGroup";
 import * as PortScanner from "../../preview/PortScanner.ts";
-import { FetchHttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Gateway from "../../mcp/McpGateway.ts";
 import * as McpClientOAuth from "../../mcp/McpClientOAuth.ts";
 import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
@@ -717,7 +713,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude CLI pro
                       unit: missingScope ? "supaterm-missing.scope" : undefined,
                     }),
                 }),
-                ServerSettingsService.layerTest({ mcpGatewayEnabled: true }),
+                ServerSettingsService.layerTest(),
                 config,
               ),
             ),

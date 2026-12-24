@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
-import type { EnvironmentId } from "@supaterm/contracts";
+import * as Atom from "effect/reactivity/Atom";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import native from "@supaterm/mobile-push";
 import { requireOptionalNativeModule } from "expo";
 import * as Notifications from "expo-notifications";

@@ -1,12 +1,9 @@
-import {
-  EventId,
-  MessageId,
-  type ThreadId,
-  TurnItemId,
-  type OrchestrationV2ConversationMessage,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2TurnItem,
-} from "@supaterm/contracts";
+import { EventId, MessageId, TurnItemId, type ThreadId } from "@supaterm/contracts/baseSchemas";
+import type {
+  OrchestrationV2ConversationMessage,
+  OrchestrationV2DomainEvent,
+  OrchestrationV2TurnItem,
+} from "@supaterm/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 
 export interface ImportedHistoryMessage {

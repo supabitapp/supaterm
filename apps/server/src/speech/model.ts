@@ -1,4 +1,4 @@
-import type { EnvironmentSpeechModel } from "@supaterm/contracts";
+import type { EnvironmentSpeechModel } from "@supaterm/contracts/speech";
 import catalog from "./catalog.json" with { type: "json" };
 
 export type SpeechModel = {

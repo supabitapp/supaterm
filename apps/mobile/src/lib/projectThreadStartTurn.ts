@@ -1,14 +1,9 @@
-import {
-  CommandId,
-  MessageId,
-  ThreadId,
-  type ChatAttachment,
-  type ModelSelection,
-  type OrchestrationMessageContext,
-  type ProjectId,
-  type RuntimeMode,
-  type ThreadGroup,
-} from "@supaterm/contracts";
+import { CommandId, MessageId, ThreadId, type ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ChatAttachment } from "@supaterm/contracts/chatAttachment";
+import type { OrchestrationMessageContext } from "@supaterm/contracts/composerContext";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import type { ThreadGroup } from "@supaterm/contracts/orchestrationV2";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import {
   deriveThreadTitleSeed,
   threadTitleTextFromPrompt,

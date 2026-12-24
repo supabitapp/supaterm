@@ -1,4 +1,4 @@
-import type { ScopedProjectRef, ScopedThreadRef } from "@supaterm/contracts";
+import type { ScopedProjectRef, ScopedThreadRef } from "@supaterm/contracts/environment";
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
 
 import { type DraftId, useComposerDraftStore } from "../composerDraftStore";

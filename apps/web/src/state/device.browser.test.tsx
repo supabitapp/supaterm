@@ -1,6 +1,8 @@
 import { RegistryContext } from "@effect/atom-react";
-import { EnvironmentId, ThreadId, type DeviceServiceState } from "@supaterm/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { DeviceServiceState } from "@supaterm/contracts/device";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import { useEffect } from "react";

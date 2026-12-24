@@ -3,7 +3,6 @@ import {
   type PreviewCloseInput,
   type PreviewEvent,
   type PreviewError,
-  PreviewInvalidUrlError,
   type PreviewBrowserBacking,
   type PreviewListInput,
   type PreviewListResult,
@@ -11,10 +10,12 @@ import {
   type PreviewReportStatusInput,
   type PreviewResizeInput,
   type PreviewAdjustInput,
+  type PreviewSessionSnapshot,
+  PreviewInvalidUrlError,
   FILL_PREVIEW_VIEWPORT,
   PreviewSessionLookupError,
-  type PreviewSessionSnapshot,
-} from "@supaterm/contracts";
+  PreviewControlRequiredError,
+} from "@supaterm/contracts/preview";
 import {
   isPreviewUrlNormalizationError,
   newPreviewTabId,
@@ -30,7 +31,6 @@ import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as ServerConfig from "../config.ts";
 import * as SynchronizedRef from "effect/SynchronizedRef";
-import { PreviewControlRequiredError } from "@supaterm/contracts";
 
 export class PreviewManager extends Context.Service<
   PreviewManager,

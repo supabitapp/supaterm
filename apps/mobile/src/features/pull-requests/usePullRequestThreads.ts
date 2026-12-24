@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { visibleLinkedThreads } from "@supaterm/client-runtime/state/threads";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { settlePromise, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import * as Dialog from "../../components/ui/Dialog";
 import {
@@ -12,10 +12,12 @@ import {
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
-  ThreadId,
-  type PullRequestDetail,
-  type PullRequestLinkedThreadsResult,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/auth";
+import { ThreadId } from "@supaterm/contracts/baseSchemas";
+import type {
+  PullRequestDetail,
+  PullRequestLinkedThreadsResult,
+} from "@supaterm/contracts/pullRequest";
 import { formatComposerContextReference } from "@supaterm/shared/composerContextReferences";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import { normalizeThreadPullRequestKey } from "@supaterm/client-runtime/thread-pull-requests";

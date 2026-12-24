@@ -1,10 +1,9 @@
-import { AuthDiagnosticsReadScope } from "@supaterm/contracts";
-import { AuthEnvironmentMaintainScope } from "@supaterm/contracts";
+import { AuthDiagnosticsReadScope, AuthEnvironmentMaintainScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   ResourceTelemetryHistoryInput,
   ResourceTelemetrySnapshot,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/resourceTelemetry";
 import * as Cause from "effect/Cause";
 
 import { usePrimaryEnvironment } from "../state/environments";

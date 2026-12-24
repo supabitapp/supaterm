@@ -1,6 +1,7 @@
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { resolveSelfInvocation, type SelfInvocation } from "@supaterm/shared/nodeRuntime";
-import { type ModelSelection, ProviderDriverKind } from "@supaterm/contracts";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 import type { KiroSettings } from "../settings.ts";
 import { getModelSelectionStringOptionValue } from "@supaterm/shared/model";
 import type * as SecureRandom from "effect/crypto/SecureRandom";
@@ -562,6 +563,7 @@ export const makeKiroAdapter = Effect.fn("makeKiroAdapter")(function* (
     instanceId: options.instanceId,
     flavor: makeKiroAcpAdapterFlavor(options),
     selfInvocation: options.selfInvocation,
+    environment: options.environment,
     ...(options.nativeLogging === undefined ? {} : { nativeLogging: options.nativeLogging }),
     ...(options.testHooks === undefined ? {} : { testHooks: options.testHooks }),
   });

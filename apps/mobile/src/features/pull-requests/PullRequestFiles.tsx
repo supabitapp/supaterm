@@ -2,7 +2,7 @@ import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import type { PullRequestChangeBreakdown } from "@supaterm/contracts";
+import type { PullRequestChangeBreakdown } from "@supaterm/contracts/pullRequest";
 import { memo, useState } from "react";
 import { View } from "react-native";
 import Animated from "react-native-reanimated";

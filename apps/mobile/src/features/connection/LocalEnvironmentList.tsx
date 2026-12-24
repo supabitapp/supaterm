@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { T } from "gt-react-native";
 import type { ComponentProps } from "react";
 import { View } from "react-native";

@@ -1,10 +1,11 @@
 import * as Dialog from "../components/ui/Dialog";
 import { useRef } from "react";
-import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS, type ServerConfig } from "@supaterm/contracts";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@supaterm/contracts/chatAttachment";
+import type { ServerConfig } from "@supaterm/contracts/server";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import { clampFileAttachmentUploadBytes } from "@supaterm/client-runtime/state/attachments";
 import { nextPastedTextFileName } from "@supaterm/client-runtime/text-paste";
-import { imageMimeType } from "@supaterm/shared/image";
+import { imageMimeType, isHeicImage } from "@supaterm/shared/image";
 import type { ComposerTextPaste } from "../native/SupatermComposerEditor.types";
 import {
   convertPastedFilesToAttachments,
@@ -188,7 +189,11 @@ export function useComposerAttachmentActions(props: {
         file.dispose();
         return;
       }
-      if (!file.mimeType.startsWith("image/") && imageMimeType(file) === null) {
+      if (
+        !file.mimeType.startsWith("image/") &&
+        imageMimeType(file) === null &&
+        !isHeicImage(file)
+      ) {
         // Videos, PDFs and other files take the file picker's path.
         if (maxUploadBytes === undefined) {
           file.dispose();

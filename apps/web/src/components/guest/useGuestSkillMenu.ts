@@ -1,4 +1,6 @@
-import { GUEST_SKILLS_ROUTE, GuestSkills, ProviderDriverKind } from "@supaterm/contracts";
+import { GUEST_SKILLS_ROUTE } from "@supaterm/contracts/guestShare";
+import { GuestSkills } from "@supaterm/contracts/guestStream";
+import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 import { formatProviderSkillDisplayName } from "@supaterm/shared/inlineSkills";
 import {
   detectComposerTrigger,

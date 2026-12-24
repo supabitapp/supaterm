@@ -6,10 +6,10 @@ Supaterm separates device preferences, saved on each browser or device (such as 
 
 Use the **"Applying settings for …"** sentence at the top of Settings on web and desktop, or the filter in the Settings header on mobile, to choose which environments and project you are editing. Pages that only hold device preferences don't show it.
 
-- **All environments**: Edits every connected environment at once. Offline environments keep their values, and a control shows **Mixed** where environments disagree until you pick one value.
+- **All environments**: Edits every connected environment at once. Offline environments keep their values, and a control shows **Mixed** where environments disagree until you pick one value. A model is saved only on the environments that have it.
 - **Project scope**: Choosing a project edits its overrides on the selected environments without changing their defaults. Settings that cannot be overridden appear read-only. On mobile, **Use defaults** in a page removes that page's project overrides.
 - **Inheritance order**: Project override → environment setting → [`supaterm.json`](./supaterm-json.md) in the repository → built-in default. Leave a setting on **Inherit** to defer to the next tier.
-- **Layers icon**: Click it beside a server setting to see its inheritance chain on each selected environment, jump to projects that override it, or **Reset all** so they follow the environment again.
+- **Layers icon**: Click it beside a server setting to see its inheritance chain on each selected environment, jump to projects that override it, or **Reset all** so they follow the environment again. Where environments disagree, the same menu groups them by value. **Apply to all** copies a group's value to every other connected environment.
 - **Per-machine settings**: Providers and diagnostics show one environment at a time.
 - **Per-project providers**: With a project selected in **Settings → Providers**, a provider's switch turns it on or off for that project only, in either direction. Running turns finish; no new turn there starts on a provider it turned off, including queued messages. Every other provider setting stays per machine.
 

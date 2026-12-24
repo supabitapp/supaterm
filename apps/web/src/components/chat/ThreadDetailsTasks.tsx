@@ -1,4 +1,4 @@
-import type { OrchestrationV2PlanStep } from "@supaterm/contracts";
+import type { OrchestrationV2PlanStep } from "@supaterm/contracts/orchestrationV2";
 import { CheckIcon, ChevronDownIcon, CircleDotIcon, CircleIcon } from "@supaterm/icons";
 import { msg, useGT, useMessages, type Msg } from "gt-react";
 import { useState } from "react";

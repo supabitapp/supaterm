@@ -1,11 +1,11 @@
 import {
   CommandId,
-  type EnvironmentId,
   MessageId,
+  type EnvironmentId,
   type ProjectId,
   type RunId,
   type ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";

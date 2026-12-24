@@ -1,37 +1,39 @@
 import { expect, it } from "@effect/vitest";
 import {
-  ChatImageAttachment,
   CommandId,
-  DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   GitRefName,
   MessageId,
   NodeId,
-  ORCHESTRATION_PROTOCOL_VERSION,
-  OrchestratorMcpThreadReadResult,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   RunId,
   ScheduledTaskId,
   ThreadId,
   TurnItemId,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2ProjectedTurnItem,
-  type OrchestrationV2ThreadShell,
-  type ScheduledTask,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import { ChatImageAttachment } from "@supaterm/contracts/chatAttachment";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts/environment";
+import type {
+  OrchestrationV2DomainEvent,
+  OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2ThreadShell,
+} from "@supaterm/contracts/orchestrationV2";
+import { OrchestratorMcpThreadReadResult } from "@supaterm/contracts/orchestratorMcp";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ScheduledTask } from "@supaterm/contracts/scheduledTask";
+import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
 import * as McpProviderSessions from "@supaterm/provider-core/server/McpProviderSessions";
 import { formatAssistantCitationHref } from "@supaterm/shared/assistantCitations";
 import { htmlRenderFromToolItem } from "@supaterm/shared/toolOutput";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import { FetchHttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
-import { McpSchema, McpServer } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as McpServer from "effect/ai/McpServer";
 
 import * as McpToolkitSupport from "../../../testkit/McpToolkitSupport.ts";
 import {

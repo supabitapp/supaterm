@@ -1,9 +1,6 @@
-import {
-  ORCHESTRATION_PROTOCOL_VERSION,
-  type ServerConfig,
-  type ServerConfigStreamEvent,
-  WS_METHODS,
-} from "@supaterm/contracts";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts/environment";
+import { WS_METHODS } from "@supaterm/contracts/rpc";
+import type { ServerConfig, ServerConfigStreamEvent } from "@supaterm/contracts/server";
 import { expect } from "@effect/vitest";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

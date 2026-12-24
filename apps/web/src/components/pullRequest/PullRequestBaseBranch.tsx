@@ -1,4 +1,4 @@
-import type { PullRequestUpdateMethod } from "@supaterm/contracts";
+import type { PullRequestUpdateMethod } from "@supaterm/contracts/pullRequest";
 import { TriangleAlertIcon } from "@supaterm/icons";
 import { useState, type ReactNode } from "react";
 

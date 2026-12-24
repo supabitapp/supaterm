@@ -1,6 +1,6 @@
 import { canShareWithGuest } from "@supaterm/client-runtime/state/guest-share";
-import type { EnvironmentId } from "@supaterm/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 
 import { environmentPresentations } from "~/state/presentation";
 import { serverEnvironment } from "~/state/server";

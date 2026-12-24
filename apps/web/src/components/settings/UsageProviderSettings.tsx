@@ -1,4 +1,5 @@
-import type { EnvironmentId, UnifiedSettings } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { UnifiedSettings } from "@supaterm/contracts/settings";
 import { T, useGT, Var } from "gt-react";
 import { PlusIcon } from "@supaterm/icons";
 import { useState } from "react";

@@ -1,21 +1,19 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  makeProviderSettingsSchema,
-  ProviderDriverKind,
-  SettingsSecretValue,
-  TrimmedString,
-} from "@supaterm/contracts";
+import { TrimmedString } from "@supaterm/contracts/baseSchemas";
+import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import { makeProviderSettingsSchema } from "@supaterm/contracts/settings";
+import { SettingsSecretValue } from "@supaterm/contracts/settingsSecretValue";
 import * as Schema from "effect/Schema";
-import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
+import { sourceControlClients } from "./sourceControlClients.ts";
 
-import { providerClients } from "./providerDriverMeta";
+import { providerClients } from "./providerClients.ts";
 import {
   deriveProviderSettingsFields,
   nextProviderConfigWithFieldValue,
   reconcileRowsDraft,
   seedRowsDraft,
   toCommandArgumentRows,
-} from "./ProviderSettingsForm";
+} from "./providerSettingsForm.ts";
 
 describe("ProviderSettingsForm helpers", () => {
   it("links the Bitbucket API token description to token creation with the required scopes", () => {

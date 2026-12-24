@@ -1,8 +1,6 @@
-import {
-  AuthPreviewOperateScope,
-  type BrowserLinkTarget,
-  type ScopedThreadRef,
-} from "@supaterm/contracts";
+import { AuthPreviewOperateScope } from "@supaterm/contracts/auth";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { BrowserLinkTarget } from "@supaterm/contracts/settings";
 
 import { ensureClientSettingsHydrated, getClientSettings } from "~/hooks/useSettings";
 import { readEnvironmentScope } from "~/state/session";

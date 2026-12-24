@@ -6,9 +6,9 @@ import { documentChipKindForFileName } from "~/pierre-icons";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import {
   type KnownComposerContextRecord,
-  COMPOSER_CONTEXT_KINDS,
   type ComposerContextId,
-} from "@supaterm/contracts";
+  COMPOSER_CONTEXT_KINDS,
+} from "@supaterm/contracts/composerContext";
 import { ReadOnlySourcePreview } from "../files/AttachmentFilePreview";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { formatComposerContextReference } from "@supaterm/shared/composerContextReferences";

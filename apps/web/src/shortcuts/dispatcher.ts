@@ -1,4 +1,4 @@
-import { KeybindingCommand, type ResolvedKeybindingsConfig } from "@supaterm/contracts";
+import { KeybindingCommand, type ResolvedKeybindingsConfig } from "@supaterm/contracts/keybindings";
 import * as Schema from "effect/Schema";
 
 import { TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR } from "../components/chat/composerFocusRedirect";
@@ -123,6 +123,8 @@ const BLOCKED_BY_OPEN_LAYER: ReadonlySet<KeybindingCommand> = new Set([
   "rightPanel.toggle",
   "rightPanel.toggleMaximized",
   "terminal.toggle",
+  "diff.toggle",
+  "threadPanel.toggle",
   "thread.mark-done",
   "thread.toggleRead",
   "thread.pin",
@@ -131,6 +133,7 @@ const BLOCKED_BY_OPEN_LAYER: ReadonlySet<KeybindingCommand> = new Set([
 ]);
 // The narrow right panel renders as a sheet-popup, so it must not block closing or toggling itself.
 const RIGHT_PANEL_LAYER_SELECTOR = `:is(${TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR}):not([data-slot="sheet-popup"])`;
+const OPEN_LAYER_EXCEPT_THREAD_DETAILS = `${RIGHT_PANEL_LAYER_SELECTOR}:not([data-slot="popover-popup"][data-workspace-area="details"])`;
 
 const OPEN_MODAL_LAYER_SELECTOR =
   ':is([data-slot="dialog-popup"], [data-slot="media-dialog-popup"], [data-slot="alert-dialog-popup"], [data-slot="command-dialog-popup"], [data-slot="sheet-popup"], [data-slot="sidebar"][data-mobile="true"]):is([data-open],[data-ending-style])';
@@ -144,11 +147,14 @@ function isBlockedByOpenLayer(command: KeybindingCommand, view: Window): boolean
   if (!BLOCKED_BY_OPEN_LAYER.has(command)) return false;
   if (isContextMenuOpen()) return true;
   const layer =
-    command === "rightPanel.close" ||
-    command === "rightPanel.toggle" ||
-    command === "rightPanel.toggleMaximized"
-      ? RIGHT_PANEL_LAYER_SELECTOR
-      : TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR;
+    command === "threadPanel.toggle"
+      ? OPEN_LAYER_EXCEPT_THREAD_DETAILS
+      : command === "rightPanel.close" ||
+          command === "rightPanel.toggle" ||
+          command === "rightPanel.toggleMaximized" ||
+          command === "diff.toggle"
+        ? RIGHT_PANEL_LAYER_SELECTOR
+        : TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR;
   return view.document.querySelector(layer) !== null;
 }
 

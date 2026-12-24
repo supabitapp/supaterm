@@ -1,12 +1,9 @@
 import { assert } from "@effect/vitest";
+import { CommandId, MessageId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ChatAttachment } from "@supaterm/contracts/chatAttachment";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import {
-  type ChatAttachment,
-  CommandId,
   isOrchestrationV2WorkActive,
-  MessageId,
-  ProjectId,
-  ThreadId,
-  type ModelSelection,
   type OrchestrationV2Command,
   type OrchestrationV2ExecutionNode,
   type OrchestrationV2RunStatus,
@@ -14,12 +11,10 @@ import {
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
   type OrchestrationV2UserMessageInputIntent,
-  ProviderInstanceId,
-  type ProviderDriverKind,
   type ProviderReplayTranscript,
-  type ProviderUserInputAnswers,
-  type RuntimeMode,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
+import { ProviderInstanceId, type ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import type { ProviderUserInputAnswers, RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";

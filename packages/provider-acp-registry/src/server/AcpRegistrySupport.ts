@@ -2,7 +2,6 @@ import {
   ACP_REGISTRY_MAX_AGENTS,
   AcpRegistryOperationError,
   AcpRegistryOperationErrorReason,
-  TrimmedNonEmptyString,
   type AcpRegistryManagedBinaryUninstallInput,
   type AcpRegistryManagedBinaryUninstallResult,
   type AcpRegistryPrepareInput,
@@ -10,7 +9,8 @@ import {
   type AcpRegistrySearchInput,
   type AcpRegistrySearchResult,
   type AcpRegistryDistribution as AcpRegistryDistributionKind,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/acpRegistry";
+import { TrimmedNonEmptyString } from "@supaterm/contracts/baseSchemas";
 import type { AcpRegistryDistributionPreference } from "../settings.ts";
 import type { AcpRegistrySettings } from "../settings.ts";
 import { cliArchiveTarCommand } from "@supaterm/shared/cliRelease";

@@ -9,15 +9,12 @@ import {
   preloadThreadPullRequestsPanel,
 } from "./chat/rightPanelSurfacePreload";
 import { useProjects, useServerConfigEnvironmentIds } from "~/state/entities";
-import type {
-  ContextMenuItem,
-  EnvironmentId,
-  IssueTrackerKind,
-  PreviewSessionSnapshot,
-  ProjectId,
-  PullRequestState,
-  ResolvedKeybindingsConfig,
-} from "@supaterm/contracts";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ContextMenuItem } from "@supaterm/contracts/ipc";
+import type { IssueTrackerKind } from "@supaterm/contracts/issue";
+import type { ResolvedKeybindingsConfig } from "@supaterm/contracts/keybindings";
+import type { PreviewSessionSnapshot } from "@supaterm/contracts/preview";
+import type { PullRequestState } from "@supaterm/contracts/pullRequest";
 import {
   closestCenter,
   DndContext,

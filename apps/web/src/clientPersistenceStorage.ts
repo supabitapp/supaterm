@@ -1,4 +1,4 @@
-import { ClientSettingsSchema, type ClientSettings } from "@supaterm/contracts";
+import { ClientSettingsSchema, type ClientSettings } from "@supaterm/contracts/settings";
 
 import { getLocalStorageItem, setLocalStorageItem } from "./hooks/useLocalStorage";
 

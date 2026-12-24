@@ -5,18 +5,14 @@ import {
   shouldShowInstanceBadge,
 } from "@supaterm/client-runtime/state/provider-instance-display";
 
-import type {
-  ModelCapabilities,
-  ModelSelection,
-  ProjectId,
-  RuntimeMode,
-  ServerConfig as SupatermServerConfig,
-} from "@supaterm/contracts";
-import {
-  isManagedDriverAllowed,
-  isProviderDriverKind,
-  resolveProjectProviderInstanceEnabled,
-} from "@supaterm/contracts";
+import type { ProjectId } from "@supaterm/contracts/baseSchemas";
+import { isManagedDriverAllowed } from "@supaterm/contracts/managedPolicy";
+import type { ModelCapabilities } from "@supaterm/contracts/model";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import { isProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
+import type { ServerConfig as SupatermServerConfig } from "@supaterm/contracts/server";
+import { resolveProjectProviderInstanceEnabled } from "@supaterm/contracts/settings";
 import { disallowedProviderMessage } from "@supaterm/client-runtime/contract-labels";
 import { normalizeSelectionOptions } from "@supaterm/shared/model";
 import { resolveModelShortName } from "@supaterm/client-runtime/provider-clients";

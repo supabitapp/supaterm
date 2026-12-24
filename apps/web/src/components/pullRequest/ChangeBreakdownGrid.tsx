@@ -1,5 +1,5 @@
 import { formatDiffCount } from "@supaterm/client-runtime/diff-count";
-import type { PullRequestChangeBreakdown } from "@supaterm/contracts";
+import type { PullRequestChangeBreakdown } from "@supaterm/contracts/pullRequest";
 import { useGT, msg, useMessages, type Msg } from "gt-react";
 
 const KIND_LABELS = {

@@ -5,7 +5,7 @@ import { pullRequestCases } from "./pullRequests.ts";
 import { orchestrationCases } from "./orchestration.ts";
 import { forgeCases } from "./forge.ts";
 import { deviceCases } from "./devices.ts";
-import { ORCHESTRATOR_MCP_RUNNING_TASK_NEXT } from "@supaterm/contracts";
+import { ORCHESTRATOR_MCP_RUNNING_TASK_NEXT } from "@supaterm/contracts/orchestratorMcp";
 import { transportFailure } from "../../apps/server/src/peer/PeerMcpClient.ts";
 import { messageCases } from "./messages.ts";
 import { themeCases } from "./themes.ts";

@@ -1,4 +1,5 @@
-import type { CustomModelSetting, ModelSelection } from "@supaterm/contracts";
+import type { CustomModelSetting } from "@supaterm/contracts/model";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import {
   getModelSelectionBooleanOptionValue,
   getModelSelectionStringOptionValue,

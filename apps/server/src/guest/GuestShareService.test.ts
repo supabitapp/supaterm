@@ -2,7 +2,6 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
-  ChatAttachmentId,
   CheckpointScopeId,
   CommandId,
   EnvironmentId,
@@ -10,24 +9,28 @@ import {
   GuestMessageId,
   GitRefName,
   GuestShareId,
-  GUEST_SHARE_TTL_MS,
-  guestShareDuration,
   MessageId,
   NodeId,
-  type OrchestrationV2ThreadHistoryPage,
-  type OrchestrationV2TurnItem,
-  parseGuestLink,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderSessionId,
   ProviderTurnId,
   RunId,
   RuntimeRequestId,
   ThreadId,
   TurnItemId,
-  type ManagedPolicySummary,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import { ChatAttachmentId } from "@supaterm/contracts/chatAttachment";
+import {
+  GUEST_SHARE_TTL_MS,
+  guestShareDuration,
+  parseGuestLink,
+} from "@supaterm/contracts/guestShare";
+import type { ManagedPolicySummary } from "@supaterm/contracts/managedPolicy";
+import type {
+  OrchestrationV2ThreadHistoryPage,
+  OrchestrationV2TurnItem,
+} from "@supaterm/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";

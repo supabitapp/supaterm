@@ -1,4 +1,5 @@
-import type { ExecutionEnvironmentPlatformOs, FileManagerRevealKind } from "@supaterm/contracts";
+import type { FileManagerRevealKind } from "@supaterm/contracts/editor";
+import type { ExecutionEnvironmentPlatformOs } from "@supaterm/contracts/environment";
 import { msg, mSource } from "gt-react";
 import { type MessageResolver } from "~/i18n/messages";
 

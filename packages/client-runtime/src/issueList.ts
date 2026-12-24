@@ -1,5 +1,6 @@
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@supaterm/contracts/environment";
 import type {
-  EnvironmentId,
   IssueListCursors,
   IssueListEntry,
   IssueListProjectError,
@@ -7,10 +8,8 @@ import type {
   IssueListSort,
   IssueScopeRef,
   IssueTrackerSummary,
-  ProjectId,
-  ScopedProjectRef,
-  SourceControlProviderKind,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/issue";
+import type { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 
 import { pullRequestFilterProjects } from "./pullRequestProjectFilter.ts";
 import { mergeIssueListPage } from "./state/issues.ts";

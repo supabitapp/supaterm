@@ -1,3 +1,4 @@
+import type * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -9,7 +10,8 @@ import type * as PlatformError from "effect/PlatformError";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { buildRemoteNodeEnvScript } from "@supaterm/ssh/tunnel";
@@ -45,15 +47,18 @@ export type WslRuntimeArchive = WslRuntimeManifest & {
   readonly runtimeId: string;
 };
 
+export interface WslRuntimeFailure {
+  readonly ok: false;
+  readonly reason: string;
+  readonly timedOut?: boolean;
+}
+
 export type PrepareWslRuntimeResult =
   | {
       readonly ok: true;
       readonly linuxAppRoot: string;
     }
-  | {
-      readonly ok: false;
-      readonly reason: string;
-    };
+  | WslRuntimeFailure;
 
 export type EnsureWslNodePtyResult =
   | {
@@ -75,10 +80,7 @@ export type ProbeWslRuntimeResult =
       readonly resolvedPath: string;
       readonly supatermHome: string | null;
     }
-  | {
-      readonly ok: false;
-      readonly reason: string;
-    };
+  | WslRuntimeFailure;
 
 export class DesktopWslDistroListError extends Schema.TaggedError<DesktopWslDistroListError>()(
   "DesktopWslDistroListError",
@@ -108,7 +110,7 @@ export class DesktopWslEnvironment extends Context.Service<
     readonly windowsToWslPath: (
       distro: string | null,
       windowsPath: string,
-    ) => Effect.Effect<Option.Option<string>>;
+    ) => Effect.Effect<Option.Option<string>, Cause.TimeoutError>;
     readonly getUserHome: (distro: string | null) => Effect.Effect<Option.Option<string>>;
     // Use the distro IP to avoid unreliable wslhost localhost forwarding.
     readonly getDistroIp: (distro: string | null) => Effect.Effect<Option.Option<string>>;
@@ -645,7 +647,11 @@ const probeWslRuntimeImpl = Effect.fn("DesktopWslEnvironment.probeWslRuntimeImpl
     "the login-shell PATH",
   );
   if (transportFailureReason !== null) {
-    return { ok: false, reason: transportFailureReason } as const;
+    return {
+      ok: false,
+      reason: transportFailureReason,
+      timedOut: probe.transportFailure === "timeout",
+    } as const;
   }
   const resolvedPath = parseResolvedPath(probe.stdout);
   if (resolvedPath === null) {
@@ -823,9 +829,14 @@ const ensureNodePtyImpl = Effect.fn("DesktopWslEnvironment.ensureNodePtyImpl")(f
   } as const;
 });
 
-type WslRuntimeInstallOutcome =
-  | { readonly ok: true; readonly stdout: string }
-  | { readonly ok: false; readonly reason: string };
+type WslRuntimeInstallOutcome = { readonly ok: true; readonly stdout: string } | WslRuntimeFailure;
+
+const runtimeInstallTimeout = {
+  ok: false,
+  timedOut: true,
+  reason:
+    "WSL runtime installation timed out. Check that the distro has free disk space, then retry.",
+} as const;
 
 const runWslRuntimeInstall = Effect.fn("desktop.wsl.runRuntimeInstall")(function* (
   distro: string | null,
@@ -834,13 +845,12 @@ const runWslRuntimeInstall = Effect.fn("desktop.wsl.runRuntimeInstall")(function
   const install = yield* runWslShell(distro, script, RUNTIME_INSTALL_TIMEOUT, {
     resolveNode: false,
   });
+  if (install.transportFailure === "timeout") return runtimeInstallTimeout;
   if (install.transportFailure !== null) {
     return {
       ok: false,
       reason:
-        install.transportFailure === "timeout"
-          ? "WSL runtime installation timed out. Check that the distro has free disk space, then retry."
-          : "WSL runtime installation lost communication with wsl.exe. Retry, or check that the distro is healthy.",
+        "WSL runtime installation lost communication with wsl.exe. Retry, or check that the distro is healthy.",
     } as const;
   }
   if (install.exitCode !== 0) {
@@ -881,11 +891,17 @@ const copyRuntimeFile = Effect.fn("desktop.wsl.copyRuntimeFile")(function* (
     RUNTIME_INSTALL_TIMEOUT,
   );
   const failedRead = yield* Ref.get(readError);
-  if (Option.isSome(failedRead)) return yield* Effect.fail(failedRead.value.message);
+  if (Option.isSome(failedRead)) {
+    return yield* Effect.fail<WslRuntimeFailure>({ ok: false, reason: failedRead.value.message });
+  }
+  if (copy.transportFailure === "timeout") {
+    return yield* Effect.fail<WslRuntimeFailure>(runtimeInstallTimeout);
+  }
   if (copy.transportFailure !== null || copy.exitCode !== 0) {
-    return yield* Effect.fail(
-      `Could not copy ${destination} into WSL (exit ${copy.exitCode}): ${copy.stderr.trim().slice(-500)}`,
-    );
+    return yield* Effect.fail<WslRuntimeFailure>({
+      ok: false,
+      reason: `Could not copy ${destination} into WSL (exit ${copy.exitCode}): ${copy.stderr.trim().slice(-500)}`,
+    });
   }
 });
 
@@ -913,7 +929,9 @@ export const prepareWslRuntimeImpl = Effect.fn("desktop.wsl.prepareRuntimeImpl")
   }
   const fs = yield* FileSystem.FileSystem;
   return yield* Effect.gen(function* () {
-    const mounted = yield* windowsToWslPath(distro, archive.windowsPath);
+    const mounted = yield* windowsToWslPath(distro, archive.windowsPath).pipe(
+      Effect.orElseSucceed(() => Option.none<string>()),
+    );
     const archivePath = Option.getOrElse(mounted, () => `${stage}/runtime.tar.gz`);
     if (Option.isNone(mounted)) {
       yield* copyRuntimeFile(distro, archivePath, fs.stream(archive.windowsPath));
@@ -930,7 +948,7 @@ export const prepareWslRuntimeImpl = Effect.fn("desktop.wsl.prepareRuntimeImpl")
       ),
     );
   }).pipe(
-    Effect.catch((reason) => Effect.succeed({ ok: false, reason } as const)),
+    Effect.catch((failure) => Effect.succeed(failure)),
     Effect.ensuring(
       runWslShell(distro, `rm -rf ${shellQuote(stage)}`, RUNTIME_INVALIDATE_TIMEOUT, {
         resolveNode: false,
@@ -1022,10 +1040,7 @@ const preWarmImpl = (
     }),
   ).pipe(Effect.timeoutOption(PRE_WARM_TIMEOUT), Effect.ignore);
 
-export const windowsToWslPathImpl = (
-  distro: string | null,
-  windowsPath: string,
-): Effect.Effect<Option.Option<string>, never, ChildProcessSpawner.ChildProcessSpawner> => {
+export const windowsToWslPathImpl = (distro: string | null, windowsPath: string) => {
   // wsl.exe interprets backslashes as escape chars; normalize to forward slashes.
   const normalized = windowsPath.replaceAll("\\", "/");
   return Effect.scoped(
@@ -1051,9 +1066,8 @@ export const windowsToWslPathImpl = (
       return converted.length > 0 ? Option.some(converted) : Option.none<string>();
     }),
   ).pipe(
-    Effect.timeoutOption(WSLPATH_TIMEOUT),
-    Effect.map(Option.flatten),
     Effect.orElseSucceed(() => Option.none<string>()),
+    Effect.timeout(WSLPATH_TIMEOUT),
   );
 };
 

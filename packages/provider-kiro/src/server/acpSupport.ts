@@ -1,5 +1,5 @@
 import type * as EffectAcpSchema from "effect-acp/compat";
-import type { ProviderApprovalOption, RuntimeMode } from "@supaterm/contracts";
+import type { ProviderApprovalOption, RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import type { KiroSettings } from "../settings.ts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

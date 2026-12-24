@@ -1,4 +1,4 @@
-import type { ChatAttachment } from "@supaterm/contracts";
+import type { ChatAttachment } from "@supaterm/contracts/chatAttachment";
 import { useGT, useMessages } from "gt-react";
 import { formatAttachmentSize } from "@supaterm/client-runtime/state/attachments";
 import { useFormattingLocale } from "~/i18n/I18nProvider";

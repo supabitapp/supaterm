@@ -1,4 +1,4 @@
-import { DesktopPairingWordsResult } from "@supaterm/contracts";
+import { DesktopPairingWordsResult } from "@supaterm/contracts/ipc";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

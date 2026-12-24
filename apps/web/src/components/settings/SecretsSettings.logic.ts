@@ -1,20 +1,20 @@
+import { EasDeviceHostConfig, SimlockDeviceHostConfig } from "@supaterm/contracts/device";
+import { type ServerSettings, UsageLimitSourceConfig } from "@supaterm/contracts/settings";
 import {
-  CLOUD_SPEECH_LABELS,
-  CloudSpeechProvider,
-  EasDeviceHostConfig,
-  SimlockDeviceHostConfig,
   isSecretReference,
   secretReferencesInSettings,
-  type ServerSettings,
-  UsageLimitSourceConfig,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/settingsSecretValue";
+import { CLOUD_SPEECH_LABELS, CloudSpeechProvider } from "@supaterm/contracts/speech";
 import { getProviderClient } from "@supaterm/client-runtime/provider-clients";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import { mSource, msg } from "gt-react";
 
 import type { MessageResolver } from "../../i18n/messages";
 
-import { deriveProviderSettingsFields, type SettingsFormDefinition } from "./ProviderSettingsForm";
+import {
+  deriveProviderSettingsFields,
+  type SettingsFormDefinition,
+} from "@supaterm/client-runtime/provider-settings-form";
 
 type SecretUseSettings = Pick<
   ServerSettings,

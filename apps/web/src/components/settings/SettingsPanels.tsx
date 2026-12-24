@@ -2,7 +2,9 @@ import {
   alwaysAllowedCount,
   projectToolApprovals,
 } from "@supaterm/client-runtime/state/shared-settings";
-import { codexMcpToolApprovalKey } from "@supaterm/contracts";
+import type { DesktopUpdateChannel } from "@supaterm/contracts/ipc";
+import { ProviderDriverKind, type ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import { codexMcpToolApprovalKey } from "@supaterm/contracts/settings";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 
@@ -18,11 +20,6 @@ import { PRIVACY_POLICY_URL } from "../../legalLinks";
 import { CheckIcon, ChevronRightIcon, ExternalLinkIcon } from "@supaterm/icons";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import {
-  type DesktopUpdateChannel,
-  ProviderDriverKind,
-  type ProviderInstanceId,
-} from "@supaterm/contracts";
 import {
   managedUpdatesDenial,
   managedUpdatesMessage,
@@ -1663,9 +1660,9 @@ export function ThreadsSettingsPanel() {
     DEFAULT_UNIFIED_SETTINGS.textGenerationModelSelection ?? null,
   );
   const textGenerationModelDisabledReason = useScopedModelDisabledReason(
+    "textGenerationModelSelection",
     settings,
     textGenerationModelInstanceEntries,
-    { textGeneration: true },
   );
   const mixedAddProjectBaseDirectory = useScopedSettingsMixed(["addProjectBaseDirectory"]);
   const mixedTextGenerationModel = useScopedSettingsMixed(["textGenerationModelSelection"]);

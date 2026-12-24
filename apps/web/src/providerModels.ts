@@ -1,13 +1,14 @@
 import {
   DEFAULT_MODEL,
   DEFAULT_MODEL_BY_PROVIDER,
+  type ModelCapabilities,
+} from "@supaterm/contracts/model";
+import {
   defaultInstanceIdForDriver,
   ProviderDriverKind,
-  type ModelCapabilities,
   type ProviderInstanceId,
-  type ServerProvider,
-  type ServerProviderModel,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/providerInstance";
+import type { ServerProvider, ServerProviderModel } from "@supaterm/contracts/server";
 import { createModelCapabilities, resolveSelectableModel } from "@supaterm/shared/model";
 
 const EMPTY_CAPABILITIES: ModelCapabilities = createModelCapabilities({

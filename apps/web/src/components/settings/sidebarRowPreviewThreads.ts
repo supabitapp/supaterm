@@ -1,14 +1,14 @@
 import { presentThreadShell, type EnvironmentProject } from "@supaterm/client-runtime/state/models";
 import {
   type EnvironmentId,
-  IssueTrackerKind,
-  type OrchestrationV2ThreadShell,
   ProjectId,
-  type ProviderInstanceId,
   RunId,
   RuntimeRequestId,
   ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import { IssueTrackerKind } from "@supaterm/contracts/issue";
+import type { OrchestrationV2ThreadShell } from "@supaterm/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import { msg } from "gt-react";
 

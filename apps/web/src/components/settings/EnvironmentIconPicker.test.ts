@@ -1,4 +1,4 @@
-import type { ServerConfig } from "@supaterm/contracts";
+import type { ServerConfig } from "@supaterm/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 
 import { resolveEnvironmentIconPickerLock } from "./EnvironmentIconPicker";

@@ -1,8 +1,6 @@
-import type {
-  DesktopSshEnvironmentTarget,
-  EnvironmentId,
-  IrohRelayUrls,
-} from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { DesktopSshEnvironmentTarget } from "@supaterm/contracts/ipc";
+import type { IrohRelayUrls } from "@supaterm/contracts/relay";
 import { resolveRemotePairingTarget } from "@supaterm/shared/remote";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

@@ -5,7 +5,8 @@ import {
   settlePromise,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
-import { AuthOrchestrationOperateScope, type RunId, type ThreadId } from "@supaterm/contracts";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
+import type { RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { useRouter } from "@tanstack/react-router";
 import { msg, useMessages } from "gt-react";
 import { useState } from "react";

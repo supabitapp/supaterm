@@ -1,4 +1,4 @@
-import type { MessageId } from "@supaterm/contracts";
+import type { MessageId } from "@supaterm/contracts/baseSchemas";
 
 import { loadExpoFileSystem } from "../lib/expoFileSystem";
 import { enqueueThreadOutboxMessage, threadOutboxManager } from "./thread-outbox";

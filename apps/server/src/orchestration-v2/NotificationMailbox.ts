@@ -1,12 +1,12 @@
+import type { MessageId } from "@supaterm/contracts/baseSchemas";
 import {
   latestProviderTurnForAttempt,
-  type MessageId,
+  isOrchestrationV2RunSettled,
+  withMessageSenderNote,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2ThreadProjection,
-  isOrchestrationV2RunSettled,
   type OrchestrationV2TurnItem,
-  withMessageSenderNote,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import * as IdAllocator from "@supaterm/provider-core/server/IdAllocator";
 import type { ProviderAdapterSessionRuntime } from "@supaterm/provider-core/server/ProviderAdapter";
 

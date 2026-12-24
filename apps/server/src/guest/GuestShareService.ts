@@ -1,36 +1,38 @@
 import {
-  type ChatAttachment,
-  ChatAttachmentId,
   CommandId,
-  formatGuestLink,
-  GUEST_SHARE_TTL_MS,
   GuestMessageId,
-  GuestShareCreateError,
-  type GuestShareCreateInput,
-  type GuestShareCreateResult,
   GuestShareId,
-  type GuestCancelRequest,
-  type GuestHoldRequest,
-  guestShareDuration,
-  type GuestSkills,
-  type GuestRespondRequest,
-  type GuestStopRequest,
-  guestLinkShareId,
-  guestShareAccess,
-  type GuestStreamEvent,
-  type GuestSubmitRequest,
   MessageId,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2CommandOutputFrame,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2GetTurnItemResult,
-  type OrchestrationV2ThreadHistoryPage,
-  type OrchestrationV2ThreadStreamItem,
-  publishesIrohHomeRelay,
-  type ThreadGuestShare,
   ThreadId,
   TurnItemId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import { type ChatAttachment, ChatAttachmentId } from "@supaterm/contracts/chatAttachment";
+import {
+  formatGuestLink,
+  GUEST_SHARE_TTL_MS,
+  GuestShareCreateError,
+  guestShareDuration,
+  guestLinkShareId,
+  guestShareAccess,
+  type GuestShareCreateInput,
+  type GuestShareCreateResult,
+  type GuestCancelRequest,
+  type GuestHoldRequest,
+  type GuestRespondRequest,
+  type GuestStopRequest,
+  type GuestSubmitRequest,
+  type ThreadGuestShare,
+} from "@supaterm/contracts/guestShare";
+import type { GuestSkills, GuestStreamEvent } from "@supaterm/contracts/guestStream";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2CommandOutputFrame,
+  OrchestrationV2DomainEvent,
+  OrchestrationV2GetTurnItemResult,
+  OrchestrationV2ThreadHistoryPage,
+  OrchestrationV2ThreadStreamItem,
+} from "@supaterm/contracts/orchestrationV2";
+import { publishesIrohHomeRelay } from "@supaterm/contracts/relay";
 import { htmlRenderFromToolItem } from "@supaterm/shared/toolOutput";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";

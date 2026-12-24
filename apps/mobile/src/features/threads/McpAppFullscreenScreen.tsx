@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useIsFocused, useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { EnvironmentId, ThreadId, TurnItemId } from "@supaterm/contracts";
+import { EnvironmentId, ThreadId, TurnItemId } from "@supaterm/contracts/baseSchemas";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import { turnItemDetailRevision } from "@supaterm/client-runtime/work-log/item-detail";
 import { mcpAppFromToolItem } from "@supaterm/shared/toolOutput";

@@ -1,16 +1,14 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import {
-  EventId,
-  ProjectId,
-  ProviderInstanceId,
-  SourceControlProviderKind,
-  ThreadId,
-  type OrchestrationProjectShell,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2ServerCommand as OrchestrationCommand,
-  type PullRequestSummary,
-  type ThreadPullRequestLink,
-} from "@supaterm/contracts";
+import { EventId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationProjectShell } from "@supaterm/contracts/orchestrationProject";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2ServerCommand as OrchestrationCommand,
+} from "@supaterm/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { PullRequestSummary } from "@supaterm/contracts/pullRequest";
+import { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
+import type { ThreadPullRequestLink } from "@supaterm/contracts/threadPullRequest";
 import { PullRequestProviderError } from "@supaterm/source-control-core/server/PullRequestProvider";
 import { fakePullRequestProvider } from "@supaterm/source-control-testing/fakeSourceControlDriver";
 import { describe, expect, it } from "@effect/vitest";

@@ -7,7 +7,7 @@ import {
 } from "./useScopedSettings";
 import { SettingsIcon } from "@supaterm/icons";
 import { useRef, useState } from "react";
-import { type BackgroundActivityProfile } from "@supaterm/contracts";
+import type { BackgroundActivityProfile } from "@supaterm/contracts/settings";
 import { DEFAULT_UNIFIED_SETTINGS } from "@supaterm/contracts/settings";
 import { resolveServerBackgroundActivitySettings } from "@supaterm/shared/backgroundActivitySettings";
 import * as Duration from "effect/Duration";

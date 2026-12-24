@@ -1,5 +1,5 @@
 import { normalizeHost } from "@supaterm/source-control-core/server/pullRequestUtils";
-import { SourceControlProviderKind } from "@supaterm/contracts";
+import { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

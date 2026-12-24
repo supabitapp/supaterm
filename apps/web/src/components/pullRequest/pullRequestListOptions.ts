@@ -1,4 +1,4 @@
-import type { PullRequestInvolvement, PullRequestListState } from "@supaterm/contracts";
+import type { PullRequestInvolvement, PullRequestListState } from "@supaterm/contracts/pullRequest";
 import {
   ClockIcon,
   ExpandIcon,

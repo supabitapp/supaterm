@@ -1,11 +1,10 @@
-import {
-  type EnvironmentId,
-  type ProjectId,
-  type ScopedThreadRef,
-  type ThreadLinkedPullRequest,
-  type ThreadPullRequestLink,
-  type VcsStatusResult,
-} from "@supaterm/contracts";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { VcsStatusResult } from "@supaterm/contracts/git";
+import type {
+  ThreadLinkedPullRequest,
+  ThreadPullRequestLink,
+} from "@supaterm/contracts/threadPullRequest";
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
 import {
   isAtomCommandInterrupted,

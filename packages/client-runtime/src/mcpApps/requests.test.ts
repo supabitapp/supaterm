@@ -1,10 +1,6 @@
-import {
-  EnvironmentId,
-  ThreadId,
-  TurnItemId,
-  type McpAppReadResourceInput,
-} from "@supaterm/contracts";
-import { AsyncResult } from "effect/reactivity";
+import { EnvironmentId, ThreadId, TurnItemId } from "@supaterm/contracts/baseSchemas";
+import type { McpAppReadResourceInput } from "@supaterm/contracts/mcpApps";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { expect, it } from "vite-plus/test";
 
 import { makeMcpAppRequests } from "./requests.ts";

@@ -1,6 +1,7 @@
 import { graphemePrefixByCodePoints } from "@supaterm/shared/graphemes";
 import { workEntryFileAction } from "@supaterm/client-runtime/work-log/presentation";
-import type { RunId, ScreenReaderAnnouncements } from "@supaterm/contracts";
+import type { RunId } from "@supaterm/contracts/baseSchemas";
+import type { ScreenReaderAnnouncements } from "@supaterm/contracts/settings";
 import * as DateTime from "effect/DateTime";
 
 import type { TimelineEntry, WorkLogEntry } from "../../session-logic";

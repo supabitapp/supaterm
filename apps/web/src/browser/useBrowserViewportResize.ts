@@ -1,4 +1,4 @@
-import type { PreviewViewportSetting, PreviewViewportSize } from "@supaterm/contracts";
+import type { PreviewViewportSetting, PreviewViewportSize } from "@supaterm/contracts/preview";
 import {
   useEffect,
   useLayoutEffect,

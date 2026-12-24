@@ -1,12 +1,12 @@
 import { resetCreditChoices, formatResetsIn } from "@supaterm/shared/usageLimitsCopy";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   type ProviderConsumeResetCreditOutcome,
   ProviderConsumeResetCreditInput,
-  ServerProvider,
   ServerProviderResetCredits,
   ServerProviderUsageWindow,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/providerUsageLimits";
+import { ServerProvider } from "@supaterm/contracts/server";
 import { useAtomValue } from "@effect/atom-react";
 import { normalizeProviderAccentColor } from "@supaterm/client-runtime/state/provider-instance-display";
 import { resetCreditFailureText } from "@supaterm/client-runtime/state/usage";

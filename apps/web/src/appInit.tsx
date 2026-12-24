@@ -1,5 +1,5 @@
 import { scopedThreadKey, scopeProjectRef } from "@supaterm/client-runtime/environment";
-import type { ScopedThreadRef } from "@supaterm/contracts";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { createBrowserHistory, createHashHistory } from "@tanstack/react-router";
 import { scratchProjectDefaultLabel } from "@supaterm/client-runtime/state/scratch-project-title";
 import { getMessages, msg, onLocaleChange } from "gt-react";

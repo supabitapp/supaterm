@@ -1,10 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  CommandId,
-  type EnvironmentId,
-  type OrchestrationV2Command,
-  type ThreadId,
-} from "@supaterm/contracts";
+import { CommandId, type EnvironmentId, type ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationV2Command } from "@supaterm/contracts/orchestrationV2";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,

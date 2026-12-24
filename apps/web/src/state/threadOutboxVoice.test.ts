@@ -1,12 +1,8 @@
 import { VoiceTranscriptionError } from "@supaterm/client-runtime/voice-input";
-import {
-  CommandId,
-  EnvironmentId,
-  EnvironmentInternalError,
-  MessageId,
-  ThreadId,
-} from "@supaterm/contracts";
-import { HttpClientError, HttpClientRequest } from "effect/http";
+import { CommandId, EnvironmentId, MessageId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { EnvironmentInternalError } from "@supaterm/contracts/environmentHttp";
+import * as HttpClientError from "effect/http/HttpClientError";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { OutboxTurn } from "./threadOutboxSchema";

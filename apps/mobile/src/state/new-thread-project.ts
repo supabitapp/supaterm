@@ -3,8 +3,8 @@ import {
   resolveNewThreadProject,
 } from "@supaterm/client-runtime/state/new-thread-project";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
-import { AuthOrchestrationOperateScope } from "@supaterm/contracts";
-import { AsyncResult } from "effect/reactivity";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import { appAtomRegistry } from "./atom-registry";
 import { connectedEnvironmentIdsAtom } from "./presentation";

@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { ScopedThreadRef, WorktreeSetupSnapshot } from "@supaterm/contracts";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { WorktreeSetupSnapshot } from "@supaterm/contracts/worktreeSetup";
 import * as Schema from "effect/Schema";
 import { useState } from "react";
 

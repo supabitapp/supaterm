@@ -1,5 +1,4 @@
-import { hasMcpGateway } from "@supaterm/client-runtime/tools-settings";
-import { AuthEnvironmentMaintainScope } from "@supaterm/contracts";
+import { AuthEnvironmentMaintainScope } from "@supaterm/contracts/auth";
 
 import { isElectron } from "~/env";
 import { isLocalEnvironmentDisabled } from "~/localEnvironment";
@@ -10,7 +9,7 @@ import { useEnvironmentQuery } from "~/state/query";
 import { useEnvironmentScope } from "~/state/session";
 import { useAccessEnvironment } from "./useAccessEnvironment";
 import { isWslSettingsRowVisible } from "./ConnectionsSettings.logic";
-import { isProviderSettingsEnvironmentAvailable } from "./ProviderSettingsPanel.logic";
+import { isProviderSettingsEnvironmentAvailable } from "@supaterm/client-runtime/provider-instance-settings";
 import {
   filterAvailableSettingsSearchItems,
   getThreadAutoMarkDoneSearchAvailability,
@@ -81,6 +80,5 @@ export function useAvailableSettingsSearchItems() {
     hasAgentMcpServerUpdates: environments.some(
       ({ serverConfig }) => serverConfig?.environment.capabilities.agentMcpServerUpdates === true,
     ),
-    hasMcpGateway: environments.some(hasMcpGateway),
   });
 }

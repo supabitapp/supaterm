@@ -1,4 +1,4 @@
-import { CommandId, EnvironmentId, MessageId, ThreadId } from "@supaterm/contracts";
+import { CommandId, EnvironmentId, MessageId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { expect, it, vi } from "vite-plus/test";
 
 const disk = vi.hoisted(() => ({

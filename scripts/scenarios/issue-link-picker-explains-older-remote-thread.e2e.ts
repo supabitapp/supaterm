@@ -1,4 +1,5 @@
-import { CommandId, ProviderInstanceId, ThreadId } from "@supaterm/contracts";
+import { CommandId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

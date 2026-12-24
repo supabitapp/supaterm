@@ -19,8 +19,8 @@ import type {
   IssueLinkedPullRequest,
   IssueState,
   IssueTemplate,
-  PullRequestState,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/issue";
+import type { PullRequestState } from "@supaterm/contracts/pullRequest";
 import { decodeJsonResult } from "@supaterm/shared/schemaJson";
 import type { TrackerIssueSummary } from "@supaterm/source-control-core/server/IssueTracker";
 

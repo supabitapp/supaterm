@@ -5,7 +5,8 @@ import {
   type SubagentWorkflowGroup,
   type RuntimeSubagent,
 } from "@supaterm/client-runtime/state/subagentRuntime";
-import type { ProviderDriverKind, ProviderInstanceId, ServerProvider } from "@supaterm/contracts";
+import type { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import { SquareIcon } from "@supaterm/icons";
 import { useState, type ReactNode } from "react";
 

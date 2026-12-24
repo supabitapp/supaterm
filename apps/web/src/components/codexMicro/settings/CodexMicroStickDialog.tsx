@@ -1,4 +1,4 @@
-import type { CodexMicroJoystickDirection, CodexMicroLayout } from "@supaterm/contracts";
+import type { CodexMicroJoystickDirection, CodexMicroLayout } from "@supaterm/contracts/codexMicro";
 import { ArrowDownIcon, ArrowLeftIcon, ArrowRightIcon, ArrowUpIcon } from "@supaterm/icons";
 import { msg, useGT, useMessages } from "gt-react";
 

@@ -1,9 +1,10 @@
+import { storeReviewUrl } from "@supaterm/client-runtime/app-store";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtomValue } from "@effect/atom-react";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { availableScratchWorkspaceRoot } from "@supaterm/client-runtime/operations/projects";
-import type { EnvironmentId } from "@supaterm/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
 import { settlePromise } from "@supaterm/client-runtime/state/runtime";
@@ -13,7 +14,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
+import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { useDeadlinePassed } from "../../lib/clock";
+import { openStorePage, storePlatform, storeUpdateAtom } from "../app-store/storeUpdate";
 import {
   type AppUpdateCheckState,
   isAppUpdateCheckAvailable,
@@ -71,6 +74,7 @@ function AppSettingsSection() {
   const confirmationExpired = useDeadlinePassed(checkState.settledUntil);
   const updateState =
     checkState.state === "current" && confirmationExpired ? "idle" : checkState.state;
+  const storeUpdate = useAtomValue(storeUpdateAtom);
   const updateInFlight = useRef(false);
   const hiddenUpdateTapCount = useRef(0);
 
@@ -123,7 +127,7 @@ function AppSettingsSection() {
           ? gt`Update ready`
           : updateState === "restarting"
             ? gt`Restarting…`
-            : updateState === "current"
+            : updateState === "current" && storeUpdate === null
               ? gt`Up to date`
               : null;
 
@@ -156,6 +160,22 @@ function AppSettingsSection() {
       ) : (
         versionRow
       )}
+      {storeUpdate === null ? null : (
+        <>
+          <ListRowSeparator hasLeading />
+          <SettingsRow
+            icon="arrow.down.circle"
+            label={gt`Update available`}
+            onPress={openStorePage}
+          />
+        </>
+      )}
+      <ListRowSeparator hasLeading />
+      <SettingsRow
+        icon="star"
+        label={gt`Rate Supaterm`}
+        onPress={() => void tryOpenExternalUrl(storeReviewUrl(storePlatform))}
+      />
       <ListRowSeparator hasLeading />
       <FeedbackSettingsAction />
       <ListRowSeparator hasLeading />

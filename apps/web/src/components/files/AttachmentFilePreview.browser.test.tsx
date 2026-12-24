@@ -1,7 +1,7 @@
 import { isMacPlatform } from "~/lib/utils";
 import LargeTextViewer from "./LargeTextViewer";
 import { act, fakeTimers, render, stubGlobal, type Screen } from "../../../test/render";
-import { EnvironmentId, ThreadId } from "@supaterm/contracts";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { pauseMediaRequest } from "../../../test/pauseMediaRequest";
 import { page, userEvent } from "vite-plus/test/browser";

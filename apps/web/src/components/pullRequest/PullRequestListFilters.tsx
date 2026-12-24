@@ -1,16 +1,15 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { Spinner } from "~/components/ui/spinner";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import type {
-  EnvironmentId,
-  ProjectId,
   PullRequestActor,
   PullRequestFilterOptionsInput,
   PullRequestInvolvement,
   PullRequestLabel,
   PullRequestListFilters,
   PullRequestListState,
-  SourceControlProviderKind,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/pullRequest";
+import type { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 import {
   CircleCheckIcon,
   CircleDashedIcon,
@@ -493,7 +492,10 @@ function PullRequestLabelChoices({
                   className="size-2.5 shrink-0 rounded-full bg-muted-foreground"
                   {...(dot ? { style: { backgroundColor: dot } } : {})}
                 />
-                <span className="min-w-0 flex-1 truncate" dir={textDirection(option.name)}>
+                <span
+                  className="min-w-0 flex-1 truncate text-left"
+                  dir={textDirection(option.name)}
+                >
                   {option.name}
                 </span>
                 {option.count > 0 ? (

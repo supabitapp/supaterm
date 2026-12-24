@@ -3,9 +3,9 @@ import {
   type PullRequestActivity,
   type PullRequestActor,
   type PullRequestComment,
-  type SourceControlProviderKind,
   type PullRequestConversationThread,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/pullRequest";
+import type { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 
 export interface ActivityFilter {
   readonly kind: "all" | "comments" | "commits";

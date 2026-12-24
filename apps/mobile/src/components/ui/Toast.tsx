@@ -17,6 +17,7 @@ export interface ToastProps {
   readonly singleLine?: boolean;
   readonly tone?: "default" | "success" | "warning" | "danger";
   readonly variant?: "card" | "capsule";
+  /** Replaces the icon the tone gives. */
   readonly icon?: AppSymbolName;
   readonly busy?: boolean;
   readonly action?: { readonly label: string; readonly onPress: () => void };

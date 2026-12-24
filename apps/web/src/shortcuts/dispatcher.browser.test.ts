@@ -1,4 +1,4 @@
-import type { KeybindingCommand, ResolvedKeybindingsConfig } from "@supaterm/contracts";
+import type { KeybindingCommand, ResolvedKeybindingsConfig } from "@supaterm/contracts/keybindings";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { dismissContextMenu, showContextMenuFallback } from "../contextMenuFallback";

@@ -1,7 +1,7 @@
 import { routineSpan } from "@supaterm/shared/routineSpan";
 import { RelayGateway, releaseRelayOrigin } from "../relay/gateway.ts";
 import { canonicalRelayAddress } from "@supaterm/shared/relay/protocol";
-import { EnvironmentId } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";

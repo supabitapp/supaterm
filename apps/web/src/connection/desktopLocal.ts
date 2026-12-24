@@ -3,7 +3,7 @@ import {
   PRIMARY_LOCAL_ENVIRONMENT_ID,
   type DesktopBridge,
   type DesktopEnvironmentBootstrap,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/ipc";
 
 /**
  * The renderer's only signal that a connection is a host-managed local backend (e.g. WSL) rather

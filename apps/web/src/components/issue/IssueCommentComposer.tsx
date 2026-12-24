@@ -6,7 +6,8 @@ import {
   issueCommentDraftAtom,
 } from "@supaterm/client-runtime/state/issues";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
-import type { EnvironmentId, IssueCommentAudience, IssueRef } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { IssueCommentAudience, IssueRef } from "@supaterm/contracts/issue";
 import { msg, useGT, useMessages } from "gt-react";
 import { ArrowUpIcon, ChevronDownIcon } from "@supaterm/icons";
 import { useContext, useRef } from "react";

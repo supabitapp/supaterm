@@ -2,7 +2,7 @@ import {
   pullRequestConversationThreads,
   type PullRequestActivity,
   type PullRequestDetail,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/pullRequest";
 import type { ReviewGuideGenerationInput } from "@supaterm/provider-core/server/textGeneration";
 import { graphemePrefix } from "@supaterm/shared/graphemes";
 

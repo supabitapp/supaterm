@@ -1,7 +1,8 @@
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { CliOutput, TerminalCapabilities } from "effect/cli";
+import * as CliOutput from "effect/cli/CliOutput";
+import * as TerminalCapabilities from "effect/cli/TerminalCapabilities";
 
 const layerFormatter = Layer.effect(
   CliOutput.Formatter,

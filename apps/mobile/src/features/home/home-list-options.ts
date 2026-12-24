@@ -1,11 +1,15 @@
-import type { EnvironmentId, SidebarProjectGroupingMode } from "@supaterm/contracts";
-import { DEFAULT_SIDEBAR_PROJECT_SORT_ORDER } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import {
+  type SidebarProjectGroupingMode,
+  DEFAULT_SIDEBAR_PROJECT_SORT_ORDER,
+  type SidebarThreadGrouping,
+} from "@supaterm/contracts/settings";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { createContext, createElement, useContext, useState, type PropsWithChildren } from "react";
 
 import { useMobileThreadGrouping } from "../../state/thread-grouping";
-import type { SidebarThreadGrouping } from "@supaterm/contracts";
 import type { ThreadListFilters } from "../../persistence/mobile-preferences";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";

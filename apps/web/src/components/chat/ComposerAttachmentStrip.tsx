@@ -1,9 +1,6 @@
-import type {
-  ChatAttachment,
-  ChatFileAttachment,
-  EnvironmentId,
-  ScopedThreadRef,
-} from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ChatAttachment, ChatFileAttachment } from "@supaterm/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { formatAttachmentSize } from "@supaterm/client-runtime/state/attachments";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { T, useGT, useMessages, plural, part } from "gt-react";

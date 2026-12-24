@@ -18,24 +18,21 @@ import {
 } from "@supaterm/client-runtime/voice-input";
 import type { PreparedConnection } from "@supaterm/client-runtime/connection";
 import { CLOUD_SPEECH_ICONS } from "@supaterm/client-runtime/provider-clients";
+import { AuthFilesystemReadScope, AuthSettingsWriteScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import { isManagedSettingPath } from "@supaterm/contracts/managedPolicy";
+import type { VoiceMicrophoneWarmth, VoiceShortcutMode } from "@supaterm/contracts/settings";
 import {
-  AuthFilesystemReadScope,
-  AuthSettingsWriteScope,
   CLOUD_SPEECH_LABELS,
-  isManagedSettingPath,
   CloudSpeechProvider,
   DEFAULT_SPEECH_POST_PROCESSING_PROMPT,
-  type EnvironmentId,
   type EnvironmentSpeechModel,
   type EnvironmentSpeechStatus,
-  type ProjectId,
   type SpeechAcceleration,
   type SpeechBenchmarkTier,
   type SpeechCustomWords,
   type SpeechModelUnloadTimeout,
-  type VoiceMicrophoneWarmth,
-  type VoiceShortcutMode,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/speech";
 import { createModelSelection, pickModelSelection } from "@supaterm/shared/model";
 import { resolveSpeechPostProcessingModelSelection } from "@supaterm/shared/serverSettings";
 import {
@@ -607,9 +604,11 @@ function CleanupModelRow() {
     selection.model,
   );
   const instanceEntry = instanceEntries.find((entry) => entry.instanceId === selection.instanceId);
-  const modelDisabledReason = useScopedModelDisabledReason(settings, instanceEntries, {
-    textGeneration: true,
-  });
+  const modelDisabledReason = useScopedModelDisabledReason(
+    "speechPostProcessingModelSelection",
+    settings,
+    instanceEntries,
+  );
   const setModel = (next: ReturnType<typeof createModelSelection>) => {
     const reason = modelDisabledReason(next.instanceId, next.model);
     if (reason) {

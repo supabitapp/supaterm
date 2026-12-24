@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { voiceLevelDisplay } from "@supaterm/client-runtime/voice-input";
-import type { EnvironmentId, ProjectId } from "@supaterm/contracts";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import { XIcon } from "@supaterm/icons";
 import { useGT } from "gt-react";
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";

@@ -31,12 +31,10 @@ import type {
   EnvironmentThreadShell,
 } from "@supaterm/client-runtime/state/shell";
 import type { EnvironmentThreadSearchMatch } from "@supaterm/client-runtime/state/thread-search";
-import type {
-  EnvironmentId,
-  EnvironmentMachineKind,
-  ProjectIconColor,
-  ThreadGroup,
-} from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@supaterm/contracts/environment";
+import type { ThreadGroup } from "@supaterm/contracts/orchestrationV2";
+import type { ProjectIconColor } from "@supaterm/contracts/project";
 import {
   isThreadStarting,
   resolveThreadListDurationStartedAt,
@@ -991,6 +989,7 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
   readonly rowLayout: SidebarRowLayout;
   readonly selected?: boolean;
   readonly project: EnvironmentProject | null;
+  readonly projectDisplayName: string | null;
   /** Projects whose icons the row tries, in order, when its own checkout has none. */
   readonly projectIconFallbacks: ReadonlyArray<EnvironmentProject> | undefined;
   readonly environmentLabel: string | null;
@@ -1067,6 +1066,7 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
     project: props.showProjectIcon ? props.project : null,
     keepsIconSpace: !props.showProjectIcon,
     projectIconClassName: selected || failed ? undefined : "opacity-60",
+    projectDisplayName: props.projectDisplayName,
     projectIconFallbacks: props.projectIconFallbacks,
     branch: branch ?? null,
     issues: undefined,
@@ -1240,6 +1240,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   /** The thread's machine snooze presets resolved at `snoozePresetMinute`. */
   readonly resolvedSnoozePresets: ReadonlyArray<SnoozePreset> | undefined;
   readonly project: EnvironmentProject | null;
+  readonly projectDisplayName: string | null;
   /** Projects whose icons the row tries, in order, when its own checkout has none. */
   readonly projectIconFallbacks: ReadonlyArray<EnvironmentProject> | undefined;
   readonly showProjectIcon?: boolean;
@@ -2072,6 +2073,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         : variant === "slim" || !environmentConnected
           ? "opacity-40"
           : "opacity-60",
+    projectDisplayName: props.projectDisplayName,
     projectIconFallbacks,
     branch: thread.branch,
     issues: thread.issues,
@@ -2419,6 +2421,7 @@ export interface ThreadRowItemContent {
         readonly title: string;
       })
     | null;
+  readonly projectDisplayName: string | null;
   readonly projectIconFallbacks?: ComponentProps<typeof ProjectFavicon>["fallbackProjects"];
   /** Under a project heading, titles line up with the heading's name instead of its icon. */
   readonly keepsIconSpace?: boolean;
@@ -2484,9 +2487,9 @@ export function threadRowItemNode(
         <View style={{ width: metrics.projectIconSize }} />
       ) : null;
     case "projectName":
-      return project ? (
+      return content.projectDisplayName ? (
         <Text className={cn("text-xs", tone.text)} numberOfLines={1}>
-          {project.title}
+          {content.projectDisplayName}
         </Text>
       ) : null;
     case "environment":

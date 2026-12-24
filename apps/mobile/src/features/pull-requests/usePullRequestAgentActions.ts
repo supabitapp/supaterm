@@ -1,5 +1,5 @@
 import { Platform } from "react-native";
-import type { PullRequestDetail } from "@supaterm/contracts";
+import type { PullRequestDetail } from "@supaterm/contracts/pullRequest";
 import {
   pullRequestAgentActions,
   pullRequestAgentThread,

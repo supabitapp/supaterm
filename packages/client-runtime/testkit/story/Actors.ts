@@ -1,4 +1,5 @@
-import { EnvironmentId, type ServerConfigStreamEvent } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ServerConfigStreamEvent } from "@supaterm/contracts/server";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";

@@ -53,6 +53,11 @@ const RESTRICTED_IMPORT_PATHS = [
       "Import from an explicit @supaterm/client-runtime/* subpath. The package has no root export.",
   },
   {
+    name: "@supaterm/contracts",
+    message:
+      "Import from an explicit @supaterm/contracts/* subpath. The package has no root export: a barrel loads every schema.",
+  },
+  {
     name: "@pierre/diffs/react",
     importNames: ["CodeView"],
     message: "Use StyledDiffCodeView so web diff surfaces share styling and virtualized geometry.",
@@ -217,7 +222,7 @@ const EFFECT_RULES = {
   "effecttsgo/prefer-effect-number": "off",
   "effecttsgo/prefer-effect-record": "off",
   "effecttsgo/prefer-effect-string": "off",
-  "effecttsgo/prefer-namespace-import": "off",
+  "effecttsgo/prefer-namespace-import": "error",
   "effecttsgo/prefer-schema-over-json": "off",
   "effecttsgo/prefer-schema-tagged-error": "error",
   "effecttsgo/prefer-schema-type-property": "error",
@@ -788,6 +793,11 @@ export default defineConfig({
                   ],
                   message:
                     "A forge's client entry is UI-only; the server reads its `shared/definition`.",
+                },
+                {
+                  group: ["@supaterm/shared/*Copy"],
+                  message:
+                    "The server stays English without gt-i18n; import the non-Copy sibling from @supaterm/shared.",
                 },
               ],
             },

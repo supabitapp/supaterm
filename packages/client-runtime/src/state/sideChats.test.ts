@@ -1,8 +1,8 @@
-import { CommandId, EnvironmentId, ThreadId } from "@supaterm/contracts";
+import { CommandId, EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
-import { AtomRegistry } from "effect/reactivity";
-import { RpcClientError } from "effect/rpc";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import * as RpcClientError from "effect/rpc/RpcClientError";
 import { describe, expect, it } from "vite-plus/test";
 
 import { scopedThreadKey } from "../environment/scoped.ts";

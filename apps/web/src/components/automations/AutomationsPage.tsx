@@ -5,7 +5,8 @@ import {
   SCHEDULED_TASK_TEMPLATES,
   type ScheduledTaskTemplate,
 } from "@supaterm/client-runtime/scheduled-task-templates";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import {
   AlarmClockIcon,
   ArrowRightIcon,
@@ -22,8 +23,9 @@ import {
 import { T, useGT, useMessages } from "gt-react";
 import { useState, type ReactNode } from "react";
 import { getRouteApi } from "@tanstack/react-router";
-import type { EnvironmentId, ScheduledTask } from "@supaterm/contracts";
-import { AuthOrchestrationOperateScope } from "@supaterm/contracts";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ScheduledTask } from "@supaterm/contracts/scheduledTask";
 
 import { isElectron } from "../../env";
 import { useClientSettings } from "../../hooks/useSettings";
@@ -53,7 +55,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "..
 import { SidebarInset } from "../ui/sidebar";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { AutomationEditorDialog } from "./AutomationEditorDialog";
-import { AutomationTable, AutomationTableSkeleton } from "./AutomationTable";
+import { automationActionsId, AutomationTable, AutomationTableSkeleton } from "./AutomationTable";
 import {
   automationsScopeSearch,
   matchesAutomationScope,
@@ -99,6 +101,7 @@ export function AutomationsPage() {
   const [editor, setEditor] = useState<{
     environmentId: EnvironmentId;
     task: ScheduledTask | null;
+    finalFocus?: () => boolean;
     template?: AutomationTemplate | undefined;
   } | null>(null);
   const openForEdit = (environmentId: EnvironmentId, task: ScheduledTask) => {
@@ -110,10 +113,9 @@ export function AutomationsPage() {
     }
   };
   const hasTaskLink = search.environmentId !== undefined || search.taskId !== undefined;
-  const closeEditor = () => {
+  const closeEditor = async () => {
+    if (hasTaskLink) await navigate({ search: automationsScopeSearch, replace: true });
     setEditor(null);
-    if (!hasTaskLink) return;
-    void navigate({ search: automationsScopeSearch, replace: true });
   };
   const showProject = scope.kind !== "project" && scope.kind !== "checkout";
   const linkEnvironmentId = search.environmentId ?? defaultEnvironment?.environmentId;
@@ -139,7 +141,22 @@ export function AutomationsPage() {
   if (link === null && openedLink !== null) setOpenedLink(null);
   if (link !== null && linkedState && linkedTask && openedLink !== link) {
     setOpenedLink(link);
-    if (editor === null) openForEdit(linkedState.environment.environmentId, linkedTask);
+    if (editor === null) {
+      const actionsId = automationActionsId(linkedState.environment.environmentId, linkedTask.id);
+      setEditor({
+        environmentId: linkedState.environment.environmentId,
+        task: linkedTask,
+        finalFocus: () => {
+          // Removing the task link can rebuild the list. Focus the row after React commits so it
+          // scrolls into view.
+          queueMicrotask(() => {
+            const actions = document.getElementById(actionsId);
+            if (actions && !actions.matches(":disabled")) actions.focus();
+          });
+          return false;
+        },
+      });
+    }
   }
 
   return (
@@ -228,6 +245,7 @@ export function AutomationsPage() {
         <AutomationEditorDialog
           key={`${editor.environmentId}:${editor.task?.id ?? "new"}`}
           initialEnvironmentId={editor.environmentId}
+          finalFocus={editor.finalFocus}
           task={editor.task}
           template={editor.template}
           scope={scope}

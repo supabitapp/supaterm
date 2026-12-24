@@ -1,4 +1,4 @@
-import type { PullRequestListFilters } from "@supaterm/contracts";
+import type { PullRequestListFilters } from "@supaterm/contracts/pullRequest";
 import { splitsSurrogatePair } from "@supaterm/shared/assistantCitations";
 
 const REVIEW_VALUES: Record<string, PullRequestListFilters["review"]> = {

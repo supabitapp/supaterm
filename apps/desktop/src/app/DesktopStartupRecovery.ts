@@ -1,4 +1,4 @@
-import type { DesktopUpdateState } from "@supaterm/contracts";
+import type { DesktopUpdateState } from "@supaterm/contracts/ipc";
 import { compareSemverVersions } from "@supaterm/shared/semver";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

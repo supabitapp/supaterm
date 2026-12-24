@@ -2,7 +2,7 @@ import {
   isDeliveredProviderTurn,
   type OrchestrationV2Run,
   type OrchestrationV2ThreadProjection,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 
 export const MANUAL_RESUME_PROMPT = "Continue where you left off.";
 

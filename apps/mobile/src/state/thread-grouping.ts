@@ -1,6 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
-import { DEFAULT_SIDEBAR_THREAD_GROUPING, type SidebarThreadGrouping } from "@supaterm/contracts";
-import { AsyncResult } from "effect/reactivity";
+import {
+  DEFAULT_SIDEBAR_THREAD_GROUPING,
+  type SidebarThreadGrouping,
+} from "@supaterm/contracts/settings";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { mobilePreferencesAtom, saveMobilePreferences } from "./preferences";
 import { useAtomCommand } from "./use-atom-command";
 

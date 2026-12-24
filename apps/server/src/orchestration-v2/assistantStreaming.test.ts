@@ -1,4 +1,5 @@
-import { MessageId, ProviderDriverKind, ThreadId, TurnItemId } from "@supaterm/contracts";
+import { MessageId, ThreadId, TurnItemId } from "@supaterm/contracts/baseSchemas";
+import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
 import * as DateTime from "effect/DateTime";
 import { assert, it } from "vite-plus/test";

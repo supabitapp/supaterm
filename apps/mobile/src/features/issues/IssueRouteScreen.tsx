@@ -14,8 +14,8 @@ import type {
   IssueReaction,
   IssueState,
   IssueSummary,
-} from "@supaterm/contracts";
-import { AsyncResult } from "effect/reactivity";
+} from "@supaterm/contracts/issue";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useContext, useState } from "react";
 import { Platform, Pressable, Share, View } from "react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";

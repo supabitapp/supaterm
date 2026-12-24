@@ -1,15 +1,14 @@
 import { sameData } from "./sameData.ts";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ExecutionEnvironmentDescriptor } from "@supaterm/contracts/environment";
 import {
   ORCHESTRATION_V2_WS_METHODS,
-  type EnvironmentId,
-  type ExecutionEnvironmentDescriptor,
   type OrchestrationV2ShellSnapshot,
   type OrchestrationV2ShellStreamItem,
   type OrchestrationV2ThreadShell,
-  type ServerConfig,
-  type ThreadId,
-  type ThreadPullRequestLink,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
+import type { ServerConfig } from "@supaterm/contracts/server";
+import type { ThreadPullRequestLink } from "@supaterm/contracts/threadPullRequest";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Clock from "effect/Clock";

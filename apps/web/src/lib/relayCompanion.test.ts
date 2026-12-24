@@ -1,4 +1,4 @@
-import type { IrohRoute } from "@supaterm/contracts";
+import type { IrohRoute } from "@supaterm/contracts/relay";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { createRelayCompanionControl } from "./relayCompanion.ts";
 

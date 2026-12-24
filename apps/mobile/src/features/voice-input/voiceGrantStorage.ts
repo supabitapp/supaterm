@@ -1,4 +1,4 @@
-import { VoiceTranscriptionDestination } from "@supaterm/contracts";
+import { VoiceTranscriptionDestination } from "@supaterm/contracts/settings";
 import * as Schema from "effect/Schema";
 import { File, Paths } from "expo-file-system";
 import { whenProtectedDataAvailable } from "../../lib/protectedData";

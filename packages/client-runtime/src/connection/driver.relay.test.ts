@@ -1,4 +1,6 @@
-import { EnvironmentId, type IrohRoute, ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts/environment";
+import type { IrohRoute } from "@supaterm/contracts/relay";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

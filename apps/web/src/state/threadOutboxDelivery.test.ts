@@ -1,6 +1,6 @@
 import { shouldRetryThreadOutboxDelivery } from "@supaterm/client-runtime/thread-outbox";
-import { AtomRegistry } from "effect/reactivity";
-import { EnvironmentId, ThreadId } from "@supaterm/contracts";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { describe, expect, it, vi } from "@effect/vitest";
 
 import {

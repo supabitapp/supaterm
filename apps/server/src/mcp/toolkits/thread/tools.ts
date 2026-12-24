@@ -1,34 +1,41 @@
 import {
-  OrchestratorMcpEnvironmentTarget,
   ScheduledTaskId,
-  ScheduledTask,
-  OrchestrationSearchThreadsInput,
-  OrchestrationThreadSearchMatch,
-  OrchestrationV2ThreadForkSourcePoint,
-  OrchestrationV2ContextTransfer,
   TrimmedNonEmptyString,
-  ModelSelection,
   RetiredWireField,
-  RuntimeMode,
   RuntimeRequestId,
-  ProviderUserInputAnswers,
   IsoDateTime,
-  OrchestratorMcpFailure,
-  OrchestratorMcpModelSelection,
-  OrchestrationV2DispatchCommandResult,
-  ThreadGroup,
   ThreadId,
-  ThreadTag,
   TurnItemId,
   RunId,
   NonNegativeInt,
   PositiveInt,
   ProjectId,
+} from "@supaterm/contracts/baseSchemas";
+import { ModelSelection } from "@supaterm/contracts/modelSelection";
+import {
+  OrchestrationV2ThreadForkSourcePoint,
+  OrchestrationV2ContextTransfer,
+  OrchestrationV2DispatchCommandResult,
+  ThreadGroup,
+} from "@supaterm/contracts/orchestrationV2";
+import {
+  OrchestratorMcpEnvironmentTarget,
+  OrchestratorMcpFailure,
+  OrchestratorMcpModelSelection,
   clampedPositiveInt,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestratorMcp";
+import { RuntimeMode, ProviderUserInputAnswers } from "@supaterm/contracts/providerPolicy";
+import { ScheduledTask } from "@supaterm/contracts/scheduledTask";
+import {
+  OrchestrationSearchThreadsInput,
+  OrchestrationThreadSearchMatch,
+} from "@supaterm/contracts/threadSearch";
+import { ThreadTag } from "@supaterm/contracts/threadTags";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Schema from "effect/Schema";
-import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 
 import * as ThreadSearch from "../../../orchestration-v2/ThreadSearch.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
@@ -38,7 +45,7 @@ import * as McpInvocationContext from "../../McpInvocationContext.ts";
 
 const ThreadOrganizeTool = Tool.make("supaterm_thread_organize", {
   description:
-    "Pin, snooze, mark done, archive, or mark a thread unread, or pin a message in it. Omit `threadId` for this thread, `snoozedUntil` to never wake. `pin_message` takes an `itemId` from supaterm_thread_read. Use `tag` or `untag` with a `tag` to change its tags. Marking this thread done applies at turn end. A failed turn or queued message leaves it active.",
+    "Pin, snooze, mark done, archive, or mark a thread unread, or pin a message in it. Omit `threadId` for this thread, `snoozedUntil` to never wake. `pin_message` takes an `itemId` from supaterm_thread_read. Use `tag` or `untag` with a `tag` to change its tags. This thread is marked done or archived at turn end; a failed turn or queued message cancels it.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     threadId: Schema.optional(ThreadId),
@@ -64,6 +71,7 @@ const ThreadOrganizeTool = Tool.make("supaterm_thread_organize", {
   success: Schema.Union([
     OrchestrationV2DispatchCommandResult,
     Schema.Struct({ marksDoneWhenTurnEnds: Schema.Literal(true) }),
+    Schema.Struct({ archivesWhenTurnEnds: Schema.Literal(true) }),
   ]),
   failure: OrchestratorMcpFailure,
   failureMode: "return" as const,

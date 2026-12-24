@@ -1,5 +1,6 @@
-import type { IrohRelayUrls, EnvironmentId } from "@supaterm/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { IrohRelayUrls } from "@supaterm/contracts/relay";
+import * as Atom from "effect/reactivity/Atom";
 
 /**
  * A linked machine the add-environment screen opens for, with what the environment that links to

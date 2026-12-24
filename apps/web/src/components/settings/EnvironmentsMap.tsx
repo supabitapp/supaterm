@@ -15,7 +15,8 @@ import {
 } from "@supaterm/client-runtime/link-request";
 
 import type { PeerLinkHealth } from "@supaterm/client-runtime/state/peerLinks";
-import { AuthAccessWriteScope, type EnvironmentId } from "@supaterm/contracts";
+import { AuthAccessWriteScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { useGT, useMessages, plural, part, n } from "gt-react";

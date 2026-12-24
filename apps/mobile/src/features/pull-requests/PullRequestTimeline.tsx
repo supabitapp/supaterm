@@ -10,8 +10,8 @@ import {
   pullRequestConversationThreads,
   type PullRequestActivity,
   type PullRequestComment,
-  type SourceControlProviderKind,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/pullRequest";
+import type { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 import { StackActions, type NavigationProp } from "@react-navigation/native";
 import { useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import { Pressable, View } from "react-native";

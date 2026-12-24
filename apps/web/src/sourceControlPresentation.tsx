@@ -1,5 +1,5 @@
 import type { ElementType } from "react";
-import type { SourceControlProviderInfo } from "@supaterm/contracts";
+import type { SourceControlProviderInfo } from "@supaterm/contracts/sourceControl";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import type {
   ChangeRequestTerminology,

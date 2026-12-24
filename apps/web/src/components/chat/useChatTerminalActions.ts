@@ -9,14 +9,10 @@ import type { selectThreadTerminalUiState } from "../../terminalUiStateStore";
 import type { readActionToRun } from "@supaterm/client-runtime/state/project-actions";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { useThreadTerminalActions } from "../terminal/useThreadTerminalActions";
-import {
-  AuthTerminalReadScope,
-  AuthTerminalOperateScope,
-  type EnvironmentId,
-  type ProjectScript,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@supaterm/contracts";
+import { AuthTerminalReadScope, AuthTerminalOperateScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { ProjectScript } from "@supaterm/contracts/project";
 import { projectScriptTerminalInput } from "@supaterm/shared/projectScripts";
 import { type SetStateAction } from "react";
 import {

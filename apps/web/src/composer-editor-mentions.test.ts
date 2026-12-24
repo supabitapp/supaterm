@@ -1,5 +1,6 @@
 import { pastedSecretReference } from "@supaterm/client-runtime/secret-request";
-import { EnvironmentId, MessageId, ThreadId, type AssistantCitation } from "@supaterm/contracts";
+import type { AssistantCitation } from "@supaterm/contracts/assistantCitations";
+import { EnvironmentId, MessageId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { serializeAssistantCitation } from "@supaterm/shared/assistantCitations";
 import { describe, expect, it } from "vite-plus/test";
 

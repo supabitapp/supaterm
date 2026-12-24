@@ -1,6 +1,6 @@
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import type { ChangeRequestTerminology } from "@supaterm/client-runtime/source-control-clients";
-import type { PullRequestActor } from "@supaterm/contracts";
+import type { PullRequestActor } from "@supaterm/contracts/pullRequest";
 import { TriangleAlertFilled } from "@supaterm/icons/nodes";
 import { Image } from "expo-image";
 import { useGT, select } from "gt-react-native";

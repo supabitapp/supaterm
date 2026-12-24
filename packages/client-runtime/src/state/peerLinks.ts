@@ -1,24 +1,23 @@
+import { AuthAccessReadScope, type AuthSessionState } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import {
-  AuthAccessReadScope,
-  type AuthSessionState,
-  type EnvironmentId,
-  type IrohRelayUrls,
   isMovedThreadId,
   linkOriginIsFenced,
   type OrchestrationV2ThreadShell,
-  type PeerLinkSummary,
-  type PeerLinkThreadInput,
-  type ScopedThreadRef,
-  type ServerConfig,
-  type ThreadHandoffOption,
-  WS_METHODS,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
+import type { PeerLinkSummary, PeerLinkThreadInput } from "@supaterm/contracts/peerLink";
+import type { IrohRelayUrls } from "@supaterm/contracts/relay";
+import { type ThreadHandoffOption, WS_METHODS } from "@supaterm/contracts/rpc";
+import type { ServerConfig } from "@supaterm/contracts/server";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
-import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import {

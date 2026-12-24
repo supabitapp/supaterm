@@ -1,9 +1,7 @@
-import {
-  DEFAULT_CLIENT_SETTINGS,
-  type PreviewSessionSnapshot,
-  type ScopedThreadRef,
-} from "@supaterm/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { PreviewSessionSnapshot } from "@supaterm/contracts/preview";
+import { DEFAULT_CLIENT_SETTINGS } from "@supaterm/contracts/settings";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import * as previewRuntime from "./browser/previewRuntime";

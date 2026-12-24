@@ -1,4 +1,4 @@
-import type { ServerProvider } from "@supaterm/contracts";
+import type { ServerProvider } from "@supaterm/contracts/server";
 
 const CHECKED_AT_ONLY_KEYS = new Set(["usageLimits", "versionAdvisory"]);
 

@@ -1,5 +1,5 @@
 import { expect, it } from "vite-plus/test";
-import { AuthMcpClientAccess } from "@supaterm/contracts";
+import { AuthMcpClientAccess } from "@supaterm/contracts/auth";
 
 import { accessCeilingReason, approvalState } from "./ConnectAgentSurface.logic";
 

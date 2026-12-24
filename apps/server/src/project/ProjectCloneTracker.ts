@@ -1,17 +1,17 @@
-import { SourceControlProviderKind } from "@supaterm/contracts";
-import type {
-  ProjectCloneSnapshot,
-  ProjectCloneStage,
-  ProjectCloneStartInput,
-  ProjectCloneStartResult,
-  ProjectId,
-} from "@supaterm/contracts";
+import type { ProjectId } from "@supaterm/contracts/baseSchemas";
+import { OrchestrationDispatchCommandError } from "@supaterm/contracts/orchestrationDispatch";
 import {
-  OrchestrationDispatchCommandError,
+  type ProjectCloneSnapshot,
+  type ProjectCloneStage,
+  type ProjectCloneStartInput,
+  type ProjectCloneStartResult,
   PROJECT_CLONE_DETAIL_MAX_LENGTH,
   PROJECT_CLONE_ERROR_MAX_LENGTH,
+} from "@supaterm/contracts/projectClone";
+import {
+  SourceControlProviderKind,
   SourceControlRepositoryError,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/sourceControl";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

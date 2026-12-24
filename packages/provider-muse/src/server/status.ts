@@ -1,4 +1,4 @@
-import { ServerProviderModel } from "@supaterm/contracts";
+import { ServerProviderModel } from "@supaterm/contracts/server";
 import { MuseSettings } from "../settings.ts";
 import { resolveSpawnCommand } from "@supaterm/shared/shell";
 import * as HostProcess from "@supaterm/shared/HostProcess";

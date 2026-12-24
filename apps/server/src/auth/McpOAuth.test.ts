@@ -2,11 +2,11 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   AuthStandardClientScopes,
-  type AuthCreatePairingCredentialInput,
-  EnvironmentHttpApi,
   MCP_PEER_LINK_SOFTWARE_ID,
-  type ManagedPolicySummary,
-} from "@supaterm/contracts";
+  type AuthCreatePairingCredentialInput,
+} from "@supaterm/contracts/auth";
+import { EnvironmentHttpApi } from "@supaterm/contracts/environmentHttp";
+import type { ManagedPolicySummary } from "@supaterm/contracts/managedPolicy";
 import { expect, it } from "@effect/vitest";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";

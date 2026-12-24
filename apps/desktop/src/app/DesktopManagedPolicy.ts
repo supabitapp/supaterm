@@ -1,4 +1,4 @@
-import type { ManagedPolicyDocument } from "@supaterm/contracts";
+import type { ManagedPolicyDocument } from "@supaterm/contracts/managedPolicy";
 import {
   layerWindowsRegistry,
   ManagedPolicyFileError,

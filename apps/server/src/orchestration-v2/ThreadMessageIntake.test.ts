@@ -5,16 +5,18 @@ import * as NodePath from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import {
-  ChatAttachmentId,
   CommandId,
   EventId,
   MessageId,
   RunId,
   RuntimeRequestId,
   ThreadId,
-  type OrchestrationV2Command,
-  type OrchestrationV2ServerCommand,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import { ChatAttachmentId } from "@supaterm/contracts/chatAttachment";
+import type {
+  OrchestrationV2Command,
+  OrchestrationV2ServerCommand,
+} from "@supaterm/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

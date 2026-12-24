@@ -1,10 +1,10 @@
 import {
   CODEX_MICRO_AGENT_KEYS,
-  type ClientSettings,
   type CodexMicroCustomAgentKeys,
   type CodexMicroDeviceState,
   type CodexMicroLayout,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/codexMicro";
+import type { ClientSettings } from "@supaterm/contracts/settings";
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
 import * as Equal from "effect/Equal";
 import { T, useGT, useMessages } from "gt-react";

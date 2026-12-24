@@ -1,5 +1,5 @@
 import { pullRequestChecksRefreshIntervalMs } from "@supaterm/client-runtime/pull-request-checks";
-import type { PullRequestCheck } from "@supaterm/contracts";
+import type { PullRequestCheck } from "@supaterm/contracts/pullRequest";
 
 import { useLiveRefresh } from "./useLiveRefresh";
 

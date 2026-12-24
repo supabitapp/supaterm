@@ -1,10 +1,8 @@
-import type {
-  ModelSelection,
-  ProjectId,
-  ScopedThreadRef,
-  ServerProvider,
-} from "@supaterm/contracts";
-import { ProviderDriverKind } from "@supaterm/contracts";
+import type { ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import { resolveComposerProviderSelection } from "../ChatView.logic";
 import {
   type DraftId,

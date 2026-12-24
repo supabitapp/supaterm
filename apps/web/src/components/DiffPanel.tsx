@@ -8,12 +8,10 @@ import {
 import { safeErrorLogAttributes } from "@supaterm/client-runtime/errors";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import type { EnvironmentThreadStructure } from "@supaterm/client-runtime/state/shell";
-import {
-  CHECKPOINT_DIFF_TRUNCATED_MARKER,
-  type ReviewBranchCommitsResult,
-  type ScopedThreadRef,
-  type RunId,
-} from "@supaterm/contracts";
+import type { RunId } from "@supaterm/contracts/baseSchemas";
+import { CHECKPOINT_DIFF_TRUNCATED_MARKER } from "@supaterm/contracts/checkpointDiff";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { ReviewBranchCommitsResult } from "@supaterm/contracts/review";
 import {
   ArrowRightIcon,
   CheckIcon,

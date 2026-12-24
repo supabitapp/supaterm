@@ -1,17 +1,17 @@
 import {
   DeviceBootError,
-  type DeviceHostSummary,
   DeviceHostUnavailableError,
   DeviceOperationError,
+  DeviceSimlockIdentityError,
+  SimlockGatewayUrl,
+  type DeviceHostSummary,
   type DevicePlatform,
   type DevicePlatformAvailability,
-  DeviceSimlockIdentityError,
   type DeviceSimlockIdentityInput,
-  type ServerSettingsError,
-  type SettingsSecretValue,
   type SimlockDeviceHostConfig,
-  SimlockGatewayUrl,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/device";
+import type { ServerSettingsError } from "@supaterm/contracts/settings";
+import type { SettingsSecretValue } from "@supaterm/contracts/settingsSecretValue";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
@@ -22,7 +22,10 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Random from "effect/Random";
 import * as Schema from "effect/Schema";
-import { HttpClient, HttpClientError, HttpClientRequest, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientError from "effect/http/HttpClientError";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { truncate } from "@supaterm/shared/String";
 import type { NodeRuntimeUnavailableError } from "@supaterm/shared/nodeRuntime";

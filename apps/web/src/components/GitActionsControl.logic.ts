@@ -1,10 +1,10 @@
 import type {
   GitRunStackedActionResult,
   GitStackedAction,
-  PullRequestChangeBreakdown,
-  ReviewDiffPreviewSource,
   VcsStatusResult,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/git";
+import type { PullRequestChangeBreakdown } from "@supaterm/contracts/pullRequest";
+import type { ReviewDiffPreviewSource } from "@supaterm/contracts/review";
 import { summarizeChangedFiles } from "@supaterm/shared/changedFileKind";
 import { isTemporaryWorktreeBranch } from "@supaterm/shared/git";
 import { type MessageResolver } from "../i18n/messages";

@@ -1,17 +1,14 @@
-import type {
-  OrchestrationV2PendingBackgroundTask,
-  OrchestrationV2ProviderThread,
-  OrchestrationV2Run,
-  OrchestrationV2ThreadShell,
-  OrchestrationV2TurnItem,
-  ThreadId,
-  ThreadPullRequestLink,
-} from "@supaterm/contracts";
+import { type ThreadId, RunId } from "@supaterm/contracts/baseSchemas";
 import {
+  type OrchestrationV2PendingBackgroundTask,
+  type OrchestrationV2ProviderThread,
+  type OrchestrationV2Run,
+  type OrchestrationV2ThreadShell,
+  type OrchestrationV2TurnItem,
   isOrchestrationV2WorkActive,
-  RunId,
   isOrchestrationV2RunInterruptible,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
+import type { ThreadPullRequestLink } from "@supaterm/contracts/threadPullRequest";
 import * as DateTime from "effect/DateTime";
 import * as Predicate from "effect/Predicate";
 

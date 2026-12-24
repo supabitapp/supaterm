@@ -10,9 +10,9 @@ import {
   AuthTerminalOperateScope,
   AuthTerminalReadScope,
   type AuthEnvironmentScope,
-  type EnvironmentId,
-  type RelayConnectionInfo,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { RelayConnectionInfo } from "@supaterm/contracts/relay";
 import {
   isAtomCommandInterrupted,
   settlePromise,
@@ -52,8 +52,12 @@ import { Input } from "../ui/input";
 import { Radio, RadioGroup } from "../ui/radio-group";
 import { Spinner } from "../ui/spinner";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import { invitationFromWords, type DeviceInvitation, type PairingMode } from "./pairingUrls";
-import { togglePairingScopeSelection } from "./ConnectionsSettings.logic";
+import {
+  invitationFromWords,
+  togglePairingScopeSelection,
+  type DeviceInvitation,
+  type PairingMode,
+} from "@supaterm/client-runtime/environment-access";
 import { msg, T, useGT, useMessages } from "gt-react";
 
 const permissionList = "divide-y divide-border overflow-hidden rounded-xl border";

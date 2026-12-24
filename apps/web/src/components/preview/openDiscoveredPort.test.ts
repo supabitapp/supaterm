@@ -1,4 +1,4 @@
-import { EnvironmentId, ThreadId } from "@supaterm/contracts";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 

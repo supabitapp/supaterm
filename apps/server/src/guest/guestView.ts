@@ -1,10 +1,7 @@
-import {
-  guestShareAccess,
-  type GuestShareView,
-  type GuestThreadModel,
-  type OrchestrationV2AppThread,
-  type ServerProvider,
-} from "@supaterm/contracts";
+import { guestShareAccess } from "@supaterm/contracts/guestShare";
+import type { GuestShareView, GuestThreadModel } from "@supaterm/contracts/guestStream";
+import type { OrchestrationV2AppThread } from "@supaterm/contracts/orchestrationV2";
+import type { ServerProvider } from "@supaterm/contracts/server";
 
 /** The thread's model as the owner's composer labels it, from the configured providers. */
 export function guestThreadModel(

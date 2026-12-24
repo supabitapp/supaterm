@@ -2,7 +2,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import { Flag } from "effect/cli";
+import * as Flag from "effect/cli/Flag";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { run } from "../scenarios/shell.ts";
 import { APP_ID, DeviceError } from "./device.ts";

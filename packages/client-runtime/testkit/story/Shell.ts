@@ -1,17 +1,15 @@
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
-  EnvironmentId,
   ORCHESTRATION_V2_WS_METHODS,
   OrchestrationV2ShellHttpSnapshot,
   OrchestrationV2ShellStreamItem,
-  ServerConfig,
-  ThreadId,
-  WS_METHODS,
   type OrchestrationV2ShellSnapshot,
   type OrchestrationV2ShellStreamItem as OrchestrationV2ShellStreamItemType,
   type OrchestrationV2ThreadShell,
-  type ServerConfig as ServerConfigType,
-  type ThreadPullRequestLink,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
+import { WS_METHODS } from "@supaterm/contracts/rpc";
+import { ServerConfig, type ServerConfig as ServerConfigType } from "@supaterm/contracts/server";
+import type { ThreadPullRequestLink } from "@supaterm/contracts/threadPullRequest";
 import { expect } from "@effect/vitest";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";

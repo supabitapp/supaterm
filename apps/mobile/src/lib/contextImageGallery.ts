@@ -1,4 +1,5 @@
-import type { ComposerContextRecord, EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ComposerContextRecord } from "@supaterm/contracts/composerContext";
 import { imageMimeType } from "@supaterm/shared/image";
 import type { FilePreviewItem } from "../components/ui/FilePreviewModal.types";
 import { composerImageGallery } from "./composerImageGallery";

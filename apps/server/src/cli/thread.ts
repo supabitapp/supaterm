@@ -1,22 +1,25 @@
 import {
-  ModelSelection,
+  NonBlankString,
   NonNegativeInt,
-  OrchestratorMcpThreadListResult,
-  OrchestratorMcpThreadPullRequest,
-  OrchestratorMcpThreadReadResult,
-  OrchestratorMcpThreadSendResult,
-  OrchestratorMcpThreadWaitResult,
   ProjectId,
   RunId,
   RuntimeRequestId,
   ThreadId,
   TrimmedNonEmptyString,
+} from "@supaterm/contracts/baseSchemas";
+import { ModelSelection } from "@supaterm/contracts/modelSelection";
+import {
+  OrchestratorMcpThreadListResult,
+  OrchestratorMcpThreadPullRequest,
+  OrchestratorMcpThreadReadResult,
+  OrchestratorMcpThreadSendResult,
+  OrchestratorMcpThreadWaitResult,
   type OrchestratorMcpThreadDetail,
   type OrchestratorMcpThreadListItem,
   type OrchestratorMcpThreadRun,
   type OrchestratorMcpThreadStatus,
   type OrchestratorMcpThreadTimelineItem,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestratorMcp";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -27,7 +30,9 @@ import * as Schema from "effect/Schema";
 import * as Stdio from "effect/Stdio";
 import * as Stream from "effect/Stream";
 import * as Struct from "effect/Struct";
-import { Argument, Command, Flag } from "effect/cli";
+import * as Argument from "effect/cli/Argument";
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
 
 import { isNativeMaintenanceCommand } from "../orchestration-v2/CommandPolicy.ts";
 import { projectLocationFlags } from "./config.ts";
@@ -638,6 +643,7 @@ const decodeThreadId = (value: string) =>
 const threadListCommand = Command.make("list", {
   ...projectLocationFlags,
   project: Flag.String("project").pipe(
+    Flag.withSchema(NonBlankString),
     Flag.withDescription("Project id or a path inside it. Defaults to the current folder."),
     Flag.withDefault("."),
   ),
@@ -679,6 +685,7 @@ const threadListCommand = Command.make("list", {
 const threadStartCommand = Command.make("start", {
   ...projectLocationFlags,
   project: Argument.String("project").pipe(
+    Argument.withSchema(NonBlankString),
     Argument.withDescription("Project id or a path inside it, such as ."),
   ),
   message: messageArgument,
@@ -957,6 +964,9 @@ const threadShowCommand = Command.make("show", {
               Effect.map((text) => ({
                 role: item.type === "user_message" ? "user" : "assistant",
                 runId: item.runId,
+                createdBy: item.createdBy,
+                creationSource: item.creationSource,
+                senderThreadId: item.senderThreadId ?? null,
                 text,
               })),
             ),
@@ -1045,6 +1055,42 @@ const threadConfigureCommand = Command.make("configure", {
   ),
 );
 
+const ThreadOrganized = Schema.Union([
+  Schema.Struct({ sequence: NonNegativeInt }),
+  Schema.Struct({ marksDoneWhenTurnEnds: Schema.Literal(true) }),
+]);
+
+const makeDoneCommand = (name: "done" | "reopen") =>
+  Command.make(name, {
+    ...projectLocationFlags,
+    thread: threadArgument,
+    json: jsonFlag,
+  }).pipe(
+    Command.withDescription(
+      name === "done"
+        ? "Mark a thread done so it leaves the active list. A new message brings it back."
+        : "Bring a done thread back to the active list.",
+    ),
+    Command.withHandler((flags) =>
+      Effect.gen(function* () {
+        const threadId = yield* decodeThreadId(flags.thread);
+        yield* withThreadTools(
+          flags,
+          Effect.fn("cli.thread.organize")(function* (tools) {
+            yield* tools.call(
+              "supaterm_thread_organize",
+              { threadId, action: name === "done" ? "mark_done" : "reopen" },
+              ThreadOrganized,
+            );
+            yield* flags.json
+              ? printJson({ threadId, done: name === "done" })
+              : Console.log(name === "done" ? "Marked done." : "Reopened.");
+          }),
+        );
+      }).pipe(reportThreadErrors),
+    ),
+  );
+
 export const threadCommand = Command.make("thread").pipe(
   Command.withDescription("Start threads, send messages, and read replies."),
   Command.withSubcommands([
@@ -1053,5 +1099,7 @@ export const threadCommand = Command.make("thread").pipe(
     threadSendCommand,
     threadShowCommand,
     threadConfigureCommand,
+    makeDoneCommand("done"),
+    makeDoneCommand("reopen"),
   ]),
 );

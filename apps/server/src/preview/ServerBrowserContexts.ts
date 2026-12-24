@@ -1,6 +1,6 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers -- Owns Playwright resources and their idle timer outside the Effect runtime.
-import { INCOGNITO_BROWSER_PROFILE_ID } from "@supaterm/contracts";
-import { constVoid } from "effect/Function";
+import { INCOGNITO_BROWSER_PROFILE_ID } from "@supaterm/contracts/browserProfile";
+import * as Function from "effect/Function";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeModule from "node:module";
 import * as NodeOS from "node:os";
@@ -45,7 +45,7 @@ const stubWorkerBadges = (client: Browser | BrowserContext) => {
     const send = session.send.bind(session);
     session.send = (method, params) => {
       if (method === "Runtime.runIfWaitingForDebugger") {
-        void send("Runtime.evaluate", { expression: BADGE_STUB }).catch(constVoid);
+        void send("Runtime.evaluate", { expression: BADGE_STUB }).catch(Function.constVoid);
       }
       return send(method, params);
     };
@@ -160,7 +160,7 @@ const pageBrowserContextId = async (context: BrowserContext, page: Page) => {
     const { targetInfo } = await pageSession.send("Target.getTargetInfo");
     return targetInfo.browserContextId;
   } finally {
-    await pageSession.detach().catch(constVoid);
+    await pageSession.detach().catch(Function.constVoid);
   }
 };
 
@@ -173,7 +173,7 @@ const setPreviewPermissions = async (context: BrowserContext, page: Page) => {
   let closed = false;
   context.once("close", () => {
     closed = true;
-    void session?.detach().catch(constVoid);
+    void session?.detach().catch(Function.constVoid);
   });
   const created = await browser.newBrowserCDPSession();
   session = created;
@@ -184,7 +184,7 @@ const setPreviewPermissions = async (context: BrowserContext, page: Page) => {
       permissions: ["clipboardSanitizedWrite", "loopbackNetwork"],
     });
   } catch (cause) {
-    await created.detach().catch(constVoid);
+    await created.detach().catch(Function.constVoid);
     throw cause;
   }
 };
@@ -199,15 +199,17 @@ export const pagePainting = async (page: Page) => {
   const session = implOf<{
     readonly delegate?: { readonly _mainFrameSession?: { readonly _client?: CdpSession } };
   }>(page)?.delegate?._mainFrameSession?._client;
-  const target = (await session?.send("Browser.getWindowForTarget").catch(constVoid)) as
+  const target = (await session?.send("Browser.getWindowForTarget").catch(Function.constVoid)) as
     | { readonly windowId: number }
     | undefined;
   if (!session || !target) return undefined;
   const { windowId } = target;
   const emulateFocus = (enabled: boolean) =>
-    session.send("Emulation.setFocusEmulationEnabled", { enabled }).catch(constVoid);
+    session.send("Emulation.setFocusEmulationEnabled", { enabled }).catch(Function.constVoid);
   const setWindow = (windowState: "normal" | "minimized") =>
-    session.send("Browser.setWindowBounds", { windowId, bounds: { windowState } }).catch(constVoid);
+    session
+      .send("Browser.setWindowBounds", { windowId, bounds: { windowState } })
+      .catch(Function.constVoid);
   let fullscreen = false;
   // The commands leave at once, so whatever the caller sends next finds the page as it asked.
   return (painting: boolean) => {
@@ -223,7 +225,7 @@ export const pagePainting = async (page: Page) => {
     void session.send("Browser.getWindowBounds", { windowId }).then((window) => {
       const { bounds } = window as { readonly bounds: { readonly windowState?: string } };
       fullscreen = bounds.windowState === "fullscreen";
-    }, constVoid);
+    }, Function.constVoid);
   };
 };
 
@@ -279,7 +281,7 @@ export class ServerBrowserContexts {
     } catch (cause) {
       throw (await this.options.diagnose?.(executable, cause)) ?? cause;
     } finally {
-      await release?.().catch(constVoid);
+      await release?.().catch(Function.constVoid);
     }
   }
 
@@ -332,7 +334,7 @@ export class ServerBrowserContexts {
     if (browser.contexts().length > 0) return;
     // Cleared first, so a request during the close launches a fresh browser.
     this.browser = undefined;
-    await browser.close().catch(constVoid);
+    await browser.close().catch(Function.constVoid);
   }
 
   contextFor(profileId: string, isolationKey?: string): Promise<BrowserContext> {
@@ -340,7 +342,7 @@ export class ServerBrowserContexts {
     const key = JSON.stringify([profileId, isolationKey ?? null]);
     const cached = this.contexts.get(key);
     if (cached) return cached;
-    const cleared = this.clearing.get(key)?.catch(constVoid) ?? Promise.resolve();
+    const cleared = this.clearing.get(key)?.catch(Function.constVoid) ?? Promise.resolve();
     const pending = cleared
       .then(() => {
         if (this.closing) throw new Error("The preview browser is closed.");
@@ -351,9 +353,9 @@ export class ServerBrowserContexts {
           if (this.contexts.get(key) === pending) this.contexts.delete(key);
           this.options.onContextClose?.(context);
         });
-        for (const page of context.pages()) await page.close().catch(constVoid);
+        for (const page of context.pages()) await page.close().catch(Function.constVoid);
         if (this.closing) {
-          await context.close().catch(constVoid);
+          await context.close().catch(Function.constVoid);
           throw new Error("The preview browser is closed.");
         }
         return context;
@@ -398,10 +400,10 @@ export class ServerBrowserContexts {
     const context = await this.sharedContext();
     try {
       const page = await context.newPage();
-      page.once("close", () => void context.close().catch(constVoid));
+      page.once("close", () => void context.close().catch(Function.constVoid));
       return page;
     } catch (cause) {
-      await context.close().catch(constVoid);
+      await context.close().catch(Function.constVoid);
       throw cause;
     }
   }
@@ -412,7 +414,7 @@ export class ServerBrowserContexts {
     const browser = await chromium.connectOverCDP(endpoint, { isLocal: true, timeout: 15_000 });
     const page = browser.contexts().flatMap((context) => context.pages())[0];
     if (!page) {
-      await browser.close().catch(constVoid);
+      await browser.close().catch(Function.constVoid);
       throw new Error("The desktop tab has no page.");
     }
     return { browser, page };
@@ -452,7 +454,7 @@ export class ServerBrowserContexts {
       ...[...this.contexts.values()].map(async (pending) => (await pending).close()),
     ]);
     const browser = await this.browser?.catch(() => undefined);
-    await browser?.close().catch(constVoid);
+    await browser?.close().catch(Function.constVoid);
     this.contexts.clear();
   }
 }

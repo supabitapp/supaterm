@@ -2,10 +2,10 @@ import { act, render, type Screen } from "../../test/render";
 import {
   AuthOrchestrationOperateScope,
   AuthSettingsWriteScope,
-  EnvironmentId,
   type AuthEnvironmentScope,
-} from "@supaterm/contracts";
-import { AsyncResult } from "effect/reactivity";
+} from "@supaterm/contracts/auth";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 const permissions = vi.hoisted(() => ({

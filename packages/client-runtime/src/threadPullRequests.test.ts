@@ -1,9 +1,8 @@
-import {
-  ProjectId,
-  ThreadId,
-  type ThreadPullRequestLink,
-  type ThreadPullRequestSnapshot,
-} from "@supaterm/contracts";
+import { ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type {
+  ThreadPullRequestLink,
+  ThreadPullRequestSnapshot,
+} from "@supaterm/contracts/threadPullRequest";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { threadSearchPullRequests } from "@supaterm/shared/threadPullRequests";
 

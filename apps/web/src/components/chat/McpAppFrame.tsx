@@ -1,5 +1,5 @@
 import { makeMcpAppRequests } from "@supaterm/client-runtime/mcp-apps/requests";
-import type { EnvironmentId, ThreadId, TurnItemId } from "@supaterm/contracts";
+import type { EnvironmentId, ThreadId, TurnItemId } from "@supaterm/contracts/baseSchemas";
 import {
   makeMcpAppHost,
   McpAppHostRefusal,

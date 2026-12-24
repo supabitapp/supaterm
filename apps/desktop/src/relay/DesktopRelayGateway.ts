@@ -1,4 +1,5 @@
-import type { DesktopRelayViaChange, IrohRoute } from "@supaterm/contracts";
+import type { DesktopRelayViaChange } from "@supaterm/contracts/ipc";
+import type { IrohRoute } from "@supaterm/contracts/relay";
 import { DEFAULT_IROH_ROUTE, openIrohDoorway } from "@supaterm/shared/iroh/dial";
 import { createLoopbackRelayPool, relayEndpointKey } from "@supaterm/shared/relay/loopbackPool";
 import { canonicalRelayAddress } from "@supaterm/shared/relay/protocol";

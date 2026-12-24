@@ -4,13 +4,12 @@ import { withOccurrenceKeys } from "@supaterm/shared/occurrenceKeys";
 import { useOpenPullRequest } from "../native/useOpenPullRequest";
 import { SourceFileSurface } from "../features/files/SourceFileSurface";
 import { filePreviewKind } from "@supaterm/shared/filePreview";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import type {
   ComposerContextRecord,
   ElementContextSource,
-  EnvironmentId,
-  ProjectId,
-  ScopedThreadRef,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/composerContext";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { formatAttachmentSize } from "@supaterm/client-runtime/state/attachments";
 import { useFormattingLocale } from "../i18n/formattingLocale";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";

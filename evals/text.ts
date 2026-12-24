@@ -1,4 +1,5 @@
-import { ProviderInstanceId, type TextGenerationError } from "@supaterm/contracts";
+import type { TextGenerationError } from "@supaterm/contracts/git";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import {
   decodeJsonReply,
   fromRunner,

@@ -1,9 +1,5 @@
-import type {
-  CodexMcpToolApproval,
-  EnvironmentId,
-  ProjectId,
-  ServerSettings,
-} from "@supaterm/contracts";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { CodexMcpToolApproval, ServerSettings } from "@supaterm/contracts/settings";
 import { msg } from "gt-i18n";
 
 import type { ProjectGroup } from "./projectGrouping.ts";

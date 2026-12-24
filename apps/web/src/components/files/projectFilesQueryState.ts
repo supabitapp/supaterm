@@ -1,15 +1,16 @@
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   type ProjectListEntriesResult,
-  ProjectReadFileError,
   type ProjectReadFileResult,
-  SUPATERM_PROJECT_FILE_NAME,
-} from "@supaterm/contracts";
+  ProjectReadFileError,
+} from "@supaterm/contracts/project";
+import { SUPATERM_PROJECT_FILE_NAME } from "@supaterm/contracts/supatermProjectFile";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useFilesystemReadAccess } from "~/state/filesystem";

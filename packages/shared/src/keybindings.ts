@@ -1,19 +1,19 @@
+import { canonicalJsonDigest } from "@supaterm/contracts/canonicalDigest";
 import {
-  canonicalJsonDigest,
   type KeybindingRule,
   type KeybindingShortcut,
   type KeybindingWhenNode,
+  type ResolvedKeybindingRule,
+  type ResolvedKeybindingsConfig,
   MAX_KEYBINDINGS_COUNT,
   MAX_WHEN_EXPRESSION_DEPTH,
   MODEL_PICKER_JUMP_KEYBINDING_COMMANDS,
   HOST_PICKER_JUMP_KEYBINDING_COMMANDS,
   BRANCH_PICKER_JUMP_KEYBINDING_COMMANDS,
   PROJECT_PICKER_JUMP_KEYBINDING_COMMANDS,
-  type ResolvedKeybindingRule,
-  type ResolvedKeybindingsConfig,
   PANE_FOCUS_KEYBINDING_COMMANDS,
   THREAD_JUMP_KEYBINDING_COMMANDS,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/keybindings";
 
 import { isMacPlatform } from "./keybindingMatching.ts";
 

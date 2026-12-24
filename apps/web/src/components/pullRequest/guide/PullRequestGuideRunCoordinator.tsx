@@ -1,7 +1,8 @@
 import type { AnyRouter } from "@tanstack/react-router";
-import type { PullRequestReviewGuideResult } from "@supaterm/contracts";
+import type { PullRequestReviewGuideResult } from "@supaterm/contracts/pullRequestReviewGuide";
 import { CircleAlertIcon, CircleCheckIcon } from "@supaterm/icons";
-import { AsyncResult, type AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import { getClientSettings } from "~/hooks/useSettings";
 import { observedPullRequestTitle, pullRequestEnvironment } from "~/state/pullRequests";

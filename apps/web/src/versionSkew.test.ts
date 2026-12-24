@@ -1,9 +1,9 @@
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
-  EnvironmentId,
   ORCHESTRATION_PROTOCOL_VERSION,
-  type ServerConfig,
   type ServerSelfUpdateCapability,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/environment";
+import type { ServerConfig } from "@supaterm/contracts/server";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import serverPackage from "../../server/package.json" with { type: "json" };
 

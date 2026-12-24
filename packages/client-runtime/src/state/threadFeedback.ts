@@ -1,4 +1,5 @@
-import { MessageId, type ProviderUploadFeedbackResult } from "@supaterm/contracts";
+import { MessageId } from "@supaterm/contracts/baseSchemas";
+import type { ProviderUploadFeedbackResult } from "@supaterm/contracts/provider";
 
 import {
   isAtomCommandInterrupted,

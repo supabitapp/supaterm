@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { type EnvironmentConnectionPhase } from "@supaterm/client-runtime/connection";
 
 export interface SavedRemoteConnection {

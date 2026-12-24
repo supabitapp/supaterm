@@ -1,4 +1,5 @@
-import type { EnvironmentId, ProjectId, ServerSettings } from "@supaterm/contracts";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ServerSettings } from "@supaterm/contracts/settings";
 import * as Struct from "effect/Struct";
 
 export const AUTO_MARK_DONE_KEYS = [

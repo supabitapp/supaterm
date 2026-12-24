@@ -1,7 +1,7 @@
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import { activeThreadSortKey, planPinnedReorder } from "@supaterm/client-runtime/state/thread-sort";
 import { effectiveSnoozed } from "@supaterm/client-runtime/state/thread-snooze";
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { msg, mSource } from "gt-react-native";
 
 import { type MessageResolver } from "../../i18n/messages";

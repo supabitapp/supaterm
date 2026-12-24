@@ -1,4 +1,4 @@
-import { OrchestratorMcpFailure } from "@supaterm/contracts";
+import { OrchestratorMcpFailure } from "@supaterm/contracts/orchestratorMcp";
 import { OrchestratorToolkit } from "./tools.ts";
 import * as Effect from "effect/Effect";
 

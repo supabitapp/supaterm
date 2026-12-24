@@ -1,8 +1,9 @@
 import { executeAtomQuery } from "@supaterm/client-runtime/state/runtime";
 import { usageSummaryInput } from "@supaterm/client-runtime/state/usage";
-import { AuthDiagnosticsReadScope, type EnvironmentId } from "@supaterm/contracts";
+import { AuthDiagnosticsReadScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { makeWindow } from "@supaterm/shared/usageFormat";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { environmentCatalog } from "../connection/catalog";
 import { isAppActive, subscribeAppState } from "../lib/appState";

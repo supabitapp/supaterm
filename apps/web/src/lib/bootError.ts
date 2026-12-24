@@ -1,4 +1,4 @@
-import type { DesktopBridge, DesktopUpdateState } from "@supaterm/contracts";
+import type { DesktopBridge, DesktopUpdateState } from "@supaterm/contracts/ipc";
 import {
   Check,
   Copy,

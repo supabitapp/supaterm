@@ -1,6 +1,6 @@
-import type { IssueInvolvement, IssueListSort, IssueListState } from "@supaterm/contracts";
+import type { IssueInvolvement, IssueListSort, IssueListState } from "@supaterm/contracts/issue";
 import { splitsSurrogatePair } from "@supaterm/shared/assistantCitations";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 export interface IssueListFilters {
   readonly labels: ReadonlyArray<string>;

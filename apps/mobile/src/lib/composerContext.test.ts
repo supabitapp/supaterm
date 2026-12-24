@@ -1,14 +1,11 @@
 import { buildProjectThreadStartTurnInput } from "./projectThreadStartTurn";
+import { EnvironmentId, MessageId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
-  EnvironmentId,
-  MessageId,
-  ProjectId,
-  ProviderInstanceId,
   ComposerContextId,
-  ThreadId,
   type OrchestrationMessageContext,
-  type ServerProviderSkill,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/composerContext";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerProviderSkill } from "@supaterm/contracts/server";
 import { serializeAssistantCitation } from "@supaterm/shared/assistantCitations";
 import { collectComposerInlineTokens } from "@supaterm/shared/composerInlineTokens";
 import {

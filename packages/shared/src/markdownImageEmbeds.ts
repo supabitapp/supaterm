@@ -28,6 +28,11 @@ function imageDestination(path: string): string {
   return encodeURI(destination).replace(/[?#&]/g, encodeURIComponent);
 }
 
+export function generatedMediaEmbed(path: string, label = ""): string {
+  const alt = label.replace(/[\\[\]]/g, "\\$&");
+  return `![${alt}](<${imageDestination(path)}>)`;
+}
+
 // An unclosed fence or raw HTML block swallows the rest of the reply. Only a root-level block
 // can swallow appended embeds; nested ones end with their container.
 function unclosedBlockEnd(text: string, tree: Root): string | undefined {
@@ -81,7 +86,7 @@ export function appendMissingImageEmbeds(text: string, paths: Iterable<string>):
     const key = imagePathKey(path);
     if (embedded.has(key)) continue;
     embedded.add(key);
-    missing.push(`![](<${imageDestination(path)}>)`);
+    missing.push(generatedMediaEmbed(path));
   }
   if (missing.length === 0) return text;
   if (text.length === 0) return missing.join("\n\n");

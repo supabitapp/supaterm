@@ -4,23 +4,24 @@ import type { ToolCallDiffTarget } from "../../diffPanelStore";
 import type { ThreadRunSummary } from "@supaterm/client-runtime/state/models";
 import type { WorkGroupScrollAnchor, MessagesTimelineRow } from "./MessagesTimeline.logic";
 import type {
-  ScopedThreadRef,
   EnvironmentId,
   MessageId,
   RunId,
-  OrchestrationV2TurnItem,
   ThreadId,
   RunAttemptId,
-  ResponseContextRecord,
   TurnItemId,
-  WorktreeSetupSnapshot,
-  ProviderApprovalDecision,
   RuntimeRequestId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import type { ResponseContextRecord } from "@supaterm/contracts/composerContext";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { OrchestrationV2TurnItem } from "@supaterm/contracts/orchestrationV2";
+import type { ProviderApprovalDecision } from "@supaterm/contracts/providerPolicy";
+import type { WorktreeSetupSnapshot } from "@supaterm/contracts/worktreeSetup";
 import type { WorkflowOpening } from "@supaterm/client-runtime/state/subagentRuntime";
 import { type MouseEvent, type ReactNode, createContext } from "react";
 import type { LegendListRef } from "@legendapp/list/react";
-import type { AsyncResult, Atom } from "effect/reactivity";
+import type * as AsyncResult from "effect/reactivity/AsyncResult";
+import type * as Atom from "effect/reactivity/Atom";
 import type { CommandOutputView } from "@supaterm/client-runtime/state/command-output";
 import type { CodexArtifactTemplate } from "@supaterm/shared/codexArtifactTemplates";
 import type { ChatFileAttachment } from "../../types";

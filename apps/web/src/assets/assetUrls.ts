@@ -12,8 +12,10 @@ import {
 } from "@supaterm/client-runtime/state/assets";
 import type { EnvironmentConnectionPhase } from "@supaterm/client-runtime/connection";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
-import { AssetResource, EnvironmentId } from "@supaterm/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { AssetResource } from "@supaterm/contracts/assets";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { useState } from "react";
 
 import { assetEnvironment } from "~/state/assets";

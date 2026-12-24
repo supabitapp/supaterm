@@ -1,4 +1,4 @@
-import type { DesktopUpdateState } from "@supaterm/contracts";
+import type { DesktopUpdateState } from "@supaterm/contracts/ipc";
 import { describe, expect, it } from "vite-plus/test";
 
 import { shouldUseSidebarUpdateReleaseNotesPopover } from "./SidebarUpdatePill";

@@ -6,8 +6,8 @@ import {
   type CodexMicroKeySlot,
   type CodexMicroKeycapId,
   type CodexMicroLayout,
-  type KeybindingCommand,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/codexMicro";
+import type { KeybindingCommand } from "@supaterm/contracts/keybindings";
 import {
   AiBotIcon,
   AsteriskIcon,

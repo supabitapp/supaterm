@@ -1,4 +1,5 @@
-import type { EnvironmentId, ServerSettingsPatch } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ServerSettingsPatch } from "@supaterm/contracts/settings";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,

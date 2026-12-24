@@ -1,4 +1,4 @@
-import type { ServerProviderSkill } from "@supaterm/contracts";
+import type { ServerProviderSkill } from "@supaterm/contracts/server";
 import { detachString } from "@supaterm/shared/detachString";
 import { compareEntryNames, resolveEntryType } from "@supaterm/shared/directoryEntries";
 import * as Effect from "effect/Effect";

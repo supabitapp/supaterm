@@ -1,12 +1,10 @@
-import { AuthProvidersManageScope } from "@supaterm/contracts";
+import { newChatGptAccount, newChatGptAccountId } from "@supaterm/client-runtime/new-provider";
+import { AuthProvidersManageScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { useAtomValue } from "@effect/atom-react";
-import {
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type EnvironmentId,
-  type ServerProvider,
-} from "@supaterm/contracts";
 import { useState, type ReactNode } from "react";
 import { usesChatGptSharing } from "@supaterm/shared/usageLimits";
 
@@ -42,7 +40,8 @@ export function AddCodexAccountDialog({
   const [name, setName] = useState(
     () => gt({ context: "default name for a ChatGPT account" })`Personal`,
   );
-  const displayName = `ChatGPT - ${name.trim()}`;
+  const account = newChatGptAccount(name);
+  const displayName = account.displayName!;
   const [instanceId, setInstanceId] = useState<ProviderInstanceId | null>(null);
   const [pending, setPending] = useState(false);
   const provider = useAtomValue(providersIgnoringCheckedAtAtom(environmentId), (providers) =>
@@ -56,19 +55,14 @@ export function AddCodexAccountDialog({
     if (pending || !name.trim() || !readEnvironmentScope(environmentId, AuthProvidersManageScope))
       return;
     setPending(true);
-    const id = ProviderInstanceId.make(`codex_${randomUUID()}`);
+    const id = newChatGptAccountId(randomUUID());
     const result = await update({
       environmentId,
       input: {
         patch: {
           providerInstances: {
             ...settings.providerInstances,
-            [id]: {
-              driver: ProviderDriverKind.make("codex"),
-              displayName,
-              enabled: true,
-              config: { enabled: true, setupMode: "managed" },
-            },
+            [id]: account,
           },
         },
       },

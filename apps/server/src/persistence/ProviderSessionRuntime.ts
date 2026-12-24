@@ -10,13 +10,10 @@ import * as Struct from "effect/Struct";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlSchema from "effect/sql/SqlSchema";
 
-import {
-  AgentSessionImportSource,
-  IsoDateTime,
-  ProviderInstanceId,
-  RuntimeMode,
-  ThreadId,
-} from "@supaterm/contracts";
+import { AgentSessionImportSource } from "@supaterm/contracts/agentSessions";
+import { IsoDateTime, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 
 import {
   PersistenceDecodeError,

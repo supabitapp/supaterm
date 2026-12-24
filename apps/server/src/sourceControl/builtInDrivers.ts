@@ -1,4 +1,4 @@
-import type { SourceControlProviderKind } from "@supaterm/contracts";
+import type { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 import type {
   SourceControlDriver,
   SourceControlDriverInstance,

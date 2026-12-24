@@ -3,7 +3,8 @@ import {
   workflowAvailability,
   workflowReferenceThreadId,
 } from "@supaterm/client-runtime/workflows";
-import { EnvironmentId, type WorkflowRunSubject } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { WorkflowRunSubject } from "@supaterm/contracts/workflow";
 import { Link, useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { FileCodeIcon } from "@supaterm/icons";

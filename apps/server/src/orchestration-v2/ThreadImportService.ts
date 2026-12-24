@@ -1,17 +1,16 @@
+import { CommandId, EventId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
-  CommandId,
-  EventId,
   linkOriginIsFenced,
-  threadMoveMessageId,
   type OrchestrationV2AppThread,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2LinkOrigin,
+} from "@supaterm/contracts/orchestrationV2";
+import {
+  threadMoveMessageId,
   type OrchestratorMcpThreadImportInput,
   type OrchestratorMcpThreadImportResult,
-  ProjectId,
-  type RuntimeMode,
-  ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestratorMcp";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import * as KeyedLock from "@supaterm/shared/KeyedLock";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";

@@ -1,10 +1,6 @@
-import {
-  DEFAULT_IROH_RELAY_URLS,
-  EnvironmentId,
-  type ServerConfig,
-  ThreadId,
-  TurnItemId,
-} from "@supaterm/contracts";
+import { EnvironmentId, ThreadId, TurnItemId } from "@supaterm/contracts/baseSchemas";
+import { DEFAULT_IROH_RELAY_URLS } from "@supaterm/contracts/relay";
+import type { ServerConfig } from "@supaterm/contracts/server";
 import * as Option from "effect/Option";
 import { describe, expect, it } from "vite-plus/test";
 

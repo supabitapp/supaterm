@@ -1,5 +1,5 @@
 import type * as EffectAcpSchema from "effect-acp/compat";
-import type { ModelSelection } from "@supaterm/contracts";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import type { FxSettings } from "../settings.ts";
 import { getModelSelectionStringOptionValue } from "@supaterm/shared/model";
 import * as Effect from "effect/Effect";

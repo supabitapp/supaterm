@@ -4,7 +4,7 @@ import {
   PROJECT_PICKER_JUMP_KEYBINDING_COMMANDS,
   type KeybindingCommand,
   type ResolvedKeybindingsConfig,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/keybindings";
 import { useEffect, useEffectEvent } from "react";
 
 import { registerShortcutPicker } from "../shortcutHintState";

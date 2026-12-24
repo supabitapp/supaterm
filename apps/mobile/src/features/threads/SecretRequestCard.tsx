@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { WorkLogStaticRow } from "./work-log-layout";
 import { agentRequestDisplayIsLogRow } from "@supaterm/client-runtime/agent-request";
-import { pipe } from "effect/Function";
+import * as Function from "effect/Function";
 import {
   secretRequestAnswerInput,
   secretRequestDisplay,
@@ -21,13 +21,11 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
-import {
-  AuthProvidersManageScope,
-  type EnvironmentId,
-  type OrchestrationV2ProjectedTurnItem,
-  type SecretProviderId,
-  type ServerSettings,
-} from "@supaterm/contracts";
+import { AuthProvidersManageScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationV2ProjectedTurnItem } from "@supaterm/contracts/orchestrationV2";
+import type { SecretProviderId } from "@supaterm/contracts/secretReference";
+import type { ServerSettings } from "@supaterm/contracts/settings";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Platform, Pressable, TextInput, View, type ColorValue } from "react-native";
 
@@ -206,7 +204,7 @@ function PendingSecretRequestForm(props: {
     }
     if (reply.type === "save") setValues(reply.values);
     if (!isAtomCommandInterrupted(result)) {
-      pipe(
+      Function.pipe(
         squashAtomCommandFailure(result),
         (failure) => secretRequestFailureMessage(failure, messages),
         setError,

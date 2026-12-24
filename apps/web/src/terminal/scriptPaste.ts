@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@supaterm/contracts";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import type { GhosttyTerminalSurface } from "@supaterm/terminal-ghostty/surface";
 import { translatableError, type Marked } from "@supaterm/client-runtime/errors";
 import { msg } from "gt-react";

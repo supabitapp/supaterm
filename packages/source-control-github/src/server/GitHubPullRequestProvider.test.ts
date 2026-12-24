@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
-import { SourceControlProviderKind } from "@supaterm/contracts";
+import { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 
 import * as GitHubRequestPolicy from "./GitHubRequestPolicy.ts";
 import * as SourceControlRateLimit from "@supaterm/source-control-core/server/SourceControlRateLimit";
@@ -463,7 +463,7 @@ const sameRepositoryChecks = [
   },
 ];
 
-it.effect("adds unstarted same-repository workflow runs as pending, not as approvals", () =>
+it.effect("shows deployment reviewer holds without adding fork workflow approvals", () =>
   Effect.gen(function* () {
     const provider = yield* make;
     const detail = yield* provider.getChangeRequest({
@@ -495,6 +495,12 @@ it.effect("adds unstarted same-repository workflow runs as pending, not as appro
         description: "This workflow run failed to start.",
         url: "https://github.com/acme/web/actions/runs/204",
       },
+      {
+        name: "deploy",
+        status: "action-required",
+        description: "This job is waiting for its environment's reviewers.",
+        url: "https://github.com/acme/web/actions/runs/205/job/9",
+      },
     ]);
   }).pipe(
     Effect.provide(
@@ -502,7 +508,8 @@ it.effect("adds unstarted same-repository workflow runs as pending, not as appro
         revalidateChecks: (_input, read) => read,
         getPullRequestDetail: () =>
           Effect.succeed({ ...openDetail, isCrossRepository: false, checks: sameRepositoryChecks }),
-        // Run 201 is represented by its running job; run 202 is queued before any job exists.
+        // Run 201 is represented by its running job; run 202 is queued before any job exists; run
+        // 205 has a job held by its environment.
         listHeadWorkflowRuns: () =>
           Effect.succeed([
             {
@@ -528,6 +535,12 @@ it.effect("adds unstarted same-repository workflow runs as pending, not as appro
               name: "Size",
               url: "https://github.com/acme/web/actions/runs/204",
               state: "startup-failure",
+            },
+            {
+              id: 205,
+              name: "deploy",
+              url: "https://github.com/acme/web/actions/runs/205/job/9",
+              state: "awaiting-review",
             },
           ]),
         listWorkflowRunsRequiringApproval: () => Effect.succeed([]),

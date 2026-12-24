@@ -6,14 +6,10 @@ import type {
   EnvironmentProject,
   EnvironmentThreadShell,
 } from "@supaterm/client-runtime/state/shell";
-import {
-  allowsPreviewTunnel,
-  EnvironmentId,
-  ThreadId,
-  type ScopedProjectRef,
-  type ScopedThreadRef,
-  type ServerConfig,
-} from "@supaterm/contracts";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedProjectRef, ScopedThreadRef } from "@supaterm/contracts/environment";
+import { allowsPreviewTunnel } from "@supaterm/contracts/managedPolicy";
+import type { ServerConfig } from "@supaterm/contracts/server";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { quietThreadShellList } from "@supaterm/client-runtime/state/threads";
 import {
@@ -24,7 +20,8 @@ import {
   type ThreadLink,
 } from "@supaterm/shared/threadLinks";
 import * as Schema from "effect/Schema";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { orchestrationEnvironment } from "./orchestration";
 import { environmentProjects } from "./projects";

@@ -1,6 +1,7 @@
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
-import type { DiscoveredLocalServer, ScopedThreadRef } from "@supaterm/contracts";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { DiscoveredLocalServer } from "@supaterm/contracts/preview";
 import {
   mapAtomCommandResult,
   type AtomCommandResult,

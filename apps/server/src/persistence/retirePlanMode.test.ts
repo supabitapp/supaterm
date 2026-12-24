@@ -1,5 +1,12 @@
 import { assert, it } from "@effect/vitest";
-import { EventId, MessageId, NodeId, PlanId, ThreadId, TurnItemId } from "@supaterm/contracts";
+import {
+  EventId,
+  MessageId,
+  NodeId,
+  PlanId,
+  ThreadId,
+  TurnItemId,
+} from "@supaterm/contracts/baseSchemas";
 import * as NodeSqliteClient from "@supaterm/shared/nodeSqliteClient";
 import * as Layer from "effect/Layer";
 import * as DateTime from "effect/DateTime";

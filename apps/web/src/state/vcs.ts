@@ -4,9 +4,10 @@ import {
   createVcsStatusRevalidationAtomFamily,
 } from "@supaterm/client-runtime/state/vcs";
 import { createEnvironmentRpcCommand } from "@supaterm/client-runtime/state/runtime";
-import { WS_METHODS } from "@supaterm/contracts";
+import { WS_METHODS } from "@supaterm/contracts/rpc";
 import * as Equal from "effect/Equal";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { subscribeDocumentReturn } from "../lib/documentActivity";

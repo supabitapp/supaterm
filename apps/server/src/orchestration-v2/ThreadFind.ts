@@ -1,12 +1,11 @@
+import { ThreadId, TurnItemId } from "@supaterm/contracts/baseSchemas";
 import {
   OrchestrationV2TurnItemJson,
-  type OrchestrationV2ProjectedTurnItem,
   OrchestrationV2SearchThreadInput,
+  type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2SearchThreadResult,
   type OrchestrationV2TurnItem,
-  ThreadId,
-  TurnItemId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import { projectRenderedReply } from "@supaterm/shared/codexMarkdownDirectives";
 import {
   countThreadSearchOccurrences,

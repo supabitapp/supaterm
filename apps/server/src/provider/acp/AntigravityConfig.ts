@@ -1,4 +1,4 @@
-import type { OrchestrationV2ProviderCapabilities } from "@supaterm/contracts";
+import type { OrchestrationV2ProviderCapabilities } from "@supaterm/contracts/orchestrationV2";
 import { AcpProviderCapabilities } from "@supaterm/provider-acp/server/capabilities";
 import type { AcpSessionModeState } from "@supaterm/provider-acp/server/sessionConfig";
 import type * as EffectAcpSchema from "effect-acp/compat";

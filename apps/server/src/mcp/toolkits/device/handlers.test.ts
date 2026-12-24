@@ -1,4 +1,4 @@
-import type { DeviceHostSummary } from "@supaterm/contracts";
+import type { DeviceHostSummary } from "@supaterm/contracts/device";
 import * as Effect from "effect/Effect";
 import { describe, expect, it } from "@effect/vitest";
 

@@ -1,10 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
-import type {
-  EnvironmentId,
-  ProjectId,
-  ServerSettingsPatch,
-  SourceControlProviderAuth,
-} from "@supaterm/contracts";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ServerSettingsPatch } from "@supaterm/contracts/settings";
+import type { SourceControlProviderAuth } from "@supaterm/contracts/sourceControl";
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
 import { BookOpenIcon, EyeIcon, EyeOffIcon, PlusIcon, UsersIcon, XIcon } from "@supaterm/icons";
 import { type ReactNode, useState } from "react";

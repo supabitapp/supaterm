@@ -1,15 +1,12 @@
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import { useAtomMount, useAtomSubscribe } from "@effect/atom-react";
 import { executeAtomQuery } from "@supaterm/client-runtime/state/runtime";
-import {
-  ProjectListEntriesError,
-  type EnvironmentId,
-  type ProjectEntry,
-} from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { ProjectListEntriesError, type ProjectEntry } from "@supaterm/contracts/project";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
 import { useLayoutEffect, useRef, useState } from "react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { environmentCatalog } from "../../connection/catalog";
 import { appAtomRegistry } from "../../state/atom-registry";

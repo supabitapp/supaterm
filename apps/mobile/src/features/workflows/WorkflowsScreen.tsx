@@ -13,10 +13,11 @@ import {
   type WorkflowRunNode,
   type WorkflowRunTone,
 } from "@supaterm/client-runtime/workflows";
-import type { EnvironmentId, WorkflowRunsSnapshot } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { WorkflowRunsSnapshot } from "@supaterm/contracts/workflow";
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useNavigation } from "@react-navigation/native";
 import { msg, useGT, useMessages, type Msg } from "gt-react-native";
 import { useState } from "react";

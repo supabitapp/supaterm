@@ -1,11 +1,7 @@
 import { presentThreadShell } from "@supaterm/client-runtime/state/shell";
-import type {
-  EnvironmentId,
-  ThreadId,
-  ProjectId,
-  ModelSelection,
-  RuntimeMode,
-} from "@supaterm/contracts";
+import type { EnvironmentId, ThreadId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import * as DateTime from "effect/DateTime";
 import { msg, mSource } from "gt-react-native";
 import { type MessageResolver } from "../../i18n/messages";

@@ -1,5 +1,5 @@
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { EnvironmentId } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { normalizePreviewUrl } from "@supaterm/shared/preview";
 import { useRef, useState } from "react";
 import { View } from "react-native";

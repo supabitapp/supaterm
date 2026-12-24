@@ -1,3 +1,4 @@
+import type { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
   CODEX_MICRO_AGENT_KEYS,
   CODEX_MICRO_SLOT_COUNT,
@@ -16,10 +17,7 @@ import {
   type CodexMicroLayout,
   type CodexMicroPermissionStatus,
   type CodexMicroSlotStatus,
-  type EnvironmentId,
-  type ProjectId,
-  type ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/codexMicro";
 import { scopedProjectKey, scopedThreadKey } from "@supaterm/client-runtime/environment";
 import * as Schema from "effect/Schema";
 import { msg, mSource, type Msg } from "gt-react";

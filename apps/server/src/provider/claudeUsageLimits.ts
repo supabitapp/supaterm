@@ -3,7 +3,7 @@ import type {
   ProviderUsageLimitsUpdate,
   ServerProviderUsageLimits,
   ServerProviderUsageWindow,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/providerUsageLimits";
 import { claudeScopedWindowId } from "@supaterm/shared/usageLimits";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

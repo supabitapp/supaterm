@@ -12,10 +12,14 @@ export interface ListRowContentProps {
   readonly leading?: ReactNode;
   readonly label: string;
   readonly description?: string;
+  /** Why the row's last action failed, in the failure color. */
+  readonly problem?: string | undefined;
   readonly detail?: string;
   /** Rich secondary content under the description, such as scores with emphasized values. */
   readonly meta?: ReactNode;
   readonly disabled?: boolean;
+  /** Keeps what is under the label to one line, for a row that shows all of it when tapped. */
+  readonly oneLine?: boolean;
 }
 
 export function ListRowLayout({
@@ -23,9 +27,11 @@ export function ListRowLayout({
   leading,
   label,
   description,
+  problem,
   detail,
   meta,
   disabled,
+  oneLine,
   accessory,
   descriptionBelow,
   tone = "default",
@@ -39,7 +45,11 @@ export function ListRowLayout({
   const { fontScale } = useWindowDimensions();
   const stackDetail = fontScale >= 1.5;
   const hint = description ? (
-    <AppText textRole="footnote" className="text-foreground-muted">
+    <AppText
+      textRole="footnote"
+      className="text-foreground-muted"
+      numberOfLines={oneLine ? 1 : undefined}
+    >
       {description}
     </AppText>
   ) : null;
@@ -49,7 +59,7 @@ export function ListRowLayout({
         "flex-row items-center gap-3 px-4",
         descriptionBelow && description && "flex-wrap gap-y-1",
         compact ? "min-h-[44px] py-2.5 android:min-h-[48px]" : "min-h-14 py-3",
-        description && (compact ? "min-h-16 py-3" : "min-h-18"),
+        (description || problem) && (compact ? "min-h-16 py-3" : "min-h-18"),
         disabled && "opacity-45",
       )}
     >
@@ -74,6 +84,15 @@ export function ListRowLayout({
           {label}
         </AppText>
         {descriptionBelow ? null : hint}
+        {problem ? (
+          <AppText
+            textRole="footnote"
+            className="text-danger-foreground"
+            numberOfLines={oneLine ? 1 : undefined}
+          >
+            {problem}
+          </AppText>
+        ) : null}
         {detail && stackDetail ? (
           <AppText textRole="footnote" className="text-foreground-muted">
             {detail}

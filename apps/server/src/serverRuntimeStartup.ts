@@ -1,14 +1,12 @@
+import { CommandId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { DEFAULT_MODEL } from "@supaterm/contracts/model";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import type { Project } from "@supaterm/contracts/project";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import {
-  CommandId,
   DEFAULT_AUTOMATIC_GIT_FETCH_INTERVAL,
-  DEFAULT_MODEL,
   DEFAULT_SERVER_SETTINGS,
-  type ModelSelection,
-  type Project,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/settings";
 import { resolveProjectSettings } from "@supaterm/shared/projectSettings";
 import * as Cause from "effect/Cause";
 import * as Console from "effect/Console";

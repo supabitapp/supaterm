@@ -2,28 +2,30 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   EnvironmentId,
   GitRefName,
-  ORCHESTRATION_PROTOCOL_VERSION,
   ProjectId,
-  ProviderInstanceId,
-  PullRequestOperationError,
   RunId,
-  SourceControlProviderKind,
   ThreadId,
-  type OrchestrationProjectShell,
-  type OrchestrationV2ServerCommand as OrchestrationCommand,
+} from "@supaterm/contracts/baseSchemas";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts/environment";
+import type { OrchestrationProjectShell } from "@supaterm/contracts/orchestrationProject";
+import type { OrchestrationV2ServerCommand as OrchestrationCommand } from "@supaterm/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
+import {
+  PullRequestOperationError,
   type PullRequestActionInput,
   type PullRequestActivity,
   type PullRequestDetail,
   type PullRequestDiffResult,
   type PullRequestListInput,
   type PullRequestRef,
-  type PullRequestReviewGuideResult,
   type PullRequestSubmitReviewInput,
   type PullRequestSummary,
   type PullRequestThreadComment,
-  type RuntimeMode,
-  type ThreadPullRequestLink,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/pullRequest";
+import type { PullRequestReviewGuideResult } from "@supaterm/contracts/pullRequestReviewGuide";
+import { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
+import type { ThreadPullRequestLink } from "@supaterm/contracts/threadPullRequest";
 import { describe, expect, it } from "@effect/vitest";
 import * as McpProviderSessions from "@supaterm/provider-core/server/McpProviderSessions";
 import * as Effect from "effect/Effect";
@@ -33,7 +35,8 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
-import { McpSchema, type Tool } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import type * as Tool from "effect/ai/Tool";
 
 import * as McpToolkitSupport from "../../../../testkit/McpToolkitSupport.ts";
 import {

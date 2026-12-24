@@ -1,4 +1,4 @@
-import type { PullRequestReviewPosition } from "@supaterm/contracts";
+import type { PullRequestReviewPosition } from "@supaterm/contracts/pullRequest";
 
 import { HUNK_HEADER, headerPath } from "./pullRequestReviewGuideNormalize.ts";
 

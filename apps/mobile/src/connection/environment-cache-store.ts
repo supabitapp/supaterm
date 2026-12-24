@@ -11,12 +11,9 @@ import {
   yieldToHostTimer,
 } from "@supaterm/client-runtime/platform";
 import { decodeStoredShellSnapshot } from "@supaterm/client-runtime/state/shell";
-import {
-  type EnvironmentId,
-  ServerConfig,
-  ServerProviders,
-  VcsListRefsResult,
-} from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { VcsListRefsResult } from "@supaterm/contracts/git";
+import { ServerConfig, ServerProviders } from "@supaterm/contracts/server";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";

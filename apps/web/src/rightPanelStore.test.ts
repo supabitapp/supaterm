@@ -1,5 +1,5 @@
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
-import { EnvironmentId, RunId, ThreadId } from "@supaterm/contracts";
+import { EnvironmentId, RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { toolGroups } from "./toolLayout";

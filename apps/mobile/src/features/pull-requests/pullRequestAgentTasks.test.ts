@@ -5,7 +5,7 @@ import {
   pullRequestAgentThread,
   pullRequestAgentThreadActions,
 } from "./pullRequestAgentTasks";
-import { IsoDateTime, ProjectId, ThreadId } from "@supaterm/contracts";
+import { IsoDateTime, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 
 const GITHUB = sourceControlClients.get("github").changeRequest;

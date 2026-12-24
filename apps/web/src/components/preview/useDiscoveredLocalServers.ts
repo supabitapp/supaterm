@@ -1,7 +1,7 @@
-import type { DiscoveredLocalServer } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { DiscoveredLocalServer } from "@supaterm/contracts/preview";
 import { isLoopbackHost } from "@supaterm/shared/preview";
 
-import type { EnvironmentId } from "@supaterm/contracts";
 import { resolveDiscoveredServerUrl } from "~/browser/browserTargetResolver";
 import { useDiscoveredPortsState } from "~/portDiscoveryState";
 

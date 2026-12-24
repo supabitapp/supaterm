@@ -7,7 +7,8 @@ import {
   connectionRouteLabelText,
   connectionRoutes,
 } from "@supaterm/client-runtime/connection";
-import type { DesktopSshEnvironmentTarget, EnvironmentMachineKind } from "@supaterm/contracts";
+import type { EnvironmentMachineKind } from "@supaterm/contracts/environment";
+import type { DesktopSshEnvironmentTarget } from "@supaterm/contracts/ipc";
 import * as Option from "effect/Option";
 import { relayName } from "@supaterm/shared/relay/name";
 import type { ReactNode } from "react";

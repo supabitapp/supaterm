@@ -1,4 +1,4 @@
-import type { DesktopAppBranding } from "@supaterm/contracts";
+import type { DesktopAppBranding } from "@supaterm/contracts/ipc";
 
 function readInjectedDesktopAppBranding(): DesktopAppBranding | null {
   if (typeof window === "undefined") {

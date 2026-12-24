@@ -1,8 +1,8 @@
 import { resolveChangeRequestLinkTarget } from "@supaterm/client-runtime/change-request-links";
 import { parsePullRequestReference } from "@supaterm/client-runtime/pull-request-link-input";
 import { parsePullRequestAnchor } from "@supaterm/shared/pullRequestAnchor";
-import { EnvironmentId, ProjectId } from "@supaterm/contracts";
-import { AsyncResult } from "effect/reactivity";
+import { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { Keyboard } from "react-native";
 
 import { appAtomRegistry } from "../../state/atom-registry";

@@ -1,10 +1,10 @@
+import { TextGenerationError } from "@supaterm/contracts/git";
 import {
   DEFAULT_TEXT_GENERATION_REASONING_EFFORT,
   MUSE_DEFAULT_MODEL,
-  type ModelSelection,
-  type ServerProviderModel,
-  TextGenerationError,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/model";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import type { ServerProviderModel } from "@supaterm/contracts/server";
 import type { MuseSettings } from "../settings.ts";
 import { formatGeneratedBranchName, sanitizeFeatureBranchName } from "@supaterm/shared/git";
 import { getModelSelectionStringOptionValue } from "@supaterm/shared/model";

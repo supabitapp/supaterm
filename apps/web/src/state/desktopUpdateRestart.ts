@@ -1,4 +1,4 @@
-import type { DesktopBridge } from "@supaterm/contracts";
+import type { DesktopBridge } from "@supaterm/contracts/ipc";
 import { flushSync } from "react-dom";
 import { createStore } from "zustand/vanilla";
 

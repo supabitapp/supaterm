@@ -1,12 +1,12 @@
-import {
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  type ServerConfig,
-  type ServerConfigStreamEvent,
-  type ServerLifecycleStreamEvent,
-  type ServerSelfUpdateProgressEvent,
-  WS_METHODS,
-} from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { WS_METHODS } from "@supaterm/contracts/rpc";
+import type {
+  ServerConfig,
+  ServerConfigStreamEvent,
+  ServerLifecycleStreamEvent,
+  ServerSelfUpdateProgressEvent,
+} from "@supaterm/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
 import { describe, expect, it } from "@effect/vitest";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -20,7 +20,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as TestClock from "effect/testing/TestClock";
-import { RpcClientError } from "effect/rpc";
+import * as RpcClientError from "effect/rpc/RpcClientError";
 
 import {
   AVAILABLE_CONNECTION_STATE,

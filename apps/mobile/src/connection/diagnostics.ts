@@ -1,5 +1,5 @@
 import { EnvironmentRpcRequestObserver, type SocketDiagnostic } from "@supaterm/client-runtime/rpc";
-import { WS_METHODS } from "@supaterm/contracts";
+import { WS_METHODS } from "@supaterm/contracts/rpc";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import type * as Socket from "effect/socket/Socket";

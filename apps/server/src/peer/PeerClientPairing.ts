@@ -1,16 +1,15 @@
+import { type AuthEnvironmentScope, AuthStandardClientScopes } from "@supaterm/contracts/auth";
+import type { AuthSessionId } from "@supaterm/contracts/baseSchemas";
+import { EnvironmentHttpApi } from "@supaterm/contracts/environmentHttp";
+import { managedCapabilityDenial } from "@supaterm/contracts/managedPolicy";
 import {
-  type AuthEnvironmentScope,
-  type AuthSessionId,
-  AuthStandardClientScopes,
-  EnvironmentHttpApi,
-  managedCapabilityDenial,
   type PeerLinkClientPairingCredential,
   type PeerLinkClientPairingInput,
   type PeerLinkClientPairingRequest,
   type PeerLinkClientPairingResult,
-  PeerLinkError,
   type PeerLinkLinkPairingInput,
-} from "@supaterm/contracts";
+  PeerLinkError,
+} from "@supaterm/contracts/peerLink";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";

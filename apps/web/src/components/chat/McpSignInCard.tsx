@@ -1,4 +1,4 @@
-import type { EnvironmentId, ProviderThreadId, ThreadId } from "@supaterm/contracts";
+import type { EnvironmentId, ProviderThreadId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { useAtomValue } from "@effect/atom-react";
 import { T, useGT, useMessages } from "gt-react";
 import { CheckIcon } from "@supaterm/icons";

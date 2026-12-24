@@ -48,8 +48,9 @@ Turn on **Automatically update provider CLIs** in **Settings → Providers → A
 
 ## Mobile updates
 
-- Update connected environments and providers from **Settings → Environments** on mobile; **Check for updates** finds the latest release on that environment's channel.
+- Update connected environments and providers from **Settings → Environments** on mobile; **Check for updates** finds the latest release on that environment's channel. A provider's own page in **Settings → Providers** can also install a recommended version and copy the update command.
 - Update the mobile app through the App Store or Google Play. Background updates apply the next time you leave the app and keep drafts and queued messages.
+- When a newer store release has been out for about half a day and your device has not installed it, the thread list shows **Update available**. Dismissing it hides that release; **Settings → About** keeps the link.
 
 ## Troubleshooting
 

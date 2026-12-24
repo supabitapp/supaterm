@@ -1,15 +1,12 @@
 import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
-import type {
-  CommandId,
-  EnvironmentId,
-  ProjectMutation,
-  ProjectTrackedFolder,
-  ProjectId,
-  ServerConfig,
-  SourceControlDiscoveryResult,
-  SourceControlRepositoryInfo,
-} from "@supaterm/contracts";
-import { SourceControlProviderKind } from "@supaterm/contracts";
+import type { CommandId, EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ProjectMutation, ProjectTrackedFolder } from "@supaterm/contracts/project";
+import type { ServerConfig } from "@supaterm/contracts/server";
+import {
+  type SourceControlDiscoveryResult,
+  type SourceControlRepositoryInfo,
+  SourceControlProviderKind,
+} from "@supaterm/contracts/sourceControl";
 import {
   cloneUrlProtocol,
   cloneUrlRepositoryPath,

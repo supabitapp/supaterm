@@ -1,11 +1,11 @@
-import type { ScopedThreadRef } from "@supaterm/contracts";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { type ComponentProps, useLayoutEffect, useState } from "react";
 import {
   createTimelineEntriesProjector,
   type TimelineEntriesInput,
   type TimelineEntry,
 } from "../../session-logic";
-import { useTimelineVisibleTurnItems } from "../../state/entities";
+import { useThreadNodes, useTimelineVisibleTurnItems } from "../../state/entities";
 import {
   peekRememberedThreadTimeline,
   rememberReadyThreadTimeline,
@@ -33,7 +33,8 @@ export function ThreadTimeline({
 }: Omit<ComponentProps<typeof MessagesTimeline>, "timelineEntries"> & {
   /** Null until the thread's detail may load; see resolveThreadDetailRef. */
   threadDetailRef: ScopedThreadRef | null;
-  entriesInput: Omit<TimelineEntriesInput, "visibleTurnItems">;
+  /** Without the nodes: every tool call replaces them, so the timeline reads them itself. */
+  entriesInput: Omit<TimelineEntriesInput, "visibleTurnItems" | "nodes">;
   /** A local draft's optimistic rows; null for a server thread. */
   draftEntries: ReadonlyArray<TimelineEntry> | null;
   activeThreadKey: string | null;
@@ -41,10 +42,11 @@ export function ThreadTimeline({
   detailLoading: boolean;
 }) {
   const visibleTurnItems = useTimelineVisibleTurnItems(threadDetailRef);
+  const nodes = useThreadNodes(threadDetailRef);
   const remembered = peekRememberedThreadTimeline<ReadonlyArray<TimelineEntry>>(activeThreadKey);
   const [projectTimelineEntries] = useState(createTimelineEntriesProjector);
   const serverEntries = projectTimelineEntries(
-    { ...entriesInput, visibleTurnItems },
+    { ...entriesInput, nodes, visibleTurnItems },
     activeThreadKey,
     remembered,
   );

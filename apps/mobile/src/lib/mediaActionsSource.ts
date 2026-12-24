@@ -1,5 +1,6 @@
 import type { MediaReference } from "@supaterm/client-runtime/media-reference";
-import type { AssetResource, EnvironmentId, ThreadId } from "@supaterm/contracts";
+import type { AssetResource } from "@supaterm/contracts/assets";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { FileBackedComposerAttachment } from "./composerImages";
 
 export type AttachPreviewFile = (

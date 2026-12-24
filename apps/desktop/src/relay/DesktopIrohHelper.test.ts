@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { DEFAULT_IROH_LOOKUP_URL } from "@supaterm/contracts";
+import { DEFAULT_IROH_LOOKUP_URL } from "@supaterm/contracts/relay";
 import { createIrohHelperClient } from "@supaterm/shared/iroh/helperClient";
 import type { IrohCommand } from "@supaterm/shared/iroh/protocol";
 import * as Effect from "effect/Effect";

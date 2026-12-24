@@ -4,8 +4,8 @@ import {
   type MaintainerEditsChoice,
 } from "@supaterm/client-runtime/pull-request-editing";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
-import type { PullRequestDetail } from "@supaterm/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { PullRequestDetail } from "@supaterm/contracts/pullRequest";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useRef, useState } from "react";
 import * as Dialog from "../../components/ui/Dialog";
 import { composerPullRequests } from "../../state/pull-requests";

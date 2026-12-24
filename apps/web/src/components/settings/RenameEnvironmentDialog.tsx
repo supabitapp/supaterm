@@ -3,12 +3,10 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
-import {
-  AuthSettingsWriteScope,
-  ENVIRONMENT_NAME_MAX_LENGTH,
-  type EnvironmentId,
-  type ServerConfig,
-} from "@supaterm/contracts";
+import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { ENVIRONMENT_NAME_MAX_LENGTH } from "@supaterm/contracts/environment";
+import type { ServerConfig } from "@supaterm/contracts/server";
 import { useRef, useState } from "react";
 import { T, useGT, useMessages } from "gt-react";
 

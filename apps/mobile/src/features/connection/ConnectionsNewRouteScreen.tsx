@@ -14,7 +14,8 @@ import {
   useNavigation,
   type StaticScreenProps,
 } from "@react-navigation/native";
-import type { IrohRelayUrls, EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { IrohRelayUrls } from "@supaterm/contracts/relay";
 import { looksLikePairingWords } from "@supaterm/shared/iroh/protocol";
 import { useAtomValue } from "@effect/atom-react";
 import { useEffect, useRef, useState } from "react";

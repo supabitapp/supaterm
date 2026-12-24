@@ -1,11 +1,9 @@
 import { resolveProviderProbeTimeoutMs } from "@supaterm/provider-core/server/snapshotProbe";
-import {
-  ProviderDriverKind,
-  ProviderSetupError,
-  settingsSecretLiteral,
-  TextGenerationError,
-  type ServerProviderModel,
-} from "@supaterm/contracts";
+import { TextGenerationError } from "@supaterm/contracts/git";
+import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import { ProviderSetupError } from "@supaterm/contracts/providerSetup";
+import type { ServerProviderModel } from "@supaterm/contracts/server";
+import { settingsSecretLiteral } from "@supaterm/contracts/settingsSecretValue";
 import { OpenCodeSettings } from "../settings.ts";
 import * as Cause from "effect/Cause";
 import * as Digest from "effect/crypto/Digest";

@@ -1,4 +1,4 @@
-import type { IrohRoute } from "@supaterm/contracts";
+import type { IrohRoute } from "@supaterm/contracts/relay";
 import { expect, it, vi } from "vite-plus/test";
 import { createLoopbackRelayPool, type RelayDoorway, type RelayReport } from "./loopbackPool.ts";
 

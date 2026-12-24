@@ -4,7 +4,8 @@ import {
   type EnvironmentShellSummary,
 } from "@supaterm/client-runtime/state/shell";
 import type { MarkedText } from "@supaterm/client-runtime/errors";
-import type { EnvironmentId, ServerConfig } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ServerConfig } from "@supaterm/contracts/server";
 
 import {
   type EnvironmentConnectionPhase,

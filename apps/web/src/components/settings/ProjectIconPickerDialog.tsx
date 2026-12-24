@@ -4,7 +4,7 @@ import {
   isProjectSymbolIcon,
   type ProjectIconColor,
   type ProjectIconOverride,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/project";
 import { useState, type ReactNode } from "react";
 import {
   filterProjectIcons,

@@ -1,4 +1,4 @@
-import { SourceControlProviderKind } from "@supaterm/contracts";
+import { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 import { describe, expect, it } from "vite-plus/test";
 
 import { sourceControlClients } from "./sourceControlClients.ts";

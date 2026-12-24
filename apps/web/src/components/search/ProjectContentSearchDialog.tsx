@@ -1,5 +1,6 @@
 import { Spinner } from "~/components/ui/spinner";
-import { AuthFilesystemReadScope, type ProjectContentMatch } from "@supaterm/contracts";
+import { AuthFilesystemReadScope } from "@supaterm/contracts/auth";
+import type { ProjectContentMatch } from "@supaterm/contracts/project";
 
 import { useState, type ReactNode } from "react";
 

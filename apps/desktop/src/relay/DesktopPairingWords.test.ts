@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { IrohJoinFailure } from "@supaterm/contracts";
+import { IrohJoinFailure } from "@supaterm/contracts/relay";
 import {
   IrohHelperError,
   IrohJoinError,

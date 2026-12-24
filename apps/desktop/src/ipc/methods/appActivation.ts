@@ -1,4 +1,4 @@
-import { DesktopAppActivationResponse } from "@supaterm/contracts";
+import { DesktopAppActivationResponse } from "@supaterm/contracts/desktopAppActivation";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

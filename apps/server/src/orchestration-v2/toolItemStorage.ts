@@ -1,4 +1,4 @@
-import type { OrchestrationV2TurnItem } from "@supaterm/contracts";
+import type { OrchestrationV2TurnItem } from "@supaterm/contracts/orchestrationV2";
 import { limitCommandOutput } from "@supaterm/provider-core/server/handoffBudget";
 import { MCP_APP_OUTPUT_KEY } from "@supaterm/shared/mcpApp";
 import {

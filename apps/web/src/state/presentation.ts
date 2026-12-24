@@ -8,10 +8,12 @@ import {
   createEnvironmentSummaryAtoms,
 } from "@supaterm/client-runtime/state/presentation";
 import { createMcpFailuresAtom } from "@supaterm/client-runtime/tools-settings";
-import { EnvironmentId, type HostPressure, type ServerConfig } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { HostPressure } from "@supaterm/contracts/resourceTelemetry";
+import type { ServerConfig } from "@supaterm/contracts/server";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { shallow } from "zustand/shallow";
 
 import { environmentCatalog } from "../connection/catalog";

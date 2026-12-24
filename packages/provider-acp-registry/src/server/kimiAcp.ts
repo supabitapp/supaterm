@@ -1,4 +1,4 @@
-import type { OrchestrationV2ProviderFailure } from "@supaterm/contracts";
+import type { OrchestrationV2ProviderFailure } from "@supaterm/contracts/orchestrationV2";
 import { makeProviderFailure } from "@supaterm/provider-core/server/failure";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { directoryCandidateNames } from "@supaterm/shared/directoryEntries";

@@ -1,6 +1,7 @@
-import type { EnvironmentId, ScheduledTask } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ScheduledTask } from "@supaterm/contracts/scheduledTask";
 import type { NavigationState, PartialState } from "@react-navigation/native";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { findLinkedRoute } from "../../lib/appLinking";
 

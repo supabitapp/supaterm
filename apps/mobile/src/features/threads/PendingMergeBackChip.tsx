@@ -4,7 +4,7 @@ import {
   pendingMergeBackMessage,
   resolvePendingMergeBackSourceId,
 } from "@supaterm/client-runtime/state/thread-workflows";
-import type { ScopedThreadRef } from "@supaterm/contracts";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { useGT, useMessages } from "gt-react-native";
 import { Pressable, type ViewStyle } from "react-native";
 

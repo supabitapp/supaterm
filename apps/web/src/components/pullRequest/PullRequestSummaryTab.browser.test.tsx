@@ -1,14 +1,7 @@
-import {
-  DEFAULT_CLIENT_SETTINGS,
-  SourceControlProviderKind,
-  type ClientSettings,
-} from "@supaterm/contracts";
-import {
-  EnvironmentId,
-  ProjectId,
-  type PullRequestComment,
-  type PullRequestDetailView,
-} from "@supaterm/contracts";
+import { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { PullRequestComment, PullRequestDetailView } from "@supaterm/contracts/pullRequest";
+import { DEFAULT_CLIENT_SETTINGS, type ClientSettings } from "@supaterm/contracts/settings";
+import { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 

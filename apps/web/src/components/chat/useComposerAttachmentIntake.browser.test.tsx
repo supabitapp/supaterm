@@ -1,11 +1,9 @@
 import { useEffect } from "react";
+import { EnvironmentId, RuntimeRequestId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
-  EnvironmentId,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
-  RuntimeRequestId,
-  ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/chatAttachment";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { makeThreadRequestsResolvedAnnouncer } from "@supaterm/client-runtime/state/thread-requests";
 import { PASTED_TEXT_ATTACHMENT_THRESHOLD_BYTES } from "@supaterm/client-runtime/text-paste";

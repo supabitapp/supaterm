@@ -1,4 +1,4 @@
-import type { OrchestrationV2ThreadProjection } from "@supaterm/contracts";
+import type { OrchestrationV2ThreadProjection } from "@supaterm/contracts/orchestrationV2";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-i18n";

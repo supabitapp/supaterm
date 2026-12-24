@@ -5,17 +5,15 @@ import {
 import { doneProjectScript } from "@supaterm/shared/projectScripts";
 import { resolveProjectSettings } from "@supaterm/shared/projectSettings";
 import { visibleThreadPullRequests } from "@supaterm/shared/threadPullRequests";
+import { CommandId, type RunId, type ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
-  CommandId,
   isDelegatedAppThread,
   isOrchestrationV2WorkActive,
-  type RunId,
-  type ThreadId,
-  type ThreadPullRequestSnapshot,
+  isOrchestrationV2RunSettled,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2ThreadShell,
-  isOrchestrationV2RunSettled,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
+import type { ThreadPullRequestSnapshot } from "@supaterm/contracts/threadPullRequest";
 import { makeDrainableWorker } from "@supaterm/shared/DrainableWorker";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -58,7 +56,9 @@ import * as PendingDoneScripts from "./PendingDoneScripts.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import { QUIET_AFTER_MS, QUIET_SYNC_INTERVAL_MS } from "./PullRequestSyncReactor.ts";
 
-type DonePullRequest = Pick<ThreadPullRequestSnapshot, "state" | "closedAt" | "mergedAt">;
+type DonePullRequest = Pick<ThreadPullRequestSnapshot, "state" | "closedAt" | "mergedAt"> & {
+  readonly explicitlyLinkedKey?: string;
+};
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
 const DONE_SCRIPT_SLOT_TIMEOUT = "5 minutes";
@@ -115,15 +115,28 @@ function branchPullRequestKey(pullRequest: GitManager.GitBranchPullRequest): str
   });
 }
 
+function branchDoneResult(
+  pullRequest: GitManager.GitBranchPullRequest | null,
+  explicitlyLinked: ReadonlySet<string>,
+): DonePullRequest | null {
+  if (pullRequest === null || pullRequest.state === "open") return pullRequest;
+  const key = branchPullRequestKey(pullRequest);
+  if (key === null || !explicitlyLinked.has(key)) return pullRequest;
+  return { ...pullRequest, explicitlyLinkedKey: key };
+}
+
 type DonePullRequestLink = NonNullable<
   ProjectionStore.ProjectionDoneCandidate["pullRequests"]
 >[number];
 
-function linkTerminalAtMs(link: DonePullRequestLink): number {
-  const snapshot = link.snapshot;
-  const value = snapshot?.state === "merged" ? snapshot.mergedAt : snapshot?.closedAt;
-  const timestamp = Date.parse(value ?? "");
+function terminalTimeMs(value: string | null | undefined): number {
+  if (value == null) return Number.NEGATIVE_INFINITY;
+  const timestamp = Date.parse(value);
   return Number.isNaN(timestamp) ? Number.NEGATIVE_INFINITY : timestamp;
+}
+
+function linkTerminalAtMs({ snapshot }: DonePullRequestLink): number {
+  return terminalTimeMs(snapshot?.state === "merged" ? snapshot.mergedAt : snapshot?.closedAt);
 }
 
 function donePullRequestLinks(
@@ -138,9 +151,13 @@ function donePullRequestLinks(
 
 // Agents also link PRs they handle from another checkout. A branch name alone
 // can match a different repository or a fork.
-function threadOwnsPullRequest(thread: ProjectionStore.ProjectionDoneCandidate) {
+function threadOwnsPullRequest(
+  thread: ProjectionStore.ProjectionDoneCandidate,
+  branchLink?: DonePullRequestLink,
+) {
   const branch = thread.branchPullRequest && legacyThreadPullRequestKey(thread.branchPullRequest);
   return (link: DonePullRequestLink) =>
+    link === branchLink ||
     link.source === "created" ||
     link.source === "manual" ||
     link.reviewTarget === true ||
@@ -150,8 +167,9 @@ function threadOwnsPullRequest(thread: ProjectionStore.ProjectionDoneCandidate) 
 function latestOwnedPullRequest(
   thread: ProjectionStore.ProjectionDoneCandidate,
   links: ReadonlyArray<DonePullRequestLink>,
+  branchLink: DonePullRequestLink | undefined,
 ) {
-  const owns = threadOwnsPullRequest(thread);
+  const owns = threadOwnsPullRequest(thread, branchLink);
   if (!links.some(owns)) return null;
   const candidates = links.every(owns)
     ? links
@@ -287,7 +305,33 @@ export function resolveAutoMarkDoneAt(input: {
 }): DateTime.Utc | null {
   const { thread } = input;
   let pullRequest = input.pullRequest;
-  const links = donePullRequestLinks(thread.pullRequests ?? []);
+  let savedLinks = thread.pullRequests ?? [];
+  let branchLink: DonePullRequestLink | undefined;
+  if (pullRequest?.explicitlyLinkedKey !== undefined) {
+    // Threads share a branch lookup, not its ownership. Use the lookup's terminal
+    // time before filtering late links: the saved snapshot may not have it yet.
+    const key = pullRequest.explicitlyLinkedKey;
+    const index = savedLinks.findIndex((link) => threadPullRequestKeyOf(link) === key);
+    const link = savedLinks[index];
+    if (!link?.snapshot || link.snapshot.state === "open") return null;
+    // Either read can predate a reopen. A merge is final; otherwise use the latest close.
+    const { snapshot } = link;
+    branchLink = {
+      ...link,
+      snapshot: {
+        ...snapshot,
+        state: snapshot.state === "merged" ? "merged" : pullRequest.state,
+        mergedAt: snapshot.mergedAt ?? pullRequest.mergedAt,
+        closedAt:
+          terminalTimeMs(snapshot.closedAt) > terminalTimeMs(pullRequest.closedAt)
+            ? snapshot.closedAt
+            : pullRequest.closedAt,
+      },
+    };
+    savedLinks = savedLinks.with(index, branchLink);
+  }
+  const links = donePullRequestLinks(savedLinks);
+  if (branchLink && !links.includes(branchLink)) return null;
   // An open or never-synced link means the pull request may not have finished,
   // so only inactivity can mark the thread done, never a merged or closed lookup.
   const hasUnfinishedLink = links.some(
@@ -296,7 +340,7 @@ export function resolveAutoMarkDoneAt(input: {
   if (hasUnfinishedLink) {
     pullRequest = null;
   } else if (links.length > 0) {
-    pullRequest = latestOwnedPullRequest(thread, links) ?? input.pullRequest;
+    pullRequest = latestOwnedPullRequest(thread, links, branchLink) ?? input.pullRequest;
   }
   if (!isAutoMarkDoneCandidate(thread, input.nowMs)) return null;
   const activityAtMs = threadActivityAtMs(thread);
@@ -334,7 +378,9 @@ class ThreadDoneServiceV2 extends Context.Service<
   }
 >()("supaterm/orchestration-v2/ThreadDoneService/ThreadDoneServiceV2") {}
 
-function autoMarkDoneConfigured(settings: import("@supaterm/contracts").ServerSettings): boolean {
+function autoMarkDoneConfigured(
+  settings: import("@supaterm/contracts/settings").ServerSettings,
+): boolean {
   if (settings.sidebarAutoMarkDoneOnMerge || settings.sidebarAutoMarkDoneAfterDays !== null) {
     return true;
   }
@@ -349,7 +395,7 @@ function autoMarkDoneConfigured(settings: import("@supaterm/contracts").ServerSe
 /** Identity of every completion input, so unrelated settings edits do not trigger a sweep. */
 /** @internal Exported for tests. */
 export function autoMarkDoneSettingsKey(
-  settings: import("@supaterm/contracts").ServerSettings,
+  settings: import("@supaterm/contracts/settings").ServerSettings,
 ): string {
   return JSON.stringify([
     settings.sidebarAutoMarkDoneOnMerge,
@@ -620,11 +666,6 @@ export const make = Effect.gen(function* () {
             visibleThreadPullRequests(thread.pullRequests ?? []).map(threadPullRequestKeyOf),
           ),
     );
-    const ownedByAnotherThread = (pullRequest: GitManager.GitBranchPullRequest | null) => {
-      if (pullRequest === null || pullRequest.state === "open") return false;
-      const key = branchPullRequestKey(pullRequest);
-      return key !== null && explicitlyLinked.has(key);
-    };
 
     // wouldMarkDone and pullRequestFor run per lookup group; the git and pull request reads they make carry the spans.
     const wouldMarkDone = Effect.fnUntraced(function* (
@@ -746,21 +787,17 @@ export const make = Effect.gen(function* () {
         { refresh, confirmTerminal: false },
       );
       noPullRequestRechecks.record(key, nowMs, remembered !== null);
-      if (refresh || remembered === null || remembered.state === "open") {
-        return ownedByAnotherThread(remembered) ? undefined : remembered;
-      }
+      const result = branchDoneResult(remembered, explicitlyLinked);
+      if (refresh || result === null || result.state === "open") return result;
       // A deferred thread confirms first: a reused branch can have a new open PR.
-      if (
-        !hasDeferred &&
-        (ownedByAnotherThread(remembered) || !(yield* wouldMarkDone(group, remembered)))
-      ) {
+      if (!hasDeferred && !(yield* wouldMarkDone(group, result))) {
         return undefined;
       }
       const fresh = yield* git.branchPullRequest(
         { cwd, branch: thread.branch },
         { freshGitState: true },
       );
-      return ownedByAnotherThread(fresh) ? undefined : fresh;
+      return branchDoneResult(fresh, explicitlyLinked);
     });
 
     // A merge, a shell close and a thread's own events read at once; only scheduled sweeps wait.

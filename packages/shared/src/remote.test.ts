@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { DEFAULT_IROH_RELAY_URLS, EnvironmentId } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { DEFAULT_IROH_RELAY_URLS } from "@supaterm/contracts/relay";
 
 import {
   buildPairingAppLink,

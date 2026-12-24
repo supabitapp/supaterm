@@ -2,7 +2,8 @@ import { resolveLatestForkTarget } from "@supaterm/client-runtime/state/threads"
 import { FORK_UNAVAILABLE } from "@supaterm/client-runtime/state/composer-dispatch";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { resolveThreadForkSource } from "@supaterm/client-runtime/state/thread-workflows";
-import { type ScopedThreadRef, ThreadId } from "@supaterm/contracts";
+import { ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { msg, useMessages } from "gt-react-native";
 
 import * as Dialog from "../../components/ui/Dialog";

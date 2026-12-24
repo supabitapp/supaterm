@@ -1,4 +1,4 @@
-import type { ProviderOptionDescriptor } from "@supaterm/contracts";
+import type { ProviderOptionDescriptor } from "@supaterm/contracts/model";
 import { getProviderOptionCurrentValue } from "@supaterm/shared/model";
 import { msg } from "gt-i18n";
 

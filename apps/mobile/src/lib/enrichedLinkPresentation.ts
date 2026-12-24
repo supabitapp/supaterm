@@ -1,4 +1,5 @@
-import type { ComposerContextRecord, EnvironmentId, ThreadId } from "@supaterm/contracts";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ComposerContextRecord } from "@supaterm/contracts/composerContext";
 import {
   composerChipSizeSuffix,
   contextChipIcon,

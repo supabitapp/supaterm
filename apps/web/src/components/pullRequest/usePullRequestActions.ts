@@ -4,19 +4,16 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
+import type { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedProjectRef, ScopedThreadRef } from "@supaterm/contracts/environment";
 import type {
-  EnvironmentId,
-  ProjectId,
   PullRequestAction,
   PullRequestDetail,
   PullRequestMergeMethod,
   PullRequestRef,
   PullRequestSummary,
-  ScopedProjectRef,
-  ScopedThreadRef,
-  SourceControlProviderKind,
-  ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/pullRequest";
+import type { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {

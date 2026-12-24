@@ -21,6 +21,8 @@ For local and [SSH devices](#ssh-device-hosts), install the tools on the machine
 
 Restart the environment server after installing SDK tools or changing `PATH` or `SERVE_EMU_FFMPEG`, then refresh devices.
 
+On macOS and Windows, Supaterm requests the host GPU for smoother Android emulator graphics. If the emulator fails to start or shows a black screen, set `EXPO_DEVICE_HUB_EMULATOR_EXTRA_ARGS="-gpu auto"` on the host to restore automatic selection. Restart the environment server (for SSH devices, turn device support off and on), then power off and restart any running emulator.
+
 ## Agents and devices
 
 **Agent device access** in **Settings → Devices** lets agents drive devices through `agent-device`. Restart existing agent sessions after enabling it or the device hub. The first iOS tap builds a small test runner, which takes a couple of minutes once per server. Turning agent access off hides the device tools from agents started afterward and leaves your own Device panel alone.
@@ -45,12 +47,12 @@ Supaterm provides discovery, streaming, and control. A simulator on another mach
 
 When the environment supports it, **Settings → Devices → Expo Simulators** runs iOS Simulators in Expo's cloud. Choose **Add Expo host** and sign in with an Expo access token, `EXPO_TOKEN` on the server, or the server's `eas login`. Sessions bill the Expo account until they stop, so each host caps how many sessions run and for how long. Editing or removing a host stops its sessions.
 
-## Simlock pools (alpha)
+## Simlock pools
 
 Use a [Simlock](https://incubator.callstack.com/simlock/) pool to borrow a simulator, emulator, or enrolled phone or tablet for a thread. You need Simlock 0.9.0 or later with `capabilities.stream.enabled` and `capabilities.input.enabled` turned on.
 
-1. Turn on **Simlock device hosts** in **Settings → Labs** and **Device hub** in **Settings → Devices**.
-2. Under **Simlock pool (alpha)**, choose **Add Simlock host**. Enter the gateway's HTTPS origin and an agent token. Create a separate token for each environment with `simlock --gateway token create --role agent`. Treat the token like shell access to the worker. During a lease, agent-device reads it from a private file on the environment server. Agents running under the same account can read it, even when a secret provider supplied it.
+1. Turn on **Device hub** in **Settings → Devices**.
+2. Under **Simlock pool**, choose **Add Simlock host**. Enter the gateway's HTTPS origin and an agent token. Create a separate token for each environment with `simlock --gateway token create --role agent`. Treat the token like shell access to the worker. During a lease, agent-device reads it from a private file on the environment server. Agents running under the same account can read it, even when a secret provider supplied it.
 3. Open **Device** in a thread and choose a device from the pool. The lease ends at the configured time limit even if you're still using the device. Choose **Return device to the pool** to release it early.
 
 Simlock wipes virtual devices when you return them. **Physical devices keep personal data**, including accounts, files, settings, and keychain items. Simlock removes apps added after enrollment, except App Store and TestFlight apps on iPhones. Use a dedicated test device and sign out before returning it.

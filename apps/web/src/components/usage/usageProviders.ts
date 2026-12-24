@@ -1,6 +1,6 @@
-import type { UsageProviderKind } from "@supaterm/contracts";
+import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import type { UsageProviderKind } from "@supaterm/contracts/usage";
 
-import { ProviderDriverKind } from "@supaterm/contracts";
 import { USAGE_PROVIDER_COLORS } from "@supaterm/shared/usageProviderColors";
 
 type UsageProviderPresentation = {

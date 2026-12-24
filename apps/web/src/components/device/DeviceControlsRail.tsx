@@ -1,5 +1,5 @@
 import { deviceHostTraits } from "@supaterm/client-runtime/device/hub-access";
-import type { DeviceHostSummary, DevicePlatform } from "@supaterm/contracts";
+import type { DeviceHostSummary, DevicePlatform } from "@supaterm/contracts/device";
 import {
   BoxIcon,
   CameraIcon,

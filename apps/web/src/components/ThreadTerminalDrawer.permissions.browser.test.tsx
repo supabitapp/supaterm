@@ -1,11 +1,7 @@
-import {
-  AuthTerminalOperateScope,
-  EnvironmentId,
-  ThreadId,
-  type AuthEnvironmentScope,
-} from "@supaterm/contracts";
+import { AuthTerminalOperateScope, type AuthEnvironmentScope } from "@supaterm/contracts/auth";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { DEFAULT_CLIENT_SETTINGS } from "@supaterm/contracts/settings";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { expect, it, vi } from "vite-plus/test";
 import type {
   GhosttyTerminalSurface,

@@ -2,9 +2,9 @@ import {
   type AuthMcpApprovalDecision,
   type AuthMcpApprovalDetails,
   type AuthMcpClientAccess,
-  isRuntimeModeAbove,
   parseMcpApprovalCode,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/auth";
+import { isRuntimeModeAbove } from "@supaterm/contracts/providerPolicy";
 import { managedRuntimeModeCeilingMessage } from "@supaterm/client-runtime/contract-labels";
 
 import { mSource } from "gt-react";

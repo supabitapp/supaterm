@@ -1,21 +1,23 @@
 import { graphemePrefix } from "@supaterm/shared/graphemes";
 
+import type { ProjectId } from "@supaterm/contracts/baseSchemas";
 import {
   PROJECT_TRACKED_FOLDERS_MAX,
-  type ProjectId,
   type ProjectTrackedFolder,
+} from "@supaterm/contracts/project";
+import { SUPATERM_PROJECT_FILE_NAME } from "@supaterm/contracts/supatermProjectFile";
+import {
   type TaskFolder,
   type WorkspaceFolder,
-  WorkspaceFoldersError,
   type WorkspaceListFoldersInput,
   type WorkspaceListFoldersResult,
   type WorkspaceScanFoldersInput,
   type WorkspaceScanFoldersResult,
-} from "@supaterm/contracts";
+  WorkspaceFoldersError,
+} from "@supaterm/contracts/workspaceFolders";
 import { expandHomePath } from "@supaterm/provider-core/server/pathExpansion";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { fromLenientJson } from "@supaterm/shared/schemaJson";
-import { SUPATERM_PROJECT_FILE_NAME } from "@supaterm/contracts";
 import { parseSupatermProjectFile } from "@supaterm/shared/supatermProjectFile";
 import * as Cache from "effect/Cache";
 import * as Context from "effect/Context";

@@ -1,4 +1,4 @@
-import { MessageId, ProjectId, ThreadId } from "@supaterm/contracts";
+import { MessageId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { isMacPlatform } from "@supaterm/shared/keybindings";
 import { normalizeSearchText } from "@supaterm/shared/searchRanking";
 import { type CxOptions, cx } from "class-variance-authority";

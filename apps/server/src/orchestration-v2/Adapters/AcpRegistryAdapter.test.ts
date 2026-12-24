@@ -1,13 +1,8 @@
 import { assert, describe, it } from "@effect/vitest";
-import {
-  EnvironmentId,
-  ProviderInstanceId,
-  ProviderSessionId,
-  ThreadId,
-  type ModelSelection,
-  type ProviderUserInputAnswers,
-  type RuntimeMode,
-} from "@supaterm/contracts";
+import { EnvironmentId, ProviderSessionId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ProviderUserInputAnswers, RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import * as AcpRegistryRuntimeCoordinator from "@supaterm/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
 import * as AcpRegistrySupport from "@supaterm/provider-acp-registry/server/AcpRegistrySupport";
 import { AcpRegistryAdapterDriver } from "@supaterm/provider-acp-registry/server";

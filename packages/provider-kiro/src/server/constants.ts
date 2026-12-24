@@ -1,4 +1,5 @@
-import type { OrchestrationV2ProviderCapabilities, RuntimeMode } from "@supaterm/contracts";
+import type { OrchestrationV2ProviderCapabilities } from "@supaterm/contracts/orchestrationV2";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import { AcpProviderCapabilities } from "@supaterm/provider-acp/server/capabilities";
 
 /**

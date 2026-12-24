@@ -1,4 +1,4 @@
-import type { DesktopPreviewPointerEvent } from "@supaterm/contracts";
+import type { DesktopPreviewPointerEvent } from "@supaterm/contracts/ipc";
 import { MousePointerIcon, MousePointerFilledIcon } from "@supaterm/icons";
 import { useEffect, useState } from "react";
 

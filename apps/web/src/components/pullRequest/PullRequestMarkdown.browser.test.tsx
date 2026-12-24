@@ -1,5 +1,6 @@
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
-import { type AssetResource, EnvironmentId, ThreadId } from "@supaterm/contracts";
+import type { AssetResource } from "@supaterm/contracts/assets";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { DEFAULT_CLIENT_SETTINGS } from "@supaterm/contracts/settings";
 import { expect, it, onTestFinished, vi } from "vite-plus/test";
 

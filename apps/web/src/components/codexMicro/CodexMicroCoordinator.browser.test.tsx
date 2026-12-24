@@ -1,4 +1,5 @@
-import { DEFAULT_CLIENT_SETTINGS, type DesktopCodexMicroBridge } from "@supaterm/contracts";
+import type { DesktopCodexMicroBridge } from "@supaterm/contracts/codexMicro";
+import { DEFAULT_CLIENT_SETTINGS } from "@supaterm/contracts/settings";
 import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";

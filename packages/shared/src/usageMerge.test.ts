@@ -1,13 +1,13 @@
 // oxlint-disable effecttsgo/global-date -- A fixed instant keeps calendar-window assertions deterministic.
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
   USAGE_CONTRACT_VERSION,
   USAGE_MERGE_COMPATIBLE_SINCE,
-  type EnvironmentId,
+  UsageSummary,
   type UsageBucket,
   type UsageDay,
   type UsageProviderKind,
-  UsageSummary,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/usage";
 import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 

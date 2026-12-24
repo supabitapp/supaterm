@@ -1,4 +1,5 @@
-import { EnvironmentThemeFile, ServerSettingsError } from "@supaterm/contracts";
+import { EnvironmentThemeFile } from "@supaterm/contracts/server";
+import { ServerSettingsError } from "@supaterm/contracts/settings";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";

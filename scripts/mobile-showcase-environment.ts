@@ -11,7 +11,7 @@ import {
   OrchestrationV2AppThreadJson,
   OrchestrationV2ConversationMessageJson,
   OrchestrationV2TurnItemJson,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import * as Schema from "effect/Schema";
 
 const execFile = NodeUtil.promisify(NodeChildProcess.execFile);

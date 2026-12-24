@@ -1,5 +1,5 @@
 import { useGT } from "gt-react";
-import { groupWith } from "effect/Array";
+import * as Arr from "effect/Array";
 import { ChevronDownIcon } from "@supaterm/icons";
 import { use } from "react";
 import { cn } from "../../lib/utils";
@@ -23,7 +23,7 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
       : null;
   if (row.subagents) {
     const disclosure = row.agentDisclosure;
-    const groups = groupWith(row.subagents, (a, b) => a.overflow === b.overflow);
+    const groups = Arr.groupWith(row.subagents, (a, b) => a.overflow === b.overflow);
     return (
       <>
         {groups.flatMap((group) => {

@@ -1,15 +1,16 @@
+import type { AssetImageDimensions, AssetResource } from "@supaterm/contracts/assets";
+import type { ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
   isOrchestrationV2WorkActive,
+  type OrchestrationV2TurnItem,
+} from "@supaterm/contracts/orchestrationV2";
+import {
   isToolLifecycleItemType,
-  type AssetImageDimensions,
-  type AssetResource,
   type RuntimeItemStatus,
   type ToolActivitySource,
   type ToolActivitySurface,
   type ToolActivityIcon,
-  type OrchestrationV2TurnItem,
-  type ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/providerRuntime";
 import type { ToolCallVisibility } from "@supaterm/contracts/settings";
 import {
   resolveSupatermMcpSummaryAction,
@@ -171,7 +172,7 @@ export function providerErrorPresentation(
 }
 
 export interface WorkLogPresentationEntry {
-  readonly questionAnswer?: import("@supaterm/contracts").UserInputAttachmentAnswerPayload;
+  readonly questionAnswer?: import("@supaterm/contracts/providerPolicy").UserInputAttachmentAnswerPayload;
   readonly id: string;
   readonly createdAt: string;
   readonly label: string;

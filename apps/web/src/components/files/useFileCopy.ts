@@ -1,5 +1,6 @@
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
-import type { DesktopCopyFileInput, EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { DesktopCopyFileInput } from "@supaterm/contracts/ipc";
 import { fileBasename, resolveWorkspaceFilePath } from "@supaterm/shared/path";
 import { type M, msg, useMessages } from "gt-react";
 

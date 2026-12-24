@@ -14,14 +14,10 @@ import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useAtomValue } from "@effect/atom-react";
-import {
-  type AssetResource,
-  EnvironmentId,
-  ProjectReadFileError,
-  type ProjectReadFileResult,
-  ThreadId,
-} from "@supaterm/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { AssetResource } from "@supaterm/contracts/assets";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { ProjectReadFileError, type ProjectReadFileResult } from "@supaterm/contracts/project";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
 import { FILE_COMMENT_SECTION_TITLE } from "@supaterm/shared/reviewCommentFormat";
 import { videoMimeType } from "@supaterm/shared/video";

@@ -1,4 +1,4 @@
-import type { VcsRef } from "@supaterm/contracts";
+import type { VcsRef } from "@supaterm/contracts/git";
 import { refSearchMatches } from "@supaterm/shared/git";
 
 export interface BaseRefChoice {

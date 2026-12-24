@@ -1,4 +1,4 @@
-import { AuthSessionId, EnvironmentId } from "@supaterm/contracts";
+import { AuthSessionId, EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { IrohOfferOutcome } from "@supaterm/shared/iroh/protocol";
 import { resolveRemotePairingTarget } from "@supaterm/shared/remote";
 import { expect, it } from "@effect/vitest";

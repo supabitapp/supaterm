@@ -1,4 +1,4 @@
-import type { PullRequestRef, PullRequestStack } from "@supaterm/contracts";
+import type { PullRequestRef, PullRequestStack } from "@supaterm/contracts/pullRequest";
 import { CheckIcon } from "@supaterm/icons";
 import { MenuItem, MenuGroupLabel } from "../ui/menu";
 import { PullRequestStackLayerContent } from "./PullRequestStackLayerContent";

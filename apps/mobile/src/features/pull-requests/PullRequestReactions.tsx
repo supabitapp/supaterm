@@ -13,8 +13,8 @@ import type {
   PullRequestComment,
   PullRequestReaction,
   PullRequestReactionContent,
-} from "@supaterm/contracts";
-import { AsyncResult } from "effect/reactivity";
+} from "@supaterm/contracts/pullRequest";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { SymbolView } from "../../components/ui/AppSymbol";

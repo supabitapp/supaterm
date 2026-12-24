@@ -1,9 +1,9 @@
+import type { UsageModelPriceOverride } from "@supaterm/contracts/settings";
 import type {
   UsageCategoryCost,
   UsageCostSource,
-  UsageModelPriceOverride,
   UsageTokenTotals,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/usage";
 
 import type { UsageRecord, UsageSpeed } from "@supaterm/provider-core/server/usage";
 

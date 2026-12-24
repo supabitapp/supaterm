@@ -8,7 +8,7 @@ import {
   workflowOpeningParentThreadId,
   type RuntimeSubagent,
 } from "@supaterm/client-runtime/state/subagentRuntime";
-import type { EnvironmentId, ThreadId } from "@supaterm/contracts";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 

@@ -1,5 +1,7 @@
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
-import { ProjectId, type PullRequestStack, type ThreadPullRequestLink } from "@supaterm/contracts";
+import { ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { PullRequestStack } from "@supaterm/contracts/pullRequest";
+import type { ThreadPullRequestLink } from "@supaterm/contracts/threadPullRequest";
 import { describe, expect, it } from "vite-plus/test";
 import {
   pullRequestLayerParams,

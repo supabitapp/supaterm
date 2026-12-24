@@ -1,7 +1,7 @@
 import {
   isOrchestrationV2RunNotYetRunning,
   isOrchestrationV2RunUnsettled,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 
 import type {

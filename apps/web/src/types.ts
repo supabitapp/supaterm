@@ -1,19 +1,18 @@
 import { imageMimeType } from "@supaterm/shared/image";
+import type { MessageId, RunId, ScheduledTaskId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type {
   ChatFileAttachment as ContractChatFileAttachment,
   ChatImageAttachment as ContractChatImageAttachment,
   ChatUnknownAttachment as ContractChatUnknownAttachment,
-  MessageId,
+} from "@supaterm/contracts/chatAttachment";
+import type {
   OrchestrationV2Actor,
   OrchestrationV2CreationSource,
   OrchestrationV2UserMessageInputIntent,
-  ProjectScript as ContractProjectScript,
-  RunId,
-  RuntimeMode,
   OrchestrationV2LinkedSender,
-  ScheduledTaskId,
-  ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
+import type { ProjectScript as ContractProjectScript } from "@supaterm/contracts/project";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
@@ -85,12 +84,16 @@ export function isVideoAttachment(attachment: ChatFileAttachment): boolean {
 }
 
 export interface ChatMessage {
-  readonly context?: import("@supaterm/contracts").OrchestrationMessageContext | undefined;
+  readonly context?:
+    | import("@supaterm/contracts/composerContext").OrchestrationMessageContext
+    | undefined;
   readonly id: MessageId;
   readonly role: "user" | "assistant" | "system";
   readonly text: string;
   readonly attachments?: ReadonlyArray<ChatAttachment> | undefined;
-  readonly mediaSizes?: import("@supaterm/contracts").OrchestrationV2MessageMediaSizes | undefined;
+  readonly mediaSizes?:
+    | import("@supaterm/contracts/orchestrationV2").OrchestrationV2MessageMediaSizes
+    | undefined;
   readonly runId: RunId | null;
   readonly streaming: boolean;
   readonly createdBy?: OrchestrationV2Actor;

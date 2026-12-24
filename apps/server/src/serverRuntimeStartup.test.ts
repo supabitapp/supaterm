@@ -1,19 +1,14 @@
 import { assert, expect, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import {
-  DEFAULT_SERVER_SETTINGS,
-  ORCHESTRATION_PROTOCOL_VERSION,
-  ProjectId,
-  ProviderInstanceId,
-  ProviderDriverKind,
-  CommandId,
-  EnvironmentId,
-  GitCommandError,
-  type ServerLifecycleStreamEvent,
-} from "@supaterm/contracts";
+import { ProjectId, CommandId, EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts/environment";
+import { GitCommandError } from "@supaterm/contracts/git";
+import { ProviderInstanceId, ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import type { ServerLifecycleStreamEvent } from "@supaterm/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
 import { DEFAULT_SIGNAL_EXPORT } from "@supaterm/shared/observability";
 import * as OtelEnvironment from "@supaterm/shared/otelEnvironment";
-import { HttpServer } from "effect/http";
+import * as HttpServer from "effect/http/HttpServer";
 import * as NetAddress from "effect/net/NetAddress";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";

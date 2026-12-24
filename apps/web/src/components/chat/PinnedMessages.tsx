@@ -1,5 +1,5 @@
 import { T, useGT, useMessages, plural, part } from "gt-react";
-import type { ThreadPinnedMessage } from "@supaterm/contracts";
+import type { ThreadPinnedMessage } from "@supaterm/contracts/orchestrationV2";
 import type { TimestampFormat } from "@supaterm/contracts/settings";
 import { ChevronDownIcon, PinIcon, PinOffIcon } from "@supaterm/icons";
 import { use, useState } from "react";

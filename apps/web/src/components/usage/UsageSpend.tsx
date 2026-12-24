@@ -1,4 +1,4 @@
-import type { UsageProviderKind, UsageSummaryInput } from "@supaterm/contracts";
+import type { UsageProviderKind, UsageSummaryInput } from "@supaterm/contracts/usage";
 import { usageLoadingState } from "@supaterm/client-runtime/state/usage-progress";
 import type { EnvironmentUsageStatus } from "@supaterm/client-runtime/state/usage-selection";
 import { formatTokens, type UsageCalendarCell } from "@supaterm/shared/usageFormat";

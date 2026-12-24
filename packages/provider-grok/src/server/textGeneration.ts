@@ -5,7 +5,7 @@ import * as Schema from "effect/Schema";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import type * as EffectAcpErrors from "effect-acp/errors";
 
-import { TextGenerationError } from "@supaterm/contracts";
+import { TextGenerationError } from "@supaterm/contracts/git";
 import type { GrokSettings } from "../settings.ts";
 import { getModelSelectionStringOptionValue } from "@supaterm/shared/model";
 

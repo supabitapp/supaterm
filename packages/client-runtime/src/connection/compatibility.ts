@@ -6,7 +6,7 @@ import {
   ORCHESTRATION_PROTOCOL_VERSION,
   SETTINGS_SECRET_REFERENCES_CAPABILITY,
   type ExecutionEnvironmentDescriptor,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/environment";
 
 import { msg } from "gt-i18n";
 import { translatableDetail } from "../errors/translatable.ts";

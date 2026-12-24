@@ -1,6 +1,7 @@
 import { ledgerSourceLabel } from "@supaterm/shared/usageLimitsCopy";
 import { providerClients } from "@supaterm/client-runtime/provider-clients";
-import type { EnvironmentId, UsageLimitsReport } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { UsageLimitsReport } from "@supaterm/contracts/providerUsageLimits";
 import { Pressable, ScrollView, View, Text } from "react-native";
 
 import { SymbolView } from "../../components/ui/AppSymbol";

@@ -1,8 +1,8 @@
 import type {
   ProviderApprovalOption,
   ProviderUserInputAnswers,
-  UserInputQuestion,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/providerPolicy";
+import type { UserInputQuestion } from "@supaterm/contracts/providerRuntime";
 import { detachString } from "@supaterm/shared/detachString";
 import { isWorkspaceImagePreviewPath } from "@supaterm/shared/filePreview";
 import { resolveSupatermMcpToolId } from "@supaterm/shared/supatermMcpToolPresentation";

@@ -1,4 +1,4 @@
-import type { ServerProviderUsageWindow } from "@supaterm/contracts";
+import type { ServerProviderUsageWindow } from "@supaterm/contracts/providerUsageLimits";
 
 import { usageLimitRows, type LedgerCell, type LedgerRow } from "./usageLimitLedger.ts";
 import {

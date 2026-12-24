@@ -2,12 +2,10 @@ import {
   getPromptControlledTraits,
   getTraitSelectChange,
 } from "@supaterm/client-runtime/model-traits";
-import {
-  ProviderInstanceId,
-  type ManagedPolicySummary,
-  type ProviderOptionDescriptor,
-  type RuntimeMode,
-} from "@supaterm/contracts";
+import type { ManagedPolicySummary } from "@supaterm/contracts/managedPolicy";
+import type { ProviderOptionDescriptor } from "@supaterm/contracts/model";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

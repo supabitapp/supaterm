@@ -43,14 +43,13 @@ import { runAtomCommand } from "@supaterm/client-runtime/state/runtime";
 import { projectChangeRequestUrl } from "@supaterm/client-runtime/change-request-links";
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
 import { workflowRunsAboutPullRequest } from "@supaterm/client-runtime/workflows";
+import { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import {
-  EnvironmentId,
-  ProjectId,
   pullRequestConversationThreads,
   type PullRequestDetail,
   type PullRequestListEntry,
   type PullRequestSummary,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/pullRequest";
 import { PullRequestOverviewLoading } from "./PullRequestOverviewLoading";
 import { copyPullRequestLink, sharePullRequestLink } from "./pullRequestLink";
 import { pullRequestStatus } from "./pullRequestStatus";

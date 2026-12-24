@@ -1,6 +1,6 @@
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { Spinner } from "~/components/ui/spinner";
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { projectEntryPath, projectPanelPath } from "@supaterm/client-runtime/project-entry-path";
 import { ArrowLeftIcon, ChevronRightIcon } from "@supaterm/icons";
 import { useState } from "react";

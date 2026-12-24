@@ -1,5 +1,5 @@
-import { trimAsciiWhitespace, type EnvironmentId } from "@supaterm/contracts";
-import type { AsyncResult } from "effect/reactivity";
+import { trimAsciiWhitespace, type EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT, useMessages, plural, part } from "gt-react";
 import { ChevronDownIcon, GitBranchIcon } from "@supaterm/icons";
 import { useEffect, useEffectEvent, useState } from "react";

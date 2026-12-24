@@ -1,7 +1,8 @@
 import { projectScriptMenuLabel } from "@supaterm/shared/projectScriptsCopy";
 import { ThreadDetailsControl } from "./chat/ThreadDetailsControl";
 import type { ProjectActions } from "@supaterm/shared/projectScripts";
-import type { EnvironmentId, ProjectScript } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ProjectScript } from "@supaterm/contracts/project";
 import { useAtomValue } from "@effect/atom-react";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@supaterm/shared/keybindings";
 import { ChevronDownIcon, PlusIcon, SettingsIcon, WrenchIcon } from "@supaterm/icons";

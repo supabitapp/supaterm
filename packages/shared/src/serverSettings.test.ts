@@ -1,16 +1,15 @@
+import { ProjectId } from "@supaterm/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import { SecretProviderId } from "@supaterm/contracts/secretReference";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import {
   DEFAULT_SERVER_SETTINGS,
-  ProjectId,
-  ProviderDriverKind,
   ProjectSettingsOverrides,
-  ProviderInstanceId,
-  SecretProviderId,
   SecretProviderKind,
   ServerSettingsPatch,
   WorktreeCleanupRules,
   ServerSettings,
-  type ServerProvider,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/settings";
 import * as Duration from "effect/Duration";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";

@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { MAX_IROH_RELAY_URLS } from "@supaterm/contracts";
+import { MAX_IROH_RELAY_URLS } from "@supaterm/contracts/relay";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { DesktopRelayGateway } from "../../relay/DesktopRelayGateway.ts";

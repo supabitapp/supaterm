@@ -2,9 +2,10 @@ import { logDiagnostic } from "../lib/diagnosticLog";
 import * as Dialog from "../components/ui/Dialog";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { runAtomCommand } from "@supaterm/client-runtime/state/runtime";
 
 import { useConnectionController } from "../features/connection/useConnectionController";

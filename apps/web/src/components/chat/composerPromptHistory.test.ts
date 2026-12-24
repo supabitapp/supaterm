@@ -1,10 +1,5 @@
-import {
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ScheduledTaskId,
-  ThreadId,
-} from "@supaterm/contracts";
+import { EnvironmentId, ScheduledTaskId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import {
   formatComposerContextReference,
   modelContextRecord,

@@ -1,4 +1,4 @@
-import type { DesktopSidePulseBridge, SidePulseDeviceState } from "@supaterm/contracts";
+import type { DesktopSidePulseBridge, SidePulseDeviceState } from "@supaterm/contracts/sidePulse";
 import { ipcRenderer } from "electron";
 
 import * as IpcChannels from "./SidePulseChannels.ts";

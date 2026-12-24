@@ -1,13 +1,10 @@
-import {
-  EnvironmentAuthInvalidError,
-  type PullRequestDiffInput,
-  type PullRequestDiffResult,
-} from "@supaterm/contracts";
+import { EnvironmentAuthInvalidError } from "@supaterm/contracts/environmentHttp";
+import type { PullRequestDiffInput, PullRequestDiffResult } from "@supaterm/contracts/pullRequest";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import { HttpClient } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
 
 import type { PreparedConnection } from "../connection/model.ts";
 import type { RemoteEnvironmentRequestError } from "../rpc/http.ts";

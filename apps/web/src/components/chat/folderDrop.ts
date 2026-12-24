@@ -1,10 +1,8 @@
 import type { PreparedConnection } from "@supaterm/client-runtime/connection";
-import {
-  PRIMARY_LOCAL_ENVIRONMENT_ID,
-  type EnvironmentId,
-  type ProviderRuntimeModeLimit,
-  type RuntimeMode,
-} from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { PRIMARY_LOCAL_ENVIRONMENT_ID } from "@supaterm/contracts/ipc";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
+import type { ProviderRuntimeModeLimit } from "@supaterm/contracts/server";
 
 import { desktopLocalBackendId, isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { isLoopbackHostname } from "~/environments/primary/target";

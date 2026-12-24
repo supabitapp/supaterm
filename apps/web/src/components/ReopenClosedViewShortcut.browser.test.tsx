@@ -1,8 +1,8 @@
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import {
   PANE_FOCUS_KEYBINDING_COMMANDS,
   type ResolvedKeybindingsConfig,
-  type ScopedThreadRef,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/keybindings";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@supaterm/shared/keybindings";
 import {
   createMemoryHistory,
@@ -12,7 +12,7 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { act, render } from "../../test/render";

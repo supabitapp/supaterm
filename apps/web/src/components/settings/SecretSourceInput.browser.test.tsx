@@ -1,4 +1,5 @@
-import { SecretProviderId, SecretProviderKind } from "@supaterm/contracts";
+import { SecretProviderId } from "@supaterm/contracts/secretReference";
+import { SecretProviderKind } from "@supaterm/contracts/settings";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 

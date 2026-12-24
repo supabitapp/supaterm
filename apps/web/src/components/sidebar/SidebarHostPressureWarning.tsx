@@ -14,17 +14,16 @@ import {
   hostPressureTitle,
   shownHostPressureKinds,
 } from "@supaterm/client-runtime/host-pressure-dismissals";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { EnvironmentMachineKind, ScopedThreadRef } from "@supaterm/contracts/environment";
 import {
-  type EnvironmentId,
-  type EnvironmentMachineKind,
-  type ScopedThreadRef,
-  resolveEnvironmentMachineKind,
   HOST_PRESSURE_KINDS,
+  hostPressureRanking,
   type HostPressure,
   type HostPressureAgent,
   type HostPressureKind,
-  hostPressureRanking,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/resourceTelemetry";
+import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages, plural, part } from "gt-react";
 import {

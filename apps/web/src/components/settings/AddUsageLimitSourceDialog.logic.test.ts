@@ -1,4 +1,4 @@
-import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@supaterm/contracts";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@supaterm/contracts/settings";
 import { applyServerSettingsPatch } from "@supaterm/shared/serverSettings";
 import { describe, expect, it } from "vite-plus/test";
 

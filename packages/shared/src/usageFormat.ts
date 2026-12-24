@@ -4,7 +4,7 @@ import {
   type UsageResolution,
   type UsageSource,
   type UsageSummaryInput,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/usage";
 
 import { sourceIdentity } from "./usageMerge.ts";
 

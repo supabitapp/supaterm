@@ -1,12 +1,12 @@
 import type * as React from "react";
 import { useState } from "react";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import type {
-  EnvironmentId,
   PullRequestCheck,
   PullRequestChecksState,
   PullRequestRef,
-  ScopedThreadRef,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/pullRequest";
 import { withOccurrenceKeys } from "@supaterm/shared/occurrenceKeys";
 
 import { useOpenLink } from "~/browser/useOpenLink";

@@ -1,8 +1,6 @@
-import type {
-  ChatAttachment,
-  ComposerContextId,
-  PreviewAnnotationPayload,
-} from "@supaterm/contracts";
+import type { ChatAttachment } from "@supaterm/contracts/chatAttachment";
+import type { ComposerContextId } from "@supaterm/contracts/composerContext";
+import type { PreviewAnnotationPayload } from "@supaterm/contracts/ipc";
 import { useEffect, useState } from "react";
 
 import type { ComposerFileAttachment, ComposerImageAttachment } from "../../composerDraftStore";

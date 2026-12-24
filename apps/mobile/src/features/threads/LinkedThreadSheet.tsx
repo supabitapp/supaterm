@@ -16,7 +16,7 @@ import {
   turnItemDetailRevision,
   turnItemOutputText,
 } from "@supaterm/client-runtime/work-log/item-detail";
-import { EnvironmentId, ThreadId } from "@supaterm/contracts";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type * as React from "react";
 import { AppState, Pressable, ScrollView, View } from "react-native";

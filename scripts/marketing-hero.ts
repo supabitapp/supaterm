@@ -24,10 +24,12 @@ import {
   OrchestrationV2RunJson,
   OrchestrationV2RuntimeRequestJson,
   OrchestrationV2TurnItemJson,
+} from "@supaterm/contracts/orchestrationV2";
+import {
   PullRequestActivity,
   PullRequestChecks,
   PullRequestDetail,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/pullRequest";
 import * as Schema from "effect/Schema";
 import { chromium, type Page } from "playwright-core";
 import sharp from "sharp";

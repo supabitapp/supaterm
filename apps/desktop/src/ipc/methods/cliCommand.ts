@@ -1,4 +1,4 @@
-import { DesktopCliCommandStateSchema } from "@supaterm/contracts";
+import { DesktopCliCommandStateSchema } from "@supaterm/contracts/ipc";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

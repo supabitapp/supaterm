@@ -1,4 +1,5 @@
-import type { OrchestrationV2PromptSuggestion, ThreadId } from "@supaterm/contracts";
+import type { ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationV2PromptSuggestion } from "@supaterm/contracts/orchestrationV2";
 import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
 import { sanitizeNextPrompt } from "@supaterm/provider-core/server/textGenerationUtils";
 import * as Context from "effect/Context";

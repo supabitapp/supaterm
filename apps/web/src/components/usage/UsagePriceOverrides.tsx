@@ -1,12 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  type ManagedPolicySummary,
-  sessionGrantsScope,
-} from "@supaterm/contracts";
+import { AuthSettingsWriteScope, sessionGrantsScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ManagedPolicySummary } from "@supaterm/contracts/managedPolicy";
 import { ChevronDownIcon, PlusIcon, RotateCcwIcon, XIcon } from "@supaterm/icons";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { useRef, useState } from "react";
 
 import { cn } from "../../lib/utils";

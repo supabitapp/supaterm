@@ -13,8 +13,9 @@ import {
 } from "@supaterm/client-runtime/state/presentation";
 import { runAtomCommand } from "@supaterm/client-runtime/state/runtime";
 import { createMcpFailuresAtom } from "@supaterm/client-runtime/tools-settings";
-import type { EnvironmentId } from "@supaterm/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import * as Option from "effect/Option";
 
 import { environmentCatalog } from "../connection/catalog";

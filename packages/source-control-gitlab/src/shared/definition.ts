@@ -1,4 +1,4 @@
-import { SourceControlProviderKind } from "@supaterm/contracts";
+import { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 import {
   buildCommitUrl,
   changeRequestUrlBelow,

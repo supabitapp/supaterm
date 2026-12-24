@@ -1,4 +1,4 @@
-import type { MessageId } from "@supaterm/contracts";
+import type { MessageId } from "@supaterm/contracts/baseSchemas";
 
 // A palette message result opens its thread at that message. The thread
 // screen reads the request while it shows that thread, and finishes it once

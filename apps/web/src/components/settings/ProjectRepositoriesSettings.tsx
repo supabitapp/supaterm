@@ -8,13 +8,13 @@ import {
   getBrowseParentPath,
   suggestedTrackedFolders,
 } from "@supaterm/client-runtime/state/projects";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
-  AuthOrchestrationOperateScope,
   PROJECT_TRACKED_FOLDERS_MAX,
-  type EnvironmentId,
   type ProjectTrackedFolder,
-  type WorkspaceFolderState,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/project";
+import type { WorkspaceFolderState } from "@supaterm/contracts/workspaceFolders";
 import { FolderIcon, PlusIcon } from "@supaterm/icons";
 import { useId, useState } from "react";
 

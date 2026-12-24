@@ -4,7 +4,8 @@ import {
   guestLinkPause,
   guestShareLevels,
 } from "@supaterm/client-runtime/state/guest-share";
-import { AuthOrchestrationOperateScope, type EnvironmentId } from "@supaterm/contracts";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";

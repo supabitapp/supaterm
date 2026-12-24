@@ -1,10 +1,9 @@
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
   ISSUE_SUMMARY_BATCH_LIMIT,
   IssueListResult,
-  WS_METHODS,
   threadIssueKeyOf,
   type ThreadIssueKey,
-  type EnvironmentId,
   type IssueAssigneeCandidate,
   type IssueCandidates,
   type IssueComment,
@@ -19,7 +18,8 @@ import {
   type IssueSummary,
   type IssueCandidatesInput,
   type ThreadIssueLink,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/issue";
+import { WS_METHODS } from "@supaterm/contracts/rpc";
 import * as Arr from "effect/Array";
 import type * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
@@ -27,7 +27,9 @@ import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as Request from "effect/Request";
 import * as RequestResolver from "effect/RequestResolver";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import {
   type AtomCommandResult,

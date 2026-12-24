@@ -6,7 +6,8 @@ import { sourceControlClients } from "@supaterm/client-runtime/source-control-cl
 
 import { useAtomValue } from "@effect/atom-react";
 import { observedIssueAtom } from "@supaterm/client-runtime/state/issues";
-import type { EnvironmentId, ThreadIssueKey } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ThreadIssueKey } from "@supaterm/contracts/issue";
 import { issueStatePresentation } from "../issue/issuePresentation";
 import { useMessages } from "gt-react";
 import { type InlinePullRequestTarget, useInlinePullRequestState } from "../../state/pullRequests";

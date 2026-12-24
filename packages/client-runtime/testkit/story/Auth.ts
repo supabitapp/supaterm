@@ -1,4 +1,4 @@
-import { EnvironmentId, type ClientConnectionMethod } from "@supaterm/contracts";
+import { EnvironmentId, type ClientConnectionMethod } from "@supaterm/contracts/baseSchemas";
 import { expect } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";

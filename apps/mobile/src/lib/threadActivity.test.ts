@@ -7,8 +7,6 @@ import {
   RuntimeRequestId,
   NodeId,
   PlanId,
-  ProviderInstanceId,
-  ProviderDriverKind,
   ProviderThreadId,
   ProviderTurnId,
   RunId,
@@ -16,10 +14,13 @@ import {
   ScheduledTaskId,
   ThreadId,
   TurnItemId,
-  type OrchestrationV2RunAttempt,
-  type OrchestrationV2ProjectedTurnItem,
-  type OrchestrationV2TurnItem,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import type {
+  OrchestrationV2RunAttempt,
+  OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2TurnItem,
+} from "@supaterm/contracts/orchestrationV2";
+import { ProviderInstanceId, ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 import { resolveUserMessagePresentation } from "@supaterm/client-runtime/user-message";
 import { getQuestionAnswerHistory } from "@supaterm/client-runtime/work-log/user-input";
 import { summarizeToolGroup } from "@supaterm/client-runtime/work-log/presentation";
@@ -35,6 +36,7 @@ import {
   resolveWorkRowCopyText,
   workEntryRowLabel,
   createThreadFeedCache,
+  feedReplyIsInProgress,
   deriveThreadFeedPresentation,
   messageFoldRunId,
   threadFeedActivityIsVisible,
@@ -5629,4 +5631,14 @@ it("names the running command while a Read sent with it waits its turn", () => {
     live: true,
     summary: "Running vp",
   });
+});
+
+it("holds back a run-less reply's footer only while run-less work is active", () => {
+  const imported = { runId: null, streaming: false };
+  const idle = { unsettledRunId: null, runlessWorkActive: false };
+  expect(feedReplyIsInProgress(imported, idle)).toBe(false);
+  expect(feedReplyIsInProgress(imported, { ...idle, unsettledRunId: RunId.make("run") })).toBe(
+    false,
+  );
+  expect(feedReplyIsInProgress(imported, { ...idle, runlessWorkActive: true })).toBe(true);
 });

@@ -1,5 +1,6 @@
 import { useAtomCommand } from "~/state/use-atom-command";
-import type { EnvironmentId, PullRequestRef, PullRequestReviewVerdict } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { PullRequestRef, PullRequestReviewVerdict } from "@supaterm/contracts/pullRequest";
 import { CheckIcon, CircleXIcon, MessageSquareIcon } from "@supaterm/icons";
 import { useEffect, useState, type ReactNode, type RefObject } from "react";
 

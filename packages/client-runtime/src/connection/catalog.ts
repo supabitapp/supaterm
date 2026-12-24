@@ -1,9 +1,6 @@
-import {
-  DesktopSshEnvironmentTargetSchema,
-  EnvironmentId,
-  ForwardCompatibleOptional,
-  IrohRoute,
-} from "@supaterm/contracts";
+import { EnvironmentId, ForwardCompatibleOptional } from "@supaterm/contracts/baseSchemas";
+import { DesktopSshEnvironmentTargetSchema } from "@supaterm/contracts/ipc";
+import { IrohRoute } from "@supaterm/contracts/relay";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 

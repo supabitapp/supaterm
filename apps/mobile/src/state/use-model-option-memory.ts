@@ -1,4 +1,4 @@
-import type { ProviderOptionSelection } from "@supaterm/contracts";
+import type { ProviderOptionSelection } from "@supaterm/contracts/model";
 import { appAtomRegistry } from "./atom-registry";
 import {
   modelOptionMemoryAtom,

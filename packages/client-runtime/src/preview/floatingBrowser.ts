@@ -1,4 +1,4 @@
-import type { PreviewNavStatus } from "@supaterm/contracts";
+import type { PreviewNavStatus } from "@supaterm/contracts/preview";
 
 /** Reveal a page after it loads, retaining it through subsequent navigations. */
 export function shouldShowFloatingBrowser(

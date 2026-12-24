@@ -3,7 +3,7 @@ import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeSqlite from "node:sqlite";
 
-import { SERVER_EXIT_CODE_STATE_DIR_OWNED } from "@supaterm/contracts";
+import { SERVER_EXIT_CODE_STATE_DIR_OWNED } from "@supaterm/contracts/desktopBootstrap";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Context from "effect/Context";

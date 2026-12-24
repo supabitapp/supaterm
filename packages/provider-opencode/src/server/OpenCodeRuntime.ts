@@ -1,4 +1,4 @@
-import type { ModelSelection } from "@supaterm/contracts";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";

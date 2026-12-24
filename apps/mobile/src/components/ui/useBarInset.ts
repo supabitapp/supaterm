@@ -64,9 +64,6 @@ export function useContentBottomInset(): number {
   return Platform.OS === "ios" ? (columnMetrics?.safeArea.bottom ?? insets.bottom) : 0;
 }
 
-/** How far a sheet's glass bar and its blur cover the content on iOS; Android draws the bar above. */
-export const SHEET_BAR_OVERLAP = Platform.OS === "ios" ? 100 : 0;
-
 /** Where a sheet's scrolling content ends: clear of the bottom safe area, with a little room. */
 export function useSheetContentBottomInset(): number {
   const insets = useSafeAreaInsets();

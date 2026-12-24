@@ -1,13 +1,15 @@
 import {
   DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE,
   DESKTOP_UPDATE_IN_PROGRESS_TTL_MS,
+} from "@supaterm/contracts/desktopBootstrap";
+import {
   DesktopUpdateChannelSchema,
   type DesktopRuntimeInfo,
   type DesktopUpdateActionResult,
   type DesktopUpdateChannel,
   type DesktopUpdateCheckResult,
   type DesktopUpdateState,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/ipc";
 import { errorTag } from "@supaterm/shared/observability";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";

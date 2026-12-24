@@ -2,12 +2,12 @@ import { resetCreditFailureText } from "@supaterm/client-runtime/state/usage";
 import { resetCreditChoices } from "@supaterm/shared/usageLimitsCopy";
 import { useAtomValue } from "@effect/atom-react";
 import { msg, T, useGT, useMessages } from "gt-react-native";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   ProviderConsumeResetCreditInput,
   ProviderConsumeResetCreditOutcome,
   ServerProviderResetCredits,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/providerUsageLimits";
 import { type ResetCreditChoice } from "@supaterm/shared/usageLimits";
 import { useState } from "react";
 import { Pressable, View } from "react-native";

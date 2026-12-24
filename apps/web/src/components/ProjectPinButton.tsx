@@ -1,4 +1,4 @@
-import type { ResolvedKeybindingsConfig } from "@supaterm/contracts";
+import type { ResolvedKeybindingsConfig } from "@supaterm/contracts/keybindings";
 import { PinIcon, PinOffIcon } from "@supaterm/icons";
 import type { KeyboardEvent } from "react";
 

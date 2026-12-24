@@ -1,4 +1,5 @@
-import { MessageId, RunId, type ScreenReaderAnnouncements } from "@supaterm/contracts";
+import { MessageId, RunId } from "@supaterm/contracts/baseSchemas";
+import type { ScreenReaderAnnouncements } from "@supaterm/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { TimelineEntry, WorkLogEntry } from "../../session-logic";

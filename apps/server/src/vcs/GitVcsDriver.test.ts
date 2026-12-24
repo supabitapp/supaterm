@@ -13,17 +13,17 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
-import { ChildProcessSpawner } from "effect/process";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Metric from "effect/Metric";
 import { assert, describe, it } from "@effect/vitest";
 
+import { CheckpointRef } from "@supaterm/contracts/baseSchemas";
+import { GitCommandError } from "@supaterm/contracts/git";
 import {
-  CheckpointRef,
-  GitCommandError,
   type VcsError,
   VcsProcessExitError,
   VcsProcessTimeoutError,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/vcs";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as ServerConfig from "../config.ts";
 import { gitCommandDuration, gitCommandsTotal } from "../observability/Metrics.ts";
@@ -904,6 +904,12 @@ it.effect.each([
       fs.remove(path.join(cwd, ".git", "supaterm-checkpoint-indexes"), { recursive: true }),
   },
   {
+    name: "the listing of captured paths ends early",
+    reuses: false,
+    cutListing: true,
+    change: ({ write }: CaptureIndexChange) => write(".gitignore", "small.txt\n"),
+  },
+  {
     name: "the kept index uses another index version",
     reuses: true,
     change: ({ gitWithIndex, fs, path, cwd }: CaptureIndexChange) =>
@@ -943,6 +949,7 @@ it.effect.each([
     file = "nested/large.txt",
     workspace = "",
     newScope = false,
+    cutListing = false,
     reuses,
     setup,
     change,
@@ -962,6 +969,13 @@ it.effect.each([
               input.args.includes("read-tree")
             )
               rebuilt++;
+            const onStdoutChunk = input.onStdoutChunk;
+            if (cutListing && onStdoutChunk && input.args.includes("diff-tree")) {
+              return liveProcess.run({
+                ...input,
+                onStdoutChunk: (chunk) => onStdoutChunk(chunk.subarray(0, -1)),
+              });
+            }
             return input.args.includes("update-ref")
               ? liveProcess.run(input).pipe(Effect.tap(() => afterPublish))
               : liveProcess.run(input);

@@ -5,12 +5,14 @@ import {
 import { isBenchmarkingAddressHost } from "@supaterm/shared/hostClassification";
 import {
   DesktopServerExposureModeSchema,
-  type AdvertisedEndpoint,
-  type AdvertisedEndpointProvider,
   type DesktopServerExposureMode,
   type DesktopServerExposureState,
   type DesktopServerExposureStatus,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/ipc";
+import type {
+  AdvertisedEndpoint,
+  AdvertisedEndpointProvider,
+} from "@supaterm/contracts/remoteAccess";
 import {
   isTailscaleIpv4Address,
   readTailscaleServeRootHolder,

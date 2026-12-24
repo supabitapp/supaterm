@@ -2,8 +2,8 @@ import {
   AgentToolsListError,
   type AgentToolsList,
   type AgentToolsListInput,
-  type ServerSettingsError,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/agentTools";
+import type { ServerSettingsError } from "@supaterm/contracts/settings";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

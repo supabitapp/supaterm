@@ -10,8 +10,11 @@ import {
   type AtomCommandResult,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
-import { AsyncResult } from "effect/reactivity";
-import { pullRequestConversationThreads, type PullRequestThreadComment } from "@supaterm/contracts";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import {
+  pullRequestConversationThreads,
+  type PullRequestThreadComment,
+} from "@supaterm/contracts/pullRequest";
 import { useRef, useState } from "react";
 import { ScrollView, View, type ScrollViewInstance } from "react-native";
 import { KeyboardAvoidingView, useKeyboardState } from "react-native-keyboard-controller";

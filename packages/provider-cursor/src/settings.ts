@@ -1,4 +1,6 @@
-import { CustomModelSetting, makeProviderSettingsSchema, TrimmedString } from "@supaterm/contracts";
+import { TrimmedString } from "@supaterm/contracts/baseSchemas";
+import { CustomModelSetting } from "@supaterm/contracts/model";
+import { makeProviderSettingsSchema } from "@supaterm/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

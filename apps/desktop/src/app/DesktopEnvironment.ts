@@ -3,7 +3,7 @@ import type {
   DesktopAppStageLabel,
   DesktopRuntimeArch,
   DesktopRuntimeInfo,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/ipc";
 import { resolveDefaultSupatermHome } from "@supaterm/shared/supatermHome";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";

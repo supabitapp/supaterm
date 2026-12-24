@@ -1,5 +1,5 @@
+import type { GuestShareAccess } from "@supaterm/contracts/guestShare";
 import type {
-  GuestShareAccess,
   OrchestrationV2AppThread,
   OrchestrationV2CheckpointScope,
   OrchestrationV2ConversationMessage,
@@ -11,7 +11,7 @@ import type {
   OrchestrationV2ThreadHistoryPage,
   OrchestrationV2ThreadProjection,
   OrchestrationV2TurnItem,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import * as Struct from "effect/Struct";
 
 /** A notice without the threads and the linked machine it is about. */

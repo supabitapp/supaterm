@@ -18,7 +18,7 @@ import {
   type BulkThreadActionsPlan,
   type ThreadSelectionState,
 } from "@supaterm/client-runtime/state/thread-selection";
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { SnoozePresetSetting } from "@supaterm/contracts/settings";
 import * as Haptics from "expo-haptics";
 import { part, plural, useGT, useMessages } from "gt-react-native";

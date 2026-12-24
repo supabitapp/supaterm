@@ -1,5 +1,6 @@
 import { type KnownTerminalSession } from "@supaterm/client-runtime/state/terminal";
-import { DEFAULT_TERMINAL_ID, type ProjectScript } from "@supaterm/contracts";
+import type { ProjectScript } from "@supaterm/contracts/project";
+import { DEFAULT_TERMINAL_ID } from "@supaterm/contracts/terminal";
 import { fileBasename, isWindowsAbsolutePath } from "@supaterm/shared/path";
 import { projectScriptMenuLabel } from "@supaterm/shared/projectScriptsCopy";
 import { nextTerminalId } from "@supaterm/shared/terminalLabels";

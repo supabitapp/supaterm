@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 
 export interface NativeMarkdownTextStyle {
   readonly selectionColor?: string;
@@ -98,7 +98,7 @@ export interface SelectableMarkdownTextProps {
   readonly onFileContextMenuAction?: (href: string, actionId: string) => void;
   readonly linkCustomization?: (href: string) => MarkdownLinkCustomization | undefined;
   /** The repository whose change request links read as a bare `#123`. */
-  readonly repositoryIdentity?: import("@supaterm/contracts").RepositoryIdentity | null;
+  readonly repositoryIdentity?: import("@supaterm/contracts/environment").RepositoryIdentity | null;
   readonly contextClipboardFragment?: string;
   /** Shown ahead of Copy in the menu for selected text. */
   readonly selectionMenuItems?: ReadonlyArray<MarkdownSelectionMenuItem>;

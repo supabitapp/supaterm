@@ -1,4 +1,5 @@
-import type { ProviderDriverKind, ProviderInstanceId, ServerProvider } from "@supaterm/contracts";
+import type { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import type * as Stream from "effect/Stream";
 import type { ManagedServerProvider } from "@supaterm/provider-core/server/snapshot";
 

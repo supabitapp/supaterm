@@ -5,7 +5,7 @@ import type {
   CodexMicroInputEvent,
   CodexMicroSlotStatus,
   CodexMicroThreadRef,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/codexMicro";
 import { useSyncExternalStore } from "react";
 
 import { useDesktopDeviceState } from "../../hooks/useDesktopDeviceState";

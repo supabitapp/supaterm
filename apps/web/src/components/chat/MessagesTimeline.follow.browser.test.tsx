@@ -1,5 +1,5 @@
 import { act, render as renderUi, type Screen } from "../../../test/render";
-import { EnvironmentId, MessageId } from "@supaterm/contracts";
+import { EnvironmentId, MessageId } from "@supaterm/contracts/baseSchemas";
 import type { LegendListRef } from "@legendapp/list/react";
 import { createRef, type ComponentProps, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";

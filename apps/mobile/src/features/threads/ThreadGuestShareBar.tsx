@@ -6,8 +6,9 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
-import { guestShareAccess, type ScopedThreadRef, type ThreadGuestShare } from "@supaterm/contracts";
-import { Atom } from "effect/reactivity";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import { guestShareAccess, type ThreadGuestShare } from "@supaterm/contracts/guestShare";
+import * as Atom from "effect/reactivity/Atom";
 import { useNavigation } from "@react-navigation/native";
 import { type M, useMessages, msg, useGT } from "gt-react-native";
 import { useMemo, useState } from "react";

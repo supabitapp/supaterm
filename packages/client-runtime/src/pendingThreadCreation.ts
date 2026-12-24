@@ -1,13 +1,13 @@
 import type {
   EnvironmentId,
   MessageId,
-  ModelSelection,
-  OrchestrationMessageContext,
-  OrchestrationV2CreationSource,
   ProjectId,
-  RuntimeMode,
   ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationMessageContext } from "@supaterm/contracts/composerContext";
+import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import type { OrchestrationV2CreationSource } from "@supaterm/contracts/orchestrationV2";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import * as DateTime from "effect/DateTime";
 
 import { presentThreadShell } from "./state/shell.ts";

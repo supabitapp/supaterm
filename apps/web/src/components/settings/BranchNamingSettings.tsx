@@ -1,11 +1,11 @@
 import { useRef } from "react";
 import {
   BRANCH_NAMING_CHOICES,
-  type BranchNamingChoice,
   branchNamingChoiceOf,
   branchNamingChoicePatch,
   DEFAULT_SERVER_SETTINGS,
-} from "@supaterm/contracts";
+  type BranchNamingChoice,
+} from "@supaterm/contracts/settings";
 
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";

@@ -1,4 +1,4 @@
-import type { ServerSelfUpdateOutcome } from "@supaterm/contracts";
+import type { ServerSelfUpdateOutcome } from "@supaterm/contracts/server";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Cause from "effect/Cause";

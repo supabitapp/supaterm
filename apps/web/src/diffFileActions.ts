@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@supaterm/contracts";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { joinPath } from "@supaterm/shared/fileLinks";
 import {
   isAbsolutePath,

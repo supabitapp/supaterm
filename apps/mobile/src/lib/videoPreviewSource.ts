@@ -1,9 +1,6 @@
-import {
-  SOURCE_CONTROL_MEDIA_ASSET,
-  type AssetResource,
-  type ChatFileAttachment,
-  type EnvironmentId,
-} from "@supaterm/contracts";
+import { SOURCE_CONTROL_MEDIA_ASSET, type AssetResource } from "@supaterm/contracts/assets";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ChatFileAttachment } from "@supaterm/contracts/chatAttachment";
 import { videoMimeType } from "@supaterm/shared/video";
 
 import type { DraftComposerFileAttachment } from "./composerImages";

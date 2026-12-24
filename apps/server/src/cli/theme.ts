@@ -6,7 +6,7 @@ import {
   EnvironmentThemeFile,
   EnvironmentThemeId,
   environmentThemeFileHasColors,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/server";
 import { themeCssLoadsRemoteFiles } from "@supaterm/shared/themeCss";
 import { BUILT_IN_THEME_IDS, UNPUBLISHABLE_THEME_IDS } from "@supaterm/shared/themePalettes";
 import * as Config from "effect/Config";
@@ -17,7 +17,9 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import { Argument, Command, Flag } from "effect/cli";
+import * as Argument from "effect/cli/Argument";
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
 
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import {

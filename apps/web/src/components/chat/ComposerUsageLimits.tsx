@@ -1,5 +1,6 @@
 import { limitsNotice } from "@supaterm/shared/usageLimitsCopy";
-import type { EnvironmentId, UsageLimitsReport } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { UsageLimitsReport } from "@supaterm/contracts/providerUsageLimits";
 import type { TimestampFormat } from "@supaterm/contracts/settings";
 import { GaugeIcon } from "@supaterm/icons";
 

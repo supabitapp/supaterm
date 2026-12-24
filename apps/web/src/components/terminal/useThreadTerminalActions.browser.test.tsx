@@ -1,5 +1,6 @@
-import { EnvironmentId, ProjectId, ThreadId, type ScopedThreadRef } from "@supaterm/contracts";
-import { AsyncResult } from "effect/reactivity";
+import { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useEffect } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 

@@ -1,5 +1,8 @@
 import { projectCloneProgressSummary } from "@supaterm/client-runtime/contract-labels";
-import { projectCloneDisplayName, type ProjectCloneSnapshot } from "@supaterm/contracts";
+import {
+  projectCloneDisplayName,
+  type ProjectCloneSnapshot,
+} from "@supaterm/contracts/projectClone";
 import type { ComponentProps } from "react";
 import { Pressable, View } from "react-native";
 

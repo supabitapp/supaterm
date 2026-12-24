@@ -1,4 +1,4 @@
-import { ThreadId, TurnItemId } from "@supaterm/contracts";
+import { ThreadId, TurnItemId } from "@supaterm/contracts/baseSchemas";
 import { assert, it } from "@effect/vitest";
 import * as NodeSqliteClient from "@supaterm/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";

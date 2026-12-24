@@ -1,19 +1,22 @@
 import * as TestClock from "effect/testing/TestClock";
+import type {
+  AuthEnvironmentScope,
+  AuthSessionState,
+  EnvironmentAuthorizationError,
+} from "@supaterm/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@supaterm/contracts/environment";
 import {
   PeerLink,
   PeerLinkSummary,
+  type PeerLinkSummary as PeerLinkSummaryType,
+} from "@supaterm/contracts/peerLink";
+import {
   ProjectReadFileError,
   ProjectReadFileResult,
-  WS_METHODS,
-  type AuthEnvironmentScope,
-  type AuthSessionState,
-  type EnvironmentAuthorizationError,
-  type EnvironmentId,
-  type PeerLinkSummary as PeerLinkSummaryType,
-  type ProjectId,
   type ProjectReadFileResult as ProjectReadFileResultType,
-  type ScopedProjectRef,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/project";
+import { WS_METHODS } from "@supaterm/contracts/rpc";
 import { expect } from "@effect/vitest";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
@@ -23,7 +26,9 @@ import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import {
   requestGuarded,

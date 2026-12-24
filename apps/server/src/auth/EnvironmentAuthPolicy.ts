@@ -1,4 +1,4 @@
-import type { ServerAuthDescriptor, ServerAuthPolicy } from "@supaterm/contracts";
+import type { ServerAuthDescriptor, ServerAuthPolicy } from "@supaterm/contracts/auth";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

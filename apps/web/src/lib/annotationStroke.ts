@@ -1,4 +1,4 @@
-import type { PreviewAnnotationPoint, PreviewAnnotationRect } from "@supaterm/contracts";
+import type { PreviewAnnotationPoint, PreviewAnnotationRect } from "@supaterm/contracts/ipc";
 
 const STROKE_SEGMENTS_PER_PATH = 100;
 

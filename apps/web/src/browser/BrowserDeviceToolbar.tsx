@@ -3,7 +3,7 @@ import {
   PREVIEW_VIEWPORT_MAX_DIMENSION,
   PREVIEW_VIEWPORT_MIN_DIMENSION,
   type PreviewViewportSetting,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/preview";
 import { PREVIEW_VIEWPORT_PRESETS, resolvePreviewViewport } from "@supaterm/shared/previewViewport";
 import { LinkHorizontalIcon, UnlinkIcon, XIcon } from "@supaterm/icons";
 import { useState } from "react";

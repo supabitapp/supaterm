@@ -1,4 +1,4 @@
-import type { ClientConnectionMethod, EnvironmentId } from "@supaterm/contracts";
+import type { ClientConnectionMethod, EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { RemoteEnvironmentAuthError } from "../authorization/remote.ts";
 import type { RelayTunnelFailure } from "@supaterm/shared/relay/protocol";
 import {
@@ -124,6 +124,8 @@ export function mapRemoteEnvironmentError(
         traceId: error.traceId,
         hop: "server",
         via,
+        failureCause: "server_error",
+        httpStatus: 500,
       });
     case "RemoteEnvironmentAuthUndeclaredStatusError":
       if (error.relayFailure !== undefined) return relayTunnelError(error.relayFailure);

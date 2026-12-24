@@ -1,11 +1,11 @@
+import type { ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
   isListedThreadLineage,
   isOrchestrationV2RunInProgress,
   isOrchestrationV2RunNotYetRunning,
   isProviderNativeSubagentThread,
   type OrchestrationV2ThreadShell,
-  type ThreadId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import {
   isSnoozed,

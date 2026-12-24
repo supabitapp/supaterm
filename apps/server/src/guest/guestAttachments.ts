@@ -1,7 +1,7 @@
 import {
   GUEST_MESSAGE_MAX_ATTACHMENT_BYTES,
   GUEST_MESSAGE_MAX_ATTACHMENTS,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/guestShare";
 import { splitsSurrogatePair } from "@supaterm/shared/assistantCitations";
 import { imageMimeType } from "@supaterm/shared/image";
 import { markdownDestinationHostPath } from "@supaterm/shared/markdownLinks";

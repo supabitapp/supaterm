@@ -1,8 +1,6 @@
-import {
-  AuthTerminalOperateScope,
-  type EnvironmentId,
-  type ScopedThreadRef,
-} from "@supaterm/contracts";
+import { AuthTerminalOperateScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,

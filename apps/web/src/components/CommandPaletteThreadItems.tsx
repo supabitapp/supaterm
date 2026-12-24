@@ -13,11 +13,11 @@ import {
   pickedQuery,
   rankMessageMatches,
 } from "@supaterm/shared/paletteSearch";
-import type { EnvironmentId, ThreadId } from "@supaterm/contracts";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
 import { MessageSquareIcon } from "@supaterm/icons";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { createContext, use, useState } from "react";
 
 import {

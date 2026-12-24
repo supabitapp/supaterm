@@ -1,4 +1,4 @@
-import { EnvironmentId, RunId, ThreadId } from "@supaterm/contracts";
+import { EnvironmentId, RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { useEffect } from "react";
 import { act, render as renderUi, type Screen } from "../../test/render";
 import { expect, it, vi } from "vite-plus/test";

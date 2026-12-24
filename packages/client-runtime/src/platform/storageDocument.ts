@@ -1,4 +1,4 @@
-import { EnvironmentId, ForwardCompatibleArray } from "@supaterm/contracts";
+import { EnvironmentId, ForwardCompatibleArray } from "@supaterm/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

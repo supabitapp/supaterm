@@ -1,11 +1,11 @@
-import {
-  DEFAULT_CLIENT_SETTINGS,
-  type SidePulseDevice,
-  type SidePulseDeviceError,
-  type SidePulseDeviceState,
-  type SidePulseLedState,
-  type SidePulseSettings,
-} from "@supaterm/contracts";
+import { DEFAULT_CLIENT_SETTINGS } from "@supaterm/contracts/settings";
+import type {
+  SidePulseDevice,
+  SidePulseDeviceError,
+  SidePulseDeviceState,
+  SidePulseLedState,
+  SidePulseSettings,
+} from "@supaterm/contracts/sidePulse";
 import {
   SIDE_PULSE_OFF_PROGRAM,
   sidePulsePreviewMs,

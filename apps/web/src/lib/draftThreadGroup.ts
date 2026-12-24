@@ -1,5 +1,6 @@
 import { threadGroupName } from "@supaterm/client-runtime/state/thread-groups";
-import type { EnvironmentId, ThreadGroup } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ThreadGroup } from "@supaterm/contracts/orchestrationV2";
 
 import { readEnvironmentThreadGroupsEnabled, readThreadShells } from "../state/entities";
 import { randomUUID } from "./utils";

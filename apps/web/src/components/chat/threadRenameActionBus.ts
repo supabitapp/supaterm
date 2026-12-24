@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@supaterm/contracts";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 
 const THREAD_RENAME_START_EVENT = "supaterm:thread-rename-start";
 

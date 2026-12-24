@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { composerDraftHasUserContent } from "./pending-new-tasks-model";
 import { composerDraftsAtom } from "./use-composer-drafts";

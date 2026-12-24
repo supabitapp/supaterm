@@ -1,4 +1,5 @@
-import { RuntimeMode, type ResolvedKeybindingsConfig } from "@supaterm/contracts";
+import type { ResolvedKeybindingsConfig } from "@supaterm/contracts/keybindings";
+import { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import { memo, type ReactNode } from "react";
 import { EllipsisIcon } from "@supaterm/icons";
 import {

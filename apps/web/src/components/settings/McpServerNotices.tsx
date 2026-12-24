@@ -10,11 +10,9 @@ import {
   removeMcpServerPatch,
   type McpServerSource,
 } from "@supaterm/client-runtime/tools-settings";
-import {
-  AuthSettingsWriteScope,
-  isManagedSettingPath,
-  type EnvironmentId,
-} from "@supaterm/contracts";
+import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { isManagedSettingPath } from "@supaterm/contracts/managedPolicy";
 import { EllipsisIcon, PencilIcon, Trash2Icon } from "@supaterm/icons";
 import { isAgentMcpServerOff } from "@supaterm/shared/agentTools";
 import { useNavigate } from "@tanstack/react-router";

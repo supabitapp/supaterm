@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { PullRequestReviewThread } from "@supaterm/contracts";
+import type { PullRequestReviewThread } from "@supaterm/contracts/pullRequest";
 import type { NativeReviewDiffData } from "../review/nativeReviewDiffAdapter";
 import { annotatePullRequestDiff } from "./pullRequestDiffComments";
 const data: NativeReviewDiffData = {

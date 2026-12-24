@@ -1,4 +1,4 @@
-import type { StorageCleanupSettings, WorktreeCleanupRules } from "@supaterm/contracts";
+import type { StorageCleanupSettings, WorktreeCleanupRules } from "@supaterm/contracts/settings";
 import { resolvePastedPath } from "@supaterm/shared/path";
 import { resolveWorktreeCleanup } from "@supaterm/shared/projectSettings";
 import { useRef, useState } from "react";

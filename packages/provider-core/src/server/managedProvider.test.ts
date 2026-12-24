@@ -1,11 +1,7 @@
 import { describe, it, assert } from "@effect/vitest";
-import {
-  DEFAULT_SERVER_SETTINGS,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ServerSettingsError,
-  type ServerProvider,
-} from "@supaterm/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerProvider } from "@supaterm/contracts/server";
+import { DEFAULT_SERVER_SETTINGS, ServerSettingsError } from "@supaterm/contracts/settings";
 import { createModelCapabilities } from "@supaterm/shared/model";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

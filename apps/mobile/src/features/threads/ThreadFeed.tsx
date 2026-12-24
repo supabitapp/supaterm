@@ -1,5 +1,28 @@
 import { hasThreadLinks } from "@supaterm/shared/threadLinks";
-import type { ScopedThreadRef } from "@supaterm/contracts";
+import { AuthFilesystemReadScope } from "@supaterm/contracts/auth";
+import {
+  ThreadId,
+  MessageId,
+  type EnvironmentId,
+  type RunId,
+  type ScheduledTaskId,
+  type TurnItemId,
+} from "@supaterm/contracts/baseSchemas";
+import type {
+  ChatAttachment,
+  ChatFileAttachment,
+  ChatImageAttachment,
+} from "@supaterm/contracts/chatAttachment";
+import type {
+  OrchestrationMessageContext,
+  ReviewCommentContextRecord,
+} from "@supaterm/contracts/composerContext";
+import type { ScopedThreadRef, RepositoryIdentity } from "@supaterm/contracts/environment";
+import type {
+  OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2TurnItem,
+} from "@supaterm/contracts/orchestrationV2";
+import { isThreadMoveMessage } from "@supaterm/contracts/orchestratorMcp";
 import { useAtomValue } from "@effect/atom-react";
 import {
   linkPastedSecretReferences,
@@ -8,7 +31,7 @@ import {
 import { perfProbe, type PerfProbe } from "../development/perf-probe-hooks";
 import { codexArtifactTemplatePresentationLabel } from "@supaterm/shared/codexArtifactTemplatesCopy";
 import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { CollapsibleUserMessageBody } from "./CollapsibleUserMessageBody";
 import { toServerClock } from "@supaterm/client-runtime/clock";
 import {
@@ -77,24 +100,6 @@ import {
 } from "@supaterm/client-runtime/user-message";
 import { canForkProjectedAssistantItem } from "@supaterm/client-runtime/state/thread-workflows";
 import type { WorkflowOpening } from "@supaterm/client-runtime/state/subagentRuntime";
-import {
-  AuthFilesystemReadScope,
-  type OrchestrationMessageContext,
-  type ReviewCommentContextRecord,
-  ThreadId,
-  type ChatAttachment,
-  type ChatFileAttachment,
-  type ChatImageAttachment,
-  type EnvironmentId,
-  isThreadMoveMessage,
-  MessageId,
-  type OrchestrationV2ProjectedTurnItem,
-  type OrchestrationV2TurnItem,
-  type RepositoryIdentity,
-  type RunId,
-  type ScheduledTaskId,
-  type TurnItemId,
-} from "@supaterm/contracts";
 import type { ToolCallVisibility } from "@supaterm/contracts/settings";
 import {
   createMessageJumpRunner,
@@ -307,6 +312,7 @@ import {
   feedEntryHistoryEndOrdinal,
   failedFeedRunIds,
   deriveThreadFeedPresentation,
+  feedReplyIsInProgress,
   threadFeedRunIsInProgress,
   isContextCompactionActivityGroup,
   isContextHandoffActivityGroup,
@@ -322,6 +328,13 @@ import {
   messageFoldRunId,
   threadFeedEntryMatchesSource,
 } from "../../lib/threadActivity";
+import {
+  expandRunFold,
+  INITIAL_RUN_FOLDS,
+  runFoldsAfterLatestRunChange,
+  toggleRunFold,
+  type RunFolds,
+} from "@supaterm/client-runtime/work-log/run-folds";
 import {
   historyGapSeamsByRow,
   INITIAL_THREAD_HISTORY_AUTO_LOAD_STATE,
@@ -2366,6 +2379,7 @@ function renderFeedEntry(
     readonly workRowSizing: ReturnType<typeof deriveThreadWorkLogSizing>;
     readonly workGroupScrollPositions: Map<string, ThreadWorkGroupScrollPosition>;
     readonly inProgressTurnId: RunId | null;
+    readonly runlessWorkActive: boolean;
     /** The last steer the agent has yet to read, which explains the wait for all of them. */
     readonly waitingSteerId: string | null;
     readonly compactionIdleAgesByEntryId: ReadonlyMap<string, string>;
@@ -2710,7 +2724,11 @@ function renderFeedEntry(
     // removes that pass.
     const hasWideBlock = hasWideMarkdownBlock(renderedText, WIDE_MARKDOWN_BLOCK_OPTIONS);
     const showAssistantMeta =
-      entry.terminalAssistant && message.runId !== props.inProgressTurnId && !message.streaming;
+      entry.terminalAssistant &&
+      !feedReplyIsInProgress(message, {
+        unsettledRunId: props.inProgressTurnId,
+        runlessWorkActive: props.runlessWorkActive,
+      });
     const modelSwitch =
       message.projectedItem?.item.type === "user_message"
         ? message.projectedItem.item.modelSwitch
@@ -3653,17 +3671,18 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     readonly copiedRowId: string | null;
     readonly expandedWorkGroups: Record<string, boolean>;
     readonly expandedWorkRows: Record<string, boolean>;
-    readonly expandedTurnIds: ReadonlySet<RunId>;
+    readonly runFolds: RunFolds;
     readonly revealedMessageId: MessageId | null;
   }>({
     copiedRowId: null,
     expandedWorkGroups: {},
     expandedWorkRows: {},
-    expandedTurnIds: new Set(),
+    runFolds: INITIAL_RUN_FOLDS,
     revealedMessageId: null,
   });
-  const { copiedRowId, expandedWorkGroups, expandedWorkRows, expandedTurnIds, revealedMessageId } =
+  const { copiedRowId, expandedWorkGroups, expandedWorkRows, runFolds, revealedMessageId } =
     interactionState;
+  const expandedTurnIds = runFolds.expandedRunIds;
   const markdownLinkRequest = useRef<AbortController | null>(null);
   const onInlinePlaybackStart = () => {
     markdownLinkRequest.current?.abort();
@@ -4234,8 +4253,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
                 ...(target.relativePath
                   ? {
                       relativePath:
-                        resolveWorkspaceRelativeFilePath(props.workspaceRoot, fullPath) ??
-                        target.relativePath,
+                        resolveWorkspaceRelativeFilePath(props.workspaceRoot, fullPath) ?? fullPath,
                     }
                   : {}),
               },
@@ -4421,6 +4439,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const inProgressTurnId = threadFeedRunIsInProgress(props.latestRun)
     ? props.latestRun.runId
     : null;
+  const runlessWorkActive = props.runlessWorkActive ?? false;
   const waitingSteerId =
     inProgressTurnId === null
       ? null
@@ -4447,6 +4466,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     dispatchingMessageId: props.dispatchingMessageId,
     canEditPending: props.onEditPendingMessage !== null,
     inProgressTurnId,
+    runlessWorkActive,
     waitingSteerId,
     copiedRowId,
     expandedWorkGroups,
@@ -4876,27 +4896,16 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     historyLoading,
   ]);
   const compactionIdleAgesByEntryId = threadFeedCompactionIdleAges(props.feed);
-  // An interrupted run unfolds; a run that is no longer latest folds back.
   const [previousLatestRun, setPreviousLatestRun] = useState(props.latestRun);
   if (previousLatestRun !== props.latestRun) {
     setPreviousLatestRun(props.latestRun);
     const latest = props.latestRun;
     const previous = previousLatestRun;
     if (latest && previous) {
-      if (latest.runId !== previous.runId) {
-        if (expandedTurnIds.has(previous.runId)) {
-          setInteractionState((current) => {
-            const next = new Set(current.expandedTurnIds);
-            next.delete(previous.runId);
-            return { ...current, expandedTurnIds: next };
-          });
-        }
-      } else if (previous.status === "running" && latest.status === "interrupted") {
-        setInteractionState((current) => ({
-          ...current,
-          expandedTurnIds: new Set(current.expandedTurnIds).add(latest.runId),
-        }));
-      }
+      setInteractionState((current) => {
+        const next = runFoldsAfterLatestRunChange(current.runFolds, previous, latest);
+        return next === current.runFolds ? current : { ...current, runFolds: next };
+      });
     }
   }
 
@@ -4940,17 +4949,18 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     disclosureSettleFrameRef.current = requestAnimationFrame(waitForMotion);
   };
 
+  const working = props.activeWorkStartedAt !== null || props.runlessWorkActive === true;
   const captureDisclosurePosition = (
     anchorKey: string,
     pauseLiveFollow = false,
     motionStartedAt?: number,
   ) => {
     const list = listRef.current;
-    const working = props.activeWorkStartedAt !== null || props.runlessWorkActive === true;
     if (list && (pauseLiveFollow || !(working && list.getState().isFollowingEnd))) {
       list.cancelScroll();
       list.anchorVisibleContent({ key: anchorKey });
     }
+    if (working) return;
     disclosureAnchorKeyRef.current = anchorKey;
     disclosureMotionUntilRef.current =
       motionStartedAt !== undefined && !reduceMotion && !isKeyboardMotionSuppressed()
@@ -4964,7 +4974,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const preserveDisclosurePosition = useStableCallback(captureDisclosurePosition);
 
   const handleItemSizeChanged = (info: { readonly itemKey: string; readonly size: number }) => {
-    if (disclosureAnchorKeyRef.current !== null) {
+    // A stream can resize rows every frame. Let an idle toggle finish if work starts mid-hold.
+    if (!working && disclosureAnchorKeyRef.current !== null) {
       settleDisclosureAfterLayout();
     }
     const reflowAnchor = reflowAnchorRef.current;
@@ -5071,15 +5082,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
 
   const onToggleTurnFold = (runId: RunId) => {
     preserveDisclosurePosition(`run-fold:${runId}`);
-    setInteractionState((current) => {
-      const next = new Set(current.expandedTurnIds);
-      if (next.has(runId)) {
-        next.delete(runId);
-      } else {
-        next.add(runId);
-      }
-      return { ...current, expandedTurnIds: next };
-    });
+    setInteractionState((current) => ({
+      ...current,
+      runFolds: toggleRunFold(current.runFolds, runId),
+    }));
   };
 
   const [advanceMessageJump] = useState(createMessageJumpRunner);
@@ -5120,9 +5126,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
           setInteractionState((current) => ({
             ...current,
             revealedMessageId: messageId,
-            expandedTurnIds: runId
-              ? new Set(current.expandedTurnIds).add(runId)
-              : current.expandedTurnIds,
+            runFolds: runId ? expandRunFold(current.runFolds, runId) : current.runFolds,
           }));
         },
         loadEarlier: (messageId) => props.historyControls?.onLoadEarlier(messageId),
@@ -5328,6 +5332,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             workRowSizing,
             workGroupScrollPositions,
             inProgressTurnId,
+            runlessWorkActive,
             waitingSteerId,
             compactionIdleAgesByEntryId,
             resolve: messages,

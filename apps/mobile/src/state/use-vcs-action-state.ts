@@ -1,12 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
 import { secondTick } from "@supaterm/client-runtime/clock";
-import type { ScopedThreadRef } from "@supaterm/contracts";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import {
   type VcsActionState,
   type VcsActionTarget,
   vcsActionLabelText,
 } from "@supaterm/client-runtime/state/vcs";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useSyncExternalStore } from "react";
 import { msg, useMessages } from "gt-react-native";
 

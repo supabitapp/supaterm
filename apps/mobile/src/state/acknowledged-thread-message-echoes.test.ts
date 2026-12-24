@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
-import { Atom, AtomRegistry } from "effect/reactivity";
-import { CommandId, EnvironmentId, MessageId, ThreadId } from "@supaterm/contracts";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import { CommandId, EnvironmentId, MessageId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { EnvironmentThread } from "@supaterm/client-runtime/state/models";
 import {
   v2Projection,

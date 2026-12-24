@@ -9,7 +9,8 @@ import {
 } from "@supaterm/client-runtime/state/thread-workflows";
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
-import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@supaterm/contracts";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { AtSignIcon, MaximizeIcon, TrashIcon } from "@supaterm/icons";
 import { threadContextRecord } from "@supaterm/shared/composerContextReferences";
 import { useState } from "react";

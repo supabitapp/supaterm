@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "rea
 import { View } from "react-native";
 import type { AppSymbolName } from "../../components/ui/AppSymbol";
 import { Toast } from "../../components/ui/Toast";
+import { StoreUpdateToast } from "../app-store/StoreUpdateToast";
 import { HostPressurePill, type OpenThread } from "./HostPressurePill";
 import {
   dismissThreadUndoNotice,
@@ -26,7 +27,8 @@ const NOTICE_CONTENT = {
 } satisfies Record<Notice["action"], { message: string | Msg; icon: AppSymbolName }>;
 
 /**
- * The bottom notice slot: an undo while one is offered, otherwise the machine load pill.
+ * The bottom notice slot: an undo while one is offered, then the machine load pill, then a store
+ * update.
  * `onClearanceChange` reports how far above the bottom a list must end to stay clear of the
  * pill. The brief undo notice keeps what was reserved, so the list does not jump around it.
  */
@@ -68,13 +70,15 @@ export function ThreadUndoNotice(props: {
     );
   }
   if (notice === null) {
+    const reportPillHeight = (height: number | null) => {
+      pillHeight.current = height;
+      reportClearance(bottom);
+    };
     return (
       <HostPressurePill
         onOpenThread={props.onOpenThread}
-        onCollapsedHeightChange={(height) => {
-          pillHeight.current = height;
-          reportClearance(bottom);
-        }}
+        onCollapsedHeightChange={reportPillHeight}
+        fallback={<StoreUpdateToast onCollapsedHeightChange={reportPillHeight} />}
       />
     );
   }

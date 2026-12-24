@@ -1,9 +1,6 @@
 import { getTerminalLabel } from "@supaterm/shared/terminalLabelsCopy";
-import {
-  AuthPreviewOperateScope,
-  AuthTerminalOperateScope,
-  type ScopedThreadRef,
-} from "@supaterm/contracts";
+import { AuthPreviewOperateScope, AuthTerminalOperateScope } from "@supaterm/contracts/auth";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { closePreviewSession } from "../components/preview/closePreviewSession";
 import { useThreadTerminalActions } from "../components/terminal/useThreadTerminalActions";
 import { useOwnerWindow } from "../lib/ownerWindow";

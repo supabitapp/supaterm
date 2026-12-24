@@ -5,9 +5,9 @@ import {
   type IrohRelayUrls,
   type RelayConnectionInfo,
   type RelayHostStatus,
-  type ServerIrohEndpoints,
-  type ServerSettings,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/relay";
+import type { ServerIrohEndpoints } from "@supaterm/contracts/server";
+import type { ServerSettings } from "@supaterm/contracts/settings";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";

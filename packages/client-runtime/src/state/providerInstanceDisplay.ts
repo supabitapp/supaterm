@@ -1,9 +1,9 @@
+import { PROVIDER_DISPLAY_NAMES } from "@supaterm/contracts/model";
 import {
   defaultInstanceIdForDriver,
-  PROVIDER_DISPLAY_NAMES,
   type ProviderDriverKind,
-  type ServerProvider,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/providerInstance";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import { graphemeCutIndex } from "@supaterm/shared/String";
 
 function humanizeSlug(slug: string): string {

@@ -1,9 +1,9 @@
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
   type DeviceHostSummary,
   type DevicePlatformAvailability,
-  type EnvironmentId,
   SshDeviceHostConfig,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/device";
 import * as Schema from "effect/Schema";
 import { msg, getMessages } from "gt-react";
 import { translatableError, thrownErrorMessage } from "@supaterm/client-runtime/errors";

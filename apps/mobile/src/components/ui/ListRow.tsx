@@ -21,7 +21,7 @@ export function ListRow(
       accessibilityRole="button"
       accessibilityLabel={
         props.accessibilityLabel ??
-        [props.label, props.description, props.detail].filter(Boolean).join(", ")
+        [props.label, props.problem, props.description, props.detail].filter(Boolean).join(", ")
       }
       accessibilityState={{
         disabled: Boolean(props.disabled),

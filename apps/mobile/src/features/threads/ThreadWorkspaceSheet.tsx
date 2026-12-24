@@ -5,7 +5,7 @@ import { scopeProjectRef } from "@supaterm/client-runtime/environment";
 import { threadCanStartHandoff } from "@supaterm/client-runtime/state/peerLinks";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
-import type { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Platform, Pressable, ScrollView, View } from "react-native";

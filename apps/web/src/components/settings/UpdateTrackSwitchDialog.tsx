@@ -1,10 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import { settlePromise, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
-import type { DesktopUpdateChannel } from "@supaterm/contracts";
+import type { DesktopUpdateChannel } from "@supaterm/contracts/ipc";
 import { acceptsTrackSwitchRelease, desktopUpdateChannelOf } from "@supaterm/shared/cliRelease";
 import { isMacPlatform } from "@supaterm/shared/keybindings";
 import { useState } from "react";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import { APP_VERSION } from "~/branding";
 import { isLocalEnvironmentDisabled } from "~/localEnvironment";

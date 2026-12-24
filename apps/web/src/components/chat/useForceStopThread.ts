@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, RunId, ThreadId } from "@supaterm/contracts";
+import type { EnvironmentId, RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { useState } from "react";
 
 import { useServerConfigs } from "../../state/entities";

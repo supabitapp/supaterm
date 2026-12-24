@@ -5,7 +5,7 @@ import {
   strokeBounds,
   type StrokeGeometry,
 } from "~/lib/annotationStroke";
-import type { PreviewAnnotationPoint, PreviewAnnotationRect } from "@supaterm/contracts";
+import type { PreviewAnnotationPoint, PreviewAnnotationRect } from "@supaterm/contracts/ipc";
 import { resolveEventKeys } from "@supaterm/shared/keybindingMatching";
 import { useGT } from "gt-react";
 import { ArrowUpRightIcon, EraserIcon, PencilIcon, TypeIcon, UndoIcon } from "@supaterm/icons";

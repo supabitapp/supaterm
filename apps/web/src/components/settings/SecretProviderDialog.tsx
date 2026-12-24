@@ -1,10 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { SecretProviderId } from "@supaterm/contracts/secretReference";
 import type {
-  EnvironmentId,
   SecretProviderConfig,
   SecretProviderConfigChoice,
-  SecretProviderId,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/settings";
 import * as Result from "effect/Result";
 import { useState } from "react";
 

@@ -1,13 +1,12 @@
-import {
-  allowsPreviewTunnel,
-  AuthTerminalOperateScope,
-  type BrowserNavigationTarget,
-  type EnvironmentId,
-  type ExecutionEnvironmentCapabilities,
-  type ManagedPolicySummary,
-  type PreviewUrlResolution,
-  type ServerSettings,
-} from "@supaterm/contracts";
+import { AuthTerminalOperateScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ExecutionEnvironmentCapabilities } from "@supaterm/contracts/environment";
+import { allowsPreviewTunnel, type ManagedPolicySummary } from "@supaterm/contracts/managedPolicy";
+import type {
+  BrowserNavigationTarget,
+  PreviewUrlResolution,
+} from "@supaterm/contracts/previewAutomation";
+import type { ServerSettings } from "@supaterm/contracts/settings";
 import { markedTextEnglish, type MarkedText } from "@supaterm/client-runtime/errors";
 import { msg } from "gt-react";
 import * as Schema from "effect/Schema";

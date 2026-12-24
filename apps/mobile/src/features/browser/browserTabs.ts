@@ -1,4 +1,4 @@
-import type { PreviewSessionSnapshot } from "@supaterm/contracts";
+import type { PreviewSessionSnapshot } from "@supaterm/contracts/preview";
 import { isLoopbackHost } from "@supaterm/shared/preview";
 import { msg, mSource } from "gt-react-native";
 import { type MessageResolver } from "../../i18n/messages";

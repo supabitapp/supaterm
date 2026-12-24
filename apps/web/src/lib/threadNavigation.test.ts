@@ -1,6 +1,7 @@
 import { scopeThreadRef, scopedThreadKey } from "@supaterm/client-runtime/environment";
-import { EnvironmentId, ThreadId } from "@supaterm/contracts";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { waitForAtomValue } from "@supaterm/client-runtime/state/wait-for-atom-value";

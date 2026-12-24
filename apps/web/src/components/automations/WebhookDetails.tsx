@@ -1,10 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import { type ReactNode, useState } from "react";
-import {
-  type EnvironmentId,
-  type ScheduledTask,
-  type ScheduledTaskWebhookDeliverySummary,
-} from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type {
+  ScheduledTask,
+  ScheduledTaskWebhookDeliverySummary,
+} from "@supaterm/contracts/scheduledTask";
 import { CopyIcon } from "@supaterm/icons";
 import { getMessages, msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
 import {

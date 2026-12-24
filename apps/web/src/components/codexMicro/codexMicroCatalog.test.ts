@@ -1,4 +1,4 @@
-import { DEFAULT_CODEX_MICRO_LAYOUT } from "@supaterm/contracts";
+import { DEFAULT_CODEX_MICRO_LAYOUT } from "@supaterm/contracts/codexMicro";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

@@ -9,7 +9,7 @@ import {
 } from "@supaterm/icons";
 
 import type { MouseEventHandler, ReactNode } from "react";
-import { PANE_FOCUS_KEYBINDING_COMMANDS } from "@supaterm/contracts";
+import { PANE_FOCUS_KEYBINDING_COMMANDS } from "@supaterm/contracts/keybindings";
 import { orderedPanes } from "../../chatPanes/layout";
 import { Kbd } from "../ui/kbd";
 import { openThreadPickerBeside } from "../../chatPanes/actions";

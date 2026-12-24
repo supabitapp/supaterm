@@ -1,9 +1,6 @@
-import type {
-  AuthCreatePairingCredentialInput,
-  AuthSessionId,
-  RelayPairingWords,
-  RelayPreparationError,
-} from "@supaterm/contracts";
+import type { AuthCreatePairingCredentialInput } from "@supaterm/contracts/auth";
+import type { AuthSessionId } from "@supaterm/contracts/baseSchemas";
+import type { RelayPairingWords, RelayPreparationError } from "@supaterm/contracts/relay";
 import { buildPairingUrl } from "@supaterm/shared/remote";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

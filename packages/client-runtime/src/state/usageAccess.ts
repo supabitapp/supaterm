@@ -1,11 +1,10 @@
 import {
   AuthDiagnosticsReadScope,
   sessionGrantsScope,
-  type ServerConfig,
   type SessionGrantInput,
-  type UsageAccessRequest,
-  type UsageSummary,
-} from "@supaterm/contracts";
+} from "@supaterm/contracts/auth";
+import type { ServerConfig } from "@supaterm/contracts/server";
+import type { UsageAccessRequest, UsageSummary } from "@supaterm/contracts/usage";
 
 import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
 import { msg, mSource } from "gt-i18n";

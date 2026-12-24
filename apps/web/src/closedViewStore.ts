@@ -1,9 +1,7 @@
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
-import {
-  INCOGNITO_BROWSER_PROFILE_ID,
-  PreviewSessionSnapshot,
-  ScopedThreadRef,
-} from "@supaterm/contracts";
+import { INCOGNITO_BROWSER_PROFILE_ID } from "@supaterm/contracts/browserProfile";
+import { ScopedThreadRef } from "@supaterm/contracts/environment";
+import { PreviewSessionSnapshot } from "@supaterm/contracts/preview";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 

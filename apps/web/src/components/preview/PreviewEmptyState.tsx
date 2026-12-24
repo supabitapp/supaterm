@@ -1,4 +1,5 @@
-import type { EnvironmentId, ScopedThreadRef } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { GlobeIcon, HistoryIcon, RadioTowerIcon } from "@supaterm/icons";
 import { parseUrl } from "@supaterm/shared/url";
 

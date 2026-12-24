@@ -1,4 +1,5 @@
-import { EnvironmentId, ThreadId, type OrchestrationV2ThreadShell } from "@supaterm/contracts";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@supaterm/contracts/orchestrationV2";
 import { expect, it, vi } from "vite-plus/test";
 
 import { render, type Screen } from "../../../test/render";

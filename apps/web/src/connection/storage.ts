@@ -29,7 +29,9 @@ import {
   ProfileStore,
 } from "@supaterm/client-runtime/connection";
 import { EnvironmentQueryStore } from "@supaterm/client-runtime/state/query-persistence";
-import { EnvironmentId, ServerConfig, ThreadId, VcsListRefsResult } from "@supaterm/contracts";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { VcsListRefsResult } from "@supaterm/contracts/git";
+import { ServerConfig } from "@supaterm/contracts/server";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

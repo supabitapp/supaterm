@@ -1,7 +1,7 @@
 import type { AtomCommandResult } from "@supaterm/client-runtime/state/runtime";
-import type { VcsListRefsInput, VcsListRefsResult } from "@supaterm/contracts";
+import type { VcsListRefsInput, VcsListRefsResult } from "@supaterm/contracts/git";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import { resolveDefaultWorktreeBaseBranch } from "../lib/worktree-base-branch";
 import { appAtomRegistry } from "./atom-registry";

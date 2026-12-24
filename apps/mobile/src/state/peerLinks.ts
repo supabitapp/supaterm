@@ -12,9 +12,10 @@ import {
   createPeerLinkEnvironmentAtoms,
   peerLinkListState,
 } from "@supaterm/client-runtime/state/peerLinks";
-import { AuthAccessReadScope, type EnvironmentId } from "@supaterm/contracts";
+import { AuthAccessReadScope } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { hasThreadLinks, threadLinkRefs } from "@supaterm/shared/threadLinks";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useContext, useEffect, useEffectEvent, useMemo } from "react";
 
 import { connectionAtomRuntime } from "../connection/runtime";

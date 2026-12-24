@@ -19,6 +19,26 @@ Each Cursor instance keeps its own login separate from your Cursor editor or CLI
 - **Permissions**: **Full access** disables Cursor's sandbox; restricted modes enable it. On Windows, the Cursor SDK has no filesystem sandbox, so **Auto** and **Supervised** run without filesystem isolation when Cursor Auto-review is enabled, while **Auto-accept edits** cannot start on Windows.
 - **Proxies**: If your proxy lacks HTTP/2, set `network.useHttp1ForAgent` to `true` in the Cursor CLI's `cli-config.json` (in `CURSOR_CONFIG_DIR`, else `$XDG_CONFIG_HOME/cursor`, else `~/.cursor`).
 
+## Sandbox blocked on Ubuntu
+
+Ubuntu 23.10 and later use AppArmor to block the sandbox that restricted modes need, so turns fail with "Cursor could not start its command sandbox on this host". Allow it once on the machine that runs Supaterm:
+
+1. Save this as `/etc/apparmor.d/supaterm-cursor-sandbox`:
+
+   ```text
+   abi <abi/4.0>,
+   include <tunables/global>
+
+   profile supaterm-cursor-sandbox /**/node_modules/@cursor/sdk-linux-*/bin/cursorsandbox flags=(unconfined) {
+     userns,
+   }
+   ```
+
+2. Load it: `sudo apparmor_parser -r /etc/apparmor.d/supaterm-cursor-sandbox`
+3. Restart Supaterm. Until then, turns keep failing.
+
+The profile keeps working after Supaterm updates and leaves Ubuntu's restriction on for other programs. It matches by path, so any program saved at a matching path is allowed too. To avoid the setup, use **Full access**, which runs without the sandbox.
+
 ## MCP servers and plugins
 
 Cursor loads MCP servers and plugins from `~/.cursor/mcp.json`, `~/.cursor/plugins`, and (in **Full access** only) the project's `.cursor/mcp.json`.

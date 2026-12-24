@@ -1,5 +1,5 @@
 import { pastedSecretReferenceFiles } from "@supaterm/client-runtime/secret-request";
-import type { AssistantCitation } from "@supaterm/contracts";
+import type { AssistantCitation } from "@supaterm/contracts/assistantCitations";
 import {
   collectComposerContextReferences,
   type ComposerContextReferenceOccurrence,

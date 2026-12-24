@@ -2,7 +2,7 @@ import {
   BearerConnectionTarget,
   ConnectionTransientError,
 } from "@supaterm/client-runtime/connection";
-import { EnvironmentId, ThreadId } from "@supaterm/contracts";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
   ConnectionCatalogDocument,
   EMPTY_CONNECTION_CATALOG_DOCUMENT,

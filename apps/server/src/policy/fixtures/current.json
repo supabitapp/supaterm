@@ -204,10 +204,6 @@
       "value": false,
       "locked": true
     },
-    "mcpGatewayEnabled": {
-      "value": false,
-      "locked": true
-    },
     "mcpServers": {
       "value": {},
       "locked": true
@@ -282,10 +278,6 @@
     },
     "simlockDeviceHosts": {
       "value": [],
-      "locked": true
-    },
-    "simlockDeviceHostsEnabled": {
-      "value": false,
       "locked": true
     },
     "snoozeLimitedThreads": {
@@ -450,6 +442,7 @@
     "previewTunnel": false,
     "worktreeLayoutCommands": false,
     "linkedEnvironments": false,
+    "mcpGateway": false,
     "providers": {
       "allowedDrivers": [
         "codex",
