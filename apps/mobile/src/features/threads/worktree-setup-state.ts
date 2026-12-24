@@ -1,6 +1,7 @@
 import type { ThreadId, WorktreeSetupSnapshot } from "@supaterm/contracts";
 import {
   holdWorktreeSetupSnapshot,
+  worktreeSetupEndedBeforeAgent,
   worktreeSetupSettledTurn,
   type HeldWorktreeSetup,
 } from "@supaterm/client-runtime/worktree-setup";
@@ -86,8 +87,9 @@ export function worktreeSetupCardMode(
 }
 
 /**
- * The feed row the setup card renders below: the first prompt, or, as on web, the end of the
- * follow-up turn a handed-off setup settled in. -1 when the feed has no prompt yet.
+ * The feed row the setup card renders below: the first prompt or, as on web, the follow-up a
+ * handed-off setup settled in, at its prompt when the agent waited for setup and else at its end.
+ * -1 when the feed has no prompt yet.
  */
 export function resolveWorktreeSetupAnchorIndex(
   feed: ReadonlyArray<ThreadFeedRow>,
@@ -104,7 +106,8 @@ export function resolveWorktreeSetupAnchorIndex(
         userEntries.map((entry) => entry.sentAt),
       )
     : -1;
-  return lateTurn > 0
-    ? (userEntries[lateTurn + 1]?.index ?? feed.length) - 1
-    : (userEntries[0]?.index ?? -1);
+  if (handedOffSnapshot === null || lateTurn <= 0) return userEntries[0]?.index ?? -1;
+  return worktreeSetupEndedBeforeAgent(handedOffSnapshot)
+    ? userEntries[lateTurn]!.index
+    : (userEntries[lateTurn + 1]?.index ?? feed.length) - 1;
 }

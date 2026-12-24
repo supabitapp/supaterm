@@ -1,4 +1,4 @@
-import { ThreadId, type WorktreeSetupSnapshot } from "@supaterm/contracts";
+import { ThreadId, type WorktreeSetupSnapshot, type WorktreeSetupStage } from "@supaterm/contracts";
 import {
   CheckpointRef,
   NodeId,
@@ -5046,7 +5046,7 @@ it("keeps the working header in place across worktree setup handoff", () => {
       streaming: false,
     },
   } as const;
-  const settledSetupRows = (endedAt: string) =>
+  const settledSetupRows = (endedAt: string, agent: WorktreeSetupStage = stage("agent", "done")) =>
     deriveMessagesTimelineRows({
       timelineEntries: [userEntry, assistantEntry, followUpEntry, followUpReply],
       latestRun: {
@@ -5062,7 +5062,7 @@ it("keeps the working header in place across worktree setup handoff", () => {
         ...snapshot,
         phase: "done",
         endedAt,
-        stages: [{ ...stage("setup-script", "done"), status: "failed" }, stage("agent", "done")],
+        stages: [{ ...stage("setup-script", "done"), status: "failed" }, agent],
       },
     }).flatMap((row): string[] =>
       row.kind === "message" ? [row.message.id] : row.kind === "worktree-setup" ? [row.kind] : [],
@@ -5074,6 +5074,13 @@ it("keeps the working header in place across worktree setup handoff", () => {
     "assistant-2",
     "worktree-setup",
   ]);
+  // A restored worktree's setup, which the follow-up's agent waited for.
+  expect(
+    settledSetupRows("2026-01-01T00:01:05Z", {
+      ...stage("agent", "done"),
+      startedAt: "2026-01-01T00:01:05Z",
+    }),
+  ).toEqual(["user-1", "assistant-1", "user-2", "worktree-setup", "assistant-2"]);
   expect(settledSetupRows("2026-01-01T00:00:40Z")).toEqual([
     "user-1",
     "worktree-setup",

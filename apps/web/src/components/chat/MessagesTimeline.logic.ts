@@ -12,6 +12,7 @@ import {
 } from "@supaterm/client-runtime/turn-fold-replies";
 import {
   worktreeSetupAgentStarted,
+  worktreeSetupEndedBeforeAgent,
   worktreeSetupSettledTurn,
 } from "@supaterm/client-runtime/worktree-setup";
 import { resolveUserMessagePresentation } from "@supaterm/client-runtime/user-message";
@@ -2908,7 +2909,8 @@ export function deriveMessagesTimelineRows(
     const workingRowIndex = setupOwnsWorkingSlot
       ? nextRows.findIndex((row) => row.kind === "working")
       : -1;
-    // A background setup that settles after a follow-up belongs at the end of that turn.
+    // A setup that settles after a follow-up belongs to that turn: above the reply when the agent
+    // waited for it, else at the end.
     const lateTurn = setupHandedOff
       ? worktreeSetupSettledTurn(
           input.worktreeSetup,
@@ -2916,7 +2918,10 @@ export function deriveMessagesTimelineRows(
         )
       : -1;
     if (lateTurn > 0) {
-      nextRows.splice(userRows[lateTurn + 1]?.index ?? nextRows.length, 0, setupRow);
+      const insertAt = worktreeSetupEndedBeforeAgent(input.worktreeSetup)
+        ? userRows[lateTurn]!.index + 1
+        : (userRows[lateTurn + 1]?.index ?? nextRows.length);
+      nextRows.splice(insertAt, 0, setupRow);
     } else if (workingRowIndex >= 0) {
       nextRows.splice(workingRowIndex + 1, 0, setupRow);
     } else {

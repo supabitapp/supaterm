@@ -50,6 +50,17 @@ export function worktreeSetupSettledTurn(
   );
 }
 
+/** The agent waited for the script, so its result belongs above the reply. */
+export function worktreeSetupEndedBeforeAgent(snapshot: WorktreeSetupSnapshot): boolean {
+  const scriptEndedAt = snapshot.stages.find((stage) => stage.id === "setup-script")?.endedAt;
+  const agentStartedAt = snapshot.stages.find((stage) => stage.id === "agent")?.startedAt;
+  return (
+    scriptEndedAt != null &&
+    agentStartedAt != null &&
+    Date.parse(scriptEndedAt) <= Date.parse(agentStartedAt)
+  );
+}
+
 function worktreeSetupSettledAfter(
   snapshot: WorktreeSetupSnapshot,
   sentAt: string | number,

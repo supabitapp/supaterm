@@ -18,6 +18,50 @@ const messageText = (projection: OrchestrationV2ThreadProjection, id: string) =>
 describe("Spec: Run Execution", () => {
   const story = Story.make({ name: "run-execution" });
 
+  it.effect("starts the turn after a restored worktree's setup script fails", () => {
+    const t1 = Thread.ref("restored-setup-fails");
+    let setupRuns = 0;
+    const worktreePath = "/tmp/restored-worktree";
+    return Story.make({
+      name: "restored-setup",
+      worktreeSetup: {
+        pending: (thread) =>
+          Effect.sync(() =>
+            setupRuns > 0
+              ? undefined
+              : {
+                  worktreePath,
+                  project: { id: thread.projectId, workspaceRoot: "/tmp/project", scripts: [] },
+                },
+          ),
+        run: () =>
+          Effect.sync(() => {
+            setupRuns += 1;
+            return {
+              status: "started" as const,
+              scriptId: "prepare",
+              scriptName: "Prepare",
+              scriptCommand: "exit 1",
+              terminalId: "setup-prepare",
+              cwd: worktreePath,
+              async: false,
+              completion: Effect.succeed({ exitCode: 1, durationMs: 1 }),
+            };
+          }),
+      },
+    })(
+      Story.when(Thread.create(t1)),
+      Story.when(Thread.send(t1, "carry on")),
+      Story.turnStarts(t1, "carry on"),
+      Story.emit(Provider.turnCompleted(t1)),
+      Story.runs(t1, ["completed"]),
+      Story.projection(t1, (p) => {
+        assert.equal(setupRuns, 1);
+        assert.isFalse(p.turnItems.some((item) => item.type === "error"));
+      }),
+    );
+  });
+
   it.effect("routes an attachment-free /compact to native compaction", () => {
     const t1 = Thread.ref("compact-native");
     return story(

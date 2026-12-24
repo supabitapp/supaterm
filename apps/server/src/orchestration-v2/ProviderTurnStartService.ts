@@ -23,6 +23,7 @@ import {
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
   type ProviderTurnId,
+  type WorktreeSetupSnapshot,
   idleCompactionOf,
   isCompactionCommandMessage,
   isDelegatedAppThread,
@@ -56,6 +57,7 @@ import { projectFolders } from "../workspace/WorkspaceFolders.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import type * as ProjectService from "../project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
+import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
 import * as ProviderAuthService from "../provider/ProviderAuthService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -134,15 +136,6 @@ export class ProviderTurnStartError extends Schema.TaggedError<ProviderTurnStart
     rootNodeId: Schema.optional(NodeId),
   },
 ) {}
-
-class WorktreeSetupScriptFailedError extends Schema.TaggedError<WorktreeSetupScriptFailedError>()(
-  "WorktreeSetupScriptFailedError",
-  { worktreePath: Schema.String, exitCode: Schema.NullOr(Schema.Number) },
-) {
-  override get message(): string {
-    return `Setup script exited with ${this.exitCode ?? "no exit code"} in '${this.worktreePath}'.`;
-  }
-}
 
 /** Runs that ended without completing: their provider turn may still project as running. */
 const NON_COMPLETING_TERMINAL_RUN_STATUSES: ReadonlySet<OrchestrationV2Run["status"]> = new Set([
@@ -459,6 +452,7 @@ export const layer: Layer.Layer<
   | ProjectService.ProjectService
   | ProjectStore.ProjectStoreV2
   | ProjectSetupScriptRunner.ProjectSetupScriptRunner
+  | WorktreeSetupTracker.WorktreeSetupTracker
   | ProviderAuthService.ProviderAuthService
   | ProjectionStore.ProjectionStoreV2
   | ProviderSessionManager.ProviderSessionManagerV2
@@ -479,6 +473,7 @@ export const layer: Layer.Layer<
     const path = yield* Path.Path;
     const projects = yield* ProjectStore.ProjectStoreV2;
     const setupScripts = yield* ProjectSetupScriptRunner.ProjectSetupScriptRunner;
+    const setupTracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
     // Optional so the orchestration core keeps running without the provider registry in tests.
     const providerRegistry = yield* Effect.serviceOption(ProviderRegistry.ProviderRegistry);
     const providerAuth = yield* ProviderAuthService.ProviderAuthService;
@@ -1428,37 +1423,55 @@ export const layer: Layer.Layer<
               worktreeRestore.runSetupOnce(
                 worktreePath,
                 Effect.gen(function* () {
-                  const setup = yield* setupScripts.runForThread({
-                    threadId: projection.thread.id,
-                    projectId: project.id,
-                    projectCwd: project.workspaceRoot,
-                    worktreePath,
-                    project,
-                    observeCompletion: {},
-                  });
-                  if (setup.status === "started" && setup.completion) {
-                    if (setup.async) {
+                  const startedAt = yield* DateTime.now;
+                  const tail: Array<string> = [];
+                  const reportFailure = (
+                    detail: string,
+                    script: WorktreeSetupSnapshot["setupScript"] = null,
+                  ) =>
+                    setupTracker.recordFailedScript({
+                      threadId: projection.thread.id,
+                      branch: projection.thread.branch,
+                      worktreePath,
+                      startedAt: DateTime.formatIso(startedAt),
+                      script,
+                      detail,
+                      tail,
+                    });
+                  const setup = yield* setupScripts
+                    .runForThread({
+                      threadId: projection.thread.id,
+                      projectId: project.id,
+                      projectCwd: project.workspaceRoot,
+                      worktreePath,
+                      project,
+                      observeCompletion: {
+                        onOutputLine: (line) =>
+                          Effect.sync(() => {
+                            tail.push(line);
+                            if (tail.length > WorktreeSetupTracker.TAIL_LINE_LIMIT) tail.shift();
+                          }),
+                      },
+                    })
+                    .pipe(
+                      Effect.catch((error) => Effect.as(reportFailure(error.message), undefined)),
+                    );
+                  if (setup?.status === "started" && setup.completion) {
+                    const finish = Effect.gen(function* () {
+                      const { exitCode } = yield* setup.completion!;
                       // A composer may have scanned the worktree before the script linked its skills.
-                      yield* setup.completion.pipe(
-                        Effect.andThen(() =>
-                          Option.isSome(providerRegistry)
-                            ? providerRegistry.value.rescanWorkspace(worktreePath)
-                            : Effect.void,
-                        ),
-                        Effect.forkDetach,
-                      );
-                    } else {
-                      const { exitCode } = yield* setup.completion;
-                      if (Option.isSome(providerRegistry)) {
+                      if (Option.isSome(providerRegistry))
                         yield* providerRegistry.value.rescanWorkspace(worktreePath);
-                      }
                       if (exitCode !== 0)
-                        return yield* new WorktreeSetupScriptFailedError({
-                          worktreePath,
-                          exitCode,
+                        yield* reportFailure(`exited with ${exitCode ?? "no exit code"}`, {
+                          name: setup.scriptName,
+                          command: setup.scriptCommand,
+                          terminalId: setup.terminalId,
                         });
-                    }
+                    });
+                    yield* setup.async ? Effect.forkDetach(finish) : finish;
                   }
+                  // A failed script does not run again, or it would hold up every message.
                   yield* worktreeRestore.setupDone(worktreePath);
                 }),
                 { recreated: recreateResult.success !== undefined },
