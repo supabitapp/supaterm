@@ -144,6 +144,7 @@ export const SUPATERM_PIERRE_ICONS = {
     "package.json": "file-tree-builtin-npm",
     "tsconfig.json": "file-tree-builtin-typescript",
     "agents.md": "supaterm-file-icon-agents",
+    "agents.override.md": "supaterm-file-icon-agents",
     "pnpm-lock.yaml": "supaterm-file-icon-pnpm",
     "pnpm-lock.yml": "supaterm-file-icon-pnpm",
     "pnpm-workspace.yaml": "supaterm-file-icon-pnpm",
