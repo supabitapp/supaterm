@@ -1,4 +1,10 @@
-import type { OrchestrationV2Run, WorktreeSetupSnapshot } from "@supaterm/contracts";
+import {
+  isDelegatedAppThread,
+  type OrchestrationV2AppThread,
+  type OrchestrationV2ConversationMessage,
+  type OrchestrationV2Run,
+  type WorktreeSetupSnapshot,
+} from "@supaterm/contracts";
 import * as DateTime from "effect/DateTime";
 
 type SetupRun = Pick<OrchestrationV2Run, "startedAt" | "status" | "userMessageId" | "requestedAt">;
@@ -80,4 +86,23 @@ export function holdWorktreeSetupSnapshot(
     held.snapshot.sequence > latest.sequence
     ? held
     : { snapshot: latest, released: false };
+}
+
+/**
+ * The prompt that skipping setup sends again in a new thread. Null when that would leave a queued
+ * follow-up behind, or cut off the agent, workflow or schedule waiting on this thread.
+ */
+export function skippableWorktreePrompt<
+  Message extends Pick<OrchestrationV2ConversationMessage, "role" | "scheduledTaskId">,
+>({
+  thread,
+  messages,
+}: {
+  readonly thread: Pick<OrchestrationV2AppThread, "lineage" | "delegatedFrom" | "workflowRun">;
+  readonly messages: ReadonlyArray<Message>;
+}): Message | null {
+  if (isDelegatedAppThread(thread) || thread.workflowRun != null) return null;
+  const prompts = messages.filter((message) => message.role === "user");
+  const prompt = prompts.length === 1 ? prompts[0]! : null;
+  return prompt?.scheduledTaskId === undefined ? prompt : null;
 }

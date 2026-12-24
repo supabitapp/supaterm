@@ -10,7 +10,7 @@ export interface WorktreeSetupCardProps {
   snapshot: WorktreeSetupSnapshot;
   turnStarted: boolean;
   onCancel: () => void;
-  onWorkLocally: (() => void) | null;
+  onSkipWorktree: (() => void) | null;
 }
 
 /** A subscription can close or replay an older value during the setup handoff. */

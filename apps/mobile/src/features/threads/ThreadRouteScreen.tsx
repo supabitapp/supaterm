@@ -7,7 +7,10 @@ import { makeTurnCommandMetadata } from "../../lib/commandMetadata";
 import { buildProjectThreadStartTurnInput } from "../../lib/projectThreadStartTurn";
 import { noteActivitySend } from "../push/subscriptions";
 import { useWorktreeSetup } from "./use-worktree-setup";
-import { worktreeSetupAgentStarted } from "@supaterm/client-runtime/worktree-setup";
+import {
+  skippableWorktreePrompt,
+  worktreeSetupAgentStarted,
+} from "@supaterm/client-runtime/worktree-setup";
 import { AppBar } from "../../components/ui/AppBar";
 import {
   StackActions,
@@ -821,7 +824,10 @@ function ThreadRouteContent(
   const selectedThreadDetailWorktreePath = selectedThreadDetail?.thread.worktreePath ?? null;
   const selectedThreadDetailHasPreparingRun =
     selectedThreadDetail?.runs.some((run) => run.status === "preparing") ?? false;
-  const setupMessage = selectedThreadDetail?.messages.find((message) => message.role === "user");
+  const skippablePrompt =
+    canOperateThread && selectedThreadDetail !== null
+      ? skippableWorktreePrompt(selectedThreadDetail)
+      : null;
   const { selectedThreadCwd } = useSelectedThreadWorktree();
   const missingWorkspace = useMissingWorkspace(selectedThread);
   const composer = useThreadComposerState({ workspaceMissing: missingWorkspace !== null });
@@ -1551,44 +1557,45 @@ function ThreadRouteContent(
       onConfirm: () => void stopConfirmedRun(stopTarget),
     });
   };
-  const startLocalThread = useAtomCommand(threadEnvironment.startTurn, "work locally");
-  const localResendBusy = useRef(false);
-  const handleWorkLocally = async () => {
-    if (!selectedThread || !selectedThreadProject || !setupMessage || localResendBusy.current)
+  const startSkippedThread = useAtomCommand(threadEnvironment.startTurn, "skip worktree");
+  const skipWorktreeBusy = useRef(false);
+  const handleSkipWorktree = async () => {
+    if (!selectedThread || !selectedThreadProject || !skippablePrompt || skipWorktreeBusy.current)
       return;
-    localResendBusy.current = true;
+    skipWorktreeBusy.current = true;
     const result = await cancelWorktreeSetup({
       environmentId: selectedThread.environmentId,
       input: { threadId: selectedThread.id },
     });
     if (result._tag !== "Success" || !result.value.cancelled) {
-      localResendBusy.current = false;
+      skipWorktreeBusy.current = false;
       return;
     }
     // V2 accepts launch before setup; cancellation cannot reject that delivery, so reuse server-owned prompt and uploads.
     const metadata = makeTurnCommandMetadata();
-    const launched = await startLocalThread({
+    const launched = await startSkippedThread({
       environmentId: selectedThread.environmentId,
       input: buildProjectThreadStartTurnInput(
         {
           ...metadata,
           projectId: selectedThread.projectId,
           projectCwd: selectedThreadProject.workspaceRoot,
-          text: setupMessage.text,
+          text: skippablePrompt.text,
           titleText: selectedThread.title,
-          ...(setupMessage.context ? { context: setupMessage.context } : {}),
-          uploadedAttachments: setupMessage.attachments,
+          ...(skippablePrompt.context ? { context: skippablePrompt.context } : {}),
+          uploadedAttachments: skippablePrompt.attachments,
           modelSelection: selectedThread.modelSelection,
           runtimeMode: selectedThread.runtimeMode,
           workspaceMode: "local",
           branch: null,
           worktreePath: null,
           startFromOrigin: false,
+          ...(selectedThread.group ? { group: selectedThread.group } : {}),
         },
         m,
       ),
     });
-    localResendBusy.current = false;
+    skipWorktreeBusy.current = false;
     if (launched._tag !== "Success") return;
     noteActivitySend(selectedThread.environmentId, ThreadId.make(metadata.threadId));
     navigation.dispatch(
@@ -1763,7 +1770,8 @@ function ThreadRouteContent(
                 snapshot: worktreeSetup,
                 turnStarted: setupTurnStartedAt !== null,
                 onCancel: () => void handleCancelWorktreeSetup(),
-                onWorkLocally: setupMessage && selectedThreadProject ? handleWorkLocally : null,
+                onSkipWorktree:
+                  skippablePrompt && selectedThreadProject ? handleSkipWorktree : null,
               }
             : null
         }

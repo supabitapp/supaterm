@@ -288,7 +288,7 @@ interface MessagesTimelineProps {
   onCancelWorktreeSetup?: () => void;
   retryableWorkspacePreparationRunIds?: ReadonlySet<RunId>;
   onRetryWorkspacePreparation?: (runId: RunId) => void;
-  onWorktreeSetupWorkLocally?: () => void;
+  onSkipWorktree?: () => void;
   onOpenWorktreeSetupTerminal?: (terminalId: string) => void;
   isPreparingWorktree?: boolean;
   isCompacting?: boolean;
@@ -439,7 +439,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   onCancelWorktreeSetup,
   retryableWorkspacePreparationRunIds = EMPTY_RUN_IDS,
   onRetryWorkspacePreparation,
-  onWorktreeSetupWorkLocally,
+  onSkipWorktree,
   onOpenWorktreeSetupTerminal,
   isPreparingWorktree = false,
   isCompacting = false,
@@ -1365,7 +1365,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     onCancelWorktreeSetup: onCancelWorktreeSetup ?? null,
     retryableWorkspacePreparationRunIds,
     onRetryWorkspacePreparation: onRetryWorkspacePreparation ?? null,
-    onWorktreeSetupWorkLocally: onWorktreeSetupWorkLocally ?? null,
+    onSkipWorktree: onSkipWorktree ?? null,
     onOpenWorktreeSetupTerminal: onOpenWorktreeSetupTerminal ?? null,
     workGroupViewState,
   };
@@ -2146,10 +2146,8 @@ function WorktreeSetupTimelineRow({
           projectRoot={ctx.workspaceRoot}
           embedded={row.embedded}
           onCancel={row.embedded ? null : ctx.onCancelWorktreeSetup}
-          onWorkLocally={
-            !row.embedded && row.snapshot.phase === "running"
-              ? ctx.onWorktreeSetupWorkLocally
-              : null
+          onSkipWorktree={
+            !row.embedded && row.snapshot.phase === "running" ? ctx.onSkipWorktree : null
           }
           onOpenTerminal={onOpenTerminal}
           threadRef={ctx.threadRef}

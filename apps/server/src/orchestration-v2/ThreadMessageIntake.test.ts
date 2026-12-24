@@ -28,6 +28,7 @@ import * as ServerConfig from "../config.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as AttachmentClaims from "./AttachmentClaims.ts";
 import * as EventSink from "./EventSink.ts";
 import { OrchestratorDispatchError } from "./Orchestrator.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
@@ -408,5 +409,25 @@ it.effect("replays an accepted queued-run.edit receipt even after its pending up
       EventId.make("intake:edit-replay:event"),
     ]);
     expect(missing._tag).toBe("AttachmentClaimError");
+  }).pipe(Effect.provide(layerIntakeTest)),
+);
+
+it.effect("a launched thread owns a copy of a file first sent in another thread", () =>
+  Effect.gen(function* () {
+    const { attachmentsDir } = yield* ServerConfig.ServerConfig;
+    const sourceId = ChatAttachmentId.make(createAttachmentId("thread-skipped")!);
+    const sourcePath = NodePath.join(attachmentsDir, `${sourceId}.png`);
+    NodeFS.writeFileSync(sourcePath, new Uint8Array([1, 2, 3]));
+    const { attachments } = yield* AttachmentClaims.claimPendingAttachments({
+      threadId: "thread-relaunched",
+      attachments: [
+        { type: "image", id: sourceId, name: "a.png", mimeType: "image/png", sizeBytes: 3 },
+      ],
+      fromOtherThreads: true,
+    });
+    NodeFS.rmSync(sourcePath);
+    expect(attachments[0]!.id).toMatch(/^thread-relaunched-/);
+    const copy = resolveAttachmentPath({ attachmentsDir, attachment: attachments[0]! })!;
+    expect([...NodeFS.readFileSync(copy)]).toEqual([1, 2, 3]);
   }).pipe(Effect.provide(layerIntakeTest)),
 );

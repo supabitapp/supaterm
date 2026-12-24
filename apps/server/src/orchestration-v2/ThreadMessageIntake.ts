@@ -336,17 +336,23 @@ export const launchThread = Effect.fn("ThreadMessageIntake.launchThread")(functi
 ) {
   const launches = yield* ThreadLaunch.ThreadLaunchService;
   yield* AttachmentClaims.validateAttachmentLimits(input.initialMessage?.attachments ?? []);
-  if (!input.initialMessage?.attachments.some(AttachmentClaims.attachmentIsPendingUpload)) {
+  const { threadId } = input;
+  const needsClaim = (attachment: ChatAttachment) =>
+    threadId === undefined
+      ? AttachmentClaims.attachmentIsPendingUpload(attachment)
+      : AttachmentClaims.attachmentNeedsOwnCopy(threadId, attachment);
+  if (!input.initialMessage?.attachments.some(needsClaim)) {
     return yield* launches.launch(input);
   }
-  if (input.threadId === undefined) {
+  if (threadId === undefined) {
     return yield* new AttachmentClaims.AttachmentClaimError({
       message: "Uploaded attachments need a thread id at launch.",
     });
   }
   const claimed = yield* AttachmentClaims.claimPendingAttachments({
-    threadId: input.threadId,
+    threadId,
     attachments: input.initialMessage.attachments,
+    fromOtherThreads: true,
   });
   return yield* launches
     .launch({
