@@ -24,7 +24,7 @@ Panel motion follows your operating system's **Reduce Motion** preference. Turn 
 
 ## Dock icon signals
 
-On macOS, you can ask an agent to signal you through Supaterm's Dock icon, for example "bounce the Dock icon when the build finishes" or "put done on the Dock icon". It can replay the launch animation, bounce the icon once, or show a short badge. It can also animate the bolt's dots with a formula of its own, for example "make the bolt ripple like water", which plays for six seconds.
+On macOS, you can ask an agent to signal you through Supaterm's Dock icon, for example "bounce the Dock icon when the build finishes" or "put done on the Dock icon". It can replay the launch animation, bounce the icon once, or show a short badge. It can also animate the bolt's dots with a formula of its own, for example "make the bolt ripple like water" or "flash the bolt red", which plays for six seconds. The formula can set each dot's color as well as its brightness.
 
 - The signal reaches every Supaterm macOS app connected to that environment, including ones connected remotely.
 - A badge stays until you next focus Supaterm. Bounces and badges are skipped while Supaterm is focused.

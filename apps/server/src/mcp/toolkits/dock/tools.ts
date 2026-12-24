@@ -24,6 +24,12 @@ const DockSignalTool = Tool.make("supaterm_dock_signal", {
           "Math run for each of the bolt's 425 dots on every frame, like tixy.land. Variables: `t` seconds, `i` column 0-28, `j` row 0-52, `x` and `y` the same from 0 to 1, `along` 0 at the bolt's top to 1 at its bottom, `n` dot index 0-424. Functions: sin cos tan abs sqrt floor ceil round sign exp log fract min max pow mod hypot atan2, and `pi`. Operators: + - * / % ** comparisons ?:. The result runs from -1 to 1: above 0 the dot glows, below 0 it shrinks. Example: `sin(t*4 - along*6)`.",
       }),
     ),
+    hue: Schema.optionalKey(
+      Schema.String.check(Schema.isMaxLength(DOT_FORMULA_MAX_LENGTH)).annotate({
+        description:
+          "With `formula`: a second formula for each dot's color, once around the color wheel per whole number (0 red, 0.33 green, 0.66 blue). Omit to keep Supaterm's blue.",
+      }),
+    ),
     text: Schema.optionalKey(
       Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(DOCK_BADGE_TEXT_MAX_LENGTH)),
     ),

@@ -213,7 +213,7 @@ function parse(tokens: ReadonlyArray<string>): Evaluate {
 export type CompiledDotFormula =
   | {
       readonly ok: true;
-      /** From -1 to 1, and 0 where the formula has no finite value. */
+      /** 0 where the formula has no finite value. */
       readonly evaluate: Evaluate;
     }
   | { readonly ok: false; readonly problem: string };
@@ -221,18 +221,24 @@ export type CompiledDotFormula =
 /**
  * Compiles arithmetic over a dot's coordinates into a function. The source is never executed as
  * code: it can only read the variables, call the listed math functions and return a number.
+ * With `wraps`, the value wraps into 0 to 1 instead of being held between -1 and 1.
  */
-export function compileDotFormula(source: string): CompiledDotFormula {
+export function compileDotFormula(
+  source: string,
+  options?: { readonly wraps?: boolean },
+): CompiledDotFormula {
   if (source.length > DOT_FORMULA_MAX_LENGTH) {
     return { ok: false, problem: `Keep the formula within ${DOT_FORMULA_MAX_LENGTH} characters.` };
   }
   try {
     const formula = parse(tokenize(source));
+    const wraps = options?.wraps === true;
     return {
       ok: true,
       evaluate: (input) => {
         const value = formula(input);
-        return Number.isFinite(value) ? Math.min(1, Math.max(-1, value)) : 0;
+        if (!Number.isFinite(value)) return 0;
+        return wraps ? value - Math.floor(value) : Math.min(1, Math.max(-1, value));
       },
     };
   } catch (error) {

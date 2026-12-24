@@ -13,22 +13,25 @@ import { PLAY_DOCK_SIGNAL_CHANNEL } from "../channels.ts";
 const COLUMNS = BOLT_GRID.rows[0].length;
 const ROWS = BOLT_GRID.rows.length;
 
-/** A positive value lights a pixel by that much; a negative one shrinks it by that much. */
-function dotAnimation(formula: string): DesktopLaunchIcon.DotAnimation | undefined {
+/**
+ * A positive value lights a pixel by that much; a negative one shrinks it by that much. `hue`
+ * places it on the colour wheel, once around per whole number.
+ */
+function dotAnimation(formula: string, hue?: string): DesktopLaunchIcon.DotAnimation | undefined {
   const compiled = compileDotFormula(formula);
-  if (!compiled.ok) return undefined;
+  const colour = hue === undefined ? undefined : compileDotFormula(hue, { wraps: true });
+  if (!compiled.ok || colour?.ok === false) return undefined;
   return (t) =>
     ({ i, j, along }, n) => {
-      const value = compiled.evaluate({
-        t,
-        i,
-        j,
-        x: i / (COLUMNS - 1),
-        y: j / (ROWS - 1),
-        along,
-        n,
-      });
-      return { dx: 0, presence: 1 + Math.min(0, value), glow: Math.max(0, value), scale: 1 };
+      const input = { t, i, j, x: i / (COLUMNS - 1), y: j / (ROWS - 1), along, n };
+      const value = compiled.evaluate(input);
+      return {
+        dx: 0,
+        presence: 1 + Math.min(0, value),
+        glow: Math.max(0, value),
+        scale: 1,
+        ...(colour ? { hue: 360 * colour.evaluate(input) } : {}),
+      };
     };
 }
 
@@ -44,7 +47,7 @@ export const playDockSignal = DesktopIpc.makeIpcMethod({
         return yield* (yield* DesktopLaunchIcon.DesktopLaunchIcon).replay;
       case "formula": {
         // The server refuses a formula that does not compile, so one here came from an older one.
-        const dots = dotAnimation(signal.formula);
+        const dots = dotAnimation(signal.formula, signal.hue);
         if (dots === undefined) return;
         return yield* (yield* DesktopLaunchIcon.DesktopLaunchIcon).playDots(dots);
       }

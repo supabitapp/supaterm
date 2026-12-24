@@ -15,7 +15,11 @@ const DockBadgeText = Schema.String.check(
 export const DockSignal = Schema.Union([
   Schema.Struct({ effect: Schema.Literals(["strike", "bounce"]) }),
   Schema.Struct({ effect: Schema.Literal("badge"), text: DockBadgeText }),
-  Schema.Struct({ effect: Schema.Literal("formula"), formula: Schema.String }),
+  Schema.Struct({
+    effect: Schema.Literal("formula"),
+    formula: Schema.String,
+    hue: Schema.optionalKey(Schema.String),
+  }),
 ]);
 export type DockSignal = typeof DockSignal.Type;
 

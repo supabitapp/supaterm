@@ -1,5 +1,6 @@
 import { BOLT_GRID, BOLT_SHAPE, drawBolt, type DotMove } from "./bolt.ts";
 import type { Channel } from "./channels.ts";
+import { hueOf, parseHex } from "./colour.ts";
 import { glowBlurs } from "./draw.ts";
 import { ICON_BOLT, KEYCAP_VIEW, type IconLayer } from "./icon.ts";
 import { BOLT_STATES, strikeSwell } from "./motions.ts";
@@ -69,7 +70,8 @@ export type LaunchIconLayers = Readonly<Record<(typeof LAUNCH_ICON_LAYERS)[numbe
 export interface LaunchIconFrames {
   /**
    * The tile `t` seconds into the strike, or into `move`, `glow` of the way back to the icon at
-   * rest. The buffer is reused by the next call.
+   * rest. A hue `move` gives is a place on the colour wheel in degrees, not a turn from B's own.
+   * The buffer is reused by the next call.
    */
   readonly render: (t: number, glow: number, move?: (t: number) => DotMove) => Uint8Array;
 }
@@ -130,6 +132,13 @@ export function makeLaunchIconFrames(
     }
   }
   const rest = Float32Array.from(raster.draw(drawBolt()));
+  const inkHue = hueOf(parseHex(palette.ink)) ?? 0;
+  const onWheel =
+    (move: DotMove): DotMove =>
+    (cell, n) => {
+      const moved = move(cell, n);
+      return moved.hue === undefined ? moved : { ...moved, hue: moved.hue - inkHue };
+    };
 
   const output = Uint8Array.from(icon);
   return {
@@ -138,7 +147,7 @@ export function makeLaunchIconFrames(
       if (glow >= 1) return output;
       const loop = (t / BOLT_STATES.thinking.seconds) % 1;
       const now = move
-        ? raster.draw(drawBolt(BOLT_SHAPE, move(t)))
+        ? raster.draw(drawBolt(BOLT_SHAPE, onWheel(move(t))))
         : raster.draw(
             drawBolt(BOLT_SHAPE, { name: "strike", t: loop, amplitude: AMPLITUDE }),
             strikeSwell(loop),

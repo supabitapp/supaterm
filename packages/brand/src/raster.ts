@@ -1,5 +1,5 @@
 import { BOLT_SHAPE, type Square } from "./bolt.ts";
-import { parseHex } from "./colour.ts";
+import { parseHex, rotateHue } from "./colour.ts";
 import { bySteps, GLOW_STEPS, glowBlurs, stepColour } from "./draw.ts";
 import type { BoltPalette } from "./palette.ts";
 
@@ -11,6 +11,8 @@ export interface FramePlacement {
 }
 
 type Rgba = readonly [number, number, number, number];
+const HUE_STEP = 15;
+const VIVID_GLOW = 0.4;
 const rgbaOf = (hex: string): Rgba => {
   const [r, g, b] = parseHex(hex);
   return [r / 255, g / 255, b / 255, 1];
@@ -134,6 +136,20 @@ export function makeBoltRaster(
     }
   }
 
+  // A turned colour is computed once per hue step, however many frames draw it.
+  const turned = new Map<Rgba, Map<number, Rgba>>();
+  const turn = (colour: Rgba, hue: number): Rgba => {
+    const degrees = Math.round(hue / HUE_STEP) * HUE_STEP;
+    let byHue = turned.get(colour);
+    if (byHue === undefined) turned.set(colour, (byHue = new Map()));
+    let result = byHue.get(degrees);
+    if (result === undefined) {
+      const [r, g, b] = rotateHue([colour[0] * 255, colour[1] * 255, colour[2] * 255], degrees);
+      byHue.set(degrees, (result = [r / 255, g / 255, b / 255, 1]));
+    }
+    return result;
+  };
+
   const fillSteps = (
     target: Float32Array,
     steps: ReadonlyArray<ReadonlyArray<Square>>,
@@ -141,7 +157,14 @@ export function makeBoltRaster(
   ) =>
     steps.forEach((step, index) => {
       const colour = colours[index];
-      if (colour && step.length > 0) fill(target, step, colour);
+      if (colour === undefined || step.length === 0) return;
+      if (step.every((square) => square.hue === undefined)) return fill(target, step, colour);
+      // The pulse colour is nearly white, so a turned pixel that went all the way to it would
+      // lose its hue.
+      const vivid = colours[Math.floor(index * VIVID_GLOW)] ?? colour;
+      for (const square of step) {
+        fill(target, [square], square.hue === undefined ? colour : turn(vivid, square.hue));
+      }
     });
 
   return {
