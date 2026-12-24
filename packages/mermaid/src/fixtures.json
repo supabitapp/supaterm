@@ -320,6 +320,10 @@
     "source": "flowchart LR\nA[Start] --> B[Finish]\nclassDef warning fill:#ff0000,color:#ffffff\nclass B warning"
   },
   {
+    "id": "contrast-fills",
+    "source": "flowchart LR\nA[Light fill] --> B[Dark fill]\nstyle A fill:#fff3bf\nstyle B fill:#1c3d5a"
+  },
+  {
     "id": "chain-10",
     "source": "flowchart LR\nN0[Step 0] --> N1[Step 1]\nN1[Step 1] --> N2[Step 2]\nN2[Step 2] --> N3[Step 3]\nN3[Step 3] --> N4[Step 4]\nN4[Step 4] --> N5[Step 5]\nN5[Step 5] --> N6[Step 6]\nN6[Step 6] --> N7[Step 7]\nN7[Step 7] --> N8[Step 8]\nN8[Step 8] --> N9[Step 9]"
   },
