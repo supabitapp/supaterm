@@ -243,6 +243,11 @@ export function UsagePriceOverrides({
     );
     setAttempt(null);
   };
+  const addRow = () => {
+    const id = `new:${nextRowId.current++}`;
+    focusRowRef.current = id;
+    updateDraft({ id, model: "", isNew: true, values: {} });
+  };
   const matchesSaved = (
     row: UsagePriceDraft,
     cell: { value: string; placeholder: string },
@@ -440,11 +445,7 @@ export function UsagePriceOverrides({
                           variant="ghost"
                           aria-label={gt`Add model price`}
                           disabled={locked}
-                          onClick={() => {
-                            const id = `new:${nextRowId.current++}`;
-                            focusRowRef.current = id;
-                            updateDraft({ id, model: "", isNew: true, values: {} });
-                          }}
+                          onClick={addRow}
                         >
                           <PlusIcon aria-hidden />
                         </Button>
@@ -455,11 +456,17 @@ export function UsagePriceOverrides({
                     {rows.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={7} className="text-center whitespace-normal">
-                          <p className="py-6 text-muted-foreground">
-                            {selected.some((environment) => environment.prices === null)
-                              ? gt`Some environment prices are unavailable.`
-                              : gt`No custom prices or mappings. Add a row to set one.`}
-                          </p>
+                          <div className="flex flex-col items-center gap-3 py-6">
+                            <p className="text-muted-foreground">
+                              {selected.some((environment) => environment.prices === null)
+                                ? gt`Some environment prices are unavailable.`
+                                : gt`No custom prices or mappings. Add a row to set one.`}
+                            </p>
+                            <Button size="sm" variant="outline" disabled={locked} onClick={addRow}>
+                              <PlusIcon aria-hidden />
+                              <T>Add price</T>
+                            </Button>
+                          </div>
                         </TableCell>
                       </TableRow>
                     ) : (

@@ -250,11 +250,11 @@ export function PullRequestsColumn({
         <WorkspacePageContainer width="expanded" className="min-h-full gap-4">
           <div className="flex flex-col gap-3">
             <div ref={inFlowSearchRef} className="flex flex-wrap items-center gap-2">
-              <div className="min-w-0 flex-1 basis-[calc(100%-3rem)] @lg/pr-list:min-w-48 @lg/pr-list:basis-0">
+              <div className="min-w-0 flex-1 basis-[calc(100%-3rem)] @3xl/pr-list:min-w-48 @3xl/pr-list:basis-0">
                 {searchInput}
               </div>
               {!condensed ? (
-                <div className="@lg/pr-list:order-last">
+                <div className="@3xl/pr-list:order-last">
                   <PullRequestRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
                 </div>
               ) : null}
@@ -266,7 +266,8 @@ export function PullRequestsColumn({
                 outlined
                 iconOnly={host !== undefined}
                 triggerIcon={<PlugIcon aria-hidden className="size-4" />}
-                triggerLabel={gt({ context: "all providers" })`All`}
+                triggerLabel={gt`All providers`}
+                compactIn="pr-list"
                 value={host ?? ""}
                 options={hostMenuOptions}
                 onChange={(next) => onHost(next === "" ? undefined : next)}

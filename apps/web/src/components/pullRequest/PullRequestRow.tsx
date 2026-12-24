@@ -44,7 +44,7 @@ const LABEL_SLOTS = [
 function PullRequestRowLabels({ labels }: { labels: EnvironmentPullRequestEntry["labels"] }) {
   if (labels.length === 0) return null;
   return (
-    <span className="flex min-w-0 items-center gap-1">
+    <span className="flex min-w-0 items-center gap-1 @max-md/pr-list:hidden">
       {LABEL_SLOTS.map((slot, index) => {
         const label = labels[index];
         if (!label) return null;

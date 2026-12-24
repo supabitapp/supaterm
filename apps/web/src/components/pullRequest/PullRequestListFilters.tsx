@@ -16,6 +16,7 @@ import {
   CircleDashedIcon,
   CircleSlashIcon,
   CircleXIcon,
+  EyeIcon,
   EyeOffIcon,
   FolderGitIcon,
   LayersIcon,
@@ -23,6 +24,7 @@ import {
   SearchIcon,
   TagIcon,
   UserIcon,
+  UsersIcon,
 } from "@supaterm/icons";
 import { type ElementType, useState } from "react";
 
@@ -78,13 +80,15 @@ export interface PullRequestFilterOption<Value extends string> {
 
 export function PullRequestFilterOptionIcon<Value extends string>({
   option,
+  className = "size-3.5",
 }: {
   option: PullRequestFilterOption<Value>;
+  className?: string;
 }) {
   return option.project ? (
-    <ProjectFavicon project={option.project} className="size-3.5" />
+    <ProjectFavicon project={option.project} className={className} />
   ) : (
-    <option.Icon aria-hidden className="size-3.5" />
+    <option.Icon aria-hidden className={className} />
   );
 }
 
@@ -260,11 +264,13 @@ function PullRequestFilterRadioGroup<Value extends string>({
 
 export function PullRequestFilterRadioSubmenu<Value extends string>({
   label,
+  Icon,
   value,
   options,
   onChange,
 }: {
   label: string;
+  Icon?: PullRequestFilterOption<Value>["Icon"];
   value: Value;
   options: ReadonlyArray<PullRequestFilterOption<Value>>;
   onChange: (value: Value) => void;
@@ -274,7 +280,11 @@ export function PullRequestFilterRadioSubmenu<Value extends string>({
   return (
     <MenuSub>
       <MenuSubTrigger>
-        <PullRequestFilterOptionIcon option={current} />
+        {Icon ? (
+          <Icon aria-hidden className="size-3.5" />
+        ) : (
+          <PullRequestFilterOptionIcon option={current} />
+        )}
         <span className="flex-1">{label}</span>
         <span className="min-w-0 max-w-32 truncate text-xs text-muted-foreground">
           {current.label}
@@ -676,6 +686,7 @@ export function PullRequestFiltersMenu({
         />
         <PullRequestFilterRadioSubmenu
           label={gt`Involvement`}
+          Icon={UsersIcon}
           value={involvement}
           options={involvementOptions}
           onChange={onInvolvement}
@@ -699,18 +710,21 @@ export function PullRequestFiltersMenu({
         />
         <PullRequestFilterRadioSubmenu
           label={gt({ context: "pull request filter" })`Draft`}
+          Icon={PullRequestGlyph.draft}
           value={filters.draft ?? UNFILTERED_VALUE}
           options={resolveFilterOptions(DRAFT_OPTIONS, resolve)}
           onChange={(draft) => updateFilter("draft", draft)}
         />
         <PullRequestFilterRadioSubmenu
           label={gt({ context: "pull request filter" })`Review`}
+          Icon={EyeIcon}
           value={filters.review ?? UNFILTERED_VALUE}
           options={resolveFilterOptions(REVIEW_OPTIONS, resolve)}
           onChange={(review) => updateFilter("review", review)}
         />
         <PullRequestFilterRadioSubmenu
           label={gt({ context: "pull request filter" })`Checks`}
+          Icon={CircleCheckIcon}
           value={filters.checks ?? UNFILTERED_VALUE}
           options={resolveFilterOptions(CHECKS_OPTIONS, resolve)}
           onChange={(checks) => updateFilter("checks", checks)}
@@ -742,6 +756,7 @@ export function PullRequestFiltersMenu({
         <MenuSeparator />
         <PullRequestFilterRadioSubmenu
           label={gt({ context: "pull request filter" })`Project`}
+          Icon={FolderGitIcon}
           value={projectValue}
           options={projectOptions}
           onChange={(next) => {

@@ -100,7 +100,7 @@ export function IssueCommentComposer({
     speech.preparing || (body.trim().length === 0 && !speech.blocksSubmission) || locked;
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 px-3">
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-linear-to-t from-background from-70% to-transparent px-3 pt-6">
       <ComposerSurface.Shell className="pointer-events-auto">
         <ComposerSurface.Host
           className={audiences && audience === "internal" ? "bg-warning-surface" : undefined}

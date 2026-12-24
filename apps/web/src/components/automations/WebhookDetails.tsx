@@ -274,7 +274,7 @@ export function WebhookEndpointField({
   const endpoint = task?.webhook;
   if (!task || !endpoint) {
     return (
-      <p className="text-sm text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         <T>The URL appears after you save.</T>
       </p>
     );

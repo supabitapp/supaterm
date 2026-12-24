@@ -429,35 +429,41 @@ export function UsagePage() {
           entry.serverConfig?.environment.capabilities.usageLimitSources,
       )?.[0]
     : undefined;
-  const providerSettings = providerEnvironment ? (
+  const providerSettingsLink = providerEnvironment ? (
+    <Link
+      to="/settings/providers"
+      search={{ environmentId: providerEnvironment }}
+      hash="usage-providers"
+      hashScrollIntoView={false}
+    />
+  ) : null;
+  const providerSettings = providerSettingsLink ? (
     <Button
       variant="ghost-muted"
       size="sm"
       aria-label={gt`Usage providers`}
-      render={
-        <Link
-          to="/settings/providers"
-          search={{ environmentId: providerEnvironment }}
-          hash="usage-providers"
-          hashScrollIntoView={false}
-        />
-      }
+      render={providerSettingsLink}
     >
       <SlidersHorizontalIcon aria-hidden />
       <span className="hidden @4xl/usage-header:inline">{gt`Usage providers`}</span>
     </Button>
   ) : null;
   const topbarContent = (
-    <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-2 @4xl/usage-header:flex">
+    <div
+      className={cn(
+        "grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-2 @4xl/usage-header:flex",
+        !showingLimits && "@max-xl/usage-header:auto-rows-[2rem] @max-xl/usage-header:gap-y-1",
+      )}
+    >
       <WorkspaceBreadcrumb ariaLabel={gt`Usage breadcrumb`} className="min-w-0">
-        <WorkspaceBreadcrumbItem>
+        <WorkspaceBreadcrumbItem className={cn(!showingLimits && "@max-4xl/usage-header:sr-only")}>
           <h1>
             <T>Usage</T>
           </h1>
         </WorkspaceBreadcrumbItem>
         {showingLimits ? null : (
           <>
-            <WorkspaceBreadcrumbSeparator />
+            <WorkspaceBreadcrumbSeparator className="@max-4xl/usage-header:hidden" />
             <WorkspaceBreadcrumbItem className="min-w-10 shrink">
               <UsageEnvironmentFilter
                 environments={environments}
@@ -538,60 +544,76 @@ export function UsagePage() {
           <RefreshIcon size="sm" refreshing={isRefreshing} />
         </Button>
       </div>
-      <div className="ms-auto flex shrink-0 items-center justify-end gap-1 @4xl/usage-header:hidden">
-        {showingLimits ? (
-          providerSettings
-        ) : (
-          <Select value={String(windowDays)} onValueChange={(value) => selectWindow(Number(value))}>
+      <div
+        className={cn(
+          "ms-auto flex shrink-0 items-center justify-end gap-1 @4xl/usage-header:hidden",
+          !showingLimits && "@max-xl/usage-header:contents",
+        )}
+      >
+        <div
+          className={cn(
+            "flex shrink-0 items-center gap-1",
+            !showingLimits &&
+              "@max-xl/usage-header:col-span-2 @max-xl/usage-header:row-start-2 @max-xl/usage-header:-ms-3",
+          )}
+        >
+          {showingLimits ? (
+            providerSettings
+          ) : (
+            <Select
+              value={String(windowDays)}
+              onValueChange={(value) => selectWindow(Number(value))}
+            >
+              <SelectTrigger
+                aria-label={gt`Usage period`}
+                size="compact"
+                variant="ghost"
+                className="w-auto min-w-0"
+              >
+                <SelectValue>
+                  {m(WINDOW_OPTIONS.find((option) => option.days === windowDays)?.label ?? "")}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                {WINDOW_OPTIONS.map((option) => (
+                  <ShortcutSelectItem
+                    key={option.days}
+                    value={String(option.days)}
+                    label={m(option.label)}
+                    shortcut={shortcutFor(option)}
+                  />
+                ))}
+              </SelectPopup>
+            </Select>
+          )}
+          <Select
+            value={metric}
+            onValueChange={(value) => {
+              if (isUsageMetric(value)) selectMetric(value);
+            }}
+          >
             <SelectTrigger
-              aria-label={gt`Usage period`}
+              aria-label={gt`Usage metric`}
               size="compact"
               variant="ghost"
               className="w-auto min-w-0"
             >
               <SelectValue>
-                {m(WINDOW_OPTIONS.find((option) => option.days === windowDays)?.label ?? "")}
+                {m(METRIC_OPTIONS.find((option) => option.value === metric)?.label ?? "")}
               </SelectValue>
             </SelectTrigger>
             <SelectPopup align="end" alignItemWithTrigger={false}>
-              {WINDOW_OPTIONS.map((option) => (
+              {METRIC_OPTIONS.map((option) => (
                 <ShortcutSelectItem
-                  key={option.days}
-                  value={String(option.days)}
+                  key={option.value}
+                  value={option.value}
                   label={m(option.label)}
                   shortcut={shortcutFor(option)}
                 />
               ))}
             </SelectPopup>
           </Select>
-        )}
-        <Select
-          value={metric}
-          onValueChange={(value) => {
-            if (isUsageMetric(value)) selectMetric(value);
-          }}
-        >
-          <SelectTrigger
-            aria-label={gt`Usage metric`}
-            size="compact"
-            variant="ghost"
-            className="w-auto min-w-0"
-          >
-            <SelectValue>
-              {m(METRIC_OPTIONS.find((option) => option.value === metric)?.label ?? "")}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectPopup align="end" alignItemWithTrigger={false}>
-            {METRIC_OPTIONS.map((option) => (
-              <ShortcutSelectItem
-                key={option.value}
-                value={option.value}
-                label={m(option.label)}
-                shortcut={shortcutFor(option)}
-              />
-            ))}
-          </SelectPopup>
-        </Select>
+        </div>
         <Button
           onClick={refreshWindow}
           aria-label={showingLimits ? gt`Refresh limits` : gt`Refresh usage`}
@@ -611,7 +633,9 @@ export function UsagePage() {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <header className="@container/usage-header flex min-h-12 shrink-0 items-center gap-1 border-b ps-5 pe-2">
           {topbarContent}
-          <AppRouteModalClose />
+          <div className="flex h-12 shrink-0 items-center self-start">
+            <AppRouteModalClose />
+          </div>
         </header>
 
         <ScrollArea className="min-h-0 flex-1" observeContent>
@@ -628,7 +652,18 @@ export function UsagePage() {
                   : gt`Select an environment to see usage.`}
               </p>
             ) : showingLimits ? (
-              <UsageLimitsSection now={limitsNow} accessPrompts={accessPrompts} />
+              <UsageLimitsSection
+                now={limitsNow}
+                accessPrompts={accessPrompts}
+                emptyAction={
+                  providerSettingsLink ? (
+                    <Button variant="outline" size="sm" render={providerSettingsLink}>
+                      <SlidersHorizontalIcon aria-hidden />
+                      {gt`Usage providers`}
+                    </Button>
+                  ) : null
+                }
+              />
             ) : accessPrompts.length > 0 ? (
               <UsageAccessQuestion prompts={accessPrompts} />
             ) : shown === null ? (
@@ -956,7 +991,13 @@ function UsageOverview({
 
       {merged.totalTokens > 0 ? (
         <section
-          className={cn("grid gap-x-12 gap-y-8 lg:grid-cols-2", figureClass(loadingPartial))}
+          className={cn(
+            "grid gap-x-12 gap-y-8",
+            metric !== "tokens" &&
+              merged.speedCost.fast + merged.speedCost.ultrafast > 0 &&
+              "lg:grid-cols-2",
+            figureClass(loadingPartial),
+          )}
         >
           {metric === "tokens" ? (
             <UsageShareBar
@@ -1334,7 +1375,7 @@ function UsageEnvironmentFilter({
             />
           ) : (
             <ChevronDownIcon
-              className="size-3.5 opacity-0 transition-opacity group-hover/usage-environment:opacity-100 group-focus-visible/usage-environment:opacity-100 group-data-popup-open/usage-environment:opacity-100"
+              className="size-3.5 opacity-60 transition-opacity group-hover/usage-environment:opacity-100 group-focus-visible/usage-environment:opacity-100 group-data-popup-open/usage-environment:opacity-100"
               aria-hidden
             />
           )}
@@ -1481,7 +1522,7 @@ function UsageProviderFilter({
       <MenuTrigger render={<InlineButton />} className="group/usage-provider min-w-0 max-w-full">
         <span className="min-w-0 truncate">{label}</span>
         <ChevronDownIcon
-          className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/usage-provider:opacity-100 group-focus-visible/usage-provider:opacity-100 group-data-popup-open/usage-provider:opacity-100"
+          className="size-3.5 shrink-0 text-muted-foreground opacity-60 transition-opacity group-hover/usage-provider:opacity-100 group-focus-visible/usage-provider:opacity-100 group-data-popup-open/usage-provider:opacity-100"
           aria-hidden
         />
       </MenuTrigger>

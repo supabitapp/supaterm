@@ -12,6 +12,20 @@ function shortQuery(query: string): string {
   return query.length <= 48 ? query : `${graphemePrefix(query, 48).trimEnd()}…`;
 }
 
+export function QuotedSearchQuery({ query }: { query: string }) {
+  return (
+    <span className="flex max-w-full justify-center">
+      <T>
+        “
+        <span dir="auto" className="line-clamp-1 min-w-0 text-start break-all">
+          <Var>{query}</Var>
+        </span>
+        ”
+      </T>
+    </span>
+  );
+}
+
 function BranchMark({ joined }: { joined: boolean }) {
   return (
     <svg
@@ -111,13 +125,12 @@ export function PullRequestListEmptyState({
     return (
       <Empty>
         <BranchMark joined={false} />
-        <EmptyHeader>
+        <EmptyHeader className="max-w-[min(100%,24rem)]">
           <EmptyTitle>
-            <T>
-              Nothing matches “<Var>{shownQuery}</Var>”
-            </T>
+            <T>No pull requests match</T>
           </EmptyTitle>
-          <EmptyDescription>
+          <EmptyDescription className="max-w-full">
+            <QuotedSearchQuery query={shownQuery} />
             <T>
               The hosts were searched for it. Try fewer words, or search by number, author or
               branch.
@@ -131,7 +144,7 @@ export function PullRequestListEmptyState({
           </Button>
           <Button size="sm" variant="outline" disabled={refreshing} onClick={onRefresh}>
             <RefreshIcon size="sm" refreshing={refreshing} />
-            {refreshing ? gt`Checking...` : gt`Check again`}
+            {refreshing ? gt`Checking…` : gt`Check again`}
           </Button>
         </div>
       </Empty>
@@ -152,12 +165,12 @@ export function PullRequestListEmptyState({
       <div className="flex flex-wrap justify-center gap-2">
         {canLoadMore ? (
           <Button size="sm" variant="outline" disabled={loadingMore} onClick={onLoadMore}>
-            {loadingMore ? gt`Loading...` : gt`Load more pull requests`}
+            {loadingMore ? gt`Loading…` : gt`Load more pull requests`}
           </Button>
         ) : null}
         <Button size="sm" variant="outline" disabled={refreshing} onClick={onRefresh}>
           <RefreshIcon size="sm" refreshing={refreshing} />
-          {refreshing ? gt`Checking...` : gt`Check again`}
+          {refreshing ? gt`Checking…` : gt`Check again`}
         </Button>
       </div>
     </Empty>
