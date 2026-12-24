@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "rea
 import { useActiveProjectTarget, type ActiveProjectTarget } from "~/hooks/useActiveProjectTarget";
 import { useDelayedStatus } from "~/hooks/useDelayedStatus";
 import { useTheme } from "~/hooks/useTheme";
+import { isImeComposing } from "~/lib/imeComposition";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { primaryServerKeybindingsAtom } from "~/state/server";
 
@@ -179,7 +180,7 @@ function OpenProjectFilePicker(props: ProjectFilePickerProps & { target: ActiveP
         dir: "ltr",
         placeholder: gt`Search files…`,
         onKeyDown: (event) => {
-          if (event.key !== "Enter" || !result.isPending || event.nativeEvent.isComposing) return;
+          if (event.key !== "Enter" || !result.isPending || isImeComposing(event)) return;
           // Kept rows answer the earlier query, so Enter waits for this one's results.
           (event as typeof event & { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.();
           openWhenLoadedRef.current = true;
@@ -187,7 +188,9 @@ function OpenProjectFilePicker(props: ProjectFilePickerProps & { target: ActiveP
       }}
       mode="none"
       items={items.map((item) => item.value)}
-      onItemHighlighted={(value) => {
+      onItemHighlighted={(value, details) => {
+        // Typing re-highlights the first kept row, which is not a choice for the pending query.
+        if (result.isPending && details.reason === "none") return;
         setHighlightedItemValue(typeof value === "string" ? value : null);
       }}
       onValueChange={(value) => {

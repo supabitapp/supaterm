@@ -110,15 +110,19 @@ describe("useProjectFilePickerQuery", () => {
     await expect.element(screen.getByRole("option", { name: /alpha\.ts/ })).not.toBeInTheDocument();
     expect(openFile).not.toHaveBeenCalled();
 
+    // Moving the highlight first must not leave Enter on a kept row.
+    registry.set(narrowedAgain, fileResults("src/delta.ts", "src/delta-two.ts"));
+    await expect.element(screen.getByRole("option", { name: /delta-two\.ts/ })).toBeVisible();
+    await userEvent.keyboard("{ArrowDown}");
     await userEvent.type(search, "t");
     await vi.waitFor(() => expect(searches.requested).toContain("delt"));
     await userEvent.keyboard("{Enter}");
     expect(openFile).not.toHaveBeenCalled();
     expect(setOpen).not.toHaveBeenCalled();
 
-    registry.set(narrowedLast, fileResults("src/delta-two.ts"));
+    registry.set(narrowedLast, fileResults("src/best.ts", "src/delta.ts", "src/delta-two.ts"));
     await vi.waitFor(() =>
-      expect(openFile).toHaveBeenCalledExactlyOnceWith(activeThreadRef, "src/delta-two.ts"),
+      expect(openFile).toHaveBeenCalledExactlyOnceWith(activeThreadRef, "src/best.ts"),
     );
     expect(setOpen).toHaveBeenCalledWith(false);
   });
