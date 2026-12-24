@@ -18,11 +18,11 @@ jobs:
   web:
     name: Web Scenarios ${{ matrix.shard }}
     runs-on: depot-ubuntu-24.04-8
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -48,7 +48,7 @@ jobs:
 
       # Stops before the job does, because a job timeout skips the upload below.
       - name: Run web scenarios
-        timeout-minutes: 38
+        timeout-minutes: 52
         run: vp run scenarios --target web --video off --shard ${{ matrix.shard }}/${{ strategy.job-total }}
 
       - name: Publish summary
