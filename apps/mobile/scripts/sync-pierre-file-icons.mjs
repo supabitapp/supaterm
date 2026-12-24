@@ -11,6 +11,7 @@ const appDirectory = NodePath.resolve(scriptDirectory, "..");
 const outputDirectory = NodePath.join(appDirectory, "assets/file-icons");
 const generatedModulePath = NodePath.join(appDirectory, "src/lib/markdownFileIcons.generated.ts");
 const colors = {
+  agents: "#84848a",
   astro: "#a631be",
   babel: "#d5a910",
   bash: "#199f43",
@@ -77,7 +78,6 @@ const colors = {
 };
 
 const customIcons = {
-  agents: "supaterm-file-icon-agents",
   video: "supaterm-file-icon-video",
 };
 
