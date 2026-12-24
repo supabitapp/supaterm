@@ -25,7 +25,7 @@
       --color-border: #e6e6ea;
       --color-focus: #a3a5ad;
       --color-border-subtle: rgba(230, 230, 234, 0.7);
-      --color-separator: rgba(230, 230, 234, 0.55);
+      --color-separator: rgba(38, 39, 43, 0.08);
       --color-subtle: #f2f2f4;
       --color-subtle-strong: #f2f2f4;
       --color-inline-skill-background: #ececef;
@@ -182,7 +182,7 @@
       --color-border: #2c2d33;
       --color-focus: #6b6d76;
       --color-border-subtle: rgba(44, 45, 51, 0.7);
-      --color-separator: rgba(44, 45, 51, 0.55);
+      --color-separator: rgba(227, 228, 232, 0.1);
       --color-subtle: #25262b;
       --color-subtle-strong: #25262b;
       --color-inline-skill-background: #2a2b31;
@@ -339,7 +339,7 @@
       --color-border: #1f2333;
       --color-focus: #7d9bff;
       --color-border-subtle: rgba(31, 35, 51, 0.7);
-      --color-separator: rgba(31, 35, 51, 0.55);
+      --color-separator: rgba(201, 206, 224, 0.1);
       --color-subtle: #1e212a;
       --color-subtle-strong: #272a38;
       --color-inline-skill-background: #212538;
@@ -496,7 +496,7 @@
       --color-border: #bd93f9;
       --color-focus: #6272a4;
       --color-border-subtle: rgba(189, 147, 249, 0.7);
-      --color-separator: rgba(189, 147, 249, 0.55);
+      --color-separator: rgba(248, 248, 242, 0.1);
       --color-subtle: #383a41;
       --color-subtle-strong: #42444e;
       --color-inline-skill-background: #44475a;
@@ -653,7 +653,7 @@
       --color-border: #3e4452;
       --color-focus: #3e4452;
       --color-border-subtle: rgba(62, 68, 82, 0.7);
-      --color-separator: rgba(62, 68, 82, 0.55);
+      --color-separator: rgba(171, 178, 191, 0.1);
       --color-subtle: #393b3e;
       --color-subtle-strong: #43464b;
       --color-inline-skill-background: #2c313a;
@@ -810,7 +810,7 @@
       --color-border: #585b70;
       --color-focus: #cba6f7;
       --color-border-subtle: rgba(88, 91, 112, 0.7);
-      --color-separator: rgba(88, 91, 112, 0.55);
+      --color-separator: rgba(205, 214, 244, 0.1);
       --color-subtle: #2f2d36;
       --color-subtle-strong: #3a3644;
       --color-inline-skill-background: #313244;
@@ -967,7 +967,7 @@
       --color-border: #101014;
       --color-focus: #262838;
       --color-border-subtle: rgba(16, 16, 20, 0.7);
-      --color-separator: rgba(16, 16, 20, 0.55);
+      --color-separator: rgba(169, 177, 214, 0.1);
       --color-subtle: #292a30;
       --color-subtle-strong: #33343c;
       --color-inline-skill-background: #202330;
@@ -1124,7 +1124,7 @@
       --color-border: #3b4252;
       --color-focus: #3b4252;
       --color-border-subtle: rgba(59, 66, 82, 0.7);
-      --color-separator: rgba(59, 66, 82, 0.55);
+      --color-separator: rgba(216, 222, 233, 0.1);
       --color-subtle: #414348;
       --color-subtle-strong: #4b4e55;
       --color-inline-skill-background: #88c0d0;
@@ -1281,7 +1281,7 @@
       --color-border: #30363d;
       --color-focus: #1f6feb;
       --color-border-subtle: rgba(48, 54, 61, 0.7);
-      --color-separator: rgba(48, 54, 61, 0.55);
+      --color-separator: rgba(230, 237, 243, 0.1);
       --color-subtle: #181f28;
       --color-subtle-strong: #1f2837;
       --color-inline-skill-background: #343941;
@@ -1438,7 +1438,7 @@
       --color-border: #444c56;
       --color-focus: #316dca;
       --color-border-subtle: rgba(68, 76, 86, 0.7);
-      --color-separator: rgba(68, 76, 86, 0.55);
+      --color-separator: rgba(173, 186, 199, 0.1);
       --color-subtle: #30363e;
       --color-subtle-strong: #38404d;
       --color-inline-skill-background: #3c434d;
@@ -1595,7 +1595,7 @@
       --color-border: #3c3836;
       --color-focus: #3c3836;
       --color-border-subtle: rgba(60, 56, 54, 0.7);
-      --color-separator: rgba(60, 56, 54, 0.55);
+      --color-separator: rgba(235, 219, 178, 0.1);
       --color-subtle: #373737;
       --color-subtle-strong: #424141;
       --color-inline-skill-background: #32302f;
@@ -1752,7 +1752,7 @@
       --color-border: #2b2b4a;
       --color-focus: #197271;
       --color-border-subtle: rgba(43, 43, 74, 0.7);
-      --color-separator: rgba(43, 43, 74, 0.55);
+      --color-separator: rgba(131, 148, 150, 0.1);
       --color-subtle: #29383a;
       --color-subtle-strong: #2d4347;
       --color-inline-skill-background: #005a6f;
@@ -1909,7 +1909,7 @@
       --color-border: #191724;
       --color-focus: #2a2838;
       --color-border-subtle: rgba(25, 23, 36, 0.7);
-      --color-separator: rgba(25, 23, 36, 0.55);
+      --color-separator: rgba(224, 222, 244, 0.1);
       --color-subtle: #27262c;
       --color-subtle-strong: #313038;
       --color-inline-skill-background: #2a2838;
@@ -2066,7 +2066,7 @@
       --color-border: #5f7e97;
       --color-focus: #122d42;
       --color-border-subtle: rgba(95, 126, 151, 0.7);
-      --color-separator: rgba(95, 126, 151, 0.55);
+      --color-separator: rgba(214, 222, 235, 0.1);
       --color-subtle: #1c2329;
       --color-subtle-strong: #232d36;
       --color-inline-skill-background: #14344f;
@@ -2223,7 +2223,7 @@
       --color-border: #16161d;
       --color-focus: #223249;
       --color-border-subtle: rgba(22, 22, 29, 0.7);
-      --color-separator: rgba(22, 22, 29, 0.55);
+      --color-separator: rgba(220, 215, 186, 0.1);
       --color-subtle: #2d2e33;
       --color-subtle-strong: #37383f;
       --color-inline-skill-background: #363646;
@@ -2380,7 +2380,7 @@
       --color-border: #e3dac8;
       --color-focus: #8a5a2e;
       --color-border-subtle: rgba(227, 218, 200, 0.7);
-      --color-separator: rgba(227, 218, 200, 0.55);
+      --color-separator: rgba(56, 51, 43, 0.08);
       --color-subtle: #ebe6e0;
       --color-subtle-strong: #e6dfd7;
       --color-inline-skill-background: #e7dfcc;
@@ -2537,7 +2537,7 @@
       --color-border: #dbdbdc;
       --color-focus: #526fff;
       --color-border-subtle: rgba(219, 219, 220, 0.7);
-      --color-separator: rgba(219, 219, 220, 0.55);
+      --color-separator: rgba(56, 58, 66, 0.08);
       --color-subtle: #eaecf7;
       --color-subtle-strong: #e2e5f4;
       --color-inline-skill-background: #dbdbdc;
@@ -2694,7 +2694,7 @@
       --color-border: #acb0be;
       --color-focus: #8839ef;
       --color-border-subtle: rgba(172, 176, 190, 0.7);
-      --color-separator: rgba(172, 176, 190, 0.55);
+      --color-separator: rgba(76, 79, 105, 0.08);
       --color-subtle: #e6e1ef;
       --color-subtle-strong: #e0d9ee;
       --color-inline-skill-background: #ccd0da;
@@ -2851,7 +2851,7 @@
       --color-border: #d0d7de;
       --color-focus: #0969da;
       --color-border-subtle: rgba(208, 215, 222, 0.7);
-      --color-separator: rgba(208, 215, 222, 0.55);
+      --color-separator: rgba(31, 35, 40, 0.08);
       --color-subtle: #ecf3fb;
       --color-subtle-strong: #e3ecf8;
       --color-inline-skill-background: #eff1f3;
@@ -3008,7 +3008,7 @@
       --color-border: #ebdbb2;
       --color-focus: #ebdbb2;
       --color-border-subtle: rgba(235, 219, 178, 0.7);
-      --color-separator: rgba(235, 219, 178, 0.55);
+      --color-separator: rgba(60, 56, 54, 0.08);
       --color-subtle: #e7e3d5;
       --color-subtle-strong: #e2ddc8;
       --color-inline-skill-background: #f3e6bc;
@@ -3165,7 +3165,7 @@
       --color-border: #ddd6c1;
       --color-focus: #b49471;
       --color-border-subtle: rgba(221, 214, 193, 0.7);
-      --color-separator: rgba(221, 214, 193, 0.55);
+      --color-separator: rgba(24, 22, 18, 0.08);
       --color-subtle: #ede8e1;
       --color-subtle-strong: #e8e2d7;
       --color-inline-skill-background: #dfca88;
@@ -3322,7 +3322,7 @@
       --color-border: #faf4ed;
       --color-focus: #efe9e5;
       --color-border-subtle: rgba(250, 244, 237, 0.7);
-      --color-separator: rgba(250, 244, 237, 0.55);
+      --color-separator: rgba(87, 82, 121, 0.08);
       --color-subtle: #e9e7e6;
       --color-subtle-strong: #e3e1df;
       --color-inline-skill-background: #efe9e5;
@@ -3479,7 +3479,7 @@
       --color-border: #d9d9d9;
       --color-focus: #93a1a1;
       --color-border-subtle: rgba(217, 217, 217, 0.7);
-      --color-separator: rgba(217, 217, 217, 0.55);
+      --color-separator: rgba(64, 63, 83, 0.08);
       --color-subtle: #eeeeed;
       --color-subtle-strong: #e7e7e6;
       --color-inline-skill-background: #d3e8f8;

@@ -78,6 +78,7 @@ function FontMenuRow<Id extends string>(props: {
       <SettingsRow
         disabled={props.disabled}
         icon={props.icon}
+        accessory="menu"
         label={props.label}
         valuePosition="trailing"
         value={selected === undefined ? undefined : m(selected.label)}

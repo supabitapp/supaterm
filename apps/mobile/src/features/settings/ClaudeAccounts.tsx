@@ -1,6 +1,5 @@
 import { isProviderCheckPending } from "@supaterm/client-runtime/state/provider-instance-display";
 import { managedInstanceLocks } from "@supaterm/client-runtime/managed-policy";
-import type { MenuAction } from "@react-native-menu/menu";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -11,14 +10,15 @@ import {
   type ServerProvider,
 } from "@supaterm/contracts";
 import { useRef, useState } from "react";
-import { TextInput, View } from "react-native";
+import { View } from "react-native";
 
 import * as Dialog from "../../components/ui/Dialog";
 import { ProviderIcon } from "../../components/ProviderIcon";
-import { AppText as Text } from "../../components/ui/AppText";
-import { ControlPill } from "../../components/ui/ControlPill";
+import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
+import { Button } from "../../components/ui/Button";
 import { ListActionRow } from "../../components/ui/ListActionRow";
-import { Menu } from "../../components/ui/Menu";
+import { ListRowLayout } from "../../components/ui/ListRowLayout";
+import { RowActions, type RowActionItem } from "../../components/ui/RowActions";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
@@ -28,6 +28,7 @@ import {
   planClaudeAccountSave,
   type ClaudeAccountDraft,
 } from "./claude-accounts";
+import { SettingsSection } from "./components/SettingsSection";
 import type { SettingsTarget } from "./settings-environment-filter";
 import { useGT, useMessages } from "gt-react-native";
 
@@ -68,11 +69,9 @@ function useProviderInstanceMutation(environment: SettingsTarget) {
 export function ClaudeAccount({
   environment,
   provider,
-  divider,
 }: {
   readonly environment: SettingsTarget;
   readonly provider: ServerProvider;
-  readonly divider: boolean;
 }) {
   const gt = useGT();
   const [editing, setEditing] = useState(false);
@@ -81,7 +80,7 @@ export function ClaudeAccount({
   const { configDir } = claudeAccountDraft(instance);
   const name = provider.displayName ?? "Claude";
   const status = !provider.enabled
-    ? gt`Turned off`
+    ? null
     : provider.auth.status === "authenticated"
       ? gt`Signed in`
       : provider.auth.status === "unauthenticated"
@@ -91,20 +90,6 @@ export function ClaudeAccount({
           : !provider.installed
             ? gt`Not installed`
             : null;
-  const removable = provider.instanceId !== DEFAULT_CLAUDE_INSTANCE_ID;
-  const actions: MenuAction[] = [
-    { id: "edit", title: gt`Edit`, image: "pencil" },
-    ...(removable
-      ? [
-          {
-            id: "remove",
-            title: gt`Remove`,
-            image: "trash",
-            attributes: { destructive: true },
-          } satisfies MenuAction,
-        ]
-      : []),
-  ];
   function remove() {
     Dialog.alert(
       gt`Remove ${{ account: name }}?`,
@@ -121,91 +106,87 @@ export function ClaudeAccount({
       ],
     );
   }
+  const actions: RowActionItem[] = [
+    { id: "edit", label: gt`Edit`, disabled: pending, onPress: () => setEditing(true) },
+  ];
+  if (provider.instanceId !== DEFAULT_CLAUDE_INSTANCE_ID) {
+    actions.push({
+      id: "remove",
+      label: gt`Remove`,
+      destructive: true,
+      disabled: pending,
+      onPress: remove,
+    });
+  }
   return (
-    <View className={divider ? "border-t border-border-subtle" : undefined}>
-      <View className="min-h-16 flex-row items-center gap-3 px-4 py-3">
-        <ProviderIcon provider={provider.driver} size={22} />
-        <View className="min-w-0 shrink grow gap-0.5">
-          <Text textRole="body" className="text-foreground" numberOfLines={1}>
-            {name}
-          </Text>
-          <Text textRole="footnote" className="text-foreground-muted" numberOfLines={2}>
-            {[name === "Claude" ? null : "Claude", status, configDir || gt`Default config folder`]
-              .filter(Boolean)
-              .join(" · ")}
-          </Text>
-        </View>
-        {editing ? null : (
-          <Menu
-            accessible
-            accessibilityRole="button"
-            accessibilityLabel={`${name} options`}
-            title={name}
-            actions={actions}
-            onPressAction={({ nativeEvent }) => {
-              if (pending) return;
-              if (nativeEvent.event === "edit") setEditing(true);
-              else if (nativeEvent.event === "remove") remove();
-            }}
-          >
-            <ControlPill
-              icon="ellipsis"
-              accessibilityLabel={`${name} options`}
-              disabled={pending}
-            />
-          </Menu>
-        )}
-      </View>
+    <>
+      <ListRowLayout
+        leading={<ProviderIcon provider={provider.driver} size={22} />}
+        label={name}
+        labelLines={1}
+        disabled={!provider.enabled}
+        detail={provider.enabled ? undefined : gt({ context: "provider status" })`Disabled`}
+        description={[
+          name === "Claude" ? null : "Claude",
+          status,
+          configDir || gt`Default config folder`,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+        descriptionLines={2}
+        accessory={editing ? null : <RowActions name={name} actions={actions} menuOnly />}
+      />
       {editing ? (
-        <ClaudeAccountForm
-          environment={environment}
-          instanceId={provider.instanceId}
-          onDone={() => setEditing(false)}
-        />
+        <View className="pt-2 pr-4 pb-3 pl-13">
+          <ClaudeAccountForm
+            environment={environment}
+            instanceId={provider.instanceId}
+            onDone={() => setEditing(false)}
+          />
+        </View>
       ) : error ? (
-        <Text accessibilityRole="alert" className="px-4 pb-3 text-danger-foreground">
+        <Text
+          accessibilityRole="alert"
+          textRole="footnote"
+          className="pr-4 pb-3 pl-13 text-danger-foreground"
+        >
           {error}
         </Text>
       ) : null}
-    </View>
+    </>
   );
 }
 
-export function ClaudeAccountEditor({
-  environment,
-  instanceId,
-}: {
-  readonly environment: SettingsTarget;
-  readonly instanceId: ProviderInstanceId | null;
-}) {
+export function AddClaudeAccount({ environment }: { readonly environment: SettingsTarget }) {
   const gt = useGT();
-  const [editing, setEditing] = useState(false);
-  if (editing) {
+  const [adding, setAdding] = useState(false);
+  const description = gt`Use a ${{ provider: "Claude" }} config folder that is already signed in on this server.`;
+  if (adding) {
     return (
-      <ClaudeAccountForm
-        environment={environment}
-        instanceId={instanceId}
-        onDone={() => setEditing(false)}
-      />
+      <SettingsSection>
+        <View className="px-4 py-3">
+          <ClaudeAccountForm
+            environment={environment}
+            instanceId={null}
+            onDone={() => setAdding(false)}
+          />
+        </View>
+      </SettingsSection>
     );
   }
-  return instanceId === null ? (
-    <ListActionRow
-      icon="plus"
-      label={gt`Add ${{ provider: "Claude" }} account`}
-      description={gt`Use a ${{ provider: "Claude" }} config folder that is already signed in on this server.`}
-      onPress={() => setEditing(true)}
-    />
-  ) : (
-    <ListActionRow
-      icon="folder"
-      label={gt`Config and plugin folders`}
-      onPress={() => setEditing(true)}
-    />
+  return (
+    <SettingsSection footer={description}>
+      <ListActionRow
+        icon="plus"
+        label={gt`Add ${{ provider: "Claude" }} account`}
+        accessibilityHint={description}
+        onPress={() => setAdding(true)}
+      />
+    </SettingsSection>
   );
 }
 
-function ClaudeAccountForm({
+export function ClaudeAccountForm({
   environment,
   instanceId,
   onDone,
@@ -216,7 +197,6 @@ function ClaudeAccountForm({
 }) {
   const m = useMessages();
   const gt = useGT();
-  const pluginsLabel = gt`Shared plugins folder (optional)`;
   const locks = managedInstanceLocks(environment.serverConfig.managedPolicy, CLAUDE_DRIVER, m);
   const [draft, setDraft] = useState(() =>
     claudeAccountDraft(
@@ -245,21 +225,29 @@ function ClaudeAccountForm({
   }
   function field(key: keyof ClaudeAccountDraft, label: string, placeholder: string) {
     return (
-      <TextInput
-        accessibilityLabel={label}
-        className="min-h-[48px] rounded-lg border border-border-subtle px-3 py-2 text-base text-foreground"
-        placeholderTextColorClassName="accent-foreground-muted"
-        placeholder={placeholder}
-        autoCapitalize="none"
-        autoCorrect={false}
-        editable={!pending && !locks?.configKeys.has(key === "configDir" ? "homePath" : key)}
-        value={draft[key]}
-        onChangeText={(value) => setDraft((current) => ({ ...current, [key]: value }))}
-      />
+      <View className="gap-1.5">
+        <Text
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          textRole="footnote"
+          className="text-foreground-muted"
+        >
+          {label}
+        </Text>
+        <AppTextInput
+          accessibilityLabel={label}
+          placeholder={placeholder}
+          autoCapitalize="none"
+          autoCorrect={false}
+          editable={!pending && !locks?.configKeys.has(key === "configDir" ? "homePath" : key)}
+          value={draft[key]}
+          onChangeText={(value) => setDraft((current) => ({ ...current, [key]: value }))}
+        />
+      </View>
     );
   }
   return (
-    <View className="gap-2 px-4 py-3">
+    <View className="gap-3">
       {instanceId === null ? (
         <Text textRole="footnote" className="text-foreground-muted">
           {gt`Point at a ${{ variable: "CLAUDE_CONFIG_DIR" }} folder on ${{ environment: environment.label }} where ${{ product: "Claude Code" }} is already signed in. Sign in there with the ${{ cli: "Claude CLI" }} first.`}
@@ -271,19 +259,17 @@ function ClaudeAccountForm({
         gt`${{ provider: "Claude" }} config folder`,
         gt`Config folder, e.g. ${{ path: "~/.claude-work" }}`,
       )}
-      <Text textRole="footnote" className="text-foreground-muted">
-        {pluginsLabel}
-      </Text>
-      {field("pluginCachePath", pluginsLabel, "~/.claude/plugins")}
+      {field("pluginCachePath", gt`Shared plugins folder (optional)`, "~/.claude/plugins")}
       {error ? (
-        <Text accessibilityRole="alert" className="text-danger-foreground">
+        <Text accessibilityRole="alert" textRole="footnote" className="text-danger-foreground">
           {error}
         </Text>
       ) : null}
       <View className="flex-row justify-end gap-2">
-        <ControlPill variant="pill" label={gt`Cancel`} disabled={pending} onPress={onDone} />
-        <ControlPill
-          variant="primary"
+        <Button size="compact" tone="text" label={gt`Cancel`} disabled={pending} onPress={onDone} />
+        <Button
+          size="compact"
+          tone="primary"
           label={instanceId === null ? gt`Add` : gt`Save`}
           disabled={pending}
           onPress={save}

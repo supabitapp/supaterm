@@ -18,9 +18,9 @@ import { AsyncResult } from "effect/reactivity";
 import { useRef, useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "../../components/ui/AppText";
-import { Button } from "../../components/ui/Button";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ProviderIcon } from "../../components/ProviderIcon";
+import { RowAction } from "../../components/ui/RowActions";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentPresentations } from "../../state/presentation";
@@ -33,6 +33,7 @@ import { EnvironmentRoutesSection } from "./EnvironmentRoutesSection";
 import { OutdatedServerUpdateSection } from "./OutdatedServerUpdateSection";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
+import { SettingsNote } from "./components/SettingsNote";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import {
@@ -110,6 +111,9 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
   const supportUrl = managedPolicy?.supportUrl;
   const updatesDenial = managedUpdatesDenial(managedPolicy, messages);
   const enabledProviders = config?.providers.filter((provider) => provider.enabled) ?? [];
+  const versionNotes = Boolean(
+    managedPolicy || updatesDenial || running || updateState.status === "failed" || checkedRelease,
+  );
   async function run(label: string, action: () => Promise<void>) {
     if (pendingRef.current) return;
     pendingRef.current = true;
@@ -211,6 +215,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
     <SettingsScreen title={environment?.environmentLabel ?? gt`Environment`}>
       <ScreenScrollView
         contentInsetAdjustmentBehavior="automatic"
+        showsVerticalScrollIndicator={false}
         className="flex-1"
         contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{
@@ -218,9 +223,9 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
         }}
       >
         {!environment ? (
-          <Text className="text-base text-foreground-muted">
+          <SettingsNote>
             <T>This environment is no longer saved on this device.</T>
-          </Text>
+          </SettingsNote>
         ) : (
           <>
             <EnvironmentConnectionSection
@@ -244,11 +249,11 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                 updatesDenial={updatesDenial}
               />
             ) : !connected ? (
-              <Text className="px-2 text-sm text-foreground-muted">
+              <SettingsNote>
                 <T>Connect this environment to manage it.</T>
-              </Text>
+              </SettingsNote>
             ) : !allowed ? (
-              <Text className="px-2 text-sm text-foreground-muted">
+              <SettingsNote>
                 {AsyncResult.isFailure(sessionResult) || session === null || !session.authenticated
                   ? sessionPermissionsUnavailableMessage(
                       {
@@ -260,66 +265,72 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                       messages,
                     )
                   : gt`This connection does not have permission to manage the environment.`}
-              </Text>
+              </SettingsNote>
             ) : null}
             {error ? (
-              <Text selectable className="px-2 text-sm text-danger-foreground">
+              <SettingsNote tone="danger" selectable>
                 {error}
-              </Text>
+              </SettingsNote>
             ) : null}
-            {notice ? <Text className="px-2 text-sm text-foreground-muted">{notice}</Text> : null}
+            {notice ? <SettingsNote>{notice}</SettingsNote> : null}
             {config && !outdated ? (
               <>
-                <SettingsSection title="Supaterm">
+                <SettingsSection title="Supaterm" separated separatorInset="text">
                   <View accessible>
                     <ListRowLayout
                       icon="info.circle"
                       label={<T>Version</T>}
                       detail={version}
                       meta={
-                        <>
-                          {managedPolicy ? (
-                            <Text textRole="footnote" className="text-foreground-muted">
-                              <T>
-                                Managed by <Var>{managedPolicy.organization}</Var>
-                              </T>
-                            </Text>
-                          ) : null}
-                          {updatesDenial ? (
-                            <Text textRole="footnote" className="text-foreground-muted">
-                              {updatesDenial}
-                            </Text>
-                          ) : null}
-                          {running ? (
-                            <Text textRole="footnote" className="text-foreground-muted">
-                              {updateState.stage === "resuming"
-                                ? gt`Restarting and reconnecting…`
-                                : updateState.stage === "starting"
-                                  ? gt`Starting update…`
-                                  : gt`Downloading update…`}
-                            </Text>
-                          ) : updateState.status === "failed" ? (
-                            <Text textRole="footnote" selectable className="text-danger-foreground">
-                              {messages(updateState.message)}
-                            </Text>
-                          ) : null}
-                          {checkedRelease && !updatesDenial ? (
-                            <Text textRole="footnote" className="text-foreground-muted">
-                              {checkedRelease.targetVersion
-                                ? gt`Version ${{ version: checkedRelease.targetVersion }} is available.`
-                                : gt`You are up to date.`}
-                            </Text>
-                          ) : null}
-                          {checkedRelease?.targetVersion &&
-                          !updatesDenial &&
-                          !supportsEnvironmentUpdate(config.environment.capabilities) ? (
-                            <Text textRole="footnote" className="text-foreground-muted">
-                              {capabilities?.serverSelfUpdate === "desktop-managed"
-                                ? gt`Update the desktop app on this machine.`
-                                : gt`Update and restart ${{ product: "Supaterm" }} on this machine.`}
-                            </Text>
-                          ) : null}
-                        </>
+                        versionNotes ? (
+                          <>
+                            {managedPolicy ? (
+                              <Text textRole="footnote" className="text-foreground-muted">
+                                <T>
+                                  Managed by <Var>{managedPolicy.organization}</Var>
+                                </T>
+                              </Text>
+                            ) : null}
+                            {updatesDenial ? (
+                              <Text textRole="footnote" className="text-foreground-muted">
+                                {updatesDenial}
+                              </Text>
+                            ) : null}
+                            {running ? (
+                              <Text textRole="footnote" className="text-foreground-muted">
+                                {updateState.stage === "resuming"
+                                  ? gt`Restarting and reconnecting…`
+                                  : updateState.stage === "starting"
+                                    ? gt`Starting update…`
+                                    : gt`Downloading update…`}
+                              </Text>
+                            ) : updateState.status === "failed" ? (
+                              <Text
+                                textRole="footnote"
+                                selectable
+                                className="text-danger-foreground"
+                              >
+                                {messages(updateState.message)}
+                              </Text>
+                            ) : null}
+                            {checkedRelease && !updatesDenial ? (
+                              <Text textRole="footnote" className="text-foreground-muted">
+                                {checkedRelease.targetVersion
+                                  ? gt`Version ${{ version: checkedRelease.targetVersion }} is available.`
+                                  : gt`You are up to date.`}
+                              </Text>
+                            ) : null}
+                            {checkedRelease?.targetVersion &&
+                            !updatesDenial &&
+                            !supportsEnvironmentUpdate(config.environment.capabilities) ? (
+                              <Text textRole="footnote" className="text-foreground-muted">
+                                {capabilities?.serverSelfUpdate === "desktop-managed"
+                                  ? gt`Update the desktop app on this machine.`
+                                  : gt`Update and restart ${{ product: "Supaterm" }} on this machine.`}
+                              </Text>
+                            ) : null}
+                          </>
+                        ) : undefined
                       }
                     />
                   </View>
@@ -361,11 +372,16 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                 </SettingsSection>
                 <SettingsSection
                   title={gt`Providers`}
+                  separated
+                  separatorInset="text"
+                  footer={
+                    enabledProviders.length === 0 ? gt`No providers are turned on.` : undefined
+                  }
                   trailing={
-                    <Button
+                    <RowAction
+                      variant="plain"
                       label={gt({ context: "verb, checks the providers again" })`Refresh`}
                       accessibilityLabel={gt`Refresh providers`}
-                      tone="text"
                       disabled={busy || !canRead}
                       loading={pending === "refresh"}
                       onPress={() => {
@@ -384,9 +400,6 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                     />
                   }
                 >
-                  {enabledProviders.length === 0 ? (
-                    <ListRowLayout label={gt`No providers are turned on.`} disabled />
-                  ) : null}
                   {enabledProviders.map((provider) => {
                     const name = provider.displayName ?? provider.driver;
                     const installed = provider.installed
@@ -407,7 +420,8 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                         }
                         label={name}
                         description={
-                          provider.versionAdvisory?.latestVersion
+                          provider.versionAdvisory?.status === "behind_latest" &&
+                          provider.versionAdvisory.latestVersion
                             ? gt`${{ version: installed }} · Latest ${{ latest: provider.versionAdvisory.latestVersion }}`
                             : installed
                         }
@@ -461,10 +475,9 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                         }
                         accessory={
                           canUpdateEnvironmentProvider(provider) ? (
-                            <Button
+                            <RowAction
                               label={gt({ context: "verb, install an update" })`Update`}
                               accessibilityLabel={gt`Update ${{ provider: name }}`}
-                              size="compact"
                               disabled={providerUpdateBlocked || updating || !canManageProviders}
                               loading={updating}
                               onPress={() => requestProviderUpdate(provider)}

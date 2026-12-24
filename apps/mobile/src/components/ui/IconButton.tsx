@@ -26,7 +26,7 @@ export function IconButton(props: IconButtonProps) {
         expanded: props.expanded,
       }}
       className={cn(
-        "size-12 items-center justify-center",
+        "size-[44px] items-center justify-center active:opacity-70",
         props.disabled && variant !== "standard"
           ? "rounded-full bg-subtle-strong"
           : containerClassName,

@@ -54,7 +54,15 @@ function loadRouters() {
 vi.mock("../layout/workspace/useSelectWorkspaceDetail", () => ({
   useSelectWorkspaceDetail: () => state.selectDetail,
 }));
-vi.mock("../../components/ui/NavigationRow", () => ({ NavigationRow: "NavigationRow" }));
+vi.mock("../../components/ui/ListActionRow", () => ({ ListActionRow: "ListActionRow" }));
+vi.mock("../../components/ui/ListChoiceRow", () => ({ ListChoiceRow: "ListChoiceRow" }));
+vi.mock("../../components/ui/ListRow", () => ({ ListRow: "ListRow" }));
+vi.mock("../../components/ui/ListRowLayout", () => ({ ListRowLayout: "ListRowLayout" }));
+vi.mock("../../components/ui/ListSection", () => ({
+  ListSection: "ListSection",
+  LIST_SECTION_RADIUS: 24,
+}));
+vi.mock("../settings/components/SettingsNote", () => ({ SettingsNote: "SettingsNote" }));
 vi.mock("../../components/ui/Button", () => ({ Button: "Button" }));
 vi.mock("../../components/ui/ScreenScrollView", () => ({ ScreenScrollView: "ScrollView" }));
 vi.mock("../settings/components/SettingsScreen", () => ({ SettingsScreen: "SettingsScreen" }));

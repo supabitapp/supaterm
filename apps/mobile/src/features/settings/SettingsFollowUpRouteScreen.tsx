@@ -4,20 +4,20 @@ import { AsyncResult } from "effect/reactivity";
 import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { AppText as Text } from "../../components/ui/AppText";
 import { DEFAULT_FOLLOW_UP_BEHAVIOR, type FollowUpBehavior } from "../../lib/followUpBehavior";
 import {
   mobilePreferencesAtom,
   resizeImageAttachmentsFromPreferences,
   saveMobilePreferences,
+  showSkillsInSlashMenuAtom,
 } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ListChoiceRow as SettingsChoiceRow } from "../../components/ui/ListChoiceRow";
 import { ListRowSeparator } from "../../components/ui/ListSection";
+import { SettingsNote } from "./components/SettingsNote";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { SettingsScreen } from "./components/SettingsScreen";
-import { ComposerSettingsSection } from "./ThreadSettingsSections";
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react-native";
 
 const FOLLOW_UP_OPTIONS: ReadonlyArray<{
@@ -56,6 +56,7 @@ export function SettingsFollowUpRouteScreen() {
   const resizeImageAttachments = AsyncResult.isSuccess(preferencesResult)
     ? resizeImageAttachmentsFromPreferences(preferencesResult.value)
     : true;
+  const showSkillsInSlashMenu = useAtomValue(showSkillsInSlashMenuAtom);
 
   const content = (
     <ScrollView
@@ -81,13 +82,13 @@ export function SettingsFollowUpRouteScreen() {
             />
           ))}
         </SettingsSection>
-        <Text textRole="footnote" className="px-4 text-foreground-muted">
+        <SettingsNote>
           <T>
             Long-press the send button to use the other option for a single message. With a hardware
             keyboard, hold <Var>{Platform.OS === "android" ? "Ctrl" : "Command"}</Var> while
             sending.
           </T>
-        </Text>
+        </SettingsNote>
       </View>
       <SettingsSection>
         <SettingsSwitchRow
@@ -119,8 +120,16 @@ export function SettingsFollowUpRouteScreen() {
             void savePreferences({ streamingHapticsEnabled: value });
           }}
         />
+        <ListRowSeparator />
+        <SettingsSwitchRow
+          label={gt`Show skills in slash menu`}
+          subtitle={gt`Show skills when you type /. Skills always appear when you type $.`}
+          value={showSkillsInSlashMenu}
+          onValueChange={(value) => {
+            void savePreferences({ showSkillsInSlashMenu: value });
+          }}
+        />
       </SettingsSection>
-      <ComposerSettingsSection />
     </ScrollView>
   );
 

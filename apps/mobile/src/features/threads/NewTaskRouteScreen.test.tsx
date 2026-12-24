@@ -68,12 +68,17 @@ vi.mock("@react-navigation/native", () => ({
   useIsFocused: () => true,
   useNavigation: () => harness.navigation,
 }));
-vi.mock("../../components/ui/NavigationRow", () => ({
-  NavigationRow: (props: { title: string; disabled?: boolean; onPress?: () => void }) => (
-    <button aria-label={props.title} disabled={props.disabled === true} onClick={props.onPress}>
-      {props.title}
+const row = vi.hoisted(
+  () => (props: { label: string; disabled?: boolean; onPress?: () => void }) => (
+    <button aria-label={props.label} disabled={props.disabled === true} onClick={props.onPress}>
+      {props.label}
     </button>
   ),
+);
+vi.mock("../../components/ui/ListRow", () => ({ ListRow: row }));
+vi.mock("../../components/ui/ListChoiceRow", () => ({ ListChoiceRow: row }));
+vi.mock("../../components/ui/ListSection", () => ({
+  ListSection: ({ children }: { children?: ReactNode }) => <>{children}</>,
 }));
 vi.mock("../../components/ui/Dialog", () => ({ alert: vi.fn() }));
 vi.mock("../../components/ui/AppActivityIndicator", () => ({ AppActivityIndicator: () => null }));

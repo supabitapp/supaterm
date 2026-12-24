@@ -10,6 +10,8 @@ export const MOBILE_TYPOGRAPHY = {
   display: { fontSize: 30, lineHeight: 36 },
 } as const;
 
+export const WORD_JOINER = "\u2060";
+
 export const MOBILE_CODE_SURFACE = {
   rowHeight: 22,
   gutterWidth: 46,

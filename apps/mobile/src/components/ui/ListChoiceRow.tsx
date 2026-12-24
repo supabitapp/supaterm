@@ -1,68 +1,47 @@
-import { use, type ReactNode } from "react";
-import { Platform, View } from "react-native";
+import { Platform } from "react-native";
 import { useResolveClassNames } from "uniwind";
 
-import { cn } from "../../lib/cn";
-import { SymbolView } from "./AppSymbol";
-import { ListRowLayout } from "./ListRowLayout";
-import { CompactListContext, ListRowSeparator } from "./ListSection";
-import { RadioIndicator } from "./RadioIndicator";
+import {
+  LIST_ROW_PRESSED_CLASS_NAME,
+  LIST_ROW_RIPPLE_CLASS_NAME,
+  ListRowLayout,
+  type ListRowContentProps,
+} from "./ListRowLayout";
+import { ListRowSeparator } from "./ListSection";
 import { RowPressable } from "./RowPressable";
+import { SelectionMark } from "./SelectionMark";
 
-export function ListChoiceRow(props: {
-  readonly leading?: ReactNode;
-  readonly label: string;
-  readonly description?: string;
-  readonly meta?: ReactNode;
-  readonly selected: boolean;
-  readonly separated?: boolean;
-  readonly disabled?: boolean;
-  readonly onPress: () => void;
-}) {
-  const compact = use(CompactListContext);
-  const rippleStyle = useResolveClassNames("bg-subtle-strong");
+export function ListChoiceRow(
+  props: ListRowContentProps & {
+    readonly descriptionInLabel?: boolean;
+    readonly role?: "radio" | "checkbox";
+    readonly selected: boolean;
+    readonly separated?: boolean;
+    readonly onPress: () => void;
+  },
+) {
+  const rippleStyle = useResolveClassNames(LIST_ROW_RIPPLE_CLASS_NAME);
+  const role = props.role ?? "radio";
   return (
     <RowPressable
-      accessibilityRole="radio"
-      accessibilityLabel={props.label}
-      accessibilityHint={props.description}
+      accessibilityRole={role}
+      accessibilityLabel={[props.label, props.detail, props.descriptionInLabel && props.description]
+        .filter(Boolean)
+        .join(", ")}
+      accessibilityHint={props.descriptionInLabel ? undefined : props.description}
       accessibilityState={{ checked: props.selected, disabled: Boolean(props.disabled) }}
       disabled={props.disabled}
       onPress={props.onPress}
       android_ripple={{ color: rippleStyle.backgroundColor }}
       unstable_pressDelay={Platform.OS === "android" ? 50 : undefined}
-      className={cn(
-        !compact && props.selected ? "bg-subtle" : "bg-grouped-card",
-        !compact && props.separated && "border-t border-border-subtle",
-        compact && "ios:active:bg-subtle",
-      )}
+      className={`bg-grouped-card ${LIST_ROW_PRESSED_CLASS_NAME}`}
     >
-      {compact && props.separated ? <ListRowSeparator hasLeading={Boolean(props.leading)} /> : null}
+      {props.separated ? (
+        <ListRowSeparator hasLeading={Boolean(props.icon || props.leading)} />
+      ) : null}
       <ListRowLayout
-        leading={props.leading}
-        label={props.label}
-        description={props.description}
-        meta={props.meta}
-        disabled={props.disabled}
-        accessory={
-          <View
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            className="size-6 items-center justify-center"
-          >
-            {Platform.OS === "android" ? (
-              <RadioIndicator selected={props.selected} />
-            ) : props.selected ? (
-              <SymbolView
-                name="checkmark"
-                size={18}
-                tintColorClassName="accent-primary-text"
-                type="monochrome"
-                weight="semibold"
-              />
-            ) : null}
-          </View>
-        }
+        {...props}
+        accessory={<SelectionMark selected={props.selected} role={role} />}
       />
     </RowPressable>
   );

@@ -26,6 +26,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
 import { Menu } from "../../components/ui/Menu";
+import { RowAction } from "../../components/ui/RowActions";
 import { Sheet } from "../../components/ui/Sheet";
 import type { EnvironmentPresentation } from "../../state/environments";
 import { peerLinkEnvironment, useLinkableMachines } from "../../state/peerLinks";
@@ -51,26 +52,10 @@ export function LinkEnvironmentsAction({
   if (sourceId !== null && !source) setSourceId(null);
   const only = sources.length === 1 ? sources[0] : undefined;
   const label = gt({ context: "verb, links an environment" })`Link`;
-  const button = (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      pointerEvents={only ? "auto" : "none"}
-      onPress={() => {
-        if (only) setSourceId(only.environmentId);
-      }}
-      className="min-h-[48px] min-w-[48px] flex-row items-center justify-center gap-1 px-4 active:opacity-60"
-    >
-      <SymbolView name="plus" size={14} weight="medium" tintColorClassName="accent-primary-text" />
-      <Text textRole="footnote" className="font-supaterm-medium text-primary-text">
-        {label}
-      </Text>
-    </Pressable>
-  );
   return (
     <>
       {only ? (
-        button
+        <RowAction variant="plain" label={label} onPress={() => setSourceId(only.environmentId)} />
       ) : (
         <Menu
           accessible
@@ -87,7 +72,9 @@ export function LinkEnvironmentsAction({
             if (picked) setSourceId(picked.environmentId);
           }}
         >
-          {button}
+          <View pointerEvents="none">
+            <RowAction variant="plain" label={label} className="my-0" onPress={() => undefined} />
+          </View>
         </Menu>
       )}
       {source ? (

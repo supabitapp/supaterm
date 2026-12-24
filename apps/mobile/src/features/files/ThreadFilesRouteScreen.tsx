@@ -102,6 +102,7 @@ function FilesBrowserHeader(props: {
   readonly projectName: string;
   readonly searchQuery: string;
   readonly onSearchQueryChange: (query: string) => void;
+  readonly unavailable: boolean;
   readonly onRefresh: () => void;
   readonly onBack: () => void;
 }) {
@@ -113,13 +114,17 @@ function FilesBrowserHeader(props: {
       onBack={props.onBack}
       hideBottomBorder
       matchSearchSurface
-      search={{
-        value: props.searchQuery,
-        onChangeText: props.onSearchQueryChange,
-        placeholder: gt`Search files`,
-        closeAccessibilityLabel: gt`Close file search`,
-        clearAccessibilityLabel: gt`Clear file search`,
-      }}
+      search={
+        props.unavailable && props.searchQuery.length === 0
+          ? undefined
+          : {
+              value: props.searchQuery,
+              onChangeText: props.onSearchQueryChange,
+              placeholder: gt`Search files`,
+              closeAccessibilityLabel: gt`Close file search`,
+              clearAccessibilityLabel: gt`Clear file search`,
+            }
+      }
       refresh={{ accessibilityLabel: gt`Refresh files`, onPress: props.onRefresh }}
     />
   );
@@ -468,12 +473,12 @@ function FilesUnavailable({
         hideBottomBorder
       />
       <ScreenContent>
-        <View className="flex-1 items-center justify-center px-6">
-          <EmptyState
-            title={title ?? gt`Files unavailable`}
-            detail={detail ?? gt`This thread does not have an active workspace path.`}
-          />
-        </View>
+        <EmptyState
+          variant="plain"
+          fill
+          title={title ?? gt`Files unavailable`}
+          detail={detail ?? gt`This thread does not have an active workspace path.`}
+        />
       </ScreenContent>
     </View>
   );
@@ -639,6 +644,7 @@ export function ThreadFilesTreeScreen(props: ThreadFilesRouteScreenProps) {
         projectName={projectName}
         searchQuery={searchQuery}
         onSearchQueryChange={setSearchQuery}
+        unavailable={entriesQuery.error !== null && entriesQuery.entries.length === 0}
         onRefresh={entriesQuery.refresh}
         onBack={handleReturnToThread}
       />
@@ -1168,6 +1174,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
           projectName={directoryPath}
           searchQuery={searchQuery}
           onSearchQueryChange={setSearchQuery}
+          unavailable={entriesQuery.error !== null && entriesQuery.entries.length === 0}
           onRefresh={entriesQuery.refresh}
           onBack={handleBack}
         />

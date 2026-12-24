@@ -14,10 +14,11 @@ import {
 import { createNativeStackScreen } from "@react-navigation/native-stack";
 import { useNativeWorkspaceColumnsReady } from "./native/NativeWorkspaceColumns";
 import type { ReactNode } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions } from "react-native";
+import { Platform, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useResolveClassNames } from "uniwind";
 
 import { AppText as Text } from "./components/ui/AppText";
+import { Button } from "./components/ui/Button";
 import { androidWorkspaceDestinationAnimation } from "./lib/android-workspace-navigation";
 import { FILE_PATH_LINK_PARAM } from "./lib/appLinking";
 import { getCompactBrandHeaderOptions } from "./features/layout/workspace/brand-header-options";
@@ -518,16 +519,8 @@ function RootStackLayout(props: {
 
 function NotFoundScreen() {
   const navigation = useNavigation();
+  const gt = useGT();
   const screenBgStyle = StyleSheet.flatten(useResolveClassNames("bg-screen"));
-  const primaryBgStyle = StyleSheet.flatten(useResolveClassNames("bg-primary"));
-  const returnHomeButtonStyle = StyleSheet.flatten([
-    {
-      borderRadius: 999,
-      paddingHorizontal: 20,
-      paddingVertical: 14,
-    },
-    primaryBgStyle,
-  ]);
 
   return (
     <ScrollView
@@ -542,17 +535,16 @@ function NotFoundScreen() {
       }}
       style={[{ flex: 1 }, screenBgStyle]}
     >
-      <Text className="text-3xl font-supaterm-bold text-foreground" selectable>
+      <Text textRole="title" className="font-supaterm-bold text-foreground" selectable>
         <T>Route not found</T>
       </Text>
-      <Pressable
-        style={returnHomeButtonStyle}
-        onPress={() => navigation.dispatch(StackActions.replace("Home"))}
-      >
-        <Text className="text-base font-supaterm-bold text-primary-foreground">
-          <T>Return home</T>
-        </Text>
-      </Pressable>
+      <View>
+        <Button
+          tone="primary"
+          label={gt`Return home`}
+          onPress={() => navigation.dispatch(StackActions.replace("Home"))}
+        />
+      </View>
     </ScrollView>
   );
 }

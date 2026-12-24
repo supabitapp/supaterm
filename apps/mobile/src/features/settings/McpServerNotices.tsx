@@ -17,6 +17,7 @@ import { isAgentMcpServerOff } from "@supaterm/shared/agentTools";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 
+import { RowAction, RowActions, type RowActionItem } from "../../components/ui/RowActions";
 import { mcpFailuresByEnvironmentAtom } from "../../state/presentation";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
@@ -24,14 +25,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useOpenWorkspaceDetail } from "../layout/useOpenWorkspaceDetail";
 import { McpSignInSheet, type McpSignInTarget } from "../threads/McpSignInSheet";
 import { SettingsSection } from "./components/SettingsSection";
-import {
-  RowAction,
-  RowActions,
-  ToolRow,
-  useFailureAlert,
-  useRemoveMcpServer,
-  type ToolAction,
-} from "./McpServerRows";
+import { ToolRow, useFailureAlert, useRemoveMcpServer } from "./McpServerRows";
 import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-environment-filter";
 
 export type McpServerSettings = ReturnType<typeof useMcpServerSettings>;
@@ -234,7 +228,7 @@ function McpFailureRow(props: {
   const { removing, remove } = useRemoveMcpServer(props.environmentId);
   const { source } = props;
   const { name, provider, signIn } = props.failure;
-  const actions: ToolAction[] = [];
+  const actions: RowActionItem[] = [];
   if (signIn) {
     actions.push(
       {

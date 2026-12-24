@@ -1,6 +1,6 @@
 import { connectionAddressLabel } from "@supaterm/client-runtime/connection";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
-import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
+import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import * as Dialog from "../../components/ui/Dialog";
@@ -20,7 +20,7 @@ import {
 } from "@supaterm/client-runtime/state/shell";
 import { useNavigation } from "@react-navigation/native";
 import { useRef, useState } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { projectEnvironment } from "../../state/projects";
@@ -42,10 +42,13 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
+import { ListInputRow } from "../../components/ui/ListInputRow";
 import { ListRow } from "../../components/ui/ListRow";
-import { ListRowSeparator } from "../../components/ui/ListSection";
-import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
-import { ProjectRepositoriesSection } from "./ProjectRepositoriesSection";
+import { ListRowLayout } from "../../components/ui/ListRowLayout";
+import { ListToggleRow } from "../../components/ui/ListToggleRow";
+import { RowAction } from "../../components/ui/RowActions";
+import { SettingsNote } from "./components/SettingsNote";
+import { ProjectRepositoriesSection, RemoveRowButton } from "./ProjectRepositoriesSection";
 import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
 import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-environment-filter";
 import { leaveSettingsPage } from "./settings-navigation";
@@ -108,34 +111,32 @@ export function SettingsProjectOverviewRouteScreen() {
       >
         {selectedProjectKey === null ? (
           selectableProjectGroups.length ? (
-            <SettingsSection title={gt`Choose a project`}>
-              {selectableProjectGroups.map(({ key, label, archived }, index) => (
-                <View key={key}>
-                  {index > 0 ? <ListRowSeparator /> : null}
-                  <ListRow
-                    label={archived ? gt`${{ project: label }} · Archived` : label}
-                    onPress={() => selectProject(key)}
-                  />
-                </View>
+            <SettingsSection title={gt`Choose a project`} separated>
+              {selectableProjectGroups.map(({ key, label, archived }) => (
+                <ListRow
+                  key={key}
+                  label={archived ? gt`${{ project: label }} · Archived` : label}
+                  onPress={() => selectProject(key)}
+                />
               ))}
             </SettingsSection>
           ) : (
-            <View className="gap-3 px-4">
-              <Text textRole="body" className="text-foreground-muted">
-                {gt`No projects available`}
-              </Text>
+            <View className="gap-3">
+              <SettingsNote>{gt`No projects available`}</SettingsNote>
               {selectedTargets.length < availableTargets.length ? (
-                <Button label={gt`All connected environments`} onPress={selectAll} />
+                <View className="px-4">
+                  <Button label={gt`All connected environments`} onPress={selectAll} />
+                </View>
               ) : null}
             </View>
           )
         ) : !group || members.length === 0 ? (
-          <Text className="px-2 text-base text-foreground-muted">
+          <SettingsNote>
             <T>
               This project has no checkout on the selected connected environments. Change the filter
               above.
             </T>
-          </Text>
+          </SettingsNote>
         ) : (
           <ProjectOverviewContent
             key={`${selectedProjectKey}:${members.map((member) => member.id).join(",")}`}
@@ -352,7 +353,7 @@ function ProjectOverviewContent(props: {
 
   return (
     <>
-      <View className="flex-row items-center gap-4 px-2">
+      <View className="flex-row items-center gap-4 px-4">
         <ProjectFavicon
           environmentId={representative.environmentId}
           projectTitle={representative.title}
@@ -378,38 +379,31 @@ function ProjectOverviewContent(props: {
       </View>
 
       <SettingsSection title={gt`Project`}>
-        <View className="gap-3 p-4">
-          <Text className="text-sm font-supaterm-medium text-foreground-muted">
-            <T>Name</T>
-          </Text>
-          <View className="flex-row items-center gap-3">
-            <AppTextInput
-              accessibilityLabel={gt`Project name`}
-              className="min-h-11 min-w-0 flex-1 rounded-xl border-continuous bg-card px-3 text-base text-foreground"
-              value={draftName ?? displayName}
-              onChangeText={setDraftName}
-              onSubmitEditing={saveName}
-              returnKeyType="done"
-              editable={!isSaving}
-            />
-            {canSave ? (
-              <Button
+        <ListInputRow
+          label={gt`Name`}
+          accessibilityLabel={gt`Project name`}
+          value={draftName ?? displayName}
+          onChangeText={setDraftName}
+          onSubmit={saveName}
+          disabled={isSaving}
+          accessory={
+            canSave ? (
+              <RowAction
                 label={gt`Save`}
                 accessibilityHint={gt`Save project name`}
-                tone="secondary"
                 onPress={saveName}
               />
-            ) : null}
-          </View>
-        </View>
+            ) : null
+          }
+        />
       </SettingsSection>
 
       {canOrganize ? (
-        <SettingsSection title={gt`Organize`}>
-          <SettingsSwitchRow
+        <SettingsSection title={gt`Organize`} separated separatorInset="text">
+          <ListToggleRow
             icon="pin"
             label={gt({ context: "verb, keep the project at the top" })`Pin`}
-            subtitle={
+            description={
               offline
                 ? gt`Connect every machine with this project to change this.`
                 : gt`Pinned projects come first in project pickers.`
@@ -432,35 +426,33 @@ function ProjectOverviewContent(props: {
         </SettingsSection>
       ) : null}
 
-      <SettingsSection title={gt`Checkouts`}>
-        {props.members.map((member, index) => {
+      <SettingsSection title={gt`Checkouts`} separated>
+        {props.members.map((member) => {
           const environment = props.environments.find(
             (entry) => entry.environmentId === member.environmentId,
           );
           return (
-            <View
+            <ListRowLayout
               key={`${member.environmentId}:${member.id}`}
-              className={
-                index === 0 ? "gap-1 px-4 py-3" : "gap-1 border-t border-border-subtle px-4 py-3"
+              label={environment?.label ?? gt`Environment`}
+              description={
+                environment?.displayUrl ? connectionAddressLabel(environment.displayUrl) : undefined
               }
-            >
-              <Text textRole="body">{environment?.label ?? gt`Environment`}</Text>
-              {environment?.displayUrl ? (
-                <Text className="text-sm leading-normal text-foreground-muted">
-                  {connectionAddressLabel(environment.displayUrl)}
+              meta={
+                <Text textRole="footnote" className="text-foreground-muted" selectable>
+                  {member.workspaceRoot}
                 </Text>
-              ) : null}
-              <Text className="text-sm leading-normal text-foreground-muted" selectable>
-                {member.workspaceRoot}
-              </Text>
-              {props.members.length > 1 || props.hasOtherMembers ? (
-                <RemoveCheckoutAction
-                  member={member}
-                  disabled={isRemoving}
-                  onPress={() => removeMembers([member])}
-                />
-              ) : null}
-            </View>
+              }
+              accessory={
+                props.members.length > 1 || props.hasOtherMembers ? (
+                  <RemoveCheckoutAction
+                    member={member}
+                    disabled={isRemoving}
+                    onPress={() => removeMembers([member])}
+                  />
+                ) : undefined
+              }
+            />
           );
         })}
       </SettingsSection>
@@ -518,16 +510,10 @@ function RemoveCheckoutAction(props: {
   const gt = useGT();
   const canRemove = useEnvironmentScope(props.member.environmentId, AuthOrchestrationOperateScope);
   return (
-    <Pressable
-      accessibilityRole="button"
+    <RemoveRowButton
       accessibilityLabel={gt`Remove checkout ${{ path: props.member.workspaceRoot }}`}
       disabled={props.disabled || !canRemove}
       onPress={props.onPress}
-      className="self-start rounded-full border border-border bg-card px-3 py-1.5 disabled:opacity-40"
-    >
-      <Text className="font-supaterm-medium text-xs text-danger-foreground">
-        <T>Remove checkout</T>
-      </Text>
-    </Pressable>
+    />
   );
 }
