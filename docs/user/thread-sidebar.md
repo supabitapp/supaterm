@@ -71,10 +71,10 @@ On web and desktop, **Settings → Appearance → Sidebar** brings together navi
 
 Use **Thread list options → Group by** to choose how **Needs you** is split into collapsible groups. Pinned, Working, Snoozed, and Done stay shared. Each group lists its most recent activity first, and a folded group shows what its threads want from you.
 
-- **Project** (default): One group per project.
+- **Project**: One group per project.
 - **Date**: **Today**, **Yesterday**, and **Older**, by when each thread was last active.
 - **Environment**: One group per machine.
-- **None**: One **Needs you** list.
+- **None** (default): One **Needs you** list.
 
 With **Project** on web and desktop, drag a project's header to reorder projects. To move an idle thread, drop it on another project on the same machine and confirm **Move to project**.
 

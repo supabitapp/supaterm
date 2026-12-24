@@ -510,15 +510,15 @@ describe("SidePulse effects", () => {
 });
 
 describe("thread grouping preference", () => {
-  it("defaults existing client settings to project", () => {
-    expect(decodeClientSettings({}).sidebarThreadGrouping).toBe("project");
+  it("defaults missing client settings to none", () => {
+    expect(decodeClientSettings({}).sidebarThreadGrouping).toBe("none");
   });
-  it("loads the retired status grouping as project and keeps the rest", () => {
+  it("loads the retired status grouping as none and keeps the rest", () => {
     const decoded = decodeClientSettings({
       sidebarThreadGrouping: "status",
       confirmThreadDelete: false,
     });
-    expect(decoded.sidebarThreadGrouping).toBe("project");
+    expect(decoded.sidebarThreadGrouping).toBe("none");
     expect(decoded.confirmThreadDelete).toBe(false);
   });
 });
