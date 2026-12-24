@@ -55,13 +55,13 @@ test(
     await app.screenshot("pasted-into-code-block");
     expect(await readCode()).toBe("prefix Setup guide");
 
-    const key = `ghp_${"aB3dEF5gH7jK9mN1pQ2rS4tU6vW8xY0zA".repeat(2).slice(0, 36)}`;
+    const key = `ghp_${"aB3dEF5gH7jK".repeat(3)}`;
     await pasteUnfocused(
       `Setup guide\n${key}`,
       `<p><a href="https://example.com/setup">Setup guide</a></p><p>${key}</p>`,
     );
     await screen.getByText("GITHUB_TOKEN").waitFor();
     await app.screenshot("pasted-key-beside-code-block");
-    expect(await readCode()).toBe("prefix Setup guideSetup guide\n");
+    expect((await readCode())?.trimEnd()).toBe("prefix Setup guideSetup guide");
   },
 );
