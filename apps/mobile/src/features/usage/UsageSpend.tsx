@@ -246,7 +246,7 @@ function TotalPlot({
             </Text>
           </View>
         ))}
-        {typical > 0 && typical <= max ? (
+        {typical > 0 ? (
           <Svg
             pointerEvents="none"
             width="100%"

@@ -13,15 +13,5 @@ export const PROVIDER_LABEL: Record<UsageProviderKind, string> = {
 };
 
 export function providerColors(scheme: "light" | "dark"): Record<UsageProviderKind, string> {
-  const color = (provider: UsageProviderKind) => USAGE_PROVIDER_COLORS[provider][scheme];
-  return {
-    codex: color("codex"),
-    claude: color("claude"),
-    grok: color("grok"),
-    cursor: color("cursor"),
-    opencode: color("opencode"),
-    antigravity: color("antigravity"),
-    pi: color("pi"),
-    muse: color("muse"),
-  };
+  return USAGE_PROVIDER_COLORS[scheme];
 }

@@ -9,10 +9,8 @@ type UsageProviderPresentation = {
   readonly driverKind: ProviderDriverKind;
 };
 
-const agentColor = (provider: UsageProviderKind) => {
-  const { light, dark } = USAGE_PROVIDER_COLORS[provider];
-  return `light-dark(${light}, ${dark})`;
-};
+const agentColor = (provider: UsageProviderKind) =>
+  `light-dark(${USAGE_PROVIDER_COLORS.light[provider]}, ${USAGE_PROVIDER_COLORS.dark[provider]})`;
 
 export const PROVIDER_PRESENTATION = {
   codex: {

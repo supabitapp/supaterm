@@ -74,13 +74,33 @@ export function usageTicks(
   return every((day) => (utc(day).getUTCDay() === 1 ? formatDayShort(day, locale) : null));
 }
 
+/** The oldest week can start midweek, so it names the days it holds. */
+function weekLabel(
+  { periods, ends, complete }: UsageTimeline,
+  index: number,
+  locale: string,
+  resolve: M,
+): string {
+  const start = periods[index] ?? "";
+  const end = ends[index] ?? start;
+  if (index > 0 || complete[index] === true) {
+    return resolve(msg`Week of ${{ day: formatDayShort(start, locale) }}`);
+  }
+  return start === end
+    ? dayName(start, locale)
+    : resolve(
+        msg`${{ start: formatDayShort(start, locale) }} to ${{ end: formatDayShort(end, locale) }}`,
+      );
+}
+
 /** Names one bar, for a pointer or finger resting on it. */
 export function usagePeriodLabel(
-  { unit, periods, ends, complete, timeZone, referenceTime }: UsageTimeline,
+  timeline: UsageTimeline,
   index: number,
   { locale, hour12 }: UsageClock,
   resolve: M = mSource,
 ): string {
+  const { unit, periods, timeZone, referenceTime } = timeline;
   const period = periods[index];
   if (period === undefined) return "";
   if (unit === "hour") {
@@ -93,16 +113,9 @@ export function usagePeriodLabel(
       locale,
     );
   }
-  const last = index === periods.length - 1;
-  if (unit === "week" && !last && complete[index] !== true) {
-    const end = formatDayShort(ends[index] ?? period, locale);
-    return resolve(msg`${{ start: formatDayShort(period, locale) }} to ${{ end }}`);
-  }
   const day =
-    unit === "week"
-      ? resolve(msg`Week of ${{ day: formatDayShort(period, locale) }}`)
-      : dayName(period, locale);
-  return last ? resolve(msg`${{ day }} so far`) : day;
+    unit === "week" ? weekLabel(timeline, index, locale, resolve) : dayName(period, locale);
+  return index === periods.length - 1 ? resolve(msg`${{ day }} so far`) : day;
 }
 
 /** One calendar day and what it came to. */
@@ -294,7 +307,7 @@ export function usageDisplay(
             unit === "hour"
               ? formatHourShort(periods[peak] ?? "", timeline.timeZone, hour12, locale)
               : unit === "week"
-                ? usagePeriodLabel(timeline, peak, clock, resolve)
+                ? weekLabel(timeline, peak, locale, resolve)
                 : formatDayShort(periods[peak] ?? "", locale)
           }`,
     busiestDay:

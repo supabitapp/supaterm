@@ -37,6 +37,7 @@ borrows a color:
   mode, and fuchsia a guest.
 - Charts color a bar by who it belongs to. Agents take theirs from
   [`usageProviderColors.ts`](../../packages/shared/src/usageProviderColors.ts), shared with mobile.
+  Eight hues cannot dodge every meaning: Muse Code sits next to the action blue.
 - Gray is every agent together, or none in particular. That is why Codex, whose logo is black or
   white, is a soft blue in charts: drawn in text color it looked like the total.
 

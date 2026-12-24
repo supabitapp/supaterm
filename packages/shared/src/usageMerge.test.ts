@@ -473,7 +473,7 @@ describe("usage timeline", () => {
   });
 
   it("adds long windows up into calendar weeks without losing a day", () => {
-    const { unit, periods, complete, amounts, models, calendar } = timelineOf(
+    const { unit, periods, complete, amounts, models } = timelineOf(
       daily(90, () => 1),
       90,
     );
@@ -483,7 +483,6 @@ describe("usage timeline", () => {
     expect(costs.reduce((sum, cost) => sum + cost, 0)).toBe(90);
     expect(costs.filter((_, index) => complete[index])).toEqual(Array(12).fill(7));
     expect(models[0]?.amounts).toEqual(amounts);
-    expect(calendar?.weeks).toHaveLength(periods.length);
   });
 
   it("only names a month that has started", () => {

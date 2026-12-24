@@ -278,11 +278,6 @@ export function buildUsageCalendar(
   };
 }
 
-export function periodAverage(totals: readonly number[], lastInProgress: boolean): number {
-  const settled = lastInProgress ? totals.slice(0, -1) : totals;
-  return settled.length === 0 ? 0 : settled.reduce((sum, total) => sum + total, 0) / settled.length;
-}
-
 const HOUR_MS = 60 * 60 * 1000;
 
 const dateTimeFormatters = new Map<string, Intl.DateTimeFormat>();

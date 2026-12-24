@@ -120,7 +120,7 @@ function SubscriptionUsage(
     const barModifiers = [
       progressViewStyle("linear"),
       frame({ height: 4 }),
-      ...(monochrome ? [] : [tint(provider.name === "Claude" ? "#d97757" : "#8e8e93")]),
+      ...(monochrome ? [] : [tint(provider.colors?.[appearance] ?? "#8e8e93")]),
     ];
     if (accessory) {
       return (

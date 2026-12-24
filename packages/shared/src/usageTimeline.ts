@@ -1,7 +1,11 @@
-// oxlint-disable effecttsgo/global-date -- Weeks start on a calendar Monday, read from UTC day strings.
 import type { UsageSummaryInput } from "@supaterm/contracts";
 
-import { buildUsageCalendar, enumerateDays, enumerateHourStarts } from "./usageFormat.ts";
+import {
+  buildUsageCalendar,
+  enumerateDays,
+  enumerateHourStarts,
+  type UsageCalendar,
+} from "./usageFormat.ts";
 import type { MergedUsage, ModelTotals, ProviderTotals, UsageAmount } from "./usageMerge.ts";
 
 export type UsageTimelineMetric = "cost" | "tokens";
@@ -75,24 +79,25 @@ interface UsageBin {
   readonly complete: boolean;
 }
 
-function usageBins(parts: readonly string[], unit: UsageTimelineUnit): readonly UsageBin[] {
+function usageBins(
+  parts: readonly string[],
+  hourly: boolean,
+  calendar: UsageCalendar | null,
+): readonly UsageBin[] {
   // Today is still filling up.
-  if (unit !== "week") {
+  if (calendar === null) {
     return parts.map((part, index) => ({
       parts: [part],
-      complete: unit === "hour" || index < parts.length - 1,
+      complete: hourly || index < parts.length - 1,
     }));
   }
-  const weeks: string[][] = [];
-  for (const day of parts) {
-    const week = weeks.at(-1);
-    if (week === undefined || new Date(`${day}T00:00:00Z`).getUTCDay() === 1) weeks.push([day]);
-    else week.push(day);
-  }
-  return weeks.map((week, index) => ({
-    parts: week,
-    complete: week.length === WEEK_DAYS && index < weeks.length - 1,
-  }));
+  return calendar.weeks.map((week, index) => {
+    const days = week.flatMap((cell) => (cell === null ? [] : [cell.day]));
+    return {
+      parts: days,
+      complete: days.length === WEEK_DAYS && index < calendar.weeks.length - 1,
+    };
+  });
 }
 
 /** Two or three round values below the tallest bar. */
@@ -109,12 +114,12 @@ function usageGridlines(max: number, metric: UsageTimelineMetric): readonly numb
   );
 }
 
-/** `unit` overrides the bar size the window would get. */
+/** `unit` keeps single days in a window long enough for weekly bars. */
 export function usageTimeline(
   merged: MergedUsage,
   window: UsageSummaryInput,
   metric: UsageTimelineMetric,
-  unit?: UsageTimelineUnit,
+  unit?: "day",
 ) {
   const hourly =
     window.resolution === "hour" &&
@@ -124,12 +129,19 @@ export function usageTimeline(
     ? enumerateHourStarts(window.sinceTime!, window.untilTime!)
     : enumerateDays(window.sinceDay, window.untilDay);
   const shownUnit = unit ?? (hourly ? "hour" : parts.length > MAX_DAILY_BARS ? "week" : "day");
-  const bins = usageBins(parts, shownUnit);
   const byPart = new Map(
     hourly
       ? merged.hourly.map((hour) => [hour.hourStart, hour] as const)
       : merged.daily.map((day) => [day.day, day] as const),
   );
+  const partValues = parts.map((part) => {
+    const amount = byPart.get(part);
+    return amount === undefined ? 0 : usageAmount(amount, metric);
+  });
+  const settledParts = hourly ? partValues : partValues.slice(0, -1);
+  /** Weekly bars hide single days, so the same columns also list each day. */
+  const calendar = shownUnit === "week" ? buildUsageCalendar(parts, partValues) : null;
+  const bins = usageBins(parts, hourly, calendar);
   const binned = (read: (part: string) => UsageAmount | undefined) =>
     bins.map((bin): UsageAmount => {
       let costUsd = 0;
@@ -141,12 +153,6 @@ export function usageTimeline(
       }
       return { costUsd, totalTokens };
     });
-
-  const partValues = parts.map((part) => {
-    const amount = byPart.get(part);
-    return amount === undefined ? 0 : usageAmount(amount, metric);
-  });
-  const settledParts = hourly ? partValues : partValues.slice(0, -1);
   const busiestValue = Math.max(0, ...partValues);
   const busiest = parts[partValues.indexOf(busiestValue)];
 
@@ -157,6 +163,7 @@ export function usageTimeline(
   const activeDays = settledParts.filter(isActive);
   const typicalDay = hourly || activeDays.length < MIN_TYPICAL_DAYS ? 0 : median(activeDays);
   const week = hourly ? null : compareWeek(settledParts);
+  const typical = shownUnit === "week" ? (week?.typical ?? 0) : typicalDay;
 
   const descending = (a: UsageAmount, b: UsageAmount) =>
     usageAmount(b, metric) - usageAmount(a, metric) ||
@@ -196,14 +203,13 @@ export function usageTimeline(
     gridlines: bins.length <= LABELED_BARS ? [] : usageGridlines(max, metric),
     labelsBars: bins.length <= LABELED_BARS,
     peak: max > 0 ? values.indexOf(max) : null,
-    /** What one bar usually comes to; zero when there is too little history to say. */
-    typical: shownUnit === "week" ? (week?.typical ?? 0) : typicalDay,
+    /** What one bar usually comes to; zero with too little history, or when no bar reaches it. */
+    typical: typical <= max ? typical : 0,
     typicalDay,
     week,
     busiest:
       busiest === undefined || busiestValue <= 0 ? null : { part: busiest, value: busiestValue },
-    /** Weekly bars hide single days, so the same columns also list each day. */
-    calendar: shownUnit === "week" ? buildUsageCalendar(parts, partValues) : null,
+    calendar,
     providers,
     models,
   };
