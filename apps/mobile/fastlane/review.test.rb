@@ -88,7 +88,7 @@ end
 ENV.update({"MOBILE_VERSION" => "26.0.10", "MOBILE_BUILD_NUMBER" => "10", "MOBILE_VERSION_CODE" => "25",
   "MOBILE_APPLICATION_ID" => "com.supaterm.mobile", "MOBILE_STORE_ASSETS" => "/tmp/test-assets",
   "APPLE_API_KEY_ID" => "test-key", "APPLE_API_ISSUER" => "test-issuer", "APPLE_API_KEY" => "test-key-content",
-  "GOOGLE_PLAY_JSON_KEY_PATH" => "/tmp/test-key.json",
+  "GOOGLE_PLAY_JSON_KEY_PATH" => "/tmp/test-key.json", "MOBILE_RELEASE_NOTES" => "Test notes",
   "MOBILE_REVIEW_INVITE_URL" => "https://review.example.test/review#invite=test", "MOBILE_REVIEW_QR_PATH" => "/tmp/review-qr.png"})
 $store_build = OpenStruct.new(id: "exact-build", processing_state: "VALID", expired: false)
 $store_app = StoreApp.new(id: "6823077549", versions: [])

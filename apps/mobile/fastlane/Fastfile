@@ -200,7 +200,7 @@ platform :ios do
       notify_external_testers: true, reject_build_waiting_for_review: false,
       expire_previous_builds: false,
       beta_app_review_info: {notes: review_notes(qr_attached: false)},
-      changelog: ENV.fetch("MOBILE_RELEASE_NOTES", "Test the latest Supaterm conversations, code review, and remote connections.")
+      changelog: "Test the latest Supaterm conversations, code review, and remote connections."
     )
   end
 
@@ -285,7 +285,7 @@ platform :ios do
       skip_binary_upload: true,
       screenshots_path: required_store_env("MOBILE_STORE_ASSETS"),
       metadata_path: File.expand_path("metadata", __dir__),
-      release_notes: {"en-US" => ENV.fetch("MOBILE_RELEASE_NOTES", "This update includes the latest Supaterm app changes.")},
+      release_notes: {"en-US" => required_store_env("MOBILE_RELEASE_NOTES")},
       app_review_information: {notes: review_notes(qr_attached: true)},
       app_review_attachment_file: qr_path,
       overwrite_screenshots: true,
@@ -339,12 +339,9 @@ platform :android do
       end
     end
     assets = required_store_env("MOBILE_STORE_ASSETS")
-    notes = ENV["MOBILE_RELEASE_NOTES"].to_s.strip
-    unless notes.empty?
-      changelogs = File.join(assets, "en-US", "changelogs")
-      FileUtils.mkdir_p(changelogs)
-      File.write(File.join(changelogs, "#{version_code}.txt"), notes)
-    end
+    changelogs = File.join(assets, "en-US", "changelogs")
+    FileUtils.mkdir_p(changelogs)
+    File.write(File.join(changelogs, "#{version_code}.txt"), required_store_env("MOBILE_RELEASE_NOTES"))
     upload_to_play_store_review(
       package_name: identifier,
       json_key: key_path,
@@ -356,7 +353,6 @@ platform :android do
       skip_upload_apk: true,
       skip_upload_aab: true,
       skip_upload_metadata: true,
-      skip_upload_changelogs: notes.empty?,
       skip_upload_images: false,
       sync_image_upload: true,
       changes_not_sent_for_review: false,
