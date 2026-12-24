@@ -245,11 +245,13 @@ function ServerSections(props: {
   const lockLines = locks.every(({ text }) => text === locks[0]?.text)
     ? locks.slice(0, 1).map(({ text }) => text)
     : locks.map(({ label, text }) => `${label}: ${text}`);
-  const gatewayOff = gatewayOffNote(
-    row.cells.flatMap((cell) =>
-      cell.gateway?.unavailable === "labs-off" ? [cell.environment] : [],
+  const gatewayOff = gatewayOffNote([
+    ...new Set(
+      row.cells.flatMap((cell) =>
+        cell.gateway?.unavailable === "labs-off" ? [cell.environment] : [],
+      ),
     ),
-  );
+  ]);
   const environmentsFooter = [...lockLines, ...(gatewayOff === null ? [] : [m(gatewayOff)])];
 
   return (

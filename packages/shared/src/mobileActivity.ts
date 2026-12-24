@@ -246,7 +246,7 @@ export function activityRows(
       const activity = childActivity(source);
       if (activity?.kind !== "result") {
         if (activity) entry.children.push(activity);
-      } else if (!isSnoozed(source, now)) {
+      } else if (!isSnoozed(root, now)) {
         const { result } = activity;
         rows.push({
           thread: source,

@@ -84,8 +84,12 @@ export function usePairingShareOptions(
   const { presentation } = useEnvironmentPresentation(environmentId);
   const prepared = Option.getOrNull(usePreparedConnection(environmentId));
   if (credential === null || entry === undefined) return [];
-  const relay = preparedRelay ?? savedRelayConnection(entry);
   const directEndpoints = presentation?.serverConfig?.directEndpoints;
+  const relay =
+    preparedRelay ??
+    (presentation?.serverConfig?.settings.publicRelayEnabled === true
+      ? savedRelayConnection(entry)
+      : null);
   const routes = resolvePairingLinkRoutes(
     connectedPairingEndpoints({ entry, directEndpoints, prepared }, messages),
     { environmentId, routes: (directEndpoints ?? []).map(({ httpBaseUrl }) => httpBaseUrl) },

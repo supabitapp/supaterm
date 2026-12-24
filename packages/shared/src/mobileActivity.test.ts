@@ -137,6 +137,20 @@ describe("activityRows", () => {
       expected: [["sideChat", "completed"]],
     },
     {
+      case: "a finished side chat stays quiet while its parent is snoozed",
+      threads: [
+        { ...parent, snoozedUntil: at(600), snoozedAt: at(1) },
+        shell("sideChat", {
+          ...child("sideChat", "sideChat"),
+          activityRunStatus: null,
+          status: "completed",
+          latestRunId: RunId.make("run:sideChat"),
+          latestRunCompletedAt: at(5),
+        }),
+      ],
+      expected: [],
+    },
+    {
       case: "an archived child cannot put its parent back in the approval queue",
       threads: [
         parent,
