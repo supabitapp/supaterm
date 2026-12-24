@@ -14,6 +14,8 @@ test(
     await screen.getByText("Terminal work", { exact: false }).first().waitFor({ timeout: 120_000 });
 
     const openSettings = (page: string) => supaterm.openLink(`settings/${page}`);
+    // The language outlives the scenario on the device, and later scenarios read English labels.
+    await using _language = { [Symbol.asyncDispose]: () => app.clearState().catch(() => {}) };
     await openSettings("language");
     await screen.getByRole("radio", "Deutsch").check({ timeout: 60_000 });
     await screen.getByText("Sprache", { exact: true }).first().waitFor();

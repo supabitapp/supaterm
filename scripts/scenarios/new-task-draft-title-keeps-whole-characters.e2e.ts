@@ -23,7 +23,10 @@ test(
       // The project list slides over the draft, which names its project too.
       await projectSearch.waitFor();
       await composer.waitFor({ state: "hidden" });
-      await screen.getByRole("button", "demo").tap();
+      await screen
+        .getByRole("button", /^demo, /)
+        .first()
+        .tap();
       await projectSearch.waitFor({ state: "hidden" });
     } else {
       // Android lists projects by name and path before the draft opens.
@@ -54,6 +57,7 @@ test(
     // iOS confirms in a system alert; Android in the app's own dialog.
     if (supaterm.platform === "ios") await device.alert("dismiss");
     else await screen.getByText("Cancel", { exact: true }).tap();
-    await expect(row).toHaveAccessibleName(`${KEPT}...`);
+    // The row reads its status after the title.
+    await expect(row).toHaveAccessibleName(new RegExp(`^${KEPT}\\.\\.\\.(, unsent draft)?$`));
   },
 );

@@ -41,7 +41,11 @@ test(
       ),
     );
     await screen.getByText("Review the demo", { exact: false }).first().tap({ timeout: 10_000 });
-    await screen.getByRole("button", "Worktree setup details").waitFor({ timeout: 30_000 });
+    // The card lists its steps in the chat; the failed one is the checkout.
+    await screen
+      .getByText("Check out files", { exact: false })
+      .first()
+      .waitFor({ timeout: 30_000 });
     await app.screenshot("checkout-failure-on-open");
     await expect(screen.getByText("Worktree setup failed", { exact: false }).first()).toBeVisible();
   },
