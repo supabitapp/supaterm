@@ -21,9 +21,6 @@ export const SUPATERM_FILE_ICON_SPRITE = `
       <path d="M7 3v18M3 7.5h4M3 12h18M3 16.5h4M17 3v18M17 7.5h4M17 16.5h4" />
     </g>
   </symbol>
-  <symbol id="supaterm-file-icon-agents" viewBox="0 0 32 32">
-    <path fill="currentColor" d="M27.2 16c0-6.19-5.01-11.2-11.2-11.2C9.81 4.8 4.8 9.81 4.8 16S9.81 27.2 16 27.2c6.19 0 11.2-5.01 11.2-11.2Zm-5.6 2.1a1.4 1.4 0 1 1 0 2.8h-4.2a1.4 1.4 0 1 1 0-2.8Zm-11.2-6.8c.622-.373 1.42-.208 1.84.361l.079.119 2.1 3.5.088.171c.15.351.15.748 0 1.1l-.088.171-2.1 3.5a1.4 1.4 0 0 1-2.4-1.44L11.59 16l-1.67-2.78-.067-.127c-.302-.642-.075-1.42.547-1.79ZM30 16c0 7.73-6.27 14-14 14S2 23.73 2 16 8.27 2 16 2s14 6.27 14 14Z" />
-  </symbol>
   <!-- Lucide Loader Circle icon, ISC license. -->
   <symbol id="supaterm-tree-icon-loading" viewBox="0 0 24 24">
     <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M21 12a9 9 0 1 1-6.219-8.56" />
@@ -118,8 +115,6 @@ export const SUPATERM_PIERRE_ICONS = {
   spriteSheet: SUPATERM_FILE_ICON_SPRITE,
   byFileName: {
     "tsconfig.json": builtInIcon("typescript"),
-    "agents.md": "supaterm-file-icon-agents",
-    "agents.override.md": "supaterm-file-icon-agents",
   },
   byFileExtension: {
     ...Object.fromEntries(
