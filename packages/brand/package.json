@@ -67,6 +67,9 @@
     "playground": "vp dev playground",
     "test": "vp test run --config ../../vite.config.ts --dir ."
   },
+  "dependencies": {
+    "@supaterm/shared": "workspace:*"
+  },
   "devDependencies": {
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",

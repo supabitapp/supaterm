@@ -1,6 +1,6 @@
 import { BOLT_GRID } from "@supaterm/brand/bolt";
+import { compileMotion } from "@supaterm/brand/motions";
 import { DockSignal } from "@supaterm/contracts";
-import { compileDotFormula } from "@supaterm/shared/dotFormula";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
@@ -12,25 +12,19 @@ const COLUMNS = BOLT_GRID.rows[0].length;
 const ROWS = BOLT_GRID.rows.length;
 
 /**
- * A positive value lights a pixel by that much; a negative one shrinks it by that much. `hue`
- * places it on the colour wheel, once around per whole number.
+ * An agent's formulas as a motion: its value lights a pixel when positive and shrinks it when
+ * negative, and `hue` places it on the colour wheel, once around per whole number.
  */
 function dotAnimation(formula: string, hue?: string): DesktopLaunchIcon.DotAnimation | undefined {
-  const compiled = compileDotFormula(formula);
-  const colour = hue === undefined ? undefined : compileDotFormula(hue, { wraps: true });
-  if (!compiled.ok || colour?.ok === false) return undefined;
-  return (t) =>
-    ({ i, j, along }, n) => {
-      const input = { t, i, j, x: i / (COLUMNS - 1), y: j / (ROWS - 1), along, n };
-      const value = compiled.evaluate(input);
-      return {
-        dx: 0,
-        presence: 1 + Math.min(0, value),
-        glow: Math.max(0, value),
-        scale: 1,
-        ...(colour ? { hue: 360 * colour.evaluate(input) } : {}),
-      };
-    };
+  const compiled = compileMotion(`
+    x = i / ${COLUMNS - 1};
+    y = j / ${ROWS - 1};
+    value = clamp(${formula}, -1, 1);
+    glow = max(0, value);
+    presence = 1 + min(0, value)
+    ${hue === undefined ? "" : `; hue = 360 * fract(${hue})`}`);
+  if (!compiled.ok) return undefined;
+  return (t) => (cell, n) => compiled.move(cell, n, t, 1);
 }
 
 export const playDockSignal = DesktopIpc.makeIpcMethod({
