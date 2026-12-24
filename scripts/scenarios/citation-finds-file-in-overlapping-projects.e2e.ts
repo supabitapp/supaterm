@@ -30,12 +30,12 @@ test(
         await expect
           .poll(() =>
             browser.evaluate(() => {
-              const panel = document.querySelector("[data-right-panel-surface-content]");
-              for (const host of panel?.querySelectorAll("*") ?? []) {
+              const dialog = document.querySelector('[data-slot="dialog-popup"]');
+              for (const host of dialog?.querySelectorAll("*") ?? []) {
                 const content = host.shadowRoot?.querySelector("[data-content]");
                 if (content) return content.textContent ?? "";
               }
-              return panel?.textContent ?? "";
+              return dialog?.textContent ?? "";
             }),
           )
           .toContain(CONTENT);

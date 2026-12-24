@@ -7,7 +7,7 @@ const FILE = "handoff.txt";
 test(
   "A bare citation leaves the file unresolved when other projects contain several matches",
   WEB,
-  async ({ supaterm, app, browser, screen }) => {
+  async ({ supaterm, app, screen }) => {
     const project = await supaterm.project("planning");
     await supaterm.project("reports", { "notes/HANDOFF.txt": "Report handoff" });
     await supaterm.project("support", {
@@ -26,8 +26,8 @@ test(
 
     try {
       await expect(
-        browser
-          .locator("[data-right-panel-surface-content]")
+        screen
+          .getByRole("dialog", FILE)
           .getByText("The file could not be accessed or read. It may be missing or inaccessible."),
       ).toBeVisible();
     } finally {
