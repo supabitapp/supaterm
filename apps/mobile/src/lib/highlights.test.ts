@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { highlightCode, tokenizeCode } from "./highlights";
 
 vi.mock("react-native-nitro-modules", async () => {
-  const { createWasmHighlightsModule } = await import("./highlights.testing");
+  const { createWasmHighlightsModule } = await import("./highlights.test-support");
   const highlights = createWasmHighlightsModule();
   return { NitroModules: { hasHybridObject: () => true, createHybridObject: () => highlights } };
 });

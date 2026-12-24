@@ -12,7 +12,7 @@ const tokenization = vi.hoisted(() => ({
 }));
 
 vi.mock("react-native-nitro-modules", async () => {
-  const { createWasmHighlightsModule } = await import("../../lib/highlights.testing");
+  const { createWasmHighlightsModule } = await import("../../lib/highlights.test-support");
   const module = createWasmHighlightsModule();
   return {
     NitroModules: {
