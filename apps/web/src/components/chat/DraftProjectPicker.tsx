@@ -10,6 +10,7 @@ import type { ScopedProjectRef } from "@supaterm/contracts";
 import { scopedProjectKey, scopeProjectRef } from "@supaterm/client-runtime/environment";
 import { isScratchProject } from "@supaterm/client-runtime/state/projects";
 import {
+  CheckIcon,
   ChevronDownIcon,
   FolderIcon,
   FolderPlusIcon,
@@ -40,7 +41,6 @@ import {
 import { buildSidebarProjectPickerEntries } from "~/sidebarProjectGrouping";
 import { useProjects } from "~/state/entities";
 import { useEnvironments, usePrimaryEnvironmentId } from "~/state/environments";
-import { ComposerContextLabel } from "../ComposerContextLabel";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { isProjectPinShortcut, ProjectPinButton } from "../ProjectPinButton";
 import { useSortedProjectGroups } from "../CommandPaletteLookups";
@@ -54,6 +54,7 @@ import {
   ComboboxEmpty,
 } from "../ui/combobox";
 import { MiddleTruncate } from "../ui/middle-truncate";
+import { Separator } from "../ui/separator";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { Kbd } from "../ui/kbd";
 import { ComposerControl } from "./ComposerControl";
@@ -62,6 +63,15 @@ import { normalizeSearchQuery, scoreQueryMatch } from "@supaterm/shared/searchRa
 
 // Menu value for "No project"; real entries are keyed by logical project key.
 const NO_PROJECT_VALUE = "no-project";
+const ADD_PROJECT_VALUE = "add-project";
+
+function DraftProjectLabel({ value }: { readonly value: string }) {
+  return (
+    <span data-composer-label="kept" className="min-w-0 max-w-60">
+      <MiddleTruncate value={value} showTitle={false} className="w-full" />
+    </span>
+  );
+}
 
 interface DraftProjectPickerProps {
   readonly draftId: DraftId | null;
@@ -241,7 +251,7 @@ export function DraftProjectPicker({
     [
       ...(noProjectItem ? [noProjectItem] : []),
       ...menuEntries.map(({ group }) => ({ value: group.projectKey, label: group.displayName })),
-      { value: "add-project", label: gt`Add project` },
+      { value: ADD_PROJECT_VALUE, label: gt`Add project` },
     ],
     (item) => item.value,
     projectMenuOpen,
@@ -278,7 +288,7 @@ export function DraftProjectPicker({
   const selectedPickerIndex = pickerValues.indexOf(selectedPickerValue);
   const pinShortcutLabel = shortcutLabelForCommand(keybindings, "thread.pin");
   const selectPickerItem = (item: (typeof pickerItems)[number]) => {
-    if (item.value === "add-project") {
+    if (item.value === ADD_PROJECT_VALUE) {
       openAddProject();
       return;
     }
@@ -330,13 +340,17 @@ export function DraftProjectPicker({
         onClick={openAddProject}
       >
         <FolderPlusIcon className="size-3 shrink-0" />
-        <ComposerContextLabel>{resolvedProjectTitle ?? gt`Add project`}</ComposerContextLabel>
+        <DraftProjectLabel value={resolvedProjectTitle ?? gt`Add project`} />
       </ComposerControl>
     );
   }
 
   return (
-    <div ref={pickerRef} className="flex min-w-0" data-composer-context-control>
+    <div
+      ref={pickerRef}
+      className="flex min-w-0 shrink-0 group-data-[compact]/composer-context:shrink-[9999]"
+      data-composer-context-control
+    >
       <Combobox
         items={pickerValues}
         filteredItems={filteredPickerValues}
@@ -387,20 +401,18 @@ export function DraftProjectPicker({
             ) : (
               <FolderIcon className="size-3 shrink-0" />
             )}
-            <ComposerContextLabel>
-              <MiddleTruncate value={triggerLabel} showTitle={false} className="w-full" />
-            </ComposerContextLabel>
+            <DraftProjectLabel value={triggerLabel} />
             <ChevronDownIcon className="size-3 shrink-0 opacity-50" />
           </TooltipTrigger>
           <TooltipPopup shortcut={projectPickerShortcut}>
             <T>Select project</T>
           </TooltipPopup>
         </Tooltip>
-        <ComboboxPopup side="top" align="start" className="w-72" {...composerMenuProps}>
+        <ComboboxPopup side="top" align="start" className="w-80" {...composerMenuProps}>
           <ComboboxSearchInput
             autoFocus
             aria-label={gt`Search projects`}
-            placeholder={gt`Search projects...`}
+            placeholder={gt`Search projects…`}
             value={projectQuery}
             onChange={(event) => setProjectQuery(event.target.value)}
             onKeyDown={(event) => {
@@ -431,13 +443,15 @@ export function DraftProjectPicker({
               const item = pickerItemByValue.get(value);
               if (!item) return null;
               const entry = projectEntryByKey.get(value);
-              return (
+              const selected = value === selectedPickerValue;
+              const row = (
                 <ComboboxItem
                   key={value}
                   index={index}
                   aria-posinset={index + 1}
                   aria-setsize={filteredPickerValues.length}
                   value={value}
+                  className="sm:min-h-8"
                 >
                   {entry ? (
                     <ProjectFavicon
@@ -454,6 +468,14 @@ export function DraftProjectPicker({
                   <span className="min-w-0 flex-1 truncate" dir={textDirection(item.label)}>
                     {item.label}
                   </span>
+                  {selected &&
+                  entry &&
+                  resolvedProjectTitle &&
+                  resolvedProjectTitle !== item.label ? (
+                    <bdi className="max-w-2/5 shrink-0 truncate text-xs text-muted-foreground">
+                      {resolvedProjectTitle}
+                    </bdi>
+                  ) : null}
                   {entry && canPinProjectGroup(entry.group) ? (
                     <ProjectPinButton
                       name={entry.group.displayName}
@@ -467,7 +489,22 @@ export function DraftProjectPicker({
                       {projectJumpLabels.get(item)}
                     </Kbd>
                   ) : null}
+                  <span className="flex size-3.5 shrink-0 items-center justify-center">
+                    {selected ? (
+                      <CheckIcon className="size-3.5 text-foreground" weight="bold" aria-hidden />
+                    ) : null}
+                  </span>
                 </ComboboxItem>
+              );
+              return value === ADD_PROJECT_VALUE && index > 0 && !pickerQuery ? (
+                <>
+                  <div className="px-2 py-1">
+                    <Separator />
+                  </div>
+                  {row}
+                </>
+              ) : (
+                row
               );
             }}
           />

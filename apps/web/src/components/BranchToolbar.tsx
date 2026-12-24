@@ -118,9 +118,12 @@ interface BranchToolbarProps {
 }
 
 const COMPOSER_CONTEXT_MOTION_DURATION_MS = 180;
-const CONTEXT_STRIP_CLASS = "gap-1 text-xs font-normal text-muted-foreground/70";
+const CONTEXT_STRIP_CLASS = "gap-1 text-xs font-normal text-muted-foreground";
 const COMPOSER_CONTEXT_LABEL_SELECTOR = "[data-composer-label]";
-// Labels truncate, so they collapse to icons only when each cannot keep this much.
+const COMPOSER_CONTEXT_COLLAPSES_FIRST_SELECTOR = "[data-composer-collapses-first]";
+// Labels truncate, so they collapse to icons only when each cannot keep this much. The control
+// that collapses first shows its label whole or not at all, and gives it up before the rest
+// collapse. A kept label stays whole until the others have collapsed, and truncates last.
 const COMPOSER_CONTEXT_LABEL_MIN_WIDTH_PX = 96;
 
 /**
@@ -134,8 +137,8 @@ function labelTextWidth(label: HTMLElement, range: Range): number {
     range.selectNodeContents(node);
     width += range.getBoundingClientRect().width;
   }
-  const motion = label.querySelector<HTMLElement>("[data-composer-label-motion]");
-  const maxWidth = motion ? Number.parseFloat(getComputedStyle(motion).maxWidth) : Number.NaN;
+  const capped = label.querySelector<HTMLElement>("[data-composer-label-motion]") ?? label;
+  const maxWidth = Number.parseFloat(getComputedStyle(capped).maxWidth);
   return Number.isFinite(maxWidth) ? Math.min(width, maxWidth) : width;
 }
 
@@ -175,15 +178,17 @@ function animateLabelWidths(
 }
 
 /**
- * Whether the strip's labels must collapse to icons. The strip is measured when
- * it, a control group or a hosted control resizes, when its text or children
- * change, and when fonts load, which covers everything the widths depend on.
+ * Whether the strip's labels, other than a kept one, must collapse to icons, and whether the
+ * control that collapses first must already. The strip is measured when it, a control group or
+ * a hosted control resizes, when its text or children change, and when fonts load, which covers
+ * everything the widths depend on.
  */
 function useLabelsOverflow(): readonly [
   attach: (element: HTMLDivElement | null) => (() => void) | undefined,
   overflows: boolean,
+  firstOverflows: boolean,
 ] {
-  const [overflows, setOverflows] = useState(false);
+  const [overflow, setOverflow] = useState({ all: false, first: false });
 
   const attach = (current: HTMLDivElement | null) => {
     if (!current) return;
@@ -200,22 +205,33 @@ function useLabelsOverflow(): readonly [
         (Number.parseFloat(stripStyle.paddingInlineStart) || 0) -
         (Number.parseFloat(stripStyle.paddingInlineEnd) || 0);
       const contentWidth = (parent: Element): number => {
-        const gap = Number.parseFloat(getComputedStyle(parent).columnGap) || 0;
+        const parentStyle = getComputedStyle(parent);
+        const gap = Number.parseFloat(parentStyle.columnGap) || 0;
         let width = 0;
         let counted = 0;
         for (const child of parent.children) {
-          if (!(child instanceof HTMLElement)) continue;
-          if (child.offsetWidth === 0) continue;
+          // A control that sits in the strip itself holds its icons as SVG children.
+          const childWidth =
+            child instanceof HTMLElement ? child.offsetWidth : child.getBoundingClientRect().width;
+          if (childWidth === 0) continue;
           const style = getComputedStyle(child);
           const position = style.position;
           if (position === "absolute" || position === "fixed") continue;
           width +=
-            child.offsetWidth +
+            childWidth +
             (Number.parseFloat(style.marginInlineStart) || 0) +
             (Number.parseFloat(style.marginInlineEnd) || 0);
           counted += 1;
         }
-        return width + gap * Math.max(0, counted - 1);
+        if (counted === 0) return 0;
+        return (
+          width +
+          gap * (counted - 1) +
+          (Number.parseFloat(parentStyle.paddingInlineStart) || 0) +
+          (Number.parseFloat(parentStyle.paddingInlineEnd) || 0) +
+          (Number.parseFloat(parentStyle.borderInlineStartWidth) || 0) +
+          (Number.parseFloat(parentStyle.borderInlineEndWidth) || 0)
+        );
       };
       const stripGap = Number.parseFloat(stripStyle.columnGap) || 0;
       let needed = 0;
@@ -239,23 +255,39 @@ function useLabelsOverflow(): readonly [
       }
       needed += stripGap * Math.max(0, groups - 1);
       const range = document.createRange();
+      let neededByFirst = 0;
       for (const label of current.querySelectorAll<HTMLElement>("[data-composer-label]")) {
-        needed +=
-          Math.min(labelTextWidth(label, range), COMPOSER_CONTEXT_LABEL_MIN_WIDTH_PX) -
-          label.getBoundingClientRect().width;
+        const textWidth = labelTextWidth(label, range);
+        const collapsesFirst = label.closest(COMPOSER_CONTEXT_COLLAPSES_FIRST_SELECTOR) !== null;
+        const labelWidth =
+          collapsesFirst || label.dataset.composerLabel === "kept"
+            ? textWidth
+            : Math.min(textWidth, COMPOSER_CONTEXT_LABEL_MIN_WIDTH_PX);
+        needed += labelWidth - label.getBoundingClientRect().width;
+        if (collapsesFirst) neededByFirst += labelWidth;
       }
       const nextOverflows = resolveContextStripLabelsCompact({
         compact,
-        neededWidth: needed,
+        neededWidth: needed - neededByFirst,
         availableWidth: available,
       });
-      if (nextOverflows === compact) return;
+      const first = current.querySelector(COMPOSER_CONTEXT_COLLAPSES_FIRST_SELECTOR);
+      const firstCompact = first ? first.hasAttribute("data-compact") : compact;
+      const nextFirstOverflows =
+        nextOverflows ||
+        (first !== null &&
+          resolveContextStripLabelsCompact({
+            compact: firstCompact,
+            neededWidth: needed,
+            availableWidth: available,
+          }));
+      if (nextOverflows === compact && nextFirstOverflows === firstCompact) return;
       const previousRects = new Map(
         Array.from(current.querySelectorAll<HTMLElement>(COMPOSER_CONTEXT_LABEL_SELECTOR)).map(
           (label) => [label, label.getBoundingClientRect()] as const,
         ),
       );
-      flushSync(() => setOverflows(nextOverflows));
+      flushSync(() => setOverflow({ all: nextOverflows, first: nextFirstOverflows }));
       animateLabelWidths(previousRects, labelAnimations);
     };
 
@@ -293,7 +325,7 @@ function useLabelsOverflow(): readonly [
     };
   };
 
-  return [attach, overflows] as const;
+  return [attach, overflow.all, overflow.first] as const;
 }
 
 export const BranchToolbar = memo(function BranchToolbar({
@@ -402,7 +434,7 @@ export const BranchToolbar = memo(function BranchToolbar({
 
   const onAddToMachine = () =>
     openAddProjectToMachine({ projectRef: activeProjectRef, targetEnvironmentId: null });
-  const [attachStrip, labelsOverflow] = useLabelsOverflow();
+  const [attachStrip, labelsOverflow, workspaceLabelOverflow] = useLabelsOverflow();
   const plainProjectBaseBranch = useWorktreeBaseBranch(activeProject ?? null);
 
   if (!activeProject) {
@@ -519,16 +551,22 @@ export const BranchToolbar = memo(function BranchToolbar({
         />
       )}
       {showGitControls ? (
-        <BranchToolbarEnvModeSelector
-          forceNewWorktree={forceNewWorktree}
-          envLocked={envModeLocked}
-          effectiveEnvMode={effectiveEnvMode}
-          activeWorktreePath={activeWorktreePath}
-          onEnvModeChange={onEnvModeChange}
-          previousWorktreeLabel={previousWorktreeLabel}
-          previousWorktreeBranch={previousWorktreeSeed?.branch ?? null}
-          onUsePreviousWorktree={onUsePreviousWorktree}
-        />
+        <div
+          data-composer-collapses-first
+          data-compact={workspaceLabelOverflow ? "" : undefined}
+          className="group/composer-context flex shrink-0"
+        >
+          <BranchToolbarEnvModeSelector
+            forceNewWorktree={forceNewWorktree}
+            envLocked={envModeLocked}
+            effectiveEnvMode={effectiveEnvMode}
+            activeWorktreePath={activeWorktreePath}
+            onEnvModeChange={onEnvModeChange}
+            previousWorktreeLabel={previousWorktreeLabel}
+            previousWorktreeBranch={previousWorktreeSeed?.branch ?? null}
+            onUsePreviousWorktree={onUsePreviousWorktree}
+          />
+        </div>
       ) : null}
 
       {composerControlsHostRef ? (

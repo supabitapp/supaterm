@@ -13,7 +13,7 @@ import {
 import { readHostedPairingRequest } from "../../hostedPairing";
 import { resolveRemotePairingTarget } from "@supaterm/shared/remote";
 import { QrCode } from "@supaterm/shared/qrCode";
-import { Button } from "../ui/button";
+import { Button, InlineButton } from "../ui/button";
 import { Input } from "../ui/input";
 import { QRCodeSvg } from "../ui/qr-code";
 import { StandalonePage, StandalonePageHeader } from "../ui/standalone-page";
@@ -113,11 +113,15 @@ export function PairingRouteSurface({
             disabled={isSubmitting}
             nativeInput
             onChange={(event) => setCredential(event.currentTarget.value)}
-            placeholder={gt`Paste a one-time token or pairing secret`}
+            placeholder={gt`Paste a pairing token`}
             spellCheck={false}
             data-broadcast-field
             value={credential}
+            aria-describedby="pairing-token-help"
           />
+          <p id="pairing-token-help" className="text-xs text-muted-foreground">
+            {describeSupportedMethods(auth.bootstrapMethods, messages)}
+          </p>
         </div>
 
         {errorMessage ? (
@@ -126,24 +130,21 @@ export function PairingRouteSurface({
           </Alert>
         ) : null}
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <Button disabled={isSubmitting} size="sm" type="submit">
-            {isSubmitting ? gt`Pairing...` : gt`Continue`}
+            {isSubmitting ? gt`Pairing…` : gt({ context: "verb, pairs with a computer" })`Pair`}
           </Button>
-          <Button
+          <InlineButton
+            tone="muted"
+            touchTarget="padded"
+            className="pointer-coarse:-me-1.5"
             disabled={isSubmitting}
             onClick={() => window.location.reload()}
-            size="sm"
-            variant="outline"
           >
             <T>Reload app</T>
-          </Button>
+          </InlineButton>
         </div>
       </form>
-
-      <div className="mt-6 rounded-lg border border-border/70 bg-background/55 px-3 py-3 text-xs leading-relaxed text-muted-foreground">
-        {describeSupportedMethods(auth.bootstrapMethods, messages)}
-      </div>
     </StandalonePage>
   );
 }
@@ -313,7 +314,7 @@ export function HostedPairingRouteSurface() {
           </>
         ) : status === "pairing" ? (
           <Button disabled size="sm">
-            <T>Pairing...</T>
+            <T>Pairing…</T>
           </Button>
         ) : canRetry ? (
           <Button size="sm" onClick={() => void submitHostedPairingRequest()}>

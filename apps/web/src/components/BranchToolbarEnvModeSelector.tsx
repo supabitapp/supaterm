@@ -153,7 +153,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
     const lockedRow = (
       <span
         className={cn(
-          "inline-flex h-7 min-w-0 items-center gap-1 border border-transparent px-1.75 font-normal text-muted-foreground/70 text-sm sm:h-6 sm:text-xs",
+          "inline-flex h-7 min-w-0 items-center gap-1 border border-transparent px-1.75 font-normal text-muted-foreground text-sm sm:h-6 sm:text-xs",
           displayMode === "panel" && THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS,
         )}
         data-composer-context-control
@@ -271,6 +271,8 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
       </SharedTooltipTrigger>
       <ComboboxPopup
         {...(displayMode === "toolbar" ? composerFloatingLayerProps : {})}
+        side={displayMode === "toolbar" ? "top" : "bottom"}
+        align="start"
         className={
           displayMode === "panel"
             ? "w-(--anchor-width)"
@@ -282,7 +284,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
         <ComboboxSearchInput
           autoFocus
           aria-label={gt`Search workspaces`}
-          placeholder={gt`Search workspaces...`}
+          placeholder={gt`Search workspaces…`}
         />
         <ComboboxEmpty>
           <T>No matches found.</T>
@@ -301,7 +303,11 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
                 </>
               ) : (
                 <>
-                  <FolderIcon className="size-3" />
+                  {item.value === "worktree" ? (
+                    <FolderGitIcon className="size-4" />
+                  ) : (
+                    <FolderIcon className="size-4" />
+                  )}
                   {item.label}
                 </>
               )}

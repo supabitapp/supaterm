@@ -1,9 +1,8 @@
 import { parseNewThreadLink } from "@supaterm/client-runtime/prompt-links";
-import { createFileRoute } from "@tanstack/react-router";
-import { NewThreadLinkView } from "../components/promptLinks/NewThreadLinkView";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { LinkPage, NewThreadLinkView } from "../components/promptLinks/NewThreadLinkView";
 import { useRawLocationSearch } from "../components/promptLinks/useRawLocationSearch";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../components/ui/empty";
-import { SidebarInset } from "../components/ui/sidebar";
+import { Button } from "../components/ui/button";
 import { T, useMessages } from "gt-react";
 import { useFormattingLocale } from "../i18n/I18nProvider";
 
@@ -14,16 +13,11 @@ function NewThreadLinkRoute() {
   const parsed = parseNewThreadLink(search, resolve, { locale });
   if (!parsed.ok) {
     return (
-      <SidebarInset className="min-h-0 overflow-hidden overscroll-y-none">
-        <Empty className="flex-1">
-          <EmptyHeader className="max-w-md">
-            <EmptyTitle>
-              <T>Could not open the link</T>
-            </EmptyTitle>
-            <EmptyDescription>{parsed.error}</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      </SidebarInset>
+      <LinkPage title={<T>Could not open the link</T>} description={parsed.error}>
+        <Button size="sm" render={<Link to="/" replace />}>
+          <T>Start a new thread</T>
+        </Button>
+      </LinkPage>
     );
   }
   return <NewThreadLinkView key={search} link={parsed.value} />;

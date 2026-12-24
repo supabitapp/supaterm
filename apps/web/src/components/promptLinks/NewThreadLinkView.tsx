@@ -27,7 +27,7 @@ import {
   promptLinkRepositoryName,
 } from "@supaterm/shared/promptLinks";
 import { useAtomValue } from "@effect/atom-react";
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { Atom } from "effect/reactivity";
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 
@@ -54,7 +54,7 @@ import { SidebarInset } from "../ui/sidebar";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { placeLinkedPrompt, warnAboutHiddenCharacters } from "./linkedPrompt";
-import { T, useGT, useMessages } from "gt-react";
+import { T, useGT, useMessages, Var } from "gt-react";
 
 type LinkState =
   | { readonly status: "opening" }
@@ -353,7 +353,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
 
   switch (state.status) {
     case "opening":
-      return <LinkPage title={gt`Opening the link...`} />;
+      return <LinkPage title={gt`Opening the link…`} />;
     case "opened":
       return (
         <LinkPage title={gt`This link is open`}>
@@ -372,21 +372,28 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
       );
     case "failed":
       return (
-        <LinkPage title={state.title ?? gt`Could not open the link`} description={state.message} />
+        <LinkPage title={state.title ?? gt`Could not open the link`} description={state.message}>
+          <Button size="sm" render={<Link to="/" replace />}>
+            <T>Start a new thread</T>
+          </Button>
+        </LinkPage>
       );
     case "missing-repository": {
       const name = promptLinkRepositoryName(state.repository);
       return (
         <LinkPage
-          title={gt`You don't have ${{ repository: name }}`}
+          title={
+            <T>
+              You don’t have{" "}
+              <bdi className="inline-block max-w-full">
+                <Var>{name}</Var>
+              </bdi>
+            </T>
+          }
           description={gt`Clone it to work on it here, or start without a project.`}
         >
-          <Button
-            size="sm"
-            className="min-w-0 max-w-full shrink"
-            onClick={() => void cloneRepository(state.repository)}
-          >
-            <span className="truncate">{gt`Clone ${{ repository: name }}`}</span>
+          <Button size="sm" onClick={() => void cloneRepository(state.repository)}>
+            <T>Clone repository</T>
           </Button>
           <Button size="sm" variant="outline" onClick={() => void openWithoutProject()}>
             <T>Use without project</T>
@@ -434,7 +441,7 @@ function PullRequestLinkCheckout({
   return (
     <LinkPage
       title={gt`Check out ${{ pullRequest: `${promptLinkRepositoryName(repository)}#${number}` }}?`}
-      description={gt`This puts the pull request's code in a new worktree and runs your project's setup script on it.`}
+      description={gt`This puts the pull request’s code in a new worktree and runs your project’s setup script on it.`}
     >
       <Button
         size="sm"
@@ -448,18 +455,18 @@ function PullRequestLinkCheckout({
           if (result === "failed") openedLinkKeys.delete(locationKey);
         }}
       >
-        {handoff !== null ? gt`Checking out...` : gt`Check out`}
+        {handoff !== null ? gt`Checking out…` : gt`Check out`}
       </Button>
     </LinkPage>
   );
 }
 
-function LinkPage({
+export function LinkPage({
   title,
   description,
   children,
 }: {
-  readonly title: string;
+  readonly title: ReactNode;
   readonly description?: string;
   readonly children?: ReactNode;
 }) {
