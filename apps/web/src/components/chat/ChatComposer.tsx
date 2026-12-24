@@ -4680,7 +4680,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       );
       if (routed.handled) return true;
       const paste = routed.paste;
-      if (composerEditorRef.current?.pasteAtCodeBlockEnd(paste.text)) return true;
+      if (composerEditorRef.current?.pasteAtCodeBlockEnd(readPastedPlainText(clipboardData)))
+        return true;
       if (paste.context?.records.length) {
         return insertComposerTextAtEndStable(paste.text, { clipboardPaste: paste });
       }
