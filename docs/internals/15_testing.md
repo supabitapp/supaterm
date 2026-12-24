@@ -80,7 +80,7 @@ vp run scenarios:prove scripts/scenarios/<name>.e2e.ts --base main --target andr
 
 ## Mobile device checks
 
-`vp run mobile:e2e` checks layout. `vp run mobile:behavior` checks what the app does from its own state ([cases](../../scripts/mobile-behavior/README.md)). Both lease devices from a Simlock pool. With a local Simlock worker, run `simlock daemon start`; the runners read `~/.simlock/agent-device-profile.json`. For a remote pool, set `SIMLOCK_AGENT_DEVICE_URL` (`<gateway>/v1/agent-device`), `AGENT_DEVICE_DAEMON_AUTH_TOKEN` and `SUPATERM_SIMLOCK_HOST` (the address the devices use to reach this checkout).
+`vp run mobile:e2e` checks layout. `vp run mobile:behavior` checks what the app does from its own state ([cases](../../scripts/mobile-behavior/README.md)). Both lease devices from a Simlock pool. With a local Simlock worker, run `simlock daemon start`; the runners read `~/.simlock/agent-device-profile.json`. For a remote pool, set `SIMLOCK_AGENT_DEVICE_URL` (`<gateway>/v1/agent-device`), `AGENT_DEVICE_DAEMON_AUTH_TOKEN` and `SUPATERM_SIMLOCK_HOST` (the address the devices use to reach this checkout). When the pool's Android emulators run on another architecture than this machine, set `SUPATERM_ANDROID_ABI` (`x86_64` or `arm64-v8a`) so the app is built for them.
 
 To use a dedicated simulator or emulator instead, open it in Supaterm's Device panel and save the returned `agentDevice` object, including `command` and `targetArgs`, to a private JSON file outside the repository. The file belongs to that open session, so keep the session open until the command finishes. Pass it with `--device-target <file>`.
 
