@@ -1,0 +1,69 @@
+name: Scenarios
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A push during a run waits, and a newer push replaces the one waiting.
+concurrency:
+  group: scenarios-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  web:
+    name: Web Scenarios ${{ matrix.shard }}
+    runs-on: depot-ubuntu-24.04-8
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Mise
+        uses: ./.github/actions/setup-mise
+
+      - name: Install workspace dependencies
+        uses: ./.github/actions/setup-ci-deps
+
+      - uses: ./.github/actions/setup-chromium
+        with:
+          playwright: scripts/node_modules/playwright-core
+
+      # Some runners restrict unprivileged user namespaces, so the server's browser sandbox cannot start.
+      - name: Allow the server browser's sandbox
+        run: |
+          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+
+      # Stops before the job does, because a job timeout skips the upload below.
+      - name: Run web scenarios
+        timeout-minutes: 38
+        run: vp run scenarios --target web --video off --shard ${{ matrix.shard }}/${{ strategy.job-total }}
+
+      - name: Publish summary
+        if: always()
+        run: |
+          if test -f scripts/.e2e/summary.md; then
+            cat scripts/.e2e/summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload traces and screenshots
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-scenarios-${{ matrix.shard }}
+          path: scripts/.e2e/
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7

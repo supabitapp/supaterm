@@ -75,6 +75,7 @@ vp run scenarios:prove scripts/scenarios/<name>.e2e.ts --base main --target andr
 - The app starts with a minimal environment (`PATH`, `HOME`, temp directory). Pass more with `SUPATERM_SCENARIO_INHERIT_ENV='VAR,PREFIX_*'`. Run one scenario run at a time per checkout, and never edit `scripts/e2e.config.ts` during a run: its workers reload it and stop.
 - The `ios` and `android` targets lease an iPhone 18 Pro and a Pixel 10 Pro from [Simlock](#mobile-device-checks). Without a pool, only explicitly configured native targets run. To use a dedicated device instead, set `SUPATERM_SCENARIO_IOS_DEVICE` (simulator UDID or name) or `SUPATERM_SCENARIO_ANDROID_DEVICE` (emulator serial). A run reinstalls the dev app there and resets the iOS simulator's keychain, so give scenarios a simulator and an emulator of their own.
 - `scenarios:prove` exits `0` only when the test fails on base and passes on head (`1` did not prove, `2` the app did not start, `3` the scenario stopped before its assertion). `--upload-command` takes any command that prints one URL per line for the captures it is given.
+- Pull requests do not run scenarios. [scenarios.yml](../../.github/workflows/scenarios.yml) runs the web ones on `main`, where a newer merge can replace a waiting run.
 - Scenarios cannot cover desktop shell/IPC, provider-specific protocol behavior (replay speaks generic ACP), or timing/perf regressions.
 
 ## Mobile device checks
