@@ -298,7 +298,7 @@ overrides:
   '@ff-labs/fff-node': 0.11.0
   '@legendapp/list': 3.10.0
   '@pierre/diffs': 1.7.0-beta.4
-  '@pierre/trees': 1.0.0
+  '@pierre/trees': 1.5.0
   '@react-native-menu/menu': 2.0.0
   '@react-navigation/native-stack': 7.21.0
   node-pty: 1.2.0-beta.15
@@ -351,7 +351,7 @@ overrides:
   vitest: 5.1.2
   yaml: ^2.9.0
 
-packageExtensionsChecksum: sha256-GmTQFNfgJiAEdUdYAqEwW75+6uCXBNC4YYdsP91zt7U=
+packageExtensionsChecksum: sha256-xQGX/BaQVuedMhETAD01SY9sEYLhBcvNEpZ51YXvOAg=
 
 pnpmfileChecksum: sha256-a56FB/lnIE999fWv18EACQlvQL9oEI8OID0YiG108Ck=
 
@@ -363,7 +363,7 @@ patchedDependencies:
   '@ff-labs/fff-node@0.11.0': 8a1ff3d69daa64466383ee05cd54015ee4ee7613f132d270f4d560d710d9bb4b
   '@legendapp/list@3.10.0': 14f5bba5a02f162d426194ef58a3ccf6b9e89764af1c36dce60d80e3ff54a7d7
   '@pierre/diffs@1.7.0-beta.4': dce6312bb5f59c8fab7ab754b65e206873158a9ff7c61066e853d0654c3ee080
-  '@pierre/trees@1.0.0': fccf9082148350770770aeeff5bea37630c15a2509a71fa1067b1255c53a2eb8
+  '@pierre/trees@1.5.0': 1d91a66e40a62177c768b53e241eb4017006d7ee5785e4a869e1a4875e033ff3
   '@react-native-menu/menu@2.0.0': 5fe73349bcdcb7f023e0d284da7e70ecdcc556288e847d4d3698451a0dc0846c
   '@react-native/normalize-colors@0.88.2': 0c038b393348a4a113ca2e152d982c76f09f0cf5e46b19383c6232032b1e0928
   '@react-navigation/native-stack@7.21.0': 990d575444c4af2ce8218b3b7a8280fe244c03abbdb32b822a2e862f791dbf42
@@ -849,8 +849,8 @@ importers:
         specifier: 12.0.0
         version: 12.0.0(@voidzero-dev/vite-plus-core@8.4.4001(@types/node@24.12.4)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(typescript@6.0.3)(yaml@2.9.0))(supports-color@8.1.1)(typescript@6.0.3)
       '@pierre/trees':
-        specifier: 1.0.0
-        version: 1.0.0(patch_hash=fccf9082148350770770aeeff5bea37630c15a2509a71fa1067b1255c53a2eb8)(@pierre/theme@2.0.0)(@shikijs/themes@4.2.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(shiki@4.2.0)
+        specifier: 1.5.0
+        version: 1.5.0(patch_hash=1d91a66e40a62177c768b53e241eb4017006d7ee5785e4a869e1a4875e033ff3)(@pierre/theme@2.0.0)(@shikijs/themes@4.2.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(shiki@4.2.0)
       '@types/babel__core':
         specifier: ^7.20.5
         version: 7.20.5
@@ -1162,8 +1162,8 @@ importers:
         specifier: 1.7.0-beta.4
         version: 1.7.0-beta.4(patch_hash=dce6312bb5f59c8fab7ab754b65e206873158a9ff7c61066e853d0654c3ee080)(@shikijs/themes@4.2.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@pierre/trees':
-        specifier: 1.0.0
-        version: 1.0.0(patch_hash=fccf9082148350770770aeeff5bea37630c15a2509a71fa1067b1255c53a2eb8)(@pierre/theme@2.0.0)(@shikijs/themes@4.2.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(shiki@4.2.0)
+        specifier: 1.5.0
+        version: 1.5.0(patch_hash=1d91a66e40a62177c768b53e241eb4017006d7ee5785e4a869e1a4875e033ff3)(@pierre/theme@2.0.0)(@shikijs/themes@4.2.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(shiki@4.8.1)
       '@supaterm/brand':
         specifier: workspace:*
         version: link:../../packages/brand
@@ -6450,11 +6450,10 @@ packages:
       shiki:
         optional: true
 
-  '@pierre/trees@1.0.0':
-    resolution: {integrity: sha512-skHNPs4LK1nScFrSvMwN4LnZyHfFf1M7I9ivWePecFqWSYYJYdgKUFCaxPBL0MPY/Z8c3q0yhl8bkkzdDfotug==}
+  '@pierre/trees@1.5.0':
+    resolution: {integrity: sha512-nc7AJUb0i3nBSkI/N4XSEF3vxEXab4b4r4Wkl71nSkLt9dDIv7vnsWV8Ip87OJJ3Q1imPn2zgjJVy481iW874w==}
     peerDependencies:
       '@types/react': '*'
-      '@types/react-dom': '*'
       react: ^18.3.1 || ^19.0.0
       react-dom: ^18.3.1 || ^19.0.0
     peerDependenciesMeta:
@@ -17203,11 +17202,21 @@ snapshots:
       react-dom: 19.3.0(react@19.3.0)
       shiki: 4.2.0
 
-  '@pierre/trees@1.0.0(patch_hash=fccf9082148350770770aeeff5bea37630c15a2509a71fa1067b1255c53a2eb8)(@pierre/theme@2.0.0)(@shikijs/themes@4.2.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(shiki@4.2.0)':
+  '@pierre/theming@1.0.2(@pierre/theme@2.0.0)(@shikijs/themes@4.2.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(shiki@4.8.1)':
+    dependencies:
+      '@types/react': 19.3.0
+      '@types/react-dom': 19.3.0(@types/react@19.3.0)
+    optionalDependencies:
+      '@pierre/theme': 2.0.0
+      '@shikijs/themes': 4.2.0
+      react: 19.3.0
+      react-dom: 19.3.0(react@19.3.0)
+      shiki: 4.8.1
+
+  '@pierre/trees@1.5.0(patch_hash=1d91a66e40a62177c768b53e241eb4017006d7ee5785e4a869e1a4875e033ff3)(@pierre/theme@2.0.0)(@shikijs/themes@4.2.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(shiki@4.2.0)':
     dependencies:
       '@pierre/theming': 1.0.2(@pierre/theme@2.0.0)(@shikijs/themes@4.2.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(shiki@4.2.0)
       '@types/react': 19.3.0
-      '@types/react-dom': 19.3.0(@types/react@19.3.0)
       preact: 11.0.0-beta.0
       preact-render-to-string: 6.6.5(preact@11.0.0-beta.0)
     optionalDependencies:
@@ -17216,6 +17225,22 @@ snapshots:
     transitivePeerDependencies:
       - '@pierre/theme'
       - '@shikijs/themes'
+      - '@types/react-dom'
+      - shiki
+
+  '@pierre/trees@1.5.0(patch_hash=1d91a66e40a62177c768b53e241eb4017006d7ee5785e4a869e1a4875e033ff3)(@pierre/theme@2.0.0)(@shikijs/themes@4.2.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(shiki@4.8.1)':
+    dependencies:
+      '@pierre/theming': 1.0.2(@pierre/theme@2.0.0)(@shikijs/themes@4.2.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(shiki@4.8.1)
+      '@types/react': 19.3.0
+      preact: 11.0.0-beta.0
+      preact-render-to-string: 6.6.5(preact@11.0.0-beta.0)
+    optionalDependencies:
+      react: 19.3.0
+      react-dom: 19.3.0(react@19.3.0)
+    transitivePeerDependencies:
+      - '@pierre/theme'
+      - '@shikijs/themes'
+      - '@types/react-dom'
       - shiki
 
   '@pinojs/redact@0.4.0': {}

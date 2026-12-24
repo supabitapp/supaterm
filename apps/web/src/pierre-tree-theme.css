@@ -6,12 +6,9 @@
   --trees-font-family-override: var(--font-sans);
   --trees-font-size-override: 0.75rem;
 }
-[data-truncate-content="visible"] {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-[data-truncate-marker] {
-  display: none;
+/* A name kept in one piece reads from its first strong letter, so a right-to-left name keeps an extension like 7z together. */
+[data-truncate-content] {
+  unicode-bidi: plaintext;
 }
 button[data-type="item"],
 button[data-type="item"]::before {

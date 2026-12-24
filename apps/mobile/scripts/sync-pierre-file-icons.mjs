@@ -78,16 +78,7 @@ const colors = {
 
 const customIcons = {
   agents: "supaterm-file-icon-agents",
-  csharp: "supaterm-file-icon-csharp",
-  elixir: "supaterm-file-icon-elixir",
-  javascript_test: "supaterm-file-icon-javascript-test",
-  kotlin: "supaterm-file-icon-kotlin",
-  objc: "supaterm-file-icon-objc",
-  pnpm: "supaterm-file-icon-pnpm",
-  rolldown: "supaterm-file-icon-rolldown",
-  typescript_test: "supaterm-file-icon-typescript-test",
   video: "supaterm-file-icon-video",
-  vitest: "supaterm-file-icon-vitest",
 };
 
 function symbolFromSprite(sprite, id) {
@@ -119,22 +110,22 @@ NodeFS.rmSync(outputDirectory, { recursive: true, force: true });
 NodeFS.mkdirSync(outputDirectory, { recursive: true });
 
 const builtInSprite = getBuiltInSpriteSheet("complete");
-const builtInTokens = [...builtInSprite.matchAll(/<symbol id="file-tree-builtin-([^"]+)"/g)]
-  .map((match) => match[1])
-  .sort();
+const builtInIcons = builtInSprite
+  .matchAll(/<symbol id="(file-tree-builtin-([^"]+))"/g)
+  .map(([, id, name]) => ({ id, token: name.replaceAll("-", "_") }))
+  .filter(({ token }) => Object.hasOwn(colors, token))
+  .toArray();
 
-for (const token of builtInTokens) {
-  renderIcon(
-    token,
-    symbolFromSprite(builtInSprite, `file-tree-builtin-${token}`),
-    colors[token] ?? colors.default,
-  );
+for (const { id, token } of builtInIcons) {
+  renderIcon(token, symbolFromSprite(builtInSprite, id), colors[token]);
 }
 for (const [token, symbolId] of Object.entries(customIcons)) {
   renderIcon(token, symbolFromSprite(customSprite, symbolId), colors[token] ?? colors.default);
 }
 
-const tokens = [...new Set([...builtInTokens, ...Object.keys(customIcons)])].sort();
+const tokens = [
+  ...new Set([...builtInIcons.map((icon) => icon.token), ...Object.keys(customIcons)]),
+].sort();
 const generatedSource = `import type { ImageSourcePropType } from "react-native";\n\nexport const MARKDOWN_FILE_ICON_SOURCES = {\n${tokens
   .map((token) => `  ${token}: require("../../assets/file-icons/pierre_${token}.png"),`)
   .join("\n")}\n} as const satisfies Readonly<Record<string, ImageSourcePropType>>;\n`;

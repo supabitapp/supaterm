@@ -229,7 +229,6 @@ export default function FileBrowserPanel({
     else selections?.delete(explorerKey);
     onOpenFile(panelPath(path), mode);
   };
-  const rebuildingTreeRef = useRef(false);
   const [expandAll, setExpandAll] = useState(false);
   const pathSearch = useProjectPathSearch(
     { environmentId, cwd: hostFolder ? null : cwd, query: query.trim().slice(0, 256) },
@@ -410,7 +409,7 @@ export default function FileBrowserPanel({
     search: false,
     // Pierre reports a trimmed, lowercased query; only its close (Escape in the tree) changes the field.
     onSearchChange: (value) => {
-      if (value === null && !rebuildingTreeRef.current) setQuery("");
+      if (value === null) setQuery("");
     },
     unsafeCSS: PIERRE_TREE_UNSAFE_CSS,
   });
@@ -591,13 +590,7 @@ export default function FileBrowserPanel({
     }
     const updates = buildFileTreePathUpdates(previousTreePaths, treePaths);
     if (shouldRebuildFileTree(previousTreePaths, treePaths, updates)) {
-      // A reset keeps old search matches, so search closes first and recomputes afterwards.
-      const activeSearch = model.isSearchOpen() ? model.getSearchValue() : null;
-      rebuildingTreeRef.current = true;
-      if (activeSearch !== null) model.closeSearch();
       model.resetPaths(treePaths, { initialExpandedPaths: [...expandedPathsRef.current] });
-      if (activeSearch !== null) model.setSearch(activeSearch);
-      rebuildingTreeRef.current = false;
     } else if (updates.length > 0) {
       model.batch(updates);
     } else {
