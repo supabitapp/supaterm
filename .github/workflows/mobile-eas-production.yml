@@ -140,8 +140,8 @@ jobs:
             }
             const allowIos = !iosReleaseMode || mode === 'verify' || (mode === 'internal' && iosReleaseMode === 'manual');
             const include = [
-              { platform: "ios", runner: "xcode-27" },
-              { platform: "android", runner: "depot-ubuntu-24.04-8" },
+              { platform: "ios" },
+              { platform: "android" },
             ].filter(entry => (platform === "all" || entry.platform === platform) && (entry.platform !== "ios" || allowIos));
             core.setOutput('enabled', include.length > 0);
             core.setOutput('ios', include.some(entry => entry.platform === 'ios'));
@@ -206,7 +206,7 @@ jobs:
       group: mobile-production-build-${{ matrix.platform }}
       cancel-in-progress: false
       queue: max
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ matrix.platform == 'ios' && 'xcode-27' || 'depot-ubuntu-24.04-8' }}
     timeout-minutes: 120
     permissions:
       contents: read
