@@ -19,13 +19,6 @@ test(
       messages: ["first"],
     });
     await supaterm.open();
-    if (supaterm.platform === "ios") {
-      // The first launch after install groups the header's tools under one menu, whose Git
-      // submenu has no branch title. A relaunch shows them apart; the keychain keeps the pairing.
-      await app.clearState().catch(() => {});
-      await supaterm.open();
-      await screen.getByRole("button", "Filter threads").waitFor({ timeout: 240_000 });
-    }
     // Opened by link: the menu is under test, not the list, and Android drops a row tap while
     // the list re-renders the row.
     const environment = await runPromise(environmentId(supaterm.origin));
