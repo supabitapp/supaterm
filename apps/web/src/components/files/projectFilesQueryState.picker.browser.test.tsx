@@ -71,7 +71,7 @@ describe("useProjectFilePickerQuery", () => {
     const registry = resetSearches();
     const initial = searchAtom("");
     const narrowedMulti = searchAtom("d");
-    const narrowedSingle = searchAtom("de");
+    searchAtom("de");
     const narrowedAgain = searchAtom("del");
     const narrowedLast = searchAtom("delt");
     const setOpen = vi.fn();
@@ -106,7 +106,6 @@ describe("useProjectFilePickerQuery", () => {
     await userEvent.keyboard("{Enter}");
     await userEvent.type(search, "l");
     await vi.waitFor(() => expect(searches.requested).toContain("del"));
-    registry.set(narrowedSingle, fileResults("src/other.ts"));
     registry.set(narrowedAgain, fileResults("src/delta.ts"));
     await expect.element(screen.getByRole("option", { name: /alpha\.ts/ })).not.toBeInTheDocument();
     expect(openFile).not.toHaveBeenCalled();
