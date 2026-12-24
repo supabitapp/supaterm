@@ -42,7 +42,8 @@ test(
         : screen.getByRole("button", "Navigate up").first()
     ).tap();
 
-    const row = screen.getByLabel(KEPT, { exact: false });
+    // The composer holds the same text until it slides away; only the row ends its title in dots.
+    const row = screen.getByLabel(new RegExp(`^${KEPT}\\.\\.\\.`));
     await row.waitFor({ timeout: 30_000 });
     // The row clips its title before the cut; the discard prompt shows it whole.
     await row.longPress();
