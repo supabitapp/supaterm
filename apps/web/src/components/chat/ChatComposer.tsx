@@ -1635,7 +1635,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     highlightedItemId: composerHighlightedItemId,
     currentSearchKey: composerMenuSearchKey,
     highlightedSearchKey: composerHighlightedSearchKey,
-    defaultToFirst: !isSlashSkillTrigger,
+    defaultToFirst: !isSlashSkillTrigger || composerMenuItems[0]?.type === "slash-command",
   });
   const activeComposerMenuItem =
     composerMenuItems.find((item) => item.id === activeComposerMenuItemId) ?? null;

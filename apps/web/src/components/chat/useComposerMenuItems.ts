@@ -23,7 +23,10 @@ import {
   filterComposerPullRequestMatches,
   withLinkedComposerPullRequestsFirst,
 } from "@supaterm/shared/composerPullRequestMatches";
-import type { ComposerTrigger } from "@supaterm/shared/composerTrigger";
+import {
+  isInlineSecretCommandTrigger,
+  type ComposerTrigger,
+} from "@supaterm/shared/composerTrigger";
 import { formatProviderSkillDisplayName } from "@supaterm/shared/inlineSkills";
 import { matchesPullRequestQuery } from "@supaterm/shared/pullRequestComposerTrigger";
 
@@ -288,6 +291,17 @@ export function useComposerMenuItems({
         })),
       ];
     }
+    const secretCommandItems = secretAvailable
+      ? ([
+          {
+            id: "slash:secret",
+            type: "slash-command",
+            command: "secret",
+            label: "/secret",
+            description: messages(SECRET_COMMAND_DESCRIPTION),
+          },
+        ] as const)
+      : [];
     if (composerTrigger.kind === "slash-command") {
       const builtInSlashCommandItems = [
         {
@@ -297,17 +311,7 @@ export function useComposerMenuItems({
           label: "/model",
           description: messages(MODEL_COMMAND_DESCRIPTION),
         },
-        ...(secretAvailable
-          ? ([
-              {
-                id: "slash:secret",
-                type: "slash-command",
-                command: "secret",
-                label: "/secret",
-                description: messages(SECRET_COMMAND_DESCRIPTION),
-              },
-            ] as const)
-          : []),
+        ...secretCommandItems,
         ...(sideChatAvailable
           ? ([
               {
@@ -392,21 +396,27 @@ export function useComposerMenuItems({
         ),
       );
     }
-    if (
-      composerTrigger.kind === "skill" ||
-      (composerTrigger.kind === "slash-skill" && showSkillsInSlashMenu)
-    ) {
-      return searchProviderSkills(selectedProviderSkills, composerTrigger.query).map((skill) => ({
-        id: `skill:${selectedProvider}:${skill.name}`,
-        type: "skill" as const,
-        provider: selectedProvider,
-        skill,
-        label: formatProviderSkillDisplayName(skill),
-        description:
-          skill.shortDescription ??
-          skill.description ??
-          (skill.scope ? `${skill.scope} skill` : gt`Run provider skill`),
-      }));
+    if (composerTrigger.kind === "skill" || composerTrigger.kind === "slash-skill") {
+      const inlineCommandItems = isInlineSecretCommandTrigger(composerTrigger)
+        ? secretCommandItems
+        : [];
+      if (composerTrigger.kind === "slash-skill" && !showSkillsInSlashMenu) {
+        return [...inlineCommandItems];
+      }
+      const skillItems = searchProviderSkills(selectedProviderSkills, composerTrigger.query).map(
+        (skill) => ({
+          id: `skill:${selectedProvider}:${skill.name}`,
+          type: "skill" as const,
+          provider: selectedProvider,
+          skill,
+          label: formatProviderSkillDisplayName(skill),
+          description:
+            skill.shortDescription ??
+            skill.description ??
+            (skill.scope ? `${skill.scope} skill` : gt`Run provider skill`),
+        }),
+      );
+      return [...inlineCommandItems, ...skillItems];
     }
     if (
       composerTrigger.kind === "pull-request" &&

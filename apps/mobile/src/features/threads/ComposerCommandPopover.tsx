@@ -129,7 +129,7 @@ function groupLabel(
       return resolve(msg("Commands"));
     case "skill":
     case "slash-skill":
-      return resolve(msg("Skills"));
+      return items[0]?.type === "slash-command" ? resolve(msg("Commands")) : resolve(msg("Skills"));
     case "path":
       return items.every((item) => item.type === "path")
         ? resolve(msg("Files"))
