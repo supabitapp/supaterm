@@ -28,7 +28,7 @@ import { useShortcutHint, useShortcutLabel } from "../../hooks/useShortcutLabel"
 import { formatShortcutLabel } from "../../keybindings";
 import { cn } from "../../lib/utils";
 import { macosDesktopBridge } from "../../lib/windowControlsOverlay";
-import { readLocalApi } from "../../localApi";
+import { openExternalLink } from "../../lib/openExternalLink";
 import {
   navigateHistory,
   useCanNavigateHistory,
@@ -45,7 +45,6 @@ import {
   SidebarTrigger,
   useSidebarMobile,
 } from "../ui/sidebar";
-import { toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { readPullRequestListPreferences } from "../pullRequest/pullRequestListPreferences";
 import { readIssueListPreferences } from "../issue/issueListPreferences";
@@ -59,7 +58,7 @@ import { SidebarUpdateArchitectureWarning, SidebarUpdatePill } from "./SidebarUp
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { sourceControlIcon } from "~/sourceControlPresentation";
 import { observeResize } from "~/lib/observeResize";
-import { getMessages, msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages } from "gt-react";
 
 const GitHubIcon = sourceControlIcon(sourceControlClients.get("github"));
 
@@ -233,15 +232,6 @@ function SidebarUtilityItem({
       </Tooltip>
     </SidebarMenuItem>
   );
-}
-
-function openExternalLink(url: string) {
-  void readLocalApi()
-    ?.shell.openExternal(url)
-    .catch(async () => {
-      const m = await getMessages();
-      toastManager.add({ type: "error", title: m(msg("Unable to open the link")) });
-    });
 }
 
 function SidebarHelpItem({ closeMobileSidebar }: { closeMobileSidebar: () => void }) {

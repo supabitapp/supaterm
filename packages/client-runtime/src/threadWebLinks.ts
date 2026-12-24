@@ -1,7 +1,8 @@
-import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import {
   PROMPT_LINK_ORIGIN,
+  readHostedThreadLink,
   readThreadLinkWebOrigin,
   threadWebUrl,
 } from "@supaterm/shared/promptLinks";
@@ -37,6 +38,22 @@ export function threadLinkWebFallback(input: {
   readonly ownOrigin?: string | null | undefined;
 }): { readonly origin: string; readonly url: string } | null {
   const origin = readThreadLinkWebOrigin(input.webOrigin);
-  if (origin === null || origin === PROMPT_LINK_ORIGIN || origin === input.ownOrigin) return null;
+  if (origin === null || origin === input.ownOrigin) return null;
   return { origin, url: threadWebUrl(origin, input.environmentId, input.threadId) };
+}
+
+/**
+ * The origins whose `/<environment>/<thread>` addresses a message shows as thread chips. A link on
+ * app.supaterm.com counts only for an environment this client has: any other stays a web link,
+ * whose page offers the browser.
+ */
+export function threadChipOrigins(
+  href: string,
+  origins: ReadonlyArray<string>,
+  hasEnvironment: (environmentId: EnvironmentId) => boolean,
+): ReadonlyArray<string> {
+  const hosted = readHostedThreadLink(href);
+  return hosted && hasEnvironment(EnvironmentId.make(hosted.environmentId))
+    ? [...origins, PROMPT_LINK_ORIGIN]
+    : origins;
 }

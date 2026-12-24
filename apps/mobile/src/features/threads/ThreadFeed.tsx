@@ -108,6 +108,7 @@ import {
 } from "@supaterm/client-runtime/message-jump";
 import { renderAssistantCitationsAsText } from "@supaterm/shared/assistantCitations";
 import { encodeComposerContextFragment } from "@supaterm/shared/composerContextClipboard";
+import { threadChipOrigins } from "@supaterm/client-runtime/thread-web-links";
 import { parseThreadLinkHref } from "@supaterm/shared/threadLinks";
 import { useLinkedThreadLinkNames } from "../../state/peerLinks";
 import { PROMPT_LINK_MAX_PROMPT_LENGTH, sanitizeLinkedPrompt } from "@supaterm/shared/promptLinks";
@@ -3807,7 +3808,12 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     );
     return parseThreadLinkHref(
       href,
-      Option.isSome(connection) ? [connection.value.httpBaseUrl] : [],
+      threadChipOrigins(
+        href,
+        Option.isSome(connection) ? [connection.value.httpBaseUrl] : [],
+        (id) =>
+          Option.isSome(appAtomRegistry.get(environmentSession.preparedConnectionValueAtom(id))),
+      ),
     );
   };
   const resolveLinkedThread = (href: string) => {

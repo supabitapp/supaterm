@@ -54,10 +54,9 @@ import {
   type ThreadRouteTarget,
   isThreadRoutePathname,
 } from "../threadRoutes";
-import { getMessages, msg, T, useMessages } from "gt-react";
-import { readLocalApi } from "../localApi";
+import { T, useMessages } from "gt-react";
+import { openExternalLink } from "../lib/openExternalLink";
 import { useRawLocationSearch } from "./promptLinks/useRawLocationSearch";
-import { toastManager } from "./ui/toast";
 
 /**
  * Keeps the family of an open thread the shell leaves out (an older Done thread) in the shell
@@ -411,15 +410,6 @@ function ThreadLoadFailedState({ error }: { error: ThreadSyncError }) {
   );
 }
 
-function openThreadInBrowser(url: string) {
-  void readLocalApi()
-    ?.shell.openExternal(url)
-    .catch(async () => {
-      const m = await getMessages();
-      toastManager.add({ type: "error", title: m(msg("Unable to open the link")) });
-    });
-}
-
 /** A link's web address only ever opens in the browser: anyone may have written it. */
 function UnreachableEnvironmentState({ threadRef }: { threadRef: ScopedThreadRef | null }) {
   const search = useRawLocationSearch();
@@ -453,7 +443,7 @@ function UnreachableEnvironmentState({ threadRef }: { threadRef: ScopedThreadRef
       <EmptyContent>
         <div className="flex flex-wrap justify-center gap-2">
           {webFallback ? (
-            <Button size="sm" onClick={() => openThreadInBrowser(webFallback.url)}>
+            <Button size="sm" onClick={() => openExternalLink(webFallback.url)}>
               <T>Open in browser</T>
             </Button>
           ) : null}

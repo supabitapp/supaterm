@@ -214,10 +214,10 @@ if (phone) {
 }
 `;
 
-// Anyone can write the web address in the fragment, so the page goes there by itself only when
-// this browser stored that choice, after a pause in which that choice can be undone. Chrome drops
-// repeat launches nobody clicked and no browser says whether an app opened, so losing focus only
-// picks the text. Safari shows an error for a missing app, so only Chromium tries the app unasked.
+// Anyone can write the web address in the fragment, so the page goes there by itself only for a
+// choice this browser stored, after a pause in which it can be undone. No browser says whether an
+// app opened and Chrome drops repeat launches nobody clicked, so losing focus only picks the text.
+// Only desktop Chromium tries unasked: Safari shows an error, Android goes to the fallback address.
 const THREAD_SCRIPT = `
 const param = ${JSON.stringify(THREAD_LINK_WEB_ORIGIN_PARAM)};
 const ua = navigator.userAgent;
@@ -255,6 +255,7 @@ if (web !== null) {
   const forget = element("forget");
   const server = element("server");
   const remembers = (value) => () => {
+    clearTimeout(pending);
     if (box.checked) write(value);
   };
   description.textContent = choose;
@@ -279,7 +280,7 @@ if (web !== null) {
 if (choice === "browser") {
   description.textContent = "Opening it in your browser…";
   pending = setTimeout(() => location.replace(web), 1500);
-} else if (choice === "app" || (!android && !ios && /Chrome\\//.test(ua))) {
+} else if (!android && (choice === "app" || (!ios && /Chrome\\//.test(ua)))) {
   let left = false;
   window.addEventListener("blur", () => (left = true));
   document.addEventListener("visibilitychange", () => (left = left || document.hidden === true));

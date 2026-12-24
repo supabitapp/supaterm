@@ -171,7 +171,6 @@ describe("link round trips", () => {
       environmentId: "env-1",
       threadId: "mcp:launch:abc",
       webOrigin: "https://box.tailnet.ts.net:4433",
-      search: "",
     });
     expect(promptLinkAppPath(link)).toBe(
       "/env-1/mcp%3Alaunch%3Aabc?at=https%3A%2F%2Fbox.tailnet.ts.net%3A4433",

@@ -29,12 +29,14 @@ function ChatRouteLayout() {
 }
 
 export const Route = createFileRoute("/_chat")({
-  beforeLoad: async ({ context, location }) => {
+  beforeLoad: async ({ context }) => {
     if (
       context.authGateState.status !== "authenticated" &&
       context.authGateState.status !== "hosted-static"
     ) {
-      rememberPairingReturnPath(location.href);
+      rememberPairingReturnPath(
+        window.location.pathname + window.location.search + window.location.hash,
+      );
       throw redirect({ to: "/pair", replace: true });
     }
   },

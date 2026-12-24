@@ -18,6 +18,7 @@ import {
 } from "@supaterm/contracts/orchestratorMcp";
 import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { isRuntimeModeAbove, type RuntimeMode } from "@supaterm/contracts/providerPolicy";
+import { PROMPT_LINK_ORIGIN } from "@supaterm/shared/promptLinks";
 import {
   hasThreadLinks,
   parseThreadLinkHref,
@@ -66,20 +67,18 @@ const suggestedThreadId = (threadId: ThreadId) => {
 // Attached-thread context ids are the thread id behind a `thread_` kind prefix.
 const attachedThreadContextPrefix = "thread_";
 
-// A web address an outside client was given as a thread's link, on app.supaterm.com or here.
-const webThreadLink = (threadId: ThreadId, scope: McpInvocationContext.McpInvocationScope) =>
-  /^https?:/i.test(threadId)
-    ? parseThreadLinkHref(
-        threadId,
-        [scope.client?.webOrigin, scope.origin].filter((origin) => origin !== undefined),
-      )
-    : null;
-
 // A pasted link (bare or Markdown) names its thread; only this environment's can be read here.
 const candidateThreadIds = (threadId: ThreadId, scope: McpInvocationContext.McpInvocationScope) => {
   const { environmentId } = scope;
-  const web = webThreadLink(threadId, scope);
-  if (web !== null) return web.environmentId === environmentId ? [web.threadId] : [];
+  if (/^https?:/i.test(threadId)) {
+    const link = parseThreadLinkHref(
+      threadId,
+      [PROMPT_LINK_ORIGIN, scope.client?.webOrigin, scope.origin].filter(
+        (origin) => origin !== undefined,
+      ),
+    );
+    return link?.environmentId === environmentId ? [link.threadId] : [];
+  }
   if (!hasThreadLinks(threadId)) {
     const ids = [threadId];
     if (

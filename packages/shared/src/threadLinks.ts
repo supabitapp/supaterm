@@ -11,7 +11,7 @@ import {
   remarkKeepWindowsPathDestinations,
   UNFINISHED_DRIVE_PATH,
 } from "./markdownWindowsPaths.ts";
-import { NON_THREAD_SEGMENTS, readHostedThreadLink } from "./promptLinks.ts";
+import { PROMPT_LINK_ORIGIN, readThreadPath } from "./promptLinks.ts";
 import { parseUrl } from "./url.ts";
 
 export const THREAD_LINK_PROTOCOL = "supaterm-thread";
@@ -165,29 +165,17 @@ export interface ThreadLink {
   readonly threadId: ThreadId;
 }
 
+// A link on app.supaterm.com keeps its thread's web address in the fragment; one with a query
+// fills a draft, so it is a prompt link and not a mention of the thread.
 function parseAppThreadLink(href: string, appOrigins: ReadonlyArray<string>): ThreadLink | null {
   const url = parseUrl(href);
-  if (!url || url.origin === "null" || url.search || url.hash) return null;
+  if (!url || url.origin === "null" || url.search) return null;
+  if (url.hash && url.origin !== PROMPT_LINK_ORIGIN) return null;
   if (!appOrigins.some((origin) => parseUrl(origin)?.origin === url.origin)) return null;
-  const match = /^\/([^/]+)\/([^/]+)\/?$/.exec(url.pathname);
-  if (!match) return null;
-  try {
-    const environmentId = Option.getOrNull(decodeEnvironmentId(decodeURIComponent(match[1]!)));
-    const threadId = Option.getOrNull(decodeThreadId(decodeURIComponent(match[2]!)));
-    return environmentId === null || threadId === null || NON_THREAD_SEGMENTS.has(environmentId)
-      ? null
-      : { environmentId, threadId };
-  } catch {
-    return null;
-  }
-}
-
-// A hosted link carrying a prompt fills a draft: it is a prompt link, not a mention of the thread.
-function parseHostedThreadLink(href: string): ThreadLink | null {
-  const hosted = readHostedThreadLink(href);
-  if (hosted === null || hosted.search !== "") return null;
-  const environmentId = Option.getOrNull(decodeEnvironmentId(hosted.environmentId));
-  const threadId = Option.getOrNull(decodeThreadId(hosted.threadId));
+  const path = readThreadPath(url.pathname);
+  if (!path) return null;
+  const environmentId = Option.getOrNull(decodeEnvironmentId(path.environmentId));
+  const threadId = Option.getOrNull(decodeThreadId(path.threadId));
   return environmentId === null || threadId === null ? null : { environmentId, threadId };
 }
 
@@ -195,12 +183,7 @@ export function parseThreadLinkHref(
   href: string,
   appOrigins: ReadonlyArray<string> = [],
 ): ThreadLink | null {
-  if (/^https?:/i.test(href)) {
-    return (
-      parseHostedThreadLink(href) ??
-      (appOrigins.length > 0 ? parseAppThreadLink(href, appOrigins) : null)
-    );
-  }
+  if (appOrigins.length > 0 && /^https?:/i.test(href)) return parseAppThreadLink(href, appOrigins);
   if (href.startsWith(V1_PREFIX)) {
     const threadId = Option.getOrNull(decodeThreadId(href.slice(V1_PREFIX.length)));
     return threadId === null ? null : { environmentId: null, threadId };

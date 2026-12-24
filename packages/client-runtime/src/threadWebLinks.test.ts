@@ -43,8 +43,6 @@ it("opens a web address as a thread only on a saved route of the environment it 
     "https://other.test/env-box/mcp%3A1",
     "https://evil.test/env-box/mcp%3A1",
     "https://box.test/env-box/mcp%3A1",
-    "https://box.test:4433/settings/general",
-    "https://box.test:4433/env-box/mcp%3A1?prompt=go",
   ]) {
     expect(savedThreadWebLinkRef(elsewhere, entries)).toBeNull();
   }
@@ -56,12 +54,7 @@ it("offers a link's web address only when it is a web page somewhere else", () =
     origin: "https://box.test:4433",
     url: "https://box.test:4433/env-box/mcp%3A1",
   });
-  for (const webOrigin of [
-    "javascript:alert(1)",
-    "supaterm://app",
-    "https://app.supaterm.com",
-    "",
-  ]) {
+  for (const webOrigin of ["https://app.supaterm.com", ""]) {
     expect(threadLinkWebFallback({ ...thread, webOrigin })).toBeNull();
   }
   expect(

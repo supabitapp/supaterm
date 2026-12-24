@@ -1,6 +1,9 @@
 import * as Dialog from "../../components/ui/Dialog";
 import { projectPanelPath } from "@supaterm/client-runtime/project-entry-path";
-import { type EnvironmentConnectionPhase } from "@supaterm/client-runtime/connection";
+import {
+  connectionAddressLabel,
+  type EnvironmentConnectionPhase,
+} from "@supaterm/client-runtime/connection";
 import { useRememberThreadProject } from "./useRememberThreadProject";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import { makeTurnCommandMetadata } from "../../lib/commandMetadata";
@@ -383,7 +386,7 @@ function ThreadUnavailableScreen(props: {
         title={gt`Environment not added`}
         detail={
           webTarget
-            ? gt`Add it to open this thread, or open the thread in your browser at ${{ address: webTarget.origin }}.`
+            ? gt`Add it to open this thread, or open the thread in your browser at ${{ address: connectionAddressLabel(webTarget.origin) }}.`
             : gt`Add it to open this thread.`
         }
         below={

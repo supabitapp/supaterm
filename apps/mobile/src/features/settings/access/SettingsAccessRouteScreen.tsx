@@ -354,7 +354,7 @@ function ThreadLinksSection({ environmentId }: { readonly environmentId: Environ
     <SettingsSection>
       <SettingsSwitchRow
         label={gt`Open thread links in the app`}
-        subtitle={managed ? gt`${{ subtitle }} ${{ reason }}` : subtitle}
+        subtitle={managed ? reason : subtitle}
         value={config.settings.threadLinksOpenApp}
         disabled={managed || !canWrite}
         onValueChange={(value) =>

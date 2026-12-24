@@ -71,9 +71,10 @@ else to the website.
 - **The web address in a thread link is unverified.** Anyone can write a link. The page redirects
   to it only for a choice that browser stored, and the apps only show it and open it in a browser.
   Nothing connects or pairs from it.
-- **One reader.** [`promptLinks.ts`](../../packages/shared/src/promptLinks.ts) builds and reads
+- **One grammar.** [`promptLinks.ts`](../../packages/shared/src/promptLinks.ts) builds and reads
   these links for the Worker, the server and every client. The Worker bundles it without a
-  workspace install, so it must stay free of package imports.
+  workspace install, so it must stay free of package imports. Only the page's own script reads the
+  fragment a second time, in the browser, because the Worker never receives it.
 
 ## Desktop previews tunnel loopback
 

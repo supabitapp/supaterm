@@ -260,10 +260,17 @@ export const NON_THREAD_SEGMENTS: ReadonlySet<string> = new Set([
 /** Names the web address a thread link falls back to: after `#` in a shared link, a query inside the app. */
 export const THREAD_LINK_WEB_ORIGIN_PARAM = "at";
 
-/** A web origin read from a link, which anyone may have written: http or https only. */
+/**
+ * A web origin read from a link, which anyone may have written: http or https only, and never the
+ * link page itself, which would hand the link back to the app.
+ */
 export function readThreadLinkWebOrigin(value: string | null | undefined): string | null {
   const url = value ? parseUrl(value) : null;
-  return url && (url.protocol === "http:" || url.protocol === "https:") ? url.origin : null;
+  return url &&
+    (url.protocol === "http:" || url.protocol === "https:") &&
+    url.origin !== PROMPT_LINK_ORIGIN
+    ? url.origin
+    : null;
 }
 
 export function threadWebUrl(webOrigin: string, environmentId: string, threadId: string): string {
@@ -283,32 +290,31 @@ export function buildHostedThreadLink(input: {
   return `${threadWebUrl(PROMPT_LINK_ORIGIN, input.environmentId, input.threadId)}#${THREAD_LINK_WEB_ORIGIN_PARAM}=${input.webOrigin}`;
 }
 
-export interface HostedThreadLink {
-  readonly environmentId: string;
-  readonly threadId: string;
-  readonly webOrigin: string | null;
-  readonly search: string;
-}
-
-export function readHostedThreadLink(value: string): HostedThreadLink | null {
-  const url = parseUrl(value);
-  if (!url || url.origin !== PROMPT_LINK_ORIGIN) return null;
-  const thread = THREAD_PATH.exec(url.pathname);
+/** The environment and thread a web path names: `/<environment>/<thread>`. */
+export function readThreadPath(pathname: string) {
+  const thread = THREAD_PATH.exec(pathname);
   if (!thread) return null;
   try {
     const environmentId = decodeURIComponent(thread[1]!);
-    if (NON_THREAD_SEGMENTS.has(environmentId)) return null;
-    return {
-      environmentId,
-      threadId: decodeURIComponent(thread[2]!),
-      webOrigin: readThreadLinkWebOrigin(
-        new URLSearchParams(url.hash.slice(1)).get(THREAD_LINK_WEB_ORIGIN_PARAM),
-      ),
-      search: url.search,
-    };
+    return NON_THREAD_SEGMENTS.has(environmentId)
+      ? null
+      : { environmentId, threadId: decodeURIComponent(thread[2]!) };
   } catch {
     return null;
   }
+}
+
+export function readHostedThreadLink(value: string) {
+  const url = parseUrl(value);
+  const thread = url?.origin === PROMPT_LINK_ORIGIN ? readThreadPath(url.pathname) : null;
+  return url && thread
+    ? {
+        ...thread,
+        webOrigin: readThreadLinkWebOrigin(
+          new URLSearchParams(url.hash.slice(1)).get(THREAD_LINK_WEB_ORIGIN_PARAM),
+        ),
+      }
+    : null;
 }
 
 /** The app's own route for a link it can open: `/new?…` or `/<environment>/<thread>?…`. */
@@ -326,7 +332,7 @@ export function promptLinkAppPath(value: string): string | null {
   if (url.pathname === "/new" || url.pathname === "/new/") return `/new${url.search}`;
   const hosted = readHostedThreadLink(value);
   if (hosted === null) return null;
-  const params = new URLSearchParams(hosted.search);
+  const params = new URLSearchParams(url.search);
   if (hosted.webOrigin === null) params.delete(THREAD_LINK_WEB_ORIGIN_PARAM);
   else params.set(THREAD_LINK_WEB_ORIGIN_PARAM, hosted.webOrigin);
   const search = params.toString();

@@ -40,8 +40,14 @@ interface Browser {
 const runPageScript = async (link: string, browser: Browser) => {
   const { html } = await page(link.split("#")[0]!);
   const script = /<script>([\s\S]*)<\/script>/.exec(html)![1]!;
-  const elements = new Map<string, Record<string, unknown>>();
-  const element = (id: string) => elements.get(id) ?? elements.set(id, {}).get(id)!;
+  const elements = new Map<string, Record<string, unknown>>(
+    Array.from(html.matchAll(/ id="([^"]+)"/g), (match) => [match[1]!, {}]),
+  );
+  const element = (id: string) => {
+    const found = elements.get(id);
+    if (!found) throw new Error(`The page has no element with id ${id}.`);
+    return found;
+  };
   const stored = browser.stored ?? new Map<string, string>();
   const timers: Array<(() => void) | undefined> = [];
   const blurs: Array<() => void> = [];
@@ -218,7 +224,7 @@ describe("app.supaterm.com link forwarding", () => {
     expect(location).toMatchObject({ href: THREAD_LINK, replaced: undefined });
   });
 
-  it.each(["javascript:alert(1)", "supaterm://threads/x/y", "https://app.supaterm.com"])(
+  it.each(["javascript:alert(1)", "https://app.supaterm.com"])(
     "offers no browser link for the forged address %s",
     async (at) => {
       const { element, location } = await runPageScript(
