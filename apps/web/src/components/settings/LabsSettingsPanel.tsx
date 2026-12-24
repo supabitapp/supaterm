@@ -56,7 +56,12 @@ export function LabsSettingsPanel() {
   const showGateway = supported("agentMcpServerUpdates");
   const showShareLinks = connectedEnvironments.length > 0;
   return (
-    <SettingsPageContainer>
+    <SettingsPageContainer
+      searchTargetFallbacks={{
+        "thread-group-tint":
+          showThreadGroups && !settings.threadGroupsEnabled ? "thread-groups" : undefined,
+      }}
+    >
       <SettingsSection id="beta" title={gt`Beta`}>
         {supported("workflows") ? (
           <>
@@ -82,7 +87,7 @@ export function LabsSettingsPanel() {
             }
           />
         ) : null}
-        {showThreadGroups ? (
+        {showThreadGroups && settings.threadGroupsEnabled ? (
           <SettingsRow
             {...searchableSetting("thread-group-tint")}
             devicePreference

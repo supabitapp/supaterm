@@ -41,7 +41,7 @@ import { useProjectIdentity } from "../../state/projectIdentity";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { Select, SelectItem, SelectPopup } from "../ui/select";
 import { SettingsSwitch } from "./SettingsSwitch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import {
@@ -69,12 +69,12 @@ import { readUnloadedThreadCount } from "../../state/olderDoneShelf";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { environmentShell } from "../../state/shell";
 import { shellSnapshotSequence } from "@supaterm/client-runtime/state/shell";
-import { settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
-import { MiddleTruncate } from "../ui/middle-truncate";
+import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
+import { ProjectCheckoutPath, ProjectCheckoutTitle } from "./ProjectCheckoutLabel";
+import { SettingsSelectTrigger } from "./SettingsSelectTrigger";
 import { isImeComposing } from "~/lib/imeComposition";
 import { T, useGT, useMessages, plural, part } from "gt-react";
-import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { TooltipPath } from "../ui/tooltip";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 
 const ProjectIconPickerDialog = lazy(() =>
   import("./ProjectIconPickerDialog").then((module) => ({
@@ -127,20 +127,17 @@ function CheckoutGroupingSelect({ member }: { member: SidebarProjectGroupMember 
         });
       }}
     >
-      <SelectTrigger
-        size="sm"
-        aria-label={gt`Grouping rule for ${{ path: member.workspaceRoot }} on ${{
+      <SettingsSelectTrigger
+        label={gt`Grouping rule for ${{ path: member.workspaceRoot }} on ${{
           environment: member.environmentLabel
             ? `${member.environmentLabel} (${member.environmentId})`
             : member.environmentId,
         }}`}
       >
-        <SelectValue>
-          {selection === "inherit"
-            ? gt`Default (${{ mode: m(PROJECT_GROUPING_MODE_LABELS[globalMode]) }})`
-            : m(PROJECT_GROUPING_MODE_LABELS[selection])}
-        </SelectValue>
-      </SelectTrigger>
+        {selection === "inherit"
+          ? gt`Default (${{ mode: m(PROJECT_GROUPING_MODE_LABELS[globalMode]) }})`
+          : m(PROJECT_GROUPING_MODE_LABELS[selection])}
+      </SettingsSelectTrigger>
       <SelectPopup align="end" alignItemWithTrigger={false}>
         <SelectItem hideIndicator value="inherit">
           <T>Use global default</T>
@@ -464,26 +461,9 @@ function ProjectDetail({
     if (members) members.push(member);
     else checkoutsByEnvironment.set(member.environmentId, [member]);
   }
+  const spansEnvironments = checkoutsByEnvironment.size > 1;
   // A lone checkout is removed from the Danger section, but it still needs its grouping
   // rule here so "Keep separate" can be undone.
-  const checkoutControls = (member: SidebarProjectGroupMember) => (
-    <div className="flex w-full min-w-0 items-center gap-2 @min-[32rem]/settings-row:w-auto">
-      <div className="min-w-0 flex-1 @min-[32rem]/settings-row:w-72 @min-[32rem]/settings-row:flex-none">
-        <CheckoutGroupingSelect member={member} />
-      </div>
-      {hasMultipleCheckouts ? (
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={!editableIds.has(member.environmentId)}
-          onClick={() => void removeMembers([member])}
-          aria-label={gt`Remove checkout ${{ path: member.workspaceRoot }}`}
-        >
-          {gt({ context: "verb, removes a checkout" })`Remove`}
-        </Button>
-      ) : null}
-    </div>
-  );
   const checkoutChoices = (
     <SettingsSection
       title={gt`Checkouts`}
@@ -494,70 +474,54 @@ function ProjectDetail({
         </T>
       }
     >
-      {Array.from(checkoutsByEnvironment, ([environmentId, members]) => {
-        if (checkoutsByEnvironment.size === 1) {
-          return members.map((member) => (
+      {Array.from(checkoutsByEnvironment.values(), (members) =>
+        members.map((member) => {
+          const environment = environmentById.get(member.environmentId);
+          return (
             <SettingsRow
               key={member.physicalProjectKey}
-              title={member.environmentLabel ?? gt`Environment`}
-              description={
-                <MiddleTruncate dir="ltr" value={member.workspaceRoot} className="flex" />
+              title={
+                <ProjectCheckoutTitle
+                  workspaceRoot={member.workspaceRoot}
+                  environmentLabel={
+                    spansEnvironments
+                      ? environment
+                        ? settingsScopeEnvironmentLabel(environment, environments)
+                        : (member.environmentLabel ?? gt`Environment`)
+                      : null
+                  }
+                />
               }
-              control={checkoutControls(member)}
+              description={<ProjectCheckoutPath workspaceRoot={member.workspaceRoot} />}
+              control={
+                <>
+                  <CheckoutGroupingSelect member={member} />
+                  {hasMultipleCheckouts ? (
+                    <Tooltip>
+                      <TooltipTrigger
+                        render={
+                          <Button
+                            size="icon-sm"
+                            variant="ghost-muted"
+                            disabled={!editableIds.has(member.environmentId)}
+                            onClick={() => void removeMembers([member])}
+                            aria-label={gt`Remove checkout ${{ path: member.workspaceRoot }}`}
+                          >
+                            <TrashIcon className="size-3.5" />
+                          </Button>
+                        }
+                      />
+                      <TooltipPopup side="top">
+                        <T>Remove checkout</T>
+                      </TooltipPopup>
+                    </Tooltip>
+                  ) : null}
+                </>
+              }
             />
-          ));
-        }
-        const firstMember = members[0]!;
-        const hasMultiple = members.length > 1;
-        const environment = environmentById.get(environmentId);
-        const labels = environment
-          ? settingsScopeEnvironmentLabels(environment, environments)
-          : {
-              primary: firstMember.environmentLabel ?? gt`Environment`,
-              secondary: environmentId,
-            };
-        return (
-          <SettingsRow
-            key={environmentId}
-            title={labels.primary}
-            description={
-              <>
-                {labels.secondary ? (
-                  <span className="block truncate">{labels.secondary}</span>
-                ) : null}
-                {!hasMultiple ? (
-                  <SharedTooltipTrigger
-                    render={<span className="flex" />}
-                    label={<TooltipPath>{firstMember.workspaceRoot}</TooltipPath>}
-                  >
-                    <MiddleTruncate dir="ltr" value={firstMember.workspaceRoot} showTitle={false} />
-                  </SharedTooltipTrigger>
-                ) : null}
-              </>
-            }
-            control={hasMultiple ? undefined : checkoutControls(firstMember)}
-          >
-            {hasMultiple ? (
-              <div className="space-y-3 pb-2 pt-1">
-                {members.map((member) => (
-                  <div
-                    key={member.physicalProjectKey}
-                    className="flex min-w-0 flex-col gap-1.5 @min-[36rem]/settings-row:flex-row @min-[36rem]/settings-row:items-center @min-[36rem]/settings-row:justify-between @min-[36rem]/settings-row:gap-3"
-                  >
-                    <SharedTooltipTrigger
-                      render={<span className="flex min-w-0 text-xs text-muted-foreground" />}
-                      label={<TooltipPath>{member.workspaceRoot}</TooltipPath>}
-                    >
-                      <MiddleTruncate dir="ltr" value={member.workspaceRoot} showTitle={false} />
-                    </SharedTooltipTrigger>
-                    <div className="shrink-0">{checkoutControls(member)}</div>
-                  </div>
-                ))}
-              </div>
-            ) : null}
-          </SettingsRow>
-        );
-      })}
+          );
+        }),
+      )}
     </SettingsSection>
   );
 

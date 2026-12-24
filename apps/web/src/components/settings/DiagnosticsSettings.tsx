@@ -44,6 +44,11 @@ import {
   formatProcessName,
   formatShortProcessName,
 } from "./DiagnosticsSettings.logic";
+import {
+  DIAGNOSTICS_STICKY_CELL_CLASS,
+  DIAGNOSTICS_WIDE_ONLY_CELL_CLASS,
+  DiagnosticsTableHead,
+} from "./DiagnosticsTableHead";
 import { ExpandableText } from "./ExpandableText";
 import { StatBlock } from "./StatBlock";
 import { ResourceTelemetryDiagnostics } from "./ResourceTelemetryDiagnostics";
@@ -85,11 +90,13 @@ function DiagnosticsTable({
   children,
   minTableWidth = "min-w-[640px]",
   columnWidths,
+  align,
 }: {
   headers: ReadonlyArray<string>;
   children: ReactNode;
   minTableWidth?: string;
   columnWidths?: ReadonlyArray<string>;
+  align?: ReadonlyArray<"start" | "end">;
 }) {
   return (
     <ScrollArea
@@ -109,13 +116,14 @@ function DiagnosticsTable({
             ))}
           </colgroup>
         ) : null}
-        <thead className="border-b border-border/60 text-xs text-muted-foreground">
+        <DiagnosticsTableHead>
           <tr>
             {headers.map((header, index) => (
               <th
                 key={header}
                 className={cn(
-                  "whitespace-nowrap px-4 py-2.5 font-semibold first:sm:pl-5 last:sm:pr-5",
+                  "px-4 first:sm:pl-5 last:sm:pr-5",
+                  align?.[index] === "end" && "text-right",
                   !columnWidths && index === headers.length - 1 && "w-px",
                 )}
               >
@@ -123,7 +131,7 @@ function DiagnosticsTable({
               </th>
             ))}
           </tr>
-        </thead>
+        </DiagnosticsTableHead>
         <tbody className="divide-y divide-border/60">{children}</tbody>
       </table>
     </ScrollArea>
@@ -273,49 +281,39 @@ function ProcessDiagnosticsTable({
   };
 
   return (
-    <div className="border-t border-border/60">
+    <div className="overflow-hidden rounded-b-xl border-t border-border/60">
       <ScrollArea
         radius="none"
         chainVerticalScroll
-        scrollFade
         hideScrollbars
         className="max-h-[min(64vh,44rem)] w-full max-w-full"
       >
-        <table className="w-full min-w-[980px] table-fixed text-left text-xs">
-          <colgroup>
-            <col className="w-[24%]" />
-            <col className="w-[8%]" />
-            <col className="w-[11%]" />
-            <col className="w-[29%]" />
-            <col className="w-[8%]" />
-            <col className="w-[11%]" />
-            <col className="w-[9%]" />
-          </colgroup>
-          <thead className="sticky top-0 z-10 border-b border-border/60 bg-card text-xs text-muted-foreground">
+        <table className="w-full min-w-[46rem] table-fixed text-left text-xs">
+          <DiagnosticsTableHead sticky>
             <tr>
-              <th className="px-4 py-2 font-semibold sm:pl-5">
+              <th className="w-[26%] px-4 sm:pl-5">
                 <T>Name</T>
               </th>
-              <th className="px-3 py-2 text-right font-semibold">
+              <th className="w-18 px-3 text-right">
                 <T>CPU</T>
               </th>
-              <th className="px-3 py-2 text-right font-semibold">
+              <th className="w-22 px-3 text-right">
                 <T>Memory</T>
               </th>
-              <th className="px-3 py-2 font-semibold">
+              <th className="px-3">
                 <T>Command</T>
               </th>
-              <th className="px-3 py-2 text-right font-semibold">
+              <th className={cn("w-20 px-3 text-right", DIAGNOSTICS_WIDE_ONLY_CELL_CLASS)}>
                 <T>PID</T>
               </th>
-              <th className="px-3 py-2 font-semibold">
+              <th className="w-28 px-3">
                 <T>Type</T>
               </th>
-              <th className="p-2 text-right font-semibold sm:pr-4">
+              <th className={cn("w-24 px-2 text-right sm:pr-4", DIAGNOSTICS_STICKY_CELL_CLASS)}>
                 <T>Kill</T>
               </th>
             </tr>
-          </thead>
+          </DiagnosticsTableHead>
           <tbody className="divide-y divide-border/50">
             {visibleProcesses.length === 0 ? (
               <tr>
@@ -350,13 +348,18 @@ function ProcessDiagnosticsTable({
                     variant="code"
                   />
                 </td>
-                <td className="px-3 py-2 text-right align-middle font-mono tabular-nums text-muted-foreground">
+                <td
+                  className={cn(
+                    "px-3 py-2 text-right align-middle font-mono tabular-nums text-muted-foreground",
+                    DIAGNOSTICS_WIDE_ONLY_CELL_CLASS,
+                  )}
+                >
                   {process.pid}
                 </td>
                 <td className="truncate px-3 py-2 align-middle text-muted-foreground">
                   {formatProcessType(process, m)}
                 </td>
-                <td className="p-2 align-middle sm:pr-4">
+                <td className={cn("p-2 align-middle sm:pr-4", DIAGNOSTICS_STICKY_CELL_CLASS)}>
                   <ProcessSignalActions
                     pid={process.pid}
                     disabled={!canMaintainEnvironment || signalingPid === process.pid}
@@ -515,45 +518,35 @@ function ProcessResourceHistoryTable({
         hideScrollbars
         className="max-h-[min(64vh,44rem)] w-full max-w-full"
       >
-        <table className="w-full min-w-[980px] table-fixed text-left text-xs">
-          <colgroup>
-            <col className="w-[24%]" />
-            <col className="w-[10%]" />
-            <col className="w-[10%]" />
-            <col className="w-[10%]" />
-            <col className="w-[10%]" />
-            <col className="w-[10%]" />
-            <col className="w-[16%]" />
-            <col className="w-[10%]" />
-          </colgroup>
-          <thead className="sticky top-0 z-10 border-b border-border/60 bg-card text-xs text-muted-foreground">
+        <table className="w-full min-w-[46rem] table-fixed text-left text-xs">
+          <DiagnosticsTableHead sticky>
             <tr>
-              <th className="px-4 py-2 font-semibold sm:pl-5">
+              <th className="w-[26%] px-4 sm:pl-5">
                 <T>Process</T>
               </th>
-              <th className="px-3 py-2 text-right font-semibold">
-                <T>CPU Time</T>
+              <th className="w-20 px-3 text-right">
+                <T>CPU time</T>
               </th>
-              <th className="px-3 py-2 text-right font-semibold">
+              <th className="w-18 px-3 text-right">
                 <T>Current</T>
               </th>
-              <th className="px-3 py-2 text-right font-semibold">
+              <th className="w-18 px-3 text-right">
                 <T>Average</T>
               </th>
-              <th className="px-3 py-2 text-right font-semibold">
+              <th className="w-18 px-3 text-right">
                 <T>Peak</T>
               </th>
-              <th className="px-3 py-2 text-right font-semibold">
-                <T>Max Mem</T>
+              <th className="w-24 px-3 text-right">
+                <T>Max memory</T>
               </th>
-              <th className="px-3 py-2 font-semibold">
+              <th className="px-3">
                 <T>Command</T>
               </th>
-              <th className="px-3 py-2 text-right font-semibold sm:pr-5">
+              <th className={cn("w-20 px-3 text-right sm:pr-5", DIAGNOSTICS_WIDE_ONLY_CELL_CLASS)}>
                 <T>PID</T>
               </th>
             </tr>
-          </thead>
+          </DiagnosticsTableHead>
           <tbody className="divide-y divide-border/50">
             {processes.length === 0 ? (
               <tr>
@@ -600,7 +593,12 @@ function ProcessResourceHistoryTable({
                     variant="code"
                   />
                 </td>
-                <td className="px-3 py-2 text-right align-middle font-mono tabular-nums text-muted-foreground sm:pr-5">
+                <td
+                  className={cn(
+                    "px-3 py-2 text-right align-middle font-mono tabular-nums text-muted-foreground sm:pr-5",
+                    DIAGNOSTICS_WIDE_ONLY_CELL_CLASS,
+                  )}
+                >
                   {process.pid}
                 </td>
               </tr>
@@ -883,7 +881,7 @@ function DiagnosticsSettingsBody() {
       <ResourceTelemetryDiagnostics environmentId={environmentId} />
 
       <SettingsSection
-        title={gt`Live Processes`}
+        title={gt`Live processes`}
         headerAction={
           <div className="flex items-center gap-1.5">
             <DiagnosticsLastChecked checkedAt={processData?.readAt ?? null} />
@@ -897,7 +895,7 @@ function DiagnosticsSettingsBody() {
       >
         <StatsGrid>
           <StatBlock
-            label={gt`Child Processes`}
+            label={gt`Child processes`}
             value={processData ? countFormat.format(processData.processCount) : "..."}
           />
           <StatBlock
@@ -945,7 +943,7 @@ function DiagnosticsSettingsBody() {
       </SettingsSection>
 
       <SettingsSection
-        title={gt`Resource History`}
+        title={gt`Resource history`}
         headerAction={
           <div className="flex flex-wrap items-center gap-1.5">
             <ResourceHistoryWindowSelector
@@ -965,7 +963,7 @@ function DiagnosticsSettingsBody() {
       >
         <StatsGrid>
           <StatBlock
-            label={gt`CPU Time`}
+            label={gt`CPU time`}
             value={resourceData ? formatCpuTime(resourceData.totalCpuSecondsApprox, m) : "..."}
             tooltip={gt`Approximate active CPU time for the Supaterm server root process and its descendants during the selected window. It grows only while sampled processes use CPU and older samples leave as the window moves.`}
           />
@@ -1017,7 +1015,7 @@ function DiagnosticsSettingsBody() {
       </SettingsSection>
 
       <SettingsSection
-        title={gt`Trace Diagnostics`}
+        title={gt`Trace diagnostics`}
         headerAction={
           <div className="flex items-center gap-1.5">
             <DiagnosticsLastChecked checkedAt={data?.readAt ?? null} />
@@ -1062,7 +1060,7 @@ function DiagnosticsSettingsBody() {
             tone={data && data.failureCount > 0 ? "danger" : "default"}
           />
           <StatBlock
-            label={gt`Slow Spans`}
+            label={gt`Slow spans`}
             value={data ? countFormat.format(data.slowSpanCount) : "..."}
             tooltip={
               data
@@ -1072,7 +1070,7 @@ function DiagnosticsSettingsBody() {
             tone={data && data.slowSpanCount > 0 ? "warning" : "default"}
           />
           <StatBlock
-            label={gt`Parse Errors`}
+            label={gt`Parse errors`}
             value={data ? countFormat.format(data.parseErrorCount) : "..."}
             tone={data && data.parseErrorCount > 0 ? "warning" : "default"}
           />
@@ -1110,9 +1108,12 @@ function DiagnosticsSettingsBody() {
         ) : null}
       </SettingsSection>
 
-      <SettingsSection title={gt`Latest Failures`}>
+      <SettingsSection title={gt`Latest failures`}>
         {data && data.latestFailures.length > 0 ? (
-          <DiagnosticsTable headers={[gt`Span`, gt`Cause`, gt`Duration`, gt`Ended`]}>
+          <DiagnosticsTable
+            headers={[gt`Span`, gt`Cause`, gt`Duration`, gt`Ended`]}
+            align={["start", "start", "end", "start"]}
+          >
             {data.latestFailures.map((failure) => (
               <tr key={`${failure.traceId}:${failure.spanId}`}>
                 <td className="w-1/3 px-4 py-3 align-top font-medium text-foreground wrap-anywhere first:sm:pl-5">
@@ -1121,7 +1122,7 @@ function DiagnosticsSettingsBody() {
                 <td className="max-w-[360px] px-4 py-3 align-top text-muted-foreground">
                   <ExpandableText text={failure.cause} />
                 </td>
-                <td className="px-4 py-3 align-top font-mono tabular-nums">
+                <td className="px-4 py-3 text-right align-top font-mono tabular-nums">
                   {formatDiagnosticsDuration(failure.durationMs)}
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 align-top font-mono tabular-nums text-muted-foreground last:sm:pr-5">
@@ -1137,18 +1138,19 @@ function DiagnosticsSettingsBody() {
         )}
       </SettingsSection>
 
-      <SettingsSection title={gt`Most Common Failures`}>
+      <SettingsSection title={gt`Most common failures`}>
         {data && data.commonFailures.length > 0 ? (
           <DiagnosticsTable
-            headers={[gt`Span`, gt`Count`, gt`Cause`, gt`Last Seen`]}
-            minTableWidth="min-w-[760px]"
+            headers={[gt`Span`, gt`Count`, gt`Cause`, gt`Last seen`]}
+            align={["start", "end", "start", "start"]}
+            minTableWidth="min-w-[720px]"
           >
             {data.commonFailures.map((failure) => (
               <tr key={`${failure.name}:${failure.cause}`}>
                 <td className="w-1/3 px-4 py-3 align-top font-medium text-foreground wrap-anywhere first:sm:pl-5">
                   {failure.name}
                 </td>
-                <td className="px-4 py-3 align-top font-mono tabular-nums">
+                <td className="px-4 py-3 text-right align-top font-mono tabular-nums">
                   {countFormat.format(failure.count)}
                 </td>
                 <td className="max-w-[360px] px-4 py-3 align-top text-muted-foreground">
@@ -1169,11 +1171,12 @@ function DiagnosticsSettingsBody() {
         )}
       </SettingsSection>
 
-      <SettingsSection title={gt`Slowest Spans`}>
+      <SettingsSection title={gt`Slowest spans`}>
         {data && data.slowestSpans.length > 0 ? (
           <DiagnosticsTable
             headers={[gt`Span`, gt`Duration`, gt`Ended`, gt`Trace`]}
-            minTableWidth="min-w-[840px]"
+            align={["start", "end", "start", "start"]}
+            minTableWidth="min-w-[720px]"
             columnWidths={["w-[44%]", "w-[14%]", "w-[12%]", "w-[30%]"]}
           >
             {data.slowestSpans.map((span) => (
@@ -1181,7 +1184,7 @@ function DiagnosticsSettingsBody() {
                 <td className="px-4 py-3 align-top font-medium text-foreground wrap-anywhere first:sm:pl-5">
                   {span.name}
                 </td>
-                <td className="px-4 py-3 align-top font-mono tabular-nums">
+                <td className="px-4 py-3 text-right align-top font-mono tabular-nums">
                   {formatDiagnosticsDuration(span.durationMs)}
                 </td>
                 <td className="w-px whitespace-nowrap px-4 py-3 align-top font-mono tabular-nums text-muted-foreground">
@@ -1198,7 +1201,7 @@ function DiagnosticsSettingsBody() {
         )}
       </SettingsSection>
 
-      <SettingsSection title={gt`Span Logs`}>
+      <SettingsSection title={gt`Span logs`}>
         {data && data.latestWarningAndErrorLogs.length > 0 ? (
           <ScrollArea
             radius="none"
@@ -1207,7 +1210,7 @@ function DiagnosticsSettingsBody() {
             hideScrollbars
             className="w-full max-w-full"
           >
-            <table className="w-full min-w-[840px] table-fixed text-left text-xs">
+            <table className="w-full min-w-[720px] table-fixed text-left text-xs">
               <colgroup>
                 <col className="w-[11%]" />
                 <col className="w-[9%]" />
@@ -1215,25 +1218,25 @@ function DiagnosticsSettingsBody() {
                 <col className="w-[26%]" />
                 <col className="w-[30%]" />
               </colgroup>
-              <thead className="border-b border-border/60 text-xs text-muted-foreground">
+              <DiagnosticsTableHead>
                 <tr>
-                  <th className="whitespace-nowrap px-4 py-2.5 font-semibold sm:pl-5">
+                  <th className="px-4 sm:pl-5">
                     <T>Time</T>
                   </th>
-                  <th className="whitespace-nowrap px-4 py-2.5 font-semibold">
+                  <th className="px-4">
                     <T>Level</T>
                   </th>
-                  <th className="whitespace-nowrap px-4 py-2.5 font-semibold">
+                  <th className="px-4">
                     <T>Span</T>
                   </th>
-                  <th className="whitespace-nowrap px-4 py-2.5 font-semibold">
+                  <th className="px-4">
                     <T>Message</T>
                   </th>
-                  <th className="whitespace-nowrap px-4 py-2.5 font-semibold sm:pr-5">
+                  <th className="px-4 sm:pr-5">
                     <T>Trace</T>
                   </th>
                 </tr>
-              </thead>
+              </DiagnosticsTableHead>
               <tbody className="divide-y divide-border/60">
                 {data.latestWarningAndErrorLogs.map((event) => (
                   <tr
@@ -1273,11 +1276,12 @@ function DiagnosticsSettingsBody() {
         )}
       </SettingsSection>
 
-      <SettingsSection title={gt`Top Span Names`}>
+      <SettingsSection title={gt`Top span names`}>
         {data && data.topSpansByCount.length > 0 ? (
           <DiagnosticsTable
             headers={[gt`Span`, gt`Count`, gt`Failures`, gt`Average`, gt`Max`]}
-            minTableWidth="min-w-[760px]"
+            align={["start", "end", "end", "end", "end"]}
+            minTableWidth="min-w-[720px]"
             columnWidths={["w-[48%]", "w-[13%]", "w-[13%]", "w-[13%]", "w-[13%]"]}
           >
             {data.topSpansByCount.map((span) => (
@@ -1285,16 +1289,16 @@ function DiagnosticsSettingsBody() {
                 <td className="px-4 py-3 align-top font-medium text-foreground wrap-anywhere first:sm:pl-5">
                   {span.name}
                 </td>
-                <td className="whitespace-nowrap px-4 py-3 align-top font-mono tabular-nums">
+                <td className="whitespace-nowrap px-4 py-3 text-right align-top font-mono tabular-nums">
                   {countFormat.format(span.count)}
                 </td>
-                <td className="whitespace-nowrap px-4 py-3 align-top font-mono tabular-nums">
+                <td className="whitespace-nowrap px-4 py-3 text-right align-top font-mono tabular-nums">
                   {countFormat.format(span.failureCount)}
                 </td>
-                <td className="whitespace-nowrap px-4 py-3 align-top font-mono tabular-nums">
+                <td className="whitespace-nowrap px-4 py-3 text-right align-top font-mono tabular-nums">
                   {formatDiagnosticsDuration(span.averageDurationMs)}
                 </td>
-                <td className="whitespace-nowrap px-4 py-3 align-top font-mono tabular-nums last:sm:pr-5">
+                <td className="whitespace-nowrap px-4 py-3 text-right align-top font-mono tabular-nums last:sm:pr-5">
                   {formatDiagnosticsDuration(span.maxDurationMs)}
                 </td>
               </tr>

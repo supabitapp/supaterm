@@ -20,7 +20,14 @@ import {
   PlayIcon,
   WrenchIcon,
 } from "@supaterm/icons";
-import React, { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
+import React, {
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import {
   keybindingValueForCommand,
@@ -29,6 +36,7 @@ import {
 import { keybindingFromKeyboardEvent } from "~/components/settings/KeybindingsSettings.logic";
 import { useInlineConfirm } from "~/hooks/useInlineConfirm";
 import { nextProjectScriptId, type ProjectActions } from "@supaterm/shared/projectScripts";
+import { cn } from "~/lib/utils";
 import { commandForProjectScript } from "~/projectScripts";
 import { InlineConfirmLabel } from "./InlineConfirm";
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
@@ -46,6 +54,7 @@ import {
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { Popover, PopoverPopup, PopoverTrigger } from "./ui/popover";
+import { SettingsGroup } from "./settings/SettingsGroup";
 import { Switch } from "./ui/switch";
 import { Textarea } from "./ui/textarea";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
@@ -381,7 +390,7 @@ function ProjectScriptEditorForm({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{isEditing ? <T>Edit Action</T> : <T>Add Action</T>}</DialogTitle>
+        <DialogTitle>{isEditing ? <T>Edit action</T> : <T>Add action</T>}</DialogTitle>
         <DialogDescription>
           {request.fromFile ? (
             <T>
@@ -498,61 +507,34 @@ function ProjectScriptEditorForm({
                 <T>Open this URL in the in-app preview when this action runs.</T>
               </p>
             </div>
-            <label className="flex items-center justify-between gap-3 rounded-md border border-border/70 px-3 py-2 text-sm dark:border-transparent dark:bg-white/[0.035]">
-              <span>
-                <T>Run automatically on worktree creation</T>
-              </span>
-              <Switch
+            <SettingsGroup>
+              <ActionSwitchRow
                 checked={runOnWorktreeCreate}
-                onCheckedChange={(checked) => setRunOnWorktreeCreate(Boolean(checked))}
-              />
-            </label>
-            <label
-              className={`flex items-center justify-between gap-3 rounded-md border border-border/70 px-3 py-2 text-sm dark:border-transparent dark:bg-white/[0.035] ${
-                runOnWorktreeCreate ? "" : "opacity-60"
-              }`}
-            >
-              <span>
-                <T>Wait for it to finish before the agent starts</T>
-              </span>
-              <Switch
+                onCheckedChange={setRunOnWorktreeCreate}
+              >
+                <T>Run automatically on worktree creation</T>
+              </ActionSwitchRow>
+              <ActionSwitchRow
                 checked={waitForSetup}
                 disabled={!runOnWorktreeCreate}
-                onCheckedChange={(checked) => setWaitForSetup(Boolean(checked))}
-              />
-            </label>
-            <label className="flex items-center justify-between gap-3 rounded-md border border-border/70 px-3 py-2 text-sm dark:border-transparent dark:bg-white/[0.035]">
-              <span>
-                <T>Run in the thread's worktree when the thread is marked Done</T>
-              </span>
-              <Switch
-                checked={runOnDone}
-                onCheckedChange={(checked) => setRunOnDone(Boolean(checked))}
-              />
-            </label>
-            <label className="flex items-center justify-between gap-3 rounded-md border border-border/70 px-3 py-2 text-sm dark:border-transparent dark:bg-white/[0.035]">
-              <span>
+                onCheckedChange={setWaitForSetup}
+              >
+                <T>Wait for it to finish before the agent starts</T>
+              </ActionSwitchRow>
+              <ActionSwitchRow checked={runOnDone} onCheckedChange={setRunOnDone}>
+                <T>Run in the thread’s worktree when the thread is marked Done</T>
+              </ActionSwitchRow>
+              <ActionSwitchRow checked={stopOnDone} onCheckedChange={setStopOnDone}>
                 <T>Stop this action when the thread is marked Done</T>
-              </span>
-              <Switch
-                checked={stopOnDone}
-                onCheckedChange={(checked) => setStopOnDone(Boolean(checked))}
-              />
-            </label>
-            <label
-              className={`flex items-center justify-between gap-3 rounded-md border border-border/70 px-3 py-2 text-sm dark:border-transparent dark:bg-white/[0.035] ${
-                previewUrl.trim().length === 0 ? "opacity-60" : ""
-              }`}
-            >
-              <span>
-                <T>Open preview automatically when this action runs</T>
-              </span>
-              <Switch
+              </ActionSwitchRow>
+              <ActionSwitchRow
                 checked={autoOpenPreview}
                 disabled={previewUrl.trim().length === 0}
-                onCheckedChange={(checked) => setAutoOpenPreview(Boolean(checked))}
-              />
-            </label>
+                onCheckedChange={setAutoOpenPreview}
+              >
+                <T>Open preview automatically when this action runs</T>
+              </ActionSwitchRow>
+            </SettingsGroup>
             {validationError && (
               <p role="alert" className="text-sm text-destructive">
                 {validationError}
@@ -586,6 +568,30 @@ function ProjectScriptEditorForm({
         </Button>
       </DialogFooter>
     </>
+  );
+}
+
+function ActionSwitchRow({
+  checked,
+  disabled = false,
+  onCheckedChange,
+  children,
+}: {
+  readonly checked: boolean;
+  readonly disabled?: boolean;
+  readonly onCheckedChange: (checked: boolean) => void;
+  readonly children: ReactNode;
+}) {
+  return (
+    <label
+      className={cn(
+        "flex min-h-11 items-center justify-between gap-4 px-3 py-2 text-base text-pretty sm:min-h-10 sm:text-sm",
+        disabled && "text-muted-foreground",
+      )}
+    >
+      <span>{children}</span>
+      <Switch checked={checked} disabled={disabled} onCheckedChange={onCheckedChange} />
+    </label>
   );
 }
 

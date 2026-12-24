@@ -29,7 +29,8 @@ import { useEnvironmentProvidersIgnoringCheckedAt } from "../../state/environmen
 import { EMPTY_SERVER_PROVIDERS } from "../../state/server";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import { TraitsPicker } from "../chat/TraitsPicker";
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { Select, SelectItem, SelectPopup } from "../ui/select";
+import { SettingsSelectTrigger } from "./SettingsSelectTrigger";
 import { SettingsSwitch } from "./SettingsSwitch";
 import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
@@ -234,17 +235,9 @@ export function SourceControlWritingSettingsSection() {
               });
             }}
           >
-            <SelectTrigger
-              size="sm"
-              className="w-full @min-[32rem]/settings-row:w-56"
-              aria-label={gt`Commit and pull request writing`}
-            >
-              <SelectValue>
-                {(value: SourceControlWritingStyleMode | null) =>
-                  value === null ? gt`Mixed` : messages(MODE_OPTIONS[value].label)
-                }
-              </SelectValue>
-            </SelectTrigger>
+            <SettingsSelectTrigger label={gt`Commit and pull request writing`}>
+              {modeMixed ? gt`Mixed` : messages(MODE_OPTIONS[style.mode].label)}
+            </SettingsSelectTrigger>
             <SelectPopup align="end" alignItemWithTrigger={false}>
               {(Object.keys(MODE_OPTIONS) as SourceControlWritingStyleMode[]).map((mode) => (
                 <SelectItem key={mode} hideIndicator value={mode}>

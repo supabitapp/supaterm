@@ -20,7 +20,8 @@ import { toastManager } from "../ui/toast";
 
 import { Input } from "../ui/input";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { Select, SelectItem, SelectPopup } from "../ui/select";
+import { SettingsSelectTrigger } from "./SettingsSelectTrigger";
 import { SettingsSwitch } from "./SettingsSwitch";
 import {
   NumberField,
@@ -29,15 +30,10 @@ import {
   NumberFieldIncrement,
   NumberFieldInput,
 } from "../ui/number-field";
-import {
-  SettingResetButton,
-  SettingsRow,
-  SettingsSearchTarget,
-  SettingsSection,
-} from "./settingsLayout";
+import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
 import { DatabaseStorageNotice } from "./DatabaseStorageNotice";
 import { SettingsScopeNotice } from "./SettingsScopeNotice";
-import { FoldedSettingsSection } from "./FoldedSettingsSection";
+import { SettingsDisclosure } from "./SettingsDisclosure";
 import { CleanupResults } from "./StorageCleanupResults";
 import type { ScopedSettingsTarget } from "./scopedSettings";
 import { useSettingsScope } from "./SettingsScopeContext";
@@ -50,8 +46,7 @@ import {
 } from "./useScopedSettings";
 import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
 import { commitNumberFieldOnEnter } from "./commitNumberFieldOnEnter";
-import { getMessages, msg, T, useGT, useMessages, plural, part, mSource } from "gt-react";
-import { type MessageResolver } from "../../i18n/messages";
+import { getMessages, msg, T, useGT, useMessages, plural } from "gt-react";
 
 export function WorktreesDirectoryRow() {
   const searchableSetting = useSearchableSetting();
@@ -84,41 +79,39 @@ export function WorktreesDirectoryRow() {
           />
         ) : null
       }
-      control={
-        <SharedTooltipTrigger
-          render={
-            <span className="flex w-full min-w-0 @min-[32rem]/settings-row:w-[50cqw] [&_input:not(:focus)]:text-ellipsis" />
-          }
-          label={directory}
-          disabled={mixed || !directory}
-          variant="path"
-        >
-          <Input
-            key={`${scopeKey}:${mixed}:${settings.worktreesDirectory}`}
-            aria-label={gt`Worktree location`}
-            autoCapitalize="none"
-            spellCheck={false}
-            placeholder={mixed ? gt`Mixed` : (defaultDirectory ?? gt`Default`)}
-            dir="ltr"
-            defaultValue={mixed ? "" : settings.worktreesDirectory}
-            onFocus={(event) => {
-              draft.current = event.target.value;
-            }}
-            onChange={(event) => {
-              edited.current = true;
-              draft.current = resolvePastedPath(draft.current, event.target.value);
-              event.target.value = draft.current;
-            }}
-            onBlur={(event) => {
-              const value = event.target.value.trim();
-              if (edited.current && (mixed || value !== settings.worktreesDirectory))
-                updateSettings({ worktreesDirectory: value });
-              edited.current = false;
-            }}
-          />
-        </SharedTooltipTrigger>
-      }
-    />
+    >
+      <SharedTooltipTrigger
+        render={<span className="mt-2 flex min-w-0 pb-2 [&_input:not(:focus)]:text-ellipsis" />}
+        label={directory}
+        disabled={mixed || !directory}
+        variant="path"
+      >
+        <Input
+          key={`${scopeKey}:${mixed}:${settings.worktreesDirectory}`}
+          size="sm"
+          aria-label={gt`Worktree location`}
+          autoCapitalize="none"
+          spellCheck={false}
+          placeholder={mixed ? gt`Mixed` : (defaultDirectory ?? gt`Default`)}
+          dir="ltr"
+          defaultValue={mixed ? "" : settings.worktreesDirectory}
+          onFocus={(event) => {
+            draft.current = event.target.value;
+          }}
+          onChange={(event) => {
+            edited.current = true;
+            draft.current = resolvePastedPath(draft.current, event.target.value);
+            event.target.value = draft.current;
+          }}
+          onBlur={(event) => {
+            const value = event.target.value.trim();
+            if (edited.current && (mixed || value !== settings.worktreesDirectory))
+              updateSettings({ worktreesDirectory: value });
+            edited.current = false;
+          }}
+        />
+      </SharedTooltipTrigger>
+    </SettingsRow>
   );
 }
 
@@ -280,7 +273,10 @@ function RetentionControl({
                 }
               }}
             />
-            <span aria-hidden="true" className="self-center pr-2 text-xs">
+            <span
+              aria-hidden="true"
+              className="self-center pr-2 text-base text-muted-foreground sm:text-sm"
+            >
               {gt`${plural({ count: draft ?? 0 }, { one: "day", other: "days" })}`}
             </span>
             <NumberFieldIncrement aria-label={gt`Increase ${{ label }}`} />
@@ -308,20 +304,6 @@ const KEEP_WHEN_LABELS = {
   "uncommitted-changes": msg("Uncommitted changes"),
   "tracked-changes": msg("Edited tracked files"),
 } as const;
-
-function lastRunSummary(
-  entries: readonly { readonly label: string; readonly counts: string }[],
-  machineCount: number,
-  resolve: MessageResolver = mSource,
-) {
-  const first = entries[0];
-  if (!first) return "";
-  if (machineCount <= 1) return first.counts;
-  if (entries.length === machineCount && entries.every((entry) => entry.counts === first.counts)) {
-    return resolve(msg`${{ counts: first.counts }} on every machine`);
-  }
-  return entries.map((entry) => `${entry.label}: ${entry.counts}`).join(" · ");
-}
 
 const storageCleanupReportsAtom = environmentAtomList(
   "web-storage-cleanup-reports",
@@ -382,21 +364,10 @@ function CleanupSection() {
       environment,
       report,
       label: settingsScopeEnvironmentLabel(environment, connectedEnvironments),
-      counts: report
-        ? report.counts.failed > 0
-          ? gt`${{ removed: report.counts.removed }} removed, ${{ kept: report.counts.kept }} kept, ${{ failed: report.counts.failed }} failed`
-          : gt`${{ removed: report.counts.removed }} removed, ${{ kept: report.counts.kept }} kept`
-        : "",
       description: report
         ? report.counts.failed > 0
-          ? gt`${plural(
-              { count: report.counts.failed },
-              {
-                one: part`Last run ${{ when: formatRelativeTimeLabel(report.finishedAt, messages, nowMs) }}. ${{ bytes: formatBytes(report.bytesFreed) }} recovered. ${{ count: report.counts.failed }} item couldn't be removed.`,
-                other: part`Last run ${{ when: formatRelativeTimeLabel(report.finishedAt, messages, nowMs) }}. ${{ bytes: formatBytes(report.bytesFreed) }} recovered. ${{ count: report.counts.failed }} items couldn't be removed.`,
-              },
-            )}`
-          : gt`Last run ${{ when: formatRelativeTimeLabel(report.finishedAt, messages, nowMs) }}. ${{ bytes: formatBytes(report.bytesFreed) }} recovered.`
+          ? gt`Last run ${{ when: formatRelativeTimeLabel(report.finishedAt, messages, nowMs) }} · ${{ removed: report.counts.removed }} removed, ${{ kept: report.counts.kept }} kept, ${{ failed: report.counts.failed }} failed · ${{ bytes: formatBytes(report.bytesFreed) }} recovered`
+          : gt`Last run ${{ when: formatRelativeTimeLabel(report.finishedAt, messages, nowMs) }} · ${{ removed: report.counts.removed }} removed, ${{ kept: report.counts.kept }} kept · ${{ bytes: formatBytes(report.bytesFreed) }} recovered`
         : query?.failed
           ? gt`Could not load the last run.`
           : query?.loading
@@ -436,13 +407,21 @@ function CleanupSection() {
     ).finally(() => setPending(false));
   };
   return (
-    <SettingsSection
-      id="storage-cleanup"
-      title={gt`Cleanup`}
-      variant="plain"
-      className="tabular-nums"
-      headerAction={
-        <SettingsSearchTarget id={searchableSetting("storage-delete-now").id}>
+    <SettingsSection id="storage-cleanup" title={gt`Cleanup`} className="tabular-nums">
+      <SettingsRow
+        id={searchableSetting("storage-delete-now").id}
+        title={gt`Run cleanup now`}
+        description={
+          !hasRules
+            ? gt`Turn on a cleanup rule to use this.`
+            : summaries.map(({ environment, label, description }) => (
+                <span key={environment.environmentId} className="block wrap-anywhere">
+                  {supported.length > 1 ? `${label}: ` : ""}
+                  {description}
+                </span>
+              ))
+        }
+        control={
           <InlineConfirmButton
             size="sm"
             variant="outline"
@@ -453,27 +432,12 @@ function CleanupSection() {
             confirmTooltip={gt`Click again to delete everything the cleanup rules match. Removed worktrees and files can't be restored.`}
             onConfirm={() => void deleteNow()}
           />
-        </SettingsSearchTarget>
-      }
-      description={
-        !hasRules
-          ? gt`Turn on a cleanup rule to use this.`
-          : summaries.map(({ environment, label, description }) => (
-              <span key={environment.environmentId} className="block wrap-anywhere">
-                {supported.length > 1 ? `${label}: ` : ""}
-                {description}
-              </span>
-            ))
-      }
-    >
+        }
+      />
       {lastRuns.length > 0 && (
-        <FoldedSettingsSection
-          id="storage-cleanup-last-run"
-          title={gt`Last run`}
-          summary={lastRunSummary(lastRuns, connectedEnvironments.length, messages)}
-        >
+        <SettingsDisclosure id="storage-cleanup-last-run" title={gt`Results`}>
           <CleanupResults reports={lastRuns} />
-        </FoldedSettingsSection>
+        </SettingsDisclosure>
       )}
     </SettingsSection>
   );
@@ -579,20 +543,15 @@ export function WorktreeCleanupSection() {
                   updateSettings({ worktreeCleanup: { mode: "custom", rules: {} } });
               }}
             >
-              <SelectTrigger
-                className="@min-[32rem]/settings-row:w-56"
-                aria-label={gt`Automatic worktree cleanup`}
-              >
-                <SelectValue>
-                  {mixedModes
-                    ? gt`Mixed`
-                    : mode === "inherit"
-                      ? gt`Inherit`
-                      : mode === "off"
-                        ? gt`Off`
-                        : gt`Custom`}
-                </SelectValue>
-              </SelectTrigger>
+              <SettingsSelectTrigger label={gt`Automatic worktree cleanup`}>
+                {mixedModes
+                  ? gt`Mixed`
+                  : mode === "inherit"
+                    ? gt`Inherit`
+                    : mode === "off"
+                      ? gt`Off`
+                      : gt`Custom`}
+              </SettingsSelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 <SelectItem value="inherit">
                   <T>Inherit</T>
@@ -710,16 +669,11 @@ export function WorktreeCleanupSection() {
                       updateWorktree({ worktreeKeepWhen: next });
                   }}
                 >
-                  <SelectTrigger
-                    className="@min-[32rem]/settings-row:w-56"
-                    aria-label={gt`Keep worktrees with local changes`}
-                  >
-                    <SelectValue>
-                      {ruleStatus("worktreeKeepWhen")
-                        ? gt`Mixed`
-                        : messages(KEEP_WHEN_LABELS[settings.worktreeKeepWhen])}
-                    </SelectValue>
-                  </SelectTrigger>
+                  <SettingsSelectTrigger label={gt`Keep worktrees with local changes`}>
+                    {ruleStatus("worktreeKeepWhen")
+                      ? gt`Mixed`
+                      : messages(KEEP_WHEN_LABELS[settings.worktreeKeepWhen])}
+                  </SettingsSelectTrigger>
                   <SelectPopup align="end" alignItemWithTrigger={false}>
                     <SelectItem value="any-local-files">
                       <T>Any local files</T>
