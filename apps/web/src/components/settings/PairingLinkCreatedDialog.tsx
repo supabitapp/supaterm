@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { QRCodeSvg } from "../ui/qr-code";
+import { Label } from "../ui/label";
 import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
 import { CopyRelayInvitation } from "./CopyRelayInvitation";
@@ -97,7 +98,7 @@ export function PairingLinkCreatedDialog({
       <DialogPopup className="max-w-md" finalFocus={finalFocus} initialFocus={copyButtonRef}>
         <DialogHeader>
           <DialogTitle>
-            {expired ? gt`Expired` : ended ? gt`Invitation closed` : gt`Connect a device`}
+            {expired ? gt`Expired` : ended ? gt`Invitation closed` : gt`Pair a device`}
           </DialogTitle>
           <DialogDescription>{instructions()}</DialogDescription>
         </DialogHeader>
@@ -133,10 +134,10 @@ export function PairingLinkCreatedDialog({
                 ))}
               </ol>
             ) : kind !== "relay" ? (
-              <label className="block space-y-2">
-                <span className="block text-xs font-medium">
+              <label className="grid gap-1.5">
+                <Label render={<span />}>
                   {kind === "link" ? gt`Pairing link` : gt`Pairing code`}
-                </span>
+                </Label>
                 <Textarea
                   data-broadcast-field
                   aria-label={kind === "link" ? gt`Pairing link` : gt`Pairing code`}
@@ -157,7 +158,12 @@ export function PairingLinkCreatedDialog({
           </DialogPanel>
         ) : null}
         <DialogFooter variant="bare">
-          <Button size="comfortable" variant="outline" onClick={onClose}>
+          <Button
+            size="comfortable"
+            variant="outline"
+            className={ended ? undefined : "sm:me-auto"}
+            onClick={onClose}
+          >
             <T context="closes the pairing dialog">Done</T>
           </Button>
           {ended ? null : kind === "relay" ? (
@@ -181,7 +187,6 @@ export function PairingLinkCreatedDialog({
               <Button
                 ref={copyButtonRef}
                 size="comfortable"
-                className="w-full sm:w-auto"
                 onClick={() =>
                   copyToClipboard(kind === "words" ? value.replaceAll("-", " ") : value, undefined)
                 }

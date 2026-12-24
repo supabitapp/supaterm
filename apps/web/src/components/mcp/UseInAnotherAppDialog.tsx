@@ -111,7 +111,7 @@ export function UseInAnotherAppDialog({
     >
       <DialogTrigger
         render={
-          <Button size="xs-multiline" className="max-w-full" variant="outline">
+          <Button size="sm" variant="outline">
             <PlugIcon aria-hidden />
             <T>Use in another app (MCP)</T>
           </Button>

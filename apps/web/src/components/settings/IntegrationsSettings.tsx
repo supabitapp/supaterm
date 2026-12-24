@@ -853,21 +853,18 @@ export function PullRequestLinksOpenInAppSetting() {
 }
 
 function DeviceIntegrationSettings() {
-  const gt = useGT();
   const { search, environment: selected } = useSettingsScope();
   const settings = useScopedSettings();
   const connected = selected?.connection.phase === "connected" && selected.serverConfig !== null;
   const environmentId = connected ? selected.environmentId : null;
 
   return (
-    <SettingsSection id="devices" title={gt`Devices`} hideTitle>
-      <DeviceIntegrationControls
-        key={`${environmentId}:${JSON.stringify(search)}`}
-        environmentId={environmentId}
-        enabled={settings.enableDeviceSupport}
-        agentAccessEnabled={settings.enableAgentDeviceAccess}
-      />
-    </SettingsSection>
+    <DeviceIntegrationControls
+      key={`${environmentId}:${JSON.stringify(search)}`}
+      environmentId={environmentId}
+      enabled={settings.enableDeviceSupport}
+      agentAccessEnabled={settings.enableAgentDeviceAccess}
+    />
   );
 }
 
@@ -891,6 +888,9 @@ function DeviceIntegrationControls({
   const projectScope = scope.kind === "project" || scope.kind === "checkout";
   const anyHubEnabled = connectedEnvironments.some(
     (environment) => environment.serverConfig?.settings.enableDeviceSupport,
+  );
+  const simlockEnabled = connectedEnvironments.some(
+    (environment) => environment.serverConfig?.settings.simlockDeviceHostsEnabled,
   );
   const configure = useAtomCommand(deviceEnvironment.configure, { reportFailure: false });
   const list = useAtomCommand(deviceEnvironment.list, { reportFailure: false });
@@ -1006,136 +1006,148 @@ function DeviceIntegrationControls({
 
   return (
     <>
-      <AnimatedHeight animateKey={platformsRevealed}>
+      <SettingsSection id="devices" title={gt`Devices`} hideTitle>
+        <AnimatedHeight animateKey={platformsRevealed}>
+          <SettingsRow
+            {...searchableSetting("device-hub")}
+            serverScoped
+            settingKeys={["enableDeviceSupport"]}
+            description={m(deviceHubDescription)}
+            status={
+              pending === "hub" ? <DeviceHubSetupStatus state={state} pending compact /> : null
+            }
+            control={
+              <>
+                <span className="text-xs tabular-nums">
+                  <DeviceToolVersions
+                    action={versionActions("hub")}
+                    kind="hub"
+                    tools={localTools}
+                  />
+                </span>
+                <ScopedSwitch
+                  settingKeys={["enableDeviceSupport"]}
+                  checked={enabled}
+                  disabled={
+                    !canConfigure ||
+                    projectScope ||
+                    !loaded ||
+                    !environmentId ||
+                    busy ||
+                    pending !== null
+                  }
+                  aria-label={gt`Device hub`}
+                  onCheckedChange={(checked) =>
+                    void update("hub", {
+                      enabled: Boolean(checked),
+                      ...(checked ? {} : { agentAccessEnabled: false }),
+                    })
+                  }
+                />
+              </>
+            }
+          />
+          {platformsRevealed ? (
+            <SettingsRow
+              {...searchableSetting("device-platform-support")}
+              className="rounded-none border-t border-border/50"
+              description={
+                connectedEnvironments.length > 1
+                  ? gt`Status for ${{
+                      environment: connectedEnvironments.find(
+                        (environment) => environment.environmentId === environmentId,
+                      )?.label,
+                    }}. Select an environment to inspect its simulator support.`
+                  : undefined
+              }
+              status={
+                <div className="space-y-2">
+                  <div className="space-y-1.5">
+                    <PlatformStatus
+                      compact
+                      platform="iOS"
+                      status={platformSetupStatus(state, "ios", messages)}
+                    />
+                    <PlatformStatus
+                      compact
+                      platform="Android"
+                      status={platformSetupStatus(state, "android", messages)}
+                    />
+                  </div>
+                  {/* Remote hosts report their own warnings in the device host list below. */}
+                  <DeviceHostDiagnostics
+                    hosts={state.hosts.filter((host) => host.kind === "local")}
+                    hostStatuses={state.hostStatuses}
+                  />
+                </div>
+              }
+              control={
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!environmentId || !enabled || busy || pending !== null}
+                  onClick={() => {
+                    if (!environmentId) return;
+                    setPending("check");
+                    void list({ environmentId, input: {} }).finally(() => setPending(null));
+                  }}
+                >
+                  {pending === "check" ? gt`Checking…` : gt`Refresh`}
+                </Button>
+              }
+            />
+          ) : null}
+        </AnimatedHeight>
         <SettingsRow
-          {...searchableSetting("device-hub")}
+          {...searchableSetting("agent-device-access")}
           serverScoped
-          settingKeys={["enableDeviceSupport"]}
-          description={m(deviceHubDescription)}
-          status={pending === "hub" ? <DeviceHubSetupStatus state={state} pending compact /> : null}
+          settingKeys={["enableAgentDeviceAccess"]}
+          description={m(agentDeviceDescription)}
+          status={
+            pending === "agent" ? <AgentDeviceSetupStatus state={state} pending compact /> : null
+          }
           control={
             <>
               <span className="text-xs tabular-nums">
-                <DeviceToolVersions action={versionActions("hub")} kind="hub" tools={localTools} />
+                <DeviceToolVersions
+                  action={versionActions("agent")}
+                  kind="agent"
+                  tools={localTools}
+                />
               </span>
               <ScopedSwitch
-                settingKeys={["enableDeviceSupport"]}
-                checked={enabled}
+                settingKeys={["enableAgentDeviceAccess"]}
+                checked={agentAccessEnabled}
                 disabled={
                   !canConfigure ||
-                  projectScope ||
-                  !loaded ||
-                  !environmentId ||
-                  busy ||
+                  connectedEnvironments.length === 0 ||
+                  (!projectScope && (!loaded || !anyHubEnabled || busy)) ||
                   pending !== null
                 }
-                aria-label={gt`Device hub`}
+                aria-label={gt`Agent device access`}
                 onCheckedChange={(checked) =>
-                  void update("hub", {
-                    enabled: Boolean(checked),
-                    ...(checked ? {} : { agentAccessEnabled: false }),
-                  })
+                  projectScope
+                    ? updateSettings({ enableAgentDeviceAccess: Boolean(checked) })
+                    : void update("agent", { agentAccessEnabled: Boolean(checked) })
                 }
               />
             </>
           }
         />
-        {platformsRevealed ? (
-          <SettingsRow
-            {...searchableSetting("device-platform-support")}
-            className="rounded-none border-t border-border/50"
-            description={
-              connectedEnvironments.length > 1
-                ? gt`Status for ${{
-                    environment: connectedEnvironments.find(
-                      (environment) => environment.environmentId === environmentId,
-                    )?.label,
-                  }}. Select an environment to inspect its simulator support.`
-                : undefined
-            }
-            status={
-              <div className="space-y-2">
-                <div className="space-y-1.5">
-                  <PlatformStatus
-                    compact
-                    platform="iOS"
-                    status={platformSetupStatus(state, "ios", messages)}
-                  />
-                  <PlatformStatus
-                    compact
-                    platform="Android"
-                    status={platformSetupStatus(state, "android", messages)}
-                  />
-                </div>
-                {/* Remote hosts report their own warnings in the device host list below. */}
-                <DeviceHostDiagnostics
-                  hosts={state.hosts.filter((host) => host.kind === "local")}
-                  hostStatuses={state.hostStatuses}
-                />
-              </div>
-            }
-            control={
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={!environmentId || !enabled || busy || pending !== null}
-                onClick={() => {
-                  if (!environmentId) return;
-                  setPending("check");
-                  void list({ environmentId, input: {} }).finally(() => setPending(null));
-                }}
-              >
-                {pending === "check" ? gt`Checking…` : gt`Refresh`}
-              </Button>
-            }
+        {environmentId ? (
+          <DeviceHostUpdates
+            state={{ ...state, hosts: state.hosts.filter((host) => host.kind === "local") }}
+            environmentId={environmentId}
           />
         ) : null}
-      </AnimatedHeight>
-      <SettingsRow
-        {...searchableSetting("agent-device-access")}
-        serverScoped
-        settingKeys={["enableAgentDeviceAccess"]}
-        description={m(agentDeviceDescription)}
-        status={
-          pending === "agent" ? <AgentDeviceSetupStatus state={state} pending compact /> : null
-        }
-        control={
-          <>
-            <span className="text-xs tabular-nums">
-              <DeviceToolVersions
-                action={versionActions("agent")}
-                kind="agent"
-                tools={localTools}
-              />
-            </span>
-            <ScopedSwitch
-              settingKeys={["enableAgentDeviceAccess"]}
-              checked={agentAccessEnabled}
-              disabled={
-                !canConfigure ||
-                connectedEnvironments.length === 0 ||
-                (!projectScope && (!loaded || !anyHubEnabled || busy)) ||
-                pending !== null
-              }
-              aria-label={gt`Agent device access`}
-              onCheckedChange={(checked) =>
-                projectScope
-                  ? updateSettings({ enableAgentDeviceAccess: Boolean(checked) })
-                  : void update("agent", { agentAccessEnabled: Boolean(checked) })
-              }
-            />
-          </>
-        }
-      />
-      {environmentId ? (
-        <DeviceHostUpdates
-          state={{ ...state, hosts: state.hosts.filter((host) => host.kind === "local") }}
-          environmentId={environmentId}
-        />
-      ) : null}
+      </SettingsSection>
       <DeviceHostsSettings environmentId={environmentId} />
       {state.supportsEasHosts ? <EasDeviceHostsSettings environmentId={environmentId} /> : null}
-      <SimlockDeviceHostsSettings />
+      {simlockEnabled ? (
+        <SettingsSection title={gt`Simlock pool (alpha)`} hideTitle>
+          <SimlockDeviceHostsSettings />
+        </SettingsSection>
+      ) : null}
     </>
   );
 }

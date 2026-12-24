@@ -623,7 +623,7 @@ function SecretSettingsControl({
   const reference = isSecretReference(saved) ? saved : undefined;
   const configured = reference !== undefined || (typeof saved === "string" && saved.length > 0);
   return (
-    <div className="flex w-full min-w-0 items-start gap-2 @min-[32rem]/settings-row:w-80">
+    <div className="flex w-full min-w-0 items-start gap-2 @min-[32rem]/settings-row:w-56">
       <SecretSourceInput
         id={inputId}
         aria-describedby={descriptionId}

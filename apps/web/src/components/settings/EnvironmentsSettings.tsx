@@ -12,7 +12,7 @@ import {
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import { isPinnedSectionBoundary, useSetEnvironmentPinned } from "../../hooks/useEnvironmentPin";
-import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
+import { SettingsEmptyRow, SettingsPageContainer, SettingsSection } from "./settingsLayout";
 import { LocalEnvironmentSetting } from "./LocalEnvironmentSetting";
 import { useSearchableSetting } from "./settingsSearch";
 import { LinkedEnvironmentsSections } from "./LinkedEnvironmentsSettings";
@@ -119,6 +119,8 @@ export function EnvironmentsSettings() {
   const roomForMap = useMediaQuery("md");
   const [pickedEnvironmentsView, setPickedEnvironmentsView] = useState<"map" | "list">("list");
   const environmentsView = roomForMap ? pickedEnvironmentsView : "list";
+  const environmentsEmpty = environmentsView === "list" && listedEnvironments.length === 0;
+  const environmentsDescription = gt`Remote hosts running Supaterm, such as a server or another computer.`;
   // A machine the map knows only through a link is paired as that machine, at its address.
   const openAddEnvironment = (target: AddEnvironmentPrefill) => {
     setRouteTarget(null);
@@ -202,10 +204,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
       <SettingsSection
         {...searchableSetting("remote-environments")}
         title={gt`Environments`}
-        variant={
-          environmentsView === "list" && listedEnvironments.length === 0 ? "plain" : "grouped"
-        }
-        description={gt`Remote hosts running Supaterm, such as a server or another computer.`}
+        description={environmentsEmpty ? undefined : environmentsDescription}
         headerAction={
           <div className="flex flex-wrap items-center justify-end gap-2">
             {roomForMap ? (
@@ -252,6 +251,11 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                 ? renderSavedEnvironment(environment)
                 : null
             }
+          />
+        ) : environmentsEmpty ? (
+          <SettingsEmptyRow
+            title={gt`No environments connected`}
+            description={environmentsDescription}
           />
         ) : (
           <>

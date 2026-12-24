@@ -18,6 +18,10 @@ export function SessionPermissions({
   const messages = useMessages();
   const gt = useGT();
   const session = useEnvironmentSessionState(environmentId);
+  const { data } = session;
+  const granted = data?.authenticated
+    ? AUTH_SCOPE_OPTIONS.filter(({ scope }) => sessionGrantsScope(data, scope)).length
+    : 0;
   return connected && !session.hasError && !session.isPending && session.data?.authenticated ? (
     <div className="space-y-3 py-3 text-xs">
       <p className="text-muted-foreground">
@@ -30,18 +34,25 @@ export function SessionPermissions({
           <T>These permissions apply to this client’s current connection.</T>
         )}
       </p>
-      <ul className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
-        {AUTH_SCOPE_OPTIONS.map(({ scope, title }) => (
-          <li key={scope} className="flex items-start justify-between gap-3">
-            <span>{messages(title)}</span>
-            <span className="shrink-0 text-muted-foreground">
-              {sessionGrantsScope(session.data!, scope)
-                ? gt({ context: "permission state" })`Allowed`
-                : gt`Not granted`}
-            </span>
-          </li>
-        ))}
-      </ul>
+      {granted === AUTH_SCOPE_OPTIONS.length ? (
+        <p>{gt`Full access: all ${{ count: granted }} permissions`}</p>
+      ) : (
+        <ul className="grid gap-x-10 gap-y-2 sm:grid-cols-2">
+          {AUTH_SCOPE_OPTIONS.map(({ scope, title }) => {
+            const allowed = sessionGrantsScope(session.data!, scope);
+            return (
+              <li key={scope} className="flex flex-wrap items-baseline gap-x-2">
+                <span className={allowed ? undefined : "text-muted-foreground"}>
+                  {messages(title)}
+                </span>
+                <span className="text-muted-foreground">
+                  {allowed ? gt({ context: "permission state" })`Allowed` : gt`Not granted`}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   ) : (
     <p className="py-3 text-xs text-muted-foreground">

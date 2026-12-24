@@ -453,14 +453,16 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
               </DialogFooter>
             </DialogPopup>
           </Dialog>
-          <RevokeButton
-            label={gt`Revoke`}
-            disabled={!canRevoke}
-            pending={revokingPairingLinkId === pairingLink.id}
-            tooltip={gt`Revoke this pairing link`}
-            armedTooltip={gt`Click again to revoke this link. It can no longer be used to pair.`}
-            onRevoke={() => onRevoke(pairingLink.id)}
-          />
+          <div className="flex max-w-full sm:ms-2">
+            <RevokeButton
+              label={gt`Revoke`}
+              disabled={!canRevoke}
+              pending={revokingPairingLinkId === pairingLink.id}
+              tooltip={gt`Revoke this pairing link`}
+              armedTooltip={gt`Click again to revoke this link. It can no longer be used to pair.`}
+              onRevoke={() => onRevoke(pairingLink.id)}
+            />
+          </div>
         </div>
       </div>
       {isQrPanelOpen && qrPairingUrl !== null ? (

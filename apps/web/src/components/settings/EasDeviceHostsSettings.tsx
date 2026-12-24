@@ -40,7 +40,12 @@ import {
 } from "./easDeviceHostsSettings.logic";
 import { SecretSourceInput, useSecretSources } from "./SecretSourceInput";
 import { useSettingsScope } from "./SettingsScopeContext";
-import { SettingsRow } from "./settingsLayout";
+import {
+  SettingsEmptyRow,
+  SettingsInertControl,
+  SettingsSection,
+  useSettingsControlLock,
+} from "./settingsLayout";
 import { T, useGT, useMessages, Var } from "gt-react";
 
 const FROM_THREAD_PROJECT = "thread-project";
@@ -78,6 +83,10 @@ export function EasDeviceHostsSettings(props: { environmentId: EnvironmentId | n
   );
   const [busy, setBusy] = useState(false);
   const disabled = !canConfigure || projectScope || busy || !props.environmentId;
+  const { reason: lockedReason } = useSettingsControlLock({
+    serverScoped: true,
+    settingKeys: ["easDeviceHosts"],
+  });
 
   const save = async (host: EasDeviceHostConfig, remove: boolean) => {
     if (!props.environmentId || !readEnvironmentScope(props.environmentId, AuthSettingsWriteScope))
@@ -97,30 +106,35 @@ export function EasDeviceHostsSettings(props: { environmentId: EnvironmentId | n
       });
   };
 
+  const addButton = (
+    <Button
+      size="sm"
+      variant="outline"
+      disabled={disabled || editing !== null}
+      onClick={() => setEditing({ host: newEasDeviceHost(randomUUID()), isNew: true })}
+    >
+      <PlusIcon aria-hidden /> <T>Add Expo host</T>
+    </Button>
+  );
+  const addAction =
+    lockedReason === undefined ? (
+      addButton
+    ) : (
+      <SettingsInertControl reason={lockedReason}>{addButton}</SettingsInertControl>
+    );
+  const description = gt`Run iOS Simulators in Expo's cloud from this environment. Sessions bill the Expo account until they stop, so each host caps how many run and how long. Editing or removing a host stops its sessions.`;
+  const empty = hosts.length === 0;
   return (
-    <SettingsRow
+    <SettingsSection
       id="eas-device-hosts"
       title={gt`Expo Simulators`}
-      serverScoped
-      settingKeys={["easDeviceHosts"]}
-      description={gt`Run iOS Simulators in Expo's cloud from this environment. Sessions bill the Expo account until they stop, so each host caps how many run and how long. Editing or removing a host stops its sessions.`}
-      control={
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={disabled || editing !== null}
-          onClick={() => setEditing({ host: newEasDeviceHost(randomUUID()), isNew: true })}
-        >
-          <PlusIcon className="size-3.5" /> <T>Add Expo host</T>
-        </Button>
-      }
+      description={empty ? undefined : description}
+      headerAction={empty ? undefined : addAction}
     >
-      <div className="pt-1 pb-2">
-        {hosts.length === 0 ? (
-          <p className="text-xs text-muted-foreground">
-            <T>No Expo hosts.</T>
-          </p>
-        ) : (
+      {empty ? (
+        <SettingsEmptyRow title={gt`No Expo hosts`} description={description} action={addAction} />
+      ) : (
+        <div className="@container/settings-row px-3 py-0.5 sm:px-4">
           <ul className="divide-y divide-border/40">
             {hosts.map((host) => (
               <li
@@ -156,27 +170,27 @@ export function EasDeviceHostsSettings(props: { environmentId: EnvironmentId | n
               </li>
             ))}
           </ul>
-        )}
-        {editing && props.environmentId ? (
-          <EasDeviceHostEditor
-            key={editing.host.id}
-            environmentId={props.environmentId}
-            host={editing.host}
-            isNew={editing.isNew}
-            removed={
-              !editing.isNew &&
-              easDeviceHostRemoved(
-                environment?.serverConfig ? [environment.serverConfig.settings.easDeviceHosts] : [],
-                editing.host.id,
-              )
-            }
-            busy={busy}
-            onSave={(host) => void save(host, false)}
-            onClose={() => setEditing(null)}
-          />
-        ) : null}
-      </div>
-    </SettingsRow>
+        </div>
+      )}
+      {editing && props.environmentId ? (
+        <EasDeviceHostEditor
+          key={editing.host.id}
+          environmentId={props.environmentId}
+          host={editing.host}
+          isNew={editing.isNew}
+          removed={
+            !editing.isNew &&
+            easDeviceHostRemoved(
+              environment?.serverConfig ? [environment.serverConfig.settings.easDeviceHosts] : [],
+              editing.host.id,
+            )
+          }
+          busy={busy}
+          onSave={(host) => void save(host, false)}
+          onClose={() => setEditing(null)}
+        />
+      ) : null}
+    </SettingsSection>
   );
 }
 
@@ -283,7 +297,7 @@ function EasDeviceHostEditor(props: {
     label: string,
     max: number,
   ) => (
-    <label className="block space-y-1.5">
+    <label className="flex flex-col gap-1.5">
       <span>{label}</span>
       <Input
         type="number"
@@ -324,7 +338,7 @@ function EasDeviceHostEditor(props: {
             </DialogDescription>
           </DialogHeader>
           <DialogPanel>
-            <label className="block space-y-1.5 text-sm">
+            <label className="flex flex-col gap-1.5 text-sm">
               <span>
                 <T>Name</T>
               </span>
@@ -339,8 +353,8 @@ function EasDeviceHostEditor(props: {
                 }}
               />
             </label>
-            <div className="space-y-1.5 text-sm">
-              <label htmlFor={tokenId} className="block">
+            <div className="flex flex-col gap-1.5 text-sm">
+              <label htmlFor={tokenId}>
                 <T>Expo access token</T>
               </label>
               <div className="flex items-center gap-2">
@@ -421,7 +435,7 @@ function EasDeviceHostEditor(props: {
                 {account.status === "checking" ? <Spinner size="xs" /> : null} <T>Check account</T>
               </Button>
             </div>
-            <div className="space-y-1.5 text-sm">
+            <div className="flex flex-col gap-1.5 text-sm">
               <span>
                 <T>Expo project</T>
               </span>
@@ -436,7 +450,7 @@ function EasDeviceHostEditor(props: {
                   });
                 }}
               >
-                <SelectTrigger size="sm" aria-label={gt`Expo project`}>
+                <SelectTrigger aria-label={gt`Expo project`}>
                   <SelectValue>
                     {(value: string) =>
                       value === FROM_THREAD_PROJECT
