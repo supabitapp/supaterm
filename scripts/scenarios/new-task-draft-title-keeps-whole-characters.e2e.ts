@@ -4,6 +4,8 @@ import { NATIVE, test } from "./supaterm-mobile.ts";
 
 const KEPT = "a".repeat(68);
 // The emoji's two UTF-16 units straddle unit 69, where a draft's title is cut.
+// A project row reads its name and path; the Home list's group reads "demo, 1 thread".
+const PROJECT_ROW = /^demo, \//;
 const PROMPT = `${KEPT}😀 and the rest of the prompt`;
 
 test(
@@ -23,14 +25,11 @@ test(
       // The project list slides over the draft, which names its project too.
       await projectSearch.waitFor();
       await composer.waitFor({ state: "hidden" });
-      await screen
-        .getByRole("button", /^demo, /)
-        .first()
-        .tap();
+      await screen.getByRole("button", PROJECT_ROW).first().tap();
       await projectSearch.waitFor({ state: "hidden" });
     } else {
       // Android lists projects by name and path before the draft opens.
-      const project = screen.getByRole("button", /^demo, /).first();
+      const project = screen.getByRole("button", PROJECT_ROW).first();
       await project.tap();
       await project.waitFor({ state: "hidden" });
     }
