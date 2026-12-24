@@ -1,7 +1,7 @@
 import { VIDEO_FILE_EXTENSIONS } from "./video.ts";
 
-// Supaterm's file-tree icons on top of Pierre's built-in set: its own sprite of document, test
-// and language icons, and the file names and extensions that use them. Shaped as
+// Supaterm's file-tree icons on top of Pierre's built-in set: its own sprite of document and
+// language icons, and the file names and extensions that use them. Shaped as
 // @pierre/trees' FileTreeIcons; each app passes it to createFileTreeIconResolver.
 
 const DOCUMENT_ICON_COLORS: Readonly<Record<string, string>> = {
@@ -20,9 +20,6 @@ export const SUPATERM_FILE_ICON_SPRITE = `
       <rect width="18" height="18" x="3" y="3" rx="2" />
       <path d="M7 3v18M3 7.5h4M3 12h18M3 16.5h4M17 3v18M17 7.5h4M17 16.5h4" />
     </g>
-  </symbol>
-  <symbol id="supaterm-file-icon-agents" viewBox="0 0 32 32">
-    <path fill="currentColor" d="M27.2 16c0-6.19-5.01-11.2-11.2-11.2C9.81 4.8 4.8 9.81 4.8 16S9.81 27.2 16 27.2c6.19 0 11.2-5.01 11.2-11.2Zm-5.6 2.1a1.4 1.4 0 1 1 0 2.8h-4.2a1.4 1.4 0 1 1 0-2.8Zm-11.2-6.8c.622-.373 1.42-.208 1.84.361l.079.119 2.1 3.5.088.171c.15.351.15.748 0 1.1l-.088.171-2.1 3.5a1.4 1.4 0 0 1-2.4-1.44L11.59 16l-1.67-2.78-.067-.127c-.302-.642-.075-1.42.547-1.79ZM30 16c0 7.73-6.27 14-14 14S2 23.73 2 16 8.27 2 16 2s14 6.27 14 14Z" />
   </symbol>
   <!-- Lucide Loader Circle icon, ISC license. -->
   <symbol id="supaterm-tree-icon-loading" viewBox="0 0 24 24">
@@ -106,90 +103,23 @@ export const SUPATERM_FILE_ICON_SPRITE = `
   <symbol id="supaterm-file-icon-toml" viewBox="0 0 24 24">
     <path style="fill: light-dark(#84848a, #adadb1)" d="M.014 0h5.34v2.652H2.888v18.681h2.468V24H.015V0Zm17.622 5.049v2.78h-4.274v12.935h-3.008V7.83H6.059V5.05h11.577ZM23.986 24h-5.34v-2.652h2.467V2.667h-2.468V0h5.34v24Z" />
   </symbol>
-  <!-- Pierre VS Code Icons 0.0.10, MIT license. -->
-  <symbol id="supaterm-file-icon-typescript-test" viewBox="0 0 16 16" style="color: light-dark(#d52c36, #ff6762)">
-    <path fill="currentColor" d="M8 1C2.24 1 1 2.24 1 8s1.24 7 7 7 7-1.24 7-7-1.24-7-7-7" opacity=".2"/><path fill="currentColor" d="M8.1 9.64h.95c.04.62.28.76 1.28.76s1.2-.14 1.2-.85c0-.66-.2-.85-1.2-1.07-1.79-.38-2.18-.7-2.18-1.86C8.15 5.3 8.54 5 10.31 5c1.67 0 2.04.26 2.07 1.42h-.95c-.02-.43-.23-.53-1.1-.53-1 0-1.22.14-1.22.74 0 .52.22.7 1.24.92 1.76.38 2.15.73 2.15 2 0 1.44-.4 1.75-2.24 1.75-1.8 0-2.18-.3-2.15-1.66m-3 1.57V5.99H3.5v-.9h4.21v.9H6.1v5.22z"/>
-  </symbol>
-  <symbol id="supaterm-file-icon-javascript-test" viewBox="0 0 16 16" style="color: light-dark(#d52c36, #ff6762)">
-    <path fill="currentColor" d="M8 1C2.24 1 1 2.24 1 8s1.24 7 7 7 7-1.24 7-7-1.24-7-7-7" opacity=".2"/><path fill="currentColor" d="M8.1 9.64h.95c.04.62.28.76 1.28.76s1.2-.14 1.2-.85c0-.66-.2-.85-1.2-1.07-1.79-.38-2.18-.7-2.18-1.86C8.15 5.3 8.54 5 10.31 5c1.67 0 2.04.26 2.07 1.42h-.95c-.02-.43-.23-.53-1.1-.53-1 0-1.22.14-1.22.74 0 .52.22.7 1.24.92 1.76.38 2.15.73 2.15 2 0 1.44-.4 1.75-2.24 1.75-1.8 0-2.18-.3-2.15-1.66M3.5 9.5h.98c0 .76.15.92.85.92.77 0 .94-.18.94-1.02V5.1h1v4.34c0 1.54-.35 1.87-1.92 1.87-1.55 0-1.89-.32-1.86-1.8"/>
-  </symbol>
-  <symbol id="supaterm-file-icon-csharp" viewBox="0 0 16 16" style="color: light-dark(#a631be, #d568ea)">
-    <path fill="currentColor" fill-rule="evenodd" d="M8 1q.084 0 .166.021.098.023.186.075c1.055.624 4.22 2.486 5.277 3.11.085.05.15.112.209.192h-.002q.015.018.028.037a.5.5 0 0 1 .103.21q.031.102.033.21v6.29a.71.71 0 0 1-.347.616l-5.307 3.144a.68.68 0 0 1-.693 0l-5.307-3.144A.72.72 0 0 1 2 11.145V4.832a.71.71 0 0 1 .346-.612l5.288-3.126A.7.7 0 0 1 7.992 1zm2.901 4.349a3.75 3.75 0 1 0 0 5.302l-1.06-1.06a2.25 2.25 0 1 1 0-3.182z" clip-rule="evenodd"/>
-  </symbol>
-  <symbol id="supaterm-file-icon-elixir" viewBox="0 0 16 16" style="color: light-dark(#a631be, #d568ea)">
-    <path fill="currentColor" fill-rule="evenodd" d="M7.661 1.526c.309-.245.744-.008.776.384.39 4.791 3.877 4.387 4.057 8.347q.004.09.006.181a4.59 4.59 0 0 1-1.724 3.59A4.44 4.44 0 0 1 8.001 15c-2.642 0-4.522-2.256-4.5-4.797.014-1.133.384-3.134 1.35-5.09.623-1.26 1.493-2.5 2.675-3.477z" clip-rule="evenodd"/>
-  </symbol>
-  <symbol id="supaterm-file-icon-kotlin" viewBox="0 0 16 16" style="color: light-dark(#d32a61, #ff678d)">
-    <path fill="currentColor" d="M13.14 13.145a.5.5 0 0 1-.352.855H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1h9.762a.5.5 0 0 1 .348.86l-4.5 4.344a1 1 0 0 0-.01 1.429z"/>
-  </symbol>
-  <symbol id="supaterm-file-icon-objc" viewBox="0 0 16 16" style="color: light-dark(#d5512f, #ff8c5b)">
-    <path fill="currentColor" fill-rule="evenodd" d="M8 1q.084 0 .166.021.098.023.186.075c1.055.624 4.22 2.486 5.277 3.11.085.05.15.112.209.192h-.002q.015.018.028.037a.5.5 0 0 1 .103.21q.031.102.033.21v6.29a.71.71 0 0 1-.347.616l-5.307 3.144a.68.68 0 0 1-.693 0l-5.307-3.144A.72.72 0 0 1 2 11.145V4.832a.71.71 0 0 1 .346-.612l5.288-3.126A.7.7 0 0 1 7.992 1zm2.901 4.349a3.75 3.75 0 1 0 0 5.302l-1.06-1.06a2.25 2.25 0 1 1 0-3.182z" clip-rule="evenodd"/>
-  </symbol>
-  <symbol id="supaterm-file-icon-pnpm" viewBox="0 0 16 16" style="color: light-dark(#d47628, #ffa359)">
-    <path fill="currentColor" d="M4.5 11a.5.5 0 0 1 .5.5v3a.5.5 0 0 1-.5.5h-3a.5.5 0 0 1-.5-.5v-3a.5.5 0 0 1 .5-.5zm5 0a.5.5 0 0 1 .5.5v3a.5.5 0 0 1-.5.5h-3a.5.5 0 0 1-.5-.5v-3a.5.5 0 0 1 .5-.5zm5 0a.5.5 0 0 1 .5.5v3a.5.5 0 0 1-.5.5h-3a.5.5 0 0 1-.5-.5v-3a.5.5 0 0 1 .5-.5zm-5-5a.5.5 0 0 1 .5.5v3a.5.5 0 0 1-.5.5h-3a.5.5 0 0 1-.5-.5v-3a.5.5 0 0 1 .5-.5z" opacity=".4"/><path fill="currentColor" d="M14.5 6a.5.5 0 0 1 .5.5v3a.5.5 0 0 1-.5.5h-3a.5.5 0 0 1-.5-.5v-3a.5.5 0 0 1 .5-.5zm-10-5a.5.5 0 0 1 .5.5v3a.5.5 0 0 1-.5.5h-3a.5.5 0 0 1-.5-.5v-3a.5.5 0 0 1 .5-.5zm5 0a.5.5 0 0 1 .5.5v3a.5.5 0 0 1-.5.5h-3a.5.5 0 0 1-.5-.5v-3a.5.5 0 0 1 .5-.5zm5 0a.5.5 0 0 1 .5.5v3a.5.5 0 0 1-.5.5h-3a.5.5 0 0 1-.5-.5v-3a.5.5 0 0 1 .5-.5z"/>
-  </symbol>
-  <symbol id="supaterm-file-icon-vitest" viewBox="0 0 16 16" style="color: light-dark(#199f43, #5ecc71)">
-    <path fill="currentColor" d="M7.734 14.318a.36.36 0 0 1-.522.114l-6.065-4.395A.36.36 0 0 1 1 9.748V4.452a.36.36 0 0 1 .569-.29L5.277 6.85a.72.72 0 0 0 1.047-.227l3.072-5.44A.36.36 0 0 1 9.708 1h4.932c.275 0 .448.294.313.532z"/>
-  </symbol>
-  <symbol id="supaterm-file-icon-rolldown" viewBox="0 0 16 16" style="color: light-dark(#d5512f, #ff8c5b)">
-    <path fill="currentColor" d="M13.466 1c.291 0 .45.35.264.582l-3.18 3.933c-.375.462-.056 1.165.529 1.165h3.076c.292 0 .451.35.264.582l-6.154 7.61a.338.338 0 0 1-.53 0l-6.154-7.61c-.187-.231-.028-.582.264-.582H4.92c.584 0 .903-.703.53-1.165L2.268 1.582C2.082 1.351 2.242 1 2.534 1z"/>
-  </symbol>
 </svg>`;
+
+// @pierre/trees colors a built-in icon by its token, which only its own name table sets.
+// `token` is outside its RemappedIcon type; the resolver spreads the entry, so it reaches the icon.
+const builtInIcon = (token: string) => ({ name: `file-tree-builtin-${token}`, token });
 
 export const SUPATERM_PIERRE_ICONS = {
   set: "complete",
   colored: true,
   spriteSheet: SUPATERM_FILE_ICON_SPRITE,
   byFileName: {
-    "package.json": "file-tree-builtin-npm",
-    "tsconfig.json": "file-tree-builtin-typescript",
-    "agents.md": "supaterm-file-icon-agents",
-    "agents.override.md": "supaterm-file-icon-agents",
-    "pnpm-lock.yaml": "supaterm-file-icon-pnpm",
-    "pnpm-lock.yml": "supaterm-file-icon-pnpm",
-    "pnpm-workspace.yaml": "supaterm-file-icon-pnpm",
-    "pnpm-workspace.yml": "supaterm-file-icon-pnpm",
-    "pnpmfile.js": "supaterm-file-icon-pnpm",
-    "pnpmfile.cjs": "supaterm-file-icon-pnpm",
-    "mix.lock": "supaterm-file-icon-elixir",
-    "vitest.config.js": "supaterm-file-icon-vitest",
-    "vitest.config.ts": "supaterm-file-icon-vitest",
-    "vitest.config.mjs": "supaterm-file-icon-vitest",
-    "vitest.config.mts": "supaterm-file-icon-vitest",
-    "vitest.config.cjs": "supaterm-file-icon-vitest",
-    "vitest.config.cts": "supaterm-file-icon-vitest",
-    "vitest.workspace.js": "supaterm-file-icon-vitest",
-    "vitest.workspace.ts": "supaterm-file-icon-vitest",
-    "vitest.workspace.mjs": "supaterm-file-icon-vitest",
-    "vitest.workspace.mts": "supaterm-file-icon-vitest",
-    "rolldown.config.js": "supaterm-file-icon-rolldown",
-    "rolldown.config.ts": "supaterm-file-icon-rolldown",
-    "rolldown.config.mjs": "supaterm-file-icon-rolldown",
-    "rolldown.config.mts": "supaterm-file-icon-rolldown",
-    "rolldown.config.cjs": "supaterm-file-icon-rolldown",
-    "rolldown.config.cts": "supaterm-file-icon-rolldown",
-    ".oxlintrc.jsonc": "file-tree-builtin-oxc",
-    "oxlint.config.ts": "file-tree-builtin-oxc",
-    "oxlint.config.mts": "file-tree-builtin-oxc",
-    ".oxfmtrc.json": "file-tree-builtin-oxc",
-    ".oxfmtrc.jsonc": "file-tree-builtin-oxc",
-    "oxfmt.config.ts": "file-tree-builtin-oxc",
-    "oxfmt.config.mts": "file-tree-builtin-oxc",
+    "tsconfig.json": builtInIcon("typescript"),
   },
   byFileExtension: {
     ...Object.fromEntries(
       VIDEO_FILE_EXTENSIONS.map((extension) => [extension, "supaterm-file-icon-video"]),
     ),
-    "test.js": "supaterm-file-icon-javascript-test",
-    "spec.js": "supaterm-file-icon-javascript-test",
-    "test.jsx": "supaterm-file-icon-javascript-test",
-    "spec.jsx": "supaterm-file-icon-javascript-test",
-    "test.ts": "supaterm-file-icon-typescript-test",
-    "spec.ts": "supaterm-file-icon-typescript-test",
-    "test.tsx": "supaterm-file-icon-typescript-test",
-    "spec.tsx": "supaterm-file-icon-typescript-test",
-    m: "supaterm-file-icon-objc",
-    mm: "supaterm-file-icon-objc",
     pdf: "supaterm-file-icon-pdf",
     doc: "supaterm-file-icon-word",
     docx: "supaterm-file-icon-word",
@@ -204,20 +134,15 @@ export const SUPATERM_PIERRE_ICONS = {
     pptx: "supaterm-file-icon-slides",
     odp: "supaterm-file-icon-slides",
     epub: "supaterm-file-icon-epub",
-    cs: "supaterm-file-icon-csharp",
-    csx: "supaterm-file-icon-csharp",
+    csx: builtInIcon("csharp"),
     dart: "supaterm-file-icon-dart",
     diff: "supaterm-file-icon-diff",
     patch: "supaterm-file-icon-diff",
-    ex: "supaterm-file-icon-elixir",
-    exs: "supaterm-file-icon-elixir",
     hs: "supaterm-file-icon-haskell",
-    heic: "file-tree-builtin-image",
-    heif: "file-tree-builtin-image",
+    heic: builtInIcon("image"),
+    heif: builtInIcon("image"),
     lhs: "supaterm-file-icon-haskell",
     java: "supaterm-file-icon-java",
-    kt: "supaterm-file-icon-kotlin",
-    kts: "supaterm-file-icon-kotlin",
     lua: "supaterm-file-icon-lua",
     luau: "supaterm-file-icon-lua",
     php: "supaterm-file-icon-php",
