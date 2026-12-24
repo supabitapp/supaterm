@@ -79,7 +79,7 @@ test(
     await connected.promise;
     await supaterm.open(started);
     await expect(screen.getByText("50%")).toBeVisible();
-    await screen.getByRole("button", "Cancel").tap();
+    await screen.getByRole("button", "Stop generation").tap();
     await app.screenshot("after-cancel");
 
     // The project's own checkout is the only one left once the cancel has cleaned up.

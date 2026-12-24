@@ -4541,6 +4541,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     <WorktreeSetupCard
       key={`${props.threadId}:${worktreeSetup.generation}`}
       {...worktreeSetup.card}
+      environmentId={props.environmentId}
       exiting={worktreeSetup.exiting}
       chipCarried={setupFoldRowId !== null}
       onOpenDetails={openSetupDetails}
