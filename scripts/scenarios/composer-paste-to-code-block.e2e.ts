@@ -27,21 +27,41 @@ test(
       editor.dispatchEvent(
         new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
       );
-      editor.blur();
-      clipboardData.setData("text/plain", "Setup guide");
-      clipboardData.setData("text/html", '<a href="https://example.com/setup">Setup guide</a>');
-      document.body.dispatchEvent(
-        new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
-      );
       return null;
     });
-
-    await app.screenshot("pasted-into-code-block");
-    const code = await browser.evaluate(() => {
-      return (
-        document.querySelector('[data-testid="composer-editor"] pre code')?.textContent ?? null
+    const pasteUnfocused = (text: string, html: string) =>
+      browser.evaluate(
+        (clipboard) => {
+          const active = document.activeElement;
+          if (active instanceof HTMLElement) active.blur();
+          const clipboardData = new DataTransfer();
+          clipboardData.setData("text/plain", clipboard.text);
+          clipboardData.setData("text/html", clipboard.html);
+          document.body.dispatchEvent(
+            new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
+          );
+          return null;
+        },
+        { text, html },
       );
-    });
-    expect(code).toBe("prefix Setup guide");
+    const readCode = () =>
+      browser.evaluate(() => {
+        return (
+          document.querySelector('[data-testid="composer-editor"] pre code')?.textContent ?? null
+        );
+      });
+
+    await pasteUnfocused("Setup guide", '<a href="https://example.com/setup">Setup guide</a>');
+    await app.screenshot("pasted-into-code-block");
+    expect(await readCode()).toBe("prefix Setup guide");
+
+    const key = `ghp_${"aB3dEF5gH7jK".repeat(3)}`;
+    await pasteUnfocused(
+      `Setup guide\n${key}`,
+      `<p><a href="https://example.com/setup">Setup guide</a></p><p>${key}</p>`,
+    );
+    await screen.getByText("GITHUB_TOKEN").waitFor();
+    await app.screenshot("pasted-key-beside-code-block");
+    expect((await readCode())?.trimEnd()).toBe("prefix Setup guideSetup guide");
   },
 );
