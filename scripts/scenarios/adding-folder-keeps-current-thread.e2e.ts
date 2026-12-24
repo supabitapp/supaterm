@@ -93,7 +93,7 @@ test(
     await browser.keyboard.press("Enter");
     const reply = browser.locator("html[data-scenario-create-reply=ready]");
     await reply.waitFor();
-    await browser.keyboard.press("Escape");
+    await browser.keyboard.press("ControlOrMeta+k");
     await palette.waitFor({ state: "hidden" });
     await browser.keyboard.press("ControlOrMeta+k");
     await palette.getByRole("combobox").fill("Other work");

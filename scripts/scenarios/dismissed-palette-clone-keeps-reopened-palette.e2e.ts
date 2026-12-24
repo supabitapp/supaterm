@@ -111,7 +111,7 @@ test(
       await palette.getByRole("combobox").fill(`${project}-copy`);
       await palette.getByRole("button", /^(?:Create & )?Clone \(/).tap();
       await browser.locator("html[data-scenario-clone-reply=ready]").waitFor();
-      await browser.keyboard.press("Escape");
+      await browser.keyboard.press("ControlOrMeta+k");
       await palette.waitFor({ state: "hidden" });
       await browser.keyboard.press("ControlOrMeta+k");
       await palette.getByRole("combobox").fill("Current work");
