@@ -1904,10 +1904,8 @@ code,
 .chat-markdown .chat-markdown-table-container {
   --table-copy-room: 1.875rem;
   margin-bottom: var(--table-copy-room);
-}
 
-@media (min-width: 40rem) {
-  .chat-markdown .chat-markdown-table-container {
+  @variant sm {
     --table-copy-room: 1.625rem;
   }
 }

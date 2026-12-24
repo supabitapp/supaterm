@@ -1,9 +1,9 @@
-import type { ComponentProps } from "react";
+import type { ReactNode } from "react";
 
 import { cn } from "../../lib/utils";
 
 const CARD_SURFACE_CLASS =
-  "bg-background bg-linear-to-b from-foreground/[0.035] to-foreground/[0.035] dark:from-foreground/5 dark:to-foreground/5";
+  "bg-background bg-linear-to-b from-(--settings-surface) to-(--settings-surface)";
 
 export const DIAGNOSTICS_WIDE_ONLY_CELL_CLASS = "hidden @4xl/diagnostics:table-cell";
 
@@ -19,17 +19,19 @@ export function diagnosticsZeroClass(value: number): string {
 
 export function DiagnosticsTableHead({
   sticky = false,
-  className,
-  ...props
-}: ComponentProps<"thead"> & { sticky?: boolean }) {
+  children,
+}: {
+  sticky?: boolean;
+  children: ReactNode;
+}) {
   return (
     <thead
-      {...props}
       className={cn(
         "border-b border-border/60 text-xs text-muted-foreground [&_th]:py-2 [&_th]:font-medium [&_th]:whitespace-nowrap",
         sticky && cn("sticky top-0 z-10", CARD_SURFACE_CLASS),
-        className,
       )}
-    />
+    >
+      {children}
+    </thead>
   );
 }

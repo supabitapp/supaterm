@@ -266,7 +266,6 @@ export function BranchPickerRefItem({
     <ComboboxItem
       variant="check"
       disabled={disabled}
-      hideIndicator
       key={itemValue}
       index={index}
       value={value ?? itemValue}

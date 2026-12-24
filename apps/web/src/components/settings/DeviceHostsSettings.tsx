@@ -8,7 +8,7 @@ import { Tooltip, TooltipTrigger, TooltipPopup } from "../ui/tooltip";
 import { AppleIcon, AndroidIcon } from "../Icons";
 import { Spinner } from "../ui/spinner";
 import type { EnvironmentId, SshDeviceHostConfig } from "@supaterm/contracts";
-import { randomUUID } from "../../lib/utils";
+import { cn, randomUUID } from "../../lib/utils";
 import { useInlineConfirm } from "../../hooks/useInlineConfirm";
 import { useState } from "react";
 import { deviceEnvironment, deviceHostStatesAtom } from "../../state/device";
@@ -73,7 +73,7 @@ export function DeviceHostsSettings(props: { environmentId: EnvironmentId | null
     hosts: environment.serverConfig?.settings.deviceHosts ?? [],
   }));
   const groupedHosts = groupDeviceHosts(hostEnvironments);
-  const { reason: lockedReason } = useSettingsControlLock({
+  const { reason: lockedReason, unavailable } = useSettingsControlLock({
     serverScoped: true,
     settingKeys: ["deviceHosts"],
   });
@@ -159,12 +159,7 @@ export function DeviceHostsSettings(props: { environmentId: EnvironmentId | null
       <PlusIcon aria-hidden /> <T>Add host</T>
     </Button>
   );
-  const addAction =
-    lockedReason === undefined ? (
-      addButton
-    ) : (
-      <SettingsInertControl reason={lockedReason}>{addButton}</SettingsInertControl>
-    );
+  const addAction = <SettingsInertControl reason={lockedReason}>{addButton}</SettingsInertControl>;
   const description = gt`Remote machines with simulators or emulators, reached over SSH.`;
   const empty =
     props.environmentId !== null && hostEnvironments.every(({ hosts }) => hosts.length === 0);
@@ -186,7 +181,10 @@ export function DeviceHostsSettings(props: { environmentId: EnvironmentId | null
           action={addAction}
         />
       ) : (
-        <div className="@container/settings-row px-3 py-0.5 sm:px-4">
+        <div
+          inert={unavailable}
+          className={cn("@container/settings-row px-3 py-0.5 sm:px-4", unavailable && "opacity-50")}
+        >
           {hostEnvironments.length > 1 && groupedHosts === null ? (
             <div className="space-y-2 py-2.5">
               {hostEnvironments.map((environment) => (

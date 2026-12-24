@@ -15,22 +15,59 @@ import {
 } from "../ui/empty";
 import { PullRequestGlyph } from "./pullRequestIcons";
 import { T, useGT, Var } from "gt-react";
+import type { ReactNode } from "react";
 
 function shortQuery(query: string): string {
   return query.length <= 48 ? query : `${graphemePrefix(query, 48).trimEnd()}…`;
 }
 
-export function QuotedSearchQuery({ query }: { query: string }) {
+export function SearchEmptyState({
+  icon,
+  title,
+  query,
+  hint,
+  refreshing,
+  onClearQuery,
+  onRefresh,
+}: {
+  icon: ReactNode;
+  title: ReactNode;
+  query: string;
+  hint: ReactNode;
+  refreshing: boolean;
+  onClearQuery: () => void;
+  onRefresh: () => void;
+}) {
+  const gt = useGT();
   return (
-    <span className="flex max-w-full justify-center">
-      <T>
-        “
-        <span dir="auto" className="line-clamp-1 min-w-0 text-start break-all">
-          <Var>{query}</Var>
-        </span>
-        ”
-      </T>
-    </span>
+    <Empty>
+      <EmptyMedia variant="icon">{icon}</EmptyMedia>
+      <EmptyHeader className="max-w-[min(100%,24rem)]">
+        <EmptyTitle>{title}</EmptyTitle>
+        <EmptyDescription className="max-w-full">
+          <span className="flex max-w-full justify-center">
+            <T>
+              “
+              <span dir="auto" className="line-clamp-1 min-w-0 text-start break-all">
+                <Var>{query}</Var>
+              </span>
+              ”
+            </T>
+          </span>
+          {hint}
+        </EmptyDescription>
+      </EmptyHeader>
+      <div className="flex flex-wrap justify-center gap-2">
+        <Button size="sm" variant="outline" onClick={onClearQuery}>
+          <SearchIcon className="size-3.5" />
+          <T>Clear search</T>
+        </Button>
+        <Button size="sm" variant="outline" disabled={refreshing} onClick={onRefresh}>
+          <RefreshIcon size="sm" refreshing={refreshing} />
+          {refreshing ? gt`Checking…` : gt`Check again`}
+        </Button>
+      </div>
+    </Empty>
   );
 }
 
@@ -100,31 +137,19 @@ export function PullRequestListEmptyState({
 
   if (query.length > 0) {
     return (
-      <Empty>
-        <PullRequestEmptyMedia />
-        <EmptyHeader className="max-w-[min(100%,24rem)]">
-          <EmptyTitle>
-            <T>No pull requests match</T>
-          </EmptyTitle>
-          <EmptyDescription className="max-w-full">
-            <QuotedSearchQuery query={shownQuery} />
-            <T>
-              The hosts were searched for it. Try fewer words, or search by number, author or
-              branch.
-            </T>
-          </EmptyDescription>
-        </EmptyHeader>
-        <div className="flex flex-wrap justify-center gap-2">
-          <Button size="sm" variant="outline" onClick={onClearQuery}>
-            <SearchIcon className="size-3.5" />
-            <T>Clear search</T>
-          </Button>
-          <Button size="sm" variant="outline" disabled={refreshing} onClick={onRefresh}>
-            <RefreshIcon size="sm" refreshing={refreshing} />
-            {refreshing ? gt`Checking…` : gt`Check again`}
-          </Button>
-        </div>
-      </Empty>
+      <SearchEmptyState
+        icon={<PullRequestGlyph.pullRequest />}
+        title={<T>No pull requests match</T>}
+        query={shownQuery}
+        hint={
+          <T>
+            The hosts were searched for it. Try fewer words, or search by number, author or branch.
+          </T>
+        }
+        refreshing={refreshing}
+        onClearQuery={onClearQuery}
+        onRefresh={onRefresh}
+      />
     );
   }
 

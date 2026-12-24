@@ -27,7 +27,7 @@ export function SettingsStatusRow({
           aria-hidden
         >
           {icon}
-          <span className="pointer-events-none absolute -left-1 -top-1 flex size-3 items-center justify-center rounded-full bg-background before:absolute before:inset-0 before:rounded-full before:bg-card/40 in-data-settings-page-scroll:before:bg-foreground/[0.035] dark:in-data-settings-page-scroll:before:bg-foreground/5">
+          <span className="pointer-events-none absolute -left-1 -top-1 flex size-3 items-center justify-center rounded-full bg-background before:absolute before:inset-0 before:rounded-full before:bg-(--settings-surface)">
             <span className={cn("relative size-2 rounded-full", dotClassName)} />
           </span>
         </span>

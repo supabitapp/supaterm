@@ -58,7 +58,6 @@ import { invitationFromWords, type DeviceInvitation, type PairingMode } from "./
 import { togglePairingScopeSelection } from "./ConnectionsSettings.logic";
 import { msg, T, useGT, useMessages } from "gt-react";
 
-const permissionList = "divide-y divide-border overflow-hidden rounded-xl border";
 const permissionRow =
   "flex cursor-pointer gap-3 px-3.5 py-2.5 hover:bg-muted/50 has-disabled:cursor-default";
 
@@ -317,7 +316,7 @@ export function CreatePairingLinkDialog({
                   setPreset(value);
                 }}
               >
-                <div className={permissionList}>
+                <div className="divide-y divide-border overflow-hidden rounded-xl border">
                   {PERMISSION_PRESETS.map((option) => {
                     const { value, label, icon: Icon } = option;
                     return (

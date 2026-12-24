@@ -551,8 +551,8 @@ export function AddProviderInstanceDialog({
                   </div>
                   {/* WizardPanel already animates its height, so the fold opens without its own. */}
                   <CollapsiblePanel animate={false}>
-                    <div className="space-y-4 pt-4 empty:hidden">
-                      {!acpRegistryAllowed ? null : (
+                    {acpRegistryAllowed ? (
+                      <div className="space-y-4 pt-4">
                         <div className="flex items-center gap-3 text-xs text-muted-foreground">
                           <div aria-hidden className="flex-1 border-t border-border/70" />
                           <span>
@@ -560,72 +560,72 @@ export function AddProviderInstanceDialog({
                           </span>
                           <div aria-hidden className="flex-1 border-t border-border/70" />
                         </div>
-                      )}
-                      {!acpRegistryAllowed ? null : isAcpRegistry && isManualAcpConfiguration ? (
-                        <div className="grid gap-4">
-                          <div className="flex items-start justify-between gap-3">
-                            <div>
-                              <h3 className="text-sm font-medium text-foreground">
-                                {isLocalAcp ? gt`Local ACP command` : gt`Enter manually`}
-                              </h3>
-                              <p className="mt-0.5 text-xs text-muted-foreground">
-                                {isLocalAcp
-                                  ? gt`Run an installed ACP executable on ${{ environment: environmentLabel }}.`
-                                  : gt`Enter an official registry ID and any local executable or auth override.`}
-                              </p>
+                        {isAcpRegistry && isManualAcpConfiguration ? (
+                          <div className="grid gap-4">
+                            <div className="flex items-start justify-between gap-3">
+                              <div>
+                                <h3 className="text-sm font-medium text-foreground">
+                                  {isLocalAcp ? gt`Local ACP command` : gt`Enter manually`}
+                                </h3>
+                                <p className="mt-0.5 text-xs text-muted-foreground">
+                                  {isLocalAcp
+                                    ? gt`Run an installed ACP executable on ${{ environment: environmentLabel }}.`
+                                    : gt`Enter an official registry ID and any local executable or auth override.`}
+                                </p>
+                              </div>
+                              <Button
+                                onClick={() => {
+                                  setIsManualAcpConfiguration(false);
+                                  setHasAttemptedSubmit(false);
+                                }}
+                                size="xs"
+                                variant="ghost"
+                              >
+                                <T>Search registry</T>
+                              </Button>
                             </div>
-                            <Button
-                              onClick={() => {
-                                setIsManualAcpConfiguration(false);
-                                setHasAttemptedSubmit(false);
-                              }}
-                              size="xs"
-                              variant="ghost"
-                            >
-                              <T>Search registry</T>
-                            </Button>
-                          </div>
-                          <SettingsGroup variant="plain" className="-mx-3 sm:-mx-4">
-                            <ProviderSettingsForm
-                              definition={driverOption}
-                              value={configDraft}
-                              idPrefix="add-provider-acpRegistry-manual"
-                              onChange={setConfigDraft}
-                              environmentId={environmentId}
-                            />
-                            {isLocalAcp ? (
-                              <ProviderEnvironmentSection
-                                environment={localEnvironment}
-                                onChange={setLocalEnvironment}
-                                secretSources={secretSources}
+                            <SettingsGroup variant="bleed">
+                              <ProviderSettingsForm
+                                definition={driverOption}
+                                value={configDraft}
+                                idPrefix="add-provider-acpRegistry-manual"
+                                onChange={setConfigDraft}
                                 environmentId={environmentId}
                               />
+                              {isLocalAcp ? (
+                                <ProviderEnvironmentSection
+                                  environment={localEnvironment}
+                                  onChange={setLocalEnvironment}
+                                  secretSources={secretSources}
+                                  environmentId={environmentId}
+                                />
+                              ) : null}
+                            </SettingsGroup>
+                            {isAcpRegistry && hasAttemptedSubmit && acpSelectionError ? (
+                              <p role="alert" className="text-2xs text-destructive">
+                                {acpSelectionError}
+                              </p>
                             ) : null}
-                          </SettingsGroup>
-                          {isAcpRegistry && hasAttemptedSubmit && acpSelectionError ? (
-                            <p role="alert" className="text-2xs text-destructive">
-                              {acpSelectionError}
-                            </p>
-                          ) : null}
-                        </div>
-                      ) : (
-                        <>
-                          <AcpRegistrySearchStep
-                            environmentId={environmentId}
-                            registry={registry}
-                            providerInstances={settings.providerInstances}
-                            onPrepared={handleAcpPrepared}
-                            onManualConfiguration={handleManualAcpConfiguration}
-                            onLocalConfiguration={handleLocalAcpConfiguration}
-                          />
-                          {isAcpRegistry && hasAttemptedSubmit && acpSelectionError ? (
-                            <p role="alert" className="mt-2 text-2xs text-destructive">
-                              {acpSelectionError}
-                            </p>
-                          ) : null}
-                        </>
-                      )}
-                    </div>
+                          </div>
+                        ) : (
+                          <>
+                            <AcpRegistrySearchStep
+                              environmentId={environmentId}
+                              registry={registry}
+                              providerInstances={settings.providerInstances}
+                              onPrepared={handleAcpPrepared}
+                              onManualConfiguration={handleManualAcpConfiguration}
+                              onLocalConfiguration={handleLocalAcpConfiguration}
+                            />
+                            {isAcpRegistry && hasAttemptedSubmit && acpSelectionError ? (
+                              <p role="alert" className="mt-2 text-2xs text-destructive">
+                                {acpSelectionError}
+                              </p>
+                            ) : null}
+                          </>
+                        )}
+                      </div>
+                    ) : null}
                   </CollapsiblePanel>
                 </Collapsible>
               ) : null}
@@ -668,8 +668,8 @@ export function AddProviderInstanceDialog({
               ) : null}
 
               <SettingsGroup
-                variant="plain"
-                className={cn("-mx-3 sm:-mx-4", wizardStep !== identityStep && "hidden")}
+                variant="bleed"
+                className={cn(wizardStep !== identityStep && "hidden")}
               >
                 <SettingsRow
                   title={
@@ -752,10 +752,7 @@ export function AddProviderInstanceDialog({
               </SettingsGroup>
 
               {!isAcpRegistry && driverSettingsFields.length > 0 ? (
-                <SettingsGroup
-                  variant="plain"
-                  className={cn("-mx-3 sm:-mx-4", wizardStep !== 2 && "hidden")}
-                >
+                <SettingsGroup variant="bleed" className={cn(wizardStep !== 2 && "hidden")}>
                   <ProviderSettingsForm
                     definition={driverOption}
                     value={configDraft}

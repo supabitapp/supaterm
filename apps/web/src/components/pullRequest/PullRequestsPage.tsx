@@ -1506,7 +1506,7 @@ export function PullRequestsPage() {
       triggerIcon={<ArrowDownUpIcon aria-hidden className="size-4" />}
       triggerLabel={gt({ context: "verb, sort a list" })`Sort`}
       outlined
-      compactIn="pr-list"
+      collapsible
       value={sort}
       options={resolveFilterOptions(SORT_OPTIONS, resolve)}
       onChange={(next) => updateListScope({ sort: next })}

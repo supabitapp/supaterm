@@ -31,7 +31,9 @@ function composerControlClassName(
     activeBackground
       ? "aria-pressed:bg-accent aria-pressed:text-accent-foreground aria-pressed:hover:bg-accent/80"
       : undefined,
-    iconOnly ? "aspect-square px-0" : undefined,
+    iconOnly
+      ? "aspect-square px-0"
+      : size === "setting" && "in-data-[slot=settings-row]:last:-me-2.25",
     className,
   );
 }

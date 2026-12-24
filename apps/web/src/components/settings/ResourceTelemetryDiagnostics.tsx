@@ -513,6 +513,14 @@ function IoRateCell({
   );
 }
 
+function BytesCell({ bytes }: { bytes: number }) {
+  return (
+    <td className={cn("px-3 py-2 text-right font-mono tabular-nums", diagnosticsZeroClass(bytes))}>
+      {formatBytes(bytes)}
+    </td>
+  );
+}
+
 function canSignalProcess(process: ResourceTelemetryProcess): boolean {
   return (
     process.category === "server-child" ||
@@ -760,22 +768,8 @@ function HistoryProcessTable({
                 <td className="px-3 py-2 text-right font-mono tabular-nums">
                   {formatBytes(process.peakRssBytes)}
                 </td>
-                <td
-                  className={cn(
-                    "px-3 py-2 text-right font-mono tabular-nums",
-                    diagnosticsZeroClass(process.ioReadBytes),
-                  )}
-                >
-                  {formatBytes(process.ioReadBytes)}
-                </td>
-                <td
-                  className={cn(
-                    "px-3 py-2 text-right font-mono tabular-nums",
-                    diagnosticsZeroClass(process.ioWriteBytes),
-                  )}
-                >
-                  {formatBytes(process.ioWriteBytes)}
-                </td>
+                <BytesCell bytes={process.ioReadBytes} />
+                <BytesCell bytes={process.ioWriteBytes} />
                 <td className="px-3 py-2 text-right font-mono tabular-nums text-muted-foreground">
                   {process.sampleCount}
                 </td>
@@ -840,22 +834,8 @@ function AttributionTable({
                 {entry.component}
               </td>
               <td className="truncate px-3 py-2 text-muted-foreground">{entry.operation}</td>
-              <td
-                className={cn(
-                  "px-3 py-2 text-right font-mono tabular-nums",
-                  diagnosticsZeroClass(entry.logicalReadBytes),
-                )}
-              >
-                {formatBytes(entry.logicalReadBytes)}
-              </td>
-              <td
-                className={cn(
-                  "px-3 py-2 text-right font-mono tabular-nums",
-                  diagnosticsZeroClass(entry.logicalWriteBytes),
-                )}
-              >
-                {formatBytes(entry.logicalWriteBytes)}
-              </td>
+              <BytesCell bytes={entry.logicalReadBytes} />
+              <BytesCell bytes={entry.logicalWriteBytes} />
               <td className="px-3 py-2 text-right font-mono tabular-nums">{entry.count}</td>
               <td className="px-3 py-2 text-right font-mono tabular-nums text-muted-foreground sm:pr-5">
                 {formatDurationSeconds(entry.durationMs / 1_000)}s

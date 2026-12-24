@@ -35,12 +35,7 @@ import { SettingsSwitch } from "./SettingsSwitch";
 import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
 import { Button } from "../ui/button";
-import {
-  SETTINGS_PICKER_TRIGGER_CLASSNAME,
-  SettingResetButton,
-  SettingsRow,
-  SettingsSection,
-} from "./settingsLayout";
+import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { T, useGT, msg, useMessages } from "gt-react";
 
@@ -376,7 +371,6 @@ export function SourceControlWritingSettingsSection() {
                   instanceEntries={instanceEntries}
                   modelOptionsByInstance={modelOptionsByInstance}
                   size="setting"
-                  triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
                   triggerAriaLabel={gt`Source control writer model`}
                   {...(mixedWriterModel ? { triggerLabel: gt`Mixed` } : {})}
                   {...(environmentId
@@ -421,7 +415,6 @@ export function SourceControlWritingSettingsSection() {
                   modelOptions={activeSelection.options ?? []}
                   allowPromptInjectedEffort={false}
                   size="setting"
-                  triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
                   onModelOptionsChange={(options) =>
                     updateSettings({
                       sourceControlWriterModelSelection: createModelSelection(
@@ -513,7 +506,6 @@ export function SourceControlWritingSettingsSection() {
                       instanceEntries={reviewGuideEntries}
                       modelOptionsByInstance={reviewGuideModelOptionsByInstance}
                       size="setting"
-                      triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
                       triggerAriaLabel={gt`Review guide model`}
                       {...(mixedReviewGuideModel ? { triggerLabel: gt`Mixed` } : {})}
                       getModelDisabledReason={reviewGuideModelDisabledReason}
@@ -548,7 +540,6 @@ export function SourceControlWritingSettingsSection() {
                       modelOptions={reviewGuideSelection.options ?? []}
                       allowPromptInjectedEffort={false}
                       size="setting"
-                      triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
                       onModelOptionsChange={(options) =>
                         updateSettings({
                           reviewGuideModelSelection: createModelSelection(

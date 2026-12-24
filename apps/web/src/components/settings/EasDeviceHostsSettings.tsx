@@ -12,7 +12,7 @@ import {
 } from "@supaterm/contracts";
 import { CloudIcon, PlusIcon, XIcon } from "@supaterm/icons";
 
-import { randomUUID } from "../../lib/utils";
+import { cn, randomUUID } from "../../lib/utils";
 import { deviceEasAccountCheck, deviceEnvironment } from "../../state/device";
 import { serverEnvironment } from "../../state/server";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
@@ -83,7 +83,7 @@ export function EasDeviceHostsSettings(props: { environmentId: EnvironmentId | n
   );
   const [busy, setBusy] = useState(false);
   const disabled = !canConfigure || projectScope || busy || !props.environmentId;
-  const { reason: lockedReason } = useSettingsControlLock({
+  const { reason: lockedReason, unavailable } = useSettingsControlLock({
     serverScoped: true,
     settingKeys: ["easDeviceHosts"],
   });
@@ -116,12 +116,7 @@ export function EasDeviceHostsSettings(props: { environmentId: EnvironmentId | n
       <PlusIcon aria-hidden /> <T>Add Expo host</T>
     </Button>
   );
-  const addAction =
-    lockedReason === undefined ? (
-      addButton
-    ) : (
-      <SettingsInertControl reason={lockedReason}>{addButton}</SettingsInertControl>
-    );
+  const addAction = <SettingsInertControl reason={lockedReason}>{addButton}</SettingsInertControl>;
   const description = gt`Run iOS Simulators in Expo's cloud from this environment. Sessions bill the Expo account until they stop, so each host caps how many run and how long. Editing or removing a host stops its sessions.`;
   const empty = hosts.length === 0;
   return (
@@ -134,7 +129,10 @@ export function EasDeviceHostsSettings(props: { environmentId: EnvironmentId | n
       {empty ? (
         <SettingsEmptyRow title={gt`No Expo hosts`} description={description} action={addAction} />
       ) : (
-        <div className="@container/settings-row px-3 py-0.5 sm:px-4">
+        <div
+          inert={unavailable}
+          className={cn("@container/settings-row px-3 py-0.5 sm:px-4", unavailable && "opacity-50")}
+        >
           <ul className="divide-y divide-border/40">
             {hosts.map((host) => (
               <li

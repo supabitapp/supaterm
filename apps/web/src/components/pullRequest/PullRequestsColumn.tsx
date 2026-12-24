@@ -267,7 +267,7 @@ export function PullRequestsColumn({
                 iconOnly={host !== undefined}
                 triggerIcon={<PlugIcon aria-hidden className="size-4" />}
                 triggerLabel={gt`All providers`}
-                compactIn="pr-list"
+                collapsible
                 value={host ?? ""}
                 options={hostMenuOptions}
                 onChange={(next) => onHost(next === "" ? undefined : next)}

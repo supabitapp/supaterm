@@ -960,7 +960,6 @@ export function AutomationEditorDialog({
                     modelOptionsByInstance={modelOptionsByInstance}
                     isComposerOwned={false}
                     size="setting"
-                    triggerClassName="min-w-0 max-w-none shrink-0"
                     onInstanceModelChange={(instanceId, model) => {
                       if (
                         instanceId === activeSelection?.instanceId &&
@@ -982,7 +981,6 @@ export function AutomationEditorDialog({
                       allowPromptInjectedEffort={false}
                       disabled={saving || !connected}
                       size="setting"
-                      triggerClassName="min-w-0 max-w-none shrink-0"
                       onModelOptionsChange={(options) =>
                         setDraft((current) => ({
                           ...current,
@@ -1608,6 +1606,7 @@ export function AutomationEditorDialog({
               environment?.serverConfig?.environment.capabilities.scheduledTaskSendMode === true ? (
                 <Field
                   label={gt({ context: "how a scheduled task sends its prompt" })`Delivery`}
+                  description={m(SCHEDULED_TASK_SEND_MODE_COPY[draft.sendMode].description)}
                   htmlFor="scheduled-task-send-mode"
                 >
                   <Select
@@ -1636,9 +1635,6 @@ export function AutomationEditorDialog({
                       ))}
                     </SelectPopup>
                   </Select>
-                  <p className="text-xs text-muted-foreground">
-                    {m(SCHEDULED_TASK_SEND_MODE_COPY[draft.sendMode].description)}
-                  </p>
                 </Field>
               ) : null}
             </FieldGroup>

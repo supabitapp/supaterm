@@ -968,22 +968,6 @@ function useCutOffText() {
   };
 }
 
-function WhenExpressionTooltipLabel({ expression }: { expression: string }) {
-  return (
-    <span dir="ltr" className="font-mono wrap-anywhere">
-      {expression}
-    </span>
-  );
-}
-
-function ReadOnlyWhenExpression({ expression }: { expression: string }) {
-  return (
-    <span dir="ltr" className="min-w-0 py-1 font-mono text-xs wrap-anywhere text-muted-foreground">
-      {expression}
-    </span>
-  );
-}
-
 function WhenClauseControl({
   editLabel,
   expression,
@@ -1012,7 +996,6 @@ function WhenClauseControl({
     popover.setOpen(open);
     if (!open) onValidityChange(true);
   };
-  const anchoredToMenu = popover.fromMenu && menuAnchor !== undefined;
   const text = useCutOffText();
 
   return (
@@ -1027,7 +1010,11 @@ function WhenClauseControl({
       >
         <SharedTooltipTrigger
           disabled={!text.cutOff}
-          label={<WhenExpressionTooltipLabel expression={expression} />}
+          label={
+            <span dir="ltr" className="font-mono wrap-anywhere">
+              {expression}
+            </span>
+          }
           render={
             <PopoverTrigger
               render={<Button variant="ghost-muted" size="xs" className="min-w-0 shrink" />}
@@ -1052,7 +1039,7 @@ function WhenClauseControl({
       <PopoverContent
         align="start"
         sideOffset={6}
-        {...(anchoredToMenu ? { anchor: menuAnchor, finalFocus: menuFinalFocus } : {})}
+        {...(popover.fromMenu ? { anchor: menuAnchor, finalFocus: menuFinalFocus } : {})}
       >
         <WhenExpressionBuilder
           key={popover.openCount}
@@ -1066,17 +1053,6 @@ function WhenClauseControl({
   );
 }
 
-interface KeybindingRowMenuProps {
-  row: KeybindingRow;
-  isSaving: boolean;
-  triggerRef: RefObject<HTMLButtonElement | null>;
-  whenExpression: string | null;
-  onEditWhen: () => void;
-  onReset: (row: KeybindingRow) => void;
-  onUnassign: (row: KeybindingRow) => void;
-  onRemove: (row: KeybindingRow) => void;
-}
-
 function KeybindingRowMenu({
   row,
   isSaving,
@@ -1086,7 +1062,16 @@ function KeybindingRowMenu({
   onReset,
   onUnassign,
   onRemove,
-}: KeybindingRowMenuProps) {
+}: {
+  row: KeybindingRow;
+  isSaving: boolean;
+  triggerRef: RefObject<HTMLButtonElement | null>;
+  whenExpression: string | null;
+  onEditWhen: () => void;
+  onReset: (row: KeybindingRow) => void;
+  onUnassign: (row: KeybindingRow) => void;
+  onRemove: (row: KeybindingRow) => void;
+}) {
   const gt = useGT();
   const m = useMessages();
   const canReset = row.source === "Custom" && row.defaultKey !== null;
@@ -1237,14 +1222,6 @@ function KeybindingRowShell({
   );
 }
 
-function KeybindingHoverRowMenu(props: KeybindingRowMenuProps) {
-  return (
-    <span className="flex items-center opacity-0 transition-opacity @max-[32rem]/keybinding-row:opacity-100 group-focus-within/row:opacity-100 group-hover/row:opacity-100 has-data-popup-open:opacity-100 pointer-coarse:opacity-100">
-      <KeybindingRowMenu {...props} />
-    </span>
-  );
-}
-
 const KeybindingSettingsRow = memo(function KeybindingSettingsRow(props: KeybindingRowProps) {
   const { row, isSaving, anchorId, allRows, variables, onSave, onReset, onUnassign, onRemove } =
     props;
@@ -1295,16 +1272,18 @@ const KeybindingSettingsRow = memo(function KeybindingSettingsRow(props: Keybind
       keys={
         <>
           <KeybindingConflictWarning labels={editor.conflictLabels} />
-          <KeybindingHoverRowMenu
-            row={row}
-            isSaving={isSaving}
-            triggerRef={menuTriggerRef}
-            whenExpression={showsCondition ? editor.whenDraftExpression : null}
-            onEditWhen={() => whenPopover.setOpen(true, true)}
-            onReset={onReset}
-            onUnassign={onUnassign}
-            onRemove={onRemove}
-          />
+          <span className="flex items-center opacity-0 transition-opacity @max-[32rem]/keybinding-row:opacity-100 group-focus-within/row:opacity-100 group-hover/row:opacity-100 has-data-popup-open:opacity-100 pointer-coarse:opacity-100">
+            <KeybindingRowMenu
+              row={row}
+              isSaving={isSaving}
+              triggerRef={menuTriggerRef}
+              whenExpression={showsCondition ? editor.whenDraftExpression : null}
+              onEditWhen={() => whenPopover.setOpen(true, true)}
+              onReset={onReset}
+              onUnassign={onUnassign}
+              onRemove={onRemove}
+            />
+          </span>
           <KeybindingKeyControl row={row} editor={editor} isSaving={isSaving} />
         </>
       }
@@ -1469,17 +1448,11 @@ function NewKeybindingCommandSelect({
   );
 }
 
-function NewKeybindingKeyInput({
-  draft,
-  className,
-}: {
-  draft: NewKeybindingDraft;
-  className?: string | undefined;
-}) {
+function NewKeybindingKeyInput({ draft }: { draft: NewKeybindingDraft }) {
   const gt = useGT();
   return (
     <Input
-      className={className}
+      className="min-w-0 flex-1 @min-[32rem]/keybinding-row:w-40 @min-[32rem]/keybinding-row:flex-none"
       data-keybinding-capture=""
       aria-label={
         draft.commandLabelText === null
@@ -1582,10 +1555,7 @@ function NewKeybindingSettingsRow(props: NewKeybindingProps) {
         </span>
         <div className="flex min-w-0 flex-[1_1_100%] items-center gap-2 @min-[32rem]/keybinding-row:flex-none">
           <KeybindingConflictWarning labels={draft.conflictLabels} />
-          <NewKeybindingKeyInput
-            draft={draft}
-            className="min-w-0 flex-1 @min-[32rem]/keybinding-row:w-40 @min-[32rem]/keybinding-row:flex-none"
-          />
+          <NewKeybindingKeyInput draft={draft} />
           <Button size="sm" disabled={isSaving || !draft.canSave} onClick={draft.save}>
             {isSaving ? gt`Saving` : gt({ context: "verb" })`Save`}
           </Button>
@@ -1617,7 +1587,12 @@ function KeybindingsGroups(props: KeybindingsGroupsProps) {
             title={<KeybindingRowTitle row={row} />}
             condition={
               row.isUnassigned || !row.when ? null : (
-                <ReadOnlyWhenExpression expression={row.when} />
+                <span
+                  dir="ltr"
+                  className="min-w-0 py-1 font-mono text-xs wrap-anywhere text-muted-foreground"
+                >
+                  {row.when}
+                </span>
               )
             }
             keys={

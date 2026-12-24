@@ -1,19 +1,16 @@
 import {
-  approvalTextParts,
   PUSH_HOOKS_APPROVAL_LABEL,
   PUSH_HOOKS_APPROVAL_QUESTION,
 } from "@supaterm/client-runtime/state/thread-requests";
-import type { OrchestrationV2TurnItem } from "@supaterm/contracts";
 import { msg, T, useMessages, type Msg } from "gt-react";
 import { ShieldIcon } from "@supaterm/icons";
 import { memo, use } from "react";
-import type { MessageResolver } from "~/i18n/messages";
 import { formatWorkspaceRelativePath } from "../../filePathDisplay";
 import { type PendingApproval } from "../../session-logic";
 import { ApprovalText } from "./ApprovalText";
 import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
 import { InlineDiff } from "./InlineDiff";
-import { workEntryPathLabel } from "./MessagesTimeline.logic";
+import { approvalFilePath } from "./MessagesTimeline.logic";
 import { PushHooksApprovalDetails } from "./PushHooksApprovalDetails";
 import { TimelineRowCtx } from "./timelineRowContext";
 
@@ -27,36 +24,6 @@ const APPROVAL_PRESENTATION = {
   permission: { label: msg("App permission approval"), detailLabel: msg("Permission request") },
   "mcp-elicitation": { label: msg("App access approval"), detailLabel: msg("App access request") },
 } satisfies Record<PendingApproval["requestKind"], { label: string; detailLabel: string | Msg }>;
-
-const ABSOLUTE_PATH = /^(?:[/~]|[A-Za-z]:[\\/])/;
-
-function approvalFilePath(requestKind: string, detail: string | undefined): string | null {
-  if (requestKind !== "file-change" && requestKind !== "file-read") return null;
-  const text = detail?.trim();
-  if (!text || text.includes("\n")) return null;
-  if (/\s/.test(text) && !ABSOLUTE_PATH.test(text)) return null;
-  const { parts, hiddenLength } = approvalTextParts(text);
-  return hiddenLength === 0 && parts.every((part) => !part.named) ? text : null;
-}
-
-export function approvalPathLabel(
-  item: OrchestrationV2TurnItem | undefined,
-  label: string,
-  workspaceRoot: string | undefined,
-  resolve: MessageResolver,
-): { text: string; path: string; tail: number } | null {
-  if (item?.type !== "approval_request") return null;
-  const path = approvalFilePath(item.requestKind, item.prompt);
-  if (path === null || path !== label.trim()) return null;
-  const relative = formatWorkspaceRelativePath(path, workspaceRoot);
-  const text =
-    item.status === "completed"
-      ? resolve(msg`Approved ${{ path: relative }}`)
-      : item.status === "cancelled"
-        ? resolve(msg`Not approved · ${{ path: relative }}`)
-        : relative;
-  return workEntryPathLabel(text, relative);
-}
 
 export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalRow({
   approval,

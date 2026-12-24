@@ -158,7 +158,6 @@ import { SpeechLanguageSelect } from "./SpeechLanguageSelect";
 import { filterSpeechModels, type SpeechModelSort } from "./speechModelBrowser";
 import { AdvancedSettings } from "./AdvancedSettings";
 import {
-  SETTINGS_PICKER_TRIGGER_CLASSNAME,
   SettingsInertControl,
   SettingsPageContainer,
   SettingsRow,
@@ -533,7 +532,6 @@ function DictionaryEditor(props: {
 /** Device-saved editor content, locked with the reason its row shows while a project is selected. */
 function DeviceEditorLock({ children }: { children: ReactNode }) {
   const { reason } = useSettingsControlLock({ devicePreference: true });
-  if (reason === undefined) return children;
   return (
     <SettingsInertControl reason={reason} className="block w-full">
       {children}
@@ -654,7 +652,6 @@ function CleanupModelRow() {
                   instanceEntries={instanceEntries}
                   modelOptionsByInstance={modelOptionsByInstance}
                   size="setting"
-                  triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
                   getModelDisabledReason={modelDisabledReason}
                   onInstanceModelChange={(instanceId, model) =>
                     setModel(pickModelSelection(selection, instanceId, model))
@@ -667,7 +664,6 @@ function CleanupModelRow() {
                   modelOptions={selection.options ?? []}
                   allowPromptInjectedEffort={false}
                   size="setting"
-                  triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
                   onModelOptionsChange={(options) =>
                     setModel(createModelSelection(selection.instanceId, selection.model, options))
                   }

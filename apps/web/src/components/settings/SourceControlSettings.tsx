@@ -171,53 +171,31 @@ function itemMark(item: VcsDiscoveryItem | SourceControlProviderDiscoveryItem) {
 const CODE_CHIP_CLASS = "rounded bg-muted px-1 py-px text-xs box-decoration-clone sm:text-2xs";
 const HINT_CLASS =
   "text-pretty text-sm leading-relaxed text-muted-foreground wrap-anywhere sm:text-xs";
-const HINT_URL = /(https?:\/\/[^\s<>]*[^\s<>.,;:!?)])/;
-
-interface HintPart {
-  readonly kind: "text" | "code" | "link";
-  readonly text: string;
-  readonly start: number;
-}
-
-function installHintParts(text: string): ReadonlyArray<HintPart> {
-  const segments = text.split("`");
-  if (segments.length % 2 === 0) return [{ kind: "text", text, start: 0 }];
-  let start = 0;
-  return segments.flatMap((segment, index): HintPart[] => {
-    const segmentStart = start;
-    start += segment.length + 1;
-    if (index % 2 === 1) return [{ kind: "code", text: segment, start: segmentStart }];
-    let partStart = segmentStart;
-    return segment.split(HINT_URL).map((part, partIndex) => {
-      const at = partStart;
-      partStart += part.length;
-      return { kind: partIndex % 2 === 1 ? "link" : "text", text: part, start: at };
-    });
-  });
-}
+const HINT_TOKEN = /(`[^`]*`|https?:\/\/[^\s<>`]*[^\s<>`.,;:!?)])/;
 
 function InstallHint({ text }: { readonly text: string }) {
+  const parts = text.split("`").length % 2 === 0 ? [text] : text.split(HINT_TOKEN);
   return (
     <p className={HINT_CLASS}>
-      {installHintParts(text)
-        .filter((part) => part.text !== "")
-        .map((part) =>
-          part.kind === "code" ? (
-            <code key={part.start} dir="ltr" className={CODE_CHIP_CLASS}>
-              {part.text}
-            </code>
-          ) : part.kind === "link" ? (
-            <InlineButton
-              key={part.start}
-              render={<a href={part.text} target="_blank" rel="noreferrer noopener" />}
-            >
-              {part.text.replace(/^https?:\/\//, "").replace(/\/$/, "")}
-              <ExternalLinkIcon aria-hidden className="size-3" />
-            </InlineButton>
-          ) : (
-            part.text
-          ),
-        )}
+      {parts.map((part, index) =>
+        index % 2 === 0 ? (
+          part
+        ) : part.startsWith("`") ? (
+          // oxlint-disable-next-line react/no-array-index-key -- parts never reorder and two may read alike
+          <code key={index} dir="ltr" className={CODE_CHIP_CLASS}>
+            {part.slice(1, -1)}
+          </code>
+        ) : (
+          <InlineButton
+            // oxlint-disable-next-line react/no-array-index-key -- parts never reorder and two may read alike
+            key={index}
+            render={<a href={part} target="_blank" rel="noreferrer noopener" />}
+          >
+            {part.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+            <ExternalLinkIcon aria-hidden className="size-3" />
+          </InlineButton>
+        ),
+      )}
     </p>
   );
 }

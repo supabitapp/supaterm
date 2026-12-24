@@ -169,17 +169,9 @@ export function FleetDetails(props: FleetDetailsProps) {
   );
 }
 
-function Heading({
-  children,
-  detail,
-  flush = false,
-}: {
-  children: ReactNode;
-  detail?: ReactNode;
-  flush?: boolean;
-}) {
+function Heading({ children, detail }: { children: ReactNode; detail?: ReactNode }) {
   return (
-    <div className={cn("flex flex-wrap items-baseline gap-x-2 gap-y-0.5", !flush && "mb-2")}>
+    <div className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 last:mb-0">
       <h3 className="text-sm font-medium text-foreground">{children}</h3>
       {detail ? <span className="text-muted-foreground">{detail}</span> : null}
     </div>
@@ -200,7 +192,6 @@ function FleetSummary({
   return (
     <div className={SECTION}>
       <Heading
-        flush
         detail={
           summary.loading
             ? gt`Loading links…`

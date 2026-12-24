@@ -371,13 +371,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
         </LinkPage>
       );
     case "failed":
-      return (
-        <LinkPage title={state.title ?? gt`Could not open the link`} description={state.message}>
-          <Button size="sm" render={<Link to="/" replace />}>
-            <T>Start a new thread</T>
-          </Button>
-        </LinkPage>
-      );
+      return <LinkFailedPage title={state.title} description={state.message} />;
     case "missing-repository": {
       const name = promptLinkRepositoryName(state.repository);
       return (
@@ -461,7 +455,24 @@ function PullRequestLinkCheckout({
   );
 }
 
-export function LinkPage({
+export function LinkFailedPage({
+  title,
+  description,
+}: {
+  readonly title?: string | undefined;
+  readonly description: string;
+}) {
+  const gt = useGT();
+  return (
+    <LinkPage title={title ?? gt`Could not open the link`} description={description}>
+      <Button size="sm" render={<Link to="/" replace />}>
+        <T>Start a new thread</T>
+      </Button>
+    </LinkPage>
+  );
+}
+
+function LinkPage({
   title,
   description,
   children,

@@ -173,22 +173,12 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
         title={gt`MCP servers`}
         headerAction={
           canManage ? (
-            <AddServerButton
-              lockedReason={addLockedReason}
-              disabledReason={editDisabledReason}
-              disabled={!canEdit}
-              onAdd={servers.add}
-            />
-          ) : null
-        }
-        emptyAction={
-          canManage ? (
-            <AddServerButton
-              lockedReason={addLockedReason}
-              disabledReason={editDisabledReason}
-              disabled={!canEdit}
-              onAdd={servers.add}
-            />
+            <EditControl lockedReason={addLockedReason} disabledReason={editDisabledReason}>
+              <Button size="sm" variant="outline" disabled={!canEdit} onClick={servers.add}>
+                <PlusIcon aria-hidden />
+                <T>Add server</T>
+              </Button>
+            </EditControl>
           ) : null
         }
       />
@@ -250,27 +240,6 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
   );
 }
 
-function AddServerButton({
-  lockedReason,
-  disabledReason,
-  disabled,
-  onAdd,
-}: {
-  readonly lockedReason: string | undefined;
-  readonly disabledReason: string | undefined;
-  readonly disabled: boolean;
-  readonly onAdd: () => void;
-}) {
-  return (
-    <EditControl lockedReason={lockedReason} disabledReason={disabledReason}>
-      <Button size="sm" variant="outline" disabled={disabled} onClick={onAdd}>
-        <PlusIcon aria-hidden />
-        <T>Add server</T>
-      </Button>
-    </EditControl>
-  );
-}
-
 function ServerStartup({
   server,
   environmentId,
@@ -321,7 +290,6 @@ function McpServerRows({
   title,
   description,
   headerAction,
-  emptyAction,
 }: {
   readonly environmentId: EnvironmentId;
   /** Set for one project's own servers; the environment's otherwise. */
@@ -340,7 +308,6 @@ function McpServerRows({
   readonly title: string;
   readonly description?: ReactNode;
   readonly headerAction?: ReactNode;
-  readonly emptyAction?: ReactNode;
 }) {
   const m = useMessages();
   const projectId = project?.id;
@@ -409,10 +376,10 @@ function McpServerRows({
               <T>No MCP servers configured on this environment.</T>
             )
           }
-          action={emptyAction}
+          action={headerAction}
         />
       </>,
-      emptyAction ? null : headerAction,
+      null,
     );
   }
 

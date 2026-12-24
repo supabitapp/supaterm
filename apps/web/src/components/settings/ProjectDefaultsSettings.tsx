@@ -37,12 +37,7 @@ import { ProjectSourceControlAccountRow } from "./SourceControlAccountSettings";
 import { SettingsSelectTrigger } from "./SettingsSelectTrigger";
 import { useSearchableSetting } from "./settingsSearch";
 import { useSettingsScope } from "./SettingsScopeContext";
-import {
-  SETTINGS_PICKER_TRIGGER_CLASSNAME,
-  SettingResetButton,
-  SettingsRow,
-  SettingsSection,
-} from "./settingsLayout";
+import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useScopedModelDisabledReason } from "./useScopedModelAvailability";
 import {
   useScopedSettings,
@@ -213,7 +208,6 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
               instanceEntries={entries}
               modelOptionsByInstance={modelOptions}
               size="setting"
-              triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
               {...(mixedModel
                 ? {
                     triggerLabel: automaticModel
@@ -242,7 +236,6 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
                 closeOnClick={false}
                 allowPromptInjectedEffort={false}
                 size="setting"
-                triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
                 onModelOptionsChange={(options) =>
                   setModel(createModelSelection(selection.instanceId, selection.model, options))
                 }
@@ -324,7 +317,6 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
               instanceEntries={entries}
               modelOptionsByInstance={fallbackModelOptions}
               size="setting"
-              triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
               triggerAriaLabel={gt`Fallback model`}
               {...(mixedFallback
                 ? { triggerLabel: gt({ context: "values differ across targets" })`Mixed` }
@@ -359,7 +351,6 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
                 modelOptions={fallbackSelection.options ?? []}
                 allowPromptInjectedEffort={false}
                 size="setting"
-                triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
                 onModelOptionsChange={(options) =>
                   updateSettings({
                     fallbackModelSelection: createModelSelection(

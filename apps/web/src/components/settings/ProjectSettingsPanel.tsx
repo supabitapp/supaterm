@@ -69,7 +69,6 @@ import { readUnloadedThreadCount } from "../../state/olderDoneShelf";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { environmentShell } from "../../state/shell";
 import { shellSnapshotSequence } from "@supaterm/client-runtime/state/shell";
-import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
 import { ProjectCheckoutPath, ProjectCheckoutTitle } from "./ProjectCheckoutLabel";
 import { SettingsSelectTrigger } from "./SettingsSelectTrigger";
 import { isImeComposing } from "~/lib/imeComposition";
@@ -461,7 +460,6 @@ function ProjectDetail({
     if (members) members.push(member);
     else checkoutsByEnvironment.set(member.environmentId, [member]);
   }
-  const spansEnvironments = checkoutsByEnvironment.size > 1;
   // A lone checkout is removed from the Danger section, but it still needs its grouping
   // rule here so "Keep separate" can be undone.
   const checkoutChoices = (
@@ -474,55 +472,46 @@ function ProjectDetail({
         </T>
       }
     >
-      {Array.from(checkoutsByEnvironment.values(), (members) =>
-        members.map((member) => {
-          const environment = environmentById.get(member.environmentId);
-          return (
-            <SettingsRow
-              key={member.physicalProjectKey}
-              title={
-                <ProjectCheckoutTitle
-                  workspaceRoot={member.workspaceRoot}
-                  environmentLabel={
-                    spansEnvironments
-                      ? environment
-                        ? settingsScopeEnvironmentLabel(environment, environments)
-                        : (member.environmentLabel ?? gt`Environment`)
-                      : null
-                  }
-                />
-              }
-              description={<ProjectCheckoutPath workspaceRoot={member.workspaceRoot} />}
-              control={
-                <>
-                  <CheckoutGroupingSelect member={member} />
-                  {hasMultipleCheckouts ? (
-                    <Tooltip>
-                      <TooltipTrigger
-                        render={
-                          <Button
-                            size="icon-sm"
-                            variant="ghost-muted"
-                            className="ms-2"
-                            disabled={!editableIds.has(member.environmentId)}
-                            onClick={() => void removeMembers([member])}
-                            aria-label={gt`Remove checkout ${{ path: member.workspaceRoot }}`}
-                          >
-                            <TrashIcon className="size-3.5" />
-                          </Button>
-                        }
-                      />
-                      <TooltipPopup side="top">
-                        <T>Remove checkout</T>
-                      </TooltipPopup>
-                    </Tooltip>
-                  ) : null}
-                </>
-              }
-            />
-          );
-        }),
-      )}
+      {Array.from(checkoutsByEnvironment.values())
+        .flat()
+        .map((member) => (
+          <SettingsRow
+            key={member.physicalProjectKey}
+            title={
+              <ProjectCheckoutTitle
+                member={member}
+                showEnvironment={checkoutsByEnvironment.size > 1}
+              />
+            }
+            description={<ProjectCheckoutPath workspaceRoot={member.workspaceRoot} />}
+            control={
+              <>
+                <CheckoutGroupingSelect member={member} />
+                {hasMultipleCheckouts ? (
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <Button
+                          size="icon-sm"
+                          variant="ghost-muted"
+                          className="ms-2"
+                          disabled={!editableIds.has(member.environmentId)}
+                          onClick={() => void removeMembers([member])}
+                          aria-label={gt`Remove checkout ${{ path: member.workspaceRoot }}`}
+                        >
+                          <TrashIcon className="size-3.5" />
+                        </Button>
+                      }
+                    />
+                    <TooltipPopup side="top">
+                      <T>Remove checkout</T>
+                    </TooltipPopup>
+                  </Tooltip>
+                ) : null}
+              </>
+            }
+          />
+        ))}
     </SettingsSection>
   );
 

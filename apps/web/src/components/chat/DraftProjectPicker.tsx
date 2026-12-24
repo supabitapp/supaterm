@@ -10,7 +10,6 @@ import type { ScopedProjectRef } from "@supaterm/contracts";
 import { scopedProjectKey, scopeProjectRef } from "@supaterm/client-runtime/environment";
 import { isScratchProject } from "@supaterm/client-runtime/state/projects";
 import {
-  CheckIcon,
   ChevronDownIcon,
   FolderIcon,
   FolderPlusIcon,
@@ -443,15 +442,14 @@ export function DraftProjectPicker({
               const item = pickerItemByValue.get(value);
               if (!item) return null;
               const entry = projectEntryByKey.get(value);
-              const selected = value === selectedPickerValue;
               const row = (
                 <ComboboxItem
                   key={value}
+                  variant="check"
                   index={index}
                   aria-posinset={index + 1}
                   aria-setsize={filteredPickerValues.length}
                   value={value}
-                  className="sm:min-h-8"
                 >
                   {entry ? (
                     <ProjectFavicon
@@ -468,7 +466,7 @@ export function DraftProjectPicker({
                   <span className="min-w-0 flex-1 truncate" dir={textDirection(item.label)}>
                     {item.label}
                   </span>
-                  {selected &&
+                  {value === selectedPickerValue &&
                   entry &&
                   resolvedProjectTitle &&
                   resolvedProjectTitle !== item.label ? (
@@ -489,11 +487,6 @@ export function DraftProjectPicker({
                       {projectJumpLabels.get(item)}
                     </Kbd>
                   ) : null}
-                  <span className="flex size-3.5 shrink-0 items-center justify-center">
-                    {selected ? (
-                      <CheckIcon className="size-3.5 text-foreground" weight="bold" aria-hidden />
-                    ) : null}
-                  </span>
                 </ComboboxItem>
               );
               return value === ADD_PROJECT_VALUE && index > 0 && !pickerQuery ? (

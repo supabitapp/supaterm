@@ -34,7 +34,6 @@ import {
   LayersIcon,
   PenLineIcon,
   PlugIcon,
-  SearchIcon,
   UserCheckIcon,
   UsersIcon,
 } from "@supaterm/icons";
@@ -76,7 +75,7 @@ import { issueFilterProjects, issueListTargets, issueProjectKeys } from "./issue
 import { ISSUE_SAVED_VIEWS } from "./issueSavedViews";
 import { SavedViewsMenu } from "~/components/SavedViewsMenu";
 import { PullRequestCompactFilterMenu } from "../pullRequest/PullRequestCompactFilterMenu";
-import { QuotedSearchQuery } from "../pullRequest/PullRequestListEmptyState";
+import { SearchEmptyState } from "../pullRequest/PullRequestListEmptyState";
 import { PullRequestsUnavailableState } from "~/components/pullRequest/PullRequestsUnavailableState";
 import { RightPanelTabs, type RightPanelTabsHandle } from "~/components/RightPanelTabs";
 import {
@@ -739,30 +738,15 @@ export function IssuesPage() {
       </EmptyHeader>
     </Empty>
   ) : nothingMatches ? (
-    <Empty>
-      <EmptyMedia variant="icon">
-        <IssueGlyph.issue />
-      </EmptyMedia>
-      <EmptyHeader className="max-w-[min(100%,24rem)]">
-        <EmptyTitle>
-          <T>No issues match</T>
-        </EmptyTitle>
-        <EmptyDescription className="max-w-full">
-          <QuotedSearchQuery query={debouncedQuery} />
-          <T>Try fewer words, or change the filters.</T>
-        </EmptyDescription>
-      </EmptyHeader>
-      <div className="flex flex-wrap justify-center gap-2">
-        <Button size="sm" variant="outline" onClick={() => updateQuery("")}>
-          <SearchIcon className="size-3.5" />
-          <T>Clear search</T>
-        </Button>
-        <Button size="sm" variant="outline" disabled={list.isPending} onClick={list.refresh}>
-          <RefreshIcon size="sm" refreshing={list.isPending} />
-          {list.isPending ? gt`Checking…` : gt`Check again`}
-        </Button>
-      </div>
-    </Empty>
+    <SearchEmptyState
+      icon={<IssueGlyph.issue />}
+      title={<T>No issues match</T>}
+      query={debouncedQuery}
+      hint={<T>Try fewer words, or change the filters.</T>}
+      refreshing={list.isPending}
+      onClearQuery={() => updateQuery("")}
+      onRefresh={list.refresh}
+    />
   ) : (
     <div className="flex flex-col gap-6">
       {list.error ? (
@@ -937,7 +921,7 @@ export function IssuesPage() {
                       triggerIcon={<ArrowDownUpIcon aria-hidden className="size-4" />}
                       triggerLabel={gt({ context: "verb, button that sorts a list" })`Sort`}
                       outlined
-                      compactIn="pr-list"
+                      collapsible
                       value={search.order ?? "updated"}
                       options={resolveFilterOptions(SORT_OPTIONS, resolve)}
                       onChange={(order) =>
@@ -980,7 +964,7 @@ export function IssuesPage() {
                     {hostOptions.length > 1 ? (
                       <FilterMenu
                         label={gt`Filter by tracker`}
-                        {...(search.host === undefined ? { triggerLabel: gt`All providers` } : {})}
+                        triggerLabel={search.host === undefined ? gt`All providers` : undefined}
                         value={search.host ?? ""}
                         options={hostOptions}
                         onChange={(host) => updateSearch({ host: host || undefined })}
@@ -1128,7 +1112,7 @@ function FilterMenu<Value extends string>({
   onChange,
 }: {
   label: string;
-  triggerLabel?: string;
+  triggerLabel: string | undefined;
   value: Value;
   options: ReadonlyArray<PullRequestFilterOption<Value>>;
   onChange: (value: Value) => void;

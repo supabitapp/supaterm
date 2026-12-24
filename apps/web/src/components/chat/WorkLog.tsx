@@ -200,14 +200,6 @@ export function WorkLogRow({
   );
 }
 
-export function WorkLogRowBody({ children, ...props }: Omit<ComponentProps<"div">, "className">) {
-  return (
-    <div {...props} className="min-w-0 px-0.5">
-      {children}
-    </div>
-  );
-}
-
 const LIVE_EDGE_PX = 4;
 
 export function WorkLogDetails({

@@ -1401,9 +1401,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             "flex items-center",
             snoozeMenuOpen
               ? "-me-1"
-              : "group-any-hover/sidebar-row:-me-1 has-[:focus-visible]:-me-1",
-            !snoozeMenuOpen &&
-              "pointer-events-none w-0 overflow-hidden opacity-0 group-any-hover/sidebar-row:pointer-events-auto group-any-hover/sidebar-row:w-auto group-any-hover/sidebar-row:opacity-100 has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:w-auto has-[:focus-visible]:opacity-100",
+              : "group-any-hover/sidebar-row:-me-1 has-[:focus-visible]:-me-1 pointer-events-none w-0 overflow-hidden opacity-0 group-any-hover/sidebar-row:pointer-events-auto group-any-hover/sidebar-row:w-auto group-any-hover/sidebar-row:opacity-100 has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:w-auto has-[:focus-visible]:opacity-100",
           )}
         >
           {dismissWokeButton}

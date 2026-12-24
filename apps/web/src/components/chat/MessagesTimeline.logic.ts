@@ -1,3 +1,4 @@
+import { approvalTextParts } from "@supaterm/client-runtime/state/thread-requests";
 import {
   dynamicToolTitle,
   formatSearchToolLabel,
@@ -97,6 +98,7 @@ import {
   workGroupIsExpanded,
 } from "./workGroupDisclosure";
 import { msg, part, plural, type M, mSource } from "gt-react";
+import type { OrchestrationV2TurnItem } from "@supaterm/contracts";
 import { type MessageResolver } from "../../i18n/messages";
 
 export function timelineEntryRunId(entry: TimelineEntry): RunId | null {
@@ -169,13 +171,42 @@ export function workEntryDisplayLabel(
 const graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
 /** The `path` inside `text`, whose `tail` counts its file name's graphemes so a middle cut keeps them. */
-export function workEntryPathLabel(
+function workEntryPathLabel(
   text: string,
   path: string,
 ): { text: string; path: string; tail: number } {
   const cut = text.includes(path) ? path : text;
   const fileName = cut.slice(cut.lastIndexOf("/") + 1);
   return { text, path: cut, tail: Array.from(graphemeSegmenter.segment(fileName)).length };
+}
+
+const ABSOLUTE_PATH = /^(?:[/~]|[A-Za-z]:[\\/])/;
+
+export function approvalFilePath(requestKind: string, detail: string | undefined): string | null {
+  if (requestKind !== "file-change" && requestKind !== "file-read") return null;
+  const text = detail?.trim();
+  if (!text || text.includes("\n")) return null;
+  if (/\s/.test(text) && !ABSOLUTE_PATH.test(text)) return null;
+  const { parts, hiddenLength } = approvalTextParts(text);
+  return hiddenLength === 0 && parts.every((part) => !part.named) ? text : null;
+}
+
+function approvalPathLabel(
+  item: OrchestrationV2TurnItem | undefined,
+  workspaceRoot: string | undefined,
+  resolve: MessageResolver,
+) {
+  if (item?.type !== "approval_request") return null;
+  const path = approvalFilePath(item.requestKind, item.prompt);
+  if (path === null) return null;
+  const relative = formatWorkspaceRelativePath(path, workspaceRoot);
+  const text =
+    item.status === "completed"
+      ? resolve(msg`Approved ${{ path: relative }}`)
+      : item.status === "cancelled"
+        ? resolve(msg`Not approved · ${{ path: relative }}`)
+        : relative;
+  return workEntryPathLabel(text, relative);
 }
 
 export function workEntryDisplay(
@@ -228,7 +259,11 @@ export function workEntryDisplay(
   const compactDetail = entry.detail?.trim();
   const detailIsSearchOutput = isSearch && /[\r\n]/.test(compactDetail ?? "");
   if (compactDetail && !providerRetry && action !== "read" && !detailIsSearchOutput) {
-    return { text: compactDetail };
+    return (
+      approvalPathLabel(entry.projectedItem?.item, workspaceRoot, resolve) ?? {
+        text: compactDetail,
+      }
+    );
   }
   const [firstPath] = entry.changedFiles ?? [];
   if (firstPath) {

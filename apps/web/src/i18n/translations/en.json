@@ -3462,7 +3462,6 @@
   "c9f0735ef91f895b": "The project is still available. Try opening the draft again.",
   "fbe04fa3121dd518": "Connect to a computer running Supaterm",
   "7fb987bc1566448d": "This app connects to Supaterm running on your computer or a server. Start the Supaterm desktop app or command-line server on that machine and keep it running.",
-  "b3036052b23a9f21": "Could not open the link",
   "756a5e6f507f0217": "Start a new thread",
   "967eb96bfc72256f": ["Reconnect ", ["label"], " to set up its providers."],
   "e005ab50ede7a5e6": "Connect an environment to set up its providers.",

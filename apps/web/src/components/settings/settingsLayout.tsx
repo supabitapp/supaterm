@@ -206,8 +206,6 @@ export function SettingsSearchTarget({
   );
 }
 
-export const SETTINGS_PICKER_TRIGGER_CLASSNAME = "min-w-0 max-w-none shrink-0 last:-me-2.25";
-
 export function PolicyTooltip({ children }: { readonly children: string }) {
   const gt = useGT();
   return (
@@ -708,7 +706,7 @@ export function SettingsRow({
           </div>
         ) : null}
       </div>
-      {renderedField ? <div className="pt-2 pb-2">{renderedField}</div> : null}
+      {renderedField ? <div className="py-2">{renderedField}</div> : null}
       {unavailable && children ? (
         <div inert className="opacity-50">
           {children}
@@ -809,11 +807,12 @@ export function SettingsInertControl({
   className,
   children,
 }: {
-  reason: string;
+  reason: string | undefined;
   labelledBy?: string;
   className?: string;
   children: ReactNode;
 }) {
+  if (reason === undefined) return children;
   return (
     <SharedTooltipTrigger
       render={

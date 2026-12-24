@@ -1564,10 +1564,6 @@ function FloatingTerminalToolbar({
   );
 }
 
-function TerminalActionDivider() {
-  return <div aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-border" />;
-}
-
 interface TerminalActionButtonProps {
   label: string;
   shortcut: string | undefined;
@@ -1922,14 +1918,6 @@ export default function ThreadTerminalDrawer({
     </TerminalActionButton>
   );
   const splitDisabled = !canOperateTerminal || hasReachedSplitLimit;
-  const onSplitTerminalAction = () => {
-    if (!canOperateTerminal || hasReachedSplitLimit) return;
-    onSplitTerminal();
-  };
-  const onSplitTerminalVerticalAction = () => {
-    if (!canOperateTerminal || hasReachedSplitLimit) return;
-    onSplitTerminalVertical();
-  };
   const onNewTerminalAction = () => {
     if (!canOperateTerminal) return;
     onNewTerminal();
@@ -1954,7 +1942,7 @@ export default function ThreadTerminalDrawer({
     <>
       <TerminalActionButton
         disabled={splitDisabled}
-        onClick={onSplitTerminalAction}
+        onClick={onSplitTerminal}
         label={splitTerminalActionLabel}
         shortcut={splitTerminalShortcut}
       >
@@ -1962,7 +1950,7 @@ export default function ThreadTerminalDrawer({
       </TerminalActionButton>
       <TerminalActionButton
         disabled={splitDisabled}
-        onClick={onSplitTerminalVerticalAction}
+        onClick={onSplitTerminalVertical}
         label={splitTerminalVerticalActionLabel}
         shortcut={splitTerminalVerticalShortcut}
       >
@@ -1977,7 +1965,7 @@ export default function ThreadTerminalDrawer({
         <PlusIcon />
       </TerminalActionButton>
       {hideTerminalButton}
-      <TerminalActionDivider />
+      <div aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-border" />
       <TerminalActionButton
         destructive
         disabled={!canOperateTerminal}

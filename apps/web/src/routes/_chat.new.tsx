@@ -1,9 +1,8 @@
 import { parseNewThreadLink } from "@supaterm/client-runtime/prompt-links";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { LinkPage, NewThreadLinkView } from "../components/promptLinks/NewThreadLinkView";
+import { createFileRoute } from "@tanstack/react-router";
+import { LinkFailedPage, NewThreadLinkView } from "../components/promptLinks/NewThreadLinkView";
 import { useRawLocationSearch } from "../components/promptLinks/useRawLocationSearch";
-import { Button } from "../components/ui/button";
-import { T, useMessages } from "gt-react";
+import { useMessages } from "gt-react";
 import { useFormattingLocale } from "../i18n/I18nProvider";
 
 function NewThreadLinkRoute() {
@@ -12,13 +11,7 @@ function NewThreadLinkRoute() {
   const locale = useFormattingLocale();
   const parsed = parseNewThreadLink(search, resolve, { locale });
   if (!parsed.ok) {
-    return (
-      <LinkPage title={<T>Could not open the link</T>} description={parsed.error}>
-        <Button size="sm" render={<Link to="/" replace />}>
-          <T>Start a new thread</T>
-        </Button>
-      </LinkPage>
-    );
+    return <LinkFailedPage description={parsed.error} />;
   }
   return <NewThreadLinkView key={search} link={parsed.value} />;
 }

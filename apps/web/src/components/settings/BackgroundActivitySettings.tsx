@@ -75,6 +75,12 @@ const BACKGROUND_ACTIVITY_BOOLEAN_OVERRIDES: ReadonlyArray<{
   { key: "pauseWhenOnBattery", label: msg("Pause on battery") },
 ];
 
+type BackgroundActivityInterval =
+  | "automaticGitFetchInterval"
+  | "providerHealthRefreshInterval"
+  | "hostPowerMonitorActiveInterval"
+  | "hostPowerMonitorIdleInterval";
+
 function resetBackgroundActivitySettings() {
   return {
     backgroundActivity: DEFAULT_UNIFIED_SETTINGS.backgroundActivity,
@@ -108,18 +114,37 @@ function BackgroundActivityAdvancedDialog({
   const updateSettings = useUpdateScopedSettings();
   const resolvedBackgroundActivity = resolveServerBackgroundActivitySettings(settings);
   const activeProfile = resolvedBackgroundActivity.profile;
-  const automaticGitFetchIntervalSeconds = durationToSeconds(
-    resolvedBackgroundActivity.automaticGitFetchInterval,
-  );
-  const providerHealthRefreshIntervalSeconds = durationToSeconds(
-    resolvedBackgroundActivity.providerHealthRefreshInterval,
-  );
-  const hostPowerMonitorActiveIntervalSeconds = durationToSeconds(
-    resolvedBackgroundActivity.hostPowerMonitorActiveInterval,
-  );
-  const hostPowerMonitorIdleIntervalSeconds = durationToSeconds(
-    resolvedBackgroundActivity.hostPowerMonitorIdleInterval,
-  );
+  const intervalControl = (
+    key: BackgroundActivityInterval,
+    label: string,
+    min: number,
+    step: number,
+  ) => {
+    const count = durationToSeconds(resolvedBackgroundActivity[key]);
+    return (
+      <>
+        <IntervalSecondsField
+          label={label}
+          value={count}
+          min={min}
+          step={step}
+          onCommit={(seconds, options) =>
+            updateSettings(
+              backgroundActivityOverrideSettings(
+                settings.backgroundActivity,
+                resolvedBackgroundActivity,
+                { [key]: Duration.seconds(seconds) },
+              ),
+              options,
+            )
+          }
+        />
+        <span className="text-sm text-muted-foreground sm:text-xs">
+          {gt`${plural({ count }, { one: "second", other: "seconds" })}`}
+        </span>
+      </>
+    );
+  };
 
   return (
     <Dialog open={open && canWriteSettings} onOpenChange={onOpenChange}>
@@ -176,118 +201,44 @@ function BackgroundActivityAdvancedDialog({
               <SettingsRow
                 title={searchableSetting("git-fetch-interval").title}
                 description={gt`Refresh remote branch status in the background.`}
-                control={
-                  <>
-                    <IntervalSecondsField
-                      label={gt({
-                        context: "setting name in number field labels",
-                      })`Git fetch interval`}
-                      value={automaticGitFetchIntervalSeconds}
-                      min={0}
-                      step={5}
-                      onCommit={(seconds, options) =>
-                        updateSettings(
-                          backgroundActivityOverrideSettings(
-                            settings.backgroundActivity,
-                            resolvedBackgroundActivity,
-                            { automaticGitFetchInterval: Duration.seconds(seconds) },
-                          ),
-                          options,
-                        )
-                      }
-                    />
-                    <span className="text-sm text-muted-foreground sm:text-xs">
-                      {gt`${plural({ count: automaticGitFetchIntervalSeconds }, { one: "second", other: "seconds" })}`}
-                    </span>
-                  </>
-                }
+                control={intervalControl(
+                  "automaticGitFetchInterval",
+                  gt({ context: "setting name in number field labels" })`Git fetch interval`,
+                  0,
+                  5,
+                )}
               />
               <SettingsRow
                 title={gt`Provider health interval`}
                 description={gt`Refresh provider availability, versions, and auth state. Model catalog updates follow Provider update checks.`}
-                control={
-                  <>
-                    <IntervalSecondsField
-                      label={gt({
-                        context: "setting name in number field labels",
-                      })`provider health interval`}
-                      value={providerHealthRefreshIntervalSeconds}
-                      min={0}
-                      step={PROVIDER_HEALTH_INTERVAL_STEP_SECONDS}
-                      onCommit={(seconds, options) =>
-                        updateSettings(
-                          backgroundActivityOverrideSettings(
-                            settings.backgroundActivity,
-                            resolvedBackgroundActivity,
-                            { providerHealthRefreshInterval: Duration.seconds(seconds) },
-                          ),
-                          options,
-                        )
-                      }
-                    />
-                    <span className="text-sm text-muted-foreground sm:text-xs">
-                      {gt`${plural({ count: providerHealthRefreshIntervalSeconds }, { one: "second", other: "seconds" })}`}
-                    </span>
-                  </>
-                }
+                control={intervalControl(
+                  "providerHealthRefreshInterval",
+                  gt({ context: "setting name in number field labels" })`provider health interval`,
+                  0,
+                  PROVIDER_HEALTH_INTERVAL_STEP_SECONDS,
+                )}
               />
               <SettingsRow
                 title={gt`Host power monitor`}
                 description={gt`Poll host power state while clients are active.`}
-                control={
-                  <>
-                    <IntervalSecondsField
-                      label={gt({
-                        context: "setting name in number field labels",
-                      })`active host power interval`}
-                      value={hostPowerMonitorActiveIntervalSeconds}
-                      min={5}
-                      step={5}
-                      onCommit={(seconds, options) =>
-                        updateSettings(
-                          backgroundActivityOverrideSettings(
-                            settings.backgroundActivity,
-                            resolvedBackgroundActivity,
-                            { hostPowerMonitorActiveInterval: Duration.seconds(seconds) },
-                          ),
-                          options,
-                        )
-                      }
-                    />
-                    <span className="text-sm text-muted-foreground sm:text-xs">
-                      {gt`${plural({ count: hostPowerMonitorActiveIntervalSeconds }, { one: "second", other: "seconds" })}`}
-                    </span>
-                  </>
-                }
+                control={intervalControl(
+                  "hostPowerMonitorActiveInterval",
+                  gt({
+                    context: "setting name in number field labels",
+                  })`active host power interval`,
+                  5,
+                  5,
+                )}
               />
               <SettingsRow
                 title={gt`Idle host monitor`}
                 description={gt`Poll host power state when no foreground client is active.`}
-                control={
-                  <>
-                    <IntervalSecondsField
-                      label={gt({
-                        context: "setting name in number field labels",
-                      })`idle host power interval`}
-                      value={hostPowerMonitorIdleIntervalSeconds}
-                      min={5}
-                      step={30}
-                      onCommit={(seconds, options) =>
-                        updateSettings(
-                          backgroundActivityOverrideSettings(
-                            settings.backgroundActivity,
-                            resolvedBackgroundActivity,
-                            { hostPowerMonitorIdleInterval: Duration.seconds(seconds) },
-                          ),
-                          options,
-                        )
-                      }
-                    />
-                    <span className="text-sm text-muted-foreground sm:text-xs">
-                      {gt`${plural({ count: hostPowerMonitorIdleIntervalSeconds }, { one: "second", other: "seconds" })}`}
-                    </span>
-                  </>
-                }
+                control={intervalControl(
+                  "hostPowerMonitorIdleInterval",
+                  gt({ context: "setting name in number field labels" })`idle host power interval`,
+                  5,
+                  30,
+                )}
               />
             </SettingsGroup>
             <SettingsGroup>

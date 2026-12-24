@@ -213,11 +213,7 @@ export function ProjectActionsSettings() {
             : undefined
         }
         headerAction={
-          actionsLock.reason === undefined ? (
-            addAction
-          ) : (
-            <SettingsInertControl reason={actionsLock.reason}>{addAction}</SettingsInertControl>
-          )
+          <SettingsInertControl reason={actionsLock.reason}>{addAction}</SettingsInertControl>
         }
       >
         {mixed ? null : <SavedActionsList {...listProps} />}

@@ -1,5 +1,5 @@
 import { useMcpServerIcon } from "./McpServerIconsContext";
-import { approvalPathLabel, TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
+import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
 import {
   workEntryIconName,
   toolGroupSummaryIconName,
@@ -75,18 +75,6 @@ import type { TimestampFormat } from "@supaterm/contracts/settings";
 import { WORK_GROUP_CLOSE_MS, WORK_GROUP_OPEN_MS } from "./workGroupDisclosure";
 import { T, useGT, useMessages, plural, part } from "gt-react";
 
-const visibleGroupEntries = (
-  groupedEntries: Extract<MessagesTimelineRow, { kind: "work" }>["groupedEntries"],
-) =>
-  groupedEntries.filter(
-    (entry) => entry.itemType !== "reasoning" || workEntryIsVisibleInGroup(entry),
-  );
-
-function soleGroupEntry(entries: ReadonlyArray<TimelineWorkEntry>) {
-  const [entry, ...rest] = entries;
-  return entry && rest.length === 0 && entry.itemType !== "reasoning" ? entry : null;
-}
-
 export const WorkGroupSection = memo(function WorkGroupSection({
   anchorKey,
   groupedEntries,
@@ -100,18 +88,20 @@ export const WorkGroupSection = memo(function WorkGroupSection({
 }) {
   const gt = useGT();
   const { workspaceRoot, routeThreadKey } = use(TimelineRowCtx);
-  const nonEmptyEntries = visibleGroupEntries(groupedEntries);
+  const nonEmptyEntries = groupedEntries.filter(
+    (entry) => entry.itemType !== "reasoning" || workEntryIsVisibleInGroup(entry),
+  );
 
   if (nonEmptyEntries.length === 0) return null;
   if (isExpandedToolGroup && nonEmptyEntries.every((entry) => entry.itemType === "reasoning")) {
     return <ReasoningTraceContent entries={nonEmptyEntries} />;
   }
-  const onlyEntry = isExpandedToolGroup ? soleGroupEntry(nonEmptyEntries) : null;
-  if (onlyEntry) {
+  const [firstEntry] = nonEmptyEntries;
+  if (isExpandedToolGroup && firstEntry && nonEmptyEntries.length === 1) {
     return (
       <SimpleWorkEntryRow
-        key={onlyEntry.id}
-        workEntry={onlyEntry}
+        key={firstEntry.id}
+        workEntry={firstEntry}
         workspaceRoot={workspaceRoot}
         groupAnchorKey={anchorKey}
         headless
@@ -742,14 +732,13 @@ export function LiveWorkEntryTimelineRow({
     ctx.threadRef !== null,
   );
   const item = row.entry.projectedItem?.item;
-  const liveLabel = liveWorkEntryLabel(
+  const label = liveWorkEntryLabel(
     row.entry,
     ctx.workspaceRoot,
     row.active,
     messages,
     ctx.windowsHost,
   );
-  const label = approvalPathLabel(item, liveLabel, ctx.workspaceRoot, messages)?.text ?? liveLabel;
   const threadLabel = threadReadLabel(label, row.entry, threadTarget, messages);
 
   const pendingApproval =

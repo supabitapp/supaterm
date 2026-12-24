@@ -90,12 +90,6 @@ const toneClassOf = (level: HostPressureLevel | undefined) =>
 
 type ToneClass = ReturnType<typeof toneClassOf>;
 
-function formatUsedOfTotal(usedBytes: number, totalBytes: number): string {
-  const total = formatBytes(totalBytes);
-  const unit = total.slice(total.lastIndexOf(" "));
-  return `${formatBytesRatio(usedBytes, totalBytes).replace("/", " / ")}${unit}`;
-}
-
 function DiskTooltip({
   storage,
   diskPressure,
@@ -269,7 +263,7 @@ export function ThreadDetailsMachineLoad({
           label={gt({ context: "machine load row label" })`Memory`}
           history={snapshot.totalMemoryBytes > 0 ? historyOf(history, "memory") : null}
           toneClass={memoryToneClass}
-          value={formatUsedOfTotal(usedMemory, snapshot.totalMemoryBytes)}
+          value={formatBytesRatio(usedMemory, snapshot.totalMemoryBytes)}
           ariaValue={gt`${{ used: formatBytes(usedMemory) }} of ${{ total: formatBytes(snapshot.totalMemoryBytes) }} used, ${{ available: availableMemory }} available`}
           tooltip={
             <span className={memoryToneClass ?? "text-foreground"}>
@@ -285,7 +279,7 @@ export function ThreadDetailsMachineLoad({
             label={gt({ context: "machine load row label" })`Disk`}
             history={historyOf(history, "disk")}
             toneClass={toneClassOf(pressure?.disk)}
-            value={formatUsedOfTotal(storage.primary.usedBytes, storage.primary.totalBytes)}
+            value={formatBytesRatio(storage.primary.usedBytes, storage.primary.totalBytes)}
             ariaValue={gt`${{ used: formatBytes(storage.primary.usedBytes) }} of ${{ total: formatBytes(storage.primary.totalBytes) }} used, ${{ free: formatBytes(storage.primary.freeBytes) }} free`}
             tooltip={
               <DiskTooltip

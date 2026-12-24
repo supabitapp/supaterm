@@ -44,7 +44,6 @@ import {
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { ProjectCheckoutPath, ProjectCheckoutTitle } from "./ProjectCheckoutLabel";
-import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
 import { msg, T, useGT, Var, useMessages, type Msg } from "gt-react";
 
@@ -173,18 +172,7 @@ function CheckoutRepositories({
   return (
     <>
       <SettingsRow
-        title={
-          <ProjectCheckoutTitle
-            workspaceRoot={member.workspaceRoot}
-            environmentLabel={
-              showEnvironment
-                ? environment
-                  ? settingsScopeEnvironmentLabel(environment, environments)
-                  : (member.environmentLabel ?? gt`Environment`)
-                : null
-            }
-          />
-        }
+        title={<ProjectCheckoutTitle member={member} showEnvironment={showEnvironment} />}
         description={<ProjectCheckoutPath workspaceRoot={member.workspaceRoot} />}
         control={
           <Button

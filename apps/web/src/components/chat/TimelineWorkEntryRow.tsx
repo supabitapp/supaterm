@@ -1,4 +1,4 @@
-import { approvalPathLabel, TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
+import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
 import {
   type TimelineRow,
   type TimelineWorkEntry,
@@ -23,7 +23,7 @@ import {
 import { workEntryDisplay, workEntryReadOutput } from "./MessagesTimeline.logic";
 import { inspectorHasDetail, inspectorRepeatsLabel } from "./V2ItemInspector.logic";
 import { workEntryIconName } from "@supaterm/client-runtime/work-log/entry-icon";
-import { WorkLogDetails, WorkLogList, WorkLogRow, WorkLogRowBody } from "./WorkLog";
+import { WorkLogDetails, WorkLogList, WorkLogRow } from "./WorkLog";
 import {
   type EnvironmentId,
   type OrchestrationV2ThreadReference,
@@ -413,7 +413,7 @@ export function ViewedImagesTimelineRow({
 function WorkEntryLogRow(props: WorkEntryRowProps) {
   const messages = useMessages();
   const gt = useGT();
-  const { workEntry, workspaceRoot, displayLabel, groupAnchorKey, headless = false } = props;
+  const { workEntry, workspaceRoot, displayLabel, groupAnchorKey, headless } = props;
   const serverIcon = useMcpServerIcon(workEntry.toolSource?.key);
   const ctx = use(TimelineRowCtx);
   const { threadRef, timestampFormat } = ctx;
@@ -463,18 +463,14 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
       : { text: displayLabel };
   const showsReasoningHeading = isReasoning && expanded;
   const item = workEntry.projectedItem?.item;
-  const approvalPath =
-    displayLabel === undefined
-      ? approvalPathLabel(item, display.text, workspaceRoot, messages)
-      : null;
   const previewText = showsReasoningHeading
     ? workEntry.toolLifecycleStatus === "inProgress"
       ? gt`Thinking`
       : gt`Thought`
-    : questionHeading || approvalPath?.text || display.text;
+    : questionHeading || display.text;
   const { path: labelPath, tail: pathTail } =
-    showsReasoningHeading || questionHeading ? {} : (approvalPath ?? display);
-  const pathStart = labelPath === undefined ? -1 : previewText.indexOf(labelPath);
+    showsReasoningHeading || questionHeading ? {} : display;
+  const pathStart = previewText.indexOf(labelPath ?? "");
   const thoughtPreview =
     isReasoning && !expanded ? sliceThoughtPreviewSource(workEntry.detail ?? previewText) : null;
   const labelOnly = item !== undefined && inspectorRepeatsLabel(item, previewText);
@@ -748,17 +744,6 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
       labelOnly={labelOnly}
     />
   ) : null;
-  const questionAnswerHistory =
-    (expanded || ctx.findActive) && workEntry.questionAnswer ? (
-      <QuestionAnswerHistory
-        answer={workEntry.questionAnswer}
-        questions={userInputRequestQuestions(workEntry.structuredPayload)}
-        hidden={!expanded}
-        revealRef={findRevealRef(() => {
-          if (!expanded) toggleExpanded();
-        })}
-      />
-    ) : null;
 
   const headerShowsWholeLine =
     threadNames.parts.length === 1 &&
@@ -772,13 +757,14 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
 
   if (headless && headerShowsWholeLine && !labelOnly && details) {
     return (
-      <WorkLogRowBody
+      <div
+        className="min-w-0 px-0.5"
         data-work-entry-id={workEntry.id}
         data-v2-item-type={workEntry.projectedItem?.item.type}
         data-v2-item-visibility={workEntry.projectedItem?.visibility}
       >
         {details}
-      </WorkLogRowBody>
+      </div>
     );
   }
 
@@ -860,7 +846,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
                 </>
               ) : threadLabel ? (
                 <ThreadReadLabel label={threadLabel} linked={ctx.threadRef !== null} />
-              ) : labelPath !== undefined && pathTail !== undefined && pathStart >= 0 ? (
+              ) : labelPath !== undefined && pathTail !== undefined ? (
                 <span className="flex min-w-0 items-baseline">
                   <span className="shrink-0 whitespace-pre!">
                     {previewText.slice(0, pathStart)}
@@ -972,7 +958,16 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
           <CollapsiblePanel>{details}</CollapsiblePanel>
         </Collapsible>
       ) : null}
-      {questionAnswerHistory}
+      {(expanded || ctx.findActive) && workEntry.questionAnswer ? (
+        <QuestionAnswerHistory
+          answer={workEntry.questionAnswer}
+          questions={userInputRequestQuestions(workEntry.structuredPayload)}
+          hidden={!expanded}
+          revealRef={findRevealRef(() => {
+            if (!expanded) toggleExpanded();
+          })}
+        />
+      ) : null}
     </WorkLogRow>
   );
   return headless ? <WorkLogList>{row}</WorkLogList> : row;
