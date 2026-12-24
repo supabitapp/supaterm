@@ -15,7 +15,7 @@ import {
   useResizeImageAttachments,
 } from "../../hooks/useResizeImageAttachments";
 import { PRIVACY_POLICY_URL } from "../../legalLinks";
-import { CheckIcon, ChevronRightIcon, ExternalLinkIcon } from "@supaterm/icons";
+import { CheckIcon } from "@supaterm/icons";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import {
@@ -98,7 +98,7 @@ import { usePrimaryManagedPolicy } from "../../state/managedPolicy";
 import { EMPTY_SERVER_PROVIDERS } from "../../state/server";
 import { Button } from "../ui/button";
 import { DraftInput } from "../ui/draft-input";
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { Select, SelectItem, SelectPopup } from "../ui/select";
 import { SettingsSwitch } from "./SettingsSwitch";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
@@ -110,10 +110,10 @@ import {
 import {
   SETTINGS_PICKER_TRIGGER_CLASSNAME,
   SettingResetButton,
+  SettingsLinkRow,
   SettingsPageContainer,
   SettingsRow,
   SettingsSection,
-  useSettingsSearchTarget,
 } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { BackgroundActivitySettingsRow } from "./BackgroundActivitySettings";
@@ -820,6 +820,7 @@ export function GeneralSettingsPanel() {
         <NotificationSettings />
         <SettingsRow
           {...searchableSetting("notifications-only-when-needed")}
+          aria-disabled={settings.notificationMode === "off" || undefined}
           description={<T>Approvals, questions and failures. Finished turns stay quiet.</T>}
           control={
             <SettingsSwitch
@@ -1828,29 +1829,30 @@ export function ThreadsSettingsPanel() {
               ) : null
             }
             control={
-              <>
-                {settings.sidebarAutoMarkDoneAfterDays !== null ? (
-                  <DaysField
-                    label={gt`Automatically mark inactive threads as Done`}
-                    value={settings.sidebarAutoMarkDoneAfterDays}
-                    onCommit={(days, options) =>
-                      updateSettings({ sidebarAutoMarkDoneAfterDays: days }, options)
-                    }
-                  />
-                ) : null}
-                <ScopedSwitch
-                  settingKeys={["sidebarAutoMarkDoneAfterDays"]}
-                  checked={settings.sidebarAutoMarkDoneAfterDays !== null}
-                  onCheckedChange={(checked) =>
-                    updateSettings({
-                      sidebarAutoMarkDoneAfterDays: checked ? AUTO_MARK_DONE_DEFAULT_DAYS : null,
-                    })
-                  }
-                  aria-label={gt`Automatically mark inactive threads as Done`}
-                />
-              </>
+              <ScopedSwitch
+                settingKeys={["sidebarAutoMarkDoneAfterDays"]}
+                checked={settings.sidebarAutoMarkDoneAfterDays !== null}
+                onCheckedChange={(checked) =>
+                  updateSettings({
+                    sidebarAutoMarkDoneAfterDays: checked ? AUTO_MARK_DONE_DEFAULT_DAYS : null,
+                  })
+                }
+                aria-label={gt`Automatically mark inactive threads as Done`}
+              />
             }
-          />
+          >
+            {settings.sidebarAutoMarkDoneAfterDays !== null ? (
+              <div className="flex pt-2 pb-2">
+                <DaysField
+                  label={gt`Automatically mark inactive threads as Done`}
+                  value={settings.sidebarAutoMarkDoneAfterDays}
+                  onCommit={(days, options) =>
+                    updateSettings({ sidebarAutoMarkDoneAfterDays: days }, options)
+                  }
+                />
+              </div>
+            ) : null}
+          </SettingsRow>
           {settings.sidebarAutoMarkDoneAfterDays !== null ? (
             <SettingsRow
               serverScoped
@@ -2056,17 +2058,11 @@ export function ThreadsSettingsPanel() {
                 }
               }}
             >
-              <SelectTrigger
-                size="sm"
-                className="w-full @min-[32rem]/settings-row:w-56"
-                aria-label={gt`Response streaming`}
-              >
-                <SelectValue>
-                  {(value: ResponseStreamingMode | null) =>
-                    value === null ? gt`Mixed` : messages(RESPONSE_STREAMING_MODE_LABELS[value])
-                  }
-                </SelectValue>
-              </SelectTrigger>
+              <SettingsSelectTrigger label={gt`Response streaming`}>
+                {mixedResponseStreamingMode
+                  ? gt`Mixed`
+                  : messages(RESPONSE_STREAMING_MODE_LABELS[settings.responseStreamingMode])}
+              </SettingsSelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 <SelectItem hideIndicator value="turn">
                   {messages(RESPONSE_STREAMING_MODE_LABELS.turn)}
@@ -2081,7 +2077,7 @@ export function ThreadsSettingsPanel() {
       </SettingsSection>
 
       {!isProjectScope ? (
-        <SettingsSection id="snooze" title={gt`Snooze`} hideTitle>
+        <SettingsSection id="snooze" title={gt`Snooze`}>
           <SnoozePresetsRow />
         </SettingsSection>
       ) : null}
@@ -2209,29 +2205,18 @@ export function MaintenanceSettingsPanel() {
 
       <StorageCleanupSections />
 
-      <SettingsSection id="diagnostics-section" title={gt`Diagnostics`} hideTitle>
-        <SettingsRow
+      <SettingsSection id="diagnostics-section" title={gt`Troubleshooting`}>
+        <SettingsLinkRow
           {...searchableSetting("diagnostics")}
           description={gt`Inspect processes, resource use, and logs.`}
-          control={
-            <Button
-              render={
-                <Link to="/settings/diagnostics" search={{ machine: environmentId ?? undefined }} />
-              }
-              size="sm"
-              variant="outline"
-            >
-              <T>View diagnostics</T>
-            </Button>
+          render={
+            <Link to="/settings/diagnostics" search={{ machine: environmentId ?? undefined }} />
           }
         />
       </SettingsSection>
     </SettingsPageContainer>
   );
 }
-
-const ABOUT_LINK_CLASS_NAME =
-  "flex min-h-11 items-center justify-between gap-3 px-3 py-3 text-sm font-medium wrap-anywhere first:rounded-t-xl last:rounded-b-xl hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4";
 
 export function AboutSettingsPanel() {
   return (
@@ -2247,9 +2232,6 @@ function AboutSettingsSections() {
   const welcome = searchableSetting("welcome-page");
   const privacy = searchableSetting("privacy-policy");
   const licenses = searchableSetting("open-source-licenses");
-  const welcomeRef = useSettingsSearchTarget<HTMLAnchorElement>(welcome.id);
-  const privacyRef = useSettingsSearchTarget<HTMLAnchorElement>(privacy.id);
-  const licensesRef = useSettingsSearchTarget<HTMLAnchorElement>(licenses.id);
   // The Welcome page sets up this computer, so it needs one.
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const primaryPolicy = usePrimaryManagedPolicy();
@@ -2282,45 +2264,23 @@ function AboutSettingsSections() {
         )}
         <MobileAppSettingsRow />
         {primaryEnvironmentId === null ? null : (
-          <Link ref={welcomeRef} id={welcome.id} to="/welcome" className={ABOUT_LINK_CLASS_NAME}>
-            <div className="min-w-0 space-y-0.5">
-              <h3>{welcome.title}</h3>
-              <p className="text-xs leading-normal font-normal text-pretty text-muted-foreground">
-                {gt`See your agents and import projects.`}
-              </p>
-            </div>
-            <span className="flex items-center gap-1 text-muted-foreground">
-              <T context="verb, opens a page">Open</T>
-              <ChevronRightIcon aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
-            </span>
-          </Link>
+          <SettingsLinkRow
+            {...welcome}
+            description={gt`See your agents and import projects.`}
+            render={<Link to="/welcome" />}
+          />
         )}
       </SettingsSection>
 
       <SettingsSection id="legal" title={gt`Legal`}>
-        <a
-          ref={privacyRef}
-          id={privacy.id}
+        <SettingsLinkRow
+          {...privacy}
           href={PRIVACY_POLICY_URL}
           target="_blank"
           rel="noreferrer noopener"
-          className={ABOUT_LINK_CLASS_NAME}
-        >
-          {privacy.title}
-          <ExternalLinkIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-        </a>
-        <Link
-          ref={licensesRef}
-          id={licenses.id}
-          to="/settings/open-source-licenses"
-          className={ABOUT_LINK_CLASS_NAME}
-        >
-          {licenses.title}
-          <ChevronRightIcon
-            aria-hidden
-            className="size-4 shrink-0 text-muted-foreground rtl:rotate-180"
-          />
-        </Link>
+          trailing="external"
+        />
+        <SettingsLinkRow {...licenses} render={<Link to="/settings/open-source-licenses" />} />
       </SettingsSection>
     </>
   );

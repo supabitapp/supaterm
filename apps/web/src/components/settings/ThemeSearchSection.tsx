@@ -326,7 +326,7 @@ export function ThemeSearchSection({
             if (event.key === "Enter" && !isSearching && installingId === null)
               themeSearch.searchNow();
           }}
-          placeholder={gt`Search themes...`}
+          placeholder={gt`Search themes…`}
           role="searchbox"
           size="lg"
           type="text"

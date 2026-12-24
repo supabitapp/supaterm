@@ -7,6 +7,7 @@ import {
   CircleXIcon,
   EllipsisIcon,
   FileCodeIcon,
+  InfoIcon,
   MinusIcon,
   PlusIcon,
   SearchIcon,
@@ -100,7 +101,7 @@ import {
   whenNodeRemoveLabel,
 } from "./KeybindingsSettings.logic";
 import { SettingsGroup } from "./SettingsGroup";
-import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
+import { SettingsPageContainer, SettingsSection, useSettingsSearchTarget } from "./settingsLayout";
 import { keybindingSearchAnchorId, useSearchableSetting } from "./settingsSearch";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -875,6 +876,7 @@ function KeybindingKeyControl({
     pillRef,
   } = editor;
   const showPill = !isRecording && !isDirty;
+  const assignedShortcut = row.isUnassigned || !row.binding ? null : row.binding.shortcut;
 
   return (
     <>
@@ -894,18 +896,23 @@ function KeybindingKeyControl({
           onClick={() => setDraft({ isRecording: true })}
           aria-label={gt`Edit shortcut for ${{ command: commandLabel(row.command, m) }}: ${{
             shortcut:
-              row.isUnassigned || !row.binding
+              assignedShortcut === null
                 ? gt({ context: "keyboard shortcut with no key assigned" })`Unassigned`
-                : formatShortcutLabel(row.binding.shortcut),
+                : formatShortcutLabel(assignedShortcut),
           }}`}
-          className="-me-1.5 inline-flex min-h-10 min-w-10 max-w-full cursor-pointer items-center justify-end rounded-md border border-transparent px-1.5 outline-none transition-colors hover:border-border/70 hover:bg-accent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/24 pointer-coarse:min-h-11"
+          className={cn(
+            "group/key -me-1.5 inline-flex min-h-10 min-w-10 max-w-full cursor-pointer items-center justify-end rounded-md border border-transparent px-1.5 outline-none transition-[color,background-color,border-color] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/24 pointer-coarse:min-h-11",
+            assignedShortcut !== null && "hover:border-border/70 hover:bg-accent",
+          )}
         >
-          {row.isUnassigned || !row.binding ? (
-            <span className="text-sm text-muted-foreground">
-              <T>Unassigned</T>
+          {assignedShortcut === null ? (
+            <span className="rounded-md border border-dashed border-foreground/25 px-2 py-0.5 text-xs text-muted-foreground transition-[color,border-color] group-hover/key:border-foreground/50 group-hover/key:text-foreground">
+              <T context="button on a command with no keyboard shortcut, starts recording one">
+                Set shortcut
+              </T>
             </span>
           ) : (
-            <KeybindingPill shortcut={row.binding.shortcut} />
+            <KeybindingPill shortcut={assignedShortcut} />
           )}
         </button>
       ) : (
@@ -914,10 +921,16 @@ function KeybindingKeyControl({
           autoFocus={isRecording}
           aria-label={gt`Keybinding for ${{ command: commandLabel(row.command, m) }}`}
           value={isRecording ? "" : keyDraft}
-          placeholder={isRecording ? gt`Press shortcut` : gt`Unassigned`}
+          placeholder={
+            isRecording
+              ? assignedShortcut === null
+                ? gt`Press shortcut`
+                : formatShortcutLabel(assignedShortcut)
+              : gt`Unassigned`
+          }
           size="sm"
           font="mono"
-          className="w-60 max-w-full"
+          className="w-40 max-w-full shrink-0 [&_input]:text-end"
           onFocus={() => setDraft({ isRecording: true })}
           onBlur={() => setDraft({ isRecording: false })}
           onChange={(event) => setKeyDraft(event.currentTarget.value)}
@@ -928,11 +941,57 @@ function KeybindingKeyControl({
   );
 }
 
+function useWhenClausePopover() {
+  const [state, setState] = useState({ open: false, fromMenu: false, openCount: 0 });
+  return {
+    ...state,
+    setOpen: (open: boolean, fromMenu = false) =>
+      setState((current) =>
+        open ? { open, fromMenu, openCount: current.openCount + 1 } : { ...current, open },
+      ),
+  };
+}
+
+type WhenClausePopover = ReturnType<typeof useWhenClausePopover>;
+
+function useCutOffText() {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [cutOff, setCutOff] = useState(false);
+  return {
+    ref,
+    cutOff,
+    measure: () => {
+      const text = ref.current;
+      setCutOff(text !== null && text.scrollWidth > text.clientWidth);
+    },
+  };
+}
+
+function WhenExpressionTooltipLabel({ expression }: { expression: string }) {
+  return (
+    <span dir="ltr" className="font-mono wrap-anywhere">
+      {expression}
+    </span>
+  );
+}
+
+function ReadOnlyWhenExpression({ expression }: { expression: string }) {
+  return (
+    <span dir="ltr" className="min-w-0 py-1 font-mono text-xs wrap-anywhere text-muted-foreground">
+      {expression}
+    </span>
+  );
+}
+
 function WhenClauseControl({
   editLabel,
   expression,
   value,
   variables,
+  popover,
+  variant,
+  menuAnchor,
+  menuFinalFocus,
   onChange,
   onValidityChange,
 }: {
@@ -940,30 +999,67 @@ function WhenClauseControl({
   expression: string;
   value: KeybindingWhenNode | undefined;
   variables: ReadonlyArray<WhenVariableOption>;
+  popover: WhenClausePopover;
+  variant: "cell" | "field";
+  menuAnchor?: RefObject<HTMLElement | null> | undefined;
+  menuFinalFocus?: RefObject<HTMLElement | null> | undefined;
   onChange: (value: KeybindingWhenNode | undefined) => void;
   onValidityChange: (valid: boolean) => void;
 }) {
   const gt = useGT();
-  const [openCount, setOpenCount] = useState(0);
   const handleOpenChange = (open: boolean) => {
-    if (open) setOpenCount((count) => count + 1);
-    else onValidityChange(true);
+    popover.setOpen(open);
+    if (!open) onValidityChange(true);
   };
+  const anchoredToMenu = popover.fromMenu && menuAnchor !== undefined;
+  const text = useCutOffText();
 
   return (
-    <Popover onOpenChange={handleOpenChange}>
-      <PopoverTrigger
-        render={<Button variant="ghost-muted" size="xs-multiline" className="min-w-0 shrink" />}
-        aria-label={editLabel}
+    <Popover open={popover.open} onOpenChange={handleOpenChange}>
+      <SharedTooltipTrigger
+        disabled={!text.cutOff}
+        label={<WhenExpressionTooltipLabel expression={expression} />}
+        render={
+          <PopoverTrigger
+            render={
+              <button
+                type="button"
+                className="group/when -mx-1.5 inline-flex min-h-10 max-w-[calc(100%+0.75rem)] min-w-0 cursor-pointer items-center outline-none pointer-coarse:min-h-11"
+              />
+            }
+            aria-label={editLabel}
+            onPointerEnter={text.measure}
+            onFocus={text.measure}
+          />
+        }
       >
-        <span className={cn("text-start wrap-anywhere", expression && "font-mono")}>
-          {expression || gt`Always`}
+        <span
+          className={cn(
+            "inline-flex min-w-0 items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground transition-[color,background-color,opacity] group-hover/when:bg-accent group-hover/when:text-foreground group-focus-visible/when:ring-2 group-focus-visible/when:ring-ring group-focus-visible/when:ring-inset group-data-popup-open/when:bg-accent group-data-popup-open/when:text-foreground",
+            variant === "cell" &&
+              expression.length === 0 &&
+              "opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 group-data-popup-open/when:opacity-100 pointer-coarse:opacity-100",
+          )}
+        >
+          {expression ? (
+            <span ref={text.ref} dir="ltr" className="truncate font-mono">
+              {expression}
+            </span>
+          ) : (
+            <span className="truncate">{gt`Always`}</span>
+          )}
+          {variant === "field" ? (
+            <ChevronDownIcon aria-hidden className="size-3 shrink-0 opacity-60" />
+          ) : null}
         </span>
-        <ChevronDownIcon className="size-3.5 shrink-0 opacity-60" />
-      </PopoverTrigger>
-      <PopoverContent align="start" sideOffset={6}>
+      </SharedTooltipTrigger>
+      <PopoverContent
+        align="start"
+        sideOffset={6}
+        {...(anchoredToMenu ? { anchor: menuAnchor, finalFocus: menuFinalFocus } : {})}
+      >
         <WhenExpressionBuilder
-          key={openCount}
+          key={popover.openCount}
           value={value}
           variables={variables}
           onChange={onChange}
@@ -974,32 +1070,42 @@ function WhenClauseControl({
   );
 }
 
-function KeybindingRowMenu({
-  row,
-  isSaving,
-  onReset,
-  onUnassign,
-  onRemove,
-}: {
+interface KeybindingRowMenuProps {
   row: KeybindingRow;
   isSaving: boolean;
+  triggerRef: RefObject<HTMLButtonElement | null>;
+  whenExpression: string | null;
+  onEditWhen: () => void;
   onReset: (row: KeybindingRow) => void;
   onUnassign: (row: KeybindingRow) => void;
   onRemove: (row: KeybindingRow) => void;
-}) {
+}
+
+function KeybindingRowMenu({
+  row,
+  isSaving,
+  triggerRef,
+  whenExpression,
+  onEditWhen,
+  onReset,
+  onUnassign,
+  onRemove,
+}: KeybindingRowMenuProps) {
   const gt = useGT();
   const m = useMessages();
   const canReset = row.source === "Custom" && row.defaultKey !== null;
   const canUnassign = row.source === "Default" && row.binding !== null;
   // Reset to default is the way back; removing would drop the default for good.
   const canRemove = row.source !== "Default" && !row.isUnassigned;
-  if (!canReset && !canUnassign && !canRemove) return null;
+  const canEditWhen = whenExpression !== null;
+  if (!canReset && !canUnassign && !canRemove && !canEditWhen) return null;
 
   return (
     <Menu>
       <MenuTrigger
         render={
           <Button
+            ref={triggerRef}
             type="button"
             variant="ghost-muted"
             size="icon-sm"
@@ -1011,6 +1117,20 @@ function KeybindingRowMenu({
         <EllipsisIcon aria-hidden />
       </MenuTrigger>
       <MenuPopup align="end">
+        {canEditWhen ? (
+          <MenuItem disabled={isSaving} onClick={onEditWhen}>
+            {gt({ context: "heading for keybinding conditions" })`When`}
+            <span
+              dir={whenExpression ? "ltr" : undefined}
+              className={cn(
+                "ms-auto max-w-48 truncate ps-4 text-xs text-muted-foreground",
+                whenExpression && "font-mono",
+              )}
+            >
+              {whenExpression || gt`Always`}
+            </span>
+          </MenuItem>
+        ) : null}
         {canReset ? (
           <MenuItem disabled={isSaving} onClick={() => onReset(row)}>
             <T>Reset to default</T>
@@ -1044,50 +1164,86 @@ function KeybindingSourceBadge({ source }: { source: KeybindingRow["source"] }) 
 function KeybindingRowTitle({ row }: { row: KeybindingRow }) {
   const m = useMessages();
   return (
-    <SharedTooltipTrigger render={<span className="flex items-center gap-2" />} label={row.command}>
-      {commandLabel(row.command, m)}
+    <SharedTooltipTrigger
+      render={<span className="flex min-w-0 items-center gap-2" />}
+      label={row.command}
+    >
+      <span className="min-w-0 wrap-anywhere">{commandLabel(row.command, m)}</span>
       <KeybindingSourceBadge source={row.source} />
     </SharedTooltipTrigger>
   );
 }
 
-function KeybindingRowWhen({
-  row,
-  editor,
-  variables,
+function KeybindingRowShell({
+  id,
+  gridRef,
+  title,
+  condition,
+  keys,
+  layout,
 }: {
-  row: KeybindingRow;
-  editor: KeybindingRowEditor;
-  variables: ReadonlyArray<WhenVariableOption>;
+  id?: string | undefined;
+  gridRef?: RefObject<HTMLDivElement | null> | undefined;
+  title: ReactNode;
+  condition: ReactNode;
+  keys: ReactNode;
+  layout?: "editing" | "full-condition" | undefined;
 }) {
-  const gt = useGT();
-  const m = useMessages();
+  const targetRef = useSettingsSearchTarget<HTMLDivElement>(id);
   return (
-    <span className="flex items-center gap-0.5">
-      <span className="shrink-0 text-xs leading-none text-muted-foreground">
-        {gt({ context: "heading for keybinding conditions" })`When`}
-      </span>
-      <WhenClauseControl
-        editLabel={gt`Edit when clause for ${{ command: commandLabel(row.command, m) }}`}
-        expression={editor.whenDraftExpression}
-        value={editor.whenDraft}
-        variables={variables}
-        onChange={(whenDraft) => editor.setDraft({ whenDraft })}
-        onValidityChange={(isWhenDraftValid) => editor.setDraft({ isWhenDraftValid })}
-      />
-    </span>
+    <div
+      id={id}
+      ref={targetRef}
+      tabIndex={-1}
+      data-slot="keybinding-row"
+      className="group/row @container/keybinding-row px-3 sm:px-4"
+    >
+      <div
+        ref={gridRef}
+        className={cn(
+          "grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 sm:min-h-10",
+          layout === "full-condition"
+            ? "@min-[32rem]/keybinding-row:grid-cols-[calc(50%-7rem)_minmax(0,1fr)_auto]"
+            : "@min-[32rem]/keybinding-row:grid-cols-[calc(50%-7rem)_minmax(0,1fr)_minmax(12.5rem,auto)]",
+        )}
+      >
+        <h3
+          className={cn(
+            "min-w-0 py-1.5 text-base font-medium text-foreground sm:text-sm",
+            layout === "full-condition" && "@max-[32rem]/keybinding-row:pb-0",
+          )}
+        >
+          {title}
+        </h3>
+        <div
+          className={cn(
+            "relative flex min-w-0 items-center",
+            layout === "full-condition"
+              ? "@max-[32rem]/keybinding-row:col-start-1 @max-[32rem]/keybinding-row:row-start-2 @max-[32rem]/keybinding-row:pb-1.5"
+              : "@max-[32rem]/keybinding-row:hidden",
+          )}
+        >
+          {condition}
+        </div>
+        <div
+          className={cn(
+            "flex min-w-0 items-center justify-end gap-1.5",
+            layout === "full-condition" &&
+              "@max-[32rem]/keybinding-row:col-start-2 @max-[32rem]/keybinding-row:row-span-2 @max-[32rem]/keybinding-row:row-start-1",
+            layout === "editing" &&
+              "@max-[32rem]/keybinding-row:col-span-2 @max-[32rem]/keybinding-row:pb-2",
+          )}
+        >
+          {keys}
+        </div>
+      </div>
+    </div>
   );
 }
 
-function KeybindingHoverRowMenu(props: {
-  row: KeybindingRow;
-  isSaving: boolean;
-  onReset: (row: KeybindingRow) => void;
-  onUnassign: (row: KeybindingRow) => void;
-  onRemove: (row: KeybindingRow) => void;
-}) {
+function KeybindingHoverRowMenu(props: KeybindingRowMenuProps) {
   return (
-    <span className="flex items-center opacity-0 transition-opacity @max-[32rem]/settings-row:opacity-100 group-focus-within/row:opacity-100 group-hover/row:opacity-100 has-data-popup-open:opacity-100 pointer-coarse:opacity-100">
+    <span className="flex items-center opacity-0 transition-opacity @max-[32rem]/keybinding-row:opacity-100 group-focus-within/row:opacity-100 group-hover/row:opacity-100 has-data-popup-open:opacity-100 pointer-coarse:opacity-100">
       <KeybindingRowMenu {...props} />
     </span>
   );
@@ -1096,33 +1252,65 @@ function KeybindingHoverRowMenu(props: {
 const KeybindingSettingsRow = memo(function KeybindingSettingsRow(props: KeybindingRowProps) {
   const { row, isSaving, anchorId, allRows, variables, onSave, onReset, onUnassign, onRemove } =
     props;
+  const gt = useGT();
+  const m = useMessages();
   const editor = useKeybindingRowEditor({ row, allRows, onSave });
+  const whenPopover = useWhenClausePopover();
+  const gridRef = useRef<HTMLDivElement>(null);
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
+  const showsCondition = !row.isUnassigned || editor.isDirty;
 
   return (
-    <SettingsRow
+    <KeybindingRowShell
       id={anchorId}
-      className="group/row py-2"
+      gridRef={gridRef}
+      layout={editor.isRecording || editor.isDirty ? "editing" : undefined}
       title={<KeybindingRowTitle row={row} />}
-      descriptionSpansRow
-      description={
-        row.isUnassigned && !editor.isDirty ? (
-          <T>No keyboard shortcut assigned. Click Unassigned to set one.</T>
-        ) : (
-          <KeybindingRowWhen row={row} editor={editor} variables={variables} />
-        )
+      condition={
+        <>
+          {showsCondition ? (
+            <span
+              className={cn(
+                "flex min-w-0 items-center transition-opacity",
+                editor.isRecording && "opacity-0",
+              )}
+            >
+              <WhenClauseControl
+                editLabel={gt`Edit when clause for ${{ command: commandLabel(row.command, m) }}`}
+                expression={editor.whenDraftExpression}
+                value={editor.whenDraft}
+                variables={variables}
+                popover={whenPopover}
+                variant="cell"
+                menuAnchor={gridRef}
+                menuFinalFocus={menuTriggerRef}
+                onChange={(whenDraft) => editor.setDraft({ whenDraft })}
+                onValidityChange={(isWhenDraftValid) => editor.setDraft({ isWhenDraftValid })}
+              />
+            </span>
+          ) : null}
+          {editor.isRecording ? (
+            <span className="pointer-events-none absolute inset-y-0 start-0 flex items-center text-xs text-muted-foreground">
+              <T context="hint beside a field that records a keyboard shortcut">Esc to cancel</T>
+            </span>
+          ) : null}
+        </>
       }
-      control={
-        <div className="flex w-full min-w-0 flex-wrap items-center justify-end gap-1.5">
+      keys={
+        <>
           <KeybindingConflictWarning labels={editor.conflictLabels} />
           <KeybindingHoverRowMenu
             row={row}
             isSaving={isSaving}
+            triggerRef={menuTriggerRef}
+            whenExpression={showsCondition ? editor.whenDraftExpression : null}
+            onEditWhen={() => whenPopover.setOpen(true, true)}
             onReset={onReset}
             onUnassign={onUnassign}
             onRemove={onRemove}
           />
           <KeybindingKeyControl row={row} editor={editor} isSaving={isSaving} />
-        </div>
+        </>
       }
     />
   );
@@ -1285,10 +1473,17 @@ function NewKeybindingCommandSelect({
   );
 }
 
-function NewKeybindingKeyInput({ draft }: { draft: NewKeybindingDraft }) {
+function NewKeybindingKeyInput({
+  draft,
+  className,
+}: {
+  draft: NewKeybindingDraft;
+  className?: string | undefined;
+}) {
   const gt = useGT();
   return (
     <Input
+      className={className}
       data-keybinding-capture=""
       aria-label={
         draft.commandLabelText === null
@@ -1315,8 +1510,11 @@ function NewKeybindingWhen({
   variables: ReadonlyArray<WhenVariableOption>;
 }) {
   const gt = useGT();
+  const popover = useWhenClausePopover();
   return (
     <WhenClauseControl
+      popover={popover}
+      variant="field"
       editLabel={
         draft.commandLabelText === null
           ? gt`Edit when clause for new keybinding`
@@ -1368,38 +1566,37 @@ function NewKeybindingSettingsRow(props: NewKeybindingProps) {
   const draft = useNewKeybindingDraft({ allRows, onSave });
 
   return (
-    <SettingsRow
-      className="bg-muted/15"
-      title={gt`New keybinding`}
-      description={
-        <span className="flex items-center gap-0.5">
-          <span className="shrink-0 text-xs leading-none text-muted-foreground">
+    <div
+      role="group"
+      aria-label={gt`New keybinding`}
+      className="@container/keybinding-row rounded-xl bg-muted/15 px-3 py-1 sm:px-4"
+    >
+      <div className="flex flex-wrap items-center gap-2 @min-[32rem]/keybinding-row:flex-nowrap @min-[32rem]/keybinding-row:gap-x-3">
+        <NewKeybindingCommandSelect
+          draft={draft}
+          commandOptions={commandOptions}
+          allRows={allRows}
+          className="min-w-0 flex-[1_1_10rem]"
+        />
+        <span className="flex max-w-48 min-w-0 shrink items-center gap-1.5">
+          <span className="shrink-0 text-xs text-muted-foreground">
             {gt({ context: "heading for keybinding conditions" })`When`}
           </span>
           <NewKeybindingWhen draft={draft} variables={variables} />
         </span>
-      }
-      control={
-        <div className="flex w-full flex-wrap items-center justify-end gap-2 @min-[32rem]/settings-row:w-[70cqw]">
-          <NewKeybindingCommandSelect
+        <div className="flex min-w-0 flex-[1_1_100%] items-center gap-2 @min-[32rem]/keybinding-row:flex-none">
+          <KeybindingConflictWarning labels={draft.conflictLabels} />
+          <NewKeybindingKeyInput
             draft={draft}
-            commandOptions={commandOptions}
-            allRows={allRows}
-            className="grow basis-48"
+            className="min-w-0 flex-1 @min-[32rem]/keybinding-row:w-40 @min-[32rem]/keybinding-row:flex-none"
           />
-          <div className="flex min-w-0 grow basis-60 items-center gap-2">
-            <KeybindingConflictWarning labels={draft.conflictLabels} />
-            <NewKeybindingKeyInput draft={draft} />
-          </div>
-          <div className="flex items-center gap-2">
-            <Button size="sm" disabled={isSaving || !draft.canSave} onClick={draft.save}>
-              {isSaving ? gt`Saving` : gt({ context: "verb" })`Save`}
-            </Button>
-            <NewKeybindingCancelIcon isSaving={isSaving} onCancel={onCancel} />
-          </div>
+          <Button size="sm" disabled={isSaving || !draft.canSave} onClick={draft.save}>
+            {isSaving ? gt`Saving` : gt({ context: "verb" })`Save`}
+          </Button>
+          <NewKeybindingCancelIcon isSaving={isSaving} onCancel={onCancel} />
         </div>
-      }
-    />
+      </div>
+    </div>
   );
 }
 
@@ -1417,16 +1614,21 @@ function KeybindingsGroups(props: KeybindingsGroupsProps) {
     <SettingsSection key={group.id} id={`keybindings-${group.id}`} title={m(group.title)}>
       {group.rows.map((row) =>
         readOnly ? (
-          <SettingsRow
+          <KeybindingRowShell
             key={row.id}
             id={anchorIds.get(row.id)}
-            className="py-2"
+            layout={row.isUnassigned || !row.when ? undefined : "full-condition"}
             title={<KeybindingRowTitle row={row} />}
-            descriptionSpansRow
-            description={row.when || undefined}
-            control={
+            condition={
+              row.isUnassigned || !row.when ? null : (
+                <ReadOnlyWhenExpression expression={row.when} />
+              )
+            }
+            keys={
               row.isUnassigned || !row.binding ? (
-                <T>Unassigned</T>
+                <span className="text-xs text-muted-foreground">
+                  <T>Unassigned</T>
+                </span>
               ) : (
                 <KeybindingPill shortcut={row.binding.shortcut} />
               )
@@ -1461,23 +1663,14 @@ function KeybindingsGroupsSkeleton() {
   );
 }
 
+const KEYBINDINGS_NOTE_CLASS = "flex items-start gap-1.5 text-sm text-muted-foreground sm:text-xs";
+
 function BrowserKeybindingNotice() {
-  const gt = useGT();
-  const message = gt`The browser may claim some shortcuts first. The desktop app receives them all.`;
   return (
-    <Tooltip>
-      <TooltipTrigger
-        delay={200}
-        render={
-          <Button size="icon" variant="ghost-muted" aria-label={message}>
-            <TriangleAlertIcon className="size-3.5 text-warning" />
-          </Button>
-        }
-      />
-      <TooltipPopup side="top" className="max-w-72">
-        {message}
-      </TooltipPopup>
-    </Tooltip>
+    <p className={cn(KEYBINDINGS_NOTE_CLASS, "pt-1")}>
+      <InfoIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+      <T>The browser may claim some shortcuts first. The desktop app receives them all.</T>
+    </p>
   );
 }
 
@@ -1726,12 +1919,12 @@ export function KeybindingsSettingsPanel() {
               </>
             }
           />
-          {!isElectron ? <BrowserKeybindingNotice /> : null}
         </div>
+        {!isElectron ? <BrowserKeybindingNotice /> : null}
       </SettingsSection>
 
       {!canWriteSettings ? (
-        <p className="text-xs text-muted-foreground">
+        <p className={KEYBINDINGS_NOTE_CLASS}>
           {projectScoped
             ? gt`Environment-wide setting. Select All projects to change it.`
             : configPending
