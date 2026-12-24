@@ -41,9 +41,9 @@ test(
     const openCommit = async () => {
       await screen.getByRole("button", "Git action options").tap();
       await screen.getByRole("menuitem", "Commit", { exact: true }).tap();
-      await screen.getByRole("button", "Open later.txt in editor").waitFor();
     };
     await openCommit();
+    await screen.getByRole("button", "Open later.txt in editor").waitFor();
     await screen.getByRole("button", "Edit", { exact: true }).tap();
     await screen.getByRole("checkbox", "Include later.txt").tap();
     const message = screen.getByPlaceholder("Leave empty to auto-generate");
@@ -64,6 +64,8 @@ test(
       throw new Error("Git did not record the first commit");
     }
     await openCommit();
+    // The file list can show the lock error for a while yet; the message field is what this proves.
+    await message.waitFor();
     await app.screenshot("message-after-commit-with-index-error");
     expect(await message.inputValue()).toBe("");
   },

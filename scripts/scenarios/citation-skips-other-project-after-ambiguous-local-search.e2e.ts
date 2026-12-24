@@ -5,7 +5,7 @@ import { test, WEB } from "./supaterm.ts";
 test(
   "A bare citation leaves the file unresolved when the thread project has ambiguous matches",
   WEB,
-  async ({ supaterm, app, browser, screen }) => {
+  async ({ supaterm, app, screen }) => {
     const project = await supaterm.project("support", {
       "current/Handoff.txt": "Current support handoff",
       "archive/HANDOFF.txt": "Archived support handoff",
@@ -23,8 +23,8 @@ test(
 
     try {
       await expect(
-        browser
-          .locator("[data-right-panel-surface-content]")
+        screen
+          .getByRole("dialog", "handoff.txt")
           .getByText("The file could not be accessed or read. It may be missing or inaccessible."),
       ).toBeVisible();
     } finally {

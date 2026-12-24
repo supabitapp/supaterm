@@ -72,7 +72,6 @@ test(
       const historyUrl = new URL(await browser.url());
       historyUrl.pathname = historyUrl.pathname.replace(/[^/]+$/, history.threadId);
       await app.open(historyUrl.pathname);
-      await screen.getByRole("button", "Toggle right panel").tap();
       await screen.getByRole("button", "Browser B").tap();
       await screen.getByText(`${host}/second`, { exact: false }).waitFor();
       await app.screenshot("browser-history-after-both-visits");

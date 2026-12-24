@@ -50,7 +50,7 @@ test(
     const draft = 'textarea[aria-label^="Comment on lines"]';
     await browser.locator(draft).focus();
     await browser.keyboard.type("Please rename this");
-    await browser.keyboard.press("Tab");
+    await screen.getByRole("button", "Cancel", { exact: true }).focus();
     await browser.keyboard.press("Escape");
 
     const dialogs = () =>

@@ -51,7 +51,11 @@ test(
 
     await app.screenshot("first-stroke-during-gallery-navigation");
     const caption = screen.getByText(/^(sample|other)\.gif \([12]\/2\)$/, { exact: true });
-    expect(await caption.textContent()).toBe("sample.gif (1/2)");
+    // The caption is hidden while drawing, so read the text it holds.
+    const hiddenCaption = await browser.evaluate(
+      () => document.querySelector('[role="dialog"] [aria-live="polite"]')?.textContent ?? null,
+    );
+    expect(hiddenCaption).toBe("sample.gif (1/2)");
     expect(enabledAtStrokeStart).toEqual([false, false]);
     await browser.locator(`${drawing} > path[d]`).first().waitFor({ state: "attached" });
 

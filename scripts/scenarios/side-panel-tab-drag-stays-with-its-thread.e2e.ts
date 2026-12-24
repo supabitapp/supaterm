@@ -20,8 +20,8 @@ test(
     });
     await browser.setViewport({ width: 1440, height: 900 });
     await supaterm.open(first);
+    await screen.getByRole("button", "Toggle right panel", { exact: true }).tap();
     const openTabs = async () => {
-      await screen.getByRole("button", "Toggle right panel", { exact: true }).tap();
       await screen.getByRole("button", "Files F", { exact: true }).tap();
       await screen.getByRole("button", "Add panel surface").tap();
       await screen.getByRole("menuitem", /^Diff/).tap();
@@ -34,7 +34,7 @@ test(
     const tabs = () =>
       browser.evaluate(() =>
         Array.from(
-          document.querySelectorAll("[data-right-panel-tab-list] [data-active-tab]"),
+          document.querySelectorAll("#right-panel [data-tab-list] [data-active-tab]"),
           (tab) => {
             const { left, top, width, height } = tab.getBoundingClientRect();
             return { x: left + width / 2, y: top + height / 2, label: tab.textContent };
@@ -49,7 +49,7 @@ test(
     await browser.mouse.down();
     await browser.mouse.move(files.x + 12, files.y);
     await browser.mouse.move(diff.x + 8, diff.y);
-    await expect.poll(async () => (await tabs())[1]?.x ?? diff.x).toBeLessThan(diff.x - 5);
+    await browser.locator("#right-panel [data-tab-list] [data-drop-after]").waitFor();
     await browser.keyboard.press("ControlOrMeta+[");
     await browser.waitForURL(new RegExp(first.threadId.split(":")[1]!));
     await screen.getByRole("button", "Close Files", { exact: true }).waitFor();
@@ -62,7 +62,11 @@ test(
 
     const [firstFiles, firstDiff] = await tabs();
     if (!firstFiles || !firstDiff) throw new Error("The first thread's tabs did not load");
-    await screen.swipe({ from: firstFiles, to: firstDiff, duration: 700 });
+    await screen.swipe({
+      from: firstFiles,
+      to: { x: firstDiff.x + 8, y: firstDiff.y },
+      duration: 700,
+    });
     await expect.poll(async () => (await tabs())[0]?.label).toBe("Diff");
   },
 );
