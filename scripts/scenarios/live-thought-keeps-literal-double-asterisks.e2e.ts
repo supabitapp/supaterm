@@ -122,11 +122,14 @@ test(
 
     await screen.getByText("Which glob should I use?").waitFor();
     await app.screenshot("live-thought");
+    // The working shimmer draws the line a second time over itself.
     await expect(
-      screen.getByText(
-        "Compare **/*.ts, **/foo/**, and dist/**, then verify bold/path, <Button>, Promise<void> and (a+b)**2 = 4.",
-        { exact: true },
-      ),
+      screen
+        .getByText(
+          "Compare **/*.ts, **/foo/**, and dist/**, then verify bold/path, <Button>, Promise<void> and (a+b)**2 = 4.",
+          { exact: true },
+        )
+        .first(),
     ).toBeVisible();
   },
 );

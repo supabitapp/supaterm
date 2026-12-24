@@ -4121,7 +4121,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     data: DataTransfer,
     selection: { readonly start: number; readonly end: number } | null,
   ): boolean => {
-    const paste = detectPastedSecrets(readPastedPlainText(data), clipboard.text);
+    const plain = readPastedPlainText(data);
+    const paste = detectPastedSecrets(plain, clipboard.text);
     if (!paste) return false;
     const [first] = paste.secrets;
     if (
@@ -4150,6 +4151,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       });
       if (!paste.text) return true;
     }
+    if (
+      !selection &&
+      composerEditorRef.current?.pasteAtCodeBlockEnd(detectPastedSecrets(plain)?.text ?? "")
+    ) {
+      return true;
+    }
     const remaining = importPastedComposerText(
       { text: paste.text, context: clipboard.context },
       importContextFragment,
@@ -4157,8 +4164,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     if (selection && (remaining || selection.start !== selection.end)) {
       applyPromptReplacement(selection.start, selection.end, remaining);
     } else if (remaining) {
-      if (!composerEditorRef.current?.pasteAtCodeBlockEnd(remaining))
-        insertComposerTextAtEnd(remaining);
+      insertComposerTextAtEnd(remaining);
     } else {
       focusComposer();
     }
@@ -4721,7 +4727,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       );
       if (routed.handled) return true;
       const paste = routed.paste;
-      if (composerEditorRef.current?.pasteAtCodeBlockEnd(paste.text)) return true;
+      if (composerEditorRef.current?.pasteAtCodeBlockEnd(readPastedPlainText(clipboardData)))
+        return true;
       if (paste.context?.records.length) {
         return insertComposerTextAtEndStable(paste.text, { clipboardPaste: paste });
       }

@@ -3,7 +3,7 @@ import { sourceControlClients } from "@supaterm/client-runtime/source-control-cl
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import type { PullRequestChangeBreakdown } from "@supaterm/contracts/pullRequest";
-import { memo, useState } from "react";
+import { memo, useState, type ReactNode } from "react";
 import { View } from "react-native";
 import Animated from "react-native-reanimated";
 import { PierreEntryIcon } from "../../components/PierreEntryIcon";
@@ -349,6 +349,39 @@ function ChangeBreakdownLine(props: {
   );
 }
 
+function ChangedFilesHeader(props: {
+  readonly loading?: boolean;
+  readonly stats: { readonly additions: number; readonly deletions: number } | null;
+  readonly filter: ReactNode;
+  readonly children: ReactNode;
+}) {
+  const gt = useGT();
+  return (
+    <View
+      accessibilityLabel={props.loading ? gt`Loading changed files` : undefined}
+      accessibilityState={props.loading ? { busy: true } : undefined}
+      className="gap-1 py-3"
+    >
+      <View className="flex-row items-center gap-2">
+        <View className="min-w-0 flex-1">
+          <PullRequestSectionHeading>
+            <T>Changed files</T>
+          </PullRequestSectionHeading>
+        </View>
+        {props.stats ? (
+          <PullRequestDiffStats
+            additions={props.stats.additions}
+            deletions={props.stats.deletions}
+            compact
+          />
+        ) : null}
+        <View className="-my-2.5 -mr-[10px]">{props.filter}</View>
+      </View>
+      {props.children}
+    </View>
+  );
+}
+
 /**
  * The changed-files section of the pull request overview. The overview tab is a single list,
  * so the section supplies its header, rows, and footer instead of rendering a list of its own.
@@ -370,62 +403,45 @@ export function usePullRequestFilesSection(params: PullRequestParams) {
       <>
         <PullRequestReadStatus pending={false} error={diff.error} terminology={files.terminology} />
         {loading ? (
-          <View
-            accessibilityLabel={gt`Loading changed files`}
-            accessibilityState={{ busy: true }}
-            className="min-h-17 flex-row items-center gap-2 py-3"
+          <ChangedFilesHeader
+            loading
+            stats={
+              expected?.additions !== undefined && expected.deletions !== undefined
+                ? { additions: expected.additions, deletions: expected.deletions }
+                : null
+            }
+            filter={
+              <IconButton
+                icon="line.3.horizontal.decrease"
+                accessibilityLabel={gt`Filter review files`}
+                disabled
+              />
+            }
           >
-            <View className="min-w-0 flex-1 gap-1">
-              <PullRequestSectionHeading>
-                <T>Changed files</T>
-              </PullRequestSectionHeading>
-              {pr ? (
-                <Text textRole="caption" className="text-foreground-muted">
-                  {gt`${plural(
-                    { count: pr.changedFiles },
-                    {
-                      one: part`${{ count: pr.changedFiles }} file`,
-                      other: part`${{ count: pr.changedFiles }} files`,
-                    },
-                  )}`}
-                </Text>
-              ) : (
-                <View className="h-2.5 w-28 rounded bg-subtle-strong" />
-              )}
-            </View>
-            {expected?.additions !== undefined && expected.deletions !== undefined ? (
-              <PullRequestDiffStats
-                additions={expected.additions}
-                deletions={expected.deletions}
-                compact
-              />
-            ) : null}
-            <View className="size-11 items-center justify-center opacity-40">
-              <SymbolView
-                name="line.3.horizontal.decrease"
-                size={20}
-                tintColorClassName="accent-icon-muted"
-              />
-            </View>
-          </View>
-        ) : parsed.kind === "files" ? (
-          <View className="min-h-17 flex-row items-center gap-2 py-3">
-            <View className="min-w-0 flex-1 gap-1">
-              <PullRequestSectionHeading>
-                <T>Changed files</T>
-              </PullRequestSectionHeading>
+            {pr ? (
               <Text textRole="caption" className="text-foreground-muted">
-                {describeFiles(parsed, files, m)}
+                {gt`${plural(
+                  { count: pr.changedFiles },
+                  {
+                    one: part`${{ count: pr.changedFiles }} file`,
+                    other: part`${{ count: pr.changedFiles }} files`,
+                  },
+                )}`}
               </Text>
-              {breakdown ? <ChangeBreakdownLine breakdown={breakdown} /> : null}
-            </View>
-            <PullRequestDiffStats
-              additions={parsed.additions}
-              deletions={parsed.deletions}
-              compact
-            />
-            <FileFilterMenu filter={filter} />
-          </View>
+            ) : (
+              <View className="h-2.5 w-28 rounded bg-subtle-strong" />
+            )}
+          </ChangedFilesHeader>
+        ) : parsed.kind === "files" ? (
+          <ChangedFilesHeader
+            stats={{ additions: parsed.additions, deletions: parsed.deletions }}
+            filter={<FileFilterMenu filter={filter} />}
+          >
+            <Text textRole="caption" className="text-foreground-muted">
+              {describeFiles(parsed, files, m)}
+            </Text>
+            {breakdown ? <ChangeBreakdownLine breakdown={breakdown} /> : null}
+          </ChangedFilesHeader>
         ) : null}
         <NoVisibleFiles files={files} />
       </>

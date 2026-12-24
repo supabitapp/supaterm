@@ -5,13 +5,14 @@ import { useAdaptiveWorkspaceLayout } from "../layout/adaptive-workspace-context
 import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
+  NAVIGATION_TAB_ORDER,
   moveNavigationTab,
   navigationCustomizationAvailable,
   toggleNavigationTabVisibility,
   resolveHiddenNavigationTabs,
 } from "../layout/workspace/navigation-tab-order";
 import { IconButton } from "../../components/ui/IconButton";
-import { Button } from "../../components/ui/Button";
+import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ListRowSeparator } from "../../components/ui/ListSection";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
@@ -43,13 +44,16 @@ export function SettingsNavigationRouteScreen() {
   );
   const customizable = navigationCustomizationAvailable();
   const ready = AsyncResult.isSuccess(preferences) && !preferences.waiting;
+  const isDefault =
+    hidden.length === 0 && order.every((tab, index) => tab === NAVIGATION_TAB_ORDER[index]);
   const save = useAtomCommand(saveMobilePreferences);
   return (
     <SettingsScreen title={gt`Navigation tabs`}>
       <ScreenScrollView
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerClassName="gap-4 px-5 pt-4"
-        contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
+        showsVerticalScrollIndicator={false}
+        contentContainerClassName="gap-6 px-5 pt-4"
+        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         <SettingsSection
           title={customizable ? gt`Tab order` : undefined}
@@ -136,14 +140,16 @@ export function SettingsNavigationRouteScreen() {
               );
             })}
         </SettingsSection>
-        <Button
-          label={gt`Reset tabs`}
-          tone="text"
-          disabled={!ready}
-          onPress={() => {
-            void save({ navigationTabOrder: [], hiddenNavigationTabs: [] });
-          }}
-        />
+        <SettingsSection>
+          <ListActionRow
+            icon="arrow.uturn.backward"
+            label={gt`Reset tabs`}
+            disabled={!ready || isDefault}
+            onPress={() => {
+              void save({ navigationTabOrder: [], hiddenNavigationTabs: [] });
+            }}
+          />
+        </SettingsSection>
       </ScreenScrollView>
     </SettingsScreen>
   );

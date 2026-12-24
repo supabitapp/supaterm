@@ -1,10 +1,8 @@
-import { msg, T, useGT, useMessages, type Msg } from "gt-react-native";
+import { msg, useGT, useMessages, type Msg } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
 import type { ToolCallVisibility } from "@supaterm/contracts/settings";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { View } from "react-native";
 
-import { AppText as Text } from "../../../../components/ui/AppText";
 import { ListChoiceRow } from "../../../../components/ui/ListChoiceRow";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../../../state/preferences";
 import { useAtomCommand } from "../../../../state/use-atom-command";
@@ -30,27 +28,22 @@ export function ToolCallsAppearanceSection() {
     : null;
 
   return (
-    <View className="gap-3">
-      <SettingsSection title={gt`Tool calls in chat`}>
-        {TOOL_CALL_VISIBILITY_OPTIONS.map((option, index) => (
-          <ListChoiceRow
-            key={option.value}
-            label={m(option.label)}
-            selected={selected === option.value}
-            separated={index > 0}
-            disabled={selected === null}
-            onPress={() => {
-              void savePreferences({ toolCallVisibility: option.value });
-            }}
-          />
-        ))}
-      </SettingsSection>
-      <Text className="px-2 text-sm text-foreground-muted">
-        <T>
-          Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen
-          shows only final answers. Approvals, questions, and errors always show.
-        </T>
-      </Text>
-    </View>
+    <SettingsSection
+      title={gt`Tool calls in chat`}
+      footer={gt`Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.`}
+    >
+      {TOOL_CALL_VISIBILITY_OPTIONS.map((option, index) => (
+        <ListChoiceRow
+          key={option.value}
+          label={m(option.label)}
+          selected={selected === option.value}
+          separated={index > 0}
+          disabled={selected === null}
+          onPress={() => {
+            void savePreferences({ toolCallVisibility: option.value });
+          }}
+        />
+      ))}
+    </SettingsSection>
   );
 }

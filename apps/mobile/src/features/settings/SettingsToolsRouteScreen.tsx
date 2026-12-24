@@ -20,6 +20,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { McpSignInSheet, type McpSignInTarget } from "../threads/McpSignInSheet";
+import { SettingsNote } from "./components/SettingsNote";
 import { EnvironmentMatrix } from "./components/EnvironmentMatrix";
 import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
 import { SettingsScreen } from "./components/SettingsScreen";
@@ -61,9 +62,7 @@ export function SettingsToolsRouteScreen() {
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {online.length === 0 ? (
-          <Text className="px-2 text-base text-foreground-muted">
-            {gt`Use the filter above to select a connected environment.`}
-          </Text>
+          <SettingsNote>{gt`Use the filter above to select a connected environment.`}</SettingsNote>
         ) : (
           <>
             <UnreadToolsSection environments={environments} />

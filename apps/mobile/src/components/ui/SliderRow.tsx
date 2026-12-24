@@ -9,11 +9,13 @@ import {
   tint,
 } from "@expo/ui/swift-ui/modifiers";
 import * as Haptics from "expo-haptics";
-import { useRef } from "react";
+import { use, useRef } from "react";
 import { View } from "react-native";
 
+import { cn } from "../../lib/cn";
 import { AppText } from "./AppText";
 import { SymbolView } from "./AppSymbol";
+import { CompactListContext } from "./ListSection";
 import { NativeThemeHost } from "./NativeThemeHost";
 import type { SliderRowProps } from "./SliderRow.types";
 import { useControlTheme } from "./useControlTheme";
@@ -22,6 +24,7 @@ export type { SliderRowProps } from "./SliderRow.types";
 
 export function SliderRow(props: SliderRowProps) {
   const { colors } = useControlTheme();
+  const compact = use(CompactListContext);
   // The value of the drag in progress; null until the drag moves.
   const draft = useRef<number | null>(null);
   const editing = useRef(false);
@@ -36,11 +39,31 @@ export function SliderRow(props: SliderRowProps) {
     props.onChange(next);
   };
   return (
-    <View className={props.disabled ? "gap-1 p-4 opacity-[0.45]" : "gap-1 p-4"}>
-      <View className="flex-row items-center gap-4">
-        <SymbolView name={props.icon} size={22} tintColorClassName="accent-icon" />
-        <AppText className="flex-1 text-lg text-foreground">{props.label}</AppText>
-        <AppText className="text-base font-supaterm-medium text-foreground-muted">
+    <View className="gap-1 px-4 pt-2.5 pb-1">
+      <View className="flex-row items-center gap-3">
+        <View className="size-6 items-center justify-center">
+          <SymbolView
+            name={props.icon}
+            size={compact ? 20 : 22}
+            tintColorClassName={props.disabled ? "accent-icon-muted" : "accent-icon"}
+            type="monochrome"
+            weight="regular"
+          />
+        </View>
+        <AppText
+          textRole="body"
+          className={cn(
+            "min-w-0 flex-1",
+            props.disabled ? "text-foreground-muted" : "text-foreground",
+          )}
+        >
+          {props.label}
+        </AppText>
+        <AppText
+          textRole="footnote"
+          className="text-foreground-muted"
+          style={{ fontVariant: ["tabular-nums"] }}
+        >
           {props.valueLabel}
         </AppText>
       </View>

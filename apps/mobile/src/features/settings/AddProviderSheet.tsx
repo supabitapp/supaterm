@@ -64,6 +64,7 @@ import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { uuidv4 } from "../../lib/uuid";
 import { serverEnvironment } from "../../state/server";
+import { SettingsNote } from "./components/SettingsNote";
 import { MatrixListRow } from "./components/EnvironmentMatrix";
 import { ProviderConfigSections } from "./ProviderFields";
 import { ProviderVariableSections, SecretValueSections } from "./ProviderSecretSheets";
@@ -567,7 +568,7 @@ function EnvironmentChoices(props: {
         return (
           <ListChoiceRow
             key={environment.environmentId}
-            multiple
+            role="checkbox"
             label={environment.label}
             leading={
               <EnvironmentMachineSymbol
@@ -613,11 +614,11 @@ function ProviderDetails(props: {
   if (description === undefined) {
     return (
       <SheetFormScrollView>
-        <Text className="px-2 text-base text-foreground-muted">
+        <SettingsNote>
           {several
             ? gt`None of these environments is connected. What you entered is kept.`
             : gt`The environment is not connected. Reconnect it and try again.`}
-        </Text>
+        </SettingsNote>
       </SheetFormScrollView>
     );
   }

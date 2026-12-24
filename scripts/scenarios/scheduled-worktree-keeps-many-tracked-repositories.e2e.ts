@@ -48,12 +48,14 @@ test(
       );
     }
 
-    await supaterm.open("/settings/scheduled-tasks");
-    await screen.getByRole("button", "New task").tap();
-    await screen.getByRole("textbox", "Name").fill("Nightly sweep");
+    // Automations outlive a run on the shared server, so a rerun needs a name of its own.
+    const name = `Nightly sweep ${project.split("/").at(-2)}`;
+    await supaterm.open("/automations");
+    await screen.getByRole("button", "New automation").tap();
+    await screen.getByRole("textbox", "Name").fill(name);
     await screen.getByRole("textbox", "Prompt").fill("Look at every repository");
-    await screen.getByRole("button", "Create task").tap();
-    await screen.getByRole("button", "Actions for Nightly sweep").tap();
+    await screen.getByRole("button", "Create automation").tap();
+    await screen.getByRole("button", `Actions for ${name}`).tap();
     await screen.getByRole("menuitem", "Run now").tap();
 
     const runWorktree = async () => {

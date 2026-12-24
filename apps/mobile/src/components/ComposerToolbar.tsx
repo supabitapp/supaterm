@@ -54,7 +54,7 @@ export function ComposerInlineControl(props: {
         "min-w-0 shrink flex-row items-center rounded-xl active:bg-subtle",
         props.compact
           ? "h-[44px] min-w-[44px] gap-1.5 px-1 android:h-[48px] android:min-w-[48px]"
-          : "h-11 gap-2 px-2",
+          : "h-[44px] gap-2 px-2 android:h-[48px]",
       )}
       disabled={props.disabled || props.static}
       onPress={props.onPress}

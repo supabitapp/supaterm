@@ -59,10 +59,7 @@ export function Button(props: ButtonProps) {
       onAccessibilityAction={() => {
         if (!props.disabled && !props.loading) props.onPress();
       }}
-      style={[
-        props.fullWidth ? { width: "100%" } : { alignSelf: "flex-start" },
-        props.disabled && { opacity: 0.5 },
-      ]}
+      style={props.fullWidth ? { width: "100%" } : { alignSelf: "flex-start" }}
     >
       <View importantForAccessibility="no-hide-descendants">
         <NativeThemeHost
@@ -80,7 +77,8 @@ export function Button(props: ButtonProps) {
             colors={{
               containerColor,
               contentColor,
-              disabledContainerColor: colors["--color-subtle-strong"],
+              disabledContainerColor:
+                tone === "text" ? "#00000000" : colors["--color-subtle-strong"],
               disabledContentColor: colors["--color-foreground-muted"],
             }}
           >

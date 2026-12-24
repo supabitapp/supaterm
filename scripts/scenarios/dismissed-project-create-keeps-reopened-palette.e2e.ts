@@ -79,7 +79,7 @@ test(
     await palette.getByRole("combobox", "Project name").fill("new-scenario-project");
     await palette.getByRole("button", /^Create \(/).tap();
     await browser.locator("html[data-scenario-create-reply=ready]").waitFor();
-    await browser.keyboard.press("Escape");
+    await browser.keyboard.press("ControlOrMeta+k");
     await palette.waitFor({ state: "hidden" });
     await browser.keyboard.press("ControlOrMeta+k");
     await palette.getByRole("combobox").fill("Current work");

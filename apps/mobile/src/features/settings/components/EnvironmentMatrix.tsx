@@ -11,15 +11,21 @@ import {
 } from "@supaterm/client-runtime/environment-matrix";
 import { type Msg, useMessages } from "gt-react-native";
 import { useState, type ReactNode } from "react";
-import { useWindowDimensions, View } from "react-native";
+import { Platform, useWindowDimensions, View } from "react-native";
+import { useResolveClassNames } from "uniwind";
 
 import { EnvironmentMachineSymbol } from "../../../components/EnvironmentMachineSymbol";
 import { SymbolView } from "../../../components/ui/AppSymbol";
 import { AppText as Text } from "../../../components/ui/AppText";
+import {
+  LIST_ROW_PRESSED_CLASS_NAME,
+  LIST_ROW_RIPPLE_CLASS_NAME,
+  ListRowLayout,
+} from "../../../components/ui/ListRowLayout";
+import { RowActionPill } from "../../../components/ui/RowActions";
 import { RowPressable } from "../../../components/ui/RowPressable";
 import { useControlTheme } from "../../../components/ui/useControlTheme";
 import { MOBILE_TYPOGRAPHY } from "../../../lib/typography";
-import { cn } from "../../../lib/cn";
 import { SettingsSection } from "./SettingsSection";
 
 const NOTE_CLASS_NAMES = {
@@ -66,7 +72,11 @@ export function EnvironmentMatrix<Row extends MatrixRow>(props: {
     <View className="gap-2" onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
       {column === null ? null : <ColumnHeader environments={environments} column={column} />}
       {width === 0 ? null : (
-        <SettingsSection separated {...(props.footer ? { footer: props.footer } : {})}>
+        <SettingsSection
+          separated
+          separatorInset={column === null ? "text" : "edge"}
+          {...(props.footer ? { footer: props.footer } : {})}
+        >
           {rows.map((row) => {
             const label = matrixRowLabel(row, environments, m);
             const onPress = () => props.onOpen(row);
@@ -153,12 +163,15 @@ function GridRow(props: {
 }) {
   const { row } = props;
   const { name, detail } = row.grid ?? row;
+  const rippleStyle = useResolveClassNames(LIST_ROW_RIPPLE_CLASS_NAME);
   return (
     <RowPressable
       accessibilityRole="button"
       accessibilityLabel={props.accessibilityLabel}
       onPress={props.onPress}
-      className="bg-grouped-card active:opacity-60"
+      android_ripple={{ color: rippleStyle.backgroundColor }}
+      unstable_pressDelay={Platform.OS === "android" ? 50 : undefined}
+      className={`bg-grouped-card ${LIST_ROW_PRESSED_CLASS_NAME}`}
     >
       <View className="min-h-14 flex-row items-center py-2 pl-4 pr-1">
         {props.leading}
@@ -234,12 +247,11 @@ function StateMark({ state }: { readonly state: MatrixState }) {
 /** A plain row of the list and of a row's own page. */
 export function MatrixListRow(props: {
   readonly title: string;
-  readonly tone?: "action" | "danger";
   readonly note?: MatrixNote | null | undefined;
   /** Cuts the title and the note off after one line, where the row's page has them in full. */
   readonly oneLine?: boolean;
   readonly value?: string;
-  /** The row's action, drawn as text: the whole row performs it. */
+  /** The row's action, drawn as a pill: the whole row performs it. */
   readonly action?: string;
   readonly leading?: ReactNode;
   readonly trailing?: ReactNode;
@@ -250,62 +262,43 @@ export function MatrixListRow(props: {
   readonly onPress?: (() => void) | undefined;
 }) {
   const { onPress, note, value, action } = props;
+  const rippleStyle = useResolveClassNames(LIST_ROW_RIPPLE_CLASS_NAME);
   const lines = props.oneLine ? 1 : undefined;
-  const interactive = onPress !== undefined && !props.disabled;
+  const muted = Boolean(props.dimmed || props.disabled);
   const content = (
-    <View
-      className={cn(
-        "min-h-14 flex-row items-center gap-3 px-4 py-3",
-        (props.dimmed || props.disabled) && "opacity-45",
-        props.trailing !== undefined && "py-1.5 pr-1",
-      )}
-    >
-      {props.leading}
-      <View className="min-w-0 flex-1 gap-0.5">
-        <Text
-          textRole="body"
-          numberOfLines={lines}
-          className={
-            props.tone === "action"
-              ? "text-primary-text"
-              : props.tone === "danger"
-                ? "text-danger-foreground"
-                : "text-foreground"
-          }
-        >
-          {props.title}
-        </Text>
-        {note ? (
-          <Text textRole="footnote" numberOfLines={lines} className={NOTE_CLASS_NAMES[note.tone]}>
+    <ListRowLayout
+      leading={props.leading}
+      label={props.title}
+      labelLines={lines}
+      detail={value}
+      disabled={muted}
+      meta={
+        note ? (
+          <Text
+            textRole="footnote"
+            numberOfLines={lines}
+            className={NOTE_CLASS_NAMES[muted ? "muted" : note.tone]}
+          >
             {note.text}
           </Text>
-        ) : null}
-      </View>
-      {value === undefined ? null : (
-        <Text
-          textRole="footnote"
-          numberOfLines={1}
-          className="max-w-[45%] shrink text-foreground-muted"
-        >
-          {value}
-        </Text>
-      )}
-      {action === undefined ? null : (
-        <Text textRole="body" className="text-primary-text">
-          {action}
-        </Text>
-      )}
-      {props.trailing}
-      {props.chevron ? (
-        <SymbolView
-          name="chevron.right"
-          size={16}
-          tintColorClassName="accent-chevron"
-          type="monochrome"
-          weight="semibold"
-        />
-      ) : null}
-    </View>
+        ) : undefined
+      }
+      accessory={
+        action !== undefined ? (
+          <RowActionPill label={action} disabled={props.disabled} className="max-w-[50%]" />
+        ) : props.chevron ? (
+          <SymbolView
+            name="chevron.right"
+            size={16}
+            tintColorClassName="accent-chevron"
+            type="monochrome"
+            weight="semibold"
+          />
+        ) : (
+          props.trailing
+        )
+      }
+    />
   );
   if (onPress === undefined) return content;
   return (
@@ -315,10 +308,12 @@ export function MatrixListRow(props: {
         props.accessibilityLabel ??
         [action, props.title, note?.text, value].filter(Boolean).join(", ")
       }
-      accessibilityState={{ disabled: !interactive }}
-      disabled={!interactive}
+      accessibilityState={{ disabled: Boolean(props.disabled) }}
+      disabled={props.disabled}
       onPress={onPress}
-      className="bg-grouped-card active:opacity-60"
+      android_ripple={{ color: rippleStyle.backgroundColor }}
+      unstable_pressDelay={Platform.OS === "android" ? 50 : undefined}
+      className={`bg-grouped-card ${LIST_ROW_PRESSED_CLASS_NAME}`}
     >
       {content}
     </RowPressable>

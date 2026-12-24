@@ -65,6 +65,9 @@ export interface ThreadStatusLineModel {
   };
 }
 
+const STATUS_LINE_TARGET =
+  "-mx-2 -mt-[7px] -mb-[20px] px-2 pt-[7px] pb-[20px] active:opacity-70 android:-mb-[24px] android:pb-[24px]";
+
 /** A thread state that closes the feed with its one action, left-aligned as on web. */
 export function ThreadStatusLine(props: {
   readonly line: ThreadStatusLineModel;
@@ -87,8 +90,7 @@ export function ThreadStatusLine(props: {
           accessibilityRole="button"
           accessibilityLabel={line.accessibilityLabel ?? line.label}
           onPress={line.onOpen}
-          hitSlop={8}
-          className="shrink flex-row items-center gap-1.5 active:opacity-70"
+          className={`shrink flex-row items-center gap-1.5 ${STATUS_LINE_TARGET}`}
         >
           {body}
         </Pressable>
@@ -110,8 +112,7 @@ export function ThreadStatusLine(props: {
             accessibilityState={{ disabled: action.disabled }}
             disabled={action.disabled}
             onPress={action.onPress}
-            hitSlop={8}
-            className={`active:opacity-70 ${action.disabled ? "opacity-50" : ""}`}
+            className={`${STATUS_LINE_TARGET} ${action.disabled ? "opacity-50" : ""}`}
           >
             <Text className="font-supaterm-medium text-xs text-foreground">{action.label}</Text>
           </Pressable>

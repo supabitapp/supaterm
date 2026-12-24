@@ -98,9 +98,11 @@ test(
     await supaterm.open("/usage");
     const usage = screen.getByRole("dialog", "Utilisation");
     await usage.getByRole("button", "Tokens", { exact: true }).tap();
-    const share = usage.getByText(/^12[.,]5\s?% des tokens · 0,02\s?\$/);
+    const provider = usage.getByRole("listitem").filter({ hasText: /12[.,]5\s?% · 1 session/ });
+    const share = provider.getByText(/^12[.,]5\s?% · 1 session$/);
     await share.waitFor();
     await app.screenshot("provider-token-share-in-french");
-    await expect(share).toHaveText(/^12,5\s% des tokens · 0,02\s?\$/);
+    await expect(share).toHaveText(/^12,5\s% · 1 session$/);
+    await expect(provider.getByText(/0,02\s?\$/)).toBeVisible();
   },
 );

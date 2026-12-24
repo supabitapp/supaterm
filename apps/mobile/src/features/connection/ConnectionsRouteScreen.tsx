@@ -7,7 +7,6 @@ import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppBar } from "../../components/ui/AppBar";
-import { AppText as Text } from "../../components/ui/AppText";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
 import { LinkedEnvironmentsSections } from "./LinkedEnvironmentsSection";
 import { LocalEnvironmentList } from "./LocalEnvironmentList";
@@ -62,63 +61,43 @@ export function ConnectionsRouteScreen() {
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerStyle={{
-          paddingBottom: Math.max(insets.bottom, 18) + 18,
-          paddingHorizontal: 20,
-          paddingTop: 16,
-        }}
+        contentContainerClassName="gap-6 px-5 pt-4"
+        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
-        <View collapsable={false} className="gap-5">
-          {pinnedEnvironments.length > 0 ? (
-            <View collapsable={false} className="gap-3">
-              <View className="px-1">
-                <Text className="text-sm font-supaterm-bold text-foreground-muted">
-                  {gt({ context: "section heading for pinned environments" })`Pinned`.toUpperCase()}
-                </Text>
-              </View>
-              <LocalEnvironmentList
-                environments={pinnedEnvironments}
-                expandedId={expandedId}
-                draftUrls={draftUrls}
-                onDraftUrlChange={handleDraftUrlChange}
-                onToggle={handleToggle}
-                onReconnect={onReconnectEnvironment}
-                onRemove={onRemoveEnvironmentPress}
-                onSetEnabled={onSetEnvironmentEnabled}
-                onSetPinned={onSetEnvironmentPinned}
-                onUpdate={onUpdateEnvironment}
-              />
-            </View>
-          ) : null}
-          {unpinnedEnvironments.length > 0 || pinnedEnvironments.length === 0 ? (
-            <View
-              collapsable={false}
-              className={pinnedEnvironments.length > 0 ? "gap-3" : undefined}
-            >
-              {pinnedEnvironments.length > 0 ? (
-                <View className="px-1">
-                  <Text className="text-sm font-supaterm-bold text-foreground-muted">
-                    {gt({
-                      context: "section heading for unpinned environments",
-                    })`Other environments`.toUpperCase()}
-                  </Text>
-                </View>
-              ) : null}
-              <LocalEnvironmentList
-                environments={unpinnedEnvironments}
-                expandedId={expandedId}
-                draftUrls={draftUrls}
-                onDraftUrlChange={handleDraftUrlChange}
-                onToggle={handleToggle}
-                onReconnect={onReconnectEnvironment}
-                onRemove={onRemoveEnvironmentPress}
-                onSetEnabled={onSetEnvironmentEnabled}
-                onSetPinned={onSetEnvironmentPinned}
-                onUpdate={onUpdateEnvironment}
-              />
-            </View>
-          ) : null}
-        </View>
+        {pinnedEnvironments.length > 0 ? (
+          <LocalEnvironmentList
+            title={gt({ context: "section heading for pinned environments" })`Pinned`}
+            environments={pinnedEnvironments}
+            expandedId={expandedId}
+            draftUrls={draftUrls}
+            onDraftUrlChange={handleDraftUrlChange}
+            onToggle={handleToggle}
+            onReconnect={onReconnectEnvironment}
+            onRemove={onRemoveEnvironmentPress}
+            onSetEnabled={onSetEnvironmentEnabled}
+            onSetPinned={onSetEnvironmentPinned}
+            onUpdate={onUpdateEnvironment}
+          />
+        ) : null}
+        {unpinnedEnvironments.length > 0 || pinnedEnvironments.length === 0 ? (
+          <LocalEnvironmentList
+            title={
+              pinnedEnvironments.length > 0
+                ? gt({ context: "section heading for unpinned environments" })`Other environments`
+                : undefined
+            }
+            environments={unpinnedEnvironments}
+            expandedId={expandedId}
+            draftUrls={draftUrls}
+            onDraftUrlChange={handleDraftUrlChange}
+            onToggle={handleToggle}
+            onReconnect={onReconnectEnvironment}
+            onRemove={onRemoveEnvironmentPress}
+            onSetEnabled={onSetEnvironmentEnabled}
+            onSetPinned={onSetEnvironmentPinned}
+            onUpdate={onUpdateEnvironment}
+          />
+        ) : null}
         <LinkedEnvironmentsSections />
       </ScrollView>
     </View>

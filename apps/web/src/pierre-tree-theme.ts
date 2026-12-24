@@ -20,9 +20,9 @@ export function titleClippedPierreTreeRow(event: PointerEvent<HTMLElement>) {
         node instanceof HTMLElement && node.matches("button[data-type='item']"),
     );
   if (!row) return;
-  const label = row.getAttribute("aria-label");
+  const label = row.querySelector("[data-item-section='content'] > :first-child")?.textContent;
   const clipped = Array.from(
-    row.querySelectorAll<HTMLElement>("[data-truncate-content='visible']"),
+    row.querySelectorAll<HTMLElement>("[data-item-section='content'] *"),
   ).some((element) => element.scrollWidth > element.clientWidth);
   if (label && clipped) row.title = label;
   else row.removeAttribute("title");

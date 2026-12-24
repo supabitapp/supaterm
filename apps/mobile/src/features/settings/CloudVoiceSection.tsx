@@ -27,7 +27,7 @@ import {
 } from "@supaterm/contracts/speech";
 import * as Schema from "effect/Schema";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { Sheet } from "../../components/ui/Sheet";
 import * as Dialog from "../../components/ui/Dialog";
@@ -37,8 +37,9 @@ import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
 import { Chip } from "../../components/ui/Chip";
-import { ListSection } from "../../components/ui/ListSection";
+import { ListRowSeparator, ListSection } from "../../components/ui/ListSection";
 import type { EnvironmentPresentation } from "../../state/environments";
+import { SettingsNote } from "./components/SettingsNote";
 import { useEnvironmentScope } from "../../state/session";
 import {
   chooseVoiceDestination,
@@ -160,13 +161,15 @@ function ModelPicker({
         />
       ))}
       {matches.length === 0 ? (
-        <Separated>
+        <>
+          <ListRowSeparator />
           <Text className="px-4 py-3 text-sm text-foreground-muted">
             <T>No transcription model matches.</T>
           </Text>
-        </Separated>
+        </>
       ) : matches.length > shown.length ? (
-        <Separated>
+        <>
+          <ListRowSeparator />
           <ListActionRow
             label={gt`${plural(
               { count: matches.length },
@@ -177,15 +180,10 @@ function ModelPicker({
             )}`}
             onPress={() => setShowAll(true)}
           />
-        </Separated>
+        </>
       ) : null}
     </ListSection>
   );
-}
-
-/** A hairline above a row that has no `separated` prop of its own. */
-function Separated({ children }: { children: ReactNode }) {
-  return <View className="border-t border-border-subtle">{children}</View>;
 }
 
 function CloudChoices({ environment, active, onClose }: Props & { onClose: () => void }) {
@@ -415,7 +413,7 @@ function CloudChoices({ environment, active, onClose }: Props & { onClose: () =>
             : gt`Updates the ${{ company }} key on ${{ environment: environment.label }}. Your dictation destination stays the same.`;
     return (
       <>
-        <Text className="px-2 text-sm text-foreground-muted">{disclosure}</Text>
+        <SettingsNote>{disclosure}</SettingsNote>
         {routed ? (
           catalog ? (
             <ModelPicker
@@ -524,7 +522,8 @@ function CloudChoices({ environment, active, onClose }: Props & { onClose: () =>
               />
             )}
             {key && canManage ? (
-              <Separated>
+              <>
+                <ListRowSeparator />
                 <ListActionRow
                   tone="danger"
                   label={gt`Remove key from environment`}
@@ -539,7 +538,7 @@ function CloudChoices({ environment, active, onClose }: Props & { onClose: () =>
                     })
                   }
                 />
-              </Separated>
+              </>
             ) : null}
           </ListSection>
         ) : null}

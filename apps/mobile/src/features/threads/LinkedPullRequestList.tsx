@@ -107,11 +107,11 @@ export const LinkedPullRequestRow = memo(function LinkedPullRequestRow(props: {
             );
         });
       }}
-      style={{ paddingLeft: 16 + Math.min(depth, 3) * 16 }}
-      className="flex-row gap-3 rounded-xl pr-4 active:bg-row-hover"
+      style={{ paddingLeft: 14 + Math.min(depth, 3) * 16 }}
+      className="flex-row gap-3 rounded-xl pr-4 active:bg-foreground/10"
     >
       {depth > 0 ? <View className="-ml-2 w-px self-stretch bg-border" /> : null}
-      <View className="self-start pt-2.5">
+      <View className="w-6 items-center self-start pt-2.5">
         <SymbolView
           name={status?.icon ?? PullRequestGlyph.pullRequest}
           size={20}
@@ -122,9 +122,16 @@ export const LinkedPullRequestRow = memo(function LinkedPullRequestRow(props: {
       <View
         className={cn(
           "min-w-0 flex-1 gap-1 py-2.5",
-          props.separator && "border-b border-border-subtle",
+          props.separator && "border-b border-separator",
         )}
       >
+        <Text
+          className="text-base leading-5 font-supaterm-semibold text-foreground"
+          numberOfLines={2}
+          ellipsizeMode="tail"
+        >
+          {snapshot?.title ?? gt`Waiting for host state`}
+        </Text>
         <View className="flex-row items-center gap-1.5">
           {snapshot?.author ? <PullRequestAvatar actor={snapshot.author} size={16} /> : null}
           <Text className="min-w-0 shrink text-xs text-foreground-muted" numberOfLines={1}>
@@ -168,13 +175,6 @@ export const LinkedPullRequestRow = memo(function LinkedPullRequestRow(props: {
             </View>
           ) : null}
         </View>
-        <Text
-          className="text-base leading-5 font-supaterm-medium text-foreground"
-          numberOfLines={2}
-          ellipsizeMode="tail"
-        >
-          {snapshot?.title ?? gt`Waiting for host state`}
-        </Text>
       </View>
     </Pressable>
   );

@@ -16,6 +16,7 @@ import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
 import { EnvironmentMatrix } from "./components/EnvironmentMatrix";
 import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
+import { SettingsNote } from "./components/SettingsNote";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { AddProviderSheet } from "./AddProviderSheet";
 import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
@@ -57,11 +58,11 @@ export function SettingsProviderAccountsRouteScreen() {
         contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
-        <Text className="px-2 text-sm text-foreground-muted">
+        <SettingsNote>
           <T>Accounts are saved on the environment that runs your agents.</T>
-        </Text>
+        </SettingsNote>
         {online.length === 0 ? (
-          <Text className="px-2 text-sm text-foreground-muted">
+          <SettingsNote>
             {scopeConfigPending ? (
               <T>Loading…</T>
             ) : projectSelected ? (
@@ -69,7 +70,7 @@ export function SettingsProviderAccountsRouteScreen() {
             ) : (
               <T>Select a connected environment with the filter above.</T>
             )}
-          </Text>
+          </SettingsNote>
         ) : (
           <EnvironmentMatrix
             rows={rows}

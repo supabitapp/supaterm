@@ -9,7 +9,7 @@ import { expect, it, vi } from "vite-plus/test";
 
 import { GitBranchesSheet } from "./GitBranchesSheet";
 
-type PressProps = { label: string; disabled?: boolean; onPress: () => void };
+type PressProps = { label: string; loading?: boolean; onPress: () => void };
 const harness = vi.hoisted(() => ({
   cwd: "",
   rows: new Map<string, PressProps>(),
@@ -40,10 +40,7 @@ vi.mock("../../../components/ui/SheetHeader", () => ({ SheetHeader: () => null }
 vi.mock("../../../components/ui/FitSheet", () => ({
   FitSheet: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock("../../../components/ui/FormSection", () => ({
-  FormSection: () => null,
-  FormField: () => null,
-}));
+vi.mock("../../../components/ui/ListInputRow", () => ({ ListInputRow: () => null }));
 vi.mock("../../../components/ui/ListSection", () => ({
   ListSection: (props: { children: ReactNode; footer?: string }) => {
     harness.footer = props.footer;
@@ -56,8 +53,8 @@ vi.mock("../../../components/ui/ListChoiceRow", () => ({
     return null;
   },
 }));
-vi.mock("./gitSheetComponents", () => ({
-  SheetActionButton: (props: PressProps) => {
+vi.mock("../../../components/ui/ListActionRow", () => ({
+  ListActionRow: (props: PressProps) => {
     useMounted(harness.buttons, props);
     return null;
   },
@@ -189,7 +186,7 @@ it("reaches local branches past the first page and checks them out", async () =>
   harness.holds = (input) => input.cursor === 100;
   act(() => harness.buttons.get("Load more")!.onPress());
   screen.render();
-  expect(harness.buttons.get("Load more")!.disabled).toBe(true);
+  expect(harness.buttons.get("Load more")!.loading).toBe(true);
 
   const [secondPageKey, secondPage] = [...harness.pages].find(
     ([key]) => (JSON.parse(key) as VcsListRefsInput).cursor === 100,

@@ -157,7 +157,8 @@ test(
     await supaterm.open(thread);
     await screen.getByRole("button", "Toggle right panel", { exact: true }).tap();
     await screen.getByRole("button", "Linked items L", { exact: true }).tap();
-    await screen.getByRole("link", new RegExp(`^#42 ${title}`)).tap();
+    const linkedRow = screen.getByRole("link", new RegExp(`^example/demo #42 ${title}`));
+    await linkedRow.tap();
     await screen.getByText("Merged", { exact: true }).waitFor();
     // The detail's Merged badge draws the merged glyph, which carries no name of its own.
     const mergedGlyph = await browser.evaluate(
@@ -172,13 +173,16 @@ test(
     await mergedIcon.waitFor({ timeout: 3_000 }).catch(() => {});
     await app.screenshot("merged-pr-detail-and-tab");
     const tabShowsMerged = await mergedIcon.isVisible();
-    await screen.getByRole("button", "Linked items", { exact: true }).tap();
-    const linkedRow = screen.getByRole("link", new RegExp(`^#42 ${title}`));
+    await screen
+      .getByRole("tab", "Linked items", { exact: true })
+      .getByText("Linked items", { exact: true })
+      .tap();
     await linkedRow.waitFor();
     await browser.keyboard.down("Shift");
     await app.screenshot("linked-items-after-merge");
     await browser.keyboard.up("Shift");
     expect(tabShowsMerged).toBe(true);
-    await screen.getByText("0 open · 1 linked", { exact: false }).waitFor();
+    await screen.getByText("1 linked", { exact: true }).waitFor();
+    await screen.getByText("0 open", { exact: true }).waitFor();
   },
 );

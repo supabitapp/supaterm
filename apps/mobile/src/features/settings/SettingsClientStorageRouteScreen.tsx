@@ -9,8 +9,6 @@ import { View } from "react-native";
 import Animated, { FadeIn, FadeOut, LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { AppText as Text } from "../../components/ui/AppText";
-import { SymbolView } from "../../components/ui/AppSymbol";
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/EnvironmentMachineSymbol";
 import { formatBytes } from "../../lib/formatBytes";
 import { useInlineConfirm } from "../../lib/useInlineConfirm";
@@ -23,6 +21,7 @@ import { environmentActionLabelsAtom } from "../../state/presentation";
 import { useServerConfigs } from "../../state/entities";
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
+import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ListRowSeparator } from "../../components/ui/ListSection";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsScreen } from "./components/SettingsScreen";
@@ -40,9 +39,6 @@ export function SettingsClientStorageRouteScreen() {
   const isClearing = clearResult.waiting;
   const confirm = useInlineConfirm<"all">();
   const summary = AsyncResult.isSuccess(summaryResult) ? summaryResult.value : null;
-  const clearAllLabel = summary
-    ? gt`Clear ${{ size: formatBytes(summary.payloadBytes) }}`
-    : gt`Clear caches`;
   const environmentSummaries = useMemo(
     () =>
       [...(summary?.environments ?? [])].sort((left, right) => {
@@ -62,30 +58,26 @@ export function SettingsClientStorageRouteScreen() {
         contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
-        <SettingsSection title={gt`Environment caches`}>
+        <SettingsSection
+          title={gt`Environment caches`}
+          problem={
+            AsyncResult.isFailure(clearResult)
+              ? gt`Client storage is temporarily unavailable. Try again after restarting the app.`
+              : undefined
+          }
+          footer={gt`Clearing caches never removes environment connections, credentials, account data, or appearance preferences.`}
+        >
           {AsyncResult.isFailure(summaryResult) ? (
-            <View className="items-center gap-2 px-6 py-8">
-              <SymbolView
-                name="exclamationmark.triangle"
-                size={28}
-                tintColorClassName="accent-danger-foreground"
-                type="monochrome"
-                weight="regular"
-              />
-              <Text className="text-center text-base text-foreground">
-                <T>Storage unavailable</T>
-              </Text>
-              <Text className="text-center text-sm text-foreground-muted">
-                <T>Restart the app and try again.</T>
-              </Text>
-            </View>
+            <ListRowLayout
+              icon="exclamationmark.triangle"
+              label={<T>Storage unavailable</T>}
+              description={<T>Restart the app and try again.</T>}
+            />
           ) : !summary ? (
-            <View className="items-center gap-3 px-6 py-8">
-              <AppActivityIndicator />
-              <Text className="text-center text-sm text-foreground-muted">
-                <T>Inspecting cached data…</T>
-              </Text>
-            </View>
+            <ListRowLayout
+              leading={<AppActivityIndicator />}
+              label={<T>Inspecting cached data…</T>}
+            />
           ) : (
             <>
               <View>
@@ -119,49 +111,34 @@ export function SettingsClientStorageRouteScreen() {
                 ))}
               </View>
               {environmentSummaries.length === 0 ? (
-                <View className="items-center gap-2 px-6 py-8">
-                  <SymbolView
-                    name="checkmark.circle"
-                    size={28}
-                    tintColorClassName="accent-icon"
-                    type="monochrome"
-                    weight="regular"
-                  />
-                  <Text className="text-center text-base text-foreground">
-                    <T>No cached data</T>
-                  </Text>
-                  <Text className="text-center text-sm text-foreground-muted">
+                <ListRowLayout
+                  icon="checkmark.circle"
+                  label={<T>No cached data</T>}
+                  description={
                     <T>Offline cache records will appear here after environments are used.</T>
-                  </Text>
-                </View>
+                  }
+                />
               ) : null}
             </>
           )}
         </SettingsSection>
 
-        <View className="gap-2">
+        {summary && environmentSummaries.length > 1 ? (
           <SettingsSection title={gt`All environments`}>
             <SettingsActionRow
               icon="trash"
-              label={confirm.armed === "all" ? gt`Confirm clearing all caches` : clearAllLabel}
+              label={
+                confirm.armed === "all"
+                  ? gt`Confirm clearing all caches`
+                  : gt`Clear ${{ size: formatBytes(summary.payloadBytes) }}`
+              }
               tone="danger"
-              disabled={isClearing || !summary || summary.recordCount === 0}
+              disabled={isClearing || summary.recordCount === 0}
               loading={isClearing}
               {...confirm.bind("all", () => clearCache({ type: "all" }))}
             />
           </SettingsSection>
-          <Text textRole="footnote" className="px-4 text-foreground-muted">
-            <T>
-              Clearing caches never removes environment connections, credentials, account data, or
-              appearance preferences.
-            </T>
-          </Text>
-          {AsyncResult.isFailure(summaryResult) || AsyncResult.isFailure(clearResult) ? (
-            <Text selectable textRole="footnote" className="px-4 text-danger-foreground">
-              <T>Client storage is temporarily unavailable. Try again after restarting the app.</T>
-            </Text>
-          ) : null}
-        </View>
+        ) : null}
       </ScrollView>
     </SettingsScreen>
   );

@@ -13,7 +13,6 @@ import type { ReactNode } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { AppText as Text } from "../../components/ui/AppText";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useEnvironments } from "../../state/environments";
 import { issueTrackerEnvironment } from "../../state/issueTrackers";
@@ -23,6 +22,7 @@ import {
   IssueTrackerCredentialForm,
   IssueTrackerProjectRows,
 } from "./components/IssueTrackerSection";
+import { SettingsNote } from "./components/SettingsNote";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import type { SettingsTarget } from "./settings-environment-filter";
@@ -62,9 +62,9 @@ function DetailPage(props: { readonly title: string; readonly children: ReactNod
 }
 
 const Unavailable = () => (
-  <Text className="px-2 text-base text-foreground-muted">
+  <SettingsNote>
     <T>Connect this environment to change its settings.</T>
-  </Text>
+  </SettingsNote>
 );
 
 export function SettingsIssueTrackerRouteScreen({
@@ -120,17 +120,9 @@ export function SettingsIssueTrackerRouteScreen({
                 disabled={disabled}
               />
             </SettingsSection>
-            <Text
-              selectable
-              textRole="footnote"
-              className={
-                tracker.connected && !usable
-                  ? "px-4 text-danger-foreground"
-                  : "px-4 text-foreground-muted"
-              }
-            >
+            <SettingsNote selectable tone={tracker.connected && !usable ? "danger" : "muted"}>
               {issueTrackerSummary(tracker, issueTrackerBindings(query.data), messages)}
-            </Text>
+            </SettingsNote>
           </View>
           {usable && hasIssueTrackerTeams(tracker, issueTrackerBindings(query.data)) ? (
             <SettingsSection

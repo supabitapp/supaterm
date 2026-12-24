@@ -50,7 +50,6 @@ import { Chip } from "../../components/ui/Chip";
 import {
   DescriptorChoices,
   OptionList,
-  SwitchRow,
   ThreadReasoningSheet,
   type ThreadModelOptions,
 } from "./ThreadModelOptionChoices";
@@ -103,7 +102,11 @@ import {
   providerCatalogRefreshError,
 } from "./provider-catalog-refresh";
 import type { AppBarSearch } from "../../components/ui/AppBar";
-import { ModelRow, ChoiceRow } from "./ThreadSettingsRows";
+import { ModelRow } from "./ThreadSettingsRows";
+import { ChoiceRow } from "./ThreadSettingsRows.shared";
+import { ListRow } from "../../components/ui/ListRow";
+import { ListSection } from "../../components/ui/ListSection";
+import { ListToggleRow } from "../../components/ui/ListToggleRow";
 import {
   compatibleRuntimeModeForChoices,
   runtimeModeChoicesForSupportedModes,
@@ -209,7 +212,7 @@ function ProviderHeader(props: {
         )}`}
         accessibilityRole="button"
         accessibilityState={{ expanded: !props.collapsed }}
-        className="mx-4 min-h-[48px] flex-row items-center gap-2 rounded-xl px-1 active:opacity-60"
+        className="mx-4 min-h-[48px] flex-row items-center gap-2 rounded-xl px-4 active:opacity-60"
         onPress={props.onToggle}
       >
         {content}
@@ -220,51 +223,10 @@ function ProviderHeader(props: {
   return (
     <View
       accessibilityRole="header"
-      className={cn("mx-4 min-h-9 flex-row items-center gap-2 px-1 pt-1", props.nested && "mt-1")}
+      className={cn("mx-4 min-h-9 flex-row items-center gap-2 px-4 pt-1", props.nested && "mt-1")}
     >
       {content}
     </View>
-  );
-}
-
-function DisclosureRow(props: {
-  readonly label: string;
-  readonly value: string | undefined;
-  readonly onPress: () => void;
-  readonly isLast?: boolean;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={props.onPress}
-      className={cn(
-        "flex-row items-center gap-2 bg-grouped-card px-4 py-2 active:bg-subtle",
-        !props.isLast && "border-b border-border-subtle",
-      )}
-      style={{ minHeight: ROW_MIN_HEIGHT.item }}
-    >
-      <Text
-        className="min-w-0 shrink text-sm font-supaterm-medium text-foreground"
-        numberOfLines={2}
-      >
-        {props.label}
-      </Text>
-      <View className="flex-1" />
-      {props.value ? (
-        <Text
-          className="min-w-0 max-w-[55%] shrink text-sm text-foreground-muted"
-          numberOfLines={1}
-        >
-          {props.value}
-        </Text>
-      ) : null}
-      <SymbolView
-        name="chevron.right"
-        size={12}
-        tintColorClassName="accent-icon-subtle"
-        type="monochrome"
-      />
-    </Pressable>
   );
 }
 
@@ -978,50 +940,53 @@ function ThreadSettingsOptionsScreen() {
           contentInsetAdjustmentBehavior="automatic"
         >
           <ChatGptSharingStatus provider={selectedProvider} />
-          <View className="mx-4 overflow-hidden rounded-2xl bg-grouped-card">
-            {session.options.descriptors.map((descriptor) =>
-              descriptor.type === "select" ? (
-                <DisclosureRow
-                  key={descriptor.id}
-                  label={descriptor.label}
-                  value={
-                    session.options.promptTraits.ultrathinkPromptControlled &&
-                    descriptor.id === session.options.promptTraits.primarySelectDescriptor?.id
-                      ? ULTRATHINK_LABEL
-                      : getProviderOptionCurrentLabel(
-                          descriptor,
-                          session.options.selectedModel,
-                          session.options.reportedModelSelection,
-                        )
-                  }
-                  onPress={() =>
-                    navigation.navigate("ThreadSettingsChoice", {
-                      kind: "descriptor",
-                      id: descriptor.id,
-                      title: descriptor.label,
-                    })
-                  }
-                />
-              ) : (
-                <SwitchRow
-                  key={descriptor.id}
-                  label={descriptor.label}
-                  value={descriptor.currentValue ?? false}
-                  onValueChange={(value) => session.options.applyOptionChange(descriptor.id, value)}
-                />
-              ),
-            )}
-            <DisclosureRow
-              isLast
-              label={runtimeLabel}
-              value={mode && m(mode.label)}
-              onPress={() =>
-                navigation.navigate("ThreadSettingsChoice", {
-                  kind: "runtime",
-                  title: runtimeLabel,
-                })
-              }
-            />
+          <View className="mx-4">
+            <ListSection separated>
+              {session.options.descriptors.map((descriptor) =>
+                descriptor.type === "select" ? (
+                  <ListRow
+                    key={descriptor.id}
+                    label={descriptor.label}
+                    detail={
+                      session.options.promptTraits.ultrathinkPromptControlled &&
+                      descriptor.id === session.options.promptTraits.primarySelectDescriptor?.id
+                        ? ULTRATHINK_LABEL
+                        : getProviderOptionCurrentLabel(
+                            descriptor,
+                            session.options.selectedModel,
+                            session.options.reportedModelSelection,
+                          )
+                    }
+                    onPress={() =>
+                      navigation.navigate("ThreadSettingsChoice", {
+                        kind: "descriptor",
+                        id: descriptor.id,
+                        title: descriptor.label,
+                      })
+                    }
+                  />
+                ) : (
+                  <ListToggleRow
+                    key={descriptor.id}
+                    label={descriptor.label}
+                    value={descriptor.currentValue ?? false}
+                    onValueChange={(value) =>
+                      session.options.applyOptionChange(descriptor.id, value)
+                    }
+                  />
+                ),
+              )}
+              <ListRow
+                label={runtimeLabel}
+                detail={mode && m(mode.label)}
+                onPress={() =>
+                  navigation.navigate("ThreadSettingsChoice", {
+                    kind: "runtime",
+                    title: runtimeLabel,
+                  })
+                }
+              />
+            </ListSection>
           </View>
         </ScrollView>
       </ScreenContent>
@@ -1210,15 +1175,14 @@ function RuntimeModeChoices(props: { readonly onSelected: () => void }) {
   const session = useThreadSettingsSession();
   const m = useMessages();
   return (
-    <View className="overflow-hidden rounded-2xl bg-grouped-card">
-      {session.runtimeModeChoices.map((choice, index) => (
+    <ListSection separated>
+      {session.runtimeModeChoices.map((choice) => (
         <ChoiceRow
           key={choice.mode}
           label={m(choice.label)}
           description={choice.disabledReason ?? m(choice.description)}
           disabled={choice.disabledReason !== undefined}
           selected={choice.mode === session.runtimeMode}
-          isLast={index === session.runtimeModeChoices.length - 1}
           onPress={() => {
             void Haptics.selectionAsync();
             session.onUpdateRuntimeMode(choice.mode);
@@ -1226,7 +1190,7 @@ function RuntimeModeChoices(props: { readonly onSelected: () => void }) {
           }}
         />
       ))}
-    </View>
+    </ListSection>
   );
 }
 

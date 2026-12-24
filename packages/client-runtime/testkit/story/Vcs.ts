@@ -723,6 +723,54 @@ export const Vcs = {
       }),
     ),
 
+  failStatus: (box: HostRef, channel: StatusChannel, detail: string): StoryStep =>
+    doStep(`fail status stream on '${channel}' (${box.environmentId})`, (state) => {
+      const sub = requireEntry(
+        boxStore.require(state, box).statusChannelSubs.get(channel),
+        `No status subscription on '${channel}' for '${box.environmentId}'`,
+      );
+      sub.socket.sendExitFail(
+        sub.request.id,
+        encodeGitCommandError(
+          new GitCommandError({ operation: "status", command: "git", cwd: "/repo", detail }),
+        ),
+      );
+    }),
+
+  refreshStatus: (box: HostRef, name: string): StoryStep =>
+    doStep(`refresh status atom '${name}' on ${box.environmentId}`, (state) => {
+      const ctx = boxStore.require(state, box);
+      requireRegistry(ctx, box).refresh(
+        requireEntry(
+          ctx.statusAtoms.get(name),
+          `No status atom '${name}' registered on '${box.environmentId}'`,
+        ),
+      );
+    }),
+
+  expectStatusFailure: (
+    box: HostRef,
+    name: string,
+    expected: { readonly detail: string; readonly lastRefName: string },
+  ): StoryStep =>
+    expectStep(`status '${name}' failed and keeps its last status`, (state) =>
+      Effect.gen(function* () {
+        const ctx = boxStore.require(state, box);
+        const result = yield* awaitAtom(
+          requireRegistry(ctx, box),
+          requireEntry(
+            ctx.statusAtoms.get(name),
+            `No status atom '${name}' registered on '${box.environmentId}'`,
+          ),
+          AsyncResult.isFailure,
+        );
+        expect(AsyncResult.isFailure(result) && Cause.squash(result.cause)).toMatchObject({
+          detail: expected.detail,
+        });
+        expect(AsyncResult.getOrThrow(result).refName).toBe(expected.lastRefName);
+      }),
+    ),
+
   expectStatus: (
     box: HostRef,
     name: string,

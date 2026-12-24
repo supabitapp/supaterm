@@ -617,6 +617,8 @@ function pinToggleOf(
   return { pinned, toggle: () => onToggle(projectedItem, pinned) };
 }
 
+const MESSAGE_ACTION_HIT_SLOP = { top: 10, bottom: 10, left: 1, right: 1 };
+
 function MessagePinButton(props: {
   readonly pinned: boolean;
   readonly iconColor: ColorValue;
@@ -634,6 +636,7 @@ function MessagePinButton(props: {
         void Haptics.selectionAsync();
         props.onPress();
       }}
+      hitSlop={MESSAGE_ACTION_HIT_SLOP}
       className="h-7 w-7 items-center justify-center"
       style={
         Platform.OS === "android"
@@ -768,6 +771,7 @@ function AssistantForkButton(props: {
           })
           .finally(() => setBusy(false));
       }}
+      hitSlop={MESSAGE_ACTION_HIT_SLOP}
       className="h-7 w-7 items-center justify-center disabled:opacity-40"
       style={
         Platform.OS === "android"
@@ -808,6 +812,7 @@ function AssistantShareButton(props: {
           console.error("Failed to share response.", cause),
         );
       }}
+      hitSlop={MESSAGE_ACTION_HIT_SLOP}
       className="h-7 w-7 items-center justify-center"
       style={
         Platform.OS === "android"
@@ -2480,7 +2485,10 @@ function renderFeedEntry(
             accessibilityLabel={props.resolve(msg`Open agents, ${{ agents: agentsLabel }}`)}
             accessibilityHint={props.resolve(msg("Opens this turn's subagents"))}
             onPress={props.onOpenAgents}
-            className="min-h-[44px] max-w-[52%] flex-row items-center gap-1 pl-2 active:opacity-70"
+            className={cn(
+              "min-h-[44px] max-w-[52%] flex-row items-center gap-1 active:opacity-70",
+              !entry.agentsOnly && "pl-2",
+            )}
           >
             <Text
               numberOfLines={1}

@@ -10,12 +10,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "../../components/ui/AppText";
 import * as Dialog from "../../components/ui/Dialog";
 import { READABLE_WIDTH_STYLE } from "../../components/ui/listMetrics";
+import { ListSection } from "../../components/ui/ListSection";
+import { ListToggleRow } from "../../components/ui/ListToggleRow";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { SheetHeader } from "../../components/ui/SheetHeader";
-import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
-import { cn } from "../../lib/cn";
 import { resolveReasoningControls } from "../../lib/providerOptions";
-import { ChoiceRow } from "./ThreadSettingsRows";
+import { ChoiceRow } from "./ThreadSettingsRows.shared";
 import { selectableChoices } from "./thread-settings-options";
 
 export type ThreadModelOptions = {
@@ -25,31 +25,6 @@ export type ThreadModelOptions = {
   readonly reportedModelSelection: ModelSelection | null;
   readonly applyOptionChange: (id: string, value: string | boolean) => void;
 };
-
-export function SwitchRow(props: {
-  readonly label: string;
-  readonly value: boolean;
-  readonly onValueChange: (value: boolean) => void;
-  readonly isLast?: boolean;
-}) {
-  return (
-    <View
-      className={cn(
-        "min-h-[48px] flex-row items-center justify-between gap-3 bg-grouped-card px-4 py-1",
-        !props.isLast && "border-b border-border-subtle",
-      )}
-    >
-      <Text className="min-w-0 flex-1 text-sm font-supaterm-medium text-foreground">
-        {props.label}
-      </Text>
-      <ThemedSwitch
-        accessibilityLabel={props.label}
-        onValueChange={props.onValueChange}
-        value={props.value}
-      />
-    </View>
-  );
-}
 
 export function OptionList(props: { readonly children: ReactNode }) {
   const insets = useSafeAreaInsets();
@@ -96,15 +71,14 @@ export function DescriptorChoices(props: {
         <Text className="px-4 text-sm text-foreground-muted">{gt`Reasoning controlled by prompt`}</Text>
       ) : null}
       {descriptor && choices.length > 0 ? (
-        <View className="overflow-hidden rounded-2xl bg-grouped-card">
-          {choices.map((choice, index) => (
+        <ListSection separated>
+          {choices.map((choice) => (
             <ChoiceRow
               key={choice.id}
               label={choice.label}
               isDefault={choice.isDefault}
               description={choice.description}
               selected={choice.id === selected}
-              isLast={index === choices.length - 1}
               onPress={() => {
                 if (primary && options.promptTraits.ultrathinkInBodyText) {
                   Dialog.alert(
@@ -119,7 +93,7 @@ export function DescriptorChoices(props: {
               }}
             />
           ))}
-        </View>
+        </ListSection>
       ) : null}
     </>
   );
@@ -143,17 +117,16 @@ export function ThreadReasoningSheet(props: {
             onSelected={props.onClose}
           />
           {switches.length > 0 ? (
-            <View className="overflow-hidden rounded-2xl bg-grouped-card">
-              {switches.map((entry, index) => (
-                <SwitchRow
+            <ListSection separated>
+              {switches.map((entry) => (
+                <ListToggleRow
                   key={entry.id}
                   label={entry.label}
                   value={entry.currentValue === true}
-                  isLast={index === switches.length - 1}
                   onValueChange={(value) => props.options.applyOptionChange(entry.id, value)}
                 />
               ))}
-            </View>
+            </ListSection>
           ) : null}
         </OptionList>
       </ScreenContent>

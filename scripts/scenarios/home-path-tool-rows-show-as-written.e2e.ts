@@ -108,7 +108,11 @@ test(
       const fileContents = screen.getByRole("region", "File contents");
       await expect(fileContents).toContainText("# Global instructions");
       await expect(screen.getByText("/~/", { exact: false })).toHaveCount(0);
-      await expect(screen.getByText(HOME_PATH, { exact: true })).toHaveCount(2);
+      // An edit row names its file in the label alone; only the read repeats the path below it.
+      await expect(screen.getByText(HOME_PATH, { exact: true })).toHaveCount(1);
+      await expect(
+        screen.getByRole("button", `Edited ${HOME_PATH}`, { exact: true }),
+      ).toBeVisible();
     } finally {
       await NodeFSP.writeFile(settingsPath, originalSettings);
     }

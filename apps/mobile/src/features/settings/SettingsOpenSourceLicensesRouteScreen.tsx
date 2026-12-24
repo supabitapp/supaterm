@@ -18,11 +18,13 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { type AppBarSearch, listSearchMode } from "../../components/ui/AppBar";
 import { ListRow } from "../../components/ui/ListRow";
 import { CompactListContext, ListRowSeparator } from "../../components/ui/ListSection";
-import { cn } from "../../lib/cn";
+import { MOBILE_SHAPE } from "../../lib/designTokens";
 import { SettingsScreen } from "./components/SettingsScreen";
 
 import { getMobileThirdPartyLicenses } from "./mobileThirdPartyLicenses";
 import { T, useGT, useMessages } from "gt-react-native";
+
+const LICENSE_ROW_MIN_HEIGHT = 66;
 
 function useMobileThirdPartyLicenses() {
   const m = useMessages();
@@ -79,7 +81,7 @@ export function SettingsOpenSourceLicensesRouteScreen() {
         contentInsetAdjustmentBehavior="automatic"
         data={filteredEntries}
         extraData={filteredEntries.length}
-        estimatedItemSize={64}
+        estimatedItemSize={LICENSE_ROW_MIN_HEIGHT}
         automaticallyAdjustKeyboardInsets
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
@@ -93,16 +95,22 @@ export function SettingsOpenSourceLicensesRouteScreen() {
         }
         renderItem={({ item, index }) => (
           <View
-            className={cn(
-              "overflow-hidden border-continuous bg-grouped-card",
-              index === 0 && "rounded-t-2xl",
-              index === filteredEntries.length - 1 && "rounded-b-2xl",
-            )}
+            className="justify-center overflow-hidden border-continuous bg-grouped-card"
+            style={{
+              minHeight: LICENSE_ROW_MIN_HEIGHT,
+              borderTopLeftRadius: index === 0 ? MOBILE_SHAPE.group.compact : 0,
+              borderTopRightRadius: index === 0 ? MOBILE_SHAPE.group.compact : 0,
+              borderBottomLeftRadius:
+                index === filteredEntries.length - 1 ? MOBILE_SHAPE.group.compact : 0,
+              borderBottomRightRadius:
+                index === filteredEntries.length - 1 ? MOBILE_SHAPE.group.compact : 0,
+            }}
           >
-            {index > 0 ? <ListRowSeparator /> : null}
             <CompactListContext value>
               <ListRow
                 label={item.name}
+                labelLines={1}
+                labelEllipsizeMode="middle"
                 description={[item.version, item.license].filter(Boolean).join(" · ")}
                 onPress={() =>
                   navigation.navigate("SettingsOpenSourceLicense", {
@@ -111,6 +119,11 @@ export function SettingsOpenSourceLicensesRouteScreen() {
                 }
               />
             </CompactListContext>
+            {index > 0 ? (
+              <View pointerEvents="none" className="absolute inset-x-0 top-0">
+                <ListRowSeparator />
+              </View>
+            ) : null}
           </View>
         )}
         showsVerticalScrollIndicator={false}

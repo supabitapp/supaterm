@@ -14,40 +14,40 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import { SCENARIO_HOME } from "../e2e.config.ts";
-import { run } from "./shell.ts";
 import { environmentId, makeState, runPromise, test, WEB } from "./supaterm.ts";
 
 test(
   "An earlier pull request lookup leaves the newer link selected",
   WEB,
   async ({ supaterm, app, browser, screen }) => {
-    const workspace = await supaterm.project("Release");
-    await runPromise(
-      run("git", ["remote", "add", "origin", "https://github.com/scenario/release.git"], {
-        cwd: workspace,
-      }),
-    );
+    // The server keeps "no remote" for a minute once it reads a project without one, so the
+    // remote is written before `git init` rather than added after the project is registered.
+    const workspace = await supaterm.project("Release", {
+      ".git/config": '[remote "origin"]\n\turl = https://github.com/scenario/release.git\n',
+    });
     const origin = app.baseUrl!;
     const environment = await runPromise(environmentId(origin));
-    const project = await runPromise(
-      Effect.gen(function* () {
-        const issued = yield* makeState(SCENARIO_HOME).cli([
-          "auth",
-          "session",
-          "issue",
-          "--token-only",
-        ]);
-        const { projects } = yield* HttpClient.execute(
+    const issued = await runPromise(
+      makeState(SCENARIO_HOME).cli(["auth", "session", "issue", "--token-only"]),
+    );
+    const readProject = () =>
+      runPromise(
+        HttpClient.execute(
           HttpClientRequest.get(`${origin}/api/projects`).pipe(
             HttpClientRequest.bearerToken(issued.stdout.trim()),
           ),
         ).pipe(
           Effect.flatMap(HttpClientResponse.filterStatusOk),
           Effect.flatMap(HttpClientResponse.schemaBodyJson(ProjectSnapshot)),
-        );
-        return projects.find((candidate) => candidate.workspaceRoot === workspace)!;
-      }).pipe(Effect.provide(FetchHttpClient.layer)),
-    );
+          Effect.map(({ projects }) =>
+            projects.find((candidate) => candidate.workspaceRoot === workspace)!,
+          ),
+          Effect.provide(FetchHttpClient.layer),
+        ),
+      );
+    // A reference opens in the app only once the client knows the project's repository.
+    await expect.poll(async () => (await readProject()).repositoryIdentity ?? null).not.toBeNull();
+    const project = await readProject();
     const detail = {
       provider: SourceControlProviderKind.make("github"),
       projectId: project.id,

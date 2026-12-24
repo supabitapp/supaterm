@@ -1,0 +1,21 @@
+diff --git a/dist/components/OverflowText.js b/dist/components/OverflowText.js
+index 5ba5b795390b6c489d548ac7469bb17aa3f7781f..fa223dee46315b13614b0dc50ded3d0c2ca0fdc0 100644
+--- a/dist/components/OverflowText.js
++++ b/dist/components/OverflowText.js
+@@ -23,13 +23,14 @@ function splitAt(contents, index) {
+ 	return [contents.slice(0, index), contents.slice(index)];
+ }
+ const splitCenter = (contents) => splitAt(contents, avoidWhitespaceBoundary(contents, Math.ceil(contents.length / 2)));
+-const rightToLeft = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/u;
++const rightToLeft = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff\u{10800}-\u{10fff}\u{1e800}-\u{1efff}]/u;
+ const splitExtension = (contents, { priority } = {}) => {
+ 	if (contents.length < 4) return [contents, ""];
+ 	const dot = contents.lastIndexOf(".");
+ 	const length = contents.length - dot - 1;
+ 	if (dot > 0 && length > 0 && length <= 10 && priority !== "start") {
+-		if (rightToLeft.test(contents.slice(dot + 1))) return [contents, ""];
++		// Digits after right-to-left text join its run, so an extension that leads with one cannot be laid out on its own.
++		if (rightToLeft.test(contents.slice(dot + 1)) || rightToLeft.test(contents) && /^[^\p{L}\p{N}]*\p{N}/u.test(contents.slice(dot + 1))) return [contents, ""];
+ 		return splitAt(contents, dot + 1);
+ 	}
+ 	if (rightToLeft.test(contents)) return [contents, ""];

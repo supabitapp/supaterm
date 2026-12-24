@@ -23,6 +23,7 @@ import { NativeScrollView } from "../../../native/NativeScrollViewMarker";
 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppBar } from "../../../components/ui/AppBar";
+import { ListActionRow } from "../../../components/ui/ListActionRow";
 import { ListRow } from "../../../components/ui/ListRow";
 import { ListSection } from "../../../components/ui/ListSection";
 import { groupedListInsets } from "../../../components/ui/listMetrics";
@@ -117,7 +118,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
   });
   const gitState = useSelectedThreadGitState(repository);
   const gitActions = useSelectedThreadGitActions(repository);
-  const { canWriteSourceControl, canChangeThreadBranch } = gitActions;
+  const { canWriteSourceControl } = gitActions;
 
   const gitStatus = useEnvironmentQuery(
     selectedThread !== null && selectedThreadCwd !== null
@@ -132,6 +133,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
   // A plain folder that tracks repositories has no branch of its own; its turns still have diffs.
   const projectRepositoryCount = selectedThreadProject?.trackedFolders?.length ?? 0;
   const trackedRepositoryCount = isRepo || repository !== undefined ? 0 : projectRepositoryCount;
+  const reviewsChanges = isRepo || trackedRepositoryCount > 0;
   // A worktree thread reaches tracked repositories only through its own task folder.
   const taskFolderQuery = useEnvironmentQuery(
     selectedThread !== null && selectedThreadWorktreePath !== null && projectRepositoryCount > 0
@@ -154,7 +156,8 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
           ((taskFolder === null ? null : selectedThread?.branch) ??
           selectedThreadProject?.title ??
           gt`Repositories`)
-        : (resolveCheckoutBranch(gitStatus.data, selectedThread?.branch ?? null) ??
+        : ((isRepo ? null : selectedThreadProject?.title) ??
+          resolveCheckoutBranch(gitStatus.data, selectedThread?.branch ?? null) ??
           gt`Detached HEAD`);
   const currentStatusSummary =
     repository !== undefined
@@ -429,7 +432,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
       ) : null}
 
       {sheetMenuItems.length > 0 || behindCount > 0 ? (
-        <ListSection>
+        <ListSection separated separatorInset="text">
           {sheetMenuItems.map(({ item, disabledReason }) => (
             <ListRow
               key={`${item.id}-${item.label}`}
@@ -441,7 +444,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
             />
           ))}
           {behindCount > 0 ? (
-            <ListRow
+            <ListActionRow
               icon="arrow.down.circle"
               label={gt`Pull latest`}
               description={
@@ -477,73 +480,10 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
         />
       ) : null}
 
-      {repository === undefined || isPinnedRepository ? (
-        <ListSection>
-          {repository === undefined ? (
-            <>
-              <ListRow
-                icon="text.bubble"
-                label={gt`Review changes`}
-                description={
-                  trackedRepositoryCount > 0
-                    ? gt`Inspect turn diffs`
-                    : gt`Inspect changes, uncommitted edits, and turn diffs`
-                }
-                disabled={busy || !(isRepo || trackedRepositoryCount > 0)}
-                onPress={() => {
-                  const params = { environmentId, threadId };
-                  if (presentation === "sheet") {
-                    navigation.dispatch(StackActions.replace("ThreadReview", params));
-                  } else {
-                    presentRoute(() =>
-                      navigation.dispatch(CommonActions.navigate("ThreadReview", params)),
-                    );
-                  }
-                }}
-              />
-              <ListRow
-                icon="point.topleft.down.curvedto.point.bottomright.up"
-                label={gt`Branches & worktrees`}
-                description={
-                  canChangeThreadBranch
-                    ? gt`Switch branch, create branch, or move to a worktree`
-                    : gt`View branches and worktrees`
-                }
-                disabled={busy || !isRepo}
-                onPress={() =>
-                  presentRoute(() =>
-                    navigation.navigate("GitBranches", {
-                      environmentId: String(environmentId),
-                      threadId: String(threadId),
-                    }),
-                  )
-                }
-              />
-              {linkedPrActions.canLink ? (
-                <ListRow
-                  icon="link"
-                  label={gt`${select(
-                    { term: changeRequestTermKind(linkedPrActions.terminology) },
-                    {
-                      mr: "Link merge request",
-                      cr: "Link change request",
-                      other: "Link pull request",
-                    },
-                  )}`}
-                  description={gt`${select(
-                    { term: changeRequestTermKind(linkedPrActions.terminology) },
-                    {
-                      mr: "Attach a merge request by URL or number",
-                      cr: "Attach a change request by URL or number",
-                      other: "Attach a pull request by URL or number",
-                    },
-                  )}`}
-                  onPress={linkedPrActions.promptLink}
-                />
-              ) : null}
-            </>
-          ) : isPinnedRepository ? (
-            <ListRow
+      {repository !== undefined ? (
+        isPinnedRepository ? (
+          <ListSection>
+            <ListActionRow
               icon="pin.slash"
               label={gt`Remove from this thread`}
               description={gt`The repository stays tracked by the project`}
@@ -552,6 +492,55 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
                 unpinRepositoryFromThread(threadRef, repository.key);
                 navigation.goBack();
               }}
+            />
+          </ListSection>
+        ) : null
+      ) : reviewsChanges || linkedPrActions.canLink ? (
+        <ListSection separated separatorInset="text">
+          {reviewsChanges ? (
+            <ListRow
+              icon="text.bubble"
+              label={gt`Review changes`}
+              disabled={busy}
+              onPress={() => {
+                const params = { environmentId, threadId };
+                if (presentation === "sheet") {
+                  navigation.dispatch(StackActions.replace("ThreadReview", params));
+                } else {
+                  presentRoute(() =>
+                    navigation.dispatch(CommonActions.navigate("ThreadReview", params)),
+                  );
+                }
+              }}
+            />
+          ) : null}
+          {isRepo ? (
+            <ListRow
+              icon="point.topleft.down.curvedto.point.bottomright.up"
+              label={gt`Branches & worktrees`}
+              disabled={busy}
+              onPress={() =>
+                presentRoute(() =>
+                  navigation.navigate("GitBranches", {
+                    environmentId: String(environmentId),
+                    threadId: String(threadId),
+                  }),
+                )
+              }
+            />
+          ) : null}
+          {linkedPrActions.canLink ? (
+            <ListActionRow
+              icon="link"
+              label={gt`${select(
+                { term: changeRequestTermKind(linkedPrActions.terminology) },
+                {
+                  mr: "Link merge request",
+                  cr: "Link change request",
+                  other: "Link pull request",
+                },
+              )}`}
+              onPress={linkedPrActions.promptLink}
             />
           ) : null}
         </ListSection>

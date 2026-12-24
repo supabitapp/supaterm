@@ -33,16 +33,16 @@ export function SessionPermissions({
   return (
     <>
       <ListActionRow
-        icon={open ? "chevron.down" : "chevron.right"}
+        icon={{ ios: "lock.shield", android: "lock" }}
         label={gt`Your permissions`}
-        accessibilityState={{ expanded: open }}
+        expanded={open}
         onPress={() => setOpen((value) => !value)}
       />
       {open ? (
         <View className="gap-2 pl-13 pr-4 pb-3">
           {connected && !failed && !sessionResult.waiting && session?.authenticated ? (
             <>
-              <Text className="text-sm text-foreground-muted">
+              <Text textRole="footnote" className="text-foreground-muted">
                 {routeContext ? (
                   <T>
                     Applies to the route marked In use. Other routes may have different permissions
@@ -53,7 +53,7 @@ export function SessionPermissions({
                 )}
               </Text>
               {AUTH_SCOPE_OPTIONS.map(({ scope, title }) => (
-                <Text key={scope} className="text-sm text-foreground">
+                <Text key={scope} textRole="footnote" className="text-foreground">
                   {sessionGrantsScope(session, scope)
                     ? gt`${{ scope: messages(title) }}: Allowed`
                     : gt`${{ scope: messages(title) }}: Not granted`}
@@ -61,7 +61,7 @@ export function SessionPermissions({
               ))}
             </>
           ) : (
-            <Text className="text-sm text-foreground-muted">
+            <Text textRole="footnote" className="text-foreground-muted">
               {sessionPermissionsUnavailableMessage(
                 {
                   connected,

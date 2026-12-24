@@ -276,7 +276,7 @@ function PullRequestLabels(props: {
     props.pr.viewerPermissions.labels !== false;
   if (!props.pr.labels.length && !editable) return null;
   return (
-    <Animated.View layout={PR_ROW_LAYOUT} className="flex-row flex-wrap gap-2">
+    <Animated.View layout={PR_ROW_LAYOUT} className="flex-row flex-wrap items-center gap-2">
       {props.pr.labels.map((label) => {
         const color = pullRequestLabelColor(label.color);
         // Tinted like the list row's label pills, at the overview's chip size.
@@ -296,15 +296,17 @@ function PullRequestLabels(props: {
         );
       })}
       {editable ? (
-        <Chip
-          label={
-            props.pr.labels.length ? gt({ context: "verb, edit labels" })`Edit` : gt`Add labels`
-          }
-          icon="tag"
-          size="small"
-          accessibilityLabel={gt`Edit labels`}
-          onPress={() => navigation.navigate("PullRequestLabels", props.params)}
-        />
+        <View className="-my-2.5">
+          <Chip
+            label={
+              props.pr.labels.length ? gt({ context: "verb, edit labels" })`Edit` : gt`Add labels`
+            }
+            icon="tag"
+            size="small"
+            accessibilityLabel={gt`Edit labels`}
+            onPress={() => navigation.navigate("PullRequestLabels", props.params)}
+          />
+        </View>
       ) : null}
     </Animated.View>
   );

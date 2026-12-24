@@ -21,6 +21,7 @@ import { useSelectedThreadGitActions } from "../../../state/use-selected-thread-
 import { useSelectedThreadGitState } from "../../../state/use-selected-thread-git-state";
 import { useSelectedThreadWorktree } from "../../../state/use-selected-thread-worktree";
 import { vcsEnvironment } from "../../../state/vcs";
+import { PullRequestDiffStats } from "../../pull-requests/PullRequestPresentation";
 import { T, useGT, Var } from "gt-react-native";
 
 type GitCommitSheetProps = StaticScreenProps<
@@ -205,10 +206,30 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
           accessibilityLabel={gt`Cancel commit`}
         />
       }
+      footer={
+        <View className="gap-2">
+          <Button
+            label={gt`Commit changes`}
+            icon="checkmark"
+            tone="primary"
+            fullWidth
+            disabled={!canWriteSourceControl || noneSelected || busy}
+            onPress={() => void runCommitAction(false)}
+          />
+          <Button
+            label={gt`Commit on a new branch`}
+            icon="arrow.branch"
+            tone="text"
+            fullWidth
+            disabled={!canWriteSourceControl || !canCreateFeatureBranch || noneSelected || busy}
+            onPress={() => void runCommitAction(true)}
+          />
+        </View>
+      }
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       automaticallyAdjustKeyboardInsets
-      contentContainerClassName="px-5 pt-4 gap-5"
+      contentContainerClassName="gap-5 px-5 pt-4"
     >
       {isDefaultRef ? (
         <Text className="text-sm text-warning-foreground">
@@ -226,7 +247,7 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
           onChangeText={setDialogCommitMessage}
           placeholder={gt`Describe your changes…`}
           textAlignVertical="top"
-          className="min-h-24 rounded-xl bg-subtle px-4 py-3 text-base"
+          className="min-h-24 bg-subtle px-4 py-3 text-base"
         />
         <Text className="text-xs text-foreground-muted">
           <T>Leave empty to generate a message automatically.</T>
@@ -235,10 +256,10 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
       <View>
         <View className="flex-row items-center justify-between gap-2 pb-2">
           <View className="flex-1 gap-1">
-            <Text className="text-base font-supaterm-bold text-foreground">
+            <Text className="text-sm font-supaterm-medium text-foreground">
               <T>Changed files</T>
             </Text>
-            {hasCurrentFiles ? (
+            {allFiles.length > 0 ? (
               <Text className="text-xs text-foreground-muted">
                 <T>
                   <Var>{selectedFiles.length}</Var> of <Var>{allFiles.length}</Var> selected · +
@@ -343,36 +364,15 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
                     </Text>
                   ) : null}
                 </View>
-                <View className="flex-row gap-2">
-                  <Text className="text-xs text-adaptive-emerald-700-300">
-                    +{formatDiffCount(file.insertions)}
-                  </Text>
-                  <Text className="text-xs text-adaptive-rose-700-300">
-                    −{formatDiffCount(file.deletions)}
-                  </Text>
-                </View>
+                <PullRequestDiffStats
+                  additions={file.insertions}
+                  deletions={file.deletions}
+                  compact
+                />
               </Pressable>
             );
           })
         )}
-      </View>
-      <View className="gap-2">
-        <Button
-          label={gt`Commit changes`}
-          icon="checkmark"
-          tone="primary"
-          fullWidth
-          disabled={!canWriteSourceControl || noneSelected || busy}
-          onPress={() => void runCommitAction(false)}
-        />
-        <Button
-          label={gt`Commit on a new branch`}
-          icon="arrow.branch"
-          tone="text"
-          fullWidth
-          disabled={!canWriteSourceControl || !canCreateFeatureBranch || noneSelected || busy}
-          onPress={() => void runCommitAction(true)}
-        />
       </View>
     </FitSheet>
   );

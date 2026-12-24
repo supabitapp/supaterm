@@ -1298,6 +1298,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     readonly targetGroup: string | null;
     readonly contextDrag: boolean;
   } | null>(null);
+  const [projectDragging, setProjectDragging] = useState(false);
   const [actionSweep, setActionSweep] = useState<{
     action: SidebarSweepAction;
     keys: ReadonlySet<string>;
@@ -2054,6 +2055,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           : threadListRef.current?.querySelector(`[data-sidebar-row="${CSS.escape(draggedKey)}"]`);
       listMotionRef.current?.release(dragged?.closest("li"), pickupScrollTop);
       setDragState(null);
+      setProjectDragging(false);
     }
   };
   const attachDragSensor = (sensor: SidebarPointerSensor) => {
@@ -2297,6 +2299,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       list && firstGroup
         ? firstGroup.getBoundingClientRect().top - list.getBoundingClientRect().top
         : 0;
+    setProjectDragging(true);
   };
   const handleThreadDragStart = (event: DragStartEvent) => {
     const activeKey = String(event.active.id);
@@ -2411,6 +2414,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const listMotionShelfState = `${pinnedShelfVisible}:${activeShelfVisible}:${workingShelfExpanded}:${snoozedShelfExpanded}:${doneShelfExpanded}:${collapsedThreadGroups.join(",")}:${[...threadGroupLayout.collapsed].join(",")}:${showEmptyState}`;
   const listMotionAnimate =
     dragState === null &&
+    !projectDragging &&
     (sidebarHasThreadSections || sidebarDrafts.drafts.length > 0 || pendingThreads.length > 0);
   const listMotionPass = {
     layoutKey: listMotionLayoutKey,
@@ -2487,7 +2491,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     ],
   );
   const sidebarSortingStrategy =
-    dragState === null
+    dragState === null && !projectDragging
       ? IDLE_SORTING_STRATEGY
       : createSidebarSortingStrategy({
           inbox: draggedInbox,

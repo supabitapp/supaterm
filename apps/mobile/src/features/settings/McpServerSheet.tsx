@@ -295,7 +295,7 @@ export function McpServerSheet(props: {
               {listed.map(({ environment, picked, saved, blocked }) => (
                 <ListChoiceRow
                   key={environment.environmentId}
-                  multiple
+                  role="checkbox"
                   label={environment.label}
                   leading={
                     <EnvironmentMachineSymbol

@@ -36,7 +36,7 @@ export function FitSheet({
         </ScrollView>
         {footer ? (
           <View
-            className="bg-sheet px-4 pt-3"
+            className="bg-sheet px-5 pt-3"
             style={{ paddingBottom: Math.max(insets.bottom, 16) }}
           >
             {footer}

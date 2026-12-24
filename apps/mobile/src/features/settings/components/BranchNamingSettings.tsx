@@ -11,6 +11,8 @@ import { View } from "react-native";
 
 import { AppText as Text, AppTextInput } from "../../../components/ui/AppText";
 import { ListChoiceRow as SettingsChoiceRow } from "../../../components/ui/ListChoiceRow";
+import { WORD_JOINER } from "../../../lib/typography";
+import { SettingsNote } from "./SettingsNote";
 import { SettingsSection } from "./SettingsSection";
 import { useSettingTextDrafts } from "./useSettingTextDrafts";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react-native";
@@ -59,9 +61,9 @@ export function BranchNamingSettings(props: {
       title={gt`Worktree branch naming`}
       trailing={
         choice === null ? (
-          <Text className="text-xs text-foreground-muted">
+          <SettingsNote>
             <T>Mixed</T>
-          </Text>
+          </SettingsNote>
         ) : null
       }
     >
@@ -89,8 +91,12 @@ export function BranchNamingSettings(props: {
                 className="min-h-[48px] rounded-xl px-3 py-2 text-base text-foreground"
                 onEndEditing={() => save("branchNamePrefix")}
               />
-              <Text textRole="footnote" className="text-foreground-muted">
-                {gt`Use ${{ short: "supaterm" }} or ${{ slash: "supaterm/" }} for ${{ example: "supaterm/add-search" }}. Leave empty for no prefix.`}
+              <Text
+                textRole="footnote"
+                className="text-foreground-muted"
+                lineBreakStrategyIOS="push-out"
+              >
+                {gt`Use ${{ short: "supaterm" }} or ${{ slash: "supaterm/" }} for ${{ example: `supaterm/${WORD_JOINER}add-${WORD_JOINER}search` }}. Leave empty for no prefix.`}
               </Text>
             </View>
           ) : null}

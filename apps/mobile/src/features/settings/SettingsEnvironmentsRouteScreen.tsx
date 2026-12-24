@@ -1,9 +1,7 @@
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useNavigation } from "@react-navigation/native";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
-import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AppText as Text } from "../../components/ui/AppText";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { LinkedEnvironmentsSections } from "../connection/LinkedEnvironmentsSection";
 import { LocalEnvironmentList } from "../connection/LocalEnvironmentList";
@@ -13,7 +11,7 @@ import {
   applyShowcaseLocalEnvironmentDisplayUrls,
   resolveShowcaseEnvironmentUpdateDisplayUrl,
 } from "../showcase/showcaseEnvironmentRows";
-import { T, useGT } from "gt-react-native";
+import { useGT } from "gt-react-native";
 const SHOWCASE_ENABLED = process.env.EXPO_PUBLIC_SHOWCASE === "1";
 export function SettingsEnvironmentsRouteScreen() {
   const gt = useGT();
@@ -76,59 +74,42 @@ export function SettingsEnvironmentsRouteScreen() {
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="px-5 pt-4"
+        contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{
           paddingBottom: Math.max(insets.bottom, 18) + 18,
         }}
       >
         {pinnedEnvironments.length > 0 ? (
-          <View collapsable={false} className="gap-2">
-            <Text
-              accessibilityRole="header"
-              textRole="footnote"
-              className="px-4 font-supaterm-medium text-foreground-secondary"
-            >
-              <T context="section heading for pinned environments">Pinned</T>
-            </Text>
-            <LocalEnvironmentList
-              environments={pinnedEnvironments}
-              expandedId={null}
-              onToggle={openEnvironment}
-              opensDetails
-              onReconnect={onReconnectEnvironment}
-              onRemove={onRemoveEnvironmentPress}
-              onSetEnabled={onSetEnvironmentEnabled}
-              onSetPinned={onSetEnvironmentPinned}
-              onUpdate={handleUpdateEnvironment}
-            />
-          </View>
+          <LocalEnvironmentList
+            title={gt({ context: "section heading for pinned environments" })`Pinned`}
+            environments={pinnedEnvironments}
+            expandedId={null}
+            onToggle={openEnvironment}
+            opensDetails
+            onReconnect={onReconnectEnvironment}
+            onRemove={onRemoveEnvironmentPress}
+            onSetEnabled={onSetEnvironmentEnabled}
+            onSetPinned={onSetEnvironmentPinned}
+            onUpdate={handleUpdateEnvironment}
+          />
         ) : null}
         {unpinnedEnvironments.length > 0 || pinnedEnvironments.length === 0 ? (
-          <View
-            collapsable={false}
-            className={pinnedEnvironments.length > 0 ? "mt-5 gap-2" : undefined}
-          >
-            {pinnedEnvironments.length > 0 ? (
-              <Text
-                accessibilityRole="header"
-                textRole="footnote"
-                className="px-4 font-supaterm-medium text-foreground-secondary"
-              >
-                <T context="section heading for unpinned environments">Other environments</T>
-              </Text>
-            ) : null}
-            <LocalEnvironmentList
-              environments={unpinnedEnvironments}
-              expandedId={null}
-              onToggle={openEnvironment}
-              opensDetails
-              onReconnect={onReconnectEnvironment}
-              onRemove={onRemoveEnvironmentPress}
-              onSetEnabled={onSetEnvironmentEnabled}
-              onSetPinned={onSetEnvironmentPinned}
-              onUpdate={handleUpdateEnvironment}
-            />
-          </View>
+          <LocalEnvironmentList
+            title={
+              pinnedEnvironments.length > 0
+                ? gt({ context: "section heading for unpinned environments" })`Other environments`
+                : undefined
+            }
+            environments={unpinnedEnvironments}
+            expandedId={null}
+            onToggle={openEnvironment}
+            opensDetails
+            onReconnect={onReconnectEnvironment}
+            onRemove={onRemoveEnvironmentPress}
+            onSetEnabled={onSetEnvironmentEnabled}
+            onSetPinned={onSetEnvironmentPinned}
+            onUpdate={handleUpdateEnvironment}
+          />
         ) : null}
         <LinkedEnvironmentsSections />
       </ScrollView>

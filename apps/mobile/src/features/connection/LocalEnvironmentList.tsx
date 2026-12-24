@@ -12,6 +12,7 @@ import { ConnectionEnvironmentRow } from "./ConnectionEnvironmentRow";
 type EnvironmentRowProps = ComponentProps<typeof ConnectionEnvironmentRow>;
 
 export function LocalEnvironmentList({
+  title,
   environments,
   expandedId,
   onToggle,
@@ -27,13 +28,14 @@ export function LocalEnvironmentList({
   | "onUpdate"
   | "opensDetails"
 > & {
+  readonly title?: string;
   readonly environments: ReadonlyArray<EnvironmentRowProps["environment"]>;
   readonly expandedId: EnvironmentId | null;
   readonly onToggle: (environmentId: EnvironmentId) => void;
   readonly draftUrls?: Readonly<Partial<Record<EnvironmentId, string>>>;
 }) {
   return (
-    <ListSection variant="compact">
+    <ListSection variant="compact" title={title}>
       {environments.map((environment, index) => (
         <Animated.View
           key={environment.environmentId}
@@ -41,7 +43,7 @@ export function LocalEnvironmentList({
           entering={FadeIn.duration(140)}
           exiting={FadeOut.duration(120)}
         >
-          {index > 0 ? <ListRowSeparator /> : null}
+          {index > 0 ? <ListRowSeparator hasLeading /> : null}
           <ConnectionEnvironmentRow
             environment={environment}
             expanded={expandedId === environment.environmentId}

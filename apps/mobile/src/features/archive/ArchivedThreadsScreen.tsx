@@ -13,7 +13,7 @@ import { useNavigation } from "@react-navigation/native";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppBar, listSearchMode } from "../../components/ui/AppBar";
 import { SymbolView } from "../../components/ui/AppSymbol";
-import { useMemo, useRef, type ComponentProps } from "react";
+import { useMemo, useRef, useState, type ComponentProps } from "react";
 import { Platform, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RefreshControl } from "../../components/ui/RefreshControl";
@@ -25,6 +25,7 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import { RelativeTime } from "../../components/RelativeTime";
+import { MOBILE_SHAPE } from "../../lib/designTokens";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { useServerConfigs } from "../../state/entities";
 import { useEnvironmentScope } from "../../state/session";
@@ -240,10 +241,10 @@ function ArchivedThreadRow(props: {
     </View>
   );
   const containerStyle = {
-    borderTopLeftRadius: props.isFirst ? 20 : 0,
-    borderTopRightRadius: props.isFirst ? 20 : 0,
-    borderBottomLeftRadius: props.isLast ? 20 : 0,
-    borderBottomRightRadius: props.isLast ? 20 : 0,
+    borderTopLeftRadius: props.isFirst ? MOBILE_SHAPE.group.compact : 0,
+    borderTopRightRadius: props.isFirst ? MOBILE_SHAPE.group.compact : 0,
+    borderBottomLeftRadius: props.isLast ? MOBILE_SHAPE.group.compact : 0,
+    borderBottomRightRadius: props.isLast ? MOBILE_SHAPE.group.compact : 0,
     overflow: "hidden" as const,
   };
   if (!canOperateThread) return <View style={containerStyle}>{rowContent}</View>;
@@ -286,6 +287,8 @@ function ArchiveError(props: { readonly message: string; readonly onRetry: () =>
     </View>
   );
 }
+
+const LIST_PADDING_TOP = 16;
 
 export function ArchivedThreadsScreen(props: {
   readonly environments: ReadonlyArray<ArchivedThreadsHeaderEnvironment>;
@@ -354,7 +357,16 @@ export function ArchivedThreadsScreen(props: {
     }
   };
   const isInitialLoad = props.isLoading && props.groups.length === 0 && props.error === null;
-  const isFiltered = props.searchQuery.trim().length > 0 || props.selectedEnvironmentId !== null;
+  const isSearching = props.searchQuery.trim().length > 0;
+  const isFiltered = isSearching || props.selectedEnvironmentId !== null;
+  const fillEmpty = !isSearching && props.error === null;
+  const [bodyHeight, setBodyHeight] = useState(0);
+  const listInsets =
+    Platform.OS === "ios"
+      ? { paddingBottom: 32, adjustedBottom: insets.bottom }
+      : { paddingBottom: Math.max(insets.bottom, 16) + 16, adjustedBottom: 0 };
+  const emptyHeight =
+    bodyHeight - LIST_PADDING_TOP - listInsets.paddingBottom - listInsets.adjustedBottom;
   const renderListItem = ({ item }: { item: ArchivedThreadListItem }) => {
     if (item.kind === "project") {
       return (
@@ -382,9 +394,10 @@ export function ArchivedThreadsScreen(props: {
     );
   };
   const listEmptyComponent = useMemo(() => {
+    if (emptyHeight <= 0) return null;
     if (isInitialLoad) {
       return (
-        <View className="items-center py-16">
+        <View className="items-center justify-center py-16" style={{ minHeight: emptyHeight }}>
           <AppActivityIndicator colorClassName="accent-icon" />
           <Text className="mt-3 text-sm text-foreground-muted">
             <T>Loading archive...</T>
@@ -394,17 +407,20 @@ export function ArchivedThreadsScreen(props: {
     }
 
     return (
-      <EmptyState
-        variant="plain"
-        detail={
-          isFiltered
-            ? gt`Try another search or environment.`
-            : gt`Threads you archive will appear here.`
-        }
-        title={isFiltered ? gt`No matching threads` : gt`No archived threads`}
-      />
+      <View style={{ minHeight: fillEmpty ? emptyHeight : undefined }}>
+        <EmptyState
+          variant="plain"
+          fill={fillEmpty}
+          detail={
+            isFiltered
+              ? gt`Try another search or environment.`
+              : gt`Threads you archive will appear here.`
+          }
+          title={isFiltered ? gt`No matching threads` : gt`No archived threads`}
+        />
+      </View>
     );
-  }, [gt, isFiltered, isInitialLoad]);
+  }, [emptyHeight, fillEmpty, gt, isFiltered, isInitialLoad]);
 
   return (
     // Without this native container, formSheet resizing mistakes the background for a header and collapses the list.
@@ -420,16 +436,19 @@ export function ArchivedThreadsScreen(props: {
         sortOrder={props.sortOrder}
       />
 
-      <SettingsScreenContent avoidsKeyboard>
+      <SettingsScreenContent
+        avoidsKeyboard
+        onLayout={(event) => setBodyHeight(event.nativeEvent.layout.height)}
+      >
         <GestureDetector gesture={archiveScrollGesture}>
           <LegendList
             recycleItems={false}
             renderScrollComponent={NativeScrollView}
             className="flex-1"
             contentContainerStyle={{
-              paddingBottom: Platform.OS === "ios" ? 32 : Math.max(insets.bottom, 16) + 16,
+              paddingBottom: listInsets.paddingBottom,
               paddingHorizontal: 16,
-              paddingTop: 16,
+              paddingTop: LIST_PADDING_TOP,
             }}
             contentInsetAdjustmentBehavior="automatic"
             data={listItems}

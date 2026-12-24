@@ -4,11 +4,10 @@ import { T, useGT, useMessages } from "gt-react-native";
 import { type ReactNode, useState } from "react";
 import { View } from "react-native";
 
-import { type AppSymbolName, SymbolView } from "../../../components/ui/AppSymbol";
+import type { AppSymbolName } from "../../../components/ui/AppSymbol";
 import { AppText as Text } from "../../../components/ui/AppText";
 import { ListActionRow } from "../../../components/ui/ListActionRow";
 import { ListRowLayout } from "../../../components/ui/ListRowLayout";
-import { RowPressable } from "../../../components/ui/RowPressable";
 
 /** A pairing link or client that opens to what it was granted and the action that ends it. */
 export function AccessRow(props: {
@@ -47,37 +46,24 @@ export function AccessRow(props: {
   }
   return (
     <View>
-      <RowPressable
-        accessibilityRole="button"
+      <ListActionRow
+        icon={props.icon}
+        label={props.label}
+        description={props.description}
+        detail={props.badge}
         accessibilityLabel={[props.label, props.badge, props.description]
           .filter(Boolean)
           .join(", ")}
-        accessibilityState={{ expanded: open }}
+        accessibilityHint=""
+        expanded={open}
         onPress={() => {
           setOpen(!open);
           props.onOpenChange?.(!open);
         }}
-        className="bg-grouped-card"
-      >
-        <ListRowLayout
-          icon={props.icon}
-          label={props.label}
-          description={props.description}
-          detail={props.badge}
-          accessory={
-            <SymbolView
-              name={open ? "chevron.up" : "chevron.down"}
-              size={14}
-              tintColorClassName="accent-chevron"
-              type="monochrome"
-              weight="semibold"
-            />
-          }
-        />
-      </RowPressable>
+      />
       {open ? (
         <>
-          <View className="gap-1 px-4 pb-3">
+          <View className="gap-1 pr-4 pb-3 pl-13">
             <Text textRole="footnote" className="text-foreground-muted">
               {props.status}
             </Text>

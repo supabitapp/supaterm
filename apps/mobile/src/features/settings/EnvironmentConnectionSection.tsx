@@ -42,6 +42,11 @@ export function EnvironmentConnectionSection(props: {
   const connection = useEnvironmentConnection(environment);
   const { blocked: renameBlocked, rename } = useEnvironmentRename(environment);
   const failing = connection.diagnosis !== null || connection.failed;
+  const connectionNotes = Boolean(
+    connection.relayPath ||
+    (connection.diagnosis ? connection.attempt > 0 : connection.statusTraceId) ||
+    connection.freeze,
+  );
   const updateFailedTitle = gt`Could not update environment`;
   const updateFailedMessage = gt`The environment could not be updated.`;
 
@@ -83,7 +88,7 @@ export function EnvironmentConnectionSection(props: {
 
   return (
     <>
-      <SettingsSection>
+      <SettingsSection separated separatorInset="text">
         <ListRowLayout
           leading={
             <ConnectionStatusDot
@@ -101,33 +106,35 @@ export function EnvironmentConnectionSection(props: {
           }
           tone={failing ? "danger" : "default"}
           meta={
-            <>
-              {connection.relayPath ? (
-                <Text textRole="footnote" selectable className="text-foreground-muted">
-                  {connection.address}
-                  {connection.relayPath.peerIp ? `\n${connection.relayPath.peerIp}` : null}
-                </Text>
-              ) : null}
-              {connection.diagnosis && connection.attempt > 0 ? (
-                <Text textRole="footnote" className="text-foreground-muted">
-                  {gt`Retrying · attempt ${{ attempt: connection.attempt }}`}
-                </Text>
-              ) : null}
-              {!connection.diagnosis && connection.statusTraceId ? (
-                <Text textRole="footnote" selectable className="text-foreground-muted">
-                  <ConnectionTraceId
-                    traceId={connection.statusTraceId}
-                    tone={connection.failed ? "danger" : "muted"}
-                    activation="longPress"
-                  />
-                </Text>
-              ) : null}
-              {connection.freeze ? (
-                <Text textRole="footnote" className="text-warning-foreground">
-                  {`${connection.freeze.title}. ${connection.freeze.description}`}
-                </Text>
-              ) : null}
-            </>
+            connectionNotes ? (
+              <>
+                {connection.relayPath ? (
+                  <Text textRole="footnote" selectable className="text-foreground-muted">
+                    {connection.address}
+                    {connection.relayPath.peerIp ? `\n${connection.relayPath.peerIp}` : null}
+                  </Text>
+                ) : null}
+                {connection.diagnosis && connection.attempt > 0 ? (
+                  <Text textRole="footnote" className="text-foreground-muted">
+                    {gt`Retrying · attempt ${{ attempt: connection.attempt }}`}
+                  </Text>
+                ) : null}
+                {!connection.diagnosis && connection.statusTraceId ? (
+                  <Text textRole="footnote" selectable className="text-foreground-muted">
+                    <ConnectionTraceId
+                      traceId={connection.statusTraceId}
+                      tone={connection.failed ? "danger" : "muted"}
+                      activation="longPress"
+                    />
+                  </Text>
+                ) : null}
+                {connection.freeze ? (
+                  <Text textRole="footnote" className="text-warning-foreground">
+                    {`${connection.freeze.title}. ${connection.freeze.description}`}
+                  </Text>
+                ) : null}
+              </>
+            ) : undefined
           }
           accessory={
             <ThemedSwitch
@@ -147,12 +154,11 @@ export function EnvironmentConnectionSection(props: {
           onValueChange={(pinned) => props.onSetPinned(environmentId, pinned)}
         />
       </SettingsSection>
-      <SettingsSection>
+      <SettingsSection separated separatorInset="text">
         <ListActionRow
           icon="pencil"
           label={gt({ context: "noun, environment name field" })`Name`}
-          detail={environment.environmentLabel}
-          description={renameBlocked ?? undefined}
+          description={renameBlocked ?? environment.environmentLabel}
           disabled={renameBlocked !== null}
           onPress={promptName}
         />

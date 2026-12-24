@@ -57,6 +57,11 @@ export function ThreadFileNavigatorPane(props: {
       theme: highlightTheme,
     });
   };
+  const error = canReadFiles
+    ? entriesQuery.error
+    : fileAccess.isPending
+      ? null
+      : (fileAccess.error ?? gt`This connection cannot read host files.`);
   const fileTree = (
     <FileTreeBrowser
       key={workspaceKey}
@@ -66,13 +71,7 @@ export function ThreadFileNavigatorPane(props: {
       entries={entriesQuery.entries}
       loadingDirectories={entriesQuery.loadingDirectories}
       onLoadDirectory={entriesQuery.loadDirectory}
-      error={
-        canReadFiles
-          ? entriesQuery.error
-          : fileAccess.isPending
-            ? null
-            : (fileAccess.error ?? gt`This connection cannot read host files.`)
-      }
+      error={error}
       isPending={fileAccess.isPending || entriesQuery.isPending}
       isRefreshing={entriesQuery.isRefreshing}
       searchQuery={searchQuery}
@@ -93,11 +92,15 @@ export function ThreadFileNavigatorPane(props: {
       <AppBar
         title={gt({ context: "screen title, workspace files" })`Files`}
         subtitle={props.projectName}
-        search={{
-          value: searchQuery,
-          onChangeText: setSearchQuery,
-          placeholder: gt`Search files`,
-        }}
+        search={
+          error && entriesQuery.entries.length === 0 && searchQuery.length === 0
+            ? undefined
+            : {
+                value: searchQuery,
+                onChangeText: setSearchQuery,
+                placeholder: gt`Search files`,
+              }
+        }
         refresh={{ accessibilityLabel: gt`Refresh files`, onPress: entriesQuery.refresh }}
       />
       <ScreenContent insetHorizontal avoidsKeyboard>

@@ -24,15 +24,18 @@ import type { ProviderAuthResponse } from "@supaterm/contracts/providerSetup";
 import type { ServerProvider } from "@supaterm/contracts/server";
 import { useAtomValue } from "@effect/atom-react";
 import { useRef, useState } from "react";
-import { Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
+import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
+import { cn } from "../../lib/cn";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { ProviderIcon } from "../../components/ProviderIcon";
-import { AppText as Text } from "../../components/ui/AppText";
+import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
+import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ListRowSeparator } from "../../components/ui/ListSection";
 import { Progress } from "../../components/ui/Progress";
+import { RowAction, RowActions, type RowActionItem } from "../../components/ui/RowActions";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
@@ -46,6 +49,21 @@ const TERMINAL_CONTROL_SEQUENCE = new RegExp(
   `${String.fromCharCode(0x1b)}\\[[0-?]*[ -/]*[@-~]`,
   "g",
 );
+
+function providerAvailability(provider: ServerProvider) {
+  if (!provider.enabled) return "disabled";
+  if (provider.driver !== "acpRegistry" && isProviderCheckPending(provider)) return "checking";
+  return provider.installed ? "ready" : "notInstalled";
+}
+
+type Entry =
+  | { readonly kind: "unavailable"; readonly detail: string }
+  | {
+      readonly kind: "row";
+      readonly status: string | null;
+      readonly email?: string | undefined;
+      readonly signedInAs?: string | undefined;
+    };
 
 export function ProviderAccount({
   environment,
@@ -105,8 +123,6 @@ export function ProviderAccount({
   );
   const providerName = PROVIDER_DISPLAY_NAMES[provider.driver] ?? provider.driver;
   const name = provider.displayName ?? providerName;
-  // Matches ListRowLayout: large text moves the action below the status instead of squeezing the name.
-  const stacked = useWindowDimensions().fontScale >= 1.5;
   const [pending, setPending] = useState(false);
   const [choosingMethod, setChoosingMethod] = useState(false);
   const pendingRef = useRef(false);
@@ -142,7 +158,8 @@ export function ProviderAccount({
       ? interaction.url
       : state?.authorizationUrl;
   const disabled = pending || auth.error !== null || isDiscovering;
-  const unavailable = !provider.enabled || !provider.installed;
+  const availability = providerAvailability(provider);
+  const unavailable = availability !== "ready";
   const loading = !unavailable && !auth.error && (state === null || isDiscovering);
   const showSignIn =
     !active &&
@@ -191,23 +208,32 @@ export function ProviderAccount({
       accessibilityLabel: gt`Sign in to ${{ provider: name }}`,
     };
   }
-  function accountDescription() {
-    if (active) return signInHint === null ? state.message : m(signInHint);
-    if (!provider.enabled) return gt`Turned off`;
-    if (install !== null && install.kind !== "offer") return install.status;
-    if (provider.driver !== "acpRegistry" && isProviderCheckPending(provider)) return gt`Checking…`;
-    if (!provider.installed)
-      return install === null
-        ? gt`Install on this environment in web or desktop Settings → Providers.`
-        : gt`Not installed`;
-    if (auth.error) return gt`Couldn’t load account status.`;
-    if (loading) return isDiscovering ? gt`Finding sign-in methods…` : gt`Loading account…`;
-    if (state?.phase === "cancelled") return state.message;
-    if (signedIn) return gt`Signed in.`;
-    if (needsExternalSetup) return gt`Sign in outside ${{ product: "Supaterm" }}`;
-    if (choosingMethod) return gt`Choose how to sign in below.`;
-    if (usesCredentials) return gt`Connect to load models.`;
-    return gt`Not signed in.`;
+  function accountEntry(): Entry {
+    const email = signedIn && provider.auth.email?.trim() ? provider.auth.email : undefined;
+    if (active) return { kind: "row", status: signInHint === null ? state.message : m(signInHint) };
+    if (availability === "disabled") return { kind: "unavailable", detail: gt`Turned off` };
+    if (install !== null)
+      return {
+        kind: "row",
+        status: install.kind === "offer" ? gt`Not installed` : install.status,
+      };
+    if (availability === "checking") return { kind: "unavailable", detail: gt`Checking…` };
+    if (availability === "notInstalled") return { kind: "unavailable", detail: gt`Not installed` };
+    if (auth.error)
+      return { kind: "row", status: gt`Couldn’t load account status.`, signedInAs: email };
+    if (loading)
+      return {
+        kind: "row",
+        status: isDiscovering ? gt`Finding sign-in methods…` : gt`Loading account…`,
+      };
+    if (state?.phase === "cancelled")
+      return { kind: "row", status: state.message, signedInAs: email };
+    if (signedIn) return { kind: "row", status: gt`Signed in`, email };
+    if (needsExternalSetup)
+      return { kind: "row", status: gt`Sign in outside ${{ product: "Supaterm" }}` };
+    if (choosingMethod) return { kind: "row", status: gt`Choose how to sign in below.` };
+    if (usesCredentials) return { kind: "row", status: gt`Connect to load models.` };
+    return { kind: "row", status: gt`Not signed in` };
   }
   async function run(command: () => Promise<AtomCommandResult<unknown, unknown>>) {
     if (pendingRef.current) return false;
@@ -242,16 +268,28 @@ export function ProviderAccount({
       }),
     );
   }
+  function clearDraft(sent: boolean) {
+    if (sent)
+      setDraft({
+        id: "",
+        values: {},
+      });
+  }
   const callbackIsCode = interaction?.type === "browser" && interaction.callbackKind === "code";
   function field(name: string, label: string, secret: boolean) {
     const oneTimeCode = name === "callback" && callbackIsCode;
     return (
       <View className="gap-1.5">
-        <Text className="text-sm font-supaterm-medium text-foreground">{label}</Text>
-        <TextInput
+        <Text
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          textRole="footnote"
+          className="text-foreground-muted"
+        >
+          {label}
+        </Text>
+        <AppTextInput
           accessibilityLabel={label}
-          className="min-h-11 rounded-lg border border-border-subtle px-3 py-2 text-base text-foreground"
-          placeholderTextColorClassName="accent-foreground-muted"
           secureTextEntry={secret}
           autoComplete={oneTimeCode ? "off" : undefined}
           textContentType={oneTimeCode ? "none" : undefined}
@@ -284,53 +322,169 @@ export function ProviderAccount({
     }
     setChoosingMethod(true);
   }
-  const trailing = showSignIn ? (
-    <Button {...signInLabels()} disabled={disabled} loading={pending} onPress={chooseMethod} />
-  ) : loading ? (
-    <AppActivityIndicator
-      accessibilityLabel={gt`Loading ${{ provider: name }} account`}
-      colorClassName="accent-icon"
-    />
-  ) : install?.kind === "offer" && !active ? (
-    <Button
-      label={
-        install.retry
-          ? gt({ context: "verb, installs again after it failed" })`Retry`
-          : gt({ context: "verb, installs a provider's program" })`Install`
-      }
-      accessibilityLabel={gt`Install ${{ provider: providerName }} on ${{ environment: environment.label }}`}
-      disabled={pending || installation.error !== null}
-      onPress={() => void run(() => startInstall(target))}
-    />
-  ) : install?.kind === "running" && install.operationId !== null ? (
-    <Button
-      label={gt`Cancel`}
-      accessibilityLabel={gt`Cancel installing ${{ provider: providerName }}`}
-      onPress={() => {
-        const operationId = install.operationId!;
-        void run(() => cancelInstall({ environmentId, input: { instanceId, operationId } }));
-      }}
-    />
-  ) : !active && unavailable ? (
-    provider.enabled ? (
-      <Text className="text-sm text-foreground-muted">{gt`Not installed`}</Text>
-    ) : null
-  ) : !active && auth.error ? (
-    <Button
-      label={gt`Retry`}
-      accessibilityLabel={gt`Retry loading ${{ provider: name }} account`}
-      onPress={auth.refresh}
-    />
-  ) : null;
+  function openSignInPage() {
+    if (!url) return;
+    void (async () => {
+      if (
+        interaction?.type === "browser" &&
+        interaction.requiresConsent &&
+        !(await send({
+          type: "browser",
+          action: "accept",
+        }))
+      )
+        return;
+      if (!(await tryOpenExternalUrl(url, "provider-auth")))
+        setError(gt`Could not open the sign-in page.`);
+    })().catch(() => setError(gt`Could not open the sign-in page.`));
+  }
+  const entry = accountEntry();
+  const namesProvider = name !== providerName && provider.driver !== "acpRegistry";
   const status =
-    name === providerName || provider.driver === "acpRegistry"
-      ? accountDescription()
-      : [providerName, accountDescription()].filter(Boolean).join(" · ");
-  const statusLabel = (
-    <Text accessibilityLiveRegion="polite" textRole="footnote" className="text-foreground-muted">
-      {status}
-    </Text>
-  );
+    entry.kind === "unavailable" || !namesProvider
+      ? entry
+      : { ...entry, status: [providerName, entry.status].filter(Boolean).join(" · ") };
+  const flowId = active ? state.flowId : undefined;
+  const installOperationId = install?.kind === "running" ? install.operationId : null;
+  const documentationUrl = needsExternalSetup ? provider.setup?.documentationUrl : undefined;
+  const actions: RowActionItem[] = [
+    ...(flowId
+      ? [
+          {
+            id: "cancel-flow",
+            label: gt`Cancel sign-in`,
+            accessibilityLabel: gt`Cancel ${{ provider: name }} sign-in`,
+            disabled,
+            primary: true,
+            onPress: () => {
+              void run(() =>
+                cancel({
+                  environmentId,
+                  input: {
+                    instanceId,
+                    flowId,
+                  },
+                }),
+              );
+            },
+          },
+        ]
+      : []),
+    ...(choosingMethod && !active
+      ? [
+          {
+            id: "cancel-choice",
+            label: gt`Cancel`,
+            accessibilityLabel: gt`Cancel ${{ provider: name }} sign-in`,
+            primary: true,
+            onPress: () => setChoosingMethod(false),
+          },
+        ]
+      : []),
+    ...(showSignIn
+      ? [
+          {
+            id: "sign-in",
+            ...signInLabels(),
+            disabled,
+            primary: pending || !signedIn,
+            onPress: chooseMethod,
+          },
+        ]
+      : []),
+    ...(!active && !unavailable && auth.error
+      ? [
+          {
+            id: "retry",
+            label: gt`Retry`,
+            accessibilityLabel: gt`Retry loading ${{ provider: name }} account`,
+            primary: true,
+            onPress: auth.refresh,
+          },
+        ]
+      : []),
+    ...(documentationUrl
+      ? [
+          {
+            id: "docs",
+            label: gt`Open docs`,
+            accessibilityLabel: gt`Open ${{ provider: name }} setup docs`,
+            primary: !unavailable,
+            onPress: () => {
+              void tryOpenExternalUrl(documentationUrl).then((opened) => {
+                if (!opened) setError(gt`Could not open the provider docs.`);
+              });
+            },
+          },
+        ]
+      : []),
+    ...(install?.kind === "offer" && !active
+      ? [
+          {
+            id: "install",
+            label: install.retry
+              ? gt({ context: "verb, installs again after it failed" })`Retry`
+              : gt({ context: "verb, installs a provider's program" })`Install`,
+            accessibilityLabel: gt`Install ${{ provider: providerName }} on ${{ environment: environment.label }}`,
+            disabled: pending || installation.error !== null,
+            primary: true,
+            onPress: () => void run(() => startInstall(target)),
+          },
+        ]
+      : []),
+    ...(installOperationId
+      ? [
+          {
+            id: "cancel-install",
+            label: gt`Cancel`,
+            accessibilityLabel: gt`Cancel installing ${{ provider: providerName }}`,
+            disabled: pending,
+            primary: true,
+            onPress: () =>
+              void run(() =>
+                cancelInstall({
+                  environmentId,
+                  input: { instanceId, operationId: installOperationId },
+                }),
+              ),
+          },
+        ]
+      : []),
+    ...(!active && signedIn && (provider.auth.canLogout ?? provider.setup?.canAuthenticate)
+      ? [
+          {
+            id: "sign-out",
+            label: gt`Sign out`,
+            accessibilityLabel: gt`Sign out of ${{ provider: name }}`,
+            destructive: true,
+            disabled: disabled || state === null,
+            onPress: () =>
+              Dialog.alert(
+                gt`Sign out?`,
+                gt`Running threads sharing this sign-in on ${{ environment: environment.label }} will stop. Thread history is kept.`,
+                [
+                  {
+                    text: gt`Cancel`,
+                    style: "cancel",
+                  },
+                  {
+                    text: gt`Sign out`,
+                    style: "destructive",
+                    onPress: () => {
+                      void run(() => logout(target));
+                    },
+                  },
+                ],
+              ),
+          },
+        ]
+      : []),
+  ];
+  const showsCallback =
+    Boolean(url) && (interaction?.type === "browser" ? interaction.acceptsCallback : !interaction);
+  const callbackReady = Boolean(values.callback?.trim());
+  const answersInteraction =
+    interaction?.type === "terminal" || interaction?.type === "credentials";
   return (
     <SettingsSection
       title={title ?? gt`Account`}
@@ -341,123 +495,19 @@ export function ProviderAccount({
             ? m(CHATGPT_SIGN_OUT_HINT)
             : hasSavedAccounts && (showSignIn || choosingMethod)
               ? m(CHATGPT_ACCOUNT_HINT)
-              : undefined
+              : availability === "notInstalled" && install === null && !active
+                ? gt`Install on this environment in web or desktop Settings → Providers.`
+                : undefined
       }
     >
-      <View className="gap-1 px-4 py-3">
-        <View className="flex-row items-center gap-3">
-          <View accessible={false} importantForAccessibility="no-hide-descendants">
-            <ProviderIcon provider={provider.driver} iconUrl={provider.iconUrl} size={24} />
-          </View>
-          <View className="min-w-0 flex-1 gap-0.5">
-            <Text className="text-base font-supaterm-medium text-foreground">{name}</Text>
-            {showSignIn ? statusLabel : null}
-          </View>
-          {stacked || !trailing ? null : <View className="max-w-[55%]">{trailing}</View>}
-        </View>
-        {showSignIn ? null : <View className="pl-9">{statusLabel}</View>}
-        {signedIn && !active && provider.auth.email?.trim() ? (
-          <ProviderAccountEmail
-            key={provider.auth.email}
-            name={name}
-            status={status}
-            email={provider.auth.email}
-          />
-        ) : null}
-        {stacked && trailing ? <View className="items-start">{trailing}</View> : null}
-        {interaction?.type === "deviceCode" ? (
-          <Text selectable className="text-foreground">
-            <T>
-              Enter code <Var>{interaction.userCode}</Var> on the sign-in page.
-            </T>
-          </Text>
-        ) : null}
-        {interaction?.type === "terminal" ? (
-          <>
-            <ScrollView className="max-h-64" nestedScrollEnabled>
-              <Text selectable className="font-mono text-sm text-foreground">
-                {interaction.output.replace(TERMINAL_CONTROL_SEQUENCE, "")}
-              </Text>
-            </ScrollView>
-            {field("input", gt`Terminal response`, true)}
-            <SettingsActionRow
-              icon="arrow.up"
-              label={gt`Send response`}
-              disabled={disabled}
-              onPress={() => {
-                void send({
-                  type: "terminal",
-                  data: `${values.input ?? ""}\r`,
-                }).then((sent) => {
-                  if (sent)
-                    setDraft({
-                      id: "",
-                      values: {},
-                    });
-                });
-              }}
-            />
-          </>
-        ) : null}
-        {interaction?.type === "credentials" ? (
-          <>
-            {interaction.fields.map((entry) => (
-              <View key={entry.name}>{field(entry.name, entry.label, entry.secret)}</View>
-            ))}
-            <SettingsActionRow
-              icon="person.crop.circle"
-              label={gt`Connect`}
-              disabled={disabled}
-              onPress={() => {
-                void send({
-                  type: "credentials",
-                  values,
-                }).then((sent) => {
-                  if (sent)
-                    setDraft({
-                      id: "",
-                      values: {},
-                    });
-                });
-              }}
-            />
-          </>
-        ) : null}
-        {url && (interaction?.type === "browser" ? interaction.acceptsCallback : !interaction) ? (
-          <>
-            <Text className="text-sm text-foreground-muted">
-              <T>If the browser can’t open the final page, paste its full address below.</T>
-            </Text>
-            {callbackIsCode
-              ? field("callback", gt`Paste the code`, true)
-              : field("callback", gt`Return URL`, false)}
-            <SettingsActionRow
-              icon="arrow.right"
-              label={gt`Continue`}
-              disabled={disabled || !values.callback?.trim()}
-              onPress={() => {
-                if (!state?.flowId) return;
-                void run(() =>
-                  complete({
-                    environmentId,
-                    input: {
-                      instanceId,
-                      flowId: state.flowId!,
-                      callbackUrl: values.callback!,
-                    },
-                  }),
-                ).then((sent) => {
-                  if (sent)
-                    setDraft({
-                      id: "",
-                      values: {},
-                    });
-                });
-              }}
-            />
-          </>
-        ) : null}
-      </View>
+      <ProviderAccountRow
+        provider={provider}
+        name={name}
+        iconLabel={namesProvider && entry.kind === "unavailable" ? providerName : undefined}
+        entry={status}
+        actions={actions}
+        loading={loading}
+      />
       {failure === null ? null : (
         <ProblemRow
           title={
@@ -472,13 +522,13 @@ export function ProviderAccount({
       )}
       {install?.kind === "running" ? (
         <Progress
-          className="px-4 py-3"
+          className="pr-4 pb-3 pl-13"
           percent={install.percent ?? undefined}
           label={gt`Installing ${{ provider: providerName }}`}
         />
       ) : null}
       {choosingMethod && !active ? (
-        <View>
+        <>
           {methods.map((method) => (
             <SettingsActionRow
               key={method.id}
@@ -501,7 +551,7 @@ export function ProviderAccount({
               }}
             />
           ))}
-          {removableMethods.length > 0 ? <ListRowSeparator /> : null}
+          {removableMethods.length > 0 ? <ListRowSeparator hasLeading /> : null}
           {removableMethods.map((method) => (
             <SettingsActionRow
               key={`remove:${method.id}`}
@@ -526,96 +576,210 @@ export function ProviderAccount({
               }
             />
           ))}
-          <SettingsActionRow
-            icon="xmark"
-            label={gt`Cancel`}
-            accessibilityLabel={gt`Cancel ${{ provider: name }} sign-in`}
-            onPress={() => setChoosingMethod(false)}
-          />
+        </>
+      ) : null}
+      {interaction || url ? (
+        <View className="gap-3 pr-4 pb-3 pl-13">
+          {interaction?.type === "deviceCode" ? (
+            <Text selectable textRole="body" className="text-foreground">
+              <T>
+                Enter code <Var>{interaction.userCode}</Var> on the sign-in page.
+              </T>
+            </Text>
+          ) : null}
+          {interaction?.type === "terminal" ? (
+            <>
+              <ScrollView className="max-h-64" nestedScrollEnabled>
+                <Text selectable className="font-mono text-sm text-foreground">
+                  {interaction.output.replace(TERMINAL_CONTROL_SEQUENCE, "")}
+                </Text>
+              </ScrollView>
+              {field("input", gt`Terminal response`, true)}
+            </>
+          ) : null}
+          {interaction?.type === "credentials"
+            ? interaction.fields.map((entry) => (
+                <View key={entry.name}>{field(entry.name, entry.label, entry.secret)}</View>
+              ))
+            : null}
+          {showsCallback ? (
+            <>
+              <Text textRole="footnote" className="text-foreground-muted">
+                <T>If the browser can’t open the final page, paste its full address below.</T>
+              </Text>
+              {callbackIsCode
+                ? field("callback", gt`Paste the code`, true)
+                : field("callback", gt`Return URL`, false)}
+            </>
+          ) : null}
+          {answersInteraction || url ? (
+            <View className="flex-row flex-wrap gap-2">
+              {interaction?.type === "terminal" ? (
+                <Button
+                  size="compact"
+                  tone="primary"
+                  label={gt`Send response`}
+                  disabled={disabled}
+                  onPress={() => {
+                    void send({
+                      type: "terminal",
+                      data: `${values.input ?? ""}\r`,
+                    }).then(clearDraft);
+                  }}
+                />
+              ) : null}
+              {interaction?.type === "credentials" ? (
+                <Button
+                  size="compact"
+                  tone="primary"
+                  label={gt`Connect`}
+                  disabled={disabled}
+                  onPress={() => {
+                    void send({
+                      type: "credentials",
+                      values,
+                    }).then(clearDraft);
+                  }}
+                />
+              ) : null}
+              {url ? (
+                <Button
+                  size="compact"
+                  tone={
+                    answersInteraction || (showsCallback && callbackReady) ? "secondary" : "primary"
+                  }
+                  label={gt`Open sign-in page`}
+                  accessibilityLabel={gt`Open ${{ provider: name }} sign-in page`}
+                  disabled={disabled}
+                  onPress={openSignInPage}
+                />
+              ) : null}
+              {showsCallback ? (
+                <Button
+                  size="compact"
+                  tone={callbackReady ? "primary" : "secondary"}
+                  label={gt`Continue`}
+                  disabled={disabled || !callbackReady}
+                  onPress={() => {
+                    if (!state?.flowId) return;
+                    void run(() =>
+                      complete({
+                        environmentId,
+                        input: {
+                          instanceId,
+                          flowId: state.flowId!,
+                          callbackUrl: values.callback!,
+                        },
+                      }),
+                    ).then(clearDraft);
+                  }}
+                />
+              ) : null}
+            </View>
+          ) : null}
         </View>
       ) : null}
-      {url ? (
-        <SettingsActionRow
-          icon="globe"
-          label={gt`Open sign-in page`}
-          accessibilityLabel={gt`Open ${{ provider: name }} sign-in page`}
-          disabled={disabled}
-          onPress={() => {
-            void (async () => {
-              if (
-                interaction?.type === "browser" &&
-                interaction.requiresConsent &&
-                !(await send({
-                  type: "browser",
-                  action: "accept",
-                }))
-              )
-                return;
-              if (!(await tryOpenExternalUrl(url, "provider-auth")))
-                setError(gt`Could not open the sign-in page.`);
-            })().catch(() => setError(gt`Could not open the sign-in page.`));
-          }}
-        />
-      ) : null}
-      {needsExternalSetup && provider.setup?.documentationUrl ? (
-        <SettingsActionRow
-          icon="globe"
-          label={gt`Open docs`}
-          accessibilityLabel={gt`Open ${{ provider: name }} setup docs`}
-          onPress={() => {
-            void tryOpenExternalUrl(provider.setup!.documentationUrl!).then((opened) => {
-              if (!opened) setError(gt`Could not open the provider docs.`);
-            });
-          }}
-        />
-      ) : active && state?.flowId ? (
-        <SettingsActionRow
-          icon="xmark"
-          label={gt`Cancel sign-in`}
-          accessibilityLabel={gt`Cancel ${{ provider: name }} sign-in`}
-          disabled={disabled}
-          onPress={() => {
-            void run(() =>
-              cancel({
-                environmentId,
-                input: {
-                  instanceId,
-                  flowId: state.flowId!,
-                },
-              }),
-            );
-          }}
-        />
-      ) : null}
-      {!active && signedIn && (provider.auth.canLogout ?? provider.setup?.canAuthenticate) ? (
-        <SettingsActionRow
-          icon="person.crop.circle"
-          label={gt`Sign out`}
-          accessibilityLabel={gt`Sign out of ${{ provider: name }}`}
-          tone="danger"
-          disabled={disabled || state === null}
-          onPress={() =>
-            Dialog.alert(
-              gt`Sign out?`,
-              gt`Running threads sharing this sign-in on ${{ environment: environment.label }} will stop. Thread history is kept.`,
-              [
-                {
-                  text: gt`Cancel`,
-                  style: "cancel",
-                },
-                {
-                  text: gt`Sign out`,
-                  style: "destructive",
-                  onPress: () => {
-                    void run(() => logout(target));
-                  },
-                },
-              ],
-            )
-          }
-        />
-      ) : null}
     </SettingsSection>
+  );
+}
+function ProviderAccountRow({
+  provider,
+  name,
+  iconLabel,
+  entry,
+  actions,
+  loading,
+}: {
+  readonly provider: ServerProvider;
+  readonly name: string;
+  readonly iconLabel: string | undefined;
+  readonly entry: Entry;
+  readonly actions: readonly RowActionItem[];
+  readonly loading: boolean;
+}) {
+  const gt = useGT();
+  const stacked = useWindowDimensions().fontScale >= 1.5;
+  const stackedPill = stacked && !loading ? actions.find((action) => action.primary) : undefined;
+  const row = entry.kind === "row" ? entry : undefined;
+  return (
+    <ListRowLayout
+      leading={
+        <View
+          accessible={Boolean(iconLabel)}
+          accessibilityRole={iconLabel ? "image" : undefined}
+          accessibilityLabel={iconLabel}
+          importantForAccessibility={iconLabel ? "yes" : "no-hide-descendants"}
+        >
+          <ProviderIcon provider={provider.driver} iconUrl={provider.iconUrl} size={22} />
+        </View>
+      }
+      label={name}
+      disabled={entry.kind === "unavailable"}
+      detail={entry.kind === "unavailable" ? entry.detail : undefined}
+      meta={
+        row?.status || stackedPill ? (
+          <>
+            {row?.status ? (
+              <ProviderStatusLine live name={name} status={row.status} email={row.email} />
+            ) : null}
+            {row?.signedInAs ? (
+              <ProviderStatusLine name={name} status={gt`Signed in`} email={row.signedInAs} />
+            ) : null}
+            {stackedPill ? (
+              <RowAction
+                label={stackedPill.label}
+                accessibilityLabel={stackedPill.accessibilityLabel}
+                tone={stackedPill.destructive ? "danger" : undefined}
+                disabled={stackedPill.disabled}
+                className="my-0 max-w-full self-start"
+                onPress={stackedPill.onPress}
+              />
+            ) : null}
+          </>
+        ) : undefined
+      }
+      accessory={
+        loading ? (
+          <AppActivityIndicator
+            accessibilityLabel={gt`Loading ${{ provider: name }} account`}
+            colorClassName="accent-icon"
+          />
+        ) : (
+          <RowActions
+            name={name}
+            actions={actions.filter((action) => action !== stackedPill)}
+            menuOnly
+          />
+        )
+      }
+    />
+  );
+}
+function ProviderStatusLine({
+  name,
+  status,
+  email,
+  live,
+}: {
+  readonly name: string;
+  readonly status: string;
+  readonly email?: string | undefined;
+  readonly live?: boolean;
+}) {
+  return (
+    <View className="flex-row items-center gap-1.5">
+      <Text
+        accessibilityLiveRegion={live ? "polite" : undefined}
+        textRole="footnote"
+        numberOfLines={email ? 1 : undefined}
+        className={cn(email ? "shrink-0" : "flex-1", "text-foreground-muted")}
+      >
+        {status}
+      </Text>
+      {email ? (
+        <ProviderAccountEmail key={email} name={name} status={status} email={email} />
+      ) : null}
+    </View>
   );
 }
 function ProviderAccountEmail({
@@ -624,7 +788,7 @@ function ProviderAccountEmail({
   email,
 }: {
   readonly name: string;
-  readonly status: string | null;
+  readonly status: string;
   readonly email: string;
 }) {
   const gt = useGT();
@@ -634,15 +798,21 @@ function ProviderAccountEmail({
       accessibilityRole="button"
       accessibilityLabel={[name, status, revealed ? email : null].filter(Boolean).join(", ")}
       accessibilityHint={revealed ? gt`Hides the account email` : gt`Reveals the account email`}
+      hitSlop={{ top: 14, bottom: 15, left: 8, right: 8 }}
       onPress={() => setRevealed((value) => !value)}
-      className="min-h-[44px] flex-row items-center gap-2 pl-9 active:opacity-70 android:min-h-[48px]"
+      className="min-w-0 shrink flex-row items-center gap-1.5 active:opacity-70"
     >
-      <Text textRole="footnote" className="shrink text-foreground-muted">
-        {revealed ? email : "••••••@••••••"}
+      <Text
+        textRole="footnote"
+        numberOfLines={1}
+        ellipsizeMode="middle"
+        className="shrink text-foreground-muted"
+      >
+        {`· ${revealed ? email : "••••••@••••••"}`}
       </Text>
       <SymbolView
         name={revealed ? "eye.slash" : "eye"}
-        size={16}
+        size={14}
         tintColorClassName="accent-icon-muted"
       />
     </Pressable>

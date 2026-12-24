@@ -58,6 +58,7 @@ import { environmentSession } from "../../state/session";
 import { workspaceHasColumns } from "../layout/workspace/workspace-selection-store";
 import { useReasonAlert } from "./components/ProblemRow";
 import { SettingsScreen } from "./components/SettingsScreen";
+import { SettingsNote } from "./components/SettingsNote";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import {
@@ -195,15 +196,19 @@ function Notice(props: {
   readonly error?: string | null;
 }) {
   return (
-    <View className="gap-1 px-2">
-      <Text className="text-base text-foreground">{props.title}</Text>
-      <Text className="text-sm text-foreground-muted">{props.description}</Text>
-      {props.error ? (
-        <Text selectable className="text-sm text-foreground-muted">
-          {props.error}
-        </Text>
-      ) : null}
-    </View>
+    <SettingsSection>
+      <ListRowLayout
+        label={props.title}
+        description={props.description}
+        meta={
+          props.error ? (
+            <Text selectable textRole="footnote" className="text-foreground-muted">
+              {props.error}
+            </Text>
+          ) : undefined
+        }
+      />
+    </SettingsSection>
   );
 }
 
@@ -250,9 +255,9 @@ function ProviderDetail(props: {
   if (!row) {
     return (
       <ProviderPage title={gt`Provider`} guarded={hasProviderDraft(draft)}>
-        <Text className="px-2 text-foreground-muted">
+        <SettingsNote>
           {gt`This provider instance is no longer available on this device.`}
-        </Text>
+        </SettingsNote>
       </ProviderPage>
     );
   }

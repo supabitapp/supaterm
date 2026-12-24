@@ -27,7 +27,7 @@ import {
   usePreventRemoveContext,
   useRoute,
 } from "@react-navigation/native";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { sanitizeNewRefName } from "@supaterm/shared/git";
 import { fileBasename } from "@supaterm/shared/path";
 import { Platform, Pressable, ScrollView, View } from "react-native";
@@ -35,12 +35,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppBar } from "../../components/ui/AppBar";
 import type { AppBarSearch } from "../../components/ui/AppBar";
+import { DisclosureChevron } from "../../components/ui/DisclosureChevron";
+import { ListSection } from "../../components/ui/ListSection";
+import { ListToggleRow } from "../../components/ui/ListToggleRow";
+import { SelectionMark } from "../../components/ui/SelectionMark";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
-import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
-import { cn } from "../../lib/cn";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { vcsEnvironment } from "../../state/vcs";
@@ -69,7 +71,6 @@ function EnvironmentPickerRow(props: {
   pinned: boolean;
   selected: boolean;
   disabled: boolean;
-  isLast: boolean;
   onPress: () => void;
   onTogglePinned: () => void;
 }) {
@@ -84,7 +85,7 @@ function EnvironmentPickerRow(props: {
     diagnosis?.headline ??
     (connection ? environmentStatusText({ ...connection, error: null }, messages) : gt`Offline`);
   return (
-    <View className={cn("bg-grouped-card", !props.isLast && "border-b border-border-subtle")}>
+    <View className="bg-grouped-card">
       <View className="flex-row items-center">
         <Pressable
           accessibilityRole="radio"
@@ -92,27 +93,37 @@ function EnvironmentPickerRow(props: {
           accessibilityState={{ checked: props.selected }}
           disabled={props.disabled}
           onPress={props.onPress}
-          className="min-h-16 flex-1 flex-row items-center gap-3 px-4 py-3 active:bg-subtle"
+          className="min-h-16 min-w-0 flex-1 flex-row items-center gap-3 py-3 pl-4 active:opacity-70"
         >
-          <EnvironmentMachineSymbol
-            kind={resolveEnvironmentMachineKind(presentation?.serverConfig ?? null)}
-            size={20}
-            tintColorClassName="accent-icon-muted"
-          />
-          <View className="min-w-0 flex-1 gap-1">
-            <Text className="text-base font-supaterm-medium text-foreground" numberOfLines={1}>
+          <View className="size-6 items-center justify-center">
+            <EnvironmentMachineSymbol
+              kind={resolveEnvironmentMachineKind(presentation?.serverConfig ?? null)}
+              size={22}
+              tintColorClassName="accent-icon"
+            />
+          </View>
+          <View className="min-w-0 flex-1 gap-0.5">
+            <Text textRole="body" className="text-foreground" numberOfLines={1}>
               {props.title}
             </Text>
-            <View className="flex-row items-center gap-1.5">
-              <ConnectionStatusDot state={connection?.phase ?? "offline"} pulse={false} size={6} />
-              <Text className="shrink text-xs text-foreground-muted" numberOfLines={2}>
+            <View className="flex-row items-start gap-1.5">
+              <View className="h-[19px] justify-center">
+                <ConnectionStatusDot
+                  state={connection?.phase ?? "offline"}
+                  pulse={false}
+                  size={8}
+                />
+              </View>
+              <Text
+                textRole="footnote"
+                className="min-w-0 shrink text-foreground-muted"
+                numberOfLines={2}
+              >
                 {status}
               </Text>
             </View>
           </View>
-          {props.selected ? (
-            <SymbolView name="checkmark" size={16} tintColorClassName="accent-icon" />
-          ) : null}
+          <SelectionMark selected={props.selected} />
         </Pressable>
         <Pressable
           accessibilityRole="button"
@@ -121,12 +132,13 @@ function EnvironmentPickerRow(props: {
           }
           accessibilityState={{ selected: props.pinned }}
           onPress={props.onTogglePinned}
-          className="min-h-11 min-w-10 items-center justify-center active:opacity-65"
+          className="min-h-[44px] min-w-[44px] items-center justify-center active:opacity-60 android:min-h-[48px] android:min-w-[48px]"
         >
           <SymbolView
-            name="pin"
-            size={14}
+            name={props.pinned ? "pin.fill" : "pin"}
+            size={16}
             tintColorClassName={props.pinned ? "accent-foreground" : "accent-icon-muted"}
+            type="monochrome"
           />
         </Pressable>
         <Pressable
@@ -138,13 +150,9 @@ function EnvironmentPickerRow(props: {
           }
           accessibilityState={{ expanded }}
           onPress={() => setExpanded(!expanded)}
-          className="min-h-11 min-w-11 items-center justify-center active:opacity-65"
+          className="min-h-[44px] min-w-[44px] items-center justify-center active:opacity-60 android:min-h-[48px] android:min-w-[48px]"
         >
-          <SymbolView
-            name={expanded ? "chevron.up" : "chevron.down"}
-            size={13}
-            tintColorClassName="accent-icon-muted"
-          />
+          <DisclosureChevron expanded={expanded} size={14} tintColorClassName="accent-chevron" />
         </Pressable>
       </View>
       {expanded ? (
@@ -173,45 +181,6 @@ function EnvironmentPickerRow(props: {
   );
 }
 
-function ToggleRow(props: {
-  readonly title: string;
-  readonly value: boolean;
-  readonly onValueChange: (value: boolean) => void;
-}) {
-  return (
-    <View className="min-h-14 flex-row items-center gap-3 bg-grouped-card px-4 py-3">
-      <Text
-        className={cn(
-          "min-w-0 flex-1 text-base text-foreground",
-          Platform.OS !== "android" && "font-supaterm-medium",
-        )}
-        numberOfLines={1}
-      >
-        {props.title}
-      </Text>
-      <ThemedSwitch
-        accessibilityLabel={props.title}
-        onValueChange={props.onValueChange}
-        value={props.value}
-      />
-    </View>
-  );
-}
-
-function PickerSurface(props: { readonly children: ReactNode }) {
-  return (
-    <View
-      className={
-        Platform.OS === "android"
-          ? "overflow-hidden rounded-[28px] bg-grouped-card"
-          : "overflow-hidden rounded-2xl bg-grouped-card"
-      }
-    >
-      {props.children}
-    </View>
-  );
-}
-
 export function NewTaskEnvironmentPickerRouteScreen() {
   const gt = useGT();
   const flow = useServedNewTaskFlow();
@@ -220,14 +189,13 @@ export function NewTaskEnvironmentPickerRouteScreen() {
   const insets = useSafeAreaInsets();
   const pinnedEnvironments = flow.environments.filter((environment) => environment.isPinned);
   const otherEnvironments = flow.environments.filter((environment) => !environment.isPinned);
-  const renderRows = (environments: typeof flow.environments) => (
-    <PickerSurface>
-      {environments.map((environment, index) => (
+  const renderSection = (environments: typeof flow.environments, title?: string) => (
+    <ListSection title={title} separated separatorInset="text">
+      {environments.map((environment) => (
         <EnvironmentPickerRow
           key={String(environment.environmentId)}
           environmentId={environment.environmentId}
           pinned={environment.isPinned}
-          isLast={index === environments.length - 1}
           disabled={flow.switchingToEnvironmentId !== null}
           onPress={() => {
             void Haptics.selectionAsync();
@@ -243,7 +211,7 @@ export function NewTaskEnvironmentPickerRouteScreen() {
           title={environment.environmentLabel}
         />
       ))}
-    </PickerSurface>
+    </ListSection>
   );
   return (
     <View className="flex-1 bg-sheet" collapsable={false}>
@@ -262,25 +230,21 @@ export function NewTaskEnvironmentPickerRouteScreen() {
         >
           {pinnedEnvironments.length > 0 ? (
             <>
-              <View className="gap-2">
-                <Text className="px-1 text-xs font-supaterm-bold text-foreground-muted">
-                  {gt({ context: "section heading for pinned environments" })`Pinned`.toUpperCase()}
-                </Text>
-                {renderRows(pinnedEnvironments)}
-              </View>
-              {otherEnvironments.length > 0 ? (
-                <View className="gap-2">
-                  <Text className="px-1 text-xs font-supaterm-bold text-foreground-muted">
-                    {gt({
+              {renderSection(
+                pinnedEnvironments,
+                gt({ context: "section heading for pinned environments" })`Pinned`,
+              )}
+              {otherEnvironments.length > 0
+                ? renderSection(
+                    otherEnvironments,
+                    gt({
                       context: "section heading for unpinned environments",
-                    })`Other environments`.toUpperCase()}
-                  </Text>
-                  {renderRows(otherEnvironments)}
-                </View>
-              ) : null}
+                    })`Other environments`,
+                  )
+                : null}
             </>
           ) : (
-            renderRows(flow.environments)
+            renderSection(flow.environments)
           )}
         </ScrollView>
       </ScreenContent>
@@ -503,7 +467,7 @@ export function RepositoriesPickerScreen({
   const header =
     choices === null || choices.length === 0 ? null : (
       <View className="gap-3 pb-3">
-        <Text textRole="footnote" className="px-1 text-foreground-muted">
+        <Text textRole="footnote" className="px-4 text-foreground-muted">
           {hint}
         </Text>
         <View className="flex-row flex-wrap gap-2">
@@ -632,21 +596,19 @@ export function BranchPickerScreen(props: {
       selected={selectedBranchName === item.name}
       subtitle={branchBadgeLabel({ branch: item, project: props.project }, messages) ?? undefined}
       title={item.name}
+      titleEllipsizeMode="middle"
     />
   );
 
   const branchListHeader = props.worktree ? (
-    <View
-      className={cn(
-        "mb-3 overflow-hidden",
-        Platform.OS === "android" ? "rounded-[28px]" : "rounded-2xl",
-      )}
-    >
-      <ToggleRow
-        onValueChange={props.worktree.onChangeStartFromOrigin}
-        title={gt`Start from remote`}
-        value={props.worktree.startFromOrigin}
-      />
+    <View className="mb-3">
+      <ListSection>
+        <ListToggleRow
+          label={gt`Start from remote`}
+          value={props.worktree.startFromOrigin}
+          onValueChange={props.worktree.onChangeStartFromOrigin}
+        />
+      </ListSection>
     </View>
   ) : null;
 

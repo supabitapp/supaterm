@@ -2,9 +2,14 @@ import { Platform, View } from "react-native";
 
 import { useResolveClassNames } from "uniwind";
 import { SymbolView } from "./AppSymbol";
-import { ListRowLayout, type ListRowContentProps } from "./ListRowLayout";
-import { RadioIndicator } from "./RadioIndicator";
+import {
+  LIST_ROW_PRESSED_CLASS_NAME,
+  LIST_ROW_RIPPLE_CLASS_NAME,
+  ListRowLayout,
+  type ListRowContentProps,
+} from "./ListRowLayout";
 import { RowPressable } from "./RowPressable";
+import { SelectionMark } from "./SelectionMark";
 
 export function ListRow(
   props: ListRowContentProps & {
@@ -13,9 +18,10 @@ export function ListRow(
     readonly tone?: "default" | "danger";
     /** Marks the row as the chosen option while it still navigates. */
     readonly selected?: boolean;
+    readonly accessory?: "disclosure" | "menu";
   },
 ) {
-  const rippleStyle = useResolveClassNames("bg-subtle-strong");
+  const rippleStyle = useResolveClassNames(LIST_ROW_RIPPLE_CLASS_NAME);
   return (
     <RowPressable
       accessibilityRole="button"
@@ -31,38 +37,32 @@ export function ListRow(
       onPress={props.onPress}
       android_ripple={{ color: rippleStyle.backgroundColor }}
       unstable_pressDelay={Platform.OS === "android" ? 50 : undefined}
-      className="bg-grouped-card"
+      className={`bg-grouped-card ${LIST_ROW_PRESSED_CLASS_NAME}`}
     >
       <ListRowLayout
         {...props}
         accessory={
           <View className="flex-row items-center gap-3">
-            {props.selected === undefined ? null : (
-              <View
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-                className="size-6 items-center justify-center"
-              >
-                {Platform.OS === "android" ? (
-                  <RadioIndicator selected={props.selected} />
-                ) : props.selected ? (
-                  <SymbolView
-                    name="checkmark"
-                    size={18}
-                    tintColorClassName="accent-primary-text"
-                    type="monochrome"
-                    weight="semibold"
-                  />
-                ) : null}
+            {props.selected === undefined ? null : <SelectionMark selected={props.selected} />}
+            {props.accessory === "menu" ? (
+              <View className="w-[16px] items-center">
+                <SymbolView
+                  name="chevron.down"
+                  size={14}
+                  tintColorClassName="accent-chevron"
+                  type="monochrome"
+                  weight="regular"
+                />
               </View>
+            ) : (
+              <SymbolView
+                name="chevron.right"
+                size={16}
+                tintColorClassName="accent-chevron"
+                type="monochrome"
+                weight="semibold"
+              />
             )}
-            <SymbolView
-              name="chevron.right"
-              size={16}
-              tintColorClassName="accent-chevron"
-              type="monochrome"
-              weight="semibold"
-            />
           </View>
         }
       />

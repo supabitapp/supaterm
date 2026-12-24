@@ -36,7 +36,10 @@ test(
     await openCommit();
     await screen.getByRole("button", "Edit", { exact: true }).tap();
     await screen.getByRole("checkbox", "Include later.txt").tap();
-    await laterFile.getByText("Excluded", { exact: true }).waitFor();
+    await screen
+      .getByRole("button", "Include later.txt")
+      .getByText("Excluded", { exact: true })
+      .waitFor();
     await screen.getByPlaceholder("Leave empty to auto-generate").fill("Commit the first change");
     await screen.getByRole("button", "Commit", { exact: true }).tap();
     const failure = screen.getByText("Action failed", { exact: true });

@@ -49,6 +49,7 @@ import { readEnvironmentScope } from "../../../state/session";
 import { useAtomCommand } from "../../../state/use-atom-command";
 import { useVisibleSecondClock } from "../../threads/use-visible-second-clock";
 import { SettingsScreen } from "../components/SettingsScreen";
+import { SettingsNote } from "../components/SettingsNote";
 import { SettingsSection } from "../components/SettingsSection";
 import { useEnvironmentAccess, usePairingShareOptions } from "./useEnvironmentAccess";
 
@@ -133,9 +134,9 @@ export function SettingsPairingLinkRouteScreen({
         ) : (
           <>
             {ended ? (
-              <Text accessibilityLiveRegion="polite" className="px-2 text-sm text-foreground-muted">
+              <SettingsNote live>
                 <T>That link was used, revoked or has expired.</T>
-              </Text>
+              </SettingsNote>
             ) : null}
             <PairingLinkForm form={form} />
           </>
@@ -241,7 +242,7 @@ function PairingLinkForm({ form }: { readonly form: ReturnType<typeof usePairing
   const messages = useMessages();
   const { creating, delegatable, selected, setSelected } = form;
   if (form.unavailable !== null) {
-    return <Text className="px-2 text-base text-foreground-muted">{form.unavailable}</Text>;
+    return <SettingsNote>{form.unavailable}</SettingsNote>;
   }
   const preset = matchingPairingScopePreset(selected, delegatable);
   return (
@@ -330,7 +331,7 @@ function SharePairingLink({
   return (
     <>
       {option === null ? (
-        <Text className="px-2 text-base text-foreground">
+        <Text className="px-4 text-base text-foreground">
           <T>
             No address that another device could use is known for this environment, so there is no
             link to share. Copy the code and enter it on the other device with an address where it
@@ -353,16 +354,16 @@ function SharePairingLink({
               ))}
             </SettingsSection>
           ) : (
-            <Text className="px-2 text-center text-sm text-foreground-muted">{option.detail}</Text>
+            <Text className="px-4 text-center text-sm text-foreground-muted">{option.detail}</Text>
           )}
         </>
       )}
       {canRead && error === null ? null : (
-        <Text className="px-2 text-sm text-foreground-muted">
+        <SettingsNote>
           {option === null
             ? gt`This connection cannot see when the code is used or revoked, so it may already have stopped working.`
             : gt`This connection cannot see when the link is used or revoked, so it may already have stopped working.`}
-        </Text>
+        </SettingsNote>
       )}
       <SettingsSection
         separated

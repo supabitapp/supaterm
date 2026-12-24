@@ -28,7 +28,7 @@ import {
 import { AuthAccessWriteScope } from "@supaterm/contracts/auth";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { T, useGT, useMessages } from "gt-react-native";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -37,6 +37,7 @@ import { AppText as Text } from "../../../components/ui/AppText";
 import * as Dialog from "../../../components/ui/Dialog";
 import { ListActionRow } from "../../../components/ui/ListActionRow";
 import { ListRow } from "../../../components/ui/ListRow";
+import { ListRowSeparator } from "../../../components/ui/ListSection";
 import { ScreenScrollView } from "../../../components/ui/ScreenScrollView";
 import { authEnvironment } from "../../../state/auth";
 import { environmentPresentations } from "../../../state/presentation";
@@ -45,6 +46,7 @@ import { useAtomCommand } from "../../../state/use-atom-command";
 import { useVisibleSecondClock } from "../../threads/use-visible-second-clock";
 import { SettingsScreen } from "../components/SettingsScreen";
 import { SettingsSelectRow } from "../components/SettingsSelectRow";
+import { SettingsNote } from "../components/SettingsNote";
 import { SettingsSection } from "../components/SettingsSection";
 import { AccessRow } from "./AccessRow";
 import { SessionPermissions } from "./SessionPermissions";
@@ -108,9 +110,9 @@ export function SettingsAccessRouteScreen({
           </SettingsSection>
         ) : null}
         {environmentId === null ? (
-          <Text className="px-2 text-base text-foreground-muted">
+          <SettingsNote>
             <T>Connect an environment to view its settings and access.</T>
-          </Text>
+          </SettingsNote>
         ) : (
           <EnvironmentAccess
             key={environmentId}
@@ -146,9 +148,9 @@ function EnvironmentAccess({
 
   if (access.presentation === null) {
     return (
-      <Text className="px-2 text-base text-foreground-muted">
+      <SettingsNote>
         <T>This environment is no longer saved on this device.</T>
-      </Text>
+      </SettingsNote>
     );
   }
 
@@ -213,30 +215,24 @@ function EnvironmentAccess({
   return (
     <>
       {labelled ? (
-        <Text className="px-2 text-base font-supaterm-medium text-foreground">
+        <Text className="px-4 text-base font-supaterm-medium text-foreground">
           {access.presentation.entry.target.label}
         </Text>
       ) : null}
       {access.unavailable !== null ? (
-        <Text className="px-2 text-sm text-foreground-muted">{access.unavailable}</Text>
+        <SettingsNote>{access.unavailable}</SettingsNote>
       ) : (
         <>
           {access.error !== null ? (
-            <Text
-              selectable
-              accessibilityLiveRegion="polite"
-              className="px-2 text-sm text-danger-foreground"
-            >
+            <SettingsNote tone="danger" selectable>
               {access.error}
-            </Text>
+            </SettingsNote>
           ) : null}
-          {notice !== null ? (
-            <Text accessibilityLiveRegion="polite" className="px-2 text-sm text-foreground-muted">
-              {notice}
-            </Text>
-          ) : null}
+          {notice !== null ? <SettingsNote live>{notice}</SettingsNote> : null}
           <SettingsSection
             title={gt`Pairing links`}
+            separated
+            separatorInset="text"
             footer={
               access.pairingDenial ??
               (access.canWrite
@@ -268,7 +264,7 @@ function EnvironmentAccess({
               )
             ) : null}
           </SettingsSection>
-          <SettingsSection title={gt`Authorized clients`}>
+          <SettingsSection title={gt`Authorized clients`} separated separatorInset="text">
             {!access.canRead ? (
               <SectionNote>
                 {gt`This connection can create access links but cannot view authorized clients.`}
@@ -350,30 +346,32 @@ function PairingLinkRows(props: {
   );
   const links = listedPairingLinks(props.links, expanded, nowMs);
   if (links.length === 0) return <SectionNote>{gt`No pairing links.`}</SectionNote>;
-  return links.map(({ link, ended }) => {
+  return links.map(({ link, ended }, index) => {
     const state = pairingLinkStateLabel({ link, ended }, nowMs, messages);
     return (
-      <AccessRow
-        key={link.id}
-        icon="link"
-        label={link.label ?? gt`Pairing link`}
-        description={[state, accessScopeCountLabel(link.scopes, messages)].join(" · ")}
-        status={gt`Link created at ${{ time: formatTimestamp(link.createdAt) }}`}
-        scopes={link.scopes}
-        onOpenChange={(open) =>
-          setExpanded((current) => togglePairingLinkExpanded(current, link, open))
-        }
-        ended={ended !== null && props.canRevoke ? state : undefined}
-        revoke={
-          props.canRevoke
-            ? {
-                busy: props.revoking === link.id,
-                disabled: props.revoking !== null,
-                onPress: () => props.onRevoke(link),
-              }
-            : undefined
-        }
-      />
+      <Fragment key={link.id}>
+        {index > 0 ? <ListRowSeparator hasLeading /> : null}
+        <AccessRow
+          icon="link"
+          label={link.label ?? gt`Pairing link`}
+          description={[state, accessScopeCountLabel(link.scopes, messages)].join(" · ")}
+          status={gt`Link created at ${{ time: formatTimestamp(link.createdAt) }}`}
+          scopes={link.scopes}
+          onOpenChange={(open) =>
+            setExpanded((current) => togglePairingLinkExpanded(current, link, open))
+          }
+          ended={ended !== null && props.canRevoke ? state : undefined}
+          revoke={
+            props.canRevoke
+              ? {
+                  busy: props.revoking === link.id,
+                  disabled: props.revoking !== null,
+                  onPress: () => props.onRevoke(link),
+                }
+              : undefined
+          }
+        />
+      </Fragment>
     );
   });
 }

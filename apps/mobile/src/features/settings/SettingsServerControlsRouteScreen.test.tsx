@@ -69,7 +69,6 @@ vi.mock("../threads/thread-settings-options", () => ({
   withManagedRuntimeModeLimits: (choices: readonly unknown[]) => choices,
 }));
 vi.mock("../../components/ui/ScreenScrollView", () => ({ ScreenScrollView: Children }));
-vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
 vi.mock("../../components/ui/AppText", () => ({ AppText: Children }));
 vi.mock("../../components/ui/Button", () => ({
   Button: ({
@@ -82,6 +81,46 @@ vi.mock("../../components/ui/Button", () => ({
     onPress: () => void;
   }) => (
     <button disabled={disabled} onClick={onPress}>
+      {label}
+    </button>
+  ),
+}));
+vi.mock("../../components/ui/ListActionRow", () => ({
+  ListActionRow: ({
+    label,
+    detail,
+    accessibilityLabel,
+    disabled,
+    onPress,
+  }: {
+    label: string;
+    detail?: string;
+    accessibilityLabel?: string;
+    disabled?: boolean;
+    onPress: () => void;
+  }) => (
+    <button
+      disabled={disabled}
+      onClick={onPress}
+      aria-label={accessibilityLabel ?? [label, detail].filter(Boolean).join(", ")}
+    >
+      {label}
+    </button>
+  ),
+}));
+vi.mock("../../components/ui/RowActions", () => ({
+  RowAction: ({
+    label,
+    accessibilityLabel,
+    disabled,
+    onPress,
+  }: {
+    label: string;
+    accessibilityLabel?: string;
+    disabled?: boolean;
+    onPress: () => void;
+  }) => (
+    <button disabled={disabled} onClick={onPress} aria-label={accessibilityLabel}>
       {label}
     </button>
   ),

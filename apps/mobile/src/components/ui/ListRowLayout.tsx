@@ -3,8 +3,12 @@ import { Platform, useWindowDimensions, View } from "react-native";
 
 import { cn } from "../../lib/cn";
 import { CompactListContext } from "./ListSection";
-import { AppText } from "./AppText";
+import { AppText, type AppTextProps } from "./AppText";
 import { SymbolView, type AppSymbolName } from "./AppSymbol";
+
+export const LIST_ROW_PRESSED_CLASS_NAME = "ios:active:bg-foreground/10";
+export const LIST_ROW_PRESSED_WITHOUT_RIPPLE_CLASS_NAME = `${LIST_ROW_PRESSED_CLASS_NAME} android:active:opacity-70`;
+export const LIST_ROW_RIPPLE_CLASS_NAME = "bg-foreground/10";
 
 export interface ListRowContentProps {
   readonly icon?: AppSymbolName;
@@ -20,6 +24,10 @@ export interface ListRowContentProps {
   readonly disabled?: boolean;
   /** Keeps what is under the label to one line, for a row that shows all of it when tapped. */
   readonly oneLine?: boolean;
+  readonly labelLines?: number;
+  readonly labelEllipsizeMode?: AppTextProps["ellipsizeMode"];
+  readonly descriptionLines?: number;
+  readonly descriptionEllipsizeMode?: AppTextProps["ellipsizeMode"];
 }
 
 export function ListRowLayout({
@@ -32,11 +40,16 @@ export function ListRowLayout({
   meta,
   disabled,
   oneLine,
+  labelLines,
+  labelEllipsizeMode,
+  descriptionLines,
+  descriptionEllipsizeMode,
   accessory,
   descriptionBelow,
   tone = "default",
-}: Omit<ListRowContentProps, "label"> & {
+}: Omit<ListRowContentProps, "label" | "description"> & {
   readonly label: ReactNode;
+  readonly description?: ReactNode;
   readonly descriptionBelow?: boolean;
   readonly accessory?: ReactNode;
   readonly tone?: "default" | "danger";
@@ -48,7 +61,9 @@ export function ListRowLayout({
     <AppText
       textRole="footnote"
       className="text-foreground-muted"
-      numberOfLines={oneLine ? 1 : undefined}
+      numberOfLines={oneLine ? 1 : descriptionLines}
+      ellipsizeMode={descriptionEllipsizeMode}
+      lineBreakStrategyIOS="push-out"
     >
       {description}
     </AppText>
@@ -59,8 +74,7 @@ export function ListRowLayout({
         "flex-row items-center gap-3 px-4",
         descriptionBelow && description && "flex-wrap gap-y-1",
         compact ? "min-h-[44px] py-2.5 android:min-h-[48px]" : "min-h-14 py-3",
-        (description || problem) && (compact ? "min-h-16 py-3" : "min-h-18"),
-        disabled && "opacity-45",
+        (description || problem || meta) && (compact ? "min-h-16 py-3" : "min-h-18"),
       )}
     >
       {icon ? (
@@ -68,18 +82,34 @@ export function ListRowLayout({
           <SymbolView
             name={icon}
             size={Platform.OS === "android" ? 24 : compact ? 20 : 22}
-            tintColorClassName={tone === "danger" ? "accent-danger-foreground" : "accent-icon"}
+            tintColorClassName={
+              disabled
+                ? "accent-icon-muted"
+                : tone === "danger"
+                  ? "accent-danger-foreground"
+                  : "accent-icon"
+            }
             type="monochrome"
             weight="regular"
           />
         </View>
       ) : leading ? (
-        <View className="size-6 items-center justify-center">{leading}</View>
+        <View className={cn("size-6 items-center justify-center", disabled && "opacity-50")}>
+          {leading}
+        </View>
       ) : null}
       <View className={cn("min-w-0 flex-1", compact ? "gap-0.5" : "gap-1")}>
         <AppText
           textRole="body"
-          className={tone === "danger" ? "text-danger-foreground" : "text-foreground"}
+          className={
+            disabled
+              ? "text-foreground-muted"
+              : tone === "danger"
+                ? "text-danger-foreground"
+                : "text-foreground"
+          }
+          numberOfLines={labelLines}
+          ellipsizeMode={labelEllipsizeMode}
         >
           {label}
         </AppText>

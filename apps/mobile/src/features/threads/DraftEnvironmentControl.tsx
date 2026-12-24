@@ -33,7 +33,7 @@ export function DraftEnvironmentControl(props: {
       }
       disabled={props.disabled || !pickable}
       onPress={props.onChooseEnvironment}
-      className="flex-row items-center gap-1.5 rounded-xl px-3 py-2 active:opacity-65"
+      className="-my-[5.5px] flex-row items-center gap-1.5 rounded-xl px-3 py-[12.5px] active:opacity-65 android:-my-[7.5px] android:py-[14.5px]"
     >
       <EnvironmentMachineSymbol
         kind={props.machineKind}

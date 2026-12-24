@@ -73,16 +73,22 @@ vi.mock("../../../components/ui/SheetHeader", () => ({
 vi.mock("../../../components/ui/FitSheet", () => ({
   FitSheet: ({
     header,
+    footer,
     children,
   }: {
     readonly header?: ReactNode;
+    readonly footer?: ReactNode;
     readonly children: ReactNode;
   }) => (
     <>
       {header}
       {children}
+      {footer}
     </>
   ),
+}));
+vi.mock("../../pull-requests/PullRequestPresentation", () => ({
+  PullRequestDiffStats: () => null,
 }));
 vi.mock("../../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
 vi.mock("../../../components/ui/AppText", () => ({

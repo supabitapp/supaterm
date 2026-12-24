@@ -36,15 +36,18 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import { McpServerIcon } from "../../components/McpServerIcon";
 import { SymbolView } from "../../components/ui/AppSymbol";
-import { AppText as Text } from "../../components/ui/AppText";
 import * as Dialog from "../../components/ui/Dialog";
+import { ListActionRow } from "../../components/ui/ListActionRow";
+import { LIST_ROW_PRESSED_WITHOUT_RIPPLE_CLASS_NAME } from "../../components/ui/ListRowLayout";
 import { Menu } from "../../components/ui/Menu";
+import { RowActions } from "../../components/ui/RowActions";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { serverEnvironment } from "../../state/server";
 import { useOpenWorkspaceDetail } from "../layout/useOpenWorkspaceDetail";
 import { MatrixListRow, type MatrixNote } from "./components/EnvironmentMatrix";
 import { SettingsScreen } from "./components/SettingsScreen";
+import { SettingsNote } from "./components/SettingsNote";
 import { SettingsSection } from "./components/SettingsSection";
 import { type McpServerForm, McpServerSheet } from "./McpServerSheet";
 import { pushSettingsPage } from "./settings-navigation";
@@ -89,11 +92,11 @@ export function SettingsToolsServerRouteScreen({
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {row === undefined ? (
-          <Text className="px-2 text-base text-foreground-muted">
+          <SettingsNote>
             {tools.online.length === 0
               ? gt`Connect an environment to change its settings.`
               : gt`This MCP server no longer exists.`}
-          </Text>
+          </SettingsNote>
         ) : (
           <ServerSections
             row={row}
@@ -332,9 +335,9 @@ function ServerSections(props: {
               ));
         })}
         {addTargets === null ? null : (
-          <MatrixListRow
-            tone="action"
-            title={gt`Add to all ${{ count: online.length }} connected`}
+          <ListActionRow
+            icon="plus"
+            label={gt`Add to all ${{ count: online.length }} connected`}
             disabled={addTargets.some((target) => busy.has(target.environmentId))}
             onPress={() => add(addTargets)}
           />
@@ -362,9 +365,10 @@ function ServerSections(props: {
       ) : null}
       {removal.cells.length > 0 ? (
         <SettingsSection>
-          <MatrixListRow
+          <ListActionRow
+            icon="trash"
             tone="danger"
-            title={gt`Remove server`}
+            label={gt`Remove server`}
             disabled={removal.cells.some((cell) => busy.has(cell.environment.environmentId))}
             onPress={() => {
               const targets = [...new Set(removal.cells.map((cell) => cell.environment))];
@@ -451,7 +455,7 @@ function CellRow(props: {
       />
     );
   }
-  if (primary !== null) {
+  if (primary !== null && primaryLabel !== undefined) {
     return (
       <MatrixListRow
         leading={leading}
@@ -459,34 +463,26 @@ function CellRow(props: {
         note={note}
         {...(state.kind === "off" ? { value: stateText } : {})}
         trailing={
-          <View className="flex-row items-center">
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`${primaryLabel}, ${title}`}
-              accessibilityState={{ disabled: primaryDisabled }}
-              disabled={primaryDisabled}
-              className="min-h-11 justify-center px-2 active:opacity-60 disabled:opacity-45"
-              onPress={() => onAction(primary)}
-            >
-              <Text textRole="body" className="text-primary-text">
-                {primaryLabel}
-              </Text>
-            </Pressable>
-            <Menu actions={actions} onPressAction={onPressAction}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={gt`Actions for ${{ title }}`}
-                className="size-11 items-center justify-center active:opacity-60"
-              >
-                <SymbolView
-                  name="ellipsis"
-                  size={18}
-                  tintColorClassName="accent-icon"
-                  type="monochrome"
-                />
-              </Pressable>
-            </Menu>
-          </View>
+          <RowActions
+            name={title}
+            actions={[
+              {
+                id: primary,
+                label: primaryLabel,
+                accessibilityLabel: `${primaryLabel}, ${title}`,
+                disabled: primaryDisabled,
+                primary: true,
+                onPress: () => onAction(primary),
+              },
+              ...menu.map((action) => ({
+                id: action,
+                label: label(action),
+                destructive: action === "remove",
+                disabled: busy,
+                onPress: () => onAction(action),
+              })),
+            ]}
+          />
         }
       />
     );
@@ -500,7 +496,7 @@ function CellRow(props: {
       {...(actions.length > 0
         ? {
             trailing: (
-              <View className="min-h-11 justify-center pr-3">
+              <View className="w-[16px] items-center">
                 <SymbolView
                   name="chevron.down"
                   size={14}
@@ -523,7 +519,7 @@ function CellRow(props: {
           .filter(Boolean)
           .join(", ")}
         accessibilityState={{ busy }}
-        className="active:opacity-60"
+        className={LIST_ROW_PRESSED_WITHOUT_RIPPLE_CLASS_NAME}
       >
         {content}
       </Pressable>

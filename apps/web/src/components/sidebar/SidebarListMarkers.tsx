@@ -17,6 +17,7 @@ export function SortableSidebarMarker(
     className?: string;
     children?: ReactNode;
     revealOverflow?: boolean;
+    "data-sidebar-heading"?: true;
     "data-testid"?: string;
   },
 ) {
@@ -35,6 +36,7 @@ export function SortableSidebarMarker(
     <li
       ref={setNodeRef}
       data-thread-selection-safe
+      data-sidebar-heading={props["data-sidebar-heading"]}
       data-testid={props["data-testid"]}
       className={cn("list-none", props.className)}
       style={{
@@ -133,6 +135,7 @@ export function SidebarSectionHeader(props: {
   return (
     <SortableSidebarMarker
       marker={props.marker}
+      data-sidebar-heading
       data-testid={`sidebar-${props.marker}`}
       className={cn(
         // Above the next row, so the space a group brings still clicks as this heading.

@@ -1,6 +1,6 @@
 import { plainTypedText } from "@supaterm/client-runtime/typed-text";
 import { useGT } from "gt-react-native";
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 import { Pressable, useWindowDimensions, View } from "react-native";
 
 import { cn } from "../../lib/cn";
@@ -29,6 +29,8 @@ type ListInputRowProps = {
   readonly autoFocus?: boolean;
   /** Adds a remove button at the end of the row, for one of a list of values. */
   readonly remove?: { readonly label: string; readonly onPress: () => void };
+  readonly onSubmit?: () => void;
+  readonly accessory?: ReactNode;
 } & (
   | { readonly label: string; readonly accessibilityLabel?: string }
   | { readonly label?: undefined; readonly accessibilityLabel: string }
@@ -95,6 +97,8 @@ export function ListInputRow(props: ListInputRowProps) {
             )}
             style={multiline ? undefined : PLAIN_INPUT_LINE_STYLE}
             textAlignVertical={multiline ? "top" : "center"}
+            onSubmitEditing={props.onSubmit}
+            returnKeyType={props.onSubmit ? "done" : undefined}
             {...(verbatim
               ? {
                   autoCapitalize: "none",
@@ -137,6 +141,7 @@ export function ListInputRow(props: ListInputRowProps) {
             <SymbolView name="xmark" size={15} tintColorClassName="accent-icon-muted" />
           </Pressable>
         ) : null}
+        {props.accessory}
       </View>
     </Pressable>
   );

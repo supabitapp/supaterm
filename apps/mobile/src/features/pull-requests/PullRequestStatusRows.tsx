@@ -73,6 +73,7 @@ export function PullRequestStatusMenu(props: RowProps) {
         },
       )} status, ${{ status: status.label }}`}
       disabled={!actions.length}
+      hitSlop={8}
       className="min-h-8 flex-row items-center gap-1.5 active:opacity-70"
     >
       <SymbolView name={status.icon} size={14} tintColorClassName={status.tint} />

@@ -14,10 +14,10 @@ import { useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
-import { AppText as Text } from "../../components/ui/AppText";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { MatrixListRow } from "./components/EnvironmentMatrix";
 import { SettingsScreen } from "./components/SettingsScreen";
+import { SettingsNote } from "./components/SettingsNote";
 import { SettingsSection } from "./components/SettingsSection";
 import { useProviderAccounts } from "./providers";
 import { pushSettingsPage } from "./settings-navigation";
@@ -44,11 +44,11 @@ export function SettingsProviderEnvironmentsRouteScreen({
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {row === undefined ? (
-          <Text className="px-2 text-base text-foreground-muted">
+          <SettingsNote>
             {online.length === 0
               ? gt`Connect an environment to change its settings.`
               : gt`This account is no longer set up on a connected environment.`}
-          </Text>
+          </SettingsNote>
         ) : (
           <AccountEnvironments row={row} environments={environments} />
         )}
@@ -69,6 +69,7 @@ function AccountEnvironments(props: {
   return (
     <SettingsSection
       separated
+      separatorInset="text"
       title={gt`Environments`}
       {...(readOnly === undefined ? {} : { footer: m(readOnly) })}
     >

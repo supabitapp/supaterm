@@ -12,6 +12,7 @@ import {
   StackActions,
   useIsFocused,
   useNavigation,
+  useRoute,
   type StaticScreenProps,
 } from "@react-navigation/native";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
@@ -27,7 +28,10 @@ import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { AppText as Text, AppTextInput, type AppTextInputProps } from "../../components/ui/AppText";
+import { Button } from "../../components/ui/Button";
 import { FrostedCutout } from "../../components/ui/FrostedCutout";
+import { ListRowSeparator } from "../../components/ui/ListSection";
+import { RowAction } from "../../components/ui/RowActions";
 import { readPairingAppLink } from "@supaterm/shared/remote";
 import { ENCRYPTED_RELAY_LABEL } from "@supaterm/client-runtime/connection";
 import { isRelayAddress } from "@supaterm/shared/relay/protocol";
@@ -93,6 +97,7 @@ function PairingForm({
   const { connectionPairingUrl, onChangeConnectionPairingUrl, onConnectPress } =
     useRemoteConnections();
   const navigation = useNavigation();
+  const inSheet = useRoute().name === "ConnectionsNew";
   const insets = useSafeAreaInsets();
   const emptyAddress = { kind: "manual" as const, host: linked?.host ?? "", code: "", url: "" };
   const [address, setAddress] = useState(() =>
@@ -294,6 +299,7 @@ function PairingForm({
             ? gt`Add route`
             : gt`Connect an environment`
       }
+      onClose={inSheet ? () => navigation.goBack() : undefined}
       actions={[
         {
           accessibilityLabel: connecting
@@ -316,11 +322,8 @@ function PairingForm({
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerStyle={{
-          paddingHorizontal: 16,
-          paddingTop: 16,
-          paddingBottom: Math.max(insets.bottom, 18) + 18,
-        }}
+        contentContainerClassName="px-5 pt-4"
+        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         <View collapsable={false} className="gap-4">
           <View collapsable={false} className="gap-2">
@@ -333,24 +336,20 @@ function PairingForm({
               style={{ borderRadius: MOBILE_SHAPE.group.compact }}
             >
               {address.kind === "relay" ? (
-                <View className="flex-row items-center gap-3 px-4">
-                  <Text className="flex-1 text-base">{ENCRYPTED_RELAY_LABEL}</Text>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={gt`Clear`}
+                <View className="min-h-[50px] flex-row items-center gap-3 px-4">
+                  <Text textRole="body" className="min-w-0 flex-1">
+                    {ENCRYPTED_RELAY_LABEL}
+                  </Text>
+                  <RowAction
+                    label={gt`Clear`}
                     disabled={connecting}
-                    className="min-h-[52px] min-w-[48px] items-center justify-center active:opacity-60"
                     onPress={() => {
                       onChangeConnectionPairingUrl("");
                       setAddress(emptyAddress);
                       setWordsInput("");
                       changeEntry(wordsOffered && !routeFor ? "words" : "address");
                     }}
-                  >
-                    <Text className="text-base text-foreground-muted">
-                      <T>Clear</T>
-                    </Text>
-                  </Pressable>
+                  />
                 </View>
               ) : usingWords ? (
                 <PairingInputRow
@@ -371,7 +370,7 @@ function PairingForm({
                     value={address.host}
                     onChangeText={handlePairingChange}
                   />
-                  <View className="ml-4 border-t border-border-subtle" />
+                  <ListRowSeparator />
                   <PairingInputRow
                     label={gt({ context: "pairing code field" })`Code`}
                     placeholder={gt`Pairing code`}
@@ -459,18 +458,12 @@ function PairingScanCard(props: {
   const light = useAppearancePreferences().themeAppearance === "light";
   if (!props.cameraActive) {
     return (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={gt`Scan QR code`}
+      <Button
+        fullWidth
+        icon="qrcode.viewfinder"
+        label={gt`Scan QR code`}
         onPress={props.onScanPress}
-        className="min-h-[52px] flex-row items-center justify-center gap-2 border-continuous bg-grouped-card px-4 py-3 active:opacity-70"
-        style={{ borderRadius: MOBILE_SHAPE.group.compact }}
-      >
-        <SymbolView name="qrcode.viewfinder" size={22} tintColorClassName="accent-icon" />
-        <Text textRole="body" className="shrink text-center font-supaterm-medium">
-          <T>Scan QR code</T>
-        </Text>
-      </Pressable>
+      />
     );
   }
 
