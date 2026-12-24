@@ -1,6 +1,7 @@
 import type { UsageProviderKind } from "@supaterm/contracts";
 
 import { ProviderDriverKind } from "@supaterm/contracts";
+import { USAGE_PROVIDER_COLORS } from "@supaterm/shared/usageProviderColors";
 
 type UsageProviderPresentation = {
   readonly label: string;
@@ -8,47 +9,50 @@ type UsageProviderPresentation = {
   readonly driverKind: ProviderDriverKind;
 };
 
-// Any two stay apart under red-green color blindness (OKLab distance 8 or more), so check all
-// pairs again before changing one. Keep in step with mobile's providerColors.
+const agentColor = (provider: UsageProviderKind) => {
+  const { light, dark } = USAGE_PROVIDER_COLORS[provider];
+  return `light-dark(${light}, ${dark})`;
+};
+
 export const PROVIDER_PRESENTATION = {
   codex: {
     label: "Codex",
-    color: "var(--contrast-foreground)",
+    color: agentColor("codex"),
     driverKind: ProviderDriverKind.make("codex"),
   },
   claude: {
     label: "Claude Code",
-    color: "#d97757",
+    color: agentColor("claude"),
     driverKind: ProviderDriverKind.make("claudeAgent"),
   },
   grok: {
     label: "Grok Build",
-    color: "light-dark(#bb206f, #aa4a77)",
+    color: agentColor("grok"),
     driverKind: ProviderDriverKind.make("grok"),
   },
   cursor: {
     label: "Cursor",
-    color: "light-dark(#7e5a1a, #bac52f)",
+    color: agentColor("cursor"),
     driverKind: ProviderDriverKind.make("cursor"),
   },
   opencode: {
     label: "OpenCode",
-    color: "light-dark(#216e91, #43d2e8)",
+    color: agentColor("opencode"),
     driverKind: ProviderDriverKind.make("opencode"),
   },
   antigravity: {
     label: "Antigravity",
-    color: "light-dark(#4f26ba, #8248dd)",
+    color: agentColor("antigravity"),
     driverKind: ProviderDriverKind.make("antigravity"),
   },
   pi: {
     label: "Pi",
-    color: "light-dark(#49a490, #22a38f)",
+    color: agentColor("pi"),
     driverKind: ProviderDriverKind.make("pi"),
   },
   muse: {
     label: "Muse Code",
-    color: "light-dark(#3c6ff7, #6791f5)",
+    color: agentColor("muse"),
     driverKind: ProviderDriverKind.make("muse"),
   },
 } satisfies Record<UsageProviderKind, UsageProviderPresentation>;

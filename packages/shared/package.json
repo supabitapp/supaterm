@@ -131,6 +131,7 @@
     "./usageLimitRunway": "./src/usageLimitRunway.ts",
     "./usageLimitRunwayCopy": "./src/usageLimitRunwayCopy.ts",
     "./usageLimits": "./src/usageLimits.ts",
+    "./usageProviderColors": "./src/usageProviderColors.ts",
     "./usageTimeline": "./src/usageTimeline.ts",
     "./usageTimelineCopy": "./src/usageTimelineCopy.ts",
     "./desktopAppControl": "./src/desktopAppControl.ts",

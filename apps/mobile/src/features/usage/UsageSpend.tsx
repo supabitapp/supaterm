@@ -435,7 +435,7 @@ function ShareCard({
             plot={
               <View className="h-1.5 overflow-hidden rounded-full bg-foreground/10">
                 <View
-                  className="h-full rounded-full bg-foreground/70"
+                  className="h-full rounded-full bg-foreground/50"
                   style={{ width: `${row.share * 100}%`, minWidth: 4 }}
                 />
               </View>
@@ -449,10 +449,10 @@ function ShareCard({
 
 const LEVEL_CLASS: Record<UsageCalendarLevel, string> = {
   0: "bg-foreground/5",
-  1: "bg-foreground/20",
-  2: "bg-foreground/40",
-  3: "bg-foreground/65",
-  4: "bg-foreground/90",
+  1: "bg-foreground/15",
+  2: "bg-foreground/30",
+  3: "bg-foreground/50",
+  4: "bg-foreground/75",
 };
 
 /** Each day under its week's bar, so weekday habits and odd days stay visible. */

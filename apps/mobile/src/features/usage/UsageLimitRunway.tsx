@@ -18,7 +18,7 @@ import { ProviderIcon } from "../../components/ProviderIcon";
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { cn } from "../../lib/cn";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
-import { usageProviderKind, useProviderColors } from "./usageProviders";
+import { useDriverColor } from "./usageProviders";
 
 type LaneDisplay = ReturnType<typeof runwayDisplay>["lanes"][number];
 type RowDisplay = LaneDisplay["rows"][number];
@@ -113,14 +113,12 @@ function RunwayRowView({
   readonly onPress: () => void;
 }) {
   const gt = useGT();
-  const colors = useProviderColors();
+  const driverColor = useDriverColor();
   const { entry, title, name, balance, verdict, speaksForAccount } = row;
   const { account } = entry.row;
   const credits = speaksForAccount ? account.limits.resetCredits?.availableCount : 0;
   const creditsLabel = credits ? `${gt`Reset credits`} · ${credits}` : null;
-  const color =
-    normalizeProviderAccentColor(account.accentColor) ??
-    colors[usageProviderKind(entry.pool.driver) ?? "codex"];
+  const color = normalizeProviderAccentColor(account.accentColor) ?? driverColor(entry.pool.driver);
   const label = (
     <View className={cn("min-w-0 flex-row items-center gap-2.5", wide ? "w-52" : "flex-1")}>
       <ProviderIcon provider={entry.pool.driver} size={18} />

@@ -50,7 +50,7 @@ export function barColor(driver: ServerProvider["driver"]): string {
   const presentation = Object.values(PROVIDER_PRESENTATION).find(
     (entry) => entry.driverKind === driver,
   );
-  return presentation?.color ?? "var(--foreground)";
+  return presentation?.color ?? "var(--muted-foreground)";
 }
 
 function PaceIcon({ pace }: { readonly pace: LimitPace }) {

@@ -44,7 +44,7 @@ import { environmentPresentations } from "../../state/presentation";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { useAtomValueWhileVisible } from "../home/home-route-visibility";
 import { ResetCredits } from "./ResetCredits";
-import { usageProviderKind, useProviderColors } from "./usageProviders";
+import { useDriverColor } from "./usageProviders";
 
 type Ledger = ReturnType<typeof ledgerDisplay>;
 
@@ -480,7 +480,7 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
   const accounts = collectLimitAccounts(selected);
   const account = accounts.find((candidate) => candidate.key === accountKey);
   const m = useMessages();
-  const colors = useProviderColors();
+  const driverColor = useDriverColor();
   const pool = collectLimitPools(accounts, now).find(
     (candidate) => candidate.driver === account?.driver,
   );
@@ -545,7 +545,7 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
                 fields={ledger.fields}
                 now={now}
                 used={showUsed}
-                color={colors[usageProviderKind(account.driver) ?? "codex"]}
+                color={driverColor(account.driver)}
               />
             </View>
             <View className="gap-2 rounded-2xl border-continuous bg-grouped-card p-4">
