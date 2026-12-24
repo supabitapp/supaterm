@@ -529,7 +529,6 @@ export function AddProviderInstanceDialog({
 
               {wizardStep === 0 && (canShowMoreProviders || offersChatGptAccount) ? (
                 <Collapsible open={showMoreProviders} onOpenChange={setShowMoreProviders}>
-                  {/* The ghost padding would inset both labels from the grid's edges. */}
                   <div className="-mx-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-2">
                     {canShowMoreProviders ? (
                       <CollapsibleTrigger render={<Button variant="ghost-muted" size="xs" />}>

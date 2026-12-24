@@ -4,9 +4,14 @@ import type {
   ReactNode,
 } from "react";
 
+import { cn } from "~/lib/utils";
 import type { SidebarSweepAction } from "../Sidebar.logic";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { TooltipShortcutLabel } from "../ui/tooltip";
+import {
+  SIDEBAR_ROW_ACTION_CLASS_NAME,
+  SIDEBAR_ROW_ACTION_MUTED_CLASS_NAME,
+} from "./sidebarRowLayout";
 
 interface SidebarParkedAction {
   readonly action: SidebarSweepAction;
@@ -47,7 +52,7 @@ function SidebarParkedActionButton(
           aria-label={props.label}
           onClick={props.onClick}
           onPointerDown={(event) => props.onSweepStart(props.action, event)}
-          className="inline-flex h-5 shrink-0 cursor-pointer items-center rounded-sm text-muted-foreground/65 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          className={cn(SIDEBAR_ROW_ACTION_CLASS_NAME, SIDEBAR_ROW_ACTION_MUTED_CLASS_NAME)}
         />
       }
       label={

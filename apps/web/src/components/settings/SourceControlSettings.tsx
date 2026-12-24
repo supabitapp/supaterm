@@ -2,6 +2,7 @@ import { sourceControlInstallHintText } from "@supaterm/client-runtime/contract-
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { SettingsStatusPanel } from "./SettingsStatusPanel";
 import { SettingsStatusRow } from "./SettingsStatusRow";
+import { ExternalLinkIcon } from "@supaterm/icons";
 import * as Duration from "effect/Duration";
 import * as Option from "effect/Option";
 import { useState, type ReactNode } from "react";
@@ -211,6 +212,7 @@ function InstallHint({ text }: { readonly text: string }) {
               render={<a href={part.text} target="_blank" rel="noreferrer noopener" />}
             >
               {part.text.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+              <ExternalLinkIcon aria-hidden className="size-3" />
             </InlineButton>
           ) : (
             part.text

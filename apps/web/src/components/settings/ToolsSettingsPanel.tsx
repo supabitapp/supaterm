@@ -344,7 +344,6 @@ function McpServerRows({
   readonly title: string;
   readonly description?: ReactNode;
   readonly headerAction?: ReactNode;
-  /** Replaces the header action while the list is empty, so the empty row carries the way in. */
   readonly emptyAction?: ReactNode;
 }) {
   const m = useMessages();

@@ -1453,7 +1453,7 @@ export function ProviderInstanceCard({
         title={displayName}
         icon={titleIconNode}
         headerAction={editorHeaderAction}
-        className="space-y-0"
+        heading="paneTitle"
       >
         {statusContent}
         {managedReason !== undefined ? (
@@ -1513,7 +1513,7 @@ export function ProviderInstanceCard({
       </SettingsSection>
 
       {setup || environmentFields.length > 0 ? (
-        <SettingsSection title={gt`Setup`}>
+        <SettingsSection title={gt`Setup`} heading="pane">
           {setup}
           {environmentFields.length > 0 ? (
             <div
@@ -1555,7 +1555,7 @@ export function ProviderInstanceCard({
             key={instanceId}
             id={`provider-instance-${instanceId}-runtime`}
             title={gt`Launch options`}
-            headerPlacement="outside"
+            headerPlacement="pane"
           >
             {runtime ?? runtimeFields}
           </FoldedSettingsSection>
@@ -1563,6 +1563,7 @@ export function ProviderInstanceCard({
       ) : !driverOption || deriveProviderSettingsFields(driverOption).length > 0 ? (
         <SettingsSection
           title={gt`Launch options`}
+          heading="pane"
           inert={readOnly}
           aria-disabled={readOnly || undefined}
           className={readOnly ? "opacity-50 select-none" : undefined}
@@ -1573,6 +1574,7 @@ export function ProviderInstanceCard({
 
       <SettingsSection
         title={gt`Environment variables`}
+        heading="pane"
         inert={readOnly || instanceLocks?.wholeEnvironment}
         aria-disabled={readOnly || instanceLocks?.wholeEnvironment || undefined}
         className={readOnly ? "opacity-50 select-none" : undefined}
@@ -1623,6 +1625,7 @@ export function ProviderInstanceCard({
               across connected devices.
             </T>
           }
+          heading="pane"
         >
           <div className="px-3 py-3 sm:px-4">
             <ProviderModelsSection

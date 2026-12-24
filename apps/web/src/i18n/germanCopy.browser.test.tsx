@@ -2,7 +2,7 @@ import { RegistryContext } from "@effect/atom-react";
 import { EnvironmentId } from "@supaterm/contracts";
 import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import { AtomRegistry } from "effect/reactivity";
-import { getMessages, getTranslationsSnapshot, GTProvider, msg, plural, part } from "gt-react";
+import { getMessages, getTranslationsSnapshot, GTProvider, msg } from "gt-react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
@@ -13,7 +13,6 @@ import { SidebarRelativeTime } from "../components/sidebar/ThreadTopStatus";
 import { SidebarThreadUndoNotice } from "../components/sidebar/SidebarThreadUndoNotice";
 import { useThreadUndoNotice } from "../hooks/showThreadUndoNotice";
 import { primaryServerKeybindingsAtom } from "../state/server";
-import { formatRelativeTimeLabel } from "@supaterm/client-runtime/relative-time";
 import { formatWorkingDurationLabel } from "@supaterm/client-runtime/state/thread-timing";
 
 // A mounted German provider sets the locale `getMessages()` resolves with, as in the app.
@@ -29,26 +28,6 @@ describe("German catalog", () => {
     expect(m(msg("Balanced"))).toBe("Ausgewogen");
     expect(m(msg("Uncommitted"))).toBe("Lokal");
     expect(formatWorkingDurationLabel(125_000, m)).toBe("2 Min.");
-  });
-
-  it("ends the cleanup last-run line with one period after an abbreviated time", async () => {
-    await using _locale = await inGerman();
-    const m = await getMessages();
-    const when = formatRelativeTimeLabel(
-      "2026-11-26T11:55:00Z",
-      m,
-      Date.parse("2026-11-26T12:00:00Z"),
-    );
-    expect(m(msg`Last run ${{ when }}. ${{ bytes: "0 B" }} recovered.`)).toBe(
-      "Letzte Ausführung vor 5 Min., 0 B freigegeben.",
-    );
-    expect(
-      m(
-        msg`${plural({ count: 2 }, { one: part`Last run ${{ when }}. ${{ bytes: "0 B" }} recovered. ${{ count: 2 }} item couldn't be removed.`, other: part`Last run ${{ when }}. ${{ bytes: "0 B" }} recovered. ${{ count: 2 }} items couldn't be removed.` })}`,
-      ),
-    ).toBe(
-      "Letzte Ausführung vor 5 Min., 0 B freigegeben. 2 Elemente konnten nicht entfernt werden.",
-    );
   });
 
   it("summarizes pull request checks", async () => {

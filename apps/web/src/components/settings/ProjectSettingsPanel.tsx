@@ -503,6 +503,7 @@ function ProjectDetail({
                           <Button
                             size="icon-sm"
                             variant="ghost-muted"
+                            className="ms-2"
                             disabled={!editableIds.has(member.environmentId)}
                             onClick={() => void removeMembers([member])}
                             aria-label={gt`Remove checkout ${{ path: member.workspaceRoot }}`}

@@ -150,7 +150,7 @@ export function ProviderUpdatesAction() {
     <SharedTooltipTrigger
       render={
         <Button
-          size="xs"
+          size="sm"
           variant="ghost-muted"
           disabled={isPending}
           onClick={() => void handleUpdate()}

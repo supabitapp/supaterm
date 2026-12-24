@@ -201,7 +201,6 @@ export function AcpRegistrySearchStep({
             value={query}
           />
         </InputGroup>
-        {/* The ghost padding would inset the labels from the edges the search field keeps. */}
         <div className="-mx-2.5 flex flex-wrap items-center gap-x-2 sm:ms-0">
           <Button
             disabled={preparingId !== null}

@@ -10,7 +10,7 @@ Earlier releases sent product usage events by default. To stop a server you have
 
 ## Export diagnostics to your own OpenTelemetry receiver
 
-Open **Settings → Maintenance → View diagnostics**, select an environment, and enter each signal's OTLP HTTP endpoint under **OpenTelemetry export** (for example `http://localhost:4318/v1/traces`). Save, then restart that environment's server. The receiver must be reachable from the server's machine. Use **Test** to check an endpoint before or after saving.
+Open **Settings → Maintenance → Diagnostics**, select an environment, and enter each signal's OTLP HTTP endpoint under **OpenTelemetry export** (for example `http://localhost:4318/v1/traces`). Save, then restart that environment's server. The receiver must be reachable from the server's machine. Use **Test** to check an endpoint before or after saving.
 
 - `SUPATERM_OTLP_*_URL` and standard `OTEL_EXPORTER_OTLP_*` environment variables override saved settings. An overridden signal shows **Set by environment** and names the variable.
 - Saved endpoints are sent without authentication headers. For a receiver that needs them, set its endpoint with `SUPATERM_OTLP_*_URL` plus `SUPATERM_OTLP_HEADERS`, or with `OTEL_EXPORTER_OTLP_ENDPOINT` / `OTEL_EXPORTER_OTLP_<SIGNAL>_ENDPOINT` plus the matching `OTEL_EXPORTER_OTLP_[<SIGNAL>_]HEADERS`.

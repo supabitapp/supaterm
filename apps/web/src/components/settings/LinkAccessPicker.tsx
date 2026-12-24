@@ -2,6 +2,7 @@ import { AuthMcpClientAccess } from "@supaterm/contracts";
 import { useId } from "react";
 
 import { accessConfig } from "../auth/ConnectAgentSurface";
+import { Label } from "../ui/label";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { T, useMessages } from "gt-react";
 
@@ -21,10 +22,10 @@ export function LinkAccessPicker({
   const labelId = useId();
   const selected = accessConfig[value];
   return (
-    <div className="space-y-1.5">
-      <span id={labelId} className="block text-xs font-medium">
+    <div className="grid gap-1.5">
+      <Label id={labelId} render={<span />}>
         <T>What agents here may do there</T>
-      </span>
+      </Label>
       <Select
         value={value}
         disabled={disabled}

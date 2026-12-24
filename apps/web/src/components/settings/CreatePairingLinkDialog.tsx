@@ -96,12 +96,14 @@ const PERMISSION_PRESETS = [
 export function CreatePairingLinkDialog({
   environmentId,
   triggerRef,
+  triggerVariant = "default",
   mode,
   delegatableScopes,
   onCreated,
 }: {
   readonly environmentId: EnvironmentId;
   readonly triggerRef: RefObject<HTMLButtonElement | null>;
+  readonly triggerVariant?: "default" | "outline";
   readonly mode: PairingMode;
   readonly delegatableScopes: ReadonlyArray<AuthEnvironmentScope>;
   readonly onCreated: (invitation: DeviceInvitation) => void;
@@ -242,7 +244,7 @@ export function CreatePairingLinkDialog({
     >
       <DialogTrigger
         render={
-          <Button ref={triggerRef} size="sm">
+          <Button ref={triggerRef} size="sm" variant={triggerVariant}>
             <PlusIcon aria-hidden />
             <T>Pair a device</T>
           </Button>

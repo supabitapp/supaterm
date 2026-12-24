@@ -409,12 +409,12 @@ export function SettingsSidebarNav({
                       className="items-start"
                       icon={<SettingsSectionIcon to={item.to} />}
                       title={
-                        <span className="line-clamp-2 text-sm font-medium whitespace-normal text-sidebar-foreground">
+                        <span className="line-clamp-2 text-sm font-medium whitespace-normal text-sidebar-foreground max-md:text-base max-md:text-foreground">
                           {messages(item.title)}
                         </span>
                       }
                       description={
-                        <span className="truncate text-xs text-sidebar-muted-foreground">
+                        <span className="truncate text-xs text-sidebar-muted-foreground max-md:text-sm">
                           {messages(SETTINGS_SECTION_LABELS[item.to])}
                         </span>
                       }

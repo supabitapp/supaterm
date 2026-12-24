@@ -915,20 +915,12 @@ export function EnvironmentProviderSettings({
 
           <div
             data-provider-detail
-            className="min-w-0 bg-background @min-[44rem]/providers:min-h-0 [&_[data-slot=settings-section-header]]:px-3 sm:[&_[data-slot=settings-section-header]]:px-4"
+            className="min-w-0 bg-background @min-[44rem]/providers:min-h-0"
           >
             {selectedRow ? (
               <ScrollArea scrollFade chainVerticalScroll className="@min-[44rem]/providers:h-full">
                 {/* Flat sections run dividers edge to edge and inset text like the list beside them. */}
-                <div
-                  className={cn(
-                    "pt-2 pb-4",
-                    "[&>*:first-child_[data-slot=settings-section-header]_h2]:text-base [&>*:first-child_[data-slot=settings-section-header]_h2]:font-semibold [&>*:first-child_[data-slot=settings-section-header]_h2]:text-foreground",
-                    "[&>*:not(:first-child)]:border-t [&>*:not(:first-child)]:border-border/60 dark:[&>*:not(:first-child)]:border-white/8",
-                    "[&>*:not(:first-child)_[data-slot=settings-section-header]]:mb-0 [&>*:not(:first-child)_[data-slot=settings-section-header]]:min-h-0 [&>*:not(:first-child)_[data-slot=settings-section-header]]:pt-5 [&>*:not(:first-child)_[data-slot=settings-section-header]_h2]:min-h-0 [&>*:not(:first-child)_[data-slot=settings-section-header]_h2]:text-xs",
-                    "[&>*:not(:first-child)_[data-slot=settings-section-header]_h2_button]:-my-1.5 [&>*:not(:first-child)_[data-slot=settings-section-header]_h2_button]:text-xs [&>*:not(:first-child)_[data-slot=settings-section-header]_h2_button]:font-medium [&>*:not(:first-child)_[data-slot=settings-section-header]_h2_button]:text-muted-foreground",
-                  )}
-                >
+                <div className="pt-2 pb-4 [&>*:not(:first-child)]:border-t [&>*:not(:first-child)]:border-border/60 dark:[&>*:not(:first-child)]:border-white/8">
                   {renderProviderInstance(selectedRow, "editor")}
                 </div>
               </ScrollArea>

@@ -31,7 +31,7 @@ test(
         .getByRole("button", "Edit shortcut for Command Palette: Toggle: Enter")
         .waitFor();
 
-      const command = "Focus Next Workspace Area";
+      const command = "Focus next workspace area";
       await search.fill(command);
       const unchanged = screen.getByRole(
         "button",

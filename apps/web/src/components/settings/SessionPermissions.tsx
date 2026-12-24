@@ -22,7 +22,7 @@ export function SessionPermissions({
   const granted = data?.authenticated
     ? AUTH_SCOPE_OPTIONS.filter(({ scope }) => sessionGrantsScope(data, scope)).length
     : 0;
-  return connected && !session.hasError && !session.isPending && session.data?.authenticated ? (
+  return connected && !session.hasError && !session.isPending && data?.authenticated ? (
     <div className="space-y-3 py-3 text-xs">
       <p className="text-muted-foreground">
         {routeContext ? (
@@ -39,7 +39,7 @@ export function SessionPermissions({
       ) : (
         <ul className="grid gap-x-10 gap-y-2 sm:grid-cols-2">
           {AUTH_SCOPE_OPTIONS.map(({ scope, title }) => {
-            const allowed = sessionGrantsScope(session.data!, scope);
+            const allowed = sessionGrantsScope(data, scope);
             return (
               <li key={scope} className="flex flex-wrap items-baseline gap-x-2">
                 <span className={allowed ? undefined : "text-muted-foreground"}>

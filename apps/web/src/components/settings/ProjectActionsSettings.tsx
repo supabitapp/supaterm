@@ -225,32 +225,28 @@ export function ProjectActionsSettings() {
           serverScoped
           settingKeys={ACTION_SETTING_KEYS}
           mixed={mixed}
-          className={mixedNotice ? undefined : "py-1.5"}
+          titleAs={mixedNotice ? "heading" : "note"}
           title={
             mixedNotice ? (
               gt`Different actions across checkouts`
+            ) : isEnvironmentScope ? (
+              empty ? (
+                <T>
+                  No actions yet. An action runs a command in each project’s checkout or worktree,
+                  with an optional shortcut.
+                </T>
+              ) : (
+                <T>
+                  Actions run in each project’s checkout or worktree, with an optional shortcut.
+                </T>
+              )
+            ) : empty ? (
+              <T>
+                No actions yet. An action runs a command in this checkout or its worktree, with an
+                optional shortcut.
+              </T>
             ) : (
-              <span className="block text-pretty text-sm font-normal leading-normal text-muted-foreground sm:text-xs">
-                {isEnvironmentScope ? (
-                  empty ? (
-                    <T>
-                      No actions yet. An action runs a command in each project’s checkout or
-                      worktree, with an optional shortcut.
-                    </T>
-                  ) : (
-                    <T>
-                      Actions run in each project’s checkout or worktree, with an optional shortcut.
-                    </T>
-                  )
-                ) : empty ? (
-                  <T>
-                    No actions yet. An action runs a command in this checkout or its worktree, with
-                    an optional shortcut.
-                  </T>
-                ) : (
-                  <T>Actions run in this checkout or its worktree, with an optional shortcut.</T>
-                )}
-              </span>
+              <T>Actions run in this checkout or its worktree, with an optional shortcut.</T>
             )
           }
           description={

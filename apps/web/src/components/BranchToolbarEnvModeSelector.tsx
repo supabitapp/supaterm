@@ -303,7 +303,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
                 </>
               ) : (
                 <>
-                  {item.value === "worktree" ? (
+                  {item.value === "worktree" || activeWorktreePath ? (
                     <FolderGitIcon className="size-4" />
                   ) : (
                     <FolderIcon className="size-4" />

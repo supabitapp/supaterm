@@ -22,7 +22,7 @@ export function CopyRelayInvitation({
   ref,
 }: {
   readonly value: string;
-  readonly size: "xs" | "comfortable";
+  readonly size: "xs" | "default";
   readonly variant: "outline" | "default";
   readonly label: string;
   readonly ref?: Ref<HTMLButtonElement>;
@@ -42,7 +42,7 @@ export function CopyRelayInvitation({
       >
         {isCopied ? (
           <CheckIcon aria-hidden />
-        ) : size === "comfortable" ? (
+        ) : size === "default" ? (
           <CopyIcon aria-hidden />
         ) : null}
         <span aria-live="polite">{isCopied ? gt`Copied` : label}</span>

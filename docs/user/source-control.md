@@ -113,7 +113,7 @@ Open **Issues** from the sidebar's utility row or **Open issues** in the command
 
 ## Troubleshooting
 
-- **Not authenticated**: Run the host's CLI login on the server and rescan. For Bitbucket or saved tokens, check Settings or the server's environment variables.
+- **Signed out**: Run the host's CLI login on the server and rescan. For Bitbucket or saved tokens, check Settings or the server's environment variables.
 - **GitHub sign-in cannot be verified**: Upgrade `gh` to 2.81.0 or newer, or save a token in Settings.
 - **Push fails**: Check the Git remote's SSH or HTTPS credentials, which are separate from API access.
 - **Fork pull request badge missing**: Set the branch's upstream with `git branch --set-upstream-to=<remote>/<branch>`.

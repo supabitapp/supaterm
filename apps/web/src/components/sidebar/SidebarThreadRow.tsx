@@ -6,6 +6,7 @@ import {
 import {
   resolveSidebarRowLines,
   SIDEBAR_RESTING_ROW_CLASS_NAME,
+  SIDEBAR_ROW_ACTION_CLASS_NAME,
   sidebarRowItemFlexClassName,
   type SidebarRowLayout,
   type SidebarRowToken,
@@ -1302,7 +1303,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             aria-label={gt`Dismiss Woke notification`}
             onClick={handleAcknowledgeWokeClick}
             onPointerDown={(event) => event.stopPropagation()}
-            className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-info-foreground outline-none transition-[color,background-color] hover:bg-foreground/8 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            className={cn(SIDEBAR_ROW_ACTION_CLASS_NAME, "text-info-foreground")}
           />
         }
         label={
@@ -1398,11 +1399,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         <span
           className={cn(
             "flex items-center",
-            isParked
-              ? "gap-1.5"
-              : snoozeMenuOpen
-                ? "-me-1"
-                : "group-any-hover/sidebar-row:-me-1 has-[:focus-visible]:-me-1",
+            snoozeMenuOpen
+              ? "-me-1"
+              : "group-any-hover/sidebar-row:-me-1 has-[:focus-visible]:-me-1",
             !snoozeMenuOpen &&
               "pointer-events-none w-0 overflow-hidden opacity-0 group-any-hover/sidebar-row:pointer-events-auto group-any-hover/sidebar-row:w-auto group-any-hover/sidebar-row:opacity-100 has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:w-auto has-[:focus-visible]:opacity-100",
           )}

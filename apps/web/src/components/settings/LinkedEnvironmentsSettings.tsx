@@ -77,6 +77,7 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Input } from "../ui/input";
+import { Label } from "../ui/label";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { LinkAccessPicker } from "./LinkAccessPicker";
@@ -749,10 +750,10 @@ export function LinkEnvironmentDialog({
               </p>
             ) : null}
             {needsAddress && through === null ? (
-              <label className="block space-y-1.5">
-                <span className="block text-xs font-medium text-foreground">
+              <label className="grid gap-1.5">
+                <Label render={<span />}>
                   <T>Address</T>
-                </span>
+                </Label>
                 <Input
                   value={address}
                   onChange={(event) => {
@@ -787,10 +788,10 @@ export function LinkEnvironmentDialog({
                 onUseCode={() => setManualFor(targetKey)}
               />
             ) : (
-              <label className="block space-y-1.5">
-                <span className="block text-xs font-medium text-foreground">
+              <label className="grid gap-1.5">
+                <Label render={<span />}>
                   <T>Pairing code</T>
-                </span>
+                </Label>
                 <Input
                   data-broadcast-field
                   value={pairingCode}

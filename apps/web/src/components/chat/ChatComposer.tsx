@@ -5340,12 +5340,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 {composerSuggestionsVisible && composerMenuItems.length === 0
                   ? isComposerMenuLoading
                     ? composerTriggerKind === "pull-request"
-                      ? gt`Finding pull request...`
+                      ? gt`Finding pull request…`
                       : composerTriggerKind === "skill" ||
                           composerTriggerKind === "slash-command" ||
                           composerTriggerKind === "slash-skill"
-                        ? gt`Searching workspace skills...`
-                        : gt`Searching workspace files...`
+                        ? gt`Searching workspace skills…`
+                        : gt`Searching workspace files…`
                     : composerMenuEmptyState
                   : ""}
               </div>

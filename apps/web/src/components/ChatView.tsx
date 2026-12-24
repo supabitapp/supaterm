@@ -4063,14 +4063,16 @@ function ChatViewContent(props: ChatViewProps) {
     keybindings,
     "rightPanel.toggleMaximized",
   );
+  const panelTogglesInMenu =
+    splitPaneId !== null || (isMobileViewport && paneScope !== null && !poppedOut);
   const paneActions =
     paneScope && !poppedOut ? (
       <ChatPaneActions
         paneId={paneScope.paneId}
         shortcuts={{ paneClosable: splitPaneId !== null }}
-        panelMenu={splitPaneId ? <PanelMenuItems {...panelToggleControlProps} /> : null}
+        panelMenu={panelTogglesInMenu ? <PanelMenuItems {...panelToggleControlProps} /> : null}
         attention={
-          splitPaneId !== null &&
+          panelTogglesInMenu &&
           panelToggleControlProps.showThreadPanelControl &&
           panelToggleControlProps.threadPanelHasAttention
         }
@@ -4280,9 +4282,9 @@ function ChatViewContent(props: ChatViewProps) {
                 ) : null
               }
             />
-            {splitPaneId === null ? (
+            {panelTogglesInMenu ? null : (
               <PanelLayoutControls {...panelToggleControlProps} showRightPanelControl={false} />
-            ) : null}
+            )}
             {paneActions}
             {paneScope?.topRight !== false ? <ChatToolsToggleSlot /> : null}
           </TooltipProvider>

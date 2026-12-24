@@ -930,7 +930,8 @@ function KeybindingKeyControl({
           }
           size="sm"
           font="mono"
-          className="w-40 max-w-full shrink-0 [&_input]:text-end"
+          align="end"
+          className="w-40 max-w-full shrink-0"
           onFocus={() => setDraft({ isRecording: true })}
           onBlur={() => setDraft({ isRecording: false })}
           onChange={(event) => setKeyDraft(event.currentTarget.value)}

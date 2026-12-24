@@ -158,19 +158,14 @@ export function PairingLinkCreatedDialog({
           </DialogPanel>
         ) : null}
         <DialogFooter variant="bare">
-          <Button
-            size="comfortable"
-            variant="outline"
-            className={ended ? undefined : "sm:me-auto"}
-            onClick={onClose}
-          >
+          <Button variant="outline" className={ended ? undefined : "sm:me-auto"} onClick={onClose}>
             <T context="closes the pairing dialog">Done</T>
           </Button>
           {ended ? null : kind === "relay" ? (
             <CopyRelayInvitation
               ref={copyButtonRef}
               value={value}
-              size="comfortable"
+              size="default"
               variant="default"
               label={gt`Copy for Supaterm`}
             />
@@ -179,14 +174,13 @@ export function PairingLinkCreatedDialog({
               {kind === "words" ? (
                 <CopyRelayInvitation
                   value={result.qrUrl}
-                  size="comfortable"
+                  size="default"
                   variant="outline"
                   label={gt`Copy link`}
                 />
               ) : null}
               <Button
                 ref={copyButtonRef}
-                size="comfortable"
                 onClick={() =>
                   copyToClipboard(kind === "words" ? value.replaceAll("-", " ") : value, undefined)
                 }

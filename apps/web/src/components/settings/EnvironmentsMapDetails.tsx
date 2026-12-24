@@ -650,7 +650,6 @@ function NodeDetails({
         title={gt`${plural(
           { count: incoming.length },
           {
-            "=0": "No known machine links here",
             one: part`Linked from ${n} machine`,
             other: part`Linked from ${n} machines`,
           },

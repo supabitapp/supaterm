@@ -42,7 +42,7 @@ test(
       };
       await deleteNow();
       await screen.getByRole("button", "Deleting…", { exact: true }).waitFor({ state: "hidden" });
-      await screen.getByRole("button", /^Last run/).tap();
+      await screen.getByRole("button", /^Results/).tap();
       const logsResult = browser
         .locator('#storage-cleanup-last-run [data-slot="settings-row"]')
         .filter({ has: screen.getByText("Rotated logs", { exact: true }) });

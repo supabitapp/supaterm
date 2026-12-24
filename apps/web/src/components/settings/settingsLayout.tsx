@@ -231,6 +231,18 @@ export function PolicyTooltip({ children }: { readonly children: string }) {
 
 export const SETTINGS_HEADING_CLASS = "text-sm font-medium text-muted-foreground";
 
+export const SETTINGS_PANE_HEADER_CLASS = "px-3 pt-5 sm:px-4";
+export const SETTINGS_PANE_HEADING_CLASS = "text-xs font-medium text-muted-foreground";
+
+const SETTINGS_SECTION_HEADING = {
+  section: { header: "min-h-7", title: cn("min-h-7", SETTINGS_HEADING_CLASS) },
+  paneTitle: {
+    header: "min-h-7 px-3 sm:px-4",
+    title: "min-h-7 text-base font-semibold text-foreground",
+  },
+  pane: { header: SETTINGS_PANE_HEADER_CLASS, title: SETTINGS_PANE_HEADING_CLASS },
+};
+
 export function SettingsSection({
   title,
   hideTitle = false,
@@ -239,6 +251,7 @@ export function SettingsSection({
   headerAction,
   description,
   variant = "grouped",
+  heading = "section",
   children,
   className,
   ...sectionProps
@@ -251,6 +264,7 @@ export function SettingsSection({
   headerAction?: ReactNode;
   description?: ReactNode;
   variant?: "grouped" | "plain";
+  heading?: keyof typeof SETTINGS_SECTION_HEADING;
   children: ReactNode;
 }) {
   const targetRef = useSettingsSearchTarget<HTMLElement>(sectionProps.id);
@@ -260,7 +274,7 @@ export function SettingsSection({
       {...sectionProps}
       ref={targetRef}
       tabIndex={sectionProps.id ? -1 : sectionProps.tabIndex}
-      className={cn(!hideTitle && "space-y-2", className)}
+      className={cn(!hideTitle && heading === "section" && "space-y-2", className)}
     >
       {hideTitle ? (
         <h2 className="sr-only">{title}</h2>
@@ -268,13 +282,16 @@ export function SettingsSection({
         <div
           data-settings-scroll-target
           data-slot="settings-section-header"
-          className="flex min-h-7 flex-wrap items-center justify-between gap-x-4 gap-y-1"
+          className={cn(
+            "flex flex-wrap items-center justify-between gap-x-4 gap-y-1",
+            SETTINGS_SECTION_HEADING[heading].header,
+          )}
         >
           <div className="flex min-w-0 items-center gap-1">
             <h2
               className={cn(
-                "flex min-h-7 items-center gap-2 wrap-anywhere",
-                SETTINGS_HEADING_CLASS,
+                "flex items-center gap-2 wrap-anywhere",
+                SETTINGS_SECTION_HEADING[heading].title,
               )}
             >
               {icon}
@@ -372,15 +389,15 @@ export function SettingsLinkRow({
   });
 }
 
+const SETTINGS_NOTE_TEXT_CLASS =
+  "text-pretty text-sm leading-normal text-muted-foreground sm:text-xs";
+
 export function SettingsGroupNote({ className, ...props }: ComponentPropsWithoutRef<"p">) {
   return (
     <p
       data-slot="settings-group-note"
       {...props}
-      className={cn(
-        "px-3 py-2.5 text-pretty text-sm leading-normal text-muted-foreground sm:px-4 sm:text-xs",
-        className,
-      )}
+      className={cn("px-3 py-2.5 sm:px-4", SETTINGS_NOTE_TEXT_CLASS, className)}
     />
   );
 }
@@ -444,8 +461,8 @@ function projectOverrides(
  */
 export function SettingsRow({
   title,
+  titleAs = "heading",
   description,
-  descriptionSpansRow = false,
   status,
   resetAction,
   onResetOverride,
@@ -462,9 +479,8 @@ export function SettingsRow({
   ...rowProps
 }: Omit<ComponentPropsWithoutRef<"div">, "title"> & {
   title: ReactNode;
+  titleAs?: "heading" | "note";
   description?: ReactNode;
-  /** For a description that is itself a control: below 32rem it takes the full row under the title and control. */
-  descriptionSpansRow?: boolean;
   status?: ReactNode;
   resetAction?: ReactNode;
   onResetOverride?: () => void;
@@ -625,35 +641,27 @@ export function SettingsRow({
       data-slot="settings-row"
       className={cn(
         "group/settings-row @container/settings-row rounded-xl px-3 sm:px-4 aria-disabled:opacity-64 aria-disabled:[&_*]:text-muted-foreground",
-        children ? "pt-3 pb-1" : "py-3",
+        children ? "pt-3 pb-1" : titleAs === "note" ? "py-1.5" : "py-3",
         className,
       )}
     >
-      <div
-        className={cn(
-          "flex min-h-8 flex-wrap items-center gap-x-3 sm:min-h-7 @min-[32rem]/settings-row:grid @min-[32rem]/settings-row:grid-cols-[minmax(0,1fr)_auto] @min-[32rem]/settings-row:gap-x-6",
-          descriptionSpansRow ? "gap-y-1" : "gap-y-2",
-        )}
-      >
+      <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-2 sm:min-h-7 @min-[32rem]/settings-row:grid @min-[32rem]/settings-row:grid-cols-[minmax(0,1fr)_auto] @min-[32rem]/settings-row:gap-x-6">
         <div
           className={cn(
             "min-w-0 space-y-0.5",
-            descriptionSpansRow
-              ? "@max-[32rem]/settings-row:contents"
-              : description || status
-                ? "flex-[1_1_10rem]"
-                : "flex-[1_1_8rem]",
+            description || status ? "flex-[1_1_10rem]" : "flex-[1_1_8rem]",
           )}
         >
-          <div
-            className={cn(
-              "flex min-h-5 min-w-0 items-center gap-1.5",
-              descriptionSpansRow && "flex-[1_1_8rem]",
+          <div className="flex min-h-5 min-w-0 items-center gap-1.5">
+            {titleAs === "note" ? (
+              <p id={titleId} className={cn("min-w-0", SETTINGS_NOTE_TEXT_CLASS)}>
+                {title}
+              </p>
+            ) : (
+              <h3 id={titleId} className={SETTINGS_ROW_TITLE_CLASS}>
+                {title}
+              </h3>
             )}
-          >
-            <h3 id={titleId} className={SETTINGS_ROW_TITLE_CLASS}>
-              {title}
-            </h3>
             {renderedReset ? (
               <span className="flex size-5 shrink-0 items-center justify-center">
                 {renderedReset}
@@ -672,23 +680,9 @@ export function SettingsRow({
               </span>
             ) : null}
           </div>
-          {description ? (
-            <p
-              className={cn(
-                SETTINGS_ROW_DESCRIPTION_CLASS,
-                descriptionSpansRow && "order-last basis-full",
-              )}
-            >
-              {description}
-            </p>
-          ) : null}
+          {description ? <p className={SETTINGS_ROW_DESCRIPTION_CLASS}>{description}</p> : null}
           {status ? (
-            <div
-              className={cn(
-                "pt-0.5 text-sm text-muted-foreground wrap-anywhere empty:hidden sm:text-xs",
-                descriptionSpansRow && "order-last basis-full",
-              )}
-            >
+            <div className="pt-0.5 text-sm text-muted-foreground wrap-anywhere empty:hidden sm:text-xs">
               {status}
             </div>
           ) : null}

@@ -60,7 +60,11 @@ export function UsageProviderSettings({
         {entries.length === 0 ? (
           <SettingsEmptyRow
             title={gt`No usage sources`}
-            description={gt`Add a hub or an HTTP endpoint to see account quotas next to your providers.`}
+            description={
+              readOnly
+                ? gt`Hubs and HTTP endpoints show account quotas next to your providers.`
+                : gt`Add a hub or an HTTP endpoint to see account quotas next to your providers.`
+            }
           />
         ) : (
           entries.map(([id, source]) => {

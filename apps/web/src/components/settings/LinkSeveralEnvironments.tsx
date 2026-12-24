@@ -27,6 +27,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
+import { Label } from "../ui/label";
 import {
   Dialog,
   DialogClose,
@@ -212,9 +213,9 @@ export function LinkSeveralEnvironmentsDialog({
             ) : (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-foreground">
+                  <Label render={<span />}>
                     <T>Machines</T>
-                  </span>
+                  </Label>
                   <Button
                     type="button"
                     size="xs"

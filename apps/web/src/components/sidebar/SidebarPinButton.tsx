@@ -3,8 +3,13 @@ import { useGT } from "gt-react";
 
 import { useInlineConfirm } from "~/hooks/useInlineConfirm";
 import { useClientSettings } from "~/hooks/useSettings";
+import { cn } from "~/lib/utils";
 
 import { InlineConfirmIcon, InlineConfirmTooltip } from "../InlineConfirm";
+import {
+  SIDEBAR_ROW_ACTION_CLASS_NAME,
+  SIDEBAR_ROW_ACTION_MUTED_CLASS_NAME,
+} from "./sidebarRowLayout";
 
 export function SidebarPinButton({
   pinned,
@@ -44,7 +49,11 @@ export function SidebarPinButton({
             target.onClick(event);
           }}
           onPointerDown={(event) => event.stopPropagation()}
-          className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground/65 outline-none transition-[color,background-color] hover:bg-foreground/8 hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&_svg]:size-3.5"
+          className={cn(
+            SIDEBAR_ROW_ACTION_CLASS_NAME,
+            SIDEBAR_ROW_ACTION_MUTED_CLASS_NAME,
+            "[&_svg]:size-3.5",
+          )}
         />
       }
     >
