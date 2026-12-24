@@ -850,7 +850,7 @@ export function GeneralSettingsPanel() {
         {isElectron && isMacPlatform(navigator.platform) ? (
           <SettingsRow
             {...searchableSetting("agent-dock-signals")}
-            description={gt`Let agents animate, bounce or badge the Dock icon when you ask them to.`}
+            description={gt`Let agents animate the bolt on the Dock icon when you ask them to.`}
             control={
               <SettingsSwitch
                 checked={settings.agentDockSignalsEnabled}

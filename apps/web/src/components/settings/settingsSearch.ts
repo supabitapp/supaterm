@@ -473,7 +473,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "agent-dock-signals",
     title: msg("Dock signals from agents"),
     to: "/settings/general",
-    searchTerms: [msg("dock icon animation bounce badge agent signal")],
+    searchTerms: [msg("dock icon bolt animation color agent signal")],
     desktopOnly: true,
     macOnly: true,
   },

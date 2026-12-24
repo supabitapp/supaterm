@@ -22,14 +22,14 @@ Turn on **Settings → Appearance → Render math** (per device) to render LaTeX
 
 Panel motion follows your operating system's **Reduce Motion** preference. Turn it on to make panels open and close immediately.
 
-## Dock icon signals
+## Dock icon animations
 
-On macOS, you can ask an agent to signal you through Supaterm's Dock icon, for example "bounce the Dock icon when the build finishes" or "put done on the Dock icon". It can replay the launch animation, bounce the icon once, or show a short badge. It can also animate the bolt's dots with a formula of its own, for example "make the bolt ripple like water" or "flash the bolt red", which plays for six seconds. The formula can set each dot's color as well as its brightness.
+On macOS, you can ask an agent to animate the bolt on Supaterm's Dock icon, for example "flash the bolt red when the build fails" or "make the bolt ripple like water". The agent writes a small formula that sets each dot's brightness and color.
 
-- The signal reaches every Supaterm macOS app connected to that environment, including ones connected remotely.
-- A badge stays until you next focus Supaterm. Bounces and badges are skipped while Supaterm is focused.
-- The animation does not play with **Reduce Motion** on, or when the Dock uses a clear or tinted icon style.
-- Turn signals off in **Settings → General → Notifications → Dock signals from agents**.
+- An animation plays for six seconds, then the icon returns to normal.
+- It reaches every Supaterm macOS app connected to that environment, including ones connected remotely.
+- It does not play with **Reduce Motion** on, or when the Dock uses a clear or tinted icon style.
+- Turn it off in **Settings → General → Notifications → Dock signals from agents**.
 
 ## Custom themes
 

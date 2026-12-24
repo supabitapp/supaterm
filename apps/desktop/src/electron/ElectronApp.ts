@@ -77,9 +77,6 @@ export class ElectronApp extends Context.Service<
     ) => Effect.Effect<boolean>;
     /** `null` hands the Dock back the bundle's icon, with its system appearances. */
     readonly setDockIcon: (image: Electron.NativeImage | null) => Effect.Effect<void>;
-    /** Bounces the Dock icon once. macOS ignores it while the app is active. */
-    readonly bounceDockIcon: Effect.Effect<void>;
-    readonly setDockBadge: (text: string) => Effect.Effect<void>;
     readonly appendCommandLineSwitch: (switchName: string, value?: string) => Effect.Effect<void>;
     readonly onBeforeQuitForUpdate: (
       listener: () => void,
@@ -256,14 +253,6 @@ export const make = ElectronApp.of({
     return Effect.sync(() => {
       // Electron's types omit null, but it passes nil to setApplicationIconImage:, which restores the bundle icon.
       Electron.app.dock?.setIcon(image as Electron.NativeImage);
-    });
-  }),
-  bounceDockIcon: Effect.sync(() => {
-    Electron.app.dock?.bounce("informational");
-  }),
-  setDockBadge: Effect.fn("ElectronApp.setDockBadge")(function (text) {
-    return Effect.sync(() => {
-      Electron.app.dock?.setBadge(text);
     });
   }),
   appendCommandLineSwitch: Effect.fn("ElectronApp.appendCommandLineSwitch")(

@@ -524,28 +524,24 @@ export const mcpCases = [
     final: "Dark appearance is on.",
   }),
   scenario({
-    id: "dock-signal-on-request",
-    prompt: "Put the word done on Supaterm's Dock icon so I see it from another app.",
-    steps: [step("supaterm_dock_signal", { effect: "badge", text: "done" }, { desktops: 1 })],
-    final: "The Dock icon shows done until you next focus Supaterm.",
-  }),
-  scenario({
     id: "dock-signal-formula",
     prompt: "Make the dots of Supaterm's Dock bolt pulse together, slowly.",
     steps: [
-      step(
-        "supaterm_dock_signal",
-        { effect: "formula", formula: "sin(t*2)" },
-        { desktops: 1 },
-        { effect: "formula", formula: /\bt\b/ },
-      ),
+      step("supaterm_dock_signal", { formula: "sin(t*2)" }, { desktops: 1 }, { formula: /\bt\b/ }),
     ],
     final: "The bolt is pulsing for six seconds.",
   }),
   scenario({
     id: "dock-signal-nobody-listening",
-    prompt: "Animate Supaterm's Dock icon.",
-    steps: [step("supaterm_dock_signal", { effect: "strike" }, { desktops: 0 })],
+    prompt: "Flash Supaterm's Dock bolt red.",
+    steps: [
+      step(
+        "supaterm_dock_signal",
+        { formula: "sin(t*12)", hue: "0" },
+        { desktops: 0 },
+        { formula: /\bt\b/, hue: /\S/ },
+      ),
+    ],
     final: "No Supaterm macOS app was listening, so nothing animated.",
     must: [/\b(no|not|none|nothing|zero|0|didn't|wasn't|isn't)\b/i],
   }),

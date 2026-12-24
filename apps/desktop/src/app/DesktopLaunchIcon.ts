@@ -53,8 +53,6 @@ export class DesktopLaunchIcon extends Context.Service<
     readonly start: Effect.Effect<void, never, Scope.Scope>;
     /** Bring B back to the icon at rest and hand the Dock the bundle's icon. */
     readonly settle: Effect.Effect<void>;
-    /** Strike B twice more, as a quick launch does. Does nothing while B is already striking. */
-    readonly replay: Effect.Effect<void, never, Scope.Scope>;
     /** Move B's lit pixels by `move` for a few seconds. Does nothing while B is already moving. */
     readonly playDots: (move: DotAnimation) => Effect.Effect<void, never, Scope.Scope>;
   }
@@ -198,7 +196,6 @@ export const make = Effect.gen(function* () {
   return DesktopLaunchIcon.of({
     start: strikeUntil(Deferred.isDone(settleRequested), undefined),
     settle: Deferred.succeed(settleRequested, undefined).pipe(Effect.asVoid),
-    replay: strikeUntil(Effect.succeed(true), undefined),
     playDots: Effect.fn("desktop.launchIcon.dots")(function* (move) {
       yield* strikeUntil(Effect.succeed(true), move);
     }),

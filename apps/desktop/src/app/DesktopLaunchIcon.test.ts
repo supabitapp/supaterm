@@ -100,12 +100,13 @@ const run = (input: {
     yield* TestClock.adjust(Duration.seconds(3));
     const settled = dockIcons.length;
     yield* TestClock.adjust(Duration.seconds(2));
-    // An agent's signal, sent twice at once: the second finds B already striking.
-    yield* launchIcon.replay;
-    yield* launchIcon.replay;
+    // An agent's animation, sent twice at once: the second finds B already moving.
+    const dots = () => () => ({ dx: 0, presence: 1, glow: 1, scale: 1 });
+    yield* launchIcon.playDots(dots);
+    yield* launchIcon.playDots(dots);
     yield* TestClock.adjust(Duration.seconds(1));
     const replaying = dockIcons.length > settled && dockIcons.at(-1) !== null;
-    yield* TestClock.adjust(Duration.seconds(5));
+    yield* TestClock.adjust(Duration.seconds(8));
     const replayed = dockIcons.slice(settled);
     return { atWindow, stillAnimating, settled, replaying, replayed, dockIcons };
   }).pipe(Effect.scoped);
@@ -121,7 +122,7 @@ describe("DesktopLaunchIcon", () => {
     }),
   );
 
-  it.effect("replays one strike at a time, each handing the Dock back the bundle's icon", () =>
+  it.effect("plays one agent animation at a time and hands the Dock back the bundle's icon", () =>
     Effect.gen(function* () {
       const { replaying, replayed } = yield* run({});
 

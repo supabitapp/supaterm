@@ -1603,8 +1603,8 @@ export function summarizeSupatermToolCalls(
             msg`${plural(
               { count },
               {
-                one: part`Signaled on the Dock ${{ count }} time`,
-                other: part`Signaled on the Dock ${{ count }} times`,
+                one: part`Animated the Dock bolt ${{ count }} time`,
+                other: part`Animated the Dock bolt ${{ count }} times`,
               },
             )}`,
           )
@@ -1612,8 +1612,8 @@ export function summarizeSupatermToolCalls(
             msg`${plural(
               { count },
               {
-                one: part`Tried to signal on the Dock ${{ count }} time`,
-                other: part`Tried to signal on the Dock ${{ count }} times`,
+                one: part`Tried to animate the Dock bolt ${{ count }} time`,
+                other: part`Tried to animate the Dock bolt ${{ count }} times`,
               },
             )}`,
           );

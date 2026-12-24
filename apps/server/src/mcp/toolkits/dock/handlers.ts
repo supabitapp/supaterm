@@ -5,31 +5,20 @@ import * as DockSignals from "../../../dockSignals.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { DockToolkit } from "./tools.ts";
 
-const invalid = (message: string) =>
-  new OrchestratorMcpFailure({ code: "invalid_request", message });
-
 export const layer = McpToolAccess.toLayer(DockToolkit, {
-  supaterm_dock_signal: McpToolAccess.actsAsCaller(({ effect, text, formula, hue }) =>
+  supaterm_dock_signal: McpToolAccess.actsAsCaller((signal) =>
     Effect.gen(function* () {
-      const dock = yield* DockSignals.DockSignals;
-      if (effect === "badge") {
-        if (text === undefined) return yield* invalid("`badge` needs `text`.");
-        return yield* dock.send({ effect, text });
-      }
-      if (effect === "formula") {
-        if (formula === undefined) return yield* invalid("`formula` needs `formula`.");
-        for (const [name, source] of [
-          ["formula", formula],
-          ["hue", hue],
-        ] as const) {
-          const compiled = source === undefined ? undefined : compileDotFormula(source);
-          if (compiled?.ok === false) {
-            return yield* invalid(`Nothing was played. \`${name}\`: ${compiled.problem}`);
-          }
+      for (const name of ["formula", "hue"] as const) {
+        const source = signal[name];
+        const compiled = source === undefined ? undefined : compileDotFormula(source);
+        if (compiled?.ok === false) {
+          return yield* new OrchestratorMcpFailure({
+            code: "invalid_request",
+            message: `Nothing was played. \`${name}\`: ${compiled.problem}`,
+          });
         }
-        return yield* dock.send({ effect, formula, ...(hue === undefined ? {} : { hue }) });
       }
-      return yield* dock.send({ effect });
+      return yield* (yield* DockSignals.DockSignals).send(signal);
     }),
   ),
 });

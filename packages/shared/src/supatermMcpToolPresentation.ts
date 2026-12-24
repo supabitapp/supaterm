@@ -483,7 +483,7 @@ const SUPATERM_MCP_TOOL_DEFINITIONS = {
   ),
   supaterm_theme_read: tool(["Read", "Reading", "Read", "themes"], "theme-read"),
   supaterm_theme_set: tool(["Set", "Setting", "Set", "the theme"], "theme-set"),
-  supaterm_dock_signal: tool(["Signal", "Signaling", "Signaled", "on the Dock"], "dock-signal"),
+  supaterm_dock_signal: tool(["Animate", "Animating", "Animated", "the Dock bolt"], "dock-signal"),
   supaterm_mcp_servers_read: tool(["List", "Listing", "Listed", "MCP servers"], "mcp-server-list"),
   supaterm_mcp_server_update: tool(
     ["Set up", "Setting up", "Set up", "an MCP server"],
