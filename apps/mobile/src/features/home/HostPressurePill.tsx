@@ -33,6 +33,7 @@ import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText } from "../../components/ui/AppText";
 import * as Dialog from "../../components/ui/Dialog";
+import { IconButton } from "../../components/ui/IconButton";
 import { Menu } from "../../components/ui/Menu";
 import { SwipeableNotice } from "./SwipeableNotice";
 import { Toast } from "../../components/ui/Toast";
@@ -112,7 +113,6 @@ export function HostPressurePill(props: {
   const title = m(
     only === null ? hostPressureSummary(strained) : hostPressureTitle(only.kinds[0]!, only.label),
   );
-  const otherKinds = only?.kinds.slice(1) ?? [];
   const canHideUntilClear = canHideHostPressureUntilClear(strained);
   const hide = (choice: HostPressureHide) => {
     setExpanded(false);
@@ -137,8 +137,11 @@ export function HostPressurePill(props: {
       <Toast
         message={title}
         description={
-          expanded && otherKinds.length > 0
-            ? otherKinds.map((kind) => m(hostPressureTitle(kind, null))).join(" · ")
+          expanded
+            ? only?.kinds
+                .slice(1)
+                .map((kind) => m(hostPressureTitle(kind, null)))
+                .join(" · ")
             : undefined
         }
         tone="warning"
@@ -363,6 +366,7 @@ function HostPressureAgentRow(props: {
       onConfirm: () => void forceStop(target, runId),
     });
   };
+  const actionsLabel = gt`Thread actions for ${{ title: name }}`;
   const actions = [
     ...(canMove ? [{ id: "move", title: gt`Move`, image: "arrow.left.arrow.right" }] : []),
     ...(props.canForceStop && permitted
@@ -399,14 +403,14 @@ function HostPressureAgentRow(props: {
           {usage}
         </AppText>
       </Pressable>
-      <View className="w-12 items-center justify-center">
+      <View className="w-12 items-center justify-center android:w-[48px]">
         {stopping ? (
           <AppActivityIndicator accessibilityLabel={gt`Force stopping...`} />
         ) : threadId === null || actions.length === 0 ? null : (
           <Menu
             accessible
             accessibilityRole="button"
-            accessibilityLabel={gt`Thread actions for ${{ title: name }}`}
+            accessibilityLabel={actionsLabel}
             actions={actions}
             onPressAction={({ nativeEvent }) => {
               if (nativeEvent.event === "force-stop") return confirmForceStop(threadId);
@@ -417,8 +421,12 @@ function HostPressureAgentRow(props: {
               });
             }}
           >
-            <View className="h-[44px] w-12 items-center justify-center">
-              <SymbolView name="ellipsis" size={18} tintColorClassName="accent-foreground-muted" />
+            <View pointerEvents="none">
+              <IconButton
+                icon="ellipsis"
+                accessibilityLabel={actionsLabel}
+                tintColorClassName="accent-foreground-muted"
+              />
             </View>
           </Menu>
         )}
