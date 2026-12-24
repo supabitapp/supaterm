@@ -206,18 +206,15 @@ jobs:
           echo "GOOGLE_PLAY_JSON_KEY_PATH=$GOOGLE_PLAY_JSON_KEY_PATH" >> "$GITHUB_ENV"
       - name: Read the live store version
         id: live
-        continue-on-error: true
         timeout-minutes: 2
         working-directory: apps/mobile
         run: bundle exec fastlane "$MOBILE_PLATFORM" live_version
       - name: Load release notes credentials
         uses: ./.github/actions/load-release-secrets
-        continue-on-error: true
         with:
           profile: release-notes
           service-account-token: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
       - name: Write store release notes
-        continue-on-error: true
         timeout-minutes: 8
         env:
           LIVE_TAG: ${{ steps.live.outputs.tag }}
@@ -231,6 +228,7 @@ jobs:
             --tag "v$MOBILE_VERSION" \
             --ref "$MOBILE_SOURCE_SHA" \
             --output "$RUNNER_TEMP/store-notes.txt"
+          cat "$RUNNER_TEMP/store-notes.txt" >> "$GITHUB_STEP_SUMMARY"
       - name: Confirm Android still targets the latest stable release after screenshot capture
         if: matrix.platform == 'android'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
@@ -257,13 +255,8 @@ jobs:
         env:
           MOBILE_REVIEW_INVITE_URL: ${{ secrets.MOBILE_REVIEW_INVITE_URL }}
         run: |
-          if [[ -s "$RUNNER_TEMP/store-notes.txt" ]]; then
-            MOBILE_RELEASE_NOTES=$(cat "$RUNNER_TEMP/store-notes.txt")
-            export MOBILE_RELEASE_NOTES
-            cat "$RUNNER_TEMP/store-notes.txt" >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "::warning::No store notes generated. Using the existing $MOBILE_PLATFORM fallback."
-          fi
+          MOBILE_RELEASE_NOTES=$(cat "$RUNNER_TEMP/store-notes.txt")
+          export MOBILE_RELEASE_NOTES
           bundle exec fastlane "$MOBILE_PLATFORM" review
       - name: Remove Google Play credentials
         if: always() && matrix.platform == 'android'

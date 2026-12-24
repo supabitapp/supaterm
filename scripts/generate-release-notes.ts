@@ -25,6 +25,7 @@ const MERGE_COMMIT_SUBJECT = /^Merge pull request #(\d+) from \S+$/;
 const PULL_REQUEST_BODY_LIMIT = 300;
 // GitHub answers 502 when a query takes over 10 seconds, which 100 uncached PR bodies do.
 const PULL_REQUEST_BATCH_SIZE = 25;
+const NOTHING_VISIBLE = "Small behind-the-scenes improvements.";
 const SUMMARY_MODEL = "claude-opus-5-5";
 // The Claude balancer serves Opus only to requests whose system prompt opens with this line.
 const BALANCER_IDENTITY = "You are Claude Code, Anthropic's official CLI for Claude.";
@@ -71,7 +72,7 @@ Up to 4 short sentences. Name only the new features a user would care about most
 - Only list fixes from fix commits. New abilities go in Highlights or nowhere. Say "again" only if the commit says it.
 - Do not repeat a fix that Highlights already covers.
 
-Leave out the whole Fixes section, heading included, when it would have no bullets. When nothing in the release changes what a user sees or does, output only the Highlights heading and this sentence: "Small behind-the-scenes improvements."
+Leave out the whole Fixes section, heading included, when it would have no bullets. When nothing in the release changes what a user sees or does, output only the Highlights heading and this sentence: "${NOTHING_VISIBLE}"
 
 What to pick:
 - Only significant changes a user would notice. Leave out visual polish (focus rings, spacing, colors, animations), layout tweaks, refactors, tests, CI, build, docs, deps, release and update plumbing, internal tooling, and performance or efficiency work a user would not feel.
@@ -97,10 +98,32 @@ Examples of the tone:
 - Bad: "Linked environments recover after the iroh helper restarts (#1009)" Good: "Linked computers no longer stay disconnected after a hiccup (#1009)"
 - Bad: "Hundreds of upstream improvements across every client and provider." Good: name the one or two a user would notice.`;
 
-class EmptyReleaseRangeError extends Schema.TaggedError<EmptyReleaseRangeError>()(
-  "EmptyReleaseRangeError",
-  { range: Schema.String },
-) {}
+class NoPreviousStoreReleaseError extends Schema.TaggedError<NoPreviousStoreReleaseError>()(
+  "NoPreviousStoreReleaseError",
+  { tag: Schema.String },
+) {
+  override get message(): string {
+    return `No stable release before ${this.tag} to compare with.`;
+  }
+}
+
+class IncompleteSummaryError extends Schema.TaggedError<IncompleteSummaryError>()(
+  "IncompleteSummaryError",
+  { stopReason: Schema.NullOr(Schema.String) },
+) {
+  override get message(): string {
+    return `The model returned no complete summary (stop reason: ${this.stopReason}).`;
+  }
+}
+
+class InvalidStoreNoteError extends Schema.TaggedError<InvalidStoreNoteError>()(
+  "InvalidStoreNoteError",
+  { store: Schema.String, text: Schema.String },
+) {
+  override get message(): string {
+    return `The summary breaks the ${this.store} store rules:\n${this.text}`;
+  }
+}
 
 class CommandFailedError extends Schema.TaggedError<CommandFailedError>()("CommandFailedError", {
   command: Schema.String,
@@ -269,6 +292,8 @@ const run = Effect.fn("generateReleaseNotes.run")(function* (
 const decodeJson = <S extends Schema.Top>(schema: S) =>
   Schema.decodeUnknownEffect(Schema.fromJsonString(schema));
 
+const GITHUB_RETRY = { schedule: Schedule.exponential("2 seconds"), times: 3 };
+
 const readCommits = Effect.fn("generateReleaseNotes.readCommits")(function* (
   previousTag: string,
   ref: string,
@@ -303,20 +328,23 @@ const readPullRequests = Effect.fn("generateReleaseNotes.readPullRequests")(func
       )
       .join("\n");
     const query = `query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ${fields} } }`;
-    const response = yield* decodeJson(PullRequestQueryResponse)(
-      yield* run("gh", [
-        "api",
-        "graphql",
-        "-f",
-        `query=${query}`,
-        "-f",
-        `owner=${owner}`,
-        "-f",
-        `name=${name}`,
-      ]).pipe(
-        // gh exits 1 when a number in the batch is not a PR here, such as an issue, yet still prints the rest.
-        Effect.catchTags({ CommandFailedError: (error) => Effect.succeed(error.stdout) }),
-      ),
+    const response = yield* run("gh", [
+      "api",
+      "graphql",
+      "-f",
+      `query=${query}`,
+      "-f",
+      `owner=${owner}`,
+      "-f",
+      `name=${name}`,
+    ]).pipe(
+      Effect.flatMap(decodeJson(PullRequestQueryResponse)),
+      // gh exits 1 when a number in the batch is not a PR here, such as an issue, yet still prints the rest.
+      Effect.catchTags({
+        CommandFailedError: (error) =>
+          decodeJson(PullRequestQueryResponse)(error.stdout).pipe(Effect.mapError(() => error)),
+      }),
+      Effect.retry(GITHUB_RETRY),
     );
     for (const [alias, pullRequest] of Object.entries(response.data.repository)) {
       if (pullRequest) pullRequests.set(Number(alias.slice(2)), pullRequest);
@@ -340,7 +368,7 @@ const readFullChangelog = Effect.fn("generateReleaseNotes.readFullChangelog")(fu
     `target_commitish=${options.ref}`,
     "-f",
     `previous_tag_name=${options.previousTag}`,
-  ]);
+  ]).pipe(Effect.retry(GITHUB_RETRY));
   return (yield* decodeJson(GeneratedNotes)(response)).body;
 });
 
@@ -395,7 +423,11 @@ const summarize = Effect.fn("generateReleaseNotes.summarize")(function* (
       outputTokens: response.usage?.output_tokens,
     }),
   );
-  return summaryText(response);
+  const summary = summaryText(response);
+  if (Option.isNone(summary)) {
+    return yield* new IncompleteSummaryError({ stopReason: response.stop_reason });
+  }
+  return summary.value;
 });
 
 const writeNotes = Effect.fn("generateReleaseNotes.writeNotes")(function* (
@@ -404,9 +436,7 @@ const writeNotes = Effect.fn("generateReleaseNotes.writeNotes")(function* (
   commits: number,
 ) {
   const fs = yield* FileSystem.FileSystem;
-  // Publish uses the file when it exists, so a partial write must never land at `output`.
-  yield* fs.writeFileString(`${output}.tmp`, notes);
-  yield* fs.rename(`${output}.tmp`, output);
+  yield* fs.writeFileString(output, notes);
   yield* Effect.logInfo("release notes written").pipe(Effect.annotateLogs({ output, commits }));
 });
 
@@ -431,24 +461,25 @@ const storeCommand = Command.make(
       const previousTag = yield* resolvePreviousReleaseTag(
         "stable",
         tag,
-        stableTags.includes(liveTag) ? [liveTag] : stableTags,
+        liveTag !== tag && stableTags.includes(liveTag) ? [liveTag] : stableTags,
       );
-      if (!previousTag) return yield* Effect.logWarning("no previous store release tag");
+      if (!previousTag) return yield* new NoPreviousStoreReleaseError({ tag });
       const commits = yield* readCommits(previousTag, ref, [
         "apps/mobile",
         "packages/client-runtime",
       ]);
-      if (!commits.length) return yield* Effect.logInfo("no mobile changes");
+      if (commits.length === 0) return yield* writeNotes(output, NOTHING_VISIBLE, 0);
       const store = STORES[platform];
       const pullRequests = yield* readPullRequests(repository, commits);
       const summary = yield* summarize(
         buildSummaryInput(commits, pullRequests),
         storeInstructions(store),
       );
-      if (Option.isNone(summary) || !isStoreNote(summary.value, store)) {
-        return yield* Effect.logWarning("no publishable store release notes generated");
+      const notes = summary === "NO_CHANGES" ? NOTHING_VISIBLE : summary;
+      if (!isStoreNote(notes, store)) {
+        return yield* new InvalidStoreNoteError({ store: store.name, text: notes });
       }
-      yield* writeNotes(output, summary.value, commits.length);
+      yield* writeNotes(output, notes, commits.length);
     }),
 ).pipe(Command.withDescription("Write plain text release notes for a mobile store."));
 
@@ -456,16 +487,16 @@ const command = Command.make(
   "generate-release-notes",
   {
     ...releaseFlags,
-    previousTag: Flag.String("previous-tag").pipe(Flag.withDescription("Previous release tag.")),
+    previousTag: Flag.String("previous-tag").pipe(
+      Flag.withDescription("Previous release tag."),
+      Flag.withSchema(Schema.NonEmptyString),
+    ),
     version: Flag.String("version").pipe(Flag.withDescription("Version shown in the header.")),
   },
   ({ repository, tag, ref, previousTag, version, output }) =>
     Effect.gen(function* () {
       // The header counts every commit in the range; the summary skips mobile-only work.
       const allCommits = yield* readCommits(previousTag, ref);
-      if (allCommits.length === 0) {
-        return yield* new EmptyReleaseRangeError({ range: `${previousTag}..${ref}` });
-      }
       const commits = allCommits.filter(isReleaseNoteCommit);
       const [pullRequests, fullChangelog] = yield* Effect.all(
         [
@@ -479,17 +510,14 @@ const command = Command.make(
         allCommits.length,
         countContributors(allCommits, pullRequests),
       );
-      // With no summary, write nothing: the release falls back to GitHub's generated notes.
+      // A mobile-only range or a second build of the same commit has nothing to summarize.
       const summary =
         commits.length === 0
-          ? Option.none<string>()
+          ? `## Highlights\n${NOTHING_VISIBLE}`
           : yield* summarize(buildSummaryInput(commits, pullRequests), SUMMARY_INSTRUCTIONS);
-      if (Option.isNone(summary)) {
-        return yield* Effect.logWarning("no release summary, leaving GitHub's notes in place");
-      }
       yield* writeNotes(
         output,
-        assembleReleaseNotes(header, summary.value, fullChangelog),
+        assembleReleaseNotes(header, summary, fullChangelog),
         commits.length,
       );
     }),
