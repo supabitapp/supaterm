@@ -48,7 +48,7 @@ When an outside agent mentions a thread, it gets a link on `app.supaterm.com`, b
 
 - **With the app installed:** the link opens the thread in Supaterm. iPhone, iPad and Android open it directly. On a computer, the page offers **Open in Supaterm**.
 - **Without the app:** the page offers **Open in browser**, which goes to the web address the agent used to reach your environment, and **Get Supaterm**.
-- **Remember for this server** makes later links to the same address go straight to your choice. **Forget** on that page undoes it.
+- **Remember for this server** makes later links to the same address go straight to your choice. **Stop opening in the app** or **Stop opening in the browser** on that page undoes it.
 - The app must already be connected to the environment the thread is on. A link never connects or pairs anything.
 
 Your environment's address travels after the `#` in the link, which browsers do not send, so `app.supaterm.com` does not see it. Anyone you give the link to does.

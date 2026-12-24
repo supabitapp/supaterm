@@ -135,7 +135,7 @@ p{margin:6px 0 0;color:var(--muted);text-wrap:pretty}
 @media (hover:hover){.button:hover{background:var(--hover)}}
 .primary,.primary:hover{background:var(--primary);color:var(--primary-fg)}
 main:has(#web){max-width:484px}
-.remember{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;color:var(--muted);font-size:13px}
+.remember{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;color:var(--muted);font-size:13px}
 .remember label{display:flex;align-items:center;gap:8px;cursor:pointer}
 .remember input{margin:0;accent-color:var(--primary)}
 .forget{padding:0;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
@@ -176,7 +176,7 @@ const content = (page: Page) => {
   </div>
   <div id="remember" class="remember" hidden>
     <label><input id="remember-box" type="checkbox">Remember for this server</label>
-    <button id="forget" class="forget" type="button" hidden>Forget</button>
+    <button id="forget" class="forget" type="button" hidden>Stop opening in the app</button>
   </div>`;
     case "pairing":
       return `<h1 id="title">Pair with Supaterm</h1>
@@ -215,9 +215,9 @@ if (phone) {
 `;
 
 // Anyone can write the web address in the fragment, so the page goes there by itself only when
-// this browser stored that choice, after a pause in which Forget undoes it. No browser says whether
-// an app opened, and Chrome drops repeat launches nobody clicked, so a launch never falls back by
-// itself. Safari shows an error for a missing app, so only Chromium tries the app unasked.
+// this browser stored that choice, after a pause in which that choice can be undone. Chrome drops
+// repeat launches nobody clicked and no browser says whether an app opened, so losing focus only
+// picks the text. Safari shows an error for a missing app, so only Chromium tries the app unasked.
 const THREAD_SCRIPT = `
 const param = ${JSON.stringify(THREAD_LINK_WEB_ORIGIN_PARAM)};
 const ua = navigator.userAgent;
@@ -248,7 +248,6 @@ const browser = element("web");
 const description = element("description");
 const choice = web === null ? null : read();
 const choose = "Open it in the Supaterm app or in your browser.";
-const opening = () => (description.textContent = "Opening Supaterm… If it does not open, choose below.");
 let pending;
 open.href = app;
 if (web !== null) {
@@ -268,6 +267,7 @@ if (web !== null) {
   element("remember").hidden = false;
   box.checked = choice !== null;
   forget.hidden = choice === null;
+  if (choice === "browser") forget.textContent = "Stop opening in the browser";
   forget.onclick = () => {
     write(null);
     clearTimeout(pending);
@@ -280,8 +280,14 @@ if (choice === "browser") {
   description.textContent = "Opening it in your browser…";
   pending = setTimeout(() => location.replace(web), 1500);
 } else if (choice === "app" || (!android && !ios && /Chrome\\//.test(ua))) {
-  opening();
+  let left = false;
+  window.addEventListener("blur", () => (left = true));
+  document.addEventListener("visibilitychange", () => (left = left || document.hidden === true));
+  description.textContent = "Opening Supaterm…";
   location.href = app;
+  pending = setTimeout(() => {
+    if (!left) description.textContent = "Supaterm did not open. Choose below.";
+  }, 3000);
 }
 if (android && navigator.getInstalledRelatedApps) {
   navigator.getInstalledRelatedApps().then((apps) => {
