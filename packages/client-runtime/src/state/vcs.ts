@@ -283,8 +283,8 @@ const reloadRefsWhenRevisionMoves =
         let started = false;
         let seen: number | undefined;
         return readings.pipe(
-          Stream.tap(({ status, failure }) => {
-            if (status === null || failure !== undefined) return Effect.void;
+          Stream.tap(({ status }) => {
+            if (status === null) return Effect.void;
             const previous = seen;
             seen = status.refsRevision ?? previous;
             // A status cached before any poll has no revision, so the first one can follow a fetch.

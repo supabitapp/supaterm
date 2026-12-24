@@ -76,8 +76,6 @@ const subscribeVcsStatus = (cwd: string, mode: StatusMode) => {
   return subscribe(WS_METHODS.subscribeVcsStatus, input);
 };
 
-const retryDelayMs = (failures: number) => Math.min(1_000 * 2 ** failures, 30_000);
-
 // The server ends a stream it cannot open, as while Git's index is locked, so each failure is
 // reported and the stream is asked for again.
 const followVcsStatus = (
@@ -101,7 +99,7 @@ const followVcsStatus = (
           Stream.succeed(Result.fail(error)),
           Stream.unwrap(
             Effect.as(
-              Effect.sleep(retryDelayMs(opened ? 0 : failures)),
+              Effect.sleep(opened ? 1_000 : Math.min(1_000 * 2 ** failures, 30_000)),
               followVcsStatus(cwd, mode, opened ? 1 : failures + 1),
             ),
           ),
