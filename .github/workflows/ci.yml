@@ -92,6 +92,8 @@ jobs:
         uses: ./.github/actions/setup-ci-deps
         with:
           save: "true"
+      - name: Reject paid GitHub runners
+        run: vp run ci-runners:check
       - uses: ./.github/actions/setup-electron
 
       # Files/dependencies are repo-wide; export checks cover clean workspaces only.

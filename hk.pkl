@@ -23,6 +23,10 @@ steps {
   ["merge-conflicts"] = Builtins.check_merge_conflict
   ["case-conflicts"] = Builtins.check_case_conflict
   ["arbitre"] = Builtins.arbitre
+  ["ci-runners"] {
+    glob = List(".github/workflows/*.yml", ".github/workflows/*.yaml")
+    check = "node scripts/check-ci-runners.ts"
+  }
   ["shellcheck"] {
     glob = List("**/*.sh", "**/*.bash")
     check = "shellcheck --severity=warning {{files}}"
