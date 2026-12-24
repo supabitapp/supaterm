@@ -1118,7 +1118,8 @@ function UserTimelineRow({
     !folded || expanded ? (
       <div
         className={cn(
-          "flex max-w-full shrink-0 justify-end",
+          "flex justify-end",
+          note ? "max-w-full shrink-0" : "w-full max-w-[80%] pe-1",
           floatActions && "@min-[37rem]:hidden",
           actionsRevealClassName,
         )}
@@ -1355,18 +1356,14 @@ function UserTimelineRow({
           </div>
         ) : null}
       </div>
-      {/* One wrapper with or without the note, so the actions stay mounted when it goes away. */}
-      {footerActions || note ? (
-        <div
-          className={cn(
-            "flex w-full min-w-0 flex-wrap-reverse items-center justify-end gap-x-2 pe-1",
-            floatActions && !note && "@min-[37rem]:hidden",
-          )}
-        >
+      {note ? (
+        <div className="flex w-full max-w-[80%] min-w-0 flex-wrap-reverse items-center justify-end gap-x-2 pe-1">
           {footerActions}
           {note}
         </div>
-      ) : null}
+      ) : (
+        footerActions
+      )}
     </div>
   );
 }
