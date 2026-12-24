@@ -44,7 +44,7 @@ test(
       await screen.getByRole("button", "Deleting…", { exact: true }).waitFor({ state: "hidden" });
       await screen.getByRole("button", /^Last run/).tap();
       const logsResult = browser
-        .locator('#storage-cleanup-last-run [data-slot="settings-row"]')
+        .locator('#storage-cleanup-last-run [data-slot="table-row"]')
         .filter({ has: screen.getByText("Rotated logs", { exact: true }) });
       await logsResult.getByText("No expired files", { exact: true }).waitFor();
 
