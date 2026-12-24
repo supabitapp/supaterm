@@ -1103,6 +1103,7 @@ const KeybindingSettingsRow = memo(function KeybindingSettingsRow(props: Keybind
       id={anchorId}
       className="group/row py-2"
       title={<KeybindingRowTitle row={row} />}
+      descriptionSpansRow
       description={
         row.isUnassigned && !editor.isDirty ? (
           <T>No keyboard shortcut assigned. Click Unassigned to set one.</T>
@@ -1421,6 +1422,7 @@ function KeybindingsGroups(props: KeybindingsGroupsProps) {
             id={anchorIds.get(row.id)}
             className="py-2"
             title={<KeybindingRowTitle row={row} />}
+            descriptionSpansRow
             description={row.when || undefined}
             control={
               row.isUnassigned || !row.binding ? (

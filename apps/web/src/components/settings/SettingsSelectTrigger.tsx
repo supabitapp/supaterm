@@ -15,7 +15,8 @@ export function SettingsSelectTrigger({
       ref={ref}
       variant="ghost"
       size="comfortable"
-      className="-mx-2 -my-1.5 w-auto max-w-[calc(100%+1rem)] @min-[32rem]/settings-row:w-56"
+      className="-mx-2 -my-1.5 w-auto max-w-[calc(100%+1rem)]"
+      data-settings-value=""
       aria-label={label}
     >
       <SelectValue className="text-end">

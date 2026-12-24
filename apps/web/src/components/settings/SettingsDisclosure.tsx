@@ -22,11 +22,13 @@ export function SettingsDisclosure({
   return (
     <Collapsible id={id} ref={targetRef} tabIndex={-1} open={open} onOpenChange={setOpen}>
       <div data-settings-scroll-target className="px-1 sm:px-2">
-        <CollapsibleTrigger className="flex min-h-11 w-full items-center gap-2 rounded-md px-2 text-start text-sm font-medium outline-none hover:bg-foreground/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+        <CollapsibleTrigger className="flex min-h-11 w-full items-center gap-2 rounded-md px-2 text-start text-base font-medium outline-none hover:bg-foreground/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:text-sm">
           <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-0.5 py-2 wrap-anywhere">
             <span className="text-pretty">{title}</span>
             {summary ? (
-              <span className="text-xs font-normal text-muted-foreground">{summary}</span>
+              <span className="text-sm font-normal text-muted-foreground sm:text-xs">
+                {summary}
+              </span>
             ) : null}
           </span>
           <ChevronRightIcon
@@ -39,7 +41,7 @@ export function SettingsDisclosure({
         </CollapsibleTrigger>
       </div>
       <CollapsiblePanel>
-        <div className="*:border-t *:border-border/50 [&>[data-slot=settings-row]]:rounded-none">
+        <div className="ms-3 mb-2 border-s border-border/50 ps-1 sm:ms-4 dark:border-white/8 [&>[data-slot=settings-row]]:rounded-none">
           {children}
         </div>
       </CollapsiblePanel>
