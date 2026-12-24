@@ -97,7 +97,7 @@ export const DEFAULT_SIDEBAR_PROJECT_SORT_ORDER: SidebarProjectSortOrder = "upda
 
 export const SidebarThreadGrouping = Schema.Literals(["project", "date", "environment", "none"]);
 export type SidebarThreadGrouping = typeof SidebarThreadGrouping.Type;
-export const DEFAULT_SIDEBAR_THREAD_GROUPING: SidebarThreadGrouping = "project";
+export const DEFAULT_SIDEBAR_THREAD_GROUPING: SidebarThreadGrouping = "none";
 
 export const SidebarThreadRows = Schema.Literals(["compact", "detailed"]);
 export type SidebarThreadRows = typeof SidebarThreadRows.Type;
