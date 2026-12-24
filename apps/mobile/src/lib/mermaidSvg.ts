@@ -37,13 +37,24 @@ function mixColors(first: string, percent: string, second: string) {
   return `rgba(${rgb.join(",")},${alpha})`;
 }
 
+// A diagram sets its own palette variables, which can refer to each other and grow without end.
+const MAX_RESOLVED_CHARS = 2_048;
+
+// react-native-svg camel-cases style names, so `--pele-series-1` arrives as `-PeleSeries-1`.
+function customProperty(key: string) {
+  return /^-[-A-Z]/.test(key)
+    ? key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)
+    : null;
+}
+
 export function nativeDiagramStyles(root: XmlAST, palette: Readonly<Record<string, string>>) {
   function visit(node: XmlAST, inherited: Readonly<Record<string, string>>, color: string) {
     const style = node.props.style;
     const props = { ...node.props, ...(typeof style === "object" ? style : {}) };
     const variables: Record<string, string> = { ...inherited };
     for (const [key, value] of Object.entries(props)) {
-      if (key.startsWith("--") && typeof value === "string") variables[key] = value;
+      const name = customProperty(key);
+      if (name && typeof value === "string") variables[name] = value;
     }
     function resolve(value: string): string {
       let result = value;
@@ -57,6 +68,7 @@ export function nativeDiagramStyles(root: XmlAST, palette: Readonly<Record<strin
           },
         );
         if (next === result) throw new Error("Unsupported diagram theme expression");
+        if (next.length > MAX_RESOLVED_CHARS) throw new Error("Oversized diagram theme expression");
         result = next;
       }
       if (result.includes("var(")) throw new Error("Recursive diagram theme variable");
@@ -68,7 +80,7 @@ export function nativeDiagramStyles(root: XmlAST, palette: Readonly<Record<strin
     const ownColor = typeof props.color === "string" ? resolve(props.color) : color;
     node.props = {};
     for (const [key, value] of Object.entries(props)) {
-      if (key.startsWith("--") || key === "style" || key === "maxWidth" || value === undefined)
+      if (customProperty(key) || key === "style" || key === "maxWidth" || value === undefined)
         continue;
       if (key === "height" && value === "auto") continue;
       if (typeof value === "number") {

@@ -110,10 +110,10 @@ describe("native diagram styles", () => {
     ]);
   });
 
-  it("applies inherited theme aliases, group tints and author overrides to native props", () => {
+  it("applies inherited theme aliases, diagram palettes, group tints and author overrides to native props", () => {
     let props: unknown;
     parse(
-      '<svg style="--_fg:var(--pele-fg,#000);--_r:var(--pele-radius,4px);color:var(--_fg);font:16px sans-serif"><g fill="color-mix(in srgb,var(--pele-surface-alt) 50%,var(--pele-bg))"><rect width="30" height="20" fill="currentColor" style="rx:var(--_r);fill:#abcdef"/></g></svg>',
+      '<svg style="--_fg:var(--pele-fg,#000);--_r:var(--pele-radius,4px);color:var(--_fg);font:16px sans-serif;--pele-series-1:#0b3d91"><g fill="color-mix(in srgb,var(--pele-surface-alt) 50%,var(--pele-bg))" stroke="var(--pele-series-1,#4c78a8)"><rect width="30" height="20" fill="currentColor" style="rx:var(--_r);fill:#abcdef"/></g></svg>',
       (root) => {
         nativeDiagramStyles(root, palette);
         const group = root.children[0];
@@ -126,16 +126,20 @@ describe("native diagram styles", () => {
     );
     expect(props).toEqual({
       root: { color: "#eeeeee", font: "16px sans-serif" },
-      group: { fill: "rgba(32,44,56,1)" },
+      group: { fill: "rgba(32,44,56,1)", stroke: "#0b3d91" },
       rect: { width: "30", height: "20", fill: "#abcdef", rx: "4px" },
     });
   });
 
-  it("rejects unresolved author variables so the caller can show source", () => {
-    expect(() =>
-      parse('<svg><rect fill="var(--unknown)" /></svg>', (root) =>
-        nativeDiagramStyles(root, palette),
-      ),
-    ).toThrow();
+  it("rejects unresolved and runaway author variables so the caller can show source", () => {
+    const runaway = [1, 2, 3, 4, 5, 6, 7]
+      .map((series) => `--pele-series-${series}:${`var(--pele-series-${series + 1})`.repeat(6)}`)
+      .join(";");
+    for (const svg of [
+      '<svg><rect fill="var(--unknown)" /></svg>',
+      `<svg style="${runaway};--pele-series-8:#000000"><rect fill="var(--pele-series-1,#4c78a8)" /></svg>`,
+    ]) {
+      expect(() => parse(svg, (root) => nativeDiagramStyles(root, palette))).toThrow();
+    }
   });
 });

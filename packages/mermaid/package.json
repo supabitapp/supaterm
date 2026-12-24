@@ -10,7 +10,7 @@
     "test": "vp test run --config ../../vite.config.ts --dir ."
   },
   "dependencies": {
-    "pele": "1.9.0"
+    "pele": "1.13.0"
   },
   "devDependencies": {
     "@types/node": "catalog:",
