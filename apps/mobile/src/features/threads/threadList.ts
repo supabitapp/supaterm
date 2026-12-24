@@ -722,6 +722,8 @@ export interface ThreadListGroupHeaderListItem {
   readonly attention: readonly ThreadAttention[];
   readonly expanded: boolean;
   readonly disabled: boolean;
+  /** Ends the Pinned section above, which has no other boundary when the list is grouped. */
+  readonly divider: boolean;
 }
 
 export type ThreadListRowItem =
@@ -755,7 +757,8 @@ export function threadListRowsAreEqual(
         previous.count === item.count &&
         previous.attention.join() === item.attention.join() &&
         previous.expanded === item.expanded &&
-        previous.disabled === item.disabled
+        previous.disabled === item.disabled &&
+        previous.divider === item.divider
       );
     case "list-thread":
       return (
@@ -997,6 +1000,7 @@ function buildShelfListItems(
         attention: group.attention,
         expanded: !group.collapsed,
         disabled: shelfDisabled,
+        divider: pinnedCount > 0 && group === input.inboxGroups[0],
       });
       const showProjectIcon = group.projectKey === null;
       result.push(
