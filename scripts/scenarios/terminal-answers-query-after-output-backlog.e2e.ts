@@ -102,10 +102,15 @@ test(
       };
     });
 
+    await supaterm.open("/settings/appearance");
+    await screen.getByRole("combobox", "Sidebar thread rows", { exact: true }).tap();
+    await screen.getByRole("option", "Detailed", { exact: true }).tap();
+    await screen.getByRole("button", "Customize", { exact: true }).waitFor();
     await supaterm.open(thread);
     // Opens the probe's terminal; the drawer toggle can race the terminal list and start a shell.
     await screen.getByRole("button", "1 terminal process running. Open terminal").tap();
     const input = screen.getByLabel("Terminal input");
+    const mac = await browser.evaluate(() => /mac/i.test(navigator.platform));
     const terminalText = async () => {
       await browser.evaluate(() => {
         delete document.body.dataset.terminalCopy;
@@ -119,8 +124,8 @@ test(
         return null;
       });
       await input.focus();
-      await browser.keyboard.press("Control+Shift+A");
-      await browser.keyboard.press("Control+Shift+C");
+      await browser.keyboard.press(mac ? "Meta+A" : "Control+Shift+A");
+      await browser.keyboard.press(mac ? "Meta+Shift+C" : "Control+Shift+C");
       return browser.evaluate(() => document.body.dataset.terminalCopy ?? "");
     };
     await expect.poll(terminalText).toContain("Press b to run the build");
