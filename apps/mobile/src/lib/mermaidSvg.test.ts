@@ -131,11 +131,15 @@ describe("native diagram styles", () => {
     });
   });
 
-  it("rejects unresolved author variables so the caller can show source", () => {
-    expect(() =>
-      parse('<svg><rect fill="var(--unknown)" /></svg>', (root) =>
-        nativeDiagramStyles(root, palette),
-      ),
-    ).toThrow();
+  it("rejects unresolved and runaway author variables so the caller can show source", () => {
+    const runaway = [1, 2, 3, 4, 5, 6, 7]
+      .map((series) => `--pele-series-${series}:${`var(--pele-series-${series + 1})`.repeat(6)}`)
+      .join(";");
+    for (const svg of [
+      '<svg><rect fill="var(--unknown)" /></svg>',
+      `<svg style="${runaway};--pele-series-8:#000000"><rect fill="var(--pele-series-1,#4c78a8)" /></svg>`,
+    ]) {
+      expect(() => parse(svg, (root) => nativeDiagramStyles(root, palette))).toThrow();
+    }
   });
 });

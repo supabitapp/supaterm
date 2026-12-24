@@ -37,10 +37,14 @@ function mixColors(first: string, percent: string, second: string) {
   return `rgba(${rgb.join(",")},${alpha})`;
 }
 
+// A diagram sets its own palette variables, which can refer to each other and grow without end.
+const MAX_RESOLVED_CHARS = 2_048;
+
 // react-native-svg camel-cases style names, so `--pele-series-1` arrives as `-PeleSeries-1`.
 function customProperty(key: string) {
-  if (key.startsWith("--")) return key;
-  return /^-[A-Z]/.test(key) ? key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`) : null;
+  return /^-[-A-Z]/.test(key)
+    ? key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)
+    : null;
 }
 
 export function nativeDiagramStyles(root: XmlAST, palette: Readonly<Record<string, string>>) {
@@ -64,6 +68,7 @@ export function nativeDiagramStyles(root: XmlAST, palette: Readonly<Record<strin
           },
         );
         if (next === result) throw new Error("Unsupported diagram theme expression");
+        if (next.length > MAX_RESOLVED_CHARS) throw new Error("Oversized diagram theme expression");
         result = next;
       }
       if (result.includes("var(")) throw new Error("Recursive diagram theme variable");
