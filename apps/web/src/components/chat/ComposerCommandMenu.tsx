@@ -210,6 +210,8 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
     };
   }, [props.listId]);
 
+  const labelKind = props.items[0]?.type === "slash-command" ? "slash-command" : props.triggerKind;
+
   return (
     <Command
       autoHighlight={false}
@@ -242,15 +244,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
         {props.items.length > 0 ? (
           <CommandList
             id={props.listId}
-            aria-label={
-              props.triggerKind
-                ? m(
-                    LISTBOX_LABEL_BY_TRIGGER[
-                      props.items[0]?.type === "slash-command" ? "slash-command" : props.triggerKind
-                    ],
-                  )
-                : undefined
-            }
+            aria-label={labelKind ? m(LISTBOX_LABEL_BY_TRIGGER[labelKind]) : undefined}
             className="min-h-0 scroll-pb-6"
             scrollAreaClassName="max-h-72"
           >

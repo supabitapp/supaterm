@@ -397,14 +397,13 @@ export function useComposerMenuItems({
       );
     }
     if (composerTrigger.kind === "skill" || composerTrigger.kind === "slash-skill") {
-      const inlineCommandItems = isInlineSecretCommandTrigger(composerTrigger)
-        ? secretCommandItems
-        : [];
-      if (composerTrigger.kind === "slash-skill" && !showSkillsInSlashMenu) {
-        return [...inlineCommandItems];
-      }
-      const skillItems = searchProviderSkills(selectedProviderSkills, composerTrigger.query).map(
-        (skill) => ({
+      const matchedSkills =
+        composerTrigger.kind === "skill" || showSkillsInSlashMenu
+          ? searchProviderSkills(selectedProviderSkills, composerTrigger.query)
+          : [];
+      return [
+        ...(isInlineSecretCommandTrigger(composerTrigger) ? secretCommandItems : []),
+        ...matchedSkills.map((skill) => ({
           id: `skill:${selectedProvider}:${skill.name}`,
           type: "skill" as const,
           provider: selectedProvider,
@@ -414,9 +413,8 @@ export function useComposerMenuItems({
             skill.shortDescription ??
             skill.description ??
             (skill.scope ? `${skill.scope} skill` : gt`Run provider skill`),
-        }),
-      );
-      return [...inlineCommandItems, ...skillItems];
+        })),
+      ];
     }
     if (
       composerTrigger.kind === "pull-request" &&

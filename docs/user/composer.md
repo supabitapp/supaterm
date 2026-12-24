@@ -136,7 +136,7 @@ When a turn ends with commands, monitors, or subagents still running, a line at 
 
 ## Commands and skills
 
-Type `/` at the start of a message for commands, or `$` anywhere for skills from the selected environment and provider. Later in a message, `/` suggests skills too, so paths like `/tmp` stay as typed unless you pick a suggestion.
+Type `/` at the start of a message for commands, or `$` anywhere for skills from the selected environment and provider. Later in a message, `/` suggests skills and [`/secret`](./secrets.md#add-a-secret-to-a-message), so paths like `/tmp` stay as typed unless you pick a suggestion.
 
 Type `:skill-name` to use the same skill picker as a text expander on web, desktop, or mobile. Choosing a local skill inserts its instructions into your draft, without the YAML metadata. Edit or remove the text before sending; the skill file stays available for reuse. Unreadable or truncated files leave your draft unchanged. Remote-only skills still use `$` invocation.
 

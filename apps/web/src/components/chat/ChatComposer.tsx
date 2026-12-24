@@ -246,6 +246,7 @@ import {
 import {
   canReferenceThread,
   toKindScopedComposerContextId,
+  isInsideMarkdownCode,
 } from "@supaterm/shared/composerContextReferences";
 import {
   shouldUseCompactComposerPrimaryActions,
@@ -1612,7 +1613,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     sideChatAvailable: props.sideChatAvailable === true,
     freshSessionAvailable: props.onFreshSession !== undefined,
     forkAvailable: props.onForkLatest !== undefined,
-    secretAvailable: canStorePastedSecrets && !requiresSelections,
+    secretAvailable:
+      canStorePastedSecrets &&
+      !requiresSelections &&
+      composerTrigger !== null &&
+      !isInsideMarkdownCode(
+        activePendingProgress?.customAnswer ?? prompt,
+        composerTrigger.rangeEnd,
+      ),
     selectedProvider,
     selectedProviderSkills:
       composerTrigger &&
