@@ -7,6 +7,7 @@ import {
   type DevicePlatformAvailability,
   DeviceSimlockIdentityError,
   type DeviceSimlockIdentityInput,
+  type ServerSettingsError,
   type SettingsSecretValue,
   type SimlockDeviceHostConfig,
   SimlockGatewayUrl,
@@ -279,6 +280,8 @@ export const make = Effect.fn("SimlockDeviceHost.make")(function* (
   config: SimlockDeviceHostConfig,
   agentDeviceCli: AgentDeviceCli,
   onLeaseEnded: Effect.Effect<void>,
+  /** This host as settings save it now, which may be newer than `config`. */
+  savedConfig: Effect.Effect<SimlockDeviceHostConfig | undefined, ServerSettingsError>,
 ) {
   const http = yield* HttpClient.HttpClient;
   const fs = yield* FileSystem.FileSystem;
@@ -312,7 +315,9 @@ export const make = Effect.fn("SimlockDeviceHost.make")(function* (
       ...(cause === undefined ? {} : { cause }),
     });
 
-  const currentToken = resolveSimlockToken(secrets, gateway, config, environment).pipe(
+  // The saved token may already belong to a gateway that replaced this host's.
+  const currentToken = savedConfig.pipe(
+    Effect.flatMap((saved) => resolveSimlockToken(secrets, gateway, saved, environment)),
     Effect.mapError((error) => unavailable(error.message, error)),
     Effect.flatMap((token) =>
       token
