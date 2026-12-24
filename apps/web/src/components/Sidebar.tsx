@@ -4119,6 +4119,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               marker="active-header"
                               label={needsYouLabel}
                               visible={from !== null}
+                              divider={pinnedThreads.length > 0 && firstRow?.kind === "group"}
                               isDropTarget={dragTargetSection === "active"}
                             />
                           ),

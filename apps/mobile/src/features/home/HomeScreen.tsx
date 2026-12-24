@@ -697,6 +697,7 @@ export function HomeScreen(props: HomeScreenProps) {
           count={item.count}
           attention={item.attention}
           disabled={item.disabled}
+          divider={item.divider}
           expanded={item.expanded}
           onToggle={toggleGroup}
         />
