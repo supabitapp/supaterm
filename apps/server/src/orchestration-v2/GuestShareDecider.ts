@@ -64,7 +64,7 @@ export function decideGuestShareCommand(input: {
  * command. It says how the message came, not who sent it: told it was not the owner, agents
  * refused ordinary work.
  */
-export const guestMessageForAgent = (text: string) => `Sent through this thread's link:\n\n${text}`;
+const guestMessageForAgent = (text: string) => `Sent through this thread's link:\n\n${text}`;
 
 /** Whether `shareId` is the thread's live link and lets its guests act. */
 export function guestMaySend(
