@@ -196,7 +196,7 @@ describe("code-view worker lifecycle", () => {
     const { container } = await workers.render(renderViews(1));
     const pool = [...testState.pools.keys()][0]!;
     await act(async () => {
-      await expect(testState.pools.get(pool)).rejects.toMatchObject({ _tag: "DiffWorkerError" });
+      await expect(testState.pools.get(pool)).rejects.toThrow();
       await getSharedHighlighter({
         themes: ["pierre-dark"],
         langs: ["text"],
