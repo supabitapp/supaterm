@@ -185,6 +185,8 @@ describe("ServerSettings secret providers", () => {
         driver: "codex",
         environment: [
           { name: "OPENAI_API_KEY", sensitive: true, value: "", secret },
+          { name: "UNFLAGGED_KEY", secret },
+          { name: "MISFLAGGED_KEY", sensitive: false, secret },
           { name: "BASE_URL", value: "https://example.test" },
         ],
       },
@@ -194,17 +196,23 @@ describe("ServerSettings secret providers", () => {
       .providerInstances[ProviderInstanceId.make("codex")]?.environment;
     expect(environment).toEqual([
       { name: "OPENAI_API_KEY", value: secret, sensitive: true },
+      { name: "UNFLAGGED_KEY", value: secret, sensitive: true },
+      { name: "MISFLAGGED_KEY", value: secret, sensitive: true },
       { name: "BASE_URL", value: "https://example.test", sensitive: false },
     ]);
 
     const encoded = encodeProviderInstanceEnvironment(environment ?? []);
     expect(encoded).toEqual([
       { name: "OPENAI_API_KEY", value: "", sensitive: true, secret },
+      { name: "UNFLAGGED_KEY", value: "", sensitive: true, secret },
+      { name: "MISFLAGGED_KEY", value: "", sensitive: true, secret },
       { name: "BASE_URL", value: "https://example.test", sensitive: false },
     ]);
     expect(decodeProviderInstanceEnvironment(encoded)).toEqual(environment);
     expect(decodeStringOnlyEnvironment(encoded)).toEqual([
       { name: "OPENAI_API_KEY", value: "", sensitive: true },
+      { name: "UNFLAGGED_KEY", value: "", sensitive: true },
+      { name: "MISFLAGGED_KEY", value: "", sensitive: true },
       { name: "BASE_URL", value: "https://example.test", sensitive: false },
     ]);
 

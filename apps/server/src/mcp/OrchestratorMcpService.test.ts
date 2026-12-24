@@ -4018,6 +4018,27 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           }),
       });
 
+    it.effect("lists a webhook task without its URL to a caller that may run it", () =>
+      Effect.gen(function* () {
+        const path = "/api/hooks/scheduled/private-token";
+        const hook = task({
+          schedule: { type: "webhook", signature: null },
+          webhook: { path, url: `https://supaterm.example${path}`, hasSecret: false },
+        });
+        const mcp = yield* OrchestratorMcpService.OrchestratorMcpService.pipe(
+          Effect.provide(service([hook], null)),
+        );
+        for (const input of [{ projectId }, { projectId, scheduledTaskId: hook.id }]) {
+          const { tasks } = yield* mcp.listScheduledTasks(supervisedClient, input);
+          assert.deepEqual(
+            tasks.map((summary) => [summary.scheduledTaskId, summary.webhookSignature]),
+            [[hook.id, "none"]],
+          );
+          assert.notInclude(JSON.stringify(tasks), "private-token");
+        }
+      }),
+    );
+
     it.effect("lists tasks without their prompts unless one task is named", () =>
       Effect.gen(function* () {
         const named = task({});
