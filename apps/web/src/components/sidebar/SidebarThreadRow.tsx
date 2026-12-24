@@ -1302,7 +1302,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             aria-label={gt`Dismiss Woke notification`}
             onClick={handleAcknowledgeWokeClick}
             onPointerDown={(event) => event.stopPropagation()}
-            className="inline-flex h-5 shrink-0 cursor-pointer items-center rounded-sm text-info-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-info-foreground outline-none transition-[color,background-color] hover:bg-foreground/8 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           />
         }
         label={
@@ -1397,7 +1397,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         // Zero width rather than unmounted, so Tab still reaches the buttons.
         <span
           className={cn(
-            "flex items-center gap-1.5",
+            "flex items-center",
+            isParked
+              ? "gap-1.5"
+              : snoozeMenuOpen
+                ? "-me-1"
+                : "group-any-hover/sidebar-row:-me-1 has-[:focus-visible]:-me-1",
             !snoozeMenuOpen &&
               "pointer-events-none w-0 overflow-hidden opacity-0 group-any-hover/sidebar-row:pointer-events-auto group-any-hover/sidebar-row:w-auto group-any-hover/sidebar-row:opacity-100 has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:w-auto has-[:focus-visible]:opacity-100",
           )}

@@ -111,6 +111,7 @@ import { getDiffHeaderClickAction } from "./diffs/diffHeaderClick";
 import { Button, InlineButton } from "./ui/button";
 import { Kbd } from "./ui/kbd";
 import { ToggleGroup, Toggle } from "./ui/toggle-group";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";
 import { Switch } from "./ui/switch";
 import {
   Combobox,
@@ -1377,9 +1378,12 @@ export default function DiffPanel({
   };
 
   const Icon = allDiffFilesCollapsed ? ChevronsUpDownIcon : ChevronsDownUpIcon;
-  // Two pickers leave no room for these in a phone-width panel, where a split view cannot fit anyway.
-  const narrowHeaderHidden =
-    repositorySections.length > 0 ? "@max-[30rem]/diff-header:hidden" : undefined;
+  // The pickers leave no room for these in a narrow panel, where a split view cannot fit anyway.
+  const narrowStatHidden = "@max-[32.5rem]/diff-header:hidden";
+  const narrowLayoutHidden =
+    repositorySections.length > 0
+      ? "@max-[30rem]/diff-header:hidden"
+      : "@max-[27.5rem]/diff-header:hidden";
   const headerRow = (
     <>
       <div className="flex min-w-0 flex-1 items-center gap-3 [-webkit-app-region:no-drag]">
@@ -1690,7 +1694,7 @@ export default function DiffPanel({
             <Tooltip>
               <TooltipTrigger
                 render={
-                  <span className="flex min-w-[min(3rem,calc(100%-2.75rem))] items-center gap-2 overflow-hidden" />
+                  <span className="flex min-w-[min(3rem,calc(100%-2.75rem))] shrink-999 items-center gap-2 overflow-hidden @max-[40rem]/diff-header:hidden" />
                 }
               >
                 <span dir="ltr" className="min-w-0 max-w-48 truncate">
@@ -1716,7 +1720,7 @@ export default function DiffPanel({
             >
               <ComboboxTrigger
                 render={<Button variant="ghost-muted" size="xs" />}
-                className="min-w-9 max-w-48 @max-[20rem]/diff-refs:shrink"
+                className="min-w-9 max-w-48 shrink"
                 aria-label={gt`Change comparison target. Currently ${{ base: comparisonBaseRef }}`}
               >
                 <span dir="ltr" className="min-w-0 truncate">
@@ -1730,7 +1734,7 @@ export default function DiffPanel({
               >
                 <ComboboxSearchInput
                   dir="ltr"
-                  placeholder={gt`Search refs...`}
+                  placeholder={gt`Search refs…`}
                   value={baseRefQuery}
                   onChange={(event) => setBaseRefQuery(event.target.value)}
                 />
@@ -1837,7 +1841,7 @@ export default function DiffPanel({
         )}
       >
         {codeViewFiles.length > 0 || (isGitSelection && selectedGitSource?.files?.length) ? (
-          <span className={cn("contents", narrowHeaderHidden)}>
+          <span className={cn("contents", narrowStatHidden)}>
             <DiffStatLabel
               additions={diffLineStat.additions}
               deletions={diffLineStat.deletions}
@@ -1851,7 +1855,7 @@ export default function DiffPanel({
             render={
               <Button
                 type="button"
-                size="icon-sm"
+                size="icon-xs"
                 variant="ghost"
                 aria-label={isRefreshingDiff ? gt`Refreshing diff` : gt`Refresh diff`}
                 onClick={refreshDiffFromUserAction}
@@ -1867,7 +1871,7 @@ export default function DiffPanel({
             render={
               <Button
                 type="button"
-                size="icon-sm"
+                size="icon-xs"
                 variant="ghost"
                 aria-label={allDiffFilesCollapsed ? gt`Expand all files` : gt`Collapse all files`}
                 onClick={toggleDiffFileCollapse}
@@ -1878,7 +1882,7 @@ export default function DiffPanel({
             <Icon className="size-3.5" />
           </SharedTooltipTrigger>
         )}
-        <span className={cn("contents", narrowHeaderHidden)}>
+        <span className={cn("contents", narrowLayoutHidden)}>
           <ToggleGroup
             aria-label={gt`Diff layout`}
             className="shrink-0"
@@ -1903,8 +1907,9 @@ export default function DiffPanel({
           render={
             <Toggle
               aria-label={wordWrap ? gt`Disable diff line wrapping` : gt`Enable diff line wrapping`}
+              className="w-6"
               variant="ghost"
-              size="sm"
+              size="segmented"
               pressed={wordWrap}
               onPressedChange={(pressed) => {
                 setWordWrapOverride(Boolean(pressed));
@@ -1921,8 +1926,9 @@ export default function DiffPanel({
               aria-label={
                 diffIgnoreWhitespace ? gt`Show whitespace changes` : gt`Hide whitespace changes`
               }
+              className="w-6"
               variant="ghost"
-              size="sm"
+              size="segmented"
               pressed={diffIgnoreWhitespace}
               onPressedChange={(pressed) => {
                 useDiffPanelSessionStore.getState().setIgnoreWhitespace(Boolean(pressed));
@@ -1938,8 +1944,9 @@ export default function DiffPanel({
             render={
               <Toggle
                 aria-label={gt`Hide test files`}
+                className="w-6"
                 variant="ghost"
-                size="sm"
+                size="segmented"
                 pressed={hideTestFiles}
                 onPressedChange={(pressed) => setHideTestFiles(Boolean(pressed))}
               />
@@ -1964,8 +1971,9 @@ export default function DiffPanel({
             render={
               <Toggle
                 aria-label={fileTreeOpen ? gt`Hide file tree` : gt`Show file tree`}
+                className="w-6"
                 variant="ghost"
-                size="sm"
+                size="segmented"
                 pressed={fileTreeOpen}
                 onPressedChange={(pressed) => setFileTreeOpen(Boolean(pressed))}
               />
@@ -2036,13 +2044,33 @@ export default function DiffPanel({
               isLoadingSelectedPatch ? (
                 <DiffPanelLoadingState label={selectedPatchLoadingLabel} />
               ) : (
-                <div className="flex h-full items-center justify-center px-3 py-2 text-xs text-muted-foreground/70">
-                  <p>
-                    {hasNoNetChanges
-                      ? gt`No net changes in this selection.`
-                      : gt`No patch available for this selection.`}
-                  </p>
-                </div>
+                <Empty size="compact">
+                  <EmptyHeader>
+                    {hasNoNetChanges ? (
+                      <EmptyTitle>
+                        <T>No changes yet</T>
+                      </EmptyTitle>
+                    ) : null}
+                    <EmptyDescription>
+                      {!hasNoNetChanges ? (
+                        gt`No patch available for this selection.`
+                      ) : canSelectBranchBase ? (
+                        <T>
+                          <bdi dir="ltr">
+                            <Var>{comparisonHeadRef}</Var>
+                          </bdi>{" "}
+                          matches{" "}
+                          <bdi dir="ltr">
+                            <Var>{comparisonBaseRef}</Var>
+                          </bdi>
+                          .
+                        </T>
+                      ) : (
+                        gt`No net changes in this selection.`
+                      )}
+                    </EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
               )
             ) : shownFileEntries.length === 0 && testFileCount > 0 ? (
               <div className="flex h-full flex-wrap items-center justify-center gap-2 px-3 py-2 text-xs text-muted-foreground/70">

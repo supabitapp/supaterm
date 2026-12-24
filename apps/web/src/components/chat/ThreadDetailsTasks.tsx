@@ -105,7 +105,7 @@ export function ThreadDetailsTasks({
       >
         <ul className={cn("flex flex-col text-xs", THREAD_DETAILS_PANEL_BORDERLESS_INSET_CLASS)}>
           {!expanded && !current ? (
-            <li className="py-1 text-muted-foreground/60">{gt`All done`}</li>
+            <li className="py-1 text-muted-foreground">{gt`All done`}</li>
           ) : null}
           {(expanded ? plan.steps : current ? [current] : []).map((step) => (
             <li key={step.id} className="flex min-w-0 items-start gap-2 py-1">
@@ -131,18 +131,14 @@ export function ThreadDetailsTasks({
               <span
                 className={cn(
                   "min-w-0 flex-1 text-pretty wrap-anywhere",
-                  step.status === "completed"
-                    ? "text-muted-foreground/60"
-                    : step.status === "running"
-                      ? "text-foreground/90"
-                      : "text-muted-foreground",
+                  step.status === "running" ? "text-foreground/90" : "text-muted-foreground",
                 )}
               >
                 <span className="sr-only">{m(STATUS_LABEL[step.status])}: </span>
                 {step.text}
               </span>
               {step.durationMs !== undefined ? (
-                <span className="shrink-0 text-3xs/4 text-muted-foreground/50 tabular-nums">
+                <span className="shrink-0 text-2xs text-muted-foreground tabular-nums">
                   {formatDuration(step.durationMs, m)}
                 </span>
               ) : null}

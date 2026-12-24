@@ -45,7 +45,7 @@ export function SidebarDoneButton({
           }}
           onPointerDown={onPointerDown}
           className={cn(
-            "inline-flex h-5 shrink-0 cursor-pointer items-center gap-1 rounded-sm text-muted-foreground/65 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+            "inline-flex h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-sm px-1 text-muted-foreground/65 outline-none transition-[color,background-color] hover:bg-foreground/8 hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
             armed && "text-destructive hover:text-destructive",
           )}
         />

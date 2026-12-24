@@ -44,7 +44,7 @@ export function SidebarSnoozeButton({
                   onDoubleClick={(event) => event.stopPropagation()}
                   onPointerDown={(event) => event.stopPropagation()}
                   className={cn(
-                    "inline-flex h-5 cursor-pointer items-center justify-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                    "inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm outline-none transition-[color,background-color] hover:bg-foreground/8 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-foreground/8",
                     onDismissWoke
                       ? "text-info-foreground"
                       : "text-muted-foreground/65 hover:text-foreground",

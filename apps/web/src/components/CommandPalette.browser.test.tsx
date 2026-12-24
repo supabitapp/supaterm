@@ -259,7 +259,7 @@ describe("CommandPalette open intents", () => {
     await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
 
     openCommandPalette({ open: "new-thread-in" });
-    await userEvent.fill(page.getByPlaceholder("Search..."), "li");
+    await userEvent.fill(page.getByPlaceholder("Search…"), "li");
     await expect.element(page.getByRole("option", { name: /server/ })).not.toBeInTheDocument();
     await expect.element(page.getByRole("option", { name: /lima/ })).toMatchTextContent("Ctrl1");
     await userEvent.keyboard("{Control>}1{/Control}");

@@ -907,7 +907,7 @@ export function buildRootGroups(
   if (input.recentThreadItems.length > 0) {
     groups.push({
       value: "recent-threads",
-      label: resolve(msg("Recent Threads")),
+      label: resolve(msg("Recent threads")),
       items: input.recentThreadItems,
     });
   }
@@ -920,11 +920,11 @@ export function getCommandPaletteInputPlaceholder(
 ): string {
   switch (mode) {
     case "root":
-      return resolve(msg("Search commands, projects, and threads..."));
+      return resolve(msg("Search commands and threads…"));
     case "root-browse":
       return resolve(msg("Enter project path (e.g. ~/projects/my-app)"));
     case "submenu":
-      return resolve(msg("Search..."));
+      return resolve(msg("Search…"));
     case "submenu-browse":
       return resolve(msg("Enter path (e.g. ~/projects/my-app)"));
   }

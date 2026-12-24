@@ -1,7 +1,7 @@
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { projectEntryPath, projectPanelPath } from "@supaterm/client-runtime/project-entry-path";
 import { contextMenuSourceOf } from "../../contextMenuSource";
-import { ChevronsDownUpIcon, ChevronsUpDownIcon } from "@supaterm/icons";
+import { ChevronsDownUpIcon, ChevronsUpDownIcon, SearchIcon } from "@supaterm/icons";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import type {
   ContextMenuItem as TreeContextMenuItem,
@@ -20,7 +20,7 @@ import { ExplorerSelectionContext } from "./explorerSelection";
 import { type Ref, use, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { Button } from "~/components/ui/button";
-import { InputGroup, InputGroupInput } from "~/components/ui/input-group";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
 import { toastManager } from "~/components/ui/toast";
 import { useComposerHandleContext } from "~/composerHandleContext";
 import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
@@ -113,7 +113,10 @@ function FileSearchField({
 }) {
   const gt = useGT();
   return (
-    <InputGroup variant="ghost" className="h-7 min-w-0 flex-1">
+    <InputGroup variant="subtle" className="h-7 min-w-0 flex-1">
+      <InputGroupAddon>
+        <SearchIcon aria-hidden className="size-3.5" />
+      </InputGroupAddon>
       {/* Native search inputs clear on Escape even during IME composition. */}
       <InputGroupInput
         dir="ltr"
@@ -726,7 +729,6 @@ export default function FileBrowserPanel({
         className="flex h-10 min-h-10 shrink-0 items-center gap-1 border-b border-border/60 bg-background px-2 in-data-[preview-panel-mode=inline]:mb-1 in-data-[preview-panel-mode=inline]:h-9 in-data-[preview-panel-mode=inline]:min-h-9 in-data-[preview-panel-mode=inline]:border-b-transparent"
         data-surface-subheader
       >
-        <RefreshFilesButton isPending={isPending} onRefresh={handleRefresh} />
         <FileSearchField
           ref={searchInputRef}
           name="project-files-search"
@@ -735,6 +737,7 @@ export default function FileBrowserPanel({
           onValueChange={handleSearchValueChange}
           onClose={closeSearch}
         />
+        <RefreshFilesButton isPending={isPending} onRefresh={handleRefresh} />
         {directoryPaths.length > 0 && !hostFolder ? (
           <SharedTooltipTrigger
             render={

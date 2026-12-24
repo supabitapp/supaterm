@@ -118,7 +118,7 @@ export function SidebarProjectFilterSubmenu<TItem extends ProjectFilterItem>({
                   if (project) onProjectSettings(event, project);
                 }}
               >
-                <span className="flex items-center gap-2">
+                <span className="-my-0.5 flex items-center gap-2">
                   {project ? (
                     <ProjectFavicon project={project} className="size-4 shrink-0" defer />
                   ) : (
@@ -153,13 +153,7 @@ export function SidebarProjectFilterSubmenu<TItem extends ProjectFilterItem>({
                       {checked ? <CheckIcon aria-hidden className="size-3.5" /> : null}
                     </span>
                     {project ? (
-                      <span
-                        className={
-                          checked
-                            ? "invisible flex in-data-highlighted:visible pointer-coarse:visible"
-                            : "flex"
-                        }
-                      >
+                      <span className="invisible flex in-data-highlighted:visible pointer-coarse:visible">
                         <Button
                           size="icon-xs"
                           variant="ghost-muted"

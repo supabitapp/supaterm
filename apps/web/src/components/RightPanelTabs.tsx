@@ -129,6 +129,7 @@ import { isImeComposing } from "~/lib/imeComposition";
 import { msg, T, useGT, useMessages, mSource } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
+import { TooltipShortcutLabel } from "~/components/ui/tooltip";
 
 export interface RightPanelTabsHandle {
   closeSelectedTabs: () => boolean;
@@ -1602,9 +1603,9 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             />
           }
           label={
-            addSurfaceShortcutLabel
-              ? gt`Add panel surface (${{ shortcut: addSurfaceShortcutLabel }})`
-              : gt`Add panel surface`
+            <TooltipShortcutLabel shortcut={addSurfaceShortcutLabel}>
+              {gt`Add panel surface`}
+            </TooltipShortcutLabel>
           }
           side="bottom"
           disabled={addSurfaceMenuOpen}

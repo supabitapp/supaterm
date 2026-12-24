@@ -25,6 +25,8 @@ import ProjectScriptsControl, { type ProjectScriptActionResult } from "../Projec
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { ThreadDetailsCard } from "./ThreadDetailsCard";
 import { OpenInPicker } from "./OpenInPicker";
+import { editorIconOptions } from "../editorIcons";
+import { useRemoteOpenState } from "../../remoteOpen";
 import { ThreadDetailsMachineLoad } from "./ThreadDetailsMachineLoad";
 import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
 import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
@@ -153,6 +155,12 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
       : null,
   );
   const taskFolder = taskFolderQuery.data?.taskFolder ?? null;
+  const remoteOpenMode = useRemoteOpenState(props.environmentId).mode;
+  const hasOpenInTarget =
+    remoteOpenMode !== "local-exec" ||
+    editorIconOptions(navigator.platform).some((option) =>
+      props.availableEditors.includes(option.value),
+    );
   // A task folder's plain project directory can sit inside someone else's repository.
   const folderIsRepo = props.isGitRepo && taskFolder?.projectIsWorktree !== false;
   // A No project thread's folder sits inside the shared scratch root, so it must never get git.
@@ -219,7 +227,8 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
         // Section flags follow the rows that will render, so no empty section steals the divider rule.
         const show = {
           environment: density === "full" && showEnvironment && visible.environment,
-          openIn: density !== "essential" && visible.openIn && props.showOpenInPicker,
+          openIn:
+            density !== "essential" && visible.openIn && props.showOpenInPicker && hasOpenInTarget,
           scripts: visible.scripts && props.activeProjectActions !== undefined,
           branch: offersGit && folderIsRepo && visible.branch,
           // Without a branch selector, linked pull requests and issues still need somewhere to show.
@@ -381,7 +390,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
                   }}
                 >
                   <SlidersHorizontalIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />
-                  <span className="ml-0.5">
+                  <span>
                     <T>Choose what to show</T>
                   </span>
                 </ThreadDetailsControl>
