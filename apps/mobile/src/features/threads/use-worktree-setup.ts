@@ -27,7 +27,7 @@ export function useWorktreeSetup(input: {
       (input.preparing ||
         live?.phase === "running" ||
         input.retryablePreparation ||
-        (!live && input.hasWorktree))
+        input.hasWorktree)
       ? vcsEnvironment.worktreeSetup({
           environmentId: input.environmentId,
           input: { threadId: input.threadId },

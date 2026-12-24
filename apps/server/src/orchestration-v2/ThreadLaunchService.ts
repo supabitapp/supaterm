@@ -186,7 +186,6 @@ export class ThreadLaunchError extends Schema.TaggedError<ThreadLaunchError>()(
       "read-receipt",
       "generate-metadata",
       "provision-worktree",
-      "run-setup-script",
       "create-thread",
       "update-thread",
       "verify-thread",
@@ -1279,7 +1278,14 @@ const make = Effect.gen(function* () {
                   scripts: project.scripts,
                 },
               })
-              .pipe(Effect.mapError(mapError(input, "run-setup-script", threadId)));
+              .pipe(
+                Effect.catch((error) =>
+                  Effect.as(
+                    Effect.logWarning("Could not start the setup script", { threadId, error }),
+                    { status: "not-started", detail: error.message } as const,
+                  ),
+                ),
+              );
 
       let awaitAsyncSetup = Effect.void;
       if (setup.status === "started") {
@@ -1303,12 +1309,6 @@ const make = Effect.gen(function* () {
               completion.exitCode === 0 ? "done" : "failed",
               `exited with ${completion.exitCode ?? "no exit code"}`,
             );
-            if (completion.exitCode !== 0 && !setup.async)
-              return yield* mapError(
-                input,
-                "run-setup-script",
-                threadId,
-              )(`Setup script exited with ${completion.exitCode ?? "no exit code"}.`);
           });
           if (setup.async) {
             // Record the result when the script ends, not after the agent starts.
@@ -1330,6 +1330,8 @@ const make = Effect.gen(function* () {
         } else {
           yield* setupTracker.stageStatus(threadId, "setup-script", "done");
         }
+      } else if (setup.status === "not-started") {
+        yield* setupTracker.stageStatus(threadId, "setup-script", "failed", setup.detail);
       } else {
         yield* setup.status === "needs-approval"
           ? setupTracker.stageStatus(threadId, "setup-script", "warning", "approve it in Settings")

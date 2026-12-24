@@ -18,6 +18,59 @@ const messageText = (projection: OrchestrationV2ThreadProjection, id: string) =>
 describe("Spec: Run Execution", () => {
   const story = Story.make({ name: "run-execution" });
 
+  it.effect("starts the turn after a restored worktree's setup script fails", () => {
+    const t1 = Thread.ref("restored-setup-fails");
+    let setupPending = true;
+    const worktreePath = "/tmp/restored-worktree";
+    return Story.make({
+      name: "restored-setup",
+      worktreeSetup: {
+        pending: (thread) =>
+          Effect.sync(() =>
+            setupPending
+              ? {
+                  worktreePath,
+                  project: {
+                    id: thread.projectId,
+                    title: "Project",
+                    workspaceRoot: "/tmp/project",
+                    defaultModelSelection: null,
+                    scripts: [],
+                    createdAt: "2026-01-01T00:00:00.000Z",
+                    updatedAt: "2026-01-01T00:00:00.000Z",
+                    deletedAt: null,
+                  },
+                }
+              : undefined,
+          ),
+        run: () =>
+          Effect.sync(() => {
+            setupPending = false;
+            return {
+              status: "started" as const,
+              scriptId: "prepare",
+              scriptName: "Prepare",
+              scriptCommand: "exit 1",
+              terminalId: "setup-prepare",
+              cwd: worktreePath,
+              async: false,
+              completion: Effect.succeed({ exitCode: 1, durationMs: 1 }),
+            };
+          }),
+      },
+    })(
+      Story.when(Thread.create(t1)),
+      Story.when(Thread.send(t1, "carry on")),
+      Story.turnStarts(t1, "carry on"),
+      Story.emit(Provider.turnCompleted(t1)),
+      Story.runs(t1, ["completed"]),
+      Story.projection(t1, (p) => {
+        assert.isFalse(setupPending);
+        assert.isFalse(p.turnItems.some((item) => item.type === "error"));
+      }),
+    );
+  });
+
   it.effect("routes an attachment-free /compact to native compaction", () => {
     const t1 = Thread.ref("compact-native");
     return story(
