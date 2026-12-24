@@ -181,7 +181,7 @@ export function SegmentedControl<Value extends string | number>(
             >
               <AppText
                 textRole="footnote"
-                numberOfLines={1}
+                numberOfLines={2}
                 adjustsFontSizeToFit
                 minimumFontScale={0.85}
                 className="text-center font-supaterm-medium"

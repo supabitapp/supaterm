@@ -31,6 +31,7 @@ export function SplitButton(props: SplitButtonProps) {
           />
         ) : null}
         <AppText
+          textRole="footnote"
           className={`shrink text-center font-supaterm-medium ${active ? "text-prominent-action-foreground" : "text-foreground-muted"}`}
         >
           {props.label}

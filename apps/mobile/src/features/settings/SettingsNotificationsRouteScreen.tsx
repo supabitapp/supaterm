@@ -277,7 +277,7 @@ function NotificationTestRow({
       <ListRowLayout
         icon={icon}
         label={environmentLabel}
-        detail={
+        description={
           host.connectionState !== "connected"
             ? gt`Not connected`
             : outdated || config?.mobilePush !== true

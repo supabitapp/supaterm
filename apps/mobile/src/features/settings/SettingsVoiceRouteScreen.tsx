@@ -319,13 +319,16 @@ export function SettingsVoiceRouteScreen() {
             <>
               <ListRowSeparator />
               <SettingsActionRow
-                label={permission === "ask" ? gt`Allow microphone access` : gt`Open Settings`}
+                label={gt`Allow microphone access`}
+                accessibilityLabel={
+                  permission === "ask" ? gt`Allow microphone access` : gt`Open Settings`
+                }
                 description={
                   permission === "ask"
                     ? gt`Allow microphone access to record and to see your microphones.`
                     : gt`Turn on microphone access for ${{ product: "Supaterm" }} in Settings to use voice input.`
                 }
-                actionLabel={permission === "ask" ? gt`Allow` : undefined}
+                actionLabel={permission === "ask" ? gt`Allow` : gt`Open Settings`}
                 onPress={
                   permission === "ask" ? requestPermission : () => void Linking.openSettings()
                 }

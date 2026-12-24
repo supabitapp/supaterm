@@ -77,7 +77,7 @@ const FileTreeRow = function FileTreeRow(props: {
           tintColorClassName="accent-icon-muted"
         />
       ) : (
-        <View className="w-3" />
+        <View className="w-[12px]" />
       )}
       <PierreEntryIcon path={node.path} kind={node.kind} size={17} />
       <Text
@@ -240,7 +240,7 @@ export function FileTreeBrowser(props: {
           detail={props.error}
           detailRole="alert"
           action={
-            <Button label={gt`Try again`} onPress={props.onRefresh} disabled={props.isPending} />
+            <Button label={gt`Try again`} onPress={props.onRefresh} loading={props.isPending} />
           }
         />
       </View>

@@ -13,7 +13,7 @@ export function EmptyState(props: {
   readonly action?: ReactNode;
   readonly variant?: "card" | "plain";
   readonly fill?: boolean;
-  readonly detailRole?: "alert";
+  readonly detailRole?: "alert" | undefined;
 }) {
   if (props.variant === "plain") {
     const content = (

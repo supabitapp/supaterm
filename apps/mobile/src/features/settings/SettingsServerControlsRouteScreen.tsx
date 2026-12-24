@@ -31,7 +31,6 @@ import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ListRowSeparator } from "../../components/ui/ListSection";
 import { RowAction } from "../../components/ui/RowActions";
-import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
@@ -44,7 +43,6 @@ import { BranchNamingSettings } from "./components/BranchNamingSettings";
 import { ThreadTitleInstructionsSettings } from "./components/ThreadTitleInstructionsSettings";
 import { DatabaseStorageNotice } from "./components/DatabaseStorageNotice";
 import { ListChoiceRow as SettingsChoiceRow } from "../../components/ui/ListChoiceRow";
-import { SymbolView } from "../../components/ui/AppSymbol";
 import { SettingsNote } from "./components/SettingsNote";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
@@ -480,22 +478,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     <ListActionRow
                       label={m(SUPATERM_TOOLS_TITLE)}
                       detail={m(alwaysAllowedCount(rememberedApprovals.length))}
-                      accessibilityState={{ expanded: approvalsOpen }}
-                      accessibilityLabel={[
-                        m(SUPATERM_TOOLS_TITLE),
-                        m(alwaysAllowedCount(rememberedApprovals.length)),
-                      ].join(", ")}
-                      accessory={
-                        <View className="w-[16px] items-center">
-                          <SymbolView
-                            name={approvalsOpen ? "chevron.up" : "chevron.down"}
-                            size={14}
-                            tintColorClassName="accent-chevron"
-                            type="monochrome"
-                            weight="regular"
-                          />
-                        </View>
-                      }
+                      expanded={approvalsOpen}
                       onPress={() => setApprovalsOpen(!approvalsOpen)}
                     />
                     {approvalsOpen ? (

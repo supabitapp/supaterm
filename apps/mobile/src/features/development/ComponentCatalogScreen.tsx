@@ -16,6 +16,7 @@ import { ListRow } from "../../components/ui/ListRow";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ListSection } from "../../components/ui/ListSection";
 import { ListToggleRow } from "../../components/ui/ListToggleRow";
+import { SelectionRow } from "../../components/ui/SelectionRow";
 import { RowAction, RowActions } from "../../components/ui/RowActions";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Button } from "../../components/ui/Button";
@@ -37,6 +38,13 @@ const CHOICES = [
   { value: "activity", label: "Activity" },
 ];
 
+const LONG_CHOICES = [
+  { value: "fixed_time", label: "A una hora" },
+  { value: "once", label: "Una vez" },
+  { value: "interval", label: "Cada intervalo" },
+  { value: "webhook", label: "Al recibir un webhook" },
+];
+
 export function ComponentCatalogScreen() {
   const navigation = useNavigation();
   const appearance = useAppearancePreferences();
@@ -48,6 +56,8 @@ export function ComponentCatalogScreen() {
   const [search, setSearch] = useState("");
   const [sheet, setSheet] = useState(false);
   const [notice, setNotice] = useState(true);
+  const [expanded, setExpanded] = useState(false);
+  const [schedule, setSchedule] = useState("fixed_time");
   const searchRef = useRef<TextInputInstance>(null);
   const announceAction = () => setNotice(true);
   const rowActions = [
@@ -143,13 +153,51 @@ export function ComponentCatalogScreen() {
                     onPress={announceAction}
                   />
                 </ListSection>
-                <ListSection separated separatorInset="text">
+                <ListSection
+                  title="Row actions"
+                  footer="One pill for what the row needs now. The rest waits in the menu."
+                  separated
+                  separatorInset="text"
+                >
                   <ListRowLayout
                     icon="server.rack"
                     label="Build server"
                     description="Signed out"
                     accessory={<RowActions name="Build server" actions={rowActions} />}
                   />
+                  <ListRowLayout
+                    icon="arrow.down.circle"
+                    label="Updating"
+                    accessory={<RowAction label="Update" loading onPress={announceAction} />}
+                  />
+                  <ListRowLayout
+                    icon="lock"
+                    label="Access token"
+                    description="Managed by your organization"
+                    accessory={<RowAction label="Revoke" disabled onPress={announceAction} />}
+                  />
+                  <ListActionRow
+                    icon="internaldrive"
+                    label="Cache"
+                    detail="1.2 GB"
+                    actionLabel="Clear"
+                    onPress={announceAction}
+                  />
+                  <ListActionRow
+                    icon="trash"
+                    label="Saved sessions"
+                    actionLabel="Delete"
+                    tone="danger"
+                    onPress={confirm}
+                  />
+                  <ListActionRow
+                    icon={{ ios: "lock.shield", android: "lock" }}
+                    label="Permissions"
+                    expanded={expanded}
+                    onPress={() => setExpanded(!expanded)}
+                  />
+                </ListSection>
+                <ListSection title="Toggles" separated separatorInset="text">
                   <ListToggleRow
                     icon="text.bubble"
                     label="Notifications"
@@ -165,6 +213,21 @@ export function ComponentCatalogScreen() {
                     value={false}
                     onValueChange={setEnabled}
                   />
+                  <ListToggleRow
+                    icon="server.rack"
+                    label="Mixed"
+                    description="Differs between the selected environments"
+                    value={null}
+                    onValueChange={setEnabled}
+                  />
+                  <ListToggleRow
+                    icon="server.rack"
+                    label="Mixed and locked"
+                    description="Managed by your organization"
+                    disabled
+                    value={null}
+                    onValueChange={setEnabled}
+                  />
                 </ListSection>
                 <ListSection separated>
                   <View className="p-4">
@@ -177,8 +240,49 @@ export function ComponentCatalogScreen() {
                       role="tab"
                     />
                   </View>
+                  <View className="p-4">
+                    <SegmentedControl
+                      variant="card"
+                      options={LONG_CHOICES}
+                      selected={schedule}
+                      onSelect={setSchedule}
+                      size="comfortable"
+                    />
+                  </View>
                   <ListChoiceRow label="Selected option" selected onPress={announceAction} />
                 </ListSection>
+                <View>
+                  <SelectionRow
+                    icon="arrow.triangle.branch"
+                    title="main"
+                    subtitle="current"
+                    selected
+                    isFirst
+                    onPress={announceAction}
+                  />
+                  <SelectionRow
+                    icon="arrow.triangle.branch"
+                    title="feature/auto-reset-redemption-before-expiry-window"
+                    selected={false}
+                    onPress={announceAction}
+                  />
+                  <SelectionRow
+                    icon="arrow.triangle.branch"
+                    title="feature/auto-reset-redemption-before-expiry-window"
+                    titleEllipsizeMode="middle"
+                    subtitle="remote"
+                    selected={false}
+                    onPress={announceAction}
+                  />
+                  <SelectionRow
+                    icon="arrow.triangle.branch"
+                    title="Disabled picker row"
+                    selected={false}
+                    disabled
+                    isLast
+                    onPress={announceAction}
+                  />
+                </View>
                 <ListSection>
                   <ListActionRow
                     icon="trash"

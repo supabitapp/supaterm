@@ -1,13 +1,12 @@
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ListRowSeparator } from "../../components/ui/ListSection";
-import { Button } from "../../components/ui/Button";
+import { ListActionRow } from "../../components/ui/ListActionRow";
 import { AutoMarkDoneDaysField } from "./components/AutoMarkDoneDaysField";
 import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
 import { View } from "react-native";
 
 import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts";
-import { AppText as Text } from "../../components/ui/AppText";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsSection } from "./components/SettingsSection";
@@ -132,21 +131,17 @@ export function ThreadBehaviorSettingsRows(props: {
         ) : null}
       </SettingsSection>
       {!disabled && mismatches.length > 0 ? (
-        <SettingsSection title={gt`Across environments`}>
-          <View className="gap-3 p-4">
-            <Text className="text-base text-foreground">
-              <T>Automatically mark as Done defaults differ</T>
-            </Text>
-            <Text className="text-sm text-foreground-muted">
-              {mismatches.map((mismatch) => mismatch.label).join(", ")}
-            </Text>
-            <Button
-              label={gt`Apply automatic completion defaults`}
-              tone="secondary"
-              disabled={disabledFor(...AUTO_MARK_DONE_KEYS)}
-              onPress={() => writeToAll(autoMarkDonePatch)}
-            />
-          </View>
+        <SettingsSection
+          title={gt`Across environments`}
+          footer={gt`Automatically mark as Done defaults differ`}
+        >
+          <ListActionRow
+            icon="arrow.triangle.2.circlepath"
+            label={gt`Apply automatic completion defaults`}
+            description={mismatches.map((mismatch) => mismatch.label).join(", ")}
+            disabled={disabledFor(...AUTO_MARK_DONE_KEYS)}
+            onPress={() => writeToAll(autoMarkDonePatch)}
+          />
         </SettingsSection>
       ) : null}
     </>

@@ -983,6 +983,7 @@ function ThreadTerminal(props: {
                 terminalSession.error ??
                 gt`This connection does not have permission to view terminals.`
               }
+              detailRole={terminalSession.error ? "alert" : undefined}
             />
           ) : canOperateTerminal && launchLocation === null ? (
             sessionsError !== null ? (
@@ -991,6 +992,7 @@ function ThreadTerminal(props: {
                 fill
                 title={gt`Could not load terminals`}
                 detail={sessionsError}
+                detailRole="alert"
               />
             ) : (
               <EmptyState
@@ -1013,6 +1015,7 @@ function ThreadTerminal(props: {
               fill
               title={gt`Could not load terminals`}
               detail={sessionsError}
+              detailRole="alert"
             />
           ) : !canOperateTerminal && !hasTerminalTarget ? (
             <EmptyState
@@ -1027,6 +1030,7 @@ function ThreadTerminal(props: {
               fill
               title={gt`Terminal unavailable`}
               detail={terminal.error}
+              detailRole="alert"
             />
           ) : (
             <>

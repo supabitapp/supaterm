@@ -28,6 +28,8 @@ function RowActionLabel(props: {
       <AppText
         textRole="footnote"
         numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.85}
         className={cn(
           "text-center font-supaterm-medium",
           props.className,
@@ -57,7 +59,7 @@ export function RowActionPill(props: {
     <View
       className={cn(
         "rounded-full px-3 py-0.5",
-        danger ? "bg-danger" : "bg-subtle-strong",
+        danger ? "bg-danger" : props.disabled ? "bg-subtle-strong" : "bg-foreground/10",
         props.className,
       )}
     >
@@ -162,6 +164,9 @@ export function RowActions(props: {
       ) : null}
       {rest.length === 0 ? null : (
         <Menu
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel={gt`Actions for ${{ title: props.name }}`}
           actions={rest.map((action) => ({
             id: action.id,
             title: action.label,
@@ -177,7 +182,7 @@ export function RowActions(props: {
             className="size-[44px] items-center justify-center active:opacity-60 android:size-[48px]"
           >
             <SymbolView
-              name="ellipsis"
+              name={{ ios: "ellipsis", android: "more_vert" }}
               size={18}
               tintColorClassName="accent-icon"
               type="monochrome"

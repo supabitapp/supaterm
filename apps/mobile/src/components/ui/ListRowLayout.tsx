@@ -6,6 +6,9 @@ import { CompactListContext } from "./ListSection";
 import { AppText, type AppTextProps } from "./AppText";
 import { SymbolView, type AppSymbolName } from "./AppSymbol";
 
+export const LIST_ROW_PRESSED_CLASS_NAME = "ios:active:bg-foreground/10";
+export const LIST_ROW_RIPPLE_CLASS_NAME = "bg-foreground/10";
+
 export interface ListRowContentProps {
   readonly icon?: AppSymbolName;
   /** Drawn in the icon column for marks a single symbol can't express. */

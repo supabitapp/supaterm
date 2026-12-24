@@ -30,7 +30,6 @@ import Reanimated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-na
 
 import { type AppSymbolName, SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
-import { DisclosureChevron } from "../../components/ui/DisclosureChevron";
 import { ListRowSeparator } from "../../components/ui/ListSection";
 import { RowAction } from "../../components/ui/RowActions";
 import { StatusPill } from "../../components/StatusPill";
@@ -238,14 +237,7 @@ export function EnvironmentRoutesSection({
         <SettingsActionRow
           icon={ROUTE_ICONS.vpn}
           label={gt`Your permissions`}
-          accessibilityState={{ expanded: permissionsOpen }}
-          accessory={
-            <DisclosureChevron
-              expanded={permissionsOpen}
-              size={14}
-              tintColorClassName="accent-chevron"
-            />
-          }
+          expanded={permissionsOpen}
           onPress={() => setPermissionsOpen((open) => !open)}
         />
         {permissionsOpen ? (

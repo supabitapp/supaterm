@@ -464,16 +464,13 @@ export function SettingsThreadRowsRouteScreen() {
               </Menu>
             </Fragment>
           ))}
-          {!hasDefaultThreadSwipes(swipes) ? (
-            <>
-              <ListRowSeparator hasLeading />
-              <ListActionRow
-                icon="arrow.uturn.backward"
-                label={gt`Reset swipe actions`}
-                onPress={() => void save({ threadSwipes: DEFAULT_THREAD_SWIPES })}
-              />
-            </>
-          ) : null}
+          <ListRowSeparator hasLeading />
+          <ListActionRow
+            icon="arrow.uturn.backward"
+            label={gt`Reset swipe actions`}
+            disabled={!ready || hasDefaultThreadSwipes(swipes)}
+            onPress={() => void save({ threadSwipes: DEFAULT_THREAD_SWIPES })}
+          />
         </SettingsSection>
       </ScreenScrollView>
       {formToken?.form ? (

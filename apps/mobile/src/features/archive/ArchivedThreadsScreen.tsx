@@ -361,6 +361,7 @@ export function ArchivedThreadsScreen(props: {
   const isInitialLoad = props.isLoading && props.groups.length === 0 && props.error === null;
   const isSearching = props.searchQuery.trim().length > 0;
   const isFiltered = isSearching || props.selectedEnvironmentId !== null;
+  const fillEmpty = !isSearching && props.error === null;
   const [bodyHeight, setBodyHeight] = useState(0);
   const listInsets =
     Platform.OS === "ios"
@@ -408,10 +409,10 @@ export function ArchivedThreadsScreen(props: {
     }
 
     return (
-      <View style={{ minHeight: isSearching ? undefined : emptyHeight }}>
+      <View style={{ minHeight: fillEmpty ? emptyHeight : undefined }}>
         <EmptyState
           variant="plain"
-          fill={!isSearching}
+          fill={fillEmpty}
           detail={
             isFiltered
               ? gt`Try another search or environment.`
@@ -421,7 +422,7 @@ export function ArchivedThreadsScreen(props: {
         />
       </View>
     );
-  }, [emptyHeight, gt, isFiltered, isInitialLoad, isSearching]);
+  }, [emptyHeight, fillEmpty, gt, isFiltered, isInitialLoad]);
 
   return (
     // Without this native container, formSheet resizing mistakes the background for a header and collapses the list.

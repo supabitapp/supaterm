@@ -23,6 +23,7 @@ import { Button } from "../../components/ui/Button";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListRowSeparator } from "../../components/ui/ListSection";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
+import { cn } from "../../lib/cn";
 import type { ConnectedEnvironmentSummary } from "../../state/remote-runtime-types";
 import { ConnectionDiagnosisDetails } from "./ConnectionDiagnosisDetails";
 import { ConnectionFormField } from "./ConnectionFormField";
@@ -132,15 +133,29 @@ export function ConnectionEnvironmentRow(props: {
   );
   const hasStatus = Boolean(diagnosis || statusLabel || freeze);
   const address = connectionAddress.trim();
+  const [pressed, setPressed] = useState(false);
+  const togglePress = {
+    onPress: props.onToggle,
+    onPressIn: () => setPressed(true),
+    onPressOut: () => setPressed(false),
+  };
 
   return (
     <View className="bg-grouped-card">
       <View className="z-10 flex-row items-center gap-3 px-4">
         <Pressable
-          className="min-h-[44px] android:min-h-[48px] min-w-0 flex-1 flex-row items-center gap-3 active:opacity-70"
+          {...togglePress}
+          className={cn(
+            "min-h-[44px] android:min-h-[48px] min-w-0 flex-1 flex-row items-center gap-3",
+            pressed && "opacity-70",
+          )}
           accessibilityRole="button"
           accessibilityLabel={toggleLabel}
-          onPress={props.onToggle}
+          accessibilityValue={{
+            text: [address, diagnosis?.headline ?? statusLabel, freeze?.title]
+              .filter(Boolean)
+              .join(", "),
+          }}
         >
           <View className="size-6 items-center justify-center">
             <EnvironmentMachineSymbol
@@ -187,36 +202,43 @@ export function ConnectionEnvironmentRow(props: {
             value={enabled}
           />
         </View>
-        {props.opensDetails ? (
-          <SymbolView
-            name="chevron.right"
-            size={16}
-            tintColorClassName="accent-chevron"
-            type="monochrome"
-            weight="semibold"
-          />
-        ) : (
-          <Pressable
-            accessible={false}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            onPress={props.onToggle}
-            className="-ms-2 -me-[15px] min-h-[44px] min-w-[44px] items-center justify-center android:-me-[17px] android:min-h-[48px] android:min-w-[48px]"
-          >
+        <Pressable
+          {...togglePress}
+          accessible={false}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          className={cn(
+            "-ms-2 min-h-[44px] min-w-[44px] items-center justify-center android:min-h-[48px] android:min-w-[48px]",
+            props.opensDetails ? "-me-4 android:-me-[16px]" : "-me-[15px] android:-me-[17px]",
+            pressed && "opacity-70",
+          )}
+        >
+          {props.opensDetails ? (
+            <SymbolView
+              name="chevron.right"
+              size={16}
+              tintColorClassName="accent-chevron"
+              type="monochrome"
+              weight="semibold"
+            />
+          ) : (
             <DisclosureChevron
               expanded={props.expanded}
               size={14}
               tintColorClassName="accent-chevron"
             />
-          </Pressable>
-        )}
+          )}
+        </Pressable>
       </View>
       <Pressable
+        {...togglePress}
         accessible={false}
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
-        onPress={props.onToggle}
-        className="-mt-1 gap-0.5 pr-4 pb-3 pl-13 active:opacity-70"
+        className={cn(
+          "-mt-2.5 gap-0.5 pr-4 pb-3 pl-13 android:-mt-[11px]",
+          pressed && "opacity-70",
+        )}
       >
         {address || !hasStatus ? (
           <View className="flex-row items-start gap-1">

@@ -588,22 +588,25 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
               title={gt`Unavailable`}
               separated
               separatorInset="text"
-              footer={canCloneProject ? undefined : gt`This connection cannot clone projects.`}
+              footer={
+                canCloneProject
+                  ? gt`Tap a provider to see how to set it up.`
+                  : gt`This connection cannot clone projects.`
+              }
             >
-              {unavailableSources.map((source) => (
-                <ListActionRow
-                  key={source}
-                  {...remoteSourceMark(source)}
-                  label={sourceName(source)}
-                  disabled={!canCloneProject}
-                  onPress={() =>
-                    Dialog.alert(
-                      sourceName(source),
-                      (readiness(source).hint ?? "").replaceAll("`", ""),
-                    )
-                  }
-                />
-              ))}
+              {unavailableSources.map((source) => {
+                const setupHint = (readiness(source).hint ?? "").replaceAll("`", "");
+                return (
+                  <ListActionRow
+                    key={source}
+                    {...remoteSourceMark(source)}
+                    label={sourceName(source)}
+                    accessibilityHint={canCloneProject && setupHint ? setupHint : undefined}
+                    disabled={!canCloneProject}
+                    onPress={() => Dialog.alert(sourceName(source), setupHint)}
+                  />
+                );
+              })}
             </ListSection>
           ) : null}
           {discoveryState.isPending ? (

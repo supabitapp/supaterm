@@ -881,6 +881,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
                 fill
                 title={gt`Review unavailable`}
                 detail={error}
+                detailRole="alert"
                 action={
                   <Button
                     label={gt`Try again`}

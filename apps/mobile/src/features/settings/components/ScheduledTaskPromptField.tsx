@@ -34,7 +34,11 @@ export function ScheduledTaskPromptField(props: {
     <>
       <ListRowSeparator />
       <View className="gap-2 px-4 py-3">
-        <Text className="text-sm text-foreground">
+        <Text
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          className="text-sm text-foreground"
+        >
           <T>Prompt</T>
         </Text>
         <View className="flex-row items-end">

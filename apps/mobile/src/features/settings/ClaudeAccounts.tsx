@@ -80,7 +80,7 @@ export function ClaudeAccount({
   const { configDir } = claudeAccountDraft(instance);
   const name = provider.displayName ?? "Claude";
   const status = !provider.enabled
-    ? gt({ context: "provider status" })`Disabled`
+    ? null
     : provider.auth.status === "authenticated"
       ? gt`Signed in`
       : provider.auth.status === "unauthenticated"
@@ -124,6 +124,8 @@ export function ClaudeAccount({
         leading={<ProviderIcon provider={provider.driver} size={22} />}
         label={name}
         labelLines={1}
+        disabled={!provider.enabled}
+        detail={provider.enabled ? undefined : gt({ context: "provider status" })`Disabled`}
         description={[
           name === "Claude" ? null : "Claude",
           status,
@@ -135,7 +137,7 @@ export function ClaudeAccount({
         accessory={editing ? null : <RowActions name={name} actions={actions} menuOnly />}
       />
       {editing ? (
-        <View className="pr-4 pb-3 pl-13">
+        <View className="pt-2 pr-4 pb-3 pl-13">
           <ClaudeAccountForm
             environment={environment}
             instanceId={provider.instanceId}
@@ -224,7 +226,12 @@ export function ClaudeAccountForm({
   function field(key: keyof ClaudeAccountDraft, label: string, placeholder: string) {
     return (
       <View className="gap-1.5">
-        <Text textRole="footnote" className="text-foreground-muted">
+        <Text
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          textRole="footnote"
+          className="text-foreground-muted"
+        >
           {label}
         </Text>
         <AppTextInput

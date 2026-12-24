@@ -183,8 +183,11 @@ function FeedbackSettingsAction() {
   const { startTriage, isPending } = useStartTriage();
   const capableTargets = environments.filter(
     (target): target is SettingsTarget =>
-      target.serverConfig !== null &&
-      target.serverConfig.environment.capabilities.triage === true &&
+      target.serverConfig?.environment.capabilities.triage === true &&
+      target.serverConfig.scratchWorkspaceRoot !== undefined,
+  );
+  const reachableTargets = capableTargets.filter(
+    (target) =>
       availableScratchWorkspaceRoot({
         environmentId: target.environmentId,
         connectionPhase: target.connection.phase,
@@ -194,13 +197,13 @@ function FeedbackSettingsAction() {
   );
   const permitted = useAtomValue(
     triagePermittedEnvironmentsAtom(
-      JSON.stringify(capableTargets.map((target) => target.environmentId)),
+      JSON.stringify(reachableTargets.map((target) => target.environmentId)),
     ),
   );
-  const eligibleTargets = capableTargets.filter((target) => permitted.has(target.environmentId));
+  const eligibleTargets = reachableTargets.filter((target) => permitted.has(target.environmentId));
   const sendTo = (target: (typeof eligibleTargets)[number]) =>
     void startTriage(target.environmentId);
-  if (eligibleTargets.length === 0 && !isPending) return null;
+  if (capableTargets.length === 0 && !isPending) return null;
   const row = (
     <SettingsActionRow
       icon="text.bubble"

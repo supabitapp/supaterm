@@ -1,6 +1,8 @@
 import type { ServerSettingsPatch } from "@supaterm/contracts";
 
-import { AppTextInput, PLAIN_INPUT_CLASS_NAME } from "../../../components/ui/AppText";
+import { View } from "react-native";
+
+import { AppTextInput } from "../../../components/ui/AppText";
 import { cn } from "../../../lib/cn";
 import { SettingsSection } from "./SettingsSection";
 import { useSettingTextDrafts } from "./useSettingTextDrafts";
@@ -21,27 +23,28 @@ export function ThreadTitleInstructionsSettings(props: {
       title={gt`Thread titles`}
       footer={gt`Appended to the prompt for new and regenerated thread titles.`}
     >
-      <AppTextInput
-        key={props.instructions}
-        accessibilityLabel={gt`Thread title instructions`}
-        onChangeText={(text) => edit("threadTitleInstructions", text)}
-        defaultValue={props.instructions ?? ""}
-        placeholder={
-          props.instructions === null
-            ? gt`Mixed. Enter instructions for all selected targets.`
-            : gt`Keep titles to a few words. Lead with the main subject.`
-        }
-        editable={!props.disabled}
-        multiline
-        textAlignVertical="top"
-        autoCapitalize="sentences"
-        className={cn(
-          PLAIN_INPUT_CLASS_NAME,
-          "min-h-24 px-4 py-3",
-          props.disabled && "text-foreground-muted",
-        )}
-        onEndEditing={() => save("threadTitleInstructions")}
-      />
+      <View className="px-4 py-3">
+        <AppTextInput
+          key={props.instructions}
+          accessibilityLabel={gt`Thread title instructions`}
+          onChangeText={(text) => edit("threadTitleInstructions", text)}
+          defaultValue={props.instructions ?? ""}
+          placeholder={
+            props.instructions === null
+              ? gt`Mixed. Enter instructions for all selected targets.`
+              : gt`Keep titles to a few words. Lead with the main subject.`
+          }
+          editable={!props.disabled}
+          multiline
+          textAlignVertical="top"
+          autoCapitalize="sentences"
+          className={cn(
+            "min-h-24 rounded-xl px-3 py-2 text-base text-foreground",
+            props.disabled && "text-foreground-muted",
+          )}
+          onEndEditing={() => save("threadTitleInstructions")}
+        />
+      </View>
     </SettingsSection>
   );
 }

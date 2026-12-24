@@ -2,9 +2,14 @@ import { Platform, View } from "react-native";
 
 import { useResolveClassNames } from "uniwind";
 import { SymbolView } from "./AppSymbol";
-import { ListRowLayout, type ListRowContentProps } from "./ListRowLayout";
-import { RadioIndicator } from "./RadioIndicator";
+import {
+  LIST_ROW_PRESSED_CLASS_NAME,
+  LIST_ROW_RIPPLE_CLASS_NAME,
+  ListRowLayout,
+  type ListRowContentProps,
+} from "./ListRowLayout";
 import { RowPressable } from "./RowPressable";
+import { SelectionMark } from "./SelectionMark";
 
 export function ListRow(
   props: ListRowContentProps & {
@@ -16,7 +21,7 @@ export function ListRow(
     readonly accessory?: "disclosure" | "menu";
   },
 ) {
-  const rippleStyle = useResolveClassNames("bg-subtle-strong");
+  const rippleStyle = useResolveClassNames(LIST_ROW_RIPPLE_CLASS_NAME);
   return (
     <RowPressable
       accessibilityRole="button"
@@ -32,31 +37,13 @@ export function ListRow(
       onPress={props.onPress}
       android_ripple={{ color: rippleStyle.backgroundColor }}
       unstable_pressDelay={Platform.OS === "android" ? 50 : undefined}
-      className="bg-grouped-card ios:active:bg-foreground/10"
+      className={`bg-grouped-card ${LIST_ROW_PRESSED_CLASS_NAME}`}
     >
       <ListRowLayout
         {...props}
         accessory={
           <View className="flex-row items-center gap-3">
-            {props.selected === undefined ? null : (
-              <View
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-                className="size-6 items-center justify-center"
-              >
-                {Platform.OS === "android" ? (
-                  <RadioIndicator selected={props.selected} />
-                ) : props.selected ? (
-                  <SymbolView
-                    name="checkmark"
-                    size={18}
-                    tintColorClassName="accent-primary-text"
-                    type="monochrome"
-                    weight="semibold"
-                  />
-                ) : null}
-              </View>
-            )}
+            {props.selected === undefined ? null : <SelectionMark selected={props.selected} />}
             {props.accessory === "menu" ? (
               <View className="w-[16px] items-center">
                 <SymbolView

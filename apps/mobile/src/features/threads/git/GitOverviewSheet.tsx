@@ -23,6 +23,7 @@ import { NativeScrollView } from "../../../native/NativeScrollViewMarker";
 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppBar } from "../../../components/ui/AppBar";
+import { ListActionRow } from "../../../components/ui/ListActionRow";
 import { ListRow } from "../../../components/ui/ListRow";
 import { ListSection } from "../../../components/ui/ListSection";
 import { groupedListInsets } from "../../../components/ui/listMetrics";
@@ -443,7 +444,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
             />
           ))}
           {behindCount > 0 ? (
-            <ListRow
+            <ListActionRow
               icon="arrow.down.circle"
               label={gt`Pull latest`}
               description={
@@ -482,7 +483,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
       {repository !== undefined ? (
         isPinnedRepository ? (
           <ListSection>
-            <ListRow
+            <ListActionRow
               icon="pin.slash"
               label={gt`Remove from this thread`}
               description={gt`The repository stays tracked by the project`}
@@ -529,7 +530,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
             />
           ) : null}
           {linkedPrActions.canLink ? (
-            <ListRow
+            <ListActionRow
               icon="link"
               label={gt`${select(
                 { term: changeRequestTermKind(linkedPrActions.terminology) },

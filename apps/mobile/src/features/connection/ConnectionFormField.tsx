@@ -15,7 +15,7 @@ export function ConnectionFormField({ label, className, ...inputProps }: Connect
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
         textRole="footnote"
-        className="font-supaterm-medium text-foreground-muted"
+        className="text-foreground-muted"
       >
         {label}
       </AppText>

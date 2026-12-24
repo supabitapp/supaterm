@@ -16,7 +16,7 @@ import {
 } from "@supaterm/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { Fragment, useRef, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { cn } from "../../lib/cn";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -25,7 +25,7 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
-import { RowActions, type RowActionItem } from "../../components/ui/RowActions";
+import { RowAction, RowActions, type RowActionItem } from "../../components/ui/RowActions";
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { environmentPresentations } from "../../state/presentation";
@@ -60,6 +60,7 @@ export function SettingsProviderAccountsRouteScreen() {
       <ScreenScrollView
         className="flex-1"
         contentInsetAdjustmentBehavior="automatic"
+        automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
         contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{
@@ -131,11 +132,15 @@ function EnvironmentProviders({
 }) {
   const gt = useGT();
   const accounts = providers.filter(canManageProvider);
-  // Claude on an older server has no in-app sign-in; each account is its own instance on a signed-in config folder.
-  const claudeAccounts = providers.filter(
-    (provider) => provider.driver === CLAUDE_DRIVER && !canManageProvider(provider),
-  );
-  const rows = [...accounts, ...claudeAccounts];
+  const ready = (provider: ServerProvider) => providerAvailability(provider) === "ready";
+  const rows = [
+    ...accounts.filter(ready),
+    // Claude on an older server has no in-app sign-in; each account is its own instance on a signed-in config folder.
+    ...providers.filter(
+      (provider) => provider.driver === CLAUDE_DRIVER && !canManageProvider(provider),
+    ),
+    ...accounts.filter((provider) => !ready(provider)),
+  ];
   const footer = [
     rows.some((provider) => providerAvailability(provider) === "disabled")
       ? gt`Enable in web or desktop Settings → Providers.`
@@ -146,9 +151,6 @@ function EnvironmentProviders({
   ]
     .filter(Boolean)
     .join("\n");
-  const account = (provider: ServerProvider) => (
-    <ProviderAccount key={provider.instanceId} environment={environment} provider={provider} />
-  );
   return (
     <>
       <SettingsSection
@@ -157,11 +159,21 @@ function EnvironmentProviders({
         separatorInset="text"
         footer={footer || undefined}
       >
-        {accounts.filter((provider) => providerAvailability(provider) === "ready").map(account)}
-        {claudeAccounts.map((provider) => (
-          <ClaudeAccount key={provider.instanceId} environment={environment} provider={provider} />
-        ))}
-        {accounts.filter((provider) => providerAvailability(provider) !== "ready").map(account)}
+        {rows.map((provider) =>
+          canManageProvider(provider) ? (
+            <ProviderAccount
+              key={provider.instanceId}
+              environment={environment}
+              provider={provider}
+            />
+          ) : (
+            <ClaudeAccount
+              key={provider.instanceId}
+              environment={environment}
+              provider={provider}
+            />
+          ),
+        )}
         {rows.length === 0 ? (
           <ListRowLayout
             label={<T>No accounts to connect</T>}
@@ -185,6 +197,7 @@ type Entry =
       readonly status: string | null;
       readonly tone?: "danger";
       readonly email?: string | undefined;
+      readonly signedInAs?: string | undefined;
     };
 
 function ProviderAccount({
@@ -295,25 +308,24 @@ function ProviderAccount({
     };
   }
   function accountEntry(): Entry {
+    const email = signedIn && provider.auth.email?.trim() ? provider.auth.email : undefined;
     if (active) return { kind: "row", status: state.message };
     if (availability === "disabled")
       return { kind: "unavailable", detail: gt({ context: "provider status" })`Disabled` };
     if (availability === "checking") return { kind: "unavailable", detail: gt`Checking…` };
     if (availability === "notInstalled") return { kind: "unavailable", detail: gt`Not installed` };
-    if (auth.error) return { kind: "row", status: gt`Couldn’t load account status.` };
+    if (auth.error)
+      return { kind: "row", status: gt`Couldn’t load account status.`, signedInAs: email };
     if (loading)
       return {
         kind: "row",
         status: isDiscovering ? gt`Finding sign-in methods…` : gt`Loading account…`,
       };
-    if (state?.phase === "failed") return { kind: "row", status: state.message, tone: "danger" };
-    if (state?.phase === "cancelled") return { kind: "row", status: state.message };
-    if (signedIn)
-      return {
-        kind: "row",
-        status: gt`Signed in`,
-        email: provider.auth.email?.trim() ? provider.auth.email : undefined,
-      };
+    if (state?.phase === "failed")
+      return { kind: "row", status: state.message, tone: "danger", signedInAs: email };
+    if (state?.phase === "cancelled")
+      return { kind: "row", status: state.message, signedInAs: email };
+    if (signedIn) return { kind: "row", status: gt`Signed in`, email };
     if (needsExternalSetup)
       return { kind: "row", status: gt`Follow the provider’s setup guide to sign in.` };
     if (choosingMethod) return { kind: "row", status: gt`Choose how to sign in below.` };
@@ -365,7 +377,12 @@ function ProviderAccount({
     const oneTimeCode = name === "callback" && callbackIsCode;
     return (
       <View className="gap-1.5">
-        <Text textRole="footnote" className="text-foreground-muted">
+        <Text
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          textRole="footnote"
+          className="text-foreground-muted"
+        >
           {label}
         </Text>
         <AppTextInput
@@ -419,8 +436,9 @@ function ProviderAccount({
     })().catch(() => setError(gt`Could not open the sign-in page.`));
   }
   const entry = accountEntry();
+  const namesProvider = name !== providerName && provider.driver !== "acpRegistry";
   const status =
-    entry.kind === "unavailable" || name === providerName || provider.driver === "acpRegistry"
+    entry.kind === "unavailable" || !namesProvider
       ? entry
       : { ...entry, status: [providerName, entry.status].filter(Boolean).join(" · ") };
   const flowId = active ? state.flowId : undefined;
@@ -544,50 +562,13 @@ function ProviderAccount({
   const flowError = error ?? auth.error;
   return (
     <>
-      <ListRowLayout
-        leading={
-          <View accessible={false} importantForAccessibility="no-hide-descendants">
-            <ProviderIcon provider={provider.driver} iconUrl={provider.iconUrl} size={22} />
-          </View>
-        }
-        label={name}
-        disabled={status.kind === "unavailable"}
-        detail={status.kind === "unavailable" ? status.detail : undefined}
-        meta={
-          status.kind === "row" && status.status ? (
-            <View className="flex-row items-center gap-1.5">
-              <Text
-                accessibilityLiveRegion="polite"
-                textRole="footnote"
-                numberOfLines={2}
-                className={cn(
-                  status.email ? "shrink-0" : "flex-1",
-                  status.tone === "danger" ? "text-danger-foreground" : "text-foreground-muted",
-                )}
-              >
-                {status.status}
-              </Text>
-              {status.email ? (
-                <ProviderAccountEmail
-                  key={status.email}
-                  name={name}
-                  status={status.status}
-                  email={status.email}
-                />
-              ) : null}
-            </View>
-          ) : undefined
-        }
-        accessory={
-          editing ? null : loading ? (
-            <AppActivityIndicator
-              accessibilityLabel={gt`Loading ${{ provider: name }} account`}
-              colorClassName="accent-icon"
-            />
-          ) : (
-            <RowActions name={name} actions={actions} menuOnly />
-          )
-        }
+      <ProviderAccountRow
+        provider={provider}
+        name={name}
+        iconLabel={namesProvider && entry.kind === "unavailable" ? providerName : undefined}
+        entry={status}
+        actions={editing ? [] : actions}
+        loading={loading && !editing}
       />
       {choosingMethod && !active ? (
         <>
@@ -744,7 +725,7 @@ function ProviderAccount({
         </View>
       ) : null}
       {editing ? (
-        <View className="pr-4 pb-3 pl-13">
+        <View className="pt-2 pr-4 pb-3 pl-13">
           <ClaudeAccountForm
             environment={environment}
             instanceId={instanceId}
@@ -753,6 +734,117 @@ function ProviderAccount({
         </View>
       ) : null}
     </>
+  );
+}
+function ProviderAccountRow({
+  provider,
+  name,
+  iconLabel,
+  entry,
+  actions,
+  loading,
+}: {
+  readonly provider: ServerProvider;
+  readonly name: string;
+  readonly iconLabel: string | undefined;
+  readonly entry: Entry;
+  readonly actions: readonly RowActionItem[];
+  readonly loading: boolean;
+}) {
+  const gt = useGT();
+  const stacked = useWindowDimensions().fontScale >= 1.5;
+  const stackedPill = stacked && !loading ? actions.find((action) => action.primary) : undefined;
+  const row = entry.kind === "row" ? entry : undefined;
+  return (
+    <ListRowLayout
+      leading={
+        <View
+          accessible={Boolean(iconLabel)}
+          accessibilityRole={iconLabel ? "image" : undefined}
+          accessibilityLabel={iconLabel}
+          importantForAccessibility={iconLabel ? "yes" : "no-hide-descendants"}
+        >
+          <ProviderIcon provider={provider.driver} iconUrl={provider.iconUrl} size={22} />
+        </View>
+      }
+      label={name}
+      disabled={entry.kind === "unavailable"}
+      detail={entry.kind === "unavailable" ? entry.detail : undefined}
+      meta={
+        row?.status || stackedPill ? (
+          <>
+            {row?.status ? (
+              <ProviderStatusLine
+                live
+                name={name}
+                status={row.status}
+                tone={row.tone}
+                email={row.email}
+              />
+            ) : null}
+            {row?.signedInAs ? (
+              <ProviderStatusLine name={name} status={gt`Signed in`} email={row.signedInAs} />
+            ) : null}
+            {stackedPill ? (
+              <RowAction
+                label={stackedPill.label}
+                accessibilityLabel={stackedPill.accessibilityLabel}
+                tone={stackedPill.destructive ? "danger" : undefined}
+                disabled={stackedPill.disabled}
+                className="my-0 max-w-full self-start"
+                onPress={stackedPill.onPress}
+              />
+            ) : null}
+          </>
+        ) : undefined
+      }
+      accessory={
+        loading ? (
+          <AppActivityIndicator
+            accessibilityLabel={gt`Loading ${{ provider: name }} account`}
+            colorClassName="accent-icon"
+          />
+        ) : (
+          <RowActions
+            name={name}
+            actions={actions.filter((action) => action !== stackedPill)}
+            menuOnly
+          />
+        )
+      }
+    />
+  );
+}
+function ProviderStatusLine({
+  name,
+  status,
+  tone,
+  email,
+  live,
+}: {
+  readonly name: string;
+  readonly status: string;
+  readonly tone?: "danger" | undefined;
+  readonly email?: string | undefined;
+  readonly live?: boolean;
+}) {
+  return (
+    <View className="flex-row items-center gap-1.5">
+      <Text
+        accessibilityLiveRegion={live ? "polite" : undefined}
+        textRole="footnote"
+        numberOfLines={email ? 1 : undefined}
+        className={cn(
+          email ? "shrink-0" : "flex-1",
+          tone === "danger" ? "text-danger-foreground" : "text-foreground-muted",
+        )}
+      >
+        {status}
+      </Text>
+      {email ? (
+        <ProviderAccountEmail key={email} name={name} status={status} email={email} />
+      ) : null}
+    </View>
   );
 }
 function ProviderAccountEmail({
@@ -771,7 +863,7 @@ function ProviderAccountEmail({
       accessibilityRole="button"
       accessibilityLabel={[name, status, revealed ? email : null].filter(Boolean).join(", ")}
       accessibilityHint={revealed ? gt`Hides the account email` : gt`Reveals the account email`}
-      hitSlop={{ top: 12, bottom: 13, left: 8, right: 8 }}
+      hitSlop={{ top: 14, bottom: 15, left: 8, right: 8 }}
       onPress={() => setRevealed((value) => !value)}
       className="min-w-0 shrink flex-row items-center gap-1.5 active:opacity-70"
     >

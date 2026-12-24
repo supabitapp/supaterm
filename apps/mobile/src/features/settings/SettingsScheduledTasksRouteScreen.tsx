@@ -72,7 +72,7 @@ import type { ComposerEditorSelection } from "../../components/ComposerEditor";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListRow } from "../../components/ui/ListRow";
-import { ListRowLayout } from "../../components/ui/ListRowLayout";
+import { LIST_ROW_PRESSED_CLASS_NAME, ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ListRowSeparator } from "../../components/ui/ListSection";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
@@ -141,7 +141,7 @@ type ScheduledTaskRoutes = {
 
 const DAYS = [1, 2, 3, 4, 5, 6, 0].map((index) => ({ index }));
 
-const FORM_ROW_PRESSED_CLASS_NAME = "ios:active:bg-foreground/10 android:active:opacity-70";
+const FORM_ROW_PRESSED_CLASS_NAME = `${LIST_ROW_PRESSED_CLASS_NAME} android:active:opacity-70`;
 
 const THREAD_MODE_LABELS: Record<ScheduledTaskThreadMode, string> = {
   new_thread: msg("New thread each run"),
@@ -240,7 +240,13 @@ function FormField(props: {
     <>
       {props.borderTop ? <ListRowSeparator /> : null}
       <View className="px-4 pt-3">
-        <Text className="text-sm text-foreground">{props.label}</Text>
+        <Text
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          className="text-sm text-foreground"
+        >
+          {props.label}
+        </Text>
         <RNTextInput
           accessibilityLabel={props.label}
           value={props.value}
@@ -503,6 +509,7 @@ export function SettingsScheduledTasksRouteScreen() {
     selectedTargets,
     selectedProjectKey === null ? null : selectedGroup,
   );
+  const [firstEnvironment, ...laterEnvironments] = visibleEnvironments;
   const { startEditor, resetEditor, draftForEnvironment } = useScheduledTaskEditor();
   const navigation = useNavigation<NativeStackNavigationProp<ScheduledTaskRoutes>>();
   const insets = useSafeAreaInsets();
@@ -559,20 +566,6 @@ export function SettingsScheduledTasksRouteScreen() {
                 if (task) navigation.navigate("SettingsScheduledTaskEdit");
                 else navigation.navigate("SettingsScheduledTaskNew");
               }}
-              onUseTemplate={(template) => {
-                startEditor({
-                  environmentId: environment.environmentId,
-                  environmentLabel: environment.label,
-                  draft: {
-                    ...draftForEnvironment(environment.environmentId),
-                    title: m(template.title),
-                    // English on purpose: the prompt is sent to the agent.
-                    prompt: template.description,
-                    schedule: scheduleDraftForTask(template),
-                  },
-                });
-                navigation.navigate("SettingsScheduledTaskNew");
-              }}
             />
           ))
         ) : (
@@ -582,6 +575,27 @@ export function SettingsScheduledTasksRouteScreen() {
               : gt`No environments match these filters. Change the filter above.`}
           </SettingsNote>
         )}
+        {firstEnvironment ? (
+          <ScheduledTaskTemplates
+            key={firstEnvironment.environmentId}
+            environment={firstEnvironment}
+            laterEnvironments={laterEnvironments}
+            onUseTemplate={(environment, template) => {
+              startEditor({
+                environmentId: environment.environmentId,
+                environmentLabel: environment.label,
+                draft: {
+                  ...draftForEnvironment(environment.environmentId),
+                  title: m(template.title),
+                  // English on purpose: the prompt is sent to the agent.
+                  prompt: template.description,
+                  schedule: scheduleDraftForTask(template),
+                },
+              });
+              navigation.navigate("SettingsScheduledTaskNew");
+            }}
+          />
+        ) : null}
       </ScrollView>
     </SettingsScreen>
   );
@@ -839,6 +853,9 @@ function TaskForm({
   const modelOptions = buildModelOptions(config, null, undefined, draft.projectId);
   // Existing webhook tasks keep the option so they can still switch to a timer.
   const webhookDenial = managedCapabilityDenial(config?.managedPolicy, "webhookTasks", m);
+  // The server refuses an enabled webhook task under this policy.
+  const webhookBlockedByPolicy =
+    draft.enabled && draft.schedule.mode === "webhook" && webhookDenial !== undefined;
   const canOperate = useAtomValue(
     serverEnvironment.upsertScheduledTask.permissionAtom(environmentId),
   );
@@ -1389,7 +1406,7 @@ function TaskForm({
                 }}
               />
             </>
-          ) : draft.schedule.mode === "webhook" && webhookDenial !== undefined && draft.enabled ? (
+          ) : webhookBlockedByPolicy ? (
             <>
               <ListRowSeparator />
               <Text className="px-4 py-3 text-sm text-foreground-muted">
@@ -1436,7 +1453,6 @@ function TaskForm({
                 environmentId={environmentId}
                 task={canOperate ? (liveTask ?? null) : null}
                 signatureConfigured={draft.schedule.signature !== null}
-                disabled={!canOperate || saving || environmentUnavailable}
               />
               <WebhookFilterRows
                 filters={draft.schedule.filters}
@@ -1549,6 +1565,18 @@ function TaskForm({
           ) : null}
         </SettingsSection>
 
+        {draft.schedule.mode === "webhook" &&
+        !webhookBlockedByPolicy &&
+        canOperate &&
+        liveTask?.schedule.type === "webhook" &&
+        liveTask.webhook ? (
+          <WebhookUrlRotation
+            environmentId={environmentId}
+            taskId={liveTask.id}
+            disabled={saving || environmentUnavailable}
+          />
+        ) : null}
+
         <SettingsSection>
           <ListRowLayout
             label={gt({ context: "switch label, whether the task runs" })`Enabled`}
@@ -1572,8 +1600,7 @@ function TaskForm({
           taskMissing ||
           environmentUnavailable ||
           automaticBaseRefLoading ||
-          // The server refuses an enabled webhook task under this policy.
-          (draft.enabled && draft.schedule.mode === "webhook" && webhookDenial !== undefined)
+          webhookBlockedByPolicy
         }
         onPress={() => void save()}
         label={saving ? gt`Saving…` : draft.task ? gt`Save changes` : gt`Create task`}
@@ -1586,20 +1613,13 @@ function WebhookScheduleDetails({
   environmentId,
   task,
   signatureConfigured,
-  disabled,
 }: {
   readonly environmentId: EnvironmentId;
   readonly task: ScheduledTask | null;
   readonly signatureConfigured: boolean;
-  readonly disabled: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
-  const [rotating, setRotating] = useState(false);
-  const rotate = useAtomCommand(serverEnvironment.rotateScheduledTaskWebhookToken, {
-    label: "scheduled task rotate webhook token",
-    reportFailure: false,
-  });
   const preparedConnection = usePreparedConnection(environmentId);
   const connection = preparedConnection._tag === "Some" ? preparedConnection.value : null;
   const webhook = task?.schedule.type === "webhook" ? task.webhook : undefined;
@@ -1635,35 +1655,6 @@ function WebhookScheduleDetails({
             {resolved.note !== null ? (
               <Text className="text-sm text-foreground-muted">{resolved.note}</Text>
             ) : null}
-            <Button
-              label={rotating ? gt`Rotating…` : gt`Rotate URL`}
-              tone="danger"
-              disabled={disabled || rotating}
-              onPress={() =>
-                Dialog.alert(gt`Rotate URL?`, gt`The current URL stops working immediately.`, [
-                  { text: gt`Cancel`, style: "cancel" },
-                  {
-                    text: gt({ context: "verb, replace the webhook URL" })`Rotate`,
-                    style: "destructive",
-                    onPress: () => {
-                      setRotating(true);
-                      void rotate({ environmentId, input: { id: task.id } }).then(
-                        async (result) => {
-                          setRotating(false);
-                          if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-                            Dialog.alert(
-                              gt`Could not rotate URL`,
-                              atomCommandFailureMessage(result, await getMessages()),
-                            );
-                          }
-                        },
-                      );
-                    },
-                  },
-                ])
-              }
-              loading={rotating}
-            />
           </>
         )}
         {signatureConfigured ? (
@@ -1676,18 +1667,64 @@ function WebhookScheduleDetails({
   );
 }
 
+function WebhookUrlRotation({
+  environmentId,
+  taskId,
+  disabled,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly taskId: ScheduledTask["id"];
+  readonly disabled: boolean;
+}) {
+  const gt = useGT();
+  const [rotating, setRotating] = useState(false);
+  const rotate = useAtomCommand(serverEnvironment.rotateScheduledTaskWebhookToken, {
+    label: "scheduled task rotate webhook token",
+    reportFailure: false,
+  });
+  return (
+    <SettingsSection>
+      <ListActionRow
+        tone="danger"
+        label={rotating ? gt`Rotating…` : gt`Rotate URL`}
+        loading={rotating}
+        disabled={disabled || rotating}
+        onPress={() =>
+          Dialog.alert(gt`Rotate URL?`, gt`The current URL stops working immediately.`, [
+            { text: gt`Cancel`, style: "cancel" },
+            {
+              text: gt({ context: "verb, replace the webhook URL" })`Rotate`,
+              style: "destructive",
+              onPress: () => {
+                setRotating(true);
+                void rotate({ environmentId, input: { id: taskId } }).then(async (result) => {
+                  setRotating(false);
+                  if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+                    Dialog.alert(
+                      gt`Could not rotate URL`,
+                      atomCommandFailureMessage(result, await getMessages()),
+                    );
+                  }
+                });
+              },
+            },
+          ])
+        }
+      />
+    </SettingsSection>
+  );
+}
+
 function EnvironmentTasks({
   environment,
   now,
   projectIds,
   onOpen,
-  onUseTemplate,
 }: {
   readonly environment: SettingsTarget;
   readonly now: number;
   readonly projectIds: readonly ProjectId[] | null;
   readonly onOpen: (task: ScheduledTask | null) => void;
-  readonly onUseTemplate: (template: ScheduledTaskTemplate) => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -1745,31 +1782,39 @@ function EnvironmentTasks({
   };
 
   return (
-    <>
-      <SettingsSection
-        title={environment.label}
-        titleIcon={
-          <EnvironmentMachineSymbol
-            kind={resolveEnvironmentMachineKind(environment.serverConfig)}
-            size={16}
-            tintColorClassName={
-              Platform.OS === "android" ? "accent-primary" : "accent-foreground-muted"
-            }
-          />
-        }
-        problem={tasks.error ?? undefined}
-        footer={
-          empty
-            ? projectIds === null
-              ? gt`No scheduled tasks yet.`
-              : gt`No tasks in this project.`
-            : undefined
-        }
-      >
-        {tasks.error || tasks.data ? null : (
-          <ListRowLayout disabled label={<T>Loading tasks…</T>} />
-        )}
-        {visibleTasks?.map((task, index) => (
+    <SettingsSection
+      title={environment.label}
+      titleIcon={
+        <EnvironmentMachineSymbol
+          kind={resolveEnvironmentMachineKind(environment.serverConfig)}
+          size={16}
+          tintColorClassName={
+            Platform.OS === "android" ? "accent-primary" : "accent-foreground-muted"
+          }
+        />
+      }
+      problem={tasks.error ?? undefined}
+      footer={
+        empty
+          ? projectIds === null
+            ? gt`No scheduled tasks yet.`
+            : gt`No tasks in this project.`
+          : undefined
+      }
+    >
+      {tasks.error || tasks.data ? null : <ListRowLayout disabled label={<T>Loading tasks…</T>} />}
+      {visibleTasks?.map((task, index) => {
+        const schedule = describeSchedule(task, data?.timeZone, m, locale);
+        const scheduleLine = !task.enabled
+          ? gt`${{ schedule }} · Paused`
+          : (task.blockedByPolicy ??
+            (task.nextRunAt
+              ? gt`${{ schedule }} · ${{ nextRun: formatNextScheduledTaskRun(task.nextRunAt, now, m) }}`
+              : schedule));
+        const lastRunLine = task.lastRunError
+          ? gt`Last run failed: ${{ error: task.lastRunError }}`
+          : null;
+        return (
           <Animated.View
             key={task.id}
             entering={FadeIn.duration(140)}
@@ -1780,7 +1825,9 @@ function EnvironmentTasks({
             <View className="flex-row items-center gap-1 pe-0.5">
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={gt`Edit ${{ title: task.title }}`}
+                accessibilityLabel={[gt`Edit ${{ title: task.title }}`, scheduleLine, lastRunLine]
+                  .filter(Boolean)
+                  .join(", ")}
                 onPress={() => onOpen(task)}
                 className="min-h-16 min-w-0 flex-1 justify-center gap-0.5 py-3 ps-4 active:opacity-70"
               >
@@ -1788,18 +1835,11 @@ function EnvironmentTasks({
                   {task.title}
                 </Text>
                 <Text textRole="footnote" className="text-foreground-muted">
-                  {!task.enabled
-                    ? gt`${{ schedule: describeSchedule(task, data?.timeZone, m, locale) }} · Paused`
-                    : (task.blockedByPolicy ??
-                      (task.nextRunAt
-                        ? gt`${{ schedule: describeSchedule(task, data?.timeZone, m, locale) }} · ${{ nextRun: formatNextScheduledTaskRun(task.nextRunAt, now, m) }}`
-                        : describeSchedule(task, data?.timeZone, m, locale)))}
+                  {scheduleLine}
                 </Text>
-                {task.lastRunError ? (
+                {lastRunLine ? (
                   <Text textRole="footnote" className="text-danger-foreground" numberOfLines={2}>
-                    <T>
-                      Last run failed: <Var>{task.lastRunError}</Var>
-                    </T>
+                    {lastRunLine}
                   </Text>
                 ) : null}
               </Pressable>
@@ -1876,30 +1916,49 @@ function EnvironmentTasks({
               </Menu>
             </View>
           </Animated.View>
-        ))}
-        {empty && canOperate ? (
-          <ListActionRow
-            icon="plus"
-            label={newTaskLabel}
-            accessibilityLabel={gt`${{ label: newTaskLabel }}, ${{ value: environment.label }}`}
-            onPress={() => onOpen(null)}
-          />
-        ) : null}
-      </SettingsSection>
-      {data?.tasks.length === 0 && canOperate ? (
-        <ScheduledTaskTemplates onUseTemplate={onUseTemplate} />
+        );
+      })}
+      {empty && canOperate ? (
+        <ListActionRow
+          icon="plus"
+          label={newTaskLabel}
+          accessibilityLabel={gt`${{ label: newTaskLabel }}, ${{ value: environment.label }}`}
+          onPress={() => onOpen(null)}
+        />
       ) : null}
-    </>
+    </SettingsSection>
   );
 }
 
 function ScheduledTaskTemplates({
+  environment,
+  laterEnvironments,
   onUseTemplate,
 }: {
-  readonly onUseTemplate: (template: ScheduledTaskTemplate) => void;
+  readonly environment: SettingsTarget;
+  readonly laterEnvironments: readonly SettingsTarget[];
+  readonly onUseTemplate: (environment: SettingsTarget, template: ScheduledTaskTemplate) => void;
 }) {
   const gt = useGT();
   const m = useMessages();
+  const environmentId = environment.environmentId;
+  const tasks = useEnvironmentQuery(
+    serverEnvironment.scheduledTasksLive({ environmentId, input: {} }),
+  );
+  const canOperate = useAtomValue(
+    serverEnvironment.upsertScheduledTask.permissionAtom(environmentId),
+  );
+  if (tasks.error || tasks.data?.tasks.length !== 0 || !canOperate) {
+    const [nextEnvironment, ...restEnvironments] = laterEnvironments;
+    return nextEnvironment ? (
+      <ScheduledTaskTemplates
+        key={nextEnvironment.environmentId}
+        environment={nextEnvironment}
+        laterEnvironments={restEnvironments}
+        onUseTemplate={onUseTemplate}
+      />
+    ) : null;
+  }
   const useTemplateLabel = gt`Use template`;
   return (
     <SettingsSection title={gt`Start from an example`} separated>
@@ -1922,7 +1981,7 @@ function ScheduledTaskTemplates({
             m(template.description),
             m(template.badge),
           ].join(", ")}
-          onPress={() => onUseTemplate(template)}
+          onPress={() => onUseTemplate(environment, template)}
         />
       ))}
     </SettingsSection>

@@ -1,11 +1,6 @@
 import { connectionAddressLabel } from "@supaterm/client-runtime/connection";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
-import {
-  AppText as Text,
-  AppTextInput,
-  PLAIN_INPUT_CLASS_NAME,
-  PLAIN_INPUT_LINE_STYLE,
-} from "../../components/ui/AppText";
+import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import * as Dialog from "../../components/ui/Dialog";
@@ -47,11 +42,11 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
+import { ListInputRow } from "../../components/ui/ListInputRow";
 import { ListRow } from "../../components/ui/ListRow";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ListToggleRow } from "../../components/ui/ListToggleRow";
 import { RowAction } from "../../components/ui/RowActions";
-import { cn } from "../../lib/cn";
 import { SettingsNote } from "./components/SettingsNote";
 import { ProjectRepositoriesSection, RemoveRowButton } from "./ProjectRepositoriesSection";
 import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
@@ -384,33 +379,23 @@ function ProjectOverviewContent(props: {
       </View>
 
       <SettingsSection title={gt`Project`}>
-        <View className="min-h-14 flex-row items-center gap-3 px-4 py-3">
-          <Text
-            textRole="body"
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            className="w-28 text-foreground"
-          >
-            <T>Name</T>
-          </Text>
-          <AppTextInput
-            accessibilityLabel={gt`Project name`}
-            className={cn(PLAIN_INPUT_CLASS_NAME, "min-w-0 flex-1")}
-            style={PLAIN_INPUT_LINE_STYLE}
-            value={draftName ?? displayName}
-            onChangeText={setDraftName}
-            onSubmitEditing={saveName}
-            returnKeyType="done"
-            editable={!isSaving}
-          />
-          {canSave ? (
-            <RowAction
-              label={gt`Save`}
-              accessibilityHint={gt`Save project name`}
-              onPress={saveName}
-            />
-          ) : null}
-        </View>
+        <ListInputRow
+          label={gt`Name`}
+          accessibilityLabel={gt`Project name`}
+          value={draftName ?? displayName}
+          onChangeText={setDraftName}
+          onSubmit={saveName}
+          disabled={isSaving}
+          accessory={
+            canSave ? (
+              <RowAction
+                label={gt`Save`}
+                accessibilityHint={gt`Save project name`}
+                onPress={saveName}
+              />
+            ) : null
+          }
+        />
       </SettingsSection>
 
       {canOrganize ? (
