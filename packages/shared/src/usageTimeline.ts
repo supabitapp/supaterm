@@ -104,7 +104,9 @@ function usageGridlines(max: number, metric: UsageTimelineMetric): readonly numb
     (fit >= 5 ? 5 : fit >= 2 ? 2 : 1) * magnitude,
     metric === "cost" ? 0.01 : 1,
   );
-  return [1, 2, 3, 4].flatMap((count) => (count * step <= max ? [count * step] : []));
+  return [1, 2, 3, 4].flatMap((count) =>
+    count * step <= max * (1 + Number.EPSILON * 8) ? [count * step] : [],
+  );
 }
 
 /** `unit` overrides the bar size the window would get. */
@@ -181,6 +183,8 @@ export function usageTimeline(
     unit: shownUnit,
     /** Where each bar starts. */
     periods: bins.map((bin) => bin.parts[0] ?? ""),
+    /** The last hour or day inside each bar. */
+    ends: bins.map((bin) => bin.parts.at(-1) ?? ""),
     complete: bins.map((bin) => bin.complete),
     partCount: parts.length,
     activeParts: partValues.filter(isActive).length,

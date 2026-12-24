@@ -42,15 +42,12 @@ function dayFormat(locale: string, options: Intl.DateTimeFormatOptions) {
   return (day: string) => format.format(utc(day));
 }
 
-const addDays = (day: string, days: number) =>
-  new Date(utc(day).getTime() + days * 86_400_000).toISOString().slice(0, 10);
-
 const dayName = (day: string, locale: string) =>
   dayFormat(locale, { weekday: "short", month: "short", day: "numeric" })(day);
 
 /** Labels for the round marks inside a timeline: hours, weekdays, Mondays, or months. */
 export function usageTicks(
-  { unit, periods, timeZone, labelsBars }: UsageTimeline,
+  { unit, periods, ends, timeZone, labelsBars }: UsageTimeline,
   { locale, hour12 }: UsageClock,
 ): readonly { readonly index: number; readonly label: string }[] {
   const every = (label: (period: string) => string | null) =>
@@ -69,8 +66,7 @@ export function usageTicks(
   if (unit === "week") {
     const month = dayFormat(locale, { month: "short" });
     return periods.flatMap((start, index) => {
-      const next = periods[index + 1] ?? addDays(start, 7);
-      const first = enumerateDays(start, addDays(next, -1)).find((day) => day.endsWith("-01"));
+      const first = enumerateDays(start, ends[index] ?? start).find((day) => day.endsWith("-01"));
       return first === undefined ? [] : [{ index, label: month(first) }];
     });
   }
@@ -80,7 +76,7 @@ export function usageTicks(
 
 /** Names one bar, for a pointer or finger resting on it. */
 export function usagePeriodLabel(
-  { unit, periods, timeZone, referenceTime }: UsageTimeline,
+  { unit, periods, ends, complete, timeZone, referenceTime }: UsageTimeline,
   index: number,
   { locale, hour12 }: UsageClock,
   resolve: M = mSource,
@@ -97,11 +93,16 @@ export function usagePeriodLabel(
       locale,
     );
   }
+  const last = index === periods.length - 1;
+  if (unit === "week" && !last && complete[index] !== true) {
+    const end = formatDayShort(ends[index] ?? period, locale);
+    return resolve(msg`${{ start: formatDayShort(period, locale) }} to ${{ end }}`);
+  }
   const day =
     unit === "week"
       ? resolve(msg`Week of ${{ day: formatDayShort(period, locale) }}`)
       : dayName(period, locale);
-  return index === periods.length - 1 ? resolve(msg`${{ day }} so far`) : day;
+  return last ? resolve(msg`${{ day }} so far`) : day;
 }
 
 /** One calendar day and what it came to. */
@@ -284,7 +285,7 @@ export function usageDisplay(
         ? null
         : unit === "week"
           ? resolve(msg`${{ amount: brief(typical) }} typical week`)
-          : resolve(msg`${{ amount: brief(typical) }} typical day`),
+          : resolve(msg`${{ amount: brief(typical) }} typical active day`),
     /** Printed on the tallest bar when the others carry no value of their own. */
     peak:
       peak === null || timeline.labelsBars
@@ -292,8 +293,14 @@ export function usageDisplay(
         : `${brief(max)} · ${
             unit === "hour"
               ? formatHourShort(periods[peak] ?? "", timeline.timeZone, hour12, locale)
-              : formatDayShort(periods[peak] ?? "", locale)
+              : unit === "week"
+                ? usagePeriodLabel(timeline, peak, clock, resolve)
+                : formatDayShort(periods[peak] ?? "", locale)
           }`,
+    busiestDay:
+      timeline.calendar === null || timeline.calendar.peak === null
+        ? null
+        : resolve(msg`Busiest: ${{ day: usageDayFigure(timeline.calendar.peak, metric, locale) }}`),
     mix: usageMix(merged, metric).map((row) => {
       const { value, other } = usageFigures(row, metric, locale, resolve);
       const percent = formatPercent(row.share, undefined, locale);

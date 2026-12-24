@@ -233,7 +233,7 @@ export function UsageTotalPlot({
             </div>
           );
         })}
-        {typical > 0 ? (
+        {typical > 0 && typical <= max ? (
           <div
             className="absolute inset-x-0 border-t border-dashed border-muted-foreground/70"
             style={{ bottom: `${(typical / max) * 100}%` }}
@@ -242,7 +242,7 @@ export function UsageTotalPlot({
         {peakLabel === null || peak === null || probe !== null ? null : (
           <span
             className="absolute bottom-full mb-1 -translate-x-1/2 text-xs whitespace-nowrap text-foreground tabular-nums"
-            style={{ left: `clamp(3rem, ${((peak + 0.5) / count) * 100}%, calc(100% - 3rem))` }}
+            style={{ left: `clamp(4rem, ${((peak + 0.5) / count) * 100}%, calc(100% - 4rem))` }}
           >
             {peakLabel}
           </span>

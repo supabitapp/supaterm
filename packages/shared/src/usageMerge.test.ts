@@ -14,7 +14,7 @@ import * as Schema from "effect/Schema";
 import { makeWindow } from "./usageFormat.ts";
 import { mergeUsage, type EnvironmentUsage } from "./usageMerge.ts";
 import { usageMix, usageTimeline } from "./usageTimeline.ts";
-import { usageRows } from "./usageTimelineCopy.ts";
+import { usageRows, usageTicks } from "./usageTimelineCopy.ts";
 
 const decodeSummary = Schema.decodeUnknownSync(UsageSummary);
 
@@ -484,6 +484,15 @@ describe("usage timeline", () => {
     expect(costs.filter((_, index) => complete[index])).toEqual(Array(12).fill(7));
     expect(models[0]?.amounts).toEqual(amounts);
     expect(calendar?.weeks).toHaveLength(periods.length);
+  });
+
+  it("only names a month that has started", () => {
+    const lateDecember = { ...makeWindow(90, new Date("2026-12-30T12:00:00Z")), timeZone: "UTC" };
+    const timeline = usageTimeline(merge([]), lateDecember, "cost");
+    expect(usageTicks(timeline, { locale: "en", hour12: true }).map(({ label }) => label)).toEqual([
+      "Nov",
+      "Dec",
+    ]);
   });
 
   it("tells usage without a known price apart from no usage and from free usage", () => {

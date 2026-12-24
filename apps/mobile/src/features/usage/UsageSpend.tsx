@@ -14,7 +14,6 @@ import {
   foldUsageModels,
   formatUsageBrief,
   formatUsageGridline,
-  usageDayFigure,
   usageWeekdays,
   usageDisplay,
   usagePeriodLabel,
@@ -44,7 +43,7 @@ const AVERAGE_LINE_COLOR = "rgba(142, 142, 147, 0.9)";
 const CARD = "rounded-[24px] border-continuous bg-grouped-card px-4";
 const CARD_PADDING = 16;
 /** Right of the plots on a phone, where gridline values sit clear of the bars. */
-const GUTTER = 40;
+const GUTTER = 54;
 // A row's `w-52` label or outcome column plus its `gap-5`, on a wide pane.
 const WIDE_INSET = 228;
 
@@ -238,6 +237,7 @@ function TotalPlot({
             style={{ bottom: `${(value / max) * 100}%` }}
           >
             <Text
+              adjustsFontSizeToFit
               numberOfLines={1}
               className="absolute text-xs tabular-nums text-foreground-muted"
               style={{ left: "100%", top: -8, width: GUTTER, paddingLeft: 6 }}
@@ -246,7 +246,7 @@ function TotalPlot({
             </Text>
           </View>
         ))}
-        {typical > 0 ? (
+        {typical > 0 && typical <= max ? (
           <Svg
             pointerEvents="none"
             width="100%"
@@ -307,10 +307,10 @@ function TotalPlot({
         })}
         {peakLabel === null || peak === null || selected !== null ? null : (
           <View
-            className="absolute bottom-full mb-0.5 w-28 items-center"
+            className="absolute bottom-full mb-0.5 w-40 items-center"
             style={{
-              left: `${Math.min(82, Math.max(18, ((peak + 0.5) / count) * 100))}%`,
-              marginLeft: -56,
+              left: `${Math.min(76, Math.max(24, ((peak + 0.5) / count) * 100))}%`,
+              marginLeft: -80,
             }}
           >
             <Text numberOfLines={1} className="text-xs tabular-nums text-foreground">
@@ -655,20 +655,13 @@ export function UsageSpend({
               <LaneRow
                 wide={wide}
                 gutter={gutter}
-                spoken={[
-                  gt`Each day`,
-                  timeline.calendar.peak === null
-                    ? null
-                    : usageDayFigure(timeline.calendar.peak, metric, locale),
-                ]
-                  .filter(Boolean)
-                  .join(", ")}
+                spoken={[gt`Each day`, display.busiestDay].filter(Boolean).join(", ")}
                 label={
                   <>
                     <Text className="text-base text-foreground">{gt`Each day`}</Text>
-                    {timeline.calendar.peak === null ? null : (
+                    {display.busiestDay === null ? null : (
                       <Text className="text-xs tabular-nums text-foreground-muted">
-                        {usageDayFigure(timeline.calendar.peak, metric, locale)}
+                        {display.busiestDay}
                       </Text>
                     )}
                   </>

@@ -188,7 +188,6 @@ export function UsageSpend({
   const models = showAllModels ? rows.models : shown;
   const empty = timeline.idle && awaited.length === 0;
   const { calendar } = timeline;
-  const calendarPeak = day ?? calendar?.peak ?? null;
 
   return (
     <div aria-busy={loading.partial} className="@container/lanes flex min-w-0 flex-col gap-8">
@@ -281,9 +280,7 @@ export function UsageSpend({
                       <div
                         className={cn("text-xs text-muted-foreground tabular-nums", loadingFigures)}
                       >
-                        {calendarPeak === null
-                          ? null
-                          : usageDayFigure(calendarPeak, metric, locale)}
+                        {day === null ? display.busiestDay : usageDayFigure(day, metric, locale)}
                       </div>
                     </div>
                     <div className={LANE_PLOT}>

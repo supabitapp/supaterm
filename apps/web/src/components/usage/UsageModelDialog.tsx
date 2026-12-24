@@ -118,7 +118,7 @@ export function UsageModelDialog({
                   <span className="text-foreground">{picked?.value}</span> {picked?.other}
                 </span>
               </div>
-              <div className={timeline.gridlines.length > 0 ? "ps-12" : undefined}>
+              <div className={timeline.gridlines.length > 0 ? "pl-12" : undefined}>
                 <UsageTotalPlot
                   timeline={timeline}
                   clock={clock}
