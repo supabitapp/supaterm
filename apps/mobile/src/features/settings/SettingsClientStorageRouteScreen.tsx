@@ -8,7 +8,6 @@ import { View } from "react-native";
 import Animated, { FadeIn, FadeOut, LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { AppText as Text } from "../../components/ui/AppText";
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/EnvironmentMachineSymbol";
 import { formatBytes } from "../../lib/formatBytes";
 import { useInlineConfirm } from "../../lib/useInlineConfirm";
@@ -71,15 +70,7 @@ export function SettingsClientStorageRouteScreen() {
             <ListRowLayout
               icon="exclamationmark.triangle"
               label={<T>Storage unavailable</T>}
-              meta={
-                <Text
-                  textRole="footnote"
-                  className="text-foreground-muted"
-                  lineBreakStrategyIOS="push-out"
-                >
-                  <T>Restart the app and try again.</T>
-                </Text>
-              }
+              description={<T>Restart the app and try again.</T>}
             />
           ) : !summary ? (
             <ListRowLayout
@@ -122,14 +113,8 @@ export function SettingsClientStorageRouteScreen() {
                 <ListRowLayout
                   icon="checkmark.circle"
                   label={<T>No cached data</T>}
-                  meta={
-                    <Text
-                      textRole="footnote"
-                      className="text-foreground-muted"
-                      lineBreakStrategyIOS="push-out"
-                    >
-                      <T>Offline cache records will appear here after environments are used.</T>
-                    </Text>
+                  description={
+                    <T>Offline cache records will appear here after environments are used.</T>
                   }
                 />
               ) : null}

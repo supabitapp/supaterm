@@ -41,11 +41,7 @@ export function Button(props: ButtonProps) {
         "flex-row items-center justify-center gap-2 rounded-full active:opacity-70",
         props.size === "compact" ? "min-h-10 px-5" : "min-h-[44px] px-6 android:min-h-[48px]",
         props.fullWidth ? "w-full" : "self-start",
-        disabled
-          ? props.tone === "text"
-            ? "bg-transparent"
-            : "bg-subtle-strong"
-          : containerClassName,
+        disabled && props.tone !== "text" ? "bg-subtle-strong" : containerClassName,
       )}
     >
       {props.loading ? (

@@ -114,6 +114,8 @@ export function AppBar(props: AppBarProps) {
   const { menus } = props;
   const usesNativeMailSearchToolbar = useNativeMailSearchToolbar();
   const search = props.search?.mode === "inline" ? undefined : props.search;
+  // Header options merge, so dropping search must clear its bar; only after a search was shown,
+  // because bottom toolbars write the same key.
   const [hadSearch, setHadSearch] = useState(search !== undefined);
   if (search !== undefined && !hadSearch) setHadSearch(true);
   const menu = menus?.[0];

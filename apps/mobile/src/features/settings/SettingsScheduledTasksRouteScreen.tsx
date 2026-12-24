@@ -62,7 +62,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "../../components/ui/Button";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
-import { DisclosureChevron } from "../../components/ui/DisclosureChevron";
 import {
   EnvironmentMachineSymbol,
   ENVIRONMENT_MACHINE_SYMBOLS,
@@ -447,41 +446,6 @@ function PickerRow(props: {
         onPress={props.onPress}
         disabled={props.disabled}
       />
-    </>
-  );
-}
-
-function DisclosureRow(props: {
-  readonly label: string;
-  readonly value: string;
-  readonly accessibilityLabel: string;
-  readonly expanded: boolean;
-  readonly onPress: () => void;
-}) {
-  return (
-    <>
-      <ListRowSeparator />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={props.accessibilityLabel}
-        accessibilityState={{ expanded: props.expanded }}
-        onPress={props.onPress}
-        className={FORM_ROW_PRESSED_CLASS_NAME}
-      >
-        <ListRowLayout
-          label={props.label}
-          detail={props.value}
-          accessory={
-            <View className="w-[16px] items-center">
-              <DisclosureChevron
-                size={14}
-                tintColorClassName="accent-chevron"
-                expanded={props.expanded}
-              />
-            </View>
-          }
-        />
-      </Pressable>
     </>
   );
 }
@@ -1332,9 +1296,10 @@ function TaskForm({
           </View>
           {draft.schedule.mode === "fixed_time" ? (
             <>
-              <DisclosureRow
+              <ListRowSeparator />
+              <ListActionRow
                 label={gt({ context: "time of day" })`Time`}
-                value={
+                detail={
                   runAtZone
                     ? `${formatTime(draft.schedule.timeOfDay)} ${runAtZone}`
                     : formatTime(draft.schedule.timeOfDay)
@@ -1419,9 +1384,10 @@ function TaskForm({
               const label = field === "date" ? formatRunAtDate(runAt) : formatRunAtTime(runAt);
               return (
                 <View key={field}>
-                  <DisclosureRow
+                  <ListRowSeparator />
+                  <ListActionRow
                     label={field === "date" ? gt`Date` : gt({ context: "time of day" })`Time`}
-                    value={label}
+                    detail={label}
                     accessibilityLabel={
                       field === "date" ? gt`Date, ${{ date: label }}` : gt`Time, ${{ time: label }}`
                     }

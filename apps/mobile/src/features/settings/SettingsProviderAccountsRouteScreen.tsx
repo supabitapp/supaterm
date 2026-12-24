@@ -132,14 +132,17 @@ function EnvironmentProviders({
 }) {
   const gt = useGT();
   const accounts = providers.filter(canManageProvider);
-  const ready = (provider: ServerProvider) => providerAvailability(provider) === "ready";
+  const demoted = (provider: ServerProvider) => {
+    const availability = providerAvailability(provider);
+    return availability === "disabled" || availability === "notInstalled";
+  };
   const rows = [
-    ...accounts.filter(ready),
+    ...accounts.filter((provider) => !demoted(provider)),
     // Claude on an older server has no in-app sign-in; each account is its own instance on a signed-in config folder.
     ...providers.filter(
       (provider) => provider.driver === CLAUDE_DRIVER && !canManageProvider(provider),
     ),
-    ...accounts.filter((provider) => !ready(provider)),
+    ...accounts.filter(demoted),
   ];
   const footer = [
     rows.some((provider) => providerAvailability(provider) === "disabled")
@@ -153,12 +156,7 @@ function EnvironmentProviders({
     .join("\n");
   return (
     <>
-      <SettingsSection
-        title={environment.label}
-        separated
-        separatorInset="text"
-        footer={footer || undefined}
-      >
+      <SettingsSection title={environment.label} separated separatorInset="text" footer={footer}>
         {rows.map((provider) =>
           canManageProvider(provider) ? (
             <ProviderAccount
@@ -177,11 +175,7 @@ function EnvironmentProviders({
         {rows.length === 0 ? (
           <ListRowLayout
             label={<T>No accounts to connect</T>}
-            meta={
-              <Text textRole="footnote" className="text-foreground-muted">
-                <T>Add a provider in web or desktop Settings → Providers.</T>
-              </Text>
-            }
+            description={<T>Add a provider in web or desktop Settings → Providers.</T>}
           />
         ) : null}
       </SettingsSection>

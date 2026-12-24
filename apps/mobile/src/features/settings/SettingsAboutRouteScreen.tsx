@@ -131,7 +131,7 @@ function AppSettingsSection() {
     <ListRowLayout
       icon="info.circle"
       label={<T>Version</T>}
-      description={variantLabel || undefined}
+      description={variantLabel}
       detail={versionWithBuild}
       meta={
         statusLabel ? (

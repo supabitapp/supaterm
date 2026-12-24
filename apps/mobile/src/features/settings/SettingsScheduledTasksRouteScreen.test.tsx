@@ -57,8 +57,22 @@ vi.mock("../../components/ui/ListRow", () => ({
     <button onClick={onPress}>{label}</button>
   ),
 }));
-vi.mock("../../components/ui/ListActionRow", () => ({ ListActionRow: () => null }));
-vi.mock("../../components/ui/DisclosureChevron", () => ({ DisclosureChevron: () => null }));
+vi.mock("../../components/ui/ListActionRow", () => ({
+  ListActionRow: ({
+    label,
+    detail,
+    onPress,
+  }: {
+    label: string;
+    detail?: string;
+    onPress: () => void;
+  }) => (
+    <button onClick={onPress}>
+      {label}
+      {detail}
+    </button>
+  ),
+}));
 vi.mock("../../components/ui/Dialog", () => ({ alert: mocks.alert }));
 vi.mock("../../components/ui/AppText", () => ({ AppText: Children }));
 vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));

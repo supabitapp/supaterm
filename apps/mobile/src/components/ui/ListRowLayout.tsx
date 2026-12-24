@@ -40,8 +40,9 @@ export function ListRowLayout({
   accessory,
   descriptionBelow,
   tone = "default",
-}: Omit<ListRowContentProps, "label"> & {
+}: Omit<ListRowContentProps, "label" | "description"> & {
   readonly label: ReactNode;
+  readonly description?: ReactNode;
   readonly descriptionBelow?: boolean;
   readonly accessory?: ReactNode;
   readonly tone?: "default" | "danger";
