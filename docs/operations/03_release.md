@@ -12,7 +12,7 @@ Unified release workflow: `.github/workflows/release.yml`. Channels are `stable`
 
 ## Release notes failures
 
-GitHub releases and store submissions stop when their release notes cannot be written. Nothing falls back to generic text. Fix the cause, usually the model server address or key in the `release-notes-llm` 1Password item, then choose **Re-run failed jobs**, which keeps the finished builds.
+GitHub releases and store submissions stop when their release notes cannot be written. If the log says the summary breaks the store rules, choose **Re-run failed jobs**. Otherwise fix the cause first, usually the model server address or key in the `release-notes-llm` 1Password item. A rerun keeps the finished builds.
 
 ## Managed policy compatibility
 
