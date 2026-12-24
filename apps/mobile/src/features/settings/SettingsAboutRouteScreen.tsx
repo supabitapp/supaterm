@@ -131,7 +131,8 @@ function AppSettingsSection() {
     <ListRowLayout
       icon="info.circle"
       label={<T>Version</T>}
-      description={versionLabel}
+      description={variantLabel}
+      detail={versionWithBuild}
       meta={
         statusLabel ? (
           <Text textRole="footnote" className="text-foreground-muted">
@@ -158,7 +159,6 @@ function AppSettingsSection() {
       )}
       <ListRowSeparator hasLeading />
       <FeedbackSettingsAction />
-      <ListRowSeparator hasLeading />
       <SettingsRow icon="internaldrive" label={gt`Client Storage`} target="SettingsClientStorage" />
       <ListRowSeparator hasLeading />
       <SettingsRow icon="stethoscope" label={gt`Diagnostics`} target="SettingsDiagnostics" />
@@ -183,8 +183,11 @@ function FeedbackSettingsAction() {
   const { startTriage, isPending } = useStartTriage();
   const capableTargets = environments.filter(
     (target): target is SettingsTarget =>
-      target.serverConfig !== null &&
-      target.serverConfig.environment.capabilities.triage === true &&
+      target.serverConfig?.environment.capabilities.triage === true &&
+      target.serverConfig.scratchWorkspaceRoot !== undefined,
+  );
+  const reachableTargets = capableTargets.filter(
+    (target) =>
       availableScratchWorkspaceRoot({
         environmentId: target.environmentId,
         connectionPhase: target.connection.phase,
@@ -194,12 +197,13 @@ function FeedbackSettingsAction() {
   );
   const permitted = useAtomValue(
     triagePermittedEnvironmentsAtom(
-      JSON.stringify(capableTargets.map((target) => target.environmentId)),
+      JSON.stringify(reachableTargets.map((target) => target.environmentId)),
     ),
   );
-  const eligibleTargets = capableTargets.filter((target) => permitted.has(target.environmentId));
+  const eligibleTargets = reachableTargets.filter((target) => permitted.has(target.environmentId));
   const sendTo = (target: (typeof eligibleTargets)[number]) =>
     void startTriage(target.environmentId);
+  if (capableTargets.length === 0 && !isPending) return null;
   const row = (
     <SettingsActionRow
       icon="text.bubble"
@@ -212,25 +216,33 @@ function FeedbackSettingsAction() {
       }}
     />
   );
-  if (eligibleTargets.length < 2) return row;
   return (
-    <Menu
-      accessible
-      accessibilityRole="button"
-      accessibilityLabel={gt`Send feedback`}
-      title={gt`Choose an environment`}
-      actions={eligibleTargets.map((target) => ({
-        id: target.environmentId,
-        title: target.label,
-        attributes: { disabled: isPending },
-      }))}
-      onPressAction={({ nativeEvent }) => {
-        const target = eligibleTargets.find((entry) => entry.environmentId === nativeEvent.event);
-        if (target) sendTo(target);
-      }}
-    >
-      {row}
-    </Menu>
+    <>
+      {eligibleTargets.length < 2 ? (
+        row
+      ) : (
+        <Menu
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel={gt`Send feedback`}
+          title={gt`Choose an environment`}
+          actions={eligibleTargets.map((target) => ({
+            id: target.environmentId,
+            title: target.label,
+            attributes: { disabled: isPending },
+          }))}
+          onPressAction={({ nativeEvent }) => {
+            const target = eligibleTargets.find(
+              (entry) => entry.environmentId === nativeEvent.event,
+            );
+            if (target) sendTo(target);
+          }}
+        >
+          {row}
+        </Menu>
+      )}
+      <ListRowSeparator hasLeading />
+    </>
   );
 }
 

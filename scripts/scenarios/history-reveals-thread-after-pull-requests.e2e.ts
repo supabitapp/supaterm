@@ -18,7 +18,8 @@ test(
     const threadRow = browser.locator(`[data-sidebar-row$=":${thread.threadId}"]`);
     await threadRow.waitFor({ timeout: 120_000 });
     await screen.getByRole("button", "Pull requests", { exact: true }).click();
-    await screen.getByRole("button", "Back", { exact: true }).waitFor();
+    // The page's own content shows once its route has loaded; acting earlier races that load.
+    await screen.getByRole("heading", "Pull requests", { exact: true }).waitFor();
 
     await screen.getByRole("button", "Thread list options", { exact: true }).click();
     await screen.getByRole("menuitem").first().click();

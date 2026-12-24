@@ -7,8 +7,11 @@ Track token usage, cache savings, estimated API-equivalent cost, and pooled subs
 
 ## Understand your usage
 
-Usage combines Codex, Claude Code, Grok, Cursor, OpenCode, Antigravity, Pi, and Muse Code history from your selected environments. Estimates use API-equivalent rates and are not your subscription bill. **Premium** is what Fast and Ultrafast requests cost above standard rates, and **Other** is provider-reported cost that cannot be split. Select a model under **Breakdown** for its trend, cache hit rate, and cost per million tokens.
+Usage combines Codex, Claude Code, Grok, Cursor, OpenCode, Antigravity, Pi, and Muse Code history from your selected environments. Estimates use API-equivalent rates and are not your subscription bill. **Extra for speed** is what Fast and Ultrafast requests cost above standard rates, and **Other** is provider-reported cost that cannot be split. On web and desktop, select a model for its trend, cache hit rate, and cost per million tokens.
 
+- **Read one day or hour**: Every agent and model shares one timeline. On web and desktop, hover a bar to see what each one used. On mobile, touch and hold a chart, then slide. Faded bars cover an incomplete day or week.
+- **90 days**: Bars add up whole weeks, starting on Monday. The grid below them shows each day; brighter days in the dark theme, or darker ones in the light theme, had more usage.
+- **Typical day and week**: Half of your active days came to more than the typical day, and half to less, so a few heavy days do not skew it. The typical week works the same way and needs at least four full weeks of history.
 - **Cache savings** compare the price of cached input with the full input price. A provider can report the total charge even when those rates are missing. Usage then shows **Unavailable** for savings. A partial amount covers only the cached input with known rates.
 - **Usage access**: Supaterm includes enabled agents by default. It reads local session history, including sessions outside Supaterm, and may use the agent's sign-in to check account limits or reset credits. To exclude an agent, turn off **Usage access** in **Settings → Providers** on web or desktop. Each environment remembers its own choices.
 - **Environments**: On web and desktop, the environment dropdown filters costs and tokens. Results appear as each environment responds. Refresh to rescan history when recent work or a new model's cost is missing.
@@ -34,7 +37,7 @@ supaterm usage cost --since 2026-09-01 --until 2026-09-26
 
 ## Custom model prices and filtering
 
-- **Custom prices and model mapping**: On web or desktop, open the environment dropdown on **Usage** and choose **Model prices**, or select an unpriced model under **Breakdown** and choose **Set price**. Enter USD per million input and output tokens; cache read and write rates use the input rate when blank. Set **Map to** to count a preview or alias model ID under a target model. **Apply to** chooses which environments get the change, and **Retry failed saves** finishes it on environments that were offline.
+- **Custom prices and model mapping**: On web or desktop, open the environment dropdown on **Usage** and choose **Model prices**, or select an unpriced model and choose **Set price**. Enter USD per million input and output tokens; cache read and write rates use the input rate when blank. Set **Map to** to count a preview or alias model ID under a target model. **Apply to** chooses which environments get the change, and **Retry failed saves** finishes it on environments that were offline.
 - **Filter models**: Add `usageModelFilter` to `<Supaterm home>/userdata/settings.json`. `include` keeps only the listed models and `exclude` leaves them out. `provider` is one of `claude`, `codex`, `cursor`, `grok`, `opencode`, `antigravity`, `pi`, or `muse`; omit it to match any provider. Filters apply before **Map to**.
 
 ```json
@@ -48,11 +51,16 @@ supaterm usage cost --since 2026-09-01 --until 2026-09-26
 
 ## Subscription limits
 
-On web and desktop, **Usage → Limits** shows all connected environments together, with one row per account for its balances and reset times. The same account signed in on several machines counts once. Filters in **Cost** and **Tokens** do not affect this view. Opening Limits checks the environments at most every five minutes; refresh to check again.
+**Usage → Limits** opens with the answer to "can I keep working?": which account runs out first, and when. Below it, every limit sits on a timeline for the next 5 hours, 7 days, or 30 days, with the most urgent at the top.
+
+- **Reading a timeline**: The filled shape is the quota you have left, falling at your average pace. The vertical line is the reset. A striped gap means the quota is used up, or is forecast to run out before it resets. On web and desktop, hover the timeline to see how much each account would have left at that time.
+- **Forecasts**: They assume you keep spending at your average pace since the window started, so one heavy hour can move them. Supaterm only warns about a run-out when you are clearly ahead of pace or nearly out.
+
+On web and desktop, Limits shows all connected environments together. The same account signed in on several machines counts once. Filters in **Cost** and **Tokens** do not affect this view. Opening Limits checks the environments at most every five minutes; refresh to check again.
 
 - **Several machines**: When several machines report the same account, Supaterm shows the latest reading once and names the machine that supplied it. Separate workspaces stay separate, even when they share an email.
 - **Locked and stale balances**: A **locked** balance becomes usable when the account's other limit clears, and its own refill can happen at a different time. **Last reported** means the reset time has passed; refresh to get the current balance.
-- **Show usage consumed**: In **Usage → Limits**, turn on **Show usage consumed** to see how much quota you have used. On mobile, tap **Quota left** to switch to **Quota used**.
+- **Show usage consumed**: In **Usage → Limits**, turn on **Show usage consumed** to see how much quota you have used. On mobile, tap **Quota left** to switch to **Quota used**, or **Reset time** to switch to countdowns. Tap an account for its machines and reset credits.
 - **In chat**: Run `/usage-limits` in the composer to see the current model's limits without running the agent, or turn on **Usage limits** in **Settings → Appearance → Thread details** on web and desktop. Drag an item on the thread details card to move it.
 - **Reset credits**: Codex and Claude accounts with banked reset credits offer **Use reset**; confirm to spend one. Claude resets are not available when the server runs on macOS, where Claude keeps its login in the Keychain.
 - **Provider notes**:

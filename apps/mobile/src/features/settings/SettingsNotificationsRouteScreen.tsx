@@ -124,6 +124,7 @@ export function SettingsNotificationsRouteScreen() {
       >
         <SettingsSection
           title={gt`Agent activity`}
+          problem={feedback}
           footer={gateway ? undefined : gt`Available in preview and production builds`}
         >
           <SettingsSwitchRow
@@ -135,12 +136,16 @@ export function SettingsNotificationsRouteScreen() {
             onValueChange={(value) => void save({ alerts: value })}
           />
           {blocked ? (
-            <ListActionRow
-              disabled={disabled}
-              label={gt`Open settings`}
-              description={gt`Allow notifications in system settings.`}
-              onPress={() => void run(() => Linking.openSettings())}
-            />
+            <>
+              <ListRowSeparator hasLeading />
+              <ListActionRow
+                icon="arrow.up.right"
+                disabled={disabled}
+                label={gt`Open settings`}
+                description={gt`Allow notifications in system settings.`}
+                onPress={() => void run(() => Linking.openSettings())}
+              />
+            </>
           ) : null}
           <ListRowSeparator hasLeading />
           <SettingsSwitchRow
@@ -169,21 +174,28 @@ export function SettingsNotificationsRouteScreen() {
             </>
           ) : null}
           {(enabled || ios) && liveBlocked ? (
-            <ListActionRow
-              label={gt`Open settings`}
-              description={gt`Allow live activity in system settings.`}
-              disabled={disabled}
-              onPress={() => void run(() => Linking.openSettings())}
-            />
+            <>
+              <ListRowSeparator hasLeading />
+              <ListActionRow
+                icon="arrow.up.right"
+                label={gt`Open settings`}
+                description={gt`Allow live activity in system settings.`}
+                disabled={disabled}
+                onPress={() => void run(() => Linking.openSettings())}
+              />
+            </>
           ) : enabled && !blocked && promoted && gateway ? (
-            <ListActionRow
-              label={gt`Live Update settings`}
-              disabled={disabled}
-              onPress={() => void run(liveSettings)}
-            />
+            <>
+              <ListRowSeparator hasLeading />
+              <ListActionRow
+                icon="arrow.up.right"
+                label={gt`Live Update settings`}
+                disabled={disabled}
+                onPress={() => void run(liveSettings)}
+              />
+            </>
           ) : null}
         </SettingsSection>
-        {feedback ? <ListRowLayout label={feedback} /> : null}
         {enabled && permitted ? <PairedEnvironments disabled={disabled} alerts={alerts} /> : null}
       </ScreenScrollView>
     </SettingsScreen>
@@ -265,7 +277,7 @@ function NotificationTestRow({
       <ListRowLayout
         icon={icon}
         label={environmentLabel}
-        detail={
+        description={
           host.connectionState !== "connected"
             ? gt`Not connected`
             : outdated || config?.mobilePush !== true

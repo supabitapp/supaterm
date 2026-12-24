@@ -28,6 +28,19 @@ Style with Tailwind classes in the component that renders the element.
   runtime are fine.
 - Theme-only rules use `@variant dark` and `@variant light`, not `.dark` selectors.
 
+## Color jobs
+
+Each hue in the app already means something, so a new chart or badge borrows a meaning when it
+borrows a color:
+
+- Strong blue is what you can act on, red is an error, amber a warning, emerald a success, yellow fast
+  mode, and fuchsia a guest.
+- Charts color a bar by who it belongs to. Agents take theirs from
+  [`usageProviderColors.ts`](../../packages/shared/src/usageProviderColors.ts), shared with mobile.
+  Eight hues cannot dodge every meaning: Muse Code sits next to the action blue.
+- Gray is every agent together, or none in particular. That is why Codex, whose logo is black or
+  white, is a soft blue in charts: drawn in text color it looked like the total.
+
 ## Text direction
 
 Names, titles and comments can be right to left in any interface language. `truncate`,

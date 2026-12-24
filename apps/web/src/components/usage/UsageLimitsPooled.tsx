@@ -21,7 +21,8 @@ import { OpenAI } from "../Icons";
 import { Alert, AlertTitle } from "../ui/alert";
 import { PageEmptyState } from "../PageEmptyState";
 import { UsageAccessQuestion, type UsageAccessPrompt } from "./UsageAccessDialog";
-import { HttpQuotaLedger, UsageLimitLedger } from "./UsageLimitLedger";
+import { HttpQuotaLedger } from "./HttpQuotaLedger";
+import { UsageLimitRunway } from "./UsageLimitRunway";
 
 type ExternalUsageLink = ReturnType<typeof collectExternalUsageLinks>[number];
 
@@ -71,29 +72,30 @@ export function UsageLimitsSection({
   const hasBalances = hasLimitBalances(pools, quotaSources);
   const prompts = hasBalances ? [] : accessPrompts;
   const notices = collectLimitNotices(presentations, m, prompts);
+  const consumedSwitch = (
+    <Label>
+      {gt`Show usage consumed`}
+      <Switch
+        size="sm"
+        hitArea="comfortable"
+        checked={showUsed}
+        onCheckedChange={(usageLimitsShowUsed) =>
+          void updateClientSettings({ usageLimitsShowUsed })
+        }
+      />
+    </Label>
+  );
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      {hasBalances && (
-        <Label className="self-end">
-          {gt`Show usage consumed`}
-          <Switch
-            size="sm"
-            hitArea="comfortable"
-            checked={showUsed}
-            onCheckedChange={(usageLimitsShowUsed) =>
-              void updateClientSettings({ usageLimitsShowUsed })
-            }
-          />
-        </Label>
-      )}
-      {pools.map((pool) => (
-        <UsageLimitLedger
-          key={pool.driver}
-          pool={pool}
+    <div className="flex min-w-0 flex-col gap-8">
+      {pools.length === 0 && hasBalances ? consumedSwitch : null}
+      {pools.length > 0 ? (
+        <UsageLimitRunway
+          pools={pools}
           now={now}
           showMachine={presentations.size > 1}
+          aside={consumedSwitch}
         />
-      ))}
+      ) : null}
       {quotaSources.map((source) => (
         <HttpQuotaLedger key={source.key} source={source} now={now} />
       ))}

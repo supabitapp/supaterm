@@ -42,7 +42,7 @@ export interface HeldIssuePage {
   readonly moreFailed: boolean;
   /** How many pages "Load more" laid over the first page, per cursor. */
   readonly depth: Readonly<Record<string, number>>;
-  /** A newer first page these rows are being read again under. */
+  /** The first page these rows are being read again under: a newer one, or their own read deeper. */
   readonly rereading: IssueListResult | null;
 }
 
@@ -126,10 +126,15 @@ export function applyIssueContinuations(
       current.rereading === null &&
       !("failure" in result)
     ) {
-      // A refresh replaced the first page before "Load more" answered: keep the page under the
-      // first page it continued, so `holdIssuePages` reads as deep again under the new one.
+      // A refresh replaced the first page before "Load more" answered. The answer's rows belong
+      // to the list before the refresh, so only its depth is kept: the rows on screen stay
+      // while `rereadIssuePage` reads the newer first page a page deeper.
       updated ??= new Map(pages);
-      updated.set(environmentId, continueIssuePage(page, result, cursors));
+      updated.set(environmentId, {
+        ...current,
+        depth: { ...current.depth, ...deeperBy(page.depth, cursors ?? page.nextCursors) },
+        rereading: current.answer,
+      });
     }
   }
   return updated ?? pages;
@@ -223,12 +228,13 @@ export function continueIssuePage(
     ),
     // A scope that failed keeps its cursor, so the page failed even though the request answered.
     moreFailed: next.errors.length > 0,
-    depth: {
-      ...page.depth,
-      ...Object.fromEntries(Object.keys(asked).map((key) => [key, (page.depth[key] ?? 0) + 1])),
-    },
+    depth: { ...page.depth, ...deeperBy(page.depth, asked) },
     rereading: page.rereading,
   };
+}
+
+function deeperBy(depth: HeldIssuePage["depth"], asked: IssueListCursors) {
+  return Object.fromEntries(Object.keys(asked).map((key) => [key, (depth[key] ?? 0) + 1]));
 }
 
 /** Newest first by the date the trackers were asked to sort on, so merged rows keep that order. */

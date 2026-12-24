@@ -3,13 +3,14 @@ import { AsyncResult } from "effect/reactivity";
 import { useGT } from "gt-react-native";
 import { useState, useSyncExternalStore } from "react";
 import { ListActionRow } from "../../components/ui/ListActionRow";
-import { ListRowLayout } from "../../components/ui/ListRowLayout";
+import { ListRowSeparator } from "../../components/ui/ListSection";
 import { Menu } from "../../components/ui/Menu";
 import { logLevels, type LogSettings } from "../../lib/diagnosticLog";
 import { formatBytes } from "../../lib/formatBytes";
 import { useInlineConfirm } from "../../lib/useInlineConfirm";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { SettingsRow } from "../settings/components/SettingsRow";
 import { SettingsSection } from "../settings/components/SettingsSection";
 import { SettingsSwitchRow } from "../settings/components/SettingsSwitchRow";
 import { defaults, flushLogs } from "./diagnosticLogging";
@@ -51,59 +52,68 @@ export function DiagnosticLogSection() {
     setBusy(null);
   };
   return (
-    <SettingsSection
-      title={gt`Diagnostic logs`}
-      footer={
-        failed || bytes === "failed"
-          ? gt`Could not access diagnostic logs. Try again.`
-          : gt`Logs stay on this device for up to 7 days or 5 MB. Review the file before sharing.`
-      }
-    >
-      <SettingsSwitchRow
-        icon="doc.text"
-        label={gt`Enable logging`}
-        value={settings.enabled}
-        disabled={!ready || busy !== null}
-        onValueChange={(enabled) => void update({ ...settings, enabled })}
-      />
-      <Menu
-        accessible
-        accessibilityRole="button"
-        accessibilityLabel={gt`Log level` + ", " + labels[settings.level]}
-        title={gt`Log level`}
-        actions={logLevels.map((level) => ({
-          id: level,
-          title: labels[level],
-          state: level === settings.level ? "on" : "off",
-          attributes: { disabled: !ready || busy !== null },
-        }))}
-        onPressAction={({ nativeEvent }) => {
-          const level = logLevels.find((value) => value === nativeEvent.event);
-          if (level) void update({ ...settings, level });
-        }}
+    <>
+      <SettingsSection
+        title={gt`Diagnostic logs`}
+        problem={
+          failed || bytes === "failed"
+            ? gt`Could not access diagnostic logs. Try again.`
+            : undefined
+        }
+        footer={gt`Logs stay on this device for up to 7 days or 5 MB. Review the file before sharing.`}
       >
-        <ListRowLayout
-          icon="slider.horizontal.3"
-          label={gt`Log level`}
-          detail={labels[settings.level]}
+        <SettingsSwitchRow
+          icon="doc.text"
+          label={gt`Enable logging`}
+          value={settings.enabled}
+          disabled={!ready || busy !== null}
+          onValueChange={(enabled) => void update({ ...settings, enabled })}
         />
-      </Menu>
-      <ListActionRow
-        icon="square.and.arrow.up"
-        label={gt`Export logs`}
-        detail={typeof bytes === "number" ? formatBytes(bytes) : undefined}
-        disabled={bytes === "loading" || bytes === 0 || busy !== null}
-        loading={busy === "export"}
-        onPress={() => void manage("export")}
-      />
-      <ListActionRow
-        icon="trash"
-        tone="danger"
-        label={confirm.armed === "logs" ? gt`Confirm clearing logs` : gt`Clear logs`}
-        disabled={bytes === "loading" || bytes === 0 || busy !== null}
-        loading={busy === "clear"}
-        {...confirm.bind("logs", () => void manage("clear"))}
-      />
-    </SettingsSection>
+        <ListRowSeparator hasLeading />
+        <Menu
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel={gt`Log level` + ", " + labels[settings.level]}
+          title={gt`Log level`}
+          actions={logLevels.map((level) => ({
+            id: level,
+            title: labels[level],
+            state: level === settings.level ? "on" : "off",
+            attributes: { disabled: !ready || busy !== null },
+          }))}
+          onPressAction={({ nativeEvent }) => {
+            const level = logLevels.find((value) => value === nativeEvent.event);
+            if (level) void update({ ...settings, level });
+          }}
+        >
+          <SettingsRow
+            icon="slider.horizontal.3"
+            accessory="menu"
+            label={gt`Log level`}
+            valuePosition="trailing"
+            value={labels[settings.level]}
+          />
+        </Menu>
+        <ListRowSeparator hasLeading />
+        <ListActionRow
+          icon="square.and.arrow.up"
+          label={gt`Export logs`}
+          detail={typeof bytes === "number" ? formatBytes(bytes) : undefined}
+          disabled={bytes === "loading" || bytes === 0 || busy !== null}
+          loading={busy === "export"}
+          onPress={() => void manage("export")}
+        />
+      </SettingsSection>
+      <SettingsSection>
+        <ListActionRow
+          icon="trash"
+          tone="danger"
+          label={confirm.armed === "logs" ? gt`Confirm clearing logs` : gt`Clear logs`}
+          disabled={bytes === "loading" || bytes === 0 || busy !== null}
+          loading={busy === "clear"}
+          {...confirm.bind("logs", () => void manage("clear"))}
+        />
+      </SettingsSection>
+    </>
   );
 }

@@ -1,8 +1,7 @@
 import type { UsageProviderKind } from "@supaterm/contracts";
 
 import { ProviderDriverKind } from "@supaterm/contracts";
-
-import type { UsageMetric } from "./usageShortcuts";
+import { USAGE_PROVIDER_COLORS } from "@supaterm/shared/usageProviderColors";
 
 type UsageProviderPresentation = {
   readonly label: string;
@@ -10,71 +9,50 @@ type UsageProviderPresentation = {
   readonly driverKind: ProviderDriverKind;
 };
 
+const agentColor = (provider: UsageProviderKind) =>
+  `light-dark(${USAGE_PROVIDER_COLORS.light[provider]}, ${USAGE_PROVIDER_COLORS.dark[provider]})`;
+
 export const PROVIDER_PRESENTATION = {
   codex: {
     label: "Codex",
-    color: "var(--contrast-foreground)",
+    color: agentColor("codex"),
     driverKind: ProviderDriverKind.make("codex"),
   },
   claude: {
     label: "Claude Code",
-    color: "#d97757",
+    color: agentColor("claude"),
     driverKind: ProviderDriverKind.make("claudeAgent"),
   },
   grok: {
     label: "Grok Build",
-    color: "color-mix(in oklab, var(--contrast-foreground) 72%, var(--background))",
+    color: agentColor("grok"),
     driverKind: ProviderDriverKind.make("grok"),
   },
-  cursor: { label: "Cursor", color: "#8b8b8b", driverKind: ProviderDriverKind.make("cursor") },
+  cursor: {
+    label: "Cursor",
+    color: agentColor("cursor"),
+    driverKind: ProviderDriverKind.make("cursor"),
+  },
   opencode: {
     label: "OpenCode",
-    color: "#5b9bbd",
+    color: agentColor("opencode"),
     driverKind: ProviderDriverKind.make("opencode"),
   },
   antigravity: {
     label: "Antigravity",
-    color: "#8c7bd1",
+    color: agentColor("antigravity"),
     driverKind: ProviderDriverKind.make("antigravity"),
   },
   pi: {
     label: "Pi",
-    color: "#4d9f8a",
+    color: agentColor("pi"),
     driverKind: ProviderDriverKind.make("pi"),
   },
   muse: {
     label: "Muse Code",
-    color: "#0866ff",
+    color: agentColor("muse"),
     driverKind: ProviderDriverKind.make("muse"),
   },
 } satisfies Record<UsageProviderKind, UsageProviderPresentation>;
 
 export const PROVIDER_ORDER = Object.keys(PROVIDER_PRESENTATION) as UsageProviderKind[];
-
-export function providersWithUsage(
-  totals: readonly {
-    readonly provider: UsageProviderKind;
-    readonly costUsd: number;
-    readonly totalTokens: number;
-  }[],
-): readonly UsageProviderKind[] {
-  const active = new Set(
-    totals.flatMap((entry) => (entry.totalTokens > 0 || entry.costUsd > 0 ? [entry.provider] : [])),
-  );
-  return PROVIDER_ORDER.filter((provider) => active.has(provider));
-}
-
-export function rankProvidersByMetric(
-  providers: readonly UsageProviderKind[],
-  totals: readonly {
-    readonly provider: UsageProviderKind;
-    readonly costUsd: number;
-    readonly totalTokens: number;
-  }[],
-  metric: UsageMetric,
-): readonly UsageProviderKind[] {
-  const field = metric === "cost" ? "costUsd" : "totalTokens";
-  const value = (provider: UsageProviderKind) =>
-    totals.find((entry) => entry.provider === provider)?.[field] ?? 0;
-  return providers.toSorted((left, right) => value(right) - value(left));
-}

@@ -194,11 +194,13 @@ const makeHost = (
   hostConfig: SimlockDeviceHostConfig,
   scope: Scope.Scope,
   onLeaseEnded: Effect.Effect<void> = Effect.void,
+  savedConfig: Effect.Effect<SimlockDeviceHostConfig | undefined> = Effect.succeed(hostConfig),
 ) =>
   SimlockDeviceHost.make(
     hostConfig,
     Effect.succeed({ nodePath: "node", entryPath: "/tools/agent-device.mjs" }),
     onLeaseEnded,
+    savedConfig,
   ).pipe(
     Effect.provideService(HttpClient.HttpClient, pool.http),
     Effect.provideService(ProcessRunner.ProcessRunner, pool.runner),
@@ -422,6 +424,32 @@ describe("Simlock device host", () => {
       });
       expect(pool.requests).toHaveLength(requests);
     }).pipe(Effect.scoped, Effect.provide(layer)),
+  );
+
+  it.effect("does not send a token saved for a gateway that replaced its own", () =>
+    Effect.gen(function* () {
+      const pool = yield* fakePool();
+      const scope = yield* Scope.make();
+      const host = yield* makeHost(
+        pool,
+        config({ agentToken: tokenSource }),
+        scope,
+        Effect.void,
+        Effect.succeed(
+          config({ gatewayUrl: "https://elsewhere.example:4700", agentToken: tokenSource }),
+        ),
+      );
+      expect(yield* host.platformAvailability("ios")).toEqual({
+        platform: "ios",
+        available: false,
+        reason: "Add an agent token for Device pool in Settings.",
+      });
+      expect(pool.requests).toEqual([]);
+      yield* Scope.close(scope, Exit.void);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(layerWith(makeSecretResolver({ "simlock#token": "agent-token" }))),
+    ),
   );
 
   it.effect("fails instead of using this machine's token when its secret cannot be read", () =>

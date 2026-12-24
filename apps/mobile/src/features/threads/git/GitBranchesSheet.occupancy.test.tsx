@@ -17,10 +17,7 @@ vi.mock("../../../components/ui/FitSheet", () => ({
   FitSheet: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("../../../native/StackHeader", () => ({ NativeStackScreenOptions: () => null }));
-vi.mock("../../../components/ui/FormSection", () => ({
-  FormSection: () => null,
-  FormField: () => null,
-}));
+vi.mock("../../../components/ui/ListInputRow", () => ({ ListInputRow: () => null }));
 vi.mock("../../../components/ui/ListSection", () => ({
   ListSection: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
@@ -32,7 +29,7 @@ vi.mock("../../../components/ui/ListChoiceRow", () => ({
     </button>
   ),
 }));
-vi.mock("./gitSheetComponents", () => ({ SheetActionButton: () => null }));
+vi.mock("../../../components/ui/ListActionRow", () => ({ ListActionRow: () => null }));
 vi.mock("../../../state/entities", () => ({}));
 vi.mock("../../../state/threads", () => ({}));
 vi.mock("../../../state/use-thread-selection", () => ({

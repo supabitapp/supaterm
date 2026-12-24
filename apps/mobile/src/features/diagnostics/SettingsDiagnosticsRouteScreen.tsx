@@ -102,7 +102,11 @@ export function SettingsDiagnosticsRouteScreen() {
         <DiagnosticLogSection />
         <SettingsSection
           title={gt`Startup crashes`}
-          footer={gt`Paste the report into a GitHub issue. It contains the app version, the JavaScript error message, and the component stack. Error messages can quote values from the app, so read it over before sharing.`}
+          footer={
+            records.length > 0
+              ? gt`Paste the report into a GitHub issue. It contains the app version, the JavaScript error message, and the component stack. Error messages can quote values from the app, so read it over before sharing.`
+              : undefined
+          }
         >
           {state.status === "loading" ? (
             <ListRowLayout leading={<AppActivityIndicator />} label={<T>Reading crash log…</T>} />
@@ -123,13 +127,16 @@ export function SettingsDiagnosticsRouteScreen() {
               <CrashRow key={record.timestamp} record={record} first={index === 0} />
             ))
           )}
-          <ListRowSeparator hasLeading={records.length === 0} />
-          <SettingsActionRow
-            icon={copied ? "checkmark" : "doc.on.doc"}
-            label={copied ? gt`Copied` : gt`Copy crash report`}
-            disabled={state.status !== "ready"}
-            onPress={() => void copyReport()}
-          />
+          {records.length > 0 ? (
+            <>
+              <ListRowSeparator />
+              <SettingsActionRow
+                icon={copied ? "checkmark" : "doc.on.doc"}
+                label={copied ? gt`Copied` : gt`Copy crash report`}
+                onPress={() => void copyReport()}
+              />
+            </>
+          ) : null}
         </SettingsSection>
       </ScrollView>
     </SettingsScreen>
@@ -139,18 +146,21 @@ export function SettingsDiagnosticsRouteScreen() {
 function CrashRow(props: { readonly record: StartupCrashRecord; readonly first: boolean }) {
   const { record } = props;
   return (
-    <View className={props.first ? "gap-1.5 p-4" : "gap-1.5 border-t border-border-subtle p-4"}>
-      <Text className="text-xs text-foreground-muted">
-        {new Date(record.timestamp).toLocaleString()}
-      </Text>
-      <Text selectable className="text-base leading-snug text-danger-foreground">
-        {record.description}
-      </Text>
-      {record.frames.length > 0 ? (
-        <Text selectable className="font-mono text-xs leading-snug text-foreground-muted">
-          {record.frames.slice(0, 4).join("\n")}
+    <>
+      {props.first ? null : <ListRowSeparator />}
+      <View className="gap-1.5 p-4">
+        <Text textRole="footnote" className="text-foreground-muted">
+          {new Date(record.timestamp).toLocaleString()}
         </Text>
-      ) : null}
-    </View>
+        <Text selectable className="text-base leading-snug text-danger-foreground">
+          {record.description}
+        </Text>
+        {record.frames.length > 0 ? (
+          <Text selectable className="font-mono text-xs leading-snug text-foreground-muted">
+            {record.frames.slice(0, 4).join("\n")}
+          </Text>
+        ) : null}
+      </View>
+    </>
   );
 }

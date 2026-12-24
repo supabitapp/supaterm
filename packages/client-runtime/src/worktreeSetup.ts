@@ -29,24 +29,43 @@ export function resolveVisibleWorktreeSetup(input: {
       sentAt.set(run.userMessageId, DateTime.formatIso(run.requestedAt));
     }
   }
-  const latestFollowUp =
-    sentAt.size > 1 ? Math.max(...[...sentAt.values()].map((at) => Date.parse(at))) : null;
-  if (latestFollowUp !== null && !worktreeSetupSettledAfter(snapshot, latestFollowUp)) return null;
+  // A long thread loads without its older messages, but always with its runs.
+  const hasFollowUp = sentAt.size > 1 || input.runs.length > 1;
+  const latestSentAt = Math.max(...[...sentAt.values()].map((at) => Date.parse(at)));
+  if (hasFollowUp && !worktreeSetupSettledAfter(snapshot, latestSentAt)) return null;
   if (snapshot.phase !== "done") return snapshot;
   if (!input.runs.some((run) => run.startedAt !== null)) return snapshot;
   return snapshot.stages.some((stage) => stage.status === "failed") ? snapshot : null;
 }
 
 /**
- * The follow-up turn (index into `userMessagesSentAt`, oldest first) that a handed-off setup
- * settled in, or -1 when it settled during the first turn.
+ * Where a setup belongs in the transcript: the turn (index into `userMessagesSentAt`, oldest first)
+ * and whether it sits under that turn's prompt or after its reply. The agent waits for a blocking
+ * script, so that goes under the prompt it held up; a background one goes where it settled.
  */
-export function worktreeSetupSettledTurn(
+export function worktreeSetupPlacement(
   snapshot: WorktreeSetupSnapshot,
   userMessagesSentAt: ReadonlyArray<string>,
-): number {
-  return userMessagesSentAt.findLastIndex(
-    (sentAt, turn) => turn > 0 && worktreeSetupSettledAfter(snapshot, sentAt),
+): { readonly turn: number; readonly at: "prompt" | "end" } {
+  if (!worktreeSetupAgentStarted(snapshot)) return { turn: 0, at: "prompt" };
+  if (agentWaitedForScript(snapshot)) {
+    const startedAt = Date.parse(snapshot.startedAt);
+    const turn = userMessagesSentAt.findLastIndex((sentAt) => Date.parse(sentAt) <= startedAt);
+    return { turn: Math.max(0, turn), at: "prompt" };
+  }
+  const turn = userMessagesSentAt.findLastIndex((sentAt) =>
+    worktreeSetupSettledAfter(snapshot, sentAt),
+  );
+  return turn > 0 ? { turn, at: "end" } : { turn: 0, at: "prompt" };
+}
+
+function agentWaitedForScript(snapshot: WorktreeSetupSnapshot): boolean {
+  const scriptEndedAt = snapshot.stages.find((stage) => stage.id === "setup-script")?.endedAt;
+  const agentStartedAt = snapshot.stages.find((stage) => stage.id === "agent")?.startedAt;
+  return (
+    scriptEndedAt != null &&
+    agentStartedAt != null &&
+    Date.parse(scriptEndedAt) <= Date.parse(agentStartedAt)
   );
 }
 

@@ -328,7 +328,7 @@ const config: ExpoConfig = {
   slug: "supaterm",
   platforms: ["ios", "android"],
   scheme: variant.scheme,
-  version: "27.1.2",
+  version: "27.1.3",
   runtimeVersion: {
     // Development manifests resolve on every launch, so avoid fingerprint's
     // expensive native-project calculation there. Preview and production stay

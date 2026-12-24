@@ -41,8 +41,15 @@ export function LinkedEnvironmentsSections() {
     ({ outgoing }) =>
       outgoing.state !== "loading" && (outgoing.state !== "loaded" || outgoing.links.length > 0),
   );
+  const note = pending
+    ? gt`Loading linked environments…`
+    : visible.length > 0
+      ? null
+      : showLink
+        ? gt`Link two machines so agents on one can work on the other.`
+        : gt`Links go one way. To add a link, @mention another machine in a thread and approve the request.`;
   return (
-    <View className={showLink ? "mt-2" : "mt-5"}>
+    <View className="gap-2">
       <SettingsSection
         title={gt`Linked environments`}
         trailing={showLink ? <LinkEnvironmentsAction sources={sources} /> : null}
@@ -77,20 +84,17 @@ export function LinkedEnvironmentsSections() {
             ) : null}
           </View>
         ))}
-        {pending || visible.length === 0 ? (
-          <Text
-            accessibilityLiveRegion="polite"
-            textRole="footnote"
-            className="px-4 py-3 text-foreground-muted"
-          >
-            {pending
-              ? gt`Loading linked environments…`
-              : showLink
-                ? gt`Link two machines so agents on one can work on the other.`
-                : gt`Links go one way. To add a link, @mention another machine in a thread and approve the request.`}
-          </Text>
-        ) : null}
       </SettingsSection>
+      {note ? (
+        <Text
+          accessibilityLiveRegion="polite"
+          textRole="footnote"
+          lineBreakStrategyIOS="push-out"
+          className="px-4 text-foreground-muted"
+        >
+          {note}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -184,13 +188,13 @@ function LinkedEnvironmentRow(props: {
           <View className="min-w-0 flex-1 gap-0.5">
             <Text textRole="body">{label}</Text>
             <View className="flex-row flex-wrap items-center gap-x-3 gap-y-0.5">
-              <Text textRole="label" className="text-foreground-muted">
+              <Text textRole="footnote" className="text-foreground-muted">
                 {access}
               </Text>
               {healthy ? (
                 <View className="max-w-full flex-row items-center gap-1.5">
                   <View className="size-2 rounded-full bg-emerald-500" />
-                  <Text textRole="label" className="shrink text-foreground-muted">
+                  <Text textRole="footnote" className="shrink text-foreground-muted">
                     {status}
                   </Text>
                 </View>
@@ -249,7 +253,7 @@ function LinkedEnvironmentRow(props: {
               type="monochrome"
             />
             <Text
-              textRole="label"
+              textRole="footnote"
               className={
                 reachable ? "flex-1 text-warning-foreground" : "flex-1 text-danger-foreground"
               }
@@ -262,7 +266,7 @@ function LinkedEnvironmentRow(props: {
               selectable
               accessibilityLabel={gt`Address`}
               accessibilityValue={{ text: addresses }}
-              textRole="label"
+              textRole="footnote"
               className="text-foreground-muted"
             >
               {addresses}

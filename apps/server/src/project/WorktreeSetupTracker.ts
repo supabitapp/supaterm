@@ -68,6 +68,17 @@ export class WorktreeSetupTracker extends Context.Service<
       phase: "done" | "failed" | "cancelled",
       error?: string | null,
     ) => Effect.Effect<WorktreeSetupSnapshot | null>;
+    /** Reports a script that failed while a removed worktree was restored for a later turn. */
+    readonly recordFailedScript: (input: {
+      readonly threadId: ThreadId;
+      readonly branch: string | null;
+      readonly worktreePath: string;
+      readonly startedAt: string;
+      readonly agentWaited: boolean;
+      readonly script: WorktreeSetupSnapshot["setupScript"];
+      readonly detail: string;
+      readonly tail: ReadonlyArray<string>;
+    }) => Effect.Effect<void>;
     /** Call just before dispatch so late cancellation cannot roll back a started agent's thread. */
     readonly markUncancellable: (threadId: ThreadId) => Effect.Effect<void>;
     readonly cancel: (threadId: ThreadId) => Effect.Effect<boolean>;
@@ -94,7 +105,7 @@ export class WorktreeSetupTracker extends Context.Service<
   }
 >()("supaterm/project/WorktreeSetupTracker") {}
 
-const TAIL_LINE_LIMIT = 4;
+export const TAIL_LINE_LIMIT = 4;
 
 function clampText(text: string, maxLength: number): string {
   if (text.length <= maxLength) return text;
@@ -167,9 +178,25 @@ export const make = Effect.gen(function* () {
       Effect.tap(() => Effect.sync(() => lastSequenceByThread.delete(threadId))),
     );
 
+  /** Starts a new attempt, dropping what an earlier one left. */
+  const replace = Effect.fn("WorktreeSetupTracker.replace")(function* (
+    attempt: Omit<WorktreeSetupSnapshot, "sequence" | "attemptId">,
+    fiber: TrackedSetup["fiber"],
+  ) {
+    const { threadId } = attempt;
+    yield* clearRetention(threadId);
+    const snapshot: WorktreeSetupSnapshot = {
+      ...attempt,
+      sequence: (lastSequenceByThread.get(threadId) ?? -1) + 1,
+      attemptId: SecureRandom.uuidV4Unsafe(),
+    };
+    lastSequenceByThread.set(threadId, snapshot.sequence);
+    yield* Ref.update(setups, (current) => new Map(current).set(threadId, { snapshot, fiber }));
+    yield* publish(threadId, snapshot);
+  });
+
   const begin: WorktreeSetupTracker["Service"]["begin"] = Effect.fn("WorktreeSetupTracker.begin")(
     function* (input) {
-      yield* clearRetention(input.threadId);
       const startedAt = yield* nowIso;
       const stages = WORKTREE_SETUP_STAGE_ORDER.filter((id) => input.stages.includes(id)).map(
         pendingWorktreeSetupStage,
@@ -182,27 +209,21 @@ export const make = Effect.gen(function* () {
           endedAt: startedAt,
         });
       }
-      const snapshot: WorktreeSetupSnapshot = {
-        threadId: input.threadId,
-        phase: "running",
-        startedAt: input.projectCheckStartedAt ?? startedAt,
-        endedAt: null,
-        branch: input.branch,
-        baseRef: input.baseRef,
-        worktreePath: null,
-        setupScript: null,
-        stages,
-        error: null,
-        sequence: (lastSequenceByThread.get(input.threadId) ?? -1) + 1,
-        attemptId: SecureRandom.uuidV4Unsafe(),
-      };
-      lastSequenceByThread.set(input.threadId, snapshot.sequence);
-      yield* Ref.update(setups, (current) => {
-        const next = new Map(current);
-        next.set(input.threadId, { snapshot, fiber: input.fiber });
-        return next;
-      });
-      yield* publish(input.threadId, snapshot);
+      yield* replace(
+        {
+          threadId: input.threadId,
+          phase: "running",
+          startedAt: input.projectCheckStartedAt ?? startedAt,
+          endedAt: null,
+          branch: input.branch,
+          baseRef: input.baseRef,
+          worktreePath: null,
+          setupScript: null,
+          stages,
+          error: null,
+        },
+        input.fiber,
+      );
     },
   );
 
@@ -294,6 +315,9 @@ export const make = Effect.gen(function* () {
     }));
     if (!snapshot) return null;
     yield* clearRetention(threadId);
+    // No failed run records this, so a client that opens the thread later still needs it.
+    if (phase === "done" && snapshot.stages.some((entry) => entry.status === "failed"))
+      return snapshot;
     const fiber = yield* remove(threadId).pipe(
       Effect.delay(FINISHED_RETENTION),
       Effect.ensuring(
@@ -305,6 +329,44 @@ export const make = Effect.gen(function* () {
     );
     retentionFibers.set(threadId, fiber);
     return snapshot;
+  });
+
+  const recordFailedScript: WorktreeSetupTracker["Service"]["recordFailedScript"] = Effect.fn(
+    "WorktreeSetupTracker.recordFailedScript",
+  )(function* (input) {
+    const { startedAt } = input;
+    const endedAt = yield* nowIso;
+    const agentStartedAt = input.agentWaited ? endedAt : startedAt;
+    yield* replace(
+      {
+        threadId: input.threadId,
+        phase: "done",
+        startedAt,
+        endedAt,
+        branch: input.branch,
+        baseRef: null,
+        worktreePath: input.worktreePath,
+        setupScript: input.script,
+        stages: [
+          {
+            ...pendingWorktreeSetupStage("setup-script"),
+            status: "failed",
+            startedAt,
+            endedAt,
+            detail: clampDetail(input.detail),
+            tail: input.tail.map((line) => clampText(line, WORKTREE_SETUP_TAIL_LINE_MAX_LENGTH)),
+          },
+          {
+            ...pendingWorktreeSetupStage("agent"),
+            status: "done",
+            startedAt: agentStartedAt,
+            endedAt: agentStartedAt,
+          },
+        ],
+        error: null,
+      },
+      null,
+    );
   });
 
   const markUncancellable: WorktreeSetupTracker["Service"]["markUncancellable"] = (threadId) =>
@@ -444,6 +506,7 @@ export const make = Effect.gen(function* () {
     stageStatus,
     appendTail,
     finish,
+    recordFailedScript,
     markUncancellable,
     cancel,
     holdWorkspace,

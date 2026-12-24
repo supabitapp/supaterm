@@ -9,6 +9,8 @@ test(
   async ({ supaterm, app, browser, screen }) => {
     await supaterm.project("demo");
     await supaterm.open("/settings/appearance");
+    await screen.getByRole("combobox", "Sidebar thread rows", { exact: true }).tap();
+    await screen.getByRole("option", "Detailed", { exact: true }).tap();
     await screen.getByRole("button", "Customize", { exact: true }).tap();
     const dialog = screen.getByRole("dialog", "Sidebar thread rows");
     await dialog.getByRole("button", "Move Thread title", { exact: true }).waitFor();

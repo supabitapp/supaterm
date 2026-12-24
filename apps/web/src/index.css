@@ -1843,6 +1843,7 @@ code,
 /* A ::-webkit-scrollbar rule replaces overlay scrollbars with classic ones, so it skips overlay platforms and the probe that detects them. */
 :where(:root:not(.overlay-scrollbars) :not(iframe, [data-scrollbar-probe]))::-webkit-scrollbar {
   width: var(--app-scrollbar-width);
+  height: var(--app-scrollbar-width);
 }
 
 /* Unlike ::-webkit-scrollbar, these keep overlay scrollbars hidden at rest while dropping their wide hover track. */
@@ -1855,17 +1856,20 @@ code,
   scrollbar-color: auto;
 }
 
-:where(:not(iframe))::-webkit-scrollbar-track {
+:where(:not(iframe))::-webkit-scrollbar-track,
+:where(:not(iframe))::-webkit-scrollbar-corner {
   background: transparent;
 }
 
+/* The clear border thins the bar without shrinking the area that can be grabbed. */
 :where(:not(iframe))::-webkit-scrollbar-thumb {
-  background: var(--app-scrollbar-thumb);
+  border: 1px solid transparent;
   border-radius: 3px;
+  background: var(--app-scrollbar-thumb) padding-box;
 }
 
 :where(:not(iframe))::-webkit-scrollbar-thumb:hover {
-  background: var(--app-scrollbar-thumb-hover);
+  background-color: var(--app-scrollbar-thumb-hover);
 }
 
 /* Chat markdown rendering */
@@ -2313,17 +2317,12 @@ code,
   padding: 0;
 }
 
-.chat-markdown pre::-webkit-scrollbar {
-  height: var(--app-scrollbar-width);
-}
-
-.chat-markdown pre::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background: var(--app-scrollbar-thumb);
-}
-
-.chat-markdown pre::-webkit-scrollbar-thumb:hover {
-  background: var(--app-scrollbar-thumb-hover);
+/* Chromium ignores ::-webkit-scrollbar rules while either property is set, leaving an 11px classic scrollbar. */
+@supports selector(::-webkit-scrollbar) {
+  :root:not(.overlay-scrollbars) :is(.chat-markdown pre, [data-approval-detail]) {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
 }
 
 :is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblock-header {

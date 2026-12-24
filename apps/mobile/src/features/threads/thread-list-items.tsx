@@ -473,6 +473,7 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
   readonly attention: readonly ThreadAttention[];
   readonly expanded: boolean;
   readonly disabled?: boolean;
+  readonly divider: boolean;
   readonly onToggle: (groupKey: string) => void;
   readonly pane: "screen" | "sidebar";
 }) {
@@ -480,52 +481,69 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
   const m = useMessages();
   const { projectIconSize } = useThreadRowMetrics();
   const { attention, groupKey, machine, onToggle, project } = props;
+  const sidebarPane = props.pane === "sidebar";
   return (
-    <ThreadListSection
-      label={props.label}
-      count={props.count}
-      icon={
-        project ? (
-          <ProjectFavicon
-            environmentId={project.environmentId}
-            faviconPath={project.faviconPath}
-            projectIcon={project.projectIcon}
-            size={projectIconSize}
-            projectTitle={project.title}
-            workspaceRoot={project.workspaceRoot}
+    <>
+      {props.divider ? (
+        <View
+          className={cn(
+            "my-1.5",
+            sidebarPane
+              ? THREAD_LIST_SIDEBAR_INSET_CLASS_NAME
+              : THREAD_LIST_SCREEN_INSET_CLASS_NAME,
+          )}
+        >
+          <View
+            className={cn("h-px", sidebarPane ? "bg-drawer-foreground/10" : "bg-foreground/10")}
           />
-        ) : machine ? (
-          <SymbolView
-            name={ENVIRONMENT_MACHINE_SYMBOLS[machine]}
-            size={projectIconSize}
-            tintColorClassName={
-              props.pane === "sidebar"
-                ? "accent-drawer-foreground-muted"
-                : "accent-foreground-muted"
-            }
-            type="monochrome"
-          />
-        ) : undefined
-      }
-      pane={props.pane}
-      accessory={attention.map((status) => (
-        <ThreadStatusGlyph key={status} status={status} />
-      ))}
-      expanded={props.expanded}
-      disabled={props.disabled}
-      onToggle={() => onToggle(groupKey)}
-      accessibilityLabel={[
-        gt`${{ label: props.label }}, ${plural({ count: props.count }, { one: part`${{ count: props.count }} thread`, other: part`${{ count: props.count }} threads` })}`,
-        ...attention.map((status) =>
-          resolveThreadListRowStatusLabel({ status, isUnread: true, goalActive: false }, m),
-        ),
-      ].join(", ")}
-      accessibilityHint={
-        props.expanded
-          ? gt`Collapses the ${{ label: props.label }} threads.`
-          : gt`Expands the ${{ label: props.label }} threads.`
-      }
-    />
+        </View>
+      ) : null}
+      <ThreadListSection
+        label={props.label}
+        count={props.count}
+        icon={
+          project ? (
+            <ProjectFavicon
+              environmentId={project.environmentId}
+              faviconPath={project.faviconPath}
+              projectIcon={project.projectIcon}
+              size={projectIconSize}
+              projectTitle={project.title}
+              workspaceRoot={project.workspaceRoot}
+            />
+          ) : machine ? (
+            <SymbolView
+              name={ENVIRONMENT_MACHINE_SYMBOLS[machine]}
+              size={projectIconSize}
+              tintColorClassName={
+                props.pane === "sidebar"
+                  ? "accent-drawer-foreground-muted"
+                  : "accent-foreground-muted"
+              }
+              type="monochrome"
+            />
+          ) : undefined
+        }
+        pane={props.pane}
+        accessory={attention.map((status) => (
+          <ThreadStatusGlyph key={status} status={status} />
+        ))}
+        expanded={props.expanded}
+        disabled={props.disabled}
+        onToggle={() => onToggle(groupKey)}
+        accessibilityLabel={[
+          gt`${{ label: props.label }}, ${plural({ count: props.count }, { one: part`${{ count: props.count }} thread`, other: part`${{ count: props.count }} threads` })}`,
+          ...attention.map((status) =>
+            resolveThreadListRowStatusLabel({ status, isUnread: true, goalActive: false }, m),
+          ),
+        ].join(", ")}
+        accessibilityHint={
+          props.expanded
+            ? gt`Collapses the ${{ label: props.label }} threads.`
+            : gt`Expands the ${{ label: props.label }} threads.`
+        }
+      />
+    </>
   );
 });
 

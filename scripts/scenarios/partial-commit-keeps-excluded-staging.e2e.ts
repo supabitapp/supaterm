@@ -29,7 +29,7 @@ test(
     await screen.getByRole("menuitem", "Commit", { exact: true }).tap();
     await screen.getByRole("button", "Edit", { exact: true }).tap();
     await screen.getByRole("checkbox", "Include later.txt").tap();
-    await screen.getByRole("button", "Open later.txt in editor").getByText("Excluded").waitFor();
+    await screen.getByRole("button", "Include later.txt").getByText("Excluded").waitFor();
     await screen.getByPlaceholder("Leave empty to auto-generate").fill("Commit include.txt");
     await app.screenshot("selected-files");
     await screen.getByRole("button", "Commit", { exact: true }).tap();

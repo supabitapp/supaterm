@@ -69,8 +69,9 @@ import {
 import { Menu } from "../../components/ui/Menu";
 import type { ComposerEditorSelection } from "../../components/ComposerEditor";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
+import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListRow } from "../../components/ui/ListRow";
-import { ListRowLayout } from "../../components/ui/ListRowLayout";
+import { LIST_ROW_PRESSED_CLASS_NAME, ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ListRowSeparator } from "../../components/ui/ListSection";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
@@ -92,6 +93,7 @@ import { resolveNewTaskBranchLabel } from "../threads/new-task-context-presentat
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { ScheduledTaskPromptField } from "./components/ScheduledTaskPromptField";
 import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
+import { SettingsNote } from "./components/SettingsNote";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import {
@@ -137,6 +139,8 @@ type ScheduledTaskRoutes = {
 };
 
 const DAYS = [1, 2, 3, 4, 5, 6, 0].map((index) => ({ index }));
+
+const FORM_ROW_PRESSED_CLASS_NAME = `${LIST_ROW_PRESSED_CLASS_NAME} android:active:opacity-70`;
 
 const THREAD_MODE_LABELS: Record<ScheduledTaskThreadMode, string> = {
   new_thread: msg("New thread each run"),
@@ -232,22 +236,31 @@ function FormField(props: {
   readonly verbatim?: boolean;
 }) {
   return (
-    <View className={props.borderTop ? "border-t border-border-subtle px-4 pt-3" : "px-4 pt-3"}>
-      <Text className="text-sm text-foreground-muted">{props.label}</Text>
-      <RNTextInput
-        accessibilityLabel={props.label}
-        value={props.value}
-        readOnly={props.disabled}
-        onChangeText={props.onChange}
-        textAlignVertical="center"
-        keyboardType={props.keyboardType}
-        placeholder={props.placeholder}
-        autoCapitalize={props.verbatim ? "none" : undefined}
-        autoCorrect={props.verbatim ? false : undefined}
-        placeholderTextColorClassName="accent-foreground-muted"
-        className="min-h-[44px] font-sans text-base text-foreground android:min-h-[48px]"
-      />
-    </View>
+    <>
+      {props.borderTop ? <ListRowSeparator /> : null}
+      <View className="px-4 pt-3">
+        <Text
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          className="text-sm text-foreground"
+        >
+          {props.label}
+        </Text>
+        <RNTextInput
+          accessibilityLabel={props.label}
+          value={props.value}
+          readOnly={props.disabled}
+          onChangeText={props.onChange}
+          textAlignVertical="center"
+          keyboardType={props.keyboardType}
+          placeholder={props.placeholder}
+          autoCapitalize={props.verbatim ? "none" : undefined}
+          autoCorrect={props.verbatim ? false : undefined}
+          placeholderTextColorClassName="accent-placeholder"
+          className="min-h-[44px] font-sans text-base text-foreground android:min-h-[48px]"
+        />
+      </View>
+    </>
   );
 }
 
@@ -265,18 +278,22 @@ function SelectRow(props: {
     <ListRowLayout
       label={props.label}
       accessory={
-        <View className="max-w-[60%] flex-row items-center gap-2">
-          {props.valueIcon}
-          <Text textRole="footnote" className="shrink text-right text-foreground-muted">
-            {props.value}
-          </Text>
+        <View className="max-w-[60%] flex-row items-center gap-3">
+          <View className="shrink flex-row items-center gap-2">
+            {props.valueIcon}
+            <Text textRole="footnote" className="shrink text-right text-foreground-muted">
+              {props.value}
+            </Text>
+          </View>
           {interactive ? (
-            <SymbolView
-              name="chevron.down"
-              size={14}
-              tintColorClassName="accent-chevron"
-              type="monochrome"
-            />
+            <View className="w-[16px] items-center">
+              <SymbolView
+                name="chevron.down"
+                size={14}
+                tintColorClassName="accent-chevron"
+                type="monochrome"
+              />
+            </View>
           ) : null}
         </View>
       }
@@ -293,7 +310,7 @@ function SelectRow(props: {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={gt`${{ label: props.label }}, ${{ value: props.value }}`}
-            className="active:opacity-70"
+            className={FORM_ROW_PRESSED_CLASS_NAME}
           >
             {row}
           </Pressable>
@@ -322,7 +339,8 @@ function WebhookFilterRows(props: {
     <>
       {props.filters.map((filter, index) => (
         <View key={filter.id}>
-          <View className="flex-row items-center gap-3 border-t border-border-subtle pl-4 pr-0.5">
+          <ListRowSeparator />
+          <View className="flex-row items-center gap-3 ps-4 pe-0.5">
             <Text className="min-w-0 flex-1 text-sm text-foreground-muted">
               <T>
                 Filter <Var>{index + 1}</Var>
@@ -379,23 +397,26 @@ function WebhookFilterRows(props: {
         </View>
       ))}
       {props.filters.length < MAX_WEBHOOK_FILTERS ? (
-        <Pressable
-          accessibilityRole="button"
-          disabled={props.disabled}
-          onPress={() =>
-            props.onChange((filters) =>
-              filters.length < MAX_WEBHOOK_FILTERS
-                ? [...filters, emptyWebhookFilterDraft()]
-                : filters,
-            )
-          }
-          className="min-h-14 flex-row items-center gap-3 border-t border-border-subtle px-4 py-3 active:opacity-70"
-        >
-          <Text textRole="body" className="min-w-0 flex-1 text-foreground">
-            <T>Add filter</T>
-          </Text>
-          <SymbolView name="plus" size={16} tintColorClassName="accent-icon" />
-        </Pressable>
+        <>
+          <ListRowSeparator />
+          <Pressable
+            accessibilityRole="button"
+            disabled={props.disabled}
+            onPress={() =>
+              props.onChange((filters) =>
+                filters.length < MAX_WEBHOOK_FILTERS
+                  ? [...filters, emptyWebhookFilterDraft()]
+                  : filters,
+              )
+            }
+            className={FORM_ROW_PRESSED_CLASS_NAME}
+          >
+            <ListRowLayout
+              label={<T>Add filter</T>}
+              accessory={<SymbolView name="plus" size={16} tintColorClassName="accent-icon" />}
+            />
+          </Pressable>
+        </>
       ) : null}
       {props.filters.length > 0 ? (
         <Text className="px-4 pb-3 text-sm text-foreground-muted">
@@ -452,6 +473,7 @@ export function SettingsScheduledTasksRouteScreen() {
     selectedTargets,
     selectedProjectKey === null ? null : selectedGroup,
   );
+  const [firstEnvironment, ...laterEnvironments] = visibleEnvironments;
   const { startEditor, resetEditor, draftForEnvironment } = useScheduledTaskEditor();
   const navigation = useNavigation<NativeStackNavigationProp<ScheduledTaskRoutes>>();
   const insets = useSafeAreaInsets();
@@ -481,7 +503,7 @@ export function SettingsScheduledTasksRouteScreen() {
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="gap-5 px-5 pt-4"
+        contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {visibleEnvironments.length > 0 ? (
@@ -508,29 +530,36 @@ export function SettingsScheduledTasksRouteScreen() {
                 if (task) navigation.navigate("SettingsScheduledTaskEdit");
                 else navigation.navigate("SettingsScheduledTaskNew");
               }}
-              onUseTemplate={(template) => {
-                startEditor({
-                  environmentId: environment.environmentId,
-                  environmentLabel: environment.label,
-                  draft: {
-                    ...draftForEnvironment(environment.environmentId),
-                    title: m(template.title),
-                    // English on purpose: the prompt is sent to the agent.
-                    prompt: template.description,
-                    schedule: scheduleDraftForTask(template),
-                  },
-                });
-                navigation.navigate("SettingsScheduledTaskNew");
-              }}
             />
           ))
         ) : (
-          <Text className="px-2 text-base text-foreground-muted">
+          <SettingsNote>
             {availableTargets.length === 0
               ? gt`Connect an environment to view and create scheduled tasks.`
               : gt`No environments match these filters. Change the filter above.`}
-          </Text>
+          </SettingsNote>
         )}
+        {firstEnvironment ? (
+          <ScheduledTaskTemplates
+            key={firstEnvironment.environmentId}
+            environment={firstEnvironment}
+            laterEnvironments={laterEnvironments}
+            onUseTemplate={(environment, template) => {
+              startEditor({
+                environmentId: environment.environmentId,
+                environmentLabel: environment.label,
+                draft: {
+                  ...draftForEnvironment(environment.environmentId),
+                  title: m(template.title),
+                  // English on purpose: the prompt is sent to the agent.
+                  prompt: template.description,
+                  schedule: scheduleDraftForTask(template),
+                },
+              });
+              navigation.navigate("SettingsScheduledTaskNew");
+            }}
+          />
+        ) : null}
       </ScrollView>
     </SettingsScreen>
   );
@@ -637,7 +666,7 @@ function SettingsScheduledTaskEditorScreen({ title }: { readonly title: string }
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="gap-5 px-5 pt-4"
+        contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {editor ? (
@@ -701,11 +730,11 @@ function SettingsScheduledTaskEditorScreen({ title }: { readonly title: string }
             }}
           />
         ) : (
-          <Text className="px-2 text-base text-foreground-muted">
+          <SettingsNote>
             {availableTargets.length === 0
               ? gt`Connect an environment to create a scheduled task.`
               : gt`No environments match the current filters. Change the filters to create a task.`}
-          </Text>
+          </SettingsNote>
         )}
       </ScrollView>
     </SettingsScreen>
@@ -788,6 +817,9 @@ function TaskForm({
   const modelOptions = buildModelOptions(config, null, undefined, draft.projectId);
   // Existing webhook tasks keep the option so they can still switch to a timer.
   const webhookDenial = managedCapabilityDenial(config?.managedPolicy, "webhookTasks", m);
+  // The server refuses an enabled webhook task under this policy.
+  const webhookBlockedByPolicy =
+    draft.enabled && draft.schedule.mode === "webhook" && webhookDenial !== undefined;
   const canOperate = useAtomValue(
     serverEnvironment.upsertScheduledTask.permissionAtom(environmentId),
   );
@@ -946,23 +978,23 @@ function TaskForm({
   };
 
   return (
-    <View className="gap-5">
+    <View className="gap-6">
       <View
-        className="gap-4"
+        className="gap-6"
         pointerEvents={saving ? "none" : "auto"}
         accessibilityElementsHidden={saving}
         importantForAccessibility={saving ? "no-hide-descendants" : "auto"}
       >
         {taskMissing ? (
-          <Text accessibilityRole="alert" textRole="body" className="px-4 text-danger-foreground">
+          <SettingsNote tone="danger">
             <T>This task no longer exists.</T>
-          </Text>
+          </SettingsNote>
         ) : null}
 
         {environmentUnavailable ? (
-          <Text className="px-1 text-base text-danger-foreground">
+          <SettingsNote tone="danger">
             <T>This environment is disconnected. Reconnect before saving.</T>
-          </Text>
+          </SettingsNote>
         ) : null}
         <SettingsSection>
           <FormField
@@ -1210,7 +1242,14 @@ function TaskForm({
           ) : null}
         </SettingsSection>
 
-        <SettingsSection title={gt({ context: "noun, section heading" })`Schedule`}>
+        <SettingsSection
+          title={gt({ context: "noun, section heading" })`Schedule`}
+          footer={
+            draft.schedule.mode === "fixed_time"
+              ? gt`Time uses the environment's time zone, which may differ from your phone's.`
+              : undefined
+          }
+        >
           <View className="px-4 py-2">
             <SegmentedControl
               size="comfortable"
@@ -1257,33 +1296,22 @@ function TaskForm({
           </View>
           {draft.schedule.mode === "fixed_time" ? (
             <>
-              <Pressable
-                accessibilityRole="button"
+              <ListRowSeparator />
+              <ListActionRow
+                label={gt({ context: "time of day" })`Time`}
+                detail={
+                  runAtZone
+                    ? `${formatTime(draft.schedule.timeOfDay)} ${runAtZone}`
+                    : formatTime(draft.schedule.timeOfDay)
+                }
                 accessibilityLabel={
                   runAtZone
                     ? gt`Time, ${{ time: formatTime(draft.schedule.timeOfDay) }} ${{ zone: runAtZone }}`
                     : gt`Time, ${{ time: formatTime(draft.schedule.timeOfDay) }}`
                 }
+                expanded={timePickerOpen}
                 onPress={() => setTimePickerOpen((open) => !open)}
-                className="min-h-[44px] flex-row items-center gap-3 border-t border-border-subtle px-4 py-2.5 active:opacity-70 android:min-h-[48px]"
-              >
-                <Text textRole="body" className="text-foreground">
-                  {gt({ context: "time of day" })`Time`}
-                </Text>
-                <Text
-                  textRole="footnote"
-                  className="min-w-0 flex-1 text-right text-foreground-muted"
-                >
-                  {formatTime(draft.schedule.timeOfDay)}
-                  {runAtZone ? ` ${runAtZone}` : ""}
-                </Text>
-                <SymbolView
-                  name="chevron.right"
-                  size={14}
-                  tintColorClassName="accent-chevron"
-                  type="monochrome"
-                />
-              </Pressable>
+              />
               {timePickerOpen ? (
                 <DateTimePicker
                   value={timePickerValue(draft.schedule.timeOfDay)}
@@ -1343,40 +1371,29 @@ function TaskForm({
                 }}
               />
             </>
-          ) : draft.schedule.mode === "webhook" && webhookDenial !== undefined && draft.enabled ? (
-            <Text className="border-t border-border-subtle px-4 py-3 text-sm text-foreground-muted">
-              {gt`${{ reason: webhookDenial }} Switch the task to a timer, or turn it off, to save it.`}
-            </Text>
+          ) : webhookBlockedByPolicy ? (
+            <>
+              <ListRowSeparator />
+              <Text className="px-4 py-3 text-sm text-foreground-muted">
+                {gt`${{ reason: webhookDenial }} Switch the task to a timer, or turn it off, to save it.`}
+              </Text>
+            </>
           ) : draft.schedule.mode === "once" ? (
             (["date", "time"] as const).map((field) => {
               const runAt = new Date(draft.schedule.runAt);
               const label = field === "date" ? formatRunAtDate(runAt) : formatRunAtTime(runAt);
               return (
                 <View key={field}>
-                  <Pressable
-                    accessibilityRole="button"
+                  <ListRowSeparator />
+                  <ListActionRow
+                    label={field === "date" ? gt`Date` : gt({ context: "time of day" })`Time`}
+                    detail={label}
                     accessibilityLabel={
                       field === "date" ? gt`Date, ${{ date: label }}` : gt`Time, ${{ time: label }}`
                     }
+                    expanded={runAtPicker === field}
                     onPress={() => setRunAtPicker((open) => (open === field ? null : field))}
-                    className="min-h-[44px] flex-row items-center gap-3 border-t border-border-subtle px-4 py-2.5 active:opacity-70 android:min-h-[48px]"
-                  >
-                    <Text textRole="body">
-                      {field === "date" ? gt`Date` : gt({ context: "time of day" })`Time`}
-                    </Text>
-                    <Text
-                      textRole="footnote"
-                      className="min-w-0 flex-1 text-right text-foreground-muted"
-                    >
-                      {label}
-                    </Text>
-                    <SymbolView
-                      name="chevron.right"
-                      size={14}
-                      tintColorClassName="accent-chevron"
-                      type="monochrome"
-                    />
-                  </Pressable>
+                  />
                   {runAtPicker === field ? (
                     <DateTimePicker
                       value={runAt}
@@ -1402,7 +1419,6 @@ function TaskForm({
                 environmentId={environmentId}
                 task={canOperate ? (liveTask ?? null) : null}
                 signatureConfigured={draft.schedule.signature !== null}
-                disabled={!canOperate || saving || environmentUnavailable}
               />
               <WebhookFilterRows
                 filters={draft.schedule.filters}
@@ -1513,22 +1529,32 @@ function TaskForm({
               </Text>
             </>
           ) : null}
-          <View className="min-h-[44px] flex-row items-center gap-3 border-t border-border-subtle px-4 py-2.5 android:min-h-[48px]">
-            <Text textRole="body" className="min-w-0 flex-1 text-foreground">
-              {gt({ context: "switch label, whether the task runs" })`Enabled`}
-            </Text>
-            <ThemedSwitch
-              accessibilityLabel={gt`Task enabled`}
-              value={draft.enabled}
-              onValueChange={(enabled) => setDraft((current) => ({ ...current, enabled }))}
-            />
-          </View>
         </SettingsSection>
-        {draft.schedule.mode === "fixed_time" ? (
-          <Text textRole="footnote" className="px-4 text-foreground-muted">
-            <T>Time uses the environment's time zone, which may differ from your phone's.</T>
-          </Text>
+
+        {draft.schedule.mode === "webhook" &&
+        !webhookBlockedByPolicy &&
+        canOperate &&
+        liveTask?.schedule.type === "webhook" &&
+        liveTask.webhook ? (
+          <WebhookUrlRotation
+            environmentId={environmentId}
+            taskId={liveTask.id}
+            disabled={saving || environmentUnavailable}
+          />
         ) : null}
+
+        <SettingsSection>
+          <ListRowLayout
+            label={gt({ context: "switch label, whether the task runs" })`Enabled`}
+            accessory={
+              <ThemedSwitch
+                accessibilityLabel={gt`Task enabled`}
+                value={draft.enabled}
+                onValueChange={(enabled) => setDraft((current) => ({ ...current, enabled }))}
+              />
+            }
+          />
+        </SettingsSection>
       </View>
       <Button
         tone="primary"
@@ -1540,8 +1566,7 @@ function TaskForm({
           taskMissing ||
           environmentUnavailable ||
           automaticBaseRefLoading ||
-          // The server refuses an enabled webhook task under this policy.
-          (draft.enabled && draft.schedule.mode === "webhook" && webhookDenial !== undefined)
+          webhookBlockedByPolicy
         }
         onPress={() => void save()}
         label={saving ? gt`Saving…` : draft.task ? gt`Save changes` : gt`Create task`}
@@ -1554,88 +1579,105 @@ function WebhookScheduleDetails({
   environmentId,
   task,
   signatureConfigured,
-  disabled,
 }: {
   readonly environmentId: EnvironmentId;
   readonly task: ScheduledTask | null;
   readonly signatureConfigured: boolean;
-  readonly disabled: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
-  const [rotating, setRotating] = useState(false);
-  const rotate = useAtomCommand(serverEnvironment.rotateScheduledTaskWebhookToken, {
-    label: "scheduled task rotate webhook token",
-    reportFailure: false,
-  });
   const preparedConnection = usePreparedConnection(environmentId);
   const connection = preparedConnection._tag === "Some" ? preparedConnection.value : null;
   const webhook = task?.schedule.type === "webhook" ? task.webhook : undefined;
   const resolved = webhook ? webhookAddress(webhook, connection, m) : null;
   return (
-    <View className="gap-2 border-t border-border-subtle px-4 py-3">
-      <Text className="text-sm text-foreground-muted">
-        {gt`The prompt can use ${{ body: "{{body.a.b}}" }}, ${{ headers: "{{headers.name}}" }}, ${{ query: "{{query.name}}" }}, ${{ wholeBody: "{{body}}" }} and ${{ request: "{{request}}" }}. The filled-in prompt is all the agent sees.`}
-      </Text>
-      {task === null || resolved === null ? (
+    <>
+      <ListRowSeparator />
+      <View className="gap-2 px-4 py-3">
         <Text className="text-sm text-foreground-muted">
-          <T>Save the task to get its webhook URL.</T>
+          {gt`The prompt can use ${{ body: "{{body.a.b}}" }}, ${{ headers: "{{headers.name}}" }}, ${{ query: "{{query.name}}" }}, ${{ wholeBody: "{{body}}" }} and ${{ request: "{{request}}" }}. The filled-in prompt is all the agent sees.`}
         </Text>
-      ) : (
-        <>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={gt`Copy webhook URL`}
-            accessibilityHint={gt`Copies the URL to the clipboard`}
-            disabled={!resolved.copyable}
-            onPress={() => void tryCopyTextWithHaptic(resolved.address)}
-            className="gap-1 active:opacity-70"
-          >
-            <Text textRole="body" className="text-foreground">
-              {resolved.copyable ? gt`Webhook URL` : gt`Webhook path`}
-            </Text>
-            <Text className="text-sm text-foreground-muted" numberOfLines={2} selectable>
-              {resolved.address}
-            </Text>
-          </Pressable>
-          {resolved.note !== null ? (
-            <Text className="text-sm text-foreground-muted">{resolved.note}</Text>
-          ) : null}
-          <Button
-            label={rotating ? gt`Rotating…` : gt`Rotate URL`}
-            tone="danger"
-            disabled={disabled || rotating}
-            onPress={() =>
-              Dialog.alert(gt`Rotate URL?`, gt`The current URL stops working immediately.`, [
-                { text: gt`Cancel`, style: "cancel" },
-                {
-                  text: gt({ context: "verb, replace the webhook URL" })`Rotate`,
-                  style: "destructive",
-                  onPress: () => {
-                    setRotating(true);
-                    void rotate({ environmentId, input: { id: task.id } }).then(async (result) => {
-                      setRotating(false);
-                      if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-                        Dialog.alert(
-                          gt`Could not rotate URL`,
-                          atomCommandFailureMessage(result, await getMessages()),
-                        );
-                      }
-                    });
-                  },
-                },
-              ])
-            }
-            loading={rotating}
-          />
-        </>
-      )}
-      {signatureConfigured ? (
-        <Text className="text-sm text-foreground-muted">
-          <T>Signature check configured on desktop/web.</T>
-        </Text>
-      ) : null}
-    </View>
+        {task === null || resolved === null ? (
+          <Text className="text-sm text-foreground-muted">
+            <T>Save the task to get its webhook URL.</T>
+          </Text>
+        ) : (
+          <>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={gt`Copy webhook URL`}
+              accessibilityHint={gt`Copies the URL to the clipboard`}
+              disabled={!resolved.copyable}
+              onPress={() => void tryCopyTextWithHaptic(resolved.address)}
+              className="gap-1 active:opacity-70"
+            >
+              <Text textRole="body" className="text-foreground">
+                {resolved.copyable ? gt`Webhook URL` : gt`Webhook path`}
+              </Text>
+              <Text className="text-sm text-foreground-muted" numberOfLines={2} selectable>
+                {resolved.address}
+              </Text>
+            </Pressable>
+            {resolved.note !== null ? (
+              <Text className="text-sm text-foreground-muted">{resolved.note}</Text>
+            ) : null}
+          </>
+        )}
+        {signatureConfigured ? (
+          <Text className="text-sm text-foreground-muted">
+            <T>Signature check configured on desktop/web.</T>
+          </Text>
+        ) : null}
+      </View>
+    </>
+  );
+}
+
+function WebhookUrlRotation({
+  environmentId,
+  taskId,
+  disabled,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly taskId: ScheduledTask["id"];
+  readonly disabled: boolean;
+}) {
+  const gt = useGT();
+  const [rotating, setRotating] = useState(false);
+  const rotate = useAtomCommand(serverEnvironment.rotateScheduledTaskWebhookToken, {
+    label: "scheduled task rotate webhook token",
+    reportFailure: false,
+  });
+  return (
+    <SettingsSection>
+      <ListActionRow
+        tone="danger"
+        label={rotating ? gt`Rotating…` : gt`Rotate URL`}
+        loading={rotating}
+        disabled={disabled || rotating}
+        onPress={() =>
+          Dialog.alert(gt`Rotate URL?`, gt`The current URL stops working immediately.`, [
+            { text: gt`Cancel`, style: "cancel" },
+            {
+              text: gt({ context: "verb, replace the webhook URL" })`Rotate`,
+              style: "destructive",
+              onPress: () => {
+                setRotating(true);
+                void rotate({ environmentId, input: { id: taskId } }).then(async (result) => {
+                  setRotating(false);
+                  if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+                    Dialog.alert(
+                      gt`Could not rotate URL`,
+                      atomCommandFailureMessage(result, await getMessages()),
+                    );
+                  }
+                });
+              },
+            },
+          ])
+        }
+      />
+    </SettingsSection>
   );
 }
 
@@ -1644,13 +1686,11 @@ function EnvironmentTasks({
   now,
   projectIds,
   onOpen,
-  onUseTemplate,
 }: {
   readonly environment: SettingsTarget;
   readonly now: number;
   readonly projectIds: readonly ProjectId[] | null;
   readonly onOpen: (task: ScheduledTask | null) => void;
-  readonly onUseTemplate: (template: ScheduledTaskTemplate) => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -1660,9 +1700,11 @@ function EnvironmentTasks({
   const tasks = useEnvironmentQuery(
     serverEnvironment.scheduledTasksLive({ environmentId, input: {} }),
   );
-  const visibleTasks = tasks.data?.tasks.filter(
+  const data = tasks.error ? null : tasks.data;
+  const visibleTasks = data?.tasks.filter(
     (task) => projectIds === null || projectIds.includes(task.projectId),
   );
+  const empty = visibleTasks?.length === 0;
   const canOperate = useAtomValue(
     serverEnvironment.upsertScheduledTask.permissionAtom(environmentId),
   );
@@ -1717,198 +1759,197 @@ function EnvironmentTasks({
           }
         />
       }
+      problem={tasks.error ?? undefined}
+      footer={
+        empty
+          ? projectIds === null
+            ? gt`No scheduled tasks yet.`
+            : gt`No tasks in this project.`
+          : undefined
+      }
     >
-      {tasks.error ? (
-        <Text className="p-4 text-base text-danger-foreground">{tasks.error}</Text>
-      ) : !tasks.data ? (
-        <Text className="p-4 text-base text-foreground-muted">
-          <T>Loading tasks…</T>
-        </Text>
-      ) : (
-        <>
-          <View>
-            {visibleTasks?.map((task, index) => (
-              <Animated.View
-                key={task.id}
-                className={
-                  index === 0
-                    ? "flex-row items-start gap-1 px-4 py-3"
-                    : "flex-row items-start gap-1 border-t border-border-subtle px-4 py-3"
-                }
-                entering={FadeIn.duration(140)}
-                exiting={FadeOut.duration(120)}
-                layout={LinearTransition.duration(180)}
+      {tasks.error || tasks.data ? null : <ListRowLayout disabled label={<T>Loading tasks…</T>} />}
+      {visibleTasks?.map((task, index) => {
+        const schedule = describeSchedule(task, data?.timeZone, m, locale);
+        const scheduleLine = !task.enabled
+          ? gt`${{ schedule }} · Paused`
+          : (task.blockedByPolicy ??
+            (task.nextRunAt
+              ? gt`${{ schedule }} · ${{ nextRun: formatNextScheduledTaskRun(task.nextRunAt, now, m) }}`
+              : schedule));
+        const lastRunLine = task.lastRunError
+          ? gt`Last run failed: ${{ error: task.lastRunError }}`
+          : null;
+        return (
+          <Animated.View
+            key={task.id}
+            entering={FadeIn.duration(140)}
+            exiting={FadeOut.duration(120)}
+            layout={LinearTransition.duration(180)}
+          >
+            {index > 0 ? <ListRowSeparator /> : null}
+            <View className="flex-row items-center gap-1 pe-0.5">
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={[gt`Edit ${{ title: task.title }}`, scheduleLine, lastRunLine]
+                  .filter(Boolean)
+                  .join(", ")}
+                onPress={() => onOpen(task)}
+                className="min-h-16 min-w-0 flex-1 justify-center gap-0.5 py-3 ps-4 active:opacity-70"
+              >
+                <Text textRole="body" className="text-foreground" numberOfLines={2}>
+                  {task.title}
+                </Text>
+                <Text textRole="footnote" className="text-foreground-muted">
+                  {scheduleLine}
+                </Text>
+                {lastRunLine ? (
+                  <Text textRole="footnote" className="text-danger-foreground" numberOfLines={2}>
+                    {lastRunLine}
+                  </Text>
+                ) : null}
+              </Pressable>
+              <Menu
+                actions={[
+                  { id: "edit", title: gt`Edit`, image: "pencil" },
+                  ...(task.threadId !== null && scheduledTaskThreadMode(task) !== "new_thread"
+                    ? [{ id: "thread", title: gt`Open thread`, image: "bubble.left" }]
+                    : []),
+                  {
+                    id: "toggle",
+                    title: task.enabled ? gt`Pause` : gt`Resume`,
+                    image: task.enabled ? "pause" : "play",
+                    attributes: {
+                      disabled: !canOperate || (!task.enabled && !!task.blockedByPolicy),
+                    },
+                  },
+                  ...(task.schedule.type === "webhook"
+                    ? []
+                    : [
+                        {
+                          id: "run",
+                          title: gt`Run now`,
+                          image: "arrow.right.circle",
+                          attributes: { disabled: !canOperate },
+                        },
+                      ]),
+                  {
+                    id: "delete",
+                    title: gt({ context: "verb, deletes the scheduled task" })`Delete`,
+                    image: "trash",
+                    attributes: { destructive: true, disabled: !canOperate },
+                  },
+                ]}
+                onPressAction={({ nativeEvent }) => {
+                  const action = nativeEvent.event;
+                  if (action !== "edit" && action !== "thread" && !canOperate) return;
+                  if (action === "edit") {
+                    onOpen(task);
+                  } else if (action === "thread" && task.threadId !== null) {
+                    selectDetail({
+                      name: "Thread",
+                      params: {
+                        environmentId: String(environmentId),
+                        threadId: String(task.threadId),
+                      },
+                    });
+                  } else if (action === "delete") {
+                    Dialog.alert(gt`Delete task?`, task.title, [
+                      { text: gt`Cancel`, style: "cancel" },
+                      {
+                        text: gt({ context: "verb, deletes the scheduled task" })`Delete`,
+                        style: "destructive",
+                        onPress: () => void act(task, "delete"),
+                      },
+                    ]);
+                  } else if (action === "toggle" || action === "run") {
+                    void act(task, action);
+                  }
+                }}
               >
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={gt`Edit ${{ title: task.title }}`}
-                  onPress={() => onOpen(task)}
-                  className="min-h-[44px] min-w-0 flex-1 gap-1 active:opacity-70 android:min-h-[48px]"
+                  accessibilityLabel={gt`Actions for ${{ title: task.title }}`}
+                  className="size-[44px] items-center justify-center active:opacity-60 android:size-[48px]"
                 >
-                  <Text textRole="body" className="text-foreground" numberOfLines={2}>
-                    {task.title}
-                  </Text>
-                  <Text textRole="footnote" className="text-foreground-muted">
-                    {!task.enabled
-                      ? gt`${{ schedule: describeSchedule(task, tasks.data?.timeZone, m, locale) }} · Paused`
-                      : (task.blockedByPolicy ??
-                        (task.nextRunAt
-                          ? gt`${{ schedule: describeSchedule(task, tasks.data?.timeZone, m, locale) }} · ${{ nextRun: formatNextScheduledTaskRun(task.nextRunAt, now, m) }}`
-                          : describeSchedule(task, tasks.data?.timeZone, m, locale)))}
-                  </Text>
-                  {task.lastRunError ? (
-                    <Text className="text-sm text-danger-foreground" numberOfLines={2}>
-                      <T>
-                        Last run failed: <Var>{task.lastRunError}</Var>
-                      </T>
-                    </Text>
-                  ) : null}
+                  <SymbolView
+                    name="ellipsis"
+                    size={18}
+                    tintColorClassName="accent-icon"
+                    type="monochrome"
+                  />
                 </Pressable>
-                <Menu
-                  actions={[
-                    { id: "edit", title: gt`Edit`, image: "pencil" },
-                    ...(task.threadId !== null && scheduledTaskThreadMode(task) !== "new_thread"
-                      ? [{ id: "thread", title: gt`Open thread`, image: "bubble.left" }]
-                      : []),
-                    {
-                      id: "toggle",
-                      title: task.enabled ? gt`Pause` : gt`Resume`,
-                      image: task.enabled ? "pause" : "play",
-                      attributes: {
-                        disabled: !canOperate || (!task.enabled && !!task.blockedByPolicy),
-                      },
-                    },
-                    ...(task.schedule.type === "webhook"
-                      ? []
-                      : [
-                          {
-                            id: "run",
-                            title: gt`Run now`,
-                            image: "arrow.right.circle",
-                            attributes: { disabled: !canOperate },
-                          },
-                        ]),
-                    {
-                      id: "delete",
-                      title: gt({ context: "verb, deletes the scheduled task" })`Delete`,
-                      image: "trash",
-                      attributes: { destructive: true, disabled: !canOperate },
-                    },
-                  ]}
-                  onPressAction={({ nativeEvent }) => {
-                    const action = nativeEvent.event;
-                    if (action !== "edit" && action !== "thread" && !canOperate) return;
-                    if (action === "edit") {
-                      onOpen(task);
-                    } else if (action === "thread" && task.threadId !== null) {
-                      selectDetail({
-                        name: "Thread",
-                        params: {
-                          environmentId: String(environmentId),
-                          threadId: String(task.threadId),
-                        },
-                      });
-                    } else if (action === "delete") {
-                      Dialog.alert(gt`Delete task?`, task.title, [
-                        { text: gt`Cancel`, style: "cancel" },
-                        {
-                          text: gt({ context: "verb, deletes the scheduled task" })`Delete`,
-                          style: "destructive",
-                          onPress: () => void act(task, "delete"),
-                        },
-                      ]);
-                    } else if (action === "toggle" || action === "run") {
-                      void act(task, action);
-                    }
-                  }}
-                >
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={gt`Actions for ${{ title: task.title }}`}
-                    className="size-[44px] items-center justify-center android:size-[48px]"
-                  >
-                    <SymbolView
-                      name="ellipsis"
-                      size={18}
-                      tintColorClassName="accent-icon"
-                      type="monochrome"
-                    />
-                  </Pressable>
-                </Menu>
-              </Animated.View>
-            ))}
-          </View>
-          {visibleTasks?.length === 0 ? (
-            <View className="flex-row items-center gap-3 px-4">
-              <Text textRole="footnote" className="min-w-0 flex-1 py-3 text-foreground-muted">
-                {projectIds === null ? gt`No scheduled tasks yet.` : gt`No tasks in this project.`}
-              </Text>
-              {canOperate ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={gt`${{ label: newTaskLabel }}, ${{ value: environment.label }}`}
-                  onPress={() => onOpen(null)}
-                  className="min-h-[44px] max-w-[50%] min-w-[44px] justify-center py-2 active:opacity-70 android:min-h-[48px]"
-                >
-                  <Text
-                    textRole="body"
-                    className="text-right font-supaterm-medium text-primary-text"
-                  >
-                    {newTaskLabel}
-                  </Text>
-                </Pressable>
-              ) : null}
+              </Menu>
             </View>
-          ) : null}
-          {tasks.data?.tasks.length === 0 && canOperate ? (
-            <ScheduledTaskTemplates onUseTemplate={onUseTemplate} />
-          ) : null}
-        </>
-      )}
+          </Animated.View>
+        );
+      })}
+      {empty && canOperate ? (
+        <ListActionRow
+          icon="plus"
+          label={newTaskLabel}
+          accessibilityLabel={gt`${{ label: newTaskLabel }}, ${{ value: environment.label }}`}
+          onPress={() => onOpen(null)}
+        />
+      ) : null}
     </SettingsSection>
   );
 }
 
 function ScheduledTaskTemplates({
+  environment,
+  laterEnvironments,
   onUseTemplate,
 }: {
-  readonly onUseTemplate: (template: ScheduledTaskTemplate) => void;
+  readonly environment: SettingsTarget;
+  readonly laterEnvironments: readonly SettingsTarget[];
+  readonly onUseTemplate: (environment: SettingsTarget, template: ScheduledTaskTemplate) => void;
 }) {
   const gt = useGT();
   const m = useMessages();
+  const environmentId = environment.environmentId;
+  const tasks = useEnvironmentQuery(
+    serverEnvironment.scheduledTasksLive({ environmentId, input: {} }),
+  );
+  const canOperate = useAtomValue(
+    serverEnvironment.upsertScheduledTask.permissionAtom(environmentId),
+  );
+  if (tasks.error || tasks.data?.tasks.length !== 0 || !canOperate) {
+    const [nextEnvironment, ...restEnvironments] = laterEnvironments;
+    return nextEnvironment ? (
+      <ScheduledTaskTemplates
+        key={nextEnvironment.environmentId}
+        environment={nextEnvironment}
+        laterEnvironments={restEnvironments}
+        onUseTemplate={onUseTemplate}
+      />
+    ) : null;
+  }
+  const useTemplateLabel = gt`Use template`;
   return (
-    <View className="border-t border-border-subtle">
-      <Text className="px-4 pt-3 text-sm font-supaterm-medium text-foreground-muted">
-        <T>Start from an example</T>
-      </Text>
-      {SCHEDULED_TASK_TEMPLATES.map((template, index) => (
-        <View
+    <SettingsSection title={gt`Start from an example`} separated>
+      {SCHEDULED_TASK_TEMPLATES.map((template) => (
+        <ListRow
           key={template.id}
-          className={
-            index === 0
-              ? "flex-row items-center gap-2 px-4 py-3"
-              : "flex-row items-center gap-2 border-t border-border-subtle px-4 py-3"
-          }
-        >
-          <View className="min-w-0 flex-1 gap-1">
-            <Text textRole="body" className="text-foreground" numberOfLines={1}>
-              {m(template.title)}
-            </Text>
-            <Text className="text-sm text-foreground-muted" numberOfLines={2}>
-              {m(template.description)}
-            </Text>
-            <Text className="text-sm text-foreground-muted" numberOfLines={1}>
+          label={m(template.title)}
+          description={m(template.description)}
+          meta={
+            <Text
+              textRole="footnote"
+              className="text-foreground-muted"
+              style={{ fontVariant: ["tabular-nums"] }}
+            >
               {m(template.badge)}
             </Text>
-          </View>
-          <Button
-            label={gt`Use template`}
-            tone="text"
-            size="compact"
-            onPress={() => onUseTemplate(template)}
-          />
-        </View>
+          }
+          accessibilityLabel={[
+            gt`${{ label: useTemplateLabel }}, ${{ value: m(template.title) }}`,
+            m(template.description),
+            m(template.badge),
+          ].join(", ")}
+          onPress={() => onUseTemplate(environment, template)}
+        />
       ))}
-    </View>
+    </SettingsSection>
   );
 }

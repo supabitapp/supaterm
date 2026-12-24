@@ -113,7 +113,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from "react";
-import { type AnyRouter, useMatches, useRouter } from "@tanstack/react-router";
+import { type AnyRouter, type HistoryState, useMatches, useRouter } from "@tanstack/react-router";
 import {
   isAtomCommandInterrupted,
   settlePromise,
@@ -284,6 +284,7 @@ import {
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import { titleRegenerationToast } from "./threadTitleRegenerationToast";
 import { copyThreadReference } from "../lib/copyThreadReference";
+import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { threadChipCopyTarget } from "@supaterm/client-runtime/thread-reference";
 import { SidebarContent, SidebarGroup, useSidebarMobile } from "./ui/sidebar";
 import {
@@ -320,6 +321,14 @@ import {
 } from "./sidebar/SidebarDraftRow";
 import { msg, useGT, T, useMessages, plural, part, type M } from "gt-react";
 import { restoreFocusOnThreadReenter } from "../lib/terminalFocus";
+
+declare module "@tanstack/react-router" {
+  interface HistoryState {
+    sidebarFileDropId?: string;
+  }
+}
+
+let nextFileDropNavigationId = 0;
 
 function sameSidebarProviderEntries(
   left: ReadonlyMap<string, SidebarProviderEntry>,
@@ -1297,6 +1306,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     readonly targetGroup: string | null;
     readonly contextDrag: boolean;
   } | null>(null);
+  const [projectDragging, setProjectDragging] = useState(false);
   const [actionSweep, setActionSweep] = useState<{
     action: SidebarSweepAction;
     keys: ReadonlySet<string>;
@@ -1715,29 +1725,56 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     return mapping;
   })();
 
-  const navigateToDraft = (draftId: DraftId) => {
+  const navigateToDraft = (draftId: DraftId, state?: HistoryState) => {
     clearSelection();
     if (isMobile) {
       setOpenMobile(false);
     }
-    return router.navigate({ to: "/draft/$draftId", params: { draftId } });
+    return router.navigate({
+      to: "/draft/$draftId",
+      params: { draftId },
+      ...(state ? { state } : {}),
+    });
   };
 
   const handleFileDrop = async (target: ScopedThreadRef | DraftId, files: File[]) => {
-    const dropId = queuePendingFileDrop({ target, files });
     const location =
       typeof target === "string"
         ? ({ to: "/draft/$draftId", params: { draftId: target } } as const)
         : ({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(target) } as const);
-    const onTarget = () =>
-      router.buildLocation(location).pathname === router.state.location.pathname;
-    if (onTarget()) return;
-    try {
-      await (typeof target === "string" ? navigateToDraft(target) : navigateToThread(target));
-      if (!onTarget()) clearPendingFileDrop(dropId);
-    } catch {
-      clearPendingFileDrop(dropId);
+    if (router.buildLocation(location).pathname === router.state.location.pathname) {
+      queuePendingFileDrop({ target, files });
+      return;
     }
+
+    // Hand files to the composer only once this drop's own history entry commits. Wait on that
+    // entry, not navigate: TanStack leaves navigate pending when a blocker declines the push,
+    // and settles it early when a later navigation starts.
+    const navigationId = `sidebar-file-drop-${(nextFileDropNavigationId += 1)}`;
+    const settled = Promise.withResolvers<void>();
+    let queuedId: string | null = null;
+    const unsubscribeCommit = router.history.subscribe(({ location }) => {
+      if (location.state.sidebarFileDropId !== navigationId) return;
+      if (queuedId === null) queuedId = queuePendingFileDrop({ target, files });
+      settled.resolve();
+    });
+    const unsubscribeBlocked = onNavigationBlocked(router.history, (state) => {
+      if (state.sidebarFileDropId === navigationId) settled.resolve();
+    });
+    const state = { sidebarFileDropId: navigationId };
+    const navigation =
+      typeof target === "string"
+        ? navigateToDraft(target, state)
+        : navigateToThread(target, state).then((navigated) => {
+            if (!navigated) settled.resolve();
+          });
+    navigation.catch(() => {
+      if (queuedId !== null) clearPendingFileDrop(queuedId);
+      settled.resolve();
+    });
+    await settled.promise;
+    unsubscribeCommit();
+    unsubscribeBlocked();
   };
 
   // The ref write stops the compiler memoizing this, and every row receives it.
@@ -2026,6 +2063,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           : threadListRef.current?.querySelector(`[data-sidebar-row="${CSS.escape(draggedKey)}"]`);
       listMotionRef.current?.release(dragged?.closest("li"), pickupScrollTop);
       setDragState(null);
+      setProjectDragging(false);
     }
   };
   const attachDragSensor = (sensor: SidebarPointerSensor) => {
@@ -2269,6 +2307,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       list && firstGroup
         ? firstGroup.getBoundingClientRect().top - list.getBoundingClientRect().top
         : 0;
+    setProjectDragging(true);
   };
   const handleThreadDragStart = (event: DragStartEvent) => {
     const activeKey = String(event.active.id);
@@ -2383,6 +2422,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const listMotionShelfState = `${pinnedShelfVisible}:${activeShelfVisible}:${workingShelfExpanded}:${snoozedShelfExpanded}:${doneShelfExpanded}:${collapsedThreadGroups.join(",")}:${[...threadGroupLayout.collapsed].join(",")}:${showEmptyState}`;
   const listMotionAnimate =
     dragState === null &&
+    !projectDragging &&
     (sidebarHasThreadSections || sidebarDrafts.drafts.length > 0 || pendingThreads.length > 0);
   const listMotionPass = {
     layoutKey: listMotionLayoutKey,
@@ -2459,7 +2499,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     ],
   );
   const sidebarSortingStrategy =
-    dragState === null
+    dragState === null && !projectDragging
       ? IDLE_SORTING_STRATEGY
       : createSidebarSortingStrategy({
           inbox: draggedInbox,
@@ -4119,6 +4159,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               marker="active-header"
                               label={needsYouLabel}
                               visible={from !== null}
+                              divider={pinnedThreads.length > 0 && firstRow?.kind === "group"}
                               isDropTarget={dragTargetSection === "active"}
                             />
                           ),

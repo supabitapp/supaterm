@@ -8,7 +8,6 @@ import {
   formatRelativeHourShort,
   formatTokens,
   makeWindow,
-  periodAverage,
   usageSourceMessages,
 } from "./usageFormat.ts";
 
@@ -150,13 +149,5 @@ describe("usage calendar", () => {
       null,
       null,
     ]);
-  });
-});
-
-describe("period average", () => {
-  it("leaves out today but keeps the last hour, which already ended", () => {
-    expect(periodAverage([10, 20, 30, 1], true)).toBe(20);
-    expect(periodAverage([5], true)).toBe(0);
-    expect(periodAverage([0, 0, 2400], false)).toBe(800);
   });
 });

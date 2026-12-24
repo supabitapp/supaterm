@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/global-date -- A fixed instant keeps calendar-window assertions deterministic.
 import {
   USAGE_CONTRACT_VERSION,
   USAGE_MERGE_COMPATIBLE_SINCE,
@@ -10,7 +11,10 @@ import {
 import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
+import { makeWindow } from "./usageFormat.ts";
 import { mergeUsage, type EnvironmentUsage } from "./usageMerge.ts";
+import { usageMix, usageTimeline } from "./usageTimeline.ts";
+import { usageRows, usageTicks } from "./usageTimelineCopy.ts";
 
 const decodeSummary = Schema.decodeUnknownSync(UsageSummary);
 
@@ -393,5 +397,123 @@ describe("mergeUsage", () => {
         expect(merged.duplicateSources).toEqual([`windows: ${windows.homePath}`]);
       }
     });
+  });
+});
+
+describe("usage timeline", () => {
+  const now = new Date("2026-08-20T12:00:00Z");
+  const merge = (buckets: readonly UsageBucket[]) =>
+    mergeUsage(
+      [
+        environment(
+          "a",
+          summary(buckets, [
+            { provider: "claude", hostId: "a", homePath: "/claude" },
+            { provider: "codex", hostId: "a", homePath: "/codex" },
+          ]),
+        ),
+      ],
+      USAGE_CONTRACT_VERSION,
+    );
+  const window = (days: number) => ({ ...makeWindow(days, now), timeZone: "UTC" });
+  const on = (date: number, costUsd: number, overrides: Partial<UsageBucket> = {}) =>
+    bucket({ day: `2026-08-${String(date).padStart(2, "0")}` as UsageDay, costUsd, ...overrides });
+  it("lines every agent and model up with the same days and ranks them by the metric", () => {
+    const merged = merge([
+      on(18, 4),
+      on(20, 6, { model: "claude-opus-5" }),
+      on(20, 3, {
+        provider: "codex",
+        model: "gpt-6-astra",
+        totals: { ...bucket().totals, cachedInputTokens: 90_000 },
+      }),
+    ]);
+    const cost = usageTimeline(merged, window(3), "cost");
+    const rows = (list: typeof cost.models | typeof cost.providers) =>
+      list.map(({ amounts }) => amounts.map((amount) => amount.costUsd));
+
+    expect(cost.periods).toEqual(["2026-08-18", "2026-08-19", "2026-08-20"]);
+    expect(rows(cost.providers)).toEqual([
+      [4, 0, 6],
+      [0, 0, 3],
+    ]);
+    expect(rows(cost.models)).toEqual([
+      [0, 0, 6],
+      [4, 0, 0],
+      [0, 0, 3],
+    ]);
+    expect(usageTimeline(merged, window(3), "tokens").providers[0]?.totals.provider).toBe("codex");
+    expect(usageMix(merged, "tokens").reduce((sum, row) => sum + row.share, 0)).toBeCloseTo(1);
+  });
+
+  const daily = (count: number, cost: (daysAgo: number) => number) =>
+    Array.from({ length: count }, (_, index) => {
+      const day = new Date(now.getTime() - index * 86_400_000).toISOString().slice(0, 10);
+      return bucket({ day: day as UsageDay, costUsd: cost(index) });
+    });
+  const timelineOf = (buckets: readonly UsageBucket[], days: number) =>
+    usageTimeline(merge(buckets), window(days), "cost");
+
+  it("calls a week typical only from full weeks of real history, leaving today out", () => {
+    const spiky = daily(29, (ago) => (ago === 0 ? 500 : ago === 20 ? 90 : ago <= 7 ? 15 : 10));
+
+    expect(timelineOf(spiky, 30).week).toEqual({ recent: 105, typical: 70 });
+    expect(
+      timelineOf(
+        daily(20, () => 10),
+        30,
+      ).week,
+    ).toBeNull();
+    expect(timelineOf(spiky, 7).week).toBeNull();
+  });
+
+  it("ignores idle days when it names a typical one", () => {
+    const weekdaysOnly = daily(30, (ago) => (ago % 7 < 2 ? 0 : 20));
+    expect(timelineOf(weekdaysOnly, 30).typicalDay).toBe(20);
+  });
+
+  it("adds long windows up into calendar weeks without losing a day", () => {
+    const { unit, periods, complete, amounts, models } = timelineOf(
+      daily(90, () => 1),
+      90,
+    );
+    const costs = amounts.map((amount) => amount.costUsd);
+
+    expect([unit, periods[0], periods[1]]).toEqual(["week", "2026-05-23", "2026-05-25"]);
+    expect(costs.reduce((sum, cost) => sum + cost, 0)).toBe(90);
+    expect(costs.filter((_, index) => complete[index])).toEqual(Array(12).fill(7));
+    expect(models[0]?.amounts).toEqual(amounts);
+  });
+
+  it("only names a month that has started", () => {
+    const lateDecember = { ...makeWindow(90, new Date("2026-12-30T12:00:00Z")), timeZone: "UTC" };
+    const timeline = usageTimeline(merge([]), lateDecember, "cost");
+    expect(usageTicks(timeline, { locale: "en", hour12: true }).map(({ label }) => label)).toEqual([
+      "Nov",
+      "Dec",
+    ]);
+  });
+
+  it("tells usage without a known price apart from no usage and from free usage", () => {
+    const display = (buckets: readonly UsageBucket[], metric: "cost" | "tokens" = "cost") => {
+      const merged = merge(buckets);
+      const timeline = usageTimeline(merged, window(3), metric);
+      return {
+        idle: timeline.idle,
+        models: usageRows(timeline, null, "en").models.map(({ value, other }) => [value, other]),
+        mix: usageMix(merged, metric).map(({ kind }) => kind),
+      };
+    };
+    const unpriced = on(20, 0, { unpricedRecords: 5 });
+
+    expect(display([])).toEqual({ idle: true, models: [], mix: [] });
+    expect(display([unpriced])).toEqual({
+      idle: false,
+      models: [["-", "1.16K tokens"]],
+      mix: [],
+    });
+    expect(display([unpriced], "tokens").models).toEqual([["1.16K", "Unpriced"]]);
+    expect(display([on(20, 0)]).models).toEqual([["$0.00", "1.16K tokens"]]);
+    expect(display([on(20, 12)]).mix).toEqual(["unsplit"]);
   });
 });

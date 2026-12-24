@@ -78,7 +78,7 @@ test(
       document.dispatchEvent(new Event("scenario-offline"));
       return null;
     });
-    await row.getByText(/^(Reconnecting|Offline)$/).waitFor();
+    await row.getByRole("img", /^(Reconnecting|Offline)$/).waitFor();
     await row.hover();
     await row.getByRole("button", "Mark thread as Done", { exact: true }).tap();
     const pending = row.getByText("Pending", { exact: true });

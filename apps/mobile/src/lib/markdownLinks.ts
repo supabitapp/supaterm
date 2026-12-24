@@ -78,6 +78,7 @@ const FILE_ICON_BY_NAME: Readonly<Record<string, MarkdownFileIcon>> = {
   ".zshenv": "bash",
   ".zshrc": "bash",
   "agents.md": "agents",
+  "agents.override.md": "agents",
   "babel.config.js": "babel",
   "babel.config.cjs": "babel",
   "babel.config.json": "babel",

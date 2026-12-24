@@ -402,6 +402,10 @@ export default defineConfig(({ command, mode }) => {
         "effect/Array",
         "effect/Order",
         "react-dom/client",
+        // The startup scan misses these, which the preview worker imports; found late, each reloads the page.
+        "entities",
+        "fast-xml-parser",
+        "saxes",
       ],
     },
     define: {

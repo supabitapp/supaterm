@@ -7,7 +7,7 @@ import type {
   StackHeaderMenuIOS,
 } from "react-native-screens";
 import { NavigationContext, NavigationRouteContext } from "@react-navigation/native";
-import { use, useId, useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { use, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { View, type TextInputInstance } from "react-native";
 import { SearchField } from "./SearchField";
 import { useBarOverlap } from "./useBarInset";
@@ -114,6 +114,10 @@ export function AppBar(props: AppBarProps) {
   const { menus } = props;
   const usesNativeMailSearchToolbar = useNativeMailSearchToolbar();
   const search = props.search?.mode === "inline" ? undefined : props.search;
+  // Header options merge, so dropping search must clear its bar; only after a search was shown,
+  // because bottom toolbars write the same key.
+  const [hadSearch, setHadSearch] = useState(search !== undefined);
+  if (search !== undefined && !hadSearch) setHadSearch(true);
   const menu = menus?.[0];
   const searchBarRef = useRef<SearchBarCommands>(null);
   const nativeSearchText = useRef(search?.value ?? "");
@@ -183,7 +187,11 @@ export function AppBar(props: AppBarProps) {
   return (
     <>
       <NativeStackScreenOptions
-        optionsVersion={[props.optionsVersion, compactSearch ? menu : undefined]}
+        optionsVersion={[
+          props.optionsVersion,
+          compactSearch ? menu : undefined,
+          search !== undefined,
+        ]}
         options={{
           headerShown: true,
           headerBackVisible:
@@ -243,7 +251,9 @@ export function AppBar(props: AppBarProps) {
                       onSearchButtonPress: search.onSubmit,
                     },
               }
-            : undefined),
+            : hadSearch
+              ? { unstable_headerToolbarItems: () => [], headerSearchBarOptions: undefined }
+              : undefined),
         }}
       />
       {props.onClose ? (

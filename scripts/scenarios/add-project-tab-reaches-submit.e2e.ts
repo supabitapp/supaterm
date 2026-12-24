@@ -9,7 +9,8 @@ test(
     await supaterm.project("demo");
     await supaterm.open();
 
-    await screen.getByRole("button", "Add project", { exact: true }).tap();
+    await screen.getByRole("button", "Thread list options").tap();
+    await screen.getByRole("menuitem", "Add project", { exact: true }).tap();
     await screen.getByText("Git URL").tap();
     await screen.getByRole("combobox").fill("https://github.com/supabitapp/supaterm.git");
     const submit = screen.getByRole("button", "Continue (Enter)");

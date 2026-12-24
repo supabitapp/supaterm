@@ -52,11 +52,7 @@ export function PullRequestCardRow(props: {
   readonly expanded?: boolean;
   readonly children?: ReactNode;
 }) {
-  const sizing = !props.compact
-    ? "min-h-13 py-3"
-    : props.expanded === undefined
-      ? "min-h-11 py-2.5"
-      : "min-h-[44px] py-2.5";
+  const sizing = props.compact ? "min-h-[44px] py-2.5 android:min-h-[48px]" : "min-h-13 py-3";
   return (
     <Pressable
       accessibilityRole={props.onPress || props.menu ? "button" : undefined}
@@ -102,11 +98,11 @@ export function PullRequestCardRow(props: {
       {props.onPress || props.menu ? (
         <SymbolView
           name={
-            props.expanded === undefined
-              ? "chevron.right"
-              : props.expanded
-                ? "chevron.up"
-                : "chevron.down"
+            props.expanded
+              ? "chevron.up"
+              : props.expanded === false || props.menu
+                ? "chevron.down"
+                : "chevron.right"
           }
           size={11}
           tintColorClassName="accent-icon-muted"

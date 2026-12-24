@@ -37,7 +37,10 @@ test(
         Effect.map(Path.Path, (path) => path.join(SCENARIO_HOME, "userdata", "statev2.sqlite")),
       );
       using db = new NodeSqlite.DatabaseSync(databasePath);
+      // The running server writes to this database too, so wait for its lock instead of failing.
+      db.exec("PRAGMA busy_timeout = 10000");
       db.exec(`
+        DROP TRIGGER IF EXISTS reject_first_turn_checkpoint;
         CREATE TRIGGER reject_first_turn_checkpoint
         BEFORE INSERT ON orchestration_v2_projection_checkpoints
         WHEN NEW.app_run_ordinal = 1 AND NEW.thread_id = '${thread.threadId.replaceAll("'", "''")}'

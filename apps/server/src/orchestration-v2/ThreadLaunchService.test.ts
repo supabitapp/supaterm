@@ -643,6 +643,66 @@ it.live("a plain worktree checkout skips project setup scripts for links below f
   }),
 );
 
+it.live.each([
+  {
+    scenario: "exits with an error",
+    detail: "exited with 1",
+    runSetup: () =>
+      Effect.succeed({
+        status: "started" as const,
+        scriptId: "prepare",
+        scriptName: "Prepare",
+        scriptCommand: "exit 1",
+        terminalId: "setup-prepare",
+        cwd: "/worktree",
+        async: false,
+        completion: Effect.succeed({ exitCode: 1, durationMs: 1 }),
+      }),
+  },
+  {
+    scenario: "cannot start",
+    detail:
+      "Project setup script operation 'openTerminal' failed for thread 'thread:failed-setup' in '/worktree'.",
+    runSetup: () =>
+      Effect.fail(
+        new ProjectSetupScriptRunner.ProjectSetupScriptOperationError({
+          threadId: "thread:failed-setup",
+          worktreePath: "/worktree",
+          operation: "openTerminal",
+          cause: new Error("No shell"),
+        }),
+      ),
+  },
+])("starts the agent when the setup script $scenario", ({ detail, runSetup }) =>
+  withGitRepo("launch-failed-setup-", ({ repo }) => {
+    const fixture = makeLaunchFixture({ workspaceRoot: repo, runSetup });
+    return Effect.gen(function* () {
+      const launches = yield* ThreadLaunch.ThreadLaunchService;
+      const tracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
+      const { threadId } = yield* launches.launch(
+        launchInput({
+          command: "launch:failed-setup",
+          thread: "thread:failed-setup",
+          message: "Start",
+          workspace: { type: "worktree", baseRef: "main", branch: "feature/failed-setup" },
+        }),
+      );
+      const settled = yield* preparationSettled(threadId);
+      assert.equal(settled.runs[0]?.status, "starting");
+      assert.isNotNull(settled.thread.worktreePath);
+      const setup = yield* tracker.stream({ threadId }).pipe(
+        Stream.filter((snapshot) => snapshot?.phase === "done"),
+        Stream.runHead,
+        Effect.map(Option.getOrNull),
+      );
+      assert.deepInclude(
+        setup?.stages.find((stage) => stage.id === "setup-script"),
+        { status: "failed", detail },
+      );
+    }).pipe(Effect.provide(fixture.layer));
+  }),
+);
+
 it.live(
   "cancels tracked worktree setup before provider work is released and cleans up the worktree",
   () =>

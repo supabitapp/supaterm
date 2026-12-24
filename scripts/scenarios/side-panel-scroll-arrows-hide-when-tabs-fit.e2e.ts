@@ -45,12 +45,10 @@ test(
     await arrows.waitFor();
     const drag = await browser.evaluate(() => {
       const handle = document.querySelector('[role="separator"]:has(+ #right-panel)')!;
-      const viewport = document.querySelector(
-        '[data-right-panel-tab-list] [data-slot="scroll-area-viewport"]',
-      )!;
+      const viewport = document.querySelector("#right-panel [data-tab-list]")!;
       const box = handle.getBoundingClientRect();
       const arrows = document.querySelector('[aria-label="Scroll panel tabs"]')!;
-      // Leave room for every tab and the add button if the scroll controls disappear.
+      // Leave room for every tab if the scroll controls disappear.
       const extraWidth =
         viewport.scrollWidth - viewport.clientWidth - arrows.getBoundingClientRect().width + 10;
       return { x: box.left + 2, y: box.top + 175, extraWidth };
@@ -61,9 +59,7 @@ test(
     await browser.mouse.up();
     await app.screenshot("tabs-after-widening-panel");
     const clipped = await browser.evaluate(() => {
-      const viewport = document.querySelector(
-        '[data-right-panel-tab-list] [data-slot="scroll-area-viewport"]',
-      )!;
+      const viewport = document.querySelector("#right-panel [data-tab-list]")!;
       const arrows = document.querySelector('[aria-label="Scroll panel tabs"]');
       const strip = viewport.getBoundingClientRect();
       const availableWidth = strip.width + (arrows?.getBoundingClientRect().width ?? 0);

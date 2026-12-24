@@ -6,6 +6,7 @@ import * as FileSystem from "effect/FileSystem";
 
 import { runPromise, test, WEB } from "./supaterm.ts";
 
+const SAVED = "saved draft";
 const chmod = (path: string, mode: number) =>
   runPromise(Effect.flatMap(FileSystem.FileSystem, (fs) => fs.chmod(path, mode)));
 
@@ -14,16 +15,27 @@ test(
   WEB,
   async ({ supaterm, app, browser, screen }) => {
     // Logs each file RPC's outcome in order, so the test can wait for the read after the save.
-    await browser.addInitScript(() => {
+    // A save reads the file before it replaces it, so the file must stay readable until the save
+    // is through. The read that follows the save waits here until the test lets it go.
+    await browser.addInitScript((saved) => {
       const log: Array<string> = [];
       const tags = new Map<string, string>();
       const watched = new WeakSet<WebSocket>();
-      Object.assign(window, { fileRpcLog: log });
+      const { promise: readHeld, resolve: markReadHeld } = Promise.withResolvers<void>();
+      const { promise: readReleased, resolve: releaseRead } = Promise.withResolvers<void>();
+      let saveSent = false;
+      Object.assign(window, { fileRpcLog: log, readHeld, releaseRead });
       const send = WebSocket.prototype.send;
       WebSocket.prototype.send = function (data) {
+        let holdsRead = false;
         if (typeof data === "string") {
           for (const message of [JSON.parse(data)].flat()) {
-            if (message?._tag === "Request") tags.set(String(message.id), message.tag);
+            if (message?._tag !== "Request") continue;
+            tags.set(String(message.id), message.tag);
+            const { contents, relativePath } = message.payload ?? {};
+            if (message.tag === "projects.writeFile") saveSent ||= contents === saved;
+            else if (message.tag === "projects.readFile" && relativePath === "notes.txt")
+              holdsRead = saveSent;
           }
         }
         if (!watched.has(this)) {
@@ -35,9 +47,11 @@ test(
             }
           });
         }
-        return send.call(this, data);
+        if (!holdsRead) return send.call(this, data);
+        markReadHeld();
+        void readReleased.then(() => send.call(this, data));
       };
-    });
+    }, SAVED);
     const loggedAfter = (after: string, entry: string) =>
       browser.evaluate(
         ({ after, entry }) => {
@@ -96,10 +110,18 @@ test(
     await browser.mouse.down();
     await browser.mouse.up();
 
-    // Requires a non-root server and in-place writes: autosave succeeds, confirmation read fails.
-    await chmod(notes, 0o200);
     await browser.keyboard.press("ControlOrMeta+a");
-    await browser.keyboard.type("saved draft");
+    await browser.keyboard.type(SAVED);
+    await browser.evaluate(async () => {
+      await (window as unknown as { readHeld: Promise<void> }).readHeld;
+      return null;
+    });
+    // Requires a non-root server: autosave succeeded, and its confirmation read fails.
+    await chmod(notes, 0o200);
+    await browser.evaluate(() => {
+      (window as unknown as { releaseRead: () => void }).releaseRead();
+      return null;
+    });
     await expect
       .poll(() => loggedAfter("projects.writeFile:Success", "projects.readFile:Failure"))
       .toBe(true);

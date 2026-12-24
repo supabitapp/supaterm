@@ -78,33 +78,35 @@ export function SidebarSectionPlaceholder(props: {
 
 export const SIDEBAR_DRAG_LABEL_HEIGHT = 24;
 
-/** A section's label where it has no heading, shown as a drop target while dragging. */
+/** A section's boundary where it has no heading: a line if `divider`, and its label while dragging. */
 export function SidebarDragBoundary(props: {
   marker: "pinned-header" | "active-header";
   label: string;
   visible: boolean;
+  divider?: boolean;
   isDropTarget: boolean;
 }) {
   return (
     <SortableSidebarMarker
       marker={props.marker}
       data-testid={`sidebar-${props.marker}`}
-      className="pointer-events-none relative mx-0.5 -mb-px h-0"
+      className={cn("pointer-events-none relative mx-0.5", props.divider ? "h-3" : "-mb-px h-0")}
     >
-      {props.visible ? (
+      {props.visible || props.divider ? (
         <div
-          data-drag-boundary
+          data-drag-boundary={props.visible || undefined}
           className={cn(
-            "sidebar-drag-boundary-label absolute inset-x-2 top-1 flex h-4 items-center gap-1.5 text-xs",
+            "absolute inset-x-2 flex h-4 items-center gap-1.5 text-xs",
+            props.divider ? "-top-0.5" : "sidebar-drag-boundary-label top-1",
             props.isDropTarget ? "text-primary" : "text-sidebar-muted-foreground",
           )}
         >
-          <span className="shrink-0">{props.label}</span>
+          {props.visible ? <span className="shrink-0">{props.label}</span> : null}
           <span
             aria-hidden
             className={cn(
               "h-px flex-1",
-              props.isDropTarget ? "bg-primary/50" : "bg-sidebar-border/60",
+              props.isDropTarget ? "bg-primary/50" : "bg-sidebar-foreground/10",
             )}
           />
         </div>

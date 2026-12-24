@@ -1,9 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 
 import { useActiveProjectTarget, type ActiveProjectTarget } from "~/hooks/useActiveProjectTarget";
 import { useDelayedStatus } from "~/hooks/useDelayedStatus";
 import { useTheme } from "~/hooks/useTheme";
+import { isImeComposing } from "~/lib/imeComposition";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { primaryServerKeybindingsAtom } from "~/state/server";
 
@@ -92,6 +93,7 @@ function OpenProjectFilePicker(props: ProjectFilePickerProps & { target: ActiveP
   const { target } = props;
   const [query, setQuery] = useState("");
   const [highlightedItemValue, setHighlightedItemValue] = useState<string | null>(null);
+  const openWhenLoadedRef = useRef(false);
   const result = useProjectFilePickerQuery(
     target.environmentId,
     target.cwd,
@@ -142,6 +144,22 @@ function OpenProjectFilePicker(props: ProjectFilePickerProps & { target: ActiveP
       ? highlightedItemValue
       : (items[0]?.value ?? null);
 
+  const openItem = (item: CommandPaletteActionItem) => {
+    props.setOpen(false);
+    void item.run();
+  };
+  const openRequestedItem = useEffectEvent(() => {
+    if (!openWhenLoadedRef.current) return;
+    openWhenLoadedRef.current = false;
+    const item = items.find((candidate) => candidate.value === activeItemValue);
+    if (item) openItem(item);
+  });
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- Enter pressed during a search opens a row only once that search's results arrive
+  useEffect(() => {
+    // oxlint-disable-next-line react-doctor/no-pass-live-state-to-parent -- closes the picker when results arrive, not on a state change
+    if (!result.isPending) openRequestedItem();
+  }, [result.isPending]);
+
   const emptyStateMessage = getEmptyStateMessage(query, result.error, result.isPending, messages);
 
   return (
@@ -162,19 +180,22 @@ function OpenProjectFilePicker(props: ProjectFilePickerProps & { target: ActiveP
         dir: "ltr",
         placeholder: gt`Search files…`,
         onKeyDown: (event) => {
-          if (event.key === "Enter" && result.isPending)
-            (
-              event as typeof event & { preventBaseUIHandler?: () => void }
-            ).preventBaseUIHandler?.();
+          if (event.key !== "Enter" || !result.isPending || isImeComposing(event)) return;
+          // Kept rows answer the earlier query, so Enter waits for this one's results.
+          (event as typeof event & { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.();
+          openWhenLoadedRef.current = true;
         },
       }}
       mode="none"
       items={items.map((item) => item.value)}
-      onItemHighlighted={(value) => {
+      onItemHighlighted={(value, details) => {
+        // Typing re-highlights the first kept row, which is not a choice for the pending query.
+        if (result.isPending && details.reason === "none") return;
         setHighlightedItemValue(typeof value === "string" ? value : null);
       }}
       onValueChange={(value) => {
         setHighlightedItemValue(null);
+        openWhenLoadedRef.current = false;
         setQuery(value);
       }}
       panelSize="tall-list"
@@ -189,9 +210,7 @@ function OpenProjectFilePicker(props: ProjectFilePickerProps & { target: ActiveP
         isActionsOnly={false}
         keybindings={keybindings}
         onExecuteItem={(item) => {
-          if (result.isPending || item.kind !== "action") return;
-          props.setOpen(false);
-          void item.run();
+          if (item.kind === "action") openItem(item);
         }}
         emptyStateMessage={emptyStateMessage}
       />

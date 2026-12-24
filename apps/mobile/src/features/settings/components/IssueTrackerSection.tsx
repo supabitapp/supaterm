@@ -32,6 +32,8 @@ import { SymbolView } from "../../../components/ui/AppSymbol";
 import { AppText as Text } from "../../../components/ui/AppText";
 import { Button } from "../../../components/ui/Button";
 import { Chip } from "../../../components/ui/Chip";
+import { ListActionRow } from "../../../components/ui/ListActionRow";
+import { ListRow } from "../../../components/ui/ListRow";
 import { Menu } from "../../../components/ui/Menu";
 import { SecretTextInput } from "../../../components/ui/SecretTextInput";
 import { useProjects } from "../../../state/entities";
@@ -40,7 +42,6 @@ import { useEnvironmentQuery } from "../../../state/query";
 import { useAtomCommand } from "../../../state/use-atom-command";
 import { ConnectionFormField } from "../../connection/ConnectionFormField";
 import type { SettingsTarget } from "../settings-environment-filter";
-import { SettingsProviderRow } from "./SettingsProviderRow";
 import { SettingsRow } from "./SettingsRow";
 import { SettingsSection } from "./SettingsSection";
 import { useGT, useMessages } from "gt-react-native";
@@ -105,35 +106,38 @@ function EnvironmentTrackers(props: {
   if (trackers.length === 0) {
     return query.error ? (
       <SettingsSection title={props.title} footer={query.error}>
-        <View className="p-4">
-          <Button label={gt`Try again`} tone="secondary" onPress={query.refresh} />
-        </View>
+        <ListActionRow icon="arrow.clockwise" label={gt`Try again`} onPress={query.refresh} />
       </SettingsSection>
     ) : null;
   }
   return (
-    <SettingsSection title={props.title}>
-      {trackers.map((tracker, index) => (
-        <SettingsProviderRow
-          key={`${tracker.tracker}-${tracker.accountId ?? ""}`}
-          icon={<IssueTrackerMark tracker={tracker.tracker} />}
-          label={
-            tracker.workspace
-              ? `${tracker.displayName} · ${tracker.workspace}`
-              : tracker.displayName
-          }
-          description={issueTrackerSummary(tracker, issueTrackerBindings(query.data), messages)}
-          ready={tracker.connected && tracker.account !== null}
-          separated={index > 0}
-          onPress={() =>
-            navigation.navigate("SettingsIssueTracker", {
-              environmentId,
-              tracker: tracker.tracker,
-              ...(tracker.accountId === undefined ? {} : { accountId: tracker.accountId }),
-            })
-          }
-        />
-      ))}
+    <SettingsSection title={props.title} separated separatorInset="text">
+      {trackers.map((tracker) => {
+        const label = tracker.workspace
+          ? `${tracker.displayName} · ${tracker.workspace}`
+          : tracker.displayName;
+        const description = issueTrackerSummary(
+          tracker,
+          issueTrackerBindings(query.data),
+          messages,
+        );
+        return (
+          <ListRow
+            key={`${tracker.tracker}-${tracker.accountId ?? ""}`}
+            leading={<IssueTrackerMark tracker={tracker.tracker} />}
+            label={label}
+            description={description}
+            accessibilityLabel={`${gt`Manage ${{ provider: label }}`}, ${description}`}
+            onPress={() =>
+              navigation.navigate("SettingsIssueTracker", {
+                environmentId,
+                tracker: tracker.tracker,
+                ...(tracker.accountId === undefined ? {} : { accountId: tracker.accountId }),
+              })
+            }
+          />
+        );
+      })}
     </SettingsSection>
   );
 }
@@ -285,7 +289,13 @@ export function IssueTrackerCredentialForm(props: {
         />
       )}
       {failure ? (
-        <Text selectable className="text-xs text-danger-foreground">
+        <Text
+          selectable
+          textRole="footnote"
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          className="text-danger-foreground"
+        >
           {failure}
         </Text>
       ) : null}
@@ -394,6 +404,7 @@ export function IssueTrackerProjectRows(props: {
       >
         <SettingsRow
           icon="folder"
+          accessory="menu"
           label={project.title}
           valuePosition="trailing"
           value={

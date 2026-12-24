@@ -122,6 +122,18 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 - reason: Keep the approval and code starters, the first-run command, the inbox view switch and the shared answer fields. The run timeline replaces the separate progress track. Port upstream behavior into these controls.
 - revisit: Upstream offers the same creation and review flow.
 
+### issues-late-load-more
+
+- location: `applyIssueContinuations` in `packages/client-runtime/src/issueList.ts`
+- reason: When Load more answers after a refresh replaced the first page, keep only its depth and reread the new list a page deeper. Upstream lays the answer over the page from before the refresh, so removed rows show again until the reread ends. The scenario `issues-refresh-ignores-stale-load-more` and the "after a refresh" case in `issueList.test.ts` guard it, so never take upstream's version of that case.
+- revisit: Upstream keeps the refreshed rows on screen.
+
+### file-picker-early-choice
+
+- location: `apps/web/src/components/files/ProjectFilePicker.tsx`, `apps/web/src/components/settings/ProjectFaviconPickerDialog.tsx`
+- reason: A click opens a kept row at once while a newer search loads. In the file picker, Enter waits for that search and opens its highlighted result, unless the query changes. Upstream ignores both while pending. `dd47fede8cc` fixed clicks, and the port in `6f31d8e980f` lost it and rewrote its test. `projectFilesQueryState.picker.browser.test.tsx` guards it, so never take upstream's version of those cases.
+- revisit: Upstream opens a row chosen during a search.
+
 ### created-threads-list
 
 - location: `apps/web/src/components/chat/CreatedThreadsRow.tsx`

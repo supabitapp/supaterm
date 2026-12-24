@@ -214,6 +214,36 @@ describe("Spec: VCS Subscriptions, Cached Refs, and Stacked Actions", () => {
   );
 
   it.effect(
+    "reports a failed status stream, asks again after a delay and at once on refresh",
+    () => {
+      const box = Vcs.box("vcs-status-failed-stream-recovers");
+      const fullSlim = { cwd: "/repo", omitWorkingTreeFiles: true };
+      const locked = "Git index is locked.";
+
+      return Story.make({ name: "vcs-status-failed-stream-recovers", hosts: [box] })(
+        Vcs.open(box, { registry: "microtask", statusStream: true }),
+        Vcs.mountStatus(box, "full", { cwd: "/repo" }),
+        Vcs.pushStatus(box, "full", Vcs.snapshot("main", null)),
+        Vcs.expectStatus(box, "full", { refName: "main" }, { awaitRefName: "main" }),
+
+        Vcs.failStatus(box, "full", locked),
+        Vcs.expectStatusFailure(box, "full", { detail: locked, lastRefName: "main" }),
+        Vcs.expectStatusStream(box, { subscriptions: [fullSlim] }),
+        Story.advance("1 second"),
+        Vcs.expectStatusStream(box, { subscriptions: [fullSlim, fullSlim] }),
+
+        Vcs.failStatus(box, "full", locked),
+        Story.settle(),
+        Vcs.refreshStatus(box, "full"),
+        Story.settle(),
+        Vcs.expectStatusStream(box, { subscriptions: [fullSlim, fullSlim, fullSlim] }),
+        Vcs.pushStatus(box, "full", Vcs.snapshot("unlocked", null)),
+        Vcs.expectStatus(box, "full", { refName: "unlocked" }, { awaitRefName: "unlocked" }),
+      );
+    },
+  );
+
+  it.effect(
     "emits cached refs immediately while live fetch is gated and persists the live result",
     () => {
       const box = Vcs.box("vcs-refs-cached-first");

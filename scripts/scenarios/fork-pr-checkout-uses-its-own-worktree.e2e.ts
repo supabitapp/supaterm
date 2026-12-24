@@ -83,10 +83,7 @@ test(
     await screen.getByPlaceholder("Search refs…").fill("#42");
     const checkout = /Checkout (?:merge|pull|change) request/i;
     await screen.getByRole("option", checkout).tap();
-    await screen
-      .getByText(/^Checked out/)
-      .first()
-      .waitFor();
+    await screen.getByRole("combobox", "Workspace").getByText("Current worktree").waitFor();
 
     const worktrees = (await git("worktree", "list", "--porcelain")).stdout;
     await app.screenshot("fork-merge-request-checkout");

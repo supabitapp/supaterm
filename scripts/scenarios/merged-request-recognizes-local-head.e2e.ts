@@ -79,10 +79,7 @@ test(
       return null;
     });
     await screen.getByRole("option", checkout).tap();
-    await screen
-      .getByText(/^Checked out/)
-      .first()
-      .waitFor();
+    await screen.getByRole("combobox", "Workspace").getByText("Current worktree").waitFor();
 
     const checkedOut = (await git("worktree", "list", "--porcelain")).stdout;
     if (!checkedOut.includes(`HEAD ${mergeRequestHead}\nbranch refs/heads/review-source\n`)) {

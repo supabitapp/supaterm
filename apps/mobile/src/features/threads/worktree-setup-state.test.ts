@@ -117,6 +117,24 @@ describe("mobile worktree setup handoff", () => {
         userMessages: [firstMessage, { id: "follow-up", createdAt: "2026-09-17T00:01:00.000Z" }],
       }),
     ).toBeNull();
+    const latest = { id: "latest", createdAt: "2026-09-18T00:00:00.000Z" };
+    expect(
+      resolveVisibleWorktreeSetup({
+        live: settled,
+        recorded: null,
+        runs: [firstRun, run(latest.id, latest.createdAt, latest.createdAt)],
+        userMessages: [latest],
+      }),
+    ).toBeNull();
+    // The agent woke up by itself, so nobody has replied to the failure yet.
+    expect(
+      resolveVisibleWorktreeSetup({
+        live: settled,
+        recorded: null,
+        runs: [firstRun, run("wake-up", latest.createdAt, latest.createdAt)],
+        userMessages: [firstMessage],
+      }),
+    ).toBe(settled);
   });
 
   it("does not carry a previous thread's progress across navigation", () => {

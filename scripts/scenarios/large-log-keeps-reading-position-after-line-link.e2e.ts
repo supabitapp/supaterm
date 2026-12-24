@@ -21,6 +21,7 @@ test(
     await supaterm.open(thread);
     await browser.locator("button").filter({ hasText: "See :codex-file-citation" }).tap();
     await screen.getByRole("link", /^app\.log/).tap();
+    await screen.getByRole("button", "Open in panel").tap();
     const row = (index: number, text: string) =>
       browser.locator(`[data-preview-row="${index}"]`).filter({ hasText: text });
     await row(999, "Entry 1000:").waitFor({ timeout: 120_000 });
@@ -50,7 +51,7 @@ test(
     await browser.keyboard.press("ControlOrMeta+p");
     await screen.getByPlaceholder("Search files…").fill("notes.txt");
     await screen.getByRole("option", "notes.txt", { exact: false }).tap();
-    await screen.getByRole("button", "app.log", { exact: true }).tap();
+    await screen.getByRole("tab", "app.log", { exact: true }).tap();
     await screen.getByText(/66,000 lines ·/).waitFor({ timeout: 120_000 });
     try {
       await expect.poll(firstVisibleLine).toBe(readingLine);

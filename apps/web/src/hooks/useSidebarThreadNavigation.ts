@@ -1,5 +1,5 @@
 import type { ScopedThreadRef } from "@supaterm/contracts";
-import { useRouter, useRouterState } from "@tanstack/react-router";
+import { type HistoryState, useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import { useSidebarMobile } from "../components/ui/sidebar";
@@ -14,13 +14,14 @@ export function useSidebarThreadNavigation() {
   const router = useRouter();
   const location = useRouterState({ select: (state) => state.location });
   const { isMobile, setOpenMobile } = useSidebarMobile();
-  const openThread = useStableCallback((threadRef: ScopedThreadRef) => {
+  const openThread = useStableCallback((threadRef: ScopedThreadRef, state?: HistoryState) => {
     const selection = useThreadSelectionStore.getState();
     if (selection.hasSelection()) selection.clearSelection();
     if (isMobile) setOpenMobile(false);
     return router.navigate({
       to: "/$environmentId/$threadId",
       params: buildThreadRouteParams(threadRef),
+      ...(state ? { state } : {}),
     });
   });
   // The navigation tracks the pending request, so one instance lives as long as the sidebar.
