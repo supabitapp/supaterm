@@ -324,14 +324,13 @@ export function promptLinkAppPath(value: string): string | null {
   }
   if (url.origin !== PROMPT_LINK_ORIGIN) return null;
   if (url.pathname === "/new" || url.pathname === "/new/") return `/new${url.search}`;
-  const thread = THREAD_PATH.exec(url.pathname);
-  const hosted = thread ? readHostedThreadLink(value) : null;
-  if (!thread || !hosted) return null;
+  const hosted = readHostedThreadLink(value);
+  if (hosted === null) return null;
   const params = new URLSearchParams(hosted.search);
   if (hosted.webOrigin === null) params.delete(THREAD_LINK_WEB_ORIGIN_PARAM);
   else params.set(THREAD_LINK_WEB_ORIGIN_PARAM, hosted.webOrigin);
   const search = params.toString();
-  return `/${thread[1]}/${thread[2]}${search ? `?${search}` : ""}`;
+  return `${url.pathname.replace(/\/$/, "")}${search ? `?${search}` : ""}`;
 }
 
 export function promptLinkDeepLink(appPath: string, scheme = "supaterm"): string {

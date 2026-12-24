@@ -140,7 +140,7 @@ export const threadNotFound = Effect.fn("OrchestratorMcpService.threadNotFound")
       break;
     }
   }
-  if (suggested !== null && (hasThreadLinks(threadId) || webThreadLink(threadId, scope) !== null)) {
+  if (suggested !== null && (hasThreadLinks(threadId) || /^https?:/i.test(threadId))) {
     return yield* new OrchestratorMcpFailure({
       code: "thread_not_found",
       message: `\`${threadId}\` is a thread link, not a thread id. Pass \`${suggested}\` instead.`,

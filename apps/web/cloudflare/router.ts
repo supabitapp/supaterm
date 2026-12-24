@@ -1,5 +1,6 @@
 import {
   NON_THREAD_SEGMENTS,
+  PROMPT_LINK_ORIGIN,
   THREAD_LINK_WEB_ORIGIN_PARAM,
   parseNewThreadLink,
   parseThreadLinkPrompt,
@@ -12,7 +13,6 @@ import {
 } from "@supaterm/shared/promptLinks";
 
 const SITE_URL = "https://supaterm.com/";
-const APP_LINK_ORIGIN = "https://app.supaterm.com";
 const ANDROID_PACKAGE = "com.supaterm.mobile";
 // Either team may sign a release (docs/operations/03_release.md), so the apps of both are named.
 const APPLE_TEAMS = ["9ZLSJ2GN2B", "48P5P2982K"];
@@ -87,10 +87,10 @@ type Page =
   | { readonly kind: "error"; readonly message: string };
 
 function linkPage(url: URL): Page | null {
-  const appPath = promptLinkAppPath(`${APP_LINK_ORIGIN}${url.pathname}${url.search}`);
+  const appPath = promptLinkAppPath(`${PROMPT_LINK_ORIGIN}${url.pathname}${url.search}`);
   if (appPath === null) return null;
   const target = promptLinkDeepLink(appPath);
-  const { pathname } = new URL(appPath, APP_LINK_ORIGIN);
+  const { pathname } = new URL(appPath, PROMPT_LINK_ORIGIN);
   if (pathname !== "/new") {
     if (!url.searchParams.has("prompt")) {
       return { kind: "thread", target: promptLinkDeepLink(pathname) };
@@ -227,7 +227,7 @@ const hash = new URLSearchParams(location.hash.slice(1));
 let origin = null;
 try {
   const at = new URL(hash.get(param) || "");
-  if ((at.protocol === "http:" || at.protocol === "https:") && at.origin !== ${JSON.stringify(APP_LINK_ORIGIN)}) origin = at.origin;
+  if ((at.protocol === "http:" || at.protocol === "https:") && at.origin !== ${JSON.stringify(PROMPT_LINK_ORIGIN)}) origin = at.origin;
 } catch {}
 const path = location.pathname.replace(/\\/+$/, "");
 const web = origin === null ? null : origin + path;
