@@ -61,15 +61,23 @@ const Triggers = Schema.Struct({
   workflow_dispatch: Schema.optional(Trigger),
 });
 const Matrix = Schema.Record(Schema.String, Schema.Array(Schema.Unknown));
-const MatrixEntry = Schema.Record(Schema.String, Schema.Unknown);
 
 const decodeWorkflow = Schema.decodeUnknownEffect(Workflow);
 const isTriggers = Schema.is(Triggers);
 const isMatrix = Schema.is(Matrix);
-const isMatrixEntry = Schema.is(MatrixEntry);
+const isMatrixEntry = Schema.is(Schema.Record(Schema.String, Schema.Unknown));
 
 type Job = typeof Job.Type;
-type Workflows = ReadonlyMap<string, typeof Workflow.Type>;
+type Workflow = typeof Workflow.Type;
+
+class WorkflowReadError extends Schema.TaggedError<WorkflowReadError>()("WorkflowReadError", {
+  file: Schema.String,
+  cause: Schema.Defect(),
+}) {
+  override get message(): string {
+    return `Could not read ${WORKFLOWS}/${this.file}.`;
+  }
+}
 
 class PaidRunnerError extends Schema.TaggedError<PaidRunnerError>()("PaidRunnerError", {
   problems: Schema.Array(Schema.String),
@@ -78,100 +86,76 @@ class PaidRunnerError extends Schema.TaggedError<PaidRunnerError>()("PaidRunnerE
     return [
       "Every CI job must run on Depot or a free standard GitHub runner:",
       ...this.problems.map((problem) => `  ${problem}`),
+      "Set runs-on to a label, ${{ <condition> && 'a' || 'b' }}, a static matrix value, or an input with known values.",
     ].join("\n");
   }
 }
 
-/** Every label a `runs-on` value can take. `undefined` marks one that cannot be known statically. */
-const possibleLabels = (
-  workflows: Workflows,
-  file: string,
-  job: Job,
-  value: unknown,
-): ReadonlyArray<string | undefined> => {
-  if (Array.isArray(value)) {
-    return value.length === 0
-      ? [undefined]
-      : value.flatMap((label) => possibleLabels(workflows, file, job, label));
-  }
-  if (typeof value !== "string") return [undefined];
-  if (!value.includes("${{")) return [value];
+const matrixValues = (matrix: unknown, key: string): ReadonlyArray<unknown> =>
+  isMatrix(matrix)
+    ? [
+        ...(matrix[key] ?? []),
+        ...(matrix.include ?? []).map((entry) => (isMatrixEntry(entry) ? entry[key] : entry)),
+      ]
+    : [];
 
-  const expression = /^\$\{\{((?:(?!\}\}).)*)\}\}$/s.exec(value.trim())?.[1]?.trim() ?? "";
-
-  const choice = /^(?:(?!\|\|).)+&&\s*'([^']+)'\s*\|\|\s*'([^']+)'$/s.exec(expression);
-  if (choice) return [choice[1], choice[2]];
-
-  const [, context, key] = /^(matrix|inputs)\.([\w-]+)$/.exec(expression) ?? [];
-  if (context === undefined || key === undefined) return [undefined];
-  return context === "matrix"
-    ? matrixLabels(workflows, file, job, key)
-    : inputLabels(workflows, file, key);
-};
-
-const matrixLabels = (workflows: Workflows, file: string, job: Job, key: string) => {
-  const matrix = job.strategy?.matrix;
-  if (!isMatrix(matrix)) return [undefined];
-  const include = matrix.include ?? [];
-  if (!include.every(isMatrixEntry)) return [undefined];
-  const values = [
-    ...(matrix[key] ?? []),
-    ...include.filter((entry) => key in entry).map((entry) => entry[key]),
-  ];
-  return values.length === 0
-    ? [undefined]
-    : values.flatMap((value) => possibleLabels(workflows, file, job, value));
-};
-
-const inputLabels = (
-  workflows: Workflows,
-  file: string,
+const inputValues = (
+  workflows: ReadonlyArray<Workflow>,
+  triggers: unknown,
   key: string,
-): ReadonlyArray<string | undefined> => {
-  const triggers = workflows.get(file)?.on;
-  if (!isTriggers(triggers)) return [undefined];
+): ReadonlyArray<unknown> => {
+  if (!isTriggers(triggers)) return [];
   const called = triggers.workflow_call?.inputs?.[key];
   const dispatched = triggers.workflow_dispatch?.inputs?.[key];
-  if (!called && !dispatched) return [undefined];
-
-  const labels: Array<string | undefined> = [];
-  for (const input of [called, dispatched]) {
-    // An empty default selects no runner.
-    if (typeof input?.default === "string" && input.default !== "") labels.push(input.default);
-  }
-  if (dispatched) {
-    labels.push(
-      ...(dispatched.type === "choice" && dispatched.options
-        ? dispatched.options.map((option) => (typeof option === "string" ? option : undefined))
-        : [undefined]),
-    );
-  }
-  if (called) {
-    for (const [caller, workflow] of workflows) {
-      for (const job of Object.values(workflow.jobs)) {
-        if (job.uses !== `./${WORKFLOWS}/${file}` || job.with?.[key] === undefined) continue;
-        labels.push(...possibleLabels(workflows, caller, job, job.with[key]));
-      }
-    }
-  }
-  return labels;
+  if (dispatched && dispatched.type !== "choice") return [];
+  return [
+    called?.default,
+    ...(dispatched?.options ?? []),
+    ...(called
+      ? workflows.flatMap(({ jobs }) => Object.values(jobs).map((job) => job.with?.[key]))
+      : []),
+  ];
 };
 
-const jobProblems = (workflows: Workflows, file: string, job: Job): ReadonlyArray<string> => {
+/** Every value `runs-on` can take. An expression that cannot be resolved stands for itself. */
+const possibleLabels = (
+  workflows: ReadonlyArray<Workflow>,
+  workflow: Workflow,
+  job: Job,
+): ReadonlyArray<unknown> => {
+  const runsOn = job["runs-on"];
+  if (typeof runsOn !== "string") return [runsOn];
+
+  const choice = /^\$\{\{(?:(?!\|\||\}\}).)+&&\s*'([^']+)'\s*\|\|\s*'([^']+)'\s*\}\}$/s.exec(
+    runsOn,
+  );
+  if (choice) return choice.slice(1);
+
+  const [, context, key] = /^\$\{\{\s*(matrix|inputs)\.([\w-]+)\s*\}\}$/.exec(runsOn) ?? [];
+  if (key === undefined) return [runsOn];
+  const values = (
+    context === "matrix"
+      ? matrixValues(job.strategy?.matrix, key)
+      : inputValues(workflows, workflow.on, key)
+  ).filter((value) => value !== undefined && value !== "");
+  return values.length > 0 ? values : [runsOn];
+};
+
+const jobProblems = (
+  workflows: ReadonlyArray<Workflow>,
+  workflow: Workflow,
+  job: Job,
+): ReadonlyArray<string> => {
   if (job.uses !== undefined) {
     return job.uses.startsWith(`./${WORKFLOWS}/`)
       ? []
       : [`calls ${job.uses}, whose runners this check cannot see`];
   }
-  const labels = new Set(possibleLabels(workflows, file, job, job["runs-on"]));
-  return [...labels].flatMap((label) => {
-    if (label === undefined) {
-      return [
-        `has a runs-on this check cannot resolve: ${JSON.stringify(job["runs-on"])}. Use a literal label, \${{ <condition> && 'a' || 'b' }}, a static matrix, or an input with known values`,
-      ];
-    }
-    return isFree(label) ? [] : [`runs on "${label}", which is not a known free runner`];
-  });
+  return [...new Set(possibleLabels(workflows, workflow, job))].flatMap((label) =>
+    typeof label === "string" && isFree(label)
+      ? []
+      : [`may run on ${JSON.stringify(label)}, which is not a known free runner`],
+  );
 };
 
 const checkCiRunners = Effect.gen(function* () {
@@ -179,23 +163,19 @@ const checkCiRunners = Effect.gen(function* () {
   const path = yield* Path.Path;
   const directory = path.join(yield* path.fromFileUrl(new URL("..", import.meta.url)), WORKFLOWS);
   const files = (yield* fs.readDirectory(directory)).filter((file) => /\.ya?ml$/.test(file)).sort();
-  const workflows = new Map(
-    yield* Effect.forEach(files, (file) =>
-      fs.readFileString(path.join(directory, file)).pipe(
-        Effect.flatMap((text) => Effect.fromResult(Yaml.parse(text))),
-        Effect.flatMap(decodeWorkflow),
-        Effect.map((workflow) => [file, workflow] as const),
-        Effect.mapError(
-          (cause) => new PaidRunnerError({ problems: [`${file} is unreadable: ${cause}`] }),
-        ),
-      ),
+  const workflows = yield* Effect.forEach(files, (file) =>
+    fs.readFileString(path.join(directory, file)).pipe(
+      // GitHub ignores the case of labels and of matrix and input names.
+      Effect.flatMap((text) => Effect.fromResult(Yaml.parse(text.toLowerCase()))),
+      Effect.flatMap(decodeWorkflow),
+      Effect.mapError((cause) => new WorkflowReadError({ file, cause })),
     ),
   );
 
-  const problems = [...workflows].flatMap(([file, workflow]) =>
+  const problems = workflows.flatMap((workflow, index) =>
     Object.entries(workflow.jobs).flatMap(([name, job]) =>
-      jobProblems(workflows, file, job).map(
-        (problem) => `${WORKFLOWS}/${file}: ${name} ${problem}`,
+      jobProblems(workflows, workflow, job).map(
+        (problem) => `${WORKFLOWS}/${files[index]}: ${name} ${problem}`,
       ),
     ),
   );
