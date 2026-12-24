@@ -1,4 +1,6 @@
 import {
+  NON_THREAD_SEGMENTS,
+  THREAD_LINK_WEB_ORIGIN_PARAM,
   parseNewThreadLink,
   parseThreadLinkPrompt,
   promptLinkAppPath,
@@ -11,6 +13,46 @@ import {
 
 const SITE_URL = "https://supaterm.com/";
 const APP_LINK_ORIGIN = "https://app.supaterm.com";
+const ANDROID_PACKAGE = "com.supaterm.mobile";
+// Either team may sign a release (docs/operations/03_release.md), so the apps of both are named.
+const APPLE_TEAMS = ["9ZLSJ2GN2B", "48P5P2982K"];
+const APPLE_BUNDLES = ["com.supaterm.mobile", "com.supaterm.desktop"];
+// Play App Signing's certificate, which signs what phones install, not the upload key.
+const ANDROID_FINGERPRINT =
+  "B8:93:89:BC:21:EE:5E:3F:60:0C:EB:CC:15:63:60:E9:9F:D9:60:50:B3:9F:B2:BE:07:ED:AC:EA:91:E6:A4:6F";
+
+const json = (type: string, body: unknown) => ({ type, body: JSON.stringify(body) });
+
+// Apple and Google fetch the two association files themselves and refuse a redirect.
+const FILES: Readonly<Record<string, { readonly type: string; readonly body: string }>> = {
+  "/.well-known/apple-app-site-association": json("application/json", {
+    applinks: {
+      details: [
+        {
+          appIDs: APPLE_BUNDLES.flatMap((bundle) => APPLE_TEAMS.map((team) => `${team}.${bundle}`)),
+          components: [
+            ...[...NON_THREAD_SEGMENTS].map((segment) => ({ "/": `/${segment}/*`, exclude: true })),
+            { "/": "/?*/?*" },
+          ],
+        },
+      ],
+    },
+  }),
+  "/.well-known/assetlinks.json": json("application/json", [
+    {
+      relation: ["delegate_permission/common.handle_all_urls"],
+      target: {
+        namespace: "android_app",
+        package_name: ANDROID_PACKAGE,
+        sha256_cert_fingerprints: [ANDROID_FINGERPRINT],
+      },
+    },
+  ]),
+  "/manifest.webmanifest": json("application/manifest+json", {
+    name: "Supaterm",
+    related_applications: [{ platform: "play", id: ANDROID_PACKAGE }],
+  }),
+};
 
 // The app checks the host against the source control it knows. Here any host is shown.
 const anyHostRepository = (value: string): PromptLinkRepository | null => {
@@ -40,14 +82,19 @@ type Page =
       readonly prompt: LinkedPrompt | null;
       readonly details: string;
     }
+  | { readonly kind: "thread"; readonly target: string }
   | { readonly kind: "pairing" }
   | { readonly kind: "error"; readonly message: string };
 
-function promptPage(url: URL): Page | null {
+function linkPage(url: URL): Page | null {
   const appPath = promptLinkAppPath(`${APP_LINK_ORIGIN}${url.pathname}${url.search}`);
   if (appPath === null) return null;
   const target = promptLinkDeepLink(appPath);
-  if (new URL(appPath, APP_LINK_ORIGIN).pathname !== "/new") {
+  const { pathname } = new URL(appPath, APP_LINK_ORIGIN);
+  if (pathname !== "/new") {
+    if (!url.searchParams.has("prompt")) {
+      return { kind: "thread", target: promptLinkDeepLink(pathname) };
+    }
     const prompt = parseThreadLinkPrompt(url.search);
     return prompt.ok
       ? { kind: "prompt", target, prompt: prompt.value, details: "Opens one of your threads." }
@@ -87,6 +134,10 @@ p{margin:6px 0 0;color:var(--muted);text-wrap:pretty}
 .button:active{transform:scale(.97)}
 @media (hover:hover){.button:hover{background:var(--hover)}}
 .primary,.primary:hover{background:var(--primary);color:var(--primary-fg)}
+.remember{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;color:var(--muted);font-size:13px}
+.remember label{display:flex;align-items:center;gap:8px;cursor:pointer}
+.remember input{margin:0;accent-color:var(--primary)}
+.forget{padding:0;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
 [hidden]{display:none}
 pre{margin:20px 0 0;max-height:288px;overflow:auto;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 .details{margin-top:10px;font-size:12px}
@@ -112,6 +163,19 @@ const content = (page: Page) => {
   <div class="actions">
     <a id="open" class="button primary" href="${escapeHtml(page.target)}">Open in Supaterm</a>
     <a class="button" href="${SITE_URL}download">Get Supaterm</a>
+  </div>`;
+    case "thread":
+      return `<h1 id="title">Open this thread</h1>
+  <p id="description">It opens in the Supaterm app.</p>
+  <p id="server" class="details" hidden></p>
+  <div class="actions">
+    <a id="open" class="button primary" href="${escapeHtml(page.target)}">Open in Supaterm</a>
+    <a id="web" class="button" hidden>Open in browser</a>
+    <a id="get" class="button" href="${SITE_URL}download">Get Supaterm</a>
+  </div>
+  <div id="remember" class="remember" hidden>
+    <label><input id="remember-box" type="checkbox">Remember for this server</label>
+    <button id="forget" class="forget" type="button" hidden>Forget</button>
   </div>`;
     case "pairing":
       return `<h1 id="title">Pair with Supaterm</h1>
@@ -149,6 +213,96 @@ if (phone) {
 }
 `;
 
+// Anyone can write the web address in the fragment, so the page goes there by itself only for a
+// choice this browser stored, after a pause in which Forget undoes it. No browser says whether an
+// app is installed: losing focus is the only sign it opened. Safari shows an error for a missing
+// app and Firefox may, so only Chromium, which fails silently, tries the app unasked.
+const THREAD_SCRIPT = `
+const param = ${JSON.stringify(THREAD_LINK_WEB_ORIGIN_PARAM)};
+const ua = navigator.userAgent;
+const android = /Android/.test(ua);
+const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+const hash = new URLSearchParams(location.hash.slice(1));
+let origin = null;
+try {
+  const at = new URL(hash.get(param) || "");
+  if ((at.protocol === "http:" || at.protocol === "https:") && at.origin !== ${JSON.stringify(APP_LINK_ORIGIN)}) origin = at.origin;
+} catch {}
+const path = location.pathname.replace(/\\/+$/, "");
+const web = origin === null ? null : origin + path;
+const query = origin === null ? "" : "?" + param + "=" + encodeURIComponent(origin);
+const app = android && web !== null
+  ? "intent://threads" + path + query + "#Intent;scheme=supaterm;package=${ANDROID_PACKAGE};S.browser_fallback_url=" + encodeURIComponent(web) + ";end"
+  : "supaterm://threads" + path + query;
+const key = "supaterm:thread-link:" + origin;
+const read = () => {
+  try { return localStorage.getItem(key); } catch { return null; }
+};
+const write = (choice) => {
+  try { choice === null ? localStorage.removeItem(key) : localStorage.setItem(key, choice); } catch {}
+};
+const element = (id) => document.getElementById(id);
+const open = element("open");
+const browser = element("web");
+const description = element("description");
+const choice = web === null ? null : read();
+const choose = "Open it in the Supaterm app or in your browser.";
+const opening = () => (description.textContent = "Opening Supaterm… If it does not open, choose below.");
+let pending;
+open.href = app;
+if (web !== null) {
+  const box = element("remember-box");
+  const forget = element("forget");
+  const server = element("server");
+  const remembers = (value) => () => {
+    if (box.checked) write(value);
+  };
+  description.textContent = choose;
+  server.textContent = "Server: " + origin;
+  server.hidden = false;
+  browser.href = web;
+  browser.hidden = false;
+  browser.onclick = remembers("browser");
+  open.onclick = remembers("app");
+  element("remember").hidden = false;
+  box.checked = choice !== null;
+  forget.hidden = choice === null;
+  forget.onclick = () => {
+    write(null);
+    clearTimeout(pending);
+    box.checked = false;
+    forget.hidden = true;
+    description.textContent = choose;
+  };
+}
+if (choice === "browser") {
+  description.textContent = "Opening it in your browser…";
+  pending = setTimeout(() => location.replace(web), 1500);
+} else if (choice === "app") {
+  let left = false;
+  window.addEventListener("blur", () => (left = true));
+  document.addEventListener("visibilitychange", () => (left = left || document.hidden === true));
+  opening();
+  location.href = app;
+  pending = setTimeout(() => left || location.replace(web), 2000);
+} else if (!android && !ios && /Chrome\\//.test(ua)) {
+  opening();
+  location.href = app;
+}
+if (android && navigator.getInstalledRelatedApps) {
+  navigator.getInstalledRelatedApps().then((apps) => {
+    if (apps.length > 0) return;
+    open.className = "button";
+    (web === null ? element("get") : browser).className = "button primary";
+  }).catch(() => {});
+}
+`;
+
+const SCRIPTS: Partial<Record<Page["kind"], string>> = {
+  pairing: PAIRING_SCRIPT,
+  thread: THREAD_SCRIPT,
+};
+
 const renderPage = (page: Page) => `<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
@@ -156,29 +310,36 @@ const renderPage = (page: Page) => `<!doctype html>
 <meta name="color-scheme" content="light dark">
 <title>Open in Supaterm</title>
 <link rel="icon" href="${SITE_URL}favicon-32x32.png">
+${page.kind === "thread" ? '<link rel="manifest" href="/manifest.webmanifest">' : ""}
 <style>${STYLE}</style>
 <main>
   <div class="brand"><img src="${SITE_URL}favicon-32x32.png" width="22" height="22" alt="">Supaterm</div>
   ${content(page)}
 </main>
-${page.kind === "pairing" ? `<script>${PAIRING_SCRIPT}</script>` : ""}
+${SCRIPTS[page.kind] === undefined ? "" : `<script>${SCRIPTS[page.kind]}</script>`}
 </html>
 `;
 
 export default {
   async fetch(request: Request) {
     const url = new URL(request.url);
+    const file = FILES[url.pathname];
+    if (file !== undefined) {
+      return new Response(file.body, {
+        headers: { "Content-Type": file.type, "Cache-Control": "public, max-age=3600" },
+      });
+    }
     const page =
       url.pathname === "/pair" && url.searchParams.has("host")
         ? ({ kind: "pairing" } as const)
-        : promptPage(url);
+        : linkPage(url);
     if (page === null) return Response.redirect(SITE_URL, 302);
     return new Response(renderPage(page), {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": "no-store",
         "Content-Security-Policy":
-          "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https://supaterm.com",
+          "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https://supaterm.com; manifest-src 'self'",
         "Referrer-Policy": "no-referrer",
         "X-Robots-Tag": "noindex",
       },
