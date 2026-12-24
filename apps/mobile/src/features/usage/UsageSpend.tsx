@@ -39,7 +39,7 @@ import { cn } from "../../lib/cn";
 import { PROVIDER_LABEL } from "./providerColors";
 import { useProviderColors } from "./usageProviders";
 
-const HOLD_DELAY_MS = 100;
+const HOLD_DELAY_MS = 300;
 const ADJUST_ACTIONS = [{ name: "increment" }, { name: "decrement" }];
 const LABELED_BARS = 7;
 const PREVIEW_ROWS = { phone: 6, wide: 10 };

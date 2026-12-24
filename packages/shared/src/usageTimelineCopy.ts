@@ -101,7 +101,7 @@ export function formatUsageBrief(value: number, metric: UsageTimelineMetric, loc
   }).format(value);
 }
 
-export function usageTokensLabel(tokens: number, locale: string, resolve: M = mSource) {
+function usageTokensLabel(tokens: number, locale: string, resolve: M = mSource) {
   const formatted = formatTokens(tokens, locale);
   return resolve(
     msg`${plural(
