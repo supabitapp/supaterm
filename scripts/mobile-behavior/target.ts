@@ -59,9 +59,14 @@ export function boundPlatform(target: DeviceTarget) {
 
 export const shellArg = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 
-export const androidAbi = Effect.map(HostProcess.Architecture, (arch) =>
-  arch === "arm64" ? ("arm64-v8a" as const) : ("x86_64" as const),
-);
+const decodeAndroidAbi = Schema.decodeUnknownEffect(Schema.Literals(["x86_64", "arm64-v8a"]));
+
+/** This machine's ABI, unless `SUPATERM_ANDROID_ABI` names the one of a device hosted elsewhere. */
+export const androidAbi = Effect.gen(function* () {
+  const requested = (yield* HostProcess.Environment).SUPATERM_ANDROID_ABI;
+  if (requested) return yield* decodeAndroidAbi(requested);
+  return (yield* HostProcess.Architecture) === "arm64" ? "arm64-v8a" : "x86_64";
+});
 
 export function deviceEnvAllowed(name: string) {
   if (name.startsWith("E2E_AGENT_DEVICE_POOL_")) return false;
