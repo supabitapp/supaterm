@@ -14,6 +14,7 @@ import {
   PENDING_ATTACHMENT_THREAD_SEGMENT,
   planAttachmentClaim,
   resolveAttachmentPath,
+  toSafeThreadAttachmentSegment,
 } from "../attachmentStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
@@ -42,6 +43,12 @@ export function attachmentIsPendingUpload(attachment: ChatAttachment): boolean {
   return parseThreadSegmentFromAttachmentId(attachment.id) === PENDING_ATTACHMENT_THREAD_SEGMENT;
 }
 
+/** Deleting a thread deletes its files, so a new thread cannot share another thread's. */
+export function attachmentNeedsOwnCopy(threadId: string, attachment: ChatAttachment): boolean {
+  const owner = parseThreadSegmentFromAttachmentId(attachment.id);
+  return owner !== null && owner !== toSafeThreadAttachmentSegment(threadId);
+}
+
 /** Remove partial claims only before dispatch, or after proving they were not accepted. */
 export const releaseClaimedAttachments = Effect.fn("AttachmentClaims.releaseClaimedAttachments")(
   function* (claimedPaths: ReadonlyArray<string>) {
@@ -63,7 +70,12 @@ export const claimPendingAttachments = Effect.fn("AttachmentClaims.claimPendingA
   function* (input: {
     readonly threadId: string;
     readonly attachments: ReadonlyArray<ChatAttachment>;
+    readonly fromOtherThreads?: boolean;
   }) {
+    const isClaimed = (attachment: ChatAttachment) =>
+      input.fromOtherThreads
+        ? attachmentNeedsOwnCopy(input.threadId, attachment)
+        : attachmentIsPendingUpload(attachment);
     yield* validateAttachmentLimits(input.attachments);
     if (
       new Set(input.attachments.map((attachment) => attachment.id)).size !==
@@ -73,7 +85,7 @@ export const claimPendingAttachments = Effect.fn("AttachmentClaims.claimPendingA
         message: "Duplicate attachment ids are not allowed.",
       });
     }
-    if (!input.attachments.some(attachmentIsPendingUpload)) {
+    if (!input.attachments.some(isClaimed)) {
       return { attachments: input.attachments, claimedPaths: [] } satisfies ClaimedAttachments;
     }
     const serverConfig = yield* ServerConfig.ServerConfig;
@@ -84,13 +96,14 @@ export const claimPendingAttachments = Effect.fn("AttachmentClaims.claimPendingA
       input.attachments,
       (attachment) =>
         Effect.gen(function* () {
-          if (!attachmentIsPendingUpload(attachment)) {
+          if (!isClaimed(attachment)) {
             return attachment;
           }
           const claim = planAttachmentClaim({
             attachmentsDir: serverConfig.attachmentsDir,
             threadId: input.threadId,
             attachmentId: attachment.id,
+            ...(input.fromOtherThreads ? { fromOtherThreads: true } : {}),
           });
           if (!claim.ok) {
             return yield* new AttachmentClaimError({

@@ -7,6 +7,7 @@ import {
   type OrchestrationMessageContext,
   type ProjectId,
   type RuntimeMode,
+  type ThreadGroup,
 } from "@supaterm/contracts";
 import {
   deriveThreadTitleSeed,
@@ -38,6 +39,7 @@ export interface ProjectThreadStartTurnSpec {
   readonly startFromOrigin: boolean;
   /** Tracked repositories a new worktree takes, by path; absent leaves the choice to the server. */
   readonly worktreeRepositories?: ReadonlyArray<string>;
+  readonly group?: ThreadGroup;
 }
 
 export function buildProjectThreadStartTurnInput(
@@ -72,6 +74,7 @@ export function buildProjectThreadStartTurnInput(
         branch: spec.branch,
         worktreePath: isWorktree ? null : spec.worktreePath,
         createdAt: spec.createdAt,
+        ...(spec.group ? { group: spec.group } : {}),
       },
       ...(isWorktree
         ? {

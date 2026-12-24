@@ -164,33 +164,24 @@ function SetupStages({
   snapshot: WorktreeSetupSnapshot;
   compact?: boolean;
 }) {
-  return (
-    <>
-      {snapshot.stages
-        .filter((stage) => stage.id !== "agent")
-        .map((stage) => (
-          <View key={stage.id}>
-            <StageRow
-              stage={stage}
-              scriptName={snapshot.setupScript?.name ?? null}
-              setupEndedAt={snapshot.endedAt}
-              compact={compact}
-            />
-            {stage.id === "setup-script" &&
-            (stage.status === "running" ||
-              stage.status === "failed" ||
-              (!compact && stage.tail.length > 0)) ? (
-              <OutputTail lines={stage.tail} failed={stage.status === "failed"} />
-            ) : null}
-          </View>
-        ))}
-      {!compact && snapshot.phase === "failed" && snapshot.error ? (
-        <Text selectable className="ml-8 mt-2 text-xs text-danger-foreground">
-          {snapshot.error}
-        </Text>
-      ) : null}
-    </>
-  );
+  return snapshot.stages
+    .filter((stage) => stage.id !== "agent")
+    .map((stage) => (
+      <View key={stage.id}>
+        <StageRow
+          stage={stage}
+          scriptName={snapshot.setupScript?.name ?? null}
+          setupEndedAt={snapshot.endedAt}
+          compact={compact}
+        />
+        {stage.id === "setup-script" &&
+        (stage.status === "running" ||
+          stage.status === "failed" ||
+          (!compact && stage.tail.length > 0)) ? (
+          <OutputTail lines={stage.tail} failed={stage.status === "failed"} />
+        ) : null}
+      </View>
+    ));
 }
 
 /** True once the agent has the turn; the turn's fold row then carries the setup instead of the card. */
@@ -340,6 +331,11 @@ export function WorktreeSetupDetails({
         }}
       >
         <SetupStages snapshot={snapshot} />
+        {snapshot.phase === "failed" && snapshot.error ? (
+          <Text selectable className="ml-8 mt-2 text-xs text-danger-foreground">
+            {snapshot.error}
+          </Text>
+        ) : null}
       </ScrollView>
     </Sheet>
   );

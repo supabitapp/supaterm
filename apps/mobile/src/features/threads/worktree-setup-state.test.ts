@@ -1,5 +1,13 @@
-import { MessageId, ThreadId, type WorktreeSetupSnapshot } from "@supaterm/contracts";
-import { resolveVisibleWorktreeSetup } from "@supaterm/client-runtime/worktree-setup";
+import {
+  MessageId,
+  ScheduledTaskId,
+  ThreadId,
+  type WorktreeSetupSnapshot,
+} from "@supaterm/contracts";
+import {
+  resolveVisibleWorktreeSetup,
+  skippableWorktreePrompt,
+} from "@supaterm/client-runtime/worktree-setup";
 import { describe, expect, it } from "vite-plus/test";
 import * as DateTime from "effect/DateTime";
 import {
@@ -116,5 +124,27 @@ describe("mobile worktree setup handoff", () => {
     expect(resolveWorktreeSetupSnapshot(otherId, running, hold(running))).toBeNull();
     const other = { ...running, threadId: otherId };
     expect(resolveWorktreeSetupSnapshot(otherId, other, hold(running))?.snapshot).toBe(other);
+  });
+
+  it("offers to skip only a prompt that nothing else depends on", () => {
+    const lineage = {
+      rootThreadId: threadId,
+      parentThreadId: null,
+      relationshipToParent: null,
+    } as const;
+    const prompt = { role: "user" as const };
+    const reply = { role: "assistant" as const };
+    const skippable = (
+      messages: Parameters<typeof skippableWorktreePrompt>[0]["messages"],
+      relationshipToParent: "subagent" | null = null,
+    ) =>
+      skippableWorktreePrompt({
+        thread: { lineage: { ...lineage, relationshipToParent } },
+        messages,
+      });
+    expect(skippable([prompt, reply])).toBe(prompt);
+    expect(skippable([prompt, { role: "user" }])).toBeNull();
+    expect(skippable([prompt], "subagent")).toBeNull();
+    expect(skippable([{ ...prompt, scheduledTaskId: ScheduledTaskId.make("nightly") }])).toBeNull();
   });
 });

@@ -72,6 +72,7 @@ import { useSideChat, useSideChatBlockedReason } from "./chat/useSideChat";
 import { SideChatHeaderActions } from "./chat/SideChatHeaderActions";
 import { useComposerResume } from "./chat/useComposerResume";
 import { useSkipWorktree } from "./chat/useSkipWorktree";
+import { skippableWorktreePrompt } from "@supaterm/client-runtime/worktree-setup";
 import { type TerminalLaunchContext, useChatTerminalActions } from "./chat/useChatTerminalActions";
 import { useDraftEnvironmentRouting } from "./chat/useDraftEnvironmentRouting";
 import { branchMismatchBannerItem, extensionStatusBannerItem } from "./chat/ThreadActivityBanners";
@@ -3748,8 +3749,12 @@ function ChatViewContent(props: ChatViewProps) {
   });
 
   const skipWorktree = useSkipWorktree({
-    thread: canOperateThread && !isProviderSubagent ? serverThread : null,
-    turnItems: serverTimelineRows,
+    thread: serverThread,
+    prompt:
+      canOperateThread && serverProjection !== null
+        ? skippableWorktreePrompt(serverProjection)
+        : null,
+    currentRouteThreadKeyRef,
     cancelWorktreeSetup,
     setThreadError,
   });
