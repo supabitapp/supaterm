@@ -38,12 +38,13 @@ New features need to work whether users connect through the Encrypted Relay, the
 
 ## Hit every surface
 
-The most common defect here is a change that works on the path you tested but is missing elsewhere. Before calling frontend work done, walk this list and say which entries applied:
+The most common defect in this repo is a change that works on the path you tested and is missing everywhere else. Before calling any feature or fix done, walk this list and fill in the PR's **Surfaces** section:
 
 - **Entry points.** Chat view, Settings, command palette, and keybindings. Fixing one is not fixing the feature.
-- **Clients.** Web, desktop (Electron shell/IPC), and mobile (`apps/mobile`, React Native). Non-rendering logic goes in `packages/client-runtime`; fix every copy.
+- **Clients.** Web, desktop (Electron shell/IPC), and mobile (`apps/mobile`, React Native). Every feature or user-visible change ships on all of them in the same PR; a follow-up, "deferred" or "separate PR" is never a reason to skip one, only the reasons in [18_client-parity.md](docs/internals/18_client-parity.md) are (platform-bound work, or a client that lacks the changed feature, never for a new feature). Core-command keyboard shortcuts belong on mobile too (iPad hardware keyboards).
+- **Shared logic.** Non-rendering logic goes in `packages/client-runtime`, never a new copy in an app, even if only one client uses it today. Before fixing such logic in one app, search the other apps and `client-runtime` for a copy and fix every copy, or replace them with the shared version.
 - **Providers.** Every provider adapter needs a decision, even if it is "not supported here".
-- **Agents.** User-triggered capabilities are service methods reachable by MCP tools (new command fields too) and scheduled tasks, not inline handlers.
+- **Agents.** Capabilities a user triggers are service methods reachable by MCP tools and scheduled tasks, not inline handler code. A new field on a user command reaches the matching MCP tool's input too.
 - **Contracts.** Wire changes go in `packages/contracts` so server and clients follow.
 - **Reverse states.** Every way in needs a way out and a way to see it (snooze/unsnooze, close/reopen). A one-way door is a bug.
 - **Connection modes.** Local, remote/direct, remote/relay, and SSH; multi-device and multi-environment.
@@ -118,6 +119,7 @@ Read the matching doc before changing code in that area.
 - Writing & reviewing tests: [15_testing.md](docs/internals/15_testing.md)
 - Wire budgets, server metrics & perf: [16_performance-regressions.md](docs/internals/16_performance-regressions.md)
 - Repo & package scripts: [17_scripts.md](docs/internals/17_scripts.md)
+- Client parity across web and mobile: [18_client-parity.md](docs/internals/18_client-parity.md)
 
 ## Taste
 
