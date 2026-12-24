@@ -46,6 +46,7 @@ import { foldSearchText } from "@supaterm/shared/path";
 import { USAGE_LIMITS_COMMAND } from "@supaterm/shared/usageLimits";
 import {
   detectComposerTrigger,
+  isInlineSecretCommandTrigger,
   replaceTextRange,
   serializeComposerFileLink,
   type ComposerTrigger,
@@ -130,6 +131,16 @@ const PULL_REQUEST_STATE_LABELS = {
   merged: msg({ context: "pull request state" })`merged`,
 } as const;
 
+function secretCommandItem(resolve: MessageResolver) {
+  return {
+    id: "cmd:secret",
+    type: "slash-command",
+    command: "secret",
+    label: "/secret",
+    description: resolve(msg("Add a key or password, kept out of chat")),
+  } as const;
+}
+
 export function buildComposerSlashCommandItems(
   input: {
     readonly query: string;
@@ -155,17 +166,7 @@ export function buildComposerSlashCommandItems(
       label: "/model",
       description: resolve(msg("Switch model")),
     },
-    ...(input.offersSecret
-      ? [
-          {
-            id: "cmd:secret",
-            type: "slash-command" as const,
-            command: "secret",
-            label: "/secret",
-            description: resolve(msg("Add a key or password, kept out of chat")),
-          },
-        ]
-      : []),
+    ...(input.offersSecret ? [secretCommandItem(resolve)] : []),
     ...(input.offersSideChat
       ? [
           {
@@ -484,7 +485,11 @@ export function useComposerCommandMenu({
       return dedupeSlashMenuItems([...commandItems, ...skillItems]);
     }
 
-    if (trigger.kind === "skill" || (trigger.kind === "slash-skill" && showSkillsInSlashMenu)) {
+    const inlineCommandItems =
+      onAddSecret && isInlineSecretCommandTrigger(trigger) ? [secretCommandItem(messages)] : [];
+    if (trigger.kind === "slash-skill" && !showSkillsInSlashMenu) return inlineCommandItems;
+
+    if (trigger.kind === "skill" || trigger.kind === "slash-skill") {
       const enabledSkills = dedupeProviderSkillsByName(
         skills.filter(isProviderSkillUserInvocable),
       ).filter((skill) => draftMessage[trigger.rangeStart] !== ":" || providerSkillHasFile(skill));
@@ -560,13 +565,14 @@ export function useComposerCommandMenu({
         }
       }
 
-      return ranked.map(({ item: skill }) => ({
+      const skillItems = ranked.map(({ item: skill }) => ({
         id: `skill:${skill.name}`,
         type: "skill" as const,
         skill,
         label: skill.displayName ?? skill.name,
         description: skill.shortDescription ?? skill.description ?? "",
       }));
+      return [...inlineCommandItems, ...skillItems];
     }
 
     if (trigger.kind === "path") {

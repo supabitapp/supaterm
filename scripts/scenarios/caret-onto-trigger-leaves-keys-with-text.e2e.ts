@@ -55,7 +55,7 @@ test(
 
     await composer.press("ControlOrMeta+a");
     await composer.press("Backspace");
-    // Commands open only at the start of the prompt; later in it a slash offers skills.
+    // Commands open only at the start of the prompt; later in it a slash offers skills and /secret.
     await composer.pressSequentially("/m");
     await expect(screen.getByRole("option").first()).toBeVisible();
     await composer.press("Escape");
