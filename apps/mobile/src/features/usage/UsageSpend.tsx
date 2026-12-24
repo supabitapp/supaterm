@@ -398,11 +398,13 @@ export function UsageSpend({
   window,
   metric,
   wide,
+  scanning,
 }: {
   readonly merged: MergedUsage;
   readonly window: UsageSummaryInput;
   readonly metric: UsageTimelineMetric;
   readonly wide: boolean;
+  readonly scanning: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -433,13 +435,15 @@ export function UsageSpend({
       >
         {display.headline}
       </Text>
-      <Text className="text-base text-foreground">{display.detail}</Text>
+      <Text className="text-base text-foreground">
+        {timeline.idle && scanning ? gt`Scanning provider transcripts…` : display.detail}
+      </Text>
       <Text className="text-sm tabular-nums text-foreground-muted">
         {[display.facts, display.unpriced].filter(Boolean).join(" · ")}
       </Text>
     </View>
   );
-  if (timeline.peak === null) return summary;
+  if (timeline.idle) return summary;
 
   const rows = usageRows(timeline, selected, locale, m);
   const highlight = rows.picked ?? display.peak;
@@ -451,7 +455,9 @@ export function UsageSpend({
   const inset = CARD_PADDING + (wide ? WIDE_INSET : 0);
   const adjust = (actionName: string) => {
     const step = actionName === "increment" ? 1 : -1;
-    select(selected === null ? count - 1 : Math.min(count - 1, Math.max(0, selected + step)));
+    const next = selected === null ? count - 1 : selected + step;
+    // Stepping off either end returns to the totals.
+    select(next >= 0 && next < count ? next : null);
   };
   const rowLabel = (provider: keyof typeof PROVIDER_LABEL, title: string, detail: string) => (
     <View className="flex-row items-center gap-2.5">
@@ -601,7 +607,7 @@ export function UsageSpend({
 
       <View className={wide ? "flex-row gap-6" : "gap-6"}>
         <ShareCard title={gt`By type`} aside={display.cacheSavings} rows={display.mix} />
-        {display.speeds.length > 0 ? (
+        {metric === "cost" && display.speeds.length > 0 ? (
           <ShareCard title={gt`By speed`} aside={display.premium} rows={display.speeds} />
         ) : null}
       </View>

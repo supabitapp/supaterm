@@ -1,10 +1,10 @@
 import type { UsageProviderKind, UsageSummaryInput } from "@supaterm/contracts";
 import { usageLoadingState } from "@supaterm/client-runtime/state/usage-progress";
 import type { EnvironmentUsageStatus } from "@supaterm/client-runtime/state/usage-selection";
+import { formatTokens } from "@supaterm/shared/usageFormat";
 import { usageSourceMessages } from "@supaterm/shared/usageFormatCopy";
 import type { MergedUsage } from "@supaterm/shared/usageMerge";
 import {
-  usageAmount,
   usagePreviewCount,
   usageTimeline,
   type UsageTimeline,
@@ -180,11 +180,9 @@ export function UsageSpend({
   const awaited = [...loading.reading].filter((provider) => !reported.has(provider));
   const rows = usageRows(timeline, probe, locale, m);
   const showProviders = timeline.providers.length + awaited.length > 1;
-  const models = rows.models.slice(
-    0,
-    showAllModels ? undefined : usagePreviewCount(rows.models.length, MODEL_PREVIEW_ROWS),
-  );
-  const empty = timeline.peak === null && awaited.length === 0;
+  const previewCount = usagePreviewCount(rows.models.length, MODEL_PREVIEW_ROWS);
+  const models = rows.models.slice(0, showAllModels ? undefined : previewCount);
+  const empty = timeline.idle && awaited.length === 0;
   const highlight = rows.picked ?? display.peak;
 
   return (
@@ -199,7 +197,9 @@ export function UsageSpend({
           <h2 className={cn("text-4xl font-semibold tracking-tight", loadingFigures)}>
             {display.headline}
           </h2>
-          <p className={cn("text-sm text-pretty", loadingFigures)}>{display.detail}</p>
+          <p className={cn("text-sm text-pretty", loadingFigures)}>
+            {timeline.idle && loading.partial ? gt`Scanning…` : display.detail}
+          </p>
           <p className="flex items-center gap-1 text-xs text-muted-foreground">
             <span className={loadingFigures}>{display.facts}</span>
             {display.unpriced === null ? null : (
@@ -228,7 +228,7 @@ export function UsageSpend({
 
       {empty ? null : (
         <>
-          <div className="flex flex-col gap-8" {...scope}>
+          <div className="flex touch-pan-y flex-col gap-8" {...scope}>
             <section className="flex flex-col gap-2" aria-label={display.title}>
               <LaneHeader
                 title={display.title}
@@ -364,14 +364,16 @@ export function UsageSpend({
                       />
                     ))}
                   </ul>
-                  {rows.models.length > models.length ? (
+                  {rows.models.length > previewCount ? (
                     <Button
                       variant="ghost-muted"
                       size="sm"
                       className="self-start"
-                      onClick={() => setShowAllModels(true)}
+                      onClick={() => setShowAllModels(!showAllModels)}
                     >
-                      {gt`Show all ${{ count: rows.models.length }} models`}
+                      {showAllModels
+                        ? gt`Show less`
+                        : gt`Show all ${{ count: rows.models.length }} models`}
                     </Button>
                   ) : null}
                 </>
@@ -385,7 +387,7 @@ export function UsageSpend({
             </section>
           </div>
 
-          <UsageMix display={display} className={loadingFigures} />
+          <UsageMix display={display} showSpeeds={metric === "cost"} className={loadingFigures} />
         </>
       )}
     </div>
@@ -407,7 +409,7 @@ function PeriodTable({
   const { locale } = clock;
   // Newest first; idle periods add nothing to a table.
   const rows = periods.flatMap((_, index) =>
-    usageAmount(amounts[index]!, metric) > 0 ? [index] : [],
+    amounts[index]!.costUsd > 0 || amounts[index]!.totalTokens > 0 ? [index] : [],
   );
   const showProviders = providers.length > 1;
   return (
@@ -459,7 +461,11 @@ function PeriodTable({
                     ))
                   : null}
                 <td className="py-2 pl-4 text-foreground">{total.value}</td>
-                <td className="py-2 pl-4">{total.other}</td>
+                <td className="py-2 pl-4">
+                  {metric === "cost"
+                    ? formatTokens(amounts[index]!.totalTokens, locale)
+                    : total.other}
+                </td>
               </tr>
             );
           })}

@@ -7,6 +7,7 @@ export type UsageTimelineMetric = "cost" | "tokens";
 
 /** Weekly totals smooth out weekends, so a trend compares two whole weeks. */
 const TREND_DAYS = 7;
+const MAX_TREND = 9;
 /** Few enough bars to print a value on each. */
 const LABELED_BARS = 7;
 
@@ -43,12 +44,18 @@ function usagePeriods(window: UsageSummaryInput) {
     : { hourly: false, periods: enumerateDays(window.sinceDay, window.untilDay) };
 }
 
-/** Change of the last seven full days against the seven before; null without both. */
+/**
+ * Change of the last seven full days against the seven before. Null when usage started partway
+ * through the earlier week, or was so low then that the ratio says nothing.
+ */
 function weeklyTrend(settled: readonly number[]): number | null {
-  if (settled.length < 2 * TREND_DAYS) return null;
+  const start = settled.length - 2 * TREND_DAYS;
+  const first = settled.findIndex((value) => value > 0);
+  if (start < 0 || first < 0 || first > start) return null;
   const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
-  const before = sum(settled.slice(-2 * TREND_DAYS, -TREND_DAYS));
-  return before > 0 ? sum(settled.slice(-TREND_DAYS)) / before - 1 : null;
+  const before = sum(settled.slice(start, start + TREND_DAYS));
+  const trend = sum(settled.slice(-TREND_DAYS)) / before - 1;
+  return trend <= MAX_TREND ? trend : null;
 }
 
 export function usageTimeline(
@@ -92,7 +99,11 @@ export function usageTimeline(
       totals,
       amounts: periods.map((period) => totals.byPeriod.get(period) ?? NOTHING),
     }));
+  const average = periodAverage(values, settledCount < values.length);
   return {
+    /** Nothing ran. Usage without a known price is not idle, though it costs nothing here. */
+    idle: merged.costUsd <= 0 && merged.totalTokens <= 0,
+    costUnknown: merged.records > 0 && merged.costQuality.unpricedShare >= 1,
     hourly,
     periods,
     timeZone: window.timeZone,
@@ -103,7 +114,8 @@ export function usageTimeline(
     settledCount,
     labelsBars: periods.length <= LABELED_BARS,
     peak: max > 0 ? values.indexOf(max) : null,
-    average: periodAverage(values, settledCount < values.length),
+    // Zero when it would print as zero.
+    average: average >= (metric === "cost" ? 0.005 : 0.5) ? average : 0,
     trend: hourly ? null : weeklyTrend(values.slice(0, settledCount)),
     providers,
     models,
@@ -133,9 +145,7 @@ export function usageMix(merged: MergedUsage, metric: UsageTimelineMetric): read
   const total = usageAmount(merged, metric);
   return rows
     .flatMap((row) =>
-      row.costUsd > 0 || row.totalTokens > 0
-        ? [{ ...row, share: total > 0 ? usageAmount(row, metric) / total : 0 }]
-        : [],
+      usageAmount(row, metric) > 0 ? [{ ...row, share: usageAmount(row, metric) / total }] : [],
     )
     .sort((a, b) => b.share - a.share);
 }

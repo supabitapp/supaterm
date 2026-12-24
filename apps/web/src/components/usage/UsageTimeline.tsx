@@ -8,6 +8,7 @@ import {
 } from "@supaterm/shared/usageTimeline";
 import {
   formatUsageBrief,
+  usageFigures,
   usagePeriodLabel,
   usageTicks,
   type UsageClock,
@@ -212,6 +213,36 @@ export function UsageTotalPlot({
   );
 }
 
+/** The plots are drawings; this carries their totals to screen readers. */
+export function UsagePeriodsForReaders({
+  timeline,
+  clock,
+  caption,
+}: {
+  readonly timeline: UsageTimeline;
+  readonly clock: UsageClock;
+  readonly caption: string;
+}) {
+  const m = useMessages();
+  const { periods, amounts, metric } = timeline;
+  return (
+    // The wrapper hides it: Firefox does not clip a table's caption by the table's own box.
+    <div className="sr-only">
+      <table>
+        <caption>{caption}</caption>
+        <tbody>
+          {periods.map((period, index) => (
+            <tr key={period}>
+              <th scope="row">{usagePeriodLabel(timeline, index, clock, m)}</th>
+              <td>{usageFigures(amounts[index]!, metric, clock.locale, m).value}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function UsageAverageKey({ children }: { readonly children: string }) {
   return (
     <span className="flex items-center gap-1.5">
@@ -279,18 +310,21 @@ function ShareList({
 /** What kinds of tokens, and at what speed, the usage went to. */
 export function UsageMix({
   display: { mix, speeds, cacheSavings, premium },
+  showSpeeds,
   className,
 }: {
   readonly display: UsageDisplay;
+  readonly showSpeeds: boolean;
   readonly className?: string;
 }) {
   const gt = useGT();
+  const speedRows = showSpeeds ? speeds : [];
   if (mix.length === 0) return null;
   return (
     <div
       className={cn(
         "grid gap-x-12 gap-y-8",
-        speeds.length > 0 && "@3xl/lanes:grid-cols-2",
+        speedRows.length > 0 && "@3xl/lanes:grid-cols-2",
         className,
       )}
     >
@@ -299,9 +333,9 @@ export function UsageMix({
           <ShareRow key={row.kind} {...row} />
         ))}
       </ShareList>
-      {speeds.length > 0 ? (
+      {speedRows.length > 0 ? (
         <ShareList title={gt`By speed`} aside={premium}>
-          {speeds.map((row) => (
+          {speedRows.map((row) => (
             <ShareRow key={row.kind} {...row} />
           ))}
         </ShareList>

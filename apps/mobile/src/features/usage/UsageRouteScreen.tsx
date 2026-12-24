@@ -69,6 +69,8 @@ const WINDOW_OPTIONS = [
 
 // Below this the page keeps the phone's single column.
 const WIDE_WIDTH = 600;
+// Room for seven labeled bars between the label and outcome columns.
+const LANES_WIDTH = 860;
 const MAX_CONTENT_WIDTH = 1080;
 const USAGE_MESSAGE_CLASS =
   "w-full max-w-[320px] self-center py-8 text-center text-base text-foreground-muted";
@@ -353,7 +355,13 @@ function UsageScreen(props: {
                         </Text>
                       ))}
                       <UsageUpdating dimmed={progress.dimmed} label={progress.label}>
-                        <UsageSpend merged={merged} window={window} metric={metric} wide={wide} />
+                        <UsageSpend
+                          merged={merged}
+                          window={window}
+                          metric={metric}
+                          wide={width >= LANES_WIDTH}
+                          scanning={progress.label !== null}
+                        />
                       </UsageUpdating>
                     </>
                   )}

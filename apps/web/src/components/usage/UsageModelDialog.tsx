@@ -24,6 +24,7 @@ import {
   UsageAverageKey,
   UsageAxis,
   UsageMix,
+  UsagePeriodsForReaders,
   UsageTotalPlot,
   useUsageProbe,
 } from "./UsageTimeline";
@@ -119,6 +120,7 @@ export function UsageModelDialog({
               </div>
               <UsageTotalPlot timeline={timeline} clock={clock} probe={probe} />
               <UsageAxis ref={axisRef} timeline={timeline} clock={clock} probe={probe} />
+              <UsagePeriodsForReaders timeline={timeline} clock={clock} caption={display.title} />
               {display.average === null ? null : (
                 <div className="text-xs text-muted-foreground tabular-nums">
                   <UsageAverageKey>{display.average}</UsageAverageKey>
@@ -126,7 +128,7 @@ export function UsageModelDialog({
               )}
             </section>
 
-            <UsageMix display={display} />
+            <UsageMix display={display} showSpeeds />
           </div>
         </DialogPanel>
         {model.unpricedTokens > 0 ? (

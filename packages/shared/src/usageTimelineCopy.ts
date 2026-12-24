@@ -166,12 +166,12 @@ function speedLabel(kind: UsageSpeedRow["kind"], resolve: M) {
 function trendSentence(trend: number, locale: string, resolve: M) {
   const percent = formatPercent(Math.abs(trend), 0, locale);
   if (Math.abs(trend) < 0.01) {
-    return resolve(msg("The last 7 days were about the same as the 7 before."));
+    return resolve(msg("The last 7 full days were about the same as the 7 before."));
   }
   return resolve(
     trend > 0
-      ? msg`The last 7 days were ${{ percent }} higher than the 7 before.`
-      : msg`The last 7 days were ${{ percent }} lower than the 7 before.`,
+      ? msg`The last 7 full days were ${{ percent }} higher than the 7 before.`
+      : msg`The last 7 full days were ${{ percent }} lower than the 7 before.`,
   );
 }
 
@@ -181,7 +181,8 @@ export function usageDisplay(
   clock: UsageClock,
   resolve: M = mSource,
 ) {
-  const { metric, hourly, average, trend, peak, max, periods, labelsBars } = timeline;
+  const { metric, hourly, average, trend, peak, max, periods, labelsBars, idle, costUnknown } =
+    timeline;
   const { locale } = clock;
   const brief = (value: number) => formatUsageBrief(value, metric, locale);
   const rate = () => {
@@ -200,23 +201,39 @@ export function usageDisplay(
         : msg`The busiest day was ${{ time }}, at ${{ amount: brief(max) }}.`,
     );
   };
-  const detail =
-    peak === null
-      ? [resolve(msg("No activity in this window."))]
-      : [
-          average > 0 ? rate() : null,
-          trend === null ? busiest(peak) : trendSentence(trend, locale, resolve),
-        ];
-  const { value: headline, other } = usageFigures(merged, metric, locale, resolve);
+  const detail = () => {
+    if (idle) return [resolve(msg("No activity in this window."))];
+    if (peak === null) {
+      return [
+        resolve(
+          costUnknown
+            ? msg("None of this usage has a known price.")
+            : msg("This usage had no API cost."),
+        ),
+      ];
+    }
+    return [
+      average > 0 ? rate() : null,
+      trend === null ? busiest(peak) : trendSentence(trend, locale, resolve),
+    ];
+  };
+  const unpriced = resolve(msg({ context: "model with no known price" })`Unpriced`);
+  const { value, other } = usageFigures(merged, metric, locale, resolve);
   // Some agents report more reasoning than output.
   const thinking = Math.min(merged.outputTokens, merged.reasoningTokens);
   return {
-    headline,
-    detail: detail.filter((sentence) => sentence !== null).join(" "),
+    headline: costUnknown && metric === "cost" ? unpriced : value,
+    detail: detail()
+      .filter((sentence) => sentence !== null)
+      .join(" "),
     facts: [
-      metric === "cost" ? other : resolve(msg`${{ amount: other }} API estimate`),
+      metric === "cost"
+        ? other
+        : costUnknown
+          ? unpriced
+          : resolve(msg`${{ amount: other }} API estimate`),
       usageSessionsLabel(merged.sessions, locale, resolve),
-      metric === "cost" ? resolve(msg("API estimate")) : null,
+      metric === "cost" && !costUnknown ? resolve(msg("API estimate")) : null,
     ]
       .filter((fact) => fact !== null)
       .join(" · "),
@@ -246,20 +263,18 @@ export function usageDisplay(
             ? `${percent} · ${resolve(msg`incl. ${{ tokens: formatTokens(thinking, locale) }} thinking`)}`
             : percent,
         value,
-        other: row.kind === "unsplit" ? null : other,
+        // Zero in the other metric means it was never split out, not that it was free.
+        other: (metric === "cost" ? row.totalTokens : row.costUsd) > 0 ? other : null,
       };
     }),
-    speeds:
-      metric === "cost"
-        ? usageSpeeds(merged).map((row) => ({
-            kind: row.kind,
-            share: row.share,
-            label: speedLabel(row.kind, resolve),
-            detail: formatPercent(row.share, undefined, locale),
-            value: formatUsd(row.costUsd, locale),
-            other: null,
-          }))
-        : [],
+    speeds: usageSpeeds(merged).map((row) => ({
+      kind: row.kind,
+      share: row.share,
+      label: speedLabel(row.kind, resolve),
+      detail: formatPercent(row.share, undefined, locale),
+      value: formatUsd(row.costUsd, locale),
+      other: null,
+    })),
     cacheSavings:
       merged.cachedInputTokens > 0
         ? resolve(
@@ -268,7 +283,7 @@ export function usageDisplay(
         : null,
     premium: resolve(msg`Premium ${{ amount: formatUsd(merged.speedCost.premium, locale) }}`),
     unpriced:
-      merged.costQuality.unpricedShare > 0
+      merged.costQuality.unpricedShare > 0 && !costUnknown
         ? resolve(
             msg`API estimate excludes ${{ share: formatPercent(merged.costQuality.unpricedShare, undefined, locale) }} of records, which have no known price.`,
           )
@@ -285,38 +300,43 @@ export function usageRows(
   locale: string,
   resolve: M = mSource,
 ) {
-  const { metric, amounts, providers, models } = timeline;
+  const { metric, amounts, providers, models, costUnknown } = timeline;
   const figures = (totals: UsageAmount, split: readonly UsageAmount[]) =>
     usageFigures(selected === null ? totals : (split[selected] ?? totals), metric, locale, resolve);
   const share = (totals: { readonly costShare: number; readonly tokenShare: number }) =>
     formatPercent(metric === "cost" ? totals.costShare : totals.tokenShare, undefined, locale);
   const picked = selected === null ? undefined : amounts[selected];
   const unpriced = resolve(msg({ context: "model with no known price" })`Unpriced`);
+  // An unknown price is not a price of zero.
+  const withoutCost = (known: ReturnType<typeof usageFigures>) =>
+    metric === "cost" ? { ...known, value: "-" } : { ...known, other: unpriced };
+  const priced = new Set(
+    models.flatMap(({ totals }) => (isModelCostUnknown(totals) ? [] : [totals.provider])),
+  );
+  const pickedFigures = picked === undefined ? null : usageFigures(picked, metric, locale, resolve);
   return {
-    picked: picked === undefined ? null : usageFigures(picked, metric, locale, resolve),
+    picked: pickedFigures !== null && costUnknown ? withoutCost(pickedFigures) : pickedFigures,
     providersMax: usageRowsMax(providers, metric),
     modelsMax: usageRowsMax(models, metric),
     providers: providers.map(({ totals, amounts: split }) => ({
       provider: totals.provider,
       detail: `${share(totals)} · ${usageSessionsLabel(totals.sessions, locale, resolve)}`,
       amounts: split,
-      ...figures(totals, split),
+      ...(priced.has(totals.provider)
+        ? figures(totals, split)
+        : withoutCost(figures(totals, split))),
     })),
     models: models.map(({ totals, amounts: split }) => {
       const known = figures(totals, split);
-      const row = {
+      const unknown = isModelCostUnknown(totals);
+      return {
         key: `${totals.provider}:${totals.model}`,
         provider: totals.provider,
         model: totals.model,
-        detail: share(totals),
+        detail: unknown && metric === "cost" ? unpriced : share(totals),
         amounts: split,
-        ...known,
+        ...(unknown ? withoutCost(known) : known),
       };
-      // An unknown price is not a price of zero.
-      if (!isModelCostUnknown(totals)) return row;
-      return metric === "cost"
-        ? { ...row, detail: unpriced, value: "-" }
-        : { ...row, other: unpriced };
     }),
   };
 }

@@ -14,6 +14,7 @@ import * as Schema from "effect/Schema";
 import { makeWindow } from "./usageFormat.ts";
 import { mergeUsage, type EnvironmentUsage } from "./usageMerge.ts";
 import { usageMix, usageTimeline } from "./usageTimeline.ts";
+import { usageRows } from "./usageTimelineCopy.ts";
 
 const decodeSummary = Schema.decodeUnknownSync(UsageSummary);
 
@@ -453,5 +454,29 @@ describe("usage timeline", () => {
     expect(trend([...steady, on(20, 500)], 30)).toBeCloseTo(0.5);
     expect(trend(steady.slice(7), 30)).toBeNull();
     expect(trend(steady, 7)).toBeNull();
+    expect(trend(steady.slice(6), 30)).toBeNull();
+  });
+
+  it("tells usage without a known price apart from no usage and from free usage", () => {
+    const display = (buckets: readonly UsageBucket[], metric: "cost" | "tokens" = "cost") => {
+      const merged = merge(buckets);
+      const timeline = usageTimeline(merged, window(3), metric);
+      return {
+        idle: timeline.idle,
+        models: usageRows(timeline, null, "en").models.map(({ value, other }) => [value, other]),
+        mix: usageMix(merged, metric).map(({ kind }) => kind),
+      };
+    };
+    const unpriced = on(20, 0, { unpricedRecords: 5 });
+
+    expect(display([])).toEqual({ idle: true, models: [], mix: [] });
+    expect(display([unpriced])).toEqual({
+      idle: false,
+      models: [["-", "1.16K tokens"]],
+      mix: [],
+    });
+    expect(display([unpriced], "tokens").models).toEqual([["1.16K", "Unpriced"]]);
+    expect(display([on(20, 0)]).models).toEqual([["$0.00", "1.16K tokens"]]);
+    expect(display([on(20, 12)]).mix).toEqual(["unsplit"]);
   });
 });
