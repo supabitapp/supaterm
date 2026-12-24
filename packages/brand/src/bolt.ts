@@ -178,9 +178,16 @@ const AT_REST: Motion = { name: "still", t: 0, amplitude: 0 };
 // `current` reads the stroke position off a 5-unit grid, so its pulse steps as it was designed to.
 const onStrokeGrid = (value: number) => Math.round(Math.min(1000, Math.max(0, value)) / 5) * 5;
 
-/** B's pixels for `motion`, or at rest. */
-export function drawBolt(shape: BoltShape = BOLT_SHAPE, motion: Motion = AT_REST): Square[] {
-  const active = motion.name === "still" ? AT_REST : motion;
+/** How one of B's lit pixels moves, `n` counting them from the top left. */
+export type DotMove = (cell: Cell, n: number) => CellMove;
+
+/** B's pixels for `motion`, or at rest. A `DotMove` moves the lit pixels and leaves the gaps dark. */
+export function drawBolt(
+  shape: BoltShape = BOLT_SHAPE,
+  motion: Motion | DotMove = AT_REST,
+): Square[] {
+  const moveDot = typeof motion === "function" ? motion : undefined;
+  const active = typeof motion === "function" || motion.name === "still" ? AT_REST : motion;
   const k = shape.height / BOLT_GRID.height;
   const kx = (k * shape.width) / BOLT_GRID.width;
   const angle = (shape.rotation * Math.PI) / 180;
@@ -219,9 +226,9 @@ export function drawBolt(shape: BoltShape = BOLT_SHAPE, motion: Motion = AT_REST
       hue: move.hue,
     });
 
-  for (const { i, j } of LIT_CELLS) {
+  for (const [n, { i, j }] of LIT_CELLS.entries()) {
     const cell = cellAt(i, j);
-    const move = moveCell(active, cell);
+    const move = moveDot ? moveDot(cell, n) : moveCell(active, cell);
     if (move.presence < 0.03) continue;
     const size = unit * Math.min(move.presence * move.scale, move.presence > 0.99 ? move.scale : 1);
     if (size >= 0.5) add(cell, move, size);

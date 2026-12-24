@@ -1,21 +1,28 @@
 import { OrchestratorMcpFailure } from "@supaterm/contracts";
+import { compileDotFormula } from "@supaterm/shared/dotFormula";
 import * as Effect from "effect/Effect";
 import * as DockSignals from "../../../dockSignals.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { DockToolkit } from "./tools.ts";
 
+const invalid = (message: string) =>
+  new OrchestratorMcpFailure({ code: "invalid_request", message });
+
 export const layer = McpToolAccess.toLayer(DockToolkit, {
-  supaterm_dock_signal: McpToolAccess.actsAsCaller(({ effect, text }) =>
+  supaterm_dock_signal: McpToolAccess.actsAsCaller(({ effect, text, formula }) =>
     Effect.gen(function* () {
       const dock = yield* DockSignals.DockSignals;
-      if (effect !== "badge") return yield* dock.send({ effect });
-      if (text === undefined) {
-        return yield* new OrchestratorMcpFailure({
-          code: "invalid_request",
-          message: "`badge` needs `text`.",
-        });
+      if (effect === "badge") {
+        if (text === undefined) return yield* invalid("`badge` needs `text`.");
+        return yield* dock.send({ effect, text });
       }
-      return yield* dock.send({ effect, text });
+      if (effect === "formula") {
+        if (formula === undefined) return yield* invalid("`formula` needs `formula`.");
+        const compiled = compileDotFormula(formula);
+        if (!compiled.ok) return yield* invalid(`The formula was not played. ${compiled.problem}`);
+        return yield* dock.send({ effect, formula });
+      }
+      return yield* dock.send({ effect });
     }),
   ),
 });

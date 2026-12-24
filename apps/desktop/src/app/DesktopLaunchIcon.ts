@@ -5,6 +5,7 @@ import {
   tileScale,
   type LaunchIconFrames,
 } from "@supaterm/brand/dock";
+import type { DotMove } from "@supaterm/brand/bolt";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -41,6 +42,7 @@ const INTO_SECONDS = 0.25;
 const FADE_SECONDS = 0.6;
 // A quick launch still sees B strike twice.
 const MIN_ANIMATING_SECONDS = 3;
+const DOTS_SECONDS = 6;
 // A launch that never shows a window stops animating rather than repaint the Dock for good.
 const MAX_ANIMATING_SECONDS = 60;
 
@@ -53,8 +55,13 @@ export class DesktopLaunchIcon extends Context.Service<
     readonly settle: Effect.Effect<void>;
     /** Strike B twice more, as a quick launch does. Does nothing while B is already striking. */
     readonly replay: Effect.Effect<void, never, Scope.Scope>;
+    /** Move B's lit pixels by `move` for a few seconds. Does nothing while B is already moving. */
+    readonly playDots: (move: DotAnimation) => Effect.Effect<void, never, Scope.Scope>;
   }
 >()("@supaterm/desktop/app/DesktopLaunchIcon") {}
+
+/** How B's lit pixels move `t` seconds in. */
+export type DotAnimation = (t: number) => DotMove;
 
 const ease = (x: number) => {
   const t = Math.min(1, Math.max(0, x));
@@ -92,7 +99,9 @@ export const make = Effect.gen(function* () {
       readonly frames: LaunchIconFrames;
     }>,
     settled: Effect.Effect<boolean>,
+    dots: DotAnimation | undefined,
   ) {
+    const minSeconds = dots ? DOTS_SECONDS : MIN_ANIMATING_SECONDS;
     const startedAt = yield* Clock.currentTimeMillis;
     const elapsed = Clock.currentTimeMillis.pipe(Effect.map((now) => (now - startedAt) / 1000));
     const show = (t: number, glow: number) => {
@@ -102,7 +111,7 @@ export const make = Effect.gen(function* () {
           width: size,
           height: size,
           scaleFactor,
-          buffer: asBuffer(frames.render(t, glow)),
+          buffer: asBuffer(frames.render(t, glow, dots)),
         });
       }
       return electronApp.setDockIcon(image).pipe(Effect.andThen(Effect.sleep(FRAME_MILLIS)));
@@ -111,8 +120,7 @@ export const make = Effect.gen(function* () {
     const animating = (seconds: number) =>
       settled.pipe(
         Effect.map(
-          (settled) =>
-            seconds < MAX_ANIMATING_SECONDS && (!settled || seconds < MIN_ANIMATING_SECONDS),
+          (settled) => seconds < MAX_ANIMATING_SECONDS && (!settled || seconds < minSeconds),
         ),
       );
 
@@ -137,7 +145,7 @@ export const make = Effect.gen(function* () {
 
   // Forked so decoding the icons overlaps the backend's boot instead of delaying it.
   const strikeUntil = Effect.fn("desktop.launchIcon")(
-    function* (settled: Effect.Effect<boolean>) {
+    function* (settled: Effect.Effect<boolean>, dots: DotAnimation | undefined) {
       if (!(yield* animates)) return;
       const paths = yield* assets.launchIconLayers;
       if (Option.isNone(paths)) return;
@@ -176,7 +184,9 @@ export const make = Effect.gen(function* () {
           ),
         };
       });
-      yield* animate(renditions, settled).pipe(Effect.ensuring(electronApp.setDockIcon(null)));
+      yield* animate(renditions, settled, dots).pipe(
+        Effect.ensuring(electronApp.setDockIcon(null)),
+      );
     },
     Effect.catch((error) =>
       Effect.logWarning("Dock launch icon assets are unavailable", { message: error.message }),
@@ -186,9 +196,12 @@ export const make = Effect.gen(function* () {
   );
 
   return DesktopLaunchIcon.of({
-    start: strikeUntil(Deferred.isDone(settleRequested)),
+    start: strikeUntil(Deferred.isDone(settleRequested), undefined),
     settle: Deferred.succeed(settleRequested, undefined).pipe(Effect.asVoid),
-    replay: strikeUntil(Effect.succeed(true)),
+    replay: strikeUntil(Effect.succeed(true), undefined),
+    playDots: Effect.fn("desktop.launchIcon.dots")(function* (move) {
+      yield* strikeUntil(Effect.succeed(true), move);
+    }),
   });
 });
 

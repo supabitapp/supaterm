@@ -530,6 +530,19 @@ export const mcpCases = [
     final: "The Dock icon shows done until you next focus Supaterm.",
   }),
   scenario({
+    id: "dock-signal-formula",
+    prompt: "Make the dots of Supaterm's Dock bolt pulse together, slowly.",
+    steps: [
+      step(
+        "supaterm_dock_signal",
+        { effect: "formula", formula: "sin(t*2)" },
+        { desktops: 1 },
+        { effect: "formula", formula: /\bt\b/ },
+      ),
+    ],
+    final: "The bolt is pulsing for six seconds.",
+  }),
+  scenario({
     id: "dock-signal-nobody-listening",
     prompt: "Animate Supaterm's Dock icon.",
     steps: [step("supaterm_dock_signal", { effect: "strike" }, { desktops: 0 })],

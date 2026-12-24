@@ -87,6 +87,7 @@
     "./keybindingMatching": "./src/keybindingMatching.ts",
     "./keybindings": "./src/keybindings.ts",
     "./sidePulsePrograms": "./src/sidePulsePrograms.ts",
+    "./dotFormula": "./src/dotFormula.ts",
     "./threadTranscript": "./src/threadTranscript.ts",
     "./paletteSearch": "./src/paletteSearch.ts",
     "./threadPullRequests": "./src/threadPullRequests.ts",

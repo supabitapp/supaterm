@@ -188,6 +188,7 @@ const layerDesktopLaunchIcon = Layer.succeed(DesktopLaunchIcon.DesktopLaunchIcon
   start: Effect.void,
   settle: Effect.void,
   replay: Effect.void,
+  playDots: () => Effect.void,
 } satisfies DesktopLaunchIcon.DesktopLaunchIcon["Service"]);
 
 const layerDesktopServerExposure = Layer.succeed(DesktopServerExposure.DesktopServerExposure, {

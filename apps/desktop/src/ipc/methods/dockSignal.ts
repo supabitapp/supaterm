@@ -1,4 +1,6 @@
+import { BOLT_GRID } from "@supaterm/brand/bolt";
 import { DockSignal } from "@supaterm/contracts";
+import { compileDotFormula } from "@supaterm/shared/dotFormula";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Electron from "electron";
@@ -7,6 +9,28 @@ import * as DesktopLaunchIcon from "../../app/DesktopLaunchIcon.ts";
 import * as ElectronApp from "../../electron/ElectronApp.ts";
 import * as DesktopIpc from "../DesktopIpc.ts";
 import { PLAY_DOCK_SIGNAL_CHANNEL } from "../channels.ts";
+
+const COLUMNS = BOLT_GRID.rows[0].length;
+const ROWS = BOLT_GRID.rows.length;
+
+/** A positive value lights a pixel by that much; a negative one shrinks it by that much. */
+function dotAnimation(formula: string): DesktopLaunchIcon.DotAnimation | undefined {
+  const compiled = compileDotFormula(formula);
+  if (!compiled.ok) return undefined;
+  return (t) =>
+    ({ i, j, along }, n) => {
+      const value = compiled.evaluate({
+        t,
+        i,
+        j,
+        x: i / (COLUMNS - 1),
+        y: j / (ROWS - 1),
+        along,
+        n,
+      });
+      return { dx: 0, presence: 1 + Math.min(0, value), glow: Math.max(0, value), scale: 1 };
+    };
+}
 
 export const playDockSignal = DesktopIpc.makeIpcMethod({
   channel: PLAY_DOCK_SIGNAL_CHANNEL,
@@ -18,6 +42,12 @@ export const playDockSignal = DesktopIpc.makeIpcMethod({
       case "strike":
         // Forked into the scope the handler was registered in, so it outlives this call.
         return yield* (yield* DesktopLaunchIcon.DesktopLaunchIcon).replay;
+      case "formula": {
+        // The server refuses a formula that does not compile, so one here came from an older one.
+        const dots = dotAnimation(signal.formula);
+        if (dots === undefined) return;
+        return yield* (yield* DesktopLaunchIcon.DesktopLaunchIcon).playDots(dots);
+      }
       case "bounce":
         return yield* app.bounceDockIcon;
       case "badge":

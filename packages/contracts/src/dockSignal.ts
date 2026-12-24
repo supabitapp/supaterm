@@ -9,11 +9,13 @@ const DockBadgeText = Schema.String.check(
 
 /**
  * What an agent asks the macOS Dock icon of connected desktop apps to do. Every effect ends without
- * the user: `strike` and `bounce` play once, and the badge clears when Supaterm is next focused.
+ * the user: `strike`, `bounce` and `formula` play once, and the badge clears when Supaterm is next
+ * focused.
  */
 export const DockSignal = Schema.Union([
   Schema.Struct({ effect: Schema.Literals(["strike", "bounce"]) }),
   Schema.Struct({ effect: Schema.Literal("badge"), text: DockBadgeText }),
+  Schema.Struct({ effect: Schema.Literal("formula"), formula: Schema.String }),
 ]);
 export type DockSignal = typeof DockSignal.Type;
 
