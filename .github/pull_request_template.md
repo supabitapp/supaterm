@@ -15,6 +15,19 @@ reproduction steps or environment where relevant. -->
 <!-- Explain how this fixes the problem. If it spans components or clients,
 explain why those changes are needed for the same fix. Split independent fixes. -->
 
+## Surfaces
+
+<!-- For each client line, say "done", or name the feature left out and the reason in
+docs/internals/18_client-parity.md that applies ("Electron pop-out", "mobile has no Codex Micro settings").
+The client-runtime and agents lines may say why none was needed ("rendering only", "no new capability").
+A follow-up, "deferred", "separate PR" or "N/A" is not a reason: every client ships in this PR.
+Delete this section only when the PR touches no client, contract or user-triggered capability. -->
+
+- Web / desktop:
+- Mobile (`apps/mobile`):
+- Shared logic in `client-runtime`:
+- Agents (MCP tool):
+
 ## Scope and approval
 
 <!-- Link the triaged bug issue or the discussion with explicit maintainer approval
