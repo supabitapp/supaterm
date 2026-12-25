@@ -631,7 +631,7 @@ export const makeWorktreeCheckoutCache = Effect.fn("WorktreeCheckoutCache.make")
   ) {
     const staged = Effect.gen(function* () {
       if (!(yield* gitSupported)) return null;
-      const expected = yield* describe(cwd, refName);
+      const expected = yield* describe(cwd, refName, cacheDir);
       if (expected === null) return null;
       const entries = yield* listEntries(expected.bucket);
       if (entries.length === 0) return null;
@@ -694,7 +694,7 @@ export const makeWorktreeCheckoutCache = Effect.fn("WorktreeCheckoutCache.make")
     const directory = yield* cacheDirectory(input.worktreesRoot, worktreePath, "read").pipe(
       Effect.orElseSucceed(() => null),
     );
-    if (!directory) return false;
+    if (!directory) return null;
     const requested = yield* describe(input.cwd, input.refName, directory);
     if (requested === null) return null;
     const entries = yield* listEntries(requested.bucket);

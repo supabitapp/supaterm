@@ -37,6 +37,7 @@ export async function openDiscoveredPort<E>(input: {
     if (isRelayHostBrowserUnavailableError(error)) return AsyncResult.failure(Cause.fail(error));
     throw error;
   }
+  const openPanel = startPanelOpen();
   const result = await openPreviewSession({
     openPreview: input.openPreview,
     threadRef: input.threadRef,

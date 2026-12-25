@@ -600,12 +600,16 @@ describe("GitHubIssueTracker", () => {
           });
           expect(listing.items).toEqual([]);
           const issue = yield* api.getIssue(target);
+          expect(issue.key).toBe("42");
         }),
       );
       expect(yield* api.getViewer(target)).toBe("other");
       selected = "julius";
       const comments = yield* api.getComments({ ...target, cursor: "Y3Vyc29y" });
       expect(comments).toMatchObject({ comments: [{ body: "Repro attached." }] });
+      expect(yield* Effect.flip(api.setState({ ...target, state: "Backlog" }))).toMatchObject({
+        detail: 'A GitHub issue has no "Backlog" state.',
+      });
       expect(operations).toEqual([
         "IssueSearchWithStatus",
         "IssueSearch",

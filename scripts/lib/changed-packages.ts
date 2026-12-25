@@ -61,6 +61,17 @@ export interface WorkspacePackage {
   readonly deps: ReadonlyArray<string>;
 }
 
+const VITE_TASK_TEST_PACKAGES = new Set([
+  "@supaterm/provider-acp",
+  "@supaterm/provider-copilot",
+  "@supaterm/provider-fx",
+  "@supaterm/provider-kiro",
+  "@supaterm/provider-muse",
+  "@supaterm/provider-pi",
+  "@supaterm/provider-testing",
+  "effect-acp",
+]);
+
 interface PackageManifest {
   readonly name: string;
   readonly scripts?: { readonly test?: string };
@@ -98,7 +109,7 @@ export function readWorkspace(root = ROOT) {
     };
     packages.push({
       name: manifest.name,
-      hasTest: Boolean(manifest.scripts?.test),
+      hasTest: Boolean(manifest.scripts?.test) || VITE_TASK_TEST_PACKAGES.has(manifest.name),
       dir,
       deps: Object.keys(deps).filter(
         (dep) =>

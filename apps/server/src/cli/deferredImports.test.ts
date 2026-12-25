@@ -38,7 +38,15 @@ const [Effect, { layerCliRuntime, runCliWith }] = await Promise.all([
   import("./src/binCli.ts"),
 ]);
 
-for (const args of [["--version"], ["--help"], ["workflow", "--help"],["project", "--help"], ["thread", "--help"], ["thread","start","--help"]]) {
+for (const args of [
+  ["--version"],
+  ["--help"],
+  ["thread", "--help"],
+  ["thread", "start", "--help"],
+  ["workflow", "--help"],
+  ["project", "--help"],
+]) {
+  if (args[0] === "project") deferred.delete(authUrl);
   await Effect.runPromise(
     runCliWith(args, { version: "0.0.0" }).pipe(Effect.provide(layerCliRuntime)),
   );

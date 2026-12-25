@@ -20,7 +20,8 @@ import { Switch } from "../ui/switch";
 import { OpenAI } from "../Icons";
 import { Alert, AlertTitle } from "../ui/alert";
 import { PageEmptyState } from "../PageEmptyState";
-import { UsageAccessQuestion, type UsageAccessPrompt } from "./UsageAccessDialog";
+import { UsageAccessQuestion } from "./UsageAccessDialog";
+import type { UsageAccessPrompt } from "@supaterm/client-runtime/state/usage-access";
 import { HttpQuotaLedger } from "./HttpQuotaLedger";
 import { UsageLimitRunway } from "./UsageLimitRunway";
 

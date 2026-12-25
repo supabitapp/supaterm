@@ -34,7 +34,7 @@ import { PullRequestAvatar } from "./PullRequestPresentation";
 import { PullRequestCommentFooter } from "./PullRequestReactions";
 import { pullRequestTarget, type PullRequestParams } from "./usePullRequestDiff";
 import { usePullRequestPermissions } from "./usePullRequestPermissions";
-import { pullRequestReviewKey } from "./pullRequestReviewDrafts";
+import { pullRequestReviewKey } from "@supaterm/client-runtime/pull-request-review-drafts";
 import { playOutcomeHaptic } from "../../lib/outcomeHaptic";
 import { usePullRequestReviewDraft } from "./usePullRequestReviewDraft";
 import { PullRequestCompletionSuggestions } from "./PullRequestCompletionSuggestions";
@@ -46,7 +46,7 @@ export function PullRequestDiscussionScreen({
 }: StaticScreenProps<PullRequestParams & { readonly discussionId: string }>) {
   return (
     <Discussion
-      key={`${pullRequestReviewKey(route.params)}:${route.params.discussionId}`}
+      key={pullRequestReviewKey(route.params, route.params.discussionId)}
       params={route.params}
     />
   );

@@ -2105,12 +2105,7 @@ export default function DiffPanel({
                       if (action) toggleDiffFileCollapsed(action.fileKey);
                     }}
                     onContextMenuCapture={(event) => {
-                      const composedPath = event.nativeEvent.composedPath?.() ?? [];
-                      const title = composedPath.find(
-                        (node): node is HTMLElement =>
-                          node instanceof HTMLElement && node.hasAttribute("data-title"),
-                      );
-                      const filePath = title?.textContent;
+                      const filePath = getDiffHeaderTitle(event.nativeEvent);
                       if (!filePath) return;
                       event.preventDefault();
                       const repositoryFile = repositoryFileTarget(filePath);

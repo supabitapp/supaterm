@@ -92,10 +92,6 @@ import {
   DraftId,
 } from "./composerDraftStore";
 import { waitForDraftHeroTransition } from "./components/chat/draftHeroTransition";
-import {
-  addPreparingComposerImages,
-  getPreparingComposerImages,
-} from "./components/chat/preparingComposerImages";
 import { insertInlineContextReference } from "@supaterm/client-runtime/composer-editor/inline-context-references";
 import { terminalContextReference } from "./lib/composerContextRecords";
 import {
@@ -1532,13 +1528,6 @@ it("takes an unsent draft and its preparing images along when its thread moves",
     cancelPreparingComposerImages(composerTargetKey(there));
   });
   store.setPrompt(here, "Half-written message");
-  const preparing = {
-    id: "preparing",
-    name: "shot.png",
-    file: new File(["image"], "shot.png", { type: "image/png" }),
-    hidden: false,
-  };
-  addPreparingComposerImages(composerTargetKey(here), [preparing]);
   expect(store.getComposerDraft(here)?.prompt).toBe("Half-written message");
 
   depart();
@@ -1549,6 +1538,12 @@ it("takes an unsent draft and its preparing images along when its thread moves",
   expect(getPreparingComposerImages(composerTargetKey(there))).toEqual([image]);
   expect(movedPreparingImageThread(image)).toEqual(there);
 
+  store.clearComposerPromptAndImages(there);
+  store.setPrompt(here, "Still preparing");
+  expect(store.getComposerDraft(here)?.prompt).toBe("Still preparing");
+  expect(store.getComposerDraft(there)?.prompt ?? "").toBe("");
+  cancelPreparingComposerImages(composerTargetKey(there));
+  expect(store.getComposerDraft(there)?.prompt).toBe("Still preparing");
   store.clearComposerPromptAndImages(there);
   const reference = pastedSecretReference(
     "EXAMPLE_KEY",

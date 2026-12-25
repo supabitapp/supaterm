@@ -66,7 +66,7 @@ export function CustomModelEditor({
     setError(null);
     updateDraft(next);
   };
-  const presets = optionPresets(driverKind, m);
+  const presets = optionPresets(driverKind, messages);
   const startFromCandidates = optionSources(builtInModels);
   const domId = (suffix: string) => `provider-instance-${instanceId}-custom-model-${suffix}`;
 

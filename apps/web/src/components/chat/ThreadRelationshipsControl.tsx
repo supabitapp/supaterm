@@ -73,7 +73,7 @@ import {
   useEnvironmentLabel,
   useEnvironmentProvidersIgnoringCheckedAt,
 } from "../../state/environments";
-import { useLinkedThreadOpener } from "../../state/linkedThreadView";
+import { readLinkedThreadOpen, useLinkedThreadOpener } from "../../state/linkedThreadView";
 import { serverEnvironment } from "../../state/server";
 import {
   applyProviderInstanceSettings,
@@ -951,11 +951,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
                   canOperateThread &&
                   agent &&
                   (agent.origin === "app_owned" ||
-                    (agent.origin === "provider_native" &&
-                      agent.driver === "claudeAgent" &&
-                      agent.runId != null &&
-                      agent.nativeTaskRef?.strength === "strong" &&
-                      agent.nativeTaskRef.nativeId !== null &&
+                    (canStopNativeSubagent(agent) &&
                       ["pending", "running", "waiting"].includes(agent.nativeStatus))) &&
                   agent.startedAt &&
                   ["pending", "running", "waiting"].includes(agent.status);

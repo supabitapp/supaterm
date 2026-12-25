@@ -12,7 +12,6 @@ import type {
   PullRequestThreadCommentsResult,
 } from "@supaterm/contracts/pullRequest";
 import type {
-  ThreadPullRequestKey,
   ThreadPullRequestLink,
   ThreadPullRequestWatch,
 } from "@supaterm/contracts/threadPullRequest";
@@ -63,7 +62,7 @@ import {
   pullRequestWatchMessage,
 } from "./pullRequestWatch.ts";
 
-type AgentEnd = (key: ThreadPullRequestKey, state: PullRequestDetail["state"]) => boolean;
+type AgentEnd = AgentPullRequestEnds.AgentPullRequestEnd["matches"];
 
 function closedByCommand(input: string): AgentEnd | undefined {
   if (!isChangeRequestCloseCommand(input)) return undefined;
@@ -98,7 +97,8 @@ export const mergedByTool = (
       targets.add(threadPullRequestKeyOf({ host, repository, number: layer }));
     }
   }
-  return (key, state) => state === "merged" && targets.has(threadPullRequestKeyOf(key));
+  return (key, state) =>
+    (state === undefined || state === "merged") && targets.has(threadPullRequestKeyOf(key));
 };
 
 /** Full sweeps spend the account's shared host quota on reviews as well as CI. */
@@ -400,14 +400,7 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
   // A pass reads watches and records new ones, so passes must not overlap.
   const passes = Semaphore.makeUnsafe(1);
   const lastReads = new Map<string, LastRead>();
-  /**
-   * Each thread's merge and close commands, by item, with the pull requests each names. One stays
-   * while it runs and, if it succeeded, until the read at its end is done.
-   */
-  const agentEnds = new Map<
-    ThreadId,
-    Map<string, { readonly matches: AgentEnd; readonly succeeded: boolean }>
-  >();
+  const { byThread: agentEnds } = yield* AgentPullRequestEnds.AgentPullRequestEnds;
   const agentEndsOf = (target: WatchTarget, state: PullRequestDetail["state"]) =>
     [...(agentEnds.get(target.thread.id)?.values() ?? [])].filter(({ matches }) =>
       matches(target.link, state),

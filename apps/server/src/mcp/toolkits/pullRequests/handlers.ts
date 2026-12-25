@@ -43,6 +43,8 @@ import * as ProjectService from "../../../project/ProjectService.ts";
 import * as RepositoryIdentityResolver from "../../../project/RepositoryIdentityResolver.ts";
 import * as PullRequestWatchService from "../../../pullRequest/PullRequestWatchService.ts";
 import {
+  namesPullRequest,
+  resolveBranchTarget,
   projectPullRequestByNumber,
   resolveTarget,
   type ResolvedTarget,
@@ -734,6 +736,7 @@ const make = Effect.gen(function* () {
       input.number === undefined
         ? undefined
         : projectPullRequestByNumber(project, input.number, input.repository);
+    const targetRepository = byNumber?.repository;
     const projectHost =
       project.repositoryIdentity == null
         ? null
@@ -754,8 +757,8 @@ const make = Effect.gen(function* () {
       known !== undefined
         ? { url: known.url, repository: known.repository, number: known.number }
         : (byNumber ?? null);
-    if (named === null) return yield* new PullRequestBranchHasNoneError();
-    const target = yield* resolveTarget(named, project);
+    const target =
+      named === null ? yield* branchTarget(thread, project) : yield* resolveTarget(named, project);
     const ref: PullRequestRef = {
       projectId: project.id,
       host: target.host,
@@ -1624,28 +1627,25 @@ const make = Effect.gen(function* () {
           });
         }
         const { target, ref } = yield* locate(input);
-        const reviewThreadId = input.reviewThreadId;
-        if (input.body !== undefined) {
-          yield* (
-            reviewThreadId === undefined
-              ? pullRequests.comment({ ...ref, body: input.body })
-              : pullRequests.replyToThread({ ...ref, threadId: reviewThreadId, body: input.body })
-          ).pipe(Effect.mapError(forgeFailure));
-        }
-        if (reviewThreadId !== undefined && input.resolved !== undefined) {
-          yield* pullRequests
-            .setThreadResolution({ ...ref, threadId: reviewThreadId, resolved: input.resolved })
-            .pipe(
-              Effect.mapError((error) =>
-                input.body === undefined
-                  ? forgeFailure(error)
-                  : new PullRequestForgeError({
-                      // A retry with the body would post the reply twice.
-                      detail: `The reply was posted, but setting resolved failed: ${error.message} Retry without body.`,
-                      cause: error,
-                    }),
-              ),
-            );
+        const { body, resolved, reviewThreadId } = input;
+        if (reviewThreadId !== undefined) {
+          const { resolutionError } = yield* pullRequests
+            .respondToThread({
+              ...ref,
+              threadId: reviewThreadId,
+              ...(body === undefined ? {} : { body }),
+              ...(resolved === undefined ? {} : { resolved }),
+            })
+            .pipe(Effect.mapError(forgeFailure));
+          if (resolutionError !== undefined) {
+            return yield* new PullRequestForgeError({
+              // A retry with the body would post the reply twice.
+              detail: `The reply was posted, but setting resolved failed: ${resolutionError.message} Retry without body.`,
+              cause: resolutionError,
+            });
+          }
+        } else if (body !== undefined) {
+          yield* pullRequests.comment({ ...ref, body }).pipe(Effect.mapError(forgeFailure));
         }
         return {
           ...identityOf(target),

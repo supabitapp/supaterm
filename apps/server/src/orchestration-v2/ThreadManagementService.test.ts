@@ -10,6 +10,7 @@ import {
   ProjectId,
   ProviderSessionId,
   ProviderThreadId,
+  ProviderTurnId,
   RunId,
   ThreadId,
   TurnItemId,
@@ -516,7 +517,6 @@ it.effect("sendToThread steer starts one turn when no turn is running", () => {
         title: "Steer",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
         createdBy: "user",
@@ -1164,7 +1164,6 @@ it.effect.each([
       title: "Restart interrupt",
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       createdBy: "user",
@@ -1607,7 +1606,6 @@ it.effect("forceStopThread ends the OpenCode server when no other thread is work
           modelSelection: selection,
           runtimePolicy: {
             runtimeMode: "full-access",
-            interactionMode: "default",
             cwd: process.cwd(),
           },
         })

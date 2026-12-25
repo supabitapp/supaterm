@@ -1353,9 +1353,26 @@ describe("AcpRegistryAdapter", () => {
 
   it.effect("a late Copilot reply cannot replace a newer turn's delivered instructions", () =>
     Effect.gen(function* () {
+      const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
+      const instanceId = ProviderInstanceId.make("acp-late-reply");
+      const threadId = ThreadId.make("thread-acp-late-reply");
+      const setTools = (capabilities: string[]) =>
+        mcpSessions.set({
+          environmentId: EnvironmentId.make("environment-acp-late-reply"),
+          threadId,
+          providerSessionId: "mcp-session-acp-late-reply",
+          providerInstanceId: instanceId,
+          endpoint: "http://127.0.0.1:43123/mcp",
+          authorizationHeader: "Bearer fake",
+          browserToolsAvailable: false,
+          capabilities: new Set(capabilities),
+        });
+      yield* setTools([]);
       const replies = [yield* Deferred.make<void>(), yield* Deferred.make<void>()];
       const prompts: Array<string> = [];
       const reg = yield* openRegistryHarness({
+        instanceId,
+        threadId,
         settings: "github-copilot-cli",
         continuationEnabled: false,
         runtime: {
@@ -1372,12 +1389,11 @@ describe("AcpRegistryAdapter", () => {
           }),
         },
       });
-      const planMode = "Supaterm interaction mode: Plan";
-      const defaultMode = "Supaterm interaction mode: Default";
       yield* reg.thread.turn("one");
-      yield* reg.thread.turn("two", { runtimePolicy: { interactionMode: "plan" } });
-      assert.include(prompts[0], defaultMode);
-      assert.include(prompts[1], planMode);
+      yield* setTools(["device"]);
+      yield* reg.thread.turn("two");
+      assert.include(prompts[0], "<supaterm_instructions>");
+      assert.include(prompts[1], "<supaterm_instructions>");
       const settled = reg.thread.currentProviderThread().nativeMetadata?.deliveredInstructions;
       assert.isDefined(settled?.instructions);
 
@@ -1387,10 +1403,11 @@ describe("AcpRegistryAdapter", () => {
       const stored = reg.thread.currentProviderThread().nativeMetadata?.deliveredInstructions;
       assert.deepEqual(stored, settled);
 
-      yield* reg.thread.turn("three", { runtimePolicy: { interactionMode: "plan" } });
-      assert.notInclude(prompts[2], planMode);
+      yield* reg.thread.turn("three");
+      assert.notInclude(prompts[2], "<supaterm_instructions>");
+      yield* setTools([]);
       yield* reg.thread.turn("four");
-      assert.include(prompts[3], defaultMode);
+      assert.include(prompts[3], "<supaterm_instructions>");
     }).pipe(Effect.provide(layerTest)),
   );
 

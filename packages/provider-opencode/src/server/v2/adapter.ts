@@ -705,7 +705,7 @@ const providerErrorFailure = (
   makeProviderFailure({
     message: readableProviderErrorMessage(message, status, response?.body),
     code: type,
-    class: isUsageLimit({ type, message, status }) ? "usage_limit" : "provider_error",
+    class: isUsageLimit({ type, message, status, response }) ? "usage_limit" : "provider_error",
     retryable,
     resetAt: explicitResetAt(message) ?? usageLimitResetAt(response?.body),
   });
@@ -4008,7 +4008,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
               if (!current()) return;
               if (Result.isFailure(result)) {
                 if (result.failure._tag === "SessionNotFoundError") {
-                  yield* finishTurn(state, { status: "interrupted" }, "broken");
+                  yield* finishTurn(state, turn, { status: "interrupted" }, "broken");
                 }
                 return;
               }
@@ -5080,14 +5080,10 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       return state;
     };
 
-    // For a turn whose end was lost, once OpenCode reports its session idle.
-    const finishLostTurn = Effect.fnUntraced(function* (state: ThreadState) {
-      // Its end may still arrive late; unsettled swallows it and makes the next turn await its start.
-      // OpenCode reported it idle, so any later start is a new run.
-      state.unsettled = true;
-      state.unsettledStarted = true;
+    const finishLostTurn = Effect.fnUntraced(function* (state: ThreadState, turn: ActiveTurn) {
+      state.unsettledRun = "started";
       busy.delete(state.sessionId);
-      yield* finishTurn(state, { status: "interrupted" });
+      yield* finishTurn(state, turn, { status: "interrupted" });
     });
 
     /**
@@ -5122,11 +5118,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           // A run that started during the check may postdate OpenCode's answer.
           if (state.starts !== starts) return yield* stillWorking;
           if (state.active !== stopped) return;
-          // Its end may still arrive late; unsettledRun swallows it and makes the next turn await its start.
-          // OpenCode reported it idle, so any later start is a new run.
-          state.unsettledRun = "started";
-          busy.delete(sessionId);
-          yield* finishTurn(state, stopped, { status: "interrupted" });
+          yield* finishLostTurn(state, stopped);
         }),
       );
     });
@@ -6547,6 +6539,32 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           }
           if (turn.unsent) {
             return yield* lock.withPermit(finishTurn(state, turn, { status: "interrupted" }));
+          }
+          if (busy.has(sessionId)) {
+            const starts = state.starts;
+            const active = yield* client.session.active().pipe(
+              Effect.timeout(ACTIVE_CHECK_TIMEOUT),
+              Effect.tapError(() => Effect.sync(releaseInterruptAttempt)),
+            );
+            const settledLostTurn = yield* lock.withPermit(
+              Effect.gen(function* () {
+                if (
+                  state.active !== turn ||
+                  sessionId in active ||
+                  state.starts !== starts ||
+                  streamFailure !== undefined
+                ) {
+                  return false;
+                }
+                for (const session of sessionsOf(state)) {
+                  if (!(session.sessionId in active)) busy.delete(session.sessionId);
+                }
+                yield* finishLostTurn(state, turn);
+                return true;
+              }),
+            );
+            if (settledLostTurn) return yield* cancelStrandedSteers(state);
+            if (state.active !== turn) return;
           }
           releaseInterruptAttempt();
           return yield* new ProviderAdapter.ProviderAdapterProtocolError({

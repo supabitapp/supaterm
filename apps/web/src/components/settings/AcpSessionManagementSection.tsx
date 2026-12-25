@@ -24,8 +24,7 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@supaterm/client-runtime/state/runtime";
-import * as Schema from "effect/Schema";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { ensureLocalApi } from "../../localApi";
 import { serverEnvironment } from "../../state/server";
@@ -138,8 +137,19 @@ function InstanceSessionManagement(
     };
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Retiring a project invalidates its pending operations even when the instance stays mounted.
   }, [projectId]);
-  const [sessions, setSessions] = useState<ReadonlyArray<AcpRegistrySession>>([]);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const createList = () =>
+    projectId === null
+      ? null
+      : createAcpSessionList({
+          environmentId: props.environmentId,
+          instanceId: props.instanceId,
+          projectId,
+        });
+  const [list, setList] = useState(createList);
+  const { sessions, nextCursor } = useSyncExternalStore(
+    list?.subscribe ?? NO_SUBSCRIPTION,
+    list?.getState ?? NO_SESSIONS,
+  );
   const [operations, setOperations] = useState<ReadonlyArray<AcpOperation>>([]);
   const [providers, setProviders] = useState<ReadonlyArray<AcpRegistryConfigurableProvider>>([]);
   const [providerDrafts, setProviderDrafts] = useState<
@@ -148,8 +158,7 @@ function InstanceSessionManagement(
   const [previousProjectId, setPreviousProjectId] = useState(projectId);
   if (previousProjectId !== projectId) {
     setPreviousProjectId(projectId);
-    setSessions([]);
-    setNextCursor(null);
+    setList(createList);
     setOperations((current) => current.filter((operation) => operation.type === "loggingOut"));
     setProviders([]);
     setProviderDrafts({});
@@ -200,37 +209,10 @@ function InstanceSessionManagement(
     const generation = projectGeneration.current;
     const operation = { type: "listing" } as const;
     if (projectId === null || !canStart(operation)) return;
-    const deletedSessionIds = new Set<string>();
-    deletionsDuringList.current = deletedSessionIds;
-    const ownershipUpdates = new Map<string, SessionOwnership>();
-    ownershipDuringList.current = ownershipUpdates;
-    const result = await track(
-      operation,
-      listSessions({
-        environmentId: props.environmentId,
-        input: {
-          instanceId: props.instanceId,
-          projectId,
-          ...(cursor === undefined ? {} : { cursor }),
-        },
-      }),
-    );
-    if (generation !== projectGeneration.current) return;
-    deletionsDuringList.current = null;
-    ownershipDuringList.current = null;
-    if (result._tag === "Success") {
-      // A pending list can return a snapshot taken before a deletion or import completed.
-      const listedSessions = result.value.sessions
-        .filter((session) => !deletedSessionIds.has(session.sessionId))
-        .map((session) => {
-          const ownership = ownershipUpdates.get(session.sessionId);
-          return ownership === undefined ? session : { ...session, ...ownership };
-        });
-      setSessions((current) =>
-        cursor === undefined ? listedSessions : [...current, ...listedSessions],
-      );
-      setNextCursor(result.value.nextCursor ?? result.value.longNextCursor ?? null);
-      return;
+    if (!list) return;
+    const result = await track(operation, list.load(listSessions, cursor));
+    if (result && generation === projectGeneration.current) {
+      reportFailure(gt`Could not list ACP sessions`, result, m);
     }
   };
 
@@ -243,20 +225,9 @@ function InstanceSessionManagement(
       !canStart(operation)
     )
       return;
-    const result = await track(
-      operation,
-      importSession({
-        environmentId: props.environmentId,
-        input: {
-          instanceId: props.instanceId,
-          projectId,
-          sessionId: session.sessionId,
-          title: session.title,
-          updatedAt: session.updatedAt,
-        },
-      }),
-    );
-    if (generation !== projectGeneration.current) return;
+    if (!list) return;
+    const result = await track(operation, list.importSession(session, importSession));
+    if (!result || generation !== projectGeneration.current) return;
     if (result._tag === "Success") {
       toastManager.add({
         type: "success",
@@ -271,20 +242,10 @@ function InstanceSessionManagement(
     const operation = { type: "deleting", sessionId: session.sessionId } as const;
     if (projectId === null || !canStart(operation) || session.importedThreadId !== null) return;
     if (!readEnvironmentScope(props.environmentId, AuthOrchestrationOperateScope)) return;
-    const result = await track(
-      operation,
-      deleteSession({
-        environmentId: props.environmentId,
-        input: { instanceId: props.instanceId, projectId, sessionId: session.sessionId },
-      }),
-    );
-    if (generation !== projectGeneration.current) return;
-    if (result._tag === "Success") {
-      deletionsDuringList.current?.add(session.sessionId);
-      setSessions((current) =>
-        current.filter((candidate) => candidate.sessionId !== session.sessionId),
-      );
-      return;
+    if (!list) return;
+    const result = await track(operation, list.deleteSession(session, deleteSession));
+    if (result && generation === projectGeneration.current) {
+      reportFailure(gt`Could not delete ACP session`, result, m);
     }
   };
 
@@ -506,7 +467,7 @@ function InstanceSessionManagement(
                         disabled={
                           !canOperate ||
                           !canImport ||
-                          !needsImport(session) ||
+                          !needsAcpSessionImport(session) ||
                           !canStart({ type: "importing", sessionId: session.sessionId })
                         }
                         onClick={() => void importNativeSession(session)}

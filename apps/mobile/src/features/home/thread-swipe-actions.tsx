@@ -306,7 +306,10 @@ export function ThreadSwipeable(props: ThreadSwipeableProps) {
         ]}
       >
         <View style={{ backgroundColor: props.backgroundColor }}>
-          {props.children(closeDormant)}
+          {props.children(closeDormant, {
+            accessibilityActions: [],
+            onAccessibilityAction: closeDormant,
+          })}
         </View>
       </View>
     );
@@ -655,7 +658,11 @@ function ThreadSwipeableRow(props: ThreadSwipeableProps) {
             // lets a diagonal swipe scroll the list, which the scroll gate turns into a closed row.
             simultaneousWith={Platform.OS === "ios" ? props.simultaneousWith : undefined}
           >
-            <SwipeableRowChildren render={props.children} close={close} />
+            <SwipeableRowChildren
+              render={props.children}
+              close={close}
+              accessibility={swipeAccessibility}
+            />
           </ReanimatedSwipeable>
         </View>
       </Animated.View>
@@ -664,10 +671,11 @@ function ThreadSwipeableRow(props: ThreadSwipeableProps) {
 }
 
 function SwipeableRowChildren(props: {
-  readonly render: (close: () => void) => ReactNode;
+  readonly render: ThreadSwipeableProps["children"];
+  readonly accessibility: ThreadSwipeAccessibility;
   readonly close: () => void;
 }) {
-  return props.render(props.close);
+  return props.render(props.close, props.accessibility);
 }
 
 function SwipeActionSlot({

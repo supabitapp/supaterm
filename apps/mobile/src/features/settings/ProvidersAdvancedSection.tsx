@@ -10,7 +10,7 @@ import {
 } from "@supaterm/client-runtime/provider-advanced";
 import type { ProvidersEnvironment } from "@supaterm/client-runtime/providers-matrix";
 import { runAtomCommand } from "@supaterm/client-runtime/state/runtime";
-import { idleCompactionPatch, type ServerSettingsPatch } from "@supaterm/contracts/settings";
+import { type ServerSettingsPatch } from "@supaterm/contracts/settings";
 import { useGT, useMessages } from "gt-react-native";
 
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -65,11 +65,9 @@ export function ProvidersAdvancedSection({
       <ScopedSettingChoice
         label={gt`Compact idle threads`}
         targets={idleCompactionTargets(online)}
-        options={idleCompactionOptions(online)}
+        options={idleCompactionOptions}
         text={(mode) => idleCompactionShortLabel(mode, m)}
-        write={(environment, mode) =>
-          update(environment, idleCompactionPatch(current(environment), mode))
-        }
+        write={(environment, mode) => update(environment, { idleCompaction: mode })}
       />
     </SettingsSection>
   );

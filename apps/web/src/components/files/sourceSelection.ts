@@ -179,7 +179,7 @@ function rowOf(node: Node) {
 
 /** The node and offset of a column in a row's text. */
 function pointInRow(row: HTMLElement, column: number): Point {
-  const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+  const walker = row.ownerDocument.createTreeWalker(row, NodeFilter.SHOW_TEXT);
   let left = column;
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const length = node.nodeValue?.length ?? 0;
@@ -617,7 +617,8 @@ export class SourceSelection {
     };
   }
 
-  clear() {
+  /** Drops the selection, but not a press that may be starting the next one. */
+  forget() {
     this.#ends = undefined;
     this.#parked = undefined;
     this.#drawn = undefined;

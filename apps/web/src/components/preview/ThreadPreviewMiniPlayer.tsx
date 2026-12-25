@@ -232,6 +232,7 @@ function BrowserMiniPlayer({ threadRef, tabId, miniPlayer }: Props & { readonly 
               visible
               followSize={false}
               controlPosition="bottom"
+              onControlBarHeight={(height) => useControlBarHeight.setState(height, true)}
               onFirstFrame={() => recordStreamFrame(viewportKey, runtimeTabId)}
               onViewport={(viewport) => recordStreamViewport(viewportKey, viewport)}
               onPopup={(popupTabId) => showPreviewPopup(threadRef, popupTabId, "floating")}

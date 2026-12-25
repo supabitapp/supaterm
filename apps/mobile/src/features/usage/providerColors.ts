@@ -10,6 +10,7 @@ export const PROVIDER_LABEL: Record<UsageProviderKind, string> = {
   antigravity: "Antigravity",
   pi: "Pi",
   muse: "Muse Code",
+  githubCopilot: "GitHub Copilot",
 };
 
 export function providerColors(scheme: "light" | "dark"): Record<UsageProviderKind, string> {

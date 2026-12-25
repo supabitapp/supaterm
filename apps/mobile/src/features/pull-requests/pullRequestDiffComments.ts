@@ -5,7 +5,7 @@ import type {
 } from "@supaterm/contracts/pullRequest";
 import type { NativeReviewDiffRow } from "../diffs/nativeReviewDiffSurface";
 import type { NativeReviewDiffData } from "../review/nativeReviewDiffAdapter";
-import type { PendingReviewComment } from "./pullRequestReviewDrafts";
+import type { PendingReviewComment } from "@supaterm/client-runtime/pull-request-review-drafts";
 import { msg, plural, part, mSource } from "gt-react-native";
 import { type MessageResolver } from "../../i18n/messages";
 

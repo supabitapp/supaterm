@@ -1,10 +1,8 @@
 import { isManagedSettingPath } from "@supaterm/contracts/managedPolicy";
 import {
   type BackgroundActivitySettings,
-  globalIdleCompaction,
   IDLE_COMPACTION_MODES,
   type IdleCompactionMode,
-  readsIdleCompactionModes,
   type ServerSettings,
   type ServerSettingsPatch,
 } from "@supaterm/contracts/settings";
@@ -15,7 +13,6 @@ import {
 import * as Duration from "effect/Duration";
 import { type M, mSource, msg, type Msg, part, plural } from "gt-i18n";
 
-import { idleCompactionModeLabel } from "./contractLabels.ts";
 import type { ProvidersEnvironment } from "./providersMatrix.ts";
 import type { ChoiceTarget } from "./scopedChoice.ts";
 import type { SwitchTarget } from "./scopedSwitch.ts";
@@ -54,21 +51,6 @@ export function backgroundActivityOverrideSettings(
       baseProfile: getBackgroundActivityBaseProfile(current),
       overrides: nextOverrides as BackgroundActivitySettings["overrides"],
     },
-  };
-}
-
-/**
- * Servers store the idle compaction mode differently by version, so selected
- * environments are compared by the mode each resolves to, and "Never" is offered
- * only when every one of them can store it.
- */
-export function scopedIdleCompaction(
-  targets: ReadonlyArray<{ readonly settings: ServerSettings }>,
-) {
-  const modes = targets.map((candidate) => globalIdleCompaction(candidate.settings));
-  return {
-    mixed: modes.some((mode) => mode !== modes[0]),
-    neverAvailable: targets.every((candidate) => readsIdleCompactionModes(candidate.settings)),
   };
 }
 
@@ -174,29 +156,19 @@ export function idleCompactionTargets(
       : [
           {
             environment,
-            value: globalIdleCompaction(environment.config.settings),
-            blocked:
-              settingLock(environment, "idleCompaction", environment.canWriteSettings) ??
-              settingLock(environment, "compactIdleThreads", environment.canWriteSettings),
+            value: environment.config.settings.idleCompaction,
+            blocked: settingLock(environment, "idleCompaction", environment.canWriteSettings),
           },
         ],
   );
 }
 
-/** "Never" only where every environment can store it. */
-export function idleCompactionOptions(
-  environments: ReadonlyArray<ProvidersEnvironment>,
-): ReadonlyArray<IdleCompactionMode> {
-  const { neverAvailable } = scopedIdleCompaction(
-    environments.flatMap(({ config }) => (config === null ? [] : [config])),
-  );
-  return IDLE_COMPACTION_MODES.flatMap(({ value }) =>
-    value === "off" && !neverAvailable ? [] : [value],
-  );
-}
+export const idleCompactionOptions = IDLE_COMPACTION_MODES.map(({ value }) => value);
 
 /** The mode in few enough words for a phone's row; that one is in beta is said under the list. */
 export const idleCompactionShortLabel = (mode: IdleCompactionMode, resolve: M = mSource): string =>
   mode === "beforeCacheExpires"
     ? resolve(msg("Before cache expires"))
-    : idleCompactionModeLabel(mode, resolve);
+    : mode === "onReturn"
+      ? resolve(msg("When you return"))
+      : resolve(msg("Never"));

@@ -129,7 +129,7 @@ export function useShortcutModifierState(ignoreEditable = false): ShortcutModifi
   return useSyncExternalStore(store.subscribe, store.getSnapshot);
 }
 
-export function normalizeModifierKey(key: string): keyof ShortcutModifierState | null {
+function normalizeModifierKey(key: string): keyof ShortcutModifierState | null {
   switch (key) {
     case "Meta":
     case "OS":

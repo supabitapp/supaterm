@@ -89,7 +89,7 @@ export const savePatch = Effect.fn("PullRequestsToolkit.savePatch")(function* (
   const path = yield* Path.Path;
   const dir = path.join(attachmentsDir, "pull-request-diffs");
   const filePath = path.join(dir, fileName);
-  yield* writeFileStringAtomically({ filePath, contents: patch });
+  yield* writeFileStringAtomically({ filePath, contents: patch, mode: 0o600 });
   yield* removeOldPatches(dir).pipe(Effect.ignore({ log: true }));
   return filePath;
 });

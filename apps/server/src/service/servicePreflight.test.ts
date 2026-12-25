@@ -112,8 +112,8 @@ it.each([
   [
     "an old launcher whose installed service already starts a safe one",
     {
-      runningLauncherVersion: "0.1.17-nightly.20261217.6347",
-      nextLauncherVersion: "0.1.18-nightly.20261223.6656",
+      runningLauncherVersion: "26.12.1-nightly.20261201.1",
+      nextLauncherVersion: "26.12.2-nightly.20261223.450",
       restartCommand: "supaterm service restart --base-dir /home/me/.supaterm",
     },
     "Run `supaterm service restart --base-dir /home/me/.supaterm`",
@@ -121,11 +121,11 @@ it.each([
   [
     "an old launcher whose service would start an old launcher again",
     {
-      runningLauncherVersion: "0.1.17-nightly.20261217.6347",
-      nextLauncherVersion: "0.1.17-nightly.20261217.6347",
+      runningLauncherVersion: "26.12.1-nightly.20261201.1",
+      nextLauncherVersion: "26.12.1-nightly.20261201.1",
       restartCommand: "supaterm service restart --base-dir /home/me/.supaterm",
     },
-    "The running supaterm@0.1.17-nightly.20261217.6347 service launcher cannot update safely.",
+    "The running supaterm@26.12.1-nightly.20261201.1 service launcher cannot update safely.",
   ],
   [
     "an unverified running launcher",

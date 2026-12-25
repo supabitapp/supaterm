@@ -55,7 +55,6 @@ const FileTreeRow = memo(function FileTreeRow(props: {
 }) {
   const { path, name, kind, handlers } = props;
   const gt = useGT();
-  const { node, depth } = props.item;
 
   return (
     <Pressable

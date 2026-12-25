@@ -498,7 +498,7 @@ export interface GitHubHeadWorkflowRun {
 }
 
 /** `waitingNodeId` names a run that may only wait for an environment's reviewers. */
-export type UnfinishedWorkflowRunRead = GitHubUnfinishedWorkflowRun & {
+export type UnfinishedWorkflowRunRead = GitHubHeadWorkflowRun & {
   readonly waitingNodeId?: string;
 };
 
@@ -1524,18 +1524,22 @@ export function toHeadWorkflowRuns(
   if (suites == null || nodes.length !== suites.totalCount) return undefined;
   const unfinished: UnfinishedWorkflowRunRead[] = [];
   let awaitingApproval = false;
+  const workflows = new Set<string>();
   for (const { status, conclusion, workflowRun: run } of nodes) {
-    if (run === null) return undefined;
+    if (run === null || workflows.has(run.workflow.id)) return undefined;
+    workflows.add(run.workflow.id);
     awaitingApproval ||= conclusion === "ACTION_REQUIRED";
-    if (!UNFINISHED_WORKFLOW_RUN_STATUSES.has(status.toLowerCase())) continue;
+    const state =
+      UNFINISHED_WORKFLOW_RUN_STATES.get(status.toLowerCase()) ??
+      (conclusion === "STARTUP_FAILURE" ? "startup-failure" : undefined);
+    if (state === undefined) continue;
     const id = Number(workflowRunIdOf(run.url));
     if (!Number.isSafeInteger(id) || id <= 0) return undefined;
     unfinished.push({
-      pullRequestNumbers: [],
       id,
       name: trimmed(run.workflow.name) ?? `Workflow run ${id}`,
       url: run.url,
-      status: "pending",
+      state,
       ...(status === "WAITING" ? { waitingNodeId: run.id } : {}),
     });
   }

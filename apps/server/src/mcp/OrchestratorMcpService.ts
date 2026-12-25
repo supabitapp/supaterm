@@ -85,6 +85,7 @@ import {
 } from "@supaterm/contracts/server";
 import {
   type ModelPreferences,
+  type ServerSettings as ServerSettingsValues,
   resolveProjectProviderInstanceEnabled,
 } from "@supaterm/contracts/settings";
 import { expandAssistantCitationsForProvider } from "@supaterm/shared/assistantCitations";
@@ -1217,7 +1218,7 @@ export function threadListRowFor(
     pullRequests,
     pullRequestCount,
     openPullRequestCount,
-    settled: _settled,
+    done: _done,
     snoozed: _snoozed,
     pinned,
     blockedOnThreadWait,
@@ -2034,55 +2035,55 @@ const make = Effect.gen(function* () {
       })
       .pipe(Effect.mapError(threadManagementFailure));
 
-  const resolveTargetRechecking = (
-    input: Parameters<typeof resolveTarget>[0] & { readonly cwd: string | undefined },
-  ) => {
-    const instanceId =
-      input.target?.providerInstanceId ??
-      (input.target?.driverKind === undefined
-        ? input.parent.thread.modelSelection.instanceId
-        : undefined);
-    const resolved = resolveTarget({
-      ...input,
-      providers: withWorkspaceModels(input.providers, input.cwd),
-    });
-    if (instanceId === undefined) return resolved;
-    const recheck = providerRegistry.awaitFirstCheck(instanceId).pipe(
-      Effect.flatMap(
-        Option.match({
-          onNone: () => providerRegistry.refreshInstance(instanceId),
-          onSome: Effect.succeed,
-        }),
-      ),
-    );
-    const cwd = input.cwd;
-    return resolved.pipe(
-      // The folder can offer options, such as its own agents, that the machine's models lack.
-      Effect.catchIf(
-        (error) => error.code === "invalid_request" && input.target?.options !== undefined,
-        (error) =>
-          cwd === undefined
-            ? Effect.fail(error)
-            : scanWorkspace(instanceId, cwd, { modelsOnly: true }).pipe(
-                Effect.flatMap((providers) =>
-                  resolveTarget({ ...input, providers: withWorkspaceModels(providers, cwd) }),
+  const resolveTargetRechecking = Effect.fn("OrchestratorMcpService.resolveTargetRechecking")(
+    function* (input: Parameters<typeof resolveTarget>[0] & { readonly cwd: string | undefined }) {
+      const instanceId =
+        input.target?.providerInstanceId ??
+        (input.target?.driverKind === undefined
+          ? input.parent.thread.modelSelection.instanceId
+          : undefined);
+      const resolved = resolveTarget({
+        ...input,
+        providers: withWorkspaceModels(input.providers, input.cwd),
+      });
+      if (instanceId === undefined) return yield* resolved;
+      const recheck = providerRegistry.awaitFirstCheck(instanceId).pipe(
+        Effect.flatMap(
+          Option.match({
+            onNone: () => providerRegistry.refreshInstance(instanceId),
+            onSome: Effect.succeed,
+          }),
+        ),
+      );
+      const cwd = input.cwd;
+      return yield* resolved.pipe(
+        // The folder can offer options, such as its own agents, that the machine's models lack.
+        Effect.catchIf(
+          (error) => error.code === "invalid_request" && input.target?.options !== undefined,
+          (error) =>
+            cwd === undefined
+              ? Effect.fail(error)
+              : scanWorkspace(instanceId, cwd, { modelsOnly: true }).pipe(
+                  Effect.flatMap((providers) =>
+                    resolveTarget({ ...input, providers: withWorkspaceModels(providers, cwd) }),
+                  ),
                 ),
+        ),
+        Effect.catchIf(
+          (error) => error.code === "provider_unavailable" || error.code === "model_unavailable",
+          () =>
+            (input.cwd === undefined
+              ? recheck
+              : recheck.pipe(Effect.andThen(scanWorkspace(instanceId, input.cwd)))
+            ).pipe(
+              Effect.flatMap((providers) =>
+                resolveTarget({ ...input, providers: withWorkspaceModels(providers, input.cwd) }),
               ),
-      ),
-      Effect.catchIf(
-        (error) => error.code === "provider_unavailable" || error.code === "model_unavailable",
-        () =>
-          (input.cwd === undefined
-            ? recheck
-            : recheck.pipe(Effect.andThen(scanWorkspace(instanceId, input.cwd)))
-          ).pipe(
-            Effect.flatMap((providers) =>
-              resolveTarget({ ...input, providers: withWorkspaceModels(providers, input.cwd) }),
             ),
-          ),
-      ),
-    );
-  };
+        ),
+      );
+    },
+  );
 
   const instanceDefaultModel = Effect.fn("OrchestratorMcpService.instanceDefaultModel")(function* (
     provider: ServerProvider,
@@ -2234,7 +2235,7 @@ const make = Effect.gen(function* () {
         withLegacyUltracodeEffort(descriptors, inheritedSelection.options),
         descriptors,
       );
-    } else if (input.skipProjectEnablementFilter !== true) {
+    } else if (!input.replayingReceipt) {
       const settings = yield* serverSettings.getSettings.pipe(
         Effect.mapError(() => failure("orchestration_error", "Unable to read server settings.")),
       );

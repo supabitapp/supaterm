@@ -227,6 +227,7 @@ it("follows the selected command across edits only while it remains eligible", a
 });
 
 it("keeps an active @ search open when text changes before selection catches up", async () => {
+  mocks.draftSelection.mockReturnValue(null);
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   let menu: ReturnType<typeof useComposerCommandMenu> | undefined;
   function Probe({ text }: { text: string }) {

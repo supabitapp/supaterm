@@ -9174,7 +9174,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         : yield* lostWorkOwner(taskSourceRun, projection.providerTurns).pipe(
             mapDispatchError(command),
           );
-    const continuedTaskId = taskOwnerRun?.delegatedTaskId;
+    let continuedTaskId = taskOwnerRun?.delegatedTaskId;
 
     // Idle compaction gives the agent no turn in which to keep its thread open again.
     if (
@@ -15183,7 +15183,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     disposes: "wake" | "cohort" = "wake",
   ) {
     const {
-      thread: currentThread,
       runs: [queuedRun],
       messages,
     } = yield* loadProjectionForCommand(command, ["runs", "messages"], {
@@ -20838,9 +20837,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                 });
                 return { run, dispatch };
               }
-              if (isActiveRun(run)) {
+              if (isInterruptibleRun(run)) {
                 if (
-                  projection.runs.some((other) => other.ordinal > run.ordinal && isActiveRun(other))
+                  projection.runs.some(
+                    (other) => other.ordinal > run.ordinal && isInterruptibleRun(other),
+                  )
                 ) {
                   return { run };
                 }

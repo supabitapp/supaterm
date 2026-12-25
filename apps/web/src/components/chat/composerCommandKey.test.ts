@@ -101,7 +101,7 @@ it.each([
   ["README.md an", false],
 ])("Escape for an @%s search without results is taken: %s", (query, taken) => {
   const { input } = setup(`@${query}`, true);
-  const onKey = composerCommandKeyHandler({
+  const { onComposerCommandKey: onKey } = composerCommandKeyHandler({
     ...input,
     resolveActiveComposerTrigger: () => ({
       trigger: { kind: "path", query, rangeStart: 0, rangeEnd: query.length + 1 },

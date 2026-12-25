@@ -55,9 +55,7 @@ export function usageSourceId(
   return UsageLimitSourceId.make(id);
 }
 
-/** Whether a source can be saved with this address. A hub's is checked when it is first read. */
-export function isUsageSourceUrl(kind: UsageSourceKind, url: string): boolean {
-  if (kind !== "http") return url !== "";
+export function isUsageSourceUrl(url: string): boolean {
   const endpoint = parseUrl(url);
   return (
     endpoint !== null &&
@@ -210,7 +208,7 @@ export function usageSourceView(
   const key = secretSettingDraftValue(form.key, secretSources);
   const managementKey = typeof key === "string" ? key.trim() : key;
   const problems = new Map<UsageSourceProblem, string>();
-  if (!isUsageSourceUrl(form.kind, url)) {
+  if (!isUsageSourceUrl(url)) {
     problems.set(
       "url",
       url === ""

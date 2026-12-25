@@ -245,7 +245,7 @@ describe.skipIf(!symlinksSupported)("worktree checkout cache", () => {
   it.effect("moves a clone prepared before the commit was known, and deletes an unused one", () =>
     Effect.gen(function* () {
       const cacheDir = yield* Effect.gen(function* () {
-        const fixture = yield* setup;
+        const fixture = yield* setup();
         yield* fixture.build(yield* fixture.create("base", "main", false));
         yield* Effect.gen(function* () {
           const unused = yield* fixture.prepare;
@@ -274,7 +274,7 @@ describe.skipIf(!symlinksSupported)("worktree checkout cache", () => {
   it.effect("cancelling during the clone leaves no worktree, branch or clone behind", () =>
     Effect.gen(function* () {
       const cacheDir = yield* Effect.gen(function* () {
-        const fixture = yield* setup;
+        const fixture = yield* setup();
         yield* fixture.build(yield* fixture.create("base", "main", false));
         const worktrees = sh(fixture.repo, ["worktree", "list"]);
         const branches = sh(fixture.repo, ["branch", "--list"]);

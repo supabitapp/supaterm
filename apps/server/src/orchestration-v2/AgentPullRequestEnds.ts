@@ -1,10 +1,12 @@
 import type { ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { PullRequestDetail } from "@supaterm/contracts/pullRequest";
+import type { ThreadPullRequestKey } from "@supaterm/contracts/threadPullRequest";
 import * as Context from "effect/Context";
 import * as Layer from "effect/Layer";
 
 /** A merge or close command an agent ran, with the pull requests it names. */
 export interface AgentPullRequestEnd {
-  readonly named: ReadonlySet<number> | "any";
+  readonly matches: (key: ThreadPullRequestKey, state?: PullRequestDetail["state"]) => boolean;
   readonly succeeded: boolean;
 }
 
@@ -19,6 +21,3 @@ export class AgentPullRequestEnds extends Context.Service<
 >()("supaterm/orchestration-v2/AgentPullRequestEnds") {}
 
 export const layer = Layer.sync(AgentPullRequestEnds, () => ({ byThread: new Map() }));
-
-export const endsPullRequest = ({ named }: AgentPullRequestEnd, number: number) =>
-  named === "any" || named.has(number);

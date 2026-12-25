@@ -46,14 +46,7 @@ export function AddUsageLimitSourceDialog({
   const managementKey = typeof keyDraft === "string" ? keyDraft.trim() : keyDraft;
   const trimmedUrl = url.trim();
   const http = kind === "http";
-  const endpoint = parseUrl(trimmedUrl);
-  const canSave =
-    keyValid &&
-    endpoint !== null &&
-    /^https?:$/.test(endpoint.protocol) &&
-    !endpoint.username &&
-    !endpoint.password &&
-    (http || managementKey !== "");
+  const canSave = keyValid && isUsageSourceUrl(trimmedUrl) && (http || managementKey !== "");
 
   const reset = () => {
     setLabel("");

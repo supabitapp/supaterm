@@ -1639,9 +1639,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     workspaceSkillsScanning,
   });
 
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- search results from the server decide whether text typed past a space is still a name
+  useLayoutEffect(() => {
+    if (settledComposerTrigger !== composerTrigger) {
+      settleComposerTrigger(composerTrigger, settledComposerTrigger);
+    }
+  });
   const isSlashSkillTrigger = composerTrigger?.kind === "slash-skill";
   const composerMenuOpen =
-    composerTrigger !== null && (!isSlashSkillTrigger || composerMenuItems.length > 0);
+    isComposerMenuShown(composerTrigger, composerMenuItems.length) &&
+    (!isSlashSkillTrigger || composerMenuItems.length > 0);
   const composerMenuSearchKey = composerTrigger
     ? `${composerSuggestionListId}:${composerTrigger.kind}:${composerTrigger.query.trim().toLowerCase()}`
     : null;
@@ -2485,13 +2492,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         })
       : undefined;
   const speechInput = useEnvironmentSpeechInput({
-    acceptsAudio,
-    attachAudio: async (wav, addition) => {
-      const file = recordingFile(wav);
-      const { staged } = await stageComposerAttachments([file], { addition });
-      if (!staged) throw new Error(gt`Could not finish voice recording.`);
-      saveVoiceRecording(file);
-    },
+    allowDraftEdits: true,
+    waitForDraft: (signal) => composerEditorRef.current?.waitForComposition(signal),
+    waitForSubmission: (signal) => pendingDraftWork.wait(attachmentTargetKey, signal),
     environmentId,
     projectId: activeProjectId,
     ownerKey: questionAttachmentTarget ?? composerDraftTargetKey,

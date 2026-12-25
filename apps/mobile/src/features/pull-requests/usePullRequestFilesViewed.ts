@@ -11,7 +11,7 @@ import {
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { pullRequestTarget, type PullRequestParams } from "./usePullRequestDiff";
-import { pullRequestReviewKey } from "./pullRequestReviewDrafts";
+import { pullRequestReviewKey } from "@supaterm/client-runtime/pull-request-review-drafts";
 import { viewedOverlay, type ViewedState } from "./pullRequestFilesViewed";
 import { msg, useMessages } from "gt-react-native";
 

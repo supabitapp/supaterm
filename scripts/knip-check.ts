@@ -10,14 +10,11 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Command from "effect/cli/Command";
 import * as Flag from "effect/cli/Flag";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-
-const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
 // Files that decide how an import resolves or what Knip reports, beyond the
 // source file that holds the import.
@@ -106,9 +103,6 @@ export const knipCheck = Effect.fn("knipCheck")(function* (input: {
     }
   }
 
-  const preprocessorOptions = yield* encodeJson(
-    Option.isSome(current) ? { verdicts: path.join(cacheDir, "schemas.json") } : {},
-  );
   const exitCode = yield* Effect.scoped(
     Effect.gen(function* () {
       const handle = yield* spawner.spawn(
@@ -122,8 +116,6 @@ export const knipCheck = Effect.fn("knipCheck")(function* (input: {
             "--no-config-hints",
             "--preprocessor",
             preprocessor,
-            "--preprocessor-options",
-            preprocessorOptions,
             ...(Option.isSome(current) ? ["--cache", "--cache-location", cacheDir] : []),
           ],
           { cwd, stdin: "inherit", stdout: "inherit", stderr: "inherit" },

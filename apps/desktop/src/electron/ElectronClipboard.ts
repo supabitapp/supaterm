@@ -4,7 +4,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Electron from "electron";
 
-import { isWaylandSession } from "../snapShot/snapShot.ts";
+import { isWaylandSession } from "../app/linuxSession.ts";
 
 class ClipboardWriteError extends Schema.TaggedError<ClipboardWriteError>()("ClipboardWriteError", {
   cause: Schema.Defect(),

@@ -30,8 +30,9 @@ import {
   toMergeability,
   type GitHubPullRequestListItem,
   type GitHubViewerAccess,
-  type GitHubHeadWorkflowRun,
+  type GitHubPullRequestCore,
   type GitHubWorkflowRunApproval,
+  type GitHubHeadWorkflowRun,
 } from "./gitHubPullRequestJson.ts";
 import { withMissingWorkflowChecks, withWorkflowApprovals } from "./gitHubWorkflowChecks.ts";
 import { definition } from "../shared/definition.ts";
@@ -302,7 +303,10 @@ export const make = Effect.gen(function* () {
     capacity: SEARCH_COVERAGE_CAPACITY,
     timeToLive: (exit) => (Exit.isSuccess(exit) ? SEARCH_COVERAGE_TTL : Duration.zero),
   });
-  const coverageOf = (input: ListAcrossInput, repository: string) =>
+  const coverageOf = (
+    input: Pick<ListAcrossInput, "cwd" | "host" | "viewer">,
+    repository: string,
+  ) =>
     new RepositoryLookup(
       [input.host, repository],
       Effect.suspend(() =>
@@ -422,11 +426,14 @@ export const make = Effect.gen(function* () {
   const readUnfinishedRuns = (
     input: NumberedRef,
     pullRequest: Pick<GitHubPullRequestCore, "state" | "headSha" | "workflowRuns">,
-  ) =>
+  ): Effect.Effect<
+    ReadonlyArray<GitHubHeadWorkflowRun> | null,
+    GitHubPullRequestApi.GitHubPullRequestApiError
+  > =>
     pullRequest.state !== "open" || pullRequest.headSha == null
       ? Effect.succeed([])
       : cli
-          .listUnfinishedWorkflowRuns({
+          .listHeadWorkflowRuns({
             ...input,
             headSha: pullRequest.headSha,
             runs: pullRequest.workflowRuns?.unfinished,
@@ -434,7 +441,7 @@ export const make = Effect.gen(function* () {
           .pipe(
             Effect.catchIf(
               (error) => !isRateLimited(error),
-              () => Effect.succeed([]),
+              () => Effect.succeed(null),
             ),
           );
 
@@ -451,7 +458,7 @@ export const make = Effect.gen(function* () {
       ...pullRequest,
       author: withAvatar(pullRequest.author, new Map(), input.host),
       checks: withWorkflowApprovals(
-        withUnfinishedWorkflowRuns(pullRequest.checks, unfinishedRuns),
+        withMissingWorkflowChecks(pullRequest.checks, unfinishedRuns),
         approvals.runs,
         approvals.unavailable,
       ),
@@ -467,7 +474,7 @@ export const make = Effect.gen(function* () {
     return {
       state: read.state,
       headSha: read.headSha,
-      checks: withUnfinishedWorkflowRuns(read.checks, yield* readUnfinishedRuns(input, read)),
+      checks: withMissingWorkflowChecks(read.checks, yield* readUnfinishedRuns(input, read)),
       workflowApprovalsRequired: 0,
     };
   });
@@ -565,6 +572,7 @@ export const make = Effect.gen(function* () {
                   cwd: input.cwd,
                   host: input.host,
                   repositories,
+                  brief: input.brief,
                   state: input.state,
                   involvement,
                   viewer: input.viewer,
@@ -601,7 +609,11 @@ export const make = Effect.gen(function* () {
             answers.map(({ batch }) => batch),
             input.limit,
           );
-          return resolveMergeability(input, page.items).pipe(
+          return (
+            input.brief === true
+              ? Effect.succeed(page.items)
+              : resolveMergeability(input, page.items)
+          ).pipe(
             Effect.map((items) => ({
               truncated: page.truncated,
               items: items.map((item) => ({

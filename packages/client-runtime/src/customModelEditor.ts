@@ -5,6 +5,7 @@ import type { ServerProviderModel } from "@supaterm/contracts/server";
 import {
   type CustomModelDefinition,
   createModelCapabilities,
+  filterCustomModelCapabilities,
   normalizeCustomModelSlug,
   readCustomModelEntries,
   toCustomModelSetting,
@@ -83,7 +84,6 @@ const DESCRIPTOR_PRESETS_BY_KIND: Partial<
         { id: "max", label: msg({ context: "reasoning level" })`Max` },
       ],
     },
-    { id: "fastMode", label: msg({ context: "model option name" })`Fast Mode`, type: "boolean" },
     { id: "thinking", label: msg({ context: "model option name" })`Thinking`, type: "boolean" },
   ],
   [ProviderDriverKind.make("cursor")]: [
@@ -95,6 +95,14 @@ const DESCRIPTOR_PRESETS_BY_KIND: Partial<
     },
     { id: "fastMode", label: msg({ context: "model option name" })`Fast Mode`, type: "boolean" },
     { id: "thinking", label: msg({ context: "model option name" })`Thinking`, type: "boolean" },
+  ],
+  [ProviderDriverKind.make("grok")]: [
+    {
+      id: "reasoningEffort",
+      label: msg({ context: "model option name" })`Reasoning`,
+      type: "select",
+      choices: EFFORT_CHOICES,
+    },
   ],
   [ProviderDriverKind.make("githubCopilot")]: [
     {
@@ -218,20 +226,25 @@ function descriptorToEditor(descriptor: ProviderOptionDescriptor): EditorDescrip
   };
 }
 
-export function draftFromDefinition(entry: CustomModelDefinition): CustomModelDraft {
+export function draftFromDefinition(
+  entry: CustomModelDefinition,
+  driverKind: ProviderDriverKind | null = null,
+): CustomModelDraft {
   return {
     slug: entry.slug,
     name: entry.name === entry.slug ? "" : entry.name,
-    descriptors: (entry.capabilities?.optionDescriptors ?? []).map(descriptorToEditor),
+    descriptors: (
+      filterCustomModelCapabilities(driverKind, entry.capabilities)?.optionDescriptors ?? []
+    ).map(descriptorToEditor),
   };
 }
 
 /** Claude context choices require runtime suffix mappings that custom entries do not carry. */
-function descriptorsFromCapabilities(
+export function descriptorsFromCapabilities(
   capabilities: ModelCapabilities | null | undefined,
   driverKind: ProviderDriverKind | null,
 ): EditorDescriptor[] {
-  return (capabilities?.optionDescriptors ?? [])
+  return (filterCustomModelCapabilities(driverKind, capabilities)?.optionDescriptors ?? [])
     .filter((descriptor) => driverKind !== "claudeAgent" || descriptor.id !== "contextWindow")
     .map(descriptorToEditor);
 }
@@ -473,11 +486,18 @@ export type CustomModelMode =
   | { readonly kind: "add" }
   | { readonly kind: "edit"; readonly entry: CustomModelDefinition };
 
-export const customModelDraft = (mode: CustomModelMode): CustomModelDraft =>
-  mode.kind === "add" ? EMPTY_CUSTOM_MODEL : draftFromDefinition(mode.entry);
+export const customModelDraft = (
+  mode: CustomModelMode,
+  driver: ProviderDriverKind | null = null,
+): CustomModelDraft =>
+  mode.kind === "add" ? EMPTY_CUSTOM_MODEL : draftFromDefinition(mode.entry, driver);
 
 /** Whether closing the form would lose something, incomplete options included. */
-function customModelDraftChanged(mode: CustomModelMode, draft: CustomModelDraft): boolean {
+function customModelDraftChanged(
+  mode: CustomModelMode,
+  draft: CustomModelDraft,
+  driver: ProviderDriverKind | null,
+): boolean {
   const content = ({ slug, name, descriptors }: CustomModelDraft) =>
     JSON.stringify([
       slug,
@@ -487,7 +507,7 @@ function customModelDraftChanged(mode: CustomModelMode, draft: CustomModelDraft)
         choices.map(({ key: _choiceKey, ...choice }) => choice),
       ]),
     ]);
-  return content(draft) !== content(customModelDraft(mode));
+  return content(draft) !== content(customModelDraft(mode, driver));
 }
 
 /** What to ask before the form closes, or null when closing it loses nothing. */
@@ -495,6 +515,7 @@ export const customModelCloseQuestion = (
   mode: CustomModelMode,
   draft: CustomModelDraft,
   saving: boolean,
+  driver: ProviderDriverKind | null = null,
 ) =>
   saving
     ? {
@@ -503,7 +524,7 @@ export const customModelCloseQuestion = (
         stay: msg("Keep open"),
         leave: msg("Close"),
       }
-    : customModelDraftChanged(mode, draft)
+    : customModelDraftChanged(mode, draft, driver)
       ? {
           title: msg("Discard changes?"),
           message: msg("Your unsaved changes will be lost."),

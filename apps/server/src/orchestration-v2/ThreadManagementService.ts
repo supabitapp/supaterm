@@ -1295,7 +1295,7 @@ const make = Effect.gen(function* () {
         followed.add(next.id);
         latest = next;
       }
-      const terminal = isTerminalRunStatus(latest.status);
+      const terminal = isOrchestrationV2RunSettled(latest.status);
       const pending =
         terminal && follows(latest) && (yield* orchestrator.restartContinuationPending(latest));
       const run =

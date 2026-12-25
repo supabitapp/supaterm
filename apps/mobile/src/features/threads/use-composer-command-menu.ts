@@ -661,7 +661,7 @@ export function useComposerCommandMenu({
         ...environmentItems,
         ...matchComposerModelItems(
           composerModelCandidates(serverConfigForCwd(serverConfig, projectCwd), projectId),
-          trigger.query,
+          pathQuery,
         ),
         ...(environmentId
           ? matchComposerProjectItems({ projects, environmentId, query: pathQuery }).map(

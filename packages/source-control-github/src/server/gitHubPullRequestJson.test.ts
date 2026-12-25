@@ -1363,7 +1363,7 @@ describe("pull request watch fingerprints", () => {
 
 describe("head workflow runs", () => {
   const url = "https://github.com/acme/web/actions/runs/51531903326";
-  const run = { __typename: "WorkflowRun", id: "WFR_1", url, workflow: { name: "CI" } };
+  const run = { __typename: "WorkflowRun", id: "WFR_1", url, workflow: { id: "WF_1", name: "CI" } };
   const suite = { status: "COMPLETED", conclusion: "SUCCESS", workflowRun: run };
   const read = (suites: ReadonlyArray<Record<string, unknown>>, totalCount = suites.length) =>
     toHeadWorkflowRuns({
@@ -1378,15 +1378,22 @@ describe("head workflow runs", () => {
   it.each([
     { name: "a run the credential may not see", runs: read([{ ...suite, workflowRun: null }]) },
     { name: "more suites than one page", runs: read([suite], 101) },
+    {
+      name: "a queued run the same workflow may have superseded",
+      runs: read([
+        { ...suite, status: "QUEUED", conclusion: null },
+        { ...suite, workflowRun: { ...run, id: "WFR_2", url: url + "1" } },
+      ]),
+    },
   ])("does not vouch for $name", ({ runs }) => {
     expect(runs).toBeUndefined();
   });
 
   it("reports a queued run that has no jobs yet and one held for approval", () => {
     const queued = { ...suite, status: "QUEUED", conclusion: null };
-    expect(read([suite, queued])).toEqual({
+    expect(read([queued])).toEqual({
       awaitingApproval: false,
-      unfinished: [{ pullRequestNumbers: [], id: 51531903326, name: "CI", url, status: "pending" }],
+      unfinished: [{ id: 51531903326, name: "CI", url, state: "queued" }],
     });
     expect(read([{ ...suite, conclusion: "ACTION_REQUIRED" }])).toEqual({
       awaitingApproval: true,

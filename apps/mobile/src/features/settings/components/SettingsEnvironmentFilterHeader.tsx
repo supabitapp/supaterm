@@ -36,9 +36,9 @@ export function useSettingsEnvironmentMenu({
     },
     ...availableTargets.map((entry) => ({
       id: `environment:${entry.environmentId}`,
-      title: entry.label,
+      title: relayLabels.get(entry.environmentId) ?? entry.label,
       icon: ENVIRONMENT_MACHINE_SYMBOLS[resolveEnvironmentMachineKind(entry.serverConfig)],
-      subtitle: entry.displayUrl ?? undefined,
+      subtitle: entry.displayUrl ? connectionAddressLabel(entry.displayUrl) : undefined,
       selected: selectedIds === null || selectedIds.has(entry.environmentId),
       onPress: () => toggleEnvironment(entry.environmentId),
     })),

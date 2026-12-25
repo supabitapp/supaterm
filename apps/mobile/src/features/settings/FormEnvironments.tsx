@@ -37,7 +37,7 @@ export function FormEnvironments<Environment extends MatrixEnvironment>(props: {
         return (
           <ListChoiceRow
             key={environment.environmentId}
-            multiple
+            role="checkbox"
             label={environment.label}
             leading={
               <EnvironmentMachineSymbol

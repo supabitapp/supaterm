@@ -9,10 +9,6 @@ import {
   hasPendingKeys,
   movePendingKeys,
 } from "./components/chat/pendingKeys";
-import {
-  countPreparingComposerImages,
-  movePreparingComposerImagesToThread,
-} from "./components/chat/preparingComposerImages";
 import { base64Bytes } from "./lib/base64";
 import {
   composerFileAttachmentMimeType,
@@ -20,6 +16,7 @@ import {
   rememberComposerImageBytes,
 } from "./components/chat/composerAttachmentFiles";
 import {
+  countPreparingComposerImages,
   movePreparingComposerImagesToThread,
   readPreparingComposerImageTargetKeys,
   subscribePreparingComposerImages,
@@ -87,7 +84,6 @@ import {
 import { subscribeMovedThreadDrafts } from "@supaterm/client-runtime/state/peerLinks";
 import { waitForDraftHeroTransition } from "./components/chat/draftHeroTransition";
 import { readThreadPreviewState } from "./previewStateStore";
-import { getLocalStorageItem } from "./hooks/useLocalStorage";
 import {
   readInstanceCustomModels,
   resolveAppModelSelection,
@@ -154,7 +150,9 @@ export { DraftId };
 const COMPOSER_PERSIST_DEBOUNCE_MS = 300;
 
 // Keep the immutable state until flush.
-type ComposerPersistState = { capturedState: ComposerDraftStoreState };
+type ComposerPersistState =
+  | { capturedState: ComposerDraftStoreState }
+  | PersistedComposerDraftStoreState;
 
 const composerDraftBaseStorage =
   typeof localStorage !== "undefined" ? localStorage : createMemoryStorage();
@@ -187,11 +185,6 @@ function readStoredComposerDraftState(): PersistedComposerDraftStoreState | null
   } catch {}
   composerDraftImages.restore(parsed);
   return parsed?.version === COMPOSER_DRAFT_STORAGE_VERSION ? parsed.state : null;
-}
-
-/** Drafts saved by every tab, including ones this tab never loaded into memory. */
-export function readStoredComposerDrafts() {
-  return Object.values(readStoredComposerDraftState()?.draftsByThreadKey ?? {});
 }
 
 /** Writes only what this tab changed since its last write over what other tabs saved since. */
@@ -303,8 +296,6 @@ const composerPersistStorage: PersistStorage<ComposerPersistState> = {
     if (typeof raw !== "string") {
       return null;
     }
-    // Parsed persisted JSON. `merge` normalizes it from unknown,
-    // so the cast mirrors the one zustand's createJSONStorage performs.
     const parsed = JSON.parse(raw) as StorageValue<PersistedComposerDraftStoreState>;
     composerDraftImages.restore(parsed);
     try {
@@ -485,6 +476,7 @@ const PersistedComposerDraftStoreState = Schema.Struct({
   stickyActiveProvider: Schema.optionalKey(Schema.NullOr(ProviderInstanceId)),
 });
 type PersistedComposerDraftStoreState = typeof PersistedComposerDraftStoreState.Type;
+const decodePersistedDraftThread = Schema.decodeUnknownOption(PersistedDraftThreadState);
 
 export interface ComposerContextAddOptions {
   appendReference?: boolean;
@@ -758,7 +750,11 @@ interface ComposerDraftStoreState {
     threadRef: ComposerThreadTarget,
     runtimeMode: RuntimeMode | null | undefined,
   ) => void;
-  addImage: (threadRef: ComposerThreadTarget, image: ComposerImageAttachment) => boolean;
+  addImage: (
+    threadRef: ComposerThreadTarget,
+    image: ComposerImageAttachment,
+    addition?: AttachmentAddition,
+  ) => boolean;
   addImages: (
     threadRef: ComposerThreadTarget,
     images: ComposerImageAttachment[],
@@ -4247,7 +4243,12 @@ export function subscribeMovedComposerDrafts(
     ...input,
     draftKeysAtom,
     move: (from, to) => {
-      if (!canMoveComposerDraft(from) || hasPendingKeys(composerTargetKey(to))) return;
+      if (
+        !canMoveComposerDraft(from) ||
+        hasPendingKeys(composerTargetKey(to)) ||
+        countPreparingComposerImages(composerTargetKey(to)) > 0
+      )
+        return;
       const state = composerDraftStore.getState();
       if (composerDraftHasUserContent(state.getComposerDraft(to))) return;
       const upload = state

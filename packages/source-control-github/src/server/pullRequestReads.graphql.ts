@@ -40,13 +40,13 @@ export const CheckContextStatusContext = Schema.Struct({
 export interface CheckContextStatusContext extends Schema.Struct.Type<typeof CheckContextStatusContext.fields> {}
 
 /** A workflow contains meta information about an Actions workflow file. */
-export const CheckSuiteWorkflowRunWorkflowWorkflow = Schema.Struct({
+export const Workflow = Schema.Struct({
   /** The Node ID of the Workflow object */
   id: Shared.ID,
   /** The name of the workflow. */
   name: Schema.String
 })
-export interface CheckSuiteWorkflowRunWorkflowWorkflow extends Schema.Struct.Type<typeof CheckSuiteWorkflowRunWorkflowWorkflow.fields> {}
+export interface Workflow extends Schema.Struct.Type<typeof Workflow.fields> {}
 
 /** A workflow run. */
 export const CheckSuiteWorkflowRunWorkflowRun = Schema.Struct({
@@ -55,7 +55,7 @@ export const CheckSuiteWorkflowRunWorkflowRun = Schema.Struct({
   /** A number that uniquely identifies this workflow run in its parent workflow. */
   runNumber: Shared.Int,
   /** The workflow executed in this workflow run. */
-  workflow: CheckSuiteWorkflowRunWorkflowWorkflow
+  workflow: Workflow
 })
 export interface CheckSuiteWorkflowRunWorkflowRun extends Schema.Struct.Type<typeof CheckSuiteWorkflowRunWorkflowRun.fields> {}
 
@@ -1605,13 +1605,6 @@ export declare namespace PullRequestBaseMergeRules {
   export type Result = typeof PullRequestBaseMergeRules.result.Type
 }
 
-/** A workflow contains meta information about an Actions workflow file. */
-export const NodesWorkflowRunWorkflowWorkflow = Schema.Struct({
-  /** The name of the workflow. */
-  name: Schema.String
-})
-export interface NodesWorkflowRunWorkflowWorkflow extends Schema.Struct.Type<typeof NodesWorkflowRunWorkflowWorkflow.fields> {}
-
 /** A workflow run. */
 export const NodesWorkflowRunWorkflowRun = Schema.Struct({
   /** The Node ID of the WorkflowRun object */
@@ -1619,7 +1612,7 @@ export const NodesWorkflowRunWorkflowRun = Schema.Struct({
   /** The HTTP URL for this workflow run */
   url: Shared.URI,
   /** The workflow executed in this workflow run. */
-  workflow: NodesWorkflowRunWorkflowWorkflow
+  workflow: Workflow
 })
 export interface NodesWorkflowRunWorkflowRun extends Schema.Struct.Type<typeof NodesWorkflowRunWorkflowRun.fields> {}
 
@@ -1705,7 +1698,7 @@ export const PullRequestCheckContexts = GraphQL.query("PullRequestCheckContexts"
       { name: "workflowRuns", body: "Boolean!" }
     ],
     selections: [
-      { name: "repository", body: ["(owner:$", "owner", " name:$", "name", "){pullRequest(number:$", "number", "){state headRefOid commits(last:1){nodes{commit{checkSuites(first:100 filterBy:{appId:15368})@include(if:$", "workflowRuns", "){totalCount nodes{status conclusion workflowRun{id url workflow{name}}}}statusCheckRollup{state contexts(first:100 after:$", "after", "){nodes{__typename...", "CheckContext", "}pageInfo{hasNextPage endCursor}}}}}}}}"] }
+      { name: "repository", body: ["(owner:$", "owner", " name:$", "name", "){pullRequest(number:$", "number", "){state headRefOid commits(last:1){nodes{commit{checkSuites(first:100 filterBy:{appId:15368})@include(if:$", "workflowRuns", "){totalCount nodes{status conclusion workflowRun{id url workflow{id name}}}}statusCheckRollup{state contexts(first:100 after:$", "after", "){nodes{__typename...", "CheckContext", "}pageInfo{hasNextPage endCursor}}}}}}}}"] }
     ],
     fragments: [
       { name: "CheckContext", body: ["on StatusCheckRollupContext{__typename...CheckContextBase...on StatusContext{isRequired(pullRequestNumber:$", "number", ")@include(if:$", "required", ")}...on CheckRun{pendingDeploymentRequest@include(if:$", "required", "){...DeploymentReviewers}isRequired(pullRequestNumber:$", "number", ")@include(if:$", "required", ")}}"] },
@@ -3171,4 +3164,4 @@ export declare namespace PullRequestSourceBranch {
 }
 
 /** Every operation in pullRequestReads.graphql. */
-export const PullRequestReadsGraphQLGroup = GraphQLGroup.make(ViewerIdentity, ActorAvatars, WaitingWorkflowRuns, PullRequestCore, PullRequestOverview, PullRequestCoreEnterprise, PullRequestCoreLegacy, PullRequestBaseMergeRules, PullRequestCheckContexts, PullRequestCheckContextsLegacy, PullRequestPreview, PullRequestActivity, PullRequestActivityLegacy, PullRequestCommitStats, PullRequestHeads, PullRequestNodeId, PullRequestSubject, ViewerPermissions, SubjectPermissions, ReviewerCandidates, ReviewerCandidatesLegacy, LabelCandidates, RepositoryLabels, RepositoryReferences, RepositoryAuthors, PullRequestFilesViewed, PullRequestFileStats, PullRequestMergeMessage, PullRequestMergeMessageLegacy, PullRequestActionState, PullRequestActionStateEnterprise, PullRequestActionStateLegacy, PullRequestBranchToDelete, PullRequestSourceBranch)
+export const PullRequestReadsGraphQLGroup = GraphQLGroup.make(ViewerIdentity, ActorAvatars, WaitingWorkflowRuns, PullRequestCore, PullRequestOverview, PullRequestMergeState, PullRequestCoreEnterprise, PullRequestCoreLegacy, PullRequestBaseMergeRules, PullRequestCheckContexts, PullRequestCheckContextsLegacy, PullRequestPreview, PullRequestActivity, PullRequestActivityLegacy, PullRequestCommitStats, PullRequestHeads, PullRequestNodeId, PullRequestSubject, ViewerPermissions, SubjectPermissions, ReviewerCandidates, ReviewerCandidatesLegacy, LabelCandidates, RepositoryLabels, RepositoryReferences, RepositoryAuthors, PullRequestFilesViewed, PullRequestFileStats, PullRequestMergeMessage, PullRequestMergeMessageLegacy, PullRequestActionState, PullRequestActionStateEnterprise, PullRequestActionStateLegacy, PullRequestBranchToDelete, PullRequestSourceBranch)

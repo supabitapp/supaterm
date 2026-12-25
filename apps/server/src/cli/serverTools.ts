@@ -14,7 +14,6 @@ import * as Runtime from "effect/Runtime";
 import * as Schema from "effect/Schema";
 import * as GlobalFlag from "effect/cli/GlobalFlag";
 
-import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as ServerConfig from "../config.ts";
 import { mcpToolSession, type McpToolSession } from "../mcp/AcpMcpStdioBridge.ts";
 import { expandHomePath } from "../os-jank.ts";
@@ -171,6 +170,7 @@ export const withServerTools = Effect.fn("cli.serverTools.withServerTools")(func
     });
   }
   yield* requireMatchingServerVersion(runtimeState.value);
+  const EnvironmentAuth = yield* Effect.promise(() => import("../auth/EnvironmentAuth.ts"));
   const origin = runtimeState.value.origin;
   return yield* Effect.gen(function* () {
     const environmentAuth = yield* EnvironmentAuth.EnvironmentAuth;
@@ -295,6 +295,11 @@ export const resolveProject = Effect.fn("cli.serverTools.resolveProject")(functi
     );
   const resolvedTarget = yield* resolveExisting(requestedPath);
   const target = resolvedTarget ?? requestedPath;
+  const trimmedId = identifier.trim();
+  if (resolvedTarget === undefined && trimmedId !== identifier) {
+    const project = projects.find((project) => project.id === trimmedId);
+    if (project !== undefined) return project;
+  }
   const roots = yield* Effect.forEach(projects, (project) =>
     Effect.map(resolveExisting(project.workspaceRoot), (resolved) => ({
       project,
@@ -354,7 +359,9 @@ export const resolveProject = Effect.fn("cli.serverTools.resolveProject")(functi
     identifier.startsWith("~") ||
     identifier.includes("/") ||
     identifier.includes(path.sep);
-  if (resolvedTarget === undefined && !namesPath) return yield* projectNotFound();
+  if (resolvedTarget === undefined && !namesPath) {
+    return yield* new CliProjectNotFoundError({ identifier: trimmedId });
+  }
   const statIfExists = (value: string) =>
     fileSystem.stat(value).pipe(
       Effect.catchReason("PlatformError", "NotFound", () => Effect.undefined),

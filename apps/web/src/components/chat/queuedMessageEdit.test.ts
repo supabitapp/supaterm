@@ -26,6 +26,7 @@ import { prepareQueuedEditAttachments, recoverQueuedMessageEdit } from "./queued
 const environmentId = EnvironmentId.make("remote-environment");
 const threadTarget = scopeThreadRef(environmentId, ThreadId.make("thread:edit"));
 const editTarget = DraftId.make("queued-edit:test");
+const originalMessage = { editTarget, threadTarget, originalText: "Original message" };
 const originalModelSelection = {
   instanceId: ProviderInstanceId.make("codex"),
   model: "original-model",

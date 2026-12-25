@@ -3,10 +3,7 @@ import {
   formatProviderSkillDisplayName,
   type InlineSkill,
 } from "./inlineSkills.ts";
-import {
-  hasCodexDirectiveMarker,
-  renderCodexInlineDirectivesAsMarkdown,
-} from "./codexMarkdownDirectives.ts";
+import { hasCodexDirectiveMarker } from "./codexMarkdownDirectives.ts";
 import { blankCodexQuestionFences } from "./codexQuestionBlocks.ts";
 import {
   artifactTemplateFromHastProperties,

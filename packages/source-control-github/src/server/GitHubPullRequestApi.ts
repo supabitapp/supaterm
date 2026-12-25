@@ -2934,13 +2934,15 @@ export const make = Effect.gen(function* () {
       const { owner, name } = parseRepositorySelector(input.repository);
       const operation = "listHeadWorkflowRuns";
       // Read with every pull request detail, so revalidate it.
-      const runs = yield* revalidatedRestRead({
-        cwd: input.cwd,
-        host: input.host,
-        operation,
-        path: `repos/${owner}/${name}/actions/runs?head_sha=${encodeURIComponent(input.headSha)}&per_page=100`,
-        decode: decodeHeadWorkflowRunsJson,
-      });
+      const runs =
+        input.runs ??
+        (yield* revalidatedRestRead({
+          cwd: input.cwd,
+          host: input.host,
+          operation,
+          path: `repos/${owner}/${name}/actions/runs?head_sha=${encodeURIComponent(input.headSha)}&per_page=100`,
+          decode: decodeHeadWorkflowRunsJson,
+        }));
       const ids = runs.flatMap((run) => run.waitingNodeId ?? []);
       if (ids.length === 0) return runs;
       const heldJobs = isCloud(input.host)

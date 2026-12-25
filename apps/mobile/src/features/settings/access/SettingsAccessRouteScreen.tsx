@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
+import { CommonActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { toServerClock } from "@supaterm/client-runtime/clock";
 import {
   type AccessClientSession,
@@ -13,6 +13,7 @@ import {
   clientSessionStatus,
   listedPairingLinks,
   pairingLinkStateLabel,
+  previewTunnelTargets,
   resolveAccessEnvironmentId,
   revokeClientConsequence,
   revokedOtherClientsMessage,
@@ -29,7 +30,7 @@ import { AuthAccessWriteScope, AuthSettingsWriteScope } from "@supaterm/contract
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { isManagedSettingPath } from "@supaterm/contracts/managedPolicy";
 import { T, useGT, useMessages } from "gt-react-native";
-import { Fragment, useState } from "react";
+import { Fragment, useEffectEvent, useLayoutEffect, useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -43,9 +44,16 @@ import { ScreenScrollView } from "../../../components/ui/ScreenScrollView";
 import { authEnvironment } from "../../../state/auth";
 import { environmentPresentations, useEnvironmentPresentation } from "../../../state/presentation";
 import { serverEnvironment } from "../../../state/server";
-import { readEnvironmentScope, useEnvironmentScope } from "../../../state/session";
+import {
+  readEnvironmentScope,
+  useEnvironmentScope,
+  useEnvironmentsWithScope,
+} from "../../../state/session";
 import { useAtomCommand } from "../../../state/use-atom-command";
 import { useVisibleSecondClock } from "../../threads/use-visible-second-clock";
+import { ScopedSettingSwitch } from "../components/ScopedSettingSwitch";
+import { useSettingsEnvironmentMenu } from "../components/SettingsEnvironmentFilterHeader";
+import { useSettingsEnvironmentFilter } from "../settings-environment-filter";
 import { SettingsScreen } from "../components/SettingsScreen";
 import { SettingsSelectRow } from "../components/SettingsSelectRow";
 import { SettingsNote } from "../components/SettingsNote";
@@ -72,12 +80,30 @@ export function SettingsAccessRouteScreen({
 }: StaticScreenProps<{ readonly environmentId?: EnvironmentId } | undefined>) {
   const gt = useGT();
   const insets = useSafeAreaInsets();
-  const requested = route.params?.environmentId ?? null;
+  const m = useMessages();
+  const navigation = useNavigation();
+  const menu = useSettingsEnvironmentMenu({ projects: false });
+  const { availableTargets, selectedIds, selectedTargets, selectOnly } =
+    useSettingsEnvironmentFilter();
+  const requested = route.params?.environmentId;
+  const applyScope = useEffectEvent((environmentId: EnvironmentId) => {
+    selectOnly(environmentId);
+    navigation.dispatch(CommonActions.setParams({ environmentId: undefined }));
+  });
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- A link from an environment sets the shared filter once, even if the screen remounts.
+  useLayoutEffect(() => {
+    if (requested !== undefined) applyScope(requested);
+  }, [requested]);
   const [picked, setPicked] = useState<EnvironmentId | null>(null);
   const presentations = useAtomValue(environmentPresentations.presentationsAtom);
-  const choices = accessEnvironmentChoices(presentations);
-  const picking = requested === null && choices.length > 1;
-  // Opened for one environment, the page stays on it instead of moving to another.
+  const choices = accessEnvironmentChoices(presentations).filter(
+    ({ environmentId }) => selectedIds === null || selectedIds.has(environmentId),
+  );
+  const picking = requested === undefined && choices.length > 1;
+  const online = selectedTargets.filter(({ entry }) => entry.enabled);
+  const writable = useEnvironmentsWithScope(online, AuthAccessWriteScope);
+  const preview = previewTunnelTargets(online, writable, m);
+  const updateSettings = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
   const environmentId =
     requested ??
     resolveAccessEnvironmentId({
@@ -86,7 +112,15 @@ export function SettingsAccessRouteScreen({
       selected: picked,
     });
   return (
-    <SettingsScreen title={gt`Sharing & access`}>
+    <SettingsScreen
+      title={gt`Sharing & access`}
+      menus={[menu]}
+      subtitle={
+        selectedTargets.length === 1 && availableTargets.length > 1
+          ? selectedTargets[0]!.label
+          : undefined
+      }
+    >
       <ScreenScrollView
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
@@ -94,6 +128,19 @@ export function SettingsAccessRouteScreen({
         contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
+        {preview.length > 0 ? (
+          <SettingsSection>
+            <ScopedSettingSwitch
+              key={preview.map(({ environment }) => environment.environmentId).join(",")}
+              label={gt`Preview tunnel`}
+              description={gt`Open local servers elsewhere`}
+              targets={preview}
+              write={({ environmentId }, on) =>
+                updateSettings({ environmentId, input: { patch: { enablePreviewTunnel: on } } })
+              }
+            />
+          </SettingsSection>
+        ) : null}
         {picking ? (
           <SettingsSection>
             <SettingsSelectRow
@@ -114,7 +161,9 @@ export function SettingsAccessRouteScreen({
         ) : null}
         {environmentId === null ? (
           <SettingsNote>
-            <T>Connect an environment to view its settings and access.</T>
+            {availableTargets.length > 0
+              ? gt`Use the filter above to select a connected environment.`
+              : gt`Connect an environment to view its settings and access.`}
           </SettingsNote>
         ) : (
           <EnvironmentAccess

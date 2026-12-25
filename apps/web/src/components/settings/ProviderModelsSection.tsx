@@ -13,7 +13,6 @@ import {
   type ListedModel,
   listProviderModels,
   moveProviderModel,
-  providerModelCounts,
 } from "@supaterm/client-runtime/provider-models";
 import type { CustomModelDefinition } from "@supaterm/shared/model";
 
@@ -25,8 +24,7 @@ import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Switch } from "../ui/switch";
 import { CustomModelEditor } from "./CustomModelEditor";
-import { msg, T, useGT, useMessages } from "gt-react";
-import type { MessageResolver } from "../../i18n/messages";
+import { T, useGT, useMessages } from "gt-react";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 function nextHiddenModelsForBulkToggle(
@@ -104,41 +102,25 @@ export function ProviderModelsSection({
     heldPlacements,
     filter,
   );
-  const listedModels = [...models, ...unreportedFavoriteModels];
-  const placedHiddenSet = new Set(
-    listedModels.flatMap((model) =>
-      (heldPlacements.get(model.slug) ?? hiddenModelSet.has(model.slug)) ? [model.slug] : [],
-    ),
-  );
-  const displayModels = groupModelsForDisplay(listedModels, {
-    favoriteModels: favoriteModelSet,
-    hiddenModels: placedHiddenSet,
-    modelOrder,
-  });
-  const favoriteCount = displayModels.filter((model) => favoriteModelSet.has(model.slug)).length;
-  const flagMissingReasoning = models.some(hasReasoningControl);
-  const showFilter = models.length > FILTER_THRESHOLD;
-  const normalizedFilter = foldSearchText(filter.trim());
-  const isFiltering = showFilter && normalizedFilter.length > 0;
-  const visibleModels = isFiltering
-    ? displayModels.filter(
-        (model) =>
-          foldSearchText(model.name).includes(normalizedFilter) ||
-          foldSearchText(model.slug).includes(normalizedFilter),
-      )
-    : displayModels;
-
+  const {
+    rows,
+    shown,
+    favoriteCount,
+    flagMissingReasoning,
+    filterable: showFilter,
+    filtering: isFiltering,
+  } = listing;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- scrolls the pending model's DOM row into view once a later commit renders it
   useEffect(() => {
     const slug = scrollToSlugRef.current;
-    if (slug === null || !displayModels.some((model) => model.slug === slug)) return;
+    if (slug === null || !rows.some(({ model }) => model.slug === slug)) return;
     const row = listRef.current?.querySelector<HTMLElement>(
       `[data-model-slug="${CSS.escape(slug)}"]`,
     );
     if (!row) return;
     scrollToSlugRef.current = null;
     row.scrollIntoView({ block: "nearest" });
-  }, [displayModels, listRef]);
+  }, [rows, listRef]);
 
   // Not from the listing: the editor's option-array cache needs it derived after the effect.
   const builtInModels = models.filter((model) => !model.isCustom);
@@ -255,11 +237,11 @@ export function ProviderModelsSection({
     );
   };
 
-  const groupLabel = (label: string, group: ReturnType<typeof groupOf>, isFirst: boolean) => (
+  const groupLabel = (label: string, group: ListedModel["group"], isFirst: boolean) => (
     <div className={cn("px-2 pb-1.5 text-2xs text-muted-foreground", isFirst ? "pt-1" : "pt-5")}>
       {label}
       <span className="tabular-nums">
-        {` · ${visibleModels.filter((model) => groupOf(model) === group).length}`}
+        {` · ${shown.filter((row) => row.group === group).length}`}
       </span>
     </div>
   );
@@ -346,7 +328,7 @@ export function ProviderModelsSection({
                 event.preventDefault();
                 void handleAdd();
               }}
-              placeholder={driverKind ? CUSTOM_MODEL_PLACEHOLDER_BY_KIND[driverKind] : "model-slug"}
+              placeholder={customModelPlaceholder(driverKind)}
               spellCheck={false}
             />
             <div className="-me-2.5 flex shrink-0 gap-2">

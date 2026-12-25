@@ -86,7 +86,9 @@ export function useThreadLinkedPullRequest(input: {
       openSurface.repository.toLowerCase() === persisted.repository.toLowerCase() &&
       openSurface.number === persisted.number
     ) {
-      useRightPanelStore.getState().openPullRequest(serverThreadRef, replacement);
+      openPanelInPlace(() =>
+        useRightPanelStore.getState().openPullRequest(serverThreadRef, replacement),
+      );
     }
 
     relinkWriteRef.current = relinkWriteRef.current.then(async () => {

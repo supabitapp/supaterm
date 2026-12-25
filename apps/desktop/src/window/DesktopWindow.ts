@@ -1446,7 +1446,13 @@ export const make = Effect.gen(function* () {
       if (Option.isNone(window) || window.value.isDestroyed()) return;
       const targetWindow = window.value;
       const send = Effect.sync(() => {
-        if (!targetWindow.isDestroyed()) targetWindow.webContents.send(MENU_ACTION_CHANNEL, action);
+        if (targetWindow.isDestroyed()) return;
+        if (Option.isNone(existingWindow) && action === "open-settings") {
+          const url = `${getDesktopUrl(environment.isDevelopment)}#/settings`;
+          void targetWindow.loadURL(url).catch(() => undefined);
+          return;
+        }
+        targetWindow.webContents.send(MENU_ACTION_CHANNEL, action);
       });
       // The renderer must learn about the action even when another process refuses to
       // yield the foreground, so send first and treat the reveal as best effort.

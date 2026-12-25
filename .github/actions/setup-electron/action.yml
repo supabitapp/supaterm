@@ -1,5 +1,9 @@
 name: Setup Electron
 description: Cache the pinned Electron download and install the desktop runtime
+inputs:
+  save:
+    description: Save the download on a cache miss
+    default: "false"
 runs:
   using: composite
   steps:
@@ -7,11 +11,19 @@ runs:
     # downloads from GitHub and verifies the bundled checksums. The key changes
     # only with the Electron version. The package path goes through the global
     # virtual store symlink, so there is no node_modules/.pnpm to glob.
-    - name: Cache Electron download
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+    - name: Restore Electron download
+      id: cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/electron
         key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/desktop/node_modules/electron/package.json') }}
     - name: Ensure Electron runtime is installed
       shell: bash
       run: vp run --filter @supaterm/desktop ensure:electron
+
+    - name: Save Electron download
+      if: inputs.save == 'true' && steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/electron
+        key: ${{ steps.cache.outputs.cache-primary-key }}

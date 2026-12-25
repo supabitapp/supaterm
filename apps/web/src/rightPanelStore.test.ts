@@ -2,7 +2,7 @@ import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { EnvironmentId, RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { toolGroups } from "./toolLayout";
+import { toolGroups, type ToolLayout } from "./toolLayout";
 import { useClosedViewStore } from "./closedViewStore";
 import { createMemoryStorage } from "./lib/storage";
 import {
@@ -36,6 +36,24 @@ beforeEach(() => {
   });
 });
 
+const splitToolsLayout = (): ToolLayout => ({
+  version: 1,
+  root: {
+    type: "split",
+    id: "split",
+    orientation: "vertical",
+    children: [
+      { type: "tabset", id: "files-group", size: 60, tabs: [{ id: "files", data: null }] },
+      {
+        type: "tabset",
+        id: "shell",
+        size: 40,
+        tabs: [{ id: "terminal:term-1", data: null }],
+      },
+    ],
+  },
+});
+
 async function reloadRightPanelStore() {
   const { storage, name } = useRightPanelStore.persist.getOptions();
   const persisted = await storage!.getItem(name!);
@@ -53,27 +71,7 @@ describe("rightPanelStore", () => {
       selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
     store.open(refA, "files");
     store.openTerminal(refA, "term-1");
-    store.setToolLayout(
-      "env-1:thread-A",
-      {
-        version: 1,
-        root: {
-          type: "split",
-          id: "split",
-          orientation: "vertical",
-          children: [
-            { type: "tabset", id: "files", size: 60, tabs: [{ id: "files", data: null }] },
-            {
-              type: "tabset",
-              id: "shell",
-              size: 40,
-              tabs: [{ id: "terminal:term-1", data: null }],
-            },
-          ],
-        },
-      },
-      "terminal:term-1",
-    );
+    store.setToolLayout("env-1:thread-A", splitToolsLayout(), "terminal:term-1");
     store.open(refA, "diff");
     await reloadRightPanelStore();
     const groups = toolGroups(panel().layout!.root);
@@ -106,10 +104,22 @@ describe("rightPanelStore", () => {
       shown += 1;
     });
 
-    store.openThread(refA, ThreadId.make("subagent"));
+    store.openLinkedThread(refA, {
+      viaEnvironmentId: refA.environmentId,
+      environmentId: EnvironmentId.make("remote"),
+      threadId: ThreadId.make("subagent"),
+      label: "remote",
+      title: null,
+    });
     expect(shown).toBe(1);
     // Asking for the tab that is already active still has to show it.
-    store.openThread(refA, ThreadId.make("subagent"));
+    store.openLinkedThread(refA, {
+      viaEnvironmentId: refA.environmentId,
+      environmentId: EnvironmentId.make("remote"),
+      threadId: ThreadId.make("subagent"),
+      label: "remote",
+      title: null,
+    });
     expect(shown).toBe(2);
     startPanelOpen()(() => store.openFile(refA, "src/late.ts"));
     expect(shown).toBe(3);
@@ -142,10 +152,16 @@ describe("rightPanelStore", () => {
         ]),
       );
     try {
-      (await openTab()).getState().openFile(refC, "src/shared.ts");
+      const refD = scopeThreadRef("env-1" as EnvironmentId, ThreadId.make("thread-D"));
+      const original = (await openTab()).getState();
+      original.openFile(refC, "src/shared.ts");
+      original.open(refD, "files");
+      original.openTerminal(refD, "term-1");
+      original.setToolLayout("env-1:thread-D", splitToolsLayout(), "terminal:term-1");
       const first = await openTab();
       const second = await openTab();
 
+      first.getState().removeThread(refD);
       first.getState().openFile(refA, "src/a.ts");
       first.getState().closeSurface(refC, "file:src/shared.ts");
       second.getState().open(refB, "files");

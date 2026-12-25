@@ -1,4 +1,10 @@
-import { useNavigation, useRoute, type StaticScreenProps } from "@react-navigation/native";
+import { requestThreadMessageJump } from "@supaterm/client-runtime/thread-message-jump";
+import {
+  StackActions,
+  useNavigation,
+  useRoute,
+  type StaticScreenProps,
+} from "@react-navigation/native";
 import * as Haptics from "expo-haptics";
 import { assistantCitationExcerpt } from "@supaterm/shared/assistantCitations";
 import { useGT, useMessages } from "gt-react-native";
@@ -13,6 +19,9 @@ import { ComposerSurface, useCompactComposerMetrics } from "../../components/Com
 import { ComposerActionButton } from "../../components/ComposerToolbar";
 import { AppText as Text } from "../../components/ui/AppText";
 import * as Dialog from "../../components/ui/Dialog";
+import { IconButton } from "../../components/ui/IconButton";
+import { linkedThreadStep } from "../../lib/android-workspace-navigation";
+import { scopedThreadKey } from "../../lib/scopedEntities";
 import { SheetCloseButton } from "../../components/ui/SheetHeader";
 import type { AnnotationRejection } from "../../state/annotationDrafts";
 import {
@@ -70,11 +79,25 @@ export function AssistantAnnotationOverlay(props: AssistantAnnotationOverlayProp
     closed.current = true;
     navigation.goBack();
   };
-  const submit = () => {
+  const submit = (showSource: boolean) => {
     if (voice.blocksSubmission || closed.current) return;
-    const next = saveAssistantAnnotation(annotation, commentRef.current, messages, locale);
+    const next =
+      showSource && commentRef.current === (annotation.citation.comment ?? "")
+        ? null
+        : saveAssistantAnnotation(annotation, commentRef.current, messages, locale);
     if (next === null) {
       if (annotation.kind === "add") void Haptics.selectionAsync();
+      if (showSource) {
+        const { environmentId, threadId, messageId } = annotation.citation;
+        const target = { environmentId, threadId };
+        requestThreadMessageJump(scopedThreadKey(environmentId, threadId), messageId);
+        const state = navigation.getState();
+        if (!state || linkedThreadStep(state, target) === "push") {
+          closed.current = true;
+          navigation.dispatch(StackActions.replace("Thread", target));
+          return;
+        }
+      }
       close();
       return;
     }
@@ -161,7 +184,7 @@ export function AssistantAnnotationOverlay(props: AssistantAnnotationOverlayProp
               icon={annotation.kind === "add" ? "arrow.up" : "checkmark"}
               variant="primary"
               disabled={voice.blocksSubmission}
-              onPress={submit}
+              onPress={() => submit(false)}
             />
           </View>
         </View>
@@ -202,6 +225,14 @@ export function AssistantAnnotationOverlay(props: AssistantAnnotationOverlayProp
               >
                 {title}
               </Text>
+              {annotation.kind === "edit" ? (
+                <IconButton
+                  icon="arrow.up.right"
+                  accessibilityLabel={gt`Go to message`}
+                  disabled={voice.blocksSubmission}
+                  onPress={() => submit(true)}
+                />
+              ) : null}
               <SheetCloseButton onCancel={close} />
             </View>
             <Text

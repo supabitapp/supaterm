@@ -1,4 +1,3 @@
-import { htmlRenderCitation } from "@supaterm/client-runtime/html-render-citation";
 import * as Dialog from "../../components/ui/Dialog";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { EnvironmentId, ThreadId, TurnItemId } from "@supaterm/contracts/baseSchemas";
@@ -15,17 +14,12 @@ import { useAttachmentDocument } from "../../lib/attachmentDocument";
 import { nativeViewerErrorMessage } from "../../lib/attachmentDownload";
 import { isFileBackedComposerAttachment } from "../../lib/composerImages";
 import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
-import { activeComposerDraftKey, useQueuedRunEdit } from "../../state/queued-run-edit";
-import {
-  insertComposerCitation,
-  removeComposerDraftAttachment,
-  useComposerDraft,
-} from "../../state/use-composer-drafts";
+import { removeComposerDraftAttachment, useComposerDraft } from "../../state/use-composer-drafts";
 import { useEnvironmentServerConfig } from "../../state/entities";
 import { useRefreshAssetUrl } from "../../state/assets";
 import { useGlobalVoiceInput } from "../voice-input/VoiceInputProvider";
 import {
-  queuedEditDraftKey,
+  activeComposerDraftKey,
   useQueuedRunEdit,
   useQueuedRunEditSaving,
 } from "../../state/queued-run-edit";
@@ -51,7 +45,6 @@ export type AttachmentFileRouteParams = {
    */
   readonly annotationItemId?: string;
   readonly annotationDraftKey?: string;
-  readonly citeItemId?: string;
 };
 
 type AttachmentFileScreenProps = StaticScreenProps<AttachmentFileRouteParams>;
@@ -66,12 +59,11 @@ export function AttachmentFileScreen(props: AttachmentFileScreenProps) {
   const environmentId = params.environmentId?.trim()
     ? EnvironmentId.make(params.environmentId)
     : null;
-  const { pendingSendOwnerKey } = useGlobalVoiceInput();
+  const voice = useGlobalVoiceInput();
   const threadId = params.threadId ? ThreadId.make(params.threadId) : null;
   const threadKey = environmentId && threadId ? scopedThreadKey(environmentId, threadId) : null;
   const saving = useQueuedRunEditSaving(threadKey);
   const edit = useQueuedRunEdit(threadKey);
-  const citeDraft = threadKey && edit ? queuedEditDraftKey(threadKey, edit.runId) : threadKey;
   const sizeBytes = Number.parseInt(params.sizeBytes, 10) || 0;
   const draftKey = params.draftKey ?? null;
   const draft = useComposerDraft(draftKey);
@@ -260,25 +252,13 @@ export function AttachmentFileScreen(props: AttachmentFileScreenProps) {
         : gt`Attachment`;
   const refresh = useRefreshAssetUrl(environmentId, resource);
   const capabilities = useEnvironmentServerConfig(environmentId)?.environment.capabilities;
-  const threadId = params.threadId ? ThreadId.make(params.threadId) : null;
-  const threadDraftKey =
-    environmentId && threadId ? scopedThreadKey(environmentId, threadId) : null;
-  const queuedRunEdit = useQueuedRunEdit(threadDraftKey);
   const annotation =
-    environmentId &&
-    threadId &&
-    threadDraftKey &&
-    params.annotationItemId &&
-    params.annotationDraftKey
+    environmentId && threadId && threadKey && params.annotationItemId && params.annotationDraftKey
       ? {
           environmentId,
           threadId,
           itemId: TurnItemId.make(params.annotationItemId),
-          draftKey: activeComposerDraftKey(
-            threadDraftKey,
-            params.annotationDraftKey,
-            queuedRunEdit,
-          ),
+          draftKey: activeComposerDraftKey(threadKey, params.annotationDraftKey, edit),
         }
       : undefined;
 
@@ -313,31 +293,12 @@ export function AttachmentFileScreen(props: AttachmentFileScreenProps) {
         name={params.name}
         environmentId={environmentId}
         htmlRender={params.htmlRender === "1"}
-        annotation={annotation}
-        onCite={
-          environmentId &&
-          threadId &&
-          params.citeItemId &&
-          citeDraft &&
-          !saving &&
-          pendingSendOwnerKey !== citeDraft
-            ? (text) => {
-                const citation = htmlRenderCitation(
-                  { environmentId, threadId },
-                  params.citeItemId!,
-                  text,
-                );
-                const inserted = insertComposerCitation(citeDraft, citation);
-                if (inserted) handleBack();
-                else
-                  Dialog.alert(
-                    gt`Could not add quote`,
-                    gt`This quote would make the message too long to send. Shorten the draft or select less text.`,
-                  );
-                return inserted;
-              }
-            : undefined
+        annotation={
+          saving || (voice.isBusy && voice.ownerKey === annotation?.draftKey)
+            ? undefined
+            : annotation
         }
+        onCited={handleBack}
         nativeViewer={nativeViewer}
         nativeError={nativeError}
         onOpenNative={() => {

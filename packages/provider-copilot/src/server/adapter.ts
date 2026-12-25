@@ -67,7 +67,6 @@ import {
   type CopilotSubagent,
 } from "./projection.ts";
 import {
-  copilotAgentMode,
   copilotPermissionMode,
   copilotPermissionResult,
   copilotQuestion,
@@ -1022,18 +1021,7 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
       ) {
         const { item } = request;
         if (item.type === "proposed_plan") {
-          const planId = yield* idAllocator.allocate.plan({
-            threadId: lane.threadId,
-            ...(lane.runId === null ? {} : { runId: lane.runId }),
-            driver: COPILOT_PROVIDER,
-          });
-          yield* projection.emitPlan(
-            lane,
-            request.nativeRequestId,
-            startedAt,
-            { kind: "proposed_plan", markdown: item.markdown },
-            planId,
-          );
+          yield* projection.completeText(lane, "assistant", request.nativeRequestId, item.markdown);
           request.answer({});
           return;
         }
@@ -2241,10 +2229,6 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
           yield* mcpSessions.read(state.appThreadId),
           { agent: "copilot", cwd: threadCwd, environment },
         );
-        const agentFeedback = yield* host.settings.get.pipe(
-          Effect.map((settings) => settings.agentFeedback.mode),
-          Effect.orElseSucceed(() => "off" as const),
-        );
         const config: SessionConfig = {
           cwd: threadCwd,
           trusted: policy.runtimeMode === "full-access",
@@ -2262,7 +2246,6 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
             mcp === undefined ? undefined : BACKGROUND_WAIT_INSTRUCTIONS,
             buildRuntimeInstructions({
               harness: "GitHub Copilot CLI",
-              agentFeedback: mcp === undefined ? "off" : agentFeedback,
               runtimePolicy: policy,
             }),
           ]
@@ -2433,7 +2416,7 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
             });
           }
         }
-        const agentMode = copilotAgentMode(policy.interactionMode);
+        const agentMode = "interactive";
         if (state.applied.agentMode !== agentMode) {
           state.applied.agentMode = "";
           yield* copilotCall("mode.set", () => session.setAgentMode(agentMode));

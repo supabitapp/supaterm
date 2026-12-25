@@ -9,10 +9,6 @@ import {
   splitMarkdown,
   withMarkdownDefinitions,
 } from "./markdownChunks.ts";
-import { taskListMarkerOffset } from "./markdownTaskList.ts";
-
-const splitLargeMarkdown = (text: string, targetChars?: number) =>
-  splitMarkdown(text, targetChars).chunks;
 
 const SECTION = [
   "# Title",

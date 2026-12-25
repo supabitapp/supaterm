@@ -272,8 +272,8 @@ export function composerCommandKeyHandler(input: {
         ? resolveActiveComposerTrigger().trigger
         : null;
     const menuIsActive =
-      trigger !== null &&
-      (trigger.kind !== "slash-skill" || composerMenuItemsRef.current.length > 0);
+      isComposerMenuShown(trigger, composerMenuItemsRef.current.length) &&
+      (trigger?.kind !== "slash-skill" || composerMenuItemsRef.current.length > 0);
     if (
       promptSuggestion !== null &&
       !menuIsActive &&

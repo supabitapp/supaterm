@@ -1511,7 +1511,7 @@ export function createThreadOutboxDelivery(): {
           threadFamilies.familyAtom(nextQueuedMessage.environmentId, nextQueuedMessage.threadId),
         ),
       );
-      if (familyRead === "done") {
+      if (familyRead === "settled") {
         // The rows read at the start of this pass can lag the family that just settled;
         // decide from the merged rows as they are now.
         thread = findThread(
@@ -1542,7 +1542,7 @@ export function createThreadOutboxDelivery(): {
       deliveryAction === "wait" &&
       shellStatus === "live" &&
       familyRead !== undefined &&
-      familyRead !== "done"
+      familyRead !== "settled"
     ) {
       // An empty family read changes no merged row, so nothing else would wake the thread.
       return { _tag: "Backoff", messageId };

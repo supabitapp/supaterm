@@ -3388,6 +3388,11 @@ describe("AcpAdapter", () => {
     "does not resend delivered Supaterm instructions when the native session is reopened",
     () =>
       Effect.gen(function* () {
+        yield* setMcpSession({
+          id: "reopen",
+          threadId: ThreadId.make("thread-acp-test"),
+          instanceId: ProviderInstanceId.make("acp-test"),
+        });
         const open = (initialNativeThreadId?: string) =>
           openAcpHarness({
             ensureThread: initialNativeThreadId === undefined,

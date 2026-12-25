@@ -463,7 +463,7 @@ describe("project settings permissions", () => {
     );
   });
 
-  it("moves a draft on the removed checkout to a remaining checkout of the group", async () => {
+  it("moves every draft on the removed checkout to a remaining checkout of the group", async () => {
     setup();
     const draftId = DraftId.make("draft-handed-off");
     const groupDraftId = DraftId.make("draft-group");

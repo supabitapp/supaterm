@@ -253,9 +253,11 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
               ? gt`Could not update server`
               : gt`Updating server`,
         description:
-          serverUpdateState.status === "failed"
-            ? messages(serverUpdateState.message)
-            : serverUpdateStageLabel(serverUpdateState.stage, messages),
+          serverUpdateState.status === "failed" ? (
+            <ServerUpdateErrorText message={serverUpdateFailureText(serverUpdateState, messages)} />
+          ) : (
+            serverUpdateStageLabel(serverUpdateState.stage, messages)
+          ),
         actions: !updateFailed ? (
           disconnectAction
         ) : !versionMismatch ||

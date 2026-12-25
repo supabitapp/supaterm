@@ -91,21 +91,13 @@ export interface SupatermAcpInstructionState {
 
 /** ACP lacks system/developer fields; inject context on first prompt and tool changes. */
 export function supatermAcpInstructions(state: SupatermAcpInstructionState): string {
+  if (!state.hasSupatermMcp) return "";
   return [
-    state.interactionMode === "plan"
-      ? SUPATERM_ACP_PLAN_MODE_INSTRUCTIONS
-      : SUPATERM_ACP_DEFAULT_MODE_INSTRUCTIONS,
-    ...(state.hasSupatermMcp
-      ? [
-          ...(state.hasBrowserTools ? [SUPATERM_BROWSER_TOOL_INSTRUCTIONS.trim()] : []),
-          ...(state.hasDeviceTools ? [SUPATERM_DEVICE_TOOL_INSTRUCTIONS] : []),
-          SUPATERM_ORCHESTRATION_INSTRUCTIONS.trim(),
-          ...(state.toolExposure === "deferred-proxy"
-            ? [SUPATERM_ACP_DEFERRED_PROXY_INSTRUCTIONS]
-            : []),
-          SUPATERM_ACP_MCP_FALLBACK_INSTRUCTIONS,
-        ]
-      : []),
+    ...(state.hasBrowserTools ? [SUPATERM_BROWSER_TOOL_INSTRUCTIONS.trim()] : []),
+    ...(state.hasDeviceTools ? [SUPATERM_DEVICE_TOOL_INSTRUCTIONS] : []),
+    SUPATERM_ORCHESTRATION_INSTRUCTIONS.trim(),
+    ...(state.toolExposure === "deferred-proxy" ? [SUPATERM_ACP_DEFERRED_PROXY_INSTRUCTIONS] : []),
+    SUPATERM_ACP_MCP_FALLBACK_INSTRUCTIONS,
   ].join("\n\n");
 }
 
@@ -123,16 +115,7 @@ export function supatermAcpPromptWithInstructions(input: {
   ) {
     return input.prompt;
   }
-  const instructions = [
-    ...(input.state.hasBrowserTools ? [SUPATERM_BROWSER_TOOL_INSTRUCTIONS.trim()] : []),
-    ...(input.state.hasDeviceTools ? [SUPATERM_DEVICE_TOOL_INSTRUCTIONS] : []),
-    SUPATERM_ORCHESTRATION_INSTRUCTIONS.trim(),
-    ...(input.state.toolExposure === "deferred-proxy"
-      ? [SUPATERM_ACP_DEFERRED_PROXY_INSTRUCTIONS]
-      : []),
-    SUPATERM_ACP_MCP_FALLBACK_INSTRUCTIONS,
-  ];
-  return `<supaterm_instructions>\n${instructions.join("\n\n")}\n</supaterm_instructions>\n\n<user_request>\n${input.prompt}\n</user_request>`;
+  return `<supaterm_instructions>\n${supatermAcpInstructions(input.state)}\n</supaterm_instructions>\n\n<user_request>\n${input.prompt}\n</user_request>`;
 }
 
 const SUPATERM_PROMPT_START = /^<supaterm(?:_orchestration)?_instructions>/;

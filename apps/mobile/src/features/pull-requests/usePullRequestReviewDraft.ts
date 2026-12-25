@@ -12,7 +12,7 @@ import {
   ReviewDraftDocument,
   pullRequestReviewKey,
   type ReviewDraft,
-} from "./pullRequestReviewDrafts";
+} from "@supaterm/client-runtime/pull-request-review-drafts";
 import type { PullRequestParams } from "./usePullRequestDiff";
 import { msg, getMessages } from "gt-react-native";
 

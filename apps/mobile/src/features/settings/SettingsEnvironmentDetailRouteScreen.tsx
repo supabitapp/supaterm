@@ -334,7 +334,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                                 selectable
                                 className="text-danger-foreground"
                               >
-                                {messages(updateState.message)}
+                                {updateFailure.text}
                               </Text>
                             ) : null}
                             {checkedRelease && !updatesDenial ? (

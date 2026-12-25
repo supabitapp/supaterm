@@ -248,7 +248,7 @@ export function useComposerMenuItems({
           environmentId,
           linkedEnvironments,
           excludeThreadId: activeThreadId,
-          query: composerTrigger.query,
+          query: pathTriggerQuery,
           now,
           threadOpens,
         },
@@ -272,7 +272,7 @@ export function useComposerMenuItems({
           : []),
         ...matchComposerModelItems(
           composerModelCandidates(providerInstanceEntries, modelOptionsByInstance),
-          composerTrigger.query,
+          pathTriggerQuery,
         ),
         ...matchComposerProjectItems({
           projects,

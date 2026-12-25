@@ -11085,7 +11085,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     let createdBranch = false;
     let claimed = false;
     const onWorktreeClaimed = progress?.onWorktreeClaimed;
-    const { worktreePath, cloned } = yield* withWorktreeCreationLock(
+    const { worktreePath, cloned } = yield* worktreeCreationLocks.withLock(
       `${yield* resolveCommonDir}\0${targetBranch}`,
       Effect.gen(function* () {
         if (newRefName) {

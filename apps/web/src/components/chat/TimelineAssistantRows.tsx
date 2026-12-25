@@ -1,4 +1,7 @@
-import { htmlRenderCitation } from "@supaterm/client-runtime/html-render-citation";
+import { type TimelineRow, TimelineRowCtx, TimelineRowActivityCtx } from "./timelineRowContext";
+import { MessageAuthorHeading, MESSAGE_HEADING_LEVEL } from "./TimelineRowParts";
+import { resolveAssistantMessageCopyState } from "./MessagesTimeline.logic";
+import { shouldPreserveAssistantLineBreaks } from "@supaterm/shared/markdownPipeline";
 import { MessageId, type TurnItemId } from "@supaterm/contracts/baseSchemas";
 import { canForkProjectedAssistantItem } from "@supaterm/client-runtime/state/thread-workflows";
 import {
@@ -77,19 +80,23 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
                   if (!threadRef || !reply || !markdownCwd) return { worked: [] };
                   const items = readThreadTurnItems(threadRef);
                   const visited = agentWorkingDirectories(items, reply, markdownCwd);
-                  return [
-                    () => visited,
-                    async () =>
-                      agentDelegateWorktrees(
-                        items,
-                        reply,
-                        [markdownCwd, ...visited],
-                        await readEnvironmentThreadsWithFamily(
-                          threadRef.environmentId,
-                          reply.sourceThreadId,
+                  return {
+                    git: () =>
+                      agentGitDirectories(items, reply, markdownCwd, [markdownCwd, ...visited]),
+                    worked: [
+                      () => visited,
+                      async () =>
+                        agentDelegateWorktrees(
+                          items,
+                          reply,
+                          [markdownCwd, ...visited],
+                          await readEnvironmentThreadsWithFamily(
+                            threadRef.environmentId,
+                            reply.sourceThreadId,
+                          ),
                         ),
-                      ),
-                  ];
+                    ],
+                  };
                 }}
                 threadRef={ctx.threadRef ?? undefined}
                 isStreaming={Boolean(row.message.streaming)}
@@ -386,12 +393,6 @@ export function HtmlRenderTimelineRow({
   const { onAppFullscreenChange, onHtmlRenderSelection } = ctx;
   const onFullscreenChange = (fullscreen: boolean) => onAppFullscreenChange(row.id, fullscreen);
   const messageId = MessageId.make(row.id);
-  const { threadRef } = ctx;
-  const selectionAction = (action: typeof ctx.onCiteAssistantText) =>
-    threadRef && action
-      ? (text: string) => action(htmlRenderCitation(threadRef, row.id, text))
-      : undefined;
-
   if (ctx.renderHtmlRender) {
     return <div className="min-w-0 px-1">{ctx.renderHtmlRender(row)}</div>;
   }
@@ -404,7 +405,7 @@ export function HtmlRenderTimelineRow({
         itemKey={row.id}
         request={ctx.citationRequest}
         listRef={ctx.listRef}
-        opaque
+        textInFrame
       >
         <HtmlRenderFrame
           key={row.htmlRender.attachmentId}

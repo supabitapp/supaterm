@@ -1,3 +1,4 @@
+import type { Element } from "hast";
 import { Children, isValidElement, type ReactNode } from "react";
 import type { ExtraProps as ReactMarkdownExtraProps } from "react-markdown";
 

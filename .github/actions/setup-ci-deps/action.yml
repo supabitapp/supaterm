@@ -1,6 +1,9 @@
-name: Install full workspace dependencies
-description: Install the full workspace with a separate dependency cache
+name: Install workspace dependencies
+description: Install the workspace with a separate dependency cache
 inputs:
+  install-args:
+    description: Space-separated workspace filters for the install
+    default: ""
   save:
     description: Save a new store after installation on a cache miss
     default: "false"
@@ -8,11 +11,13 @@ runs:
   using: composite
   steps:
     - name: Resolve pnpm store path
+      if: runner.os != 'Windows'
       id: pnpm_store
       shell: bash
       run: echo "path=$(mise exec -- vp pm cache dir)" >> "$GITHUB_OUTPUT"
 
     - name: Restore full pnpm store
+      if: runner.os != 'Windows'
       id: store
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
@@ -23,16 +28,21 @@ runs:
 
     - name: Install dependencies
       shell: bash
-      run: mise exec -- vp install
+      env:
+        INSTALL_ARGS: ${{ inputs.install-args }}
+      run: |
+        if [[ "$RUNNER_OS" == Windows ]]; then PATH="$(cygpath -S):$PATH"; fi
+        read -ra filters <<< "$INSTALL_ARGS"
+        mise exec -- vp install "${filters[@]}"
 
     # A new store starts from the previous one, so it would otherwise keep every version ever installed.
     - name: Drop packages the lockfile no longer uses
-      if: inputs.save == 'true' && steps.store.outputs.cache-hit != 'true'
+      if: runner.os != 'Windows' && inputs.save == 'true' && steps.store.outputs.cache-hit != 'true'
       shell: bash
       run: mise exec -- pnpm store prune
 
     - name: Save full pnpm store
-      if: inputs.save == 'true' && steps.store.outputs.cache-hit != 'true'
+      if: runner.os != 'Windows' && inputs.save == 'true' && steps.store.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.pnpm_store.outputs.path }}

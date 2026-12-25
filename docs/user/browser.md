@@ -6,6 +6,7 @@ Supaterm includes a browser beside your conversation so you and your agents can 
 
 - Open the right panel in a thread and choose **Browser**, or click a running dev server in the thread's **Servers** list.
 - **Local vs. remote**: In the desktop app, tabs for your local environment run natively. Web and mobile stream tabs from the host's headless Chrome, which downloads on first use (see [Browser host setup](./remote-access.md#browser-host-setup)). In the desktop app, tabs you open for a remote environment load locally (see [Browser on a remote environment](./remote-access.md#browser-on-a-remote-environment)).
+- **Passkeys**: Streamed tabs can't use passkeys from the device you're viewing on. If nothing answers a passkey sign-in or registration you start, it fails after about 30 seconds. Use another sign-in method or your own browser.
 - **Find on page**: Press `mod+f` inside a desktop browser tab, or choose **Find on page** from the tab's **⋮** menu if the page intercepts `mod+f`.
 - **Default browser (macOS)**: You can set the desktop app as your [default web browser](./default-browser.md).
 - **From the terminal**: On Linux hosts, pages that commands in a thread's terminal open, like sign-in links, can open as tabs here. On the desktop app this follows **Open links in** ([details](./terminal.md#links-that-open-a-browser)).

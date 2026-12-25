@@ -96,8 +96,7 @@ function MarkdownText(
 ) {
   return (
     <ChunkedMarkdown
-      text={props.file.text}
-      pieces={useFullFileMarkdown(props.src, props.file.text)}
+      {...useFullFileMarkdown(props.src, props.file.text)}
       loading={!props.file.done}
       cwd={props.markdownCwd}
       relativePath={props.name}

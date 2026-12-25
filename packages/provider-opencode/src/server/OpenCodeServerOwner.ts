@@ -24,6 +24,7 @@ interface OpenCodeServerOwnerState {
 }
 
 interface OpenCodeServerOwner {
+  readonly retire: (server: OpenCodeRuntime.OpenCodeServerProcess) => Effect.Effect<void>;
   readonly isRunning: Effect.Effect<boolean>;
   readonly withServer: <A, E, R>(
     use: (server: OpenCodeRuntime.OpenCodeServerProcess) => Effect.Effect<A, E, R>,

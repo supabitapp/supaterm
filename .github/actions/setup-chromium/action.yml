@@ -1,6 +1,9 @@
 name: Setup Chromium
 description: Restore the headless Chromium shell a Playwright package pins, and install system libraries only when it is missing some
 inputs:
+  save:
+    description: Save the download on a cache miss
+    default: "false"
   playwright:
     description: Path of the installed playwright or playwright-core package whose browser to use
     required: true
@@ -15,9 +18,9 @@ runs:
       run: echo "version=$(node -p "require('./$PLAYWRIGHT_DIR/package.json').version")" >> "$GITHUB_OUTPUT"
 
     # Keyed by version alone, so every job that pins the same Playwright shares one download.
-    - name: Cache Chromium
+    - name: Restore Chromium
       id: cache
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/ms-playwright
         key: playwright-chromium-shell-${{ runner.os }}-${{ runner.arch }}-${{ steps.version.outputs.version }}
@@ -39,3 +42,10 @@ runs:
         if ldd "$browser" | grep '=> not found'; then
           node "$PLAYWRIGHT_DIR/cli.js" install-deps chromium
         fi
+
+    - name: Save Chromium download
+      if: inputs.save == 'true' && steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/ms-playwright
+        key: ${{ steps.cache.outputs.cache-primary-key }}

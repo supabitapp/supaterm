@@ -2,7 +2,6 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, expect, it } from "@effect/vitest";
 import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
 import { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
-import * as FeatureFlags from "@supaterm/shared/FeatureFlags";
 import * as SourceControlRateLimit from "@supaterm/source-control-core/server/SourceControlRateLimit";
 import type { SourceControlDriverInstance } from "@supaterm/source-control-core/server/driver";
 import * as TestSourceControlHost from "@supaterm/source-control-testing/TestSourceControlHost";
@@ -72,7 +71,6 @@ const withDriver = <A, E>(
           },
         }),
         SourceControlRateLimit.layer,
-        FeatureFlags.layerTest(),
         Digest.layerWebCrypto,
         NodeServices.layer,
         Layer.succeed(HttpClient.HttpClient, http),

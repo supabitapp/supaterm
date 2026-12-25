@@ -69,6 +69,7 @@ export async function openUrlInPreview<E>(input: {
   /** From `startPanelOpen`, when the open began before this call. */
   readonly openPanel?: ReturnType<typeof startPanelOpen>;
 }): Promise<AtomCommandResult<void, E | BrowserSettingsReadError>> {
+  const openPanel = input.openPanel ?? startPanelOpen();
   const defaults = await resolveBrowserDefaults().catch(
     (cause: unknown) => new BrowserSettingsReadError({ cause }),
   );
@@ -112,7 +113,7 @@ export async function openUrlInPreview<E>(input: {
       return;
     }
     applyPreviewServerSnapshot(input.threadRef, snapshot);
-    useRightPanelStore.getState().openBrowser(input.threadRef, snapshot.tabId);
+    openPanel(() => useRightPanelStore.getState().openBrowser(input.threadRef, snapshot.tabId));
   });
 }
 
@@ -145,6 +146,7 @@ export async function openFileInPreview<AssetError, PreviewError>(input: {
   }
   const insideWorkspace =
     mediaFileReference(input.filePath, input.workspaceRoot).relativePath !== undefined;
+  const openPanel = startPanelOpen();
   const assetResult = await input.createAssetUrl({
     environmentId: input.threadRef.environmentId,
     input: {

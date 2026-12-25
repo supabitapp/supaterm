@@ -1,6 +1,6 @@
 import {
   resolvePullRequestAuthorFilter,
-  type PullRequestAction,
+  type PullRequestListedAction,
   type PullRequestCapabilities,
   type PullRequestMergeability,
   type PullRequestMergeMethod,
@@ -379,7 +379,7 @@ export const make = Effect.gen(function* () {
     readonly autoMerge: boolean;
   }): PullRequestViewerPermissions => {
     const isAuthor = input.pullRequest.author.user.name === input.viewer;
-    const allowed = (action: PullRequestAction) => {
+    const allowed = (action: PullRequestListedAction) => {
       switch (action) {
         case "merge":
           return input.canWrite;
@@ -390,7 +390,6 @@ export const make = Effect.gen(function* () {
         case "draft":
           // The field is missing where the server has no draft pull requests.
           return input.pullRequest.draft !== undefined && (input.canWrite || isAuthor);
-        case "delete-branch":
         case "update-branch":
           return input.canWriteHead;
         default:
@@ -405,7 +404,9 @@ export const make = Effect.gen(function* () {
       verdicts: isAuthor ? ["comment"] : CAPABILITIES.review.verdicts,
       requestReviewers: input.canWrite || isAuthor,
       editChangeRequest: input.canWrite || isAuthor,
-      ...(input.canWriteHead ? { updateMethods: CAPABILITIES.updateMethods ?? [] } : {}),
+      ...(input.canWriteHead
+        ? { deleteBranch: true, updateMethods: CAPABILITIES.updateMethods ?? [] }
+        : {}),
     };
   };
 

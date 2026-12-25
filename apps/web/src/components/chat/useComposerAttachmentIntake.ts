@@ -36,6 +36,9 @@ import {
   fileAttachmentTooLargeMessage,
   formatAttachmentSize,
   uploadTooLargeMessage,
+  type AttachmentAddition,
+  beginAttachmentAddition,
+  endAttachmentAddition,
 } from "@supaterm/client-runtime/state/attachments";
 import type { IndirectUploadRoute } from "@supaterm/client-runtime/connection";
 import {
@@ -50,10 +53,6 @@ import {
 import type { ComposerPromptEditorHandle } from "../ComposerPromptEditorTiptap";
 import type { ComposerAttachmentInsertion } from "@supaterm/client-runtime/composer-editor/attachment-insertion";
 import {
-  type AttachmentAddition,
-  beginAttachmentAddition,
-  endAttachmentAddition,
-  collectInlineContextIds,
   stripInlineContextReferences,
   type ComposerContextReference,
 } from "@supaterm/client-runtime/composer-editor/inline-context-references";
@@ -80,11 +79,6 @@ export interface LocalFilePathFallbackEntry {
   readonly file?: File;
 }
 
-/**
- * Takes files into the draft: validates and reserves slots, compresses images, inserts
- * their inline chips, folds large pastes into text attachments, and confirms removing a
- * referenced image before its tile plays its exit.
- */
 export function useComposerAttachmentIntake(input: {
   readonly activeThreadId: ChatComposerProps["activeThreadId"];
   readonly activePendingProgress: PendingUserInputProgress | null;
@@ -670,32 +664,7 @@ export function useComposerAttachmentIntake(input: {
         changeQuestionAttachmentPreparation(questionAttachmentTarget, -1);
       return;
     }
-    const image = composerImagesRef.current.find((candidate) => candidate.id === imageId);
-    const remove = () => exitImage(imageId, () => removeComposerImageFromDraft(imageId));
-    const referenced = collectInlineContextIds(promptRef.current).includes(
-      image ? imageContextReference(image).contextId : "",
-    );
-    if (!referenced) {
-      remove();
-      return;
-    }
-    const confirmation = requestConfirmDialog(
-      image?.name != null
-        ? gt`Remove ${{ name: image.name }} from the message?
-It is referenced in your text; removing it also removes every reference.`
-        : gt`Remove this image from the message?
-It is referenced in your text; removing it also removes every reference.`,
-      { variant: "destructive" },
-    );
-    if (!confirmation) {
-      remove();
-      return;
-    }
-    void confirmation.then((confirmed) => {
-      if (!confirmed) return;
-      remove();
-      composerEditorRef.current?.focus();
-    });
+    exitImage(imageId, () => removeComposerImageFromDraft(imageId));
   };
 
   const foldPastedText = (

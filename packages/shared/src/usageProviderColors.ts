@@ -14,6 +14,7 @@ export const USAGE_PROVIDER_COLORS: Record<"light" | "dark", Record<UsageProvide
     antigravity: "#63228a",
     pi: "#61997e",
     muse: "#1b24c5",
+    githubCopilot: "#662233",
   },
   dark: {
     codex: "#78a9ed",
@@ -24,5 +25,6 @@ export const USAGE_PROVIDER_COLORS: Record<"light" | "dark", Record<UsageProvide
     antigravity: "#9e72ca",
     pi: "#72ba9a",
     muse: "#5972fd",
+    githubCopilot: "#dd9900",
   },
 };

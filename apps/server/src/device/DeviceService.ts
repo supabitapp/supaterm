@@ -397,7 +397,7 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
   });
 
   const launcherLock = yield* Semaphore.make(1);
-  const threadLaunchers = new Map<string, string>();
+  const threadLaunchers = new Map<string, BoundLauncher>();
   // The daemon connection the server already holds ends a session without spawning the CLI, which
   // is left for hosts that have none now.
   const releaseLauncher = Effect.fn("DeviceService.releaseLauncher")(function* (
@@ -428,12 +428,10 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
       );
       const retired = [...threadLaunchers].filter(([session]) => !live.has(session));
       for (const [session] of retired) threadLaunchers.delete(session);
-      const release = launchers.release;
-      if (release)
-        yield* Effect.forEach(retired, ([, launcher]) => release(launcher), {
-          concurrency: "unbounded",
-          discard: true,
-        });
+      yield* Effect.forEach(retired, ([session, bound]) => releaseLauncher(session, bound), {
+        concurrency: "unbounded",
+        discard: true,
+      });
       yield* launchers.prune(live);
     }),
   );
@@ -449,9 +447,9 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
         session.hostId,
         session.deviceId,
       ).pipe(Effect.provideService(Digest.Digest, digest));
-      const launcher = threadLaunchers.get(name);
-      if (!launcher || !launchers?.release) continue;
-      yield* launchers.release(launcher);
+      const bound = threadLaunchers.get(name);
+      if (!bound) continue;
+      yield* releaseLauncher(name, bound);
       released.push(name);
     }
     // Close while booted, but keep the binding for a retry if power-off fails.
@@ -1616,7 +1614,13 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
             )
               return Option.none();
             const launcher = yield* launchers.bind({ kind: target.kind, session, targetArgs });
-            if (target.kind === "daemon") threadLaunchers.set(session, launcher);
+            if (target.kind === "daemon") {
+              threadLaunchers.set(session, {
+                launcher,
+                hostId: target.hostId,
+                deviceId: target.deviceId,
+              });
+            }
             return Option.some(launcher);
           }),
         );

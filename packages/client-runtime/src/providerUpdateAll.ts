@@ -190,9 +190,10 @@ export function getProviderUpdateRunToastView(
   readonly title: string;
   readonly description: string;
 } | null {
-  const settled = runs
-    .map((run) => getProviderUpdateRunOutcome(run, resolve))
-    .filter((outcome) => outcome.status !== "interrupted");
+  const settled = runs.flatMap((run) => {
+    const outcome = getProviderUpdateRunOutcome(run, resolve);
+    return outcome.status === "interrupted" ? [] : [outcome];
+  });
   if (settled.length === 0) {
     return null;
   }

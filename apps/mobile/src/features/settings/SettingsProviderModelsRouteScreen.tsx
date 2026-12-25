@@ -147,7 +147,7 @@ function ProviderModels(props: {
       />
     );
   }
-  const { description, lists, locks, providers, settings, saveInstance, write } = provider;
+  const { description, lists, locks, providers, saveInstance, write } = provider;
   const { driver } = description.row;
   const listing = listProviderModels(lists, held, query);
   const saveCustomModels = (next: typeof lists.customModels) =>
@@ -204,7 +204,6 @@ function ProviderModels(props: {
           onStar={({ model, group }) =>
             void write(
               favoriteModelPatch(
-                settings,
                 providers,
                 lists.favorites,
                 instanceId,

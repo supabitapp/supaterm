@@ -117,14 +117,12 @@ function observeAssistantCitationSource(
     itemKey,
     request,
     list,
-    opaque,
     textInFrame,
   }: {
     root: HTMLElement;
     itemKey: string;
     request: AssistantCitationTarget;
     list: LegendListRef;
-    opaque: boolean;
     textInFrame: boolean;
   },
   m: M,
@@ -184,7 +182,7 @@ function observeAssistantCitationSource(
     const state = list.getState();
     const index = state.indexByKey(itemKey);
     if (index === undefined || !(state.sizeAtIndex(index) > 0)) return;
-    const range = opaque ? null : resolveAssistantCitationRange(root, request.citation);
+    const range = textInFrame ? null : resolveAssistantCitationRange(root, request.citation);
     const rect = (range ?? root).getBoundingClientRect();
     if (rect.height <= 0 || scrollNode.clientHeight <= 0) {
       clear();
@@ -368,7 +366,6 @@ export function AssistantCitationSource({
   itemKey,
   request,
   listRef,
-  opaque = false,
   textInFrame = false,
   children,
 }: {
@@ -377,8 +374,6 @@ export function AssistantCitationSource({
   itemKey: string;
   request: AssistantCitationTarget | null;
   listRef: RefObject<LegendListRef | null>;
-  /** The source's text sits in a sandboxed frame, so a quote reveals the row and no range. */
-  opaque?: boolean;
   /** The text sits in a sandboxed frame, where a quote can be neither found nor called changed. */
   textInFrame?: boolean;
   children: ReactNode;

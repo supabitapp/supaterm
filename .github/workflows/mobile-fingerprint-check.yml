@@ -111,6 +111,25 @@ jobs:
           # and compare against its first parent, rather than the event's base.
           ref: ${{ github.sha }}
           fetch-depth: 2
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/apps/web/*
+            /apps/web/package.json
+            /apps/web/deps/
+            !/apps/server/*
+            /apps/server/package.json
+            !/apps/desktop/*
+            /apps/desktop/package.json
+            !/apps/marketing/*
+            /apps/marketing/package.json
+            !/apps/docs/
+            !/apps/infra/
+            !/docs/
+            !/native/*
+            /native/apple-speech/
+            /native/iroh/
+            /native/libghostty-vt/
 
       - name: Setup Mise
         uses: ./.github/actions/setup-mise
@@ -123,23 +142,34 @@ jobs:
         working-directory: apps/mobile
         run: |
           mkdir -p "$RUNNER_TEMP/fp/head" "$RUNNER_TEMP/fp/base"
-          for platform in ios android; do
-            npx expo-updates fingerprint:generate --platform "$platform" > "$RUNNER_TEMP/fp/head/$platform.json"
-          done
+          npx expo-updates fingerprint:generate --platform ios > "$RUNNER_TEMP/fp/head/ios.json" &
+          pid_ios=$!
+          npx expo-updates fingerprint:generate --platform android > "$RUNNER_TEMP/fp/head/android.json" &
+          pid_android=$!
+          wait "$pid_ios"
+          wait "$pid_android"
 
       - name: Fingerprint base
         env:
           BASE_SHA: ${{ needs.detect.outputs.base_sha }}
         run: |
+          needs_install=false
+          if ! git diff --quiet "$BASE_SHA" HEAD -- \
+            pnpm-lock.yaml pnpm-workspace.yaml .npmrc .pnpmfile.cjs patches/ apps/mobile/deps/ \
+            ':(glob)**/package.json'; then
+            needs_install=true
+          fi
           git checkout --quiet "$BASE_SHA"
-          # Re-sync node_modules to the base commit's lockfile before
-          # fingerprinting — a dep-changing PR must not fingerprint the base
-          # against head's installed packages.
-          pnpm install --filter=@supaterm/mobile...
+          if [ "$needs_install" = "true" ]; then
+            pnpm install --filter=@supaterm/mobile... --prefer-offline
+          fi
           cd apps/mobile
-          for platform in ios android; do
-            npx expo-updates fingerprint:generate --platform "$platform" > "$RUNNER_TEMP/fp/base/$platform.json"
-          done
+          npx expo-updates fingerprint:generate --platform ios > "$RUNNER_TEMP/fp/base/ios.json" &
+          pid_ios=$!
+          npx expo-updates fingerprint:generate --platform android > "$RUNNER_TEMP/fp/base/android.json" &
+          pid_android=$!
+          wait "$pid_ios"
+          wait "$pid_android"
 
       - id: compare
         name: Compare fingerprints

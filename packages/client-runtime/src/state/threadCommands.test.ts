@@ -936,7 +936,7 @@ it.effect.each([
       threads: ids.map((id) => ({ ...SNAPSHOT.threads[0]!, id })),
     });
     const settle = (threadId: ThreadId) => {
-      const run = h.commands.settle.run(h.registry, {
+      const run = h.commands.markDone.run(h.registry, {
         environmentId: ENVIRONMENT_ID,
         input: { threadId },
       });

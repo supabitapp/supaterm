@@ -1,3 +1,5 @@
+import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@supaterm/contracts/chatAttachment";
+import { expandAssistantCitationsForProvider } from "@supaterm/shared/assistantCitations";
 import type { AssistantCitation } from "@supaterm/contracts/assistantCitations";
 import { serializeAssistantCitation } from "@supaterm/shared/assistantCitations";
 import { leadingBoundary } from "@supaterm/client-runtime/composer-editor/inline-context-references";
@@ -61,11 +63,7 @@ import {
 import { draftModelPickMatchesThread } from "@supaterm/shared/model";
 
 import { writeFileAtomically } from "../lib/atomic-file";
-import {
-  assistantCitationDraftWithinLimit,
-  createComposerContextHistory,
-  referencedComposerContext,
-} from "../lib/composerContext";
+import { createComposerContextHistory, referencedComposerContext } from "../lib/composerContext";
 import { isQueuedEditDraftKey } from "./queued-edit-draft-key";
 import {
   collectComposerContextReferences,
@@ -1372,7 +1370,11 @@ export function insertComposerCitation(draftKey: string, citation: AssistantCita
   const prefix = target.start > 0 && !/\s/.test(target.text[target.start - 1]!) ? " " : "";
   const value = `${prefix}${serializeAssistantCitation(citation)} `;
   const text = target.text.slice(0, target.start) + value + target.text.slice(target.end);
-  if (!assistantCitationDraftWithinLimit(text)) return false;
+  if (
+    text.length > PROVIDER_SEND_TURN_MAX_INPUT_CHARS ||
+    expandAssistantCitationsForProvider(text).length > PROVIDER_SEND_TURN_MAX_INPUT_CHARS
+  )
+    return false;
   insertComposerDraftText(draftKey, value, target);
   return true;
 }

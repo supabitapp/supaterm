@@ -468,6 +468,7 @@ function ProviderDetail(props: {
           <ProviderAccount environment={environment} provider={provider} />
         ) : null}
         <ProviderUsageAccess
+          provider={provider}
           instance={instance}
           disabled={disabled}
           onApply={(next) => void saveNow(next)}

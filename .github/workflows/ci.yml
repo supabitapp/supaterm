@@ -95,26 +95,36 @@ jobs:
       - name: Reject paid GitHub runners
         run: vp run ci-runners:check
       - uses: ./.github/actions/setup-electron
+        with:
+          save: ${{ github.event_name == 'push' }}
 
-      # Files/dependencies are repo-wide; export checks cover clean workspaces only.
       # The runner waits for background checks before cleanup and propagates failures.
       - name: Check unused code
         background: true
         run: vp run knip:check
 
       - name: Check generated GitHub GraphQL operations
+        background: true
         run: vp run --filter @supaterm/source-control-github generate --check
 
+      - name: Check generated Expo GraphQL operations
+        background: true
+        run: vp run --filter supaterm generate --check
+
       - name: Check generated Linear GraphQL operations
+        background: true
         run: vp run --filter @supaterm/issue-tracker-linear generate --check
 
       - name: Check generated HTML preview assets
+        background: true
         run: vp run html-render:generate --check
 
       - name: Check i18n catalogs
+        background: true
         run: vp run i18n:check
 
       - name: Check rendered icons match their sources
+        background: true
         run: vp run icons:check-inputs
 
       - name: Check
@@ -125,7 +135,20 @@ jobs:
     runs-on: depot-ubuntu-24.04-8
     timeout-minutes: 10
     steps:
-      - *checkout
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/apps/mobile/*
+            /apps/mobile/package.json
+            /apps/mobile/deps/
+            !/apps/docs/
+            !/apps/infra/
+            !/assets/nightly/
+            !/docs/
 
       - uses: ./.github/actions/setup-apt-mirrors
 
@@ -143,9 +166,10 @@ jobs:
             sudo apt-get install -y libsecret-1-dev pkg-config xvfb
 
       - *setup_mise
-      - &install_dependencies
-        name: Install workspace dependencies
+      - name: Install workspace dependencies
         uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@supaterm/desktop... --filter=@supaterm/web... --filter=supaterm... --filter=@supaterm/scripts --filter=@supaterm/monorepo
       - uses: ./.github/actions/setup-electron
 
       - wait-all:
@@ -234,7 +258,9 @@ jobs:
             sudo apt-get install -y --no-install-recommends build-essential libsecret-1-dev pkg-config
 
       - *setup_mise
-      - *install_dependencies
+      - &install_dependencies
+        name: Install workspace dependencies
+        uses: ./.github/actions/setup-ci-deps
       - uses: ./.github/actions/setup-electron
         if: needs.changes.outputs.test_desktop != 'false'
 
@@ -311,6 +337,7 @@ jobs:
       - uses: ./.github/actions/setup-chromium
         with:
           playwright: apps/web/node_modules/playwright
+          save: ${{ github.event_name == 'push' && matrix.shard == 1 }}
 
       - name: Test
         run: vp run --filter @supaterm/web test --shard ${{ matrix.shard }}/${{ strategy.job-total }} --maxWorkers 8

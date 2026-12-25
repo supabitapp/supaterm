@@ -1,5 +1,6 @@
 import { isLocalEditorFileUrl, LOCAL_FILE_LINK_SCHEMES } from "@supaterm/contracts/editor";
 import type { Paragraph, PhrasingContent, Root, RootContent } from "mdast";
+import { ascendingRangeLookup, type MarkdownRange } from "./markdownRanges.ts";
 import { remarkKeepWindowsPathDestinations } from "./markdownWindowsPaths.ts";
 import {
   type Pluggable,

@@ -60,7 +60,7 @@ export function CustomModelSheet(props: {
   const gt = useGT();
   const m = useMessages();
   const { mode, driver, models, customModels } = props;
-  const [draft, setDraft] = useState(() => customModelDraft(mode));
+  const [draft, setDraft] = useState(() => customModelDraft(mode, driver));
   const [problem, setProblem] = useState<Problem | null>(null);
   const [sent, setSent] = useState<CustomModelDefinition | null>(null);
   const [saving, setSaving] = useState(false);
@@ -148,7 +148,7 @@ export function CustomModelSheet(props: {
       },
     });
   };
-  const question = customModelCloseQuestion(mode, draft, saving);
+  const question = customModelCloseQuestion(mode, draft, saving, driver);
   const locked = saving || props.lock !== null;
 
   const pages: SheetPage[] = [];

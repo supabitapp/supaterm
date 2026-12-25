@@ -1,18 +1,17 @@
 import { isManagedSettingPath, type ManagedPolicySummary } from "@supaterm/contracts/managedPolicy";
-import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import type { ServerProvider, ServerProviderModel } from "@supaterm/contracts/server";
 import type {
   ModelPreferences,
   ServerSettings,
   ServerSettingsPatch,
 } from "@supaterm/contracts/settings";
-import type { CustomModelDefinition } from "@supaterm/shared/model";
+import { filterCustomModelCapabilities, type CustomModelDefinition } from "@supaterm/shared/model";
 import { foldSearchText } from "@supaterm/shared/path";
 import {
   applyServerSettingsPatch,
   modelFavoriteChanges,
   resolveModelFavoriteSlug,
-  resolveModelPreferences,
 } from "@supaterm/shared/serverSettings";
 import { type M, type Msg, msg, part, plural } from "gt-i18n";
 
@@ -62,6 +61,7 @@ export function describeModelCapabilities(
 export function providerModelsForDisplay(
   liveModels: ReadonlyArray<ServerProviderModel> | undefined,
   customModels: ReadonlyArray<CustomModelDefinition>,
+  driver: ProviderDriverKind | null = null,
 ): ReadonlyArray<ServerProviderModel> {
   const serverModels = (liveModels ?? []).filter((model) => !model.isCustom);
   const serverSlugs = new Set(serverModels.map((model) => model.slug));
@@ -70,14 +70,21 @@ export function providerModelsForDisplay(
   );
   return [
     ...serverModels,
-    ...customModels
-      .filter(({ slug }) => !serverSlugs.has(slug))
-      .map(({ slug, name, capabilities }) => ({
-        slug,
-        name,
-        isCustom: true,
-        capabilities: capabilities ?? liveCustom.get(slug)?.capabilities ?? null,
-      })),
+    ...customModels.flatMap(({ slug, name, capabilities }) =>
+      serverSlugs.has(slug)
+        ? []
+        : [
+            {
+              slug,
+              name,
+              isCustom: true,
+              capabilities: filterCustomModelCapabilities(
+                driver,
+                capabilities ?? liveCustom.get(slug)?.capabilities ?? null,
+              ),
+            },
+          ],
+    ),
   ];
 }
 
@@ -245,8 +252,6 @@ export interface ProviderModelsInput {
   readonly providers: ReadonlyArray<ServerProvider>;
   readonly settings: ServerSettings;
   readonly writes: ReadonlyArray<ModelPreferenceWrite>;
-  /** Favorites an older version of the app kept on the device. */
-  readonly legacyFavorites?: ModelPreferences["favorites"] | undefined;
 }
 
 /** A provider's models as its page shows them, with what was just changed. */
@@ -255,23 +260,23 @@ export function providerModelLists({
   providers,
   settings,
   writes,
-  legacyFavorites,
 }: ProviderModelsInput) {
   const { instanceId } = description.row;
   const current = writes.reduce(
     (applied, { patch }) => applyServerSettingsPatch(applied, patch),
     settings,
   );
-  const { favorites, providerModelPreferences } = resolveModelPreferences(
-    current,
-    legacyFavorites === undefined ? {} : { favorites: legacyFavorites },
-  );
+  const { favorites, providerModelPreferences } = current;
   const preferences = providerModelPreferences[instanceId];
   const customModels = readInstanceCustomModels(description.instance);
   return {
     customModels,
     favorites,
-    models: providerModelsForDisplay(description.provider?.models, customModels),
+    models: providerModelsForDisplay(
+      description.provider?.models,
+      customModels,
+      description.instance.driver,
+    ),
     hiddenModels: preferences?.hiddenModels ?? [],
     modelOrder: preferences?.modelOrder ?? [],
     // Older mobile builds saved a favorite under an alias of its model.
@@ -325,7 +330,6 @@ export const orderModelsPatch = (
 ): ServerSettingsPatch => ({ setProviderModelOrder: { provider, modelOrder } });
 
 export const favoriteModelPatch = (
-  settings: Pick<ServerSettings, "favorites">,
   providers: ReadonlyArray<ServerProvider>,
   favorites: ModelPreferences["favorites"],
   provider: ProviderInstanceId,
@@ -333,8 +337,6 @@ export const favoriteModelPatch = (
   favorite: boolean,
 ): ServerSettingsPatch => ({
   setModelFavorites: modelFavoriteChanges(providers, favorites, { provider, model }, favorite),
-  // The first write claims the list, so it takes the ones this device kept along.
-  ...(settings.favorites === null ? { migrateModelPreferences: { favorites } } : {}),
 });
 
 /** A removed custom model also leaves the saved order and the favorites that can be changed. */

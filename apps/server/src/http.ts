@@ -19,8 +19,6 @@ import {
   FILE_PREVIEW_SCROLL_SCRIPT,
   HTML_RENDER_ESCAPE_SCRIPT,
   HTML_RENDER_FULLSCREEN_PARAM,
-  HTML_RENDER_SELECTION_PARAM,
-  HTML_RENDER_SELECTION_SCRIPT,
 } from "@supaterm/shared/htmlRender";
 import { hostPreviewMimeTypeFromExtension } from "@supaterm/shared/filePreview";
 import { mediaMimeTypeFromExtension } from "@supaterm/shared/mediaPreview";
@@ -927,13 +925,9 @@ export const layerAssetRoute = HttpRouter.add(
     return yield* assetFileResponse(
       {
         ...asset,
-        htmlRenderScript:
-          (url.value.searchParams.has(HTML_RENDER_FULLSCREEN_PARAM)
-            ? HTML_RENDER_ESCAPE_SCRIPT
-            : "") +
-          (url.value.searchParams.has(HTML_RENDER_SELECTION_PARAM)
-            ? HTML_RENDER_SELECTION_SCRIPT
-            : ""),
+        htmlRenderScript: url.value.searchParams.has(HTML_RENDER_FULLSCREEN_PARAM)
+          ? HTML_RENDER_ESCAPE_SCRIPT
+          : "",
       },
       request.method === "GET" ? request.headers.range : undefined,
       request.headers["if-range"],

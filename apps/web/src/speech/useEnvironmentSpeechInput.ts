@@ -118,9 +118,6 @@ export type VoiceInputPersistentDraft = {
 };
 
 type HookInput = {
-  readonly attachAudio?:
-    | ((wav: Uint8Array<ArrayBuffer>, addition: AttachmentAddition) => Promise<void>)
-    | undefined;
   /** The draft's own environment. Optional transcript cleanup runs there, never on the audio destination. */
   readonly environmentId: EnvironmentId;
   /** The draft's project: its vocabulary on that environment and its name become recognition hints. */

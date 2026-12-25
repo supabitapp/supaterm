@@ -1,5 +1,3 @@
-import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
-import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/EnvironmentMachineSymbol";
 import {
   backgroundCompactionDescription,
   managedCapabilityDenial,
@@ -15,7 +13,6 @@ import type { ThreadEnvMode, WorktreeSubmodules } from "@supaterm/contracts/envi
 import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
 import {
   codexMcpToolApprovalKey,
-  IDLE_COMPACTION_MODES,
   PROJECT_SCOPED_SERVER_SETTING_KEYS,
   type ResponseStreamingMode,
   type ServerSettings,
@@ -291,11 +288,6 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
     targets.map((target) => target.environment.serverConfig.managedPolicy),
     m,
   );
-  const idleCompactionLabels = {
-    onReturn: gt`When you return`,
-    beforeCacheExpires: gt`Before the cache expires (beta)`,
-    off: gt`Never`,
-  };
   const disabledFor = (key: string) =>
     disabled ||
     managed(key) !== undefined ||
@@ -446,26 +438,6 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     onValueChange={(value) => write({ enableAgentBrowserAccess: value })}
                   />
                 </SettingsSection>
-                {!projectSelected && (
-                  <SettingsSection
-                    title={gt`Compact idle Claude threads`}
-                    footer={managedSubtitle(
-                      "idleCompaction",
-                      gt`Choose when Claude compacts an idle thread with at least 200,000 tokens.`,
-                    )}
-                  >
-                    {IDLE_COMPACTION_MODES.map(({ value }, index) => (
-                      <SettingsChoiceRow
-                        key={value}
-                        label={idleCompactionLabels[value]}
-                        selected={uniform("idleCompaction") === value}
-                        separated={index > 0}
-                        disabled={disabledFor("idleCompaction")}
-                        onPress={() => write({ idleCompaction: value })}
-                      />
-                    ))}
-                  </SettingsSection>
-                )}
                 <ThreadBehaviorSettingsRows
                   targets={displayTargets}
                   projectSelected={projectSelected}

@@ -1,7 +1,6 @@
 import type { OrchestrationV2TurnItem } from "@supaterm/contracts/orchestrationV2";
 import type {
   ProviderApprovalDecision,
-  ProviderInteractionMode,
   ProviderRequestKind,
   ProviderUserInputAnswers,
   RuntimeMode,
@@ -55,9 +54,6 @@ export function copilotPermissionMode(mode: RuntimeMode): CopilotPermissionMode 
       return "manual";
   }
 }
-
-export const copilotAgentMode = (mode: ProviderInteractionMode) =>
-  mode === "plan" ? ("plan" as const) : ("interactive" as const);
 
 const sessionGrant = (
   approval: NonNullable<

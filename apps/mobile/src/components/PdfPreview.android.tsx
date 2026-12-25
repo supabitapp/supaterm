@@ -34,7 +34,7 @@ const preparedPdfAtom = Atom.family((uri: string) =>
           });
           return prepared;
         },
-        catch: (cause) => (cause instanceof Error ? cause.message : "The PDF could not be loaded."),
+        catch: (cause) => ({ cause, message: cause instanceof Error ? cause.message : null }),
       }).pipe(
         Effect.filterOrElse(
           (file) => file !== null,
@@ -110,7 +110,8 @@ function PdfPreviewSession(props: {
     file !== null && unrenderable === file
       ? gt`The PDF could not be rendered. It may be damaged.`
       : failed && !notPdf
-        ? Option.getOrElse(AsyncResult.error(prepared), () => gt`The PDF could not be loaded.`)
+        ? (Option.getOrNull(AsyncResult.error(prepared))?.message ??
+          gt`The PDF could not be loaded.`)
         : null;
   const localUri = file?.uri ?? null;
 

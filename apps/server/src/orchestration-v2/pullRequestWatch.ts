@@ -368,7 +368,7 @@ export function evaluatePullRequestWatch(
       changes.push({ kind: "checks-not-started", minutes, checks: unannounced });
       notStartedAnnounced = [...notStartedAnnounced, ...unannounced.map(notStartedKey)];
       owedChecks = [...new Set([...owedChecks, ...unannounced.map((check) => check.name)])];
-    } else if (!unread && detail.capabilities.checksAlwaysReport === true) {
+    } else if (!unread && (detail.capabilities.checksAlwaysReport === true || checksExpected)) {
       changes.push({ kind: "no-checks", minutes });
     }
     checksAwaitedSince = null;
@@ -687,9 +687,9 @@ const WATCHING_CLOSING =
 const WATCHING_CLOSING_PLURAL =
   "Look into each item and act on it as your task requires. Each PR Supaterm still watches stays linked and watched, so do not link, watch, or list them again. End your turn when you are done, and Supaterm wakes you on the next change. When you hand the work back to the user, call unwatch_pull_request for each first so the thread returns to their inbox.";
 
-/** Only the agent knows whether its reply leaves something open once the thread can settle. */
+/** Only the agent knows whether its reply leaves something open once the thread can be marked Done. */
 export const PULL_REQUEST_ENDED_CLOSING =
-  "A merged or closed PR can settle this thread when your turn ends. If you leave work unfinished or need the user's answer, first call supaterm_thread_organize with action unsettle to keep it open. A later wake clears that, so call it again if that turn also leaves something open.";
+  "A merged or closed PR can mark this thread Done when your turn ends. If you leave work unfinished or need the user's answer, first call supaterm_thread_organize with action reopen to keep it open. A later wake clears that, so call it again if that turn also leaves something open.";
 
 export interface PullRequestWatchWake {
   readonly text: string;

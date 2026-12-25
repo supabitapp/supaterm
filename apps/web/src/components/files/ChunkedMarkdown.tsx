@@ -31,7 +31,7 @@ import {
   type MarkdownFootnotes,
   type MarkdownFootnotesSection,
   prepareMarkdownChunk,
-} from "@supaterm/shared/markdownChunks";
+} from "@supaterm/shared/markdownFileChunks";
 
 const ESTIMATED_LINE_PX = 24;
 // The renderer names footnote ids after their labels, and numbers repeated references `-2`, `-3`.

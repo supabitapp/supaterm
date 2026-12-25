@@ -110,12 +110,10 @@ import type {
 } from "react-markdown";
 import { createIncrementalMarkdownPlugin } from "../markdown-incremental";
 import type { PluggableList } from "unified";
-import { defaultUrlTransform } from "react-markdown";
 import { parseAssistantCitationHref } from "@supaterm/shared/assistantCitations";
 import { parseComposerContextHref } from "@supaterm/shared/composerContextReferences";
 import { threadChipOrigins } from "@supaterm/client-runtime/thread-web-links";
 import { parseThreadLinkHref } from "@supaterm/shared/threadLinks";
-import { parseUrl } from "@supaterm/shared/url";
 import { Link } from "@tanstack/react-router";
 import { blankCodexQuestionFences } from "@supaterm/shared/codexQuestionBlocks";
 import { parseWorkflowRunHref } from "@supaterm/shared/workflowRunLinks";
@@ -181,7 +179,7 @@ import { appAtomRegistry } from "../rpc/atomRegistry";
 import { hostEnvironmentIdAtom, primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
 import { cn } from "../lib/utils";
 import { resolveRemoteOpenState, useRemoteOpenResolution } from "../remoteOpen";
-import { useRightPanelStore } from "../rightPanelStore";
+import { startPanelOpen, useRightPanelStore } from "../rightPanelStore";
 import { FileLinkOpenerContext } from "./files/fileLinkOpener";
 import { useDiffPanelStore } from "../diffPanelStore";
 import { findLatestTurnChangingFile } from "@supaterm/client-runtime/state/thread-checkpoints";
@@ -275,12 +273,11 @@ import {
 import { MarkdownExternalLinkContent, markdownLinkIcon } from "./chat/MarkdownExternalLink";
 import { MarkdownFileLink } from "./chat/MarkdownFileLink";
 import { canUseMarkdownFileShellActions } from "./chat/MarkdownFileLink.logic";
-import { markdownFileChips, type MarkdownLinkBase } from "./chat/markdownFileChips";
 import { rehypeChipPunctuation } from "./chat/markdownChipPunctuation";
 import { handleMarkdownFragmentClick, rehypeHeadingIds } from "./chat/markdownFragments";
 import { rehypeTextDirection } from "./chat/markdownTextDirection";
 import { markdownUrlTransform } from "./chat/markdownUrlTransform";
-import { hastHasText, hastPlainTextDeep, hastUrls, plainHastText } from "./chat/markdownHast.logic";
+import { hastHasText, hastPlainTextDeep, plainHastText } from "./chat/markdownHast.logic";
 import {
   extractCodeBlock,
   extractFenceLanguage,
@@ -300,11 +297,6 @@ interface ChatMarkdownProps {
   /** Compact markdown transforms remove blocks before rendering inside a label. */
   inline?: boolean;
   text: string;
-  /**
-   * A tree that is already parsed and sanitized, with its URLs transformed; positions in it are
-   * offsets into `text`. The options that change how `text` parses do nothing then.
-   */
-  tree?: HastRoot | undefined;
   cwd: string | undefined;
   /**
    * Groups of folders the agent's files can be in, searched in order, each the latest first: where
@@ -511,25 +503,6 @@ function parseChatThreadLinkHref(href: string, environmentId: EnvironmentId | nu
     href,
     threadChipOrigins(href, origins, (id) => readPreparedConnection(id) !== null),
   );
-}
-
-// remark-rehype also escapes the brackets delimiting an IPv6 host. Restore only those, not URL data.
-const restoreIpv6Host = (href: string) => {
-  const restored = href.replace(
-    /^(https?:\/\/)%5B([\da-f:.]+)%5D(?=(?::\d+)?(?:[/?#]|$))/i,
-    "$1[$2]",
-  );
-  return restored !== href && parseUrl(restored) ? restored : href;
-};
-
-function markdownUrlTransform(href: string) {
-  if (parseAssistantCitationHref(href)) return href;
-  if (parseComposerContextHref(href)) return href;
-  if (parseThreadLinkHref(href)) return href;
-  if (isWindowsDrivePathHref(href)) return href;
-  if (isLocalEditorFileHref(href)) return href;
-  if (parseMarkdownSandboxFileLink(href)) return href;
-  return rewriteMarkdownFileUriHref(href) ?? defaultUrlTransform(restoreIpv6Host(href));
 }
 
 const NO_MARKDOWN_EDITORS: ReadonlyArray<EditorId> = [];
@@ -776,20 +749,6 @@ function fileLinkSourcesKey(
   return JSON.stringify([hrefList, spanList]);
 }
 
-/** As fileLinkSourcesKey, for text that is already parsed. */
-function treeFileLinkSourcesKey(tree: HastRoot, base: MarkdownLinkBase): string {
-  const hrefs = new Set<string>();
-  const spans = new Set<string>();
-  for (const node of markdownFileChips(tree, base).keys()) {
-    if (node.tagName === "code") spans.add(hastPlainTextDeep(node).trim());
-    else {
-      const href = node.properties.href ?? chatMarkdownImageSource(node.properties)?.authoredSrc;
-      hrefs.add(normalizeMarkdownLinkHrefKey(String(href)));
-    }
-  }
-  return JSON.stringify([[...hrefs], [...spans]]);
-}
-
 function resolveFileLinkSources(
   key: string,
   cwd: string | undefined,
@@ -821,7 +780,6 @@ function resolveFileLinkSources(
 function useChatMarkdownState(
   {
     text,
-    tree,
     inline = false,
     cwd,
     agentDirectories,
@@ -1020,7 +978,7 @@ function useChatMarkdownState(
     (resolvedStreamingBlocks !== null
       ? getPrefixTextFlags(resolvedStreamingBlocks.finished).mayHaveIssueLink ||
         mayContainStandaloneIssueLink(resolvedStreamingBlocks.tail)
-      : mayContainStandaloneIssueLink(tree ? hastUrls(tree).join("\n") : text));
+      : mayContainStandaloneIssueLink(text));
   const issueTrackers =
     useEnvironmentQuery(
       hasStandaloneIssueLink && environmentId !== null
@@ -1098,7 +1056,7 @@ function useChatMarkdownState(
   const fileLinksKey = sourceControlContent
     ? EMPTY_PREFIX_FILE_LINK_SOURCES.key
     : // oxlint-disable-next-line typescript/no-unnecessary-template-expression -- The React Compiler memoizes these maps on a primitive key.
-      `${tree ? treeFileLinkSourcesKey(tree, { cwd, dir: imageBaseDir ?? cwd, homeDirectory, windowsDrivePaths }) : fileLinkSourcesKey(text, cwd, imageBaseDir, homeDirectory, resolvedStreamingBlocks)}`;
+      `${fileLinkSourcesKey(text, cwd, imageBaseDir, homeDirectory, resolvedStreamingBlocks)}`;
   const { markdownFileLinkMetaByHref, inlineCodeFileLinkMetaByText, fileLinkParentSuffixByPath } =
     resolveFileLinkSources(fileLinksKey, cwd, imageBaseDir, homeDirectory, windowsDrivePaths);
   const resolveThreadPullRequest = (
@@ -2578,7 +2536,6 @@ const MarkdownSource = memo(function MarkdownSource({
 
 function ChatMarkdown({
   text: markdown,
-  tree,
   className,
   inline = false,
   lineBreaks = false,
@@ -2614,7 +2571,7 @@ function ChatMarkdown({
   const streamingBlocks = canSplitStreamingBlocks ? splitMarkdownStreamBlocks(text) : null;
   const { componentState, handleCopy, markdownRef, localMediaPreview, closeLocalMediaPreview } =
     useChatMarkdownState(
-      { text, tree, inline, ...props },
+      { text, inline, ...props },
       canSplitStreamingBlocks ? streamingBlocks : undefined,
     );
   const fadesNewBlocks =

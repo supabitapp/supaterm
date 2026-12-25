@@ -2156,12 +2156,15 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
           truncated: true,
         });
         expect(first.patch).toBeUndefined();
-        expect(first.patchFile).toMatch(/supaterm-supaterm-42-abc123\.patch$/);
+        expect(first.patchFile).toMatch(/supabitapp-supaterm-42-abc123\.patch$/);
         expect(yield* fs.readFileString(first.patchFile!)).toBe(large);
         expect((yield* fs.stat(first.patchFile!)).mode & 0o777).toBe(0o600);
+        yield* fs.chmod(first.patchFile!, 0o644);
+        const refreshed = (yield* harness.call("pull_request_read", { include: ["diff"] })).diff!;
+        expect((yield* fs.stat(refreshed.patchFile!)).mode & 0o777).toBe(0o600);
         const second = (yield* harness.call("pull_request_read", { cursor: first.nextCursor! }))
           .diff!;
-        expect(second.patchFile).toMatch(/supaterm-supaterm-42-abc123-from-2\.patch$/);
+        expect(second.patchFile).toMatch(/supabitapp-supaterm-42-abc123-from-2\.patch$/);
         const last = yield* harness.call("pull_request_read", { cursor: second.nextCursor! });
         expect(last.diff).toEqual({ patch: small, truncated: false, nextCursor: null });
       }),

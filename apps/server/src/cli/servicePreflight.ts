@@ -40,10 +40,12 @@ const preflightInput = Effect.fn("cli.service_preflight.input")(function* (
   if (running === undefined && environment[AGENT_THREAD_ENV]) {
     return { databasePath: providedPath, launcherProtocol };
   }
-  const home = environment.SUPATERM_HOME?.trim();
+  const configuredHome = environment.SUPATERM_HOME?.trim();
   const databasePath =
     providedPath ??
-    (home ? (yield* ServerConfig.deriveServerPaths(home, undefined)).dbPath : undefined);
+    (configuredHome
+      ? (yield* ServerConfig.deriveServerPaths(configuredHome, undefined)).dbPath
+      : undefined);
   if (databasePath === undefined || launcher.waitsForMigrations) {
     return { databasePath, launcherProtocol };
   }
@@ -58,9 +60,8 @@ const preflightInput = Effect.fn("cli.service_preflight.input")(function* (
     trial: {
       // Always pass --base-dir so an outside shell's SUPATERM_HOME cannot redirect the update away
       // from this service.
-      updateCommand: `supaterm update ${packageJson.version} --yes --base-dir ${hostShellWord(platform, baseDir)}`,
-      platform,
-      windowsTask: serviceTaskName(environment.USERDOMAIN ?? "", environment.USERNAME ?? ""),
+      updateCommand: `supaterm update ${packageJson.version} --yes ${home}`,
+      restartCommand: `supaterm service restart ${home}`,
       runningLauncherVersion: running,
       // A server whose launcher cannot be told may not run under the service at all.
       nextLauncherVersion: running

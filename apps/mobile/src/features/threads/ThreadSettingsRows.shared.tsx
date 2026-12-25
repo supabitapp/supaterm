@@ -76,6 +76,7 @@ export function ModelRowContent(
             props.option.label,
             props.option.providerLabel,
             props.option.subtitle,
+            props.option.notice,
           ]
             .filter(Boolean)
             .join(", ")}
@@ -155,6 +156,11 @@ export function ModelRowContent(
                 numberOfLines={props.subtitleNumberOfLines}
               >
                 {subtitle}
+              </Text>
+            ) : null}
+            {props.option.notice ? (
+              <Text textRole="footnote" className="text-foreground-muted">
+                {props.option.notice}
               </Text>
             ) : null}
           </View>

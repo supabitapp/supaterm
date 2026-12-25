@@ -1449,7 +1449,8 @@ export function threadFeedEntryMatchesSource(
   entry: { readonly type: string; readonly id: string; readonly itemId?: string },
   sourceId: string,
 ): boolean {
-  if (entry.type === "sent-message") return entry.itemId === sourceId;
+  if (entry.type === "sent-message" || entry.type === "html-render")
+    return entry.itemId === sourceId;
   return entry.type === "message" && entry.id === sourceId;
 }
 

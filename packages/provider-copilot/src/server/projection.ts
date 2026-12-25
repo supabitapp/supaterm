@@ -16,7 +16,7 @@ import {
   makeSubagentConversationArtifacts,
   subagentThreadTitle,
 } from "@supaterm/provider-core/server/subagentProjection";
-import { appendGeneratedImageEmbeds } from "@supaterm/shared/generatedImageMarkdown";
+import { appendMissingImageEmbeds } from "@supaterm/shared/markdownImageEmbeds";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
@@ -454,7 +454,7 @@ export function makeCopilotProjection(options: {
     const segment =
       [...lane.text.values()].findLast(({ kind }) => kind === "assistant") ??
       (yield* openText(lane, "assistant", "images"));
-    const text = appendGeneratedImageEmbeds(segment.text, lane.images);
+    const text = appendMissingImageEmbeds(segment.text, lane.images);
     lane.images.clear();
     if (text === segment.text) return;
     segment.text = text;
@@ -536,9 +536,7 @@ export function makeCopilotProjection(options: {
     lane: CopilotLane,
     id: string,
     startedAt: DateTime.Utc,
-    content:
-      | { readonly kind: "proposed_plan"; readonly markdown: string }
-      | { readonly kind: "todo_list"; readonly steps: ReadonlyArray<OrchestrationV2PlanStep> },
+    content: { readonly kind: "todo_list"; readonly steps: ReadonlyArray<OrchestrationV2PlanStep> },
     planId: Extract<OrchestrationV2TurnItem, { readonly type: "todo_list" }>["planId"],
   ) {
     const now = yield* DateTime.now;
@@ -547,7 +545,7 @@ export function makeCopilotProjection(options: {
     yield* emitNode(lane, {
       id: nodeId,
       nativeItemId,
-      kind: content.kind === "todo_list" ? "todo_list" : "plan",
+      kind: "todo_list",
       status: "completed",
       startedAt,
       completedAt: now,
@@ -568,22 +566,13 @@ export function makeCopilotProjection(options: {
       startedAt,
       now,
     });
-    if (content.kind === "todo_list") {
-      const steps = [...content.steps];
-      yield* emit({
-        type: "plan.updated",
-        driver: COPILOT_PROVIDER,
-        plan: { ...plan, kind: "todo_list", steps },
-      });
-      return yield* emitItem({ ...base, type: "todo_list", planId, steps });
-    }
-    const { markdown } = content;
+    const steps = [...content.steps];
     yield* emit({
       type: "plan.updated",
       driver: COPILOT_PROVIDER,
-      plan: { ...plan, kind: "proposed_plan", markdown },
+      plan: { ...plan, kind: "todo_list", steps },
     });
-    yield* emitItem({ ...base, type: "proposed_plan", planId, markdown, streaming: false });
+    yield* emitItem({ ...base, type: "todo_list", planId, steps });
   });
 
   const writeSubagent = Effect.fnUntraced(function* (subagent: CopilotSubagent) {

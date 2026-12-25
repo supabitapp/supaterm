@@ -36,7 +36,7 @@ Add a second Claude instance with **Add provider** in **Settings → Providers**
   - **When you return** (default): Keeps Claude's usual resume prompt.
   - **Before the cache expires (beta)**: Sends `/compact` shortly before Claude's prompt cache expires while the thread is idle and history is still cached. If the server misses the window, Claude can still ask when you return.
   - **Never**: Keeps the full history on resume.
-  - **Automations**: An [automation](./automations.md) that posts into the same thread sends `/compact` right after its run when its next run comes after the cache expires. **Never** turns this off.
+  - **Automations**: An [automation](./automations.md) that posts into the same thread sends `/compact` right after its run when neither it nor another automation continues the thread before the cache expires. **Never** turns this off.
 
 ## Steering, usage limits, and tasks
 

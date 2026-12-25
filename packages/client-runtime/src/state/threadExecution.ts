@@ -1109,16 +1109,6 @@ export function isBackgroundWorkRefusal(error: unknown): boolean {
   );
 }
 
-/** The latest run when background work refused it, which only Stop or the work's end clears. */
-export function backgroundWorkRefusedRunId(
-  thread: Pick<EnvironmentThreadShell, "latestRun" | "runtime"> | null,
-): RunId | null {
-  return thread?.runtime?.status === "failed" &&
-    thread.runtime.lastErrorCode === ORCHESTRATION_V2_BACKGROUND_WORK_RUNNING_CODE
-    ? (thread.latestRun?.runId ?? null)
-    : null;
-}
-
 function backgroundWorkSingleTitle(kind: BackgroundWorkKind, waiting: boolean, resolve: M): string {
   switch (kind) {
     case "subagent":

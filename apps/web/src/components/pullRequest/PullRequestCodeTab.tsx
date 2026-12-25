@@ -2103,13 +2103,11 @@ function PullRequestCodeTab({
             onClickCapture={(event) => {
               const composedPath = event.nativeEvent.composedPath?.() ?? [];
               for (const node of composedPath) {
-                if (!(node instanceof HTMLElement)) continue;
+                if (!isElementOfAnyWindow(node)) continue;
                 // A control inside the header — the collapse chevron — handles itself, and
                 // this capture listener fires before its own click does. Leave it alone or
                 // the two toggles cancel out.
-                if (node instanceof HTMLButtonElement || node instanceof HTMLAnchorElement) {
-                  return;
-                }
+                if (node.matches("button, a")) return;
                 if (node.hasAttribute("data-viewed-toggle")) return;
                 if (node.hasAttribute("data-diffs-header")) {
                   const fileKey = getDiffHeaderFileKey(node);

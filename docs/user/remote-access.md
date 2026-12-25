@@ -100,7 +100,7 @@ Browser tabs belong to the host environment, so you and your agents share them f
 - **Streaming and local loading**: Web and mobile stream tabs from the host. In the desktop app, tabs you open for a remote environment load locally and route `localhost` to the host, so the element picker, screenshots, and annotations work as they do locally. These tabs ignore your system proxy settings.
 - **Port forwarding (desktop)**: Forward a host port to your computer's `localhost` with the forward button in the thread's **Servers** list or **Forwarded ports** in the command palette. ⌘-click (Ctrl-click on Windows and Linux) forwards and opens it in your browser. Forwards listen only on loopback, and anything on your computer can reach them.
 - **Open on this device (mobile)**: Choose **Open on this device** on a streamed `localhost` tab, or long-press a `localhost` link in chat, to open the page in the phone's own browser view.
-- **Preview tunnel**: Turn off **Settings → Sharing & access → Network & server → Preview tunnel** on the host (or with a [managed policy](./managed-policy.md)) to disable port forwarding and **Open on this device**. Streamed tabs keep working.
+- In **Settings → Sharing & access**, filter the environments you want to change and turn off **Preview tunnel** to disable port forwarding and **Open on this device**. The switch applies to connected environments where you can manage access. A [managed policy](./managed-policy.md) can also disable it. Streamed tabs keep working.
 - **Take control**: Choose **Take control** before typing into an agent's tab, and release it when you want the agent to continue. While you have control, clipboard, file pickers, dropdowns, and downloads work with your device.
 - **Local servers**: The browser lists ports held by processes your terminals and agents started, as `http://localhost:<port>`. Set a project script's **Preview URL** for HTTPS or a specific path. Set `SUPATERM_PORT_DISCOVERY=0` in the server's environment (for example [`service.env`](./background-service.md#configure-the-service-environment)) to stop listing ports.
 
@@ -164,7 +164,7 @@ A Git checkout continues in a new worktree with your unpushed commits, uncommitt
 
 ## Manage or revoke access
 
-Manage pairing links and client sessions in **Settings → Sharing & access → Authorized clients** on the host, or with `supaterm auth --help`. Revoking an unused link prevents new pairings; revoke a device's session to remove its existing access. Pair again with a fresh link to restore it.
+Manage pairing links and client sessions in **Settings → Sharing & access → Authorized clients** on the host, or with `supaterm auth --help`. Revoking an unused link prevents new pairings. Revoking a paired device’s session disconnects it until you pair it again with a fresh link. The desktop app on the host can sign back in to its own server automatically.
 
 - **Scoped tokens**: Pass `--scope <scope>` (repeatable) to `supaterm pair`, `supaterm auth pairing create`, or `supaterm auth session issue`. The selected scopes replace the default permissions; each command's `--help` lists them. Without `--scope`, tokens get every permission, including managing access.
 - A client that should not manage access must also go without `terminal:operate` and `orchestration:operate`, since a terminal or full-access agent on the host can reach it.

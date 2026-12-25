@@ -47,7 +47,6 @@ const PROBE_TIMEOUT_MS = 20_000;
 
 const PRESENTATION = {
   displayName: "GitHub Copilot",
-  showInteractionModeToggle: true,
   reportsContextWindow: true,
   supportedRuntimeModes: ["approval-required", "auto-accept-edits", "auto", "full-access"],
 } as const;

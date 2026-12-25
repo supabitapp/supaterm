@@ -443,6 +443,7 @@ query PullRequestCheckContexts(
                   id
                   url
                   workflow {
+                    id
                     name
                   }
                 }

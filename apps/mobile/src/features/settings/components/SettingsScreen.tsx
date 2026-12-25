@@ -19,6 +19,7 @@ export function SettingsScreen(
   props: Pick<
     AppBarProps,
     | "title"
+    | "onClose"
     | "subtitle"
     | "actions"
     | "refresh"
@@ -48,6 +49,7 @@ export function SettingsScreen(
         title={props.title}
         subtitle={props.subtitle}
         actions={props.actions}
+        trailing={props.trailing}
         refresh={props.refresh}
         search={props.search}
         menus={props.menus}

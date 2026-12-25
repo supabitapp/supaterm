@@ -1,7 +1,6 @@
 import { shortcutLabelForCommand } from "../../keybindings";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { type FileTabMode, useRightPanelStore } from "~/rightPanelStore";
-import { useOwnerWindow } from "~/lib/ownerWindow";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { namedClipboardTarget, useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { Button } from "~/components/ui/button";
@@ -125,7 +124,7 @@ import { FilePreviewSplit } from "./FileExplorerPane";
 import { FileBreadcrumbs } from "./FileBreadcrumbs";
 import { breadcrumbPathOf, retainedBreadcrumbTrail, trailChildOf } from "./filePath";
 import { ChunkedMarkdown } from "./ChunkedMarkdown";
-import { markdownPieces } from "./markdownPieces";
+import { splitMarkdown } from "@supaterm/shared/markdownFileChunks";
 import { createPositionMemory, PreviewPositionKey, previewPositionKey } from "./previewPosition";
 import {
   type FileCommentAnnotationEntry,
@@ -943,7 +942,7 @@ function useFileLineReveal(
           // That window's geometry cannot place the line, so the viewer scrolls to it.
           // It centers its estimate of the line, and rows it mounts on arrival can still move it.
           instance.scrollToLine(line, "center", (result) => {
-            if (result !== "done") return;
+            if (result !== "settled") return;
             state.revealedScrollTop = scrollContainer.scrollTop;
             guardScrollTarget(line);
           });
@@ -1200,6 +1199,7 @@ function EditableFileSurface({
       .flatMap((annotation) => annotation.metadata.entries)
       .find((candidate) => candidate.id === entryId);
     if (entry) {
+      dismissChatOverlaysIn(view);
       addReviewComment(
         composerDraftTarget,
         buildFileReviewComment({
@@ -1487,8 +1487,7 @@ function RenderedMarkdownSurface({
 
   return (
     <ChunkedMarkdown
-      text={contents}
-      pieces={markdownPieces(contents, math)}
+      {...splitMarkdown(contents, undefined, { math, mathHtmlBlocks: true })}
       cwd={cwd}
       relativePath={relativePath}
       threadRef={threadRef}

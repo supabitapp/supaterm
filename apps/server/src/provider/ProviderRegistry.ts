@@ -408,6 +408,7 @@ const mergeProviderModels = (
       return model;
     }
     const capabilities =
+      !optionsAreComplete &&
       !(provider.driver === "claudeAgent" && model.capabilities !== null) &&
       !hasModelCapabilities(model) &&
       hasModelCapabilities(previousModel)
@@ -1109,11 +1110,10 @@ export const layer = Layer.effect(
         return Option.some(yield* Ref.get(providersRef));
       }
       // The registry's own subscriber may not have applied the snapshot the check just published.
-      const source = buildSnapshotSource(instance);
+      const { provider, source } = yield* readInstanceSnapshot(instance);
       return Option.some(
-        yield* source.getSnapshot.pipe(
-          Effect.flatMap((snapshot) => correlateSnapshotWithSource(source, snapshot)),
-          Effect.flatMap(syncProvider),
+        yield* correlateSnapshotWithSource(buildSnapshotSource(instance), provider).pipe(
+          Effect.flatMap((next) => syncProvider(next, source)),
         ),
       );
     });

@@ -4,6 +4,17 @@ import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { useLocation } from "@tanstack/react-router";
 import type { EnvironmentPresentation } from "~/state/environments";
 import { useEnvironmentScope } from "~/state/session";
+import { useOptionalSettingsScope } from "./SettingsScopeContext";
+
+export function accessCandidates(
+  environments: readonly EnvironmentPresentation[],
+  primaryEnvironmentId: EnvironmentId | null,
+) {
+  return environments.filter(
+    (environment) =>
+      environment.environmentId === primaryEnvironmentId || environment.entry.enabled,
+  );
+}
 
 export function useAccessEnvironment(
   environments: readonly EnvironmentPresentation[],
@@ -12,10 +23,12 @@ export function useAccessEnvironment(
   const selected = useLocation({
     select: (location) => location.state.settingsAccessEnvironmentId ?? null,
   });
-  const candidates = environments.filter(
-    (environment) =>
-      environment.environmentId === primaryEnvironmentId || environment.entry.enabled,
-  );
+  const machine = useOptionalSettingsScope()?.search.machine;
+  const available = accessCandidates(environments, primaryEnvironmentId);
+  const candidates =
+    machine === undefined
+      ? available
+      : available.filter(({ environmentId }) => environmentId === machine);
   const accessEnvironmentId = resolveAccessEnvironmentId({
     primaryEnvironmentId,
     environments: candidates.map((environment) => ({

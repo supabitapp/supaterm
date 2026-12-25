@@ -1948,7 +1948,6 @@ it.effect("an interrupted task dismisses only its own question, without reading 
       title: "Parent",
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       createdBy: "user",
@@ -1975,7 +1974,6 @@ it.effect("an interrupted task dismisses only its own question, without reading 
       task: "Do the work",
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       createdBy: "agent",
       creationSource: "mcp",
     });
@@ -5132,7 +5130,6 @@ it.effect("a wake reads a delegated child's history only to join an open follow-
       title: "Parent",
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       createdBy: "user",
@@ -5160,7 +5157,6 @@ it.effect("a wake reads a delegated child's history only to join an open follow-
       completionWake: "always",
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       createdBy: "agent",
       creationSource: "mcp",
     });

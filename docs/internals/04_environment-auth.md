@@ -24,9 +24,11 @@ link carries an ordinary pairing credential that the environment redeems itself.
   model. Bearer sessions paired from a plain pairing link, and [peer link](./05_remote.md#peer-links)
   sessions, never get a new token: the session row alone holds the deadline, and use keeps moving it
   out. An open WebSocket counts as use, so a live socket renews its session instead of
-  closing. An idle device still ends, and a revoke is final. CLI, desktop, dev-token, and cookie
-  sessions keep the fixed lifetime their token carries, so rotating a credential cuts a device off
-  ([`SessionStore.ts`](../../apps/server/src/auth/SessionStore.ts)).
+  closing. An idle device still expires, and revocation permanently invalidates its token. CLI,
+  desktop, dev-token, and cookie sessions keep the fixed lifetime their token carries
+  ([`SessionStore.ts`](../../apps/server/src/auth/SessionStore.ts)). The desktop app holds its own
+  server's bootstrap secret and automatically replaces an expiring or revoked local session.
+  Paired remote clients need a new pairing link after revocation.
 - **WebSocket tickets and per-RPC authorization.** Bearer clients mint short-lived tickets over
   authenticated HTTP so long-lived tokens never appear in socket URLs. A ticket names the route it
   opens, the RPC socket or the media routes, so a media ticket handed to an `<img>` or to desktop

@@ -198,9 +198,6 @@ function ArchivedThreadRow(props: {
     props.thread.environmentId,
     AuthOrchestrationOperateScope,
   );
-  const subtitle = [props.environmentLabel, props.thread.branch].filter((part): part is string =>
-    Boolean(part),
-  );
   const rowContent = (swipeAccessibility?: ThreadSwipeAccessibility) => (
     <View
       accessible={swipeAccessibility !== undefined}

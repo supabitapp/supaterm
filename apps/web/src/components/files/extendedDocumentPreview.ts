@@ -853,7 +853,7 @@ function notebookOutputText(output: Record<string, unknown>, data: Record<string
   return [output.ename, output.evalue]
     .flatMap((part) => {
       if (typeof part !== "string") return [];
-      const plain = notebookPlainText(notebookText(part));
+      const plain = terminalOutputPlainText(notebookText(part));
       return plain.trim().length > 0 ? [plain] : [];
     })
     .join(": ");

@@ -37,7 +37,7 @@ When an agent below **Full access** opens a PR using Supaterm's built-in pull re
 
 Providers enforce permissions differently, and some read-only actions proceed even in **Supervised**:
 
-- **Auto mode**: Supported by Codex, Claude, Cursor, Grok, Antigravity, Muse Code, and fx. Providers without an equivalent, including OpenCode, fall back to asking. On Grok, Antigravity, and fx, actions their review does not approve come to you.
+- **Auto mode**: Supported by Codex, Claude, Cursor, Grok, Antigravity, Muse Code, fx, and GitHub Copilot. Providers without an equivalent, including OpenCode, fall back to asking. On Grok, Antigravity, and fx, actions their review does not approve come to you.
 - **Claude**: In **Auto**, asks about actions its review leaves open; Auto shows as unavailable where Claude's settings or the model turn it off. In **Full access**, Supaterm approves every permission request Claude forwards, including its own safety checks and ask rules. While an approval is pending, typing a reply declines it with feedback directly to that agent or subagent.
 - **Codex**: In **Full access**, skips dangerous-command prompts, though managed network restrictions can still prompt unless commands were allowed for the session.
   Codex offers only the modes your organization's `requirements.toml` or device management allows. If it rules out `danger-full-access`, **Full access** is unavailable and a thread already set to it runs in **Supervised**; if it also rules out `read-only`, pick a mode Codex offers. This covers sandbox requirements only, not approval-policy requirements, and when Codex can't report its requirements every mode stays offered.

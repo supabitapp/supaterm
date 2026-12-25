@@ -1,3 +1,4 @@
+import type { ServerSettings } from "@supaterm/contracts/settings";
 import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
 import type { CommandId, EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import type { ProjectMutation, ProjectTrackedFolder } from "@supaterm/contracts/project";

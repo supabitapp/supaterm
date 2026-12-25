@@ -123,6 +123,7 @@ it.effect("a retired server is not lent again and closes on its last release", (
         const owner = yield* OpenCodeServerOwner.make({
           binaryPath: "opencode",
           directory: "/project",
+          verify,
         });
         const borrowed = yield* owner
           .withServer((server) => owner.retire(server).pipe(Effect.andThen(Effect.never)))

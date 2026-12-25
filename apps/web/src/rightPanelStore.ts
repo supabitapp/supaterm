@@ -652,6 +652,14 @@ const userAction = (
   });
   const panelOpen = (updated.byThreadKey[threadKey] ?? EMPTY_THREAD_STATE).isOpen;
   const revision = (state.userActionRevisionByThreadKey[threadKey] ?? 0) + 1;
+  if (
+    !openingInPlace &&
+    !closesView &&
+    panelOpen &&
+    updated.byThreadKey[threadKey] !== state.byThreadKey[threadKey]
+  ) {
+    openedPanelPage = panelPages.get(threadKey);
+  }
   return {
     byThreadKey: updated.byThreadKey,
     threadPanelPopoverOpenByThreadKey:
@@ -1569,8 +1577,8 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
           byThreadKey: Object.fromEntries(
             Object.entries(byThreadKey).flatMap(([threadKey, panel]) => {
               if (!panel) return [];
-              const restored = withOnePreviewFileSurface(panel);
-              const saved = normalizeWorkspaceModel<null>(restored.layout);
+              const { layout: storedLayout, ...restored } = withOnePreviewFileSurface(panel);
+              const saved = normalizeWorkspaceModel<null>(storedLayout);
               const layout =
                 saved && toolLayout(restored.surfaces, restored.activeSurfaceId, saved);
               return [
@@ -1578,7 +1586,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
                   threadKey,
                   resolvePanelState({
                     ...restored,
-                    ...(layout ? orderedTools(restored.surfaces, layout) : { layout: undefined }),
+                    ...(layout ? orderedTools(restored.surfaces, layout) : {}),
                   }),
                 ],
               ];
@@ -1587,7 +1595,9 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
         };
       },
       onRehydrateStorage: () => (state) => {
-        for (const thread of Object.values(state?.byThreadKey ?? {})) {
+        if (!state) return;
+        rightPanelStorage.setHydratedBaseline({ byThreadKey: state.byThreadKey });
+        for (const thread of Object.values(state.byThreadKey)) {
           for (const surface of thread.surfaces) {
             if (surface.kind === "file") {
               lastFileRevealRequestId = Math.max(lastFileRevealRequestId, surface.revealRequestId);

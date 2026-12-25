@@ -1,4 +1,3 @@
-import { useAtomValue } from "@effect/atom-react";
 import {
   describeProviderInstance,
   providerInstanceFailureText,
@@ -14,13 +13,11 @@ import {
 import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
 import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import type { ServerSettingsPatch } from "@supaterm/contracts/settings";
-import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 
 import * as Dialog from "../../components/ui/Dialog";
 import { appAtomRegistry } from "../../state/atom-registry";
-import { mobilePreferencesAtom } from "../../state/preferences";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -41,7 +38,6 @@ export function useProviderModels(
   const projectIds = selectedProjectIds(projectGroups, selectedProjectKey, environmentId);
   const { row, providers, save } = useProviderInstanceEditor(environment, instanceId, projectIds);
   const canWriteSettings = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
-  const preferences = useAtomValue(mobilePreferencesAtom);
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings, {
     reportFailure: false,
     reportDefect: false,
@@ -60,15 +56,11 @@ export function useProviderModels(
     providers,
     settings,
     writes,
-    legacyFavorites: AsyncResult.isSuccess(preferences)
-      ? preferences.value.modelFavorites
-      : undefined,
   });
   return {
     description,
     lists,
     providers,
-    settings,
     locks: providerModelLocks({
       description,
       policy: serverConfig.managedPolicy,

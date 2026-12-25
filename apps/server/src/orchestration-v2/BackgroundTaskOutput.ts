@@ -4,11 +4,7 @@ import {
   type OrchestrationV2SubscribeBackgroundTaskOutputInput,
 } from "@supaterm/contracts/orchestrationV2";
 import { nativeTaskIdFromTurnItem } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
-import {
-  appendTerminalOutput,
-  EMPTY_TERMINAL_OUTPUT,
-  terminalOutputResumeText,
-} from "@supaterm/shared/terminalOutput";
+import { appendTerminalOutput, EMPTY_TERMINAL_OUTPUT } from "@supaterm/shared/terminalOutput";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -60,7 +56,7 @@ function framesFromChunks<E>(
               chunk.length > MAX_APPEND_CHARS
                 ? {
                     kind: "replace",
-                    text: terminalOutputResumeText(next),
+                    text: next.text + next.pending,
                     truncated: next.truncated,
                     running: true,
                   }

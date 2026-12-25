@@ -14,7 +14,7 @@ import {
 } from "@supaterm/client-runtime/provider-models";
 import * as Haptics from "expo-haptics";
 import { useGT, useMessages } from "gt-react-native";
-import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   Animated,
   Pressable,
@@ -32,6 +32,7 @@ import { ListActionRow } from "../../components/ui/ListActionRow";
 import { LIST_SECTION_RADIUS } from "../../components/ui/ListSection";
 import { useBarOverlap, useSearchListBottomInset } from "../../components/ui/useBarInset";
 import { cn } from "../../lib/cn";
+import { useStableCallback } from "../../lib/useStableCallback";
 import { deriveTwoLineRowHeight } from "../../lib/layout";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useAppearancePreferences } from "./appearance/AppearancePreferencesProvider";
@@ -335,11 +336,11 @@ function DragRow(props: {
 }) {
   const { shift, dragging, lifted } = props;
   const view = useRef<ViewInstance | null>(null);
-  const onStart = useEffectEvent((translation: number) => {
+  const onStart = useStableCallback((translation: number) => {
     if (view.current !== null) props.onStart(view.current, translation);
   });
-  const onMove = useEffectEvent((translation: number) => props.onMove(translation));
-  const onEnd = useEffectEvent((translation: number, cancelled: boolean) =>
+  const onMove = useStableCallback((translation: number) => props.onMove(translation));
+  const onEnd = useStableCallback((translation: number, cancelled: boolean) =>
     props.onEnd(translation, cancelled),
   );
   // Built once, as a gesture replaced in the middle of a drag could lose it.

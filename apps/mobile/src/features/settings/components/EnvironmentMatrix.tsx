@@ -1,3 +1,4 @@
+import { cn } from "../../../lib/cn";
 import {
   type MatrixEnvironment,
   matrixColumnLabels,
@@ -314,7 +315,12 @@ export function MatrixListRow(props: {
       }
       accessory={
         action !== undefined ? (
-          <RowActionPill label={action} disabled={props.disabled} className="max-w-[50%]" />
+          <RowActionPill
+            label={action}
+            tone={props.actionTone}
+            disabled={props.disabled}
+            className="max-w-[50%]"
+          />
         ) : props.chevron ? (
           <SymbolView
             name="chevron.right"

@@ -39,7 +39,6 @@ import { ProviderIcon } from "../../components/ProviderIcon";
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
-import { ListRowSeparator } from "../../components/ui/ListSection";
 import { Progress } from "../../components/ui/Progress";
 import { RowAction, RowActions, type RowActionItem } from "../../components/ui/RowActions";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
@@ -152,6 +151,11 @@ export function ProviderAccount({
   const signedIn =
     provider.auth.status === "authenticated" ||
     (provider.auth.status === "unknown" && state?.phase === "succeeded");
+  const signOutOfAgent = canSignOutOfAcpAgent(provider);
+  const canSignOut =
+    !active &&
+    (signOutOfAgent || (signedIn && (provider.auth.canLogout ?? provider.setup?.canAuthenticate)));
+  const agentAction = active ? undefined : provider.auth.action;
   const isDiscovering =
     provider.driver === "acpRegistry" &&
     !active &&
@@ -239,6 +243,7 @@ export function ProviderAccount({
     if (state?.phase === "cancelled")
       return { kind: "row", status: state.message, signedInAs: email };
     if (signedIn) return { kind: "row", status: gt`Signed in`, email };
+    if (signedOutOfAgent) return { kind: "row", status: gt`Signed out` };
     if (needsExternalSetup)
       return { kind: "row", status: gt`Sign in outside ${{ product: "Supaterm" }}` };
     if (choosingMethod) return { kind: "row", status: gt`Choose how to sign in below.` };
@@ -325,12 +330,50 @@ export function ProviderAccount({
   }
   const removableMethods = methods.filter((method) => method.canRemove);
   function chooseMethod() {
-    if (methods.length <= 1 && removableMethods.length === 0) {
+    if (methods.length <= 1) {
       setRequestedMethod(null);
       void run(() => start(target));
       return;
     }
     setChoosingMethod(true);
+  }
+  function signOut() {
+    const warning = gt`Running threads sharing this sign-in on ${{ environment: environment.label }} will stop. Thread history is kept.`;
+    const note = providerSignOutNote(provider, environment.label);
+    Dialog.alert(gt`Sign out?`, note === null ? warning : `${warning}\n\n${m(note)}`, [
+      { text: gt`Cancel`, style: "cancel" },
+      {
+        text: gt`Sign out`,
+        style: "destructive",
+        onPress: () => {
+          void run(() => (signOutOfAgent ? logoutAgent(target) : logout(target))).then((done) => {
+            if (done && signOutOfAgent) setSignedOutOfAgent(true);
+          });
+        },
+      },
+    ]);
+  }
+  async function openAgentPage({ elicitationId, url: page }: AcpRegistryUrlAuthAction) {
+    let accepted = false;
+    const sent = await run(async () => {
+      const result = await acceptAgentUrl({ environmentId, input: { instanceId, elicitationId } });
+      accepted = result._tag === "Success" && result.value.accepted;
+      return result;
+    });
+    if (!sent) return;
+    if (!accepted) setError(gt`The authentication request expired.`);
+    else if (!(await tryOpenExternalUrl(page, "provider-auth"))) {
+      setError(gt`Could not open the sign-in page.`);
+    }
+  }
+  function continueAuthentication(action: AcpRegistryUrlAuthAction) {
+    Dialog.alert(gt`Continue authentication`, `${action.message}\n\n${action.url}`, [
+      { text: gt`Cancel`, style: "cancel" },
+      {
+        text: gt({ context: "verb, opens a link" })`Open`,
+        onPress: () => void openAgentPage(action),
+      },
+    ]);
   }
   function openSignInPage() {
     if (!url) return;
@@ -460,34 +503,39 @@ export function ProviderAccount({
           },
         ]
       : []),
-    ...(!active && signedIn && (provider.auth.canLogout ?? provider.setup?.canAuthenticate)
+    ...(canSignOut
       ? [
           {
             id: "sign-out",
             label: gt`Sign out`,
             accessibilityLabel: gt`Sign out of ${{ provider: name }}`,
             destructive: true,
-            disabled: disabled || state === null,
-            onPress: () =>
-              Dialog.alert(
-                gt`Sign out?`,
-                gt`Running threads sharing this sign-in on ${{ environment: environment.label }} will stop. Thread history is kept.`,
-                [
-                  {
-                    text: gt`Cancel`,
-                    style: "cancel",
-                  },
-                  {
-                    text: gt`Sign out`,
-                    style: "destructive",
-                    onPress: () => {
-                      void run(() => logout(target));
-                    },
-                  },
-                ],
-              ),
+            disabled: signOutOfAgent ? pending : disabled || state === null,
+            onPress: signOut,
           },
         ]
+      : []),
+    ...(!active && !choosingMethod
+      ? removableMethods.map((method) => ({
+          id: `remove:${method.id}`,
+          label: gt`Remove incomplete ${{ method: method.name }}`,
+          accessibilityLabel: gt`Remove incomplete ${{ provider: name }} connection ${{ method: method.name }}`,
+          destructive: true,
+          disabled: disabled || !canRemoveMethod,
+          onPress: () => {
+            if (disabled || !canRemoveMethod) return;
+            void Dialog.confirm({
+              title: gt`Remove this incomplete connection?`,
+              message: gt`${{ connection: method.name }} is removed from ${{ environment: environment.label }}. You can sign in with that account again.`,
+              confirmText: gt`Remove`,
+              destructive: true,
+              onConfirm: () =>
+                void run(() =>
+                  removeMethod({ environmentId, input: { instanceId, methodId: method.id } }),
+                ),
+            });
+          },
+        }))
       : []),
   ];
   const showsCallback =
@@ -537,6 +585,14 @@ export function ProviderAccount({
           label={gt`Installing ${{ provider: providerName }}`}
         />
       ) : null}
+      {agentAction ? (
+        <SettingsActionRow
+          icon="globe"
+          label={gt`Continue authentication`}
+          disabled={pending}
+          onPress={() => continueAuthentication(agentAction)}
+        />
+      ) : null}
       {choosingMethod && !active ? (
         <>
           {methods.map((method) => (
@@ -561,34 +617,30 @@ export function ProviderAccount({
               }}
             />
           ))}
-          {removableMethods.length > 0 ? <ListRowSeparator hasLeading /> : null}
-          {removableMethods.map((method) => (
-            <SettingsActionRow
-              key={`remove:${method.id}`}
-              icon="trash"
-              tone="danger"
-              label={gt`Remove incomplete ${{ method: method.name }}`}
-              accessibilityLabel={gt`Remove incomplete ${{ provider: name }} connection ${{ method: method.name }}`}
-              disabled={disabled || !canRemoveMethod}
-              onPress={() =>
-                void Dialog.confirm({
-                  title: gt`Remove this incomplete connection?`,
-                  message: gt`${{ connection: method.name }} is removed from ${{ environment: environment.label }}. You can sign in with that account again.`,
-                  confirmText: gt`Remove`,
-                  destructive: true,
-                  onConfirm: () => {
-                    setChoosingMethod(false);
-                    void run(() =>
-                      removeMethod({ environmentId, input: { instanceId, methodId: method.id } }),
-                    );
-                  },
-                })
-              }
-            />
-          ))}
         </>
       ) : null}
-      {interaction || url ? (
+      {interaction?.type === "plaintextStorage"
+        ? [
+            <Text key="question" className="px-4 py-3 text-foreground">
+              {m(plaintextStorageQuestion(name, environment.label))}
+            </Text>,
+            <SettingsActionRow
+              key="allow"
+              icon="doc.text"
+              label={gt`Save without encryption`}
+              disabled={disabled}
+              onPress={() => void send({ type: "plaintextStorage", allow: true })}
+            />,
+            <SettingsActionRow
+              key="decline"
+              icon="xmark"
+              label={gt`Don't save`}
+              disabled={disabled}
+              onPress={() => void send({ type: "plaintextStorage", allow: false })}
+            />,
+          ]
+        : null}
+      {(interaction && interaction.type !== "plaintextStorage") || url ? (
         <View className="gap-3 pr-4 pb-3 pl-13">
           {interaction?.type === "deviceCode" ? (
             <Text selectable textRole="body" className="text-foreground">

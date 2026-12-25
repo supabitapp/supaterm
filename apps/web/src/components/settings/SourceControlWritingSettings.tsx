@@ -352,7 +352,11 @@ export function SourceControlWritingSettingsSection() {
         control={
           !hasServerTargets ? (
             <span className="text-sm text-muted-foreground">
-              <T>Connect an environment to choose its source control writer model.</T>
+              {configPending ? (
+                <T>Loading…</T>
+              ) : (
+                <T>Connect an environment to choose its source control writer model.</T>
+              )}
             </span>
           ) : (
             <div className="flex flex-wrap items-center justify-end gap-2">
@@ -487,7 +491,11 @@ export function SourceControlWritingSettingsSection() {
             control={
               !hasServerTargets ? (
                 <span className="text-sm text-muted-foreground">
-                  <T>Connect an environment to choose its review guide model.</T>
+                  {configPending ? (
+                    <T>Loading…</T>
+                  ) : (
+                    <T>Connect an environment to choose its review guide model.</T>
+                  )}
                 </span>
               ) : (
                 <div className="flex flex-wrap items-center justify-end gap-2">

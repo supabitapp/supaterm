@@ -5,6 +5,7 @@ import {
 } from "@supaterm/contracts/auth";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
+  isProviderUsageAllowed,
   type ProviderDriverKind,
   type ProviderInstanceConfig,
   type ProviderInstanceId,
@@ -22,6 +23,14 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "./runtime.ts";
+
+export const providerUsageAccessEnabled = (
+  instance: ProviderInstanceConfig,
+  provider: Pick<ServerProvider, "auth"> | null | undefined,
+) =>
+  provider?.auth.endpoint && (instance.driver === "codex" || instance.driver === "claudeAgent")
+    ? instance.usageAccess === "allowed"
+    : isProviderUsageAllowed(instance);
 
 export function resolveUsageAccess(
   input: {
@@ -83,20 +92,6 @@ export function unansweredUsageAccessRequests(input: {
       ),
   );
 }
-
-/**
- * Whether an environment may still have an agent to ask about, from its settings alone. Only a usage
- * summary names them, which a page that shows none need not load otherwise.
- */
-export const mayAskForUsageAccess = (
-  config: Pick<ServerConfig, "settings" | "providers"> | null,
-): boolean =>
-  config?.providers.some(
-    ({ driver, enabled, instanceId }) =>
-      enabled &&
-      usageAccessReadsSentence(driver) !== null &&
-      config.settings.providerInstances[instanceId]?.usageAccess === undefined,
-  ) ?? false;
 
 /** What usage access lets Supaterm read for an agent, as the short note beside its switch. */
 export function usageAccessReadsLabel(driver: string, resolve: M = mSource): string {

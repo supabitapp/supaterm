@@ -138,6 +138,7 @@ type RecordFields = Record<string, Record<string, unknown>>;
 
 /** Local storage for a store of keyed records that keeps the entries other tabs saved. */
 export function createTabMergedStorage(): PersistStorage<RecordFields> & {
+  setHydratedBaseline: (state: RecordFields) => void;
   /** Also drops an entry that only another tab saved, with the next write. */
   forget: (key: string) => void;
 } {
@@ -167,6 +168,9 @@ export function createTabMergedStorage(): PersistStorage<RecordFields> & {
         text = storage().getItem(name);
       } catch {}
       return (baseline = parse(text));
+    },
+    setHydratedBaseline: (state) => {
+      if (baseline) baseline = { ...baseline, state };
     },
     setItem: (name, value) => {
       if (forgotten.size === 0 && baseline && Equal.equals(baseline, value)) return;

@@ -1,3 +1,4 @@
+import { parseUrl } from "@supaterm/shared/url";
 import { parseAssistantCitationHref } from "@supaterm/shared/assistantCitations";
 import { parseComposerContextHref } from "@supaterm/shared/composerContextReferences";
 import {
@@ -10,6 +11,15 @@ import { isLocalEditorFileHref, rewriteMarkdownFileUriHref } from "../../markdow
 
 // react-markdown's defaultUrlTransform: relative URLs, and absolute ones with a safe protocol.
 const SAFE_PROTOCOL = /^(?:https?|ircs?|mailto|xmpp)$/i;
+// remark-rehype also escapes the brackets delimiting an IPv6 host. Restore only those, not URL data.
+const restoreIpv6Host = (href: string) => {
+  const restored = href.replace(
+    /^(https?:\/\/)%5B([\da-f:.]+)%5D(?=(?::\d+)?(?:[/?#]|$))/i,
+    "$1[$2]",
+  );
+  return restored !== href && parseUrl(restored) ? restored : href;
+};
+
 function safeUrl(value: string): string {
   const colon = value.indexOf(":");
   const before = (character: string) => {
@@ -33,5 +43,5 @@ export function markdownUrlTransform(href: string) {
   if (isWindowsDrivePathHref(href)) return href;
   if (isLocalEditorFileHref(href)) return href;
   if (parseMarkdownSandboxFileLink(href)) return href;
-  return rewriteMarkdownFileUriHref(href) ?? safeUrl(href);
+  return rewriteMarkdownFileUriHref(href) ?? safeUrl(restoreIpv6Host(href));
 }

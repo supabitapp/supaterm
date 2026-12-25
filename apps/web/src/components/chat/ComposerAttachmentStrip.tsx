@@ -176,7 +176,7 @@ export function ComposerAttachmentMediaRow({
     id: string;
     image: ComposerImageAttachment | PreparingComposerImage;
     ready: ComposerImageAttachment | null;
-  }[] = expandedImages.map((image) => ({ id: image.id, image, ready: image }));
+  }[] = imageExits.items.map((image) => ({ id: image.id, image, ready: image }));
   // A preparing image's tile sits where the image will join the draft, ahead of ones added later.
   for (const image of preparingImages) {
     tiles.splice(addedOrderIndex(tiles, image.addition), 0, { id: image.id, image, ready: null });
@@ -185,10 +185,7 @@ export function ComposerAttachmentMediaRow({
     <div className="mb-3 flex max-w-full flex-wrap gap-2">
       {/* A preparing image renders through the same tile, keyed by the id its compressed image
           takes, so the thumbnail element survives the swap. */}
-      {[
-        ...imageExits.items.map((image) => ({ image, ready: image })),
-        ...preparingImages.map((image) => ({ image, ready: null })),
-      ].map(({ image, ready }) => {
+      {tiles.map(({ image, ready }) => {
         const upload = ready && supportsAttachmentUploads ? uploadsByImageId[image.id] : undefined;
         return (
           <div

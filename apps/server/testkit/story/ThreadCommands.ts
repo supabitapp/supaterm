@@ -578,14 +578,13 @@ export const Thread = {
             ...request,
             type: "delegated_task.remote.request" as const,
             driver: ProviderDriverKind.make("remote"),
-            remoteChild: options.remoteChild,
+            remote: { remoteChild: options.remoteChild },
           };
         }
         return {
           ...request,
           type: "delegated_task.request" as const,
           runtimeMode: "full-access" as const,
-          interactionMode: "default" as const,
           createdBy: "agent" as const,
           creationSource: "mcp" as const,
         };

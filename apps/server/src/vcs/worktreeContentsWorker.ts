@@ -35,9 +35,8 @@ export function removeWorktreeContents(worktreePath: string) {
     }
     fs.unlinkSync(source);
   };
+  let leftAside = 0;
   const moveTree = (from: string, to: string, restoring: boolean) => {
-    let movingBack = false;
-    let leftAside = 0;
     const { mode } = fs.statSync(from);
     // Moving back, a directory that was never removed is already there and keeps its mode.
     const created = fs.mkdirSync(to, { recursive: true }) !== undefined;
@@ -53,7 +52,9 @@ export function removeWorktreeContents(worktreePath: string) {
       const source = NodePath.join(from, entry.name);
       const target = NodePath.join(to, entry.name);
       try {
-        if (entry.isDirectory()) moveTree(source, target, restoring);
+        const existing = restoring ? fs.lstatSync(target, { throwIfNoEntry: false }) : undefined;
+        if (existing && !(entry.isDirectory() && existing.isDirectory())) leftAside++;
+        else if (entry.isDirectory()) moveTree(source, target, restoring);
         else if (restoring) restoreEntry(entry, source, target);
         else {
           fs.renameSync(source, target);
@@ -111,7 +112,7 @@ export function removeWorktreeContents(worktreePath: string) {
   try {
     try {
       asides.push(fs.mkdtempSync(prefix));
-      moveTree(worktreePath, asides[0]!);
+      moveTree(worktreePath, asides[0]!, false);
     } catch (cause) {
       if ((cause as NodeJS.ErrnoException).code !== "ENOSPC") throw cause;
       const rest = `${prefix}${process.getBuiltinModule("node:crypto").randomUUID()}`;
@@ -121,7 +122,6 @@ export function removeWorktreeContents(worktreePath: string) {
   } catch (cause) {
     const aside = asides[0];
     if (aside === undefined) throw cause;
-    movingBack = true;
     try {
       moveTree(aside, worktreePath, true);
     } catch (restoreCause) {

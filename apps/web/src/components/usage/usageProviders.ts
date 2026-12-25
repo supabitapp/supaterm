@@ -50,7 +50,7 @@ export const PROVIDER_PRESENTATION = {
   },
   githubCopilot: {
     label: "GitHub Copilot",
-    color: "#be62bb",
+    color: agentColor("githubCopilot"),
     driverKind: ProviderDriverKind.make("githubCopilot"),
   },
   muse: {

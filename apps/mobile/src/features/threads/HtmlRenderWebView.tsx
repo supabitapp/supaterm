@@ -1,15 +1,16 @@
+import { insertComposerCitation } from "../../state/use-composer-drafts";
 import { ASSISTANT_CITATION_MAX_TEXT_LENGTH } from "@supaterm/contracts/assistantCitations";
 import {
   HTML_RENDER_CITE_HEIGHT,
   htmlRenderCiteTop,
+  htmlRenderCitation,
 } from "@supaterm/client-runtime/html-render-citation";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { useNavigation } from "@react-navigation/native";
 import type { EnvironmentId, ThreadId, TurnItemId } from "@supaterm/contracts/baseSchemas";
 import {
   HTML_RENDER_NATIVE_OPEN_IMAGE_SCRIPT,
-  HTML_RENDER_NATIVE_SELECTION_SCRIPT,
-  readHtmlRenderSelection,
+  readHtmlRenderSelectionEvent,
   htmlRenderFileName,
   htmlRenderFrameHeight,
   htmlRenderThemeFragment,
@@ -34,7 +35,6 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
 import { AppText as Text } from "../../components/ui/AppText";
 import * as Dialog from "../../components/ui/Dialog";
-import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { mobileHtmlRenderTheme } from "../../lib/htmlRenderTheme";
 import { useCutWebViewLoad } from "../../lib/useCutWebViewLoad";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
@@ -119,14 +119,12 @@ const ANNOTATE_MENU_KEY = "annotate";
 export function HtmlRenderWebView(props: {
   readonly uri: string;
   readonly title: string;
-  readonly onCite?: ((text: string) => boolean) | undefined;
+  readonly onCited?: (() => void) | undefined;
   readonly nested: boolean;
   readonly annotation?: HtmlRenderAnnotation | undefined;
   readonly onLoad?: () => void;
   readonly onLoadError?: () => void;
 }) {
-  const gt = useGT();
-  const locale = useFormattingLocale();
   const gt = useGT();
   const locale = useFormattingLocale();
   const [selected, setSelected] = useState("");
@@ -235,9 +233,7 @@ export function HtmlRenderWebView(props: {
             }
           : {})}
         injectedJavaScript={
-          (props.nested ? OVERFLOW_SCRIPT : "") +
-          HTML_RENDER_NATIVE_OPEN_IMAGE_SCRIPT +
-          HTML_RENDER_NATIVE_SELECTION_SCRIPT
+          (props.nested ? OVERFLOW_SCRIPT : "") + HTML_RENDER_NATIVE_OPEN_IMAGE_SCRIPT
         }
         onMessage={(event: WebViewMessageEvent) => {
           const message = parseMessage(event.nativeEvent.data);
@@ -246,13 +242,14 @@ export function HtmlRenderWebView(props: {
             setPreview(image);
             return;
           }
-          const selection = readHtmlRenderSelection(message);
-          if (selection !== undefined) setSelected(selection?.text ?? "");
-          if (selection && props.nested) {
+          const report = readHtmlRenderSelectionEvent(message);
+          if (report?._tag === "cleared") setSelected("");
+          if (report?._tag === "selected") setSelected(report.selection.text);
+          if (report?._tag === "selected" && props.nested) {
             container.current?.measureInWindow((_x, top, _width, height) =>
               setCiteTop(
                 htmlRenderCiteTop({
-                  selection,
+                  selection: report.selection.bounds,
                   frame: { top, height },
                   screen: { top: 0, height: Dimensions.get("window").height },
                 }),
@@ -264,7 +261,7 @@ export function HtmlRenderWebView(props: {
         }}
       />
       <FilePreviewModal source={preview} onRequestClose={() => setPreview(null)} />
-      {props.onCite && selected ? (
+      {annotation && selected ? (
         <Pressable
           accessibilityRole="button"
           className="absolute right-3 justify-center rounded-lg bg-card px-4 py-2"
@@ -280,7 +277,16 @@ export function HtmlRenderWebView(props: {
               );
               return;
             }
-            if (props.onCite?.(selected)) setSelected("");
+            const citation = htmlRenderCitation(annotation, annotation.itemId, selected);
+            if (!insertComposerCitation(annotation.draftKey, citation)) {
+              Dialog.alert(
+                gt`Could not add quote`,
+                gt`This quote would make the message too long to send. Shorten the draft or select less text.`,
+              );
+              return;
+            }
+            setSelected("");
+            props.onCited?.();
           }}
         >
           <Text className="text-foreground">{gt({
@@ -307,8 +313,6 @@ function NewSessionListener(props: {
 }
 
 export function ThreadHtmlRender(props: {
-  readonly onCite?: ((text: string) => boolean) | undefined;
-  readonly citeItemId: string | undefined;
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly render: HtmlRenderReference;
@@ -390,7 +394,6 @@ export function ThreadHtmlRender(props: {
                       annotationDraftKey: annotation.draftKey,
                     }
                   : {}),
-                ...(props.citeItemId ? { citeItemId: props.citeItemId } : {}),
               })
             }
           >
@@ -409,7 +412,6 @@ export function ThreadHtmlRender(props: {
             key={`${uri}:${attempt}`}
             uri={uri}
             title={title}
-            onCite={props.onCite}
             nested
             annotation={annotation}
             onLoadError={handleLoadError}

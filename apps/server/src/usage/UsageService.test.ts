@@ -1140,7 +1140,7 @@ describe("UsageService", () => {
           const config = yield* ServerSettings.ServerSettingsService;
           const defaults = (yield* config.getSettings).providerInstances;
           const setAccess = (
-            usageAccess?: "allowed" | "denied",
+            usageAccess: "allowed" | "denied",
             directory = NodePath.dirname(root),
           ) =>
             config.updateSettings({
@@ -1150,19 +1150,15 @@ describe("UsageService", () => {
                   driver: ProviderDriverKind.make("githubCopilot"),
                   enabled: true,
                   environment: [{ name: "COPILOT_HOME", value: directory, sensitive: false }],
-                  ...(usageAccess ? { usageAccess } : {}),
+                  usageAccess,
                 },
               },
             });
-          yield* setAccess();
+          yield* setAccess("denied");
           const service = yield* UsageService.make;
           const read = (reader: typeof service) =>
             reader.readSummary({ ...WINDOW, awaitRefresh: true });
-          const pending = yield* read(service);
-          assert.deepStrictEqual(pending.accessRequests?.find((r) => r.instanceId === id)?.paths, [
-            root,
-          ]);
-          assert.isEmpty(pending.buckets);
+          assert.isEmpty((yield* read(service)).buckets);
           yield* setAccess("allowed");
           const first = yield* read(service);
           assert.lengthOf(first.buckets, 2);

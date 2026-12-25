@@ -296,7 +296,7 @@ export function NewTaskDraftScreen(props: {
     props.initialProjectRef?.environmentId &&
     props.initialProjectRef.projectId &&
     !hasProject &&
-    projects.length > 0,
+    (projects.length > 0 || Boolean(props.incomingShareId)),
   );
   if (shouldReturnToProjectPicker && !isReturningToProjectPicker) {
     setIsReturningToProjectPicker(true);

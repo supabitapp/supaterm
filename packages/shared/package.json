@@ -157,6 +157,7 @@
     "./codexArtifactTemplates": "./src/codexArtifactTemplates.ts",
     "./codexMarkdownDirectives": "./src/codexMarkdownDirectives.ts",
     "./markdownGithubAlerts": "./src/markdownGithubAlerts.ts",
+    "./markdownFileChunks": "./src/markdownFileChunks.ts",
     "./markdownChunks": "./src/markdownChunks.ts",
     "./markdownFrontmatter": "./src/markdownFrontmatter.ts",
     "./markdownTaskList": "./src/markdownTaskList.ts",

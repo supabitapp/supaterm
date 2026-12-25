@@ -5456,7 +5456,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               url: "https://github.com/pingdotgg/codething-mvp/pull/88",
               baseRefName: "main",
               headRefName: "feature/pr-existing",
-              state: localBranch.startsWith("done") ? "merged" : "open",
+              state: localBranch.startsWith("settled") ? "merged" : "open",
               headSha:
                 localBranch === "settled-moved"
                   ? settledHead

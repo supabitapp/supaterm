@@ -1,4 +1,8 @@
-import { usageAccessReadsSentence } from "@supaterm/client-runtime/state/usage-access";
+import type { ServerProvider } from "@supaterm/contracts/server";
+import {
+  providerUsageAccessEnabled,
+  usageAccessReadsSentence,
+} from "@supaterm/client-runtime/state/usage-access";
 import {
   type ProviderInstanceConfig,
   withProviderUsageAccess,
@@ -11,6 +15,7 @@ import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 /** Whether Supaterm may read an agent's usage, and what it reads. */
 export function ProviderUsageAccess(props: {
   readonly instance: ProviderInstanceConfig;
+  readonly provider: ServerProvider | null | undefined;
   readonly disabled: boolean;
   readonly onApply: (next: ProviderInstanceConfig) => void;
 }) {
@@ -23,7 +28,7 @@ export function ProviderUsageAccess(props: {
     <SettingsSection footer={reads}>
       <SettingsSwitchRow
         label={gt`Usage access`}
-        value={instance.usageAccess === "allowed"}
+        value={providerUsageAccessEnabled(instance, props.provider)}
         disabled={props.disabled}
         onValueChange={(allowed) =>
           props.onApply(

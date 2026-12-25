@@ -1756,7 +1756,7 @@ interface CodexSubagentThreadContext {
   task: OrchestrationV2Subagent;
 }
 
-const approvalOwnerCodexTurn = (
+const rootCodexTurn = (
   context: ActiveCodexTurnContext,
 ): {
   readonly owner: ActiveCodexTurnContext;
@@ -1846,6 +1846,11 @@ export const CODEX_THREAD_CONFIG = {
   // Tool calls stop waiting on the detailed reasoning summary. Codex applies it only to its
   // built-in OpenAI provider and sends each summary section whole, not as token deltas.
   "features.concurrent_reasoning_summaries": true,
+} as const;
+
+const CODEX_MCP_TOOL_REFRESH_CONFIG = {
+  "features.mcp_tool_list_changed": true,
+  suppress_unstable_features_warning: true,
 } as const;
 
 const CODEX_BACKGROUND_COMPACTION_CONFIG = {
@@ -5923,7 +5928,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
         }) {
           const createdAt = yield* DateTime.now;
           const reason = trimText(input.reason);
-          const { owner, subagent } = approvalOwnerCodexTurn(input.context);
+          const { owner, subagent } = rootCodexTurn(input.context);
           const parentNodeId =
             subagent?.subagentNodeId ??
             idAllocator.derive.nodeFromProviderItem({
@@ -10652,12 +10657,12 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               // Finished root turns that still have subagents running, or commands those left behind.
               const outlivedRoots = new Set(
                 requestedInput.requestRuntimeRestart === true
-                  ? [...activeTurnContexts, ...settledTurnContexts]
-                      .filter((context) =>
-                        isSubagentOfProviderThread(context, requestedInput.providerThread.id),
-                      )
-                      .map((context) => rootCodexTurn(context).owner)
-                      .filter((owner) => !activeTurnContexts.includes(owner))
+                  ? [...activeTurnContexts, ...settledTurnContexts].flatMap((context) => {
+                      if (!isSubagentOfProviderThread(context, requestedInput.providerThread.id))
+                        return [];
+                      const owner = rootCodexTurn(context).owner;
+                      return activeTurnContexts.includes(owner) ? [] : [owner];
+                    })
                   : [],
               );
               const outlivedItsRoot = (context: ActiveCodexTurnContext) =>

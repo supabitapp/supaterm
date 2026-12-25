@@ -1669,7 +1669,7 @@ export const make = Effect.gen(function* () {
         const walkedPaths = new Set(walked);
         const rolloutName = (filePath: string) => path.basename(filePath, ".zst");
         let liveRecords: Map<string, readonly UsageRecord[]> | undefined;
-        for (const [filePath, entry] of fileCache) {
+        for (const [filePath, entry] of scan.files) {
           if (
             entry.provider !== provider ||
             walkedPaths.has(filePath) ||
@@ -1691,7 +1691,7 @@ export const make = Effect.gen(function* () {
             transcriptDirs.some((root) => isWithinDirectory(filePath, root)) &&
             deleteFileCache(filePath)
           )
-            cacheDirty = true;
+            scan.dirty = true;
         }
       }
       return { read, parsedFiles };

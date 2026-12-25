@@ -1,3 +1,4 @@
+import { CheckIcon } from "@supaterm/icons";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 
 import {

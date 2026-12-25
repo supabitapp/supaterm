@@ -867,11 +867,16 @@ const startFailure = (error: SqlError.SqlError) => {
 
 // A reader that cannot start turns off the whole pool, so routing never picks a dead slot, until
 // one background retry starts it again.
-const makeReader = Effect.fnUntraced(function* (filename: string, pool: { unavailable: boolean }) {
+const makeReader = Effect.fnUntraced(function* (
+  filename: string,
+  pool: { unavailable: boolean },
+  whileWaiting: WhileWaiting,
+) {
   const { acquire, stop } = yield* makeWorkerConnection({
     filename,
     role: "reader",
     readOnly: true,
+    whileWaiting,
   });
   const scope = yield* Effect.scope;
   const context = yield* Effect.context<never>();

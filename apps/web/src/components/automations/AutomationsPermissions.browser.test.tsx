@@ -18,6 +18,7 @@ import "~/index.css";
 const state = vi.hoisted(() => ({
   environments: [] as Array<Record<string, unknown>>,
   projects: [] as Array<Record<string, unknown>>,
+  hiddenModels: [] as string[],
   permissions: new Set<string>(),
   tasks: new Map<string, ScheduledTask[]>(),
   search: {} as Record<string, unknown>,
@@ -107,7 +108,19 @@ vi.mock(import("../../state/server"), async (original) => {
     serverEnvironment: {
       ...actual.serverEnvironment,
       providersValueAtom: () => ({
-        read: () => [{ instanceId, driver: "codex", enabled: true, models: [] }],
+        read: () => [
+          {
+            instanceId,
+            driver: "codex",
+            enabled: true,
+            models: state.hiddenModels.map((slug) => ({
+              slug,
+              name: "Saved " + slug,
+              isCustom: false,
+              capabilities: null,
+            })),
+          },
+        ],
       }),
       scheduledTasksLive: ({ environmentId }: { environmentId: string }) => ({ environmentId }),
       rotateScheduledTaskWebhookToken: { permissionAtom: () => ({ read: () => true }) },
@@ -127,7 +140,12 @@ vi.mock(import("../../state/use-atom-command"), async (original) => ({
 }));
 vi.mock(import("../../hooks/useSettings"), async (original) => ({
   ...(await original()),
-  useEnvironmentSettings: (() => DEFAULT_SERVER_SETTINGS) as never,
+  useEnvironmentSettings: (() => ({
+    ...DEFAULT_SERVER_SETTINGS,
+    providerModelPreferences: {
+      [instanceId]: { hiddenModels: state.hiddenModels, modelOrder: [] },
+    },
+  })) as never,
 }));
 vi.mock(import("../settings/useSettingsProjectGroups"), async (original) => ({
   ...(await original()),
@@ -176,9 +194,21 @@ vi.mock(import("../WorktreeBaseBranchPicker"), async (original) => ({
 }));
 vi.mock(import("../chat/ProviderModelPicker"), async (original) => ({
   ...(await original()),
-  ProviderModelPicker: (({ model, disabled }: { model: string; disabled: boolean }) => (
+  ProviderModelPicker: (({
+    model,
+    disabled,
+    modelOptionsByInstance,
+  }: {
+    model: string;
+    disabled: boolean;
+    modelOptionsByInstance: ReadonlyMap<
+      ProviderInstanceId,
+      ReadonlyArray<{ slug: string; name: string }>
+    >;
+  }) => (
     <button type="button" disabled={disabled}>
-      {model}
+      {modelOptionsByInstance.get(instanceId)?.find((option) => option.slug === model)?.name ??
+        model}
     </button>
   )) as never,
 }));
@@ -289,6 +319,7 @@ describe("automation permissions", () => {
         workspaceRoot: "/remote",
       },
     ];
+    state.hiddenModels = [];
     state.permissions = new Set([primaryId, remoteId]);
     state.tasks = new Map();
     state.search = {};
@@ -390,6 +421,22 @@ describe("automation permissions", () => {
     expect(pageText()).toContain("This connection does not have permission to manage automations.");
     expect(document.querySelector("fieldset")?.disabled).toBe(true);
     expect((buttonNamed("Save automation") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it.each([
+    { runs: "in new threads", threadId: null, hidden: "gpt-5-codex" },
+    { runs: "in one thread", threadId: boundThreadId, hidden: "gpt-5.5" },
+  ])("names the hidden model of an automation that runs $runs", async ({ threadId, hidden }) => {
+    await using _test = await setupTest();
+    state.hiddenModels = [hidden];
+    state.tasks.set(primaryId, [{ ...task(primaryProjectId), threadId }]);
+    state.search = { environmentId: primaryId, taskId };
+    await renderPage();
+    await expect
+      .element(
+        page.getByRole("dialog").getByRole("button", { name: `Saved ${hidden}`, exact: true }),
+      )
+      .toBeVisible();
   });
 
   it("keeps a linked automation's unsaved edits across a disconnect and reconnect", async () => {

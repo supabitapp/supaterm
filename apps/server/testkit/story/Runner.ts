@@ -250,7 +250,7 @@ const run = Effect.fn("Story.runSteps")(function* (
         }
         if (step.beforeEffects !== undefined) {
           yield* emitEvent(step.beforeEffects);
-          yield* idle;
+          yield* quiescence.awaitIdle;
         }
         return yield* settle;
       }

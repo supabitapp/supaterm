@@ -191,7 +191,6 @@ export const definition = defineSourceControl({
     "draft",
     "close",
     "reopen",
-    "delete-branch",
     "update-branch",
     "enable-auto-merge",
     "disable-auto-merge",

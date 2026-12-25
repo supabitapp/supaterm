@@ -14,6 +14,7 @@ export const CopilotProviderCapabilities = {
     canRollbackThread: true,
     canForkThread: true,
     canForkFromTurn: true,
+    forkWhileSourceActive: "none",
     canForkFromSubagentThread: false,
     exposesNativeThreadId: true,
   },
@@ -22,7 +23,7 @@ export const CopilotProviderCapabilities = {
     emitsTurnStarted: true,
     emitsTurnCompleted: true,
     supportsInterrupt: true,
-    supportsNativeResume: true,
+
     supportsActiveSteering: true,
     // A steer moves a running command to the background instead of ending it.
     activeSteeringInterruptsTools: true,
@@ -35,7 +36,7 @@ export const CopilotProviderCapabilities = {
     streamsAssistantText: true,
     streamsReasoning: true,
     streamsToolOutput: true,
-    streamsPlanText: true,
+
     emitsMessageCompleted: true,
   },
   tools: {
@@ -59,9 +60,8 @@ export const CopilotProviderCapabilities = {
   planning: {
     emitsPlanUpdated: true,
     emitsTodoList: true,
-    emitsProposedPlan: true,
+
     supportsStructuredQuestions: true,
-    planDeltasHaveItemIds: true,
   },
   subagents: {
     supportsSubagents: true,
