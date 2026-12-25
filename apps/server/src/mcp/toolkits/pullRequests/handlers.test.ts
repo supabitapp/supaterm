@@ -601,15 +601,27 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
         });
         const harness = yield* makeHarness({ project, projects: [project] });
         const url = "https://acme.test/staging/projects/WEB/repos/shop/pull-requests/7";
+        const production = url.replace("/staging/", "/production/");
         const error = yield* harness.call("link_pull_request", { url }).pipe(Effect.flip);
         expect(error).toMatchObject({ _tag: "PullRequestUrlInvalidError" });
+        const batch = yield* harness.call("link_pull_requests", { urls: [url, production] });
+        expect(batch.invalidUrls).toEqual([url]);
+        expect(yield* Ref.get(harness.commands)).toMatchObject([{ url: production }]);
         const { guides } = yield* harness.call(
           "write_pull_request_guides",
-          { pullRequests: [{ url }, { url: url.replace("/staging/", "/production/") }] },
+          { pullRequests: [{ url }, { url: production }] },
           ["pull-requests"],
           false,
         );
         expect(guides.map((guide) => guide.outcome)).toEqual(["failed", "started"]);
+        const other = yield* makeHarness({
+          projects: [{ ...project, id: ProjectId.make("other") }],
+        });
+        const read = (url: string) => other.call("read_pull_request_guide", { url });
+        expect(yield* read(production)).toMatchObject({ url: production });
+        expect(yield* read(url).pipe(Effect.flip)).toMatchObject({
+          _tag: "PullRequestGuideFailedError",
+        });
       }),
     );
 

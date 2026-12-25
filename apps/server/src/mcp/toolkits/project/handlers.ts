@@ -259,21 +259,6 @@ const launchesThread = McpToolAccess.startsThreads(
           message: "A review thread requires pull request access.",
         });
       }
-      const reviewPullRequest =
-        input.reviewPullRequest === undefined
-          ? undefined
-          : yield* resolveTarget({ url: input.reviewPullRequest }, undefined).pipe(
-              Effect.tapError((cause) =>
-                Effect.logDebug("Invalid review pull request URL", { cause }),
-              ),
-              Effect.mapError(
-                () =>
-                  new OrchestratorMcpFailure({
-                    code: "invalid_request",
-                    message: "Pass a recognized pull request URL in reviewPullRequest.",
-                  }),
-              ),
-            );
       // A retry with the same key replays the first launch: the ids derive
       // from the caller and the key, and the launch service replays a
       // command it already accepted.
@@ -365,6 +350,21 @@ const launchesThread = McpToolAccess.startsThreads(
                     ),
                   onSome: Effect.succeed,
                 }),
+              ),
+            );
+      const reviewPullRequest =
+        replaying || input.reviewPullRequest === undefined
+          ? undefined
+          : yield* resolveTarget({ url: input.reviewPullRequest }, project).pipe(
+              Effect.tapError((cause) =>
+                Effect.logDebug("Invalid review pull request URL", { cause }),
+              ),
+              Effect.mapError(
+                () =>
+                  new OrchestratorMcpFailure({
+                    code: "invalid_request",
+                    message: "Pass a recognized pull request URL in reviewPullRequest.",
+                  }),
               ),
             );
       let workspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy | undefined;

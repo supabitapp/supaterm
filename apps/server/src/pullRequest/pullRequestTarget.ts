@@ -11,7 +11,7 @@ import {
   normalizeThreadPullRequestKey,
   threadPullRequestsOf,
 } from "../sourceControl/threadPullRequests.ts";
-import { pullRequestSyncKey } from "./pullRequestSyncKey.ts";
+import { projectForPullRequest, pullRequestSyncKey } from "./pullRequestSyncKey.ts";
 
 export interface PullRequestTarget {
   readonly url?: string | undefined;
@@ -120,6 +120,7 @@ export function projectPullRequestByNumber(
 export const resolveTarget = Effect.fn("PullRequestsToolkit.resolveTarget")(function* (
   input: PullRequestTarget,
   project: OrchestrationProjectShell | undefined,
+  projects?: ReadonlyArray<OrchestrationProjectShell>,
 ) {
   if (input.url !== undefined) {
     const resolved = sourceControlDefinitions.parseChangeRequestUrl(input.url);
@@ -144,18 +145,20 @@ export const resolveTarget = Effect.fn("PullRequestsToolkit.resolveTarget")(func
       } satisfies ResolvedTarget;
     }
     const { link: parsed, definition } = resolved;
-    const identity = project?.repositoryIdentity;
-    if (
-      parsed.serverPath !== undefined &&
-      identity?.provider === definition.kind &&
-      !definition.canReadChangeRequestOnHost(identity, parsed)
-    ) {
-      return yield* new PullRequestUrlInvalidError({});
-    }
-    return {
+    const target = {
       ...normalizeThreadPullRequestKey(parsed),
       url: canonicalizeGitCafePullRequestUrl(input.url),
     } satisfies ResolvedTarget;
+    const identity = project?.repositoryIdentity;
+    if (
+      parsed.serverPath !== undefined &&
+      (identity?.provider !== definition.kind ||
+        !definition.canReadChangeRequestOnHost(identity, parsed)) &&
+      (projects === undefined || !projectForPullRequest(projects, target, project))
+    ) {
+      return yield* new PullRequestUrlInvalidError({});
+    }
+    return target;
   }
   // A bare number names a PR in the project's own repository.
   const projectHost = projectHostAndProvider(project);
