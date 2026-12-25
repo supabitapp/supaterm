@@ -1,8 +1,12 @@
 import { MessageId, ScheduledTaskId, ThreadId } from "@supaterm/contracts/baseSchemas";
-import type { WorktreeSetupSnapshot } from "@supaterm/contracts/worktreeSetup";
+import {
+  pendingWorktreeSetupStage,
+  type WorktreeSetupSnapshot,
+} from "@supaterm/contracts/worktreeSetup";
 import {
   resolveVisibleWorktreeSetup,
   skippableWorktreePrompt,
+  worktreeSetupSkip,
 } from "@supaterm/client-runtime/worktree-setup";
 import { describe, expect, it } from "vite-plus/test";
 import * as DateTime from "effect/DateTime";
@@ -71,7 +75,12 @@ describe("mobile worktree setup handoff", () => {
     expect(resolveVisibleWorktreeSetup(afterFirstMessageEdit)).toBeNull();
     expect(resolveWorktreeSetupSnapshot(threadId, undefined, held)).toBe(held);
 
-    const card = { snapshot: done, turnStarted: false, onSkipWorktree: null };
+    const card = {
+      snapshot: done,
+      turnStarted: false,
+      onSkipWorktree: null,
+      onSkipScript: null,
+    };
     const shown = nextWorktreeSetupPresence({ setup: null, exiting: false, generation: 0 }, card);
     expect(nextWorktreeSetupPresence(shown, { ...card, onSkipWorktree: () => {} })).toBe(shown);
     const leaving = nextWorktreeSetupPresence(shown, retired && { ...card, snapshot: retired });
@@ -160,5 +169,17 @@ describe("mobile worktree setup handoff", () => {
     expect(skippable([prompt, { role: "user" }])).toBeNull();
     expect(skippable([prompt], "subagent")).toBeNull();
     expect(skippable([{ ...prompt, scheduledTaskId: ScheduledTaskId.make("nightly") }])).toBeNull();
+  });
+
+  it("never offers to skip the worktree once a script has held the agent", () => {
+    const at = (status: "running" | "skipped") =>
+      worktreeSetupSkip({
+        ...running,
+        setupScript: { name: "Install", command: "npm i", terminalId: "setup", skippable: true },
+        stages: [{ ...pendingWorktreeSetupStage("setup-script"), status }],
+      });
+    expect(worktreeSetupSkip(running)).toBe("worktree");
+    expect(at("running")).toBe("script");
+    expect(at("skipped")).toBeNull();
   });
 });

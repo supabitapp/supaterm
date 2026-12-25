@@ -1,6 +1,6 @@
 import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import { worktreeSetupStageLabel } from "@supaterm/client-runtime/contract-labels";
-import { worktreeSetupSlowAt } from "@supaterm/client-runtime/worktree-setup";
+import { worktreeSetupSkip, worktreeSetupSlowAt } from "@supaterm/client-runtime/worktree-setup";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import type { WorktreeSetupSnapshot, WorktreeSetupStage } from "@supaterm/contracts/worktreeSetup";
@@ -10,6 +10,7 @@ import {
   CircleIcon,
   FolderIcon,
   MinusIcon,
+  SkipForwardIcon,
   TerminalIcon,
   XIcon,
   ChevronDownIcon,
@@ -39,6 +40,7 @@ interface WorktreeSetupCardProps {
   projectRoot?: string | undefined;
   onCancel: (() => void) | null;
   onSkipWorktree: (() => void) | null;
+  onSkipScript: (() => void) | null;
   onOpenTerminal: (() => void) | null;
   threadRef: ScopedThreadRef | null;
 }
@@ -346,6 +348,7 @@ export function WorktreeSetupCard({
   projectRoot,
   onCancel,
   onSkipWorktree,
+  onSkipScript,
   onOpenTerminal,
   threadRef,
   embedded = false,
@@ -363,6 +366,8 @@ export function WorktreeSetupCard({
   const [detailsOpen, toggleDetails] = useTimelineDisclosure();
   const setupStage = snapshot.stages.find((stage) => stage.id === "setup-script");
   const showTerminal = onOpenTerminal && setupStage && setupStage.status !== "pending";
+  const skip = worktreeSetupSkip(snapshot);
+  const onSkip = skip && (skip === "script" ? onSkipScript : onSkipWorktree);
   const collapsed = embedded && !running;
   const showHeader = !embedded && !running && snapshot.phase !== "done";
   const setupFailed = setupStage?.status === "failed";
@@ -441,12 +446,12 @@ export function WorktreeSetupCard({
             <T>Open terminal</T>
           </Button>
         ) : null}
-        {slow && (onSkipWorktree || onCancel) ? (
+        {slow && (onSkip || onCancel) ? (
           <div className="flex items-center gap-0.5 transition-opacity duration-150 ease-drawer starting:opacity-0 motion-reduce:transition-none">
-            {onSkipWorktree ? (
-              <Button type="button" size="xs" variant="ghost-muted" onClick={onSkipWorktree}>
-                <FolderIcon aria-hidden />
-                <T>Skip worktree</T>
+            {onSkip ? (
+              <Button type="button" size="xs" variant="ghost-muted" onClick={onSkip}>
+                {skip === "script" ? <SkipForwardIcon aria-hidden /> : <FolderIcon aria-hidden />}
+                {skip === "script" ? <T>Skip script</T> : <T>Skip worktree</T>}
               </Button>
             ) : null}
             {onCancel ? (

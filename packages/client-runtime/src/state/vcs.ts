@@ -503,6 +503,10 @@ export function createVcsEnvironmentAtoms<R, E>(
       label: "environment-data:vcs:cancel-worktree-setup",
       tag: WS_METHODS.worktreeSetupCancel,
     }),
+    skipWorktreeSetupScript: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:vcs:skip-worktree-setup-script",
+      tag: WS_METHODS.worktreeSetupSkipScript,
+    }),
     removeWorktree: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:vcs:remove-worktree",
       tag: WS_METHODS.vcsRemoveWorktree,

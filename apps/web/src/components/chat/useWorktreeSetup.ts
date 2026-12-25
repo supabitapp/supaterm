@@ -64,6 +64,7 @@ export function useWorktreeSetup(input: {
   const cancelWorktreeSetup = useAtomCommand(vcsEnvironment.cancelWorktreeSetup, {
     reportFailure: false,
   });
+  const skipWorktreeSetupScript = useAtomCommand(vcsEnvironment.skipWorktreeSetupScript);
   const retryWorkspacePreparation = useAtomCommand(threadEnvironment.retryWorkspacePreparation);
   const storeEnsureTerminal = useTerminalUiStateStore((state) => state.ensureTerminal);
   // The thread a send is setting up, recorded by begin() before the server knows it.
@@ -204,6 +205,13 @@ export function useWorktreeSetup(input: {
     });
     return result._tag === "Success" && result.value.cancelled;
   });
+  const skipScript = useStableCallback(() => {
+    if (!worktreeSetup) return;
+    void skipWorktreeSetupScript({
+      environmentId: target.environmentId,
+      input: { threadId: worktreeSetup.threadId },
+    });
+  });
   const retryPreparation = useStableCallback((runId: RunId) => {
     // One retry per failed run: a second click lands after the run is preparing again.
     if (!threadRef || retryingWorkspacePreparationRunIds.has(runId)) return;
@@ -232,6 +240,7 @@ export function useWorktreeSetup(input: {
     retryableRunIds: retryableRunIds.ids,
     begin,
     cancel,
+    skipScript,
     retryPreparation,
     openSetupTerminal,
   };

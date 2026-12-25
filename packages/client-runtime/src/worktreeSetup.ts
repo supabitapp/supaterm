@@ -83,6 +83,17 @@ export function worktreeSetupAgentStarted(snapshot: WorktreeSetupSnapshot): bool
   return snapshot.stages.some((stage) => stage.id === "agent" && stage.status === "done");
 }
 
+/**
+ * What the card's skip button skips. Once a script holds the agent the files are checked out, so it
+ * never goes back to the worktree: a second tap would throw that away.
+ */
+export function worktreeSetupSkip(snapshot: WorktreeSetupSnapshot): "script" | "worktree" | null {
+  if (snapshot.setupScript?.skippable !== true) return "worktree";
+  return snapshot.stages.some((stage) => stage.id === "setup-script" && stage.status === "running")
+    ? "script"
+    : null;
+}
+
 const WORKTREE_SETUP_SLOW_AFTER_MS = 10_000;
 
 /** When, on this client's clock, a setup the agent still waits on has run long enough to offer a way out. */

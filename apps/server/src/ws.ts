@@ -4700,6 +4700,10 @@ export const layerWsRpc = (
             worktreeSetupTracker
               .cancel(input.threadId)
               .pipe(Effect.map((cancelled) => ({ cancelled }))),
+          [WS_METHODS.worktreeSetupSkipScript]: (input) =>
+            worktreeSetupTracker
+              .skipScript(input.threadId)
+              .pipe(Effect.map((skipped) => ({ skipped }))),
           [WS_METHODS.vcsRefreshStatus]: (input) =>
             vcsStatusBroadcaster
               .refreshStatus(input.cwd, { localOnly: input.localOnly ?? false })

@@ -60,6 +60,8 @@ export const WorktreeSetupSnapshot = Schema.Struct({
       name: TrimmedNonEmptyString,
       command: TrimmedNonEmptyString,
       terminalId: TrimmedNonEmptyString,
+      /** The agent waits on this script, and `worktreeSetup.skipScript` ends that wait. */
+      skippable: Schema.optionalKey(Schema.Boolean),
     }),
   ),
   stages: Schema.Array(WorktreeSetupStage),
@@ -89,6 +91,16 @@ export const WorktreeSetupCancelResult = Schema.Struct({
   cancelled: Schema.Boolean,
 });
 export type WorktreeSetupCancelResult = typeof WorktreeSetupCancelResult.Type;
+
+export const WorktreeSetupSkipScriptInput = Schema.Struct({
+  threadId: ThreadId,
+});
+export type WorktreeSetupSkipScriptInput = typeof WorktreeSetupSkipScriptInput.Type;
+
+export const WorktreeSetupSkipScriptResult = Schema.Struct({
+  skipped: Schema.Boolean,
+});
+export type WorktreeSetupSkipScriptResult = typeof WorktreeSetupSkipScriptResult.Type;
 
 export const WORKTREE_SETUP_STAGE_ORDER: ReadonlyArray<WorktreeSetupStageId> = [
   "fetch",
