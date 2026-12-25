@@ -1841,6 +1841,50 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
     }),
   );
 
+  it.effect("keeps a child running when it restarts during a stale Stop check", () =>
+    Effect.gen(function* () {
+      const release = yield* Deferred.make<void>();
+      let checking = false;
+      const { harness, thread, session } = yield* openResumed(
+        [
+          ...launchedAndRunning,
+          execOk(CHILD),
+          subagentReport("msg_report", "CHILD_OK"),
+          delivered("msg_report"),
+          ...interruptSeq(SESSION, false),
+          ...activeSeq(),
+          execStart(CHILD),
+          ...interruptSeq(CHILD),
+          execInt(CHILD),
+        ],
+        {
+          beforeResponse: (path) =>
+            checking && path === "/api/session/active" ? Deferred.await(release) : Effect.void,
+        },
+      );
+      const turn = yield* thread.startTurn("hi");
+      yield* harness.awaitEventOf("subagent.updated", (e) => e.subagent.status === "completed");
+      checking = true;
+      const stop = yield* turn.interrupt().pipe(Effect.forkScoped);
+      yield* harness.awaitEventOf(
+        "provider_turn.updated",
+        (e) => e.providerTurn.nativeTurnRef?.nativeId === `${CHILD}:turn:2`,
+      );
+      yield* Deferred.succeed(release, undefined);
+      yield* Fiber.join(stop);
+      assert.equal((yield* turn.awaitTerminal()).status, "interrupted");
+      assert.isTrue(yield* session.hasPendingBackgroundWork!);
+      yield* turn.interrupt({ requestRuntimeRestart: true });
+      yield* harness.awaitEventOf(
+        "provider_turn.updated",
+        (e) =>
+          e.providerTurn.nativeTurnRef?.nativeId === `${CHILD}:turn:2` &&
+          e.providerTurn.status === "interrupted",
+      );
+      assert.isFalse(yield* session.hasPendingBackgroundWork!);
+    }),
+  );
+
   it.effect("keeps a turn open on Stop while its prompt has not started", () =>
     Effect.gen(function* () {
       const { thread } = yield* openResumed([

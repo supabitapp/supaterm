@@ -6541,23 +6541,22 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
             return yield* lock.withPermit(finishTurn(state, turn, { status: "interrupted" }));
           }
           if (busy.has(sessionId)) {
-            const starts = state.starts;
+            const starts = new Map(sessionsOf(state).map((session) => [session, session.starts]));
             const active = yield* client.session.active().pipe(
               Effect.timeout(ACTIVE_CHECK_TIMEOUT),
               Effect.tapError(() => Effect.sync(releaseInterruptAttempt)),
             );
+            const confirmedIdle = (session: ThreadState) =>
+              threads.get(session.sessionId) === session &&
+              session.starts === starts.get(session) &&
+              !(session.sessionId in active);
             const settledLostTurn = yield* lock.withPermit(
               Effect.gen(function* () {
-                if (
-                  state.active !== turn ||
-                  sessionId in active ||
-                  state.starts !== starts ||
-                  streamFailure !== undefined
-                ) {
+                if (state.active !== turn || streamFailure !== undefined || !confirmedIdle(state)) {
                   return false;
                 }
-                for (const session of sessionsOf(state)) {
-                  if (!(session.sessionId in active)) busy.delete(session.sessionId);
+                for (const session of starts.keys()) {
+                  if (confirmedIdle(session)) busy.delete(session.sessionId);
                 }
                 yield* finishLostTurn(state, turn);
                 return true;
