@@ -259,7 +259,7 @@ const bench = {
     update({ active: false, rows: messages, slots: [] });
   },
   stream(n: number) {
-    const text = original + " Update".repeat(n) + ` tick${n}·`;
+    const text = original + Array.from({ length: n }, (_, i) => ` tick${i + 1}·`).join("");
     if (kind === "exact") {
       send("delta", text);
       return;
