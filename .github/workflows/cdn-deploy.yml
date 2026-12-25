@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - apps/marketing/cdn/**
+      - apps/marketing/package.json
       - packages/shared/src/semver.ts
       - .github/workflows/cdn-deploy.yml
   workflow_dispatch:
@@ -49,7 +50,6 @@ jobs:
           path: apps/marketing/cdn/.cloudflare/output
           if-no-files-found: error
           include-hidden-files: true
-          retention-days: 7
 
   # Hosting credentials never share a runner with workspace dependency code.
   deploy:
@@ -72,6 +72,9 @@ jobs:
         with:
           name: cdn-worker
           path: apps/marketing/cdn/.cloudflare/output
+      - name: Install deployment tools
+        working-directory: apps/marketing/cdn
+        run: pnpm install --frozen-lockfile
       - name: Load hosting credentials
         uses: ./.github/actions/load-release-secrets
         with:
@@ -79,7 +82,7 @@ jobs:
           service-account-token: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
       - name: Deploy Worker
         working-directory: apps/marketing/cdn
-        run: vp dlx cf@1.2.0 deploy --prebuilt
+        run: pnpm exec cf deploy --prebuilt
       # Every desktop app reads its updates here.
       - name: Check the update feeds
         shell: bash
