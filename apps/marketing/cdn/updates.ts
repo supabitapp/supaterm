@@ -38,7 +38,7 @@ export async function updateManifest(
     appVersion !== null &&
     compareSemverVersions(appVersion, FIRST_MAC_BUILD_ACCEPTING_BOTH_TEAMS) < 0
   ) {
-    return new Response(null, { status: 404 });
+    return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
   }
 
   const body = await loadManifest(file, bucket);
