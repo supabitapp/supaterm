@@ -835,6 +835,15 @@ jobs:
         if: needs.preflight.outputs.release_channel != 'preview'
         run: node scripts/merge-release-update-manifests.ts release-assets
 
+      - name: Keep older Mac apps on the last build they accept
+        if: needs.preflight.outputs.release_channel != 'preview' && vars.MACOS_SIGNING_TEAM_ID == '48P5P2982K'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          channel=${{ needs.preflight.outputs.release_channel == 'nightly' && 'nightly' || 'latest' }}
+          .github/scripts/pin-mac-update-manifest.sh "$channel" 48P5P2982K release-assets
+
       # Updater manifests and blockmaps are what electron-updater consumes.
       # They are only listed for channels an updater is meant to follow.
       - id: release_files
