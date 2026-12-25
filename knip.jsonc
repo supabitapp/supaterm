@@ -180,6 +180,8 @@
     },
     "packages/icons": {
       "includeEntryExports": true,
+      // The sync script runs behind `mise exec … fnox exec`, which hides it from knip's script parser.
+      "entry": ["scripts/sync-central-icons.ts"],
       // The generator writes a component and node data for every manifest entry, and each
       // surface draws an icon from only one of the two.
       "ignoreIssues": { "src/generated/{components,nodes}.ts": ["exports"] },

@@ -21,7 +21,7 @@ import type {
   PreviewAutomationWaitForInput,
 } from "@supaterm/contracts/previewAutomation";
 import * as Function from "effect/Function";
-import { MousePointer, MousePointerFilled } from "@supaterm/icons/nodes";
+import { iconPaths, MousePointer, MousePointerFilled } from "@supaterm/icons/nodes";
 import * as Schema from "effect/Schema";
 import type { CDPSession, ConsoleMessage, Frame, Locator, Page } from "playwright-core";
 import * as NodeCrypto from "node:crypto";
@@ -1670,7 +1670,7 @@ export const recordingEncoderScript = (frameRate: BrowserRecordingFrameRate) =>
       frameRate,
       glideMs: RECORDING_CURSOR_GLIDE_MS,
       maxBytes: PROVIDER_SEND_TURN_MAX_FILE_BYTES,
-      cursorPath: MousePointer,
-      cursorFillPath: MousePointerFilled,
+      cursorPaths: iconPaths(MousePointer),
+      cursorFillPaths: iconPaths(MousePointerFilled),
     }),
   );

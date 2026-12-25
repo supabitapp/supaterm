@@ -1,4 +1,4 @@
-import { MousePointer, MousePointerFilled } from "@supaterm/icons/nodes";
+import { iconPathAttributes, MousePointer, MousePointerFilled } from "@supaterm/icons/nodes";
 import type {
   DesktopPreviewAnnotationTheme,
   DesktopPreviewRecordingInput,
@@ -59,12 +59,16 @@ export function installRecordingCursor(
   agentCursor.style.cssText =
     POPOVER_RESET +
     "position:fixed;left:0;top:0;width:20px;height:20px;pointer-events:none;z-index:2147483647;display:none;filter:drop-shadow(0 1px 2px #0003);transition:transform 150ms ease-out,opacity 150ms ease-out;";
-  const agentArrowFill = createSvg(document, ["g", {}, [["path", { d: MousePointerFilled }]]]);
+  const agentArrowFill = createSvg(document, [
+    "g",
+    {},
+    iconPathAttributes(MousePointerFilled).map((path) => ["path", path] as const),
+  ]);
   agentArrowFill.style.color = "var(--recording-cursor-background,white)";
   const agentArrow = createSvg(document, [
     "svg",
     { width: "20", height: "20", viewBox: "0 0 24 24", fill: "currentColor", stroke: "none" },
-    [["path", { d: MousePointer }]],
+    iconPathAttributes(MousePointer).map((path) => ["path", path] as const),
   ]);
   agentArrow.prepend(agentArrowFill);
   agentArrow.style.color = "var(--recording-cursor-primary,#2563eb)";

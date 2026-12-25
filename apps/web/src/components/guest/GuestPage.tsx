@@ -28,8 +28,8 @@ import {
   GitBranchIcon,
   MonitorIcon,
   PaperclipIcon,
-  SquareIcon,
   XIcon,
+  StopFilledIcon,
 } from "@supaterm/icons";
 import {
   useEffect,
@@ -952,7 +952,7 @@ function GuestComposer({
               onClick={() => void stop()}
               className={cn(COMPOSER_ACTION, "bg-destructive/90 text-white hover:bg-destructive")}
             >
-              <SquareIcon weight="fill" aria-hidden className="size-3" />
+              <StopFilledIcon aria-hidden className="size-3" />
             </button>
           )}
           <button

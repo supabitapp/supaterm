@@ -55,6 +55,27 @@ function iconSvg(node) {
   return `<svg viewBox="0 0 24 24" ${icons.ICON_SVG_ROOT_ATTRIBUTES}>${icons.iconSvgElements(node)}</svg>`;
 }
 
+function androidPath(path) {
+  if (path.strokeDasharray) throw new Error("Android vector drawables cannot draw dashed strokes");
+  const attributes = {
+    pathData: path.d,
+    ...(path.fill === "none" ? {} : { fillColor: "#FFFFFFFF" }),
+    ...(path.fillRule ? { fillType: "evenOdd" } : {}),
+    ...(path.stroke
+      ? {
+          strokeColor: "#FFFFFFFF",
+          strokeWidth: path.strokeWidth,
+          strokeLineCap: path.strokeLinecap,
+          strokeLineJoin: path.strokeLinejoin,
+        }
+      : {}),
+    ...(path.strokeOpacity ? { strokeAlpha: path.strokeOpacity } : {}),
+  };
+  return `    <path ${Object.entries(attributes)
+    .map(([name, value]) => `android:${name}="${value}"`)
+    .join(" ")} />`;
+}
+
 async function renderIcon(token, svg) {
   const sized = svg
     .replace(/^<svg[^>]*?>/, (tag) =>
@@ -131,7 +152,7 @@ for (const [path, node] of Object.entries({
   [`${widgetStatus}_user_input`]: icons.MessageCircleQuestion,
   [`${widgetStatus}_failed`]: icons.CircleAlert,
   [`${widgetStatus}_completed`]: icons.CircleCheck,
-  [`${widgetStatus}_working`]: icons.CircleDashed,
+  [`${widgetStatus}_working`]: icons.LoaderCircle,
   [`${widgetStatus}_stale`]: icons.CloudOff,
 })) {
   NodeFS.writeFileSync(
@@ -139,7 +160,7 @@ for (const [path, node] of Object.entries({
     `<vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
     android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF" android:pathData="${node}" />
+${icons.iconPaths(node).map(androidPath).join("\n")}
 </vector>
 `,
   );

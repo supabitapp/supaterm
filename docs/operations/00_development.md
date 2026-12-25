@@ -71,9 +71,11 @@ Restart `vp run dev --share` and open its printed pairing URL once per browser p
 
 ## Icons
 
-Clients draw icons from `@supaterm/icons` (`packages/icons`). iOS and macOS native menus use SF Symbols. To add an icon, map its app name to a Phosphor name without the `Icon` suffix in `packages/icons/icons.json` (for example, `"Activity": "Heartbeat"`, or `{ "icon": "Star", "props": { "weight": "fill" } }` for a weight).
+Clients draw icons from `@supaterm/icons` (`packages/icons`). iOS and macOS native menus use SF Symbols. The glyphs come from [Central Icons](https://iconists.co/central), which is paid and licensed for use in Supaterm; see [LICENSE.md](../../packages/icons/LICENSE.md).
 
-When Phosphor lacks a provider's status glyph, use the provider's published 24×24 SVG path as `path24` and include its license in `packages/icons/LICENSE.md`. Regenerate and commit the manifest with the generated files.
+To add an icon, map its app name to a Central name without the `Icon` prefix in `packages/icons/icons.json` (for example, `"Activity": "Electrocardiogram"`, or `"StarFilled": "filled:Star"` for the filled style). When Central lacks a provider's status glyph, use the provider's published 24×24 SVG path as `path24` and include its license in `LICENSE.md`.
+
+The first command needs the license key. fnox reads it from the `Supacode Next CI` 1Password vault, so sign in to the 1Password CLI (`op`) first. Contributors without vault access can ask a maintainer to add the icon. Never commit the key. Commit the manifest with the generated files.
 
 ```sh
 vp run --filter @supaterm/icons sync

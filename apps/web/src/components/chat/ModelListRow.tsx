@@ -1,6 +1,6 @@
 import type { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { memo } from "react";
-import { CheckIcon, StarIcon } from "@supaterm/icons";
+import { CheckIcon, StarIcon, StarFilledIcon } from "@supaterm/icons";
 import { getDisplayModelName, getProviderRowLabel } from "./providerIconUtils";
 import { ComboboxItem } from "../ui/combobox";
 import { Button } from "../ui/button";
@@ -36,6 +36,7 @@ export const ModelListRow = memo(function ModelListRow(props: {
   const gt = useGT();
   const name = getDisplayModelName(props);
   const providerLabel = getProviderRowLabel(props.providerDisplayName, props.subProvider);
+  const FavoriteIcon = props.isFavorite ? StarFilledIcon : StarIcon;
   const row = (
     <ComboboxItem
       variant="plain"
@@ -103,8 +104,7 @@ export const ModelListRow = memo(function ModelListRow(props: {
               disabled={Boolean(props.disabledReason)}
               aria-label={props.isFavorite ? gt`Remove from favorites` : gt`Add to favorites`}
             >
-              <StarIcon
-                weight={props.isFavorite ? "fill" : "regular"}
+              <FavoriteIcon
                 className={cn(
                   "size-3.5",
                   props.isFavorite && "text-warning",
@@ -119,9 +119,7 @@ export const ModelListRow = memo(function ModelListRow(props: {
         />
         {props.jumpLabel ? <Kbd variant="plain">{props.jumpLabel}</Kbd> : null}
         <span className="flex size-3.5 shrink-0 items-center justify-center">
-          {props.isSelected ? (
-            <CheckIcon className="size-3.5 text-foreground" weight="bold" aria-hidden />
-          ) : null}
+          {props.isSelected ? <CheckIcon className="size-3.5 text-foreground" aria-hidden /> : null}
         </span>
       </div>
     </ComboboxItem>

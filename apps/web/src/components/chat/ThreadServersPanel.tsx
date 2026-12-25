@@ -8,7 +8,13 @@ import {
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import { isLoopbackHost } from "@supaterm/shared/preview";
-import { CableIcon, ChevronDownIcon, ChevronUpIcon, GlobeIcon, SquareIcon } from "@supaterm/icons";
+import {
+  CableIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  GlobeIcon,
+  StopFilledIcon,
+} from "@supaterm/icons";
 import { memo, type MouseEvent, useState } from "react";
 
 import {
@@ -317,7 +323,7 @@ function ThreadServersList(props: ThreadServersPanelProps) {
                       {stoppingKey === key ? (
                         <Spinner aria-hidden size="xs" />
                       ) : (
-                        <SquareIcon weight="fill" aria-hidden className="size-3" />
+                        <StopFilledIcon aria-hidden className="size-3" />
                       )}
                     </SharedTooltipTrigger>
                   ) : null}

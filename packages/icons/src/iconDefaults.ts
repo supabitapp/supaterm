@@ -1,4 +1,4 @@
-import type { IconProps } from "@phosphor-icons/react";
+import type { IconProps } from "./NodeIcon.ts";
 
 export function iconDefaults(props: IconProps): IconProps {
   const labelled =

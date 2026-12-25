@@ -240,7 +240,7 @@ function ComboboxItem({
         {variant === "check" ? (
           <span className="ms-auto flex size-3.5 shrink-0 items-center justify-center">
             <ComboboxPrimitive.ItemIndicator aria-hidden>
-              <CheckIcon className="size-3.5 text-foreground" weight="bold" />
+              <CheckIcon className="size-3.5 text-foreground" />
             </ComboboxPrimitive.ItemIndicator>
           </span>
         ) : null}

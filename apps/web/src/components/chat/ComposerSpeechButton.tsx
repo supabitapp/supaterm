@@ -1,7 +1,7 @@
 import type { VoiceInputState } from "@supaterm/client-runtime/voice-input";
 import { speechModelDownloadPercent } from "@supaterm/shared/speech";
 import { msg, T, useGT, useMessages, mSource } from "gt-react";
-import { CircleAlertIcon, MicIcon, SquareIcon, XIcon } from "@supaterm/icons";
+import { CircleAlertIcon, MicIcon, XIcon, StopFilledIcon } from "@supaterm/icons";
 import { useNavigate } from "@tanstack/react-router";
 import {
   useEffect,
@@ -243,7 +243,7 @@ export function ComposerSpeechButton(props: {
         }
       >
         {recording ? (
-          <SquareIcon weight="fill" aria-hidden className="size-3 text-destructive" />
+          <StopFilledIcon aria-hidden className="size-3 text-destructive" />
         ) : busy ? (
           <Spinner aria-hidden size="sm" />
         ) : (
@@ -306,7 +306,7 @@ function VoicePill(props: {
             shortcut={props.stopShortcutLabel}
             onClick={props.onStop}
           >
-            <SquareIcon weight="fill" aria-hidden className="size-3" />
+            <StopFilledIcon aria-hidden className="size-3" />
           </VoicePillButton>
         </>
       ) : (

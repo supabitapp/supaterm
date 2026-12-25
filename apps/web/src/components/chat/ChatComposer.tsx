@@ -365,7 +365,7 @@ const COMPOSER_SCROLL_GESTURE_RESET_MS = 120;
 import { toastManager } from "../ui/toast";
 import { Spinner } from "../ui/spinner";
 import { closeOpenPopups } from "../ui/open-popups";
-import { PlayIcon, ReplyIcon } from "@supaterm/icons";
+import { ReplyIcon, PlayFilledIcon } from "@supaterm/icons";
 import { useManagedPolicy } from "../../state/managedPolicy";
 import { providerRuntimeModeLimitMessage } from "@supaterm/client-runtime/contract-labels";
 import { managedRuntimeModeBannerItem } from "./ComposerManagedRuntimeMode";
@@ -5337,7 +5337,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     {collapsedComposerPrimaryAction.busy ? (
                       <Spinner size="sm" aria-hidden="true" />
                     ) : collapsedComposerResumes ? (
-                      <PlayIcon weight="fill" className="size-4" aria-hidden="true" />
+                      <PlayFilledIcon className="size-4" aria-hidden="true" />
                     ) : (
                       <svg
                         width="16"

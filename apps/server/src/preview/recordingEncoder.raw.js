@@ -1,4 +1,4 @@
-(({ frameRate, glideMs, maxBytes, cursorPath, cursorFillPath }) => {
+(({ frameRate, glideMs, maxBytes, cursorPaths, cursorFillPaths }) => {
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d");
   const chunks = [];
@@ -10,8 +10,20 @@
   let frame = null;
   let cursor = null;
   let ring = null;
-  const AGENT_CURSOR_PATH = new Path2D(cursorPath);
-  const AGENT_CURSOR_FILL_PATH = new Path2D(cursorFillPath);
+  const drawIcon = (paths, color) => {
+    context.fillStyle = color;
+    context.strokeStyle = color;
+    for (const icon of paths) {
+      const path = new Path2D(icon.d);
+      // oxlint-disable-next-line unicorn/no-array-fill-with-reference-type -- This fills a canvas path.
+      if (icon.fill !== "none") context.fill(path, icon.fillRule ?? "nonzero");
+      if (!icon.stroke) continue;
+      context.lineWidth = Number(icon.strokeWidth);
+      context.lineCap = icon.strokeLinecap;
+      context.lineJoin = icon.strokeLinejoin;
+      context.stroke(path);
+    }
+  };
   let ringTimer = null;
   let idleTimer = null;
   let scale = 1;
@@ -65,15 +77,11 @@
         offsetY + point.y * scale - 2 * scale,
       );
       context.scale(s, s);
-      context.fillStyle = "#fff";
       context.shadowColor = "rgba(0,0,0,0.25)";
       context.shadowBlur = 2;
-      // oxlint-disable-next-line unicorn/no-array-fill-with-reference-type -- This fills a canvas path.
-      context.fill(AGENT_CURSOR_FILL_PATH);
-      context.fillStyle = "#2563eb";
+      drawIcon(cursorFillPaths, "#fff");
       context.shadowColor = "transparent";
-      // oxlint-disable-next-line unicorn/no-array-fill-with-reference-type -- This fills a canvas path.
-      context.fill(AGENT_CURSOR_PATH);
+      drawIcon(cursorPaths, "#2563eb");
       context.restore();
     }
   };

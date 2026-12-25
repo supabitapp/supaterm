@@ -103,7 +103,6 @@ export function ComposerControlChevron({
         className,
       )}
       data-composer-control-chevron
-      weight={size === "setting" ? "regular" : "bold"}
     />
   );
 }

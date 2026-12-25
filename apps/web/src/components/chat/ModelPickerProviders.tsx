@@ -1,7 +1,7 @@
 import { Toolbar } from "@base-ui/react/toolbar";
 import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { memo } from "react";
-import { PlusIcon, StarIcon } from "@supaterm/icons";
+import { PlusIcon, StarIcon, StarFilledIcon } from "@supaterm/icons";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { cn } from "~/lib/utils";
@@ -169,11 +169,11 @@ export const ModelPickerProviders = memo(function ModelPickerProviders(props: {
               aria-pressed={props.selectedInstanceId === "favorites"}
               data-model-picker-provider="favorites"
             >
-              <StarIcon
-                weight={props.selectedInstanceId === "favorites" ? "fill" : "regular"}
-                className="size-4.5"
-                aria-hidden
-              />
+              {props.selectedInstanceId === "favorites" ? (
+                <StarFilledIcon className="size-4.5" aria-hidden />
+              ) : (
+                <StarIcon className="size-4.5" aria-hidden />
+              )}
             </Toolbar.Button>
           }
         />

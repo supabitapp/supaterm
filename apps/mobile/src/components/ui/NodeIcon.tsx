@@ -1,6 +1,10 @@
-import type { IconNode } from "@supaterm/icons/nodes";
+import { iconPaths, type IconNode } from "@supaterm/icons/nodes";
 import type { ColorValue, StyleProp, ViewStyle } from "react-native";
 import Svg, { Path } from "react-native-svg";
+
+export function NodePaths(props: { readonly node: IconNode }) {
+  return iconPaths(props.node).map((path) => <Path key={path.d} {...path} />);
+}
 
 export function NodeIcon(props: {
   readonly node: IconNode;
@@ -23,7 +27,7 @@ export function NodeIcon(props: {
       testID={props.testID}
       accessibilityLabel={props.accessibilityLabel}
     >
-      <Path d={props.node} />
+      <NodePaths node={props.node} />
     </Svg>
   );
 }

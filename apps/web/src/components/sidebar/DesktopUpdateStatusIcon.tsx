@@ -87,7 +87,7 @@ function DesktopUpdateDownloadedIcon({ showMark }: { readonly showMark: boolean 
       <RotateCwIcon className="size-4" />
       {showMark ? (
         <span className="absolute -right-1 -bottom-1 grid size-2.5 place-items-center rounded-full bg-foreground text-background ring-2 ring-background">
-          <CheckIcon className="size-2" weight="bold" />
+          <CheckIcon className="size-2" />
         </span>
       ) : null}
     </span>

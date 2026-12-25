@@ -295,7 +295,7 @@ export function ComposerActionButton(props: {
         )}
       >
         {/* Fade the icon as one layer: a translucent tint, or opacity on an Android
-            Phosphor icon (which copies it onto every path), stacks where the SVG strokes overlap. */}
+            icon (which copies it onto every path), stacks where the SVG strokes overlap. */}
         <View
           className={fadeIcon ? "opacity-38" : undefined}
           needsOffscreenAlphaCompositing={fadeIcon}

@@ -1,5 +1,13 @@
 import { useId } from "react";
-import { ArrowDownIcon, ArrowUpIcon, PencilIcon, PlusIcon, StarIcon, XIcon } from "@supaterm/icons";
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  PencilIcon,
+  PlusIcon,
+  StarIcon,
+  XIcon,
+  StarFilledIcon,
+} from "@supaterm/icons";
 import { memo, useEffect, useRef, useState } from "react";
 import { ProviderDriverKind, type ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import type { ServerProviderModel } from "@supaterm/contracts/server";
@@ -574,10 +582,11 @@ const ProviderModelRow = memo(function ProviderModelRow({
         }
         label={isFavorite ? gt`Remove from favorites` : gt`Add to favorites`}
       >
-        <StarIcon
-          weight={isFavorite ? "fill" : "regular"}
-          className={cn("size-3", isFavorite && "text-warning")}
-        />
+        {isFavorite ? (
+          <StarFilledIcon className="size-3 text-warning" />
+        ) : (
+          <StarIcon className="size-3" />
+        )}
       </SharedTooltipTrigger>
       <span className="flex min-w-0 items-baseline gap-2">
         <SharedTooltipTrigger

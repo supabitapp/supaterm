@@ -538,7 +538,7 @@ function Toasts({ position }: { position: ToastPosition }) {
                   }
                   type="button"
                 >
-                  <XIcon className="size-3" weight="bold" />
+                  <XIcon className="size-3" />
                 </button>
               </div>
               <Toast.Content

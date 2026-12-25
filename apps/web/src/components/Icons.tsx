@@ -1,12 +1,16 @@
-import { ZapFilled } from "@supaterm/icons/nodes";
+import { iconPaths, ZapFilled } from "@supaterm/icons/nodes";
 import React, { type SVGProps, useId } from "react";
 import { cn } from "~/lib/utils";
 export type Icon = React.FC<SVGProps<SVGSVGElement>>;
 
+const ZAP_PATHS = iconPaths(ZapFilled).map((path) => <path key={path.d} {...path} />);
+
 export const UltrafastIcon: Icon = (props) => (
   <svg viewBox="0 0 24 24" fill="currentColor" stroke="none" {...props}>
-    <path d={ZapFilled} transform="translate(4.6 1.8) scale(0.85)" opacity="0.4" />
-    <path d={ZapFilled} transform="translate(-2.4 1.8) scale(0.85)" />
+    <g transform="translate(4.6 1.8) scale(0.85)" opacity="0.4">
+      {ZAP_PATHS}
+    </g>
+    <g transform="translate(-2.4 1.8) scale(0.85)">{ZAP_PATHS}</g>
   </svg>
 );
 

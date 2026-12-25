@@ -35,7 +35,7 @@ import {
   ChevronDownIcon,
   GitBranchIcon,
   GitForkIcon,
-  SquareIcon,
+  StopFilledIcon,
 } from "@supaterm/icons";
 import { deriveSubagentElapsedMs } from "@supaterm/shared/orchestrationTiming";
 import { LegendList } from "@legendapp/list/react";
@@ -746,7 +746,7 @@ function SubagentRowItem(props: {
                   {ctx.stoppingId === stopKey ? (
                     <Spinner size="xs" />
                   ) : (
-                    <SquareIcon weight="fill" aria-hidden className="size-3 text-destructive" />
+                    <StopFilledIcon aria-hidden className="size-3 text-destructive" />
                   )}
                 </RowActionButton>
               ) : null}

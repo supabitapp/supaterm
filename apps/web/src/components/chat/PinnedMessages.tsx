@@ -1,9 +1,8 @@
 import { T, useGT, useMessages, plural, part } from "gt-react";
 import type { ThreadPinnedMessage } from "@supaterm/contracts/orchestrationV2";
 import type { TimestampFormat } from "@supaterm/contracts/settings";
-import { ChevronDownIcon, PinIcon, PinOffIcon } from "@supaterm/icons";
+import { ChevronDownIcon, PinIcon, PinOffIcon, PinFilledIcon } from "@supaterm/icons";
 import { use, useState } from "react";
-import { cn } from "~/lib/utils";
 import { formatDayAwareTimestamp } from "../../timestampFormat";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
@@ -56,10 +55,7 @@ export function MessagePinButton({
           />
         }
       >
-        <PinIcon
-          weight={pinned ? "fill" : "regular"}
-          className={cn("size-3", pinned && "text-info")}
-        />
+        {pinned ? <PinFilledIcon className="size-3 text-info" /> : <PinIcon className="size-3" />}
       </TooltipTrigger>
       <TooltipPopup side={tooltipSide}>{label}</TooltipPopup>
     </Tooltip>
@@ -102,7 +98,7 @@ export function PinnedMessagesBar({
           aria-label={gt`Jump to pinned message: ${{ preview }}`}
           onClick={() => onJump(current)}
         >
-          <PinIcon aria-hidden weight="fill" className="size-3.5 shrink-0 text-muted-foreground" />
+          <PinFilledIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
           <span dir="auto" className="truncate">
             {preview}
           </span>
@@ -155,11 +151,17 @@ export function PinnedMessagesBar({
                         onJump(pin);
                       }}
                     >
-                      <PinIcon
-                        aria-hidden
-                        weight={pin.messageId === lastJumpId ? "fill" : "regular"}
-                        className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
-                      />
+                      {pin.messageId === lastJumpId ? (
+                        <PinFilledIcon
+                          aria-hidden
+                          className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
+                        />
+                      ) : (
+                        <PinIcon
+                          aria-hidden
+                          className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
+                        />
+                      )}
                       <span className="flex min-w-0 flex-col gap-0.5">
                         <span dir="auto" className="line-clamp-2 text-sm wrap-anywhere">
                           {pin.preview || attachmentLabel}

@@ -7,7 +7,7 @@ import {
 } from "@supaterm/client-runtime/state/subagentRuntime";
 import type { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import type { ServerProvider } from "@supaterm/contracts/server";
-import { SquareIcon } from "@supaterm/icons";
+import { StopFilledIcon } from "@supaterm/icons";
 import { useState, type ReactNode } from "react";
 
 import { AgentElapsed, WorkflowMemberElapsed } from "./AgentElapsed";
@@ -203,7 +203,7 @@ export function ThreadLineageWorkflowRow({
               {stopping ? (
                 <Spinner aria-hidden size="xs" />
               ) : (
-                <SquareIcon weight="fill" aria-hidden className="size-3" />
+                <StopFilledIcon aria-hidden className="size-3" />
               )}
             </SharedTooltipTrigger>
           </div>

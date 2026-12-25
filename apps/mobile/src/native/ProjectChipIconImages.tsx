@@ -1,5 +1,6 @@
 import type { ProjectIconColor } from "@supaterm/contracts/project";
 import type { IconNode } from "@supaterm/icons/nodes";
+import { NodePaths } from "../components/ui/NodeIcon";
 import { resolveSvgColorScheme } from "../lib/projectFaviconColorScheme";
 import type { MobileThemeAppearance } from "../lib/mobileTheme";
 import * as Base64 from "effect/encoding/Base64";
@@ -10,7 +11,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { Component, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { Platform, View } from "react-native";
-import Svg, { Path, G, Image, parse, Rect, SvgAst, Text, type JsxAST } from "react-native-svg";
+import Svg, { G, Image, parse, Rect, SvgAst, Text, type JsxAST } from "react-native-svg";
 import { inlineStyles } from "react-native-svg/css";
 import { useResolveClassNames } from "uniwind";
 
@@ -277,7 +278,7 @@ function IconTile(props: { readonly node: IconNode; readonly color: ProjectIconC
       fill="currentColor"
       stroke="none"
     >
-      <Path d={props.node} />
+      <NodePaths node={props.node} />
     </G>
   );
 }

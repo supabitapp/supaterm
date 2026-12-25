@@ -9,11 +9,12 @@ import * as Haptics from "expo-haptics";
 import { useGT, useMessages } from "gt-react-native";
 import { Platform, Pressable } from "react-native";
 import { Zap, ZapFilled } from "@supaterm/icons/nodes";
-import Svg, { G, Path } from "react-native-svg";
+import Svg, { G } from "react-native-svg";
 import { withUniwind } from "uniwind";
 
 import { applyProviderOptionSelection } from "../lib/providerOptions";
 import { Menu } from "./ui/Menu";
+import { NodePaths } from "./ui/NodeIcon";
 import { useAndroidControlSizing } from "./ui/useAndroidControlSizing";
 
 const ThemedSvg = withUniwind(Svg);
@@ -67,14 +68,14 @@ export function ComposerSpeedToggle(props: {
         {speedToggle.level === "ultrafast" ? (
           <>
             <G transform="translate(4.6 1.8) scale(0.85)" opacity={0.4}>
-              <Path d={ZapFilled} />
+              <NodePaths node={ZapFilled} />
             </G>
             <G transform="translate(-2.4 1.8) scale(0.85)">
-              <Path d={ZapFilled} />
+              <NodePaths node={ZapFilled} />
             </G>
           </>
         ) : (
-          <Path d={on ? ZapFilled : Zap} />
+          <NodePaths node={on ? ZapFilled : Zap} />
         )}
       </ThemedSvg>
     </Pressable>

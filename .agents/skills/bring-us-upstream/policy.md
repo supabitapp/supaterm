@@ -304,7 +304,7 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 
 ### group-icons
 
-- reason: Thread group icons use Supaterm's Phosphor set (kind `icon`, `@supaterm/icons`), never Lucide. The thread group MCP tool text names that kind, so it differs from upstream there.
+- reason: Thread group icons use Supaterm's Central Icons set (kind `icon`, `@supaterm/icons`), never Lucide. The thread group MCP tool text names that kind, so it differs from upstream there.
 - decided: sweep through 663346de11
 - revisit: never
 

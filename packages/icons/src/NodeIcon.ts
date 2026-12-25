@@ -1,12 +1,17 @@
-import { createElement } from "react";
-import type { IconProps } from "@phosphor-icons/react";
-import type { IconNode } from "./iconNode.ts";
+import { createElement, type SVGProps } from "react";
+import { iconPaths, type IconNode } from "./iconNode.ts";
 import { iconDefaults } from "./iconDefaults.ts";
 
-export function createNodeIcon(node: IconNode) {
-  return function AppIcon(props: IconProps) {
+export interface IconProps extends SVGProps<SVGSVGElement> {
+  readonly size?: number | string | undefined;
+}
+
+export function createNodeIcon(displayName: string, node: IconNode) {
+  function AppIcon(props: IconProps) {
     return createElement(NodeIcon, { ...props, node });
-  };
+  }
+  AppIcon.displayName = displayName;
+  return AppIcon;
 }
 
 export function NodeIcon({ node, ...input }: IconProps & { readonly node: IconNode }) {
@@ -22,7 +27,7 @@ export function NodeIcon({ node, ...input }: IconProps & { readonly node: IconNo
       stroke: "none",
       ...props,
     },
-    createElement("path", { d: node }),
+    ...iconPaths(node).map((path) => createElement("path", path)),
     children,
   );
 }

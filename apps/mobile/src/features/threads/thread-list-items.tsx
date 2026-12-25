@@ -186,7 +186,7 @@ const STATUS_GLYPHS: Record<
   // A finished run not yet read.
   ready: { icon: "checkmark.circle", tint: "accent-adaptive-emerald-600-400" },
 };
-// Android's Phosphor glyphs fill about 20 of their 24 units; SF Symbols fill the whole box, so
+// Android's glyphs fill about 20 of their 24 units; SF Symbols fill the whole box, so
 // Android draws a size up to match them.
 const STATUS_ICON_SIZE = Platform.OS === "android" ? (14 * 24) / 20 : 14;
 /** A row whose environment is checking in, so its content can be out of date. */
