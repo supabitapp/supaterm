@@ -1,7 +1,4 @@
-/**
- * Reads the MCP servers agents load from their own config files, so Settings → Tools can offer
- * to add them to Supaterm's list. Read-only: Supaterm never writes a provider's config.
- */
+/** Reads the MCP servers agents load from their own config files. Never writes a provider's config. */
 import {
   type AgentMcpServer,
   type AgentMcpServerSource,

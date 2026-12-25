@@ -307,7 +307,6 @@ const make = Effect.gen(function* () {
   >();
   const backgroundRefreshes = yield* FiberMap.make<string>();
 
-  // Name and URL: two projects can give one name different servers, each with its own grant.
   const keyOf = (server: ResolvedMcpServer) =>
     digest
       .digestHex(Digest.sha256, new TextEncoder().encode(grantIdentity(server)))

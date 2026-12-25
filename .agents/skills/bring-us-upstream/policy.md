@@ -377,7 +377,8 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
   - `watch_pull_request` finds a project PR by number alone, and its text says when the wait is on (#964).
   - `supaterm_thread_launch` takes `replayOnly` from linked environments.
   - `supaterm_thread_handoff` is hidden from outside clients, which have no thread to move.
-  - `modelSelection.options` advertises only the array form, because `ProviderOptionSelections` does.
+  - `modelSelection.options` takes only an array, as `ProviderOptionSelections` does, except in `supaterm_thread_import`. Upstream also takes an object.
+  - The environment tools read and set `threadLinksOpenApp`, and `pull_request_merge` returns `stackNumbers`.
   - Failure codes that only feed analytics are left out, as is the feedback tool.
 - decided: MCP selective port at c2c89744c0
 - revisit: never

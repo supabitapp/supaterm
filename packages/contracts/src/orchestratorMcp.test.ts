@@ -1,10 +1,12 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Schema from "effect/Schema";
 
+import { ThreadId } from "./baseSchemas.ts";
 import {
   OrchestratorMcpDelegateTaskInput,
   OrchestratorMcpDelegateTaskResult,
   OrchestratorMcpThreadImportInput,
+  OrchestratorMcpThreadReadPage,
   OrchestratorMcpThreadWaitResult,
 } from "./orchestratorMcp.ts";
 
@@ -13,6 +15,13 @@ const decodeDelegateTaskResult = Schema.decodeUnknownSync(OrchestratorMcpDelegat
 const decodeThreadWaitResult = Schema.decodeUnknownSync(OrchestratorMcpThreadWaitResult);
 
 describe("orchestrator MCP contracts", () => {
+  it("sends thread reads the interactionMode older linked environments require", () => {
+    const encode = Schema.encodeSync(OrchestratorMcpThreadReadPage.fields.thread);
+    expect(encode({ threadId: ThreadId.make("thread-1"), title: "Thread" })).toMatchObject({
+      interactionMode: "default",
+    });
+  });
+
   it("preserves Unicode whitespace in thread import branch names", () => {
     const schema = Schema.Struct({
       branch: OrchestratorMcpThreadImportInput.fields.branch,

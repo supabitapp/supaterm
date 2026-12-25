@@ -710,7 +710,13 @@ export const OrchestratorMcpThreadReadPage = Schema.Struct({
   ...OrchestratorMcpThreadReadResult.fields,
   thread: Schema.Struct({
     ...Struct.map(OrchestratorMcpThreadDetail.fields, Schema.optional),
-    ...Struct.pick(OrchestratorMcpThreadDetail.fields, ["threadId", "title", "link"]),
+    ...Struct.pick(OrchestratorMcpThreadDetail.fields, [
+      "threadId",
+      "title",
+      "link",
+      // Linked environments from before Plan mode's removal still require it.
+      "interactionMode",
+    ]),
   }),
   items: Schema.Array(OrchestratorMcpThreadReadItem),
 });
