@@ -170,7 +170,7 @@ export class ProjectService extends Context.Service<
     readonly delete: (input: ProjectDeleteInput) => Effect.Effect<Project, ProjectServiceError>;
     readonly getById: (
       projectId: ProjectId,
-      options?: { readonly includeDeleted?: boolean },
+      options?: { readonly includeDeleted?: boolean; readonly resolveRepositoryIdentity?: boolean },
     ) => Effect.Effect<Option.Option<Project>, ProjectOperationError>;
     readonly getByWorkspaceRoot: (
       workspaceRoot: string,
@@ -547,10 +547,21 @@ export const make = Effect.gen(function* () {
     return yield* hydrate(row.value);
   });
 
+  const withRepositoryIdentity = (project: Project) =>
+    project.repositoryIdentity !== null
+      ? Effect.succeed(project)
+      : projectEnrichment
+          .readRepositoryIdentity(project.workspaceRoot)
+          .pipe(Effect.map((repositoryIdentity) => ({ ...project, repositoryIdentity })));
+
   const getById: ProjectService["Service"]["getById"] = Effect.fn("ProjectService.getById")(
     function* (projectId, options) {
       const row = yield* readRow(projectId, options);
-      return Option.isNone(row) ? Option.none() : Option.some(yield* hydrate(row.value));
+      if (Option.isNone(row)) return Option.none();
+      const project = yield* hydrate(row.value);
+      return Option.some(
+        options?.resolveRepositoryIdentity ? yield* withRepositoryIdentity(project) : project,
+      );
     },
   );
 
@@ -1042,13 +1053,7 @@ export const make = Effect.gen(function* () {
           // here competes with turn startup for the same filesystem workers.
           projectEnrichment.getAvailable(row.workspaceRoot).pipe(
             Effect.map((enrichment) => toProject(row, enrichment)),
-            Effect.filterOrElse(
-              (project) => project.repositoryIdentity !== null,
-              (project) =>
-                projectEnrichment
-                  .readRepositoryIdentity(project.workspaceRoot)
-                  .pipe(Effect.map((repositoryIdentity) => ({ ...project, repositoryIdentity }))),
-            ),
+            Effect.flatMap(withRepositoryIdentity),
           ),
         { concurrency: 8 },
       );

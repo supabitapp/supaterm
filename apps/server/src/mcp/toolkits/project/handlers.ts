@@ -337,7 +337,11 @@ const launchesThread = McpToolAccess.startsThreads(
         replaying && input.workspaceStrategy?.type !== "existing_worktree"
           ? undefined
           : yield* Project.ProjectService.pipe(
-              Effect.flatMap((projects) => projects.getById(projectId)),
+              Effect.flatMap((projects) =>
+                projects.getById(projectId, {
+                  resolveRepositoryIdentity: input.reviewPullRequest !== undefined,
+                }),
+              ),
               Effect.mapError(unavailable),
               Effect.flatMap(
                 Option.match({
