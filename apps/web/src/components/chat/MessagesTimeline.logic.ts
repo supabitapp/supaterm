@@ -475,7 +475,7 @@ const TIMELINE_MINIMAP_MIN_MARK_SPACING = 5;
 
 /** Strips that fit the measured rail; past that, neighbouring items share one. */
 export function resolveTimelineMinimapMarkCount(itemCount: number, railHeight: number): number {
-  if (railHeight <= 0) return itemCount;
+  if (railHeight <= 0) return 0;
   const capacity = Math.floor(railHeight / TIMELINE_MINIMAP_MIN_MARK_SPACING) + 1;
   return Math.min(itemCount, Math.max(2, capacity));
 }

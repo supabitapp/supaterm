@@ -134,11 +134,13 @@ export function TimelineMinimap({
   // keyboard still resolve single items.
   const markCount = resolveTimelineMinimapMarkCount(items.length, railHeight);
   const marks: TimelineMinimapItem[][] = Array.from({ length: markCount }, () => []);
-  for (const [index, item] of items.entries()) {
-    marks[resolveTimelineMinimapMarkIndex(index, items.length, markCount)]?.push(item);
+  if (markCount > 0) {
+    for (const [index, item] of items.entries()) {
+      marks[resolveTimelineMinimapMarkIndex(index, items.length, markCount)]?.push(item);
+    }
   }
   const activeMarkIndex =
-    resolvedActiveIndex === null
+    resolvedActiveIndex === null || markCount === 0
       ? null
       : resolveTimelineMinimapMarkIndex(resolvedActiveIndex, items.length, markCount);
 
