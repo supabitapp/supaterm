@@ -24,6 +24,16 @@ be on top. Never infer navigation intent from transition events (UIKit emits the
 appearances too). Settings pages beside the list share one native screen whose content swaps so
 navigating between settings does not pop/push the column or unmount its header.
 
+## Swiping forward to a new thread
+
+On iOS, a swipe from the thread list's trailing edge pushes a new draft, or the project picker, under the finger
+([`SupatermForwardSwipeView`](../../apps/mobile/modules/supaterm-native-controls/ios/SupatermForwardSwipeView.swift)).
+UIKit has no interactive push, so the native view becomes the navigation delegate for that one push
+and draws it; every other push and pop keeps UIKit's own transition. The route is already in the
+router while the finger is down, so a cancel must reach JavaScript as a native dismissal. UIKit does
+not send a cancelled push `didMove(toParent: nil)`, and without it the router keeps an invisible
+draft that swallows every later selection. Android has no counterpart: system Back owns both edges.
+
 ## UIKit and `react-native-screens` fork constraints
 
 The [react-native-screens fork](../../apps/mobile/deps/README.md#react-native-screens) preserves

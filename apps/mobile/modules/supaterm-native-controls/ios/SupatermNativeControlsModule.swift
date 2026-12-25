@@ -96,6 +96,12 @@ public final class SupatermNativeControlsModule: Module {
       ViewName("ScrollEdgeBleed")
     }
 
+    View(SupatermForwardSwipeView.self) {
+      ViewName("ForwardSwipe")
+      Events("onSwipeStart", "onSwipeEnd")
+      Prop("swipeEnabled") { (view: SupatermForwardSwipeView, value: Bool) in view.swipeEnabled = value }
+    }
+
     AsyncFunction("compressText") { (text: String) in
       try (Data(text.utf8) as NSData).compressed(using: .lzfse) as Data
     }

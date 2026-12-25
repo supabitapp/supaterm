@@ -105,6 +105,7 @@ import {
 
 import { useNativeLayoutMetrics } from "../../native/native-layout-metrics";
 import { AndroidHingeObserver } from "../../native/AndroidHingeObserver";
+import type { ForwardSwipe } from "../../native/NativeForwardSwipe";
 import { WindowHingeContext } from "../../native/window-hinge-context";
 import { useAndroidWorkspaceRoot } from "./workspace/AndroidWorkspaceTabsProvider";
 import { dispatchRootStackReset, rootStackState } from "../../lib/root-stack-reset";
@@ -213,6 +214,7 @@ function useStableActions(actions: Required<AdaptiveWorkspaceActions>): Adaptive
   });
   const [stable] = useState((): AdaptiveWorkspaceActions => ({
     startNewTask: () => latest.current.startNewTask(),
+    swipeToNewTask: (swipe) => latest.current.swipeToNewTask(swipe),
     selectDetail: (detail, sheet) => latest.current.selectDetail(detail, sheet),
     registerWorkspaceInspector: (content, routeKey, revealKey) =>
       latest.current.registerWorkspaceInspector(content, routeKey, revealKey),
@@ -597,14 +599,15 @@ function AdaptiveWorkspaceLayoutContent(
     Platform.OS === "android" && androidSettingsOpen && !layout.usesSplitView;
   const showFloatingWorkspaceTabs =
     floatingTabsEnabled && (compactAndroidSettings || (layout.usesSplitView && workspacePage));
-  const handleStartNewTask = () => {
+  const openNewTask = async (swipe?: ForwardSwipe) => {
     const requestId = uuidv4();
-    void readStartNewTaskDestination(requestId).then((destination) => {
-      if (destination !== null) return handleSelectThreadRoute(destination);
-      if (layout.variant === "medium") setPrimarySidebarVisible(false);
-      navigation.dispatch(newTaskPickerAction(requestId));
-    });
+    const destination = await readStartNewTaskDestination(requestId);
+    if (swipe?.cancelled) return;
+    if (destination !== null) return handleSelectThreadRoute(destination);
+    if (layout.variant === "medium") setPrimarySidebarVisible(false);
+    navigation.dispatch(newTaskPickerAction(requestId));
   };
+  const handleStartNewTask = () => void openNewTask();
 
   useHardwareKeyboardCommand("newTask", () => {
     handleStartNewTask();
@@ -895,6 +898,7 @@ function AdaptiveWorkspaceLayoutContent(
 
   const actions = useStableActions({
     startNewTask: handleStartNewTask,
+    swipeToNewTask: (swipe) => void openNewTask(swipe),
     selectDetail: handleSelectDetail,
     registerWorkspaceInspector,
     setPrimarySidebarSearchQuery,

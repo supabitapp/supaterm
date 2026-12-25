@@ -1,6 +1,7 @@
 import { uuidv4 } from "../../lib/uuid";
 import { use, useEffect } from "react";
 import { NativePrimaryColumnContext } from "../../native/v5-workspace-context";
+import { NativeForwardSwipe } from "../../native/NativeForwardSwipe";
 import { useNavigation } from "@react-navigation/native";
 import { useState } from "react";
 import { Platform } from "react-native";
@@ -42,7 +43,8 @@ import { useGT } from "gt-react-native";
 export function HomeRouteScreen() {
   const gt = useGT();
   const nativePrimaryColumn = use(NativePrimaryColumnContext);
-  const { layout, setPrimarySidebarSearchQuery, startNewTask } = useAdaptiveWorkspaceLayout();
+  const { layout, setPrimarySidebarSearchQuery, startNewTask, swipeToNewTask } =
+    useAdaptiveWorkspaceLayout();
   const { primarySidebarSearchQuery } = useWorkspacePaneState();
   const selectDetail = useSelectWorkspaceDetail();
 
@@ -160,6 +162,11 @@ export function HomeRouteScreen() {
         selecting={effectiveSelection.active}
       />
 
+      <NativeForwardSwipe
+        // Beside a detail column there is nothing to push over the list.
+        enabled={!layout.usesSplitView && !nativePrimaryColumn && !effectiveSelection.active}
+        onSwipe={swipeToNewTask}
+      />
       <HomeScreen
         bulkActions={threadListActions}
         catalogState={catalogState}
