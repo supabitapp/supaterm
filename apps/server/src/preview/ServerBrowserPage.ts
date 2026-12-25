@@ -1002,10 +1002,22 @@ export const snapshot = (input: SnapshotInput) =>
 export const snapshotMetadata = (input: SnapshotInput) =>
   runSnapshot(input, true) as Promise<PreviewAutomationSnapshotMetadata>;
 
-/**
- * A click whose handler opens a dialog does not finish until the dialog is
- * resolved, so it returns as soon as the dialog opens; status then reports it.
- */
+/** Ends the wait when a dialog opens; `work` itself stays blocked until the dialog is answered. */
+export const orDialog = async <A, B>(
+  page: Page,
+  work: Promise<A>,
+  onDialog: () => B,
+): Promise<A | B> => {
+  const { promise: opened, resolve } = Promise.withResolvers<void>();
+  const listener = () => resolve();
+  page.once("dialog", listener);
+  try {
+    return await Promise.race([work, opened.then(onDialog)]);
+  } finally {
+    page.off("dialog", listener);
+  }
+};
+
 export const click = async (
   page: Page,
   input: PreviewAutomationClickInput,
@@ -1064,17 +1076,7 @@ const clickTarget = async (
     locator === null
       ? page.mouse.click(point.x, point.y, options)
       : locator.click({ ...options, timeout: timeout() });
-  let onDialog = Function.constVoid;
-  const dialogOpened = new Promise<"dialog">((resolve) => {
-    onDialog = () => resolve("dialog");
-    page.once("dialog", onDialog);
-  });
-  try {
-    if ((await Promise.race([clicked, dialogOpened])) === "dialog")
-      void clicked.catch(Function.constVoid);
-  } finally {
-    page.off("dialog", onDialog);
-  }
+  await orDialog(page, clicked, Function.constVoid);
   return point;
 };
 
@@ -1611,15 +1613,17 @@ export const stopUnresponsiveScript = async (cdp: CDPSession, budgetMs = Infinit
 };
 
 export const evaluate = async (
+  page: Page,
   cdp: CDPSession,
   input: PreviewAutomationEvaluateInput,
   timeoutMs: number,
 ) => {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let timedOut = false;
+  let abandoned = false;
   const expired = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
-      timedOut = true;
+      abandoned = true;
+      // Stops a busy script; an awaited promise is abandoned and settles unread.
       void cdp.send("Runtime.terminateExecution").catch(Function.constVoid);
       reject(
         new ServerBrowserOperationError({
@@ -1657,12 +1661,19 @@ export const evaluate = async (
       failure?.exception?.className === "SyntaxError" &&
       failure.scriptId !== undefined &&
       failure.stackTrace === undefined;
-    return unparsed && !timedOut && input.expression.includes("await")
+    return unparsed && !abandoned && input.expression.includes("await")
       ? runEvaluation({ ...params, replMode: true })
       : classic;
   });
   void evaluation.catch(Function.constVoid);
-  const result = await Promise.race([evaluation, expired]).finally(() => clearTimeout(timer));
+  // A dialog also ends the deadline: stopping the script would discard what it does with the answer.
+  const result = await orDialog(page, Promise.race([evaluation, expired]), () => {
+    abandoned = true;
+    throw new BrowserControlInterrupted({
+      message: "A browser dialog is pending. Read preview_status and use preview_dialog first.",
+      reason: "dialogPending",
+    });
+  }).finally(() => clearTimeout(timer));
   if (result.exceptionDetails) {
     const { exception, text } = result.exceptionDetails;
     // A thrown string, boolean or null has a value but no description.
