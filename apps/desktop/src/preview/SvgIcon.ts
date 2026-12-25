@@ -1,3 +1,5 @@
+import { type IconNode, iconPathAttributes } from "@supaterm/icons/nodes";
+
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 
 type SvgNode = readonly [
@@ -16,4 +18,8 @@ export function createSvg(
   for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
   for (const child of children) element.appendChild(createSvg(document, child));
   return element;
+}
+
+export function iconSvgNodes(node: IconNode): ReadonlyArray<SvgNode> {
+  return iconPathAttributes(node).map((attributes) => ["path", attributes]);
 }

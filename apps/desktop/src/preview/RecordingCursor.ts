@@ -1,4 +1,4 @@
-import { iconPathAttributes, MousePointer, MousePointerFilled } from "@supaterm/icons/nodes";
+import { MousePointer, MousePointerFilled } from "@supaterm/icons/nodes";
 import type {
   DesktopPreviewAnnotationTheme,
   DesktopPreviewRecordingInput,
@@ -10,7 +10,7 @@ import {
   recordingKeysAreSensitive,
   type RecordingInputOptions,
 } from "./RecordingInput.ts";
-import { createSvg } from "./SvgIcon.ts";
+import { createSvg, iconSvgNodes } from "./SvgIcon.ts";
 
 // Modal dialogs, popovers and fullscreen elements paint above any z-index, so the cursors live in
 // the top layer as manual popovers and move back to its front whenever the page adds to it.
@@ -59,16 +59,12 @@ export function installRecordingCursor(
   agentCursor.style.cssText =
     POPOVER_RESET +
     "position:fixed;left:0;top:0;width:20px;height:20px;pointer-events:none;z-index:2147483647;display:none;filter:drop-shadow(0 1px 2px #0003);transition:transform 150ms ease-out,opacity 150ms ease-out;";
-  const agentArrowFill = createSvg(document, [
-    "g",
-    {},
-    iconPathAttributes(MousePointerFilled).map((path) => ["path", path] as const),
-  ]);
+  const agentArrowFill = createSvg(document, ["g", {}, iconSvgNodes(MousePointerFilled)]);
   agentArrowFill.style.color = "var(--recording-cursor-background,white)";
   const agentArrow = createSvg(document, [
     "svg",
     { width: "20", height: "20", viewBox: "0 0 24 24", fill: "currentColor", stroke: "none" },
-    iconPathAttributes(MousePointer).map((path) => ["path", path] as const),
+    iconSvgNodes(MousePointer),
   ]);
   agentArrow.prepend(agentArrowFill);
   agentArrow.style.color = "var(--recording-cursor-primary,#2563eb)";

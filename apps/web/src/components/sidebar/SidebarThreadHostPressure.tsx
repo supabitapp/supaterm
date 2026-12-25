@@ -51,7 +51,7 @@ export function SidebarThreadHostPressureLine(props: {
   if (note === null) return null;
   return (
     <div className="flex min-w-0 items-start gap-2 text-warning">
-      <TriangleAlertIcon aria-hidden className="mt-0.5 size-3 shrink-0 stroke-current" />
+      <TriangleAlertIcon aria-hidden className="mt-0.5 size-3 shrink-0" />
       <div className="min-w-0 flex-1 wrap-break-word">{note}</div>
     </div>
   );

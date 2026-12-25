@@ -1,6 +1,6 @@
 # Icon license
 
-The glyphs in `src/generated/` come from [Central Icons](https://iconists.co/central) by iconists. They are proprietary, are not covered by the repository's MIT license, and are licensed to Supabit for use in Supaterm.
+The glyphs in `src/generated/`, and the image and drawable assets generated from them elsewhere in this repository (such as `apps/mobile`), come from [Central Icons](https://iconists.co/central) by iconists. They are proprietary, are not covered by the repository's MIT license, and are licensed to Supabit for use in Supaterm.
 
 You may build, run, and modify Supaterm with them. Do not extract the glyphs for use in another product, and do not redistribute them on their own. To use Central Icons elsewhere, buy a license from iconists.
 

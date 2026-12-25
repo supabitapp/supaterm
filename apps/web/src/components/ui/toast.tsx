@@ -169,9 +169,9 @@ function ToastExpandToggle({
       type="button"
     >
       {open ? (
-        <ChevronUpIcon className="size-3.5 shrink-0 opacity-80" strokeWidth={2.25} />
+        <ChevronUpIcon className="size-3.5 shrink-0 opacity-80" />
       ) : (
-        <ChevronDownIcon className="size-3.5 shrink-0 opacity-80" strokeWidth={2.25} />
+        <ChevronDownIcon className="size-3.5 shrink-0 opacity-80" />
       )}
       {open ? collapseLabel : expandLabel}
     </button>
@@ -648,7 +648,7 @@ function AnchoredToasts() {
                         }
                         type="button"
                       >
-                        <XIcon className="size-3" strokeWidth={2.25} />
+                        <XIcon className="size-3" />
                       </button>
                     </div>
                     <Toast.Content

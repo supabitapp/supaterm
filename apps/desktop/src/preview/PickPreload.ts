@@ -1,13 +1,6 @@
 // oxlint-disable effecttsgo/global-date, effecttsgo/global-timers -- This isolated Electron preload does not run inside an Effect runtime.
 import { ipcRenderer } from "electron";
-import {
-  type IconNode,
-  iconPathAttributes,
-  LoaderCircle,
-  Mic,
-  StopFilled,
-  X,
-} from "@supaterm/icons/nodes";
+import { type IconNode, LoaderCircle, Mic, StopFilled, X } from "@supaterm/icons/nodes";
 import { matchesKeybindingShortcut, resolveEventKeys } from "@supaterm/shared/keybindingMatching";
 import type {
   DesktopPreviewAnnotationTheme,
@@ -39,7 +32,7 @@ import { pageWorld } from "./PageWorldBridge.ts";
 import { pickElementAtPoint } from "./PickTarget.ts";
 import { withoutPreviewAssetToken } from "./PreviewAssetUrl.ts";
 import { installRecordingCursor } from "./RecordingCursor.ts";
-import { createSvg } from "./SvgIcon.ts";
+import { createSvg, iconSvgNodes } from "./SvgIcon.ts";
 import { DEFAULT_RECORDING_INPUT_OPTIONS } from "./RecordingInput.ts";
 import {
   ANNOTATION_VOICE_EVENT_CHANNEL,
@@ -698,7 +691,7 @@ function startAnnotation(
     createSvg(document, [
       "svg",
       { viewBox: "0 0 24 24", width: "16", height: "16", color, "aria-hidden": "true" },
-      iconPathAttributes(node).map((path) => ["path", path] as const),
+      iconSvgNodes(node),
     ]);
   const voiceButton = createButton("", "Start voice input");
   voiceButton.replaceChildren(voiceIcon(Mic));

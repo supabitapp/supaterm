@@ -4,7 +4,7 @@ import * as NodeFS from "node:fs";
 import * as NodeModule from "node:module";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-import type { IconNode, IconPath } from "../src/iconNode.ts";
+import type { IconNode } from "../src/iconNode.ts";
 
 type Selection = string | { path24: string };
 const manifest: {
@@ -68,42 +68,60 @@ const SHAPES: Record<string, (attrs: Record<string, string>) => string> = {
   rect: rectPath,
 };
 
+function oneOf<const T extends string>(value: string, allowed: ReadonlyArray<T>): T {
+  return required(
+    allowed.find((candidate) => candidate === value),
+    `Unsupported attribute value: ${value}`,
+  );
+}
+
 function parseMarkup(name: string, markup: string): IconNode {
   const body = markup.replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "");
-  return [...body.matchAll(/<([a-zA-Z]+)\b([^>]*?)\/?>/g)].map((match) => {
-    const attrs = Object.fromEntries(
-      [...(match[2] ?? "").matchAll(/([a-zA-Z:-]+)="([^"]*)"/g)].map((attr) => [attr[1], attr[2]]),
+  const elements = new Set([...body.matchAll(/<[a-zA-Z]+\b[^>]*>/g)].map(([element]) => element));
+  return [...elements].map((element) => {
+    const attrs: Record<string, string> = Object.fromEntries(
+      [...element.matchAll(/([a-zA-Z:-]+)="([^"]*)"/g)].map((attr) => [attr[1], attr[2]]),
     );
-    const shape = SHAPES[match[1] ?? ""];
+    const shape = SHAPES[/^<([a-zA-Z]+)/.exec(element)?.[1] ?? ""];
     if (!shape || Object.keys(attrs).some((attr) => !SUPPORTED_ATTRIBUTES.has(attr))) {
-      throw new Error(`${name} uses unsupported markup: ${match[0]}`);
+      throw new Error(`${name} uses unsupported markup: ${element}`);
     }
     const d = shape(attrs);
     const filled = attrs.fill !== undefined && attrs.fill !== "none";
-    const fill = {
-      fill: filled ? "currentColor" : "none",
-      ...(filled && attrs["fill-rule"] === "evenodd" ? { fillRule: "evenodd" } : {}),
-    };
-    if (attrs.stroke === undefined || attrs.stroke === "none") return { d, ...fill } as IconPath;
-    const isDefault =
+    const fillRule =
+      filled && attrs["fill-rule"] === "evenodd" ? { fillRule: "evenodd" as const } : {};
+    if (attrs.stroke === undefined || attrs.stroke === "none") {
+      return { d, fill: "currentColor", ...fillRule };
+    }
+    const strokeWidth = attrs["stroke-width"] ?? "1";
+    const strokeLinecap = oneOf(attrs["stroke-linecap"] ?? "butt", ["butt", "round", "square"]);
+    const strokeLinejoin = oneOf(attrs["stroke-linejoin"] ?? "miter", ["miter", "round", "bevel"]);
+    const strokeOpacity = attrs["stroke-opacity"];
+    const strokeDasharray = attrs["stroke-dasharray"];
+    if (attrs["stroke-miterlimit"] && strokeLinejoin === "miter") {
+      throw new Error(`${name} uses an unsupported miter limit`);
+    }
+    if (
       !filled &&
-      attrs["stroke-width"] === "2" &&
-      attrs["stroke-linecap"] === "round" &&
-      attrs["stroke-linejoin"] === "round" &&
-      attrs["stroke-opacity"] === undefined &&
-      attrs["stroke-dasharray"] === undefined;
-    if (isDefault) return d;
+      strokeWidth === "2" &&
+      strokeLinecap === "round" &&
+      strokeLinejoin === "round" &&
+      !strokeOpacity &&
+      !strokeDasharray
+    ) {
+      return d;
+    }
     return {
       d,
-      ...fill,
+      fill: filled ? "currentColor" : "none",
+      ...fillRule,
       stroke: "currentColor",
-      ...(attrs["stroke-opacity"] ? { strokeOpacity: attrs["stroke-opacity"] } : {}),
-      strokeWidth: attrs["stroke-width"] ?? "1",
-      strokeLinecap: attrs["stroke-linecap"] ?? "butt",
-      strokeLinejoin: attrs["stroke-linejoin"] ?? "miter",
-      ...(attrs["stroke-miterlimit"] ? { strokeMiterlimit: attrs["stroke-miterlimit"] } : {}),
-      ...(attrs["stroke-dasharray"] ? { strokeDasharray: attrs["stroke-dasharray"] } : {}),
-    } as IconPath;
+      ...(strokeOpacity ? { strokeOpacity } : {}),
+      strokeWidth,
+      strokeLinecap,
+      strokeLinejoin,
+      ...(strokeDasharray ? { strokeDasharray } : {}),
+    };
   });
 }
 

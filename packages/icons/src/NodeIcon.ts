@@ -1,9 +1,19 @@
 import { createElement, type SVGProps } from "react";
-import { iconPaths, type IconNode } from "./iconNode.ts";
-import { iconDefaults } from "./iconDefaults.ts";
+import { iconPaths, type IconNode, type IconPath } from "./iconNode.ts";
 
-export interface IconProps extends SVGProps<SVGSVGElement> {
+export interface IconProps extends Omit<
+  SVGProps<SVGSVGElement>,
+  "strokeWidth" | "strokeLinecap" | "strokeLinejoin"
+> {
   readonly size?: number | string | undefined;
+}
+
+function iconDefaults(props: IconProps): IconProps {
+  const labelled =
+    props["aria-label"] !== undefined ||
+    props["aria-labelledby"] !== undefined ||
+    props.role !== undefined;
+  return { size: 24, "aria-hidden": labelled ? undefined : true, ...props };
 }
 
 export function createNodeIcon(displayName: string, node: IconNode) {
@@ -27,7 +37,7 @@ export function NodeIcon({ node, ...input }: IconProps & { readonly node: IconNo
       stroke: "none",
       ...props,
     },
-    ...iconPaths(node).map((path) => createElement("path", path)),
+    ...iconPaths(node).map((path) => createElement<IconPath>("path", path)),
     children,
   );
 }

@@ -141,6 +141,7 @@ export function PinnedMessagesBar({
                   undefined,
                   m,
                 );
+                const JumpIcon = pin.messageId === lastJumpId ? PinFilledIcon : PinIcon;
                 return (
                   <li key={pin.itemId} className="group/pin relative">
                     <button
@@ -151,17 +152,10 @@ export function PinnedMessagesBar({
                         onJump(pin);
                       }}
                     >
-                      {pin.messageId === lastJumpId ? (
-                        <PinFilledIcon
-                          aria-hidden
-                          className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
-                        />
-                      ) : (
-                        <PinIcon
-                          aria-hidden
-                          className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
-                        />
-                      )}
+                      <JumpIcon
+                        aria-hidden
+                        className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
+                      />
                       <span className="flex min-w-0 flex-col gap-0.5">
                         <span dir="auto" className="line-clamp-2 text-sm wrap-anywhere">
                           {pin.preview || attachmentLabel}

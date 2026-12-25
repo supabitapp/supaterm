@@ -28,14 +28,14 @@ import {
 import {
   ArrowLeftIcon,
   ArrowUpRightIcon,
-  ExternalLinkIcon,
-  ChevronRightIcon,
   BotIcon,
   CheckIcon,
+  ChevronRightIcon,
   CircleAlertIcon,
   Clock3Icon,
+  ExternalLinkIcon,
   MoonIcon,
-  SquareIcon,
+  StopFilledIcon,
 } from "@supaterm/icons";
 import { secondTick } from "@supaterm/client-runtime/clock";
 import {
@@ -559,7 +559,7 @@ export function WorkflowRunFeed({
                 title={gt`Cancel run`}
                 onClick={() => void cancelRun()}
               >
-                <SquareIcon className="size-2.5 fill-current" />
+                <StopFilledIcon className="size-2.5" />
                 {gt`Stop`}
               </Button>
             )}

@@ -2030,7 +2030,7 @@ const FleetScene = memo(function FleetScene({
                 )}
                 {...handleProps(node.id)}
               >
-                <PlusIcon aria-hidden className="size-3" strokeWidth={2.5} />
+                <PlusIcon aria-hidden className="size-3" />
               </button>
             ) : null}
           </div>
@@ -2052,7 +2052,7 @@ const FleetScene = memo(function FleetScene({
             className="pointer-events-none absolute rounded-xl border-2 border-primary bg-primary/6"
           >
             <span className="absolute -top-2 -left-2 flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground forced-colors:border">
-              <CheckIcon className="size-2.5" strokeWidth={3} />
+              <CheckIcon className="size-2.5" />
             </span>
           </span>
         );

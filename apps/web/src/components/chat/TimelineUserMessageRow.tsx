@@ -610,7 +610,7 @@ export function FoldedMessageHeader(props: {
 }) {
   const gt = useGT();
   const Icon = props.icon;
-  const icon = <Icon className="size-4 shrink-0 stroke-2 text-muted-foreground" />;
+  const icon = <Icon className="size-4 shrink-0 text-muted-foreground" />;
   const labelClassName = cn(
     "shrink-0 text-muted-foreground",
     props.fitLabel !== true && "max-w-1/2 truncate",

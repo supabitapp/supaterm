@@ -27,7 +27,7 @@ export function TimelineSystemDivider(props: {
         danger ? "text-destructive" : "text-icon-muted",
       )}
     >
-      {Icon ? <Icon aria-hidden className="block size-4 shrink-0 stroke-2" /> : null}
+      {Icon ? <Icon aria-hidden className="block size-4 shrink-0" /> : null}
     </span>
   );
   const inlineDetail = props.detail != null && typeof props.detail !== "string";

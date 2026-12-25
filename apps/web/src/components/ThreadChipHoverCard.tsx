@@ -84,7 +84,7 @@ export function ThreadChipHoverCard(props: {
       ) : null}
       {shell?.branch ? (
         <div className="flex min-w-0 items-center gap-2">
-          <GitBranchIcon className="size-3 shrink-0 stroke-muted-foreground" />
+          <GitBranchIcon className="size-3 shrink-0 text-muted-foreground" />
           <MiddleTruncate dir="ltr" value={shell.branch} className="flex" />
         </div>
       ) : null}
@@ -101,7 +101,7 @@ export function ThreadChipHoverCard(props: {
       ) : null}
       {props.unreadable ? (
         <div className="flex min-w-0 items-start gap-2 text-warning">
-          <CircleAlertIcon aria-hidden className="mt-0.5 size-3 shrink-0 stroke-current" />
+          <CircleAlertIcon aria-hidden className="mt-0.5 size-3 shrink-0" />
           <div className="min-w-0 flex-1 wrap-break-word">
             {gt`On another machine, so this machine's agent can't read it. Remove it or switch back to send.`}
           </div>

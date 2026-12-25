@@ -1,7 +1,14 @@
 import { environmentSession, usePreparedConnection } from "../../state/session";
 import { EnvironmentLinkPermissions } from "./EnvironmentLinkPermissions";
 import { SessionPermissions } from "./SessionPermissions";
-import { ChevronRightIcon, EllipsisIcon, PencilIcon, PinIcon, PinOffIcon } from "@supaterm/icons";
+import {
+  ChevronRightIcon,
+  EllipsisIcon,
+  PencilIcon,
+  PinFilledIcon,
+  PinIcon,
+  PinOffIcon,
+} from "@supaterm/icons";
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
@@ -416,7 +423,7 @@ export function SavedBackendListRow({
             >
               {environment.pinned ? (
                 <>
-                  <PinIcon className="size-4 fill-current text-foreground group-hover/pin:hidden" />
+                  <PinFilledIcon className="size-4 text-foreground group-hover/pin:hidden" />
                   <PinOffIcon className="hidden size-4 group-hover/pin:block" />
                 </>
               ) : (

@@ -143,6 +143,7 @@ export const ModelPickerProviders = memo(function ModelPickerProviders(props: {
   onAddProvider?: () => void;
 }) {
   const m = useMessages();
+  const FavoritesIcon = props.selectedInstanceId === "favorites" ? StarFilledIcon : StarIcon;
   return (
     <Toolbar.Root
       className="flex shrink-0 items-center gap-1 border-t border-border/70 bg-muted/30 px-1.5 py-1 in-data-[side=bottom]:order-first in-data-[side=bottom]:border-t-0 in-data-[side=bottom]:border-b"
@@ -169,11 +170,7 @@ export const ModelPickerProviders = memo(function ModelPickerProviders(props: {
               aria-pressed={props.selectedInstanceId === "favorites"}
               data-model-picker-provider="favorites"
             >
-              {props.selectedInstanceId === "favorites" ? (
-                <StarFilledIcon className="size-4.5" aria-hidden />
-              ) : (
-                <StarIcon className="size-4.5" aria-hidden />
-              )}
+              <FavoritesIcon className="size-4.5" aria-hidden />
             </Toolbar.Button>
           }
         />
