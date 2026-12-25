@@ -15,7 +15,7 @@ import {
   OrchestratorMcpDelegateTaskResult,
   OrchestratorMcpThreadInterruptResult,
   OrchestratorMcpThreadSendResult,
-  OrchestratorMcpThreadReadResult,
+  OrchestratorMcpThreadReadPage,
 } from "@supaterm/contracts/orchestratorMcp";
 import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import type { ServerProvider } from "@supaterm/contracts/server";
@@ -72,7 +72,7 @@ const delegatedResult = "Delegated API boundary inspected.";
 const cancellationPrompt = "Remain active until the parent cancels this delegated task.";
 const queuedFollowupPrompt = "Complete the queued follow-up and return the final result.";
 const queuedFollowupResult = "Queued delegated follow-up completed.";
-const decodeThreadRead = Schema.decodeUnknownEffect(OrchestratorMcpThreadReadResult);
+const decodeThreadRead = Schema.decodeUnknownEffect(OrchestratorMcpThreadReadPage);
 const longFollowupResult = "Long delegated follow-up line. ".repeat(1_500);
 
 const decodeDelegateTaskResult = Schema.decodeUnknownEffect(OrchestratorMcpDelegateTaskResult);
@@ -668,7 +668,10 @@ describe("orchestrator MCP toolkit", () => {
             textOffset: result.length,
           });
         } else {
-          expect(read.structuredContent).toEqual(parentlessRead.structuredContent);
+          const parentlessPage = yield* decodeThreadRead(parentlessRead.structuredContent);
+          expect(firstPage.items.map((item) => [item.itemId, item.text])).toEqual(
+            parentlessPage.items.map((item) => [item.itemId, item.text]),
+          );
         }
         let text = finalItem!.text ?? "";
         let nextTextOffset = finalItem?.nextTextOffset ?? null;
