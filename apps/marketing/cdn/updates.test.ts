@@ -90,7 +90,9 @@ it("offers builds from the new signing team only to Mac apps that accept them", 
     updateManifest("/updates/latest-mac.yml", bucket, appVersion);
 
   expect(await (await feed("27.1.1")).text()).toContain("supaterm-27.2.0-arm64.dmg");
-  expect((await feed("26.12.5-nightly.20261223.434")).status).toBe(404);
+  const older = await feed("26.12.5-nightly.20261223.434");
+  expect(older.status).toBe(404);
+  expect(older.headers.get("Cache-Control")).toBe("no-store");
   const website = await updateManifest("/latest/arm64.dmg", bucket);
   expect(website.headers.get("Location")).toContain("supaterm-27.2.0-arm64.dmg");
 });
