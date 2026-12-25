@@ -366,7 +366,7 @@ function SidebarTrigger({ className, onClick, ...props }: React.ComponentProps<t
     >
       <PanelLeftIcon className="size-4">
         <path
-          d="M4 6H8V18H4Z"
+          d="M3 5H9V19H3Z"
           className={cn(
             "origin-left transform-fill [[data-panel-animations=true]_&]:motion-safe:transition-[scale] [[data-panel-animations=true]_&]:motion-safe:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:motion-safe:ease-drawer",
             !isOpen && "scale-x-0",
