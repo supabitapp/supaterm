@@ -1,0 +1,18 @@
+component Timeline:
+  state messages: string[] = []
+  state tail = ""
+  action load(value: string):
+    messages = value.split("␞")
+  action stream(value: string):
+    tail = value
+  view:
+    column width="100%" height="100%":
+      textarea id="history" aria-label="History" display="none" input=load
+      textarea id="delta" aria-label="Update" display="none" input=stream
+      list id="timeline" aria-label="Conversation" listStyle="none" width="100%" height="100%" min-height=0 virtualized=true estimated-item-height=110:
+        for message, i in messages key=i:
+          column id=`message-${i}` width="100%" padding=12 box-sizing="border-box" font-size=14 line-height=1.5:
+            if i % 2 == 0:
+              text message align-self="flex-end" max-width="80%" border-radius=16 padding=12 background-color="#eeeeef" color="#19191a" white-space="pre-wrap"
+            else:
+              text (i == messages.length - 1 && tail != "" ? tail : message) color="#19191a" white-space="pre-wrap"
