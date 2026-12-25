@@ -200,6 +200,7 @@ export function AccessSettings() {
   const { candidates, accessEnvironmentId } = access;
   const m = useMessages();
   const preview = previewTunnelTargets(
+    accessEnvironmentId,
     candidates,
     useEnvironmentsWithScope(candidates, AuthAccessWriteScope),
     m,
@@ -287,18 +288,13 @@ export function AccessSettings() {
             : undefined,
       }}
     >
-      {preview.length > 0 ? (
-        <PreviewTunnelSettings
-          key={preview.map(({ environment }) => environment.environmentId).join(",")}
-          targets={preview}
-        />
-      ) : null}
       <AccessSettingsContent
         key={accessEnvironmentId ?? "none"}
         access={access}
         accessEnvironment={accessEnvironment}
         network={network}
         accessEnvironmentPicker={picker}
+        preview={preview}
         accessSessionState={accessSessionState}
       />
     </SettingsPageContainer>
@@ -329,32 +325,30 @@ function PreviewTunnelSettings({
       );
   };
   return (
-    <SettingsSection title={gt`Preview tunnel`} hideTitle>
-      <SettingsRow
-        {...searchableSetting("preview-tunnel")}
-        description={gt`Lets other devices open this machine's local servers: browser tabs loaded on the device, Open on this device, and port forwarding. Off: browser tabs stream from this machine.`}
-        status={
-          state.details ? (
-            <SharedTooltipTrigger
-              render={<span className="whitespace-pre-line" />}
-              label={state.details}
-            >
-              {state.note}
-            </SharedTooltipTrigger>
-          ) : (
-            state.note
-          )
-        }
-        control={
-          <SettingsSwitch
-            checked={state.value}
-            disabled={state.disabled || saving}
-            aria-label={gt`Allow the preview tunnel`}
-            onCheckedChange={(enabled) => void save(enabled)}
-          />
-        }
-      />
-    </SettingsSection>
+    <SettingsRow
+      {...searchableSetting("preview-tunnel")}
+      description={gt`Lets other devices open this machine's local servers: browser tabs loaded on the device, Open on this device, and port forwarding. Off: browser tabs stream from this machine.`}
+      status={
+        state.details ? (
+          <SharedTooltipTrigger
+            render={<span className="whitespace-pre-line" />}
+            label={state.details}
+          >
+            {state.note}
+          </SharedTooltipTrigger>
+        ) : (
+          state.note
+        )
+      }
+      control={
+        <SettingsSwitch
+          checked={state.value}
+          disabled={state.disabled || saving}
+          aria-label={gt`Allow the preview tunnel`}
+          onCheckedChange={(enabled) => void save(enabled)}
+        />
+      }
+    />
   );
 }
 
@@ -455,12 +449,14 @@ function AccessSettingsContent({
   accessEnvironment,
   network,
   accessEnvironmentPicker,
+  preview,
   accessSessionState,
 }: {
   readonly access: ReturnType<typeof useAccessEnvironment>;
   readonly accessEnvironment: EnvironmentPresentation | null;
   readonly network: ReturnType<typeof accessNetworkSettings>;
   readonly accessEnvironmentPicker: ReactNode;
+  readonly preview: ReturnType<typeof previewTunnelTargets>;
   readonly accessSessionState: ReturnType<typeof useEnvironmentSessionState>;
 }) {
   const { accessEnvironmentId, isPrimaryAccess, canReadAccess, canWriteAccess, canAccessClients } =
@@ -1316,6 +1312,7 @@ function AccessSettingsContent({
                 />
               ) : null}
             </AccessMachineHeader>
+            {preview.length > 0 ? <PreviewTunnelSettings targets={preview} /> : null}
             {accessPolicy ? (
               <div className="px-3 py-2 sm:px-4">
                 <ManagedByOrganization policy={accessPolicy} />

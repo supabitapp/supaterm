@@ -784,6 +784,7 @@ export interface AccessEnvironmentChoice {
 }
 
 export function previewTunnelTargets(
+  selected: EnvironmentId | null,
   candidates: ReadonlyArray<
     Pick<EnvironmentPresentation, "connection" | "serverConfig"> & {
       readonly environmentId: EnvironmentId;
@@ -794,7 +795,11 @@ export function previewTunnelTargets(
   resolve: M,
 ): ReadonlyArray<SwitchTarget<MatrixEnvironment>> {
   return candidates.flatMap(({ environmentId, label, connection, serverConfig: config }) => {
-    if (connection.phase !== "connected" || !config?.environment.capabilities.previewTunnelSetting)
+    if (
+      environmentId !== selected ||
+      connection.phase !== "connected" ||
+      !config?.environment.capabilities.previewTunnelSetting
+    )
       return [];
     const policy = config.managedPolicy;
     const blocked =

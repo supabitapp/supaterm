@@ -49,7 +49,7 @@ To set owner and repository rules, update the server and the client you use to e
 
 For a Bitbucket your company runs itself, version 8 or later. Bitbucket Cloud (`bitbucket.org`) has its own settings, and you can use both.
 
-- **Server URL**: The address you open Bitbucket at, such as `https://git.example.com` or `https://example.com/bitbucket`. The host can have any name. SSH remotes are recognized too, even when SSH uses another host name.
+- **Server URL**: The address you open Bitbucket at, such as `https://git.example.com` or `https://example.com/bitbucket`. Use HTTPS to protect your token. If you enter an `http://` address, the token travels over the network unencrypted. The host can have any name. SSH remotes are recognized too, even when SSH uses another host name.
 - **HTTP access token**: In Bitbucket, open **Manage account → HTTP access tokens** and create one with write access to repositories. Everything you do from Supaterm is done as the account the token belongs to. Creating repositories in a project also needs admin access to that project.
 
 Name repositories as `PROJECT/repository`, or `~user/repository` for a personal one. Tasks show as unresolved comments, and resolving one completes the task. Supaterm connects to one Data Center server at a time.

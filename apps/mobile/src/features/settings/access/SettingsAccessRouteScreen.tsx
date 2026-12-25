@@ -102,7 +102,6 @@ export function SettingsAccessRouteScreen({
   const picking = requested === undefined && choices.length > 1;
   const online = selectedTargets.filter(({ entry }) => entry.enabled);
   const writable = useEnvironmentsWithScope(online, AuthAccessWriteScope);
-  const preview = previewTunnelTargets(online, writable, m);
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
   const environmentId =
     requested ??
@@ -111,6 +110,7 @@ export function SettingsAccessRouteScreen({
       environments: choices,
       selected: picked,
     });
+  const preview = previewTunnelTargets(environmentId, online, writable, m);
   return (
     <SettingsScreen
       title={gt`Sharing & access`}
@@ -128,19 +128,6 @@ export function SettingsAccessRouteScreen({
         contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
-        {preview.length > 0 ? (
-          <SettingsSection>
-            <ScopedSettingSwitch
-              key={preview.map(({ environment }) => environment.environmentId).join(",")}
-              label={gt`Preview tunnel`}
-              description={gt`Open local servers elsewhere`}
-              targets={preview}
-              write={({ environmentId }, on) =>
-                updateSettings({ environmentId, input: { patch: { enablePreviewTunnel: on } } })
-              }
-            />
-          </SettingsSection>
-        ) : null}
         {picking ? (
           <SettingsSection>
             <SettingsSelectRow
@@ -156,6 +143,19 @@ export function SettingsAccessRouteScreen({
                 const choice = choices.find((entry) => entry.environmentId === id);
                 if (choice) setPicked(choice.environmentId);
               }}
+            />
+          </SettingsSection>
+        ) : null}
+        {preview.length > 0 ? (
+          <SettingsSection>
+            <ScopedSettingSwitch
+              key={environmentId}
+              label={gt`Preview tunnel`}
+              description={gt`Open local servers elsewhere`}
+              targets={preview}
+              write={({ environmentId }, on) =>
+                updateSettings({ environmentId, input: { patch: { enablePreviewTunnel: on } } })
+              }
             />
           </SettingsSection>
         ) : null}

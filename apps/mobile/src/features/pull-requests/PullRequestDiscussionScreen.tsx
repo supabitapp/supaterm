@@ -119,7 +119,7 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
   };
   const post = () =>
     operation(async () => {
-      if (!permissions.canReply || !body.trim() || !thread) return undefined;
+      if (!store.ready || !permissions.canReply || !body.trim() || !thread) return undefined;
       const submitted = body;
       const response = await reply({
         ...target,
@@ -329,14 +329,14 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
                 placeholderTextColorClassName="accent-foreground-muted"
                 value={body}
                 onChangeText={setBody}
-                editable={!busy}
+                editable={store.ready && !busy}
                 className="max-h-36 min-h-12 min-w-0 flex-1 rounded-[24px] border-0 bg-transparent px-4 py-3 text-base text-foreground"
               />
               <View>
                 <Button
                   label={busy ? gt`Posting…` : gt({ context: "verb, button" })`Reply`}
                   tone="contrast"
-                  disabled={busy || !body.trim()}
+                  disabled={!store.ready || busy || !body.trim()}
                   onPress={() => void post()}
                 />
               </View>
