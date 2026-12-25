@@ -158,6 +158,8 @@ export interface McpInvocationScope {
   readonly requestNamespace: string;
   readonly thread: McpThreadCaller | undefined;
   readonly client: McpClientCaller | undefined;
+  /** False while a managed policy turns links off here. */
+  readonly linkedEnvironments?: boolean;
   /** The broadest runtime mode an administrator lets a thread run in here. Unset is full access. */
   readonly runtimeModeCeiling?: RuntimeMode | undefined;
   /** True while Labs → Workflows is on here; `/mcp` reads it per request. Unset is off. */
@@ -246,6 +248,17 @@ export const hiddenWithoutBackgroundWait = (): boolean => {
     scope === undefined || (scope.thread !== undefined && scope.capabilities.has("background-wait"))
   );
 };
+
+/** `McpSchema.EnabledWhen` for tools that only serve links, hidden while a policy turns them off. */
+export const hiddenWhileLinksOff = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return scope?.linkedEnvironments !== false;
+};
+
+/** `hiddenWhileLinksOff`, and hidden from outside clients, which have no thread to move. */
+export const hiddenWithoutHandoff = (): boolean =>
+  hiddenFromOutsideClients() && hiddenWhileLinksOff();
 
 /** `McpSchema.EnabledWhen` for thread group tools. Discovery only: the handler refuses the call too. */
 export const hiddenWhileThreadGroupsOff = (): boolean => {

@@ -3,6 +3,7 @@ import * as Schema from "effect/Schema";
 import * as Tool from "effect/ai/Tool";
 
 import { advertisedJsonSchema } from "./advertisedJsonSchema.ts";
+import { OrchestratorToolkit } from "./toolkits/orchestrator/tools.ts";
 import { ProjectToolkit } from "./toolkits/project/tools.ts";
 import { ThemeToolkit } from "./toolkits/theme/tools.ts";
 import { ThreadToolkit } from "./toolkits/thread/tools.ts";
@@ -64,6 +65,38 @@ it("advertises only string enum values, which Gemini requires", () => {
   collect(advertisedJsonSchema(ThemeToolkit.tools.supaterm_theme_set));
 
   expect(enumValues.filter((value) => typeof value !== "string")).toEqual([]);
+});
+
+const advertisedOptions = (
+  tool: Parameters<typeof advertisedJsonSchema>[0],
+  path: ReadonlyArray<string>,
+) => {
+  let node: unknown = advertisedJsonSchema(tool);
+  for (const key of path) {
+    node =
+      typeof node === "object" && node !== null && "properties" in node
+        ? (node as { properties?: Record<string, unknown> }).properties?.[key]
+        : undefined;
+  }
+  return node;
+};
+
+const optionObjectMap = {
+  type: "object",
+  additionalProperties: { anyOf: [{ type: "string" }, { type: "boolean" }] },
+};
+
+it("advertises target.options as an object map, not an array-or-object union", () => {
+  const delegate = advertisedOptions(OrchestratorToolkit.tools.delegate_task, [
+    "target",
+    "options",
+  ]);
+  expect(delegate).toEqual({
+    description:
+      "Ids vary by provider; see `orchestrator_capabilities`. Given values override inherited. [] or {} clears.",
+    ...optionObjectMap,
+  });
+  expect(delegate).not.toHaveProperty("anyOf");
 });
 
 it("advertises instanceId as a required string wherever an agent picks a model", () => {

@@ -77,6 +77,8 @@ export const layer = McpToolAccess.toLayer(
     const assetSigner = yield* AssetSigner.AssetSigner;
     const pendingUploads = yield* McpPendingUploads.McpPendingUploads;
     return {
+      // A pending upload belongs to its caller until a send claims it, so
+      // linked callers may stage the uploads their own sends need.
       supaterm_attachment_prepare_upload: McpToolAccess.writes(
         (input) =>
           Effect.gen(function* () {

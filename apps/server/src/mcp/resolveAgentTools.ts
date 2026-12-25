@@ -20,6 +20,11 @@ import { resolveProjectSettings } from "@supaterm/shared/projectSettings";
 
 import type { McpProviderSessionTools } from "@supaterm/provider-core/server/mcpSession";
 
+/**
+ * A thread's tools from secret-materialized settings: project overrides, then
+ * the thread's own, disabled servers dropped. The fingerprint covers the full
+ * config (a rotated secret counts) and is only compared, never sent.
+ */
 export function resolveAgentTools(
   settings: ServerSettings,
   projectId: ProjectId | null,
@@ -70,12 +75,18 @@ export function agentTools(
 const byName = (left: { readonly name: string }, right: { readonly name: string }) =>
   left.name.localeCompare(right.name);
 
+/**
+ * What a thread's sessions get, for a client to show. Skills come from the
+ * providers' own scans; one a provider's config already turns off is left out,
+ * since Supaterm can only add "off" rules.
+ */
 export function listAgentTools(input: {
   readonly settings: ServerSettings;
   readonly policy?: Pick<ManagedPolicySummary, "lockedSettings"> | undefined;
   readonly projectId: ProjectId | null;
   readonly overrides: ThreadToolOverrides | undefined;
   readonly providers: ReadonlyArray<ServerProvider>;
+  /** The folder the thread's agents work in; its scanned skills replace the machine's, as in the composer. */
   readonly cwd?: string | undefined;
 }): AgentToolsList {
   const project = resolveProjectSettings(input.settings, input.projectId).settings;

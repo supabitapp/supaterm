@@ -1,5 +1,6 @@
 import type { McpServerVariable, ResolvedMcpServer } from "@supaterm/contracts/agentTools";
 
+// `${NAME}` and `${NAME:-default}` as in Claude Code's .mcp.json, and `${env:NAME}` as in Cursor's.
 export const REFERENCE = /\$\{(?:env:)?([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}/g;
 
 export function namesEnvironmentVariables(value: string) {
@@ -23,6 +24,7 @@ const serverValues = (server: ResolvedMcpServer): ReadonlyArray<string> =>
           : [server.transport.oauth.clientId, server.transport.oauth.clientSecret?.value ?? ""]),
       ];
 
+/** The environment variables the servers name, each once. */
 export function environmentReferenceNames(servers: ReadonlyArray<ResolvedMcpServer>) {
   const names = new Set<string>();
   for (const server of servers) {
@@ -33,6 +35,10 @@ export function environmentReferenceNames(servers: ReadonlyArray<ResolvedMcpServ
   return [...names];
 }
 
+/**
+ * The servers with each reference replaced by its variable's value. A server naming a variable
+ * that isn't set, with no default, is left out: it would start without its credential.
+ */
 export function expandEnvironmentReferences(
   servers: ReadonlyArray<ResolvedMcpServer>,
   lookup: (name: string) => string | undefined,
@@ -43,6 +49,7 @@ export function expandEnvironmentReferences(
     const expand = (value: string) =>
       value.replace(REFERENCE, (_match, name: string, fallback: string | undefined) => {
         const variable = lookup(name);
+        // As in a shell, a default also stands in for an empty variable.
         if (fallback !== undefined)
           return variable === undefined || variable === "" ? fallback : variable;
         if (variable === undefined) unset.add(name);

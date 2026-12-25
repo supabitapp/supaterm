@@ -5,9 +5,12 @@ import {
   PreviewAutomationUnavailableError,
 } from "@supaterm/contracts/previewAutomation";
 import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as McpSchema from "effect/ai/McpSchema";
 
 import * as McpInvocationContext from "./McpInvocationContext.ts";
+import { OrchestratorToolkit } from "./toolkits/orchestrator/tools.ts";
 
 it.effect("reports other missing capabilities with the neutral error", () => {
   const invocation: McpInvocationContext.McpInvocationScope = {
@@ -87,4 +90,50 @@ it("acts at an administrator's ceiling for a client approved above it", () => {
   });
   expect(modes(scope("auto-accept-edits"), "auto").runtimeMode).toBe("auto-accept-edits");
   expect(modes(scope("full-access")).runtimeMode).toBe("full-access");
+});
+
+it.effect("offers link tools only while policy allows links, and handoff only to threads", () => {
+  const thread: McpInvocationContext.McpInvocationScope = {
+    environmentId: EnvironmentId.make("environment-1"),
+    requestNamespace: "provider-session-1",
+    thread: {
+      threadId: ThreadId.make("thread-1"),
+      providerSessionId: "provider-session-1",
+      providerInstanceId: ProviderInstanceId.make("codex"),
+    },
+    client: undefined,
+    capabilities: new Set(["orchestration"]),
+    issuedAt: 1,
+  };
+  const outside: McpInvocationContext.McpInvocationScope = {
+    ...thread,
+    thread: undefined,
+    client: { sessionId: "session-1", label: "Claude Code", access: "auto" },
+  };
+  const offered = (scope: McpInvocationContext.McpInvocationScope) =>
+    Effect.sync(() =>
+      Object.values(OrchestratorToolkit.tools)
+        .filter(
+          (tool) =>
+            Context.getOrUndefined(tool.annotations, McpSchema.EnabledWhen)?.({} as never) !==
+            false,
+        )
+        .map((tool) => tool.name)
+        .filter((name) => /environment_|handoff/u.test(name)),
+    ).pipe(Effect.provideService(McpInvocationContext.McpInvocationContext, scope));
+  const links = [
+    "supaterm_environment_links",
+    "supaterm_environment_link",
+    "supaterm_environment_unlink",
+  ];
+
+  return Effect.gen(function* () {
+    expect(yield* offered({ ...thread, linkedEnvironments: true })).toEqual(
+      expect.arrayContaining(["supaterm_thread_handoff", ...links]),
+    );
+    expect((yield* offered({ ...outside, linkedEnvironments: true })).toSorted()).toEqual(
+      links.toSorted(),
+    );
+    expect(yield* offered({ ...thread, linkedEnvironments: false })).toEqual([]);
+  });
 });

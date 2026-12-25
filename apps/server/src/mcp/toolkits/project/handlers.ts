@@ -604,6 +604,7 @@ const launchesThread = McpToolAccess.startsThreads(
         runtimeMode: startedRuntimeMode,
         ...(caller?.toolOverrides === undefined ? {} : { toolOverrides: caller.toolOverrides }),
         workspaceStrategy: strategy ?? { type: "root" },
+        // A blank message is no message: clients that fill every optional field send "".
         ...(!input.message?.trim() && attachments.length === 0
           ? {}
           : {
@@ -729,6 +730,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
     (input) => input,
     (input, { runtimeMode, linkOrigin }) =>
       Effect.gen(function* () {
+        // The receiving half of a move, which only arrives over a link.
         const scope = yield* McpInvocationContext.McpInvocationContext;
         if (scope.client?.linked !== true)
           return yield* new OrchestratorMcpFailure({
@@ -786,6 +788,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
           descriptors: providerOptionDescriptors(provider),
           held: undefined,
         });
+        // A mode this provider does not offer steps down, so the thread shows what it runs in.
         const offeredMode = yield* resolveRuntimeMode(runtimeMode, undefined, {
           modelSelection: input.modelSelection,
           supportedRuntimeModes: provider?.supportedRuntimeModes,
@@ -834,6 +837,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
             ),
           );
       }),
+    // A moved thread carries the link that moved it, like a launch.
     "stamped",
   ),
   supaterm_project_list: McpToolAccess.afterForwarding(

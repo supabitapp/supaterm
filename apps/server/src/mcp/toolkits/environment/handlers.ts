@@ -57,6 +57,7 @@ export function preferences(settings: ServerSettings) {
 }
 type McpServerEntry = McpServerConfig | McpServerProjectOverride;
 
+/** MCP servers as `supaterm_mcp_servers_read` shows them: a secret only as `{ stored }`. */
 function mcpServersView(settings: ServerSettings, projectId: ProjectId | undefined) {
   const servers: { readonly [name: string]: McpServerEntry } =
     projectId === undefined
@@ -147,6 +148,7 @@ const mcpServerConfig = Effect.fn("EnvironmentToolkit.mcpServerConfig")(function
   const entries = Object.entries(
     (server.command === undefined ? server.headers : server.env) ?? {},
   );
+  // Keys are stored per transport (env or header), so one survives only on the same transport.
   const transport = existing?.transport;
   const sameTransport =
     transport !== undefined && (server.command !== undefined) === (transport.type === "stdio");
@@ -155,6 +157,7 @@ const mcpServerConfig = Effect.fn("EnvironmentToolkit.mcpServerConfig")(function
       (variable) => (variable.sensitive && variable.value !== "" ? [variable.name] : []),
     ),
   );
+  // Checked before any secretRef is used: each one is good for a single save.
   for (const [name, value] of entries) {
     if (typeof value === "string") continue;
     if ("stored" in value && !stored.has(name)) {
@@ -231,6 +234,7 @@ const mcpServerConfig = Effect.fn("EnvironmentToolkit.mcpServerConfig")(function
   } satisfies McpServerConfig;
 });
 
+/** A project's entry: its own server, or with only `enabled`, a switch on the environment's. */
 const projectServerEntry = Effect.fn("EnvironmentToolkit.projectServerEntry")(function* (
   server: McpServerInput,
   existing: McpServerProjectOverride | undefined,

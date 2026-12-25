@@ -6,6 +6,10 @@ import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
+/**
+ * Hosts that may receive webhooks although they are private or plain `http:`, for testing
+ * against a local receiver. Comma-separated host names or addresses; unset denies them all.
+ */
 export const ALLOWED_HOSTS_ENV = "SUPATERM_MCP_WEBHOOK_ALLOWED_HOSTS";
 
 export const allowedHosts = Config.String(ALLOWED_HOSTS_ENV).pipe(
@@ -18,6 +22,9 @@ export class WebhookAddressRejected extends Schema.TaggedError<WebhookAddressRej
   { message: Schema.String, cause: Schema.optional(Schema.Defect()) },
 ) {}
 
+// The IANA special-purpose ranges that are not globally reachable. An IPv6 address must also be
+// in global unicast (2000::/3), which leaves out every form that embeds an IPv4 address. Two
+// lists, because a list checks an IPv4 address against its IPv4-mapped IPv6 rules too.
 const notGlobalV4 = new NodeNet.BlockList();
 for (const [network, prefix] of [
   ["0.0.0.0", 8],
@@ -67,6 +74,11 @@ const resolveAll = (host: string) =>
     );
   });
 
+/**
+ * The webhook address check and the client deliveries go through. The client resolves again
+ * as it connects, to the address it checks, so DNS rebinding cannot reach a private address;
+ * TLS still sees the host name. Undici's dispatcher never follows redirects.
+ */
 export const make = (hosts: ReadonlyArray<string>) => {
   const allowed = new Set(hosts.map((host) => host.trim().toLowerCase()));
   const check = Effect.fn("McpWebhookTransport.check")(function* (url: URL) {
@@ -76,6 +88,8 @@ export const make = (hosts: ReadonlyArray<string>) => {
       NodeNet.isIP(host) !== 0
         ? [host]
         : (yield* resolveAll(host).pipe(
+            // A subscribe holds its slot while this runs, and a delivery's request timeout
+            // does not cover it, so a slow resolver counts as no answer.
             Effect.timeout("5 seconds"),
             Effect.mapError(
               (cause) =>
@@ -109,6 +123,7 @@ export const make = (hosts: ReadonlyArray<string>) => {
   return {
     check,
     allowsPlaintext: (url: URL) => allowed.has(hostOf(url)),
+    // The Undici client statically imports undici, which a single-executable cannot load.
     layerClient: NodeHttpClient.layerNodeHttpOptions({ lookup }),
   };
 };

@@ -79,6 +79,7 @@ const EnvironmentReadTool = Tool.make("supaterm_environment_read", {
     serverVersion: Schema.String,
     platform: ExecutionEnvironmentDescriptor.fields.platform,
     preferences: Schema.Struct(PreferenceFields),
+    /** Absent from older servers. */
     machine: Schema.optionalKey(Machine),
   }),
 })
@@ -102,6 +103,7 @@ const EnvironmentPreferencesTool = Tool.make("supaterm_environment_preferences_u
   }),
   success: Schema.Struct(PreferenceFields),
 }).annotate(Tool.Destructive, true);
+// A secret is never a plain value: settings.json holds plain values as written.
 const McpValueRead = Schema.Union([Schema.String, Schema.Struct({ stored: Schema.Boolean })]);
 const McpValueWrite = Schema.Union([
   Schema.String,

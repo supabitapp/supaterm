@@ -152,6 +152,7 @@ export const threadNotFound = Effect.fn("OrchestratorMcpService.threadNotFound")
       : yield* threads.getThreadShell(scope.thread.threadId).pipe(Effect.orElseSucceed(() => null));
   // A peer link's caller would be pointed at this machine's links, and a fenced one may not use them.
   const linksHint =
+    scope.linkedEnvironments === false ||
     scope.client?.linked === true ||
     fencingLinkOrigin({ scope, caller: caller ?? undefined }) !== undefined
       ? ""
@@ -291,10 +292,7 @@ export const assertSendableThread = (
       )
     : Effect.void;
 
-/**
- * A background subagent outlives its run and calls tools with its thread's credential, which is
- * revoked when the provider process goes away, so it keeps its thread live.
- */
+/** Background subagents retain credentials until provider exit; archived threads and other instances cannot act. */
 export const isLiveCallerShell = (
   shell: Pick<
     OrchestrationV2ThreadShell,

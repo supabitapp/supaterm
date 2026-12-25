@@ -88,6 +88,12 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 - reason: Upstream migrations Supaterm does not run, as `` `180_UpstreamName` (policy id) `` separated by commas. `scripts/migrations.py` reads this list. Skips through upstream 172 have empty entries in `Migrations.ts` instead. To bring a skipped migration later, append it at the next free id and keep it listed, which exempts it from the order check.
 - revisit: never
 
+### private-pull-requests
+
+- reason: Private pull requests exist only on TanStack Source hosts. Leave out the `private` input of `pull_request_create`, the `visibility` field and their UI.
+- decided: MCP selective port at c2c89744c0
+- revisit: A user hosts repositories there.
+
 ## Deferred
 
 ### client-background-and-shell-recovery
@@ -107,6 +113,13 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 - reason: Labs consent gate. Supaterm's Labs settings are small on web and mobile.
 - decided: #993
 - revisit: Labs grows.
+
+### home-screen-widgets
+
+- paths: `apps/server/src/mcp/toolkits/homeWidgets/**`, `apps/server/src/homeWidgets*`, `packages/contracts/src/homeWidget.ts`, `docs/user/home-screen-widgets.md`
+- reason: Widgets that agents make for the phone Home Screen, with `t3_widget_set`, `t3_widget_list` and `t3_widget_delete`. Migrations 148 and 149 stay empty entries.
+- decided: MCP selective port at c2c89744c0
+- revisit: The maintainer asks for them.
 
 ## Fork designs
 
@@ -353,3 +366,24 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 - reason: Over a link without full access, a move skips a submodule marked `update = none` only after its URL passes the same check as any other submodule. Upstream skips it before the URL check, so a later update or move can fetch from a URL the sender chose.
 - decided: sweep through a18bb574b5
 - revisit: Upstream checks the URL first.
+
+### mcp-tool-surface
+
+- reason: MCP tools keep upstream's names, text, schemas and code, renames aside. These differences are deliberate, along with those in `mcp-management`, `group-icons`, `thread-links` and `done-not-settled`.
+  - There is no Plan mode, so no `interactionMode` (#1118).
+  - Side chats read other threads but never start, steer or change them.
+  - `supaterm_thread_organize` also pins messages and sets tags.
+  - `supaterm_project_read` also returns `fileScripts`, the actions in `supaterm.json`.
+  - `watch_pull_request` finds a project PR by number alone, and its text says when the wait is on (#964).
+  - `supaterm_thread_launch` takes `replayOnly` from linked environments.
+  - `supaterm_thread_handoff` is hidden from outside clients, which have no thread to move.
+  - `modelSelection.options` advertises only the array form, because `ProviderOptionSelections` does.
+  - Failure codes that only feed analytics are left out, as is the feedback tool.
+- decided: MCP selective port at c2c89744c0
+- revisit: never
+
+### request-secret-file
+
+- reason: `request_secret` returns an owner-only file unless the agent asks for `secretRef`, and its card stays open for an hour. Upstream returns a `secretRef` by default and waits ten minutes. A file works directly in a shell command.
+- decided: MCP selective port at c2c89744c0
+- revisit: never

@@ -1,4 +1,5 @@
-// oxlint-disable effecttsgo/global-json-in-effect -- Relay foreign JSON-RPC payloads verbatim.
+// Relay JSON-RPC verbatim; schema decoding would reject foreign payloads.
+// oxlint-disable effecttsgo/global-json-in-effect
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

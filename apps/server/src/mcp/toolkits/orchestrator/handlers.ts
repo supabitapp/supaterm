@@ -244,6 +244,7 @@ const handlers = {
       Effect.gen(function* () {
         const scope = yield* McpInvocationContext.McpInvocationContext;
         const handoff = yield* ThreadHandoff.ThreadHandoff;
+        // An agent only asks: the user confirms in the thread and picks the machine.
         const proposed = yield* handoff
           .propose(scope, {
             environmentId: input.environmentId,
