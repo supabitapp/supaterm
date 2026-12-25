@@ -55,7 +55,7 @@ import {
 } from "./GitVcsDriverCore.ts";
 import * as GitVcsDriver from "./GitVcsDriver.ts";
 import { VcsAutomaticFetchInterval } from "./VcsAutomaticFetchInterval.ts";
-import { removeWorktreeContents } from "./worktreeContentsWorker.ts";
+import { removeRebuildableFolders, removeWorktreeContents } from "./worktreeContentsWorker.ts";
 
 const encodeGitCommandError = Schema.encodeEffect(Schema.fromJsonString(GitCommandError));
 const decodeReviewDiffPreviewInput = Schema.decodeEffect(ReviewDiffPreviewInput);
@@ -9934,6 +9934,27 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
         assert.equal(read(parent, aside, "logs", "dev.log"), "older\n");
         assert.equal(read(parent, aside, "logs", "cache", "entry"), "older\n");
       }),
+    );
+
+    it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
+      "keeps the entire install when a dependency folder contains or is a bind mount",
+      () =>
+        Effect.gen(function* () {
+          const root = yield* makeTmpDir();
+          const first = NodePath.join(root, "node_modules");
+          const second = NodePath.join(root, "my package", "node_modules");
+          yield* writeTextFile(first, "keep", "installed");
+          yield* writeTextFile(second, "mounted/keep", "shared");
+          for (const mount of [second, NodePath.join(second, "mounted")]) {
+            const info = `2 1 0:52 /share ${mount.replaceAll(" ", "\\040")} rw - ext4 /dev/root rw`;
+            assert.throws(() => removeRebuildableFolders([first, second], info), /mount point/);
+            assert.equal(NodeFS.readFileSync(NodePath.join(first, "keep"), "utf8"), "installed");
+            assert.equal(
+              NodeFS.readFileSync(NodePath.join(second, "mounted/keep"), "utf8"),
+              "shared",
+            );
+          }
+        }),
     );
 
     it.effect("removes a worktree on a disk with no room for a new folder", () =>

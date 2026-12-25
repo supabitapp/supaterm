@@ -7,6 +7,22 @@ const unpatchedFs = () =>
   (process.getBuiltinModule("original-fs") as typeof NodeFS | undefined) ??
   process.getBuiltinModule("node:fs");
 
+const linuxMountInfo = () =>
+  process.platform === "linux" ? unpatchedFs().readFileSync("/proc/self/mountinfo", "utf8") : "";
+
+function rejectMounts(folders: ReadonlyArray<string>, mountInfo: string) {
+  const roots = new Set(folders);
+  for (const line of mountInfo.split("\n")) {
+    const mount = line
+      .split(" ")[4]
+      ?.replace(/\\([0-7]{3})/g, (_, octal: string) => String.fromCharCode(parseInt(octal, 8)));
+    if (!mount?.startsWith("/")) continue;
+    for (let dir = mount; dir !== "/"; dir = NodePath.posix.dirname(dir)) {
+      if (roots.has(dir)) throw new Error(`'${mount}' is a mount point`);
+    }
+  }
+}
+
 export function removeWorktreeContents(worktreePath: string) {
   const fs = unpatchedFs();
   // Links move as links, so nothing outside the tree is followed. `from` goes only once empty.
@@ -72,17 +88,7 @@ export function removeWorktreeContents(worktreePath: string) {
   // A full disk has no room for new folders, but renaming what is left as one piece needs none.
   // Deleting it must not stop partway, so whatever would have refused to move refuses here.
   const moveWhole = (to: string) => {
-    // A bind mount has the worktree's own device number, and deleting would empty the folder it shows.
-    const mounts = "/proc/self/mountinfo";
-    if (fs.existsSync(mounts)) {
-      const root = `${fs.realpathSync(worktreePath)}/`;
-      for (const line of fs.readFileSync(mounts, "utf8").split("\n")) {
-        const mountPoint = line
-          .split(" ")[4]
-          ?.replace(/\\([0-7]{3})/g, (_, octal: string) => String.fromCharCode(parseInt(octal, 8)));
-        if (mountPoint?.startsWith(root)) throw new Error(`'${mountPoint}' is a mount point`);
-      }
-    }
+    rejectMounts([fs.realpathSync(worktreePath)], linuxMountInfo());
     const { dev } = fs.lstatSync(worktreePath);
     // Setting the mode a path already has fails for an immutable or append-only one and for another
     // user's, such as a sticky folder. Folder access does not show that these cannot be deleted.
@@ -153,8 +159,24 @@ export function removeWorktreeContents(worktreePath: string) {
  * with nothing lost, and no installer mistakes a half-deleted folder for a finished install. A
  * delete that is cut short stays inside the ignored folder, where the next cleanup finds it.
  */
-export function removeRebuildableFolders(folders: ReadonlyArray<string>) {
+export function removeRebuildableFolders(
+  folders: ReadonlyArray<string>,
+  mountInfo = linuxMountInfo(),
+) {
   const fs = unpatchedFs();
+  rejectMounts(folders, mountInfo);
+  const checkDevice = (directory: string, dev: number) => {
+    const stat = fs.lstatSync(directory);
+    if (!stat.isDirectory() || stat.dev !== dev)
+      throw new Error(`'${directory}' is not a folder on the same filesystem`);
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      if (entry.isDirectory()) checkDevice(NodePath.join(directory, entry.name), dev);
+    }
+  };
+  if (!mountInfo) {
+    for (const folder of folders) checkDevice(folder, fs.statSync(NodePath.dirname(folder)).dev);
+  }
+
   const asides: string[] = [];
   const moved: Array<{ readonly from: string; readonly to: string }> = [];
   const links: string[] = [];
