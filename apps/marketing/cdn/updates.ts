@@ -18,11 +18,10 @@ interface UpdateManifest extends ReleaseInfo {
   releaseNotes?: string | NightlyRelease[];
 }
 
-// Mac apps before this version install only builds signed by the original Apple team. Releases
-// signed by its successor name their own manifest after that team, and `<channel>-mac.yml` keeps
-// describing the last build the older apps accept.
-const FIRST_VERSION_ACCEPTING_SUCCESSOR = "26.12.5-nightly.20261223.437";
-const SUCCESSOR_TEAM_ID = "48P5P2982K";
+// Nightlies 432 to 434 read this feed but install only builds signed by the original Apple team.
+// Without it they read GitHub, where `<channel>-mac.yml` stays on the last such build. See "Switch
+// the macOS signing team" in docs/operations/03_release.md.
+const FIRST_MAC_BUILD_ACCEPTING_BOTH_TEAMS = "26.12.5-nightly.20261223.437";
 
 const feedPath = /^\/updates\/((?:latest|nightly)(?:-mac|-linux(?:-arm64)?)?\.yml)$/;
 
@@ -34,16 +33,15 @@ export async function updateManifest(
   const website = websiteFeed(path);
   const file = website?.file ?? feedPath.exec(path)?.[1];
   if (!file) return new Response(null, { status: 404 });
+  if (
+    file.endsWith("-mac.yml") &&
+    appVersion !== null &&
+    compareSemverVersions(appVersion, FIRST_MAC_BUILD_ACCEPTING_BOTH_TEAMS) < 0
+  ) {
+    return new Response(null, { status: 404 });
+  }
 
-  const acceptsSuccessor =
-    website !== undefined ||
-    (appVersion !== null &&
-      compareSemverVersions(appVersion, FIRST_VERSION_ACCEPTING_SUCCESSOR) >= 0);
-  const names =
-    file.endsWith("-mac.yml") && acceptsSuccessor
-      ? [file.replace(".yml", `-${SUCCESSOR_TEAM_ID}.yml`), file]
-      : [file];
-  const body = await loadManifest(names, bucket);
+  const body = await loadManifest(file, bucket);
   if (!website) {
     return new Response(body, {
       headers: { "Content-Type": "application/yaml", "Cache-Control": "no-store" },
@@ -99,25 +97,30 @@ async function nightlyReleases(lastServed: string | null | undefined) {
     .map(([tag, note]) => ({ version: tag.slice(1), note }));
 }
 
-async function fetchFirst(baseUrl: string, names: string[]) {
-  for (const name of names) {
-    const response = await fetchPublished(`${baseUrl}/${name}`);
+// Mac releases signed by 48P5P2982K name their own manifest after that team.
+async function fetchReleaseManifest(releaseUrl: string, file: string) {
+  if (file.endsWith("-mac.yml")) {
+    const response = await fetchPublished(
+      `${releaseUrl}/${file.replace(".yml", "-48P5P2982K.yml")}`,
+    );
     if (response) return response;
   }
+  return fetchPublished(`${releaseUrl}/${file}`);
 }
 
-async function fetchManifest(names: string[], releases: NightlyRelease[] | undefined) {
-  if (!releases) return fetchFirst(`${RELEASES_URL}/latest/download`, names);
+async function fetchManifest(file: string, releases: NightlyRelease[] | undefined) {
+  if (!releases) return fetchReleaseManifest(`${RELEASES_URL}/latest/download`, file);
   while (releases.length) {
-    const response = await fetchFirst(`${RELEASES_URL}/download/v${releases[0]!.version}`, names);
+    const response = await fetchReleaseManifest(
+      `${RELEASES_URL}/download/v${releases[0]!.version}`,
+      file,
+    );
     if (response) return response;
     releases.shift();
   }
 }
 
-/** Reads the first of `names` that the newest release has. */
-async function loadManifest(names: string[], bucket: R2Bucket) {
-  const file = names[0]!;
+async function loadManifest(file: string, bucket: R2Bucket) {
   const key = `https://${INSTALLER_HOST}/feed-cache/updates/${file}`;
   const cache = caches.default;
   const cached = await cache.match(key).catch(() => undefined);
@@ -129,7 +132,7 @@ async function loadManifest(names: string[], bucket: R2Bucket) {
   const releases = file.startsWith("nightly") ? await nightlyReleases(version) : undefined;
   let body;
   try {
-    const response = await fetchManifest(names, releases);
+    const response = await fetchManifest(file, releases);
     if (response) body = await buildManifest(await response.text(), releases, bucket);
   } catch (error) {
     if (!cached) throw error;
@@ -165,16 +168,13 @@ async function buildManifest(
   bucket: R2Bucket,
 ) {
   const manifest = parse(yaml) as UpdateManifest;
-  // A manifest carried forward from an earlier release links to that release's assets.
-  const earlierRelease = `../v${manifest.version}/`;
-  const carriedForward = manifest.files?.[0]?.url.startsWith(earlierRelease);
-  const matchesChannel = releases
-    ? nightlyTag.test(`v${manifest.version}`) &&
-      (carriedForward || releases[0]!.version === manifest.version)
-    : /^\d+\.\d+\.\d+$/.test(manifest.version);
-  if (!matchesChannel) throw new Error("Release version does not match the requested channel");
+  if (
+    releases ? releases[0]!.version !== manifest.version : !/^\d+\.\d+\.\d+$/.test(manifest.version)
+  ) {
+    throw new Error("Release version does not match the requested channel");
+  }
   const assetUrl = (name: string) => {
-    const asset = `/v${manifest.version}/${name.replace(earlierRelease, "")}`;
+    const asset = `/v${manifest.version}/${name}`;
     if (!parseInstaller(asset, null)) throw new Error("Invalid update asset");
     return `https://${INSTALLER_HOST}${asset}`;
   };
@@ -196,10 +196,6 @@ async function buildManifest(
         .catch(() => undefined));
     if (notes) manifest.releaseNotes = notes;
   }
-  if (releases) {
-    manifest.releaseNotes ??= releases.filter(
-      ({ version }) => compareSemverVersions(version, manifest.version) <= 0,
-    );
-  }
+  if (releases) manifest.releaseNotes ??= releases;
   return stringify(manifest, { lineWidth: 0, compat: "yaml-1.1" });
 }

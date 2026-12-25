@@ -77,47 +77,20 @@ it("skips a withdrawn nightly still listed in Atom when the pointer is gone", as
   expect(await (await feed()).text()).toBe(yaml);
 });
 
-it("sends Mac apps that accept only the original signing team to the last build it signed", async () => {
-  const carriedForward = (version: string) =>
-    Response.json({
-      version,
-      files: [{ url: `../v${version}/supaterm-${version}-arm64.dmg`, sha512: "hash" }],
-    });
-  const lastOriginal = "27.1.9-nightly.20270110.500";
-  const newest = "27.1.9-nightly.20270111.501";
-  const base = "https://github.com/supabitapp/supaterm/releases";
-  const published = new Map<string, () => Response>([
-    [`${base}/latest/download/latest-mac.yml`, () => carriedForward("27.1.8")],
-    [`${base}/latest/download/latest-mac-48P5P2982K.yml`, () => manifest("27.2.0")],
-    [`${base}/download/v${newest}/nightly-mac.yml`, () => carriedForward(lastOriginal)],
-    [`${base}/download/v${newest}/nightly-mac-48P5P2982K.yml`, () => manifest(newest)],
-    [
-      `${base}/download/update-feed/nightly.json`,
-      () => Response.json({ tag_name: `v${newest}`, body: "newest" }),
-    ],
-  ]);
-  vi.stubGlobal("caches", { default: { match: async () => undefined, put: async () => {} } });
-  vi.stubGlobal(
-    "fetch",
-    async (url: string) => published.get(url)?.() ?? new Response(null, { status: 404 }),
-  );
+it("offers builds from the new signing team only to Mac apps that accept them", async () => {
+  useFeedCache();
+  const latest = "https://github.com/supabitapp/supaterm/releases/latest/download";
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (url === `${latest}/latest-mac-48P5P2982K.yml`) return manifest("27.2.0");
+    if (url === `${latest}/latest-mac.yml`) return manifest("27.1.9");
+    return new Response(null, { status: 404 });
+  });
   const bucket = { get: async () => null } as unknown as R2Bucket;
-  const offered = async (channel: string, appVersion: string | null) =>
-    /^version: "?([^"\n]+)/.exec(
-      await (await updateManifest(`/updates/${channel}-mac.yml`, bucket, appVersion)).text(),
-    )?.[1];
+  const feed = (appVersion: string) =>
+    updateManifest("/updates/latest-mac.yml", bucket, appVersion);
 
-  expect(await offered("latest", null)).toBe("27.1.8");
-  expect(await offered("latest", "27.1.1")).toBe("27.2.0");
-  expect(await offered("nightly", "26.12.5-nightly.20261223.434")).toBe(lastOriginal);
-  expect(await offered("nightly", "26.12.5-nightly.20261223.437")).toBe(newest);
-
-  const older = await (await updateManifest("/updates/nightly-mac.yml", bucket)).text();
-  expect(older).toContain(
-    `https://cdn.supaterm.com/v${lastOriginal}/supaterm-${lastOriginal}-arm64.dmg`,
-  );
+  expect(await (await feed("27.1.1")).text()).toContain("supaterm-27.2.0-arm64.dmg");
+  expect((await feed("26.12.5-nightly.20261223.434")).status).toBe(404);
   const website = await updateManifest("/latest/arm64.dmg", bucket);
-  expect(website.headers.get("Location")).toBe(
-    "https://cdn.supaterm.com/v27.2.0/supaterm-27.2.0-arm64.dmg",
-  );
+  expect(website.headers.get("Location")).toContain("supaterm-27.2.0-arm64.dmg");
 });

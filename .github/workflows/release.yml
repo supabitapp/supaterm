@@ -132,6 +132,8 @@ jobs:
       is_prerelease: ${{ steps.release_meta.outputs.is_prerelease }}
       make_latest: ${{ steps.release_meta.outputs.make_latest }}
       ref: ${{ needs.resolve_commit.outputs.ref }}
+      # Read once, so the builds and their update manifest cannot disagree if the variable changes.
+      macos_team_id: ${{ vars.MACOS_SIGNING_TEAM_ID }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -536,7 +538,7 @@ jobs:
       label: macOS arm64
       runner: xcode-27
       platform: mac
-      macos_team_id: ${{ vars.MACOS_SIGNING_TEAM_ID }}
+      macos_team_id: ${{ needs.preflight.outputs.macos_team_id }}
       target: dmg
       arch: arm64
       rust_target: aarch64-apple-darwin
@@ -557,7 +559,7 @@ jobs:
       label: macOS x64
       runner: xcode-27
       platform: mac
-      macos_team_id: ${{ vars.MACOS_SIGNING_TEAM_ID }}
+      macos_team_id: ${{ needs.preflight.outputs.macos_team_id }}
       target: dmg
       arch: x64
       rust_target: x86_64-apple-darwin
@@ -835,14 +837,22 @@ jobs:
         if: needs.preflight.outputs.release_channel != 'preview'
         run: node scripts/merge-release-update-manifests.ts release-assets
 
+      # Older Mac apps install only builds signed by the original team and read `<channel>-mac.yml`,
+      # so it keeps describing the last of those. See docs/operations/03_release.md.
       - name: Keep older Mac apps on the last build they accept
-        if: needs.preflight.outputs.release_channel != 'preview' && vars.MACOS_SIGNING_TEAM_ID == '48P5P2982K'
+        if: needs.preflight.outputs.release_channel != 'preview' && needs.preflight.outputs.macos_team_id == '48P5P2982K'
+        shell: bash
+        working-directory: release-assets
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          MANIFEST: ${{ needs.preflight.outputs.release_channel == 'nightly' && 'nightly' || 'latest' }}-mac.yml
+          PREVIOUS_TAG: ${{ needs.preflight.outputs.previous_tag }}
         run: |
-          channel=${{ needs.preflight.outputs.release_channel == 'nightly' && 'nightly' || 'latest' }}
-          .github/scripts/pin-mac-update-manifest.sh "$channel" 48P5P2982K release-assets
+          mv "$MANIFEST" "${MANIFEST%.yml}-48P5P2982K.yml"
+          gh release download "$PREVIOUS_TAG" --pattern "$MANIFEST"
+          sed -i "s#url: supaterm-#url: ../$PREVIOUS_TAG/supaterm-#" "$MANIFEST"
+          grep "url: \.\./v" "$MANIFEST"
 
       # Updater manifests and blockmaps are what electron-updater consumes.
       # They are only listed for channels an updater is meant to follow.

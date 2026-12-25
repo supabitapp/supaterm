@@ -224,7 +224,7 @@ index 0ae9e1126e1dc136977914ef1bfd46709fc9db1b..e6fb0b8aafda6ae0797d3127b5aa661b
          request.on("redirect", (statusCode, method, redirectUrl) => {
              // no way to modify request options, abort old and make a new one
 diff --git a/out/providers/GitHubProvider.js b/out/providers/GitHubProvider.js
-index e768d24e7a957caf32a4b8ca6c68cb50eb5865ee..a3de736059583743fda9e9a04e473278a6a90ecd 100644
+index e768d24e7a957caf32a4b8ca6c68cb50eb5865ee..8782022e3088a20dc480d7366a63f6b8973c9074 100644
 --- a/out/providers/GitHubProvider.js
 +++ b/out/providers/GitHubProvider.js
 @@ -107,6 +107,32 @@ class GitHubProvider extends BaseGitHubProvider {
@@ -260,8 +260,21 @@ index e768d24e7a957caf32a4b8ca6c68cb50eb5865ee..a3de736059583743fda9e9a04e473278
          if (tag == null) {
              throw (0, builder_util_runtime_1.newError)(`No published versions on GitHub`, "ERR_UPDATER_NO_PUBLISHED_VERSIONS");
          }
-@@ -135,8 +161,9 @@ class GitHubProvider extends BaseGitHubProvider {
-             rawData = await fetchData(channel);
+@@ -132,11 +158,21 @@ class GitHubProvider extends BaseGitHubProvider {
+             if (this.updater.allowPrerelease && ((_d = semver.prerelease(tag)) === null || _d === void 0 ? void 0 : _d[0])) {
+                 channel = this.getCustomChannelName(String((_e = semver.prerelease(tag)) === null || _e === void 0 ? void 0 : _e[0]));
+             }
+-            rawData = await fetchData(channel);
++            // Mac releases signed by this team keep `<channel>-mac.yml` for apps that reject its builds.
++            if (this.runtimeOptions.platform === "darwin") {
++                rawData = await fetchData(`${channel}-48P5P2982K`).catch(e => {
++                    if (e.code !== "ERR_UPDATER_CHANNEL_FILE_NOT_FOUND") {
++                        throw e;
++                    }
++                    return null;
++                });
++            }
++            rawData = rawData || (await fetchData(channel));
          }
          catch (e) {
 -            if (this.updater.allowPrerelease) {
@@ -272,7 +285,7 @@ index e768d24e7a957caf32a4b8ca6c68cb50eb5865ee..a3de736059583743fda9e9a04e473278
                  rawData = await fetchData(this.getDefaultChannelName());
              }
              else {
-@@ -144,6 +171,14 @@ class GitHubProvider extends BaseGitHubProvider {
+@@ -144,6 +180,14 @@ class GitHubProvider extends BaseGitHubProvider {
              }
          }
          const result = (0, Provider_1.parseUpdateInfo)(rawData, channelFile, channelFileUrl);
@@ -287,7 +300,7 @@ index e768d24e7a957caf32a4b8ca6c68cb50eb5865ee..a3de736059583743fda9e9a04e473278
          if (result.releaseName == null) {
              result.releaseName = latestRelease.elementValueOrEmpty("title");
          }
-@@ -155,6 +190,42 @@ class GitHubProvider extends BaseGitHubProvider {
+@@ -155,6 +199,42 @@ class GitHubProvider extends BaseGitHubProvider {
              ...result,
          };
      }
