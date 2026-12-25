@@ -364,14 +364,14 @@ function SidebarTrigger({ className, onClick, ...props }: React.ComponentProps<t
       variant="ghost"
       {...props}
     >
-      <PanelLeftIcon
-        className={cn(
-          "size-4 [&>path[opacity]]:origin-left [&>path[opacity]]:transform-fill",
-          "[[data-panel-animations=true]_&>path[opacity]]:motion-safe:transition-[scale] [[data-panel-animations=true]_&>path[opacity]]:motion-safe:duration-(--panel-animation-duration) [[data-panel-animations=true]_&>path[opacity]]:motion-safe:ease-drawer",
-          !isOpen && "[&>path[opacity]]:scale-x-0",
-        )}
-      >
-        <path d="M4 6H8V18H4Z" opacity="1" />
+      <PanelLeftIcon className="size-4">
+        <path
+          d="M4 6H8V18H4Z"
+          className={cn(
+            "origin-left transform-fill [[data-panel-animations=true]_&]:motion-safe:transition-[scale] [[data-panel-animations=true]_&]:motion-safe:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:motion-safe:ease-drawer",
+            !isOpen && "scale-x-0",
+          )}
+        />
       </PanelLeftIcon>
       <span className="sr-only">
         <T>Toggle Sidebar</T>
