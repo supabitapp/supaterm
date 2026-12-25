@@ -2,29 +2,12 @@
 
 Supaterm is a minimal GUI for coding agents. A Node WebSocket server wraps provider CLIs and agents (Codex, Claude Code, Cursor, Grok, OpenCode, Antigravity, Kiro, Pi, Muse Code, fx, GitHub Copilot) and serves web, desktop, and mobile clients.
 
-## What makes Supaterm special?
+## Design constraints
 
-These constraints guide changes across the app.
-
-### 1. Open at the core
-
-Supaterm is truly open. We share our roadmap, we share how we think about things, and of course we share all our code. A large number of our users run forks. We work in the open, and should strive to stay that way.
-
-### 2. Performance without compromise
-
-Lots of apps have gotten bogged down with bad tech decisions and "slop". We have not, and we're proud of the performance of Supaterm. Consider the performance impact of every change. Regressions often come from sending too much data over websockets, css animations causing gpu spikes, and lists being hard to render.
-
-### 3. Remote ready
-
-New features need to work whether users connect through the Encrypted Relay, their local network, Tailscale, or SSH.
-
-### 4. Multi-surface
-
-**Web** supports local and remote browsers. Both need to be supported by new features where reasonable.
-
-**Desktop** is the main surface most users install first. It's a full Electron app that bundles the server runner and can host remote connections from web browsers or the mobile app.
-
-**Mobile** is a React Native app for iOS and Android that connects to any Supaterm server to control work remotely.
+- **Open.** Share code, roadmap and rationale. Many users run forks.
+- **Performance.** Check every change for excess WebSocket traffic, GPU-heavy CSS animations and slow list rendering.
+- **Remote.** Support Encrypted Relay, LAN, Tailscale and SSH.
+- **Clients.** Support local and remote browsers where practical. Most users start with the Electron desktop app. It bundles the server and accepts web and mobile connections. The React Native app connects iOS and Android to any Supaterm server.
 
 ## Terminology
 

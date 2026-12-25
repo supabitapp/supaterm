@@ -56,6 +56,7 @@ export const SIDEBAR = [
       "providers-grok",
       "providers-antigravity",
       "providers-opencode",
+      "providers-copilot",
       "providers-kiro",
       "providers-pi",
       "providers-muse",
