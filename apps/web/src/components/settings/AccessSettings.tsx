@@ -1394,7 +1394,6 @@ function AccessSettingsContent({
                   "tailscale-https",
                   "wsl-backend",
                   "mcp-url",
-                  "preview-tunnel",
                   "thread-links-open-app",
                 ]}
                 summary={
