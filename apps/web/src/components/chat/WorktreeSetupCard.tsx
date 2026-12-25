@@ -1,9 +1,6 @@
 import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import { worktreeSetupStageLabel } from "@supaterm/client-runtime/contract-labels";
-import {
-  worktreeSetupScriptSkippable,
-  worktreeSetupSlowAt,
-} from "@supaterm/client-runtime/worktree-setup";
+import { worktreeSetupSkip, worktreeSetupSlowAt } from "@supaterm/client-runtime/worktree-setup";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import type { WorktreeSetupSnapshot, WorktreeSetupStage } from "@supaterm/contracts/worktreeSetup";
@@ -369,8 +366,8 @@ export function WorktreeSetupCard({
   const [detailsOpen, toggleDetails] = useTimelineDisclosure();
   const setupStage = snapshot.stages.find((stage) => stage.id === "setup-script");
   const showTerminal = onOpenTerminal && setupStage && setupStage.status !== "pending";
-  const scriptSkippable = worktreeSetupScriptSkippable(snapshot);
-  const onSkip = scriptSkippable ? onSkipScript : onSkipWorktree;
+  const skip = worktreeSetupSkip(snapshot);
+  const onSkip = skip && (skip === "script" ? onSkipScript : onSkipWorktree);
   const collapsed = embedded && !running;
   const showHeader = !embedded && !running && snapshot.phase !== "done";
   const setupFailed = setupStage?.status === "failed";
@@ -453,8 +450,8 @@ export function WorktreeSetupCard({
           <div className="flex items-center gap-0.5 transition-opacity duration-150 ease-drawer starting:opacity-0 motion-reduce:transition-none">
             {onSkip ? (
               <Button type="button" size="xs" variant="ghost-muted" onClick={onSkip}>
-                {scriptSkippable ? <SkipForwardIcon aria-hidden /> : <FolderIcon aria-hidden />}
-                {scriptSkippable ? <T>Skip script</T> : <T>Skip worktree</T>}
+                {skip === "script" ? <SkipForwardIcon aria-hidden /> : <FolderIcon aria-hidden />}
+                {skip === "script" ? <T>Skip script</T> : <T>Skip worktree</T>}
               </Button>
             ) : null}
             {onCancel ? (

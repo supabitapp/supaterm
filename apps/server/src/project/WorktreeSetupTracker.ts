@@ -411,22 +411,21 @@ export const make = Effect.gen(function* () {
         },
       },
     }));
-    const script = yield* Effect.forkChild(completion);
-    // The race only signals its loser. The agent, and the cleanup after a Stop, need the script gone.
+    const script = yield* Effect.forkChild(completion, { startImmediately: true });
+    // The race only signals its loser. Close the script's terminal before the agent starts, or
+    // before a Stop deletes the worktree.
     return yield* Effect.raceFirst(Fiber.join(script), Deferred.await(scriptSkip)).pipe(
-      Effect.ensuring(Fiber.interrupt(script)),
+      Effect.ensuring(
+        Fiber.interrupt(script).pipe(Effect.andThen(Deferred.succeed(scriptSkip, null))),
+      ),
     );
   });
 
   const skipScript: WorktreeSetupTracker["Service"]["skipScript"] = Effect.fn(
     "WorktreeSetupTracker.skipScript",
   )(function* (threadId) {
-    const tracked = (yield* Ref.get(setups)).get(threadId);
-    const waiting = tracked?.snapshot.stages.some(
-      (stage) => stage.id === "setup-script" && stage.status === "running",
-    );
-    if (!waiting || !tracked?.scriptSkip) return false;
-    return yield* Deferred.succeed(tracked.scriptSkip, null);
+    const scriptSkip = (yield* Ref.get(setups)).get(threadId)?.scriptSkip;
+    return scriptSkip ? yield* Deferred.succeed(scriptSkip, null) : false;
   });
 
   const get: WorktreeSetupTracker["Service"]["get"] = (threadId) =>

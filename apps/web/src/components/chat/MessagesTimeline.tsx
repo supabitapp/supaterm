@@ -298,7 +298,7 @@ interface MessagesTimelineProps {
   retryableWorkspacePreparationRunIds?: ReadonlySet<RunId>;
   onRetryWorkspacePreparation?: (runId: RunId) => void;
   onSkipWorktree?: () => void;
-  onSkipSetupScript?: () => void;
+  onSkipScript?: () => void;
   onOpenWorktreeSetupTerminal?: (terminalId: string) => void;
   isPreparingWorktree?: boolean;
   isCompacting?: boolean;
@@ -450,7 +450,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   retryableWorkspacePreparationRunIds = EMPTY_RUN_IDS,
   onRetryWorkspacePreparation,
   onSkipWorktree,
-  onSkipSetupScript,
+  onSkipScript,
   onOpenWorktreeSetupTerminal,
   isPreparingWorktree = false,
   isCompacting = false,
@@ -1347,7 +1347,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     retryableWorkspacePreparationRunIds,
     onRetryWorkspacePreparation: onRetryWorkspacePreparation ?? null,
     onSkipWorktree: onSkipWorktree ?? null,
-    onSkipSetupScript: onSkipSetupScript ?? null,
+    onSkipScript: onSkipScript ?? null,
     onOpenWorktreeSetupTerminal: onOpenWorktreeSetupTerminal ?? null,
     workGroupViewState,
   };
@@ -2130,7 +2130,7 @@ function WorktreeSetupTimelineRow({
           embedded={row.embedded}
           onCancel={row.embedded ? null : ctx.onCancelWorktreeSetup}
           onSkipWorktree={row.embedded ? null : ctx.onSkipWorktree}
-          onSkipScript={row.embedded ? null : ctx.onSkipSetupScript}
+          onSkipScript={row.embedded ? null : ctx.onSkipScript}
           onOpenTerminal={onOpenTerminal}
           threadRef={ctx.threadRef}
         />

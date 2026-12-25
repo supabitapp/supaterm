@@ -1317,10 +1317,9 @@ const make = Effect.gen(function* () {
           },
         }));
         if (setup.completion) {
-          const awaitCompletion = Effect.gen(function* () {
-            const completion = yield* setup.async
-              ? setup.completion!
-              : setupTracker.awaitScript(threadId, setup.completion!);
+          const recordCompletion = Effect.fnUntraced(function* (
+            completion: ProjectSetupScriptRunner.ProjectSetupScriptCompletion | null,
+          ) {
             // A composer may have scanned the worktree before the script linked its skills.
             yield* providerRegistry.rescanWorkspace(setup.cwd);
             if (completion === null)
@@ -1334,7 +1333,8 @@ const make = Effect.gen(function* () {
           });
           if (setup.async) {
             // Record the result when the script ends, not after the agent starts.
-            const asyncSetup = yield* awaitCompletion.pipe(
+            const asyncSetup = yield* setup.completion.pipe(
+              Effect.flatMap(recordCompletion),
               Effect.catchCause((cause) =>
                 setupTracker.stageStatus(
                   threadId,
@@ -1347,7 +1347,7 @@ const make = Effect.gen(function* () {
             );
             awaitAsyncSetup = Fiber.join(asyncSetup);
           } else {
-            yield* awaitCompletion;
+            yield* recordCompletion(yield* setupTracker.awaitScript(threadId, setup.completion));
           }
         } else {
           yield* setupTracker.stageStatus(threadId, "setup-script", "done");
