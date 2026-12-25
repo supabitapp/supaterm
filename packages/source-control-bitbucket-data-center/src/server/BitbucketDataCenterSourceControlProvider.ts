@@ -22,6 +22,7 @@ import * as Schema from "effect/Schema";
 import { definition } from "../shared/definition.ts";
 import {
   canonicalRepositoryName,
+  parseRepositoryOnServer,
   parseRepositoryPath,
   type RepositoryAddress,
   repositoryName,
@@ -112,7 +113,7 @@ export const make = Effect.gen(function* () {
         const written = input.repository.trim();
         const repository = /^[a-z][a-z0-9+.-]*:\/\//iu.test(written)
           ? yield* api.repositoryOfRemote(written)
-          : parseRepositoryPath(written);
+          : parseRepositoryOnServer(written, yield* api.baseUrl);
         if (repository !== null) return repository;
         return yield* fail(
           "resolveRepository",
@@ -199,7 +200,7 @@ export const make = Effect.gen(function* () {
     selector: SourceControlProvider.SourceControlRefSelector | undefined,
   ) {
     const written = selector?.repository;
-    if (written?.includes("/")) return parseRepositoryPath(written);
+    if (written?.includes("/")) return parseRepositoryOnServer(written, yield* api.baseUrl);
     const owner = selector?.owner ?? target.project;
     if (written !== undefined) return { mount: "", project: owner, slug: written };
     if (owner.toLowerCase() === target.project.toLowerCase()) return target;

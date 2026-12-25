@@ -111,10 +111,18 @@ export function ownPullRequestRepository(
 
 export function projectForPullRequest(
   projects: ReadonlyArray<OrchestrationProjectShell>,
-  target: Pick<ThreadPullRequestKey, "host" | "repository">,
+  target: Pick<ThreadPullRequestKey, "host" | "repository"> & { readonly url?: string },
   preferred: OrchestrationProjectShell | undefined,
 ) {
-  const matches = (project: OrchestrationProjectShell) =>
-    ownPullRequestRepository(project.repositoryIdentity, target) !== undefined;
+  const parsed = target.url ? sourceControlDefinitions.parseChangeRequestUrl(target.url) : null;
+  const matches = ({ repositoryIdentity: identity }: OrchestrationProjectShell) => {
+    if (
+      parsed?.link.serverPath !== undefined &&
+      (identity?.provider !== parsed.definition.kind ||
+        !parsed.definition.canReadChangeRequestOnHost(identity, parsed.link))
+    )
+      return false;
+    return ownPullRequestRepository(identity, target) !== undefined;
+  };
   return preferred !== undefined && matches(preferred) ? preferred : projects.find(matches);
 }

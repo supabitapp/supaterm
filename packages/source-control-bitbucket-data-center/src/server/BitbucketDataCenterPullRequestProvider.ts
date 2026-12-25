@@ -27,7 +27,7 @@ import * as Hash from "effect/Hash";
 import * as Schema from "effect/Schema";
 
 import { definition } from "../shared/definition.ts";
-import { parseRepositoryPath } from "../shared/repositoryAddress.ts";
+import { parseRepositoryOnServer } from "../shared/repositoryAddress.ts";
 import * as BitbucketDataCenterApi from "./BitbucketDataCenterApi.ts";
 import {
   Activity,
@@ -218,7 +218,7 @@ export const make = Effect.gen(function* () {
     input: Pick<ProviderRepositoryRef, "host" | "repository">,
   ) {
     const baseUrl = yield* requireHost(input.host);
-    const repository = parseRepositoryPath(input.repository);
+    const repository = parseRepositoryOnServer(input.repository, baseUrl);
     return repository === null
       ? yield* failure(
           "resolveRepository",

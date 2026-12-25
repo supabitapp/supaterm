@@ -575,6 +575,44 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
       }),
     );
 
+    it.effect("keeps nested GitLab paths that resemble another forge's browser URL", () =>
+      Effect.gen(function* () {
+        const harness = yield* makeHarness();
+        const repository = "acme/projects/api/repos/cli";
+        const result = yield* harness.call("link_pull_request", {
+          url: `https://gitlab.com/${repository}/-/merge_requests/7`,
+        });
+        expect(result.repository).toBe(repository);
+      }),
+    );
+
+    it.effect("rejects a link to a different Bitbucket context on the same host", () =>
+      Effect.gen(function* () {
+        const project = makeProject({
+          canonicalKey: "acme.test/web/shop",
+          locator: {
+            source: "git-remote",
+            remoteName: "origin",
+            remoteUrl: "https://acme.test/production/scm/web/shop.git",
+          },
+          provider: SourceControlProviderKind.make("bitbucket-data-center"),
+          displayName: "WEB/shop",
+          webUrl: "https://acme.test/production/projects/WEB/repos/shop",
+        });
+        const harness = yield* makeHarness({ project, projects: [project] });
+        const url = "https://acme.test/staging/projects/WEB/repos/shop/pull-requests/7";
+        const error = yield* harness.call("link_pull_request", { url }).pipe(Effect.flip);
+        expect(error).toMatchObject({ _tag: "PullRequestUrlInvalidError" });
+        const { guides } = yield* harness.call(
+          "write_pull_request_guides",
+          { pullRequests: [{ url }, { url: url.replace("/staging/", "/production/") }] },
+          ["pull-requests"],
+          false,
+        );
+        expect(guides.map((guide) => guide.outcome)).toEqual(["failed", "started"]);
+      }),
+    );
+
     it.effect("builds the URL in the project host's own shape", () =>
       Effect.gen(function* () {
         const harness = yield* makeHarness({

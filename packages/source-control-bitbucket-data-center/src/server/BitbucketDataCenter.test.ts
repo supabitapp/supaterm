@@ -135,6 +135,11 @@ describe("Bitbucket Data Center driver", () => {
           }),
         );
         expect(other.reason).toBe("unauthenticated");
+        for (const repository of ["other/scm/web/shop", "projects/WEB/repos/shop"]) {
+          yield* Effect.flip(
+            pullRequests!.comment({ ...REPOSITORY, repository, number: 7, body: "x" }),
+          );
+        }
         expect(sent).toHaveLength(1);
       }),
     ),

@@ -55,10 +55,25 @@ export const parseTwoSegmentPath = (path: string): RepositoryAddress | null => {
   return match && address("", match[1], match[2]);
 };
 
+function parseRemotePath(path: string) {
+  const rooted = path.startsWith("/") ? path : `/${path}`;
+  return parseWebPath(rooted) ?? parseHttpClonePath(rooted);
+}
+
 /** Reads any of the ways to write a repository's path. */
 export function parseRepositoryPath(path: string): RepositoryAddress | null {
-  const rooted = path.startsWith("/") ? path : `/${path}`;
-  return parseWebPath(rooted) ?? parseHttpClonePath(rooted) ?? parseTwoSegmentPath(rooted);
+  return parseRemotePath(path) ?? parseTwoSegmentPath(path);
+}
+
+export function parseRemoteOnServer(path: string, baseUrl: string | null) {
+  const repository = parseRemotePath(path);
+  return baseUrl !== null && repository?.mount === new URL(baseUrl).pathname.replace(/\/+$/u, "")
+    ? repository
+    : null;
+}
+
+export function parseRepositoryOnServer(path: string, baseUrl: string | null) {
+  return parseTwoSegmentPath(path) ?? parseRemoteOnServer(path, baseUrl);
 }
 
 export const repositoryName = ({ project, slug }: RepositoryAddress): string =>

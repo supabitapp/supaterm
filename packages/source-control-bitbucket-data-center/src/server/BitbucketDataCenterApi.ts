@@ -26,9 +26,8 @@ import * as Semaphore from "effect/Semaphore";
 
 import { definition, settings as settingsSchema } from "../shared/definition.ts";
 import {
-  parseHttpClonePath,
+  parseRemoteOnServer,
   parseTwoSegmentPath,
-  parseWebPath,
   type RepositoryAddress,
 } from "../shared/repositoryAddress.ts";
 import { decodeProblem, page, Repository } from "./bitbucketDataCenterJson.ts";
@@ -155,8 +154,6 @@ function normalizeBaseUrl(value: string): string | null {
 }
 
 const decodeUserName = Option.liftThrowable(decodeURIComponent);
-
-const mountOf = (baseUrl: string) => new URL(baseUrl).pathname.replace(/\/+$/u, "");
 
 function sshEndpoint(
   remoteUrl: string,
@@ -509,10 +506,7 @@ export const make = Effect.gen(function* () {
     if (!isSshRemoteUrl(remoteUrl)) {
       const url = URL.parse(remoteUrl);
       if (url === null || url.host.toLowerCase() !== base.host.toLowerCase()) return null;
-      const repository = parseHttpClonePath(url.pathname) ?? parseWebPath(url.pathname);
-      return repository?.mount.toLowerCase() === mountOf(configured).toLowerCase()
-        ? repository
-        : null;
+      return parseRemoteOnServer(url.pathname, configured);
     }
     const remote = sshEndpoint(remoteUrl);
     const repository = remote && parseTwoSegmentPath(remote.path);

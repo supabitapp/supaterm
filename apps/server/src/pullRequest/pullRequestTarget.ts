@@ -122,8 +122,8 @@ export const resolveTarget = Effect.fn("PullRequestsToolkit.resolveTarget")(func
   project: OrchestrationProjectShell | undefined,
 ) {
   if (input.url !== undefined) {
-    const parsed = sourceControlDefinitions.parseChangeRequestUrl(input.url)?.link;
-    if (parsed === undefined) {
+    const resolved = sourceControlDefinitions.parseChangeRequestUrl(input.url);
+    if (resolved === null) {
       const url = URL.parse(input.url);
       if (
         url === null ||
@@ -142,6 +142,15 @@ export const resolveTarget = Effect.fn("PullRequestsToolkit.resolveTarget")(func
         }),
         url: input.url,
       } satisfies ResolvedTarget;
+    }
+    const { link: parsed, definition } = resolved;
+    const identity = project?.repositoryIdentity;
+    if (
+      parsed.serverPath !== undefined &&
+      identity?.provider === definition.kind &&
+      !definition.canReadChangeRequestOnHost(identity, parsed)
+    ) {
+      return yield* new PullRequestUrlInvalidError({});
     }
     return {
       ...normalizeThreadPullRequestKey(parsed),

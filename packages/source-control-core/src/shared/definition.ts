@@ -32,6 +32,7 @@ export interface ChangeRequestLink {
   readonly repository: string;
   readonly number: number;
   readonly authority?: string;
+  readonly serverPath?: string;
 }
 
 /**
@@ -57,6 +58,7 @@ export interface CommitLink {
   readonly repository: string;
   readonly sha: string;
   readonly authority?: string;
+  readonly serverPath?: string;
 }
 
 export interface CommitUrlInput extends Omit<ChangeRequestUrlInput, "number"> {
@@ -950,7 +952,8 @@ export function makeSourceControlDefinitionRegistry(
         a.host === b.host &&
         a.repository === b.repository &&
         a.number === b.number &&
-        a.authority === b.authority
+        a.authority === b.authority &&
+        a.serverPath === b.serverPath
       );
     },
     changeRequestUrlFromReferenceAutolink: (value) => {

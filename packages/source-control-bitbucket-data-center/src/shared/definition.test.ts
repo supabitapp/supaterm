@@ -45,6 +45,32 @@ describe("Bitbucket Data Center addresses", () => {
     expect(registry.recognizeRemote(remote)?.kind).toBe(kind);
   });
 
+  it("keeps pull requests and commits on the configured server path", () => {
+    const project = {
+      canonicalKey: "acme.test/web/shop",
+      displayName: "WEB/shop",
+      locator: {
+        source: "git-remote",
+        remoteName: "origin",
+        remoteUrl: "git@acme.test:WEB/shop.git",
+      },
+      webUrl: "https://acme.test/production/projects/WEB/repos/shop",
+    } as const;
+    const link = (mount: string) =>
+      `https://acme.test${mount}/projects/WEB/repos/shop/pull-requests/7`;
+    for (const mount of ["/production", "/staging", ""]) {
+      const pr = registry.parseChangeRequestUrl(link(mount))!.link;
+      const commit = definition.parseCommitUrl(
+        new URL(`${link(mount)}/commits/${"a".repeat(40)}`),
+      )!;
+      const matches = mount === "/production";
+      expect(definition.isChangeRequestInRepository(project, pr)).toBe(matches);
+      expect(definition.canReadChangeRequestOnHost(project, pr)).toBe(matches);
+      expect(definition.isChangeRequestInRepository(project, commit)).toBe(matches);
+      expect(registry.isSameChangeRequest(link("/production"), link(mount))).toBe(matches);
+    }
+  });
+
   it("matches a pull request to a checkout over HTTP, SSH, and the key saved before", () => {
     const link = registry.parseChangeRequestUrl(
       "https://bitbucket.acme.test/projects/WEB/repos/shop/pull-requests/7",

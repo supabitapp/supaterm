@@ -87,13 +87,10 @@ function changeRequestHost(identity: ChangeRequestHostIdentity): string {
   );
 }
 
-/**
- * One key for the browser, HTTP and SSH spellings. The browser's path is Bitbucket's own on any
- * host, but `/scm/` could be a group elsewhere, so it counts only on a host named after Bitbucket.
- */
 function canonicalRepositoryKey(key: string): string | null {
   const [, host = "", path = ""] = KEY.exec(key) ?? [];
-  const repository = parseWebPath(path) ?? (namesBitbucket(host) ? parseHttpClonePath(path) : null);
+  if (!namesBitbucket(host)) return null;
+  const repository = parseWebPath(path) ?? parseHttpClonePath(path);
   return repository === null ? null : `${host}/${canonicalRepositoryName(repository)}`;
 }
 
@@ -105,6 +102,7 @@ function parseChangeRequestUrl(url: URL): ParsedChangeRequestUrl | null {
     ? {
         host: url.hostname.toLowerCase(),
         authority: url.host.toLowerCase(),
+        serverPath: page.mount,
         repository: canonicalRepositoryName(page),
         number,
         repositoryUrl: `${url.origin}${page.webPath}`,
@@ -117,6 +115,12 @@ function isOnHost(
   link: ChangeRequestLink | CommitLink,
 ): boolean {
   const web = resolvedWeb(identity);
+  if (link.serverPath !== undefined) {
+    const remote = httpUrl(identity.locator.remoteUrl);
+    const mount =
+      web?.repository.mount ?? (remote && parseRepositoryPath(remote.pathname)?.mount) ?? "";
+    if (mount !== link.serverPath) return false;
+  }
   if (web !== null) return web.host === (link.authority ?? link.host).toLowerCase();
   if (!isChangeRequestAuthorityOfProject(identity, link)) return false;
   return [link.host, link.authority].includes(changeRequestHost(identity));
@@ -177,6 +181,7 @@ export const definition = defineSourceControl({
       ? {
           host: url.hostname.toLowerCase(),
           authority: url.host.toLowerCase(),
+          serverPath: page.mount,
           repository: canonicalRepositoryName(page),
           sha: sha.toLowerCase(),
         }
