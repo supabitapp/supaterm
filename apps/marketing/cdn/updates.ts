@@ -18,12 +18,28 @@ interface UpdateManifest extends ReleaseInfo {
   releaseNotes?: string | NightlyRelease[];
 }
 
+// Nightlies 432 to 434 read this feed but install only builds signed by the original Apple team.
+// Without it they read GitHub, where `<channel>-mac.yml` stays on the last such build. See "Switch
+// the macOS signing team" in docs/operations/03_release.md.
+const FIRST_MAC_BUILD_ACCEPTING_BOTH_TEAMS = "26.12.5-nightly.20261223.437";
+
 const feedPath = /^\/updates\/((?:latest|nightly)(?:-mac|-linux(?:-arm64)?)?\.yml)$/;
 
-export async function updateManifest(path: string, bucket: R2Bucket) {
+export async function updateManifest(
+  path: string,
+  bucket: R2Bucket,
+  appVersion: string | null = null,
+) {
   const website = websiteFeed(path);
   const file = website?.file ?? feedPath.exec(path)?.[1];
   if (!file) return new Response(null, { status: 404 });
+  if (
+    file.endsWith("-mac.yml") &&
+    appVersion !== null &&
+    compareSemverVersions(appVersion, FIRST_MAC_BUILD_ACCEPTING_BOTH_TEAMS) < 0
+  ) {
+    return new Response(null, { status: 404 });
+  }
 
   const body = await loadManifest(file, bucket);
   if (!website) {
@@ -81,11 +97,24 @@ async function nightlyReleases(lastServed: string | null | undefined) {
     .map(([tag, note]) => ({ version: tag.slice(1), note }));
 }
 
+// Mac releases signed by 48P5P2982K name their own manifest after that team.
+async function fetchReleaseManifest(releaseUrl: string, file: string) {
+  if (file.endsWith("-mac.yml")) {
+    const response = await fetchPublished(
+      `${releaseUrl}/${file.replace(".yml", "-48P5P2982K.yml")}`,
+    );
+    if (response) return response;
+  }
+  return fetchPublished(`${releaseUrl}/${file}`);
+}
+
 async function fetchManifest(file: string, releases: NightlyRelease[] | undefined) {
-  if (!releases) return fetchPublished(`${RELEASES_URL}/latest/download/${file}`);
+  if (!releases) return fetchReleaseManifest(`${RELEASES_URL}/latest/download`, file);
   while (releases.length) {
-    const url = `${RELEASES_URL}/download/v${releases[0]!.version}/${file}`;
-    const response = await fetchPublished(url);
+    const response = await fetchReleaseManifest(
+      `${RELEASES_URL}/download/v${releases[0]!.version}`,
+      file,
+    );
     if (response) return response;
     releases.shift();
   }

@@ -34,7 +34,11 @@ export default {
     const installer = parseInstaller(pathname, searchParams.get("sha256"));
     if (!installer) {
       try {
-        return await updateManifest(pathname, INSTALLERS);
+        return await updateManifest(
+          pathname,
+          INSTALLERS,
+          request.headers.get("X-Supaterm-Version"),
+        );
       } catch (error) {
         console.error("Update feed failed", pathname, error);
         return new Response("Release temporarily unavailable. Please try again.", {

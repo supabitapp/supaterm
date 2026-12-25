@@ -76,3 +76,21 @@ it("skips a withdrawn nightly still listed in Atom when the pointer is gone", as
   offline = true;
   expect(await (await feed()).text()).toBe(yaml);
 });
+
+it("offers builds from the new signing team only to Mac apps that accept them", async () => {
+  useFeedCache();
+  const latest = "https://github.com/supabitapp/supaterm/releases/latest/download";
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (url === `${latest}/latest-mac-48P5P2982K.yml`) return manifest("27.2.0");
+    if (url === `${latest}/latest-mac.yml`) return manifest("27.1.9");
+    return new Response(null, { status: 404 });
+  });
+  const bucket = { get: async () => null } as unknown as R2Bucket;
+  const feed = (appVersion: string) =>
+    updateManifest("/updates/latest-mac.yml", bucket, appVersion);
+
+  expect(await (await feed("27.1.1")).text()).toContain("supaterm-27.2.0-arm64.dmg");
+  expect((await feed("26.12.5-nightly.20261223.434")).status).toBe(404);
+  const website = await updateManifest("/latest/arm64.dmg", bucket);
+  expect(website.headers.get("Location")).toContain("supaterm-27.2.0-arm64.dmg");
+});
