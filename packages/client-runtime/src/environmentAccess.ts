@@ -783,44 +783,38 @@ export interface AccessEnvironmentChoice {
   readonly connected: boolean;
 }
 
-export function previewTunnelTargets(
-  selected: EnvironmentId | null,
-  candidates: ReadonlyArray<
-    Pick<EnvironmentPresentation, "connection" | "serverConfig"> & {
-      readonly environmentId: EnvironmentId;
-      readonly label: string;
-    }
-  >,
-  writable: ReadonlySet<EnvironmentId>,
+export function previewTunnelTarget(
+  selected:
+    | (Pick<EnvironmentPresentation, "connection" | "serverConfig"> & {
+        readonly environmentId: EnvironmentId;
+        readonly label: string;
+      })
+    | null
+    | undefined,
+  writable: boolean,
   resolve: M,
-): ReadonlyArray<SwitchTarget<MatrixEnvironment>> {
-  return candidates.flatMap(({ environmentId, label, connection, serverConfig: config }) => {
-    if (
-      environmentId !== selected ||
-      connection.phase !== "connected" ||
-      !config?.environment.capabilities.previewTunnelSetting
-    )
-      return [];
-    const policy = config.managedPolicy;
-    const blocked =
-      managedCapabilityDenial(policy, "previewTunnel", resolve) ??
-      managedSettingDenial([policy], ["enablePreviewTunnel"], resolve) ??
-      (writable.has(environmentId)
-        ? null
-        : msg("This connection does not have permission to manage access."));
-    return [
-      {
-        environment: {
-          environmentId,
-          label,
-          machine: resolveEnvironmentMachineKind(config),
-          online: true,
-        },
-        on: allowsPreviewTunnel(config),
-        blocked: { on: blocked, off: blocked },
-      },
-    ];
-  });
+): SwitchTarget<MatrixEnvironment> | null {
+  const config = selected?.serverConfig;
+  if (
+    selected?.connection.phase !== "connected" ||
+    !config?.environment.capabilities.previewTunnelSetting
+  )
+    return null;
+  const policy = config.managedPolicy;
+  const blocked =
+    managedCapabilityDenial(policy, "previewTunnel", resolve) ??
+    managedSettingDenial([policy], ["enablePreviewTunnel"], resolve) ??
+    (writable ? null : msg("This connection does not have permission to manage access."));
+  return {
+    environment: {
+      environmentId: selected.environmentId,
+      label: selected.label,
+      machine: resolveEnvironmentMachineKind(config),
+      online: true,
+    },
+    on: allowsPreviewTunnel(config),
+    blocked: { on: blocked, off: blocked },
+  };
 }
 
 /** The environments whose access a client can show, connected ones first and otherwise as listed. */

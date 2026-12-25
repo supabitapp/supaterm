@@ -106,7 +106,6 @@ function fullActionStackHeight(labelLineHeight: number, fontScale: number) {
 }
 
 function resolveSecondaryAction(input: {
-  readonly close: () => void;
   readonly onDelete: () => void;
   readonly secondaryAction: ThreadSwipeAction | null | undefined;
   readonly threadTitle: string;
@@ -119,28 +118,29 @@ function resolveSecondaryAction(input: {
       tone: "danger",
       icon: "trash",
       label: input.resolve(msg({ context: "verb, swipe action that deletes a thread" })`Delete`),
-      onPress: () => {
-        input.close();
-        input.onDelete();
-      },
+      onPress: input.onDelete,
     };
   }
-  const action = input.secondaryAction;
+  return { ...input.secondaryAction, tone: "secondary" };
+}
+
+function closeOnPress(
+  action: ThreadSwipeSecondaryAction | null,
+  close: () => void,
+): ThreadSwipeSecondaryAction | null {
+  if (action === null) return null;
+  const menu = action.menu;
   return {
     ...action,
-    tone: "secondary",
-    menu:
-      action.menu === undefined
-        ? undefined
-        : {
-            ...action.menu,
-            onPressAction: (event) => {
-              input.close();
-              action.menu?.onPressAction(event);
-            },
-          },
+    menu: menu && {
+      ...menu,
+      onPressAction: (event) => {
+        close();
+        menu.onPressAction(event);
+      },
+    },
     onPress: () => {
-      input.close();
+      close();
       action.onPress();
     },
   };
@@ -553,35 +553,23 @@ function ThreadSwipeableRow(props: ThreadSwipeableProps) {
     props.compactActions === true ||
     (measuredRowHeight > 0 && measuredRowHeight < fullActionsHeight);
   const { secondaryAction, threadTitle } = props;
-  const secondaryLabel =
-    secondaryAction === undefined
-      ? m(msg`Delete ${{ title: threadTitle }}`)
-      : secondaryAction?.accessibilityLabel;
+  const secondary = resolveSecondaryAction({ onDelete, secondaryAction, threadTitle, resolve: m });
   const swipeAccessibility = useMemo<ThreadSwipeAccessibility>(
     () => ({
       accessibilityActions: [
         { name: "swipePrimary", label: primaryAction.accessibilityLabel },
-        ...(secondaryLabel === undefined
-          ? []
-          : [{ name: "swipeSecondary", label: secondaryLabel }]),
+        ...(secondary ? [{ name: "swipeSecondary", label: secondary.accessibilityLabel }] : []),
       ],
       onAccessibilityAction: ({ nativeEvent }) => {
         if (dismissalRef.current) return;
         if (nativeEvent.actionName === "swipePrimary") commitPrimaryAction();
-        if (nativeEvent.actionName === "swipeSecondary" && secondaryAction !== null) {
+        if (nativeEvent.actionName === "swipeSecondary" && secondary) {
           close();
-          (secondaryAction?.onPress ?? onDelete)();
+          secondary.onPress();
         }
       },
     }),
-    [
-      close,
-      commitPrimaryAction,
-      onDelete,
-      primaryAction.accessibilityLabel,
-      secondaryAction,
-      secondaryLabel,
-    ],
+    [close, commitPrimaryAction, primaryAction.accessibilityLabel, secondary],
   );
   const actionSlotStyle = useMemo(
     () => ({ width: actionsWidth, height: "100%" as const }),
@@ -610,13 +598,7 @@ function ThreadSwipeableRow(props: ThreadSwipeableProps) {
               fullSwipeThreshold={fullSwipeThreshold}
               onFullSwipeArmedChange={handleFullSwipeArmedChange}
               primaryAction={{ ...primaryAction, onPress: commitPrimaryAction }}
-              secondaryAction={resolveSecondaryAction({
-                close: () => methods.close(),
-                onDelete,
-                secondaryAction,
-                threadTitle,
-                resolve: m,
-              })}
+              secondaryAction={closeOnPress(secondary, () => methods.close())}
               translation={translation}
             />
           </SwipeActionSlot>

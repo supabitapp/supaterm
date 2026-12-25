@@ -13,7 +13,7 @@ import {
   clientSessionStatus,
   listedPairingLinks,
   pairingLinkStateLabel,
-  previewTunnelTargets,
+  previewTunnelTarget,
   resolveAccessEnvironmentId,
   revokeClientConsequence,
   revokedOtherClientsMessage,
@@ -44,11 +44,7 @@ import { ScreenScrollView } from "../../../components/ui/ScreenScrollView";
 import { authEnvironment } from "../../../state/auth";
 import { environmentPresentations, useEnvironmentPresentation } from "../../../state/presentation";
 import { serverEnvironment } from "../../../state/server";
-import {
-  readEnvironmentScope,
-  useEnvironmentScope,
-  useEnvironmentsWithScope,
-} from "../../../state/session";
+import { readEnvironmentScope, useEnvironmentScope } from "../../../state/session";
 import { useAtomCommand } from "../../../state/use-atom-command";
 import { useVisibleSecondClock } from "../../threads/use-visible-second-clock";
 import { ScopedSettingSwitch } from "../components/ScopedSettingSwitch";
@@ -100,8 +96,6 @@ export function SettingsAccessRouteScreen({
     ({ environmentId }) => selectedIds === null || selectedIds.has(environmentId),
   );
   const picking = requested === undefined && choices.length > 1;
-  const online = selectedTargets.filter(({ entry }) => entry.enabled);
-  const writable = useEnvironmentsWithScope(online, AuthAccessWriteScope);
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
   const environmentId =
     requested ??
@@ -110,7 +104,13 @@ export function SettingsAccessRouteScreen({
       environments: choices,
       selected: picked,
     });
-  const preview = previewTunnelTargets(environmentId, online, writable, m);
+  const preview = previewTunnelTarget(
+    selectedTargets.find(
+      (target) => target.entry.enabled && target.environmentId === environmentId,
+    ),
+    useEnvironmentScope(environmentId, AuthAccessWriteScope),
+    m,
+  );
   return (
     <SettingsScreen
       title={gt`Sharing & access`}
@@ -146,13 +146,13 @@ export function SettingsAccessRouteScreen({
             />
           </SettingsSection>
         ) : null}
-        {preview.length > 0 ? (
+        {preview ? (
           <SettingsSection>
             <ScopedSettingSwitch
               key={environmentId}
               label={gt`Preview tunnel`}
               description={gt`Open local servers elsewhere`}
-              targets={preview}
+              targets={[preview]}
               write={({ environmentId }, on) =>
                 updateSettings({ environmentId, input: { patch: { enablePreviewTunnel: on } } })
               }

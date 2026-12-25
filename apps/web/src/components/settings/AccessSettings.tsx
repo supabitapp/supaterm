@@ -11,7 +11,7 @@ import {
   environmentAccessLists,
   invitationDetails,
   isTailscaleHttpsEndpoint,
-  previewTunnelTargets,
+  previewTunnelTarget,
   resolvePairingLinkRoutes,
   resolvePairingShareValue,
   resolveShareableOrigin,
@@ -30,11 +30,6 @@ import {
 } from "@supaterm/contracts/auth";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { DesktopServerExposureState, DesktopWslState } from "@supaterm/contracts/ipc";
-import {
-  environmentWriteFailure,
-  writeToEnvironments,
-} from "@supaterm/client-runtime/environment-matrix";
-import { scopedSwitch } from "@supaterm/client-runtime/scoped-switch";
 import type { AdvertisedEndpoint } from "@supaterm/contracts/remoteAccess";
 import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
 import { managedCapabilityDenial } from "@supaterm/client-runtime/contract-labels";
@@ -120,7 +115,6 @@ import {
   readEnvironmentScope,
   useEnvironmentScope,
   useEnvironmentSessionState,
-  useEnvironmentsWithScope,
 } from "~/state/session";
 import { useEnvironmentQuery } from "~/state/query";
 import {
@@ -199,15 +193,10 @@ export function AccessSettings() {
   const access = useAccessEnvironment(environments, primaryEnvironmentId);
   const { candidates, accessEnvironmentId } = access;
   const m = useMessages();
-  const preview = previewTunnelTargets(
-    accessEnvironmentId,
-    candidates,
-    useEnvironmentsWithScope(candidates, AuthAccessWriteScope),
-    m,
-  );
   const accessSessionState = useEnvironmentSessionState(accessEnvironmentId);
   const clientsUnavailable = accessSessionState.data !== null && !access.canAccessClients;
   const accessEnvironment = useEnvironment(accessEnvironmentId);
+  const preview = previewTunnelTarget(accessEnvironment, access.canWriteAccess, m);
   const network = accessNetworkSettings(accessEnvironment, access);
   const picker =
     candidates.length > 1 && accessEnvironmentId !== null ? (
@@ -275,7 +264,7 @@ export function AccessSettings() {
         "authorized-clients": clientsUnavailable ? "add-device" : undefined,
         "mcp-url": accessEnvironment && !network?.mcpUrl ? "connections-environment" : undefined,
         "preview-tunnel":
-          accessEnvironment?.serverConfig && preview.length === 0
+          accessEnvironment?.serverConfig && preview === null
             ? "connections-environment"
             : undefined,
         "thread-links-open-app":
@@ -298,57 +287,6 @@ export function AccessSettings() {
         accessSessionState={accessSessionState}
       />
     </SettingsPageContainer>
-  );
-}
-
-function PreviewTunnelSettings({
-  targets,
-}: {
-  readonly targets: ReturnType<typeof previewTunnelTargets>;
-}) {
-  const gt = useGT();
-  const m = useMessages();
-  const searchableSetting = useSearchableSetting();
-  const state = scopedSwitch(targets, m);
-  const update = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
-  const [saving, setSaving] = useState(false);
-  const save = async (on: boolean) => {
-    setSaving(true);
-    const outcome = await writeToEnvironments(state.writes(on), ({ environmentId }) =>
-      update({ environmentId, input: { patch: { enablePreviewTunnel: on } } }),
-    );
-    setSaving(false);
-    const failure = environmentWriteFailure(outcome, m);
-    if (failure)
-      toastManager.add(
-        stackedThreadToast({ type: "error", title: failure.title, description: failure.message }),
-      );
-  };
-  return (
-    <SettingsRow
-      {...searchableSetting("preview-tunnel")}
-      description={gt`Lets other devices open this machine's local servers: browser tabs loaded on the device, Open on this device, and port forwarding. Off: browser tabs stream from this machine.`}
-      status={
-        state.details ? (
-          <SharedTooltipTrigger
-            render={<span className="whitespace-pre-line" />}
-            label={state.details}
-          >
-            {state.note}
-          </SharedTooltipTrigger>
-        ) : (
-          state.note
-        )
-      }
-      control={
-        <SettingsSwitch
-          checked={state.value}
-          disabled={state.disabled || saving}
-          aria-label={gt`Allow the preview tunnel`}
-          onCheckedChange={(enabled) => void save(enabled)}
-        />
-      }
-    />
   );
 }
 
@@ -456,7 +394,7 @@ function AccessSettingsContent({
   readonly accessEnvironment: EnvironmentPresentation | null;
   readonly network: ReturnType<typeof accessNetworkSettings>;
   readonly accessEnvironmentPicker: ReactNode;
-  readonly preview: ReturnType<typeof previewTunnelTargets>;
+  readonly preview: ReturnType<typeof previewTunnelTarget>;
   readonly accessSessionState: ReturnType<typeof useEnvironmentSessionState>;
 }) {
   const { accessEnvironmentId, isPrimaryAccess, canReadAccess, canWriteAccess, canAccessClients } =
@@ -1312,7 +1250,23 @@ function AccessSettingsContent({
                 />
               ) : null}
             </AccessMachineHeader>
-            {preview.length > 0 ? <PreviewTunnelSettings targets={preview} /> : null}
+            {preview ? (
+              <SettingsRow
+                {...searchableSetting("preview-tunnel")}
+                description={gt`Lets other devices open this machine's local servers: browser tabs loaded on the device, Open on this device, and port forwarding. Off: browser tabs stream from this machine.`}
+                status={preview.blocked.on === null ? null : m(preview.blocked.on)}
+                control={
+                  <SettingsSwitch
+                    checked={preview.on}
+                    disabled={preview.blocked.on !== null}
+                    aria-label={gt`Allow the preview tunnel`}
+                    onCheckedChange={(enablePreviewTunnel) =>
+                      updateAccessSettings({ enablePreviewTunnel })
+                    }
+                  />
+                }
+              />
+            ) : null}
             {accessPolicy ? (
               <div className="px-3 py-2 sm:px-4">
                 <ManagedByOrganization policy={accessPolicy} />
