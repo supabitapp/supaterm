@@ -120,6 +120,7 @@ export interface TimelineRowSharedState {
   retryableWorkspacePreparationRunIds: ReadonlySet<RunId>;
   onRetryWorkspacePreparation: ((runId: RunId) => void) | null;
   onSkipWorktree: (() => void) | null;
+  onSkipSetupScript: (() => void) | null;
   onOpenWorktreeSetupTerminal: ((terminalId: string) => void) | null;
   workGroupViewState: WorkGroupViewState;
 }

@@ -1318,9 +1318,13 @@ const make = Effect.gen(function* () {
         }));
         if (setup.completion) {
           const awaitCompletion = Effect.gen(function* () {
-            const completion = yield* setup.completion!;
+            const completion = yield* setup.async
+              ? setup.completion!
+              : setupTracker.awaitScript(threadId, setup.completion!);
             // A composer may have scanned the worktree before the script linked its skills.
             yield* providerRegistry.rescanWorkspace(setup.cwd);
+            if (completion === null)
+              return yield* setupTracker.stageStatus(threadId, "setup-script", "skipped");
             yield* setupTracker.stageStatus(
               threadId,
               "setup-script",

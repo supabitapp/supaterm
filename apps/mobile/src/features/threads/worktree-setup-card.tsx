@@ -9,6 +9,7 @@ import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { worktreeSetupStageLabel } from "@supaterm/client-runtime/contract-labels";
 import {
   worktreeSetupAgentStarted,
+  worktreeSetupScriptSkippable,
   worktreeSetupSlowAt,
 } from "@supaterm/client-runtime/worktree-setup";
 import { useEffect } from "react";
@@ -127,7 +128,9 @@ function WorktreeSetupHeaderCard(
   props: WorktreeSetupCardProps & { readonly environmentId: EnvironmentId },
 ) {
   const gt = useGT();
-  const { snapshot, turnStarted, onSkipWorktree } = props;
+  const { snapshot, turnStarted } = props;
+  const scriptSkippable = worktreeSetupScriptSkippable(snapshot);
+  const onSkip = scriptSkippable ? props.onSkipScript : props.onSkipWorktree;
   const slow = useDeadlinePassed(worktreeSetupSlowAt(props.environmentId, snapshot));
   const running = snapshot.phase === "running";
   const failed =
@@ -150,12 +153,16 @@ function WorktreeSetupHeaderCard(
       </View>
       <View className="pt-1 pb-2">
         <SetupStages snapshot={snapshot} compact />
-        {slow && !turnStarted && onSkipWorktree ? (
+        {slow && !turnStarted && onSkip ? (
           <Animated.View entering={FadeIn.duration(140)} className="ml-8 flex-row pt-2">
             <Button
-              label={gt`Skip worktree`}
-              accessibilityHint={gt`Runs the agent in the project folder instead`}
-              onPress={onSkipWorktree}
+              label={scriptSkippable ? gt`Skip script` : gt`Skip worktree`}
+              accessibilityHint={
+                scriptSkippable
+                  ? gt`Stops the setup script and starts the agent`
+                  : gt`Runs the agent in the project folder instead`
+              }
+              onPress={onSkip}
             />
           </Animated.View>
         ) : null}

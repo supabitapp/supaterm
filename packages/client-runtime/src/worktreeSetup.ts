@@ -83,6 +83,14 @@ export function worktreeSetupAgentStarted(snapshot: WorktreeSetupSnapshot): bool
   return snapshot.stages.some((stage) => stage.id === "agent" && stage.status === "done");
 }
 
+/** The files are checked out, so skipping the script saves the whole wait and keeps the worktree. */
+export function worktreeSetupScriptSkippable(snapshot: WorktreeSetupSnapshot): boolean {
+  return (
+    snapshot.setupScript?.skippable === true &&
+    snapshot.stages.some((stage) => stage.id === "setup-script" && stage.status === "running")
+  );
+}
+
 const WORKTREE_SETUP_SLOW_AFTER_MS = 10_000;
 
 /** When, on this client's clock, a setup the agent still waits on has run long enough to offer a way out. */

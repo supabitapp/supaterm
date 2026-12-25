@@ -2074,6 +2074,7 @@ function ChatViewContent(props: ChatViewProps) {
     retryableRunIds: retryableWorkspacePreparationRunIds,
     begin: beginWorktreeSetup,
     cancel: cancelWorktreeSetup,
+    skipScript: onSkipSetupScriptStable,
     retryPreparation: onRetryWorkspacePreparationStable,
     openSetupTerminal: onOpenWorktreeSetupTerminal,
   } = useWorktreeSetup({
@@ -4468,6 +4469,7 @@ function ChatViewContent(props: ChatViewProps) {
                   retryableWorkspacePreparationRunIds={retryableWorkspacePreparationRunIds}
                   onRetryWorkspacePreparation={onRetryWorkspacePreparationStable}
                   {...(skipWorktree ? { onSkipWorktree: onSkipWorktreeStable } : {})}
+                  {...(canOperateThread ? { onSkipSetupScript: onSkipSetupScriptStable } : {})}
                   {...(onOpenWorktreeSetupTerminal ? { onOpenWorktreeSetupTerminal } : {})}
                   isPreparingWorktree={isPreparingWorktree}
                   footer={timelineFooter}

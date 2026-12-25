@@ -71,7 +71,12 @@ describe("mobile worktree setup handoff", () => {
     expect(resolveVisibleWorktreeSetup(afterFirstMessageEdit)).toBeNull();
     expect(resolveWorktreeSetupSnapshot(threadId, undefined, held)).toBe(held);
 
-    const card = { snapshot: done, turnStarted: false, onSkipWorktree: null };
+    const card = {
+      snapshot: done,
+      turnStarted: false,
+      onSkipWorktree: null,
+      onSkipScript: null,
+    };
     const shown = nextWorktreeSetupPresence({ setup: null, exiting: false, generation: 0 }, card);
     expect(nextWorktreeSetupPresence(shown, { ...card, onSkipWorktree: () => {} })).toBe(shown);
     const leaving = nextWorktreeSetupPresence(shown, retired && { ...card, snapshot: retired });

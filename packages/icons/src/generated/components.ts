@@ -517,6 +517,8 @@ import { ShoppingBagIcon as ShoppingBagSource } from "@phosphor-icons/react/dist
 export const ShoppingBagIcon = /* @__PURE__ */ withIconDefaults(ShoppingBagSource);
 import { ArrowsInSimpleIcon as ShrinkSource } from "@phosphor-icons/react/dist/csr/ArrowsInSimple";
 export const ShrinkIcon = /* @__PURE__ */ withIconDefaults(ShrinkSource);
+import { SkipForwardIcon as SkipForwardSource } from "@phosphor-icons/react/dist/csr/SkipForward";
+export const SkipForwardIcon = /* @__PURE__ */ withIconDefaults(SkipForwardSource);
 import { SlidersHorizontalIcon as SlidersHorizontalSource } from "@phosphor-icons/react/dist/csr/SlidersHorizontal";
 export const SlidersHorizontalIcon = /* @__PURE__ */ withIconDefaults(SlidersHorizontalSource);
 import { DeviceMobileIcon as SmartphoneSource } from "@phosphor-icons/react/dist/csr/DeviceMobile";

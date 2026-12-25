@@ -81,6 +81,8 @@ An approval covers the command, not the files it runs. With `node scripts/setup.
 
 Supaterm runs them with `bash -c` (PowerShell on Windows), whichever shell you use, and they end with that process. They get the `PATH` from your login shell, but no aliases, functions or other variables from your shell's startup files, so set anything else a script needs in the script. A process it leaves in the background stops with it unless it detaches itself.
 
+With `async` set to `false`, the chat offers **Skip script** once setup has taken a while. It stops the script and starts the agent in the same worktree, so whatever the script had left to do is not done.
+
 A setup action that fails doesn't stop the thread. The agent starts anyway, and the chat shows **Worktree ready, setup script failed** with the script's output under **Details**. Supaterm doesn't try again, so once you fix the cause, run the action yourself or ask the agent to.
 
 ### Which file counts

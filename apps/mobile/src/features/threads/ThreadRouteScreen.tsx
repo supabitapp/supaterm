@@ -1598,6 +1598,14 @@ function ThreadRouteContent(
       onConfirm: () => void stopConfirmedRun(stopTarget),
     });
   };
+  const skipWorktreeSetupScript = useAtomCommand(vcsEnvironment.skipWorktreeSetupScript);
+  const handleSkipScript = () => {
+    if (!selectedThread) return;
+    void skipWorktreeSetupScript({
+      environmentId: selectedThread.environmentId,
+      input: { threadId: selectedThread.id },
+    });
+  };
   const startSkippedThread = useAtomCommand(threadEnvironment.startTurn, "skip worktree");
   const skipWorktreeBusy = useRef(false);
   const handleSkipWorktree = async () => {
@@ -1812,6 +1820,7 @@ function ThreadRouteContent(
                 turnStarted: setupTurnStartedAt !== null,
                 onSkipWorktree:
                   skippablePrompt && selectedThreadProject ? handleSkipWorktree : null,
+                onSkipScript: canOperateThread ? handleSkipScript : null,
               }
             : null
         }

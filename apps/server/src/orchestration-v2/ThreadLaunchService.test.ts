@@ -826,6 +826,59 @@ it.live.each([
   ),
 );
 
+it.live("Skip script stops the script and starts the agent in the same worktree", () =>
+  withGitRepo("launch-skip-script-", ({ repo }) =>
+    Effect.gen(function* () {
+      const scriptStarted = yield* Deferred.make<void>();
+      const scriptStopped = yield* Deferred.make<void>();
+      const fixture = makeLaunchFixture({
+        workspaceRoot: repo,
+        runSetup: ({ worktreePath }) =>
+          Effect.succeed({
+            status: "started" as const,
+            scriptId: "install",
+            scriptName: "Install",
+            scriptCommand: "npm install",
+            terminalId: "setup-install",
+            cwd: worktreePath,
+            async: false,
+            completion: Deferred.succeed(scriptStarted, undefined).pipe(
+              Effect.andThen(Effect.never),
+              Effect.onInterrupt(() => Deferred.succeed(scriptStopped, undefined)),
+            ),
+          }),
+      });
+      yield* Effect.gen(function* () {
+        const launches = yield* ThreadLaunch.ThreadLaunchService;
+        const tracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
+        const { threadId } = yield* launches.launch(
+          launchInput({
+            command: "command:launch:skip-script",
+            thread: "thread:skip-script",
+            message: "Start",
+            workspace: { type: "worktree", baseRef: "main" },
+          }),
+        );
+        yield* Deferred.await(scriptStarted);
+        assert.isTrue((yield* tracker.get(threadId))?.setupScript?.skippable);
+        assert.isTrue(yield* tracker.skipScript(threadId));
+        const { runs, thread } = yield* preparationSettled(threadId);
+        assert.equal(runs[0]?.status, "starting");
+        assert.isNotNull(thread.worktreePath);
+        assert.isTrue(yield* Deferred.isDone(scriptStopped));
+        const setup = yield* tracker.stream({ threadId }).pipe(
+          Stream.filter((snapshot) => snapshot !== null && snapshot.phase !== "running"),
+          Stream.runHead,
+          Effect.map(Option.getOrThrow),
+        );
+        assert.equal(setup!.phase, "done");
+        assert.equal(setup!.stages.find((stage) => stage.id === "setup-script")?.status, "skipped");
+        assert.isFalse(yield* tracker.skipScript(threadId));
+      }).pipe(Effect.provide(fixture.layer));
+    }),
+  ),
+);
+
 const launchInExistingTaskFolder = <E>(
   prefix: string,
   run: (folder: {

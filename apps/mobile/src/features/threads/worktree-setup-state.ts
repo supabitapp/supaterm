@@ -11,6 +11,7 @@ export interface WorktreeSetupCardProps {
   snapshot: WorktreeSetupSnapshot;
   turnStarted: boolean;
   onSkipWorktree: (() => void) | null;
+  onSkipScript: (() => void) | null;
 }
 
 /** A subscription can close or replay an older value during the setup handoff. */

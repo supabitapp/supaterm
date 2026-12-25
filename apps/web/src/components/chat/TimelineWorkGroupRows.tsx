@@ -505,6 +505,7 @@ function BackgroundWorktreeSetupChip({ snapshot }: { snapshot: WorktreeSetupSnap
           embedded
           onCancel={null}
           onSkipWorktree={null}
+          onSkipScript={null}
           onOpenTerminal={onOpenTerminal}
           threadRef={ctx.threadRef}
         />

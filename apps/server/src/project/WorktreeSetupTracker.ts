@@ -80,6 +80,12 @@ export class WorktreeSetupTracker extends Context.Service<
     /** Call just before dispatch so late cancellation cannot roll back a started agent's thread. */
     readonly markUncancellable: (threadId: ThreadId) => Effect.Effect<void>;
     readonly cancel: (threadId: ThreadId) => Effect.Effect<boolean>;
+    /** Waits for a script that holds the agent. Null once `skipScript` ends the wait and stops it. */
+    readonly awaitScript: <A>(
+      threadId: ThreadId,
+      completion: Effect.Effect<A>,
+    ) => Effect.Effect<A | null>;
+    readonly skipScript: (threadId: ThreadId) => Effect.Effect<boolean>;
     /** Holds a newly allocated workspace through blocking preparation and any rollback. */
     readonly holdWorkspace: (threadId: ThreadId) => Effect.Effect<Effect.Effect<void>>;
     readonly workspaceIsHeld: (threadId: ThreadId) => Effect.Effect<boolean>;
@@ -119,6 +125,7 @@ const nowIso = Effect.map(DateTime.now, DateTime.formatIso);
 interface TrackedSetup {
   readonly snapshot: WorktreeSetupSnapshot;
   readonly fiber: Fiber.Fiber<unknown, unknown> | null;
+  readonly scriptSkip?: Deferred.Deferred<null>;
 }
 
 export const make = Effect.gen(function* () {
@@ -388,6 +395,40 @@ export const make = Effect.gen(function* () {
     return true;
   });
 
+  const awaitScript = Effect.fn("WorktreeSetupTracker.awaitScript")(function* <A>(
+    threadId: ThreadId,
+    completion: Effect.Effect<A>,
+  ) {
+    const scriptSkip = yield* Deferred.make<null>();
+    yield* modify(threadId, (tracked) => ({
+      ...tracked,
+      scriptSkip,
+      snapshot: {
+        ...tracked.snapshot,
+        setupScript: tracked.snapshot.setupScript && {
+          ...tracked.snapshot.setupScript,
+          skippable: true,
+        },
+      },
+    }));
+    const script = yield* Effect.forkChild(completion);
+    // The race only signals its loser. The agent, and the cleanup after a Stop, need the script gone.
+    return yield* Effect.raceFirst(Fiber.join(script), Deferred.await(scriptSkip)).pipe(
+      Effect.ensuring(Fiber.interrupt(script)),
+    );
+  });
+
+  const skipScript: WorktreeSetupTracker["Service"]["skipScript"] = Effect.fn(
+    "WorktreeSetupTracker.skipScript",
+  )(function* (threadId) {
+    const tracked = (yield* Ref.get(setups)).get(threadId);
+    const waiting = tracked?.snapshot.stages.some(
+      (stage) => stage.id === "setup-script" && stage.status === "running",
+    );
+    if (!waiting || !tracked?.scriptSkip) return false;
+    return yield* Deferred.succeed(tracked.scriptSkip, null);
+  });
+
   const get: WorktreeSetupTracker["Service"]["get"] = (threadId) =>
     Ref.get(setups).pipe(Effect.map((current) => current.get(threadId)?.snapshot ?? null));
 
@@ -507,6 +548,8 @@ export const make = Effect.gen(function* () {
     recordFailedScript,
     markUncancellable,
     cancel,
+    awaitScript,
+    skipScript,
     holdWorkspace,
     workspaceIsHeld,
     awaitWorkspaceRelease,
