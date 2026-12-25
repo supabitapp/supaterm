@@ -1,3 +1,9 @@
+import {
+  readInstanceCustomModels,
+  withCustomModels,
+} from "@supaterm/client-runtime/custom-model-editor";
+import { providerModelsForDisplay } from "@supaterm/client-runtime/provider-models";
+import type { ServerProviderModel } from "@supaterm/contracts/server";
 import { providerVersionState } from "@supaterm/client-runtime/provider-update";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import {
@@ -50,29 +56,22 @@ import {
   LockOpenIcon,
 } from "@supaterm/icons";
 
-import * as Arr from "effect/Array";
-import * as Result from "effect/Result";
 import { useState, type ReactElement, type ReactNode } from "react";
 import type { AcpRegistryUrlAuthAction } from "@supaterm/contracts/acpRegistry";
+import { providerUsageAccessEnabled } from "@supaterm/client-runtime/state/usage-access";
 import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import {
   isProviderDriverKind,
-  isProviderUsageAllowed,
   type ProviderInstanceConfig,
   type ProviderInstanceEnvironmentVariable,
   type ProviderInstanceId,
   type ProviderDriverKind,
 } from "@supaterm/contracts/providerInstance";
 import type { SecretReference } from "@supaterm/contracts/secretReference";
-import type { ServerProvider, ServerProviderModel } from "@supaterm/contracts/server";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import { resolveProviderInstanceEnabled } from "@supaterm/contracts/settings";
 
-import {
-  type CustomModelDefinition,
-  filterCustomModelCapabilities,
-  readCustomModelEntries,
-  toCustomModelSetting,
-} from "@supaterm/shared/model";
+import type { CustomModelDefinition } from "@supaterm/shared/model";
 import { cn } from "../../lib/utils";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useStableCallback } from "../../hooks/useStableCallback";
@@ -122,44 +121,12 @@ function ProviderStatusDiagnostic({
   return <SharedTooltipTrigger render={children} label={detail} />;
 }
 
-/** Preserve explicit empty arrays/objects; clearing a custom list differs from selecting driver defaults. */
-function nextConfigBlobWithValue(
-  config: unknown,
-  key: string,
-  value: unknown,
-): Record<string, unknown> {
-  const base: Record<string, unknown> =
-    config !== null && typeof config === "object" ? { ...(config as Record<string, unknown>) } : {};
-  base[key] = value;
-  return base;
-}
-
 export function deriveProviderModelsForDisplay(input: {
   readonly driver: ProviderDriverKind;
   readonly liveModels: ReadonlyArray<ServerProviderModel> | undefined;
   readonly customModels: ReadonlyArray<CustomModelDefinition>;
 }): ReadonlyArray<ServerProviderModel> {
-  const liveCustomModelsBySlug = new Map(
-    Arr.filterMap(input.liveModels ?? [], (model) =>
-      model.isCustom ? Result.succeed([model.slug, model] as const) : Result.failVoid,
-    ),
-  );
-  const serverModels = input.liveModels?.filter((model) => !model.isCustom) ?? [];
-  const serverSlugs = new Set(serverModels.map((model) => model.slug));
-  const customModels = input.customModels.flatMap((entry) => {
-    if (serverSlugs.has(entry.slug)) return [];
-    const capabilities =
-      entry.capabilities ?? liveCustomModelsBySlug.get(entry.slug)?.capabilities ?? null;
-    return [
-      {
-        slug: entry.slug,
-        name: entry.name,
-        isCustom: true,
-        capabilities: filterCustomModelCapabilities(input.driver, capabilities),
-      },
-    ];
-  });
-  return [...serverModels, ...customModels];
+  return providerModelsForDisplay(input.liveModels, input.customModels, input.driver);
 }
 
 function ProviderAuthEmail(props: { readonly email: string | undefined }) {
@@ -625,7 +592,6 @@ interface ProviderInstanceCardProps {
 
 const EMPTY_ACP_PROJECTS: NonNullable<ProviderInstanceCardProps["acpProjects"]> = [];
 const NO_SECRET_SOURCES: ReadonlyArray<SecretSource> = [];
-const NO_CUSTOM_MODELS: ReadonlyArray<CustomModelDefinition> = [];
 
 /**
  * Every custom model save writes the whole list, so the next edit starts from the last list sent
@@ -753,23 +719,9 @@ export function ProviderInstanceCard({
   const driverKind: ProviderDriverKind | null = isProviderDriverKind(instance.driver)
     ? instance.driver
     : null;
-  const storedCustomModels =
-    instance.config !== null && typeof instance.config === "object"
-      ? (instance.config as Record<string, unknown>).customModels
-      : undefined;
   const [customModels, updateCustomModels] = useCustomModelSaves(
-    instance.driver === "antigravity"
-      ? NO_CUSTOM_MODELS
-      : readCustomModelEntries(storedCustomModels),
-    (next) => {
-      const nextConfig = nextConfigBlobWithValue(
-        instance.config,
-        "customModels",
-        next.map(toCustomModelSetting),
-      );
-      const { config: _omit, ...rest } = instance;
-      return onUpdate({ ...rest, config: nextConfig } as ProviderInstanceConfig);
-    },
+    readInstanceCustomModels(instance),
+    (next) => onUpdate(withCustomModels(instance, next)),
   );
   const modelsForDisplay = deriveProviderModelsForDisplay({
     driver: instance.driver,
@@ -1258,12 +1210,7 @@ export function ProviderInstanceCard({
             description={<UsageAccessReads driver={instance.driver} />}
             control={
               <SettingsSwitch
-                checked={
-                  liveProvider?.auth.endpoint &&
-                  (instance.driver === "codex" || instance.driver === "claudeAgent")
-                    ? instance.usageAccess === "allowed"
-                    : isProviderUsageAllowed(instance)
-                }
+                checked={providerUsageAccessEnabled(instance, liveProvider)}
                 disabled={readOnly}
                 onCheckedChange={(checked) => updateUsageAccess(Boolean(checked))}
                 aria-label={gt`Usage access for ${{ provider: displayName }}`}

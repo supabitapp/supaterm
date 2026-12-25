@@ -2,7 +2,7 @@ import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@supaterm/contract
 import { applyServerSettingsPatch } from "@supaterm/shared/serverSettings";
 import { describe, expect, it } from "vite-plus/test";
 
-import { sourceIdFromUrl } from "./AddUsageLimitSourceDialog.logic";
+import { usageSourceId } from "./usageSources.ts";
 
 describe("adding usage limit sources", () => {
   it.each([["http://proxy.test:8318/hub-a", "http://proxy.test:8318/hub-b"]])(
@@ -15,7 +15,7 @@ describe("adding usage limit sources", () => {
         [`${secondUrl}/extra`, "Third hub", "third-key"],
       ] as const;
       for (const [url, label, managementKey] of sources) {
-        const id = sourceIdFromUrl(url, settings.usageLimitSources);
+        const id = usageSourceId(url, settings.usageLimitSources);
         settings = applyServerSettingsPatch(settings, {
           usageLimitSources: {
             [id]: { kind: "cliproxy", url, label, managementKey, enabled: true },

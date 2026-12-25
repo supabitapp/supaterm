@@ -349,6 +349,15 @@
   ],
   "packageOverrides": [
     {
+      "name": "@microsoft/copilot-sdk",
+      "version": "2.0.16",
+      "sourceUrl": "https://github.com/github/copilot-sdk",
+      "generatedNotice": {
+        "licenseId": "MIT",
+        "copyrights": ["Copyright GitHub, Inc."]
+      }
+    },
+    {
       "name": "@nodable/entities",
       "version": "3.1.0",
       "sourceUrl": "https://github.com/nodable/val-parsers",

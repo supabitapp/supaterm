@@ -4,6 +4,7 @@ import type { CloudSpeechProvider } from "@supaterm/contracts/speech";
 import { acpRegistryClient } from "@supaterm/provider-acp-registry/client";
 import { makeProviderClientRegistry, type ProviderIcon } from "@supaterm/provider-core/client";
 import { modelShortName } from "@supaterm/provider-core/modelShortName";
+import { copilotClient } from "@supaterm/provider-copilot/client";
 import { cursorClient } from "@supaterm/provider-cursor/client";
 import { fxClient } from "@supaterm/provider-fx/client";
 import { grokClient } from "@supaterm/provider-grok/client";
@@ -76,6 +77,7 @@ export const providerClients = makeProviderClientRegistry([
   grokClient,
   fxClient,
   openCodeClient,
+  copilotClient,
   {
     driverKind: ProviderDriverKind.make("antigravity"),
     label: "Antigravity",

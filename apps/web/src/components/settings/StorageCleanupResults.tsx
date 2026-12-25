@@ -32,7 +32,9 @@ export function CleanupResults({
     })),
   );
   const showsSize = rows.some(
-    ({ entry }) => entry.outcome !== "failed" && (entry.bytes !== null || entry.files !== null),
+    ({ entry }) =>
+      entry.outcome !== "failed" &&
+      (entry.bytes !== null || entry.files !== null || entry.bytesFreed !== undefined),
   );
   const notes = reports.flatMap(({ label, report }) =>
     report.omittedCount > 0
@@ -127,6 +129,9 @@ export function CleanupResults({
                           <span className="tabular-nums text-muted-foreground">
                             {entry.bytes !== null && (
                               <span className="block">{formatBytes(entry.bytes)}</span>
+                            )}
+                            {entry.bytesFreed !== undefined && (
+                              <span className="block">{gt`${{ size: formatBytes(entry.bytesFreed) }} freed`}</span>
                             )}
                             {entry.files !== null && (
                               <span className="block">

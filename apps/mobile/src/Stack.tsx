@@ -114,8 +114,10 @@ import { SettingsClientStorageRouteScreen } from "./features/settings/SettingsCl
 import { SettingsDiagnosticsRouteScreen } from "./features/diagnostics/SettingsDiagnosticsRouteScreen";
 import { SettingsProviderEnvironmentsRouteScreen } from "./features/settings/SettingsProviderEnvironmentsRouteScreen";
 import { SettingsProviderAccountsRouteScreen } from "./features/settings/SettingsProviderAccountsRouteScreen";
+import { SettingsProviderModelsRouteScreen } from "./features/settings/SettingsProviderModelsRouteScreen";
 import { SettingsProviderRouteScreen } from "./features/settings/SettingsProviderRouteScreen";
 import { SettingsAccessRouteScreen } from "./features/settings/access/SettingsAccessRouteScreen";
+import { SettingsProviderSessionsRouteScreen } from "./features/settings/SettingsProviderSessionsRouteScreen";
 import { SettingsPairingLinkRouteScreen } from "./features/settings/access/SettingsPairingLinkRouteScreen";
 import { SettingsEnvironmentDetailRouteScreen } from "./features/settings/SettingsEnvironmentDetailRouteScreen";
 import { SettingsIssueTrackerRouteScreen } from "./features/settings/SettingsIssueTrackerRouteScreen";
@@ -132,6 +134,7 @@ import {
   SettingsScheduledTaskNewRouteScreen,
   SettingsScheduledTaskEditRouteScreen,
 } from "./features/settings/SettingsScheduledTasksRouteScreen";
+import { SettingsUsageSourceRouteScreen } from "./features/settings/SettingsUsageSourceRouteScreen";
 import { SettingsToolsServerRouteScreen } from "./features/settings/SettingsToolsServerRouteScreen";
 import { SettingsToolsRouteScreen } from "./features/settings/SettingsToolsRouteScreen";
 import {
@@ -199,6 +202,9 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   SettingsWorktrees: msg("Worktrees"),
   SettingsProviderAccounts: msg("Providers"),
   SettingsProviderEnvironments: msg("Account"),
+  SettingsUsageSource: msg("Usage source"),
+  SettingsProviderModels: msg("Models"),
+  SettingsProviderSessions: msg("Native sessions"),
   SettingsProvider: msg({ context: "settings page of one coding agent provider" })`Provider`,
   SettingsEnvironmentMaintenance: msg("Maintenance"),
   SettingsThreads: msg("Threads"),
@@ -324,8 +330,20 @@ const SETTINGS_SCREENS = {
     screen: SettingsProviderEnvironmentsRouteScreen,
     options: settingsPage(),
   }),
+  SettingsUsageSource: createNativeStackScreen({
+    screen: SettingsUsageSourceRouteScreen,
+    options: settingsPage(),
+  }),
+  SettingsProviderSessions: createNativeStackScreen({
+    screen: SettingsProviderSessionsRouteScreen,
+    options: settingsPage(),
+  }),
   SettingsProvider: createNativeStackScreen({
     screen: SettingsProviderRouteScreen,
+    options: settingsPage(),
+  }),
+  SettingsProviderModels: createNativeStackScreen({
+    screen: SettingsProviderModelsRouteScreen,
     options: settingsPage(),
   }),
   SettingsEnvironmentMaintenance: createNativeStackScreen({

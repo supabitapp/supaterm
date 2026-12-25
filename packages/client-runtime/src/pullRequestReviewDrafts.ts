@@ -3,7 +3,6 @@ import {
   PullRequestReviewCommentDraft as CommentSchema,
 } from "@supaterm/contracts/pullRequest";
 import * as Schema from "effect/Schema";
-import type { PullRequestParams } from "./usePullRequestDiff";
 
 export type PendingReviewComment = PullRequestReviewCommentDraft & {
   readonly id: string;
@@ -24,13 +23,23 @@ export function reviewDraftReplacement(draft: ReviewDraft, headSha: string | nul
     : { resetOnReload: { replacingDraftId: undefined } };
 }
 
-export function pullRequestReviewKey(params: PullRequestParams) {
+export function pullRequestReviewKey(
+  params: {
+    readonly environmentId: string;
+    readonly projectId: string;
+    readonly host?: string | undefined;
+    readonly repository: string;
+    readonly number: number;
+  },
+  discussionId?: string,
+) {
   return JSON.stringify([
     params.environmentId,
     params.projectId,
     params.host ?? "",
     params.repository,
     params.number,
+    ...(discussionId === undefined ? [] : [discussionId]),
   ]);
 }
 export const ReviewDraftDocument = Schema.Struct({

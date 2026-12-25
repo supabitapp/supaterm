@@ -36,6 +36,7 @@ const REAL_PROVIDERS = [
   "codex",
   "claudeAgent",
   "cursor",
+  "githubCopilot",
   "grok",
   "muse",
   "pi",

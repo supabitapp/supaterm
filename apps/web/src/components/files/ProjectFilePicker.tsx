@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import { projectPanelPath } from "@supaterm/client-runtime/project-entry-path";
 
 import { useActiveProjectTarget, type ActiveProjectTarget } from "~/hooks/useActiveProjectTarget";
 import { useDelayedStatus } from "~/hooks/useDelayedStatus";
@@ -126,7 +127,7 @@ function OpenProjectFilePicker(props: ProjectFilePickerProps & { target: ActiveP
     ),
     icon: <PierreEntryIcon pathValue={match.path} kind="file" theme={resolvedTheme} />,
     run: async () => {
-      useRightPanelStore.getState().openFile(target.threadRef, match.path);
+      useRightPanelStore.getState().openFile(target.threadRef, projectPanelPath(match.path));
     },
   }));
 

@@ -4,7 +4,7 @@ import { type ReactNode, useSyncExternalStore } from "react";
 import { cn } from "~/lib/utils";
 import { environmentIdsKey } from "~/state/environmentAtomList";
 import { environmentUpdateStatesAtom } from "~/state/server";
-import { useServerUpdate } from "../ServerUpdateAction";
+import { ServerUpdateErrorText, useServerUpdate } from "../ServerUpdateAction";
 import { Button } from "../ui/button";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
@@ -223,7 +223,9 @@ export function SidebarUpdateCapsule({
                 </span>
               </div>
               {machine.failure !== null ? (
-                <span className="break-words text-muted-foreground">{machine.failure}</span>
+                <span className="break-words text-muted-foreground">
+                  <ServerUpdateErrorText message={machine.failure} />
+                </span>
               ) : null}
             </div>
           ))}

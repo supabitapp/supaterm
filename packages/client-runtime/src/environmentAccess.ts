@@ -22,7 +22,11 @@ import {
 import type { AuthSessionId, EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { RelayConnectionInfo, RelayPairingWords } from "@supaterm/contracts/relay";
 import type { AdvertisedEndpoint } from "@supaterm/contracts/remoteAccess";
-import type { ServerDirectEndpoint } from "@supaterm/contracts/server";
+import {
+  resolveEnvironmentMachineKind,
+  type ServerDirectEndpoint,
+} from "@supaterm/contracts/server";
+import { allowsPreviewTunnel } from "@supaterm/contracts/managedPolicy";
 import type { ServerSettings } from "@supaterm/contracts/settings";
 import { createAdvertisedEndpoint } from "@supaterm/shared/advertisedEndpoint";
 import { isLocalLoopbackHost, isWildcardHost } from "@supaterm/shared/hostClassification";
@@ -39,6 +43,10 @@ import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { mSource, msg, part as gtPart, plural, type M, type Msg } from "gt-i18n";
 
+import { managedCapabilityDenial } from "./contractLabels.ts";
+import { managedSettingDenial } from "./managedPolicy.ts";
+import type { MatrixEnvironment } from "./environmentMatrix.ts";
+import type { SwitchTarget } from "./scopedSwitch.ts";
 import type { ConnectionCatalogEntry } from "./connection/catalog.ts";
 import type { EnvironmentPresentation } from "./connection/presentation.ts";
 import type { PreparedConnection } from "./connection/model.ts";
@@ -304,7 +312,7 @@ export function canRevokeOtherClients(
 
 /** Shown before a revoke. */
 export function revokeClientConsequence(resolve: M = mSource): string {
-  return resolve(msg("It disconnects now and needs a new pairing link to connect again."));
+  return resolve(msg("It disconnects now. Paired devices need a new link to reconnect."));
 }
 
 export function revokeOtherClientsConsequence(resolve: M = mSource): string {
@@ -773,6 +781,40 @@ export interface AccessEnvironmentChoice {
   readonly environmentId: EnvironmentId;
   readonly label: string;
   readonly connected: boolean;
+}
+
+export function previewTunnelTarget(
+  selected:
+    | (Pick<EnvironmentPresentation, "connection" | "serverConfig"> & {
+        readonly environmentId: EnvironmentId;
+        readonly label: string;
+      })
+    | null
+    | undefined,
+  writable: boolean,
+  resolve: M,
+): SwitchTarget<MatrixEnvironment> | null {
+  const config = selected?.serverConfig;
+  if (
+    selected?.connection.phase !== "connected" ||
+    !config?.environment.capabilities.previewTunnelSetting
+  )
+    return null;
+  const policy = config.managedPolicy;
+  const blocked =
+    managedCapabilityDenial(policy, "previewTunnel", resolve) ??
+    managedSettingDenial([policy], ["enablePreviewTunnel"], resolve) ??
+    (writable ? null : msg("This connection does not have permission to manage access."));
+  return {
+    environment: {
+      environmentId: selected.environmentId,
+      label: selected.label,
+      machine: resolveEnvironmentMachineKind(config),
+      online: true,
+    },
+    on: allowsPreviewTunnel(config),
+    blocked: { on: blocked, off: blocked },
+  };
 }
 
 /** The environments whose access a client can show, connected ones first and otherwise as listed. */

@@ -96,6 +96,20 @@ describe.each([false, true])("composer list keys (rich text: %s)", (richText) =>
   );
 });
 
+it.each([
+  ["README.md", true],
+  ["README.md an", false],
+])("Escape for an @%s search without results is taken: %s", (query, taken) => {
+  const { input } = setup(`@${query}`, true);
+  const { onComposerCommandKey: onKey } = composerCommandKeyHandler({
+    ...input,
+    resolveActiveComposerTrigger: () => ({
+      trigger: { kind: "path", query, rangeStart: 0, rangeEnd: query.length + 1 },
+    }),
+  });
+  expect(onKey("Escape", keyEvent("Escape", false))).toBe(taken);
+});
+
 describe("composer menu arrows", () => {
   const modelItem: ComposerCommandItem = {
     id: "model",

@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   clearSubmittedReview,
+  pullRequestReviewKey,
   reviewDraftReplacement,
   type ReviewDraft,
-} from "./pullRequestReviewDrafts";
+} from "./pullRequestReviewDrafts.ts";
 const comment = {
   id: "one",
   path: "renamed.ts",
@@ -43,4 +44,11 @@ describe("mobile review draft recovery", () => {
       resetOnReload: { replacingDraftId: undefined },
     });
   });
+});
+
+it("keys an unsent reply by its discussion, apart from the review and other discussions", () => {
+  const params = { environmentId: "mac", projectId: "app", repository: "acme/app", number: 7 };
+  expect(pullRequestReviewKey(params)).toBe('["mac","app","","acme/app",7]');
+  expect(pullRequestReviewKey(params, "one")).not.toBe(pullRequestReviewKey(params));
+  expect(pullRequestReviewKey(params, "one")).not.toBe(pullRequestReviewKey(params, "two"));
 });

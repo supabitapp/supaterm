@@ -35,7 +35,10 @@ import {
 } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 
-import { pullRequestReviewKey, reviewDraftReplacement } from "./pullRequestReviewDrafts";
+import {
+  pullRequestReviewKey,
+  reviewDraftReplacement,
+} from "@supaterm/client-runtime/pull-request-review-drafts";
 
 import { RegistryContext } from "@effect/atom-react";
 import * as AsyncResult from "effect/reactivity/AsyncResult";

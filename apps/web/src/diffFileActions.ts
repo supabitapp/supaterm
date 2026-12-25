@@ -1,3 +1,4 @@
+import { projectPanelPath } from "@supaterm/client-runtime/project-entry-path";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { joinPath } from "@supaterm/shared/fileLinks";
 import {
@@ -130,7 +131,7 @@ export function openDiffFilePrimaryAction({
   if (!workspaceFilePath) return;
 
   if (threadRef) {
-    useRightPanelStore.getState().openFile(threadRef, workspaceFilePath);
+    useRightPanelStore.getState().openFile(threadRef, projectPanelPath(workspaceFilePath));
     return;
   }
 

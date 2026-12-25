@@ -1,5 +1,5 @@
 import { ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts/environment";
-import { describe, it } from "@effect/vitest";
+import { describe, expect, it } from "@effect/vitest";
 
 import * as Story from "../testkit/story/Story.ts";
 
@@ -613,4 +613,45 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
       );
     },
   );
+
+  it.effect("redials at once on resume while the interrupted retry's socket is opening", () => {
+    const box = Story.Host.define("env-wake-socket-opening", {
+      label: "Workstation",
+      httpBaseUrl: "https://wake-socket-opening.example.test",
+    });
+    const holdSocketOpen = (hold: boolean) =>
+      Story.Host.configure(box, `hold socket open: ${hold}`, (host) => {
+        host.endpointBehavior().socketOpenSilent = hold;
+      });
+    let socketsSoonAfterWake = 0;
+
+    return Story.make({
+      name: "resume-while-socket-opening",
+      hosts: [box],
+    })(
+      Story.Client.registerBearer(box),
+      Story.Client.awaitConnected(box, { minGeneration: 1 }),
+
+      Auth.rememberCounts(box),
+      holdSocketOpen(true),
+      Story.Host.dropSockets(box),
+      Story.Client.awaitPhase(box, "backoff"),
+      Story.advance("400 millis"),
+      Auth.expectCounts(box, { socketsDelta: 1 }),
+
+      holdSocketOpen(false),
+      Story.Network.wakeup("application-resumed"),
+      Story.settle(),
+      Story.advance("100 millis"),
+      Story.Host.configure(box, "record sockets 100 ms after the wake", (host) => {
+        socketsSoonAfterWake = host.sockets.length;
+      }),
+      // Asserting while the old attempt still closes would hang teardown on the paused clock.
+      Story.advance("1 second"),
+      Story.Client.awaitConnected(box, { minGeneration: 2 }),
+      Story.do("the wake redialed within 100 ms", () => {
+        expect(socketsSoonAfterWake).toBe(3);
+      }),
+    );
+  });
 });

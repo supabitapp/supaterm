@@ -1,3 +1,19 @@
+import * as RelayCompanion from "../relay/RelayCompanion.ts";
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as PeerLinks from "../peer/PeerLinks.ts";
+import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
+import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
+import * as TextGeneration from "../textGeneration/TextGeneration.ts";
+import * as WorkflowAgentThreads from "../workflows/WorkflowAgentThreads.ts";
+import * as WorkflowStore from "../workflows/WorkflowStore.ts";
+import * as MilestoneHub from "../milestones/MilestoneHub.ts";
+import * as ThreadIssueService from "./ThreadIssueService.ts";
+import * as ThreadLaunchService from "./ThreadLaunchService.ts";
+import * as CommandReceiptStore from "./CommandReceiptStore.ts";
+import * as IdAllocator from "@supaterm/provider-core/server/IdAllocator";
+import { agentMessageId, WorkflowAgents } from "../workflows/WorkflowAgents.ts";
+import { WorkflowForge, unavailable as unavailableForge } from "../workflows/WorkflowForge.ts";
+import * as IrohHelper from "../iroh/IrohHelper.ts";
 import { ATTACHMENT_ONLY_BOOTSTRAP_PROMPT } from "@supaterm/shared/composerContextReferences";
 import { createOrchestrationV2TurnItemVisibility } from "@supaterm/shared/orchestrationV2Timeline";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
@@ -4784,6 +4800,129 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
     }).pipe(Effect.provide(Layer.fresh(layerTest))),
   );
 
+  it.effect.each([
+    { workspace: "root", trigger: "startup", createdBy: "user" },
+    { workspace: "root", trigger: "shutdown", createdBy: "user" },
+    { workspace: "existing_worktree", trigger: "startup", createdBy: "user" },
+    { workspace: "existing_worktree", trigger: "shutdown", createdBy: "user" },
+    { workspace: "unbound_worktree", trigger: "startup", createdBy: "user" },
+    { workspace: "root", trigger: "startup", createdBy: "agent" },
+  ] as const)(
+    "[#65347] a $trigger during $workspace preparation keeps the first $createdBy message sendable",
+    ({ workspace, trigger, createdBy }) =>
+      Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const recovery = yield* ProviderRuntimeRecoveryService.ProviderRuntimeRecoveryService;
+        const threadId = ThreadId.make(`restart-preparing-${workspace}-${trigger}`);
+        const projectId = ProjectId.make(`${threadId}:project`);
+        yield* seedProject({
+          projectId,
+          title: "Project",
+          workspaceRoot: process.cwd(),
+          defaultModelSelection: modelSelection,
+          createdAt: DateTime.formatIso(yield* DateTime.now),
+        });
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          commandId: CommandId.make(`${threadId}:create`),
+          threadId,
+          projectId,
+          title: "First message",
+          createdBy,
+          creationSource: createdBy === "agent" ? "mcp" : "web",
+          modelSelection,
+          runtimeMode: "full-access",
+          branch: null,
+          worktreePath: workspace === "existing_worktree" ? process.cwd() : null,
+          initialMessage: {
+            messageId: MessageId.make(`${threadId}:first`),
+            text: "Reply with ONE",
+            attachments: [],
+            workspaceStrategy:
+              workspace === "root"
+                ? { type: "root" }
+                : { type: "existing_worktree", worktreePath: process.cwd() },
+          },
+        });
+        const before = yield* orchestrator.getThreadProjection(threadId);
+        assert.equal(before.runs[0]?.status, "preparing");
+        yield* recovery.reconcile(trigger);
+        const after = yield* orchestrator.getThreadProjection(threadId);
+        const run = after.runs[0]!;
+        assert.include(run, { status: "queued", queueHeld: true });
+        assert.equal(after.thread.worktreePath, workspace === "root" ? null : process.cwd());
+        assert.equal(after.nodes.find((node) => node.id === run.rootNodeId)?.status, "pending");
+        assert.isFalse(
+          after.turnItems.some(
+            (item) => item.type === "command_execution" && item.status === "running",
+          ),
+        );
+        yield* orchestrator.dispatch({
+          type: "queued-run.start",
+          commandId: CommandId.make(`${threadId}:send-now`),
+          threadId,
+          runId: run.id,
+        });
+        const sent = yield* orchestrator.getThreadProjection(threadId);
+        assert.equal(sent.runs.length, 1);
+        assert.include(sent.runs[0], { id: run.id, status: "starting" });
+        assert.equal(sent.checkpointScopes[0]?.cwd, process.cwd());
+      }).pipe(Effect.provide(Layer.fresh(layerTest))),
+  );
+
+  it.effect.each(["workflow", "delegated", "scheduled"] as const)(
+    "a restart during preparation still ends the first message of a %s thread",
+    (kind) =>
+      Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const recovery = yield* ProviderRuntimeRecoveryService.ProviderRuntimeRecoveryService;
+        const threadId = ThreadId.make(`restart-preparing-${kind}`);
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          commandId: CommandId.make(`${threadId}:create`),
+          threadId,
+          projectId: ProjectId.make(`${threadId}:project`),
+          title: "First message",
+          createdBy: "agent",
+          creationSource: "mcp",
+          modelSelection,
+          runtimeMode: "full-access",
+          branch: null,
+          worktreePath: null,
+          ...(kind === "workflow"
+            ? {
+                workflowRun: {
+                  environmentId: EnvironmentId.make("env"),
+                  runId: "run",
+                  workflow: "review",
+                  step: "triage",
+                },
+              }
+            : {}),
+          ...(kind === "delegated"
+            ? {
+                linkOrigin: { sessionId: "link", label: "Laptop" },
+                delegatedFrom: {
+                  environmentId: EnvironmentId.make("env"),
+                  threadId: ThreadId.make("parent"),
+                  title: "Parent",
+                },
+              }
+            : {}),
+          initialMessage: {
+            messageId: MessageId.make(`${threadId}:first`),
+            ...(kind === "scheduled" ? { scheduledTaskId: ScheduledTaskId.make("nightly") } : {}),
+            text: "Reply with ONE",
+            attachments: [],
+            workspaceStrategy: { type: "root" },
+          },
+        });
+        yield* recovery.recover;
+        const { runs } = yield* orchestrator.getThreadProjection(threadId);
+        assert.equal(runs[0]?.status, "cancelled");
+      }).pipe(Effect.provide(Layer.fresh(layerTest))),
+  );
+
   it.effect("[#60350] a planned restart sends the first message once, up to three attempts", () =>
     Effect.gen(function* () {
       const recovery = yield* ProviderRuntimeRecoveryService.ProviderRuntimeRecoveryService;
@@ -8267,3 +8406,166 @@ it.layer(layerQueueResumeDisabledInstanceTest)(
     );
   },
 );
+
+const layerThreadLaunchBase = ThreadLaunchService.layer.pipe(
+  Layer.provide(
+    Layer.mergeAll(
+      layerProjectSetupScriptRunnerNoScript,
+      ManagedProjectFolders.layer,
+      CommandReceiptStore.layer,
+      RuntimeLayer.layerEventSink,
+      IdAllocator.layer,
+    ),
+  ),
+);
+const layerServerEnvironmentTest = Layer.succeed(ServerEnvironment.ServerEnvironment, {
+  getEnvironmentId: Effect.succeed(EnvironmentId.make("runtime-layer-test")),
+  getDescriptor: Effect.die("unused ServerEnvironment.getDescriptor"),
+});
+const layerWorkflowAgentThreadsDependencies = Layer.mergeAll(
+  layerThreadLaunchBase,
+  ThreadIssueService.layer,
+  PeerMcpClient.layer.pipe(
+    Layer.provideMerge(PeerLinks.layer),
+    Layer.provide(RelayCompanion.layer.pipe(Layer.provide(IrohHelper.layer))),
+  ),
+).pipe(
+  Layer.provideMerge(
+    Layer.mergeAll(
+      ProviderRegistry.layerEmpty,
+      layerTerminalManagerTest,
+      TextGeneration.layer.pipe(Layer.provide(ProviderInstallationGate.layer)),
+      ServerSecretStore.layer,
+      layerServerEnvironmentTest,
+      layerCheckpointStoreTest,
+      layerGitWorkflowTest,
+    ),
+  ),
+  Layer.provideMerge(
+    Layer.mergeAll(
+      ServerSettings.layerTest(),
+      layerTestProviderInstanceRegistry,
+      layerPlatformTest,
+    ),
+  ),
+  Layer.provideMerge(ManagedPolicy.layerTest()),
+  Layer.provide(Layer.mergeAll(NodeCrypto.layer, NodeServices.layer, layerServerConfig)),
+);
+const layerWorkflowAgentThreads = WorkflowAgentThreads.layer.pipe(
+  Layer.provide(
+    Layer.mergeAll(
+      layerWorkflowAgentThreadsDependencies,
+      Layer.succeed(WorkflowForge, unavailableForge),
+    ),
+  ),
+);
+it.layer(layerSharedApplicationDataPlaneTest)("workflow agent steps", (it) => {
+  it.effect.each([
+    { name: "new", outcome: "starting", cancelled: false, recorded: true },
+    { name: "continued", outcome: "starting", cancelled: false, recorded: true },
+    { name: "unrecorded", outcome: "starting", cancelled: false, recorded: false },
+    { name: "cancelled", outcome: "cancelled", cancelled: true, recorded: true },
+    { name: "cancelled-unrecorded", outcome: "cancelled", cancelled: true, recorded: false },
+  ] as const)(
+    "leaves a workflow step's unstarted prompt $outcome after a restart: $name",
+    ({ name: kind, outcome, cancelled, recorded }) =>
+      Effect.gen(function* () {
+        const projects = yield* ProjectService.ProjectService;
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const recovery = yield* ProviderRuntimeRecoveryService.ProviderRuntimeRecoveryService;
+        const outbox = yield* EffectOutbox.EffectOutboxV2;
+        const eventSink = yield* EventSink.EventSinkV2;
+        const agents = yield* WorkflowAgents;
+        const store = yield* WorkflowStore.WorkflowStore;
+        const runId = `workflow-resend-${kind}`;
+        const projectId = ProjectId.make(`workflow-resend-${kind}`);
+        const continuedThreadId = ThreadId.make(`workflow-resend-${kind}`);
+        yield* projects.create({
+          commandId: CommandId.make(`${projectId}:project`),
+          projectId,
+          title: "Workflow resend",
+          workspaceRoot: `/tmp/${projectId}`,
+        });
+        if (kind !== "new") {
+          yield* orchestrator.dispatch({
+            type: "thread.create",
+            createdBy: "user",
+            creationSource: "web",
+            commandId: CommandId.make(`${continuedThreadId}:thread`),
+            threadId: continuedThreadId,
+            projectId,
+            title: "Workflow resend",
+            modelSelection,
+            runtimeMode: "full-access",
+            branch: null,
+            worktreePath: null,
+          });
+        }
+        const step = {
+          key: `${runId}/step/0`,
+          origin: { runId, workflow: "resend", step: "step" },
+          title: "Step",
+          prompt: "Do the step.",
+          outputSchema: undefined,
+          model: modelSelection,
+          project: kind === "new" ? projectId : undefined,
+          environment: undefined,
+          thread: kind !== "new" ? continuedThreadId : undefined,
+        };
+        yield* store.runStarted({
+          runId,
+          workflow: "resend",
+          version: 1,
+          engineTag: "resend@1",
+          idempotencyKey: kind,
+          input: {},
+        });
+        yield* store.stepStarted(runId, "step", "agent", agentMessageId(step.key));
+        const turn = yield* agents.start(step);
+        if (recorded) yield* store.stepThread(runId, "step", turn.threadId, null, turn.turnId);
+        if (cancelled) yield* store.runEnded(runId, "cancelled", null, null);
+        const threadId = ThreadId.make(turn.threadId);
+        yield* eventSink.stream({ threadId, afterSequence: 0 }).pipe(
+          Stream.filter(
+            ({ event }) =>
+              (event.type === "run.created" || event.type === "run.updated") &&
+              event.payload.id === turn.turnId &&
+              event.payload.status === "starting",
+          ),
+          Stream.runHead,
+        );
+
+        yield* recovery.recover;
+
+        assert.deepEqual(
+          (yield* orchestrator.getThreadProjection(threadId)).runs.map((run) => [
+            run.id,
+            run.status,
+          ]),
+          [[turn.turnId, outcome]],
+        );
+        const resends = yield* outbox.listByCommandId(
+          CommandId.make(`command:restart-resend:${turn.turnId}`),
+        );
+        assert.deepEqual(
+          resends.map((effect) => [effect.status, effect.request]),
+          cancelled
+            ? []
+            : [["pending", { type: "provider-turn.start", runId: RunId.make(turn.turnId) }]],
+        );
+        if (!cancelled) {
+          assert.deepEqual(yield* store.runningThreads(runId), [
+            { name: "step", turn: { threadId, turnId: turn.turnId } },
+          ]);
+        }
+        assert.deepEqual(yield* agents.start(step), turn);
+      }).pipe(
+        Effect.provide(
+          Layer.merge(
+            layerWorkflowAgentThreads,
+            WorkflowStore.layer.pipe(Layer.provide(MilestoneHub.layer)),
+          ),
+        ),
+      ),
+  );
+});

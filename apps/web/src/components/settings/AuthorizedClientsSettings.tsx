@@ -639,7 +639,7 @@ const ConnectedClientListRow = memo(function ConnectedClientListRow({
               disabled={!canRevoke}
               pending={revokingClientSessionId === clientSession.sessionId}
               tooltip={gt`Revoke this client's access`}
-              armedTooltip={gt`Click again to revoke ${{ client: primaryLabel }}. It will need a new pairing link to reconnect.`}
+              armedTooltip={gt`Click again to revoke ${{ client: primaryLabel }}. Paired devices need a new link to reconnect.`}
               onRevoke={() => onRevokeSession(clientSession.sessionId)}
             />
           </div>
@@ -685,7 +685,7 @@ export function RevokeOtherClientsButton({
         label={gt`Revoke others`}
         pending={isRevokingOtherClients}
         tooltip={gt`Revoke access for every client except this one`}
-        armedTooltip={gt`Click again to revoke every other client. Each will need a new pairing link to reconnect.`}
+        armedTooltip={gt`Click again to revoke every other client. Paired devices need a new link to reconnect.`}
         onRevoke={onRevokeOtherClients}
       />
     </div>

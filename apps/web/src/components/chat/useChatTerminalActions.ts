@@ -23,6 +23,7 @@ import { MAX_TERMINALS_PER_GROUP } from "../../types";
 import {
   selectThreadRightPanelState,
   type RightPanelSurface,
+  startPanelOpen,
   useRightPanelStore,
 } from "../../rightPanelStore";
 import { openUrlInPreview } from "../../browser/openFileInPreview";
@@ -254,6 +255,7 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
       return;
     }
 
+    const openPanel = startPanelOpen();
     const launched = terminalActions.launchTerminal({
       place: (terminalId) =>
         reusableTerminalId === null
@@ -336,6 +338,7 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
         threadRef: activeThreadRef,
         url: previewUrl,
         openPreview,
+        openPanel,
       });
       if (previewResult._tag === "Failure" && !isAtomCommandInterrupted(previewResult)) {
         const error = squashAtomCommandFailure(previewResult);

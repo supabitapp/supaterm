@@ -21,7 +21,7 @@ import {
 import {
   countUpdatedProviders,
   type ProviderUpdateRunOutcome,
-} from "../ProviderUpdateLaunchNotification.logic";
+} from "@supaterm/client-runtime/provider-update-all";
 import type { ServerUpdateOutcome, ServerUpdateTarget } from "../ServerUpdateAction";
 import { type MessageResolver } from "~/i18n/messages";
 

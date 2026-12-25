@@ -12,7 +12,6 @@ import type {
   PullRequestThreadCommentsResult,
 } from "@supaterm/contracts/pullRequest";
 import type {
-  ThreadPullRequestKey,
   ThreadPullRequestLink,
   ThreadPullRequestWatch,
 } from "@supaterm/contracts/threadPullRequest";
@@ -52,6 +51,7 @@ import {
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
+import * as AgentPullRequestEnds from "./AgentPullRequestEnds.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import {
@@ -62,7 +62,7 @@ import {
   pullRequestWatchMessage,
 } from "./pullRequestWatch.ts";
 
-type AgentEnd = (key: ThreadPullRequestKey, state: PullRequestDetail["state"]) => boolean;
+type AgentEnd = AgentPullRequestEnds.AgentPullRequestEnd["matches"];
 
 function closedByCommand(input: string): AgentEnd | undefined {
   if (!isChangeRequestCloseCommand(input)) return undefined;
@@ -97,7 +97,8 @@ export const mergedByTool = (
       targets.add(threadPullRequestKeyOf({ host, repository, number: layer }));
     }
   }
-  return (key, state) => state === "merged" && targets.has(threadPullRequestKeyOf(key));
+  return (key, state) =>
+    (state === undefined || state === "merged") && targets.has(threadPullRequestKeyOf(key));
 };
 
 /** Full sweeps spend the account's shared host quota on reviews as well as CI. */
@@ -308,6 +309,7 @@ function watchesEqual(left: ThreadPullRequestWatch, right: ThreadPullRequestWatc
     left.checksAwaitedSince === right.checksAwaitedSince &&
     left.checksPending === right.checksPending &&
     (left.notStartedAnnounced ?? []).join("\n") === (right.notStartedAnnounced ?? []).join("\n") &&
+    left.checksExpected === right.checksExpected &&
     left.until === right.until
   );
 }
@@ -398,14 +400,7 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
   // A pass reads watches and records new ones, so passes must not overlap.
   const passes = Semaphore.makeUnsafe(1);
   const lastReads = new Map<string, LastRead>();
-  /**
-   * Each thread's merge and close commands, by item, with the pull requests each names. One stays
-   * while it runs and, if it succeeded, until the read at its end is done.
-   */
-  const agentEnds = new Map<
-    ThreadId,
-    Map<string, { readonly matches: AgentEnd; readonly succeeded: boolean }>
-  >();
+  const { byThread: agentEnds } = yield* AgentPullRequestEnds.AgentPullRequestEnds;
   const agentEndsOf = (target: WatchTarget, state: PullRequestDetail["state"]) =>
     [...(agentEnds.get(target.thread.id)?.values() ?? [])].filter(({ matches }) =>
       matches(target.link, state),

@@ -17,6 +17,7 @@ import {
 } from "@supaterm/client-runtime/state/runtime";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useProjects } from "../../state/entities";
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -33,6 +34,7 @@ import {
 } from "./new-task-branch-checkout";
 import { draftFlowRoute, liveNewTaskFlowKeys } from "./new-task-flow-state";
 import { NewTaskFlowProvider } from "./new-task-flow-provider";
+import { useEnvironmentProjectsLoading } from "./use-environment-projects-loading";
 import { AppBar } from "../../components/ui/AppBar";
 import { useWorkspaceBackNavigation } from "../layout/workspace/useAndroidWorkspaceNavigation";
 
@@ -142,6 +144,23 @@ export function NewTaskDraftRouteScreen({ route }: StaticScreenProps<NewTaskDraf
   const needsPreparation = Boolean(initialProjectRef.branch && !pendingTaskId && !draftId);
   const waitingForProject = !project && catalogState.awaitingProjects;
 
+  const incomingShareId = Array.isArray(params.incomingShareId)
+    ? params.incomingShareId[0]
+    : params.incomingShareId;
+  const routeEnvironmentLoading = useEnvironmentProjectsLoading(
+    incomingShareId && initialProjectRef.environmentId
+      ? EnvironmentId.make(initialProjectRef.environmentId)
+      : null,
+  );
+  // Other environments can load first; the draft would fall back to one of their projects.
+  const waitingForShareProject = Boolean(
+    incomingShareId &&
+    initialProjectRef.environmentId &&
+    initialProjectRef.projectId &&
+    !checkoutProject &&
+    routeEnvironmentLoading,
+  );
+
   // The checkout is keyed by its request, so a reconnect that drops and
   // restores the project reads the same checkout instead of running another.
   const checkoutKey =
@@ -202,22 +221,18 @@ export function NewTaskDraftRouteScreen({ route }: StaticScreenProps<NewTaskDraf
 
   return (
     <NewTaskFlowProvider route={flowRoute}>
-      {preparingBranch ? (
+      {waitingForShareProject || preparingBranch ? (
         <ThreadScreenFallback header={<AppBar title={gt`New thread`} onBack={goBack} />}>
           <View className="flex-1 items-center justify-center bg-screen">
             <Text className="text-foreground">
-              <T>Switching branch...</T>
+              {waitingForShareProject ? gt`Connecting to environment` : <T>Switching branch...</T>}
             </Text>
           </View>
         </ThreadScreenFallback>
       ) : (
         <NewTaskDraftScreen
           initialProjectRef={preparedProjectRef}
-          incomingShareId={
-            Array.isArray(params.incomingShareId)
-              ? params.incomingShareId[0]
-              : params.incomingShareId
-          }
+          incomingShareId={incomingShareId}
           pendingTaskId={pendingTaskId}
           draftId={draftId}
         />

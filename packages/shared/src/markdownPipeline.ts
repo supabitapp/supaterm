@@ -1,5 +1,6 @@
 import { isLocalEditorFileUrl, LOCAL_FILE_LINK_SCHEMES } from "@supaterm/contracts/editor";
 import type { Paragraph, PhrasingContent, Root, RootContent } from "mdast";
+import { ascendingRangeLookup, type MarkdownRange } from "./markdownRanges.ts";
 import { remarkKeepWindowsPathDestinations } from "./markdownWindowsPaths.ts";
 import {
   type Pluggable,
@@ -39,7 +40,7 @@ import {
 } from "./markdownLinks.ts";
 import { remarkEndAutolinksAtScriptPunctuation } from "./markdownScriptPunctuationAutolinks.ts";
 import { CHAT_MARKDOWN_TAG_NAMES } from "./markdownSanitizeTags.ts";
-import { isWindowsAbsolutePath, isWindowsDrivePath } from "./path.ts";
+import { isWindowsAbsolutePath } from "./path.ts";
 import { THREAD_LINK_PROTOCOL } from "./threadLinks.ts";
 
 export { remarkEnableOrderedListNumbers } from "./markdownOrderedListNumbers.ts";
@@ -696,17 +697,14 @@ function remarkLinkAbsoluteFilePaths(): Transformer<Root> {
         }
         const parts: PhrasingContent[] = [];
         let offset = 0;
-        for (const { index, path } of absoluteFilePathMatches(child.value)) {
+        for (const { index, path, href, isDrivePath } of absoluteFilePathMatches(child.value)) {
           if (index > offset) parts.push({ type: "text", value: child.value.slice(offset, index) });
           parts.push({
             type: "link",
-            // A path in prose holds no escapes: `%20` in it is part of the file's name.
-            url: path.replaceAll("%", "%25"),
+            url: href,
             children: [{ type: "text", value: path }],
             // Chat keeps a prose `C:\x` as text on a host that cannot open drive paths.
-            ...(isWindowsDrivePath(path)
-              ? { data: { hProperties: { dataBareDrivePath: "" } } }
-              : {}),
+            ...(isDrivePath ? { data: { hProperties: { dataBareDrivePath: "" } } } : {}),
           });
           offset = index + path.length;
         }
@@ -785,7 +783,9 @@ export function remarkAssistantInsights(this: Processor) {
     const bom = text.startsWith("\uFEFF") ? "\uFEFF" : "";
     const source = text.slice(bom.length);
     if (!source.includes("★ Insight")) return;
-    const protectedRanges: { start: number; end: number; code: boolean }[] = [];
+    // A parent starts no later than its children, so both lists are sorted by start.
+    const codeRanges: Array<MarkdownRange> = [];
+    const codeAndQuoteRanges: Array<MarkdownRange> = [];
     const inspect = (node: RootContent | PhrasingContent) => {
       const start = node.position?.start.offset;
       const end = node.position?.end.offset;
@@ -794,11 +794,14 @@ export function remarkAssistantInsights(this: Processor) {
           node.type === "code" ||
           node.type === "html" ||
           (node.type === "inlineCode" && node.position?.start.line !== node.position?.end.line);
-        if (code || node.type === "blockquote") protectedRanges.push({ start, end, code });
+        if (code) codeRanges.push([start, end]);
+        if (code || node.type === "blockquote") codeAndQuoteRanges.push([start, end]);
       }
       if ("children" in node) node.children.forEach(inspect);
     };
     tree.children.forEach(inspect);
+    const blocksClosing = ascendingRangeLookup(codeRanges);
+    const blocksOpening = ascendingRangeLookup(codeAndQuoteRanges);
     const starts = new Set<number>();
     const offsets: { original: number; rewritten: number; prefix: number }[] = [];
     let indent: string | undefined;
@@ -808,10 +811,7 @@ export function remarkAssistantInsights(this: Processor) {
       const value = line.replace(/[\r\n]+$/u, "");
       const blocked =
         value.includes("───") &&
-        protectedRanges.some(
-          (range) =>
-            original >= range.start && original < range.end && (indent === undefined || range.code),
-        );
+        (indent === undefined ? blocksOpening(original) : blocksClosing(original));
       const opening =
         indent === undefined && !blocked
           ? /^( {0,3})(`?)★ Insight[ \t]+─{3,}\2[ \t]*$/u.exec(value)

@@ -115,13 +115,13 @@ export function resolveSidebarRouteReveal<T extends RevealableThread>(input: {
   readonly scope: SidebarScope;
   readonly delegatedUnderParent: ReadonlySet<string>;
   readonly findThread: (key: string) => T | undefined;
-}): { readonly pendingKey: string | null; readonly widensScope: boolean } {
+}): { readonly pendingKey: string | null; readonly hiddenThread: T | null } {
   const { reveal, routeKey, scope, delegatedUnderParent, findThread } = input;
   const pendingKey = pendingSidebarRouteReveal(reveal, routeKey, input.routeKeyInPlace);
   const thread = pendingKey === null ? undefined : findThread(pendingKey);
-  const widensScope =
+  const hiddenByScope =
     thread !== undefined &&
     filterSidebarV2VisibleThreads([thread], scope, delegatedUnderParent).length === 0 &&
     filterSidebarV2VisibleThreads([thread], ALL_SIDEBAR_SCOPE, delegatedUnderParent).length === 1;
-  return { pendingKey, widensScope };
+  return { pendingKey, hiddenThread: hiddenByScope ? thread : null };
 }

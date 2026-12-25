@@ -32,6 +32,7 @@ export interface ChangeRequestLink {
   readonly repository: string;
   readonly number: number;
   readonly authority?: string;
+  readonly serverPath?: string;
 }
 
 /**
@@ -57,6 +58,7 @@ export interface CommitLink {
   readonly repository: string;
   readonly sha: string;
   readonly authority?: string;
+  readonly serverPath?: string;
 }
 
 export interface CommitUrlInput extends Omit<ChangeRequestUrlInput, "number"> {
@@ -751,8 +753,11 @@ export interface SourceControlDefinitionRegistry {
   readonly hostLabelForChangeRequestUrl: (url: string) => string;
   readonly isSameChangeRequest: (left: string, right: string) => boolean;
   readonly changeRequestUrlFromReferenceAutolink: (url: string) => string | null;
-  /** The repository a page URL copied from a browser is in, such as a branch or file view. */
-  readonly repositoryUrlFromPage: (url: string) => string | null;
+  /**
+   * The repository a page URL copied from a browser is in, such as a branch or file view. `kind` is
+   * the host known to serve the URL, for a server whose name does not say.
+   */
+  readonly repositoryUrlFromPage: (url: string, kind?: SourceControlProviderKind) => string | null;
   /**
    * The host a remote is on, from the first definition in recognition order that claims it, or an
    * unknown host. Null when the remote names no host.
@@ -947,7 +952,8 @@ export function makeSourceControlDefinitionRegistry(
         a.host === b.host &&
         a.repository === b.repository &&
         a.number === b.number &&
-        a.authority === b.authority
+        a.authority === b.authority &&
+        a.serverPath === b.serverPath
       );
     },
     changeRequestUrlFromReferenceAutolink: (value) => {
@@ -959,12 +965,14 @@ export function makeSourceControlDefinitionRegistry(
       }
       return null;
     },
-    repositoryUrlFromPage: (value) => {
+    repositoryUrlFromPage: (value, kind) => {
       const url = httpUrl(value);
       if (url === null) return null;
       // A recognized host's paths are its own, so another host's any-host route never rewrites them.
       const remote = parseGitRemoteHost(value);
-      const owner = remote === null ? undefined : remoteOwner(remote);
+      const owner =
+        (remote === null ? undefined : remoteOwner(remote)) ??
+        (kind === undefined ? undefined : byKind.get(kind));
       if (owner) return owner.repositoryUrlFromPage?.(url, true) ?? null;
       // Elsewhere a path ending in `.git` is already a clone URL, whatever routes it contains.
       if (url.pathname.replace(/\/$/u, "").endsWith(".git")) return null;

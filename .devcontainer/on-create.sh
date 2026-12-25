@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+sudo install -d -o "$(id -un)" -g "$(id -gn)" "$HOME/.cache" "$HOME/.cache/pnpm"
+
 if ! command -v mise >/dev/null 2>&1; then
   curl -fsSL https://mise.run | sh
 fi

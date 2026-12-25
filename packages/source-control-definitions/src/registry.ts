@@ -1,5 +1,6 @@
 import * as AzureDevOps from "@supaterm/source-control-azure-devops/shared/definition";
 import * as Bitbucket from "@supaterm/source-control-bitbucket/shared/definition";
+import * as BitbucketDataCenter from "@supaterm/source-control-bitbucket-data-center/shared/definition";
 import { makeSourceControlDefinitionRegistry } from "@supaterm/source-control-core/shared/definition";
 import * as CursorOrigin from "@supaterm/source-control-cursor-origin/shared/definition";
 import * as Forgejo from "@supaterm/source-control-forgejo/shared/definition";
@@ -23,6 +24,7 @@ export const builtInSourceControlDefinitions = makeSourceControlDefinitionRegist
     GitCafe.definition,
     Forgejo.definition,
     Bitbucket.definition,
+    BitbucketDataCenter.definition,
     AzureDevOps.definition,
   ],
   {
@@ -39,6 +41,8 @@ export const builtInSourceControlDefinitions = makeSourceControlDefinitionRegist
       GitHub.definition.kind,
       GitLab.definition.kind,
       AzureDevOps.definition.kind,
+      // Bitbucket Cloud also claims self-hosted names, for a server too old to tell them apart.
+      BitbucketDataCenter.definition.kind,
       Bitbucket.definition.kind,
     ],
   },

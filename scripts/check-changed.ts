@@ -449,8 +449,8 @@ const iconInputs = files.some(
 
 // CI's Lint job checks the GT catalogs, which gt generates from these apps and the
 // packages they depend on.
-const runI18n = ["@supaterm/desktop", "@supaterm/mobile", "@supaterm/web"].some((app) =>
-  affected.includes(app),
+const i18nApps = ["web", "mobile", "desktop"].flatMap((app) =>
+  affected.includes(`@supaterm/${app}`) ? [`apps/${app}`] : [],
 );
 
 const affectedDirs = packages.filter((pkg) => affected.includes(pkg.name)).map((pkg) => pkg.dir);
@@ -494,7 +494,7 @@ const steps = [
     args: ["run", "html-render:generate", "--check"],
   },
   iconInputs && { name: "icon inputs", args: ["run", "icons:check-inputs"] },
-  runI18n && { name: "i18n", args: ["run", "i18n:check"] },
+  i18nApps.length > 0 && { name: "i18n", args: ["run", "i18n:check", ...i18nApps] },
   affected.includes("@supaterm/marketing") && {
     name: "astro check",
     args: ["run", "--filter", "@supaterm/marketing", "typecheck"],

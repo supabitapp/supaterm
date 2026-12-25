@@ -36,7 +36,7 @@ Add a second Claude instance with **Add provider** in **Settings → Providers**
   - **When you return** (default): Keeps Claude's usual resume prompt.
   - **Before the cache expires (beta)**: Sends `/compact` shortly before Claude's prompt cache expires while the thread is idle and history is still cached. If the server misses the window, Claude can still ask when you return.
   - **Never**: Keeps the full history on resume.
-  - **Automations**: An [automation](./automations.md) that posts into the same thread sends `/compact` right after its run when its next run comes after the cache expires. **Never** turns this off.
+  - **Automations**: An [automation](./automations.md) that posts into the same thread sends `/compact` right after its run when neither it nor another automation continues the thread before the cache expires. **Never** turns this off.
 
 ## Steering, usage limits, and tasks
 
@@ -73,3 +73,8 @@ Create a separate Claude instance with its own config directory (e.g. `~/.claude
 | `ANTHROPIC_API_KEY`    | Explicitly empty                         |
 
 Add unlisted OpenRouter models via **Add custom model** in the instance settings. See the [OpenRouter Claude Code guide](https://openrouter.ai/docs/cookbook/coding-agents/claude-code-integration) or [Claude Code Router](https://github.com/musistudio/claude-code-router) for local router setup.
+
+**CLIProxyAPI**: To keep Claude's prompt cache working through a [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) hub:
+
+1. Add `supaterm` to `upstream.claude.header-defaults.native-entrypoints` in the hub's config. Without it, the hub rewrites Supaterm's requests, and a thread can write most of its conversation to the cache again.
+2. Then add `ENABLE_PROMPT_CACHING_1H=1` to the Claude instance's **Environment variables**. Without it, the cache lasts 5 minutes instead of 1 hour.

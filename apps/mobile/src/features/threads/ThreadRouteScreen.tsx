@@ -79,7 +79,7 @@ import {
   pendingThreadMessageJump,
   subscribeThreadMessageJump,
   type PendingThreadMessageJump,
-} from "./threadMessageJump";
+} from "@supaterm/client-runtime/thread-message-jump";
 import { useDelayedStatus } from "../../lib/useDelayedStatus";
 import { useStableCallback } from "../../lib/useStableCallback";
 import { connectionRetryLabel } from "./floating-working-status";

@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/global-date -- Clients call this from React handlers and store snapshots, outside an Effect runtime.
 import type { MessageId } from "@supaterm/contracts/baseSchemas";
 
 // A palette message result opens its thread at that message. The thread

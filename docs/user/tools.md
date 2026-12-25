@@ -114,7 +114,7 @@ server, Claude keeps going and gets them after that server stops.
 Set `"enabled": false` on a server to switch it off without removing it. The names `supaterm` and
 `supaterm-direct` are taken by Supaterm's own servers.
 
-Claude, Codex, Cursor, OpenCode, Grok, Kiro, Antigravity, fx and ACP Registry agents receive
+Claude, Codex, Cursor, OpenCode, Grok, GitHub Copilot, Kiro, Antigravity, fx and ACP Registry agents receive
 these servers alongside their native configuration. ACP agents receive command servers and, when
 their protocol advertises support, HTTP servers. Pi and Muse Code currently use only their native
 MCP configuration.
@@ -122,7 +122,7 @@ MCP configuration.
 ## Skills
 
 `"disabledSkills": ["grill-me"]` hides those skills from agents on the environment. Use each skill's
-exact name. Only Claude, Codex and OpenCode apply it; other agents have no way to hide one skill, so they
+exact name. Only Claude, Codex, OpenCode and GitHub Copilot apply it; other agents have no way to hide one skill, so they
 can still use it.
 
 ## Per project

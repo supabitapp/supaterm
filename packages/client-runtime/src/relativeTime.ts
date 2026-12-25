@@ -231,6 +231,7 @@ const hoursLabel = (count: number, resolve: M) =>
 const daysLabel = (count: number, resolve: M) =>
   resolve(msg({ context: "days, abbreviated" })`${{ count }}d`);
 
+/** Pass nowMs to match a parent-driven render tick. */
 export function formatElapsedDurationLabel(
   isoDate: string,
   nowMs: number = Date.now(),

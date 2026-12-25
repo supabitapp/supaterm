@@ -1,3 +1,4 @@
+import { projectPanelPath } from "@supaterm/client-runtime/project-entry-path";
 import type { ProviderMentionSkill } from "@supaterm/client-runtime/providerSkills";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { codexArtifactTemplatePresentationLabel } from "@supaterm/shared/codexArtifactTemplatesCopy";
@@ -6,7 +7,6 @@ import { clientHostEnvironmentAtom } from "../state/clientHostEnvironment";
 import { buildFileLinkParentSuffixByPath, fileLinkLabel } from "@supaterm/shared/fileLinks";
 import {
   isMarkdownFileLinkLabel,
-  isWindowsDrivePathHref,
   shouldRenderMarkdownImageAsFileLink,
   extractInlineCodeSpans,
   encodeMarkdownLinkBoundaryWhitespace,
@@ -110,12 +110,10 @@ import type {
 } from "react-markdown";
 import { createIncrementalMarkdownPlugin } from "../markdown-incremental";
 import type { PluggableList } from "unified";
-import { defaultUrlTransform } from "react-markdown";
 import { parseAssistantCitationHref } from "@supaterm/shared/assistantCitations";
 import { parseComposerContextHref } from "@supaterm/shared/composerContextReferences";
 import { threadChipOrigins } from "@supaterm/client-runtime/thread-web-links";
 import { parseThreadLinkHref } from "@supaterm/shared/threadLinks";
-import { parseUrl } from "@supaterm/shared/url";
 import { Link } from "@tanstack/react-router";
 import { blankCodexQuestionFences } from "@supaterm/shared/codexQuestionBlocks";
 import { parseWorkflowRunHref } from "@supaterm/shared/workflowRunLinks";
@@ -168,7 +166,6 @@ import {
   normalizeMarkdownLinkHrefKey,
   resolveInlineCodeFileLinkMeta,
   resolveMarkdownFileLinkMeta,
-  rewriteMarkdownFileUriHref,
   type MarkdownFileLinkMeta,
 } from "../markdown-links";
 import {
@@ -182,7 +179,7 @@ import { appAtomRegistry } from "../rpc/atomRegistry";
 import { hostEnvironmentIdAtom, primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
 import { cn } from "../lib/utils";
 import { resolveRemoteOpenState, useRemoteOpenResolution } from "../remoteOpen";
-import { useRightPanelStore } from "../rightPanelStore";
+import { startPanelOpen, useRightPanelStore } from "../rightPanelStore";
 import { FileLinkOpenerContext } from "./files/fileLinkOpener";
 import { useDiffPanelStore } from "../diffPanelStore";
 import { findLatestTurnChangingFile } from "@supaterm/client-runtime/state/thread-checkpoints";
@@ -279,6 +276,7 @@ import { canUseMarkdownFileShellActions } from "./chat/MarkdownFileLink.logic";
 import { rehypeChipPunctuation } from "./chat/markdownChipPunctuation";
 import { handleMarkdownFragmentClick, rehypeHeadingIds } from "./chat/markdownFragments";
 import { rehypeTextDirection } from "./chat/markdownTextDirection";
+import { markdownUrlTransform } from "./chat/markdownUrlTransform";
 import { hastHasText, hastPlainTextDeep, plainHastText } from "./chat/markdownHast.logic";
 import {
   extractCodeBlock,
@@ -302,9 +300,15 @@ interface ChatMarkdownProps {
   cwd: string | undefined;
   /**
    * Groups of folders the agent's files can be in, searched in order, each the latest first: where
-   * it worked before writing `text`, then its delegates' worktrees. Read when a link opens.
+   * it worked before writing `text`, then its delegates' worktrees. `git` holds the folders
+   * `git -C` named, tried only once the workspace has no file for the link. Read when a link opens.
    */
-  agentDirectories?: (() => ReadonlyArray<AgentDirectoryGroup>) | undefined;
+  agentDirectories?:
+    | (() => {
+        readonly worked: ReadonlyArray<AgentDirectoryGroup>;
+        readonly git?: AgentDirectoryGroup;
+      })
+    | undefined;
   threadRef?: ScopedThreadRef | undefined;
   pullRequestPanelRef?: ScopedThreadRef | undefined;
   projectId?: ProjectId | undefined;
@@ -499,25 +503,6 @@ function parseChatThreadLinkHref(href: string, environmentId: EnvironmentId | nu
     href,
     threadChipOrigins(href, origins, (id) => readPreparedConnection(id) !== null),
   );
-}
-
-// remark-rehype also escapes the brackets delimiting an IPv6 host. Restore only those, not URL data.
-const restoreIpv6Host = (href: string) => {
-  const restored = href.replace(
-    /^(https?:\/\/)%5B([\da-f:.]+)%5D(?=(?::\d+)?(?:[/?#]|$))/i,
-    "$1[$2]",
-  );
-  return restored !== href && parseUrl(restored) ? restored : href;
-};
-
-function markdownUrlTransform(href: string) {
-  if (parseAssistantCitationHref(href)) return href;
-  if (parseComposerContextHref(href)) return href;
-  if (parseThreadLinkHref(href)) return href;
-  if (isWindowsDrivePathHref(href)) return href;
-  if (isLocalEditorFileHref(href)) return href;
-  if (parseMarkdownSandboxFileLink(href)) return href;
-  return rewriteMarkdownFileUriHref(href) ?? defaultUrlTransform(restoreIpv6Host(href));
 }
 
 const NO_MARKDOWN_EDITORS: ReadonlyArray<EditorId> = [];
@@ -906,7 +891,7 @@ function useChatMarkdownState(
           ? (path) =>
               useRightPanelStore
                 .getState()
-                .openFile(threadRef, resolvePanelFilePath(threadRef, path, cwd))
+                .openFile(threadRef, resolvePanelFilePath(threadRef, projectPanelPath(path), cwd))
           : undefined,
       });
     void resolvePreview().then(
@@ -1215,24 +1200,31 @@ function useChatMarkdownState(
     }
     if (!agentDirectories) return caseInsensitiveMatch();
     // An unresolved project lookup falls back to the agent's working directories.
-    const groups = agentDirectories().map(
-      (group) => () =>
-        Promise.resolve()
-          .then(group)
-          .then(
-            (roots) => roots.filter((root) => root !== cwd),
-            () => [],
-          ),
-    );
+    const directories = agentDirectories();
+    const beyondWorkspace = (group: AgentDirectoryGroup) => () =>
+      Promise.resolve()
+        .then(group)
+        .then(
+          (roots) => roots.filter((root) => root !== cwd),
+          () => [],
+        );
     const literalFile = async (roots: ReadonlyArray<string>) => {
       const paths = roots.map((root) => resolveWorkspaceFilePath(exactPath, root));
       const metadata = await getFilesystemMetadata({ environmentId, input: { paths } });
       if (metadata._tag !== "Success") return null;
       return paths.find((_, index) => metadata.value.entries[index]?.kind === "file") ?? null;
     };
+    const findIn = (groups: ReadonlyArray<AgentDirectoryGroup>) =>
+      findAgentReplyFile(
+        workspaceRelativePath,
+        groups.map(beyondWorkspace),
+        literalFile,
+        searchRoot,
+      );
     return (
-      (await findAgentReplyFile(workspaceRelativePath, groups, literalFile, searchRoot)) ??
-      caseInsensitiveMatch()
+      (await findIn(directories.worked)) ??
+      caseInsensitiveMatch() ??
+      (directories.git ? findIn([directories.git]) : null)
     );
   };
   const openFileInPanel = (
@@ -1259,12 +1251,13 @@ function useChatMarkdownState(
     }
     // Anything the user opens in this panel meanwhile, such as a file from the picker, wins.
     const userActionRevision = useRightPanelStore.getState().markUserAction(threadRef);
+    const openPanel = startPanelOpen();
     void (async () => {
       const match = await findWorkspaceFileMatch(fileLinkMeta);
       if (useRightPanelStore.getState().getUserActionRevision(threadRef) !== userActionRevision) {
         return;
       }
-      openAt(match ?? panelPath);
+      openPanel(() => openAt(match === null ? panelPath : projectPanelPath(match)));
     })();
   };
   const resolveOpenInDiff = (fileLinkMeta: MarkdownFileLinkMeta) => {
@@ -1302,8 +1295,11 @@ function useChatMarkdownState(
         fileLinkMeta.basename.slice(fileLinkMeta.basename.lastIndexOf(".")),
       ) !== null;
     const panelPath =
-      fileLinkMeta.workspaceRelativePath ??
-      (!canPreviewMedia && isHostPath(fileLinkMeta.filePath) ? fileLinkMeta.filePath : null);
+      fileLinkMeta.workspaceRelativePath !== null
+        ? projectPanelPath(fileLinkMeta.workspaceRelativePath)
+        : !canPreviewMedia && isHostPath(fileLinkMeta.filePath)
+          ? fileLinkMeta.filePath
+          : null;
 
     return (
       <MarkdownFileLink
@@ -2321,7 +2317,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
     ) {
       return <MarkdownMath tex={codeBlock.code} display focusable={!inline} />;
     }
-    const fenceTitle = extractFenceTitle(extractPreCodeMeta(node));
+    const fenceTitle = extractFenceTitle(extractPreCodeMeta(node, text));
     const highlightedCode = (
       <RenderErrorBoundary
         resetKeys={[codeBlock.code, language, diffThemeName, isStreaming]}

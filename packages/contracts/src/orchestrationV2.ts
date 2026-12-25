@@ -872,11 +872,11 @@ const RUN_STAGE = {
   starting: "setup",
   running: "running",
   waiting: "draining",
-  completed: "settled",
-  interrupted: "settled",
-  failed: "settled",
-  cancelled: "settled",
-  rolled_back: "settled",
+  completed: "done",
+  interrupted: "done",
+  failed: "done",
+  cancelled: "done",
+  rolled_back: "done",
 } as const satisfies Record<OrchestrationV2RunStatus, string>;
 
 type RunStage = (typeof RUN_STAGE)[OrchestrationV2RunStatus];
@@ -901,13 +901,13 @@ export const isOrchestrationV2RunInProgress = runStatusIn("setup", "running", "d
 export const isOrchestrationV2RunUnsettled = runStatusIn("queued", "setup", "running", "draining");
 
 /** Reached a final status. A thread with no run is idle, not settled. */
-export const isOrchestrationV2RunSettled = runStatusIn("settled");
+export const isOrchestrationV2RunSettled = runStatusIn("done");
 
 /** Accepted and not running yet: queued, preparing, or starting. */
 export const isOrchestrationV2RunNotYetRunning = runStatusIn("queued", "setup");
 
 export type OrchestrationV2InProgressRunStatus = RunStatusIn<"setup" | "running" | "draining">;
-export type OrchestrationV2SettledRunStatus = RunStatusIn<"settled">;
+export type OrchestrationV2SettledRunStatus = RunStatusIn<"done">;
 
 /** A run in any of these, held in the queue or not, makes the server refuse a user-started move. */
 export const ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES = [
@@ -980,7 +980,7 @@ const WorktreeLaunchStrategy = Schema.Struct({
   branch: Schema.optional(GitRefName),
   startFromOrigin: Schema.optional(Schema.Boolean),
   repositories: Schema.optional(
-    Schema.Array(Schema.Struct({ path: TrimmedNonEmptyString }))
+    Schema.Array(Schema.Struct({ path: NonBlankString }))
       .check(Schema.isMaxLength(PROJECT_TRACKED_FOLDERS_MAX))
       .annotate({
         description: "Tracked Git folders to give a worktree. Default: all, or none above 8.",
@@ -1009,6 +1009,8 @@ export type OrchestrationV2ThreadLaunchWorkspaceStrategy =
   typeof OrchestrationV2ThreadLaunchWorkspaceStrategy.Type;
 
 export const ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE = "workspace_preparation_failed";
+/** On a failed run or a rejected command: background work blocks it until the user presses Stop. */
+export const ORCHESTRATION_V2_BACKGROUND_WORK_RUNNING_CODE = "background_work_running";
 
 export const OrchestrationV2RunOutput = Schema.Struct({
   value: Schema.Json,
@@ -1366,6 +1368,18 @@ export function orchestrationV2SubagentDisplayStatus(
   return subagent.status === "idle" && subagent.parked === true ? "waiting" : subagent.status;
 }
 
+const NATIVE_SUBAGENT_STOP_DRIVERS: ReadonlySet<string> = new Set(["claudeAgent", "githubCopilot"]);
+
+/** Whether the agent that started this subagent can stop it alone, leaving its own turn running. */
+export const canStopNativeSubagent = (
+  subagent: Pick<OrchestrationV2Subagent, "origin" | "driver" | "runId" | "nativeTaskRef">,
+) =>
+  subagent.origin === "provider_native" &&
+  NATIVE_SUBAGENT_STOP_DRIVERS.has(subagent.driver) &&
+  subagent.runId !== null &&
+  subagent.nativeTaskRef?.strength === "strong" &&
+  subagent.nativeTaskRef.nativeId !== null;
+
 export function isOrchestrationV2WorkActive(
   status: OrchestrationV2ExecutionNode["status"],
 ): boolean {
@@ -1532,6 +1546,14 @@ export const OrchestrationV2ProviderThreadNativeMetadata = Schema.Struct({
   ),
   /** MCP app notes already in the Claude session's history: note key to a digest of its text. */
   claudeDeliveredAppContext: Schema.optional(Schema.Record(Schema.String, Schema.String)),
+  /** Digests of the Supaterm instructions already in this native conversation's history. */
+  deliveredInstructions: Schema.optional(
+    Schema.Struct({
+      nativeThreadId: TrimmedNonEmptyString,
+      instructions: Schema.optional(Schema.String),
+      runtimeInstructions: Schema.optional(Schema.String),
+    }),
+  ),
 });
 export type OrchestrationV2ProviderThreadNativeMetadata =
   typeof OrchestrationV2ProviderThreadNativeMetadata.Type;
@@ -1549,6 +1571,8 @@ export type OrchestrationV2ProviderGoalStatus = typeof OrchestrationV2ProviderGo
 export const OrchestrationV2ProviderGoal = Schema.Struct({
   objective: TrimmedNonEmptyString,
   status: OrchestrationV2ProviderGoalStatus,
+  /** Tells a watch this goal started from an older one; absent when the provider does not say. */
+  startedAt: Schema.optional(IsoDateTime),
   resumeOnWake: Schema.optional(Schema.Literal(true)),
   tokensUsed: Schema.optional(NonNegativeInt),
   tokenBudget: Schema.optional(Schema.NullOr(NonNegativeInt)),
@@ -4600,6 +4624,8 @@ const OrchestrationV2InternalCommand = Schema.Union([
     providerTurnId: ProviderTurnId,
     /** Replaces the Stop's own reason on the result, as Force stop does. */
     reason: Schema.optional(Schema.String),
+    /** Set when only the turn was interrupted: its delegated tasks still work, unlike after Stop. */
+    keepDelegatedTasks: Schema.optional(Schema.Literal(true)),
     subagent: Schema.optional(
       Schema.Struct({
         id: NodeId,
@@ -5248,6 +5274,8 @@ export class OrchestrationV2DispatchCommandError extends Schema.TaggedError<Orch
     detail: Schema.optional(Schema.String),
     /** The message can't steer, but it is first in the queue and runs once the turn ends. */
     alreadyNext: Schema.optional(Schema.Literal(true)),
+    /** Absent from older servers. */
+    code: Schema.optional(Schema.String),
     cause: Schema.optional(Schema.Defect()),
   },
 ) {}

@@ -41,8 +41,8 @@ export function SettingsOpenSourceLicensesRouteScreen() {
   const gt = useGT();
   const messages = useMessages();
   const navigation = useNavigation();
-  const insets = useSafeAreaInsets();
   const [query, setQuery] = useState("");
+  const insets = useSafeAreaInsets();
   const search: AppBarSearch = {
     value: query,
     onChangeText: setQuery,

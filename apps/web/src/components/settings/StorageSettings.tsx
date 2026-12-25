@@ -652,10 +652,10 @@ export function WorktreeCleanupSection() {
               managedPaths={lockablePath("worktreeKeepWhen")}
               description={
                 settings.worktreeKeepWhen === "any-local-files"
-                  ? gt`Includes ignored files, except node_modules.`
+                  ? gt`Includes ignored files, except node_modules. Kept worktrees lose only node_modules.`
                   : settings.worktreeKeepWhen === "tracked-changes"
-                    ? gt`Deletes untracked and ignored files, including .env.`
-                    : gt`Keeps edits and untracked files. Deletes ignored files, including .env.`
+                    ? gt`Deletes untracked and ignored files, including .env. Kept worktrees lose only installed packages and build caches.`
+                    : gt`Keeps edits and untracked files. Deletes ignored files, including .env. Kept worktrees lose only installed packages and build caches.`
               }
               serverScoped={!isProjectScope}
               control={

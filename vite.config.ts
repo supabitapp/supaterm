@@ -4,6 +4,7 @@ import * as NodeURL from "node:url";
 import antiSlop from "ultracite/oxlint/anti-slop";
 import { reactDoctorOverrides, reactDoctorSettings } from "./oxlint-react-doctor.ts";
 import { cliTestFiles } from "./scripts/lib/cli-test-files.ts";
+import { testWorkerLimit } from "./packages/shared/src/testing/workerLimit.ts";
 import legacyMockSoupAllowlist from "./oxlint-plugin-supaterm/legacy-mock-soup-allowlist.json" with { type: "json" };
 
 const TEST_EXCLUDE = [
@@ -322,6 +323,7 @@ export default defineConfig({
     },
   },
   test: {
+    ...testWorkerLimit(),
     environment: "node",
     include: ["**/*.{test,spec,story}.?(c|m)[jt]s?(x)"],
     exclude: TEST_EXCLUDE,

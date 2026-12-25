@@ -61,6 +61,7 @@ import {
   PREVIEW_MINI_PLAYER_CORNER_RADIUS,
   PREVIEW_MINI_PLAYER_WEBVIEW_Z_INDEX,
   type PreviewMiniPlayerFrame,
+  type PreviewMiniPlayerSourceSize,
   resolveDeviceMiniPlayerCornerRadius,
   resolveDeviceMiniPlayerSourceSize,
   resolvePreviewMiniPlayerFrame,
@@ -69,6 +70,7 @@ import {
   miniPlayerDeviceViewId,
   streamedSourceKey,
   useBrowserMiniPlayerSource,
+  useControlBarHeight,
   useHeldSourceSize,
 } from "./threadPreviewMiniPlayerState";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
@@ -230,6 +232,7 @@ function BrowserMiniPlayer({ threadRef, tabId, miniPlayer }: Props & { readonly 
               visible
               followSize={false}
               controlPosition="bottom"
+              onControlBarHeight={(height) => useControlBarHeight.setState(height, true)}
               onFirstFrame={() => recordStreamFrame(viewportKey, runtimeTabId)}
               onViewport={(viewport) => recordStreamViewport(viewportKey, viewport)}
               onPopup={(popupTabId) => showPreviewPopup(threadRef, popupTabId, "floating")}
@@ -342,7 +345,7 @@ function MiniPlayerShell({
 }: {
   readonly threadRef: ScopedThreadRef;
   readonly miniPlayer: PreviewMiniPlayerState;
-  readonly sourceSize: PreviewMiniPlayerSize;
+  readonly sourceSize: PreviewMiniPlayerSourceSize;
   readonly webviewRect?: BrowserSurfaceRect | null;
   readonly label: string;
   readonly onClose: () => void;

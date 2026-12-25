@@ -46,7 +46,7 @@ export function ResetCredits(props: {
   const consume = useAtomCommand(serverEnvironment.consumeResetCredit, {
     reportFailure: false,
   });
-  const [busy, setBusy] = useState(false);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const confirm = useInlineConfirm<string>();
   if (dense && credits.availableCount === 0 && status === null) return null;
@@ -55,10 +55,11 @@ export function ResetCredits(props: {
   const armedChoice = choices.find((choice) => choice.key === confirm.armed);
 
   const redeem = async (choice: ResetCreditChoice) => {
-    setBusy(true);
+    if (busyKey !== null || !canManageProviders) return;
+    setBusyKey(choice.key);
     setStatus(null);
     const result = await consume({ environmentId, input: choice.input });
-    setBusy(false);
+    setBusyKey(null);
     if (result._tag === "Success") {
       setStatus(result.value.warning ?? messages(OUTCOME_TEXT[result.value.outcome]));
       return;
@@ -74,8 +75,8 @@ export function ResetCredits(props: {
           {choice.availableCount > 0 ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityState={{ disabled: busy || !canManageProviders }}
-              disabled={busy || !canManageProviders}
+              accessibilityState={{ disabled: busyKey !== null || !canManageProviders }}
+              disabled={busyKey !== null || !canManageProviders}
               {...confirm.bind(choice.key, () => void redeem(choice))}
               className={
                 dense
@@ -90,7 +91,7 @@ export function ResetCredits(props: {
                     : "text-sm font-supaterm-medium text-foreground"
                 }
               >
-                {busy
+                {busyKey === choice.key
                   ? gt({ context: "a reset credit is being redeemed" })`Using…`
                   : confirm.armed === choice.key
                     ? gt`Confirm reset`

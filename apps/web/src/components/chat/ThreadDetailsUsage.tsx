@@ -3,7 +3,11 @@ import { CircleGaugeIcon, DollarSignIcon } from "@supaterm/icons";
 import type { ComponentProps, ReactNode } from "react";
 
 import { useFormattingLocale } from "~/i18n/I18nProvider";
-import { formatContextWindowPercentage, formatContextWindowTokens } from "~/lib/contextWindow";
+import {
+  type ContextWindowSnapshot,
+  formatContextWindowPercentage,
+  formatContextWindowTokens,
+} from "~/lib/contextWindow";
 import { cn } from "~/lib/utils";
 import { formatContextWindowCost, isContextWindowNearFull } from "./ContextWindow.logic";
 import { ThreadDetailsMeter } from "./ThreadDetailsMeter";
@@ -17,6 +21,44 @@ import {
   THREAD_DETAILS_PANEL_ROW_CLASS,
 } from "./threadDetailsPanelStyles";
 
+function useContextWindowLabel(usage: ContextWindowSnapshot | undefined) {
+  const gt = useGT();
+  const locale = useFormattingLocale();
+  if (!usage) return undefined;
+  const maxTokens = usage.maxTokens != null && usage.maxTokens > 0 ? usage.maxTokens : null;
+  const used =
+    maxTokens !== null && usage.usedPercentage !== null
+      ? Math.round(Math.max(0, Math.min(100, usage.usedPercentage)))
+      : null;
+  const threshold = usage.autoCompactThreshold ?? null;
+  const { inputTokens = null, cachedInputTokens = null, outputTokens = null } = usage;
+  const usedTokens = formatContextWindowTokens(usage.usedTokens, locale);
+  return [
+    used !== null ? gt`Context: ${{ used }}% used` : gt`Context: ${{ usedTokens }} tokens used`,
+    maxTokens !== null
+      ? gt`${{ used: usedTokens }} of ${{ max: formatContextWindowTokens(maxTokens, locale) }} tokens`
+      : null,
+    inputTokens !== null
+      ? gt`Input: ${{ tokens: formatContextWindowTokens(inputTokens, locale) }}`
+      : null,
+    inputTokens !== null && cachedInputTokens !== null && cachedInputTokens > 0
+      ? gt({
+          context: "input tokens read from the cache",
+        })`Cached: ${{ tokens: formatContextWindowTokens(cachedInputTokens, locale) }}`
+      : null,
+    outputTokens !== null
+      ? gt`Output: ${{ tokens: formatContextWindowTokens(outputTokens, locale) }}`
+      : null,
+    threshold !== null && threshold > 0
+      ? gt({
+          context: "token count at which the context is compacted automatically",
+        })`Compacts at ${{ tokens: formatContextWindowTokens(threshold, locale) }}`
+      : null,
+  ]
+    .filter((detail) => detail !== null)
+    .join(". ");
+}
+
 export function ThreadDetailsUsage({
   contextWindow,
   children,
@@ -27,6 +69,7 @@ export function ThreadDetailsUsage({
   const gt = useGT();
   const formattingLocale = useFormattingLocale();
   const usage = contextWindow?.usage;
+  const contextLabel = useContextWindowLabel(usage);
   if (!usage && !children) return null;
 
   const percentage = formatContextWindowPercentage(usage?.usedPercentage ?? null);
@@ -45,6 +88,7 @@ export function ThreadDetailsUsage({
         <dl className="m-0">
           <Popover>
             <PopoverTrigger
+              aria-label={contextLabel}
               nativeButton={false}
               openOnHover
               delay={150}
@@ -108,7 +152,9 @@ export function ThreadDetailsUsage({
                 >
                   <span className="truncate">{cost}</span>
                 </TooltipTrigger>
-                <TooltipPopup side="left">{cost}</TooltipPopup>
+                <TooltipPopup side="left" describesTrigger={false}>
+                  {cost}
+                </TooltipPopup>
               </Tooltip>
             </div>
           ) : null}

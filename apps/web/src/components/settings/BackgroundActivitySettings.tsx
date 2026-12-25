@@ -1,4 +1,5 @@
 import { SettingsSelectTrigger } from "./SettingsSelectTrigger";
+import { backgroundActivityOverrideSettings } from "@supaterm/client-runtime/provider-advanced";
 import { useScopedSettingsWriteAllowed } from "./useScopedSettings";
 import {
   useScopedSettings,
@@ -25,7 +26,6 @@ import {
 } from "../ui/dialog";
 import { Select, SelectItem, SelectPopup } from "../ui/select";
 import {
-  backgroundActivityOverrideSettings,
   backgroundActivitySharedPolicySettings,
   durationToSeconds,
   PROVIDER_HEALTH_INTERVAL_STEP_SECONDS,

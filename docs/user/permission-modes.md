@@ -37,7 +37,7 @@ When an agent below **Full access** opens a PR using Supaterm's built-in pull re
 
 Providers enforce permissions differently, and some read-only actions proceed even in **Supervised**:
 
-- **Auto mode**: Supported by Codex, Claude, Cursor, Grok, Antigravity, Muse Code, and fx. Providers without an equivalent, including OpenCode, fall back to asking. On Grok, Antigravity, and fx, actions their review does not approve come to you.
+- **Auto mode**: Supported by Codex, Claude, Cursor, Grok, Antigravity, Muse Code, fx, and GitHub Copilot. Providers without an equivalent, including OpenCode, fall back to asking. On Grok, Antigravity, and fx, actions their review does not approve come to you.
 - **Claude**: In **Auto**, asks about actions its review leaves open; Auto shows as unavailable where Claude's settings or the model turn it off. In **Full access**, Supaterm approves every permission request Claude forwards, including its own safety checks and ask rules. While an approval is pending, typing a reply declines it with feedback directly to that agent or subagent.
 - **Codex**: In **Full access**, skips dangerous-command prompts, though managed network restrictions can still prompt unless commands were allowed for the session.
   Codex offers only the modes your organization's `requirements.toml` or device management allows. If it rules out `danger-full-access`, **Full access** is unavailable and a thread already set to it runs in **Supervised**; if it also rules out `read-only`, pick a mode Codex offers. This covers sandbox requirements only, not approval-policy requirements, and when Codex can't report its requirements every mode stays offered.
@@ -46,6 +46,7 @@ Providers enforce permissions differently, and some read-only actions proceed ev
 - **Muse Code**: No **Auto-accept edits** (falls back to Supervised).
 - **Kiro**: Only **Supervised** and **Full access** (other modes fall back to Supervised). In Supervised, Kiro also asks you to review turn file changes; see [Kiro](./providers-kiro.md#permission-modes).
 - **Antigravity**: **Auto** depends on your Antigravity sign-in and falls back to Supervised without it. May still send native approval prompts in **Full access**.
+- **GitHub Copilot**: In every mode, reads workspace files and runs commands it considers read-only without asking; see [GitHub Copilot](./providers-copilot.md#permission-modes).
 - **ACP Registry agents**: Supaterm answers their approval requests according to the selected mode; see [ACP Registry permissions](./providers-acp.md#permissions-and-terminals).
 
 See the [provider guides](./install.md#providers) for provider-specific setup and limits.

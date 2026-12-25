@@ -34,8 +34,9 @@ import { PullRequestAvatar } from "./PullRequestPresentation";
 import { PullRequestCommentFooter } from "./PullRequestReactions";
 import { pullRequestTarget, type PullRequestParams } from "./usePullRequestDiff";
 import { usePullRequestPermissions } from "./usePullRequestPermissions";
-import { pullRequestReviewKey } from "./pullRequestReviewDrafts";
+import { pullRequestReviewKey } from "@supaterm/client-runtime/pull-request-review-drafts";
 import { playOutcomeHaptic } from "../../lib/outcomeHaptic";
+import { usePullRequestReviewDraft } from "./usePullRequestReviewDraft";
 import { PullRequestCompletionSuggestions } from "./PullRequestCompletionSuggestions";
 import { usePullRequestCompletions } from "./usePullRequestCompletions";
 import { T, useGT, useMessages } from "gt-react-native";
@@ -45,7 +46,7 @@ export function PullRequestDiscussionScreen({
 }: StaticScreenProps<PullRequestParams & { readonly discussionId: string }>) {
   return (
     <Discussion
-      key={`${pullRequestReviewKey(route.params)}:${route.params.discussionId}`}
+      key={pullRequestReviewKey(route.params, route.params.discussionId)}
       params={route.params}
     />
   );
@@ -74,7 +75,9 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
       (thread) => thread.id === params.discussionId,
     );
   const filePath = thread?.path ?? null;
-  const [body, setBody] = useState("");
+  const store = usePullRequestReviewDraft(params, params.discussionId);
+  const body = store.draft.comment;
+  const setBody = (comment: string) => store.update((draft) => ({ ...draft, comment }));
   const completions = usePullRequestCompletions({
     environmentId: params.environmentId,
     projectId: params.projectId,
@@ -116,7 +119,7 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
   };
   const post = () =>
     operation(async () => {
-      if (!permissions.canReply || !body.trim() || !thread) return undefined;
+      if (!store.ready || !permissions.canReply || !body.trim() || !thread) return undefined;
       const submitted = body;
       const response = await reply({
         ...target,
@@ -124,7 +127,8 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
       });
       playOutcomeHaptic(AsyncResult.isSuccess(response));
       if (AsyncResult.isFailure(response)) return response;
-      setBody((current) => (current === submitted ? "" : current));
+      store.update((draft) => (draft.comment === submitted ? { ...draft, comment: "" } : draft));
+      void store.flush();
       setNotice(gt`Reply posted.`);
       refresh();
       return response;
@@ -167,6 +171,7 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
       ? resolvePullRequestReviewAnchor(location.anchor, [], [{ comments }])
       : null;
   const canReply = permissions.canReply && Boolean(thread);
+  const draftError = canReply ? store.error : null;
   const resolveLabel = thread?.isResolved
     ? gt({ context: "review thread" })`Unresolve`
     : gt({ context: "review thread" })`Resolve`;
@@ -294,9 +299,9 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
                 onPress={() => void more()}
               />
             ) : null}
-            {error || activity.error ? (
+            {error || activity.error || draftError ? (
               <Text selectable className="py-4 text-sm text-danger-foreground">
-                {error ?? activity.error}
+                {error ?? activity.error ?? draftError}
               </Text>
             ) : null}
             {notice ? <Text className="py-4 text-sm text-foreground-muted">{notice}</Text> : null}
@@ -324,14 +329,14 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
                 placeholderTextColorClassName="accent-foreground-muted"
                 value={body}
                 onChangeText={setBody}
-                editable={!busy}
+                editable={store.ready && !busy}
                 className="max-h-36 min-h-12 min-w-0 flex-1 rounded-[24px] border-0 bg-transparent px-4 py-3 text-base text-foreground"
               />
               <View>
                 <Button
                   label={busy ? gt`Posting…` : gt({ context: "verb, button" })`Reply`}
                   tone="contrast"
-                  disabled={busy || !body.trim()}
+                  disabled={!store.ready || busy || !body.trim()}
                   onPress={() => void post()}
                 />
               </View>

@@ -1,4 +1,5 @@
 import { usageSourceMessages, formatUsageContractMismatch } from "@supaterm/shared/usageFormatCopy";
+import { useEnvironmentSymbol } from "../../state/environmentSymbol";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { ChatGptUsageSummary } from "./ChatGptUsageSummary";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
@@ -27,7 +28,8 @@ import { useWorkspaceSettledContentWidth } from "../layout/workspace-content-wid
 import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { useUsage, type EnvironmentUsageStatus } from "../../state/usage";
-import { UsageAccessCard, type UsageAccessPrompt } from "./UsageAccessCard";
+import type { UsageAccessPrompt } from "@supaterm/client-runtime/state/usage-access";
+import { UsageAccessCard } from "./UsageAccessCard";
 import { UsageSpend } from "./UsageSpend";
 import { toggleUsageEnvironment } from "./usageEnvironmentSelection";
 import { useRefreshLimits } from "./UsageLimitsSection";
@@ -197,6 +199,7 @@ function UsageScreen(props: {
       onPress: () => setHiddenProviders((hidden) => toggleUsageProvider(hidden, provider)),
     })),
   };
+  const symbolOf = useEnvironmentSymbol();
   const filterMenu = {
     title: showingLimits ? gt`Filter usage environments` : gt`Filters`,
     icon:
@@ -213,6 +216,7 @@ function UsageScreen(props: {
       ...environments.map((environment) => ({
         id: `environment:${environment.environmentId}`,
         title: environment.label,
+        icon: symbolOf(environment.environmentId),
         subtitle: usageEnvironmentStatus(environment, refreshingUsage, m),
         selected:
           selectedEnvironmentIds === null || selectedEnvironmentIds.has(environment.environmentId),

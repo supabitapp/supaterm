@@ -676,7 +676,11 @@ describe("queued messages above the managed runtime ceiling", () => {
     expect(remaining()).toEqual([]);
     expect(state.draftText).toContain("Keep this queued");
     expect(Object.values(appAtomRegistry.get(threadComposerErrorsAtom))).toEqual([
-      { message: "Example Corp limits threads to Auto.", messageId: "message" },
+      {
+        message: "Example Corp limits threads to Auto.",
+        messageId: "message",
+        blockedByBackgroundWork: false,
+      },
     ]);
   });
 });

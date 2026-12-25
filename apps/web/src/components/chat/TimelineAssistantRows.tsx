@@ -5,6 +5,7 @@ import { shouldPreserveAssistantLineBreaks } from "@supaterm/shared/markdownPipe
 import { MessageId, type TurnItemId } from "@supaterm/contracts/baseSchemas";
 import { canForkProjectedAssistantItem } from "@supaterm/client-runtime/state/thread-workflows";
 import {
+  agentGitDirectories,
   agentWorkingDirectories,
   agentDelegateWorktrees,
 } from "@supaterm/client-runtime/workspace-basename-lookup";
@@ -76,22 +77,26 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
                 agentDirectories={() => {
                   const { threadRef, markdownCwd } = ctx;
                   const reply = row.projectedItem;
-                  if (!threadRef || !reply || !markdownCwd) return [];
+                  if (!threadRef || !reply || !markdownCwd) return { worked: [] };
                   const items = readThreadTurnItems(threadRef);
                   const visited = agentWorkingDirectories(items, reply, markdownCwd);
-                  return [
-                    () => visited,
-                    async () =>
-                      agentDelegateWorktrees(
-                        items,
-                        reply,
-                        [markdownCwd, ...visited],
-                        await readEnvironmentThreadsWithFamily(
-                          threadRef.environmentId,
-                          reply.sourceThreadId,
+                  return {
+                    git: () =>
+                      agentGitDirectories(items, reply, markdownCwd, [markdownCwd, ...visited]),
+                    worked: [
+                      () => visited,
+                      async () =>
+                        agentDelegateWorktrees(
+                          items,
+                          reply,
+                          [markdownCwd, ...visited],
+                          await readEnvironmentThreadsWithFamily(
+                            threadRef.environmentId,
+                            reply.sourceThreadId,
+                          ),
                         ),
-                      ),
-                  ];
+                    ],
+                  };
                 }}
                 threadRef={ctx.threadRef ?? undefined}
                 isStreaming={Boolean(row.message.streaming)}
@@ -400,7 +405,7 @@ export function HtmlRenderTimelineRow({
         itemKey={row.id}
         request={ctx.citationRequest}
         listRef={ctx.listRef}
-        opaque
+        textInFrame
       >
         <HtmlRenderFrame
           key={row.htmlRender.attachmentId}

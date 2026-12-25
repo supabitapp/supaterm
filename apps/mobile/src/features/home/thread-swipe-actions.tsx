@@ -16,6 +16,8 @@ import {
   type RefObject,
 } from "react";
 import type {
+  AccessibilityActionEvent,
+  AccessibilityActionInfo,
   ColorValue,
   LayoutChangeEvent,
   NativeScrollEvent,
@@ -85,6 +87,12 @@ interface ThreadSwipeSecondaryAction extends ThreadSwipeAction {
   readonly tone: "primary" | "secondary" | "danger";
 }
 
+/** Screen readers use the swipe gesture to move focus, so the row offers its swipe actions by name. */
+export interface ThreadSwipeAccessibility {
+  readonly accessibilityActions: ReadonlyArray<AccessibilityActionInfo>;
+  readonly onAccessibilityAction: (event: AccessibilityActionEvent) => void;
+}
+
 function swipeActionsWidth(hasSecondaryAction: boolean) {
   return hasSecondaryAction ? THREAD_SWIPE_ACTIONS_WIDTH : ACTION_ITEM_WIDTH;
 }
@@ -98,7 +106,6 @@ function fullActionStackHeight(labelLineHeight: number, fontScale: number) {
 }
 
 function resolveSecondaryAction(input: {
-  readonly close: () => void;
   readonly onDelete: () => void;
   readonly secondaryAction: ThreadSwipeAction | null | undefined;
   readonly threadTitle: string;
@@ -111,28 +118,29 @@ function resolveSecondaryAction(input: {
       tone: "danger",
       icon: "trash",
       label: input.resolve(msg({ context: "verb, swipe action that deletes a thread" })`Delete`),
-      onPress: () => {
-        input.close();
-        input.onDelete();
-      },
+      onPress: input.onDelete,
     };
   }
-  const action = input.secondaryAction;
+  return { ...input.secondaryAction, tone: "secondary" };
+}
+
+function closeOnPress(
+  action: ThreadSwipeSecondaryAction | null,
+  close: () => void,
+): ThreadSwipeSecondaryAction | null {
+  if (action === null) return null;
+  const menu = action.menu;
   return {
     ...action,
-    tone: "secondary",
-    menu:
-      action.menu === undefined
-        ? undefined
-        : {
-            ...action.menu,
-            onPressAction: (event) => {
-              input.close();
-              action.menu?.onPressAction(event);
-            },
-          },
+    menu: menu && {
+      ...menu,
+      onPressAction: (event) => {
+        close();
+        menu.onPressAction(event);
+      },
+    },
     onPress: () => {
-      input.close();
+      close();
       action.onPress();
     },
   };
@@ -262,7 +270,7 @@ export function useSwipeableScrollGate(options?: {
 
 interface ThreadSwipeableProps {
   readonly backgroundColor: ColorValue;
-  readonly children: (close: () => void) => ReactNode;
+  readonly children: (close: () => void, accessibility: ThreadSwipeAccessibility) => ReactNode;
   readonly compactActions?: boolean;
   readonly containerStyle?: StyleProp<ViewStyle>;
   readonly enabled?: boolean;
@@ -298,7 +306,10 @@ export function ThreadSwipeable(props: ThreadSwipeableProps) {
         ]}
       >
         <View style={{ backgroundColor: props.backgroundColor }}>
-          {props.children(closeDormant)}
+          {props.children(closeDormant, {
+            accessibilityActions: [],
+            onAccessibilityAction: closeDormant,
+          })}
         </View>
       </View>
     );
@@ -542,6 +553,24 @@ function ThreadSwipeableRow(props: ThreadSwipeableProps) {
     props.compactActions === true ||
     (measuredRowHeight > 0 && measuredRowHeight < fullActionsHeight);
   const { secondaryAction, threadTitle } = props;
+  const secondary = resolveSecondaryAction({ onDelete, secondaryAction, threadTitle, resolve: m });
+  const swipeAccessibility = useMemo<ThreadSwipeAccessibility>(
+    () => ({
+      accessibilityActions: [
+        { name: "swipePrimary", label: primaryAction.accessibilityLabel },
+        ...(secondary ? [{ name: "swipeSecondary", label: secondary.accessibilityLabel }] : []),
+      ],
+      onAccessibilityAction: ({ nativeEvent }) => {
+        if (dismissalRef.current) return;
+        if (nativeEvent.actionName === "swipePrimary") commitPrimaryAction();
+        if (nativeEvent.actionName === "swipeSecondary" && secondary) {
+          close();
+          secondary.onPress();
+        }
+      },
+    }),
+    [close, commitPrimaryAction, primaryAction.accessibilityLabel, secondary],
+  );
   const actionSlotStyle = useMemo(
     () => ({ width: actionsWidth, height: "100%" as const }),
     [actionsWidth],
@@ -569,13 +598,7 @@ function ThreadSwipeableRow(props: ThreadSwipeableProps) {
               fullSwipeThreshold={fullSwipeThreshold}
               onFullSwipeArmedChange={handleFullSwipeArmedChange}
               primaryAction={{ ...primaryAction, onPress: commitPrimaryAction }}
-              secondaryAction={resolveSecondaryAction({
-                close: () => methods.close(),
-                onDelete,
-                secondaryAction,
-                threadTitle,
-                resolve: m,
-              })}
+              secondaryAction={closeOnPress(secondary, () => methods.close())}
               translation={translation}
             />
           </SwipeActionSlot>
@@ -616,7 +639,11 @@ function ThreadSwipeableRow(props: ThreadSwipeableProps) {
             // lets a diagonal swipe scroll the list, which the scroll gate turns into a closed row.
             simultaneousWith={Platform.OS === "ios" ? props.simultaneousWith : undefined}
           >
-            <SwipeableRowChildren render={props.children} close={close} />
+            <SwipeableRowChildren
+              render={props.children}
+              close={close}
+              accessibility={swipeAccessibility}
+            />
           </ReanimatedSwipeable>
         </View>
       </Animated.View>
@@ -625,10 +652,11 @@ function ThreadSwipeableRow(props: ThreadSwipeableProps) {
 }
 
 function SwipeableRowChildren(props: {
-  readonly render: (close: () => void) => ReactNode;
+  readonly render: ThreadSwipeableProps["children"];
+  readonly accessibility: ThreadSwipeAccessibility;
   readonly close: () => void;
 }) {
-  return props.render(props.close);
+  return props.render(props.close, props.accessibility);
 }
 
 function SwipeActionSlot({

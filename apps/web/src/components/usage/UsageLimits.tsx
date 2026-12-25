@@ -273,15 +273,15 @@ function useResetCredit(environmentId: EnvironmentId, ledgerLabel: string | unde
     serverEnvironment.consumeResetCredit.permissionAtom(environmentId),
   );
   const consume = useAtomCommand(serverEnvironment.consumeResetCredit, { reportFailure: false });
-  const [busy, setBusy] = useState(false);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
 
   const redeem = async (choice: ResetCreditChoice) => {
-    if (busy || !canManageProviders) return;
-    setBusy(true);
+    if (busyKey !== null || !canManageProviders) return;
+    setBusyKey(choice.key);
     setStatus(null);
     const result = await consume({ environmentId, input: choice.input });
-    setBusy(false);
+    setBusyKey(null);
     const message =
       result._tag === "Success"
         ? (result.value.warning ?? m(OUTCOME_TEXT[result.value.outcome]))
@@ -305,7 +305,7 @@ function useResetCredit(environmentId: EnvironmentId, ledgerLabel: string | unde
     });
   };
 
-  return { canManageProviders, busy, status, redeem };
+  return { canManageProviders, busyKey, status, redeem };
 }
 
 function ResetCreditButton({
@@ -361,7 +361,10 @@ export function ResetCredits({
   readonly now: number;
 }) {
   const m = useMessages();
-  const { canManageProviders, busy, status, redeem } = useResetCredit(environmentId, ledgerLabel);
+  const { canManageProviders, busyKey, status, redeem } = useResetCredit(
+    environmentId,
+    ledgerLabel,
+  );
   if (credits.availableCount === 0 && status === null) return null;
   return (
     <div className="flex flex-col gap-1 text-xs text-muted-foreground">
@@ -370,9 +373,9 @@ export function ResetCredits({
           <span className="tabular-nums">{choice.summary}</span>
           {choice.availableCount > 0 ? (
             <ResetCreditButton
-              busy={busy}
+              busy={busyKey === choice.key}
               choice={choice}
-              disabled={!canManageProviders}
+              disabled={busyKey !== null || !canManageProviders}
               onRedeem={() => void redeem(choice)}
             />
           ) : null}

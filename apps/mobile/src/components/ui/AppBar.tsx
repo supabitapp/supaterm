@@ -113,7 +113,7 @@ export function AppBar(props: AppBarProps) {
   const { colors } = useControlTheme();
   const { menus } = props;
   const usesNativeMailSearchToolbar = useNativeMailSearchToolbar();
-  const search = props.search?.mode === "inline" ? undefined : props.search;
+  const search = props.search?.mode === "inline" ? undefined : (props.search ?? undefined);
   // Header options merge, so dropping search must clear its bar; only after a search was shown,
   // because bottom toolbars write the same key.
   const [hadSearch, setHadSearch] = useState(search !== undefined);
@@ -251,7 +251,7 @@ export function AppBar(props: AppBarProps) {
                       onSearchButtonPress: search.onSubmit,
                     },
               }
-            : hadSearch
+            : props.search === null || hadSearch
               ? { unstable_headerToolbarItems: () => [], headerSearchBarOptions: undefined }
               : undefined),
         }}

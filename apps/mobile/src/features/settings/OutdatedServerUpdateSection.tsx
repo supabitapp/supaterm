@@ -1,4 +1,5 @@
 import { useAtom, useAtomValue } from "@effect/atom-react";
+import { serverUpdateFailureText, splitMoreInfoLink } from "@supaterm/client-runtime/state/server";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -14,6 +15,7 @@ import {
 } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
+import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { SettingsSection } from "./components/SettingsSection";
 import {
   environmentReleaseCheckAtom,
@@ -42,6 +44,9 @@ export function OutdatedServerUpdateSection({
   // Starting an update replaces a failed check's message with the update's own state.
   const [checkErrorDismissed, setCheckErrorDismissed] = useState(false);
   const error = checkErrorDismissed ? null : releaseCheckError(checkResult, messages);
+  const failureMessage =
+    error ?? (state.status === "failed" ? serverUpdateFailureText(state, messages) : null);
+  const failure = failureMessage === null ? null : splitMoreInfoLink(failureMessage);
   const busy = checking || state.status === "running";
 
   function check() {
@@ -101,12 +106,19 @@ export function OutdatedServerUpdateSection({
         {updatesDenial ? (
           <Text className="text-sm text-foreground-muted">{updatesDenial}</Text>
         ) : null}
-        {error || state.status === "failed" ? (
+        {failure ? (
           <Text selectable accessibilityRole="alert" className="text-sm text-danger-foreground">
-            {error ?? (state.status === "failed" ? messages(state.message) : null)}
+            {failure.text}
           </Text>
         ) : null}
       </View>
+      {failure?.moreInfoUrl ? (
+        <SettingsActionRow
+          icon="safari"
+          label={gt`More info`}
+          onPress={() => void tryOpenExternalUrl(failure.moreInfoUrl!)}
+        />
+      ) : null}
       {updatesDenial ? null : (
         <SettingsActionRow
           icon="arrow.clockwise"

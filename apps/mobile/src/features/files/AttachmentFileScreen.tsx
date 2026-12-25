@@ -14,10 +14,15 @@ import { useAttachmentDocument } from "../../lib/attachmentDocument";
 import { nativeViewerErrorMessage } from "../../lib/attachmentDownload";
 import { isFileBackedComposerAttachment } from "../../lib/composerImages";
 import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
-import { activeComposerDraftKey, useQueuedRunEdit } from "../../state/queued-run-edit";
 import { removeComposerDraftAttachment, useComposerDraft } from "../../state/use-composer-drafts";
 import { useEnvironmentServerConfig } from "../../state/entities";
 import { useRefreshAssetUrl } from "../../state/assets";
+import { useGlobalVoiceInput } from "../voice-input/VoiceInputProvider";
+import {
+  activeComposerDraftKey,
+  useQueuedRunEdit,
+  useQueuedRunEditSaving,
+} from "../../state/queued-run-edit";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { isZipFile, ZipArchiveView } from "./ZipArchiveView";
@@ -54,6 +59,11 @@ export function AttachmentFileScreen(props: AttachmentFileScreenProps) {
   const environmentId = params.environmentId?.trim()
     ? EnvironmentId.make(params.environmentId)
     : null;
+  const voice = useGlobalVoiceInput();
+  const threadId = params.threadId ? ThreadId.make(params.threadId) : null;
+  const threadKey = environmentId && threadId ? scopedThreadKey(environmentId, threadId) : null;
+  const saving = useQueuedRunEditSaving(threadKey);
+  const edit = useQueuedRunEdit(threadKey);
   const sizeBytes = Number.parseInt(params.sizeBytes, 10) || 0;
   const draftKey = params.draftKey ?? null;
   const draft = useComposerDraft(draftKey);
@@ -242,25 +252,13 @@ export function AttachmentFileScreen(props: AttachmentFileScreenProps) {
         : gt`Attachment`;
   const refresh = useRefreshAssetUrl(environmentId, resource);
   const capabilities = useEnvironmentServerConfig(environmentId)?.environment.capabilities;
-  const threadId = params.threadId ? ThreadId.make(params.threadId) : null;
-  const threadDraftKey =
-    environmentId && threadId ? scopedThreadKey(environmentId, threadId) : null;
-  const queuedRunEdit = useQueuedRunEdit(threadDraftKey);
   const annotation =
-    environmentId &&
-    threadId &&
-    threadDraftKey &&
-    params.annotationItemId &&
-    params.annotationDraftKey
+    environmentId && threadId && threadKey && params.annotationItemId && params.annotationDraftKey
       ? {
           environmentId,
           threadId,
           itemId: TurnItemId.make(params.annotationItemId),
-          draftKey: activeComposerDraftKey(
-            threadDraftKey,
-            params.annotationDraftKey,
-            queuedRunEdit,
-          ),
+          draftKey: activeComposerDraftKey(threadKey, params.annotationDraftKey, edit),
         }
       : undefined;
 
@@ -275,7 +273,7 @@ export function AttachmentFileScreen(props: AttachmentFileScreenProps) {
         refresh={refresh}
         environmentId={environmentId}
         // Entries go to the thread's chat composer, also from a question-answer draft.
-        draftKey={threadDraftKey ?? draftKey}
+        draftKey={threadKey ?? draftKey}
         maxAttachmentBytes={
           capabilities?.fileAttachments
             ? clampFileAttachmentUploadBytes(capabilities.fileAttachments.maxUploadBytes)
@@ -295,7 +293,12 @@ export function AttachmentFileScreen(props: AttachmentFileScreenProps) {
         name={params.name}
         environmentId={environmentId}
         htmlRender={params.htmlRender === "1"}
-        annotation={annotation}
+        annotation={
+          saving || (voice.isBusy && voice.ownerKey === annotation?.draftKey)
+            ? undefined
+            : annotation
+        }
+        onCited={handleBack}
         nativeViewer={nativeViewer}
         nativeError={nativeError}
         onOpenNative={() => {

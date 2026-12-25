@@ -84,6 +84,7 @@ export function gitManagerTestLayer(
 ): Layer.Layer<GitManager.GitManager> {
   return Layer.succeed(GitManager.GitManager, {
     createWorktree: unused("GitManager.createWorktree"),
+    prepareWorktreeCheckout: unused("GitManager.prepareWorktreeCheckout"),
     updateWorktreeSubmodules: () => Effect.void,
     status: unused("GitManager.status"),
     localStatus: unused("GitManager.localStatus"),
@@ -151,6 +152,7 @@ export function pullRequestServiceTestLayer(
     submitReview: unused("PullRequestService.submitReview"),
     replyToThread: unused("PullRequestService.replyToThread"),
     setThreadResolution: unused("PullRequestService.setThreadResolution"),
+    respondToThread: unused("PullRequestService.respondToThread"),
     setReaction: unused("PullRequestService.setReaction"),
     reviewerCandidates: unused("PullRequestService.reviewerCandidates"),
     requestReviewers: unused("PullRequestService.requestReviewers"),

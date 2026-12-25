@@ -24,7 +24,6 @@ import { databaseLiveBytes } from "../persistence/databaseMigrationHead.ts";
 import { migrationPrefetchBytes } from "../persistence/Migrations.ts";
 import { AGENT_THREAD_ENV } from "../preview/PortScanner.ts";
 import * as ProcessRunner from "../processRunner.ts";
-import { serviceTaskName } from "../serviceLauncher.ts";
 import { hostShellWord } from "./invocation.ts";
 
 const encodePreflight = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
@@ -41,10 +40,12 @@ const preflightInput = Effect.fn("cli.service_preflight.input")(function* (
   if (running === undefined && environment[AGENT_THREAD_ENV]) {
     return { databasePath: providedPath, launcherProtocol };
   }
-  const home = environment.SUPATERM_HOME?.trim();
+  const configuredHome = environment.SUPATERM_HOME?.trim();
   const databasePath =
     providedPath ??
-    (home ? (yield* ServerConfig.deriveServerPaths(home, undefined)).dbPath : undefined);
+    (configuredHome
+      ? (yield* ServerConfig.deriveServerPaths(configuredHome, undefined)).dbPath
+      : undefined);
   if (databasePath === undefined || launcher.waitsForMigrations) {
     return { databasePath, launcherProtocol };
   }
@@ -52,16 +53,20 @@ const preflightInput = Effect.fn("cli.service_preflight.input")(function* (
   const platform = yield* HostProcess.Platform;
   const path = yield* Path.Path;
   const baseDir = path.dirname(path.dirname(databasePath));
+  const home = `--base-dir ${hostShellWord(platform, baseDir)}`;
   return {
     databasePath,
     launcherProtocol,
     trial: {
       // Always pass --base-dir so an outside shell's SUPATERM_HOME cannot redirect the update away
       // from this service.
-      updateCommand: `supaterm update ${packageJson.version} --yes --base-dir ${hostShellWord(platform, baseDir)}`,
-      platform,
-      windowsTask: serviceTaskName(environment.USERDOMAIN ?? "", environment.USERNAME ?? ""),
+      updateCommand: `supaterm update ${packageJson.version} --yes ${home}`,
+      restartCommand: `supaterm service restart ${home}`,
       runningLauncherVersion: running,
+      // A server whose launcher cannot be told may not run under the service at all.
+      nextLauncherVersion: running
+        ? yield* installedLauncherVersion(baseDir).pipe(Effect.provide(ProcessRunner.layer))
+        : undefined,
       launcherVersion:
         launcherProtocol === 3
           ? yield* installedLauncherVersion().pipe(Effect.provide(ProcessRunner.layer))

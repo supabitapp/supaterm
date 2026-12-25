@@ -19,13 +19,12 @@ const box = (rect) => ({
 // once. Clears go out at once: on collapse, on blur, and when a scroll moves the selection.
 // The text is trimmed before it is capped, so a capped length always means an oversized selection.
 // Tab goes to the host only while it offers an action for the reported selection.
-export function listenForSelection() {
+export function listenForSelection(send = (message) => window.parent.postMessage(message, "*")) {
   let dragging = false;
   let reported = false;
   let actionOffered = false;
   let settleTimer = 0;
-  const post = (params) =>
-    window.parent.postMessage({ jsonrpc: "2.0", method: SELECTION_CHANGED_METHOD, params }, "*");
+  const post = (params) => send({ jsonrpc: "2.0", method: SELECTION_CHANGED_METHOD, params });
   const clearReported = () => {
     actionOffered = false;
     if (!reported) return;

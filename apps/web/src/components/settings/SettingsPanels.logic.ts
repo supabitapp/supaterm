@@ -11,11 +11,7 @@ import {
   MAX_SIDEBAR_AUTO_MARK_DONE_AFTER_DAYS,
   MIN_SIDEBAR_AUTO_MARK_DONE_AFTER_DAYS,
 } from "@supaterm/contracts/settings";
-import {
-  getBackgroundActivityBaseProfile,
-  normalizeBackgroundActivitySettings,
-  type ResolvedBackgroundActivitySettings,
-} from "@supaterm/shared/backgroundActivitySettings";
+import { normalizeBackgroundActivitySettings } from "@supaterm/shared/backgroundActivitySettings";
 import * as Duration from "effect/Duration";
 import * as Equal from "effect/Equal";
 import { msg, mSource } from "gt-react";
@@ -185,12 +181,6 @@ export function backgroundActivitySharedPolicySettings(
 
 export const PROVIDER_HEALTH_INTERVAL_STEP_SECONDS = 30;
 
-type BackgroundActivityOverridePatch = Partial<{
-  [K in keyof BackgroundActivitySettings["overrides"]]:
-    | BackgroundActivitySettings["overrides"][K]
-    | undefined;
-}>;
-
 export function durationToSeconds(duration: Duration.Duration): number {
   return Math.round(Duration.toMillis(duration) / 1_000);
 }
@@ -202,41 +192,6 @@ export function normalizeIntervalSeconds(value: number | null, minimum = 0): num
   return Math.max(minimum, Math.round(value));
 }
 
-export function backgroundActivityOverrideSettings(
-  current: BackgroundActivitySettings,
-  resolved: ResolvedBackgroundActivitySettings,
-  overrides: BackgroundActivityOverridePatch,
-) {
-  const nextOverrides: BackgroundActivityOverridePatch = {
-    automaticGitFetchInterval: resolved.automaticGitFetchInterval,
-    providerHealthRefreshInterval: resolved.providerHealthRefreshInterval,
-    hostPowerMonitorActiveInterval: resolved.hostPowerMonitorActiveInterval,
-    hostPowerMonitorIdleInterval: resolved.hostPowerMonitorIdleInterval,
-    pauseWhenHostLocked: resolved.pauseWhenHostLocked,
-    pauseWhenHostLowPower: resolved.pauseWhenHostLowPower,
-    pauseWhenClientLowPower: resolved.pauseWhenClientLowPower,
-    pauseWhenOnBattery: resolved.pauseWhenOnBattery,
-    ...overrides,
-  };
-  for (const [key, value] of Object.entries(nextOverrides)) {
-    if (value === undefined) {
-      delete nextOverrides[key as keyof typeof nextOverrides];
-    }
-  }
-  return {
-    backgroundActivity: {
-      schemaVersion: 1 as const,
-      profile: "custom" as const,
-      baseProfile: getBackgroundActivityBaseProfile(current),
-      overrides: nextOverrides as BackgroundActivitySettings["overrides"],
-    },
-  };
-}
-
-/**
- * Saving a shorter age marks threads Done at once, so typing stays in `draft` until the edit is
- * finished. `pending` is the submission in flight; `saved` is the only value a draft falls back to.
- */
 export interface AutoMarkDoneDaysField {
   readonly saved: number;
   readonly draft: string;

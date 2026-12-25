@@ -4374,6 +4374,8 @@ describe("html renders", () => {
       itemId: "item-render",
     });
 
+    expect(expanded.some((entry) => threadFeedEntryMatchesSource(entry, "item-render"))).toBe(true);
+
     const callIds = [expanded[2], expanded[4]].map((row) =>
       row?.type === "activity-group"
         ? row.activities.map((activity) => activity.projectedItem.item.id)

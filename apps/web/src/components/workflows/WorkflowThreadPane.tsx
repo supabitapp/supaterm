@@ -2,8 +2,10 @@ import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
+import { useEffect, useEffectEvent } from "react";
 
 import { ComposerHandleContext } from "../../composerHandleContext";
+import { showPanelOnPage } from "../../rightPanelStore";
 import { useQuietThreadShell } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentShellStatus } from "../../state/shell";
@@ -73,6 +75,14 @@ function ConnectedWorkflowThreadPane({ threadRef }: { readonly threadRef: Scoped
   );
   const poppedOut = useThreadPopout(threadRef) !== undefined;
   const openFull = () => openThreadPage(threadRef);
+  const showPanel = useEffectEvent(openFull);
+  const { environmentId, threadId } = threadRef;
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- registers this thread's page with the panel store while the run shows the thread
+  useEffect(() => {
+    // A popped-out thread shows its own panel.
+    if (poppedOut) return;
+    return showPanelOnPage({ environmentId, threadId }, () => showPanel());
+  }, [environmentId, poppedOut, threadId]);
   if (poppedOut) return <PoppedOutThreadState threadRef={threadRef} />;
   return shell === null ? (
     <p className="p-3 text-xs text-muted-foreground" role="status">

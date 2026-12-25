@@ -42,6 +42,7 @@ import {
 } from "./workflow.ts";
 import { type AgentResult, WorkflowAgentError, WorkflowAgents } from "./WorkflowAgents.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import WorkflowStepMessageMigration from "../persistence/Migrations/184_WorkflowStepMessage.ts";
 import * as WorkflowEngine from "./WorkflowEngine.ts";
 import {
   Issue,
@@ -132,11 +133,11 @@ const definitions = (
         Effect.gen(function* () {
           if (payload.settle === true) {
             const tried = yield* step.try(
-              "settled",
+              "done",
               { returns: Schema.Number },
               Effect.flatMap(
                 Ref.getAndUpdate(failures, (left) => Math.max(0, left - 1)),
-                (left) => (left > 0 ? Effect.fail("the dependency is down") : count("settled")),
+                (left) => (left > 0 ? Effect.fail("the dependency is down") : count("done")),
               ),
             );
             return tried.outcome === "done" ? `settled ${tried.value}` : `gave up: ${tried.reason}`;
@@ -1107,7 +1108,7 @@ const harness = Effect.fnUntraced(function* (
   ).pipe(
     Layer.provideMerge(NodeSqliteClient.layer({ filename: path.join(directory, "state.sqlite") })),
   );
-  yield* Effect.provide(installWorkflows, database);
+  yield* Effect.provide(Effect.andThen(installWorkflows, WorkflowStepMessageMigration), database);
   const counts = yield* Ref.make<Record<string, number>>({});
   const failures = yield* Ref.make(0);
   const latch: Latch = {

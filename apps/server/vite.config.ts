@@ -108,6 +108,15 @@ export default mergeConfig(
           },
         },
         {
+          // Supaterm always launches the user's Copilot CLI. The SDK's in-process runtime is unused, and
+          // it imports koffi, which a single executable cannot load.
+          name: "supaterm:copilot-in-process-runtime",
+          load: {
+            filter: { id: /copilot-sdk[\\/]dist[\\/]ffiRuntimeHost\.js$/ },
+            handler: () => ({ code: "export const FfiRuntimeHost = undefined;", moduleType: "js" }),
+          },
+        },
+        {
           // The web client beside the bundle already ships these engines.
           name: "supaterm:office-engines",
           transform: {

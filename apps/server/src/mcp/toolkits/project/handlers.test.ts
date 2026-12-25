@@ -532,6 +532,38 @@ it.effect("launches a review only with PR access and a recognized URL", () =>
   ),
 );
 
+it.effect(
+  "a first review launch checks the repository's server path before enrichment finishes",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const workspaceRoot = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-review-" });
+      const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
+      const { projectId, built, call } = yield* clientLaunchHarness({
+        runtimeModeCeiling: "auto",
+        launched,
+        workspaceRoot,
+        pullRequests: true,
+      });
+      const git = yield* GitVcsDriver.GitVcsDriver.pipe(Effect.provideContext(built));
+      for (const args of [
+        ["init", "-b", "main"],
+        ["remote", "add", "origin", "https://bitbucket.test/prod/scm/web/shop.git"],
+      ]) {
+        yield* git.execute({ operation: "test.setupRepo", cwd: workspaceRoot, args });
+      }
+      const launch = (server: string) =>
+        call("supaterm_thread_launch", {
+          title: "Review",
+          projectId,
+          reviewPullRequest: `https://bitbucket.test/${server}/projects/WEB/repos/shop/pull-requests/7`,
+        });
+      expect((yield* launch("prod")).at(-1)?.result).toMatchObject({ projectId });
+      expect((yield* launch("staging")).at(-1)?.result).toMatchObject({ code: "invalid_request" });
+      expect(launched).toHaveLength(1);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
 it.effect("a worker launched by a thread starts with that thread's tool overrides", () =>
   Effect.scoped(
     Effect.gen(function* () {

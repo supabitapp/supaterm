@@ -1,3 +1,4 @@
+import { projectPanelPath } from "@supaterm/client-runtime/project-entry-path";
 import { Button } from "../../components/ui/Button";
 import { questionAttachmentDraftKey } from "../../state/question-attachments";
 import { QuestionAttachments, QuestionAttachmentStrip } from "./QuestionAttachments";
@@ -248,7 +249,7 @@ function QuestionText(props: {
       environmentId: String(props.environmentId),
       threadId: String(props.threadId),
       path: fileRoutePathSegments(
-        resolveWorkspaceRelativeFilePath(props.workspaceRoot, path) ?? path,
+        projectPanelPath(resolveWorkspaceRelativeFilePath(props.workspaceRoot, path) ?? path),
       ),
       ...(link.line ? { line: String(link.line) } : {}),
     });

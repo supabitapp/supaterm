@@ -1,0 +1,89 @@
+import {
+  describeProviderInstance,
+  providerInstanceFailureText,
+  selectedProjectIds,
+} from "@supaterm/client-runtime/provider-instance-settings";
+import {
+  type ModelPreferenceWrite,
+  outstandingModelWrites,
+  providerModelLists,
+  providerModelLocks,
+  settleModelWrite,
+} from "@supaterm/client-runtime/provider-models";
+import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
+import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerSettingsPatch } from "@supaterm/contracts/settings";
+import { useGT, useMessages } from "gt-react-native";
+import { useState } from "react";
+
+import * as Dialog from "../../components/ui/Dialog";
+import { appAtomRegistry } from "../../state/atom-registry";
+import { serverEnvironment } from "../../state/server";
+import { useEnvironmentScope } from "../../state/session";
+import { useAtomCommand } from "../../state/use-atom-command";
+import { type SettingsTarget, useSettingsEnvironmentFilter } from "./settings-environment-filter";
+import { useProviderInstanceEditor } from "./useProviderInstanceEditor";
+
+/** A provider's models and the changes to them, or null once the provider is gone. */
+export function useProviderModels(
+  environment: SettingsTarget,
+  instanceId: ProviderInstanceId,
+  readOnly: boolean,
+) {
+  const gt = useGT();
+  const m = useMessages();
+  const { environmentId, serverConfig } = environment;
+  const { settings } = serverConfig;
+  const { projectGroups, selectedProjectKey } = useSettingsEnvironmentFilter();
+  const projectIds = selectedProjectIds(projectGroups, selectedProjectKey, environmentId);
+  const { row, providers, save } = useProviderInstanceEditor(environment, instanceId, projectIds);
+  const canWriteSettings = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
+  const updateSettings = useAtomCommand(serverEnvironment.updateSettings, {
+    reportFailure: false,
+    reportDefect: false,
+  });
+  const [storedWrites, setWrites] = useState<ReadonlyArray<ModelPreferenceWrite>>([]);
+  const writes = outstandingModelWrites(storedWrites, settings);
+  if (writes !== storedWrites) setWrites(writes);
+  if (row === undefined) return null;
+
+  const description = describeProviderInstance(
+    { config: serverConfig, providers, row, projectIds },
+    m,
+  );
+  const lists = providerModelLists({
+    description,
+    providers,
+    settings,
+    writes,
+  });
+  return {
+    description,
+    lists,
+    providers,
+    locks: providerModelLocks({
+      description,
+      policy: serverConfig.managedPolicy,
+      environment: environment.label,
+      readOnly,
+      canWriteSettings,
+    }),
+    saveInstance: save,
+    /** Hides, stars or orders models. The page shows it at once and takes it back if it fails. */
+    write: async (patch: ServerSettingsPatch) => {
+      setWrites((current) => [...current, { patch, saved: null }]);
+      const result = await updateSettings({ environmentId, input: { patch } });
+      const latest = appAtomRegistry.get(serverEnvironment.settingsValueAtom(environmentId));
+      setWrites((current) =>
+        settleModelWrite(current, patch, result._tag === "Success" ? (latest ?? settings) : null),
+      );
+      if (result._tag === "Success") return;
+      Dialog.alert(
+        gt`Model preferences not saved`,
+        providerInstanceFailureText(result, m) ?? gt`The connection dropped before this finished.`,
+      );
+    },
+  };
+}
+
+export type ProviderModels = NonNullable<ReturnType<typeof useProviderModels>>;

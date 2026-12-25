@@ -6,7 +6,7 @@ Short answers to common questions about what Supaterm is, what it costs, where y
 
 No. A harness turns a model into an agent with tools, an execution loop, and results. Supaterm drives the harnesses you already have through one fast interface, and it does not work without at least one installed agent.
 
-Bring your own: Codex, Claude Code, Cursor, Grok, OpenCode, Antigravity, Kiro, Pi, Muse Code, fx, or any [ACP agent](./providers-acp.md). See [Provider setup](./install.md#providers).
+Bring your own: Codex, Claude Code, Cursor, Grok, OpenCode, Antigravity, Kiro, Pi, Muse Code, fx, [GitHub Copilot](./providers-copilot.md), or any [ACP agent](./providers-acp.md). See [Provider setup](./install.md#providers).
 
 ## Why use Supaterm instead of a single agent's own app?
 

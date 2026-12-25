@@ -61,7 +61,7 @@ On mobile, tap the model name to search or filter by provider. Star a model to k
 
 - **Remembered defaults**: Supaterm remembers your last provider, model, and options for new threads. A project's configured model overrides this. Leaving reasoning level or service tier unset uses the provider's default.
 - **Fast modes**: Click the bolt to toggle fast mode. On web and desktop, when a model offers both Fast and Ultrafast, clicking lets you pick one, and `Option`-click (`Alt`-click) toggles Ultrafast directly. On mobile, long-press the bolt to choose a service tier.
-- **Custom models**: Add unlisted models in **Settings → Providers → Models** (web and desktop; not supported for Antigravity, which uses its account catalog).
+- **Custom models**: Add unlisted models under **Models** on a provider's page in **Settings → Providers** (not supported for Antigravity, which uses its account catalog).
 - **Rename a built-in model across all clients**: Add an entry in the server's `userdata/settings.json`:
 
 ```json
@@ -78,7 +78,7 @@ On mobile, tap the model name to search or filter by provider. Star a model to k
 ## Quote an assistant response
 
 - **Web and desktop**: Select text in an assistant message or a [page the agent published](./html-renders.md), and choose **Add annotation** in the toolbar next to the selection. Use the pencil on the chip to add or edit a comment; select the chip to jump back to the source.
-- **Mobile**: Select text in a response, plan, or page and choose **Annotate**, then add an optional comment. Tap the chip to change the comment.
+- **Mobile**: Select text in a response, plan, or page and choose **Annotate**, then add an optional comment. In an HTML preview, tap **Cite** to add the quote directly. Tap a quote chip to edit its comment or use **Go to message** to return to the source.
 
 Quoted text and comments count toward the message length limit and are preserved across copy/paste and [stashed prompts](#prompt-stash). If the source changes, the saved quote stays readable.
 

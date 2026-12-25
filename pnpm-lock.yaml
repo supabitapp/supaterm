@@ -236,6 +236,9 @@ catalogs:
     micromark-util-decode-string:
       specifier: 2.0.1
       version: 2.0.1
+    micromark-util-subtokenize:
+      specifier: 2.1.0
+      version: 2.1.0
     micromark-util-types:
       specifier: 2.0.2
       version: 2.0.2
@@ -324,6 +327,14 @@ overrides:
   '@anthropic-ai/claude-agent-sdk>@anthropic-ai/claude-agent-sdk-linux-x64-musl': '-'
   '@anthropic-ai/claude-agent-sdk>@anthropic-ai/claude-agent-sdk-win32-arm64': '-'
   '@anthropic-ai/claude-agent-sdk>@anthropic-ai/claude-agent-sdk-win32-x64': '-'
+  '@microsoft/copilot-sdk>@microsoft/copilot-sdk-darwin-arm64': '-'
+  '@microsoft/copilot-sdk>@microsoft/copilot-sdk-darwin-x64': '-'
+  '@microsoft/copilot-sdk>@microsoft/copilot-sdk-linux-arm64': '-'
+  '@microsoft/copilot-sdk>@microsoft/copilot-sdk-linux-x64': '-'
+  '@microsoft/copilot-sdk>@microsoft/copilot-sdk-linuxmusl-arm64': '-'
+  '@microsoft/copilot-sdk>@microsoft/copilot-sdk-linuxmusl-x64': '-'
+  '@microsoft/copilot-sdk>@microsoft/copilot-sdk-win32-arm64': '-'
+  '@microsoft/copilot-sdk>@microsoft/copilot-sdk-win32-x64': '-'
   '@effect/atom-react': 4.2.0
   '@effect/platform-node': 4.2.0
   '@effect/platform-node-shared': 4.2.0
@@ -357,11 +368,12 @@ pnpmfileChecksum: sha256-a56FB/lnIE999fWv18EACQlvQL9oEI8OID0YiG108Ck=
 
 patchedDependencies:
   '@cursor/sdk@1.7.0': 423daf2dcc5640434e5d5341b10e59af4a602ddc5bf88dbed55d29a72f4d652d
-  '@effect/platform-node-shared@4.2.0': 393050df0c8016bd28dd54bd330bd658ad48bc1a7b0fc25c007d772fc430f987
+  '@effect/platform-node-shared@4.2.0': f54287939e700ea139a294ec3f7a38d2ef719d48ddf69183a71a1f6cc820f623
   '@electron-webauthn/macos@1.3.1': cfa83f4c518e00964bddb1e020b9b6bc439716b12695f2b922b814f38f70b56b
   '@exodus/bytes@1.15.1': ceab67463db8cb74dcb2ced48eff4cc8ae9de925ae4cd2173a59a0dfba667bd8
   '@ff-labs/fff-node@0.11.0': 8a1ff3d69daa64466383ee05cd54015ee4ee7613f132d270f4d560d710d9bb4b
   '@legendapp/list@3.10.0': 14f5bba5a02f162d426194ef58a3ccf6b9e89764af1c36dce60d80e3ff54a7d7
+  '@microsoft/copilot-sdk@2.0.16': 574004af7bf5ac3f41b5f6fec93d45c670e6415c02dcbbb0e31fb6a80e8288bc
   '@pierre/diffs@1.7.3': f6677fdbb81dbc5973c9712f9d4f435cfed052b8e21e8374f28457233474f91e
   '@pierre/trees@1.5.0': 1d91a66e40a62177c768b53e241eb4017006d7ee5785e4a869e1a4875e033ff3
   '@react-native-menu/menu@2.0.0': 5fe73349bcdcb7f023e0d284da7e70ecdcc556288e847d4d3698451a0dc0846c
@@ -904,7 +916,7 @@ importers:
         version: 4.2.0(effect@4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca))(redis@6.2.1)
       '@effect/platform-node-shared':
         specifier: 4.2.0
-        version: 4.2.0(patch_hash=393050df0c8016bd28dd54bd330bd658ad48bc1a7b0fc25c007d772fc430f987)(effect@4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca))
+        version: 4.2.0(patch_hash=f54287939e700ea139a294ec3f7a38d2ef719d48ddf69183a71a1f6cc820f623)(effect@4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca))
       '@ff-labs/fff-node':
         specifier: 0.11.0
         version: 0.11.0(patch_hash=8a1ff3d69daa64466383ee05cd54015ee4ee7613f132d270f4d560d710d9bb4b)
@@ -920,6 +932,9 @@ importers:
       '@supaterm/provider-acp-registry':
         specifier: workspace:*
         version: link:../../packages/provider-acp-registry
+      '@supaterm/provider-copilot':
+        specifier: workspace:*
+        version: link:../../packages/provider-copilot
       '@supaterm/provider-core':
         specifier: workspace:*
         version: link:../../packages/provider-core
@@ -959,6 +974,9 @@ importers:
       '@supaterm/source-control-bitbucket':
         specifier: workspace:*
         version: link:../../packages/source-control-bitbucket
+      '@supaterm/source-control-bitbucket-data-center':
+        specifier: workspace:*
+        version: link:../../packages/source-control-bitbucket-data-center
       '@supaterm/source-control-core':
         specifier: workspace:*
         version: link:../../packages/source-control-core
@@ -1475,6 +1493,9 @@ importers:
       '@supaterm/provider-acp-registry':
         specifier: workspace:*
         version: link:../provider-acp-registry
+      '@supaterm/provider-copilot':
+        specifier: workspace:*
+        version: link:../provider-copilot
       '@supaterm/provider-core':
         specifier: workspace:*
         version: link:../provider-core
@@ -1810,6 +1831,40 @@ importers:
       effect-acp:
         specifier: workspace:*
         version: link:../effect-acp
+      vite-plus:
+        specifier: 1.11.1
+        version: 1.11.1(@astrojs/compiler-rs@0.6.0(@typescript-eslint/types@8.73.0))(@types/jsdom@30.0.0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@30.1.0(@noble/hashes@1.8.0))(playwright@1.64.1)(terser@5.51.4)(typescript@6.0.3)(yaml@2.9.0)
+
+  packages/provider-copilot:
+    dependencies:
+      '@microsoft/copilot-sdk':
+        specifier: 2.0.16
+        version: 2.0.16(patch_hash=574004af7bf5ac3f41b5f6fec93d45c670e6415c02dcbbb0e31fb6a80e8288bc)
+      '@supaterm/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@supaterm/provider-acp':
+        specifier: workspace:*
+        version: link:../provider-acp
+      '@supaterm/provider-core':
+        specifier: workspace:*
+        version: link:../provider-core
+      '@supaterm/shared':
+        specifier: workspace:*
+        version: link:../shared
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca)
+    devDependencies:
+      '@effect/vitest':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca))(vitest@5.1.2)
+      '@supaterm/provider-testing':
+        specifier: workspace:*
+        version: link:../provider-testing
+      '@types/node':
+        specifier: 24.12.4
+        version: 24.12.4
       vite-plus:
         specifier: 1.11.1
         version: 1.11.1(@astrojs/compiler-rs@0.6.0(@typescript-eslint/types@8.73.0))(@types/jsdom@30.0.0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@30.1.0(@noble/hashes@1.8.0))(playwright@1.64.1)(terser@5.51.4)(typescript@6.0.3)(yaml@2.9.0)
@@ -2205,9 +2260,6 @@ importers:
       ffi-rs:
         specifier: 1.3.7
         version: 1.3.7
-      get-east-asian-width:
-        specifier: ^1.6.0
-        version: 1.6.0
       gt-i18n:
         specifier: 12.0.0
         version: 12.0.0(typescript@6.0.3)
@@ -2223,6 +2275,9 @@ importers:
       mdast-util-to-hast:
         specifier: 13.2.1
         version: 13.2.1(patch_hash=57ea46c73aea3c876ab8d351fe0482ddd081dcb4a0610576e399dbe5eb59d2b1)
+      micromark:
+        specifier: 4.0.2
+        version: 4.0.2(patch_hash=cb79edde7eca83bbcaaafb6ceb7b044b81b987314cde4910823b15257ecada67)(supports-color@8.1.1)
       micromark-extension-directive:
         specifier: 'catalog:'
         version: 4.0.0
@@ -2232,6 +2287,9 @@ importers:
       micromark-util-decode-string:
         specifier: 'catalog:'
         version: 2.0.1
+      micromark-util-subtokenize:
+        specifier: 'catalog:'
+        version: 2.1.0
       property-information:
         specifier: ^7.2.0
         version: 7.2.0
@@ -2368,6 +2426,43 @@ importers:
         specifier: 1.11.1
         version: 1.11.1(@astrojs/compiler-rs@0.6.0(@typescript-eslint/types@8.73.0))(@types/jsdom@30.0.0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@30.1.0(@noble/hashes@1.8.0))(playwright@1.64.1)(terser@5.51.4)(typescript@6.0.3)(yaml@2.9.0)
 
+  packages/source-control-bitbucket-data-center:
+    dependencies:
+      '@supaterm/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@supaterm/provider-core':
+        specifier: workspace:*
+        version: link:../provider-core
+      '@supaterm/shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@supaterm/source-control-bitbucket':
+        specifier: workspace:*
+        version: link:../source-control-bitbucket
+      '@supaterm/source-control-core':
+        specifier: workspace:*
+        version: link:../source-control-core
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca)
+    devDependencies:
+      '@effect/platform-node':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca))(redis@6.2.1)
+      '@effect/vitest':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca))(vitest@5.1.2)
+      '@supaterm/source-control-testing':
+        specifier: workspace:*
+        version: link:../source-control-testing
+      '@types/node':
+        specifier: 24.12.4
+        version: 24.12.4
+      vite-plus:
+        specifier: 1.11.1
+        version: 1.11.1(@astrojs/compiler-rs@0.6.0(@typescript-eslint/types@8.73.0))(@types/jsdom@30.0.0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@30.1.0(@noble/hashes@1.8.0))(playwright@1.64.1)(terser@5.51.4)(typescript@6.0.3)(yaml@2.9.0)
+
   packages/source-control-core:
     dependencies:
       '@supaterm/contracts':
@@ -2429,6 +2524,9 @@ importers:
       '@supaterm/source-control-bitbucket':
         specifier: workspace:*
         version: link:../source-control-bitbucket
+      '@supaterm/source-control-bitbucket-data-center':
+        specifier: workspace:*
+        version: link:../source-control-bitbucket-data-center
       '@supaterm/source-control-core':
         specifier: workspace:*
         version: link:../source-control-core
@@ -4956,6 +5054,10 @@ packages:
 
   '@material/material-color-utilities@0.3.0':
     resolution: {integrity: sha512-ztmtTd6xwnuh2/xu+Vb01btgV8SQWYCaK56CkRK8gEkWe5TuDyBcYJ0wgkMRn+2VcE9KUmhvkz+N9GHrqw/C0g==}
+
+  '@microsoft/copilot-sdk@2.0.16':
+    resolution: {integrity: sha512-VykrSWFI4f9QJ+u8zR5MD5s4KRxMSz9VQvV9Hs6kBZu1GP+wFXbWEOC5h3qgp8pK6NGFlPHMGUYzeA7oTonxeQ==}
+    engines: {node: ^20.19.0 || >=22.12.0}
 
   '@modelcontextprotocol/core@2.4.0':
     resolution: {integrity: sha512-z8QBKqdfXLPzkLQuG4xp8hrVEMm1PZ1IgxMN2sMbJiFiAKOWXnAzogXn2W4aqIBlP1ea6U5yiqVquvUNM1Cj6Q==}
@@ -10631,6 +10733,9 @@ packages:
     resolution: {integrity: sha512-lyuxPGr/Wfhrlem2CL/UcnUc1zcqKAImBDzukY7Y5F/yQiNdko6+fRLevlw1HgMySw7f611UIY408EtxRSoK3Q==}
     hasBin: true
 
+  lossless-json@4.3.3:
+    resolution: {integrity: sha512-FGFrGArHsv7BRiYOf37ZRieT9HlKw+Kpu9HvtpYjcoOEo8lqNkjny8A2YAfWNWWQC+9pcLIrLZ+IviKJhaHwGQ==}
+
   lovely-mermaid@0.3.3:
     resolution: {integrity: sha512-EMLJS934qwt2MLO/a5o+T/89HGbuXZPwmCpHIhHO+DVrm+y5tHlEHgpZzlC2o4yW/rFPHRFO9xSMafzqH4wH5A==}
     engines: {node: '>=18'}
@@ -13336,6 +13441,10 @@ packages:
     resolution: {integrity: sha512-0vSpg6Xd9hfV+eZAaYN63xVVMOTmJ4GgHxXnkLCh+9RsQBkWKIghzLhW2B9ebfG+LQQg8uLtsQ2aUKjTgE+QOg==}
     engines: {npm: '>=7.0.0'}
 
+  vscode-jsonrpc@10.0.0:
+    resolution: {integrity: sha512-USSfxg0vDIpTQqlQBGxF3mBARyoS8cU7LHLpbYNh6dOJt32dlskxPWB0Irrh5TllTmyf7oNLAvqDqzklbwwnpA==}
+    engines: {node: '>=14.17.0'}
+
   vscode-jsonrpc@8.2.0:
     resolution: {integrity: sha512-C+r0eKJUIfiDIfwJhria30+TYWPtuHJXHtI7J0YlOmKAo7ogxP20T0zxB7HZQIFhIyvoBPwWskjxrvAtfjyZfA==}
     engines: {node: '>=14.0.0'}
@@ -14905,7 +15014,7 @@ snapshots:
     transitivePeerDependencies:
       - encoding
 
-  '@effect/platform-node-shared@4.2.0(patch_hash=393050df0c8016bd28dd54bd330bd658ad48bc1a7b0fc25c007d772fc430f987)(effect@4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca))':
+  '@effect/platform-node-shared@4.2.0(patch_hash=f54287939e700ea139a294ec3f7a38d2ef719d48ddf69183a71a1f6cc820f623)(effect@4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca))':
     dependencies:
       '@types/ws': 8.18.2
       effect: 4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca)
@@ -14916,7 +15025,7 @@ snapshots:
 
   '@effect/platform-node@4.2.0(effect@4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca))(redis@6.2.1)':
     dependencies:
-      '@effect/platform-node-shared': 4.2.0(patch_hash=393050df0c8016bd28dd54bd330bd658ad48bc1a7b0fc25c007d772fc430f987)(effect@4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca))
+      '@effect/platform-node-shared': 4.2.0(patch_hash=f54287939e700ea139a294ec3f7a38d2ef719d48ddf69183a71a1f6cc820f623)(effect@4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca))
       effect: 4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca)
       redis: 6.2.1
       undici: 8.14.1
@@ -16282,6 +16391,13 @@ snapshots:
       - supports-color
 
   '@material/material-color-utilities@0.3.0': {}
+
+  '@microsoft/copilot-sdk@2.0.16(patch_hash=574004af7bf5ac3f41b5f6fec93d45c670e6415c02dcbbb0e31fb6a80e8288bc)':
+    dependencies:
+      koffi: 3.3.8
+      lossless-json: 4.3.3
+      vscode-jsonrpc: 10.0.0
+      zod: 4.6.7
 
   '@modelcontextprotocol/core@2.4.0':
     dependencies:
@@ -21841,6 +21957,8 @@ snapshots:
     dependencies:
       js-tokens: 4.0.0
 
+  lossless-json@4.3.3: {}
+
   lovely-mermaid@0.3.3: {}
 
   lowercase-keys@2.0.0: {}
@@ -25438,6 +25556,8 @@ snapshots:
       vscode-languageserver-types: 3.17.5
       vscode-nls: 5.2.0
       vscode-uri: 3.1.0
+
+  vscode-jsonrpc@10.0.0: {}
 
   vscode-jsonrpc@8.2.0: {}
 

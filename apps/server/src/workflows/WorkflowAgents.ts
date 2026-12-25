@@ -1,3 +1,6 @@
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Effect's Digest is effectful; a sync hash keeps agentMessageId a plain function.
+import * as NodeCrypto from "node:crypto";
+
 import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import type { OrchestrationV2ThreadLaunchWorkspaceStrategy } from "@supaterm/contracts/orchestrationV2";
 import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
@@ -71,6 +74,13 @@ export const isProjectPath = (project: string) =>
   project.startsWith("/") || isWindowsDrivePath(project);
 
 /** Where agent steps run. The server implements it with threads; tests stand in for it. */
+/**
+ * Thread, message and command ids all derive from the step's key, so a start that is asked for
+ * again after a crash finds the turn it already started.
+ */
+export const agentMessageId = (key: string) =>
+  `workflow:${NodeCrypto.createHash("sha256").update(key).digest("hex")}`;
+
 export class WorkflowAgents extends Context.Service<
   WorkflowAgents,
   {

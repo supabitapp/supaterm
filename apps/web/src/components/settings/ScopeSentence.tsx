@@ -423,7 +423,7 @@ function ScopeMenu({
   );
 }
 
-function EnvironmentScopeMenu({
+export function EnvironmentScopeMenu({
   value,
   groups,
   scope,
@@ -431,12 +431,12 @@ function EnvironmentScopeMenu({
   onChange,
   singleEnvironment = false,
   presentation,
-}: ScopeMenuProps) {
+}: Omit<ScopeMenuProps, "scope"> & { readonly scope?: ResolvedSettingsScope }) {
   const gt = useGT();
   const setEnvironmentPinned = useSetEnvironmentPinned();
   const environmentValue = environmentAxisValue(
     value,
-    scope.kind === "checkout" ? scope.environmentId : null,
+    scope?.kind === "checkout" ? scope.environmentId : null,
   );
   const selected = environments.find(
     (environment) => environment.environmentId === environmentValue,

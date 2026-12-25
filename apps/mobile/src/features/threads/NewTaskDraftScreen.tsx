@@ -296,7 +296,7 @@ export function NewTaskDraftScreen(props: {
     props.initialProjectRef?.environmentId &&
     props.initialProjectRef.projectId &&
     !hasProject &&
-    projects.length > 0,
+    (projects.length > 0 || Boolean(props.incomingShareId)),
   );
   if (shouldReturnToProjectPicker && !isReturningToProjectPicker) {
     setIsReturningToProjectPicker(true);
@@ -348,6 +348,15 @@ export function NewTaskDraftScreen(props: {
       initialProjectId &&
       (selectedProject.environmentId !== initialEnvironmentId ||
         selectedProject.id !== initialProjectId)
+    ) {
+      return null;
+    }
+    // A handed share that another project reserved stays in the inbox and resumes there.
+    if (
+      !requireInitialProject &&
+      share.destination &&
+      (selectedProject.environmentId !== share.destination.environmentId ||
+        selectedProject.id !== share.destination.projectId)
     ) {
       return null;
     }

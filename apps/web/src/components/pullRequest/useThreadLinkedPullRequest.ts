@@ -11,7 +11,11 @@ import {
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import { useEffect, useRef, useEffectEvent } from "react";
-import { selectActiveRightPanelSurface, useRightPanelStore } from "../../rightPanelStore";
+import {
+  selectActiveRightPanelSurface,
+  openPanelInPlace,
+  useRightPanelStore,
+} from "../../rightPanelStore";
 import { threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { useLinkedThreadPullRequest } from "../ThreadStatusIndicators";
@@ -82,7 +86,9 @@ export function useThreadLinkedPullRequest(input: {
       openSurface.repository.toLowerCase() === persisted.repository.toLowerCase() &&
       openSurface.number === persisted.number
     ) {
-      useRightPanelStore.getState().openPullRequest(serverThreadRef, replacement);
+      openPanelInPlace(() =>
+        useRightPanelStore.getState().openPullRequest(serverThreadRef, replacement),
+      );
     }
 
     relinkWriteRef.current = relinkWriteRef.current.then(async () => {

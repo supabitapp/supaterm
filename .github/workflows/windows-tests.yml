@@ -44,6 +44,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/apps/mobile/modules/supaterm-terminal/Vendor/**/*.a
 
       - name: Setup Mise
         uses: ./.github/actions/setup-mise
@@ -53,19 +57,22 @@ jobs:
           Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors
           node -p "JSON.stringify({cpus: require('node:os').availableParallelism(), memoryGiB: require('node:os').totalmem() / 2 ** 30})"
 
-      - name: Resolve package cache path
-        id: package_cache_path
-        shell: pwsh
-        run: '"path=$(vp pm cache dir)" >> $env:GITHUB_OUTPUT'
+      - name: Resolve install filters
+        if: "!inputs.build_desktop"
+        id: install
+        shell: bash
+        env:
+          PACKAGE: ${{ inputs.package }}
+        run: |
+          if [[ "$PACKAGE" =~ ^(apps|packages)/[[:lower:][:digit:]-]+$ &&
+            ! "$PACKAGE" =~ ^packages/(provider-pi|ssh)$ ]]; then
+            echo "args=--filter={./$PACKAGE}... --filter=@supaterm/shared... --filter=@supaterm/monorepo" >> "$GITHUB_OUTPUT"
+          fi
 
-      - name: Cache packages
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Install workspace dependencies
+        uses: ./.github/actions/setup-ci-deps
         with:
-          path: ${{ steps.package_cache_path.outputs.path }}
-          key: windows-tests-packages-v1-${{ hashFiles('pnpm-lock.yaml') }}
-
-      - name: Install
-        run: vp install
+          install-args: ${{ steps.install.outputs.args }}
 
       - name: Ensure Electron runtime is installed
         if: inputs.build_desktop || inputs.package == '' || inputs.package == 'apps/desktop'

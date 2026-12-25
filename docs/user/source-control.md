@@ -1,20 +1,21 @@
 # Source control
 
-Supaterm works with GitHub, GitLab, Forgejo, Gitea, Bitbucket, Azure DevOps, GitCafe, Cursor Origin, Linear, and Jira Cloud to clone and publish repositories, review and merge pull requests, manage issues, and watch CI.
+Supaterm works with GitHub, GitLab, Forgejo, Gitea, Bitbucket Cloud and Data Center, Azure DevOps, GitCafe, Cursor Origin, Linear, and Jira Cloud to clone and publish repositories, review and merge pull requests, manage issues, and watch CI.
 
 ## Connect an account
 
 Install Git and sign in on the machine running your Supaterm server (for a remote environment, the remote machine), then choose **Rescan Git and hosting integrations** in **Settings → Source control & issues**.
 
-| Host                | Setup                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **GitHub**          | In order of precedence: 1) save a token in **Settings → Source control & issues → GitHub**, 2) set `GH_TOKEN` (`GH_ENTERPRISE_TOKEN` with `GH_HOST` for Enterprise) in the server's environment, or 3) sign in with [GitHub CLI](https://cli.github.com/) 2.81.0 or newer (`gh auth login`, with `--hostname` for Enterprise). When `gh` has several logins, expand **GitHub** in Settings to set a host default, choose an account per owner, or turn a host off.                |
-| **GitLab**          | Install [GitLab CLI](https://gitlab.com/gitlab-org/cli) and run `glab auth login`. Images and videos uploaded to a private project's merge requests and issues load through this login on GitLab 17.4+; older versions show them as unavailable.                                                                                                                                                                                                                                  |
-| **Forgejo / Gitea** | Install [`fj`](https://codeberg.org/forgejo-contrib/forgejo-cli) (`fj --host https://your-server auth add-token`) or [`gt`](https://gitea.com/gitea/cli) 2.0 or later (`gt auth login --host https://your-server`). `gt` replaces the archived `tea`, so sign in again if you used `tea`. Supaterm prefers a matching `fj` login and falls back to `gt`; servers hosted under a URL subpath use `gt`. Use a full repository URL when you have several servers.                    |
-| **Bitbucket**       | In **Settings → Source control & issues → Bitbucket**, save an **Access token** for one repository, project, or workspace, or an **Atlassian account email** with an **API token** (see [Bitbucket tokens](#bitbucket-tokens) for the access each needs). Or set `SUPATERM_BITBUCKET_ACCESS_TOKEN`, or `SUPATERM_BITBUCKET_EMAIL` with `SUPATERM_BITBUCKET_API_TOKEN`, in the server's environment or [`service.env`](./background-service.md#configure-the-service-environment). |
-| **Azure DevOps**    | Install [Azure CLI](https://learn.microsoft.com/en-us/cli/azure/), run `az extension add --name azure-devops`, then `az login`.                                                                                                                                                                                                                                                                                                                                                   |
-| **GitCafe**         | Save a token in Settings, set `CAFE_TOKEN` (and `CAFE_HOST` if needed), or run `bun install -g @gitcafe/cli` and `cafe auth login --host https://git.cafe/api`. Line comments are not supported yet; merging a stack lands it through GitCafe.                                                                                                                                                                                                                                    |
-| **Cursor Origin**   | Install the [Origin CLI](https://cursor.com/docs/origin/cli) and run `origin auth login` (`origin auth setup-git` if cloning or pushing asks for a username). Origin repositories use HTTPS and are published privately. Repositories mirrored from GitHub keep their pull requests on GitHub.                                                                                                                                                                                    |
+| Host                      | Setup                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **GitHub**                | In order of precedence: 1) save a token in **Settings → Source control & issues → GitHub**, 2) set `GH_TOKEN` (`GH_ENTERPRISE_TOKEN` with `GH_HOST` for Enterprise) in the server's environment, or 3) sign in with [GitHub CLI](https://cli.github.com/) 2.81.0 or newer (`gh auth login`, with `--hostname` for Enterprise). When `gh` has several logins, expand **GitHub** in Settings to set a host default, choose an account per owner, or turn a host off.                |
+| **GitLab**                | Install [GitLab CLI](https://gitlab.com/gitlab-org/cli) and run `glab auth login`. Images and videos uploaded to a private project's merge requests and issues load through this login on GitLab 17.4+; older versions show them as unavailable.                                                                                                                                                                                                                                  |
+| **Forgejo / Gitea**       | Install [`fj`](https://codeberg.org/forgejo-contrib/forgejo-cli) (`fj --host https://your-server auth add-token`) or [`gt`](https://gitea.com/gitea/cli) 2.0 or later (`gt auth login --host https://your-server`). `gt` replaces the archived `tea`, so sign in again if you used `tea`. Supaterm prefers a matching `fj` login and falls back to `gt`; servers hosted under a URL subpath use `gt`. Use a full repository URL when you have several servers.                    |
+| **Bitbucket Cloud**       | In **Settings → Source control & issues → Bitbucket**, save an **Access token** for one repository, project, or workspace, or an **Atlassian account email** with an **API token** (see [Bitbucket tokens](#bitbucket-tokens) for the access each needs). Or set `SUPATERM_BITBUCKET_ACCESS_TOKEN`, or `SUPATERM_BITBUCKET_EMAIL` with `SUPATERM_BITBUCKET_API_TOKEN`, in the server's environment or [`service.env`](./background-service.md#configure-the-service-environment). |
+| **Bitbucket Data Center** | Save your **Server URL** and an **HTTP access token** in **Settings → Source control & issues → Bitbucket Data Center** (see [Bitbucket Data Center](#bitbucket-data-center)).                                                                                                                                                                                                                                                                                                    |
+| **Azure DevOps**          | Install [Azure CLI](https://learn.microsoft.com/en-us/cli/azure/), run `az extension add --name azure-devops`, then `az login`.                                                                                                                                                                                                                                                                                                                                                   |
+| **GitCafe**               | Save a token in Settings, set `CAFE_TOKEN` (and `CAFE_HOST` if needed), or run `bun install -g @gitcafe/cli` and `cafe auth login --host https://git.cafe/api`. Line comments are not supported yet; merging a stack lands it through GitCafe.                                                                                                                                                                                                                                    |
+| **Cursor Origin**         | Install the [Origin CLI](https://cursor.com/docs/origin/cli) and run `origin auth login` (`origin auth setup-git` if cloning or pushing asks for a username). Origin repositories use HTTPS and are published privately. Repositories mirrored from GitHub keep their pull requests on GitHub.                                                                                                                                                                                    |
 
 ### Bitbucket tokens
 
@@ -31,17 +32,27 @@ If you have multiple `gh` logins, choose one for an organization or repository o
 
 Supaterm uses these choices for its own GitHub reads and writes. A saved token or `GH_TOKEN` takes priority. Otherwise Supaterm tries the repository's login, the owner's login, the host default, then the active `gh` login. It skips logins you have signed out of. Git pushes still use your Git credentials.
 
-On github.com and GHE.com, agents use the login you chose too, so their `gh` commands act as that account. Five cases keep their own credentials:
+On github.com and GHE.com, agents use the login you chose too, so their `gh` commands act as that account. These agents and repositories keep their own credentials.
 
 - Repositories where you chose no login, or the login is no longer signed in.
 - Hosts where Supaterm uses a saved token or `GH_TOKEN`.
 - Cursor and OpenCode, where one process serves several threads.
+- GitHub Copilot, unless the instance sets `COPILOT_GITHUB_TOKEN`. In that case, `gh` uses the repository login and Copilot uses the token.
 - GitHub Enterprise Server, where agents use the `gh` login for that host.
 - A provider with its own `GH_TOKEN` or `GITHUB_TOKEN` in Settings.
 
 After you change a login, Claude uses it from its next turn. Other agents keep the old one until their session restarts, so stop the thread first.
 
 To set owner and repository rules, update the server and the client you use to edit them. On an updated server, changing the host default from an older client keeps those rules in place.
+
+### Bitbucket Data Center
+
+For a Bitbucket your company runs itself, version 8 or later. Bitbucket Cloud (`bitbucket.org`) has its own settings, and you can use both.
+
+- **Server URL**: The address you open Bitbucket at, such as `https://git.example.com` or `https://example.com/bitbucket`. Use HTTPS to protect your token. If you enter an `http://` address, the token travels over the network unencrypted. The host can have any name. SSH remotes are recognized too, even when SSH uses another host name.
+- **HTTP access token**: In Bitbucket, open **Manage account → HTTP access tokens** and create one with write access to repositories. Everything you do from Supaterm is done as the account the token belongs to. Creating repositories in a project also needs admin access to that project.
+
+Name repositories as `PROJECT/repository`, or `~user/repository` for a personal one. Tasks show as unresolved comments, and resolving one completes the task. Supaterm connects to one Data Center server at a time.
 
 ## Show Git actions
 
@@ -72,8 +83,8 @@ The Diff pane shows each turn's own edits, the uncommitted changes, the whole br
 - **Quick actions and options**:
   - Turn on **Remove agent credits when merging** in **Settings → Source control & issues** to strip recognized agent co-author and generated-by lines from GitHub merge and squash commits. Human co-authors stay credited, and projects can override it.
   - On web and desktop, hold `Shift` in the GitHub pull request list, press **Close**, and drag across rows to close several. `Esc` cancels.
-  - GitHub, GitLab, Azure DevOps, and Forgejo support auto-merge. GitHub also supports approving waiting fork workflows and opening a revert pull request.
-  - Azure DevOps comments must be edited on the host's site. Bitbucket cannot reopen a declined pull request.
+  - GitHub, GitLab, Azure DevOps, Forgejo, and Bitbucket Data Center support auto-merge. GitHub also supports approving waiting fork workflows and opening a revert pull request.
+  - Azure DevOps comments must be edited on the host's site. Bitbucket Cloud cannot reopen a declined pull request.
 
 A GitHub checkout with an `upstream` remote lists the upstream repository's pull requests. Run `gh repo set-default` in the checkout to list your own repository's instead.
 

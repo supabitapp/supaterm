@@ -4,7 +4,6 @@ import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
 import type { Root, RootContent } from "mdast";
 import { inlineCodeFileLinkRegexFor } from "@supaterm/shared/markdownLinks";
-import { ENRICHED_INLINE_FILE_LINK_REGEX } from "./enrichedLinkPresentation";
 import {
   markdownForNativeRendering,
   markdownWithInlineFileLinks,
@@ -12,7 +11,7 @@ import {
 } from "./markdownDocument";
 
 const rewrite = (markdown: string) =>
-  markdownWithInlineFileLinks(markdown, ENRICHED_INLINE_FILE_LINK_REGEX);
+  markdownWithInlineFileLinks(markdown, inlineCodeFileLinkRegexFor(undefined));
 
 describe("absolute paths in prose", () => {
   it("become links without corrupting the source around them", () => {
@@ -22,7 +21,7 @@ describe("absolute paths in prose", () => {
     expect(
       markdownForNativeRendering(
         "Intro /tmp/notes.md\n| a | c |\n|---|---|\n| `./a\\|b.ts` | b |",
-        ENRICHED_INLINE_FILE_LINK_REGEX,
+        inlineCodeFileLinkRegexFor(undefined),
       ),
     ).toContain("[/tmp/notes.md](</tmp/notes.md>)");
     expect(rewrite(String.raw`See \* and /tmp/notes.md.`)).toBe(
@@ -30,6 +29,11 @@ describe("absolute paths in prose", () => {
     );
     for (const decoded of [String.raw`See /tmp/a\_b.md.`, "See /tmp/a&copy;.md."])
       expect(rewrite(decoded)).toBe(decoded);
+  });
+
+  it("tells closing emphasis markers from a wildcard", () => {
+    expect(rewrite("**see /tmp/a.md**:12")).toBe("**see [/tmp/a.md](</tmp/a.md>)**:12");
+    expect(rewrite("see /tmp/*.log")).toBe("see /tmp/*.log");
   });
 
   it("links drive paths as written, except on a host that cannot open them", () => {
@@ -83,10 +87,10 @@ describe("inline code that names a file", () => {
       for (let length = 0; length <= document.length; length++) {
         const prefix = document.slice(0, length);
         const expected = previousTableBreaks(
-          previousFileLinks(markdownWithHtml(prefix), ENRICHED_INLINE_FILE_LINK_REGEX),
+          previousFileLinks(markdownWithHtml(prefix), inlineCodeFileLinkRegexFor(undefined)),
         );
         expect(
-          markdownForNativeRendering(prefix, ENRICHED_INLINE_FILE_LINK_REGEX),
+          markdownForNativeRendering(prefix, inlineCodeFileLinkRegexFor(undefined)),
           JSON.stringify(prefix),
         ).toBe(expected);
       }
@@ -95,7 +99,7 @@ describe("inline code that names a file", () => {
 
   it("becomes a link to the same path", () => {
     expect(rewrite("See `/tmp/claude-1000/...`.")).toBe("See `/tmp/claude-1000/...`.");
-    expect(rewrite("See `bin/python3.12`.")).toBe("See [bin/python3.12](<bin/python3.12>).");
+    expect(rewrite("See `bin/python3.12`.")).toBe("See `bin/python3.12`.");
     expect(rewrite("See `src/math.ts:2` and `./README.md`.")).toBe(
       "See [src/math.ts:2](<src/math.ts:2>) and [./README.md](<./README.md>).",
     );

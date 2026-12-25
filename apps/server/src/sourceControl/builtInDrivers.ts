@@ -52,6 +52,8 @@ const DRIVERS: Readonly<Record<string, DriverImport>> = {
   gitcafe: () => import("@supaterm/source-control-gitcafe/server/driver"),
   forgejo: () => import("@supaterm/source-control-forgejo/server/driver"),
   bitbucket: () => import("@supaterm/source-control-bitbucket/server/driver"),
+  "bitbucket-data-center": () =>
+    import("@supaterm/source-control-bitbucket-data-center/server/driver"),
   "azure-devops": () => import("@supaterm/source-control-azure-devops/server/driver"),
 };
 

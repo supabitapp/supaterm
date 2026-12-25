@@ -16,6 +16,7 @@ import { DEV_PROXIED_PATH_PREFIXES } from "@supaterm/shared/devProxy";
 import { cliTestFiles } from "../../scripts/lib/cli-test-files";
 import { loadRepoEnv } from "../../scripts/lib/public-config";
 import { resolveTaggedSourceVersion } from "../../scripts/lib/tagged-source-version";
+import { testWorkerLimit } from "../../packages/shared/src/testing/workerLimit";
 import { thirdPartyLicensesPlugin } from "../../scripts/lib/third-party-licenses";
 import { tailwindPlugins } from "./vite/tailwind";
 import { warmBundledDevPlugin } from "./vite/warmBundledDev";
@@ -112,12 +113,42 @@ const browserTestProject = {
     include: [
       "vite-plus/test/browser",
       "@base-ui/react/autocomplete",
+      "@base-ui/react/number-field",
+      "@base-ui/react/preview-card",
       "@base-ui/react/toolbar",
       "@effect/vitest",
       "@pierre/diffs/ssr",
+      "@pierre/diffs/worker",
+      "@pierre/trees/react",
+      "@supaterm/client-runtime > unbash",
+      "@tiptap/core",
+      "@tiptap/extension-blockquote",
+      "@tiptap/extension-bold",
+      "@tiptap/extension-code-block",
+      "@tiptap/extension-code",
+      "@tiptap/extension-heading",
+      "@tiptap/extension-horizontal-rule",
+      "@tiptap/extension-italic",
+      "@tiptap/extension-list",
+      "@tiptap/extension-paragraph",
+      "@tiptap/extension-strike",
+      "@tiptap/extension-task-item",
+      "@tiptap/extension-task-list",
+      "@tiptap/pm/commands",
+      "@tiptap/pm/history",
+      "@tiptap/pm/model",
+      "@tiptap/pm/state",
+      "@tiptap/pm/transform",
+      "@tiptap/pm/view",
+      "@tiptap/react",
+      "@tiptap/starter-kit",
+      "diff",
       "effect/Latch",
       "effect/observability",
+      "effect/reactivity",
       "effect/testing",
+      "hast-util-to-html",
+      "hast-util-to-jsx-runtime",
       "html-url-attributes",
       "katex",
       "micromark-util-combine-extensions",
@@ -500,6 +531,7 @@ export default defineConfig(({ command, mode }) => {
       },
     },
     test: {
+      ...testWorkerLimit(),
       projects: [
         ...(namesUnitTest === false ? [] : [defineProject(unitTestProject)]),
         ...(namesBrowserTest === false ? [] : [defineProject(browserTestProject)]),

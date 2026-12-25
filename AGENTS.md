@@ -1,40 +1,24 @@
 # Supaterm
 
-Supaterm is a minimal GUI for coding agents. A Node WebSocket server wraps provider CLIs and agents (Codex, Claude Code, Cursor, Grok, OpenCode, Antigravity, Kiro, Pi, Muse Code, fx) and serves web, desktop, and mobile clients.
+Supaterm is a minimal GUI for coding agents. A Node WebSocket server wraps provider CLIs and agents (Codex, Claude Code, Cursor, Grok, OpenCode, Antigravity, Kiro, Pi, Muse Code, fx, GitHub Copilot) and serves web, desktop, and mobile clients.
 
-## What makes Supaterm special?
+## Design constraints
 
-These constraints guide changes across the app.
-
-### 1. Open at the core
-
-Supaterm is truly open. We share our roadmap, we share how we think about things, and of course we share all our code. A large number of our users run forks. We work in the open, and should strive to stay that way.
-
-### 2. Performance without compromise
-
-Lots of apps have gotten bogged down with bad tech decisions and "slop". We have not, and we're proud of the performance of Supaterm. Consider the performance impact of every change. Regressions often come from sending too much data over websockets, css animations causing gpu spikes, and lists being hard to render.
-
-### 3. Remote ready
-
-New features need to work whether users connect through the Encrypted Relay, their local network, Tailscale, or SSH.
-
-### 4. Multi-surface
-
-**Web** supports local and remote browsers. Both need to be supported by new features where reasonable.
-
-**Desktop** is the main surface most users install first. It's a full Electron app that bundles the server runner and can host remote connections from web browsers or the mobile app.
-
-**Mobile** is a React Native app for iOS and Android that connects to any Supaterm server to control work remotely.
+- **Open.** Share code, roadmap and rationale. Many users run forks.
+- **Performance.** Check every change for excess WebSocket traffic, GPU-heavy CSS animations and slow list rendering.
+- **Remote.** Support Encrypted Relay, LAN, Tailscale and SSH.
+- **Clients.** Support local and remote browsers where practical. Most users start with the Electron desktop app. It bundles the server and accepts web and mobile connections. The React Native app connects iOS and Android to any Supaterm server.
 
 ## Terminology
 
 - **you** = the agent reading this file. **we / us / maintainers** = the people maintaining Supaterm. **user** = person driving coding agents in Supaterm. **agent** = coding agent running inside Supaterm.
 - Domain terms (environment, project, thread, turn, provider, checkpoint, etc.): [00_glossary.md](docs/internals/00_glossary.md).
 
-## The two ways to hurt yourself
+## The three ways to hurt yourself
 
 1. **Killing by pattern.** Never `pkill -f`, `pgrep | kill`, or `kill` a PID you found by matching a name, path, or worktree string. Your own agent process has this worktree's path in its argv, and this machine runs several other dev servers at once. Kill only a PID you captured at spawn, or the owner of your port after confirming its working directory is your worktree: `ss -H -ltnp` and `/proc/<pid>/cwd` on Linux, `lsof -nP -iTCP:<port> -sTCP:LISTEN` and `lsof -a -p <pid> -d cwd` on macOS.
 2. **Writing to the live install.** `~/.supaterm/userdata` is the developer's real Supaterm database, in use while you work. Reading or copying from it is fine. Never start a server against it, never open it read-write, never clean it up.
+3. **Unbounded loop scripts.** Cap ad hoc scripts that build, bundle, or replay data in a loop. Filling RAM gets other agents' sessions killed too. On Linux, wrap the command: `systemd-run --user --scope --quiet --collect --slice-inherit -p MemoryMax=4G -p MemorySwapMax=0 -- timeout -k 10 300 <command>` (`--scope` keeps it in your shell rather than detaching; `-k 10` kills it if it ignores SIGTERM). Where unavailable, cap item count and run time. After an unexpected kill (exit 137), make the job smaller before you run it again.
 
 ## Hit every surface
 
@@ -64,7 +48,7 @@ See [00_development.md](docs/operations/00_development.md) for setup, ports, see
 ## Verifying
 
 - Before you push, run `vp run check:changed`. **Do not run repo-wide checks** (`vp run -r test`) unless asked—CI owns the full suite.
-- Iterate with `vp test run <files>` (add `-t "<name>"` for large files) and `vp run check <paths>` (format, lint, type errors and the Effect rules in one pass). Plain `vp lint` and `vp check` fail with an unknown `effecttsgo` plugin: only this script loads the Effect build of Oxlint. Run `node -e` snippets from the owning package.
+- Iterate with `vp test run <files>` (add `-t "<name>"` for large files) and `vp run check <paths>` (format, lint, type errors and the Effect rules in one pass; without paths it checks the whole workspace, which takes about a minute and 12 GB of RAM). Plain `vp lint` and `vp check` fail with an unknown `effecttsgo` plugin: only this script loads the Effect build of Oxlint. Run `node -e` snippets from the owning package (`effect` does not resolve from repo root).
 - Proof of a fix is not automatically a permanent test: commit a new test only when it clears the keep bar in [15_testing.md](docs/internals/15_testing.md) (zero new tests is valid, and almost never add a new standalone test file for a single bug fix). Follow [15_testing.md](docs/internals/15_testing.md) for draining async work (no sleeps/polling), web browser tests (`await using screen = await render(...)`), and real-app [Scenarios](docs/internals/15_testing.md#scenarios) (`vp run scenarios:prove`).
 - Give user-visible frontend changes one integrated pass in a real client: `test-supaterm-app` for web, `test-supaterm-mobile` for mobile (primary agent only; subagents do not launch dev servers). Inspect the rendered result and walk the flow as a user using the feature—checking layout, visual hierarchy, and ergonomics—and fix anything rough until you are satisfied before handing back. Use the free `Replay (dev)` provider unless the change depends on a real provider (then pick its cheapest model, e.g. Haiku or Luna). On mobile, run `vp run mobile:install <ios|android> [device-id]` before Metro rather than rebuilding from scratch.
 

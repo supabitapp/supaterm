@@ -140,20 +140,17 @@ export function FontFamilyPicker({
 
   const defaultLabel = gt({ context: "marks the default font" })`default`;
   const items = (() => {
-    const trimmedQuery = query.trim().toLowerCase();
-    const matchesQuery = (family: string) =>
-      fontFamilyLabel(family, messages).toLowerCase().includes(trimmedQuery);
+    const needle = foldSearchText(query.trim());
+    const matches = (family: string) =>
+      needle.length === 0 || foldSearchText(fontFamilyLabel(family, messages)).includes(needle);
     const result: string[] = [];
-    if (
-      matchesQuery(defaultFamily) ||
-      foldSearchText(defaultLabel).includes(foldSearchText(trimmedQuery))
-    ) {
+    if (matches(defaultFamily) || foldSearchText(defaultLabel).includes(needle)) {
       result.push(DEFAULT_FONT_VALUE);
     }
-    if (!requireMonospace && matchesQuery(SYSTEM_SANS_FONT_FAMILY)) {
+    if (!requireMonospace && matches(SYSTEM_SANS_FONT_FAMILY)) {
       result.push(SYSTEM_SANS_FONT_FAMILY);
     }
-    result.push(...families.filter(matchesQuery));
+    result.push(...families.filter(matches));
     return result;
   })();
 

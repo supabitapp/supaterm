@@ -12,6 +12,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Statement from "effect/sql/Statement";
 import * as TestClock from "effect/testing/TestClock";
 
+import WorkflowStepMessageMigration from "../persistence/Migrations/184_WorkflowStepMessage.ts";
 import * as MilestoneHub from "../milestones/MilestoneHub.ts";
 import * as WorkflowStore from "./WorkflowStore.ts";
 
@@ -31,7 +32,9 @@ const withStore = <A, E>(
       prefix: "supaterm-workflow-store-",
     });
     const database = NodeSqliteClient.layer({ filename: path.join(directory, "state.sqlite") });
-    const migrated = Layer.effectDiscard(installWorkflows);
+    const migrated = Layer.effectDiscard(
+      Effect.andThen(installWorkflows, WorkflowStepMessageMigration),
+    );
     return yield* Effect.provide(
       use,
       WorkflowStore.layer.pipe(

@@ -1,9 +1,10 @@
 import type { PullRequestCheck } from "@supaterm/contracts/pullRequest";
 
-import type { GitHubHeadWorkflowRun, GitHubWorkflowRunApproval } from "./gitHubPullRequestJson.ts";
-
-const workflowRunIdOf = (url: string | null) =>
-  url?.match(/\/actions\/runs\/(\d+)(?:\/|$)/)?.[1] ?? null;
+import {
+  type GitHubHeadWorkflowRun,
+  type GitHubWorkflowRunApproval,
+  workflowRunIdOf,
+} from "./gitHubPullRequestJson.ts";
 
 export function withWorkflowApprovals(
   checks: ReadonlyArray<PullRequestCheck>,

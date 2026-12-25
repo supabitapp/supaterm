@@ -138,7 +138,6 @@ import {
   selectProjectGroupingSettings,
 } from "@supaterm/client-runtime/state/project-grouping";
 import {
-  ALL_SIDEBAR_SCOPE,
   filterSidebarProjectScopeKeysByEnvironment,
   isInSidebarScope,
   projectGroupsInEnvironment,
@@ -1421,7 +1420,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // scrolled away; a remount starts at the top, so each mount scrolls to the open
   // thread once. Render decides the widening, so the first frame of the new route
   // already lists the row; the active row's ref callback scrolls to it.
-  const { widensScope: revealWidensScope } = resolveSidebarRouteReveal({
+  const { hiddenThread } = resolveSidebarRouteReveal({
     reveal: routeReveal,
     routeKey: routeRevealKey,
     routeKeyInPlace,
@@ -1433,8 +1432,38 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         ? threads.find((candidate) => threadShellKey(candidate) === key)
         : undefined,
   });
+  const revealProject =
+    hiddenThread &&
+    pickableProjectGroups(projectGroups).find((group) =>
+      group.memberProjectRefs.some(
+        (ref) =>
+          ref.environmentId === hiddenThread.environmentId &&
+          ref.projectId === hiddenThread.projectId,
+      ),
+    );
+  const revealedKeys =
+    !hiddenThread || persistedProjectScopeKeys.length === 0
+      ? persistedProjectScopeKeys
+      : !revealProject
+        ? []
+        : persistedProjectScopeKeys.includes(revealProject.projectKey)
+          ? persistedProjectScopeKeys
+          : [...persistedProjectScopeKeys, revealProject.projectKey];
+  const revealedEnvironment =
+    hiddenThread && persistedEnvironmentScopeId !== hiddenThread.environmentId
+      ? null
+      : persistedEnvironmentScopeId;
   const sidebarScope = {
-    ...(revealWidensScope ? ALL_SIDEBAR_SCOPE : chosenScope),
+    ...(hiddenThread
+      ? resolveSidebarScope({
+          groups: projectGroups,
+          keys: revealedKeys,
+          environmentId: revealedEnvironment,
+          environments: knownEnvironments,
+          settings: projectGroupingSettings,
+          canClearMissingScope: allProjectSnapshotsReady && allProjectConfigsReady,
+        })
+      : chosenScope),
     excludedEnvironmentIds,
   };
   const {
@@ -1448,13 +1477,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // navigation handler can make the write.
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- persists the scope a route reveal widened; see above
   useEffect(() => {
-    if (!revealWidensScope) return;
+    if (!hiddenThread) return;
     clearSelection();
-    setPersistedProjectScopeKeys([]);
-    setPersistedEnvironmentScopeId(null);
+    setPersistedProjectScopeKeys(revealedKeys);
+    setPersistedEnvironmentScopeId(revealedEnvironment);
   }, [
     clearSelection,
-    revealWidensScope,
+    hiddenThread,
+    revealedKeys,
+    revealedEnvironment,
     setPersistedEnvironmentScopeId,
     setPersistedProjectScopeKeys,
   ]);

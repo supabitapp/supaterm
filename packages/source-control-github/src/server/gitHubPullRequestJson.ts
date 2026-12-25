@@ -72,6 +72,7 @@ import type {
   PullRequestActivityLegacy,
   PullRequestCommitStats,
   PullRequestCheckContexts,
+  PullRequestCheckContextsLegacy,
   PullRequestCore,
   PullRequestCoreLegacy,
   PullRequestFilesViewed,
@@ -87,6 +88,7 @@ import type {
   ReferenceCandidate,
   ReviewerCandidates,
   ReviewerCandidatesLegacy,
+  SubjectPermissions,
   ViewerPermissions,
   WaitingWorkflowRuns,
 } from "./pullRequestReads.graphql.ts";
@@ -350,11 +352,9 @@ export function toPullRequestNodeId(result: {
   return result.repository?.pullRequest?.id ?? null;
 }
 
-/**
- * True when the subject named is the pull request itself, or hangs off it — false for anything
- * else, including a subject or a pull request this host could not find.
- */
-export function isSubjectOfPullRequest(result: PullRequestSubject.Result): boolean {
+export function isSubjectOfPullRequest(
+  result: PullRequestSubject.Result | SubjectPermissions.Result,
+): boolean {
   const expected = result.repository?.pullRequest?.id ?? null;
   const node = result.node;
   const actual =
@@ -496,6 +496,11 @@ export interface GitHubHeadWorkflowRun {
   readonly url: string | null;
   readonly state: "queued" | "running" | "startup-failure" | "awaiting-review";
 }
+
+/** `waitingNodeId` names a run that may only wait for an environment's reviewers. */
+export type UnfinishedWorkflowRunRead = GitHubHeadWorkflowRun & {
+  readonly waitingNodeId?: string;
+};
 
 export interface GitHubPullRequestHead {
   readonly number: number;
@@ -1290,6 +1295,13 @@ export interface GitHubPullRequestCore extends GitHubPullRequestDetail {
   };
   readonly comparison: GitHubBaseComparison | null;
   readonly checksTruncated: boolean;
+  /** The head's workflow runs, when they came with the checks. Absent, they are still to be read. */
+  readonly workflowRuns?: GitHubHeadWorkflowRuns | undefined;
+}
+
+export interface GitHubHeadWorkflowRuns {
+  readonly awaitingApproval: boolean;
+  readonly unfinished: ReadonlyArray<UnfinishedWorkflowRunRead>;
 }
 
 type CoreResult = PullRequestCore.Result | PullRequestCoreLegacy.Result;
@@ -1447,6 +1459,9 @@ const UNFINISHED_WORKFLOW_RUN_STATES = new Map<string, GitHubHeadWorkflowRun["st
   ["in_progress", "running"],
 ]);
 
+export const workflowRunIdOf = (url: string | null) =>
+  url?.match(/\/actions\/runs\/(\d+)(?:\/|$)/)?.[1] ?? null;
+
 /**
  * Head runs that have not finished or failed to start, either of which can leave the head without
  * check runs. A newer run of a workflow for the same pull requests replaces older ones, even one
@@ -1454,10 +1469,7 @@ const UNFINISHED_WORKFLOW_RUN_STATES = new Map<string, GitHubHeadWorkflowRun["st
  */
 export function decodeHeadWorkflowRunsJson(
   raw: string,
-): Result.Result<
-  ReadonlyArray<GitHubHeadWorkflowRun & { readonly waitingNodeId?: string }>,
-  DecodeFailure
-> {
+): Result.Result<ReadonlyArray<UnfinishedWorkflowRunRead>, DecodeFailure> {
   const decoded = decodeWorkflowRuns(raw);
   if (!Result.isSuccess(decoded)) return Result.fail(decoded.failure);
   const lineageOf = (run: (typeof decoded.success.workflow_runs)[number]) =>
@@ -1498,6 +1510,65 @@ export function decodeHeadWorkflowRunsJson(
           ];
     }),
   );
+}
+
+/**
+ * The same runs from the check suites of the head commit. Undefined unless the suites are complete
+ * and name every run: GitHub withholds a run from a credential that cannot read Actions.
+ */
+export function toHeadWorkflowRuns(
+  result: PullRequestCheckContexts.Result,
+): GitHubHeadWorkflowRuns | undefined {
+  const suites = nodesOf(result.repository?.pullRequest?.commits)[0]?.commit.checkSuites;
+  const nodes = nodesOf(suites);
+  if (suites == null || nodes.length !== suites.totalCount) return undefined;
+  const unfinished: UnfinishedWorkflowRunRead[] = [];
+  let awaitingApproval = false;
+  const workflows = new Set<string>();
+  for (const { status, conclusion, workflowRun: run } of nodes) {
+    if (run === null || workflows.has(run.workflow.id)) return undefined;
+    workflows.add(run.workflow.id);
+    awaitingApproval ||= conclusion === "ACTION_REQUIRED";
+    const state =
+      UNFINISHED_WORKFLOW_RUN_STATES.get(status.toLowerCase()) ??
+      (conclusion === "STARTUP_FAILURE" ? "startup-failure" : undefined);
+    if (state === undefined) continue;
+    const id = Number(workflowRunIdOf(run.url));
+    if (!Number.isSafeInteger(id) || id <= 0) return undefined;
+    unfinished.push({
+      id,
+      name: trimmed(run.workflow.name) ?? `Workflow run ${id}`,
+      url: run.url,
+      state,
+      ...(status === "WAITING" ? { waitingNodeId: run.id } : {}),
+    });
+  }
+  return { awaitingApproval, unfinished };
+}
+
+export interface GitHubPullRequestChecksRead {
+  readonly state: PullRequestState;
+  readonly headSha: string;
+  readonly checks: ReadonlyArray<PullRequestCheck>;
+  readonly workflowRuns: GitHubHeadWorkflowRuns;
+}
+
+/** Null when one page of checks and suites does not tell the whole story. */
+export function toPullRequestChecksRead(
+  result: PullRequestCheckContexts.Result,
+): GitHubPullRequestChecksRead | null {
+  const pr = result.repository?.pullRequest;
+  const page = toPullRequestCheckContextsPage(result);
+  const workflowRuns = toHeadWorkflowRuns(result);
+  if (pr == null || page === null || page.nextCursor !== null) return null;
+  // An approval is only told from another pull request's by its branch, which the detail has.
+  if (workflowRuns === undefined || workflowRuns.awaitingApproval) return null;
+  return {
+    state: toState(pr),
+    headSha: page.headSha,
+    checks: pullRequestChecksFromContexts(page.contexts).checks,
+    workflowRuns,
+  };
 }
 
 /** Jobs held for reviewers, by the node ID of each run that waits on nothing else. */
@@ -1607,7 +1678,7 @@ function toCheckContexts(nodes: ReadonlyArray<CheckContext>): ReadonlyArray<GitH
 
 /** One page of the head commit's check contexts; null for a pull request GitHub did not find. */
 export function toPullRequestCheckContextsPage(
-  result: PullRequestCheckContexts.Result | CoreResult,
+  result: PullRequestCheckContexts.Result | PullRequestCheckContextsLegacy.Result | CoreResult,
 ): {
   readonly headSha: string;
   readonly contexts: ReadonlyArray<GitHubCheckContext>;
@@ -2159,8 +2230,9 @@ export interface GitHubViewerAccess {
   readonly headSha?: string | undefined;
 }
 
-/** Null for a repository the viewer cannot see. */
-export function toViewerPermissions(result: ViewerPermissions.Result): GitHubViewerAccess | null {
+export function toViewerPermissions(
+  result: ViewerPermissions.Result | SubjectPermissions.Result,
+): GitHubViewerAccess | null {
   const repository = result.repository;
   if (repository == null) return null;
   return {

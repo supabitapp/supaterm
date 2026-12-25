@@ -4,7 +4,7 @@ import {
   resolvePullRequestReviewAnchor,
   type PullRequestAnchor,
 } from "@supaterm/shared/pullRequestAnchor";
-import { projectChangeRequestUrl } from "@supaterm/client-runtime/change-request-links";
+import { pullRequestReferenceHostTarget } from "@supaterm/client-runtime/change-request-links";
 import { PULL_REQUEST_ACTIVITY_STALE_TIME_MS } from "@supaterm/client-runtime/state/pull-requests";
 import { normalizeThreadPullRequestKey } from "@supaterm/client-runtime/thread-pull-requests";
 import { useAtomValue } from "@effect/atom-react";
@@ -467,10 +467,9 @@ export function PullRequestDetailPanel({
     resolvePullRequestReferenceHost(requestedReference, repositoryIdentity),
   );
   const loadingCheckoutCommand = loadingPullRequestCheckoutCommand(reference, repositoryIdentity);
-  const unavailableHostUrl = projectChangeRequestUrl(
+  const { url: unavailableHostUrl, provider: unavailableProvider } = pullRequestReferenceHostTarget(
+    reference,
     repositoryIdentity,
-    reference.repository,
-    reference.number,
   );
   const matchingListEntry =
     listEntry?.projectId === reference.projectId &&
@@ -2232,7 +2231,7 @@ export function PullRequestDetailPanel({
                     url: unavailableHostUrl,
                     threadRef,
                     openLabel: openOnHostLabel(
-                      sourceControlClients.get(repositoryIdentity?.provider),
+                      sourceControlClients.get(unavailableProvider),
                       undefined,
                       resolve,
                     ),

@@ -6,8 +6,13 @@ import {
   injectHtmlRenderBootstrap,
   readFilePreviewScroll,
 } from "@supaterm/shared/htmlRender";
-import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { EnvironmentId, MessageId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
+import { useRef, useState } from "react";
+import {
+  AssistantSelectionToolbar,
+  type AssistantSelectionToolbarHandle,
+} from "../chat/AssistantSelectionToolbar";
 import { createPortal } from "react-dom";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
@@ -47,6 +52,70 @@ const sizeChanged = (height: number) => ({
 });
 
 describe("HtmlRenderDocument", () => {
+  it("offers the same selection toolbar for preview text as for replies", async () => {
+    const html = injectHtmlRenderBootstrap(
+      '<!doctype html><html><body style="margin:0;height:1500px"><span style="position:absolute;top:276px">Revenue</span></body></html>',
+    );
+    const src = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+    using _url = { [Symbol.dispose]: () => URL.revokeObjectURL(src) };
+    const onCite = vi.fn(() => true);
+    const onAskInSideChat = vi.fn();
+    const threadRef = scopeThreadRef(EnvironmentId.make("local"), ThreadId.make("thread"));
+    const messageId = MessageId.make("report");
+    function Preview() {
+      const toolbar = useRef<AssistantSelectionToolbarHandle>(null);
+      const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
+      return (
+        <div ref={setViewport} data-testid="scrollport" style={{ height: 300, overflowY: "auto" }}>
+          <div className="relative" style={{ height: 1500 }}>
+            <HtmlRenderDocument
+              src={src}
+              title="Chart"
+              className="block size-full"
+              onSelection={(frame, event) =>
+                toolbar.current?.reportRenderSelection(messageId, { frame, event })
+              }
+            />
+          </div>
+          <AssistantSelectionToolbar
+            ref={toolbar}
+            viewport={viewport}
+            isWorking={false}
+            threadRef={threadRef}
+            onCite={onCite}
+            onAskInSideChat={onAskInSideChat}
+          />
+        </div>
+      );
+    }
+    await using screen = await render(<Preview />);
+    const revenue = page.frameLocator(screen.getByTitle("Chart")).getByText("Revenue");
+    await revenue.dblClick();
+    const cite = page.getByRole("button", { name: "Add annotation in composer" });
+    await expect.element(cite).toBeVisible();
+    const menu = page.getByRole("toolbar", { name: "Selection actions" });
+    expect(menu.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      screen.getByTestId("scrollport").element().getBoundingClientRect().bottom,
+    );
+    await menu.getByRole("button", { name: "Ask in side chat" }).click();
+    expect(onAskInSideChat).toHaveBeenCalledWith(
+      expect.objectContaining({ ...threadRef, messageId, text: "Revenue" }),
+    );
+    expect(onCite).not.toHaveBeenCalled();
+    await expect.element(menu).not.toBeInTheDocument();
+    await revenue.click();
+    await revenue.dblClick();
+    await expect.element(cite).toBeVisible();
+    await userEvent.keyboard("{Tab}");
+    await expect.element(cite).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(onCite).toHaveBeenCalledWith(
+      expect.objectContaining({ ...threadRef, messageId, text: "Revenue" }),
+      undefined,
+    );
+    await expect.element(cite).not.toBeInTheDocument();
+  });
+
   it("focuses the fullscreen document and closes on an unhandled Escape", async () => {
     const reported = vi.fn();
     const listener = new AbortController();

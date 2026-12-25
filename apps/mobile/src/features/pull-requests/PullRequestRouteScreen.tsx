@@ -40,7 +40,7 @@ import {
   type PullRequestArtifactSelection,
 } from "@supaterm/client-runtime/state/pull-requests";
 import { runAtomCommand } from "@supaterm/client-runtime/state/runtime";
-import { projectChangeRequestUrl } from "@supaterm/client-runtime/change-request-links";
+import { pullRequestReferenceHostTarget } from "@supaterm/client-runtime/change-request-links";
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
 import { workflowRunsAboutPullRequest } from "@supaterm/client-runtime/workflows";
 import { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
@@ -567,7 +567,7 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
     scopeProjectRef(EnvironmentId.make(params.environmentId), ProjectId.make(params.projectId)),
   );
   const repositoryIdentity = project?.repositoryIdentity;
-  const fallbackUrl = projectChangeRequestUrl(repositoryIdentity, params.repository, params.number);
+  const fallback = pullRequestReferenceHostTarget(params, repositoryIdentity);
   const permissions = usePullRequestPermissions(params, pr);
   const activityContent = usePullRequestActivityRows(
     params,
@@ -690,10 +690,10 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
   const pendingFilesJump = useRef(false);
   const link =
     identity ??
-    (repositoryIdentity?.provider && fallbackUrl
+    (fallback.provider && fallback.url
       ? {
-          provider: repositoryIdentity.provider,
-          url: fallbackUrl,
+          provider: fallback.provider,
+          url: fallback.url,
           title: `${params.repository}#${params.number}`,
         }
       : null);

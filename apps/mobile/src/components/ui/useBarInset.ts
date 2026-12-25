@@ -2,6 +2,10 @@ import { HeaderHeightContext } from "@react-navigation/elements";
 import { use, useLayoutEffect } from "react";
 import { Platform } from "react-native";
 
+import { useAdaptiveWorkspaceLayout } from "../../features/layout/adaptive-workspace-context";
+import { NATIVE_MAIL_SEARCH_TOOLBAR_CONTENT_INSET } from "../../features/layout/native-mail-search-toolbar";
+import { useNativeMailSearchToolbar } from "../../native/use-native-mail-search-toolbar";
+import type { AppBarSearch } from "./AppBar.types";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { IOS_NAV_BAR_HEIGHT } from "../../lib/layoutMetrics";
@@ -62,6 +66,22 @@ export function useContentBottomInset(): number {
   const insets = useSafeAreaInsets();
   const columnMetrics = useNativeColumnLayoutMetrics();
   return Platform.OS === "ios" ? (columnMetrics?.safeArea.bottom ?? insets.bottom) : 0;
+}
+
+/** How much of the screen's bottom edge an AppBar `search` covers: iOS's bottom search toolbar. */
+function useSearchToolbarInset(search: AppBarSearch | undefined): number {
+  const { layout } = useAdaptiveWorkspaceLayout();
+  const usesNativeMailSearchToolbar = useNativeMailSearchToolbar();
+  return search !== undefined && !layout.usesSplitView && usesNativeMailSearchToolbar
+    ? NATIVE_MAIL_SEARCH_TOOLBAR_CONTENT_INSET
+    : 0;
+}
+
+/** Where a full-screen list with an AppBar `search` ends: clear of its toolbar and the screen's edge. */
+export function useSearchListBottomInset(search: AppBarSearch | undefined): number {
+  const insets = useSafeAreaInsets();
+  const toolbar = useSearchToolbarInset(search);
+  return toolbar + (Platform.OS === "ios" ? 18 : Math.max(insets.bottom, 18) + 18);
 }
 
 /** Where a sheet's scrolling content ends: clear of the bottom safe area, with a little room. */

@@ -7,6 +7,7 @@ import {
   changeRequestReferenceLabel,
   findProjectOnChangeRequestHost,
   projectChangeRequestUrl,
+  pullRequestReferenceHostTarget,
   resolveChangeRequestLinkTarget,
   resolvePullRequestPreviewTarget,
 } from "./changeRequestLinks.ts";
@@ -154,6 +155,21 @@ describe("projectChangeRequestUrl", () => {
     expect(projectChangeRequestUrl(identity("github"), "acme/other", 42)).toBe(
       "https://github.com/acme/other/pull/42",
     );
+  });
+
+  it("opens a public PR on its own host even when the project uses the same provider", () => {
+    const github = identity("github");
+    const enterprise = {
+      ...github,
+      canonicalKey: "git.example.com/acme/default",
+      locator: { ...github.locator, remoteUrl: "git@git.example.com:acme/default" },
+    };
+    expect(
+      pullRequestReferenceHostTarget(
+        { host: "github.com", repository: "acme/default", number: 42 },
+        enterprise,
+      ),
+    ).toEqual({ provider: "github", url: "https://github.com/acme/default/pull/42" });
   });
 
   it("builds the project's own Azure repository from its full path, not its short selector", () => {

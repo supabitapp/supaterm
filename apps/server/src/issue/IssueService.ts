@@ -104,9 +104,10 @@ function withCredentialScope<A>(
   return project.api.withCredentialScope?.(project.host, project.scope, read) ?? read("");
 }
 
-function detailCacheKey(project: SupportedProject, key: string) {
+function detailCacheKey(project: SupportedProject, key: string, brief: boolean) {
   return [project.tracker, project.host, project.accountId ?? "", project.scope, key]
     .map((part) => part.toLowerCase())
+    .concat(brief ? "brief" : [])
     .join(" ");
 }
 
@@ -238,7 +239,10 @@ export class IssueService extends Context.Service<
     readonly summaries: (
       input: IssueSummariesInput,
     ) => Effect.Effect<ReadonlyArray<IssueSummary>, IssueError>;
-    readonly detail: (input: IssueDetailInput) => Effect.Effect<IssueDetail, IssueError>;
+    /** A `brief` detail may lack reactions, events and permissions, for a faster answer. */
+    readonly detail: (
+      input: IssueDetailInput & { readonly brief?: boolean },
+    ) => Effect.Effect<IssueDetail, IssueError>;
     readonly linkMetadata: (input: IssueRef) => Effect.Effect<TrackerIssueLink, IssueError>;
     readonly comments: (
       input: IssueCommentsPageInput,
@@ -291,9 +295,10 @@ const make = Effect.gen(function* () {
   });
   /** After a write, the next read must see it. */
   const invalidateDetail = Effect.fnUntraced(function* (project: SupportedProject, key: string) {
-    const changed = detailCacheKey(project, key);
+    const changed = detailCacheKey(project, key, false);
+    const changedBrief = detailCacheKey(project, key, true);
     for (const read of yield* Cache.keys(details)) {
-      if (read.key === changed) yield* Cache.invalidate(details, read);
+      if (read.key === changed || read.key === changedBrief) yield* Cache.invalidate(details, read);
     }
   });
 
@@ -743,19 +748,25 @@ const make = Effect.gen(function* () {
     requireProject(input).pipe(
       Effect.flatMap((project) =>
         withCredentialScope(project, (fingerprint) => {
-          const read = new DetailRead(
-            detailCacheKey(project, input.key),
-            fingerprint,
-            project.api.getIssue({
-              cwd: project.project.workspaceRoot,
-              host: project.host,
-              scope: project.scope,
-              key: input.key,
-            }),
-          );
-          return input.refresh === true
-            ? Cache.invalidate(details, read).pipe(Effect.andThen(Cache.get(details, read)))
-            : Cache.get(details, read);
+          const read = (brief: boolean) =>
+            new DetailRead(
+              detailCacheKey(project, input.key, brief),
+              fingerprint,
+              project.api.getIssue({
+                cwd: project.project.workspaceRoot,
+                host: project.host,
+                scope: project.scope,
+                key: input.key,
+                brief,
+              }),
+            );
+          const whole = read(false);
+          return Effect.gen(function* () {
+            if (input.refresh === true) yield* invalidateDetail(project, input.key);
+            if (input.brief === true && !(yield* Cache.has(details, whole)))
+              return yield* Cache.get(details, read(true));
+            return yield* Cache.get(details, whole);
+          });
         }).pipe(
           Effect.mapError(toIssueError("detail")),
           Effect.map((issue) => toDetail(project, issue)),
