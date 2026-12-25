@@ -1,6 +1,6 @@
 {
   "name": "@supaterm/desktop",
-  "version": "27.1.3",
+  "version": "27.1.4",
   "private": true,
   "type": "module",
   "main": "dist-electron/boot.cjs",
