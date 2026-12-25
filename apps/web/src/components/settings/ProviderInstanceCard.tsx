@@ -50,8 +50,6 @@ import {
   LockOpenIcon,
 } from "@supaterm/icons";
 
-import * as Arr from "effect/Array";
-import * as Result from "effect/Result";
 import { useState, type ReactElement, type ReactNode } from "react";
 import type { AcpRegistryUrlAuthAction } from "@supaterm/contracts/acpRegistry";
 import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
@@ -64,7 +62,7 @@ import {
   type ProviderDriverKind,
 } from "@supaterm/contracts/providerInstance";
 import type { SecretReference } from "@supaterm/contracts/secretReference";
-import type { ServerProvider, ServerProviderModel } from "@supaterm/contracts/server";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import { resolveProviderInstanceEnabled } from "@supaterm/contracts/settings";
 
 import {
@@ -625,7 +623,6 @@ interface ProviderInstanceCardProps {
 
 const EMPTY_ACP_PROJECTS: NonNullable<ProviderInstanceCardProps["acpProjects"]> = [];
 const NO_SECRET_SOURCES: ReadonlyArray<SecretSource> = [];
-const NO_CUSTOM_MODELS: ReadonlyArray<CustomModelDefinition> = [];
 
 /**
  * Every custom model save writes the whole list, so the next edit starts from the last list sent
@@ -753,23 +750,9 @@ export function ProviderInstanceCard({
   const driverKind: ProviderDriverKind | null = isProviderDriverKind(instance.driver)
     ? instance.driver
     : null;
-  const storedCustomModels =
-    instance.config !== null && typeof instance.config === "object"
-      ? (instance.config as Record<string, unknown>).customModels
-      : undefined;
   const [customModels, updateCustomModels] = useCustomModelSaves(
-    instance.driver === "antigravity"
-      ? NO_CUSTOM_MODELS
-      : readCustomModelEntries(storedCustomModels),
-    (next) => {
-      const nextConfig = nextConfigBlobWithValue(
-        instance.config,
-        "customModels",
-        next.map(toCustomModelSetting),
-      );
-      const { config: _omit, ...rest } = instance;
-      return onUpdate({ ...rest, config: nextConfig } as ProviderInstanceConfig);
-    },
+    readInstanceCustomModels(instance),
+    (next) => onUpdate(withCustomModels(instance, next)),
   );
   const modelsForDisplay = deriveProviderModelsForDisplay({
     driver: instance.driver,

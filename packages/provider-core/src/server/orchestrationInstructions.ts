@@ -90,6 +90,25 @@ export interface SupatermAcpInstructionState {
 }
 
 /** ACP lacks system/developer fields; inject context on first prompt and tool changes. */
+export function supatermAcpInstructions(state: SupatermAcpInstructionState): string {
+  return [
+    state.interactionMode === "plan"
+      ? SUPATERM_ACP_PLAN_MODE_INSTRUCTIONS
+      : SUPATERM_ACP_DEFAULT_MODE_INSTRUCTIONS,
+    ...(state.hasSupatermMcp
+      ? [
+          ...(state.hasBrowserTools ? [SUPATERM_BROWSER_TOOL_INSTRUCTIONS.trim()] : []),
+          ...(state.hasDeviceTools ? [SUPATERM_DEVICE_TOOL_INSTRUCTIONS] : []),
+          SUPATERM_ORCHESTRATION_INSTRUCTIONS.trim(),
+          ...(state.toolExposure === "deferred-proxy"
+            ? [SUPATERM_ACP_DEFERRED_PROXY_INSTRUCTIONS]
+            : []),
+          SUPATERM_ACP_MCP_FALLBACK_INSTRUCTIONS,
+        ]
+      : []),
+  ].join("\n\n");
+}
+
 export function supatermAcpPromptWithInstructions(input: {
   readonly prompt: string;
   readonly state: SupatermAcpInstructionState;

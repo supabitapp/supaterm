@@ -15,12 +15,12 @@ import {
 import { EnvironmentId, RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import { persist } from "zustand/middleware";
 import { shallow } from "zustand/vanilla/shallow";
 
 import type { LinkedThreadTarget } from "@supaterm/client-runtime/linked-thread";
 import { useClosedViewStore } from "./closedViewStore";
-import { resolveStorage } from "./lib/storage";
+import { createTabMergedStorage } from "./lib/storage";
 import { linkedThreadSurface, type LinkedThreadSurface } from "./linkedThreadSurface";
 import type { ChatFileAttachment, TerminalSplitLayout, ThreadTerminalGroup } from "./types";
 
@@ -583,6 +583,49 @@ const automaticUpdate = (
   ...updateThread(state, threadKey, updater),
 });
 
+// A thread shown without its side panel, as in a workflow run, has it on its own page.
+const panelPages = new Map<string, () => void>();
+let panelPagesShown = 0;
+let openingInPlace = false;
+let openedPanelPage: (() => void) | undefined;
+
+/**
+ * Sends the user to the page with `ref`'s panel, through `show`, when they open something in that
+ * panel, until the returned cleanup runs.
+ */
+export function showPanelOnPage(ref: ScopedThreadRef, show: () => void): () => void {
+  const threadKey = scopedThreadKey(ref);
+  panelPages.set(threadKey, show);
+  panelPagesShown += 1;
+  return () => {
+    if (panelPages.get(threadKey) === show) panelPages.delete(threadKey);
+  };
+}
+
+/** Runs a panel open that leaves the user where they are: not their click, or it navigates itself. */
+export function openPanelInPlace<T>(open: () => T): T {
+  const outer = openingInPlace;
+  openingInPlace = true;
+  try {
+    return open();
+  } finally {
+    openingInPlace = outer;
+  }
+}
+
+/**
+ * Call when the user starts a panel open that has to wait, and finish it through the result. If a
+ * workflow run began showing a thread meanwhile, the open started on the page the user left, so it
+ * stays in place.
+ */
+export function startPanelOpen(): (open: () => void) => void {
+  const startedAt = panelPagesShown;
+  return (open) => {
+    if (startedAt === panelPagesShown) open();
+    else openPanelInPlace(open);
+  };
+}
+
 const userAction = (
   state: RightPanelStoreState,
   threadKey: string,
@@ -735,6 +778,8 @@ function mergeSubagentsKeys(seenKey: string | undefined, nextKey: string): strin
   );
   return [...merged].sort().join(",");
 }
+
+const rightPanelStorage = createTabMergedStorage();
 
 export const useRightPanelStore = create<RightPanelStoreState>()(
   persist(
@@ -1463,9 +1508,10 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
           ref,
           !selectThreadPanelPopoverOpen(get().threadPanelPopoverOpenByThreadKey, ref),
         ),
-      removeThread: (ref) =>
+      removeThread: (ref) => {
+        const threadKey = scopedThreadKey(ref);
+        rightPanelStorage.forget(threadKey);
         set((state) => {
-          const threadKey = scopedThreadKey(ref);
           if (
             !(threadKey in state.byThreadKey) &&
             !(threadKey in state.threadPanelPopoverOpenByThreadKey) &&
@@ -1494,15 +1540,14 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             closeRevisionByThreadKey,
             terminalObservationsByThreadKey,
           };
-        }),
+        });
+      },
     }),
     {
       name: RIGHT_PANEL_STORAGE_KEY,
       version: RIGHT_PANEL_STORAGE_VERSION,
-      storage: createJSONStorage(() =>
-        resolveStorage(typeof window !== "undefined" ? window.localStorage : undefined),
-      ),
-      partialize: (state): PersistedRightPanelData => ({
+      storage: rightPanelStorage,
+      partialize: (state) => ({
         byThreadKey: Object.fromEntries(
           Object.entries(state.byThreadKey).flatMap(([threadKey, threadState]) =>
             isPullRequestsPanelKey(threadKey)
@@ -1592,6 +1637,13 @@ export function selectDeviceDismissed(
     ) === true
   );
 }
+
+// Navigates once the open is stored, so the page it leads to reads the new panel.
+useRightPanelStore.subscribe(() => {
+  const show = openedPanelPage;
+  openedPanelPage = undefined;
+  show?.();
+});
 
 function isConversationSurface(surface: RightPanelSurface) {
   return surface.kind === "linked-thread";

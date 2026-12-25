@@ -250,7 +250,7 @@ const decodeCodexSettings = Schema.decodeUnknownOption(CodexSettings);
 
 const enabledInstances = (
   providerInstances: ProviderInstanceConfigMap,
-  driver: "claudeAgent" | "codex",
+  driver: "claudeAgent" | "codex" | "githubCopilot",
 ) =>
   Object.values(providerInstances).filter(
     (instance) => instance.driver === driver && resolveProviderInstanceEnabled(instance),
@@ -301,6 +301,13 @@ const configFiles = Effect.fn("AgentMcpServers.configFiles")(function* (
     const layout = yield* resolveCodexHomeLayout(settings);
     codexFiles.push(path.join(layout.sharedHomePath, "config.toml"));
   }
+  const copilotHome = path.join(home, ".copilot");
+  const copilotFiles = [
+    dir("COPILOT_HOME", ".copilot"),
+    ...enabledInstances(providerInstances, "githubCopilot").map(
+      (instance) => variable(instance, "COPILOT_HOME") || copilotHome,
+    ),
+  ].map((folder) => path.join(folder, "mcp-config.json"));
   const unique = (files: Array<string>) => [...new Set(files)];
   return [
     ...unique(claudeFiles).map((file) => ({
@@ -322,6 +329,12 @@ const configFiles = Effect.fn("AgentMcpServers.configFiles")(function* (
       path: path.join(home, ".cursor", "mcp.json"),
       parse: parseMcpServersJson,
     },
+    ...unique(copilotFiles).map((file) => ({
+      agent: "GitHub Copilot",
+      driver: ProviderDriverKind.make("githubCopilot"),
+      path: file,
+      parse: parseMcpServersJson,
+    })),
     {
       agent: "Kiro",
       driver: ProviderDriverKind.make("kiro"),

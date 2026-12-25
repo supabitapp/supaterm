@@ -314,7 +314,10 @@ const makeHarness = (options: HarnessOptions = {}) => {
         ...real,
         listRefs: options.realRefs ? real.listRefs : listRefs,
         listLocalBranchNames,
-        localStatus,
+        repositoryRoot: (cwd) => Effect.succeed(cwd),
+        currentBranch: () =>
+          Effect.succeed(options.currentBranch === undefined ? "dev" : options.currentBranch),
+        prepareWorktreeCheckout: () => Effect.succeed(Effect.succeed(null)),
         fetchWorktreeBaseCommit,
         createWorktree,
         removeWorktree,
@@ -482,6 +485,7 @@ describe("supaterm_worktree_handoff", () => {
       });
       expect(harness.createWorktree).toHaveBeenCalledWith(
         expect.objectContaining({ refName: "dev", baseRefName: "dev" }),
+        expect.anything(),
       );
       expect(result.startedFromOrigin).toBe(false);
     });
@@ -583,7 +587,10 @@ describe("supaterm_worktree_handoff", () => {
         path: "/home/user/.ssh/checkout",
       });
       const result = yield* runHandoff(harness, input);
-      expect(harness.createWorktree).toHaveBeenCalledWith(expect.objectContaining({ path: null }));
+      expect(harness.createWorktree).toHaveBeenCalledWith(
+        expect.objectContaining({ path: null }),
+        expect.anything(),
+      );
       expect(result.worktreePath).toBe("/worktrees/project/feature/elsewhere");
     });
   });

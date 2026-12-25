@@ -1,3 +1,4 @@
+import { canSignOutOfAcpAgent } from "@supaterm/client-runtime/acp-sessions";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import {
   CHATGPT_ACCOUNT_HINT,
@@ -7,6 +8,10 @@ import {
   savedChatGptAccounts,
   signInChoices,
 } from "@supaterm/client-runtime/chatgpt-accounts";
+import {
+  plaintextStorageQuestion,
+  providerSignOutNote,
+} from "@supaterm/client-runtime/provider-sign-in";
 import { isProviderCheckPending } from "@supaterm/client-runtime/state/provider-instance-display";
 import { useMessages, T, useGT, Var } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
@@ -20,6 +25,7 @@ import {
   providerNeedsInstall,
 } from "@supaterm/client-runtime/provider-install";
 import { PROVIDER_DISPLAY_NAMES } from "@supaterm/contracts/model";
+import type { AcpRegistryUrlAuthAction } from "@supaterm/contracts/acpRegistry";
 import type { ProviderAuthResponse } from "@supaterm/contracts/providerSetup";
 import type { ServerProvider } from "@supaterm/contracts/server";
 import { useAtomValue } from "@effect/atom-react";
@@ -117,6 +123,8 @@ export function ProviderAccount({
   const startInstall = useAtomCommand(serverEnvironment.startProviderInstall, options);
   const cancelInstall = useAtomCommand(serverEnvironment.cancelProviderInstall, options);
   const logout = useAtomCommand(serverEnvironment.logoutProviderAuth, options);
+  const logoutAgent = useAtomCommand(serverEnvironment.logoutAcpRegistry, options);
+  const acceptAgentUrl = useAtomCommand(serverEnvironment.acceptAcpRegistryUrlAuth, options);
   const removeMethod = useAtomCommand(serverEnvironment.removeProviderAuthMethod, options);
   const canRemoveMethod = useAtomValue(
     serverEnvironment.removeProviderAuthMethod.permissionAtom(environmentId),
@@ -133,6 +141,8 @@ export function ProviderAccount({
     id: "",
     values: {} as Record<string, string>,
   });
+  // The environment can't tell whether such an agent is signed in, so only this says it worked.
+  const [signedOutOfAgent, setSignedOutOfAgent] = useState(false);
   const state = auth.data;
   const interaction = state?.interaction;
   const draftId = `${state?.flowId ?? ""}:${interaction?.id ?? ""}`;

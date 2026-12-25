@@ -9,7 +9,7 @@ import {
   thirdPartyLicenseEntryKey,
 } from "@supaterm/shared/thirdPartyLicenses";
 import { useMemo, useState } from "react";
-import { Platform, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -41,7 +41,6 @@ export function SettingsOpenSourceLicensesRouteScreen() {
   const gt = useGT();
   const messages = useMessages();
   const navigation = useNavigation();
-  const insets = useSafeAreaInsets();
   const [query, setQuery] = useState("");
   const search: AppBarSearch = {
     value: query,

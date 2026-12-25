@@ -18,6 +18,7 @@ import * as TestClock from "effect/testing/TestClock";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
+import WorkflowStepMessageMigration from "../persistence/Migrations/184_WorkflowStepMessage.ts";
 import { type AgentResult, WorkflowAgents } from "./WorkflowAgents.ts";
 import * as WorkflowEngine from "./WorkflowEngine.ts";
 import * as WorkflowRuntime from "./WorkflowRuntime.ts";
@@ -103,7 +104,7 @@ const setup = Effect.fn("setup")(function* (
   const { fileSystem, path, home, directory, at } = yield* makeFolder();
   yield* fileSystem.writeFileString(at("hold.ts"), hold);
   const database = NodeSqliteClient.layer({ filename: path.join(home, "state.sqlite") });
-  yield* Effect.provide(installWorkflows, database);
+  yield* Effect.provide(Effect.andThen(installWorkflows, WorkflowStepMessageMigration), database);
   const made = WorkflowRuntime.make(
     Effect.succeed((definitions) =>
       WorkflowEngine.layer(definitions, options.store).pipe(

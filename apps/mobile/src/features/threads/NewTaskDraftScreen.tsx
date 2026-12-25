@@ -351,6 +351,15 @@ export function NewTaskDraftScreen(props: {
     ) {
       return null;
     }
+    // A handed share that another project reserved stays in the inbox and resumes there.
+    if (
+      !requireInitialProject &&
+      share.destination &&
+      (selectedProject.environmentId !== share.destination.environmentId ||
+        selectedProject.id !== share.destination.projectId)
+    ) {
+      return null;
+    }
     return {
       flowKey,
       routeKey: currentRoute.key,

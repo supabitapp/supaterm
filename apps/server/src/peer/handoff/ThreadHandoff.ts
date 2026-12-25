@@ -12,11 +12,11 @@ import {
   ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES,
   type OrchestrationV2AppThread,
   type OrchestrationV2ThreadHandoff,
-  type ThreadGroup,
 } from "@supaterm/contracts/orchestrationV2";
 import {
   OrchestratorMcpFailure,
   type OrchestratorMcpImportedMessage,
+  type OrchestratorMcpThreadImportInput,
 } from "@supaterm/contracts/orchestratorMcp";
 import { ThreadHandoffError } from "@supaterm/contracts/peerLink";
 import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
@@ -143,7 +143,7 @@ const movedBranch = (handoffId: string, index: number, from: string | null) => {
   return `${HandoffGit.MOVED_BRANCH_PREFIX}${handoffId.slice(0, 8)}/${index + 1}-${slug || "subagent"}`;
 };
 
-// An older peer can omit the group, but must not silently lose the branches.
+// An older peer can omit the group or pin, but must not silently lose the branches.
 const refusesArgument = (failure: OrchestratorMcpFailure, name: string) =>
   failure.code === "invalid_request" &&
   /^Invalid parameters for tool 'supaterm_thread_import': Unknown arguments? (.+?)\. Accepted arguments: /
@@ -903,7 +903,13 @@ const make = Effect.gen(function* () {
         ...(subagentBranches.length === 0 ? {} : { subagentBranches }),
         ...(bundle === undefined ? {} : { bundle }),
       };
-      const importWith = (args: typeof importArgs & { readonly group?: ThreadGroup }) =>
+      const placement: Pick<OrchestratorMcpThreadImportInput, "group" | "pin"> = {
+        ...(thread.group ? { group: thread.group } : {}),
+        ...(thread.pinnedAt
+          ? { pin: { pinnedAt: thread.pinnedAt, orderKey: thread.pinOrderKey ?? null } }
+          : {}),
+      };
+      const importWith = (args: typeof importArgs & typeof placement) =>
         Effect.suspend(() =>
           forwarding.call(
             scope,
@@ -912,16 +918,21 @@ const make = Effect.gen(function* () {
             scratch === undefined ? args : { ...args, scratch },
           ),
         );
-      const group = thread.group;
-      const sendImport = group
-        ? importWith({ ...importArgs, group }).pipe(
-            Effect.catchIf(
-              (error) =>
-                refusesArgument(error, "group") && !refusesArgument(error, "subagentBranches"),
-              () => importWith(importArgs),
-            ),
-          )
-        : importWith(importArgs);
+      const sendImport = importWith({ ...importArgs, ...placement }).pipe(
+        Effect.catchIf(
+          (error) =>
+            (refusesArgument(error, "group") || refusesArgument(error, "pin")) &&
+            !refusesArgument(error, "subagentBranches"),
+          (error) => {
+            const { group, pin } = placement;
+            return importWith({
+              ...importArgs,
+              ...(group && !refusesArgument(error, "group") ? { group } : {}),
+              ...(pin && !refusesArgument(error, "pin") ? { pin } : {}),
+            });
+          },
+        ),
+      );
       // Older importers treated a failed shell lookup as absence. Their workspace
       // refusals need an independent read of this exact move before releasing the source.
       const importThere = sendImport.pipe(

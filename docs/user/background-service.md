@@ -11,6 +11,12 @@ Run `supaterm up` to choose [remote access](./remote-access.md) and install or r
 - For scripts, use `--no-input` to skip prompts and stop if setup needs a decision. On first setup, enable at least one route or pass `--yes` (`-y`) to accept the defaults. For example, `up --yes --no-lan` installs a relay-only service on a new machine. Passing only `--no-lan` or `--no-relay` leaves the service uninstalled. If a change requires restarting a running service, unattended setup stops before saving changes unless you pass `--yes`. Restarting interrupts running turns.
 - For a custom home, pass the same `--base-dir <path>` to setup, status and pairing. If the system cannot run a background service, use the foreground command setup prints.
 
+## Use the desktop app on the same computer
+
+Only one server can use a Supaterm home at a time. If the service is already running when you open the desktop app, choose **Turn off and open**. This turns off **Settings → Environments → Local environment** and leaves the service running.
+
+If your projects don't appear, run `supaterm pair` and add the link in **Settings → Environments**. To go back to the app's own server, run `supaterm service uninstall`, then turn **Local environment** back on.
+
 ## Manage the service
 
 Install the `supaterm` CLI first ([Command line](./install.md#command-line)), then run these commands on the host machine:

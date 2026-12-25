@@ -10,6 +10,8 @@ import { HtmlRenderDocument } from "../files/BrowserDocumentFrame";
 import { ExpandedPreviewDialog } from "./ExpandedPreviewDialog";
 
 export function HtmlRenderDialog(props: {
+  readonly onAskInSideChat?: ((text: string) => boolean) | undefined;
+  readonly onCite?: ((text: string) => boolean) | undefined;
   readonly src: string;
   readonly htmlRender: HtmlRenderReference;
   readonly threadRef?: ScopedThreadRef | undefined;

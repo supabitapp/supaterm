@@ -14,8 +14,12 @@ it("keeps lazy Linux imports and worker bundles from executing desktop startup t
     NodePath.join(NodeOS.tmpdir(), "supaterm-desktop-bundle-"),
   );
   try {
-    const workerEntries = ["src/backend/DesktopBackendRecoveryWorker.ts"];
+    const workerEntries = [
+      "src/app/DesktopWaylandOutputWorker.ts",
+      "src/backend/DesktopBackendRecoveryWorker.ts",
+    ];
     await NodeFSP.mkdir(NodePath.join(directory, "src/backend"), { recursive: true });
+    await NodeFSP.mkdir(NodePath.join(directory, "src/app"), { recursive: true });
     await Promise.all([
       NodeFSP.writeFile(
         NodePath.join(directory, "src/main.ts"),

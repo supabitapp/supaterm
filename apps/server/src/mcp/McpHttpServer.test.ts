@@ -1746,6 +1746,15 @@ it.effect("tool_search for pull_request finds the tools that create and merge on
   }),
 );
 
+// regression: #64624 Qwen Code's own tool_search answers for Supaterm's and only finds listed tools.
+it("lists supaterm_submit_output to a proxying client before any search", () => {
+  const exposure = McpToolExposure.make(
+    () => [],
+    () => Effect.void,
+  );
+  expect(exposure.isListed("session", "supaterm_submit_output", "deferred-proxy")).toBe(true);
+});
+
 it.effect("lists optional tools to a deferring client only after tool_search loads them", () =>
   Effect.scoped(
     Effect.gen(function* () {

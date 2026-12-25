@@ -548,6 +548,7 @@ it.effect(
         .makeTempDirectoryScoped({ prefix: "supaterm-thread-project-path-" })
         .pipe(Effect.flatMap((directory) => fs.realPath(directory)));
       const home = path.join(root, "home");
+      const homeId = ProjectId.make("00000000-0000-4000-8000-000000000001");
       const cwd = path.join(root, "current");
       const workspaceRoot = path.join(home, "My Project");
       const aliasRoot = path.join(home, "My Project Alias");
@@ -568,7 +569,7 @@ it.effect(
       );
       const projects = [
         { id: ProjectId.make("current-project"), title: "Current", workspaceRoot: cwd },
-        { id: ProjectId.make("home-project"), title: "Home", workspaceRoot: home },
+        { id: homeId, title: "Home", workspaceRoot: home },
         { id: ProjectId.make("alias-project"), title: "Alias", workspaceRoot: aliasRoot },
         { id: ProjectId.make("intended-project"), title: "Intended", workspaceRoot },
         { id: ProjectId.make("nested-project"), title: "Nested", workspaceRoot: nestedRoot },
@@ -611,6 +612,7 @@ it.effect(
 
       for (const [identifier, expectedProjectId] of [
         ["intended-project", "intended-project"],
+        [`${homeId}\r`, homeId],
         ["~/literal-id", "~/literal-id"],
         [workspaceRoot, "intended-project"],
         [path.relative(cwd, workspaceRoot), "intended-project"],
@@ -626,7 +628,7 @@ it.effect(
         [path.join(cwd, "models", "new.ts"), "intended-project"],
         [".", "current-project"],
         ["~/My Project", "intended-project"],
-        ["~", "home-project"],
+        ["~", homeId],
         ["~/My Project/nested", "nested-project"],
         ["~/My Project/missing", "intended-project"],
       ] as const) {

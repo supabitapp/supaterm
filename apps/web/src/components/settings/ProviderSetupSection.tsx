@@ -6,7 +6,10 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@supaterm/client-runtime/state/runtime";
-import { providerRuntimeState } from "@supaterm/client-runtime/provider-install";
+import {
+  providerRuntimeState,
+  vendorInstallerNote,
+} from "@supaterm/client-runtime/provider-install";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import type { ServerProvider } from "@supaterm/contracts/server";
@@ -156,6 +159,8 @@ function ProviderSetupActions({
     megabytes,
     m,
   );
+  const installerNote =
+    runtime.install === null ? null : vendorInstallerNote(provider, installation);
   const queryError = authQuery.error ?? installQuery.error;
   const actionsDisabled = pendingLabel !== null || queryError !== null;
   const installUnavailable = !runtime.installed && !provider.setup?.canInstall && !usesCustomBinary;
@@ -203,6 +208,11 @@ function ProviderSetupActions({
         status={
           usesCustomBinary || installUnavailable ? (
             <div className="space-y-2">
+              {installerNote === null ? null : (
+                <p dir={textDirection(m(installerNote))} className="text-muted-foreground">
+                  {m(installerNote)}
+                </p>
+              )}
               {usesCustomBinary ? (
                 <p className="text-muted-foreground">
                   <T>Uses the custom binary path below. Installation keeps that path.</T>

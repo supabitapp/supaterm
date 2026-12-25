@@ -1,6 +1,6 @@
 import { trimAsciiWhitespace } from "@supaterm/contracts/baseSchemas";
 import { resolveCheckoutBranch } from "@supaterm/client-runtime/checkout-branch";
-import { sanitizeFeatureBranchName } from "@supaterm/shared/git";
+import { sanitizeNewRefName } from "@supaterm/shared/git";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { useState } from "react";
 
@@ -102,7 +102,7 @@ export function GitBranchesSheet(_props: GitBranchesSheetProps) {
           label={gt`Create & checkout`}
           disabled={!canChangeThreadBranch || busy || newBranchName.trim().length === 0}
           onPress={() => {
-            const branch = sanitizeFeatureBranchName(newBranchName.trim());
+            const branch = sanitizeNewRefName(newBranchName);
             if (branch.length === 0) return;
             void gitActions.onCreateSelectedThreadBranch(branch).then((result) => {
               if (result === null || !navigation.isFocused()) return;

@@ -1,3 +1,4 @@
+import { projectPanelPath } from "@supaterm/client-runtime/project-entry-path";
 import { settlePromise, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import * as Dialog from "../components/ui/Dialog";
 import type { AttachPreviewFile, MediaActionsSource } from "../lib/mediaActionsSource";
@@ -277,7 +278,7 @@ export function useMediaActions(
                   navigation.navigate("ThreadFile", {
                     environmentId: String(source.environmentId),
                     threadId: String(threadId),
-                    path: relativePath.split("/"),
+                    path: projectPanelPath(relativePath).split("/"),
                   });
                 },
               },

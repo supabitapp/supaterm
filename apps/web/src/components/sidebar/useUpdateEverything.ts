@@ -16,7 +16,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import {
   getProviderUpdateRunOutcome,
   type ProviderUpdateRunOutcome,
-} from "../ProviderUpdateLaunchNotification.logic";
+} from "@supaterm/client-runtime/provider-update-all";
 import { useProviderUpdates } from "../ProviderUpdatesAction";
 import { canUpdateServer, type ServerUpdateOutcome, useServerUpdate } from "../ServerUpdateAction";
 import {

@@ -1,7 +1,7 @@
+import { isUsageSourceUrl, usageSourceId } from "@supaterm/client-runtime/usage-sources";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { SecretReference } from "@supaterm/contracts/secretReference";
 import type { UnifiedSettings } from "@supaterm/contracts/settings";
-import { parseUrl } from "@supaterm/shared/url";
 import { T, useGT, Var } from "gt-react";
 import { useId, useState } from "react";
 
@@ -17,7 +17,6 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Input } from "../ui/input";
-import { sourceIdFromUrl } from "./AddUsageLimitSourceDialog.logic";
 import { SecretSourceInput, useSecretSources } from "./SecretSourceInput";
 import { Label } from "../ui/label";
 
@@ -65,7 +64,7 @@ export function AddUsageLimitSourceDialog({
 
   const save = () => {
     if (!canSave) return;
-    const id = sourceIdFromUrl(trimmedUrl, sources, kind);
+    const id = usageSourceId(trimmedUrl, sources, kind);
     updateSettings({
       usageLimitSources: {
         [id]: {

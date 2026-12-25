@@ -3,15 +3,11 @@ import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { resolveMobileMarkdownMediaSource } from "../../lib/markdownMediaSource";
 import { getBrowseDirectoryPath } from "@supaterm/client-runtime/state/projects";
 import { maskMarkdownFrontmatter } from "@supaterm/shared/markdownFrontmatter";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { View } from "react-native";
 import { LegendList } from "@legendapp/list/react-native";
-import {
-  LARGE_MARKDOWN_CHUNK_MAX_CHARS,
-  splitMarkdown,
-  withMarkdownDefinitions,
-} from "@supaterm/shared/markdownChunks";
+import { splitMarkdown, withMarkdownDefinitions } from "@supaterm/shared/markdownChunks";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { RefreshControl } from "../../components/ui/RefreshControl";
 import { tryOpenWebLink } from "../../lib/openExternalUrl";
@@ -89,6 +85,34 @@ export function useMarkdownPreviewStyles(): MarkdownPreviewStyles {
     },
   };
 }
+const SPLIT_SLICE_MS = 24;
+
+/** The file's pieces so far. Splitting megabytes takes seconds here, so later ones follow in slices. */
+function useMarkdownSplit(markdown: string) {
+  const [current, setCurrent] = useState(() => ({
+    markdown,
+    split: splitMarkdown(markdown, { budgetMs: SPLIT_SLICE_MS }),
+  }));
+  let { split } = current;
+  if (current.markdown !== markdown) {
+    split = splitMarkdown(markdown, { budgetMs: SPLIT_SLICE_MS });
+    setCurrent({ markdown, split });
+  }
+  const pending = !split.tooLarge && split.end < markdown.length;
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- goes on splitting on a timer, so touches are handled between slices
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setTimeout(() =>
+      setCurrent({
+        markdown,
+        split: splitMarkdown(markdown, { previous: split, budgetMs: SPLIT_SLICE_MS }),
+      }),
+    );
+    return () => clearTimeout(timer);
+  }, [markdown, split, pending]);
+  return split;
+}
+
 export function FileMarkdownPreview(props: {
   readonly cwd: string;
   readonly captured?: boolean;
@@ -277,11 +301,12 @@ export function FileMarkdownPreview(props: {
       <VideoPreviewModal source={expandedVideo} onRequestClose={() => setExpandedVideo(null)} />
     </>
   );
-  const markdown = maskMarkdownFrontmatter(props.markdown);
 
-  // Only chunks near the viewport mount, so only they pay for the JS rewrites and native parse.
-  const { chunks, definitions } = splitMarkdown(markdown);
-  if (chunks.some((chunk) => chunk.text.length > LARGE_MARKDOWN_CHUNK_MAX_CHARS)) {
+  // Only pieces near the viewport mount, so only they pay for the JS rewrites and native parse.
+  const { pieces, definitions, tooLarge } = useMarkdownSplit(
+    maskMarkdownFrontmatter(props.markdown),
+  );
+  if (tooLarge) {
     return (
       <SourceFileSurface
         contents={props.markdown}
@@ -296,16 +321,17 @@ export function FileMarkdownPreview(props: {
         renderScrollComponent={NativeScrollView}
         contentInsetAdjustmentBehavior="automatic"
         refreshControl={refreshControl}
-        data={chunks}
-        keyExtractor={(_chunk, index) => String(index)}
+        data={pieces}
+        extraData={definitions}
+        keyExtractor={(_piece, index) => String(index)}
         estimatedItemSize={
           (styles.nativeTextStyle.lineHeight *
-            chunks.reduce((lines, chunk) => lines + chunk.lines, 0)) /
-          chunks.length
+            pieces.reduce((lines, piece) => lines + piece.lines, 0)) /
+          pieces.length
         }
         recycleItems={false}
         contentContainerStyle={{ paddingHorizontal: 18, paddingVertical: 18 }}
-        ItemSeparatorComponent={ChunkSeparator}
+        ItemSeparatorComponent={PieceSeparator}
         renderItem={({ item }) => (
           <View className="mx-auto w-full max-w-[760px]">
             {renderMarkdown(withMarkdownDefinitions(item.text, definitions))}
@@ -317,6 +343,6 @@ export function FileMarkdownPreview(props: {
   );
 }
 
-function ChunkSeparator() {
+function PieceSeparator() {
   return <View className="h-5" />;
 }

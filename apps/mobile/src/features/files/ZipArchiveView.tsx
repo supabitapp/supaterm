@@ -11,7 +11,12 @@ import {
   errorDisplayMessage,
   Marked,
 } from "@supaterm/client-runtime/errors";
-import { formatAttachmentSize } from "@supaterm/client-runtime/state/attachments";
+import {
+  type AttachmentAddition,
+  beginAttachmentAddition,
+  endAttachmentAddition,
+  formatAttachmentSize,
+} from "@supaterm/client-runtime/state/attachments";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import {
   ARCHIVE_ENTRY_MAX_BYTES,
@@ -722,12 +727,25 @@ export function ZipArchiveView(props: {
   );
 }
 
-async function addZipEntryToDraft(input: {
-  readonly entry: ZipEntry;
-  readonly draftKey: string;
-  readonly maxBytes: number;
-  readonly signal: AbortSignal;
-}) {
+async function addZipEntryToDraft(input: Parameters<typeof addZipEntry>[0]) {
+  // Added when tapped: what joins the draft while the entry is written out goes behind it.
+  const addition = beginAttachmentAddition();
+  try {
+    await addZipEntry(input, addition);
+  } finally {
+    endAttachmentAddition(addition);
+  }
+}
+
+async function addZipEntry(
+  input: {
+    readonly entry: ZipEntry;
+    readonly draftKey: string;
+    readonly maxBytes: number;
+    readonly signal: AbortSignal;
+  },
+  addition: AttachmentAddition,
+) {
   const { entry, signal } = input;
   const file = await writeGeneratedAttachmentFile({
     bytes: entry.bytes,
@@ -749,6 +767,7 @@ async function addZipEntryToDraft(input: {
     // Rejected attachments are cleaned up by the draft store.
     const appended = appendComposerDraftAttachments(input.draftKey, [attachment], {
       appendReference: true,
+      addition,
     });
     if (appended.rejected)
       throw new Error(

@@ -273,15 +273,15 @@ function useResetCredit(environmentId: EnvironmentId, ledgerLabel: string | unde
     serverEnvironment.consumeResetCredit.permissionAtom(environmentId),
   );
   const consume = useAtomCommand(serverEnvironment.consumeResetCredit, { reportFailure: false });
-  const [busy, setBusy] = useState(false);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
 
   const redeem = async (choice: ResetCreditChoice) => {
     if (busy || !canManageProviders) return;
-    setBusy(true);
+    setBusyKey(choice.key);
     setStatus(null);
     const result = await consume({ environmentId, input: choice.input });
-    setBusy(false);
+    setBusyKey(null);
     const message =
       result._tag === "Success"
         ? (result.value.warning ?? m(OUTCOME_TEXT[result.value.outcome]))
@@ -360,6 +360,16 @@ export function ResetCredits({
   readonly credits: ServerProviderResetCredits;
   readonly now: number;
 }) {
+  const {
+    canManageProviders,
+    choice,
+    confirming,
+    setConfirming,
+    confirm,
+    busyKey,
+    status,
+    redeem,
+  } = useResetCredit(environmentId);
   const m = useMessages();
   const { canManageProviders, busy, status, redeem } = useResetCredit(environmentId, ledgerLabel);
   if (credits.availableCount === 0 && status === null) return null;

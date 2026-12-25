@@ -1,3 +1,4 @@
+import { MACHINE_SYMBOLS } from "@supaterm/client-runtime/machine-symbols";
 import type { EnvironmentMachineKind } from "@supaterm/contracts/environment";
 import { SymbolView } from "./ui/AppSymbol";
 import { msg, useMessages, type Msg } from "gt-react-native";

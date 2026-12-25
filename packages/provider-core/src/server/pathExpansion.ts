@@ -13,6 +13,7 @@ export function expandHomePath(value: string, home: string): string {
 
 const HOME_PATH_VARIABLES = new Set([
   "CODEX_HOME",
+  "COPILOT_HOME",
   "CLAUDE_CONFIG_DIR",
   "CLAUDE_CODE_PLUGIN_CACHE_DIR",
   "GROK_HOME",

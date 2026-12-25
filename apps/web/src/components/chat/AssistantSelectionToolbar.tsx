@@ -31,6 +31,7 @@ import {
   observeSelectionActions,
   resolveSelectionToolbarMaxWidth,
   resolveSelectionToolbarPosition,
+  selectionClipRects,
   type SelectionPoint,
 } from "~/lib/selectionActions";
 import { isElementOfAnyWindow, useOwnerWindow } from "~/lib/ownerWindow";

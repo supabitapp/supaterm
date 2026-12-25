@@ -31,6 +31,7 @@ import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
 import { NodeId, type EnvironmentId, type ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import {
+  canStopNativeSubagent,
   isProviderNativeSubagentThread,
   type OrchestrationV2DelegatedFrom,
   type OrchestrationV2RemoteTaskChild,
@@ -449,6 +450,16 @@ function DelegatedFromRow(props: {
       params: buildThreadRouteParams(parentRef),
     });
   };
+  // Being delegated here took no link from here, so without one this client has to connect there.
+  const openUnconnected = async () => {
+    const location = router.latestLocation;
+    const open = await readLinkedThreadOpen(props.childRef.environmentId, parentRef.environmentId);
+    if (router.latestLocation !== location) return;
+    if (open === "linked") opener?.open("main");
+    else {
+      void navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(parentRef) });
+    }
+  };
   return (
     <li className="group relative flex h-8 items-center rounded-lg">
       <Tooltip>
@@ -460,7 +471,7 @@ function DelegatedFromRow(props: {
               variant="ghost"
               part="row"
               onClick={() => {
-                if (opener?.mode === "linked") opener.open("main");
+                if (opener?.mode === "linked") void openUnconnected();
                 else void openParent();
               }}
             />

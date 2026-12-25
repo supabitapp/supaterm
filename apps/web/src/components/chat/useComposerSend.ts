@@ -93,6 +93,8 @@ import type {
 } from "@supaterm/client-runtime/state/shell";
 import {
   type DraftId,
+  isFollowUpDraft,
+  markFollowUpDraft,
   type DraftThreadEnvMode,
   type ComposerThreadTarget,
 } from "../../composerDraftStore";
@@ -805,9 +807,11 @@ export function useComposerSend(input: ComposerSendInput) {
             createdAt: new Date().toISOString(),
           },
           clearDraft: () => {
+            const wasFollowUpDraft = isFollowUpDraft(composerDraftTarget);
             clearComposerDraftContent(composerDraftTarget);
             // The reply waits in the bar for the next message.
             if (replyTo) useComposerDraftStore.getState().setReplyTo(composerDraftTarget, replyTo);
+            if (wasFollowUpDraft) markFollowUpDraft(composerDraftTarget);
             clearEditor();
           },
           onUpdate: (submission) => {

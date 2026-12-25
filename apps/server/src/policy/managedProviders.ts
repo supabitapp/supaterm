@@ -20,6 +20,7 @@ import {
   type ServerSettings,
 } from "@supaterm/contracts/settings";
 import { acpRegistryClient } from "@supaterm/provider-acp-registry/client";
+import { copilotClient } from "@supaterm/provider-copilot/client";
 import { cursorClient } from "@supaterm/provider-cursor/client";
 import { fxClient } from "@supaterm/provider-fx/client";
 import { grokClient } from "@supaterm/provider-grok/client";
@@ -47,6 +48,7 @@ const known = (
   ] as const;
 
 const PACKAGED_CLIENTS: ReadonlyArray<ProviderClientDefinition> = [
+  copilotClient,
   cursorClient,
   grokClient,
   fxClient,

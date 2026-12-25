@@ -57,6 +57,7 @@ import {
   deriveContentSideInsets,
   type NativeLayoutMetrics,
 } from "../../lib/reserved-regions";
+import { htmlRenderFromToolItem } from "@supaterm/shared/toolOutput";
 import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
 import type {
   EnvironmentId,

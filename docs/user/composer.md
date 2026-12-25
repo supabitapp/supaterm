@@ -61,7 +61,7 @@ On mobile, tap the model name to search or filter by provider. Star a model to k
 
 - **Remembered defaults**: Supaterm remembers your last provider, model, and options for new threads. A project's configured model overrides this. Leaving reasoning level or service tier unset uses the provider's default.
 - **Fast modes**: Click the bolt to toggle fast mode. On web and desktop, when a model offers both Fast and Ultrafast, clicking lets you pick one, and `Option`-click (`Alt`-click) toggles Ultrafast directly. On mobile, long-press the bolt to choose a service tier.
-- **Custom models**: Add unlisted models in **Settings → Providers → Models** (web and desktop; not supported for Antigravity, which uses its account catalog).
+- **Custom models**: Add unlisted models under **Models** on a provider's page in **Settings → Providers** (not supported for Antigravity, which uses its account catalog).
 - **Rename a built-in model across all clients**: Add an entry in the server's `userdata/settings.json`:
 
 ```json

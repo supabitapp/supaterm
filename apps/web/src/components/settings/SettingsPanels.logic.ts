@@ -12,7 +12,6 @@ import {
   MIN_SIDEBAR_AUTO_MARK_DONE_AFTER_DAYS,
 } from "@supaterm/contracts/settings";
 import {
-  getBackgroundActivityBaseProfile,
   normalizeBackgroundActivitySettings,
   type ResolvedBackgroundActivitySettings,
 } from "@supaterm/shared/backgroundActivitySettings";
@@ -184,12 +183,6 @@ export function backgroundActivitySharedPolicySettings(
 }
 
 export const PROVIDER_HEALTH_INTERVAL_STEP_SECONDS = 30;
-
-type BackgroundActivityOverridePatch = Partial<{
-  [K in keyof BackgroundActivitySettings["overrides"]]:
-    | BackgroundActivitySettings["overrides"][K]
-    | undefined;
-}>;
 
 export function durationToSeconds(duration: Duration.Duration): number {
   return Math.round(Duration.toMillis(duration) / 1_000);

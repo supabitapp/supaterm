@@ -1,4 +1,5 @@
 import { MISSING_FILE_ACCESS_MESSAGE } from "@supaterm/client-runtime/state/assets";
+import { projectPanelPath } from "@supaterm/client-runtime/project-entry-path";
 import { mediaFileReference, mediaUrlReference } from "@supaterm/client-runtime/media-reference";
 import type {
   AssetImageDimensions,
@@ -478,7 +479,10 @@ export function assetMediaActionsSource(input: {
             const target = { environmentId, threadId: resource.threadId };
             useRightPanelStore
               .getState()
-              .openFile(target, resolvePanelFilePath(target, relativePath, input.workspaceRoot));
+              .openFile(
+                target,
+                resolvePanelFilePath(target, projectPanelPath(relativePath), input.workspaceRoot),
+              );
           },
         }
       : {}),

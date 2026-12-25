@@ -1,10 +1,8 @@
-import { type TimelineRow, TimelineRowCtx, TimelineRowActivityCtx } from "./timelineRowContext";
-import { MessageAuthorHeading, MESSAGE_HEADING_LEVEL } from "./TimelineRowParts";
-import { resolveAssistantMessageCopyState } from "./MessagesTimeline.logic";
-import { shouldPreserveAssistantLineBreaks } from "@supaterm/shared/markdownPipeline";
+import { htmlRenderCitation } from "@supaterm/client-runtime/html-render-citation";
 import { MessageId, type TurnItemId } from "@supaterm/contracts/baseSchemas";
 import { canForkProjectedAssistantItem } from "@supaterm/client-runtime/state/thread-workflows";
 import {
+  agentGitDirectories,
   agentWorkingDirectories,
   agentDelegateWorktrees,
 } from "@supaterm/client-runtime/workspace-basename-lookup";
@@ -76,7 +74,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
                 agentDirectories={() => {
                   const { threadRef, markdownCwd } = ctx;
                   const reply = row.projectedItem;
-                  if (!threadRef || !reply || !markdownCwd) return [];
+                  if (!threadRef || !reply || !markdownCwd) return { worked: [] };
                   const items = readThreadTurnItems(threadRef);
                   const visited = agentWorkingDirectories(items, reply, markdownCwd);
                   return [
@@ -388,6 +386,12 @@ export function HtmlRenderTimelineRow({
   const { onAppFullscreenChange, onHtmlRenderSelection } = ctx;
   const onFullscreenChange = (fullscreen: boolean) => onAppFullscreenChange(row.id, fullscreen);
   const messageId = MessageId.make(row.id);
+  const { threadRef } = ctx;
+  const selectionAction = (action: typeof ctx.onCiteAssistantText) =>
+    threadRef && action
+      ? (text: string) => action(htmlRenderCitation(threadRef, row.id, text))
+      : undefined;
+
   if (ctx.renderHtmlRender) {
     return <div className="min-w-0 px-1">{ctx.renderHtmlRender(row)}</div>;
   }

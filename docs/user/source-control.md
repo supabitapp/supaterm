@@ -29,6 +29,15 @@ Install Git and sign in on the machine running your Supaterm server (for a remot
 
 If you have multiple `gh` logins, choose one for an organization or repository owner in **Settings → Source control & issues → GitHub**. To override that choice for one repository, open the project's **Source control** settings on web or desktop.
 
+### Bitbucket Data Center
+
+For a Bitbucket your company runs itself, version 8 or later. Bitbucket Cloud (`bitbucket.org`) has its own settings, and you can use both.
+
+- **Server URL**: The address you open Bitbucket at, such as `https://git.example.com` or `https://example.com/bitbucket`. The host can have any name. SSH remotes are recognized too, even when SSH uses another host name.
+- **HTTP access token**: In Bitbucket, open **Manage account → HTTP access tokens** and create one with write access to repositories. Everything you do from Supaterm is done as the account the token belongs to. Creating repositories in a project also needs admin access to that project.
+
+Name repositories as `PROJECT/repository`, or `~user/repository` for a personal one. Tasks show as unresolved comments, and resolving one completes the task. Supaterm connects to one Data Center server at a time.
+
 Supaterm uses these choices for its own GitHub reads and writes. A saved token or `GH_TOKEN` takes priority. Otherwise Supaterm tries the repository's login, the owner's login, the host default, then the active `gh` login. It skips logins you have signed out of. Git pushes still use your Git credentials.
 
 On github.com and GHE.com, agents use the login you chose too, so their `gh` commands act as that account. Five cases keep their own credentials:

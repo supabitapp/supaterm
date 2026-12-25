@@ -1,8 +1,14 @@
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import {
-  AcpRegistryOperationError,
-  type AcpRegistryConfigurableProvider,
-  type AcpRegistrySession,
+  canImportAcpSession,
+  canSignOutOfAcpAgent,
+  createAcpSessionList,
+  EMPTY_ACP_SESSION_LIST,
+  needsAcpSessionImport,
+} from "@supaterm/client-runtime/acp-sessions";
+import type {
+  AcpRegistryConfigurableProvider,
+  AcpRegistrySession,
 } from "@supaterm/contracts/acpRegistry";
 import {
   AuthOrchestrationOperateScope,
@@ -38,14 +44,6 @@ interface AcpSessionProject {
   readonly id: ProjectId;
   readonly title: string;
   readonly workspaceRoot: string;
-}
-
-const isAcpRegistryOperationError = Schema.is(AcpRegistryOperationError);
-
-type SessionOwnership = Pick<AcpRegistrySession, "importedThreadId" | "nativeHistoryPending">;
-
-function needsImport(session: AcpRegistrySession) {
-  return session.importedThreadId === null || session.nativeHistoryPending === true;
 }
 
 function reportFailure(title: string, result: AtomCommandResult<unknown, unknown>, m: M) {
@@ -91,6 +89,9 @@ function parseProviderHeaders(
   return { ok: true, headers: parsed as Record<string, string> };
 }
 
+const NO_SUBSCRIPTION = () => () => {};
+const NO_SESSIONS = () => EMPTY_ACP_SESSION_LIST;
+
 interface AcpSessionManagementProps {
   readonly environmentId: EnvironmentId;
   readonly instanceId: ProviderInstanceId;
@@ -130,14 +131,10 @@ function InstanceSessionManagement(
   const { projectId } = props;
   const selectedProject = props.projects.find((project) => project.id === projectId);
   const projectGeneration = useRef(0);
-  const deletionsDuringList = useRef<Set<string> | null>(null);
-  const ownershipDuringList = useRef<Map<string, SessionOwnership> | null>(null);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- Late continuations must not act on a replaced project scope.
   useLayoutEffect(() => {
     return () => {
       projectGeneration.current += 1;
-      deletionsDuringList.current = null;
-      ownershipDuringList.current = null;
     };
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Retiring a project invalidates its pending operations even when the instance stays mounted.
   }, [projectId]);
@@ -177,11 +174,8 @@ function InstanceSessionManagement(
   });
   const logout = useAtomCommand(serverEnvironment.logoutAcpRegistry, { reportFailure: false });
   const canList = props.provider.nativeSessions?.canList === true;
-  const canImport =
-    props.provider.nativeSessions?.canLoad === true ||
-    props.provider.nativeSessions?.canResume === true;
-  const canLogout =
-    props.provider.auth.canLogout === true && !props.provider.setup?.canAuthenticate;
+  const canImport = canImportAcpSession(props.provider);
+  const canLogout = canSignOutOfAcpAgent(props.provider);
   const canDelete = props.provider.nativeSessions?.canDelete === true;
   const canConfigureProviders = props.provider.configurableProviders === true;
   const canStart = (operation: AcpOperation) => canStartAcpOperation(operations, operation);
@@ -238,16 +232,6 @@ function InstanceSessionManagement(
       setNextCursor(result.value.nextCursor ?? result.value.longNextCursor ?? null);
       return;
     }
-    reportFailure(gt`Could not list ACP sessions`, result, m);
-  };
-
-  const recordOwnership = (sessionId: string, ownership: SessionOwnership) => {
-    ownershipDuringList.current?.set(sessionId, ownership);
-    setSessions((current) =>
-      current.map((candidate) =>
-        candidate.sessionId === sessionId ? { ...candidate, ...ownership } : candidate,
-      ),
-    );
   };
 
   const importNativeSession = async (session: AcpRegistrySession) => {
@@ -274,23 +258,9 @@ function InstanceSessionManagement(
     );
     if (generation !== projectGeneration.current) return;
     if (result._tag === "Success") {
-      recordOwnership(session.sessionId, {
-        importedThreadId: result.value.threadId,
-        nativeHistoryPending: false,
-      });
       toastManager.add({
         type: "success",
         title: result.value.imported ? gt`ACP session imported` : gt`ACP session already imported`,
-      });
-      return;
-    }
-    const error = result._tag === "Failure" ? squashAtomCommandFailure(result) : undefined;
-    const threadId = isAcpRegistryOperationError(error) ? error.threadId : undefined;
-    if (threadId !== undefined) {
-      // The thread now owns the native session; only its history copy needs a retry.
-      recordOwnership(session.sessionId, {
-        importedThreadId: threadId,
-        nativeHistoryPending: true,
       });
     }
     reportFailure(gt`Could not import ACP session`, result, m);
@@ -316,7 +286,6 @@ function InstanceSessionManagement(
       );
       return;
     }
-    reportFailure(gt`Could not delete ACP session`, result, m);
   };
 
   const loadProviders = async (resetProviderId?: string) => {
@@ -436,8 +405,7 @@ function InstanceSessionManagement(
       }),
     );
     if (result._tag === "Success") {
-      setSessions([]);
-      setNextCursor(null);
+      list?.clear();
       return;
     }
     reportFailure(gt`Could not log out of ACP agent`, result, m);
@@ -543,7 +511,7 @@ function InstanceSessionManagement(
                         }
                         onClick={() => void importNativeSession(session)}
                       >
-                        {!needsImport(session)
+                        {!needsAcpSessionImport(session)
                           ? gt`Imported`
                           : running("importing")?.sessionId === session.sessionId
                             ? gt`Importing`

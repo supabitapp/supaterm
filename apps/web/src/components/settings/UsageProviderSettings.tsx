@@ -1,6 +1,7 @@
+import { usageSourceKindLabel } from "@supaterm/client-runtime/usage-sources";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { UnifiedSettings } from "@supaterm/contracts/settings";
-import { T, useGT, Var } from "gt-react";
+import { T, useGT, useMessages, Var } from "gt-react";
 import { PlusIcon } from "@supaterm/icons";
 import { useState } from "react";
 
@@ -20,8 +21,6 @@ import { AddUsageLimitSourceDialog } from "./AddUsageLimitSourceDialog";
 import { useSearchableSetting } from "./settingsSearch";
 import { SettingsEmptyRow, SettingsRow, SettingsSection } from "./settingsLayout";
 
-const CLI_PROXY_NAME = "CLI Proxy";
-
 export function UsageProviderSettings({
   environmentId,
   environmentLabel,
@@ -34,6 +33,7 @@ export function UsageProviderSettings({
   readonly readOnly: boolean;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const searchableSetting = useSearchableSetting();
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
   const [adding, setAdding] = useState<"cliproxy" | "http" | null>(null);
@@ -69,7 +69,7 @@ export function UsageProviderSettings({
           />
         ) : (
           entries.map(([id, source]) => {
-            const kindLabel = source.kind === "http" ? gt`HTTP quota source` : CLI_PROXY_NAME;
+            const kindLabel = usageSourceKindLabel(source.kind, m);
             const label = source.label?.trim() || source.url;
             return (
               <SettingsRow

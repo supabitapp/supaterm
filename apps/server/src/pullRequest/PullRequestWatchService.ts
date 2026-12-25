@@ -18,7 +18,10 @@ import * as PullRequestService from "./PullRequestService.ts";
 import {
   projectPullRequestByNumber,
   PullRequestTargetIncompleteError,
+  namesPullRequest,
+  resolveBranchTarget,
   resolveTarget,
+  type PullRequestBranchHasNoneError,
   type PullRequestTarget,
   type PullRequestTargetError,
   type ResolvedTarget,
@@ -62,6 +65,7 @@ export class PullRequestWatchService extends Context.Service<
   {
     readonly setWatching: (input: {
       readonly threadId: ThreadId;
+      /** Default: the PR of the thread's branch. */
       readonly target: PullRequestTarget;
       readonly watching: boolean;
       readonly until?: PullRequestWatchUntil | undefined;
@@ -80,6 +84,7 @@ export class PullRequestWatchService extends Context.Service<
       | PullRequestWatchFromSubagentError
       | PullRequestWatchThreadNotFoundError
       | PullRequestTargetError
+      | PullRequestBranchHasNoneError
       | PullRequestUnavailableError
     >;
   }

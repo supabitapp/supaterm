@@ -18,7 +18,15 @@ export { SettingsScreenContent };
 export function SettingsScreen(
   props: Pick<
     AppBarProps,
-    "title" | "actions" | "refresh" | "search" | "menus" | "guardBack" | "confirm" | "onClose"
+    | "title"
+    | "subtitle"
+    | "actions"
+    | "refresh"
+    | "trailing"
+    | "search"
+    | "menus"
+    | "guardBack"
+    | "confirm"
   > & {
     readonly children: ReactNode;
     readonly workspaceRoot?: boolean;
@@ -38,6 +46,7 @@ export function SettingsScreen(
     <View collapsable={false} className={`flex-1 ${surfaceClassName}`}>
       <AppBar
         title={props.title}
+        subtitle={props.subtitle}
         actions={props.actions}
         refresh={props.refresh}
         search={props.search}

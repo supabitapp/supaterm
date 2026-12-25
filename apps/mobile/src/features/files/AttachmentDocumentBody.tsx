@@ -38,6 +38,7 @@ export function AttachmentDocumentBody(props: {
     Partial<Pick<ReturnType<typeof useAttachmentDocument>, "loadEvents">>;
   readonly name: string;
   readonly environmentId: EnvironmentId | null;
+  readonly onCite?: ((text: string) => boolean) | undefined;
   readonly htmlRender: boolean;
   readonly annotation?: HtmlRenderAnnotation | undefined;
   readonly nativeViewer: "pending" | "open" | "unavailable" | null;
@@ -115,6 +116,7 @@ export function AttachmentDocumentBody(props: {
   if (document.kind === "html") {
     return props.htmlRender ? (
       <HtmlRenderWebView
+        onCite={props.onCite}
         key={document.uri}
         uri={document.uri}
         title={props.name}

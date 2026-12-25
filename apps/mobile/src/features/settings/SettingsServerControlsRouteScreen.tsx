@@ -1,3 +1,5 @@
+import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
+import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/EnvironmentMachineSymbol";
 import {
   backgroundCompactionDescription,
   managedCapabilityDenial,

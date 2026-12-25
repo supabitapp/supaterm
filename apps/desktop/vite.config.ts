@@ -5,6 +5,7 @@ import { defineConfig } from "vite-plus";
 import { Rolldown } from "vite-plus/pack";
 
 import { isDesktopRuntimeExternalDependency } from "../../scripts/lib/desktop-external-packages.ts";
+import { testWorkerLimit } from "../../packages/shared/src/testing/workerLimit.ts";
 
 const domTests = ["src/preview/PickPreload.test.ts"];
 
@@ -125,6 +126,7 @@ export default defineConfig({
       sourcemap: true,
       outExtensions: () => ({ js: ".cjs" }),
       entry: {
+        "app/DesktopWaylandOutputWorker": "src/app/DesktopWaylandOutputWorker.ts",
         "backend/DesktopBackendRecoveryWorker": "src/backend/DesktopBackendRecoveryWorker.ts",
       },
       clean: false,
@@ -190,6 +192,7 @@ export default defineConfig({
     },
   ],
   test: {
+    ...testWorkerLimit(),
     // The Windows lane runs workspace suites concurrently; filesystem-heavy
     // desktop integration tests can exceed Vitest's 5 second default there.
     testTimeout: 15_000,

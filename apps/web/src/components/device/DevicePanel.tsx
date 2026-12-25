@@ -8,6 +8,7 @@ import { type ReactNode, useState } from "react";
 import { usePreviewMiniPlayerStore } from "~/previewMiniPlayerStore";
 import {
   selectThreadRightPanelState,
+  startPanelOpen,
   useRightPanelStore,
   type RightPanelSurface,
 } from "~/rightPanelStore";
@@ -117,6 +118,7 @@ export function DevicePanel(props: {
 
   const selectDevice = async (device: DeviceSummary) => {
     const settleOperation = startOperation(device);
+    const openPanel = startPanelOpen();
     // The new session's snapshot arrives before `open` resolves; the picker reveals it below.
     const untrack = trackUserDeviceOpen(environmentId, threadId, {
       hostId: device.hostId,

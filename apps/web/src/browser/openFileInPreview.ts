@@ -20,7 +20,11 @@ import {
   setActivePreviewTab,
   updatePreviewServerSnapshot,
 } from "~/previewStateStore";
-import { selectSelectedRightPanelSurface, useRightPanelStore } from "~/rightPanelStore";
+import {
+  selectSelectedRightPanelSurface,
+  startPanelOpen,
+  useRightPanelStore,
+} from "~/rightPanelStore";
 
 import { resolveBrowserDefaults } from "./browserDefaults";
 import { getMessages, msg } from "gt-react";
@@ -62,6 +66,8 @@ export async function openUrlInPreview<E>(input: {
   readonly profileId?: PreviewOpenInput["profileId"];
 
   readonly background?: boolean;
+  /** From `startPanelOpen`, when the open began before this call. */
+  readonly openPanel?: ReturnType<typeof startPanelOpen>;
 }): Promise<AtomCommandResult<void, E | BrowserSettingsReadError>> {
   const defaults = await resolveBrowserDefaults().catch(
     (cause: unknown) => new BrowserSettingsReadError({ cause }),
@@ -163,5 +169,6 @@ export async function openFileInPreview<AssetError, PreviewError>(input: {
     url: assetUrl,
     assetRelativeUrl: assetResult.value.relativeUrl,
     openPreview: input.openPreview,
+    openPanel,
   });
 }

@@ -24,7 +24,6 @@ import { databaseLiveBytes } from "../persistence/databaseMigrationHead.ts";
 import { migrationPrefetchBytes } from "../persistence/Migrations.ts";
 import { AGENT_THREAD_ENV } from "../preview/PortScanner.ts";
 import * as ProcessRunner from "../processRunner.ts";
-import { serviceTaskName } from "../serviceLauncher.ts";
 import { hostShellWord } from "./invocation.ts";
 
 const encodePreflight = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
@@ -52,6 +51,7 @@ const preflightInput = Effect.fn("cli.service_preflight.input")(function* (
   const platform = yield* HostProcess.Platform;
   const path = yield* Path.Path;
   const baseDir = path.dirname(path.dirname(databasePath));
+  const home = `--base-dir ${hostShellWord(platform, baseDir)}`;
   return {
     databasePath,
     launcherProtocol,
@@ -62,6 +62,10 @@ const preflightInput = Effect.fn("cli.service_preflight.input")(function* (
       platform,
       windowsTask: serviceTaskName(environment.USERDOMAIN ?? "", environment.USERNAME ?? ""),
       runningLauncherVersion: running,
+      // A server whose launcher cannot be told may not run under the service at all.
+      nextLauncherVersion: running
+        ? yield* installedLauncherVersion(baseDir).pipe(Effect.provide(ProcessRunner.layer))
+        : undefined,
       launcherVersion:
         launcherProtocol === 3
           ? yield* installedLauncherVersion().pipe(Effect.provide(ProcessRunner.layer))

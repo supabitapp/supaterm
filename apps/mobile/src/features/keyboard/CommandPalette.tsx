@@ -72,7 +72,7 @@ import { useThreadSearch } from "../../state/queries";
 import { serverEnvironment } from "../../state/server";
 import { useThreadHasForkSource } from "../../state/use-thread-detail";
 import { useEnvironmentScope } from "../../state/session";
-import { requestThreadMessageJump } from "../threads/threadMessageJump";
+import { requestThreadMessageJump } from "@supaterm/client-runtime/thread-message-jump";
 import { pickTriageEnvironment } from "@supaterm/client-runtime/state/triage-target";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";

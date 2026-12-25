@@ -1,4 +1,5 @@
 import { settlePromise, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
+import type { AttachmentAddition } from "@supaterm/client-runtime/state/attachments";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Dialog from "../../components/ui/Dialog";
 import { TextInputWrapper } from "expo-paste-input";
@@ -178,6 +179,7 @@ export function QuestionAttachments(
   }, [props.value]);
   const append = (
     attachments: Parameters<typeof appendComposerDraftAttachments>[1],
+    addition: AttachmentAddition,
   ): ComposerDraftAttachmentsAppend => {
     const current = appAtomRegistry.get(composerDraftsAtom);
     const otherCount = props.questions.reduce((count, question) => {
@@ -191,6 +193,7 @@ export function QuestionAttachments(
     }, 0);
     return appendComposerDraftAttachments(key, attachments, {
       maxAttachments: Math.max(0, PROVIDER_SEND_TURN_MAX_ATTACHMENTS - otherCount),
+      addition,
     });
   };
   const paste = useNativePaste((uris) => {

@@ -6,6 +6,7 @@ import type { DesktopUpdateChannel } from "@supaterm/contracts/ipc";
 import { ProviderDriverKind, type ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { codexMcpToolApprovalKey } from "@supaterm/contracts/settings";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
+import { scopedIdleCompaction } from "@supaterm/client-runtime/provider-advanced";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 
 import { useAtomValue } from "@effect/atom-react";

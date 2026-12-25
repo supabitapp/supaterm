@@ -256,8 +256,11 @@ import { dedupeSnapshotBodies } from "@supaterm/shared/orchestrationV2DedupedBod
 import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
 import * as ThreadSearch from "./orchestration-v2/ThreadSearch.ts";
 import * as OrchestrationEventStore from "./persistence/OrchestrationEventStore.ts";
+import {
+  dispatchErrorCode,
+  userFacingDispatchErrorMessage,
+} from "./orchestration-v2/UserFacingErrors.ts";
 import type { ChangedApplicationAggregate } from "./persistence/OrchestrationEventStore.ts";
-import { userFacingDispatchErrorMessage } from "./orchestration-v2/UserFacingErrors.ts";
 import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
 import * as AcpRegistrySessions from "./provider/AcpRegistrySessions.ts";
 import * as ProviderInstanceRegistry from "./provider/ProviderInstanceRegistry.ts";
@@ -3202,6 +3205,7 @@ export const layerOrchestrationDispatchWsRpc = (
                   Effect.mapError((cause) => {
                     if (cause._tag === "EnvironmentAuthorizationError") return cause;
                     const detail = userFacingDispatchErrorMessage(cause);
+                    const code = dispatchErrorCode(detail);
                     return new OrchestrationV2DispatchCommandError({
                       commandId: command.commandId,
                       commandType: command.type,
@@ -3210,6 +3214,7 @@ export const layerOrchestrationDispatchWsRpc = (
                       ...(cause._tag === "OrchestratorDispatchError" && cause.alreadyNext
                         ? { alreadyNext: true }
                         : {}),
+                      ...(code === undefined ? {} : { code }),
                       cause,
                     });
                   }),

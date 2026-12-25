@@ -1,5 +1,6 @@
 import { View } from "react-native";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
+import { serverUpdateFailureText, splitMoreInfoLink } from "@supaterm/client-runtime/state/server";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtom, useAtomValue } from "@effect/atom-react";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
@@ -112,6 +113,11 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
   const versionNotes = Boolean(
     managedPolicy || updatesDenial || running || updateState.status === "failed" || checkedRelease,
   );
+  const parsedError = error ? splitMoreInfoLink(error) : null;
+  const updateFailure =
+    updateState.status === "failed"
+      ? splitMoreInfoLink(serverUpdateFailureText(updateState, messages))
+      : null;
   async function run(label: string, action: () => Promise<void>) {
     if (pendingRef.current) return;
     pendingRef.current = true;
@@ -273,10 +279,22 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                   : gt`This connection does not have permission to manage the environment.`}
               </SettingsNote>
             ) : null}
-            {error ? (
-              <SettingsNote tone="danger" selectable>
-                {error}
-              </SettingsNote>
+            {parsedError ? (
+              <Text selectable className="px-2 text-sm text-danger-foreground">
+                {parsedError.text}
+                {parsedError.moreInfoUrl ? (
+                  <>
+                    {" "}
+                    <Text
+                      accessibilityRole="link"
+                      className="underline"
+                      onPress={() => void tryOpenExternalUrl(parsedError.moreInfoUrl!)}
+                    >
+                      {gt`More info`}
+                    </Text>
+                  </>
+                ) : null}
+              </Text>
             ) : null}
             {notice ? <SettingsNote>{notice}</SettingsNote> : null}
             {config && !outdated ? (
@@ -310,7 +328,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                                     ? gt`Starting update…`
                                     : gt`Downloading update…`}
                               </Text>
-                            ) : updateState.status === "failed" ? (
+                            ) : updateFailure ? (
                               <Text
                                 textRole="footnote"
                                 selectable
@@ -340,6 +358,13 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                       }
                     />
                   </View>
+                  {updateFailure?.moreInfoUrl ? (
+                    <SettingsActionRow
+                      icon="safari"
+                      label={gt`More info`}
+                      onPress={() => void tryOpenExternalUrl(updateFailure.moreInfoUrl!)}
+                    />
+                  ) : null}
                   {supportUrl ? (
                     <SettingsActionRow
                       icon="questionmark.bubble"

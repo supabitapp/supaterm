@@ -5,10 +5,12 @@ import type { ServerProvider } from "@supaterm/contracts/server";
 
 import {
   canOneClickUpdateProviderCandidate,
-  getProviderUpdateSidebarPillView,
   isProviderUpdateCandidate,
-  reuseProviderUpdateCandidates,
   type ProviderUpdateCandidate,
+} from "@supaterm/client-runtime/provider-update-all";
+import {
+  getProviderUpdateSidebarPillView,
+  reuseProviderUpdateCandidates,
 } from "./ProviderUpdateLaunchNotification.logic";
 
 const checkedAt = "2026-04-23T10:00:00.000Z";

@@ -107,6 +107,7 @@ function withCredentialScope<A>(
 function detailCacheKey(project: SupportedProject, key: string) {
   return [project.tracker, project.host, project.accountId ?? "", project.scope, key]
     .map((part) => part.toLowerCase())
+    .concat(brief ? "brief" : [])
     .join(" ");
 }
 
@@ -238,7 +239,10 @@ export class IssueService extends Context.Service<
     readonly summaries: (
       input: IssueSummariesInput,
     ) => Effect.Effect<ReadonlyArray<IssueSummary>, IssueError>;
-    readonly detail: (input: IssueDetailInput) => Effect.Effect<IssueDetail, IssueError>;
+    /** A `brief` detail may lack reactions, events and permissions, for a faster answer. */
+    readonly detail: (
+      input: IssueDetailInput & { readonly brief?: boolean },
+    ) => Effect.Effect<IssueDetail, IssueError>;
     readonly linkMetadata: (input: IssueRef) => Effect.Effect<TrackerIssueLink, IssueError>;
     readonly comments: (
       input: IssueCommentsPageInput,
@@ -744,7 +748,7 @@ const make = Effect.gen(function* () {
       Effect.flatMap((project) =>
         withCredentialScope(project, (fingerprint) => {
           const read = new DetailRead(
-            detailCacheKey(project, input.key),
+            detailCacheKey(project, input.key, brief),
             fingerprint,
             project.api.getIssue({
               cwd: project.project.workspaceRoot,

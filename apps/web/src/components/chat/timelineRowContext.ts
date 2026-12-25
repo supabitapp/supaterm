@@ -12,6 +12,7 @@ import type {
   TurnItemId,
   RuntimeRequestId,
 } from "@supaterm/contracts/baseSchemas";
+import type { AssistantCitation } from "@supaterm/contracts/assistantCitations";
 import type { ResponseContextRecord } from "@supaterm/contracts/composerContext";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import type { OrchestrationV2TurnItem } from "@supaterm/contracts/orchestrationV2";
@@ -65,6 +66,8 @@ export interface TimelineRowSharedState {
   hostImageUrl: ((path: string, itemId: string) => string | undefined) | undefined;
   /** Unset, expanded rows read detail and command output from the environment. */
   turnItemSource: TurnItemSource | undefined;
+  onCiteAssistantText: ((citation: AssistantCitation) => boolean) | undefined;
+  onAskAssistantTextInSideChat: ((citation: AssistantCitation) => boolean) | undefined;
   citationRequest: AssistantCitationTarget | null;
   /** Absent hides "Reply", as in the guest view. */
   onReplyToResponse: ((response: ResponseContextRecord) => boolean) | undefined;

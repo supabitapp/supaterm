@@ -280,7 +280,7 @@ interface MessagesTimelineProps {
   citationHistory?: CitedHistory;
   onCiteAssistantText?: (
     citation: AssistantCitation,
-    sourceAnchor: AssistantCitationSourceAnchor | undefined,
+    sourceAnchor?: AssistantCitationSourceAnchor,
   ) => boolean;
   onAskAssistantTextInSideChat?: (citation: AssistantCitation) => void;
   onReplyToResponse?: TimelineRowSharedState["onReplyToResponse"];
@@ -1305,6 +1305,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
     hostImageUrl,
     renderHtmlRender,
     turnItemSource,
+    onCiteAssistantText,
+    onAskAssistantTextInSideChat,
     citationRequest: readyCitationRequest,
     onReplyToResponse,
     listRef,

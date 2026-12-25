@@ -128,6 +128,11 @@ export function repositoryPathFromRemoteUrl(url: string | null): string | null {
   return path.length > 0 ? path : null;
 }
 
+export interface CreatedChangeRequest extends ChangeRequest {
+  /** Whether the base is the repository's default branch; absent when the reply does not say. */
+  readonly intoDefaultBranch?: boolean;
+}
+
 export class SourceControlProvider extends Context.Service<
   SourceControlProvider,
   {
@@ -232,7 +237,7 @@ export class SourceControlProvider extends Context.Service<
       readonly bodyFile: string;
       /** Honored only by a provider with `createsDraftChangeRequests`. */
       readonly draft?: boolean;
-    }) => Effect.Effect<ChangeRequest | void, SourceControlProviderError>;
+    }) => Effect.Effect<CreatedChangeRequest | void, SourceControlProviderError>;
     readonly getRepositoryCloneUrls: (input: {
       readonly cwd: string;
       readonly context?: SourceControlProviderContext;

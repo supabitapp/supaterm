@@ -140,7 +140,9 @@ export function FontFamilyPicker({
 
   const defaultLabel = gt({ context: "marks the default font" })`default`;
   const items = (() => {
-    const trimmedQuery = query.trim().toLowerCase();
+    const needle = foldSearchText(query.trim());
+    const matches = (family: string) =>
+      needle.length === 0 || foldSearchText(family).includes(needle);
     const matchesQuery = (family: string) =>
       fontFamilyLabel(family, messages).toLowerCase().includes(trimmedQuery);
     const result: string[] = [];

@@ -16,7 +16,7 @@ import {
   EnvironmentAuthorizationError,
 } from "@supaterm/contracts/auth";
 import type { GitRunStackedActionResult } from "@supaterm/contracts/git";
-import { sanitizeFeatureBranchName } from "@supaterm/shared/git";
+import { sanitizeNewRefName } from "@supaterm/shared/git";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 
@@ -367,7 +367,7 @@ export function useSelectedThreadGitActions(repository?: GitRepositoryTarget) {
           input: {
             cwd: project.workspaceRoot,
             refName: nextWorktree.baseBranch,
-            newRefName: sanitizeFeatureBranchName(nextWorktree.newBranch),
+            newRefName: sanitizeNewRefName(nextWorktree.newBranch),
             path: null,
           },
         });

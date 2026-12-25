@@ -1,32 +1,21 @@
 import {
+  dedupeProvidersByDriver,
+  getProviderUpdatedDescription,
+  type ProviderUpdateCandidate,
+  providerUpdateTargets,
+} from "@supaterm/client-runtime/provider-update-all";
+import {
   getProviderRestartNotice,
   isProviderUpdateActive,
 } from "@supaterm/client-runtime/provider-update";
 import { formatConjunctionList } from "@supaterm/client-runtime/list-format";
-import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { PROVIDER_DISPLAY_NAMES } from "@supaterm/contracts/model";
-import {
-  defaultInstanceIdForDriver,
-  type ProviderDriverKind,
-  type ProviderInstanceId,
-} from "@supaterm/contracts/providerInstance";
+import type { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 import type { ServerProvider } from "@supaterm/contracts/server";
-import {
-  isAtomCommandInterrupted,
-  squashAtomCommandFailure,
-  type AtomCommandResult,
-} from "@supaterm/client-runtime/state/runtime";
 import { getLocale, mSource, msg, plural, part } from "gt-react";
 
 import type { MessageResolver } from "../i18n/messages";
 import { reuseProvidersIgnoringCheckedAt } from "../state/serverProviders.logic";
-
-export type ProviderUpdateCandidate = ServerProvider & {
-  readonly versionAdvisory: NonNullable<ServerProvider["versionAdvisory"]> & {
-    readonly status: "behind_latest";
-    readonly latestVersion: string;
-  };
-};
 
 export type ProviderUpdateSidebarPillTone = "loading" | "warning" | "error" | "success";
 
@@ -51,36 +40,6 @@ function formatVersion(value: string): string {
   return value.startsWith("v") ? value : `v${value}`;
 }
 
-function chooseRepresentativeProvider(
-  current: ServerProvider | undefined,
-  candidate: ServerProvider,
-): ServerProvider {
-  if (!current) {
-    return candidate;
-  }
-  const defaultInstanceId = defaultInstanceIdForDriver(candidate.driver);
-  if (candidate.instanceId === defaultInstanceId) {
-    return candidate;
-  }
-  if (current.instanceId === defaultInstanceId) {
-    return current;
-  }
-  return candidate.checkedAt.localeCompare(current.checkedAt) >= 0 ? candidate : current;
-}
-
-function dedupeProvidersByDriver<T extends ServerProvider>(providers: ReadonlyArray<T>): T[] {
-  const latestProviderByDriver = new Map<ProviderDriverKind, T>();
-
-  for (const provider of providers) {
-    latestProviderByDriver.set(
-      provider.driver,
-      chooseRepresentativeProvider(latestProviderByDriver.get(provider.driver), provider) as T,
-    );
-  }
-
-  return [...latestProviderByDriver.values()];
-}
-
 function getProviderUpdatedTitle(
   provider: Pick<ServerProvider, "driver" | "version" | "installedVersion">,
   resolve: MessageResolver,
@@ -90,12 +49,6 @@ function getProviderUpdatedTitle(
   return version
     ? resolve(msg`${{ provider: providerName }} updated: ${{ version: formatVersion(version) }}`)
     : resolve(msg`${{ provider: providerName }} updated`);
-}
-
-function getProviderUpdatedDescription(providerCount: number, resolve: MessageResolver): string {
-  return providerCount === 1
-    ? resolve(msg("New sessions will use the updated provider."))
-    : resolve(msg("New sessions will use the updated providers."));
 }
 
 function getProviderFailedUpdateTitle(
@@ -111,71 +64,12 @@ function getProviderFailedUpdateTitle(
     : resolve(msg`${{ provider: providerName }} update failed`);
 }
 
-export function isProviderUpdateCandidate(
-  provider: ServerProvider,
-): provider is ProviderUpdateCandidate {
-  return (
-    provider.enabled &&
-    provider.compatibilityAdvisory?.latestVersionStatus !== "broken" &&
-    provider.compatibilityAdvisory?.latestVersionStatus !== "unsupported" &&
-    provider.versionAdvisory?.status === "behind_latest" &&
-    provider.versionAdvisory.latestVersion !== null
-  );
-}
-
-function collectProviderUpdateCandidates(
-  providers: ReadonlyArray<ServerProvider>,
-): ProviderUpdateCandidate[] {
-  return dedupeProvidersByDriver(providers.filter(isProviderUpdateCandidate));
-}
-
-function hasOneClickUpdateProviderCandidate(
-  candidate: ProviderUpdateCandidate,
-  providers: ReadonlyArray<ServerProvider>,
-): boolean {
-  if (candidate.versionAdvisory.canUpdate !== true) {
-    return false;
-  }
-
-  const driverProviders = providers.filter((provider) => provider.driver === candidate.driver);
-  if (driverProviders.length === 0) {
-    return false;
-  }
-
-  // A null command is an installer Supaterm runs itself, such as a managed runtime.
-  const updateCommands = new Set<string | null>();
-  for (const provider of driverProviders) {
-    if (!isProviderUpdateCandidate(provider)) {
-      continue;
-    }
-    const advisory = provider.versionAdvisory;
-    if (!advisory || advisory.canUpdate !== true) {
-      return false;
-    }
-    updateCommands.add(advisory.updateCommand);
-  }
-
-  return updateCommands.size === 1;
-}
-
-export function canOneClickUpdateProviderCandidate(
-  candidate: ProviderUpdateCandidate,
-  providers: ReadonlyArray<ServerProvider>,
-): boolean {
-  return (
-    !isProviderUpdateActive(candidate) && hasOneClickUpdateProviderCandidate(candidate, providers)
-  );
-}
-
 /** Picks targets from fresh check times, then keeps `previous` while only check times change. */
 export function reuseProviderUpdateCandidates(
   previous: ReadonlyArray<ProviderUpdateCandidate> | null,
   providers: ReadonlyArray<ServerProvider>,
 ): ReadonlyArray<ProviderUpdateCandidate> {
-  const candidates = collectProviderUpdateCandidates(providers).filter((candidate) =>
-    canOneClickUpdateProviderCandidate(candidate, providers),
-  );
-  return reuseProvidersIgnoringCheckedAt(previous, candidates);
+  return reuseProvidersIgnoringCheckedAt(previous, providerUpdateTargets(providers));
 }
 
 function formatProviderList(

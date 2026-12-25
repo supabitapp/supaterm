@@ -1,13 +1,12 @@
+import { mSource } from "gt-i18n";
 import { describe, expect, it } from "vite-plus/test";
-import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 
 import {
-  DESCRIPTOR_PRESETS_BY_KIND,
   definitionFromDraft,
-  descriptorsFromCapabilities,
   draftFromDefinition,
+  settleCustomModel,
   type CustomModelDraft,
-} from "./customModelEditor.logic";
+} from "./customModelEditor.ts";
 
 const draft = (overrides: Partial<CustomModelDraft>): CustomModelDraft => ({
   slug: "my-model",
@@ -16,41 +15,7 @@ const draft = (overrides: Partial<CustomModelDraft>): CustomModelDraft => ({
   ...overrides,
 });
 
-describe("customModelEditor.logic", () => {
-  it("does not offer or copy Fast for custom Claude models", () => {
-    const claude = ProviderDriverKind.make("claudeAgent");
-    expect(DESCRIPTOR_PRESETS_BY_KIND[claude]?.some((preset) => preset.id === "fastMode")).toBe(
-      false,
-    );
-    expect(
-      descriptorsFromCapabilities(
-        { optionDescriptors: [{ id: "fastMode", label: "Fast", type: "boolean" }] },
-        claude,
-      ),
-    ).toEqual([]);
-  });
-  it("hides legacy custom Fast when reopening Claude models and preserves other providers", () => {
-    const entry = {
-      slug: "custom",
-      name: "Custom",
-      capabilities: {
-        optionDescriptors: [
-          { id: "fastMode", label: "Fast", type: "boolean" as const, currentValue: true },
-          { id: "thinking", label: "Thinking", type: "boolean" as const },
-        ],
-      },
-    };
-    expect(
-      draftFromDefinition(entry, ProviderDriverKind.make("claudeAgent")).descriptors.map(
-        (descriptor) => descriptor.id,
-      ),
-    ).toEqual(["thinking"]);
-    expect(
-      draftFromDefinition(entry, ProviderDriverKind.make("cursor")).descriptors.map(
-        (descriptor) => descriptor.id,
-      ),
-    ).toEqual(["fastMode", "thinking"]);
-  });
+describe("custom model editor", () => {
   it("round-trips a definition through the draft, marking the current value as default", () => {
     const definition = definitionFromDraft(
       draft({
@@ -101,5 +66,21 @@ describe("customModelEditor.logic", () => {
       false,
       true,
     ]);
+  });
+
+  it("keeps editing the model a lost reply had added", () => {
+    const sent = definitionFromDraft(draft({}));
+    const settle = (next: CustomModelDraft, stored = [sent]) =>
+      settleCustomModel({ kind: "add" }, next, [], stored, sent, mSource);
+    const option = { key: "a", type: "select", id: "", label: "", choices: [] } as const;
+
+    expect(settle(draft({}))).toEqual({ kind: "saved" });
+    expect(settle(draft({ descriptors: [option] }))).toMatchObject({ field: "options" });
+    expect(settle(draft({ name: "Renamed" }))).toMatchObject({
+      kind: "write",
+      customModels: [{ slug: "my-model", name: "Renamed" }],
+    });
+    // Someone else's model of that name is still a duplicate.
+    expect(settle(draft({}), [{ ...sent, name: "Theirs" }])).toMatchObject({ field: "slug" });
   });
 });

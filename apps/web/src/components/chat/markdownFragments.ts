@@ -82,9 +82,52 @@ type HeadingHastNode = {
 };
 
 /**
- * Like the sanitizer's ids, they carry the `user-content-` prefix so they cannot clobber app
- * element ids; fragment lookup accounts for it.
+ * Heading ids for a document read in parts, first to last. Like the sanitizer's ids, they carry
+ * the `user-content-` prefix so they cannot clobber app element ids; fragment lookup accounts
+ * for it.
  */
+export function createHeadingIds() {
+  const taken = new Set<string>();
+  const nextSuffix = new Map<string, number>();
+  const reserve = (node: HeadingHastNode) => {
+    const id = node.properties?.id;
+    if (typeof id === "string") taken.add(id);
+    node.children?.forEach(reserve);
+  };
+  const idFor = (heading: HeadingHastNode): string | undefined => {
+    const slug = markdownHeadingSlug(heading);
+    if (heading.properties?.id !== undefined || !slug) return undefined;
+    let count = nextSuffix.get(slug) ?? 0;
+    let id = `${SANITIZED_FRAGMENT_PREFIX}${slug}`;
+    while (taken.has(id)) {
+      count += 1;
+      id = `${SANITIZED_FRAGMENT_PREFIX}${slug}-${count}`;
+    }
+    nextSuffix.set(slug, count);
+    taken.add(id);
+    return id;
+  };
+  /** Gives each heading the next of `ids`, as an earlier `assign` returned them. */
+  const restore = (tree: HeadingHastNode, ids: ReadonlyArray<string | undefined>) => {
+    let next = 0;
+    visitHeadings(tree, (heading) => {
+      const id = ids[next++];
+      if (id !== undefined) heading.properties = { ...heading.properties, id };
+    });
+  };
+  return {
+    /** Keeps the ids the author wrote in `tree` from being given to a heading. */
+    reserve,
+    assign: (tree: HeadingHastNode): ReadonlyArray<string | undefined> => {
+      const ids: Array<string | undefined> = [];
+      visitHeadings(tree, (heading) => ids.push(idFor(heading)));
+      restore(tree, ids);
+      return ids;
+    },
+    restore,
+  };
+}
+
 export function rehypeHeadingIds() {
   return (tree: HeadingHastNode) => {
     const taken = new Set<string>();
