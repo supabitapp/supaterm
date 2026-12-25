@@ -553,37 +553,36 @@ function ThreadSwipeableRow(props: ThreadSwipeableProps) {
     props.compactActions === true ||
     (measuredRowHeight > 0 && measuredRowHeight < fullActionsHeight);
   const { secondaryAction, threadTitle } = props;
-  /* oxlint-disable react/refs -- The refs are read only when a screen reader runs an action. */
-  const swipeAccessibility = useMemo<ThreadSwipeAccessibility>(() => {
-    const secondary = resolveSecondaryAction({
-      close,
-      onDelete,
-      secondaryAction,
-      threadTitle,
-      resolve: m,
-    });
-    return {
+  const secondaryLabel =
+    secondaryAction === undefined
+      ? m(msg`Delete ${{ title: threadTitle }}`)
+      : secondaryAction?.accessibilityLabel;
+  const swipeAccessibility = useMemo<ThreadSwipeAccessibility>(
+    () => ({
       accessibilityActions: [
         { name: "swipePrimary", label: primaryAction.accessibilityLabel },
-        ...(secondary ? [{ name: "swipeSecondary", label: secondary.accessibilityLabel }] : []),
+        ...(secondaryLabel === undefined
+          ? []
+          : [{ name: "swipeSecondary", label: secondaryLabel }]),
       ],
       onAccessibilityAction: ({ nativeEvent }) => {
-        // A row on its way out ignores touches, but not screen readers.
         if (dismissalRef.current) return;
         if (nativeEvent.actionName === "swipePrimary") commitPrimaryAction();
-        if (nativeEvent.actionName === "swipeSecondary") secondary?.onPress();
+        if (nativeEvent.actionName === "swipeSecondary" && secondaryAction !== null) {
+          close();
+          (secondaryAction?.onPress ?? onDelete)();
+        }
       },
-    };
-  }, [
-    close,
-    commitPrimaryAction,
-    m,
-    onDelete,
-    primaryAction.accessibilityLabel,
-    secondaryAction,
-    threadTitle,
-  ]);
-  /* oxlint-enable react/refs */
+    }),
+    [
+      close,
+      commitPrimaryAction,
+      onDelete,
+      primaryAction.accessibilityLabel,
+      secondaryAction,
+      secondaryLabel,
+    ],
+  );
   const actionSlotStyle = useMemo(
     () => ({ width: actionsWidth, height: "100%" as const }),
     [actionsWidth],
