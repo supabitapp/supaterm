@@ -77,6 +77,7 @@ const make = Effect.gen(function* () {
   const setupScriptRunner = yield* ProjectSetupScriptRunner.ProjectSetupScriptRunner;
   const vcsStatusBroadcaster = yield* VcsStatusBroadcaster.VcsStatusBroadcaster;
   const taskFolders = yield* TaskFolders.TaskFolders;
+  // The administrator's limit, fixed for the server's life as it is where turns start.
   const maxRuntimeMode = serverSettings.managedPolicy?.limits?.maxRuntimeMode;
 
   // Serialize handoffs per thread to avoid creating two worktrees and orphaning one.
@@ -180,12 +181,16 @@ const make = Effect.gen(function* () {
 
     const project = yield* loadProject(scope, projection.thread.projectId);
     const projectCwd = project.workspaceRoot;
+    // The agent asks, so its thread's modes decide what of the project's own code runs for it:
+    // as they are when each piece is about to run, since the fetch in between can take a while.
     const projectCommandsNow = loadThread(scope).pipe(
       Effect.map(({ thread }) =>
         TaskFolders.projectCommandsForAgent(thread.linkOrigin, thread, maxRuntimeMode),
       ),
+      // A thread that cannot be read might be below Full access.
       Effect.orElseSucceed((): TaskFolders.ProjectCommands => "agent-below-full-access"),
     );
+    // The repository's hooks are its own code: below Full access, Git starts none of them.
     const withRepositoryHooksNow = Effect.provideServiceEffect(
       GitVcsDriver.RepositoryHooks,
       projectCommandsNow.pipe(

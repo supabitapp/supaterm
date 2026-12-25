@@ -1,3 +1,4 @@
+/** Reads the MCP servers agents load from their own config files. Never writes a provider's config. */
 import {
   type AgentMcpServer,
   type AgentMcpServerSource,

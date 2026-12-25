@@ -80,26 +80,31 @@ const mergeTaggedObjects = (branches: ReadonlyArray<unknown>): JsonObject | unde
   return { type: "object", properties, required: [tag, ...requiredByAll] };
 };
 
-const plainMapAlternative = (branches: ReadonlyArray<unknown>) => {
+const isObjectMap = (branch: unknown): branch is JsonObject =>
+  Predicate.isObject(branch) &&
+  branch.type === "object" &&
+  (branch.properties === undefined ||
+    (Predicate.isObject(branch.properties) && Object.keys(branch.properties).length === 0));
+
+const isArrayOfObjects = (branch: unknown) =>
+  Predicate.isObject(branch) &&
+  branch.type === "array" &&
+  Predicate.isObject(branch.items) &&
+  branch.items.type === "object";
+
+/** Cursor's CallDynamicTool strips or corrupts a nested array-or-object union. Advertise the object map. */
+const preferObjectMapOverItemArray = (branches: ReadonlyArray<unknown>): JsonObject | undefined => {
   if (branches.length !== 2) return undefined;
-  const map = branches.find(
-    (branch) =>
-      Predicate.isObject(branch) && branch.type === "object" && Object.keys(branch).length === 1,
-  );
-  const hasObjectArray = branches.some(
-    (branch) =>
-      Predicate.isObject(branch) &&
-      branch.type === "array" &&
-      Predicate.isObject(branch.items) &&
-      branch.items.type === "object",
-  );
-  return hasObjectArray ? map : undefined;
+  const objectMap = branches.find(isObjectMap);
+  const itemArray = branches.find(isArrayOfObjects);
+  return objectMap && itemArray ? objectMap : undefined;
 };
 
 const compact = (
   schema: unknown,
   optional: boolean,
   keepsNull: ReadonlySet<string> = new Set(),
+  path = "",
 ): unknown => {
   if (Array.isArray(schema)) return schema.map((item) => compact(item, false));
   if (!Predicate.isObject(schema)) return schema;
@@ -114,7 +119,12 @@ const compact = (
         ? Object.fromEntries(
             Object.entries(value).map(([name, property]) => [
               name,
-              compact(property, !required.has(name) && !keepsNull.has(name)),
+              compact(
+                property,
+                !required.has(name) && !keepsNull.has(`${path}/${name}`),
+                keepsNull,
+                `${path}/${name}`,
+              ),
             ]),
           )
         : compact(value, false);
@@ -131,27 +141,32 @@ const compact = (
     const only =
       branches.length === 1
         ? branches[0]
-        : (mergeTaggedObjects(branches) ?? plainMapAlternative(branches));
+        : (mergeTaggedObjects(branches) ?? preferObjectMapOverItemArray(branches));
     result = Predicate.isObject(only) ? { ...only, ...rest } : { ...rest, anyOf: branches };
   }
   return result;
 };
 
+/** Paths of the properties annotated `advertiseNull`, through objects nested directly in objects. */
+const advertiseNullPaths = (ast: SchemaAST.AST, path = ""): ReadonlyArray<string> => {
+  const encoded = SchemaAST.toEncoded(ast);
+  if (!SchemaAST.isObjects(encoded)) return [];
+  return encoded.propertySignatures.flatMap(({ name, type }) => {
+    const propertyPath = `${path}/${String(name)}`;
+    return [
+      ...(type.context?.annotations?.advertiseNull === true ? [propertyPath] : []),
+      ...advertiseNullPaths(type, propertyPath),
+    ];
+  });
+};
+
 /**
- * The input schema Supaterm advertises for a tool. Drops JSON noise that every thread pays for:
- * `additionalProperties: true`, safe-integer bounds, nested `anyOf`, JSON-string fallbacks, and
- * the `null` branch of optional properties not annotated `advertiseNull`. A tagged union of objects
- * becomes one object. Decoding still uses the full schema, so each tag's own required fields apply.
+ * The input schema Supaterm advertises for a tool, without JSON noise every thread pays for. Optional
+ * properties lose their `null` branch unless annotated `advertiseNull`. Tagged unions become one
+ * object, array-or-object maps the object map. Decoding still uses the full schema.
  */
 export const advertisedJsonSchema = (tool: Tool.Any) => {
-  const parameters = tool.parametersSchema.ast;
-  const keepsNull = new Set(
-    SchemaAST.isObjects(parameters)
-      ? parameters.propertySignatures
-          .filter((property) => property.type.context?.annotations?.advertiseNull === true)
-          .map((property) => String(property.name))
-      : [],
-  );
+  const keepsNull = new Set(advertiseNullPaths(tool.parametersSchema.ast));
   return compact(Tool.getJsonSchema(tool), false, keepsNull) as ReturnType<
     typeof Tool.getJsonSchema
   >;

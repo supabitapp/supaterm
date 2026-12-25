@@ -91,6 +91,12 @@ function unwrapQuotedQuestionId(key: string, questionIds: ReadonlySet<string>): 
   return questionIds.has(stripped) ? stripped : undefined;
 }
 
+/**
+ * Some MCP tool-call harnesses (such as Antigravity/Gemini) wrap non-identifier object keys
+ * like `"0"` or full-sentence question IDs in literal double quotes (`"\"0\""`).
+ * When a key does not match a pending question ID directly, unwrap one pair of quotes if doing so
+ * unambiguously matches a question ID not already answered directly.
+ */
 export function normalizeAnswerKeys(
   answers: ProviderUserInputAnswers,
   questionIds: ReadonlySet<string>,
@@ -126,7 +132,9 @@ const readQuestion = Effect.fn("mcp.readQuestion")(function* (input: {
   threadId?: ThreadId | undefined;
   requestId: RuntimeRequestId;
 }) {
-  const context = yield* readThread(input.threadId, ["runtimeRequests", "turnItems"]);
+  const context = yield* readThread(input.threadId, ["runtimeRequests", "turnItems"], {
+    turnItemRequestIds: [input.requestId],
+  });
   const request = context.projection.runtimeRequests.find(
     (request) => request.id === input.requestId && request.kind === "user_input",
   );
@@ -343,7 +351,9 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
     McpToolAccess.reads((input) =>
       Effect.gen(function* () {
         if (input.action === "list") {
-          const { projection } = yield* readThread(input.threadId, ["runtimeRequests"]);
+          const { projection } = yield* readThread(input.threadId, ["runtimeRequests"], {
+            runtimeRequestStatuses: ["pending"],
+          });
           return {
             requestIds: projection.runtimeRequests
               .filter((request) => request.kind === "user_input" && request.status === "pending")
@@ -398,6 +408,7 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
             error._tag === "ThreadManagementRunOutputRejectedError"
               ? new OrchestratorMcpFailure({
                   code: "invalid_request",
+                  // The agent wrote the value, so it is told what in it did not fit.
                   message: rejectionText(error),
                 })
               : unavailable(),
