@@ -42,6 +42,19 @@ Tools that act as a running Supaterm thread (`delegate_task`, `create_threads`, 
 - Pass `projectId` or `threadId` explicitly, or `allProjects: true` on `supaterm_thread_list`.
 - **MCP Events (`io.modelcontextprotocol/events`)**: bots can poll or stream turn completions, questions, approvals, and pull request watch updates, or subscribe with a public HTTPS webhook renewed within an hour. The environment buffers the latest 1,000 milestones in memory; after a restart or expired cursor, reread the threads you follow. For a receiver on your own machine or network, set `SUPATERM_MCP_WEBHOOK_ALLOWED_HOSTS` to its host names or IP addresses on the server.
 
+## Thread links
+
+When an outside agent mentions a thread, it gets a link on `app.supaterm.com`, because most agent apps only make web addresses clickable.
+
+- **With the app installed:** the link opens the thread in Supaterm. iPhone, iPad and Android open it directly. On a computer, the page offers **Open in Supaterm**.
+- **Without the app:** the page offers **Open in browser**, which goes to the web address the agent used to reach your environment, and **Get Supaterm**.
+- **Remember for this server** makes later links to the same address go straight to your choice. **Stop opening in the app** or **Stop opening in the browser** on that page undoes it.
+- The app must already be connected to the environment the thread is on. A link never connects or pairs anything.
+
+Your environment's address travels after the `#` in the link, which browsers do not send, so `app.supaterm.com` does not see it. Anyone you give the link to does.
+
+To hand out your environment's own web address instead, turn off **Settings → Sharing & access → Open thread links in the app**. Do that if your network has no internet access.
+
 ## Host scripts (`supaterm thread`)
 
 On the server machine itself, drive threads directly without a sign-in:

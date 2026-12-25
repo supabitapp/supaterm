@@ -4,7 +4,9 @@ import {
   buildNewThreadLink,
   parseNewThreadLink,
   parseThreadLinkPrompt,
+  buildHostedThreadLink,
   promptLinkAppPath,
+  readHostedThreadLink,
   promptLinkRepositoryName,
   type PromptLinkSourceControl,
   sanitizeLinkedPrompt,
@@ -151,8 +153,48 @@ describe("link round trips", () => {
       "/env-1/thread-1?prompt=go",
     );
     expect(promptLinkAppPath("https://app.supaterm.com/settings/general")).toBeNull();
+    expect(promptLinkAppPath("https://app.supaterm.com/pair/thread-1")).toBeNull();
     expect(promptLinkAppPath("https://evil.test/new?prompt=hi")).toBeNull();
     expect(promptLinkAppPath("supaterm://app/index.html")).toBeNull();
+  });
+
+  it("carries a thread and its web address through app.supaterm.com into the app", () => {
+    const link = buildHostedThreadLink({
+      environmentId: "env-1",
+      threadId: "mcp:launch:abc",
+      webOrigin: "https://box.tailnet.ts.net:4433",
+    });
+    expect(link).toBe(
+      "https://app.supaterm.com/env-1/mcp%3Alaunch%3Aabc#at=https://box.tailnet.ts.net:4433",
+    );
+    expect(readHostedThreadLink(link)).toEqual({
+      environmentId: "env-1",
+      threadId: "mcp:launch:abc",
+      webOrigin: "https://box.tailnet.ts.net:4433",
+    });
+    expect(promptLinkAppPath(link)).toBe(
+      "/env-1/mcp%3Alaunch%3Aabc?at=https%3A%2F%2Fbox.tailnet.ts.net%3A4433",
+    );
+    expect(promptLinkAppPath(link.replace("#at=https://box", "#at=https%3A%2F%2Fbox"))).toBe(
+      "/env-1/mcp%3Alaunch%3Aabc?at=https%3A%2F%2Fbox.tailnet.ts.net%3A4433",
+    );
+    expect(promptLinkAppPath("https://app.supaterm.com/env-1/thread-1")).toBe("/env-1/thread-1");
+  });
+
+  it("drops a web address that is not http or https, or that the link's query forged", () => {
+    expect(
+      readHostedThreadLink("https://app.supaterm.com/env-1/t#at=javascript:alert(1)")?.webOrigin,
+    ).toBeNull();
+    expect(
+      readHostedThreadLink("https://app.supaterm.com/env-1/t#at=supaterm://x")?.webOrigin,
+    ).toBeNull();
+    expect(
+      promptLinkAppPath("https://app.supaterm.com/env-1/t?at=https://evil.test&prompt=go"),
+    ).toBe("/env-1/t?prompt=go");
+    expect(
+      readHostedThreadLink("https://app.supaterm.com/env-1/t#at=https://box.test/path?x=1")
+        ?.webOrigin,
+    ).toBe("https://box.test");
   });
 
   it("maps links in browsers without URL.canParse, such as Safari before 17", () => {

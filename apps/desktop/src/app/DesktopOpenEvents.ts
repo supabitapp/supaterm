@@ -52,6 +52,23 @@ export const make = Effect.fn("DesktopOpenEvents.make")(function* (isDevelopment
     event.preventDefault();
     receive({ type: "url", url });
   });
+  // macOS hands a universal link over as a browsing activity, never as `open-url`.
+  yield* app.on(
+    "continue-activity",
+    (
+      event: { preventDefault: () => void },
+      type: string,
+      _userInfo: unknown,
+      details?: { readonly webpageURL?: string },
+    ) => {
+      const url = details?.webpageURL;
+      if (type !== "NSUserActivityTypeBrowsingWeb" || !url || promptLinkAppPath(url) === null) {
+        return;
+      }
+      event.preventDefault();
+      receive({ type: "url", url });
+    },
+  );
   yield* app.on("open-file", (event: { preventDefault: () => void }, path: string) => {
     if (platform !== "darwin" || !isWebPageFile(path)) return;
     event.preventDefault();

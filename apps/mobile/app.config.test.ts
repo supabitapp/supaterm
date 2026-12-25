@@ -81,3 +81,27 @@ it.each([
     expect(ios?.infoPlist).not.toHaveProperty("SupatermLegacyCredentialKeychainGroup");
   },
 );
+
+it("lets only the store app open links on app.supaterm.com", async () => {
+  const store = await loadConfig("production");
+  expect(store.ios?.associatedDomains).toEqual(["applinks:app.supaterm.com"]);
+  expect(store.android?.intentFilters).toEqual([
+    {
+      action: "VIEW",
+      autoVerify: true,
+      data: [{ scheme: "https", host: "app.supaterm.com", pathPattern: "/.*/.*" }],
+      category: ["BROWSABLE", "DEFAULT"],
+    },
+  ]);
+  expect(store.plugins).toContain("./plugins/withAndroidAppLinkStatements.cjs");
+
+  const personalTeam = await loadConfig("production", { SUPATERM_IOS_PERSONAL_TEAM: "1" });
+  expect(personalTeam.ios).not.toHaveProperty("associatedDomains");
+
+  for (const variant of ["development", "preview"]) {
+    const config = await loadConfig(variant);
+    expect(config.ios).not.toHaveProperty("associatedDomains");
+    expect(config.android).not.toHaveProperty("intentFilters");
+    expect(config.plugins).not.toContain("./plugins/withAndroidAppLinkStatements.cjs");
+  }
+});

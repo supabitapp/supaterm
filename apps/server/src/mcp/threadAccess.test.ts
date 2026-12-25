@@ -92,6 +92,25 @@ it.effect("points a bare uuid at the mcp: thread it belongs to", () =>
   }),
 );
 
+it.effect("names the thread id behind a web link an outside client pasted back", () =>
+  Effect.gen(function* () {
+    const threadId = ThreadId.make(`mcp:${bareId}`);
+    for (const link of [
+      `https://app.supaterm.com/${client.environmentId}/${encodeURIComponent(threadId)}#at=https://box.test`,
+      `https://box.test/${client.environmentId}/${encodeURIComponent(threadId)}`,
+    ]) {
+      const error = yield* readBare(
+        [threadId],
+        { ...client, client: { ...client.client!, webOrigin: "https://box.test" } },
+        ThreadId.make(link),
+      );
+      expect(error.message).toBe(
+        `\`${link}\` is a thread link, not a thread id. Pass \`${threadId}\` instead.`,
+      );
+    }
+  }),
+);
+
 it.effect("points an attached thread's thread_ context id at the thread it names", () =>
   Effect.gen(function* () {
     const error = yield* readBare([bareId], client, ThreadId.make(`thread_${bareId}`));

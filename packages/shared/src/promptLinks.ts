@@ -9,7 +9,7 @@ import { parseUrl } from "./url.ts";
  * GitHub make clickable; that origin only forwards them to `supaterm://`, which carries the same
  * paths, such as `/new?prompt=…&repo=owner/name`, into desktop and mobile.
  */
-const PROMPT_LINK_ORIGIN = "https://app.supaterm.com";
+export const PROMPT_LINK_ORIGIN = "https://app.supaterm.com";
 
 export const PROMPT_LINK_MAX_PROMPT_LENGTH = 8_000;
 
@@ -241,6 +241,83 @@ export function buildNewThreadLink(input: {
 const APP_SCHEME = /^supaterm(?:-[a-z]+)?:$/;
 const THREAD_PATH = /^\/([^/]+)\/([^/]+)\/?$/;
 
+/** First path segments of the web app's own pages, which no environment is named after. */
+export const NON_THREAD_SEGMENTS: ReadonlySet<string> = new Set([
+  ".well-known",
+  "api",
+  "assets",
+  "attachments",
+  "draft",
+  "linked",
+  "mcp",
+  "new",
+  "oauth",
+  "pair",
+  "projects",
+  "settings",
+]);
+
+/** Names the web address a thread link falls back to: after `#` in a shared link, a query inside the app. */
+export const THREAD_LINK_WEB_ORIGIN_PARAM = "at";
+
+/**
+ * A web origin read from a link, which anyone may have written: http or https only, and never the
+ * link page itself, which would hand the link back to the app.
+ */
+export function readThreadLinkWebOrigin(value: string | null | undefined): string | null {
+  const url = value ? parseUrl(value) : null;
+  return url &&
+    (url.protocol === "http:" || url.protocol === "https:") &&
+    url.origin !== PROMPT_LINK_ORIGIN
+    ? url.origin
+    : null;
+}
+
+export function threadWebUrl(webOrigin: string, environmentId: string, threadId: string): string {
+  return `${webOrigin}/${encodeURIComponent(environmentId)}/${encodeURIComponent(threadId)}`;
+}
+
+/**
+ * The thread link handed to people outside Supaterm. Phones and Macs with the app open it there;
+ * elsewhere `app.supaterm.com` offers the app and the web UI at `webOrigin`. That origin rides in
+ * the fragment, which browsers never send, so the hosted page's server does not learn it.
+ */
+export function buildHostedThreadLink(input: {
+  readonly environmentId: string;
+  readonly threadId: string;
+  readonly webOrigin: string;
+}): string {
+  return `${threadWebUrl(PROMPT_LINK_ORIGIN, input.environmentId, input.threadId)}#${THREAD_LINK_WEB_ORIGIN_PARAM}=${input.webOrigin}`;
+}
+
+/** The environment and thread a web path names: `/<environment>/<thread>`. */
+export function readThreadPath(pathname: string) {
+  const thread = THREAD_PATH.exec(pathname);
+  if (!thread) return null;
+  try {
+    const environmentId = decodeURIComponent(thread[1]!);
+    return NON_THREAD_SEGMENTS.has(environmentId)
+      ? null
+      : { environmentId, threadId: decodeURIComponent(thread[2]!) };
+  } catch {
+    return null;
+  }
+}
+
+export function readHostedThreadLink(value: string) {
+  const url = parseUrl(value);
+  const thread = url?.origin === PROMPT_LINK_ORIGIN ? readThreadPath(url.pathname) : null;
+  return url && thread
+    ? {
+        ...thread,
+        webOrigin: readThreadLinkWebOrigin(
+          new URLSearchParams(url.hash.slice(1)).get(THREAD_LINK_WEB_ORIGIN_PARAM),
+        ),
+      }
+    : null;
+}
+
+/** The app's own route for a link it can open: `/new?…` or `/<environment>/<thread>?…`. */
 export function promptLinkAppPath(value: string): string | null {
   const url = parseUrl(value);
   if (!url) return null;
@@ -253,8 +330,13 @@ export function promptLinkAppPath(value: string): string | null {
   }
   if (url.origin !== PROMPT_LINK_ORIGIN) return null;
   if (url.pathname === "/new" || url.pathname === "/new/") return `/new${url.search}`;
-  const thread = url.searchParams.has("prompt") ? THREAD_PATH.exec(url.pathname) : null;
-  return thread ? `/${thread[1]}/${thread[2]}${url.search}` : null;
+  const hosted = readHostedThreadLink(value);
+  if (hosted === null) return null;
+  const params = new URLSearchParams(url.search);
+  if (hosted.webOrigin === null) params.delete(THREAD_LINK_WEB_ORIGIN_PARAM);
+  else params.set(THREAD_LINK_WEB_ORIGIN_PARAM, hosted.webOrigin);
+  const search = params.toString();
+  return `${url.pathname.replace(/\/$/, "")}${search ? `?${search}` : ""}`;
 }
 
 export function promptLinkDeepLink(appPath: string, scheme = "supaterm"): string {

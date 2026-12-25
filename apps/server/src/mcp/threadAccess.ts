@@ -18,6 +18,7 @@ import {
 } from "@supaterm/contracts/orchestratorMcp";
 import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { isRuntimeModeAbove, type RuntimeMode } from "@supaterm/contracts/providerPolicy";
+import { PROMPT_LINK_ORIGIN } from "@supaterm/shared/promptLinks";
 import {
   hasThreadLinks,
   parseThreadLinkHref,
@@ -67,7 +68,17 @@ const suggestedThreadId = (threadId: ThreadId) => {
 const attachedThreadContextPrefix = "thread_";
 
 // A pasted link (bare or Markdown) names its thread; only this environment's can be read here.
-const candidateThreadIds = (threadId: ThreadId, environmentId: EnvironmentId) => {
+const candidateThreadIds = (threadId: ThreadId, scope: McpInvocationContext.McpInvocationScope) => {
+  const { environmentId } = scope;
+  if (/^https?:/i.test(threadId)) {
+    const link = parseThreadLinkHref(
+      threadId,
+      [PROMPT_LINK_ORIGIN, scope.client?.webOrigin, scope.origin].filter(
+        (origin) => origin !== undefined,
+      ),
+    );
+    return link?.environmentId === environmentId ? [link.threadId] : [];
+  }
   if (!hasThreadLinks(threadId)) {
     const ids = [threadId];
     if (
@@ -121,14 +132,14 @@ export const threadNotFound = Effect.fn("OrchestratorMcpService.threadNotFound")
     }
   }
   let suggested: ThreadId | null = null;
-  for (const candidate of candidateThreadIds(threadId, scope.environmentId)) {
+  for (const candidate of candidateThreadIds(threadId, scope)) {
     const shell = yield* threads.getThreadShell(candidate).pipe(Effect.orElseSucceed(() => null));
     if (shell !== null && shell.deletedAt === null) {
       suggested = candidate;
       break;
     }
   }
-  if (suggested !== null && hasThreadLinks(threadId)) {
+  if (suggested !== null && (hasThreadLinks(threadId) || /^https?:/i.test(threadId))) {
     return yield* new OrchestratorMcpFailure({
       code: "thread_not_found",
       message: `\`${threadId}\` is a thread link, not a thread id. Pass \`${suggested}\` instead.`,

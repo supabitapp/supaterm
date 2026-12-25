@@ -10,6 +10,8 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 const browserEntitlement = "com.apple.developer.web-browser.public-key-credential";
 const appGroupsEntitlement = "com.apple.security.application-groups";
+const associatedDomainsEntitlement = "com.apple.developer.associated-domains";
+const universalLinkDomain = "applinks:app.supaterm.com";
 const sharedKeyGroup = "group.com.supaterm.desktop.credentials";
 const retiringTeamId = "9ZLSJ2GN2B";
 const decodeProfile = Schema.decodeUnknownEffect(
@@ -18,6 +20,10 @@ const decodeProfile = Schema.decodeUnknownEffect(
     Entitlements: Schema.Struct({
       [browserEntitlement]: Schema.optional(Schema.Boolean),
       [appGroupsEntitlement]: Schema.optional(Schema.Array(Schema.String)),
+      // A profile grants every domain as the string `*`, or lists the ones it allows.
+      [associatedDomainsEntitlement]: Schema.optional(
+        Schema.Union([Schema.String, Schema.Array(Schema.String)]),
+      ),
       "keychain-access-groups": Schema.optional(Schema.Array(Schema.String)),
     }),
   }),
@@ -75,7 +81,8 @@ export const prepareMacProvisioning = Effect.fn("prepareMacProvisioning")(functi
     const sharedKey =
       !untrusted && (profile.Entitlements[appGroupsEntitlement] ?? []).includes(sharedKeyGroup);
     const browserPasskeys = profile.Entitlements[browserEntitlement] === true;
-    if (authorized || browserPasskeys || sharedKey) {
+    const universalLinks = profile.Entitlements[associatedDomainsEntitlement] !== undefined;
+    if (authorized || browserPasskeys || sharedKey || universalLinks) {
       const entitlementsPath = path.join(input.stageAppDir, "entitlements.mac.plist");
       const appEntitlements = yield* fs
         .readFileString(path.join(input.repoRoot, "apps/desktop/resources/entitlements.mac.plist"))
@@ -97,10 +104,11 @@ export const prepareMacProvisioning = Effect.fn("prepareMacProvisioning")(functi
           ...(authorized ? { "keychain-access-groups": [keychainGroup] } : {}),
           ...(browserPasskeys ? { [browserEntitlement]: true } : {}),
           ...(sharedKey ? { [appGroupsEntitlement]: [sharedKeyGroup] } : {}),
+          ...(universalLinks ? { [associatedDomainsEntitlement]: [universalLinkDomain] } : {}),
         }),
       );
       yield* Effect.log(
-        `[desktop-artifact] Touch ID: ${authorized}, browser passkeys: ${browserPasskeys}, shared key: ${sharedKey}.`,
+        `[desktop-artifact] Touch ID: ${authorized}, browser passkeys: ${browserPasskeys}, shared key: ${sharedKey}, universal links: ${universalLinks}.`,
       );
       return {
         entitlementsPath,

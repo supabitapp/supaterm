@@ -401,7 +401,7 @@ it.effect(
       });
       expect(aboveCeiling.launched[0]?.runtimeMode).toBe("auto-accept-edits");
       expect(aboveCeiling.result).toMatchObject({
-        link: `https://box.example.ts.net/environment/${encodeURIComponent(aboveCeiling.launched[0]?.threadId ?? "")}`,
+        link: `https://app.supaterm.com/environment/${encodeURIComponent(aboveCeiling.launched[0]?.threadId ?? "")}#at=https://box.example.ts.net`,
       });
 
       const requested = yield* launchWith("full-access", "approval-required", {

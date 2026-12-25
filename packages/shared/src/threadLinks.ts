@@ -11,6 +11,7 @@ import {
   remarkKeepWindowsPathDestinations,
   UNFINISHED_DRIVE_PATH,
 } from "./markdownWindowsPaths.ts";
+import { PROMPT_LINK_ORIGIN, readThreadPath } from "./promptLinks.ts";
 import { parseUrl } from "./url.ts";
 
 export const THREAD_LINK_PROTOCOL = "supaterm-thread";
@@ -164,34 +165,18 @@ export interface ThreadLink {
   readonly threadId: ThreadId;
 }
 
-const NON_THREAD_SEGMENTS = new Set([
-  ".well-known",
-  "api",
-  "assets",
-  "attachments",
-  "draft",
-  "linked",
-  "mcp",
-  "oauth",
-  "projects",
-  "settings",
-]);
-
+// A link on app.supaterm.com keeps its thread's web address in the fragment; one with a query
+// fills a draft, so it is a prompt link and not a mention of the thread.
 function parseAppThreadLink(href: string, appOrigins: ReadonlyArray<string>): ThreadLink | null {
   const url = parseUrl(href);
-  if (!url || url.origin === "null" || url.search || url.hash) return null;
+  if (!url || url.origin === "null" || url.search) return null;
+  if (url.hash && url.origin !== PROMPT_LINK_ORIGIN) return null;
   if (!appOrigins.some((origin) => parseUrl(origin)?.origin === url.origin)) return null;
-  const match = /^\/([^/]+)\/([^/]+)\/?$/.exec(url.pathname);
-  if (!match) return null;
-  try {
-    const environmentId = Option.getOrNull(decodeEnvironmentId(decodeURIComponent(match[1]!)));
-    const threadId = Option.getOrNull(decodeThreadId(decodeURIComponent(match[2]!)));
-    return environmentId === null || threadId === null || NON_THREAD_SEGMENTS.has(environmentId)
-      ? null
-      : { environmentId, threadId };
-  } catch {
-    return null;
-  }
+  const path = readThreadPath(url.pathname);
+  if (!path) return null;
+  const environmentId = Option.getOrNull(decodeEnvironmentId(path.environmentId));
+  const threadId = Option.getOrNull(decodeThreadId(path.threadId));
+  return environmentId === null || threadId === null ? null : { environmentId, threadId };
 }
 
 export function parseThreadLinkHref(

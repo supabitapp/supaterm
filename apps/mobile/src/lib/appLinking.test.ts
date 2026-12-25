@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { NavigationState } from "@react-navigation/native";
 import {
+  appSchemeURL,
   consumeInitialAppURL,
   FILE_PATH_LINK_PARAM,
   findLinkedRoute,
@@ -27,6 +28,25 @@ describe("shouldHandleAppLink", () => {
 
   it.each(["supaterm://expo-sharing/anything"])("ignores lifecycle URL %s", (url) => {
     expect(shouldHandleAppLink(url)).toBe(false);
+  });
+});
+
+describe("appSchemeURL", () => {
+  it("turns a thread link on app.supaterm.com into the app's own link, its web address a query", () => {
+    expect(
+      appSchemeURL("https://app.supaterm.com/env-1/mcp%3Alaunch%3Aabc#at=https://box.ts.net:4433"),
+    ).toBe("supaterm://threads/env-1/mcp%3Alaunch%3Aabc?at=https%3A%2F%2Fbox.ts.net%3A4433");
+    expect(appSchemeURL("https://app.supaterm.com/env-1/thread-1?prompt=go")).toBe(
+      "supaterm://threads/env-1/thread-1?prompt=go",
+    );
+  });
+
+  it.each([
+    "supaterm://threads/env-1/thread-1",
+    "https://app.supaterm.com/settings/general",
+    "https://example.test/env-1/thread-1",
+  ])("leaves %s as it is", (url) => {
+    expect(appSchemeURL(url)).toBe(url);
   });
 });
 

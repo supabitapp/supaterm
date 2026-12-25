@@ -136,6 +136,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   /** Serves `/api/preview/tunnel`, which honors `enablePreviewTunnel`. Absent on servers from
       before the tunnel. */
   previewTunnelSetting: Schema.optionalKey(Schema.Boolean),
+  /** Honors `threadLinksOpenApp` in the thread links it gives outside agents. */
+  threadLinksSetting: Schema.optionalKey(Schema.Boolean),
   /** Server answers server.getNpmRelease using its configured npm registry. */
   npmReleaseLookup: Schema.optionalKey(Schema.Boolean),
   /** Serves `server.checkSecretSource`; hide the secret check where it is absent. */

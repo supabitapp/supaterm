@@ -113,6 +113,7 @@ import type { PluggableList } from "unified";
 import { defaultUrlTransform } from "react-markdown";
 import { parseAssistantCitationHref } from "@supaterm/shared/assistantCitations";
 import { parseComposerContextHref } from "@supaterm/shared/composerContextReferences";
+import { threadChipOrigins } from "@supaterm/client-runtime/thread-web-links";
 import { parseThreadLinkHref } from "@supaterm/shared/threadLinks";
 import { parseUrl } from "@supaterm/shared/url";
 import { Link } from "@tanstack/react-router";
@@ -494,7 +495,10 @@ function parseChatThreadLinkHref(href: string, environmentId: EnvironmentId | nu
   const origins = [window.location.origin];
   const server = environmentId && readPreparedConnection(environmentId)?.httpBaseUrl;
   if (server) origins.push(server);
-  return parseThreadLinkHref(href, origins);
+  return parseThreadLinkHref(
+    href,
+    threadChipOrigins(href, origins, (id) => readPreparedConnection(id) !== null),
+  );
 }
 
 // remark-rehype also escapes the brackets delimiting an IPv6 host. Restore only those, not URL data.

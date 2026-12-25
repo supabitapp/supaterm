@@ -25,8 +25,9 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
-import { AuthAccessWriteScope } from "@supaterm/contracts/auth";
+import { AuthAccessWriteScope, AuthSettingsWriteScope } from "@supaterm/contracts/auth";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { isManagedSettingPath } from "@supaterm/contracts/managedPolicy";
 import { T, useGT, useMessages } from "gt-react-native";
 import { Fragment, useState } from "react";
 import { View } from "react-native";
@@ -40,14 +41,16 @@ import { ListRow } from "../../../components/ui/ListRow";
 import { ListRowSeparator } from "../../../components/ui/ListSection";
 import { ScreenScrollView } from "../../../components/ui/ScreenScrollView";
 import { authEnvironment } from "../../../state/auth";
-import { environmentPresentations } from "../../../state/presentation";
-import { readEnvironmentScope } from "../../../state/session";
+import { environmentPresentations, useEnvironmentPresentation } from "../../../state/presentation";
+import { serverEnvironment } from "../../../state/server";
+import { readEnvironmentScope, useEnvironmentScope } from "../../../state/session";
 import { useAtomCommand } from "../../../state/use-atom-command";
 import { useVisibleSecondClock } from "../../threads/use-visible-second-clock";
 import { SettingsScreen } from "../components/SettingsScreen";
 import { SettingsSelectRow } from "../components/SettingsSelectRow";
 import { SettingsNote } from "../components/SettingsNote";
 import { SettingsSection } from "../components/SettingsSection";
+import { SettingsSwitchRow } from "../components/SettingsSwitchRow";
 import { AccessRow } from "./AccessRow";
 import { SessionPermissions } from "./SessionPermissions";
 import { useEnvironmentAccess } from "./useEnvironmentAccess";
@@ -322,10 +325,43 @@ function EnvironmentAccess({
           </SettingsSection>
         </>
       )}
+      <ThreadLinksSection environmentId={environmentId} />
       <SettingsSection title={gt`Permissions`}>
         <SessionPermissions environmentId={environmentId} connected={access.connected} />
       </SettingsSection>
     </>
+  );
+}
+
+/** Where the thread links this environment gives outside agents lead. */
+function ThreadLinksSection({ environmentId }: { readonly environmentId: EnvironmentId }) {
+  const gt = useGT();
+  const { presentation } = useEnvironmentPresentation(environmentId);
+  const canWrite = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
+  const updateSettings = useAtomCommand(serverEnvironment.updateSettings, {
+    label: "threadLinksOpenApp update",
+    reportFailure: true,
+  });
+  const config =
+    presentation?.entry.enabled === true && presentation.connection.phase === "connected"
+      ? presentation.serverConfig
+      : null;
+  if (!config?.environment.capabilities.threadLinksSetting) return null;
+  const managed = isManagedSettingPath(config.managedPolicy, "threadLinksOpenApp");
+  const subtitle = gt`Links that outside agents get for threads go through app.supaterm.com, which opens Supaterm where it is installed. Turn off to use this environment's web address.`;
+  const reason = gt`Managed by ${{ organization: config.managedPolicy?.organization }}.`;
+  return (
+    <SettingsSection>
+      <SettingsSwitchRow
+        label={gt`Open thread links in the app`}
+        subtitle={managed ? reason : subtitle}
+        value={config.settings.threadLinksOpenApp}
+        disabled={managed || !canWrite}
+        onValueChange={(value) =>
+          void updateSettings({ environmentId, input: { patch: { threadLinksOpenApp: value } } })
+        }
+      />
+    </SettingsSection>
   );
 }
 

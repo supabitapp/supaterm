@@ -58,10 +58,23 @@ expiry/renewal.
 ## app.supaterm.com only forwards links
 
 `app.supaterm.com` serves no client. A [Worker](../../apps/web/cloudflare/router.ts) forwards prompt
-links and older `/pair?host=` pairing links to `supaterm://` and redirects everything else to the
-website. A pairing link carries its secret in the URL fragment, which never reaches the Worker, so
-the page builds the `supaterm://pair` link in the browser. Moving the secret into the query would
-disclose it to that origin.
+links, thread links and older `/pair?host=` pairing links to `supaterm://` and redirects everything
+else to the website.
+
+- **Secrets and addresses stay in the fragment.** A pairing link's token and a thread link's web
+  address (`#at=`) never reach the Worker, so the page builds its links in the browser. Moving
+  either into the query would disclose it to that origin.
+- **Thread links exist because the server's own address cannot open the app.** Apple and Google
+  only hand a link to an app for a public domain named in the signed app, without a port. The
+  Worker serves the two association files for that, and the store apps and the Mac app claim the
+  domain. Outside MCP clients get this link unless `threadLinksOpenApp` is off.
+- **The web address in a thread link is unverified.** Anyone can write a link. The page redirects
+  to it only for a choice that browser stored, and the apps only show it and open it in a browser.
+  Nothing connects or pairs from it.
+- **One grammar.** [`promptLinks.ts`](../../packages/shared/src/promptLinks.ts) builds and reads
+  these links for the Worker, the server and every client. The Worker bundles it without a
+  workspace install, so it must stay free of package imports. Only the page's own script reads the
+  fragment a second time, in the browser, because the Worker never receives it.
 
 ## Desktop previews tunnel loopback
 

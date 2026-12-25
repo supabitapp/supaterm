@@ -122,6 +122,10 @@ const googleServicesFile =
 const iosBundleIdentifier = isIosPersonalTeamBuild
   ? personalTeamBundleIdentifier!
   : variant.iosBundleIdentifier;
+// The store app alone opens links on app.supaterm.com: that site names only its identifiers, and
+// a second build claiming the links would compete with it on the same device.
+const opensHostedLinks = APP_VARIANT === "production";
+const HOSTED_LINK_HOST = "app.supaterm.com";
 const iosAppGroup = `group.${iosBundleIdentifier}`;
 const iosAppKeychainGroup = `$(AppIdentifierPrefix)${iosBundleIdentifier}`;
 const iosCredentialGroup =
@@ -352,6 +356,9 @@ const config: ExpoConfig = {
     // Pin code signing to SUPABIT COMPANY LIMITED so non-interactive `expo run:ios`
     // does not fall back to a personal team (which cannot sign app groups).
     appleTeamId: "9ZLSJ2GN2B",
+    ...(opensHostedLinks && !isIosPersonalTeamBuild
+      ? { associatedDomains: [`applinks:${HOSTED_LINK_HOST}`] }
+      : {}),
     entitlements: {
       "keychain-access-groups": [iosAppKeychainGroup],
       ...(iosCredentialGroup
@@ -406,6 +413,18 @@ const config: ExpoConfig = {
     icon: variant.assets.androidIcon,
     package: variant.androidPackage,
     ...(googleServicesFile ? { googleServicesFile } : {}),
+    ...(opensHostedLinks
+      ? {
+          intentFilters: [
+            {
+              action: "VIEW",
+              autoVerify: true,
+              data: [{ scheme: "https", host: HOSTED_LINK_HOST, pathPattern: "/.*/.*" }],
+              category: ["BROWSABLE", "DEFAULT"],
+            },
+          ],
+        }
+      : {}),
     versionCode: 3,
     adaptiveIcon: {
       backgroundColor: variant.assets.androidAdaptiveBackgroundColor,
@@ -585,6 +604,7 @@ const config: ExpoConfig = {
     "./plugins/withAndroidWindowDisplayMetrics.cjs",
     "./plugins/withAndroidTabletOrientation.cjs",
     "./plugins/withAndroidFreshLaunchIntent.cjs",
+    ...(opensHostedLinks ? ["./plugins/withAndroidAppLinkStatements.cjs"] : []),
     ...(isIosPersonalTeamBuild ? ["./plugins/withoutIosPersonalTeamCapabilities.cjs"] : []),
   ],
   extra: {
