@@ -4,7 +4,11 @@ import {
   resolvePullRequestReviewAnchor,
 } from "@supaterm/shared/pullRequestAnchor";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
-import { useAtomRefresh } from "@effect/atom-react";
+import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
+import {
+  isThreadResolutionPending,
+  pullRequestPendingEditsFor,
+} from "@supaterm/client-runtime/state/pull-requests";
 import { useFocusEffect, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import {
   type AtomCommandResult,
@@ -68,6 +72,10 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
   const resolve = useAtomCommand(composerPullRequests.setThreadResolution, {
     reportFailure: false,
   });
+  const resolving = useAtomValue(
+    pullRequestPendingEditsFor(target.environmentId, target.input),
+    (edits) => isThreadResolutionPending(edits, params.discussionId),
+  );
   const loadMore = useAtomCommand(composerPullRequests.threadComments, { reportFailure: false });
   const thread =
     activity.data &&
@@ -89,6 +97,7 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
   const [cursor, setCursor] = useState<string | null | undefined>();
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
+  const resolutionPending = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [composerHeight, setComposerHeight] = useState(64);
@@ -110,7 +119,10 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
     const result = await run();
     pending.current = false;
     setBusy(false);
-    if (result && AsyncResult.isFailure(result)) {
+    if (result) reportFailure(result);
+  };
+  const reportFailure = (result: AtomCommandResult<unknown, unknown>) => {
+    if (AsyncResult.isFailure(result)) {
       const cause = squashAtomCommandFailure(result);
       setError(
         cause instanceof Error ? cause.message : gt`The provider could not complete this action.`,
@@ -133,17 +145,21 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
       refresh();
       return response;
     });
-  const toggleResolved = () =>
-    operation(async () => {
-      if (!thread || !permissions.canResolve) return undefined;
-      const response = await resolve({
-        ...target,
-        input: { ...target.input, threadId: thread.id, resolved: !thread.isResolved },
-      });
-      playOutcomeHaptic(AsyncResult.isSuccess(response));
-      if (AsyncResult.isSuccess(response)) refresh();
-      return response;
+  const canResolve = thread && permissions.canResolve(thread);
+  const toggleResolved = async () => {
+    if (!canResolve || resolving || resolutionPending.current) return;
+    resolutionPending.current = true;
+    setError(null);
+    setNotice(null);
+    const response = await resolve({
+      ...target,
+      input: { ...target.input, threadId: thread.id, resolved: !thread.isResolved },
     });
+    resolutionPending.current = false;
+    playOutcomeHaptic(AsyncResult.isSuccess(response));
+    if (AsyncResult.isSuccess(response)) refresh();
+    else reportFailure(response);
+  };
   const nextCursor = cursor === undefined ? thread?.nextCommentsCursor : cursor;
   const more = () =>
     operation(async () => {
@@ -191,12 +207,12 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
           subtitle={`#${params.number}`}
           onBack={() => navigation.goBack()}
           actions={
-            permissions.canResolve && thread
+            canResolve
               ? [
                   {
                     accessibilityLabel: resolveLabel,
                     icon: thread.isResolved ? "arrow.uturn.backward" : "checkmark",
-                    disabled: busy || activity.isPending,
+                    disabled: busy || resolving,
                     onPress: () => void toggleResolved(),
                   },
                 ]

@@ -111,7 +111,10 @@ import {
 } from "./PullRequestMarkdownTextarea";
 import { PullRequestReactionBar } from "./PullRequestReactions";
 import { canReactPullRequestComment } from "@supaterm/client-runtime/pull-request-reactions";
-import { PullRequestResolveThreadButton } from "./PullRequestResolveThreadButton";
+import {
+  PullRequestResolveThreadButton,
+  useResolvingCommentIds,
+} from "./PullRequestResolveThreadButton";
 import { PullRequestConversationGhost } from "./PullRequestGhosts";
 import { sectionCollapseAnchorScrollTop } from "./pullRequestSummaryScroll.logic";
 import {
@@ -696,9 +699,10 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
   const description = descriptionDraftKept?.body ?? detail.body;
   const descriptionSaving = (descriptionDraftKept?.saves ?? 0) > 0;
   const descriptionSavesRunning = useRef(0);
+  const resolvingComments = useResolvingCommentIds(environmentId, reference, detail);
   const [commentEdit, dispatchCommentEdit] = useReducer(stepPullRequestEdit, { kind: "viewing" });
   // Hosts can reuse comment ids across pull requests.
-  const commentTarget = (comment: PullRequestComment) => `${detail.url}:${comment.id}`;
+  const commentTarget = (comment: Pick<PullRequestComment, "id">) => `${detail.url}:${comment.id}`;
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const location = parsePullRequestAnchor(revealUrl);
@@ -814,7 +818,8 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
     environmentId,
     completionScope,
     threadRef,
-    canEdit: (comment) => canEditPullRequestComment(detail, comment),
+    canEdit: (comment) =>
+      !resolvingComments.has(comment.id) && canEditPullRequestComment(detail, comment),
     view: (comment) => pullRequestEditorView(commentEdit, commentTarget(comment)),
     onEdit: (comment) => dispatchCommentEdit({ kind: "open", target: commentTarget(comment) }),
     onCancel: (comment) => dispatchCommentEdit({ kind: "cancel", target: commentTarget(comment) }),
@@ -856,6 +861,10 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
         reference={reference}
         detail={detail}
         thread={thread}
+        editing={
+          commentEdit.kind !== "viewing" &&
+          thread.comments.some((comment) => commentTarget(comment) === commentEdit.target)
+        }
         onRefresh={onRefresh}
       />
     );

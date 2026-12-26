@@ -20,7 +20,6 @@ import {
   type PullRequestListStatsInput,
   type PullRequestRef,
   type PullRequestRefreshSignal as PullRequestRefreshSignalType,
-  type PullRequestUpdateInput,
 } from "@supaterm/contracts/pullRequest";
 import { WS_METHODS } from "@supaterm/contracts/rpc";
 import { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
@@ -52,7 +51,11 @@ import {
   pullRequestPendingEditsFor,
   type PullRequestAnswerHandlers,
 } from "../../src/state/pullRequests.ts";
-import { executeAtomQuery, queryPersistenceKey } from "../../src/state/runtime.ts";
+import {
+  type AtomCommand,
+  executeAtomQuery,
+  queryPersistenceKey,
+} from "../../src/state/runtime.ts";
 import { createEnvironmentSessionAtoms } from "../../src/state/session.ts";
 import { FakeWebSocket, type FakeHost, type HostRpcHandler } from "../FakeHost.ts";
 import { Host, doStep, expectStep } from "./Actors.ts";
@@ -266,6 +269,8 @@ const defaultHostConfig = () => {
     stack: null as PullRequestStack | null,
     labelCandidates: { candidates: [], truncated: false } as PullRequestLabelCandidateList,
     comments: [] as PullRequestActivity["comments"],
+    reviewThreads: [] as PullRequestActivity["reviewThreads"],
+    overviewThreads: [] as PullRequestActivity["overviewThreads"],
     failMutation: null as PullRequestOperationError | null,
     runActionReply: "null" as "null" | "summary-reply" | "update-state-and-push-refresh",
     actionReply: ACTION_REPLY,
@@ -345,14 +350,11 @@ type PullRequestAtoms = ReturnType<
   typeof createPullRequestEnvironmentAtoms<StoryRuntimeServices, never>
 >;
 type IssueAtoms = ReturnType<typeof createIssueEnvironmentAtoms<StoryRuntimeServices, never>>;
-type RunActionInput = Parameters<PullRequestAtoms["runAction"]["run"]>[1]["input"];
-type SetLabelsInput = Parameters<PullRequestAtoms["setLabels"]["run"]>[1]["input"];
 type IssueLinkedThreadsInput = Parameters<IssueAtoms["linkedThreads"]>[0]["input"];
-
 type MutationInputs = {
-  readonly runAction: RunActionInput;
-  readonly update: PullRequestUpdateInput;
-  readonly setLabels: SetLabelsInput;
+  [K in "runAction" | "update" | "setLabels" | "setThreadResolution"]: Parameters<
+    PullRequestAtoms[K]["run"]
+  >[1]["input"];
 };
 
 interface MountedAtomEntry {
@@ -619,7 +621,8 @@ const installHostHandlers = (host: FakeHost, sim: HostSim, trace: StoryTrace) =>
       comments: cfg.comments,
       commentCount: cfg.comments.length,
       commentsTruncated: false,
-      reviewThreads: [],
+      reviewThreads: cfg.reviewThreads,
+      overviewThreads: cfg.overviewThreads,
       commits: [],
       reactions: [],
     });
@@ -697,7 +700,11 @@ const installHostHandlers = (host: FakeHost, sim: HostSim, trace: StoryTrace) =>
     }),
   );
 
-  for (const method of [WS_METHODS.pullRequestsUpdate, WS_METHODS.pullRequestsSetLabels] as const) {
+  for (const method of [
+    WS_METHODS.pullRequestsUpdate,
+    WS_METHODS.pullRequestsSetLabels,
+    WS_METHODS.pullRequestsSetThreadResolution,
+  ] as const) {
     host.setRpcHandler(method, ({ socket, request }) =>
       Effect.gen(function* () {
         if (cfg.gateMutations) yield* waitMutationGate;
@@ -1061,22 +1068,17 @@ export const PullRequests = {
   ): StoryStep {
     return doStep(`PR ${kind} on ${hostRef.environmentId}`, (state) => {
       const session = requireClient(state, options?.client);
-      const target = { environmentId: hostRef.environmentId, input };
-      const effect =
-        kind === "runAction"
-          ? session.atoms.runAction.run(
-              session.registry,
-              target as { environmentId: EnvironmentId; input: RunActionInput },
-            )
-          : kind === "update"
-            ? session.atoms.update.run(
-                session.registry,
-                target as { environmentId: EnvironmentId; input: PullRequestUpdateInput },
-              )
-            : session.atoms.setLabels.run(
-                session.registry,
-                target as { environmentId: EnvironmentId; input: SetLabelsInput },
-              );
+      const commands: {
+        [M in keyof MutationInputs]: AtomCommand<
+          { environmentId: EnvironmentId; input: MutationInputs[M] },
+          Effect.Success<ReturnType<PullRequestAtoms[M]["run"]>>,
+          Effect.Error<ReturnType<PullRequestAtoms[M]["run"]>>
+        >;
+      } = session.atoms;
+      const effect = commands[kind].run(session.registry, {
+        environmentId: hostRef.environmentId,
+        input,
+      });
       return runOrFork(session, effect, options);
     });
   },

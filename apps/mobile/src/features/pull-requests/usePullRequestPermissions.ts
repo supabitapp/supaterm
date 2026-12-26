@@ -3,12 +3,17 @@ import {
   canEditPullRequestChangeRequest,
   canEditPullRequestComment,
   canEditPullRequestMaintainerEdits,
+  canResolvePullRequestThread,
 } from "@supaterm/client-runtime/pull-request-editing";
 import {
   canReactPullRequestComment,
   canReactPullRequestDescription,
 } from "@supaterm/client-runtime/pull-request-reactions";
-import type { PullRequestComment, PullRequestDetail } from "@supaterm/contracts/pullRequest";
+import type {
+  PullRequestComment,
+  PullRequestDetail,
+  PullRequestConversationThread,
+} from "@supaterm/contracts/pullRequest";
 import { usePullRequestConnected } from "./usePullRequestConnected";
 import { composerPullRequests } from "../../state/pull-requests";
 import { pullRequestTarget, type PullRequestParams } from "./usePullRequestDiff";
@@ -46,11 +51,11 @@ export function usePullRequestPermissions(params: PullRequestParams, pr: PullReq
       canReply &&
       pr?.capabilities.review.reply === true &&
       pr.viewerPermissions.comment,
-    canResolve:
+    canResolve: (thread: PullRequestConversationThread) =>
       connected &&
       canResolve &&
       pr?.capabilities.review.resolve === true &&
-      pr.viewerPermissions.resolve,
+      canResolvePullRequestThread(pr, thread),
     canWrite: connected && canWrite,
     canEditChangeRequest:
       connected && canUpdate && pr !== null && canEditPullRequestChangeRequest(pr),

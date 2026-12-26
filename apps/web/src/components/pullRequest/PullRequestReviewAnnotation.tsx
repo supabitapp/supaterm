@@ -235,7 +235,6 @@ export function ReviewThreadCard({
   thread,
   workspaceRoot,
   canReply,
-  canResolve,
   canReact,
   environmentId,
   reference,
@@ -249,14 +248,13 @@ export function ReviewThreadCard({
   onLoadMore,
   canEditComment,
   onEditComment,
-  onToggleResolved,
+  resolveButton,
   onReacted,
   hidden,
 }: {
   thread: PullRequestReviewThread;
   workspaceRoot: string;
   canReply: boolean;
-  canResolve: boolean;
   canReact: boolean;
   environmentId: EnvironmentId;
   reference: PullRequestRef;
@@ -274,7 +272,7 @@ export function ReviewThreadCard({
   onLoadMore: (cursor: string) => Promise<PullRequestThreadCommentsResult | null>;
   canEditComment: (comment: PullRequestThreadComment) => boolean;
   onEditComment: (commentId: string, body: string) => Promise<boolean>;
-  onToggleResolved: () => void;
+  resolveButton?: ReactNode;
   onReacted: () => void;
   /** Set on a diff line. Hidden draws nothing but stays mounted, so an unsent reply survives. */
   hidden?: boolean;
@@ -430,17 +428,7 @@ export function ReviewThreadCard({
             <T>Add to chat</T>
           </Button>
         ) : null}
-        {canResolve ? (
-          <Button
-            size="compact"
-            variant="ghost"
-            className={onFix || onAddToChat ? undefined : "ml-auto"}
-            disabled={pending}
-            onClick={onToggleResolved}
-          >
-            {thread.isResolved ? gt`Unresolve` : gt`Resolve`}
-          </Button>
-        ) : null}
+        {resolveButton}
       </div>
 
       {expanded ? (

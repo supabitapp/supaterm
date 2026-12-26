@@ -33,7 +33,6 @@ it("leaves IME keys in a review reply to the composition", async () => {
       thread={thread}
       workspaceRoot="/workspace"
       canReply
-      canResolve={false}
       canReact={false}
       environmentId={EnvironmentId.make("environment")}
       reference={{ projectId: ProjectId.make("project"), repository: "owner/repo", number: 1 }}
@@ -43,7 +42,6 @@ it("leaves IME keys in a review reply to the composition", async () => {
       onLoadMore={async () => null}
       canEditComment={() => false}
       onEditComment={async () => false}
-      onToggleResolved={() => {}}
       onReacted={() => {}}
     />,
   );
@@ -110,7 +108,6 @@ it("keeps the indentation of a reply that opens with indented code", async () =>
       thread={thread}
       workspaceRoot="/workspace"
       canReply
-      canResolve={false}
       canReact={false}
       environmentId={EnvironmentId.make("environment")}
       reference={{ projectId: ProjectId.make("project"), repository: "owner/repo", number: 1 }}
@@ -120,7 +117,6 @@ it("keeps the indentation of a reply that opens with indented code", async () =>
       onLoadMore={async () => null}
       canEditComment={() => false}
       onEditComment={async () => false}
-      onToggleResolved={() => {}}
       onReacted={() => {}}
     />,
   );
@@ -141,7 +137,6 @@ it("keeps a reply typed while the previous one was sending", async () => {
       thread={{ ...thread, id: "typing-while-sending" }}
       workspaceRoot="/workspace"
       canReply
-      canResolve={false}
       canReact={false}
       environmentId={EnvironmentId.make("environment")}
       reference={{ projectId: ProjectId.make("project"), repository: "owner/repo", number: 1 }}
@@ -151,7 +146,6 @@ it("keeps a reply typed while the previous one was sending", async () => {
       onLoadMore={async () => null}
       canEditComment={() => false}
       onEditComment={async () => false}
-      onToggleResolved={() => {}}
       onReacted={() => {}}
     />,
   );

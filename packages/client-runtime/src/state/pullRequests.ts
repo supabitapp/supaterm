@@ -19,6 +19,7 @@ import {
   type PullRequestListStatsInput,
   type PullRequestListStatsResult,
   type PullRequestUpdateInput,
+  type PullRequestThreadResolutionInput,
   type PullRequestDetail,
   type PullRequestDiffInput,
   type PullRequestListEntry,
@@ -201,6 +202,7 @@ export interface PullRequestPendingEdit {
   readonly autoMergeEnabled?: boolean;
   readonly title?: string;
   readonly body?: string;
+  readonly resolution?: Pick<PullRequestThreadResolutionInput, "threadId" | "resolved">;
   readonly labels?: {
     readonly applied: boolean;
     readonly labels: ReadonlyArray<PullRequestLabel>;
@@ -306,6 +308,29 @@ function withLabelEdit<T extends { readonly labels: ReadonlyArray<PullRequestLab
       ]
     : value.labels.filter((label) => !names.has(label.name));
   return labels.length === value.labels.length ? value : { ...value, labels };
+}
+
+export function isThreadResolutionPending(
+  edits: ReadonlyArray<PullRequestPendingEdit>,
+  threadId: string,
+) {
+  return edits.some((edit) => edit.resolution?.threadId === threadId);
+}
+
+function withThreadResolution(activity: PullRequestActivity, edit: PullRequestPendingEdit) {
+  if (!edit.resolution) return activity;
+  const { threadId, resolved } = edit.resolution;
+  for (const key of ["reviewThreads", "overviewThreads"] as const) {
+    const threads = activity[key];
+    const thread = threads?.find((item) => item.id === threadId);
+    if (!threads || !thread) continue;
+    if (thread.isResolved === resolved) return activity;
+    return {
+      ...activity,
+      [key]: threads.map((item) => (item === thread ? { ...item, isResolved: resolved } : item)),
+    };
+  }
+  return activity;
 }
 
 function withLabelCandidateEdit(
@@ -472,6 +497,13 @@ function actionEdit(input: PullRequestActionInput): PullRequestPendingEdit | nul
     default:
       return null;
   }
+}
+
+function resolutionEdit(input: PullRequestThreadResolutionInput): PullRequestPendingEdit {
+  return {
+    reference: pullRequestReference(input),
+    resolution: { threadId: input.threadId, resolved: input.resolved },
+  };
 }
 
 function updateEdit(input: PullRequestUpdateInput): PullRequestPendingEdit | null {
@@ -1693,7 +1725,13 @@ export function createPullRequestEnvironmentAtoms<R, E>(
       held.pipe(revalidateOnMount(PULL_REQUEST_ACTIVITY_STALE_TIME_MS)) as typeof held,
   );
   const activity = (target: Parameters<typeof heldActivity>[0]) =>
-    activityReaders(heldActivity(target));
+    activityReaders(
+      editedQuery(heldActivity(target), {
+        environmentId: target.environmentId,
+        concerns: (reference) => samePullRequest(target.input, reference),
+        edit: (value, edits) => edits.reduce(withThreadResolution, value),
+      }),
+    );
   const detailAnswerAtoms = Atom.family((_key: string) =>
     Atom.make<{ readonly value: PullRequestDetail; readonly version: number } | null>(null).pipe(
       Atom.setIdleTTL(5 * 60_000),
@@ -2374,7 +2412,7 @@ export function createPullRequestEnvironmentAtoms<R, E>(
           }
           updateCached(
             registry,
-            activity(target),
+            heldActivity(target),
             (value) => ({
               ...value,
               reviewers:
@@ -2418,12 +2456,17 @@ export function createPullRequestEnvironmentAtoms<R, E>(
       }),
       labelEdit,
     ),
-    setThreadResolution: createEnvironmentRpcCommand(runtime, {
-      label: "environment-data:pull-requests:set-thread-resolution",
-      tag: WS_METHODS.pullRequestsSetThreadResolution,
-      scheduler: commandScheduler,
-      concurrency: serialPerEnvironment,
-    }),
+    setThreadResolution: showWhileInFlight(
+      createEnvironmentRpcCommand(runtime, {
+        label: "environment-data:pull-requests:set-thread-resolution",
+        tag: WS_METHODS.pullRequestsSetThreadResolution,
+        scheduler: commandScheduler,
+        concurrency: serialPerEnvironment,
+        onSuccess: ({ environmentId, input }, registry) =>
+          Effect.sync(() => settleEdit(registry, environmentId, resolutionEdit(input))),
+      }),
+      (_registry, { input }) => resolutionEdit(input),
+    ),
     setReaction: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:pull-requests:set-reaction",
       tag: WS_METHODS.pullRequestsSetReaction,

@@ -79,10 +79,7 @@ import {
   type PullRequestChatSubject,
   type PullRequestFinding,
 } from "./pullRequestDetail.logic";
-import {
-  canEditPullRequestComment,
-  canResolvePullRequestThread,
-} from "@supaterm/client-runtime/pull-request-editing";
+import { canEditPullRequestComment } from "@supaterm/client-runtime/pull-request-editing";
 import { fileDiffRows } from "@supaterm/client-runtime/review-guide-tour";
 import { isTestChangedFile } from "@supaterm/shared/changedFileKind";
 import { orderDiffFilesForReview } from "@supaterm/client-runtime/diff-file-order";
@@ -149,6 +146,7 @@ import {
   ReviewThreadCard,
   toViewerSide,
 } from "./PullRequestReviewAnnotation";
+import { PullRequestResolveThreadButton } from "./PullRequestResolveThreadButton";
 import { pullRequestCompletionScope } from "./PullRequestMarkdownTextarea";
 import { getFileViewedRange, isLineInFileDiff } from "./pullRequestDiff.logic";
 import { PullRequestDiffStat, PullRequestMetaLine } from "./pullRequestPresentation";
@@ -682,9 +680,6 @@ function PullRequestCodeTab({
   const replyToThread = useAtomCommand(pullRequestEnvironment.replyToThread, {
     reportFailure: false,
   });
-  const setThreadResolution = useAtomCommand(pullRequestEnvironment.setThreadResolution, {
-    reportFailure: false,
-  });
   const updateComment = useAtomCommand(pullRequestEnvironment.updateComment, {
     reportFailure: false,
   });
@@ -759,7 +754,6 @@ function PullRequestCodeTab({
   const review = {
     inlineComment: hostReview.inlineComment && detail.viewerPermissions.comment,
     reply: hostReview.reply && detail.viewerPermissions.comment,
-    resolve: hostReview.resolve && detail.viewerPermissions.resolve,
   };
   const canCommentOnLines = review.inlineComment && commit === null;
   const rangeComments = hostReview.rangeComment === true;
@@ -1390,7 +1384,6 @@ function PullRequestCodeTab({
       thread={thread}
       workspaceRoot={detail.workspaceRoot}
       canReply={review.reply}
-      canResolve={review.resolve && canResolvePullRequestThread(detail, thread)}
       canReact={detail.capabilities.reactions === true}
       environmentId={environmentId}
       reference={reference}
@@ -1439,13 +1432,16 @@ function PullRequestCodeTab({
           }),
         )
       }
-      onToggleResolved={() =>
-        void runThreadCommand(messages(msg("The conversation could not be updated")), () =>
-          setThreadResolution({
-            environmentId,
-            input: { ...reference, threadId: thread.id, resolved: !thread.isResolved },
-          }),
-        )
+      resolveButton={
+        <PullRequestResolveThreadButton
+          environmentId={environmentId}
+          reference={reference}
+          detail={detail}
+          thread={thread}
+          onRefresh={onRefresh}
+          size="compact"
+          className={onFixFinding || onAddToChat ? "" : "ml-auto"}
+        />
       }
       onReacted={onRefresh}
       {...(hidden === undefined ? {} : { hidden })}
