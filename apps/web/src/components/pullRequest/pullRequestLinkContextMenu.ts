@@ -93,18 +93,7 @@ export async function showPullRequestLinkContextMenu({
   let action: PullRequestLinkContextMenuAction | null = null;
   try {
     action = await api.contextMenu.show(
-      [
-        ...items,
-        ...(destination
-          ? [
-              {
-                id: "add-to-message",
-                label: m(msg("Add to message")),
-                ...(destination.title ? { detail: destination.title } : {}),
-              } as const,
-            ]
-          : []),
-      ],
+      [...items, ...(destination ? [destination.menuItem(m(msg("Add to message")))] : [])],
       position,
       source,
     );

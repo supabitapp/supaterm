@@ -1935,15 +1935,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
                 const clicked = await api.contextMenu.show(
                   [
                     ...items,
-                    ...(destination
-                      ? [
-                          {
-                            id: "add-to-message",
-                            label: m(msg("Add to message")),
-                            ...(destination.title ? { detail: destination.title } : {}),
-                          } as const,
-                        ]
-                      : []),
+                    ...(destination ? [destination.menuItem(m(msg("Add to message")))] : []),
                   ],
                   position,
                   source,

@@ -1430,12 +1430,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     const items: ContextMenuItem<TabContextMenuAction>[] = [];
     const reference = referenceOfSurface(surface);
     const destination = reference && messageDestination(event.currentTarget);
-    if (destination)
-      items.push({
-        id: "add-to-message",
-        label: gt`Add to message`,
-        ...(destination.title ? { detail: destination.title } : {}),
-      });
+    if (destination) items.push(destination.menuItem(gt`Add to message`));
     if (isPreviewFileSurface(surface) && props.onKeepFile) {
       items.push({ id: "keep-open", label: gt`Keep open` });
     }

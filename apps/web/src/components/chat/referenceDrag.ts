@@ -33,11 +33,13 @@ const DraggedReference = Schema.Union([
   Schema.Struct({ type: Schema.Literal("link"), url: Schema.String, title: Schema.String }),
   Schema.Struct({
     type: Schema.Literal("file"),
+    workspaceRoot: Schema.optional(Schema.String),
     environmentId: Schema.NullOr(EnvironmentId),
     path: Schema.String,
   }),
   Schema.Struct({
     type: Schema.Literal("mention"),
+    workspaceRoot: Schema.optional(Schema.String),
     text: Schema.String,
     environmentId: Schema.NullOr(EnvironmentId),
   }),
@@ -101,6 +103,17 @@ const EMPTY_IMAGE = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABA
 const carriesReference = (transfer: DataTransfer) =>
   nativeDrag !== null && transfer.types.includes(REFERENCE_DRAG_TYPE);
 
+function scopedReference(
+  source: EventTarget | null,
+  reference: DraggedReference,
+): DraggedReference {
+  if ((reference.type !== "file" && reference.type !== "mention") || !isElementOfAnyWindow(source))
+    return reference;
+  const workspaceRoot = source.closest<HTMLElement>("[data-reference-workspace]")?.dataset
+    .referenceWorkspace;
+  return workspaceRoot ? { ...reference, workspaceRoot } : reference;
+}
+
 function dropReference(element: Element, reference: DraggedReference): boolean {
   const { target } = findThreadContextDropTarget(element);
   if (reference.type === "thread") {
@@ -146,7 +159,11 @@ export function startReferenceDrag(view: Document): () => void {
         ? null
         : referenceOfElement(element);
     if (reference === null) return;
-    nativeDrag = { reference, source: view, token: randomUUID() };
+    nativeDrag = {
+      reference: scopedReference(event.target, reference),
+      source: view,
+      token: randomUUID(),
+    };
     event.dataTransfer.setData(REFERENCE_DRAG_TYPE, nativeDrag.token);
     if (!event.dataTransfer.types.includes("text/uri-list")) {
       event.dataTransfer.setData("text/plain", referenceTitle(reference));
@@ -207,9 +224,9 @@ export function startReferenceDrag(view: Document): () => void {
 export function followPointerReferenceDrag(
   event: Event,
   reference: DraggedReference,
-  droppable = true,
 ): (cancelled: boolean) => boolean {
   const view = eventDocument(event);
+  const scoped = scopedReference(event.target, reference);
   const label = { ...dragLabel(reference), view };
   const strip = isElementOfAnyWindow(event.target)
     ? event.target.closest("[data-right-panel-tab-list]")
@@ -219,7 +236,7 @@ export function followPointerReferenceDrag(
     point = { x: move.clientX, y: move.clientY };
     const over = view.elementFromPoint(point.x, point.y);
     const found = findThreadContextDropTarget(over);
-    if (droppable && found.target !== null) {
+    if (found.target !== null) {
       overThreadContextTarget(found, { ...point, ...label });
     } else if (strip === null || !strip.contains(over)) {
       overThreadContextTarget({ target: null }, { ...point, ...label });
@@ -232,18 +249,17 @@ export function followPointerReferenceDrag(
     view.removeEventListener("pointermove", onMove, true);
     endThreadContextDrag();
     const over = point === null ? null : view.elementFromPoint(point.x, point.y);
-    return droppable && !cancelled && over !== null && dropReference(over, reference);
+    return !cancelled && over !== null && dropReference(over, scoped);
   };
 }
 
 export function followPointerFileDrag(
   event: Event,
   reference: Extract<DraggedReference, { type: "file" }>,
-  droppable: boolean,
   onLeave: () => void,
 ) {
   const view = eventDocument(event);
-  const drag = followPointerReferenceDrag(event, reference, droppable);
+  const drag = followPointerReferenceDrag(event, reference);
   const listening = new AbortController();
   const options = { capture: true, signal: listening.signal };
   const end = (cancelled: boolean) => {
@@ -304,7 +320,7 @@ export function useReferenceDrop(
 
 export function messageDestination(source: Element) {
   const doc = source.ownerDocument;
-  const local = source.closest("[data-chat-column]");
+  const local = source.closest("[data-reference-workspace]");
   const selector = "[data-thread-context-drop]";
   const forms = doc.querySelectorAll<HTMLElement>(selector);
   const target =
@@ -315,12 +331,18 @@ export function messageDestination(source: Element) {
     (forms.length === 1 ? forms[0] : null);
   if (!target) return null;
   const key = target.dataset.threadContextDrop;
+  const title = forms.length > 1 ? target.dataset.messageDestination : undefined;
   return {
-    title: forms.length > 1 ? target.dataset.messageDestination : undefined,
+    title,
+    menuItem: (label: string) => ({
+      id: "add-to-message" as const,
+      label,
+      ...(title ? { detail: title } : {}),
+    }),
     add: (reference: DraggedReference) =>
       target.isConnected &&
       target.dataset.threadContextDrop === key &&
-      dropReference(target, reference),
+      dropReference(target, scopedReference(source, reference)),
   };
 }
 
@@ -336,13 +358,7 @@ export function referenceActions(reference: DraggedReference, label: string) {
       event.stopPropagation();
       void api.contextMenu
         .show(
-          [
-            {
-              id: "add-to-message",
-              label,
-              ...(destination.title ? { detail: destination.title } : {}),
-            },
-          ],
+          [destination.menuItem(label)],
           { x: event.clientX, y: event.clientY },
           contextMenuSourceOf(event),
         )

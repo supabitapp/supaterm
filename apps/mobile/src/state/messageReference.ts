@@ -1,3 +1,5 @@
+import { getMessages, msg } from "gt-react-native";
+import * as Dialog from "../components/ui/Dialog";
 import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
   ComposerContextId,
@@ -14,7 +16,7 @@ import { serializeComposerFileLink } from "@supaterm/shared/composerTrigger";
 import { scopedThreadKey } from "../lib/scopedEntities";
 import { uuidv4 } from "../lib/uuid";
 import { pullRequestComposerContext } from "../lib/composerContext";
-import { currentComposerDraftKey } from "./queued-run-edit";
+import { visibleComposerDraftKey } from "./queued-run-edit";
 import { captureComposerDraftInsertion, insertComposerDraftContext } from "./use-composer-drafts";
 
 type Route = { readonly name: string; readonly params?: object };
@@ -73,8 +75,8 @@ function recordFor(
   }
 }
 
-export function addMessageReference(draftKey: string, reference: MessageReference) {
-  const key = currentComposerDraftKey(draftKey);
+function insertMessageReference(draftKey: string, reference: MessageReference) {
+  const key = visibleComposerDraftKey(draftKey);
   const target = captureComposerDraftInsertion(key);
   if (reference.type === "file") {
     return insertComposerDraftContext(
@@ -90,4 +92,10 @@ export function addMessageReference(draftKey: string, reference: MessageReferenc
     { text: formatComposerContextReference(record), context: { version: 1, records: [record] } },
     target,
   );
+}
+
+export function addMessageReference(draftKey: string, reference: MessageReference) {
+  if (!insertMessageReference(draftKey, reference)) {
+    void getMessages().then((m) => Dialog.alert(m(msg("Unable to add to chat"))));
+  }
 }

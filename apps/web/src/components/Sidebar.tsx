@@ -3339,15 +3339,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         const clicked = await settlePromise(() =>
           api.contextMenu.show(
             [
-              ...(destination
-                ? [
-                    {
-                      id: "add-to-message",
-                      label: gt`Add to message`,
-                      ...(destination.title ? { detail: destination.title } : {}),
-                    } as const,
-                  ]
-                : []),
+              ...(destination ? [destination.menuItem(gt`Add to message`)] : []),
               ...buildSidebarThreadMenuItems(
                 {
                   canOperate: readEnvironmentScope(

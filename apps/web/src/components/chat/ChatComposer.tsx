@@ -4458,7 +4458,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     if (reference.type === "thread") return;
     const reject = () => toastManager.add({ type: "error", title: gt`Unable to add to chat` });
     if (reference.type === "file" || reference.type === "mention") {
-      if (reference.environmentId !== null && reference.environmentId !== environmentId) {
+      if (
+        (reference.environmentId !== null && reference.environmentId !== environmentId) ||
+        (reference.workspaceRoot !== undefined && reference.workspaceRoot !== gitCwd)
+      ) {
         reject();
         return;
       }

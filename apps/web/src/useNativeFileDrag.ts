@@ -52,7 +52,7 @@ export function useNativeFileDrag(
           });
         });
       };
-      if (reference) followPointerFileDrag(event.nativeEvent, reference, true, start);
+      if (reference) followPointerFileDrag(event.nativeEvent, reference, start);
       else start();
     },
   };

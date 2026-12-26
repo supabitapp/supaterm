@@ -4290,7 +4290,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       if (actionId === "add-to-message" && props.annotationDraftKey) {
         const thread = resolveLinkedThread(href);
         const presentation = resolveMarkdownLinkPresentation(href);
-        const added = addMessageReference(
+        addMessageReference(
           props.annotationDraftKey,
           thread
             ? {
@@ -4304,7 +4304,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               ? { type: "file", path: formatFilePathPosition(presentation) }
               : { type: "link", url: href, title: "" },
         );
-        if (!added) Dialog.alert(gt`Unable to add to chat`);
         return;
       }
       const skill = enrichedSkillReference(href, props.skills);

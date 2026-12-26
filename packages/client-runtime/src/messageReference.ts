@@ -36,9 +36,11 @@ export function linkReferenceContext(url: string, title: string) {
   } catch {
     return null;
   }
-  const pr = sourceControlClients.parseChangeRequestUrl(url)?.link;
+  const href = /[\s<>]/u.test(url) ? address.href : url;
+  if (href.length > COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS) return null;
+  const pr = sourceControlClients.parseChangeRequestUrl(href)?.link;
   const issue =
-    sourceControlClients.parseIssueUrl(url)?.link ?? parseStandaloneIssueLink(url)?.link;
+    sourceControlClients.parseIssueUrl(href)?.link ?? parseStandaloneIssueLink(href)?.link;
   const number = pr?.number;
   const key = number !== undefined ? `#${number}` : issue?.key.replace(/^\d+$/u, "#$&");
   const written = title.trim();
@@ -53,7 +55,7 @@ export function linkReferenceContext(url: string, title: string) {
     startIndex: 0,
     endIndex: 0,
     rangeLabel: label,
-    text: url,
+    text: href,
     diff: "",
   };
 }

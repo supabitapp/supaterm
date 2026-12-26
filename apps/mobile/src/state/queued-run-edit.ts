@@ -87,6 +87,12 @@ export function activeComposerDraftKey(
     : threadKey;
 }
 
+export function visibleComposerDraftKey(draftKey: string): string {
+  const threadKey = queuedEditThreadKey(draftKey) ?? draftKey;
+  const edit = getQueuedRunEdit(threadKey);
+  return edit === null ? threadKey : queuedEditDraftKey(threadKey, edit.runId);
+}
+
 /** The draft the composer is on now, for a key it held before a prompt opened. */
 export function currentComposerDraftKey(draftKey: string): string {
   const threadKey = queuedEditThreadKey(draftKey);

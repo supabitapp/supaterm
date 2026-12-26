@@ -74,15 +74,7 @@ export function useSideThreadTrigger() {
         event.stopPropagation();
         const destination = options?.reference && messageDestination(event.currentTarget);
         const items = [
-          ...(destination
-            ? [
-                {
-                  id: "add-to-message",
-                  label: gt`Add to message`,
-                  ...(destination.title ? { detail: destination.title } : {}),
-                } as const,
-              ]
-            : []),
+          ...(destination ? [destination.menuItem(gt`Add to message`)] : []),
           ...(view !== window || options?.panel === false
             ? []
             : ([{ id: "panel", label: gt`Open in side panel` }] as const)),

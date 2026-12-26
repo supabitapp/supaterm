@@ -285,15 +285,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
           ...(onCopyFile && !isDirectory
             ? ([{ id: "copy-file", label: gt`Copy file` }] as const)
             : []),
-          ...(destination
-            ? [
-                {
-                  id: "add-to-message",
-                  label: gt`Add to message`,
-                  ...(destination.title ? { detail: destination.title } : {}),
-                } as const,
-              ]
-            : []),
+          ...(destination ? [destination.menuItem(gt`Add to message`)] : []),
           ...copyItems.map(({ id, label }) => ({ id, label })),
         ] as const,
         position,
