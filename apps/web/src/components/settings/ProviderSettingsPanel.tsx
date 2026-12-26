@@ -68,7 +68,7 @@ import {
   usePersistEnvironmentProviderInstanceMutation,
   useUpdateEnvironmentSettings,
   useUpdateEnvironmentModelPreferences,
-  useToggleEnvironmentModelFavorite,
+  useEnvironmentModelFavorites,
 } from "../../hooks/useSettings";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
@@ -347,7 +347,6 @@ function AccessGatedProviderSettings({
 }
 
 const NO_PROJECT_IDS: readonly ProjectId[] = [];
-const NO_FAVORITES: UnifiedSettings["favorites"] = [];
 
 export function EnvironmentProviderSettings({
   environmentId,
@@ -383,7 +382,8 @@ export function EnvironmentProviderSettings({
   const canRefreshProviders = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
   const updateModelPreferences = useUpdateEnvironmentModelPreferences(environmentId);
-  const toggleModelFavorite = useToggleEnvironmentModelFavorite(environmentId);
+  const { favorites, toggleFavorite: toggleModelFavorite } =
+    useEnvironmentModelFavorites(environmentId);
   const persistProviderInstance = usePersistEnvironmentProviderInstanceMutation(environmentId);
   const serverProviders = useAtomValue(providersIgnoringCheckedAtAtom(environmentId));
   // Older servers decode an unknown providerInstances key away, so sending
@@ -638,8 +638,6 @@ export function EnvironmentProviderSettings({
     toggleModelFavorite: stableToggleModelFavorite,
     selectInstance: setSelectedInstanceId,
   };
-  // resolveModelPreferences falls back to a fresh `[]`; keep it stable for the rows.
-  const favorites = settings.favorites.length > 0 ? settings.favorites : NO_FAVORITES;
 
   const renderProviderInstance = (row: ProviderInstanceRowModel, mode: "list" | "editor") => {
     const enablement = resolveProviderInstanceEnablement(
@@ -943,7 +941,7 @@ interface ProviderInstanceRowActions {
     next: boolean | undefined,
   ) => void;
   readonly updateModelPreferences: ReturnType<typeof useUpdateEnvironmentModelPreferences>;
-  readonly toggleModelFavorite: ReturnType<typeof useToggleEnvironmentModelFavorite>;
+  readonly toggleModelFavorite: ReturnType<typeof useEnvironmentModelFavorites>["toggleFavorite"];
   readonly selectInstance: (instanceId: ProviderInstanceId) => void;
 }
 
@@ -1165,7 +1163,7 @@ function ProviderInstanceRow({
         });
       }}
       onToggleFavorite={(model) => {
-        void actions.toggleModelFavorite(instanceId, model);
+        actions.toggleModelFavorite(instanceId, model);
       }}
       onFavoriteModelsChange={(next) => {
         void actions.updateModelPreferences({

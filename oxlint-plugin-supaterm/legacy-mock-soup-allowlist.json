@@ -418,7 +418,6 @@
   "apps/web/src/hooks/useHandleNewThread.test.ts",
   "apps/web/src/hooks/usePickerShortcuts.browser.test.tsx",
   "apps/web/src/hooks/useRightPanelSurfaceClose.browser.test.tsx",
-  "apps/web/src/hooks/useSettings.favorites.browser.test.tsx",
   "apps/web/src/hooks/useSettings.test.ts",
   "apps/web/src/hooks/useTheme.test.ts",
   "apps/web/src/hooks/useThreadActionMenu.test.ts",

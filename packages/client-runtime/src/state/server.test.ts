@@ -1,6 +1,8 @@
 import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import type { ServerConfig, ServerConfigStreamEvent } from "@supaterm/contracts/server";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@supaterm/contracts/settings";
+import { applyServerSettingsPatch } from "@supaterm/shared/serverSettings";
 import { UsageDay, type UsageSummary } from "@supaterm/contracts/usage";
 import { describe, expect, it } from "@effect/vitest";
 import * as Cause from "effect/Cause";
@@ -8,14 +10,17 @@ import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
+import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as RpcClientError from "effect/rpc/RpcClientError";
 import * as Socket from "effect/socket/Socket";
 
+import { createModelFavorites } from "./modelFavorites.ts";
 import {
   diagnosticsHistorySinceTimestamp,
   hydrateUsageSummary,
@@ -53,6 +58,75 @@ const snapshotEvent = (config: ServerConfig): ServerConfigStreamEvent => ({
 });
 
 const ENVIRONMENT_ID = EnvironmentId.make("environment-1");
+
+it.effect("shows the latest favorite through rapid taps, delayed settings and rejected saves", () =>
+  Effect.gen(function* () {
+    const registry = AtomRegistry.make();
+    const settings = Atom.make<ServerSettings>(DEFAULT_SERVER_SETTINGS);
+    const generation = Atom.make(1);
+    const row = { provider: ProviderInstanceId.make("work"), model: "a" };
+    const other = { ...row, model: "b" };
+    const replies: Array<(save: boolean) => void> = [];
+    let durable = DEFAULT_SERVER_SETTINGS;
+    const { modelFavoritesAtom, toggleModelFavorite } = createModelFavorites(
+      () => settings,
+      () => generation,
+      {
+        label: "save",
+        run: (_, { input }) =>
+          Effect.callback<ServerSettings, string>((resume) => {
+            replies.push((save) => {
+              if (!save) return resume(Effect.fail("rejected"));
+              durable = applyServerSettingsPatch(durable, input.patch);
+              resume(Effect.succeed(durable));
+            });
+          }),
+      },
+    );
+    const visible = modelFavoritesAtom(ENVIRONMENT_ID);
+    registry.mount(visible);
+    const toggle = () =>
+      Effect.forkChild(
+        Effect.exit(toggleModelFavorite.run(registry, { environmentId: ENVIRONMENT_ID, ...row })),
+        { startImmediately: true },
+      );
+    const first = yield* toggle();
+    expect(registry.get(visible)).toEqual([row]);
+    const second = yield* toggle();
+    expect(registry.get(visible)).toEqual([]);
+    replies.shift()!(true);
+    yield* Fiber.join(first);
+    expect(durable.favorites).toEqual([row]);
+    replies.shift()!(true);
+    yield* Fiber.join(second);
+    expect(durable.favorites).toEqual([]);
+    registry.set(settings, { ...durable, favorites: [row, other] });
+    expect(registry.get(visible)).toEqual([other]);
+    registry.set(settings, { ...durable, favorites: [other] });
+    durable = { ...durable, favorites: [other, row] };
+    registry.set(settings, durable);
+    expect(registry.get(visible)).toEqual([other, row]);
+
+    const unstar = yield* toggle();
+    expect(registry.get(visible)).toEqual([other]);
+    const restar = yield* toggle();
+    replies.shift()!(true);
+    yield* Fiber.join(unstar);
+    expect(registry.get(visible)).toEqual([other, row]);
+    replies.shift()!(false);
+    yield* Fiber.join(restar);
+    expect(registry.get(visible)).toEqual([other]);
+    registry.set(settings, durable);
+
+    const earlyEcho = yield* toggle();
+    registry.set(settings, { ...durable, favorites: [other, row] });
+    registry.set(settings, durable);
+    replies.shift()!(true);
+    yield* Fiber.join(earlyEcho);
+    expect(registry.get(visible)).toEqual([other]);
+    registry.dispose();
+  }),
+);
 
 describe("update restart reconnect nudges", () => {
   it.effect("retries a desktop commit that was lost before delivery", () =>

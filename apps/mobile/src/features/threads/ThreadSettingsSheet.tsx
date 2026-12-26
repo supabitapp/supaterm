@@ -10,8 +10,7 @@ import type { ProviderOptionSelection } from "@supaterm/contracts/model";
 import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
-import type { ServerSettings } from "@supaterm/contracts/settings";
-import { modelFavoriteChanges, resolveModelFavoriteSlug } from "@supaterm/shared/serverSettings";
+import { resolveModelFavoriteSlug } from "@supaterm/shared/serverSettings";
 import type { LegendListRenderItemProps } from "@legendapp/list/react-native";
 import { RegistryContext, useAtomMount, useAtomValue } from "@effect/atom-react";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
@@ -26,7 +25,6 @@ import {
 } from "@react-navigation/native";
 import { type NativeStackNavigationProp } from "@react-navigation/native-stack";
 import * as Haptics from "expo-haptics";
-import * as AsyncResult from "effect/reactivity/AsyncResult";
 import {
   createContext,
   use,
@@ -139,10 +137,6 @@ const THREAD_SETTINGS_MAINTAIN_VISIBLE_CONTENT_POSITION = {
   data: false,
   size: true,
 } as const;
-const EMPTY_MODEL_FAVORITES: ReadonlyArray<{
-  readonly provider: ProviderInstanceId;
-  readonly model: string;
-}> = [];
 const FAVORITES_SECTION_KEY = "section:favorites";
 
 function ProviderHeader(props: {
@@ -362,7 +356,6 @@ function ThreadSettingsSessionProvider(
 ) {
   const gt = useGT();
   const messages = useMessages();
-  const registry = use(RegistryContext);
   const [manageHidden, setManageHidden] = useState(false);
   const { config, providerGroups, isApplied, appliedModel, options } = useThreadSettingsModel(
     props,
@@ -370,69 +363,27 @@ function ThreadSettingsSessionProvider(
   );
   const settings = config?.settings;
   const pendingHidden = useRef(new Set<string>());
-  const pendingFavorites = useRef(
-    new Map<string, { favorite: boolean; settings: ServerSettings; pending: boolean }>(),
-  );
   const [pendingHiddenKeys, setPendingHiddenKeys] = useState<ReadonlySet<string>>(() => new Set());
-  const favoritesLoaded = settings !== undefined;
-  const modelFavorites = settings?.favorites ?? EMPTY_MODEL_FAVORITES;
+  const modelFavorites = useAtomValue(serverEnvironment.modelFavoritesAtom(props.environmentId));
+  const favoritesLoaded = modelFavorites !== null;
+  const toggle = useAtomCommand(serverEnvironment.toggleModelFavorite, "model favorites update");
   const saveSettings = useAtomCommand(serverEnvironment.updateSettings, "model favorites update");
   // A favorite saved under an alias sits on its catalog row, in the catalog the rows come from.
   const catalogProviders = serverConfigForCwd(config, props.cwd)?.providers ?? [];
   const favoriteKeys = new Set(
-    modelFavorites.map((favorite) =>
+    modelFavorites?.map((favorite) =>
       modelFavoriteKey(favorite.provider, resolveModelFavoriteSlug(catalogProviders, favorite)),
     ),
   );
-  const toggleFavorite = async (option: ModelOption) => {
-    const environmentId = props.environmentId;
-    if (!favoritesLoaded || !environmentId) return;
-    const currentConfig = registry.get(environmentServerConfigsAtom).get(environmentId);
-    const currentSettings = currentConfig?.settings;
-    if (!currentSettings) return;
-    const providers = serverConfigForCwd(currentConfig, props.cwd)?.providers ?? [];
-    const row = { provider: option.selection.instanceId, model: option.slug };
-    const favorites = currentSettings.favorites;
-    const key = JSON.stringify([environmentId, option.selection.instanceId, option.slug]);
-    const previous = pendingFavorites.current.get(key);
-    const previousFavorite =
-      previous && (previous.pending || previous.settings.favorites === currentSettings.favorites)
-        ? previous.favorite
-        : favorites.some(
-            (favorite) =>
-              favorite.provider === row.provider &&
-              resolveModelFavoriteSlug(providers, favorite) === row.model,
-          );
-    const pending = { favorite: !previousFavorite, settings: currentSettings, pending: true };
-    pendingFavorites.current.set(key, pending);
+  const toggleFavorite = (option: ModelOption) => {
+    if (!favoritesLoaded || !props.environmentId) return;
     void Haptics.selectionAsync();
-    const result = await saveSettings({
-      environmentId: environmentId,
-      input: {
-        patch: {
-          setModelFavorites: modelFavoriteChanges(providers, favorites, row, pending.favorite),
-        },
-      },
+    void toggle({
+      environmentId: props.environmentId,
+      provider: option.selection.instanceId,
+      model: option.slug,
+      providers: catalogProviders,
     });
-    if (
-      AsyncResult.isSuccess(result) &&
-      registry.get(environmentServerConfigsAtom).get(environmentId)?.settings.favorites ===
-        currentSettings.favorites
-    ) {
-      pending.pending = false;
-    }
-    if (pending.pending && pendingFavorites.current.get(key) === pending) {
-      if (
-        previous &&
-        !previous.pending &&
-        registry.get(environmentServerConfigsAtom).get(environmentId)?.settings.favorites ===
-          previous.settings.favorites
-      ) {
-        pendingFavorites.current.set(key, previous);
-      } else {
-        pendingFavorites.current.delete(key);
-      }
-    }
   };
   const toggleHidden = (option: ModelOption) => {
     if (

@@ -1,7 +1,7 @@
 import { appAtomRegistry } from "../rpc/atomRegistry";
-import { useRef, useSyncExternalStore, use } from "react";
+import { useSyncExternalStore } from "react";
 import { useSyncExternalStoreWithSelector } from "use-sync-external-store/with-selector";
-import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import { useAtomValue } from "@effect/atom-react";
 import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type {
@@ -29,7 +29,6 @@ import { ensureLocalApi } from "~/localApi";
 import { subscribeBrowserClientSettingsWrites } from "~/clientPersistenceStorage";
 import * as Equal from "effect/Equal";
 import * as Struct from "effect/Struct";
-import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { toastManager } from "~/components/ui/toast";
 import { isRelayCompanion } from "~/lib/relayCompanion";
@@ -361,65 +360,17 @@ export function useUpdateEnvironmentModelPreferences(environmentId: EnvironmentI
   };
 }
 
-/** Send the desired state so two clients adding a favorite do not cancel each other. */
-export function useToggleEnvironmentModelFavorite(environmentId: EnvironmentId | null) {
-  const registry = use(RegistryContext);
-  const pendingFavorites = useRef(
-    new Map<string, { favorite: boolean; settings: ServerSettings; pending: boolean }>(),
-  );
-  const save = useUpdateEnvironmentModelPreferences(environmentId);
-  return async (provider: ProviderInstanceId, model: string) => {
-    if (!environmentId) return;
-    const settingsAtom = serverEnvironment.settingsValueAtom(environmentId);
-    const currentSettings = registry.get(settingsAtom);
-    if (!currentSettings) return;
-    const favorites = currentSettings.favorites;
-    const key = JSON.stringify([environmentId, provider, model]);
-    const previous = pendingFavorites.current.get(key);
-    // Keep the acknowledged choice until the config stream catches up with the RPC reply.
-    const previousFavorite =
-      previous && (previous.pending || previous.settings.favorites === currentSettings.favorites)
-        ? previous.favorite
-        : favorites.some((favorite) => favorite.provider === provider && favorite.model === model);
-    const pending = {
-      favorite: !previousFavorite,
-      settings: currentSettings,
-      pending: true,
-    };
-    pendingFavorites.current.set(key, pending);
-    // save settles into a result and never rejects, so the rollback below always runs.
-    const result = await save({
-      setModelFavorites: [{ provider, model, favorite: pending.favorite }],
-    });
-    if (
-      result &&
-      AsyncResult.isSuccess(result) &&
-      registry.get(settingsAtom)?.favorites === currentSettings.favorites
-    ) {
-      pending.pending = false;
-    }
-    if (pending.pending && pendingFavorites.current.get(key) === pending) {
-      if (
-        previous &&
-        !previous.pending &&
-        registry.get(settingsAtom)?.favorites === previous.settings.favorites
-      ) {
-        pendingFavorites.current.set(key, previous);
-      } else {
-        pendingFavorites.current.delete(key);
-      }
-    }
-  };
-}
-
 const noEnvironmentSettingsAtom = Atom.make<ServerSettings | null>(null);
 
-export function useEnvironmentModelPreferences(environmentId: EnvironmentId | null) {
-  const settings = useAtomValue(
-    environmentId ? serverEnvironment.settingsValueAtom(environmentId) : noEnvironmentSettingsAtom,
-  );
-  const { favorites, providerModelPreferences } = settings ?? DEFAULT_SERVER_SETTINGS;
-  return { favorites, providerModelPreferences };
+export function useEnvironmentModelFavorites(environmentId: EnvironmentId | null) {
+  const favorites = useAtomValue(serverEnvironment.modelFavoritesAtom(environmentId));
+  const toggle = useAtomCommand(serverEnvironment.toggleModelFavorite, "model preferences update");
+  return {
+    favorites: favorites ?? DEFAULT_SERVER_SETTINGS.favorites,
+    toggleFavorite: (provider: ProviderInstanceId, model: string) => {
+      if (environmentId) void toggle({ environmentId, provider, model });
+    },
+  };
 }
 
 export function readEnvironmentSettings(environmentId: EnvironmentId): UnifiedSettings {

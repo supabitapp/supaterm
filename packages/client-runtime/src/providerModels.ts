@@ -1,16 +1,11 @@
 import { isManagedSettingPath, type ManagedPolicySummary } from "@supaterm/contracts/managedPolicy";
 import type { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import type { ServerProvider, ServerProviderModel } from "@supaterm/contracts/server";
-import type {
-  ModelPreferences,
-  ServerSettings,
-  ServerSettingsPatch,
-} from "@supaterm/contracts/settings";
+import type { ServerSettings, ServerSettingsPatch } from "@supaterm/contracts/settings";
 import { filterCustomModelCapabilities, type CustomModelDefinition } from "@supaterm/shared/model";
 import { foldSearchText } from "@supaterm/shared/path";
 import {
   applyServerSettingsPatch,
-  modelFavoriteChanges,
   resolveModelFavoriteSlug,
 } from "@supaterm/shared/serverSettings";
 import { type M, type Msg, msg, part, plural } from "gt-i18n";
@@ -271,7 +266,6 @@ export function providerModelLists({
   const customModels = readInstanceCustomModels(description.instance);
   return {
     customModels,
-    favorites,
     models: providerModelsForDisplay(
       description.provider?.models,
       customModels,
@@ -328,16 +322,6 @@ export const orderModelsPatch = (
   provider: ProviderInstanceId,
   modelOrder: ReadonlyArray<string>,
 ): ServerSettingsPatch => ({ setProviderModelOrder: { provider, modelOrder } });
-
-export const favoriteModelPatch = (
-  providers: ReadonlyArray<ServerProvider>,
-  favorites: ModelPreferences["favorites"],
-  provider: ProviderInstanceId,
-  model: string,
-  favorite: boolean,
-): ServerSettingsPatch => ({
-  setModelFavorites: modelFavoriteChanges(providers, favorites, { provider, model }, favorite),
-});
 
 /** A removed custom model also leaves the saved order and the favorites that can be changed. */
 export function forgetModelPatch(
