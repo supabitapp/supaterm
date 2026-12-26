@@ -42,6 +42,10 @@ consume the runtime. Keeping retry and session ownership here prevents competing
   new socket here could deliver queued commands or count the phone as a viewer. A replayable
   cursor can still be stale, so only an exact match against the event log and its head lets
   the worker skip a snapshot.
+- On iOS, Expo starts JavaScript when a window scene connects. A background launch after
+  eviction can have no scene and no JavaScript task manager. Our [Expo patch](../../patches/expo-task-manager@58.0.17.patch)
+  lets this wake finish with no data so the scheduler can try again. Queuing work until the
+  next window opens would let the task expire. Revisit the patch if Expo adds a headless loader.
 - The [registry](../../packages/client-runtime/src/connection/registry.ts) scopes connections by
   environment. An involuntary disconnect keeps the registration and cached projections; explicit
   removal closes the scope and clears credentials, caches, and drafts.
