@@ -142,24 +142,22 @@ export function ConnectionDiagnosisPanel({
   });
   return (
     <div className="mt-2 grid gap-3 border-t border-border/50 pt-2 text-xs">
-      {!diagnosis.isError || diagnosis.retryAttempt !== null ? (
-        <div className="grid gap-0.5 text-muted-foreground">
-          {!diagnosis.isError ? <p className="text-foreground">{diagnosis.headline}</p> : null}
-          {diagnosis.retryAttempt !== null ? (
-            <p>
-              <T>
-                attempt <Var>{diagnosis.retryAttempt}</Var>
-              </T>
-              {retryAt !== null ? (
-                <>
-                  {" "}
-                  · <RetryCountdown retryAt={retryAt} />
-                </>
-              ) : null}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
+      <div className="grid gap-0.5 text-muted-foreground empty:hidden">
+        {!diagnosis.isError ? <p className="text-foreground">{diagnosis.headline}</p> : null}
+        {diagnosis.retryAttempt !== null ? (
+          <p>
+            <T>
+              attempt <Var>{diagnosis.retryAttempt}</Var>
+            </T>
+            {retryAt !== null ? (
+              <span>
+                {" "}
+                · <RetryCountdown retryAt={retryAt} />
+              </span>
+            ) : null}
+          </p>
+        ) : null}
+      </div>
       <ol className="grid gap-0.5">
         {diagnosis.hops.map((hop) => (
           <li

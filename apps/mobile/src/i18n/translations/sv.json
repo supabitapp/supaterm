@@ -1906,7 +1906,7 @@
   "4763a31cc2958f08": "Trådar du arkiverar visas här.",
   "47695bb31ef02da2": "De trådarna och eventuella arkiverade trådar tas bort från Supaterm. Leverantörssessioner behålls.",
   "476fd625ccf17b09": "Inga miljöer anslutna",
-  "c23aaf46852f93e2": "Supaterm återansluter automatiskt.",
+  "6fd47f01d66eee7d": "Aktiverade miljöer återansluts automatiskt.",
   "47719334d5ef34c0": ["Länken från ", ["via"], " till ", ["label"], " har gått ut"],
   "477da4673de3dc5d": "För många kontextobjekt",
   "47918b4364fd4f57": "Terminal",

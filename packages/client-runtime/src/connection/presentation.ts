@@ -36,6 +36,7 @@ export type EnvironmentConnectionPhase =
 
 export interface EnvironmentConnectionPresentation {
   readonly phase: EnvironmentConnectionPhase;
+  readonly isError?: true;
   readonly error: string | null;
   /** `error` as marked text, when the failure carries it. Read both through `connectionErrorText`. */
   readonly i18nError?: MarkedText;
@@ -61,10 +62,19 @@ export function isEnvironmentConnected(environment: EnvironmentPresentation | nu
   return environment?.connection.phase === "connected";
 }
 
+export function isDeviceOffline(state: SupervisorConnectionState): boolean {
+  return state.phase === "offline" || (state.phase !== "blocked" && state.network === "offline");
+}
+
 function failureError(
-  failure: SupervisorConnectionState["lastFailure"],
-): Pick<EnvironmentConnectionPresentation, "error" | "i18nError" | "traceId"> {
+  state: SupervisorConnectionState,
+): Omit<EnvironmentConnectionPresentation, "phase"> {
+  const failure = state.lastFailure;
+  const isError =
+    !isDeviceOffline(state) &&
+    (failure?._tag === "ConnectionBlockedError" || failure?.failureCause === "server_error");
   return {
+    ...(isError ? { isError: true } : {}),
     error: failure?.message ?? null,
     ...(failure?.i18nMessage !== undefined ? { i18nError: failure.i18nMessage } : {}),
     traceId: failure?.traceId ?? null,
@@ -82,7 +92,7 @@ export function presentConnectionState(
     case "connecting":
       return {
         phase: state.attempt <= 1 && state.lastFailure === null ? "connecting" : "reconnecting",
-        ...failureError(state.lastFailure),
+        ...failureError(state),
       };
     case "connected":
       return state.heldOffline === true
@@ -91,12 +101,12 @@ export function presentConnectionState(
     case "backoff":
       return {
         phase: "reconnecting",
-        ...failureError(state.lastFailure),
+        ...failureError(state),
       };
     case "blocked":
       return {
         phase: state.lastFailure?.reason === "unsupported" ? "unsupported" : "error",
-        ...failureError(state.lastFailure),
+        ...failureError(state),
       };
   }
 }

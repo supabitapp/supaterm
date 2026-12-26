@@ -159,7 +159,7 @@ export function providerEnvironmentUnavailableText(
         : resolve(msg("Provider settings are unavailable")),
     description: connectionStatusTitle(environment.connection, resolve),
     error:
-      environment.connection.phase === "reconnecting"
+      environment.connection.phase === "reconnecting" && !environment.connection.isError
         ? null
         : connectionErrorText(environment.connection, resolve),
   };

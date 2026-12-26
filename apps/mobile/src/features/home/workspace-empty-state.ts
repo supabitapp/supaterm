@@ -61,7 +61,7 @@ function resolveMissingShellEmptyState(
       if (phase.reason === "offline") {
         return {
           title: resolve(msg("You are offline")),
-          detail: resolve(msg("Supaterm will reconnect automatically.")),
+          detail: resolve(msg("Enabled environments reconnect automatically.")),
           loading: false,
         };
       }

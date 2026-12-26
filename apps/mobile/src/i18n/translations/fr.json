@@ -2015,7 +2015,7 @@
   "4763a31cc2958f08": "Les fils que vous archivez apparaîtront ici.",
   "47695bb31ef02da2": "Ces fils et tous les fils archivés sont supprimés de Supaterm. Les sessions du fournisseur sont conservées.",
   "476fd625ccf17b09": "Aucun environnement connecté",
-  "c23aaf46852f93e2": "Supaterm se reconnectera automatiquement.",
+  "6fd47f01d66eee7d": "Les environnements activés se reconnectent automatiquement.",
   "47719334d5ef34c0": ["L’association de ", ["via"], " à ", ["label"], " a expiré"],
   "477da4673de3dc5d": "Trop d’éléments de contexte",
   "47918b4364fd4f57": "Terminal",

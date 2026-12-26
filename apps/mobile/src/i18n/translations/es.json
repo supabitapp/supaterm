@@ -1985,7 +1985,7 @@
   "4763a31cc2958f08": "Los hilos que archives aparecerán aquí.",
   "47695bb31ef02da2": "Esos hilos y los hilos archivados se eliminan de Supaterm. Las sesiones del proveedor se conservan.",
   "476fd625ccf17b09": "No hay entornos conectados",
-  "c23aaf46852f93e2": "Supaterm se volverá a conectar automáticamente.",
+  "6fd47f01d66eee7d": "Los entornos habilitados se vuelven a conectar automáticamente.",
   "47719334d5ef34c0": ["El vínculo de ", ["via"], " a ", ["label"], " ha caducado"],
   "477da4673de3dc5d": "Demasiados elementos de contexto",
   "47918b4364fd4f57": "Terminal",

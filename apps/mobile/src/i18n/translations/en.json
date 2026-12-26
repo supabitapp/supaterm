@@ -1860,7 +1860,7 @@
   "4763a31cc2958f08": "Threads you archive will appear here.",
   "47695bb31ef02da2": "Those threads and any archived threads are deleted from Supaterm. Provider sessions are kept.",
   "476fd625ccf17b09": "No environments connected",
-  "c23aaf46852f93e2": "Supaterm will reconnect automatically.",
+  "6fd47f01d66eee7d": "Enabled environments reconnect automatically.",
   "47719334d5ef34c0": ["The link from ", ["via"], " to ", ["label"], " expired"],
   "477da4673de3dc5d": "Too many context items",
   "47918b4364fd4f57": "Terminal",

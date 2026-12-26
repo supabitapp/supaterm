@@ -6,7 +6,7 @@ import type {
   ConnectionHop,
   SupervisorConnectionState,
 } from "./model.ts";
-import { presentConnectionState } from "./presentation.ts";
+import { isDeviceOffline, presentConnectionState } from "./presentation.ts";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -42,7 +42,7 @@ interface Located {
 
 function locate(input: ConnectionDiagnosisInput): Located | null {
   const failure = input.state.lastFailure;
-  if (input.state.network === "offline" || input.state.phase === "offline") {
+  if (isDeviceOffline(input.state)) {
     return { hop: "device", cause: "offline" };
   }
   if (failure?._tag === "ConnectionBlockedError" && failure.serverUpdateRequired) {
@@ -236,13 +236,11 @@ export function presentConnectionDiagnosis(
   add("Host version", input.serverVersion);
   add("Error", failure?.detail);
   add("Trace ID", failure?.traceId);
+  const connection = presentConnectionState(input.state);
   return {
     headline: headline(host, located, failure, resolve),
-    isError:
-      located.cause !== "offline" &&
-      (failure?._tag === "ConnectionBlockedError" || located.cause === "server_error"),
-    retryAttempt:
-      presentConnectionState(input.state).phase === "reconnecting" ? input.state.attempt : null,
+    isError: connection.isError === true,
+    retryAttempt: connection.phase === "reconnecting" ? input.state.attempt : null,
     hops,
     steps: steps(host, located, failure, resolve),
     facts,
