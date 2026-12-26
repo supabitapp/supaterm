@@ -268,7 +268,11 @@ describe("linkPairing", () => {
       linkPairing({ ...ready, machine, access: "pending", prepared: false });
     expect(reason(saved({ phase: "reconnecting", error: "refused" }))).toEqual({
       kind: "unavailable",
-      reason: "offline",
+      reason: "reconnecting",
+    });
+    expect(reason(saved({ phase: "offline" }))).toMatchObject({ reason: "offline" });
+    expect(reason(saved({ phase: "reconnecting", isError: true }))).toMatchObject({
+      reason: "failed",
     });
     expect(reason(saved({}, false))).toEqual({ kind: "unavailable", reason: "disabled" });
     expect(reason(saved({ phase: "error" }))).toMatchObject({ reason: "failed" });
@@ -280,7 +284,7 @@ describe("linkPairing", () => {
     // A saved machine with no address yet still says it is away, so Reconnect can find one.
     expect(
       linkPairing({ ...ready, machine: saved({ phase: "reconnecting" }), needsAddress: true }),
-    ).toMatchObject({ kind: "unavailable", reason: "offline" });
+    ).toMatchObject({ kind: "unavailable", reason: "reconnecting" });
   });
 
   it("uses a typed code across connection changes, and asking to paste only while it must", () => {

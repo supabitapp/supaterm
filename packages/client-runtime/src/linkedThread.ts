@@ -152,9 +152,9 @@ const isLinkedThreadUnreachable = (error: unknown): boolean =>
 
 export interface LinkedThreadFailure {
   readonly title: string;
-  readonly detail: string;
-  /** Whether reading again can succeed without the user changing something first. */
+  readonly detail: string | null;
   readonly retryable: boolean;
+  readonly reconnecting?: true;
 }
 
 /**
@@ -178,45 +178,61 @@ export function linkedThreadFailure(
       retryable: true,
     };
   }
-  const retryable = isLinkedThreadUnreachable(error);
   const label = hasStringField(error, "label") ? error.label : names.label;
   const reason = hasStringField(error, "reason") ? error.reason : "";
   switch (reason) {
+    case "unreachable":
+      if (
+        ("serverError" in error && error.serverError === true) ||
+        ("label" in error && error.label === null)
+      ) {
+        return {
+          title: resolve(msg`Could not read this thread through ${{ via }}`),
+          detail: serverMessage,
+          retryable: true,
+        };
+      }
+      return {
+        title: resolve(msg`Reconnecting to ${{ environment: label }}`),
+        detail: null,
+        retryable: true,
+        reconnecting: true,
+      };
     case "unknown_link":
       return {
         title: resolve(msg`${{ via }} is no longer linked to ${{ label }}`),
         detail: resolve(msg("Open Linked environments in Settings and link it again.")),
-        retryable,
+        retryable: false,
       };
     case "expired":
       return {
         title: resolve(msg`The link from ${{ via }} to ${{ label }} expired`),
         detail: resolve(msg("Open Linked environments in Settings and link it again.")),
-        retryable,
+        retryable: false,
       };
     case "rejected":
       return {
         title: resolve(msg`${{ label }} refused the read`),
         detail: serverMessage,
-        retryable,
+        retryable: false,
       };
     case "thread_not_found":
       return {
         title: resolve(msg`This thread is no longer on ${{ label }}`),
         detail: resolve(msg("It may have been deleted there.")),
-        retryable,
+        retryable: false,
       };
     case "incompatible":
       return {
         title: resolve(msg`${{ label }} needs an update`),
         detail: serverMessage,
-        retryable,
+        retryable: false,
       };
     default:
       return {
         title: resolve(msg`${{ label }} is not answering ${{ via }}`),
         detail: serverMessage,
-        retryable,
+        retryable: false,
       };
   }
 }

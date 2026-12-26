@@ -361,7 +361,7 @@ export type LinkPairing =
   | { readonly kind: "checking" }
   | {
       readonly kind: "unavailable";
-      readonly reason: "disabled" | "connecting" | "failed" | "offline";
+      readonly reason: "disabled" | "connecting" | "reconnecting" | "failed" | "offline";
     }
   | { readonly kind: "manual"; readonly denied: boolean };
 
@@ -416,17 +416,13 @@ const automaticPairing = (input: LinkPairingInput): LinkPairing => {
   if (saved === null) return { kind: "manual", denied: false };
   if (!saved.enabled) return { kind: "unavailable", reason: "disabled" };
   const { connection } = saved;
-  if (connection.phase !== "connected") {
-    return {
-      kind: "unavailable",
-      reason:
-        connection.phase === "connecting"
-          ? "connecting"
-          : connection.phase === "error" || connection.phase === "unsupported"
-            ? "failed"
-            : "offline",
-    };
+  if (connection.isError || connection.phase === "error" || connection.phase === "unsupported") {
+    return { kind: "unavailable", reason: "failed" };
   }
+  if (connection.phase === "connecting" || connection.phase === "reconnecting") {
+    return { kind: "unavailable", reason: connection.phase };
+  }
+  if (connection.phase !== "connected") return { kind: "unavailable", reason: "offline" };
   if (input.needsAddress || input.mintFailed) return { kind: "manual", denied: false };
   if (!input.prepared || input.access === "pending") return { kind: "checking" };
   return input.access === "granted" ? { kind: "mint" } : { kind: "manual", denied: true };
@@ -457,6 +453,12 @@ export function linkPairingNotice(
       };
     case "connecting":
       return { title: resolve(msg`Connecting to ${{ target }}…`), detail: null, reconnect: false };
+    case "reconnecting":
+      return {
+        title: resolve(msg`Reconnecting to ${{ environment: target }}`),
+        detail: null,
+        reconnect: true,
+      };
     case "failed":
       return {
         title: resolve(msg`Could not connect to ${{ target }}.`),
@@ -465,10 +467,8 @@ export function linkPairingNotice(
       };
     case "offline":
       return {
-        title: resolve(msg`${{ target }} is not online in Supaterm.`),
-        detail: resolve(
-          msg("Start Supaterm there, then reconnect to link without a pairing code."),
-        ),
+        title: resolve(msg`${{ host: target }} is offline`),
+        detail: null,
         reconnect: true,
       };
   }

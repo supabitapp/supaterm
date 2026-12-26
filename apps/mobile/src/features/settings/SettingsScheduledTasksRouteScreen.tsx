@@ -962,7 +962,7 @@ function TaskForm({
         ) : null}
 
         {environmentUnavailable ? (
-          <SettingsNote tone="danger">
+          <SettingsNote live>
             <T>This environment is disconnected. Reconnect before saving.</T>
           </SettingsNote>
         ) : null}

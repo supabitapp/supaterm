@@ -90,6 +90,7 @@ const fromLinkError = (error: PeerLinkError, label: string) =>
         : "unreachable",
     label,
     message: error.message,
+    ...(error.reason === "storage" || error.reason === "disabled" ? { serverError: true } : {}),
     cause: error,
   });
 
@@ -120,7 +121,12 @@ const fromStatus = (status: number, code: string | undefined, label: string) => 
           : `${label} refused the read. Its link may have been revoked there; link it again.`,
     });
   }
-  return unreachable(label, `HTTP ${status}`);
+  return new PeerLinkThreadReadError({
+    reason: "unreachable",
+    serverError: true,
+    label,
+    message: `${label} returned HTTP ${status}.`,
+  });
 };
 
 const make = Effect.gen(function* () {
@@ -151,6 +157,7 @@ const make = Effect.gen(function* () {
           new PeerLinkThreadReadError({
             reason: "unreachable",
             label: null,
+            serverError: true,
             message: "This environment could not read its links.",
             cause: error,
           }),

@@ -67,8 +67,13 @@ export function LinkPairingWait({
       : retryNow(machine.environmentId);
   return (
     <div className="space-y-1.5">
-      <Alert variant={pairing.kind === "unavailable" ? "warning" : "default"} role="status">
-        {pairing.kind === "unavailable" ? <CloudOffIcon aria-hidden /> : null}
+      <Alert
+        variant={
+          pairing.kind === "unavailable" && pairing.reason === "failed" ? "warning" : "default"
+        }
+        role="status"
+      >
+        {notice.reconnect ? <CloudOffIcon aria-hidden /> : null}
         <AlertTitle>{notice.title}</AlertTitle>
         {notice.detail === null ? null : <AlertDescription>{notice.detail}</AlertDescription>}
         {notice.reconnect ? (

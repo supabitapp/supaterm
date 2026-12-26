@@ -894,13 +894,13 @@ export function AutomationEditorDialog({
 
         <DialogPanel>
           <fieldset disabled={saving || !canOperate} className="space-y-5 pt-2">
-            {!canOperate ? (
+            {connected && !canOperate ? (
               <p className="text-sm text-muted-foreground">
                 <T>This connection does not have permission to manage automations.</T>
               </p>
             ) : null}
             {!connected ? (
-              <p className="text-sm text-destructive">
+              <p className="text-sm text-muted-foreground" role="status">
                 <T>Reconnect this environment before saving.</T>
               </p>
             ) : null}

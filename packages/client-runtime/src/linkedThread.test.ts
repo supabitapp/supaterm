@@ -25,6 +25,7 @@ import * as TestClock from "effect/testing/TestClock";
 import {
   connectLinkedEnvironment,
   followLinkedThread,
+  linkedThreadFailure,
   LINKED_THREAD_RETRY_MS,
   type LinkedThreadView,
 } from "./linkedThread.ts";
@@ -56,6 +57,22 @@ const retitled = (sequence: number, title: string): OrchestrationV2ThreadStreamI
 const failure = (reason: string) => ({ _tag: "PeerLinkThreadReadError", reason });
 const titleOf = (view: LinkedThreadView) => view.thread.projection?.thread.title ?? null;
 
+it("keeps server failures visible even when the linked thread retries", () => {
+  const message = "This environment could not read its links.";
+  for (const fields of [{ label: null }, { label: "Studio", serverError: true }]) {
+    expect(
+      linkedThreadFailure(
+        { ...failure("unreachable"), ...fields, message },
+        { via: "Local", label: "Studio" },
+      ),
+    ).toEqual({
+      title: "Could not read this thread through Local",
+      detail: message,
+      retryable: true,
+    });
+  }
+});
+
 it.effect("keeps what it read while a linked environment is out of reach, and asks it again", () =>
   Effect.gen(function* () {
     const attempts = [
@@ -80,6 +97,12 @@ it.effect("keeps what it read while a linked environment is out of reach, and as
     // Out of reach: the thread stays as read, with the reason beside it.
     const waiting = yield* Queue.take(views);
     expect([titleOf(waiting), waiting.error]).toEqual(["Renamed", failure("unreachable")]);
+    expect(linkedThreadFailure(waiting.error, { via: "Local", label: "Studio" })).toEqual({
+      title: "Reconnecting to Studio",
+      detail: null,
+      retryable: true,
+      reconnecting: true,
+    });
     expect(opened).toBe(1);
 
     yield* TestClock.adjust(LINKED_THREAD_RETRY_MS);
