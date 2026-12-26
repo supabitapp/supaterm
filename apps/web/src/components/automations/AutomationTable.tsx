@@ -17,6 +17,7 @@ import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { OrchestrationV2ThreadReference } from "@supaterm/contracts/orchestrationV2";
 import { type ScheduledTask, reportedScheduledRunStatus } from "@supaterm/contracts/scheduledTask";
+import type { LiveScheduledTask } from "@supaterm/client-runtime/state/server";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import {
   isAtomCommandInterrupted,
@@ -58,7 +59,7 @@ const WIDE_COLUMN = "hidden @4xl/automations:table-cell";
 export interface AutomationTableEntry {
   readonly environmentId: EnvironmentId;
   readonly environmentLabel: string;
-  readonly task: ScheduledTask;
+  readonly task: LiveScheduledTask;
   /** The server's IANA zone for fixed-time schedules; absent from older servers. */
   readonly timeZone: string | undefined;
   readonly project: SidebarProjectSnapshot | null;
@@ -176,7 +177,9 @@ function AutomationRow({
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const threadRef = task.threadId ? scopeThreadRef(environmentId, task.threadId) : null;
   const [deliveries, setDeliveries] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [acting, setActing] = useState(false);
+  const busy = acting || task.togglePending === true;
+  const canEdit = canOperate && !task.togglePending;
   const confirm = useInlineConfirm<"delete">();
   const toggle = useAtomCommand(serverEnvironment.setScheduledTaskEnabled, {
     label: "scheduled task enabled",
@@ -188,18 +191,18 @@ function AutomationRow({
     label: "scheduled task delete",
   });
   const edit = () => {
-    if (readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) onEdit();
+    if (canEdit && readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) onEdit();
   };
-  const act = async (action: "toggle" | "run" | "delete") => {
+  const act = async (action: "run" | "delete" | { enabled: boolean }) => {
     if (busy || !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return;
-    setBusy(true);
-    const result =
-      action === "toggle"
-        ? await toggle({ environmentId, input: { id: task.id, enabled: !task.enabled } })
-        : action === "run"
-          ? await run({ environmentId, input: { id: task.id } })
-          : await remove({ environmentId, input: { id: task.id } });
-    setBusy(false);
+    const isToggle = typeof action === "object";
+    if (!isToggle) setActing(true);
+    const result = isToggle
+      ? await toggle({ environmentId, input: { id: task.id, enabled: action.enabled } })
+      : action === "run"
+        ? await run({ environmentId, input: { id: task.id } })
+        : await remove({ environmentId, input: { id: task.id } });
+    if (!isToggle) setActing(false);
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       toastManager.add(
         stackedThreadToast({
@@ -223,7 +226,7 @@ function AutomationRow({
     },
     className: cn(
       "block max-w-full truncate rounded-sm text-start text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-      canOperate && "cursor-pointer",
+      canEdit && "cursor-pointer",
       task.enabled ? "text-foreground" : "text-muted-foreground",
     ),
   };
@@ -232,7 +235,7 @@ function AutomationRow({
 
   return (
     <TableRow
-      className={cn(canOperate && "cursor-pointer")}
+      className={cn(canEdit && "cursor-pointer")}
       onClick={(event) => {
         // Controls in the row and its portaled menu handle their own clicks.
         if (
@@ -249,7 +252,7 @@ function AutomationRow({
         <div className="ms-2">
           <SharedTooltipTrigger
             render={
-              canOperate ? (
+              canEdit ? (
                 <button {...titleProps} type="button" onClick={edit} />
               ) : (
                 <span {...titleProps} tabIndex={titleClipped ? 0 : undefined} />
@@ -343,15 +346,18 @@ function AutomationRow({
       </TableCell>
       <TableCell>
         <span className="tabular-nums text-muted-foreground">
-          {task.enabled && task.nextRunAt
-            ? relativeLabel(task.nextRunAt, now, m)
-            : nextRunLabel(task, now, m)}
+          {task.togglePending
+            ? gt`Updating…`
+            : task.enabled && task.nextRunAt
+              ? relativeLabel(task.nextRunAt, now, m)
+              : nextRunLabel(task, now, m)}
         </span>
       </TableCell>
       <TableCell>
         <span className="flex items-center">
           <Switch
             checked={task.enabled}
+            aria-busy={task.togglePending}
             disabled={busy || !canOperate || (!task.enabled && !!task.blockedByPolicy)}
             hitArea="comfortable"
             aria-label={
@@ -359,7 +365,7 @@ function AutomationRow({
                 ? gt`Pause ${{ title: task.title }}`
                 : gt`Resume ${{ title: task.title }}`
             }
-            onCheckedChange={() => void act("toggle")}
+            onCheckedChange={(enabled) => void act({ enabled })}
           />
         </span>
       </TableCell>

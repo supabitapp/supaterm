@@ -7,6 +7,7 @@ import { textDirection } from "~/textDirection";
 import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
 import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { type ScheduledTask, reportedScheduledRunStatus } from "@supaterm/contracts/scheduledTask";
+import type { LiveScheduledTask } from "@supaterm/client-runtime/state/server";
 import type { TimestampFormat } from "@supaterm/contracts/settings";
 import {
   isAtomCommandInterrupted,
@@ -71,12 +72,13 @@ function AutomationStatusIcon({ task, now }: { task: ScheduledTask; now: number 
 }
 
 function taskScheduleLine(
-  task: ScheduledTask,
+  task: LiveScheduledTask,
   now: number,
   timestampFormat: TimestampFormat,
   timeZone: string | undefined,
   resolve: MessageResolver,
 ) {
+  if (task.togglePending) return resolve(msg("Updating…"));
   const schedule = scheduleLabel(task.schedule, timestampFormat, timeZone, task.nextRunAt, resolve);
   if (!task.enabled) return resolve(msg`${{ schedule }} · paused`);
   if (task.blockedByPolicy) return task.blockedByPolicy;
@@ -103,7 +105,7 @@ export function ThreadAutomationsPanel(props: {
     label: "thread automation run now",
   });
   const navigate = useNavigate();
-  const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
+  const [runningTaskIds, setRunningTaskIds] = useState<readonly ScheduledTask["id"][]>([]);
   const now = useNowMinuteMs();
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
 
@@ -123,37 +125,30 @@ export function ThreadAutomationsPanel(props: {
     );
   };
 
-  const toggleEnabled = async (task: ScheduledTask, enabled: boolean) => {
-    if (
-      busyTaskId !== null ||
-      !readEnvironmentScope(props.environmentId, AuthOrchestrationOperateScope)
-    )
+  const isBusy = (task: LiveScheduledTask) =>
+    task.togglePending || runningTaskIds.includes(task.id);
+
+  const toggleEnabled = async (task: LiveScheduledTask, enabled: boolean) => {
+    if (isBusy(task) || !readEnvironmentScope(props.environmentId, AuthOrchestrationOperateScope))
       return;
-    setBusyTaskId(task.id);
-    // Partial update: only the enabled flag changes, so a toggle can never
-    // revert concurrent edits made to the task elsewhere.
     const result = await setTaskEnabled({
       environmentId: props.environmentId,
       input: { id: task.id, enabled },
     });
-    setBusyTaskId(null);
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       reportFailure(gt`Could not update automation`, squashAtomCommandFailure(result));
     }
   };
 
-  const runNow = async (task: ScheduledTask) => {
-    if (
-      busyTaskId !== null ||
-      !readEnvironmentScope(props.environmentId, AuthOrchestrationOperateScope)
-    )
+  const runNow = async (task: LiveScheduledTask) => {
+    if (isBusy(task) || !readEnvironmentScope(props.environmentId, AuthOrchestrationOperateScope))
       return;
-    setBusyTaskId(task.id);
+    setRunningTaskIds((ids) => [...ids, task.id]);
     const result = await runTaskNow({
       environmentId: props.environmentId,
       input: { id: task.id },
     });
-    setBusyTaskId(null);
+    setRunningTaskIds((ids) => ids.filter((id) => id !== task.id));
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       reportFailure(gt`Could not run automation`, squashAtomCommandFailure(result));
     }
@@ -227,6 +222,7 @@ export function ThreadAutomationsPanel(props: {
                   size="icon-xs"
                   variant="ghost"
                   part="icon"
+                  disabled={task.togglePending}
                   aria-label={gt`Edit ${{ title: task.title }}`}
                   onClick={() =>
                     void navigate({
@@ -252,9 +248,7 @@ export function ThreadAutomationsPanel(props: {
                     variant="ghost"
                     part="icon"
                     aria-label={gt`Run ${{ title: task.title }} now`}
-                    disabled={
-                      !canOperate || busyTaskId !== null || task.lastRunStatus === "running"
-                    }
+                    disabled={!canOperate || isBusy(task) || task.lastRunStatus === "running"}
                     onClick={() => void runNow(task)}
                   >
                     <PlayIcon className="size-3.5" />
@@ -269,9 +263,8 @@ export function ThreadAutomationsPanel(props: {
             ) : null}
             <Switch
               checked={task.enabled}
-              disabled={
-                !canOperate || busyTaskId !== null || (!task.enabled && !!task.blockedByPolicy)
-              }
+              aria-busy={task.togglePending}
+              disabled={!canOperate || isBusy(task) || (!task.enabled && !!task.blockedByPolicy)}
               aria-label={
                 task.enabled
                   ? gt`Pause ${{ title: task.title }}`

@@ -70,6 +70,7 @@ import { safeErrorLogAttributes } from "../errors/safeLog.ts";
 import * as Persistence from "../platform/persistence.ts";
 import { persistQuery, type QueryPersistence } from "./queryPersistence.ts";
 import { createModelFavorites } from "./modelFavorites.ts";
+import { createScheduledTaskToggles } from "./scheduledTaskToggles.ts";
 import { sameData } from "./sameData.ts";
 import {
   allWorkflowRunNodes,
@@ -103,6 +104,7 @@ import {
   resolveServerWelcomeState,
 } from "./environmentServers.ts";
 
+export type { LiveScheduledTask } from "./scheduledTaskToggles.ts";
 export type { ServerConfigProjection } from "./serverConfigProjection.ts";
 export {
   type EnvironmentServerWelcomeState,
@@ -1468,6 +1470,19 @@ export function createServerEnvironmentAtoms<R, E>(
     readonly environmentId: EnvironmentId;
     readonly input: EnvironmentRpcInput<typeof WS_METHODS.subscribeServerLifecycle>;
   }) => updateOutcomeFamily(target.environmentId);
+  const setScheduledTaskEnabled = createEnvironmentRpcCommand(runtime, {
+    label: "environment-data:server:scheduled-task:set-enabled",
+    tag: WS_METHODS.scheduledTasksSetEnabled,
+    scheduler: configScheduler,
+    concurrency: configConcurrency,
+  });
+  const taskToggles = createScheduledTaskToggles(
+    createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:server:scheduled-tasks:live",
+      tag: WS_METHODS.scheduledTasksSubscribe,
+    }),
+    setScheduledTaskEnabled,
+  );
   const updateSettings = createEnvironmentRpcCommand(runtime, {
     label: "environment-data:server:update-settings",
     tag: WS_METHODS.serverUpdateSettings,
@@ -1814,10 +1829,7 @@ export function createServerEnvironmentAtoms<R, E>(
         return Atom.make((get) => snapshot(get)?.definition?.revision);
       },
     }),
-    scheduledTasksLive: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
-      label: "environment-data:server:scheduled-tasks:live",
-      tag: WS_METHODS.scheduledTasksSubscribe,
-    }),
+    scheduledTasksLive: taskToggles.scheduledTasksLive,
     // A cold transcript scan is measured in seconds, so persist settled daily summaries
     // locally and keep results warm across window switches and revisits. Automatic reads
     // allow the server to reuse a recent superset scan; explicit Refresh forces a fresh scan.
@@ -2166,12 +2178,7 @@ export function createServerEnvironmentAtoms<R, E>(
       scheduler: configScheduler,
       concurrency: configConcurrency,
     }),
-    setScheduledTaskEnabled: createEnvironmentRpcCommand(runtime, {
-      label: "environment-data:server:scheduled-task:set-enabled",
-      tag: WS_METHODS.scheduledTasksSetEnabled,
-      scheduler: configScheduler,
-      concurrency: configConcurrency,
-    }),
+    setScheduledTaskEnabled: { ...setScheduledTaskEnabled, run: taskToggles.run },
     deleteScheduledTask: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:scheduled-task:delete",
       tag: WS_METHODS.scheduledTasksDelete,

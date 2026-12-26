@@ -1,5 +1,6 @@
-import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { EnvironmentId, ScheduledTaskId } from "@supaterm/contracts/baseSchemas";
 import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ScheduledTask, ScheduledTaskListResult } from "@supaterm/contracts/scheduledTask";
 import type { ServerConfig, ServerConfigStreamEvent } from "@supaterm/contracts/server";
 import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@supaterm/contracts/settings";
 import { applyServerSettingsPatch } from "@supaterm/shared/serverSettings";
@@ -15,12 +16,15 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as RpcClientError from "effect/rpc/RpcClientError";
 import * as Socket from "effect/socket/Socket";
 
 import { createModelFavorites } from "./modelFavorites.ts";
+import { v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
+import { createScheduledTaskToggles } from "./scheduledTaskToggles.ts";
 import {
   diagnosticsHistorySinceTimestamp,
   hydrateUsageSummary,
@@ -206,6 +210,85 @@ it("keeps a running server update after the screen showing it closes", () => {
   expect(registry.get(stateAtom)).toEqual(running);
   registry.dispose();
 });
+
+it.effect("keeps only the changed schedule fields while toggle replies and live edits cross", () =>
+  Effect.gen(function* () {
+    const registry = AtomRegistry.make();
+    yield* Effect.addFinalizer(() => Effect.sync(() => registry.dispose()));
+    const task: ScheduledTask = {
+      id: ScheduledTaskId.make("daily"),
+      title: "Daily report",
+      prompt: "Report",
+      enabled: true,
+      schedule: { type: "interval", everyMs: 60_000 },
+      projectId: v2ThreadShell.projectId,
+      threadId: v2ThreadShell.id,
+      sendMode: "queue",
+      workspaceStrategy: { type: "root" },
+      modelSelection: v2ThreadShell.modelSelection,
+      runtimeMode: "full-access",
+      createdBy: "user",
+      creationSource: "web",
+      createdAt: "2026-10-01T00:00:00.000Z",
+      updatedAt: "2026-10-01T00:00:00.000Z",
+      nextRunAt: "2026-10-01T00:01:00.000Z",
+      lastRunAt: null,
+      lastRunStatus: "never",
+      lastRunError: null,
+      runCount: 0,
+    };
+    const other = { ...task, id: ScheduledTaskId.make("other") };
+    const source = Atom.make(
+      AsyncResult.success<ScheduledTaskListResult>({ tasks: [task, other] }),
+    );
+    const replies = yield* Queue.unbounded<Exit.Exit<{ task: ScheduledTask }, string>>();
+    const toggles = createScheduledTaskToggles(() => source, {
+      label: "toggle",
+      run: () => Effect.flatten(Queue.take(replies)),
+    });
+    const list = (environmentId = ENVIRONMENT_ID) =>
+      toggles.scheduledTasksLive({ environmentId, input: {} });
+    yield* AtomRegistry.mount(registry, list());
+    const read = (environmentId = ENVIRONMENT_ID) =>
+      AsyncResult.getOrThrow(registry.get(list(environmentId))).tasks;
+    const toggle = (id: ScheduledTask["id"], enabled: boolean) =>
+      toggles
+        .run(registry, { environmentId: ENVIRONMENT_ID, input: { id, enabled } })
+        .pipe(Effect.exit, Effect.forkChild({ startImmediately: true }));
+    const pause = yield* toggle(task.id, false);
+    expect(read()[0]).toMatchObject({
+      enabled: false,
+      togglePending: true,
+      lastRunStatus: "never",
+    });
+    expect(read()[1]).toBe(other);
+    expect(read(EnvironmentId.make("elsewhere"))[0]).toBe(task);
+    const alsoPause = yield* toggle(other.id, false);
+    expect(read()[1]).toMatchObject({ enabled: false, togglePending: true });
+    const edited = { ...task, title: "Edited", updatedAt: "2026-10-01T00:00:01.000Z" };
+    const changedOther = { ...other, prompt: "New prompt" };
+    registry.set(source, AsyncResult.success({ tasks: [edited, changedOther] }));
+    const paused = {
+      ...task,
+      enabled: false,
+      nextRunAt: null,
+      updatedAt: "2026-10-01T00:00:02.000Z",
+    };
+    yield* Queue.offer(replies, Exit.succeed({ task: paused }));
+    expect(yield* Fiber.join(pause)).toEqual(Exit.succeed({ task: paused }));
+    expect(read()[0]).toEqual({ ...edited, enabled: false, nextRunAt: null });
+    yield* Queue.offer(replies, Exit.fail("denied"));
+    expect(yield* Fiber.join(alsoPause)).toEqual(Exit.fail("denied"));
+    expect(read()[1]).toBe(changedOther);
+    const resume = yield* toggle(task.id, true);
+    yield* Queue.offer(replies, Exit.fail("denied"));
+    expect(yield* Fiber.join(resume)).toEqual(Exit.fail("denied"));
+    expect(read()[0]?.enabled).toBe(false);
+    const newer = { ...edited, updatedAt: "2026-10-01T00:00:03.000Z" };
+    registry.set(source, AsyncResult.success({ tasks: [newer] }));
+    expect(read()).toEqual([newer]);
+  }).pipe(Effect.scoped),
+);
 
 describe("server state projection", () => {
   it("only treats a legacy transport interruption as an unacknowledged handoff", () => {
