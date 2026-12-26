@@ -10,7 +10,6 @@ import {
   resolveRemoteOperateAccess,
 } from "@supaterm/client-runtime/provider-instance-settings";
 import {
-  favoriteModelPatch,
   forgetModelPatch,
   hideAllQuestion,
   hideModelsPatch,
@@ -147,7 +146,7 @@ function ProviderModels(props: {
       />
     );
   }
-  const { description, lists, locks, providers, saveInstance, write } = provider;
+  const { description, lists, locks, toggleFavorite, saveInstance, write } = provider;
   const { driver } = description.row;
   const listing = listProviderModels(lists, held, query);
   const saveCustomModels = (next: typeof lists.customModels) =>
@@ -201,17 +200,7 @@ function ProviderModels(props: {
             );
             hide([model.slug], !hidden);
           }}
-          onStar={({ model, group }) =>
-            void write(
-              favoriteModelPatch(
-                providers,
-                lists.favorites,
-                instanceId,
-                model.slug,
-                group !== "favorite",
-              ),
-            )
-          }
+          onStar={({ model }) => void toggleFavorite(model.slug)}
         />
       )}
       {editing === null ? null : (

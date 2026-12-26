@@ -62,12 +62,14 @@ import {
   createEnvironmentRpcSubscriptionAtomFamily,
   createEnvironmentSubscriptionAtomFamily,
   createRuntimeCommand,
+  environmentSessionGenerationAtom,
 } from "./runtime.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import { safeErrorLogAttributes } from "../errors/safeLog.ts";
 import * as Persistence from "../platform/persistence.ts";
 import { persistQuery, type QueryPersistence } from "./queryPersistence.ts";
+import { createModelFavorites } from "./modelFavorites.ts";
 import { sameData } from "./sameData.ts";
 import {
   allWorkflowRunNodes,
@@ -1566,6 +1568,11 @@ export function createServerEnvironmentAtoms<R, E>(
     }),
     updateStateAtom,
     settingsValueAtom,
+    ...createModelFavorites(
+      settingsValueAtom,
+      (id) => environmentSessionGenerationAtom(runtime, id),
+      updateSettings,
+    ),
     hiddenThreadTagsAtom,
     threadGroupsEnabledAtom,
     canDisableAgentMcpServersAtom,

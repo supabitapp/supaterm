@@ -97,7 +97,10 @@ vi.mock(import("../../hooks/useSettings"), async (original) => ({
     return state.updateSettings;
   }) as never,
   useUpdateEnvironmentModelPreferences: (() => state.updateModelPreferences) as never,
-  useToggleEnvironmentModelFavorite: (() => state.toggleFavorite) as never,
+  useEnvironmentModelFavorites: () => ({
+    favorites: state.settings.favorites,
+    toggleFavorite: state.toggleFavorite,
+  }),
   usePersistEnvironmentProviderInstanceMutation: ((environmentId: string) => {
     state.mutationEnvironmentIds.push(environmentId);
     return state.mutateProviderInstance;

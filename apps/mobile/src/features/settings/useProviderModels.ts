@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import {
   describeProviderInstance,
   providerInstanceFailureText,
@@ -10,6 +11,7 @@ import {
   providerModelLocks,
   settleModelWrite,
 } from "@supaterm/client-runtime/provider-models";
+import type { AtomCommandResult } from "@supaterm/client-runtime/state/runtime";
 import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
 import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import type { ServerSettingsPatch } from "@supaterm/contracts/settings";
@@ -38,10 +40,13 @@ export function useProviderModels(
   const projectIds = selectedProjectIds(projectGroups, selectedProjectKey, environmentId);
   const { row, providers, save } = useProviderInstanceEditor(environment, instanceId, projectIds);
   const canWriteSettings = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
-  const updateSettings = useAtomCommand(serverEnvironment.updateSettings, {
+  const commandOptions = {
     reportFailure: false,
     reportDefect: false,
-  });
+  };
+  const updateSettings = useAtomCommand(serverEnvironment.updateSettings, commandOptions);
+  const toggle = useAtomCommand(serverEnvironment.toggleModelFavorite, commandOptions);
+  const favorites = useAtomValue(serverEnvironment.modelFavoritesAtom(environmentId));
   const [storedWrites, setWrites] = useState<ReadonlyArray<ModelPreferenceWrite>>([]);
   const writes = outstandingModelWrites(storedWrites, settings);
   if (writes !== storedWrites) setWrites(writes);
@@ -54,13 +59,22 @@ export function useProviderModels(
   const lists = providerModelLists({
     description,
     providers,
-    settings,
+    settings: favorites === null ? settings : { ...settings, favorites },
     writes,
   });
+  const reportFailure = (result: AtomCommandResult<unknown, unknown>) => {
+    if (result._tag === "Success") return;
+    Dialog.alert(
+      gt`Model preferences not saved`,
+      providerInstanceFailureText(result, m) ?? gt`The connection dropped before this finished.`,
+    );
+  };
   return {
     description,
     lists,
-    providers,
+    toggleFavorite: async (model: string) => {
+      reportFailure(await toggle({ environmentId, provider: instanceId, model, providers }));
+    },
     locks: providerModelLocks({
       description,
       policy: serverConfig.managedPolicy,
@@ -69,7 +83,7 @@ export function useProviderModels(
       canWriteSettings,
     }),
     saveInstance: save,
-    /** Hides, stars or orders models. The page shows it at once and takes it back if it fails. */
+    /** Hides or orders models. The page shows it at once and takes it back if it fails. */
     write: async (patch: ServerSettingsPatch) => {
       setWrites((current) => [...current, { patch, saved: null }]);
       const result = await updateSettings({ environmentId, input: { patch } });
@@ -77,11 +91,7 @@ export function useProviderModels(
       setWrites((current) =>
         settleModelWrite(current, patch, result._tag === "Success" ? (latest ?? settings) : null),
       );
-      if (result._tag === "Success") return;
-      Dialog.alert(
-        gt`Model preferences not saved`,
-        providerInstanceFailureText(result, m) ?? gt`The connection dropped before this finished.`,
-      );
+      reportFailure(result);
     },
   };
 }
