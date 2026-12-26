@@ -56,9 +56,10 @@ export function useEnvironmentConnection(environment: ConnectedEnvironmentSummar
   const presentation = useAtomValue(
     environmentPresentations.presentationAtom(environment.environmentId),
   );
-  const { diagnosis, state } = useConnectionDiagnosis(environment.environmentId, presentation);
+  const { diagnosis } = useConnectionDiagnosis(environment.environmentId, presentation);
   const unsupported = environment.connectionState === "unsupported";
   const enabled = environment.isEnabled && !unsupported;
+  const failed = enabled && (diagnosis?.isError ?? environment.connectionState === "error");
   return {
     serverConfig,
     address:
@@ -69,10 +70,9 @@ export function useEnvironmentConnection(environment: ConnectedEnvironmentSummar
     enabled,
     canRetry: presentation !== null && hasSavedBearerRoute(presentation.entry),
     diagnosis,
-    attempt: state.attempt,
-    statusLabel: connectionStatusLabel(environment, m),
-    statusTraceId: enabled ? environment.connectionErrorTraceId : null,
-    failed: enabled && environment.connectionError !== null,
+    statusLabel: diagnosis?.isError ? diagnosis.headline : connectionStatusLabel(environment, m),
+    statusTraceId: failed && !diagnosis ? environment.connectionErrorTraceId : null,
+    failed,
     freeze:
       enabled && !SHOWCASE_ENABLED
         ? hostFreezeNotice(environment.environmentLabel, serverConfig?.lastEventLoopStall, m)

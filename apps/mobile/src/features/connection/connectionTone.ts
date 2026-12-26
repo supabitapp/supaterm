@@ -17,8 +17,8 @@ export function connectionTone(
     case "reconnecting":
       return {
         label: resolve(msg({ context: "connection status" })`Reconnecting`),
-        pillClassName: "bg-warning",
-        textClassName: "text-warning-foreground",
+        pillClassName: "bg-subtle",
+        textClassName: "text-foreground-secondary",
       };
     case "connecting":
       return {
@@ -41,8 +41,8 @@ export function connectionTone(
     case "offline":
       return {
         label: resolve(msg({ context: "connection status" })`Offline`),
-        pillClassName: "bg-danger",
-        textClassName: "text-danger-foreground",
+        pillClassName: "bg-subtle",
+        textClassName: "text-foreground-secondary",
       };
     case "available":
       return {

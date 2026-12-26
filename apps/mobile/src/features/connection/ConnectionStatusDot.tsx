@@ -15,6 +15,9 @@ function statusDotTone(
   readonly haloColor: string;
 } {
   switch (state) {
+    case "connecting":
+    case "reconnecting":
+    case "offline":
     case "available":
     case "unsupported":
       return {
@@ -26,13 +29,6 @@ function statusDotTone(
         dotColor: dark ? "#34d399" : "#059669",
         haloColor: themeColorWithAlpha(dark ? "#34d399" : "#059669", 0.48),
       };
-    case "connecting":
-    case "reconnecting":
-      return {
-        dotColor: theme["--color-warning-foreground"],
-        haloColor: themeColorWithAlpha(theme["--color-warning-foreground"], 0.5),
-      };
-    case "offline":
     case "error":
       return {
         dotColor: theme["--color-danger-foreground"],

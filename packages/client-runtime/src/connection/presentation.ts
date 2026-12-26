@@ -116,26 +116,25 @@ export function connectionStatusText(
   connection: EnvironmentConnectionPresentation,
   resolve: M = mSource,
 ): string {
-  const error = connectionErrorText(connection, resolve);
   switch (connection.phase) {
     case "available":
       return resolve(msg({ context: "connection status" })`Available`);
     case "offline":
       return resolve(msg({ context: "connection status" })`Offline`);
     case "connecting":
-      return resolve(msg("Connecting..."));
+      return resolve(msg("Connecting"));
     case "reconnecting":
-      return error
-        ? resolve(msg`Failed to connect. Reconnecting... Reason: ${{ error }}`)
-        : resolve(msg("Reconnecting..."));
+      return resolve(msg("Reconnecting"));
     case "connected":
       return resolve(msg({ context: "connection status" })`Connected`);
     case "unsupported":
       return resolve(msg("Client not supported"));
-    case "error":
+    case "error": {
+      const error = connectionErrorText(connection, resolve);
       return error
         ? resolve(msg`Connection failed. Reason: ${{ error }}`)
         : resolve(msg("Connection failed"));
+    }
   }
 }
 
@@ -143,9 +142,6 @@ export function connectionStatusTitle(
   connection: EnvironmentConnectionPresentation,
   resolve: M = mSource,
 ): string {
-  if (connection.phase === "reconnecting" && connection.error) {
-    return resolve(msg("Failed to connect. Reconnecting..."));
-  }
   return connectionStatusText({ ...connection, error: null }, resolve);
 }
 

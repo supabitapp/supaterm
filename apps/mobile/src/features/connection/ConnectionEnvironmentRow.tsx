@@ -129,7 +129,7 @@ export function ConnectionEnvironmentRow(props: {
       />
     </View>
   );
-  const hasStatus = Boolean(diagnosis || statusLabel || freeze);
+  const hasStatus = Boolean(statusLabel || freeze);
   const address = connectionAddress.trim();
   const [pressed, setPressed] = useState(false);
   const togglePress = {
@@ -150,9 +150,7 @@ export function ConnectionEnvironmentRow(props: {
           accessibilityRole="button"
           accessibilityLabel={toggleLabel}
           accessibilityValue={{
-            text: [address, diagnosis?.headline ?? statusLabel, freeze?.title]
-              .filter(Boolean)
-              .join(", "),
+            text: [address, statusLabel, freeze?.title].filter(Boolean).join(", "),
           }}
         >
           <View className="size-6 items-center justify-center">
@@ -260,24 +258,13 @@ export function ConnectionEnvironmentRow(props: {
           <View className="flex-row items-start gap-1">
             {statusDot}
             <View className="min-w-0 flex-1 gap-0.5">
-              {diagnosis ? (
-                <>
-                  <Text textRole="footnote" className="text-danger-foreground">
-                    {diagnosis.headline}
-                  </Text>
-                  {diagnosis.retryAttempt !== null ? (
-                    <Text textRole="footnote" className="text-foreground-muted tabular-nums">
-                      {gt`Retrying · attempt ${{ attempt: diagnosis.retryAttempt }}`}
-                    </Text>
-                  ) : null}
-                </>
-              ) : statusLabel ? (
+              {statusLabel ? (
                 <Text
                   textRole="footnote"
                   className={
                     hasConnectionFailure ? "text-danger-foreground" : "text-foreground-muted"
                   }
-                  numberOfLines={props.expanded ? undefined : 1}
+                  numberOfLines={props.expanded || hasConnectionFailure ? undefined : 1}
                   selectable={props.expanded}
                 >
                   {statusLabel}

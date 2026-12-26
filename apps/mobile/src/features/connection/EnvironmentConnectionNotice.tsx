@@ -67,12 +67,6 @@ function noticeDetail(
   error: string | null,
   resolve: MessageResolver,
 ): string {
-  if (error) {
-    return phase === "reconnecting"
-      ? resolve(msg`The app will keep retrying automatically. ${{ error }}`)
-      : error;
-  }
-
   switch (phase) {
     case "offline":
       return resolve(OFFLINE_DETAIL[resource]);
@@ -80,10 +74,10 @@ function noticeDetail(
     case "reconnecting":
       return resolve(CONNECTING_DETAIL[resource]);
     case "unsupported":
-      return resolve(msg("Use compatible versions of the app and server to connect."));
+      return error ?? resolve(msg("Use compatible versions of the app and server to connect."));
     case "available":
     case "error":
-      return resolve(RECONNECT_DETAIL[resource]);
+      return error ?? resolve(RECONNECT_DETAIL[resource]);
     case "connected":
       return "";
   }
@@ -124,7 +118,7 @@ export function EnvironmentConnectionNotice(props: {
             connectionErrorText(props.connection, m),
             m,
           )}
-          {props.connection.traceId ? (
+          {!isRetrying && props.connection.traceId ? (
             <ConnectionTraceId traceId={props.connection.traceId} />
           ) : null}
         </Text>

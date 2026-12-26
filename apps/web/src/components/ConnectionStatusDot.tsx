@@ -8,9 +8,6 @@ export function connectionPhaseDotClassName(phase: EnvironmentConnectionPhase): 
   switch (phase) {
     case "connected":
       return "bg-success";
-    case "connecting":
-    case "reconnecting":
-      return "bg-warning";
     case "error":
       return "bg-destructive";
     default:

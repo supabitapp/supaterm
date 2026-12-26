@@ -202,7 +202,7 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
     if (activeEnvironmentUnavailableState && unavailableConnection && !suppressUnavailableBanner) {
       items.push({
         id: `environment-unavailable:${activeEnvironmentUnavailableState.environmentId}`,
-        variant: unavailableConnection.phase === "error" ? "error" : "warning",
+        variant: unavailableConnection.phase === "error" ? "error" : "default",
         group: "environment",
         icon: <CloudOffIcon />,
         title: environmentReconnecting

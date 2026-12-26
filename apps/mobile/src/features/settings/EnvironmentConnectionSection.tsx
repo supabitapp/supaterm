@@ -41,11 +41,8 @@ export function EnvironmentConnectionSection(props: {
   const environmentId = environment.environmentId;
   const connection = useEnvironmentConnection(environment);
   const { blocked: renameBlocked, rename } = useEnvironmentRename(environment);
-  const failing = connection.diagnosis !== null || connection.failed;
   const connectionNotes = Boolean(
-    connection.relayPath ||
-    (connection.diagnosis ? connection.attempt > 0 : connection.statusTraceId) ||
-    connection.freeze,
+    connection.relayPath || connection.statusTraceId || connection.freeze,
   );
   const updateFailedTitle = gt`Could not update environment`;
   const updateFailedMessage = gt`The environment could not be updated.`;
@@ -101,10 +98,8 @@ export function EnvironmentConnectionSection(props: {
               size={10}
             />
           }
-          label={
-            connection.diagnosis?.headline ?? connection.statusLabel ?? environment.environmentLabel
-          }
-          tone={failing ? "danger" : "default"}
+          label={connection.statusLabel ?? environment.environmentLabel}
+          tone={connection.failed ? "danger" : "default"}
           meta={
             connectionNotes ? (
               <>
@@ -114,12 +109,7 @@ export function EnvironmentConnectionSection(props: {
                     {connection.relayPath.peerIp ? `\n${connection.relayPath.peerIp}` : null}
                   </Text>
                 ) : null}
-                {connection.diagnosis && connection.attempt > 0 ? (
-                  <Text textRole="footnote" className="text-foreground-muted">
-                    {gt`Retrying · attempt ${{ attempt: connection.attempt }}`}
-                  </Text>
-                ) : null}
-                {!connection.diagnosis && connection.statusTraceId ? (
+                {connection.statusTraceId ? (
                   <Text textRole="footnote" selectable className="text-foreground-muted">
                     <ConnectionTraceId
                       traceId={connection.statusTraceId}

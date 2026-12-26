@@ -35,6 +35,7 @@ export type FloatingWorkingStatus =
   | { readonly kind: "preparing"; readonly label: string }
   | {
       readonly kind: "connection";
+      readonly state: EnvironmentConnectionPhase;
       readonly label: string;
       readonly onPress: () => void;
     };
@@ -67,6 +68,7 @@ export function connectionFloatingStatus(
   const environmentLabel = input.environmentLabel ?? resolve(msg("Environment"));
   const unavailable = (label: string): FloatingWorkingStatus => ({
     kind: "connection",
+    state: input.connectionState,
     label,
     onPress: input.onReconnect,
   });

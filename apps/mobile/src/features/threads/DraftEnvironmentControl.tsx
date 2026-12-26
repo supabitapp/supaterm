@@ -48,7 +48,9 @@ export function DraftEnvironmentControl(props: {
       {pickable ? (
         <SymbolView name="chevron.down" size={11} tintColorClassName="accent-icon-muted" />
       ) : null}
-      {disconnected ? <ConnectionStatusDot state="error" pulse={false} size={6} /> : null}
+      {disconnected ? (
+        <ConnectionStatusDot state={props.connectionState} pulse={false} size={6} />
+      ) : null}
     </Pressable>
   );
 }

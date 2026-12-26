@@ -20,6 +20,7 @@ export interface ConnectionDiagnosisHop {
 
 export interface ConnectionDiagnosis {
   readonly headline: string;
+  readonly isError: boolean;
   readonly retryAttempt: number | null;
   readonly hops: ReadonlyArray<ConnectionDiagnosisHop>;
   readonly steps: ReadonlyArray<string>;
@@ -237,6 +238,9 @@ export function presentConnectionDiagnosis(
   add("Trace ID", failure?.traceId);
   return {
     headline: headline(host, located, failure, resolve),
+    isError:
+      located.cause !== "offline" &&
+      (failure?._tag === "ConnectionBlockedError" || located.cause === "server_error"),
     retryAttempt:
       presentConnectionState(input.state).phase === "reconnecting" ? input.state.attempt : null,
     hops,
