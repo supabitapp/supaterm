@@ -24,6 +24,7 @@ import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import { useBranches } from "./queries";
+import { ENVIRONMENT_REQUEST_INTERRUPTED } from "./query";
 import { threadEnvironment } from "./threads";
 import { vcsActionManager, vcsEnvironment } from "./vcs";
 import { uuidv4 } from "../lib/uuid";
@@ -240,9 +241,10 @@ export function useSelectedThreadGitActions(
         : await vcsActionManager.track(appAtomRegistry, target, action, run);
     if (AsyncResult.isFailure(result)) {
       const error = Cause.squash(result.cause);
-      const message =
-        gitCommandErrorDetail(error) ??
-        (error instanceof Error ? error.message : m(msg("Git action failed.")));
+      const message = Cause.hasInterruptsOnly(result.cause)
+        ? m(ENVIRONMENT_REQUEST_INTERRUPTED)
+        : (gitCommandErrorDetail(error) ??
+          (error instanceof Error ? error.message : m(msg("Git action failed."))));
       setPendingConnectionError(message);
       reportGitActionResult({
         type: "error",
