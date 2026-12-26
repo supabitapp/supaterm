@@ -1,3 +1,4 @@
+import type { LiveScheduledTask } from "@supaterm/client-runtime/state/server";
 import { managedCapabilityDenial } from "@supaterm/client-runtime/contract-labels";
 import { weekdayShortLabel } from "@supaterm/client-runtime/weekday-label";
 import * as Dialog from "../../components/ui/Dialog";
@@ -146,6 +147,22 @@ const THREAD_MODE_LABELS: Record<ScheduledTaskThreadMode, string> = {
   continue: msg("One thread, same conversation"),
   fresh_session: msg("One thread, fresh session"),
 };
+
+function taskScheduleLine(
+  task: LiveScheduledTask,
+  now: number,
+  timeZone: string | undefined,
+  resolve: MessageResolver,
+  locale: string,
+) {
+  if (task.togglePending) return resolve(msg("Updating…"));
+  const schedule = describeSchedule(task, timeZone, resolve, locale);
+  if (!task.enabled) return resolve(msg`${{ schedule }} · Paused`);
+  if (task.blockedByPolicy) return task.blockedByPolicy;
+  if (!task.nextRunAt) return schedule;
+  const nextRun = formatNextScheduledTaskRun(task.nextRunAt, now, resolve);
+  return resolve(msg`${{ schedule }} · ${{ nextRun }}`);
+}
 
 function describeSchedule(
   task: ScheduledTask,
@@ -1682,22 +1699,20 @@ function EnvironmentTasks({
     }
   };
 
-  const act = async (task: ScheduledTask, action: "run" | "toggle" | "delete") => {
-    if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return;
-    const result =
-      action === "run"
-        ? await runNow({ environmentId, input: { id: task.id } })
-        : action === "toggle"
-          ? await setEnabled({ environmentId, input: { id: task.id, enabled: !task.enabled } })
-          : await remove({ environmentId, input: { id: task.id } });
-    failure(
-      action === "run"
-        ? gt`Could not run task`
-        : action === "toggle"
-          ? gt`Could not update task`
-          : gt`Could not delete task`,
-      result,
-    );
+  const act = async (task: LiveScheduledTask, action: "run" | "delete" | { enabled: boolean }) => {
+    if (task.togglePending || !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope))
+      return;
+    const id = task.id;
+    if (action === "run") {
+      failure(gt`Could not run task`, await runNow({ environmentId, input: { id } }));
+    } else if (action === "delete") {
+      failure(gt`Could not delete task`, await remove({ environmentId, input: { id } }));
+    } else {
+      failure(
+        gt`Could not update task`,
+        await setEnabled({ environmentId, input: { id, enabled: action.enabled } }),
+      );
+    }
   };
 
   return (
@@ -1723,13 +1738,9 @@ function EnvironmentTasks({
     >
       {tasks.error || tasks.data ? null : <ListRowLayout disabled label={<T>Loading tasks…</T>} />}
       {visibleTasks?.map((task, index) => {
-        const schedule = describeSchedule(task, data?.timeZone, m, locale);
-        const scheduleLine = !task.enabled
-          ? gt`${{ schedule }} · Paused`
-          : (task.blockedByPolicy ??
-            (task.nextRunAt
-              ? gt`${{ schedule }} · ${{ nextRun: formatNextScheduledTaskRun(task.nextRunAt, now, m) }}`
-              : schedule));
+        const scheduleLine = taskScheduleLine(task, now, data?.timeZone, m, locale);
+        const disabled = !canOperate || !!task.togglePending;
+        const toggleDisabled = disabled || (!task.enabled && !!task.blockedByPolicy);
         const lastRunLine = task.lastRunError
           ? gt`Last run failed: ${{ error: task.lastRunError }}`
           : null;
@@ -1747,6 +1758,8 @@ function EnvironmentTasks({
                 accessibilityLabel={[gt`Edit ${{ title: task.title }}`, scheduleLine, lastRunLine]
                   .filter(Boolean)
                   .join(", ")}
+                disabled={task.togglePending}
+                accessibilityState={{ busy: task.togglePending }}
                 onPress={() => onOpen(task)}
                 className="min-h-16 min-w-0 flex-1 justify-center gap-0.5 py-3 ps-4 active:opacity-70"
               >
@@ -1762,9 +1775,20 @@ function EnvironmentTasks({
                   </Text>
                 ) : null}
               </Pressable>
+              <ThemedSwitch
+                accessibilityLabel={gt`${{ label: gt`Task enabled` }}, ${{ value: task.title }}`}
+                value={task.enabled}
+                disabled={toggleDisabled}
+                onValueChange={(enabled) => void act(task, { enabled })}
+              />
               <Menu
                 actions={[
-                  { id: "edit", title: gt`Edit`, image: "pencil" },
+                  {
+                    id: "edit",
+                    title: gt`Edit`,
+                    image: "pencil",
+                    attributes: { disabled: !!task.togglePending },
+                  },
                   ...(task.threadId !== null && scheduledTaskThreadMode(task) !== "new_thread"
                     ? [{ id: "thread", title: gt`Open thread`, image: "bubble.left" }]
                     : []),
@@ -1772,9 +1796,7 @@ function EnvironmentTasks({
                     id: "toggle",
                     title: task.enabled ? gt`Pause` : gt`Resume`,
                     image: task.enabled ? "pause" : "play",
-                    attributes: {
-                      disabled: !canOperate || (!task.enabled && !!task.blockedByPolicy),
-                    },
+                    attributes: { disabled: toggleDisabled },
                   },
                   ...(task.schedule.type === "webhook"
                     ? []
@@ -1783,21 +1805,21 @@ function EnvironmentTasks({
                           id: "run",
                           title: gt`Run now`,
                           image: "arrow.right.circle",
-                          attributes: { disabled: !canOperate },
+                          attributes: { disabled },
                         },
                       ]),
                   {
                     id: "delete",
                     title: gt({ context: "verb, deletes the scheduled task" })`Delete`,
                     image: "trash",
-                    attributes: { destructive: true, disabled: !canOperate },
+                    attributes: { destructive: true, disabled },
                   },
                 ]}
                 onPressAction={({ nativeEvent }) => {
                   const action = nativeEvent.event;
-                  if (action !== "edit" && action !== "thread" && !canOperate) return;
+                  if (action !== "edit" && action !== "thread" && disabled) return;
                   if (action === "edit") {
-                    onOpen(task);
+                    if (!task.togglePending) onOpen(task);
                   } else if (action === "thread" && task.threadId !== null) {
                     selectDetail({
                       name: "Thread",
@@ -1815,7 +1837,9 @@ function EnvironmentTasks({
                         onPress: () => void act(task, "delete"),
                       },
                     ]);
-                  } else if (action === "toggle" || action === "run") {
+                  } else if (action === "toggle") {
+                    void act(task, { enabled: !task.enabled });
+                  } else if (action === "run") {
                     void act(task, action);
                   }
                 }}

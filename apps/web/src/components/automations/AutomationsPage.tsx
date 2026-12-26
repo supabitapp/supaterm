@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { connectionStatusTitle } from "@supaterm/client-runtime/connection";
+import type { LiveScheduledTask } from "@supaterm/client-runtime/state/server";
 import { isServerConfigPending } from "@supaterm/client-runtime/state/shared-settings";
 import {
   SCHEDULED_TASK_TEMPLATES,
@@ -141,7 +142,13 @@ export function AutomationsPage() {
   // An editor the user already opened wins: a late-loading link must not replace its draft.
   const [openedLink, setOpenedLink] = useState<string | null>(null);
   if (link === null && openedLink !== null) setOpenedLink(null);
-  if (link !== null && linkedState && linkedTask && openedLink !== link) {
+  if (
+    link !== null &&
+    linkedState &&
+    linkedTask &&
+    !linkedTask.togglePending &&
+    openedLink !== link
+  ) {
     setOpenedLink(link);
     if (editor === null) {
       const actionsId = automationActionsId(linkedState.environment.environmentId, linkedTask.id);
@@ -270,7 +277,7 @@ interface AutomationEnvironmentState {
   readonly environment: EnvironmentPresentation;
   readonly connected: boolean;
   readonly offline: boolean;
-  readonly tasks: readonly ScheduledTask[] | undefined;
+  readonly tasks: readonly LiveScheduledTask[] | undefined;
   readonly hasAnyTask: boolean;
   readonly timeZone: string | undefined;
   readonly error: string | null;
