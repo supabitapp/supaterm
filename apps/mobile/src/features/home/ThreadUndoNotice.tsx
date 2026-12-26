@@ -2,6 +2,7 @@ import { SwipeableNotice, useNoticeBottom } from "./SwipeableNotice";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { View } from "react-native";
 import type { AppSymbolName } from "../../components/ui/AppSymbol";
+import { Button } from "../../components/ui/Button";
 import { Toast } from "../../components/ui/Toast";
 import { StoreUpdateToast } from "../app-store/StoreUpdateToast";
 import { HostPressurePill, type OpenThread } from "./HostPressurePill";
@@ -127,7 +128,7 @@ function SwipeableUndoNotice(props: { readonly notice: Notice }) {
         variant="capsule"
         message={message}
         icon={content.icon}
-        action={{ label: gt`Undo`, onPress: () => void notice.undo() }}
+        action={<Button label={gt`Undo`} onPress={() => void notice.undo()} />}
       />
     </SwipeableNotice>
   );

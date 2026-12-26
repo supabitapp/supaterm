@@ -1,10 +1,9 @@
 import { MOBILE_SHAPE } from "../../lib/designTokens";
-import { type ReactNode, useEffect } from "react";
+import { type ReactElement, type ReactNode, useEffect } from "react";
 import { AccessibilityInfo, Platform, View, useWindowDimensions } from "react-native";
 
 import { cn } from "../../lib/cn";
 import { AppText } from "./AppText";
-import { Button } from "./Button";
 import { GlassSurface } from "./GlassSurface";
 import { IconButton } from "./IconButton";
 import { AppActivityIndicator } from "./AppActivityIndicator";
@@ -20,7 +19,7 @@ export interface ToastProps {
   /** Replaces the icon the tone gives. */
   readonly icon?: AppSymbolName;
   readonly busy?: boolean;
-  readonly action?: { readonly label: string; readonly onPress: () => void };
+  readonly action?: ReactElement;
   readonly onDismiss?: () => void;
   readonly children?: ReactNode;
   readonly expanded?: boolean;
@@ -32,19 +31,12 @@ export interface ToastProps {
 export function Toast(props: ToastProps) {
   const gt = useGT();
   const { fontScale, width } = useWindowDimensions();
-  const { onCollapsedHeightChange } = props;
-  // A one-line message keeps its action on the same row. Descriptions and
-  // large text on a narrow phone need the full width, so the action moves below.
-  // Explicit single-line notices reserve the action's width and truncate the text.
-  const inlineAction =
-    props.singleLine || (!props.description && fontScale < 1.5 && width / fontScale >= 260);
+  const { action, onCollapsedHeightChange } = props;
+  const inlineAction = props.singleLine || (fontScale < 1.5 && width / fontScale >= 260);
   const message =
     props.singleLine && props.description
       ? `${props.message}: ${props.description}`
       : props.message;
-  const action = props.action ? (
-    <Button label={props.action.label} onPress={props.action.onPress} />
-  ) : null;
   // A capsule hugs its content and keeps the action's pill concentric with its
   // edge. When the action moves below, it falls back to the card.
   const capsule = props.variant === "capsule" && inlineAction;
@@ -67,54 +59,67 @@ export function Toast(props: ToastProps) {
           })
         }
       >
-        <View className="flex-row items-center gap-3">
-          {props.busy ? (
-            <AppActivityIndicator />
-          ) : (
-            <SymbolView
-              name={
-                props.icon ??
-                (props.tone === "danger" || props.tone === "warning"
-                  ? "exclamationmark.triangle"
-                  : "checkmark.circle")
-              }
-              size={20}
-              tintColorClassName={
-                props.tone === "danger"
-                  ? "accent-danger-foreground"
-                  : props.tone === "warning"
-                    ? "accent-warning-foreground"
-                    : "accent-icon"
-              }
-            />
+        <View
+          className={cn(
+            "flex-row items-center gap-x-3 gap-y-1",
+            !props.singleLine && !props.onDismiss && "flex-wrap",
           )}
+        >
           <View
-            className={cn("min-w-0 shrink", !capsule && "grow")}
-            accessibilityLiveRegion="polite"
+            className={cn(
+              "min-w-0 shrink flex-row items-center gap-3",
+              !capsule && "grow",
+              props.onExpandedChange && "min-w-[200px]",
+            )}
           >
-            <AppText
-              textRole="footnote"
-              className="font-supaterm-semibold"
-              numberOfLines={props.singleLine ? 1 : undefined}
-              accessibilityLabel={props.singleLine ? message : undefined}
+            {props.busy ? (
+              <AppActivityIndicator />
+            ) : (
+              <SymbolView
+                name={
+                  props.icon ??
+                  (props.tone === "danger" || props.tone === "warning"
+                    ? "exclamationmark.triangle"
+                    : "checkmark.circle")
+                }
+                size={20}
+                tintColorClassName={
+                  props.tone === "danger"
+                    ? "accent-danger-foreground"
+                    : props.tone === "warning"
+                      ? "accent-warning-foreground"
+                      : "accent-icon"
+                }
+              />
+            )}
+            <View
+              className={cn("min-w-0 shrink", !capsule && "grow")}
+              accessibilityLiveRegion="polite"
             >
-              {message}
-            </AppText>
-            {props.description && !props.singleLine ? (
-              <AppText textRole="label" className="text-foreground-muted">
-                {props.description}
+              <AppText
+                textRole="footnote"
+                className="font-supaterm-semibold"
+                numberOfLines={props.singleLine ? 1 : undefined}
+                accessibilityLabel={props.singleLine ? message : undefined}
+              >
+                {message}
               </AppText>
+              {props.description && !props.singleLine ? (
+                <AppText textRole="label" className="text-foreground-muted">
+                  {props.description}
+                </AppText>
+              ) : null}
+            </View>
+            {props.onExpandedChange ? (
+              <IconButton
+                accessibilityLabel={gt`Details`}
+                expanded={props.expanded === true}
+                icon={props.expanded ? "chevron.down" : "chevron.up"}
+                onPress={() => props.onExpandedChange?.(!props.expanded)}
+              />
             ) : null}
           </View>
-          {inlineAction && action ? <View className="self-center">{action}</View> : null}
-          {props.onExpandedChange ? (
-            <IconButton
-              accessibilityLabel={gt`Details`}
-              expanded={props.expanded === true}
-              icon={props.expanded ? "chevron.down" : "chevron.up"}
-              onPress={() => props.onExpandedChange?.(!props.expanded)}
-            />
-          ) : null}
+          {inlineAction && action ? <View className="ms-auto max-w-full">{action}</View> : null}
           {props.onDismiss ? (
             <IconButton
               accessibilityLabel={gt`Dismiss message`}

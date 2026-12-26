@@ -17,7 +17,6 @@ import {
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { EnvironmentMachineKind, ScopedThreadRef } from "@supaterm/contracts/environment";
 import {
-  HOST_PRESSURE_KINDS,
   hostPressureRanking,
   type HostPressure,
   type HostPressureAgent,
@@ -29,11 +28,10 @@ import { T, useGT, useMessages, plural, part } from "gt-react";
 import {
   ArrowRightLeftIcon,
   CalendarClockIcon,
-  ChevronUpIcon,
+  ChevronDownIcon,
   CircleCheckIcon,
   CircleStopIcon,
   ClockIcon,
-  ClockSnoozeIcon,
   EllipsisIcon,
   TriangleAlertIcon,
 } from "@supaterm/icons";
@@ -96,13 +94,36 @@ export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarni
   const only = strained.length === 1 ? strained[0]! : null;
   if (strained.length === 0) return null;
   // One icon in the footer utility row, so warnings never shift the thread list above.
-  const fullTitle = m(
-    only === null ? hostPressureSummary(strained) : hostPressureTitle(only.kinds[0]!, only.label),
-  );
+  const { title, kinds } = hostPressureSummary(strained);
+  const fullTitle = m(title);
   // The click time, not the minute tick, so an hour is a full hour.
   const hide = (choice: HostPressureHide) =>
     setDismissals((current) => hideHostPressure(current, strained, choice, Date.now()));
   const canHideUntilClear = canHideHostPressureUntilClear(strained);
+  const dismissMenu = (
+    <Menu>
+      <MenuTrigger render={<Button variant="secondary" size="xs-multiline" />}>
+        <T>Dismiss notice</T>
+        <ChevronDownIcon />
+      </MenuTrigger>
+      <MenuPopup align="end">
+        {canHideUntilClear ? (
+          <MenuItem onClick={() => hide("untilClear")}>
+            <CircleCheckIcon />
+            <T>Until it clears</T>
+          </MenuItem>
+        ) : null}
+        <MenuItem onClick={() => hide("hour")}>
+          <ClockIcon />
+          <T>For 1 hour</T>
+        </MenuItem>
+        <MenuItem onClick={() => hide("tomorrow")}>
+          <CalendarClockIcon />
+          <T>Until tomorrow</T>
+        </MenuItem>
+      </MenuPopup>
+    </Menu>
+  );
   return (
     <SidebarMenuItem className="shrink-0 @max-[14.5rem]:[&:has(+[data-sidebar-update])]:-me-0.5">
       <Popover>
@@ -133,49 +154,23 @@ export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarni
           padding="compact"
           width="md"
         >
-          <div className="flex flex-col gap-3 pt-1">
+          <div className="flex flex-col gap-3">
+            {kinds.map((kind, index) => (
+              <PressureNotice
+                key={kind}
+                kind={kind}
+                title={
+                  kinds.length === 1 ? fullTitle : m(hostPressureTitle(kind, only?.label ?? null))
+                }
+                pressure={only?.pressure ?? null}
+                action={index === 0 ? dismissMenu : null}
+              />
+            ))}
             {only ? (
-              <>
-                {only.kinds.map((kind) => (
-                  <PressureNotice
-                    key={kind}
-                    kind={kind}
-                    title={m(hostPressureTitle(kind, only.label))}
-                    pressure={only.pressure}
-                  />
-                ))}
-                <AgentList environmentId={only.environmentId} pressure={only.pressure} />
-              </>
+              <AgentList environmentId={only.environmentId} pressure={only.pressure} />
             ) : (
-              <MachinesDetails strained={strained} summary={fullTitle} />
+              <MachinesDetails strained={strained} showKinds={kinds.length > 1} />
             )}
-          </div>
-          <div className="-mx-1.5 mt-2 grid border-t border-border/60 pt-1.5">
-            <Menu>
-              <MenuTrigger render={<Button variant="ghost-muted" size="xs" />}>
-                <ClockSnoozeIcon className="size-4" />
-                <span className="me-auto ms-1">
-                  <T>Dismiss notice</T>
-                </span>
-                <ChevronUpIcon />
-              </MenuTrigger>
-              <MenuPopup side="top" align="start">
-                {canHideUntilClear ? (
-                  <MenuItem onClick={() => hide("untilClear")}>
-                    <CircleCheckIcon />
-                    <T>Until it clears</T>
-                  </MenuItem>
-                ) : null}
-                <MenuItem onClick={() => hide("hour")}>
-                  <ClockIcon />
-                  <T>For 1 hour</T>
-                </MenuItem>
-                <MenuItem onClick={() => hide("tomorrow")}>
-                  <CalendarClockIcon />
-                  <T>Until tomorrow</T>
-                </MenuItem>
-              </MenuPopup>
-            </Menu>
           </div>
         </PopoverPopup>
       </Popover>
@@ -187,71 +182,63 @@ function PressureNotice({
   kind,
   title,
   pressure,
+  action,
 }: {
   readonly kind: HostPressureKind;
   readonly title: string;
   readonly pressure: HostPressure | null;
+  readonly action: ReactNode;
 }) {
   const m = useMessages();
   const explanation = hostPressureExplanation(kind, pressure, formatBytes);
   return (
-    <div className="flex items-start gap-2">
-      <TriangleAlertIcon className="size-4 shrink-0 text-warning-foreground" />
-      <div className="min-w-0">
-        <PopoverTitle>
-          <span className="wrap-anywhere leading-4">{title}</span>
-        </PopoverTitle>
-        {explanation === null ? null : (
-          <p className="mt-1 text-xs text-pretty text-muted-foreground">{m(explanation)}</p>
-        )}
+    <div>
+      <div className="flex items-center gap-2">
+        <TriangleAlertIcon className="size-4 shrink-0 text-warning-foreground" />
+        <div className="min-w-0 flex-1">
+          <PopoverTitle>
+            <span className="wrap-anywhere leading-4">{title}</span>
+          </PopoverTitle>
+        </div>
+        {action && <div className="grid max-w-1/2">{action}</div>}
       </div>
+      {explanation === null ? null : (
+        <p className="mt-1 ps-6 text-xs text-pretty text-muted-foreground">{m(explanation)}</p>
+      )}
     </div>
   );
 }
 
 function MachinesDetails({
   strained,
-  summary,
+  showKinds,
 }: {
   readonly strained: ReadonlyArray<Strained>;
-  readonly summary: string;
+  readonly showKinds: boolean;
 }) {
   const m = useMessages();
-  const kinds = HOST_PRESSURE_KINDS.filter((kind) =>
-    strained.some((entry) => entry.kinds.includes(kind)),
-  );
   return (
-    <>
-      {kinds.map((kind) => (
-        <PressureNotice
-          key={kind}
-          kind={kind}
-          title={kinds.length === 1 ? summary : m(hostPressureTitle(kind, null))}
-          pressure={null}
-        />
+    <div className="flex flex-col gap-2">
+      {strained.map((entry) => (
+        <section key={entry.environmentId}>
+          <div className="flex items-center gap-2 text-xs font-semibold">
+            <EnvironmentMachineIcon
+              kind={entry.machine}
+              className="size-4 shrink-0 text-muted-foreground"
+            />
+            <span className="wrap-anywhere">{entry.label}</span>
+          </div>
+          <div className="ps-6">
+            {showKinds ? (
+              <p className="text-xs text-muted-foreground">
+                {entry.kinds.map((kind) => m(hostPressureTitle(kind, null))).join(" · ")}
+              </p>
+            ) : null}
+            <AgentList environmentId={entry.environmentId} pressure={entry.pressure} />
+          </div>
+        </section>
       ))}
-      <div className="flex flex-col gap-2">
-        {strained.map((entry) => (
-          <section key={entry.environmentId}>
-            <div className="flex items-center gap-2 text-xs font-semibold">
-              <EnvironmentMachineIcon
-                kind={entry.machine}
-                className="size-4 shrink-0 text-muted-foreground"
-              />
-              <span className="wrap-anywhere">{entry.label}</span>
-            </div>
-            <div className="ps-6">
-              {kinds.length > 1 ? (
-                <p className="text-xs text-muted-foreground">
-                  {entry.kinds.map((kind) => m(hostPressureTitle(kind, null))).join(" · ")}
-                </p>
-              ) : null}
-              <AgentList environmentId={entry.environmentId} pressure={entry.pressure} />
-            </div>
-          </section>
-        ))}
-      </div>
-    </>
+    </div>
   );
 }
 

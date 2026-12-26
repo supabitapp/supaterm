@@ -3,6 +3,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT } from "gt-react-native";
 import { useEffect, useEffectEvent } from "react";
 
+import { Button } from "../../components/ui/Button";
 import { Toast } from "../../components/ui/Toast";
 import { SwipeableNotice } from "../home/SwipeableNotice";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
@@ -41,7 +42,7 @@ export function StoreUpdateToast(props: {
         variant="capsule"
         message={message}
         icon="arrow.up.circle"
-        action={{ label: gt`Update`, onPress: openStorePage }}
+        action={<Button label={gt`Update`} onPress={openStorePage} />}
         onCollapsedHeightChange={props.onCollapsedHeightChange}
       />
     </SwipeableNotice>

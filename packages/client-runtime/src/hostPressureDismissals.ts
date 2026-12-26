@@ -1,5 +1,6 @@
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
+  HOST_PRESSURE_KINDS,
   type HostPressure,
   HostPressureKind,
   hostPressureWarningKinds,
@@ -7,11 +8,22 @@ import {
 import * as Schema from "effect/Schema";
 import { msg } from "gt-i18n";
 
-export function hostPressureSummary(strained: ReadonlyArray<ShownHostPressure>) {
-  const count = strained.length;
-  const kind = strained[0]!.kinds[0]!;
-  if (strained.some((entry) => entry.kinds[0] !== kind))
-    return msg`${{ count }} machines need attention`;
+export function hostPressureSummary(
+  strained: ReadonlyArray<ShownHostPressure & { readonly label: string }>,
+) {
+  const only = strained.length === 1 ? strained[0]! : null;
+  const kinds =
+    only?.kinds ??
+    HOST_PRESSURE_KINDS.filter((kind) => strained.some((entry) => entry.kinds.includes(kind)));
+  const title = only
+    ? hostPressureTitle(kinds[0]!, only.label)
+    : machinesTitle(strained.length, kinds);
+  return { title, kinds };
+}
+
+function machinesTitle(count: number, kinds: ReadonlyArray<HostPressureKind>) {
+  if (kinds.length > 1) return msg`${{ count }} machines need attention`;
+  const kind = kinds[0]!;
   switch (kind) {
     case "memory":
       return msg`${{ count }} machines are low on memory`;

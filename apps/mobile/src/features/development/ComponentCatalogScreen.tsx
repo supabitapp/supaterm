@@ -393,13 +393,15 @@ export function ComponentCatalogScreen() {
               <Toast
                 message="Changes are ready to review."
                 tone="success"
-                action={{
-                  label: "Undo",
-                  onPress: () => {
-                    setNotice(false);
-                    setText("Restored example");
-                  },
-                }}
+                action={
+                  <Button
+                    label="Undo"
+                    onPress={() => {
+                      setNotice(false);
+                      setText("Restored example");
+                    }}
+                  />
+                }
                 onDismiss={() => setNotice(false)}
               />
             ) : (
