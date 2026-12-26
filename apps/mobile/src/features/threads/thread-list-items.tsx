@@ -1431,10 +1431,14 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     },
     m,
   );
-  const rowAccessibilityLabel =
-    hostPressure === null
-      ? baseAccessibilityLabel
-      : `${baseAccessibilityLabel}, ${hostPressure.title}`;
+  const layout = variant === "slim" ? COMPACT_THREAD_ROW_LAYOUT : props.rowLayout;
+  const rowAccessibilityLabel = [
+    baseAccessibilityLabel,
+    layout === COMPACT_THREAD_ROW_LAYOUT && props.environmentLabel,
+    hostPressure?.title,
+  ]
+    .filter(Boolean)
+    .join(", ");
 
   const visitThread = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   const markThreadUnread = useAtomCommand(threadEnvironment.markUnread, { reportFailure: false });
@@ -2047,8 +2051,6 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const canUseMenu =
     canOperateThread || (triageOnly && TRIAGE_MENU_ACTION_IDS.has(swipeActions.primary));
   const projectIconFallbacks = props.projectIconFallbacks ?? [];
-  // Done and snoozed rows always take one line.
-  const layout = variant === "slim" ? COMPACT_THREAD_ROW_LAYOUT : props.rowLayout;
   const oneLine = isOneLineLayout(layout);
   const hidesProjectIcon = props.rowLayout.hidden.some((token) => token.id === "projectIcon");
   const keepsIconSpace = props.showProjectIcon === false && !hidesProjectIcon;
@@ -2466,6 +2468,7 @@ export interface ThreadRowItemContent {
 export function threadRowItemNode(
   token: SidebarRowToken,
   content: ThreadRowItemContent,
+  layout?: SidebarRowLayout,
 ): ReactNode {
   const { metrics, tone, project, pr, agents } = content;
   switch (token.id) {
@@ -2481,16 +2484,36 @@ export function threadRowItemNode(
       );
     case "projectIcon":
       return project ? (
-        <View className={content.projectIconClassName}>
-          <ProjectFavicon
-            environmentId={content.environmentId}
-            faviconPath={project.faviconPath}
-            projectIcon={project.projectIcon}
-            size={metrics.projectIconSize}
-            projectTitle={project.title}
-            workspaceRoot={project.workspaceRoot}
-            fallbackProjects={content.projectIconFallbacks ?? []}
-          />
+        <View pointerEvents="none">
+          <View className={content.projectIconClassName}>
+            <ProjectFavicon
+              environmentId={content.environmentId}
+              faviconPath={project.faviconPath}
+              projectIcon={project.projectIcon}
+              size={metrics.projectIconSize}
+              projectTitle={project.title}
+              workspaceRoot={project.workspaceRoot}
+              fallbackProjects={content.projectIconFallbacks ?? []}
+            />
+          </View>
+          {layout === COMPACT_THREAD_ROW_LAYOUT && content.environmentMachine ? (
+            <View
+              className="absolute rounded-full bg-screen p-px"
+              style={{
+                ...(tone.providerSurfaceColor
+                  ? { backgroundColor: tone.providerSurfaceColor }
+                  : {}),
+                right: -metrics.projectIconSize / 4,
+                bottom: -metrics.projectIconSize * 0.3,
+              }}
+            >
+              <EnvironmentMachineSymbol
+                kind={content.environmentMachine}
+                size={metrics.projectIconSize * 0.55}
+                tintColorClassName={tone.icon}
+              />
+            </View>
+          ) : null}
         </View>
       ) : content.keepsIconSpace ? (
         <View style={{ width: metrics.projectIconSize }} />
@@ -2674,7 +2697,7 @@ export function ThreadRowLines(props: {
         ? status
         : token.id === "projectIcon" && props.projectIconReplacement !== undefined
           ? props.projectIconReplacement
-          : threadRowItemNode(token, content);
+          : threadRowItemNode(token, content, layout);
     nodes.set(token, node);
     return node;
   };
