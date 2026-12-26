@@ -1,0 +1,217 @@
+---
+import { boltGlyphSvg } from "@supaterm/brand/svg";
+import { ArrowRight, ArrowUpRight, iconSvgElements } from "@supaterm/icons/nodes";
+import comparison from "../../data/comparison.json";
+import Layout from "../../layouts/Layout.astro";
+import { SITE_COLORS } from "../../lib/site";
+
+export function getStaticPaths() {
+  return [{ params: { product: comparison.slug } }];
+}
+
+const { product, date, description, intro, sections, upstreamDocs } = comparison;
+const comparedOn = new Date(date).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" });
+---
+
+<Layout colors={SITE_COLORS} title={`Supaterm vs ${product}`} description={description}>
+  <div class="container comparison">
+    <header>
+      <div class="section-head">
+        <div class="eyebrow">Compared <time datetime={date}>{comparedOn}</time></div>
+        <h1 class="display">Supaterm <span>vs</span> {product}</h1>
+        <p>{intro}</p>
+      </div>
+      <div class="fork" aria-hidden="true">
+        <div class="dot-grid"></div>
+        <svg viewBox="0 0 400 160" fill="var(--bg)" stroke="currentColor" stroke-width="2">
+          <path d="M0 116H400" />
+          <path class="branch" d="M112 116C174 116 158 44 220 44H310" fill="none" />
+          {[40, 112, 184, 256, 328].map((x) => <circle cx={x} cy="116" r="6" />)}
+          <circle class="branch" cx="240" cy="44" r="6" />
+          <foreignObject x="310" y="16" width="56" height="56" stroke="none">
+            <div class="bolt" set:html={boltGlyphSvg("currentColor", 0.1)} />
+          </foreignObject>
+        </svg>
+      </div>
+    </header>
+
+    <div class="columns">
+      {sections.map((section) => (
+        <section style={{ "--rows": section.items.length + 1 }}>
+          <h2 class="display">{section.title}</h2>
+          {section.items.map((item) => (
+            <article>
+              <h3>{item.title}</h3>
+              <p>{item.text}</p>
+              <div class="sources">
+                {item.sources.map((source) => {
+                  const local = source.startsWith("/");
+                  const name = local ? "Supaterm" : product;
+                  const label = item.sources.length === 1 ? "Read the docs" : name;
+                  return (
+                    <a href={local ? source : upstreamDocs + source} aria-label={`${label} for ${item.title}`}>
+                      {label}
+                      <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(local ? ArrowRight : ArrowUpRight)} />
+                    </a>
+                  );
+                })}
+              </div>
+            </article>
+          ))}
+        </section>
+      ))}
+    </div>
+
+    <div class="actions">
+      <a class="btn btn-primary btn-lg" href="/download">Download Supaterm</a>
+      <a class="btn btn-ghost btn-lg" href="/features">Explore features</a>
+    </div>
+  </div>
+</Layout>
+
+<style>
+  .comparison {
+    padding-block: 72px 96px;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 32px;
+    margin-bottom: 64px;
+  }
+
+  .section-head {
+    margin: 0;
+  }
+
+  .section-head h1 {
+    font-size: clamp(32px, 5vw, 64px);
+  }
+
+  h1 span {
+    color: var(--fg-dim);
+  }
+
+  p {
+    color: var(--fg-muted);
+    text-wrap: pretty;
+  }
+
+  .fork {
+    --dot-size: 3px;
+    --grid-fade: radial-gradient(ellipse, black 20%, transparent 72%);
+    position: relative;
+    flex: 0 0 36%;
+    color: var(--fg-dim);
+  }
+
+  .dot-grid {
+    inset: -40% -24px;
+  }
+
+  .fork > svg {
+    position: relative;
+    mask-image: linear-gradient(to right, transparent, black 16% 86%, transparent);
+  }
+
+  .branch,
+  .bolt {
+    color: var(--warn);
+  }
+
+  .bolt {
+    filter: drop-shadow(0 0 8px color-mix(in srgb, var(--warn) 45%, transparent));
+  }
+
+  .columns {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+  }
+
+  section {
+    display: grid;
+    grid-row: span var(--rows);
+    grid-template-rows: subgrid;
+    gap: 12px;
+  }
+
+  h2 {
+    font-size: 26px;
+    margin-bottom: 10px;
+  }
+
+  article {
+    display: flex;
+    flex-direction: column;
+    padding: 22px 24px 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    font-size: 15px;
+  }
+
+  h3 {
+    margin-bottom: 6px;
+    font-size: 17px;
+    font-weight: 550;
+    letter-spacing: -0.015em;
+  }
+
+  .sources {
+    display: flex;
+    gap: 18px;
+    margin-top: auto;
+    padding-top: 8px;
+  }
+
+  .sources a {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    min-height: 44px;
+    font-size: 13px;
+    color: var(--fg-muted);
+  }
+
+  .sources a:hover {
+    color: var(--fg);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .actions {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 56px;
+  }
+
+  @media (max-width: 860px) {
+    .comparison {
+      max-width: 660px;
+      padding: 48px 20px 64px;
+    }
+
+    header {
+      margin-bottom: 40px;
+    }
+
+    .fork {
+      display: none;
+    }
+
+    .columns {
+      grid-template-columns: 1fr;
+      gap: 40px;
+    }
+
+    section {
+      grid-row: auto;
+      grid-template-rows: auto;
+    }
+  }
+</style>
