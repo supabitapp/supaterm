@@ -8,6 +8,7 @@ import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import { queueStateAtom } from "./threadQueueRemovals.ts";
 import { runAtomCommand } from "./runtime.ts";
 import type { createThreadEnvironmentAtoms } from "./threadCommands.ts";
 import { sameData, sameDataIgnoring } from "./sameData.ts";
@@ -828,10 +829,11 @@ export function createEnvironmentThreadDetailAtoms<E>(
   const stateFamily = <A>(
     label: string,
     makeSelector: () => (state: EnvironmentThreadState) => A,
+    source = threadStateValueAtomFamily,
   ) =>
     Atom.family((key: string) => {
       const select = makeSelector();
-      return Atom.make((get) => select(get(threadStateValueAtomFamily(key)))).pipe(
+      return Atom.make((get) => select(get(source(key)))).pipe(
         Atom.setIdleTTL(0),
         Atom.withLabel(`${label}:${key}`),
       );
@@ -1022,6 +1024,7 @@ export function createEnvironmentThreadDetailAtoms<E>(
     "environment-thread-reasoning-text",
   );
 
+  const queueState = (key: string) => queueStateAtom(threadStateValueAtomFamily(key));
   const queueWorkflowAtomFamily = Atom.family((key: string) => {
     const separator = key.lastIndexOf("\u0000");
     const thread = key.slice(0, separator);
@@ -1029,7 +1032,7 @@ export function createEnvironmentThreadDetailAtoms<E>(
       deferredSteering: key.slice(separator + 1) === "deferred-steering",
     });
     return Atom.make((get) =>
-      select(get(threadStateValueAtomFamily(thread)), get(quietThreadAtomFamily(thread))),
+      select(get(queueState(thread)), get(quietThreadAtomFamily(thread))),
     ).pipe(Atom.setIdleTTL(0), Atom.withLabel(`environment-thread-queue:${key}`));
   });
   // Read from the structure, which holds through streamed text.
@@ -1048,6 +1051,7 @@ export function createEnvironmentThreadDetailAtoms<E>(
   const queuedCountAtomFamily = stateFamily(
     "environment-thread-queue-count",
     makeQueuedCountSelector,
+    queueState,
   );
   const subagentsSourceAtomFamily = stateFamily(
     "environment-thread-subagents-source",

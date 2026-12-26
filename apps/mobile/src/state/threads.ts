@@ -5,6 +5,7 @@ import {
   createEnvironmentThreadShellAtoms,
   createEnvironmentThreadStateAtoms,
   createOptimisticMessagePins,
+  withOptimisticQueueRemoval,
   startIdleThreadPageSaver,
   createOlderDoneThreadAtoms,
   createThreadEnvironmentAtoms,
@@ -59,14 +60,18 @@ const serverThreadStates = createEnvironmentThreadStateAtoms(
 );
 const messagePins = createOptimisticMessagePins(serverThreadStates.stateAtom);
 export const environmentThreads = { stateAtom: messagePins.stateAtom };
-export const threadEnvironment = {
-  ...directThreadEnvironment,
-  pinMessage: messagePins.wrap(directThreadEnvironment.pinMessage, true),
-  unpinMessage: messagePins.wrap(directThreadEnvironment.unpinMessage, false),
-};
 export const environmentThreadDetails = createEnvironmentThreadDetailAtoms(
   environmentThreads.stateAtom,
 );
+export const threadEnvironment = {
+  ...directThreadEnvironment,
+  cancelQueuedRun: withOptimisticQueueRemoval(
+    directThreadEnvironment.cancelQueuedRun,
+    environmentThreadDetails.stateAtom,
+  ),
+  pinMessage: messagePins.wrap(directThreadEnvironment.pinMessage, true),
+  unpinMessage: messagePins.wrap(directThreadEnvironment.unpinMessage, false),
+};
 
 /** Counts the app's returns from the background; `App.tsx` adds them. */
 export const foregroundReturnsAtom = Atom.make(0).pipe(

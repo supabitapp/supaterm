@@ -40,6 +40,8 @@ import {
   resolveLatestForkTarget,
   sameThreadStructure,
 } from "./threadDetail.ts";
+import { withOptimisticQueueRemoval } from "./threadQueueRemovals.ts";
+import { runAtomCommand } from "./runtime.ts";
 import { deriveThreadStructureRuntime } from "./threadExecution.ts";
 import { mergeOlderHistoryIntoProjection } from "./threadHistoryMerge.ts";
 import { EMPTY_ENVIRONMENT_THREAD_STATE, ThreadSyncError } from "./threadState.ts";
@@ -1017,12 +1019,44 @@ describe("derived thread state through a streamed message", () => {
     const details = createEnvironmentThreadDetailAtoms(() => stateAtom);
     const queue = details.queueWorkflowAtom(ref);
     const checkpoints = details.checkpointSummariesAtom(ref);
-    const registry = AtomRegistry.make();
-    registry.mount(queue);
-    registry.mount(checkpoints);
+    const tasks: Array<() => void> = [];
+    const registry = AtomRegistry.make({
+      scheduleTask: (task) => {
+        tasks.push(task);
+        return () => {};
+      },
+    });
+    const closeQueue = registry.mount(queue);
+    const closeCheckpoints = registry.mount(checkpoints);
     let projection = initial;
     return {
+      leave: () => {
+        closeQueue();
+        closeCheckpoints();
+        for (const task of tasks.splice(0)) task();
+      },
       queue: () => registry.get(queue),
+      count: () => registry.get(details.queuedCountAtom(ref)),
+      cancel: (reply: Promise<{ sequence: number }>) =>
+        runAtomCommand(
+          registry,
+          withOptimisticQueueRemoval(
+            {
+              label: "cancel queued run",
+              run: () =>
+                Effect.tryPromise({
+                  try: () => reply,
+                  catch: () => "rejected" as const,
+                }),
+            },
+            details.stateAtom,
+          ),
+          {
+            environmentId: ref.environmentId,
+            input: { threadId: ref.threadId, runId: queuedRun.id },
+          },
+          { reportFailure: false },
+        ),
       checkpoints: () => registry.get(checkpoints),
       apply: (event: Parameters<typeof applyOrchestrationV2ProjectionEvent>[1]) => {
         projection = applyOrchestrationV2ProjectionEvent(projection, event)!;
@@ -1052,6 +1086,52 @@ describe("derived thread state through a streamed message", () => {
 
     thread.apply(messageUpdated({ ...queuedMessage, text: "Then run lint", updatedAt: later }));
     expect(thread.queue()?.queuedRuns.map((queued) => queued.text)).toEqual(["Then run lint"]);
+  });
+
+  it("keeps an accepted removal hidden while the queue projection catches up", async () => {
+    using thread = setup();
+    const otherId = RunId.make("run-3");
+    thread.apply({
+      id: EventId.make("another-queued-run"),
+      type: "run.created",
+      threadId: v2ThreadId,
+      occurredAt: later,
+      payload: { ...queuedRun, id: otherId, ordinal: 3, userMessageId: MessageId.make("other") },
+    });
+    const result = await thread.cancel(Promise.resolve({ sequence: 2 }));
+    expect(result._tag).toBe("Success");
+    thread.leave();
+    thread.apply(messageUpdated({ ...streamed, text: "More output" }));
+    expect(thread.queue()?.queuedRuns.map(({ run }) => run.id)).toEqual([otherId]);
+    expect(thread.count()).toBe(1);
+  });
+
+  it("removes the row and count immediately and only restores a still-queued run on rejection", async () => {
+    using thread = setup();
+    const reply = Promise.withResolvers<{ sequence: number }>();
+    const cancel = thread.cancel(reply.promise);
+    expect(thread.queue()?.queuedRuns).toEqual([]);
+    expect(thread.count()).toBe(0);
+    thread.apply(messageUpdated({ ...queuedMessage, text: "Updated while pending" }));
+    reply.reject(new Error("Rejected"));
+    expect((await cancel)._tag).toBe("Failure");
+    expect(thread.queue()?.queuedRuns.map(({ text }) => text)).toEqual(["Updated while pending"]);
+    expect(thread.count()).toBe(1);
+
+    const retry = Promise.withResolvers<{ sequence: number }>();
+    const second = thread.cancel(retry.promise);
+    thread.apply({
+      id: EventId.make("started"),
+      type: "run.updated",
+      threadId: v2ThreadId,
+      occurredAt: later,
+      payload: { ...queuedRun, status: "running", startedAt: later },
+    });
+    expect(thread.queue()?.activeRun?.id).toBe(queuedRun.id);
+    retry.reject(new Error("Already started"));
+    expect((await second)._tag).toBe("Failure");
+    expect(thread.queue()?.queuedRuns).toEqual([]);
+    expect(thread.count()).toBe(0);
   });
 
   it("keeps checkpoint summaries through streamed text and follows new assistant messages and checkpoints", () => {

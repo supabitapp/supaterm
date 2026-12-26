@@ -63,5 +63,6 @@ export * from "./olderDoneThreads.ts";
 export * from "./threadShell.ts";
 export * from "./threadState.ts";
 export * from "./threadMessagePins.ts";
+export { withOptimisticQueueRemoval } from "./threadQueueRemovals.ts";
 export * from "./threadTagFilter.ts";
 export * from "./idleThreadPages.ts";
