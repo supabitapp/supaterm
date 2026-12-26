@@ -5,7 +5,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { issueEventSentence } from "@supaterm/client-runtime/issue-presentation";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
-import { createIssueCommentPager } from "@supaterm/client-runtime/state/issues";
+import {
+  createIssueCommentPager,
+  issueStateChangeAtom,
+  issueStateChangeView,
+} from "@supaterm/client-runtime/state/issues";
 import { workflowRunsAboutIssue } from "@supaterm/client-runtime/workflows";
 import type {
   IssueComment,
@@ -113,21 +117,24 @@ function IssueReactions(props: {
 function IssueStateControl(props: {
   readonly state: IssueState;
   readonly states: ReadonlyArray<IssueState>;
-  readonly busy: boolean;
+  readonly pendingLabel: string | null;
   readonly onMove: (state: string) => void;
 }) {
   const gt = useGT();
   const status = issueStatus(props.state);
   const moves = props.states;
+  const label = props.pendingLabel ?? status.label;
   const trigger = (
     <Pressable
       accessibilityRole={moves.length ? "button" : undefined}
-      accessibilityLabel={gt`Issue state, ${{ state: status.label }}`}
-      disabled={!moves.length || props.busy}
+      accessibilityLabel={gt`Issue state, ${{ state: label }}`}
+      accessibilityState={{ busy: props.pendingLabel !== null }}
+      accessibilityLiveRegion="polite"
+      disabled={!moves.length}
       className="min-h-[44px] flex-row items-center gap-1.5 active:opacity-70"
     >
       <SymbolView name={status.icon} size={14} tintColorClassName={status.tint} />
-      <Text className={`text-xs font-supaterm-medium ${status.text}`}>{status.label}</Text>
+      <Text className={`shrink text-xs font-supaterm-medium ${status.text}`}>{label}</Text>
       {moves.length ? (
         <SymbolView name="chevron.down" size={9} tintColorClassName="accent-icon-muted" />
       ) : null}
@@ -155,7 +162,7 @@ function IssueStateControl(props: {
 function IssueIdentity(props: {
   readonly issue: IssueSummary;
   readonly access: IssueAccess | null;
-  readonly busy: boolean;
+  readonly change: ReturnType<typeof issueStateChangeView>;
   readonly onMove: (state: string) => void;
   readonly onEditLabels: () => void;
   readonly onEditAssignees: () => void;
@@ -168,10 +175,15 @@ function IssueIdentity(props: {
     <View className="gap-3">
       <IssueStateControl
         state={issue.state}
-        states={access?.states ?? []}
-        busy={props.busy}
+        states={props.change.disabled ? [] : (access?.states ?? [])}
+        pendingLabel={props.change.pendingLabel}
         onMove={props.onMove}
       />
+      {props.change.error ? (
+        <Text selectable accessibilityRole="alert" className="text-sm text-danger-foreground">
+          {props.change.error}
+        </Text>
+      ) : null}
       <Text selectable className="text-xl font-supaterm-bold leading-7">
         {issue.title}
       </Text>
@@ -530,9 +542,8 @@ function IssueRoute({ params }: { readonly params: IssueParams }) {
 
   const loadComments = useAtomCommand(issueEnvironment.comments, { reportFailure: false });
   const postComment = useAtomCommand(issueEnvironment.comment, { reportFailure: false });
-  const setState = useAtomCommand(issueEnvironment.setState, { reportFailure: false });
-  const [busy, setBusy] = useState<"comment" | "state" | null>(null);
-  const [mutationError, setMutationError] = useState<string | null>(null);
+  const change = issueStateChangeView(useAtomValue(issueStateChangeAtom(detailAtom)), messages);
+  const [commentError, setCommentError] = useState<string | null>(null);
   const [olderCommentsError, setOlderCommentsError] = useState<string | null>(null);
   const [composerHeight, setComposerHeight] = useState(0);
 
@@ -553,34 +564,25 @@ function IssueRoute({ params }: { readonly params: IssueParams }) {
       ].sort((left, right) => Date.parse(left.at) - Date.parse(right.at))
     : [];
 
-  const run = async (
-    kind: NonNullable<typeof busy>,
-    command: () => Promise<AsyncResult.AsyncResult<unknown, unknown>>,
-  ) => {
-    if (busy !== null) return false;
-    setBusy(kind);
-    setMutationError(null);
-    const failure = issueCommandError(await command(), messages);
-    setBusy(null);
-    setMutationError(failure);
-    // The list beside this issue shows its state and comment count, and reads only when asked.
+  const submitComment = async (body: string, audience?: IssueCommentAudience) => {
+    if (!access?.comment) return false;
+    setCommentError(null);
+    const result = await postComment({ ...target, input: { ...target.input, body, audience } });
+    const failure = issueCommandError(result, messages);
+    setCommentError(failure);
     if (failure === null) refreshIssueLists(target.environmentId);
     return failure === null;
   };
   const loadOlder = async () => {
-    if (busy !== null) return;
     const failure = await pager.loadOlder(registry, (cursor) => {
       setOlderCommentsError(null);
       return loadComments({ ...target, input: { ...target.input, cursor } });
     });
     if (failure) setOlderCommentsError(gt`Older comments could not be read.`);
   };
-  const submitComment = (body: string, audience?: IssueCommentAudience) =>
-    access?.comment === true
-      ? run("comment", () => postComment({ ...target, input: { ...target.input, body, audience } }))
-      : Promise.resolve(false);
-  const moveTo = (state: string) =>
-    void run("state", () => setState({ ...target, input: { ...target.input, state } }));
+  const moveTo = (state: string) => {
+    void issueEnvironment.changeState(registry, target, state, refreshIssueLists);
+  };
 
   const showComposer = detail?.capabilities.comment === true;
   const commentBlocked =
@@ -719,14 +721,14 @@ function IssueRoute({ params }: { readonly params: IssueParams }) {
                 <IssueIdentity
                   issue={issue}
                   access={access}
-                  busy={busy === "state"}
+                  change={change}
                   onMove={moveTo}
                   onEditLabels={() => navigation.navigate("IssueLabels", identity)}
                   onEditAssignees={() => navigation.navigate("IssueAssignees", identity)}
                 />
-                {mutationError || olderCommentsError || (detail && detailQuery.error) ? (
+                {commentError || olderCommentsError || (detail && detailQuery.error) ? (
                   <Text selectable className="text-sm text-danger-foreground">
-                    {mutationError ?? olderCommentsError ?? detailQuery.error}
+                    {commentError ?? olderCommentsError ?? detailQuery.error}
                   </Text>
                 ) : null}
                 {!detail ? (
@@ -778,7 +780,7 @@ function IssueRoute({ params }: { readonly params: IssueParams }) {
                       {nextCursor !== null ? (
                         <Button
                           label={loadingOlder ? gt`Loading…` : gt`Load older comments`}
-                          disabled={busy !== null || !canLoadOlder}
+                          disabled={!canLoadOlder}
                           onPress={() => void loadOlder()}
                         />
                       ) : null}

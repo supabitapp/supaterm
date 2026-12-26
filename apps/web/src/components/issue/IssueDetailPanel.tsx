@@ -1,7 +1,11 @@
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { issueEventSentence, issueWriteAccess } from "@supaterm/client-runtime/issue-presentation";
-import { createIssueCommentPager } from "@supaterm/client-runtime/state/issues";
+import {
+  createIssueCommentPager,
+  issueStateChangeAtom,
+  issueStateChangeView,
+} from "@supaterm/client-runtime/state/issues";
 import { workflowRunsAboutIssue } from "@supaterm/client-runtime/workflows";
 import {
   issueAssigneeHeld,
@@ -487,7 +491,7 @@ export function IssueDetailPanel({
 
   const loadComments = useAtomCommand(issueEnvironment.comments, { reportFailure: false });
   const update = useAtomCommand(issueEnvironment.update, { reportFailure: false });
-  const setState = useAtomCommand(issueEnvironment.setState, { reportFailure: false });
+  const change = issueStateChangeView(useAtomValue(issueStateChangeAtom(detailAtom)), messages);
   const openLink = useOpenLink(threadRef);
   const [editing, setEditing] = useState<"title" | "body" | null>(null);
   const [titleDraft, setTitleDraft] = useState("");
@@ -495,7 +499,6 @@ export function IssueDetailPanel({
   const titleFormRef = useRef<HTMLFormElement>(null);
   const editDescriptionButtonRef = useRef<HTMLButtonElement>(null);
   const [saving, setSaving] = useState(false);
-  const [changingState, setChangingState] = useState(false);
   const listPanelRef = useContext(PullRequestMarkdownPanelContext);
   const panelRef = threadRef ?? listPanelRef;
   const scrollKey =
@@ -646,28 +649,15 @@ export function IssueDetailPanel({
     else setEditing(null);
   };
 
-  const moveTo = async (state: string) => {
-    if (changingState) return;
-    setChangingState(true);
-    const result = await setState({
-      environmentId,
-      input: { ...reference, state },
-    });
-    setChangingState(false);
-    if (result._tag === "Failure") {
-      toastManager.add({
-        type: "error",
-        title: messages(msg("The state could not be changed")),
-        description: readableFailure(
-          squashAtomCommandFailure(result),
-          messages(msg("The tracker refused it.")),
-        ),
-      });
-      return;
-    }
-    refreshIssueLists(environmentId);
-  };
+  const moveTo = (state: string) =>
+    issueEnvironment.changeState(
+      registry,
+      { environmentId, input: reference },
+      state,
+      refreshIssueLists,
+    );
 
+  const stateLabel = change.pendingLabel ?? currentState.label;
   const currentStateIcon = (
     <currentState.Icon
       aria-hidden
@@ -678,17 +668,20 @@ export function IssueDetailPanel({
     otherStates.length > 0 ? (
       <Menu>
         <MenuTrigger
+          disabled={change.disabled}
           render={
             <Button
               size="xs"
               variant="outline"
-              aria-label={gt`Issue state, ${{ state: currentState.label }}`}
-              disabled={changingState}
+              aria-label={gt`Issue state, ${{ state: stateLabel }}`}
+              aria-busy={change.pendingLabel !== null}
             />
           }
         >
           {currentStateIcon}
-          {currentState.label}
+          <span className="max-w-40 truncate" aria-live="polite">
+            {stateLabel}
+          </span>
           <ChevronDownIcon aria-hidden className="size-3" />
         </MenuTrigger>
         <MenuPopup align="end">
@@ -709,7 +702,7 @@ export function IssueDetailPanel({
     ) : (
       <span className="flex shrink-0 items-center gap-1 font-medium">
         {currentStateIcon}
-        {currentState.label}
+        {stateLabel}
       </span>
     );
 
@@ -736,7 +729,7 @@ export function IssueDetailPanel({
         <div className="px-4 pb-1">
           <PullRequestDetailTitleRow className="h-7 gap-1 text-sm sm:text-xs">
             <span className="min-w-0 truncate font-medium text-muted-foreground">
-              {detail.scope}
+              {reference.scope}
             </span>
             <InlineButton
               className={cn("shrink-0 font-medium", currentState.toneClassName)}
@@ -778,11 +771,13 @@ export function IssueDetailPanel({
             </Button>
           </PullRequestDetailTitleRow>
 
-          {detailQuery.error !== null && !detailQuery.isPending ? (
+          {change.error || (detailQuery.error && !detailQuery.isPending) ? (
             <div className="mt-2">
               <Alert variant="error">
-                <AlertTitle>{gt`Could not refresh this issue`}</AlertTitle>
-                <AlertDescription>{detailQuery.error}</AlertDescription>
+                <AlertTitle>{change.error ?? gt`Could not refresh this issue`}</AlertTitle>
+                {detailQuery.error ? (
+                  <AlertDescription>{detailQuery.error}</AlertDescription>
+                ) : null}
               </Alert>
             </div>
           ) : null}

@@ -2,6 +2,7 @@ import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
   ISSUE_SUMMARY_BATCH_LIMIT,
   IssueListResult,
+  IssueOperationError,
   threadIssueKeyOf,
   type ThreadIssueKey,
   type IssueAssigneeCandidate,
@@ -27,17 +28,24 @@ import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as Request from "effect/Request";
 import * as RequestResolver from "effect/RequestResolver";
+import * as Schema from "effect/Schema";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import { msg, type M } from "gt-i18n";
 
+import { errorDisplayMessage } from "../errors/translatable.ts";
 import {
   type AtomCommandResult,
   createAtomCommandScheduler,
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
   createEnvironmentQueryAtomFamily,
+  executeAtomQuery,
+  isAtomCommandOutcomeUnknown,
   isAwaitingAnswer,
+  runAtomCommand,
+  squashAtomCommandFailure,
   selectEnvironmentQueryData,
 } from "./runtime.ts";
 import { createLinkedThreadRefreshesAtomFamily } from "./pullRequests.ts";
@@ -47,9 +55,48 @@ import type { PullRequestRefreshes } from "./pullRequestRefreshes.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import { currentSession, request, requestInSession } from "../rpc/client.ts";
 import { parseStandaloneIssueLink } from "../issueLinks.ts";
+import { sourceControlClients } from "../sourceControlClients.ts";
 import type { RpcSession } from "../rpc/session.ts";
 
 type IssueTarget = { readonly environmentId: EnvironmentId; readonly input: IssueRef };
+
+type IssueStateChange =
+  | { readonly kind: "pending"; readonly state: string }
+  | { readonly kind: "rejected"; readonly error: unknown }
+  | { readonly kind: "unconfirmed" }
+  | { readonly kind: "refreshFailed" };
+
+export const issueStateChangeAtom = Atom.family(
+  (_detail: Atom.Atom<AsyncResult.AsyncResult<IssueDetail, unknown>>) =>
+    Atom.make<IssueStateChange | null>(null).pipe(Atom.setIdleTTL(5 * 60_000)),
+);
+
+function blocksIssueStateChange(change: IssueStateChange | null) {
+  return change !== null && change.kind !== "rejected";
+}
+
+const isIssueOperationError = Schema.is(IssueOperationError);
+
+export function issueStateChangeView(change: IssueStateChange | null, resolve: M) {
+  const pendingLabel =
+    change?.kind === "pending" ? resolve(msg`Changing to ${{ state: change.state }}…`) : null;
+  let error = null;
+  if (change?.kind === "rejected") {
+    const reason = isIssueOperationError(change.error)
+      ? change.error.detail
+      : (errorDisplayMessage(change.error, resolve) ?? resolve(msg("The tracker refused it.")));
+    error = resolve(msg`Could not change the issue state. ${{ reason }}`);
+  } else if (change?.kind === "unconfirmed") {
+    error = resolve(msg("The state change is unconfirmed. Refresh the issue to check."));
+  } else if (change?.kind === "refreshFailed") {
+    error = resolve(
+      msg(
+        "The tracker accepted the change, but the new state could not be read. Refresh the issue to check.",
+      ),
+    );
+  }
+  return { pendingLabel, error, disabled: blocksIssueStateChange(change) };
+}
 
 const issueObservations = Atom.family((key: string) =>
   Atom.make<Pick<IssueSummary, "state" | "updatedAt"> | null>(null).pipe(
@@ -425,7 +472,7 @@ export function createIssueEnvironmentAtoms<R, E>(
     }),
   });
   type DetailRequest = ReturnType<typeof request<typeof WS_METHODS.issuesDetail>>;
-  const detail = createEnvironmentQueryAtomFamily(runtime, {
+  const detailQuery = createEnvironmentQueryAtomFamily(runtime, {
     label: "environment-data:issues:detail",
     onAnswer: (target: IssueTarget, issue: IssueDetail, registry) =>
       Effect.sync(() => {
@@ -457,11 +504,21 @@ export function createIssueEnvironmentAtoms<R, E>(
       const {
         target: { environmentId },
       } = yield* EnvironmentSupervisor.EnvironmentSupervisor;
-      return yield* readOwing(detail({ environmentId, input }), (refresh) =>
+      const query = detailQuery({ environmentId, input });
+      const registry = yield* AtomRegistry.AtomRegistry;
+      const change = issueStateChangeAtom(query);
+      const previous = registry.getNodes().has(change) ? registry.get(change) : null;
+      const issue = yield* readOwing(query, (refresh) =>
         request(WS_METHODS.issuesDetail, refresh ? { ...input, refresh } : input),
       );
+      if (previous && previous.kind !== "pending" && registry.get(change) === previous) {
+        registry.set(change, null);
+      }
+      return issue;
     }),
   });
+  const detail = ({ environmentId, input }: IssueTarget, mountScope?: string) =>
+    detailQuery({ environmentId, input: detailRef(input) }, mountScope);
   const queryForLink = (input: IssueRef, mode: LinkedIssueMode) =>
     mode === "summary" && input.tracker === "gitlab" ? summary : detail;
 
@@ -502,8 +559,8 @@ export function createIssueEnvironmentAtoms<R, E>(
   const detailRef = ({ projectId, tracker, host, scope, key }: IssueRef): IssueRef => ({
     projectId,
     tracker,
-    ...(host === undefined ? {} : { host }),
-    scope,
+    ...(host === undefined ? {} : { host: host.toLowerCase() }),
+    scope: sourceControlClients.find(tracker) ? scope.toLowerCase() : scope,
     key,
   });
   const refreshDetail = (
@@ -512,9 +569,19 @@ export function createIssueEnvironmentAtoms<R, E>(
   ) =>
     Effect.sync(() => {
       const target = { environmentId, input: detailRef(input) };
-      registry.refresh(detail(target));
+      registry.refresh(detailQuery(target));
       if (input.tracker === "gitlab") registry.refresh(summary(target));
     });
+  const setState = createEnvironmentRpcCommand(runtime, {
+    label: "environment-data:issues:set-state",
+    tag: WS_METHODS.issuesSetState,
+    scheduler: commandScheduler,
+    concurrency: serialPerEnvironment,
+    onSuccess: (target, registry) => {
+      owe(registry, detail(target));
+      return refreshDetail(target, registry);
+    },
+  });
   const linkedThreadSignals = createLinkedThreadRefreshesAtomFamily(runtime);
   type ListRequest = ReturnType<typeof request<typeof WS_METHODS.issuesList>>;
   const listQuery = createEnvironmentQueryAtomFamily(runtime, {
@@ -633,13 +700,40 @@ export function createIssueEnvironmentAtoms<R, E>(
       concurrency: serialPerEnvironment,
       onSuccess: refreshDetail,
     }),
-    setState: createEnvironmentRpcCommand(runtime, {
-      label: "environment-data:issues:set-state",
-      tag: WS_METHODS.issuesSetState,
-      scheduler: commandScheduler,
-      concurrency: serialPerEnvironment,
-      onSuccess: refreshDetail,
-    }),
+    async changeState(
+      registry: AtomRegistry.AtomRegistry,
+      { environmentId, input }: IssueTarget,
+      state: string,
+      refreshLists: (environmentId: EnvironmentId) => void,
+    ) {
+      const query = detail({ environmentId, input });
+      const change = issueStateChangeAtom(query);
+      if (blocksIssueStateChange(registry.get(change))) return;
+      const release = registry.mount(change);
+      registry.set(change, { kind: "pending", state });
+      try {
+        const result = await runAtomCommand(
+          registry,
+          setState,
+          { environmentId, input: { ...input, state } },
+          { reportFailure: false },
+        );
+        if (result._tag === "Failure") {
+          registry.set(
+            change,
+            isAtomCommandOutcomeUnknown(result)
+              ? { kind: "unconfirmed" }
+              : { kind: "rejected", error: squashAtomCommandFailure(result) },
+          );
+          return;
+        }
+        refreshLists(environmentId);
+        const answer = await executeAtomQuery(registry, query, { reportFailure: false });
+        registry.set(change, answer._tag === "Failure" ? { kind: "refreshFailed" } : null);
+      } finally {
+        release();
+      }
+    },
     react: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:issues:react",
       tag: WS_METHODS.issuesReact,
