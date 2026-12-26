@@ -86,9 +86,15 @@ export function usePendingTaskListActions(
       }
       Dialog.confirm({
         title: m(msg("Delete pending task?")),
-        message: m(
-          msg`“${{ title: pendingTask.title }}” has not been sent yet and will be removed from the outbox.`,
-        ),
+        message: pendingTask.message.unconfirmed
+          ? m(
+              msg(
+                "This removes the local copy and any queued replies. The server may already have received your message.",
+              ),
+            )
+          : m(
+              msg`“${{ title: pendingTask.title }}” has not been sent yet and will be removed from the outbox.`,
+            ),
         confirmText: m(msg({ context: "verb, deletes a pending task" })`Delete`),
         destructive: true,
         onCancel: () => releaseDeletingQueuedMessage(messageId, false),

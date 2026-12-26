@@ -534,6 +534,10 @@ export function createThreadOutboxManager<Message extends { readonly createdAt: 
 }
 
 export {
+  SLOW_MESSAGE_DELAY_MS,
+  ThreadOutboxIssue,
+  deliveryNotice,
+  threadOutboxCommandIssue,
   shouldRetryThreadOutboxDelivery,
   shouldRetryVoiceTranscription,
   threadOutboxRetryDelayMs,

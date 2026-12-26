@@ -285,8 +285,9 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
     : [];
   // The thread sends one message at a time, the head of its queue.
   const dispatchingQueuedMessageId =
-    selectedThreadQueuedMessages.find((message) => dispatchingQueuedMessageIds[message.messageId])
-      ?.messageId ?? null;
+    (selectedThreadKey ? queuedMessagesByThreadKey[selectedThreadKey] : undefined)?.find(
+      (message) => dispatchingQueuedMessageIds[message.messageId],
+    )?.messageId ?? null;
   const feedbackSubmissions = selectedThreadKey
     ? (feedbackSubmissionsByThreadKey[selectedThreadKey] ?? [])
     : [];

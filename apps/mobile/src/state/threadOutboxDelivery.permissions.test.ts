@@ -43,6 +43,7 @@ const state = vi.hoisted(() => ({
   }),
   modelUnavailable: vi.fn(() => false),
   familyMount: vi.fn(() => () => {}),
+  detail: null as unknown as Atom.Writable<unknown>,
   threadShells: null as unknown as Atom.Writable<ReadonlyArray<unknown>>,
   manager: null as unknown as ReturnType<
     typeof import("./thread-outbox-manager").createThreadOutboxManager
@@ -100,6 +101,7 @@ vi.mock("./server", async () => {
 vi.mock("./threads", async () => {
   const { Atom, AsyncResult } = await import("effect/reactivity");
   const Effect = await import("effect/Effect");
+  state.detail = Atom.make<unknown>(null).pipe(Atom.keepAlive);
   state.threadShells = Atom.make<ReadonlyArray<unknown>>([state.thread]).pipe(Atom.keepAlive);
   return {
     threadEnvironment: {
@@ -113,7 +115,7 @@ vi.mock("./threads", async () => {
       familyAtom: () => Atom.make(AsyncResult.success({})),
       refresh: vi.fn(),
     },
-    environmentThreadDetails: { stateAtom: () => Atom.make(null) },
+    environmentThreadDetails: { stateAtom: () => Atom.make(null), threadAtom: () => state.detail },
   };
 });
 vi.mock("./vcs", () => ({ fetchVcsRefs: vi.fn() }));
@@ -265,6 +267,7 @@ beforeEach(() => {
   state.config.managedPolicy = undefined;
   state.modelUnavailable.mockReset().mockReturnValue(false);
   state.familyMount.mockReset().mockReturnValue(() => {});
+  appAtomRegistry.set(state.detail, null);
   appAtomRegistry.set(state.threadShells, [state.thread]);
   appAtomRegistry.set(state.manager.queuedMessagesByThreadKeyAtom, {});
   appAtomRegistry.set(dispatchingQueuedMessageIdsAtom, {});
@@ -536,6 +539,23 @@ describe("queued task whose launch reply is lost", () => {
     expect(remaining()).toEqual([]);
   });
 
+  it("keeps the launch identity when retrying an unconfirmed task after its shell arrives", async () => {
+    setOperateGrant("secondary", true);
+    await state.manager.enqueue(queuedTask());
+    state.start.mockResolvedValueOnce(AsyncResult.failure(Cause.die(new Error("Lost reply"))));
+    await runDrain();
+    const held = remaining()[0]!;
+    expect(held.unconfirmed).toBe(true);
+    appAtomRegistry.set(state.threadShells, [state.thread, { ...state.thread, id: "new-thread" }]);
+    const { failure: _, ...retry } = held;
+    await state.manager.update(retry);
+    await runDrain();
+    expect(state.start).toHaveBeenCalledTimes(2);
+    expect(state.start.mock.calls[1]?.[0]).toEqual(state.start.mock.calls[0]?.[0]);
+    expect(state.draftText).toBe("Keep this draft separate");
+    expect(remaining()).toEqual([]);
+  });
+
   it("hands back a task edited while its launch was in flight", async () => {
     await loseLaunchReply(queuedTask(), "Edited idea");
     await fireRetry();
@@ -559,6 +579,29 @@ describe("queued delivery timing", () => {
     await started.promise;
     await settled.promise.finally(release);
   }
+
+  it("releases the queue when the server confirms a held message", async () => {
+    setOperateGrant("secondary", true);
+    const first = message();
+    await state.manager.enqueue(first);
+    state.start.mockResolvedValueOnce(AsyncResult.failure(Cause.die(new Error("Lost reply"))));
+    await runDrain();
+    expect(remaining()[0]?.unconfirmed).toBe(true);
+    const next = message({
+      messageId: MessageId.make("next"),
+      commandId: CommandId.make("next-command"),
+    });
+    await state.manager.enqueue(next);
+    const empty = Promise.withResolvers<void>();
+    const release = appAtomRegistry.subscribe(state.manager.queuedMessagesByThreadKeyAtom, () => {
+      if (remaining().length === 0) empty.resolve();
+    });
+    appAtomRegistry.set(state.detail, { projection: { messages: [{ id: first.messageId }] } });
+    await empty.promise.finally(release);
+    expect(state.start).toHaveBeenCalledTimes(2);
+    expect(state.start.mock.calls[1]?.[0].input.commandId).toBe(next.commandId);
+    expect(remaining()).toEqual([]);
+  });
 
   it("starts a thread's next message only after its interrupted send has finished", async () => {
     setOperateGrant("secondary", true);

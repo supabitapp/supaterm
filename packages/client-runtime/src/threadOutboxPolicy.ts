@@ -1,3 +1,10 @@
+import { isBackgroundWorkRefusal } from "./state/threadExecution.ts";
+import * as Schema from "effect/Schema";
+import {
+  isAtomCommandInterrupted,
+  isAtomCommandOutcomeUnknown,
+  type AtomCommandResult,
+} from "./state/runtime.ts";
 import * as Predicate from "effect/Predicate";
 import * as HttpClientError from "effect/http/HttpClientError";
 import { isTransportConnectionErrorMessage } from "./errors/transport.ts";
@@ -10,6 +17,38 @@ import type { ThreadFamilyRead } from "./state/threadFamilies.ts";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
+export const SLOW_MESSAGE_DELAY_MS = 10_000;
+
+export const ThreadOutboxIssue = Schema.Literals(["interrupted", "timeout", "unconfirmed"]);
+export type ThreadOutboxIssue = typeof ThreadOutboxIssue.Type;
+
+export const deliveryNotice = {
+  slow: { label: msg("Still sending…"), detail: msg("The server is taking longer than usual.") },
+  interrupted: {
+    label: msg("Reconnecting…"),
+    detail: msg("Your message is saved. We'll retry automatically."),
+  },
+  timeout: {
+    label: msg("Retrying shortly"),
+    detail: msg("The server hasn't confirmed your message yet."),
+  },
+  unconfirmed: {
+    label: msg("Delivery unconfirmed"),
+    detail: msg("We couldn't confirm whether your message was received."),
+  },
+  offline: { label: msg("Will send when you're back online.") },
+};
+
+export function threadOutboxCommandIssue(
+  result: AtomCommandResult<unknown, unknown>,
+  error: unknown,
+): ThreadOutboxIssue | undefined {
+  if (isAtomCommandInterrupted(result)) return "interrupted";
+  if (isBackgroundWorkRefusal(error) || !isAtomCommandOutcomeUnknown(result)) return undefined;
+  if (Predicate.isTagged(error, "EnvironmentRpcUnavailableError")) return "timeout";
+  return shouldRetryThreadOutboxDelivery(error) ? "interrupted" : "unconfirmed";
+}
+
 export function threadOutboxRetryDelayMs(attempt: number): number {
   return Math.min(1_000 * 2 ** Math.max(0, attempt - 1), 16_000);
 }
@@ -17,6 +56,7 @@ export function threadOutboxRetryDelayMs(attempt: number): number {
 export function shouldRetryThreadOutboxDelivery(error: unknown): boolean {
   if (typeof error === "object" && error !== null && "_tag" in error) {
     switch (error._tag) {
+      case "OrchestrationV2DispatchCommandError":
       case "OrchestrationDispatchCommandError":
       case "EnvironmentAuthorizationError":
         return false;

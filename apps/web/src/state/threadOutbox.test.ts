@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import {
   CommandId,
@@ -7,6 +8,10 @@ import {
   ProjectId,
   ThreadId,
 } from "@supaterm/contracts/baseSchemas";
+import {
+  OrchestrationV2DispatchCommandError,
+  ORCHESTRATION_V2_BACKGROUND_WORK_RUNNING_CODE,
+} from "@supaterm/contracts/orchestrationV2";
 import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import type { ThreadOutboxEntry } from "./threadOutboxDelivery";
 import { DraftId } from "../composerDraftStore";
@@ -465,14 +470,19 @@ describe("web thread outbox delivery", () => {
     },
   );
 
-  it("retries the saved prompt with stable IDs and without prepending compaction", async () => {
+  it.each([
+    ["socket loss", AsyncResult.fail({ _tag: "RpcClientError" })],
+    ["interruption", AsyncResult.failure(Cause.interrupt())],
+  ] as const)("retries the saved prompt with stable IDs after %s", async (_, failure) => {
     const { enqueueThreadOutboxTurn, webThreadOutbox } = await import("./threadOutbox");
     await enqueueThreadOutboxTurn(target());
     harness.online = true;
-    harness.run.mockResolvedValueOnce(AsyncResult.fail({ _tag: "RpcClientError" }));
+    harness.run.mockResolvedValueOnce(failure);
     await webThreadOutbox.drain();
     expect(harness.run).toHaveBeenCalledTimes(1);
     const saved = harness.records.get("message")!;
+    expect(saved.status).toBe("pending");
+    expect(saved.error).not.toContain("fibers");
     harness.records.set("message", { ...saved, retryAt: 0 });
 
     await webThreadOutbox.drain();
@@ -483,6 +493,41 @@ describe("web thread outbox delivery", () => {
       commandId: "stable-command",
       message: { messageId: "message", text: "Saved prompt" },
     });
+    expect(harness.records.size).toBe(0);
+  });
+
+  it("keeps a confirmed background-work refusal actionable", async () => {
+    const { enqueueThreadOutboxTurn, webThreadOutbox } = await import("./threadOutbox");
+    await enqueueThreadOutboxTurn(target());
+    harness.online = true;
+    const message = "Wait for background work to finish.";
+    harness.run.mockResolvedValueOnce(
+      AsyncResult.fail(
+        new OrchestrationV2DispatchCommandError({
+          commandId: CommandId.make("stable-command"),
+          commandType: "message.dispatch",
+          code: ORCHESTRATION_V2_BACKGROUND_WORK_RUNNING_CODE,
+          message,
+        }),
+      ),
+    );
+    await webThreadOutbox.drain();
+    expect(harness.records.get("message")).toMatchObject({ status: "failed", error: message });
+    expect(await webThreadOutbox.retryUnconfirmed("message")).toBe(false);
+  });
+
+  it("retries an unconfirmed send with its saved identifiers only on request", async () => {
+    const { enqueueThreadOutboxTurn, webThreadOutbox } = await import("./threadOutbox");
+    await enqueueThreadOutboxTurn(target());
+    harness.online = true;
+    harness.run.mockResolvedValueOnce(AsyncResult.failure(Cause.die(new Error("Lost reply"))));
+    await webThreadOutbox.drain();
+    await webThreadOutbox.drain();
+    expect(harness.run).toHaveBeenCalledOnce();
+    expect(harness.records.get("message")?.issue).toBe("unconfirmed");
+    expect(await webThreadOutbox.retryUnconfirmed("message")).toBe(true);
+    await webThreadOutbox.drain();
+    expect(harness.run.mock.calls[1]![2]).toEqual(harness.run.mock.calls[0]![2]);
     expect(harness.records.size).toBe(0);
   });
 

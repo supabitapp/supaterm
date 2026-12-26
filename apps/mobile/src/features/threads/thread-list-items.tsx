@@ -1,4 +1,5 @@
 import { addMessageReference } from "../../state/messageReference";
+import { deliveryNotice } from "@supaterm/client-runtime/thread-outbox";
 import { useNavigation } from "@react-navigation/native";
 import {
   threadCanChangeProject,
@@ -1110,7 +1111,7 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
   const pendingLabel = isDraft
     ? m(msg("unsent draft"))
     : failed
-      ? m(msg("Not sent"))
+      ? m(pendingTask.message.unconfirmed ? deliveryNotice.unconfirmed.label : msg("Not sent"))
       : gt`Sends on reconnect`;
   const rowContent = (
     <ThreadRowLines
@@ -1178,7 +1179,9 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
           isDraft
             ? gt`Opens the draft in the new task composer.`
             : pendingTask.message.failure !== undefined
-              ? gt`Not sent. Opens the task to retry.`
+              ? pendingTask.message.unconfirmed
+                ? m(deliveryNotice.unconfirmed.detail)
+                : gt`Not sent. Opens the task to retry.`
               : gt`Sends when the environment reconnects. Opens the task for editing.`
         }
         accessibilityLabel={accessibilityLabel}

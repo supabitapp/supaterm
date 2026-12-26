@@ -44,7 +44,7 @@ function presentPendingThreadCreation(entry: PendingThreadTurn) {
   return {
     message,
     outcome:
-      entry.status === "failed"
+      entry.status === "failed" && entry.issue !== "unconfirmed"
         ? {
             kind: "failed",
             message,
