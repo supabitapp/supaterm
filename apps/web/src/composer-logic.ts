@@ -28,9 +28,10 @@ export type ComposerSubmissionIntent = "foreground" | "background" | "next" | "a
 
 /** Past a space, an `@` search that no name fits may be prose, so it shows no menu and owns no keys. */
 export function isComposerMenuShown(trigger: ComposerTrigger | null, itemCount: number): boolean {
-  return (
-    trigger !== null && (itemCount > 0 || trigger.kind !== "path" || !/\s/u.test(trigger.query))
-  );
+  if (!trigger) return false;
+  if (itemCount > 0) return true;
+  if (trigger.kind === "secret" || trigger.kind === "slash-skill") return false;
+  return trigger.kind !== "path" || !/\s/u.test(trigger.query);
 }
 
 export function isPathSuggestionCurrent(

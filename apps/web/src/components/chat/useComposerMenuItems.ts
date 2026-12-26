@@ -298,16 +298,17 @@ export function useComposerMenuItems({
       ];
     }
     const secretCommandItems = secretAvailable
-      ? ([
+      ? [
           {
             id: "slash:secret",
             type: "slash-command",
             command: "secret",
             label: "/secret",
             description: messages(SECRET_COMMAND_DESCRIPTION),
-          },
-        ] as const)
+          } as const,
+        ]
       : [];
+    if (composerTrigger.kind === "secret") return secretCommandItems;
     if (composerTrigger.kind === "slash-command") {
       const builtInSlashCommandItems = [
         {

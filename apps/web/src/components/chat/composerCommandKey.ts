@@ -271,9 +271,7 @@ export function composerCommandKeyHandler(input: {
         (key === "ArrowRight" && promptSuggestion !== null))
         ? resolveActiveComposerTrigger().trigger
         : null;
-    const menuIsActive =
-      isComposerMenuShown(trigger, composerMenuItemsRef.current.length) &&
-      (trigger?.kind !== "slash-skill" || composerMenuItemsRef.current.length > 0);
+    const menuIsActive = isComposerMenuShown(trigger, composerMenuItemsRef.current.length);
     if (
       promptSuggestion !== null &&
       !menuIsActive &&

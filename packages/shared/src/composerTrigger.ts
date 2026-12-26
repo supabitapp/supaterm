@@ -3,6 +3,7 @@ import { trimMessageText } from "./messageText.ts";
 
 export type ComposerTriggerKind =
   | "path"
+  | "secret"
   | "pull-request"
   | "slash-command"
   | "skill"
@@ -193,14 +194,13 @@ function detectComposerPathTrigger(token: string, tokenStart: number, cursor: nu
   };
 }
 
-/**
- * Detect an active trigger (@path, #pull-request, $skill, /command at prompt
- * start, /skill or /secret elsewhere) at the cursor position.
- */
 export function detectComposerTrigger(text: string, cursorInput: number): ComposerTrigger | null {
   const cursor = clampCursor(text, cursorInput);
   const tokenStart = tokenStartForCursor(text, cursor);
   const token = text.slice(tokenStart, cursor);
+  if (token === "!" && (cursor === text.length || isWhitespace(text[cursor] ?? ""))) {
+    return { kind: "secret", query: "", rangeStart: tokenStart, rangeEnd: cursor };
+  }
   if (token.startsWith("/")) {
     const word = text.slice(tokenStart, tokenEndForCursor(text, cursor));
     if (/[/\\]/.test(word.slice(1))) return null;

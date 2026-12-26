@@ -495,6 +495,7 @@ export function useComposerCommandMenu({
       }));
     }
 
+    if (trigger.kind === "secret") return onAddSecret ? [secretCommandItem(messages)] : [];
     if (trigger.kind === "slash-command") {
       const q = trigger.query.toLowerCase();
       const visibleSkills = getProviderSkillsForSlashMenu(skills, showSkillsInSlashMenu);

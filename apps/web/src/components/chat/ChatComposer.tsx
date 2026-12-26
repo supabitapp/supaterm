@@ -127,7 +127,10 @@ import {
   formatAssistantCitationForComposer,
   isComposerMenuShown,
 } from "../../composer-logic";
-import { COMPOSER_PLACEHOLDER } from "../../composerPlaceholder";
+import {
+  COMPOSER_PLACEHOLDER,
+  COMPOSER_PLACEHOLDER_WITHOUT_SECRETS,
+} from "../../composerPlaceholder";
 import {
   deriveComposerSendState,
   getAntigravitySendBlockReason,
@@ -1146,7 +1149,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   if (addingSecret !== null && addingSecret.targetKey !== attachmentTargetKey) {
     setAddingSecret(null);
   }
-  /** `at` is where the key goes: the caret, or where `/secret` was typed. */
   const startAddingSecret = (at: number) =>
     setAddingSecret({
       targetKey: attachmentTargetKey,
@@ -1646,9 +1648,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     }
   });
   const isSlashSkillTrigger = composerTrigger?.kind === "slash-skill";
-  const composerMenuOpen =
-    isComposerMenuShown(composerTrigger, composerMenuItems.length) &&
-    (!isSlashSkillTrigger || composerMenuItems.length > 0);
+  const composerMenuOpen = isComposerMenuShown(composerTrigger, composerMenuItems.length);
   const composerMenuSearchKey = composerTrigger
     ? `${composerSuggestionListId}:${composerTrigger.kind}:${composerTrigger.query.trim().toLowerCase()}`
     : null;
@@ -5556,7 +5556,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                               ? gt`Choose a project above to start a thread`
                               : showProviderUnavailable
                                 ? gt`Enable a provider in Settings to send a message`
-                                : m(COMPOSER_PLACEHOLDER)
+                                : m(
+                                    canStorePastedSecrets
+                                      ? COMPOSER_PLACEHOLDER
+                                      : COMPOSER_PLACEHOLDER_WITHOUT_SECRETS,
+                                  )
                     }
                     disabled={
                       projectSelectionRequired ||

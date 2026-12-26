@@ -73,6 +73,7 @@ describe("detectComposerTrigger", () => {
   it.each(["\u3000"])("detects completion after Unicode space %j", (space) => {
     for (const [token, kind, query] of [
       ["@src", "path", "src"],
+      ["!", "secret", ""],
       ["#123", "pull-request", "123"],
       ["$review", "skill", "review"],
       ["/model", "slash-skill", "model"],
@@ -117,6 +118,8 @@ describe("detectComposerTrigger", () => {
     ["Read /Users/khoi/notes", "Read /Use".length],
     ["Read /Users/khoi/notes", "Read /".length],
     ["and / or", "and / ".length],
+    ["Thanks!", "Thanks!".length],
+    ["Use !flag", "Use !".length],
     ["cmd /foo\\bar", "cmd /foo\\bar".length],
     ["/Windows\\System32", "/Windows\\System32".length],
   ])("leaves %j alone with the caret at %i", (text, cursor) => {

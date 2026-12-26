@@ -125,6 +125,7 @@ function groupLabel(
   switch (triggerKind) {
     case "pull-request":
       return resolve(msg("Pull requests"));
+    case "secret":
     case "slash-command":
       return resolve(msg("Commands"));
     case "skill":
