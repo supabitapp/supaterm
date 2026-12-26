@@ -34,5 +34,6 @@ export function setRowsSelected(
     if (selected) keys.add(key);
     else keys.delete(key);
   }
-  return { keys, anchor: selected ? selection.anchor : null };
+  const clearAnchor = !selected && selection.anchor !== null && rowKeys.includes(selection.anchor);
+  return { keys, anchor: clearAnchor ? null : selection.anchor };
 }

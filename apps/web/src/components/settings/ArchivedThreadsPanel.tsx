@@ -19,6 +19,8 @@ import {
   settlePromise,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
+import * as HashMap from "effect/HashMap";
+import * as Option from "effect/Option";
 import type * as AsyncResult from "effect/reactivity/AsyncResult";
 import { type ReactNode, useState } from "react";
 import { observeIntersection } from "~/lib/observeIntersection";
@@ -120,9 +122,10 @@ export function ArchivedThreadsPanel() {
   } = useArchivedThreadSnapshots(scope.environmentIds);
   const [query, setQuery] = useState("");
   const [selection, setSelection] = useState<RowSelection>(EMPTY_ROW_SELECTION);
-  const [pendingAction, setPendingAction] = useState<"unarchive" | "delete" | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [dismissedArchives, setDismissedArchives] = useState(HashMap.empty<string, string>);
 
-  const { rows, hasMultipleEnvironments } = (() => {
+  const { rows: archivedRows, hasMultipleEnvironments } = (() => {
     const selectedProjectKeys =
       scope.kind === "project" || scope.kind === "checkout"
         ? new Set(scope.members.map((member) => `${member.environmentId}:${member.id}`))
@@ -195,6 +198,11 @@ export function ArchivedThreadsPanel() {
         ),
     };
   })();
+  const rows = HashMap.isEmpty(dismissedArchives)
+    ? archivedRows
+    : archivedRows.filter(
+        (row) => !Option.contains(HashMap.get(dismissedArchives, row.key), row.archivedAt),
+      );
   type ArchivedThreadRow = (typeof rows)[number];
 
   const showProject = scope.kind !== "project" && scope.kind !== "checkout";
@@ -241,19 +249,34 @@ export function ArchivedThreadsPanel() {
   const allVisibleSelected = visibleRows.length > 0 && selectedRows.length === visibleRows.length;
 
   const unarchiveRows = async (targets: readonly ArchivedThreadRow[]) => {
-    setPendingAction("unarchive");
-    const outcomes = await unarchiveThreads(targets.map((row) => row.ref));
-    setPendingAction(null);
-    setSelection((current) =>
-      setRowsSelected(
-        current,
-        outcomes.flatMap(({ target, result }) =>
-          result._tag === "Success" ? [scopedThreadKey(target)] : [],
-        ),
-        false,
-      ),
+    const batch = new Map(targets.map((row) => [row.key, row.archivedAt]));
+    const remaining = setRowsSelected(selection, [...batch.keys()], false);
+    setSelection(remaining);
+    setDismissedArchives(HashMap.setMany(batch));
+    const outcomes = await unarchiveThreads(
+      targets.map((row) => row.ref),
+      (failed) => {
+        const key = scopedThreadKey(failed);
+        setDismissedArchives(
+          HashMap.modifyAt(
+            key,
+            Option.filter((archivedAt: string) => archivedAt !== batch.get(key)),
+          ),
+        );
+      },
     );
-    const failure = outcomes.find(({ result }) => result._tag === "Failure")?.result;
+    const retryKeys = outcomes.flatMap(({ target, result }) => {
+      const key = scopedThreadKey(target);
+      return result._tag === "Failure" && selection.keys.has(key) ? [key] : [];
+    });
+    if (retryKeys.length > 0) {
+      setSelection((current) =>
+        current === remaining ? setRowsSelected(current, retryKeys, true) : current,
+      );
+    }
+    const failure = outcomes.find(
+      ({ result }) => result._tag === "Failure" && !isAtomCommandInterrupted(result),
+    )?.result;
     if (failure?._tag === "Failure") {
       toastFailure(
         gt`${plural({ count: targets.length }, { one: "Failed to unarchive thread", other: "Failed to unarchive threads" })}`,
@@ -279,12 +302,12 @@ export function ArchivedThreadsPanel() {
       );
       if (confirmed._tag === "Failure" || !confirmed.value) return;
     }
-    setPendingAction("delete");
+    setIsDeleting(true);
     const { deletedThreadKeys, firstFailure } = await deleteSelectedThreadEntries({
       entries: targets.map((row) => ({ threadKey: row.key, ref: row.ref })),
       delete: (entry, deletedKeys) => deleteThread(entry.ref, { deletedThreadKeys: deletedKeys }),
     });
-    setPendingAction(null);
+    setIsDeleting(false);
     setSelection((current) => setRowsSelected(current, [...deletedThreadKeys], false));
     if (firstFailure) {
       toastFailure(
@@ -311,13 +334,13 @@ export function ArchivedThreadsPanel() {
             id: "unarchive",
             label:
               targets.length > 1 ? gt`Unarchive (${{ count: targets.length }})` : gt`Unarchive`,
-            disabled: pendingAction !== null,
+            disabled: isDeleting,
           },
           {
             id: "delete",
             label: targets.length > 1 ? gt`Delete (${{ count: targets.length }})` : gt`Delete`,
             destructive: true,
-            disabled: pendingAction !== null,
+            disabled: isDeleting,
           },
         ],
         position,
@@ -435,7 +458,7 @@ export function ArchivedThreadsPanel() {
               render={
                 <Button
                   aria-label={gt`Unarchive ${{ title: row.title }}`}
-                  disabled={pendingAction !== null}
+                  disabled={isDeleting}
                   onClick={(event) => {
                     event.stopPropagation();
                     void unarchiveRows([row]);
@@ -453,7 +476,7 @@ export function ArchivedThreadsPanel() {
               render={
                 <Button
                   aria-label={gt`Delete ${{ title: row.title }}`}
-                  disabled={pendingAction !== null}
+                  disabled={isDeleting}
                   onClick={(event) => {
                     event.stopPropagation();
                     void deleteRows([row]);
@@ -639,23 +662,23 @@ export function ArchivedThreadsPanel() {
             {gt`${{ count: selectedRows.length }} selected`}
           </span>
           <Button
-            disabled={pendingAction !== null}
+            disabled={isDeleting}
             onClick={() => void unarchiveRows(selectedRows)}
             size="xs"
             type="button"
             variant="ghost"
           >
-            {pendingAction === "unarchive" ? <Spinner /> : <ArchiveXIcon />}
+            <ArchiveXIcon />
             <T>Unarchive</T>
           </Button>
           <Button
-            disabled={pendingAction !== null}
+            disabled={isDeleting}
             onClick={() => void deleteRows(selectedRows)}
             size="xs"
             type="button"
             variant="ghost-destructive"
           >
-            {pendingAction === "delete" ? <Spinner /> : <TrashIcon />}
+            {isDeleting ? <Spinner /> : <TrashIcon />}
             <T context="verb, deletes a thread">Delete</T>
           </Button>
           <Separator orientation="vertical" className="mx-1 h-4" />
