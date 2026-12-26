@@ -262,7 +262,7 @@ interface LiveShell {
   readonly origin: Persistence.ShellCacheOrigin | undefined;
 }
 
-export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")(function* () {
+export const makeEnvironmentShellSync = Effect.fn("EnvironmentShellState.make")(function* () {
   const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
   const cache = yield* Persistence.EnvironmentCacheStore;
   const snapshotLoader = yield* ShellSnapshotLoader.ShellSnapshotLoader;
@@ -423,6 +423,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
     pendingLinkIds?: ReadonlySet<ThreadId>,
     /** The session an HTTP snapshot was loaded for, once one claimed it. */
     httpSession?: RpcSession,
+    backgroundOrigin?: Persistence.ShellCacheOrigin,
   ) {
     const initial = yield* SubscriptionRef.get(state);
     // No socket has confirmed an HTTP snapshot, so it never makes the shell live.
@@ -617,11 +618,13 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
     }
     flushDeltas();
     yield* Ref.set(awaitingCompletion, waiting);
+    if (backgroundOrigin) progress = { _tag: "completed", generation: backgroundOrigin.generation };
     yield* Ref.set(resumeProgress, progress);
     const previousOrigin = yield* Ref.get(origin);
     const snapshotAt = yield* Ref.get(lastAuthoritativeAt);
     const nextOrigin =
-      progress._tag !== "completed"
+      backgroundOrigin ??
+      (progress._tag !== "completed"
         ? undefined
         : previousOrigin?.generation === progress.generation &&
             previousOrigin.snapshotAt === snapshotAt &&
@@ -634,7 +637,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
                 omitIdleSubagents: subscription.omitIdleSubagents,
                 omitOlderDone: subscription.omitOlderDone,
                 snapshotAt,
-              };
+              });
     yield* Ref.set(origin, nextOrigin);
     if (snapshotRequired) {
       yield* Ref.set(lastAuthoritativeSession, null);
@@ -774,7 +777,11 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
     source: RpcSession | null,
     session: RpcSession | undefined,
   ) {
-    const { projectIdentities: _identities, ...deferred } = loaded;
+    const {
+      projectIdentities: _identities,
+      shellSyncGeneration: _generation,
+      ...deferred
+    } = loaded;
     yield* cancelActiveFill;
     const previous = yield* SubscriptionRef.get(state);
     const snapshot = reuseUnchangedThreadShells(
@@ -1192,8 +1199,96 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
     Effect.forkScoped,
   );
 
-  return state;
+  const refresh = Effect.fn("EnvironmentShellState.refresh")(function* (
+    prepared: PreparedConnection,
+    wanted: () => boolean,
+  ) {
+    const omissions = descriptorShellOmissions(prepared.descriptor);
+    if (!omissions || !wanted()) return;
+    const session = Option.getOrNull(yield* SubscriptionRef.get(supervisor.session));
+    if (session && (yield* session.probe.pipe(Effect.timeout("3 seconds"), Effect.isSuccess)))
+      return;
+    const settled = yield* SubscriptionRef.changes(state).pipe(
+      Stream.filter((value) => !value.pullRequestLinksPending),
+      Stream.runHead,
+    );
+    if (Option.isNone(settled) || !wanted()) return;
+    const initial = settled.value;
+    const previous = Option.getOrUndefined(initial.snapshot);
+    const mayResume = originMayResume(
+      yield* Ref.get(origin),
+      omissions,
+      yield* Clock.currentTimeMillis,
+    );
+    const answer = yield* snapshotLoader.load(prepared, {
+      ...omissions,
+      ...(!mayResume || previous?.eventLogId === undefined
+        ? {}
+        : { ifChangedSince: previous.snapshotSequence, eventLogId: previous.eventLogId }),
+    });
+    if (Option.isNone(answer) || "resumable" in answer.value) return;
+    const {
+      projectIdentities: _identities,
+      shellSyncGeneration,
+      loadPullRequests,
+      ...loaded
+    } = answer.value;
+    if (
+      previous?.eventLogId !== undefined &&
+      previous.eventLogId === loaded.eventLogId &&
+      previous.snapshotSequence > loaded.snapshotSequence
+    )
+      return;
+    const links = loadPullRequests && (yield* loadPullRequests);
+    const snapshot = links
+      ? {
+          ...loaded,
+          threads: loaded.threads.map((row) => {
+            const pullRequests = links.get(row.id);
+            return pullRequests ? { ...row, pullRequests } : row;
+          }),
+        }
+      : loaded;
+    const committed = yield* snapshotWriteLock.withPermit(
+      Effect.gen(function* () {
+        if (
+          !wanted() ||
+          (yield* SubscriptionRef.get(state)).snapshot !== initial.snapshot ||
+          Option.getOrNull(yield* SubscriptionRef.get(supervisor.session)) !== session ||
+          (supervisor.openingSession &&
+            Option.isSome(yield* SubscriptionRef.get(supervisor.openingSession)))
+        )
+          return false;
+        const refreshedOrigin =
+          shellSyncGeneration === undefined
+            ? undefined
+            : {
+                ...omissions,
+                generation: shellSyncGeneration,
+                snapshotAt: yield* Clock.currentTimeMillis,
+              };
+        yield* applyLocked(
+          [[null, { kind: "snapshot", snapshot }]],
+          null,
+          new Set(),
+          undefined,
+          refreshedOrigin,
+        );
+        if (session) yield* Queue.offer(reloadRequests, undefined);
+        return true;
+      }).pipe(Effect.uninterruptible),
+    );
+    if (!committed) return;
+    yield* flushLiveShellSnapshot;
+    return { previous, snapshot };
+  });
+  return { state, refresh };
 });
+
+export const makeEnvironmentShellState = () =>
+  makeEnvironmentShellSync().pipe(Effect.map((sync) => sync.state));
+
+type ShellRefresh = Effect.Success<ReturnType<typeof makeEnvironmentShellSync>>["refresh"];
 
 /**
  * Every environment's shell, synced once per environment and shared by everyone reading it.
@@ -1205,6 +1300,7 @@ export class EnvironmentShells extends Context.Service<
   {
     /** The environment's shell state, then each change, for as long as the stream runs. */
     readonly changes: (environmentId: EnvironmentId) => Stream.Stream<EnvironmentShellState>;
+    readonly refresh: ShellRefresh;
   }
 >()("@supaterm/client-runtime/state/environmentShells") {}
 
@@ -1215,21 +1311,44 @@ const make = Effect.gen(function* () {
   const states = yield* RcMap.make({
     lookup: Effect.fn("EnvironmentShells.sync")(function* (environmentId: EnvironmentId) {
       const state = yield* SubscriptionRef.make(EMPTY_SHELL_STATE);
+      const refresh = yield* SubscriptionRef.make<ShellRefresh | undefined>(undefined);
       yield* followStreamInEnvironment(
         environmentId,
-        Stream.unwrap(makeEnvironmentShellState().pipe(Effect.map(SubscriptionRef.changes))),
+        Stream.unwrap(
+          Effect.gen(function* () {
+            const sync = yield* makeEnvironmentShellSync();
+            yield* Effect.acquireRelease(SubscriptionRef.set(refresh, sync.refresh), () =>
+              SubscriptionRef.set(refresh, undefined),
+            );
+            return SubscriptionRef.changes(sync.state);
+          }),
+        ),
         { onRemoved: Stream.make(EMPTY_SHELL_STATE) },
       ).pipe(
         Stream.runForEach((next) => SubscriptionRef.set(state, next)),
         Effect.forkScoped,
       );
-      return state;
+      return { state, refresh };
     }),
     idleTimeToLive: IDLE_TIME_TO_LIVE,
   });
   return EnvironmentShells.of({
     changes: (environmentId) =>
-      Stream.unwrap(Effect.map(RcMap.get(states, environmentId), SubscriptionRef.changes)),
+      Stream.unwrap(
+        Effect.map(RcMap.get(states, environmentId), ({ state }) => SubscriptionRef.changes(state)),
+      ),
+    refresh: Effect.fn("EnvironmentShells.refresh")(function* (prepared, wanted) {
+      const { refresh } = yield* RcMap.get(states, prepared.environmentId);
+      const current = yield* SubscriptionRef.changes(refresh).pipe(
+        Stream.filter((value) => value !== undefined),
+        Stream.runHead,
+      );
+      if (Option.isNone(current)) return;
+      return yield* current.value(
+        prepared,
+        () => wanted() && SubscriptionRef.getUnsafe(refresh) === current.value,
+      );
+    }, Effect.scoped),
   });
 });
 

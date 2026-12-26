@@ -303,6 +303,8 @@ const make = Effect.fn("ServerEnvironment.make")(function* <R>(
       peerLinkCreateOnly: true,
       shellThreadFamilies: true,
       shellOlderDone: true,
+      shellIfChangedSince: true,
+      threadSnapshotPagination: true,
       htmlPreviewTheme: true,
       wsAckWindow: MAX_SOCKET_ACK_WINDOW,
       deleteOldToolCalls: true,

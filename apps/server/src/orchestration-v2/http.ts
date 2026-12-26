@@ -39,6 +39,7 @@ import {
   loadSubscriberShellSnapshot,
   projectIdentitiesDigest,
 } from "./ShellStream.ts";
+import { ShellSyncGeneration } from "./ShellSyncGeneration.ts";
 import { encodeThreadSnapshotBody } from "./threadSnapshotBody.ts";
 import { boundedSnapshotResponseFields } from "./ThreadStream.ts";
 import { compactHistoryPageForWire, projectThreadProjectionForWire } from "./WireProjection.ts";
@@ -68,6 +69,7 @@ export const layer = HttpApiBuilder.group(
     const sql = yield* SqlClient.SqlClient;
     const environment = yield* ServerEnvironment.ServerEnvironmentIdentity;
     const threadManagement = yield* ThreadManagementService.ThreadManagementService;
+    const generation = yield* ShellSyncGeneration;
     const applicationEvents = yield* OrchestrationEventStore.OrchestrationEventStore;
     const projectStore = yield* ProjectStore.ProjectStoreV2;
     const projectEnrichment = yield* ProjectEnrichmentService.ProjectEnrichmentService;
@@ -112,6 +114,7 @@ export const layer = HttpApiBuilder.group(
         return {
           ...snapshot,
           eventLogId: applicationEvents.eventLogId,
+          shellSyncGeneration: generation.id,
           projects,
           projectIdentities: projectIdentitiesDigest(projects),
           ...(options.compactShell ? { compactShell: true as const } : {}),
@@ -125,12 +128,17 @@ export const layer = HttpApiBuilder.group(
       readonly omitIdleSubagents?: string;
       readonly omitOlderDone?: string;
       readonly resumeFrom?: string;
+      readonly ifChangedSince?: string;
       readonly eventLogId?: string;
       readonly compactShell?: string;
       readonly compactIds?: string;
     }) => {
       const resumeFrom = query.resumeFrom === undefined ? Number.NaN : Number(query.resumeFrom);
+      const ifChangedSince =
+        query.ifChangedSince === undefined ? Number.NaN : Number(query.ifChangedSince);
       return loadShellUnlessResumable({
+        ifChangedSince:
+          Number.isSafeInteger(ifChangedSince) && ifChangedSince >= 0 ? ifChangedSince : undefined,
         events: applicationEvents,
         resumeFrom: Number.isSafeInteger(resumeFrom) && resumeFrom >= 0 ? resumeFrom : undefined,
         eventLogId: query.eventLogId,

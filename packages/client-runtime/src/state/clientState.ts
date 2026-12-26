@@ -19,3 +19,5 @@ export const layer = (subscription?: EnvironmentServers.ServerConfigSubscription
     PullRequestRefreshes.layer,
     ProjectFaviconUrls.layer.pipe(Layer.provideMerge(AssetUrlMinter.layer)),
   );
+
+export { BACKGROUND_REFRESH_INTERVAL_MINUTES, refreshInBackground } from "./backgroundRefresh.ts";

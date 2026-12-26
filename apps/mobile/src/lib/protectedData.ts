@@ -11,6 +11,12 @@ export function isProtectedDataAvailableSync(): boolean {
   return Platform.OS !== "ios" || AppState.currentState === "active";
 }
 
+export async function canReadProtectedData() {
+  return (
+    isProtectedDataAvailableSync() || (await NativeControls?.isProtectedDataAvailable?.()) === true
+  );
+}
+
 // A locked iOS background launch cannot read startup storage. Cache readiness
 // for this launch only; later device locks do not pause an initialized runtime.
 export function whenProtectedDataAvailable(): Promise<void> {

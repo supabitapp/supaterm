@@ -46,7 +46,7 @@ import * as HttpClient from "effect/http/HttpClient";
 
 import { observeServerTime } from "../clock.ts";
 import type { ConnectionCatalogEntry } from "../connection/catalog.ts";
-import { connectionProjectionPhase } from "../connection/model.ts";
+import { connectionProjectionPhase, type PreparedConnection } from "../connection/model.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import * as ConnectionWakeups from "../connection/wakeups.ts";
@@ -328,6 +328,7 @@ export const saveLatestThreadPage = Effect.fn("EnvironmentThreads.saveLatestThre
     readonly historyGap: boolean;
   },
   retainedSequence?: number,
+  background?: PreparedConnection,
 ): Effect.fn.Return<
   PageSaveResult,
   Persistence.ConnectionPersistenceError,
@@ -335,15 +336,25 @@ export const saveLatestThreadPage = Effect.fn("EnvironmentThreads.saveLatestThre
 > {
   const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
   if (!unheld()) return "retry";
-  const session = yield* SubscriptionRef.get(supervisor.session);
-  const prepared = yield* SubscriptionRef.get(supervisor.prepared);
-  if (Option.isNone(session) || Option.isNone(prepared)) return "retry";
-  const config = yield* Effect.option(session.value.initialConfig);
-  // A server that does not page snapshots would answer with the whole thread.
-  if (Option.isNone(config)) return "retry";
-  if (config.value.threadSnapshotPagination !== true) return "skipped";
+  if (
+    background &&
+    (background.environmentId !== supervisor.target.environmentId ||
+      !background.descriptor?.capabilities.threadSnapshotPagination)
+  )
+    return "skipped";
+  let connection = background;
+  if (!connection) {
+    const session = yield* SubscriptionRef.get(supervisor.session);
+    const prepared = yield* SubscriptionRef.get(supervisor.prepared);
+    if (Option.isNone(session) || Option.isNone(prepared)) return "retry";
+    const config = yield* Effect.option(session.value.initialConfig);
+    // A server that does not page snapshots would answer with the whole thread.
+    if (Option.isNone(config)) return "retry";
+    if (config.value.threadSnapshotPagination !== true) return "skipped";
+    connection = prepared.value;
+  }
   const result = yield* services.snapshotLoader.load(
-    prepared.value,
+    connection,
     threadId,
     services.historyGap ? { historyGap: true } : undefined,
   );
@@ -1993,7 +2004,10 @@ export class EnvironmentThreads extends Context.Service<
     /** Drops the thread's resume snapshot, so its next reader starts from storage and the server. */
     readonly forgetResume: (ref: ScopedThreadRef) => Effect.Effect<void>;
     /** Lets an existing reader settle or saves a newer page without opening a subscription. */
-    readonly saveLatestPage: (ref: ScopedThreadRef) => Effect.Effect<PageSaveResult>;
+    readonly saveLatestPage: (
+      ref: ScopedThreadRef,
+      background?: PreparedConnection,
+    ) => Effect.Effect<PageSaveResult>;
   }
 >()("@supaterm/client-runtime/state/environmentThreads") {}
 
@@ -2167,7 +2181,7 @@ const make = Effect.gen(function* () {
         cache.owner = undefined;
       }),
     ),
-    saveLatestPage: Effect.fn("EnvironmentThreads.saveLatestPage")((ref) =>
+    saveLatestPage: Effect.fn("EnvironmentThreads.saveLatestPage")((ref, background) =>
       Effect.uninterruptibleMask((restore) =>
         Effect.gen(function* (): Effect.fn.Return<PageSaveResult> {
           // Without the history controller a client cannot page past a saved bounded window.
@@ -2176,7 +2190,7 @@ const make = Effect.gen(function* () {
           const registration = SubscriptionRef.getUnsafe(registry.entries).get(environmentId);
           if (registration === undefined) return "skipped";
           const key = threadKey(ref);
-          if (yield* restore(settleReader(key))) return "skipped";
+          if (!background && (yield* restore(settleReader(key)))) return "skipped";
           const resume = activeResumes.get(environmentId)?.get(key);
           const owner = resume?.owner;
           const unheld = () =>
@@ -2197,6 +2211,7 @@ const make = Effect.gen(function* () {
                 unheld,
                 { cache, snapshotLoader, historyGap },
                 resume?.snapshot?.sequence,
+                background,
               ),
             ),
           ).pipe(

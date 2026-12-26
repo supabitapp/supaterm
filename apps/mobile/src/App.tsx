@@ -10,6 +10,7 @@ import {
 import * as Linking from "expo-linking";
 import * as SplashScreen from "expo-splash-screen";
 import { requireNativeModule } from "expo";
+import { installBackgroundRefresh } from "./connection/background-refresh";
 import { installPushTaps, PushCoordinator } from "./features/push/PushCoordinator";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AppState, Platform, StatusBar } from "react-native";
@@ -283,6 +284,7 @@ const appServiceDisposers = [
   installThreadOutboxDelivery(),
   installOfflineEnvironmentMemory(),
   installIdleThreadPages(),
+  installBackgroundRefresh(),
   installComposerAttachmentUploads(),
   installThreadRequestDraftCleanup(),
   installComposerAttachmentDraftCleanup(),

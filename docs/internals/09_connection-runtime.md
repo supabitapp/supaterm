@@ -36,6 +36,12 @@ consume the runtime. Keeping retry and session ownership here prevents competing
 - Android stops JS timers while the app is in the background (iOS runs them only during its short
   background grace). Pings, debounces, and periodic checks go quiet there, so anything that must
   reach a host as the app backgrounds is sent from the AppState event, not behind a timer.
+- During an [OS-scheduled refresh](../../apps/mobile/src/connection/background-refresh.ts),
+  the task manager keeps the runtime awake. The [worker](../../packages/client-runtime/src/state/backgroundRefresh.ts)
+  reads over HTTP and lets the existing shell and thread owners update their caches. Opening a
+  new socket here could deliver queued commands or count the phone as a viewer. A replayable
+  cursor can still be stale, so only an exact match against the event log and its head lets
+  the worker skip a snapshot.
 - The [registry](../../packages/client-runtime/src/connection/registry.ts) scopes connections by
   environment. An involuntary disconnect keeps the registration and cached projections; explicit
   removal closes the scope and clears credentials, caches, and drafts.

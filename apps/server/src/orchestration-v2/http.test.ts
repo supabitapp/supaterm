@@ -66,6 +66,7 @@ import {
   ProjectEnrichmentService,
 } from "../project/ProjectEnrichmentService.ts";
 import * as OrchestrationHttp from "./http.ts";
+import { ShellSyncGeneration } from "./ShellSyncGeneration.ts";
 import { OrchestratorProjectionError } from "./Orchestrator.ts";
 import { EventSinkV2 } from "./EventSink.ts";
 import * as ProjectStore from "./ProjectStore.ts";
@@ -190,6 +191,7 @@ const serveOrchestrationHttp = (
     });
     const routes = HttpApiBuilder.layer(TranscriptTestApi).pipe(
       Layer.provide(OrchestrationHttp.layer),
+      Layer.provide(Layer.succeed(ShellSyncGeneration, { id: "test-run" })),
       Layer.provide(
         Layer.succeed(ServerEnvironment.ServerEnvironmentIdentity, {
           getEnvironmentId: Effect.succeed(environmentId),
@@ -514,6 +516,7 @@ it.effect("leaves older done threads out of the HTTP shell only when asked", () 
         );
         return (await response.json()) as {
           readonly snapshotSequence: number;
+          readonly eventLogId: string;
           readonly projectIdentities?: string;
           readonly threads: ReadonlyArray<{ readonly id: string }>;
           readonly olderDone?: { readonly counts: ReadonlyArray<unknown> };
@@ -533,6 +536,11 @@ it.effect("leaves older done threads out of the HTTP shell only when asked", () 
     expect(full.projectIdentities).toBeTypeOf("string");
     expect(yield* shell(`?resumeFrom=${full.snapshotSequence}`)).toEqual({ resumable: true });
     expect(yield* shell(`?resumeFrom=${full.snapshotSequence - 1}`)).toEqual({ resumable: true });
+    const conditional = (sequence: number, log = full.eventLogId) =>
+      shell(`?ifChangedSince=${sequence}&eventLogId=${encodeURIComponent(log)}`);
+    expect(yield* conditional(full.snapshotSequence)).toEqual({ resumable: true });
+    expect((yield* conditional(full.snapshotSequence - 1)).threads).toHaveLength(27);
+    expect((yield* conditional(full.snapshotSequence, "restored")).threads).toHaveLength(27);
     for (const cursor of [full.snapshotSequence + 1, "x"]) {
       expect((yield* shell(`?omitOlderDone=1&resumeFrom=${cursor}`)).threads).toHaveLength(26);
     }
@@ -554,6 +562,7 @@ it.effect("leaves older done threads out of the HTTP shell only when asked", () 
     expect(plainJson.compactShell).toBeUndefined();
     expect(plainJson.ids).toBeUndefined();
     expect(compactJson.compactShell).toBe(true);
+    expect(compactJson.shellSyncGeneration).toBe("test-run");
     expect(Array.isArray(compactJson.ids)).toBe(true);
     expect(compactText.length).toBeLessThanOrEqual(plainText.length * 0.4);
     expect(yield* decodeShellHttp(compactJson)).toEqual(yield* decodeShellHttp(plainJson));

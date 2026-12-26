@@ -2448,15 +2448,22 @@ describe("EnvironmentThreads", () => {
       });
       const threads = yield* harness.threads;
       const ref = { environmentId: TARGET.environmentId, threadId: THREAD_ID };
-      const first = yield* threads.saveLatestPage(ref).pipe(Effect.forkChild);
+      yield* SubscriptionRef.set(harness.supervisorSession, Option.none());
+      const background = {
+        ...PREPARED,
+        descriptor: { capabilities: { threadSnapshotPagination: true } } as NonNullable<
+          PreparedConnection["descriptor"]
+        >,
+      };
+      const first = yield* threads.saveLatestPage(ref, background).pipe(Effect.forkChild);
       yield* Deferred.await(started);
 
-      yield* threads.saveLatestPage(ref);
+      yield* threads.saveLatestPage(ref, background);
       expect(yield* Ref.get(harness.loaderCalls)).toBe(1);
 
       yield* SubscriptionRef.set(harness.entries, new Map());
       yield* SubscriptionRef.set(harness.entries, new Map([[ref.environmentId, {}]]));
-      yield* threads.saveLatestPage(ref);
+      yield* threads.saveLatestPage(ref, background);
       expect(yield* Ref.get(harness.loaderCalls)).toBe(2);
 
       yield* Deferred.succeed(answer, undefined);

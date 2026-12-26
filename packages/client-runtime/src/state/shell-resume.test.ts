@@ -7,6 +7,7 @@ import {
 import { describe, expect, it } from "@effect/vitest";
 import type * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
@@ -21,7 +22,7 @@ import * as ConnectionWakeups from "../connection/wakeups.ts";
 import * as Persistence from "../platform/persistence.ts";
 import type * as RpcSession from "../rpc/session.ts";
 import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
-import { makeEnvironmentShellState } from "./environmentShells.ts";
+import { makeEnvironmentShellSync } from "./environmentShells.ts";
 import * as ShellSnapshotLoader from "./shellSnapshotHttp.ts";
 import { v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
 import { LIVE_SHELL_SNAPSHOT, PREPARED, TARGET, session } from "./shellSyncTestFixtures.ts";
@@ -39,9 +40,9 @@ describe("resuming the shell on a new connection", () => {
     // A prepared connection whose descriptor names the shell flags, before any session exists.
     readonly early?: {
       readonly serverResumes: boolean;
-      // Each load waits for one `releaseLoads`.
-      readonly holdLoads?: boolean;
     };
+    readonly holdLoads?: boolean;
+    readonly probe?: RpcSession.RpcSession["probe"];
   }) {
     const supervisorState = yield* SubscriptionRef.make(AVAILABLE_CONNECTION_STATE);
     const activeSession = yield* SubscriptionRef.make<Option.Option<RpcSession.RpcSession>>(
@@ -104,7 +105,7 @@ describe("resuming the shell on a new connection", () => {
     const snapshotLoader = ShellSnapshotLoader.ShellSnapshotLoader.of({
       load: (_prepared, loadOption = {}) =>
         Queue.offer(loadOptions, loadOption).pipe(
-          Effect.andThen(options?.early?.holdLoads === true ? Queue.take(releases) : Effect.void),
+          Effect.andThen(options?.holdLoads === true ? Queue.take(releases) : Effect.void),
           Effect.andThen(Ref.updateAndGet(loaderCalls, (count) => count + 1)),
           Effect.map((count) =>
             Option.some<ShellSnapshotLoader.ShellHttpAnswer>(
@@ -114,12 +115,13 @@ describe("resuming the shell on a new connection", () => {
                     ...LIVE_SHELL_SNAPSHOT,
                     snapshotSequence: count * 10,
                     projectIdentities: `identities-${count}`,
+                    shellSyncGeneration: "run-1",
                   },
             ),
           ),
         ),
     });
-    const shellState = yield* makeEnvironmentShellState().pipe(
+    const { state: shellState, refresh } = yield* makeEnvironmentShellSync().pipe(
       Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
       Effect.provideService(Persistence.EnvironmentCacheStore, cache),
       Effect.provideService(ShellSnapshotLoader.ShellSnapshotLoader, snapshotLoader),
@@ -159,6 +161,7 @@ describe("resuming the shell on a new connection", () => {
         activeSession,
         Option.some({
           ...session(client),
+          probe: options?.probe ?? Effect.void,
           initialConfig: Effect.succeed({
             shellResumeCompletionMarker: true,
             ...flags,
@@ -222,8 +225,94 @@ describe("resuming the shell on a new connection", () => {
       savedOrigins,
       wakeups,
       shellState,
+      supervisorState,
+      refresh,
     };
   });
+
+  it.effect("persists a background snapshot before returning without marking the shell live", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({
+        cached: { ...LIVE_SHELL_SNAPSHOT, threads: [], snapshotSequence: 5, eventLogId: "before" },
+        cachedOrigin: {
+          generation: "run-1",
+          omitIdleSubagents: true,
+          omitOlderDone: true,
+          snapshotAt: 0,
+        },
+      });
+      yield* SubscriptionRef.set(harness.supervisorState, {
+        ...AVAILABLE_CONNECTION_STATE,
+        phase: "connecting" as const,
+      });
+      yield* SubscriptionRef.changes(harness.shellState).pipe(
+        Stream.filter((state) => state.status === "synchronizing"),
+        Stream.runHead,
+      );
+      const prepared = { ...PREPARED, descriptor: FAMILY_DESCRIPTOR };
+      yield* harness.refresh(prepared, () => true);
+      expect(yield* Queue.take(harness.loadOptions)).toEqual({
+        omitIdleSubagents: true,
+        omitOlderDone: true,
+        ifChangedSince: 5,
+        eventLogId: "before",
+      });
+      expect(yield* SubscriptionRef.get(harness.saves)).toEqual([10]);
+      expect((yield* SubscriptionRef.get(harness.shellState)).status).not.toBe("live");
+      expect(yield* SubscriptionRef.get(harness.inputs)).toEqual([]);
+      const live = yield* harness.connect("run-1", {
+        shellThreadFamilies: true,
+        shellOlderDone: true,
+      });
+      expect(live.afterSequence).toBe(10);
+      expect(yield* Ref.get(harness.loaderCalls)).toBe(1);
+      yield* Queue.offer(live.events, { kind: "synchronized" });
+      yield* harness.awaitLive;
+      const loads = yield* Ref.get(harness.loaderCalls);
+      yield* harness.refresh(prepared, () => true);
+      expect(yield* Ref.get(harness.loaderCalls)).toBe(loads);
+    }),
+  );
+
+  it.effect("keeps a socket update that arrives while a background snapshot is in flight", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({ probe: Effect.never, holdLoads: true });
+      const live = yield* harness.connect(
+        "run-1",
+        { shellThreadFamilies: true, shellOlderDone: true },
+        false,
+      );
+      yield* Queue.take(harness.loadOptions);
+      yield* harness.releaseLoads;
+      yield* harness.awaitSubscriptions(1);
+      yield* Queue.offer(live.events, { kind: "synchronized" });
+      yield* harness.awaitLive;
+      const refresh = Effect.gen(function* () {
+        const fiber = yield* harness
+          .refresh({ ...PREPARED, descriptor: FAMILY_DESCRIPTOR }, () => true)
+          .pipe(Effect.forkChild);
+        yield* TestClock.adjust("3 seconds");
+        yield* Queue.take(harness.loadOptions);
+        return fiber;
+      });
+      const interrupted = yield* refresh;
+      yield* Queue.offer(live.events, harness.update(12));
+      yield* harness.awaitSequence(12);
+      yield* harness.releaseLoads;
+      expect(yield* Fiber.join(interrupted)).toBeUndefined();
+      expect(
+        Option.getOrThrow((yield* SubscriptionRef.get(harness.shellState)).snapshot)
+          .snapshotSequence,
+      ).toBe(12);
+
+      const retry = yield* refresh;
+      yield* harness.releaseLoads;
+      expect((yield* Fiber.join(retry))?.snapshot.snapshotSequence).toBe(30);
+      expect(yield* harness.awaitSubscriptions(2)).toEqual([10, 30]);
+      yield* Queue.offer(live.events, { kind: "synchronized" });
+      yield* harness.awaitLive;
+    }),
+  );
 
   it.effect("resumes a new session to the same server run from the in-memory cursor", () =>
     Effect.gen(function* () {
@@ -401,7 +490,8 @@ describe("resuming the shell on a new connection", () => {
       const harness = yield* makeHarness({
         cached: { ...LIVE_SHELL_SNAPSHOT, snapshotSequence: 5 },
         cachedOrigin: { ...RUN_1_ORIGIN, ...FAMILY_OMISSIONS },
-        early: { serverResumes: false, holdLoads: true },
+        early: { serverResumes: false },
+        holdLoads: true,
       });
       yield* Queue.take(harness.loadOptions);
       const first = yield* harness.connect("run-1", FAMILY_FLAGS);

@@ -26,6 +26,7 @@ export interface ShellSnapshotOptions {
   readonly omitOlderDone?: boolean;
   /** The cursor of held rows loaded with these omissions; the server may answer `resumable`. */
   readonly resumeFrom?: number;
+  readonly ifChangedSince?: number;
   /** The `eventLogId` that came with that cursor. */
   readonly eventLogId?: string;
   readonly compactShell?: boolean;
@@ -34,6 +35,7 @@ export interface ShellSnapshotOptions {
 
 /** `projectIdentities` names the repository identities the snapshot carried. */
 export interface ShellHttpSnapshot extends DeferredShellSnapshot {
+  readonly shellSyncGeneration?: string;
   readonly projectIdentities?: string;
 }
 
@@ -57,6 +59,9 @@ export const fetchEnvironmentShellSnapshot = Effect.fn(
       ...(input.omitIdleSubagents === true ? { omitIdleSubagents: "1" } : {}),
       ...(input.omitOlderDone === true ? { omitOlderDone: "1" } : {}),
       ...(input.resumeFrom === undefined ? {} : { resumeFrom: String(input.resumeFrom) }),
+      ...(input.ifChangedSince === undefined
+        ? {}
+        : { ifChangedSince: String(input.ifChangedSince) }),
       ...(input.eventLogId === undefined ? {} : { eventLogId: input.eventLogId }),
       ...(input.compactShell === false ? {} : { compactShell: "1" }),
       ...(input.compactIds === false ? {} : { compactIds: "1" }),
@@ -100,9 +105,13 @@ const decodeShellSnapshotResponse = (
             ? json.projectIdentities
             : undefined;
         return decodeShellSnapshotDeferringPullRequests(json).pipe(
-          Effect.map((snapshot) =>
-            projectIdentities === undefined ? snapshot : { ...snapshot, projectIdentities },
-          ),
+          Effect.map((snapshot) => ({
+            ...snapshot,
+            ...(projectIdentities === undefined ? {} : { projectIdentities }),
+            ...(Predicate.isObject(json) && typeof json.shellSyncGeneration === "string"
+              ? { shellSyncGeneration: json.shellSyncGeneration }
+              : {}),
+          })),
         );
       }),
     );

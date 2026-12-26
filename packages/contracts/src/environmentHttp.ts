@@ -532,6 +532,7 @@ export const EnvironmentOrchestrationShellSnapshotQuery = Schema.Struct({
    * `resumable` instead of a snapshot when the socket can replay from it.
    */
   resumeFrom: Schema.optionalKey(Schema.String),
+  ifChangedSince: Schema.optionalKey(Schema.String),
   /** The `eventLogId` that came with the `resumeFrom` cursor. */
   eventLogId: Schema.optionalKey(Schema.String),
   compactShell: Schema.optionalKey(Schema.String),

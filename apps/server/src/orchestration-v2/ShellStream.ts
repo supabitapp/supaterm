@@ -75,9 +75,20 @@ export const loadShellUnlessResumable = Effect.fnUntraced(function* <A, E, R>(in
     "readChangedApplicationAggregates" | "holdsCursor" | "latestApplicationSequence"
   >;
   readonly resumeFrom: number | undefined;
+  readonly ifChangedSince: number | undefined;
   readonly eventLogId: string | undefined;
   readonly loadSnapshot: Effect.Effect<A, E, R>;
 }) {
+  if (input.ifChangedSince !== undefined) {
+    if (
+      input.eventLogId !== undefined &&
+      input.events.holdsCursor({ sequence: input.ifChangedSince, eventLogId: input.eventLogId }) &&
+      input.ifChangedSince === (yield* input.events.latestApplicationSequence)
+    ) {
+      return { resumable: true as const };
+    }
+    return yield* input.loadSnapshot;
+  }
   if (
     input.resumeFrom !== undefined &&
     (yield* canResumeShellFrom(

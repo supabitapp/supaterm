@@ -105,6 +105,7 @@ import * as ServerHttp from "../src/http.ts";
 import * as CommandOutputHub from "../src/orchestration-v2/CommandOutputHub.ts";
 import * as EventSink from "../src/orchestration-v2/EventSink.ts";
 import * as OrchestrationHttp from "../src/orchestration-v2/http.ts";
+import { ShellSyncGeneration } from "../src/orchestration-v2/ShellSyncGeneration.ts";
 import * as ProjectStore from "../src/orchestration-v2/ProjectStore.ts";
 import * as OrchestrationEventStore from "../src/persistence/OrchestrationEventStore.ts";
 import * as ProjectionStore from "../src/orchestration-v2/ProjectionStore.ts";
@@ -170,7 +171,10 @@ const CLIENT_SHELL_OPT_INS = {
   compactShell: "1",
   compactIds: "1",
 } satisfies Required<
-  Omit<typeof EnvironmentOrchestrationShellSnapshotQuery.Type, "resumeFrom" | "eventLogId">
+  Omit<
+    typeof EnvironmentOrchestrationShellSnapshotQuery.Type,
+    "resumeFrom" | "eventLogId" | "ifChangedSince"
+  >
 >;
 const CLIENT_THREAD_SUBSCRIPTION = {
   requestCompletionMarker: true,
@@ -1027,6 +1031,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
       const layerRoutes = Layer.mergeAll(
         HttpApiBuilder.layer(BenchmarkHttpApi).pipe(
           Layer.provide(OrchestrationHttp.layer),
+          Layer.provide(Layer.succeed(ShellSyncGeneration, { id: "benchmark" })),
           Layer.provide(PullRequestHttp.layer),
           Layer.provide(layerHttpAuth),
         ),

@@ -505,6 +505,7 @@ const config: ExpoConfig = {
         enableBackgroundRemoteNotifications: iosPush,
       },
     ],
+    "expo-background-task",
     "expo-secure-store",
     "expo-sqlite",
     ...(isIosPersonalTeamBuild

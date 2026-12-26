@@ -2,6 +2,8 @@
 
 Get an alert on your phone when an agent finishes, fails, needs approval, or asks a question. Tap the alert to open its thread.
 
+Supaterm can refresh your thread list and recent conversations in the background even with notifications off. Your phone decides when to run the refresh. Open Supaterm to catch up right away.
+
 ## Set up notifications
 
 1. [Pair your phone](./remote-access.md#pair-through-the-encrypted-relay) with the computer running Supaterm. Choose **Full access**, **Read only**, or custom permissions with **View environment**. Keep Supaterm running on that computer or use the [background service](./background-service.md).

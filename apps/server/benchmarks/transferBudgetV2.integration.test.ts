@@ -71,6 +71,7 @@ import * as ProjectService from "../src/project/ProjectService.ts";
 import * as ProjectEnrichmentService from "../src/project/ProjectEnrichmentService.ts";
 import * as WorkspacePaths from "../src/workspace/WorkspacePaths.ts";
 import * as OrchestrationHttp from "../src/orchestration-v2/http.ts";
+import { ShellSyncGeneration } from "../src/orchestration-v2/ShellSyncGeneration.ts";
 import * as ServerHttp from "../src/http.ts";
 import { subscribeOrchestrationV2Thread, subscribeOrchestrationV2Shell } from "../src/ws.ts";
 import * as ProviderReplayHarness from "../testkit/ProviderReplayHarness.ts";
@@ -140,7 +141,10 @@ const CLIENT_SHELL_OPT_INS = {
   compactShell: "1",
   compactIds: "1",
 } satisfies Required<
-  Omit<typeof EnvironmentOrchestrationShellSnapshotQuery.Type, "resumeFrom" | "eventLogId">
+  Omit<
+    typeof EnvironmentOrchestrationShellSnapshotQuery.Type,
+    "resumeFrom" | "eventLogId" | "ifChangedSince"
+  >
 >;
 const CLIENT_THREAD_SUBSCRIPTION = {
   requestCompletionMarker: true,
@@ -179,7 +183,9 @@ const clientShellResumeQuery = (resumeFrom: number) =>
   query({
     ...CLIENT_SHELL_OPT_INS,
     resumeFrom: String(resumeFrom),
-  } satisfies Required<Omit<typeof EnvironmentOrchestrationShellSnapshotQuery.Type, "eventLogId">>);
+  } satisfies Required<
+    Omit<typeof EnvironmentOrchestrationShellSnapshotQuery.Type, "eventLogId" | "ifChangedSince">
+  >);
 
 const decodeThreadSnapshot = Schema.decodeUnknownEffect(
   Schema.fromJsonString(Schema.toCodecJson(OrchestrationV2ThreadDetailSnapshot)),
@@ -298,6 +304,7 @@ const layerHandlers = group.toLayer({
 const layerRoutes = Layer.mergeAll(
   HttpApiBuilder.layer(TransferApi).pipe(
     Layer.provide(OrchestrationHttp.layer),
+    Layer.provide(Layer.succeed(ShellSyncGeneration, { id: "benchmark" })),
     Layer.provide(layerAuth),
   ),
   RpcServer.layerHttp({ group, path: "/ws", protocol: "websocket" }).pipe(
@@ -662,6 +669,17 @@ it.live("reports V2 thread HTTP and WebSocket transfer budgets", () =>
           );
           yield* decodeShellResumable(decoded(fleetShellResumeHttp));
           const fleetShellResume = { http: fleetShellResumeHttp, rows: 0 };
+          if (!decodedShell.eventLogId) return yield* Effect.die("Missing shell event log ID");
+          const refreshQuery = query({
+            ...CLIENT_SHELL_OPT_INS,
+            ifChangedSince: String(fleetShell.snapshotSequence),
+            eventLogId: decodedShell.eventLogId,
+          } satisfies Required<
+            Omit<typeof EnvironmentOrchestrationShellSnapshotQuery.Type, "resumeFrom">
+          >);
+          const unchanged = yield* get(`/api/orchestration/shell?${refreshQuery}`);
+          yield* decodeShellResumable(decoded(unchanged));
+          assert.equal(unchanged.decodedBodyBytes, fleetShellResumeHttp.decodedBodyBytes);
           // A cursor the server cannot replay gets the snapshot in the same answer. This server
           // replays any gap up to 500 changed threads, so the cursor here comes from another
           // database: it is ahead of this one's head.

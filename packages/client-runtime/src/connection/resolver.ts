@@ -36,7 +36,7 @@ import {
   orchestrationProtocolCompatibilityError,
 } from "./compatibility.ts";
 import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
-import { resolveRelayOrigin } from "../relay/gateway.ts";
+import { leaseRelayOrigin, resolveRelayOrigin } from "../relay/gateway.ts";
 import { deriveWsBaseUrl } from "../environment/endpoint.ts";
 import { credentialConnectionId } from "./routes.ts";
 import { msg } from "gt-i18n";
@@ -109,6 +109,77 @@ const makePrimaryBroker = Effect.fn("clientRuntime.connection.broker.makePrimary
   });
 });
 
+const readBearer = Effect.fnUntraced(function* (
+  entry: Pick<ConnectionCatalogEntry, "profile"> & { readonly target: BearerConnectionTarget },
+  credentials: ConnectionCredentialStore.ConnectionCredentialStore["Service"],
+) {
+  const target = entry.target;
+  const profile = yield* Effect.fromOption(entry.profile, () =>
+    profileMissingError(target.connectionId),
+  );
+  if (!isBearerProfile(profile)) {
+    return yield* new ConnectionBlockedError({
+      reason: "configuration",
+      ...translatableDetail(
+        msg`Connection profile ${{ connectionId: target.connectionId }} is not a bearer connection.`,
+      ),
+    });
+  }
+  if (profile.environmentId !== target.environmentId) {
+    return yield* environmentMismatchError({
+      expected: target.environmentId,
+      actual: profile.environmentId,
+    });
+  }
+  const credential = yield* credentials.get(credentialConnectionId(target.connectionId)).pipe(
+    Effect.flatMap(
+      Option.match({
+        onNone: () => Effect.fail(credentialMissingError(target.connectionId)),
+        onSome: Effect.succeed,
+      }),
+    ),
+  );
+  if (!isBearerCredential(credential)) {
+    return yield* credentialMissingError(target.connectionId);
+  }
+  return { profile, credential };
+});
+
+export const prepareBackgroundHttp = Effect.fn("ConnectionResolver.prepareBackgroundHttp")(
+  function* (
+    entry: Pick<ConnectionCatalogEntry, "profile"> & { readonly target: BearerConnectionTarget },
+  ) {
+    const { target } = entry;
+    const credentials = yield* ConnectionCredentialStore.ConnectionCredentialStore;
+    const { profile, credential } = yield* readBearer(entry, credentials);
+    const connectionMethod = parseRelayAddress(profile.httpBaseUrl) ? "relay" : "direct";
+    const { origin } = yield* leaseRelayOrigin(profile.httpBaseUrl, profile.iroh);
+    const descriptor = yield* fetchRemoteEnvironmentDescriptor({
+      httpBaseUrl: origin,
+      timeoutMs: connectionMethod === "relay" ? 8000 : 2500,
+      hedge: false,
+    }).pipe(Effect.mapError((error) => mapRemoteEnvironmentError(error, connectionMethod)));
+    if (descriptor.environmentId !== target.environmentId) {
+      return yield* environmentMismatchError({
+        expected: target.environmentId,
+        actual: descriptor.environmentId,
+      });
+    }
+    const incompatible = orchestrationProtocolCompatibilityError(descriptor);
+    if (incompatible) return yield* incompatible;
+    return {
+      environmentId: target.environmentId,
+      label: target.label,
+      target,
+      descriptor,
+      connectionMethod,
+      httpBaseUrl: origin,
+      httpAuthorization: { _tag: "Bearer", token: credential.token },
+      socketUrl: profile.wsBaseUrl,
+    } satisfies PreparedConnection;
+  },
+);
+
 const makeBearerBroker = Effect.fn("clientRuntime.connection.broker.makeBearer")(function* () {
   const credentials = yield* ConnectionCredentialStore.ConnectionCredentialStore;
   const remote = yield* RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization;
@@ -116,35 +187,8 @@ const makeBearerBroker = Effect.fn("clientRuntime.connection.broker.makeBearer")
   return Effect.fn("clientRuntime.connection.broker.bearer")(function* (
     entry: ConnectionCatalogEntry & { readonly target: BearerConnectionTarget },
   ) {
-    const target = entry.target;
-    const profile = yield* Effect.fromOption(entry.profile, () =>
-      profileMissingError(target.connectionId),
-    );
-    if (!isBearerProfile(profile)) {
-      return yield* new ConnectionBlockedError({
-        reason: "configuration",
-        ...translatableDetail(
-          msg`Connection profile ${{ connectionId: target.connectionId }} is not a bearer connection.`,
-        ),
-      });
-    }
-    if (profile.environmentId !== target.environmentId) {
-      return yield* environmentMismatchError({
-        expected: target.environmentId,
-        actual: profile.environmentId,
-      });
-    }
-    const credential = yield* credentials.get(credentialConnectionId(target.connectionId)).pipe(
-      Effect.flatMap(
-        Option.match({
-          onNone: () => Effect.fail(credentialMissingError(target.connectionId)),
-          onSome: Effect.succeed,
-        }),
-      ),
-    );
-    if (!isBearerCredential(credential)) {
-      return yield* credentialMissingError(target.connectionId);
-    }
+    const { target } = entry;
+    const { profile, credential } = yield* readBearer(entry, credentials);
     const connectionMethod = parseRelayAddress(profile.httpBaseUrl) ? "relay" : "direct";
     const httpBaseUrl = yield* resolveRelayOrigin(profile.httpBaseUrl, profile.iroh);
     const authorized = yield* remote.authorizeBearer({

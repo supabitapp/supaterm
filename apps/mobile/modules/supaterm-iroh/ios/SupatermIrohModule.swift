@@ -11,6 +11,7 @@ public final class SupatermIrohModule: Module {
     onExit: { [weak self] session in self?.sendEvent("onExit", ["session": session]) }
   )
   private let pathMonitor = NWPathMonitor()
+  private var refreshOwnsGrace = false
   private var grace = UIBackgroundTaskIdentifier.invalid
 
   public func definition() -> ModuleDefinition {
@@ -31,6 +32,17 @@ public final class SupatermIrohModule: Module {
       self.pipe.send(session: session, command: command)
     }
     Function("stop") { (session: Int) in self.pipe.stop(session: session) }
+    AsyncFunction("setBackgroundRefresh") { (active: Bool) in
+      guard UIApplication.shared.applicationState == .background else { return }
+      if active {
+        guard self.grace == .invalid else { return }
+        self.refreshOwnsGrace = true
+        self.pipe.resume()
+        self.beginGrace()
+      } else if self.refreshOwnsGrace {
+        self.release()
+      }
+    }.runOnQueue(.main)
     OnAppEntersBackground { self.beginGrace() }
     OnAppEntersForeground {
       self.endGrace()
@@ -54,14 +66,14 @@ public final class SupatermIrohModule: Module {
   // accepts again. The transport runs only as long as the system grants background time.
   private func beginGrace() {
     guard grace == .invalid else { return }
-    guard pipe.isRunning else {
+    guard pipe.isRunning || refreshOwnsGrace else {
       pipe.suspend()
       return
     }
     grace = UIApplication.shared.beginBackgroundTask(withName: "Supaterm transport grace") { [weak self] in
       self?.release()
     }
-    if grace == .invalid { pipe.suspend() }
+    if grace == .invalid && !refreshOwnsGrace { pipe.suspend() }
   }
 
   private func release() {
@@ -70,6 +82,7 @@ public final class SupatermIrohModule: Module {
   }
 
   private func endGrace() {
+    refreshOwnsGrace = false
     guard grace != .invalid else { return }
     UIApplication.shared.endBackgroundTask(grace)
     grace = .invalid

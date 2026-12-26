@@ -3209,6 +3209,7 @@ const CompactShellMarker = Schema.optionalKey(Schema.Literal(true));
 export const OrchestrationV2ShellHttpSnapshot = withCompactShellWire(
   Schema.Struct({
     ...OrchestrationV2ShellSnapshot.fields,
+    shellSyncGeneration: Schema.optionalKey(Schema.String),
     projectIdentities: Schema.optionalKey(Schema.String),
     compactShell: CompactShellMarker,
     idTable: IdTableMarker,
