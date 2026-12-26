@@ -371,9 +371,16 @@ export function useThreadActions() {
     });
   };
 
-  const unarchiveThreads = async (targets: readonly ScopedThreadRef[]) => {
+  const unarchiveThreads = async (
+    targets: readonly ScopedThreadRef[],
+    onFailure: (target: ScopedThreadRef) => void,
+  ) => {
     const outcomes = await Promise.all(
-      targets.map(async (target) => ({ target, result: await requestUnarchive(target) })),
+      targets.map(async (target) => {
+        const result = await requestUnarchive(target);
+        if (result._tag === "Failure") onFailure(target);
+        return { target, result };
+      }),
     );
     for (const environmentId of new Set(targets.map((target) => target.environmentId))) {
       refreshArchivedThreadsForEnvironment(environmentId);

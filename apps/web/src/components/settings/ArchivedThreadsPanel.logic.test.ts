@@ -35,6 +35,7 @@ describe("archived thread row selection", () => {
 
     const cleared = setRowsSelected(all, ROWS, false);
     expect([...cleared.keys]).toEqual(["z"]);
-    expect(cleared.anchor).toBeNull();
+    expect(cleared.anchor).toBe("z");
+    expect(setRowsSelected(cleared, ["z"], false).anchor).toBeNull();
   });
 });
