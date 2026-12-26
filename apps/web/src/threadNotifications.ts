@@ -3,6 +3,9 @@ import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { ClientSettings } from "@supaterm/contracts/settings";
 import { msg, type Msg } from "gt-react";
 
+import completionUrl from "./assets/notification-completion.mp3";
+import inputUrl from "./assets/notification-input.mp3";
+import { getClientSettings } from "./hooks/useSettings";
 import type { ThreadNotificationKind } from "./components/ThreadNotificationCoordinator.logic";
 
 type NotificationMode = ClientSettings["notificationMode"];
@@ -83,7 +86,40 @@ export function setNotificationBadge(count: number) {
 const playing: Partial<Record<ThreadNotificationKind, Handle>> = {};
 let primed = false;
 
+const classicUrls = { completion: completionUrl, input: inputUrl };
+const buffers = new Map<ThreadNotificationKind, Promise<AudioBuffer>>();
+const playingUntil = new Map<ThreadNotificationKind, number>();
+let classicContext: AudioContext | undefined;
+
+function loadClassicSound(context: AudioContext, kind: ThreadNotificationKind) {
+  let buffer = buffers.get(kind);
+  if (!buffer) {
+    buffer = fetch(classicUrls[kind])
+      .then((response) => response.arrayBuffer())
+      .then((data) => context.decodeAudioData(data))
+      .catch((error: unknown) => {
+        buffers.delete(kind);
+        throw error;
+      });
+    buffers.set(kind, buffer);
+  }
+  return buffer;
+}
+
 export function unlockNotificationAudio() {
+  prepareNotificationAudio(getClientSettings().notificationSound);
+}
+
+export function prepareNotificationAudio(sound: ClientSettings["notificationSound"]) {
+  if (sound === "classic") {
+    if (typeof AudioContext === "undefined" || classicContext?.state === "running") return;
+    classicContext ??= new AudioContext();
+    void classicContext.resume().catch(() => undefined);
+    for (const kind of ["completion", "input"] as const) {
+      void loadClassicSound(classicContext, kind).catch(() => undefined);
+    }
+    return;
+  }
   if (primed) return;
   void unlock().then((ready) => {
     if (ready) primed = true;
@@ -94,6 +130,19 @@ export async function playNotificationSound(
   kind: ThreadNotificationKind,
   shouldPlay: () => boolean,
 ) {
+  if (getClientSettings().notificationSound === "classic") {
+    const context = classicContext;
+    if (!context || context.state !== "running") return;
+    const buffer = await loadClassicSound(context, kind).catch(() => null);
+    if (!buffer || !shouldPlay() || getClientSettings().notificationSound !== "classic") return;
+    if (context.currentTime < (playingUntil.get(kind) ?? 0)) return;
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(context.destination);
+    source.start();
+    playingUntil.set(kind, context.currentTime + buffer.duration);
+    return;
+  }
   if (!primed || !(await unlock())) return;
   if (!shouldPlay() || playing[kind]?.playing) return;
   playing[kind] = play(kind === "completion" ? "success" : "notify", { emphasis: "strong" });

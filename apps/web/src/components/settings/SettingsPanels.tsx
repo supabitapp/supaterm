@@ -10,6 +10,7 @@ import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 
 import { useAtomValue } from "@effect/atom-react";
 import { SettingsSelectTrigger } from "./SettingsSelectTrigger";
+import { hasNotificationSound, prepareNotificationAudio } from "../../threadNotifications";
 import { NotificationSettings } from "./NotificationSettings";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import {
@@ -435,6 +436,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.notificationMode !== DEFAULT_UNIFIED_SETTINGS.notificationMode
       ? [gt`Thread notifications`]
       : []),
+    ...(settings.notificationSound !== DEFAULT_UNIFIED_SETTINGS.notificationSound
+      ? [gt`Notification sound`]
+      : []),
     ...(settings.notificationsOnlyWhenNeeded !==
     DEFAULT_UNIFIED_SETTINGS.notificationsOnlyWhenNeeded
       ? [gt`Only when a thread needs you`]
@@ -633,6 +637,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       language: DEFAULT_UNIFIED_SETTINGS.language,
       timestampFormat: DEFAULT_UNIFIED_SETTINGS.timestampFormat,
       notificationMode: DEFAULT_UNIFIED_SETTINGS.notificationMode,
+      notificationSound: DEFAULT_UNIFIED_SETTINGS.notificationSound,
       inAppNotificationsEnabled: DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled,
       notificationsOnlyWhenNeeded: DEFAULT_UNIFIED_SETTINGS.notificationsOnlyWhenNeeded,
       wordWrap: DEFAULT_UNIFIED_SETTINGS.wordWrap,
@@ -714,6 +719,8 @@ export function useSettingsRestore(onRestored?: () => void) {
 }
 
 const AUTO_MARK_DONE_DEFAULT_DAYS = DEFAULT_UNIFIED_SETTINGS.sidebarAutoMarkDoneAfterDays ?? 7;
+
+const NOTIFICATION_SOUNDS = { glass: "Glass", classic: "Classic T3" };
 
 export function GeneralSettingsPanel() {
   const m = useMessages();
@@ -814,6 +821,31 @@ export function GeneralSettingsPanel() {
 
       <SettingsSection id="notifications" title={gt`Notifications`}>
         <NotificationSettings />
+        <SettingsRow
+          {...searchableSetting("notification-sound")}
+          control={
+            <Select
+              value={settings.notificationSound}
+              disabled={!hasNotificationSound(settings.notificationMode)}
+              onValueChange={(value) => {
+                if (value !== "glass" && value !== "classic") return;
+                prepareNotificationAudio(value);
+                updateSettings({ notificationSound: value });
+              }}
+            >
+              <SettingsSelectTrigger label={gt`Notification sound`}>
+                {NOTIFICATION_SOUNDS[settings.notificationSound]}
+              </SettingsSelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                {Object.entries(NOTIFICATION_SOUNDS).map(([value, label]) => (
+                  <SelectItem key={value} hideIndicator value={value}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          }
+        />
         <SettingsRow
           {...searchableSetting("notifications-only-when-needed")}
           aria-disabled={settings.notificationMode === "off" || undefined}
