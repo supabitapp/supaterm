@@ -1,3 +1,4 @@
+import { startReferenceDrag } from "./components/chat/referenceDrag";
 import { scopedThreadKey, scopeProjectRef } from "@supaterm/client-runtime/environment";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { createBrowserHistory, createHashHistory } from "@tanstack/react-router";
@@ -245,6 +246,7 @@ export function startAppServices(): AppRouter {
   installIdleThreadPages();
   startMainAppLocationTracking(router);
   startWorkspaceFocus(router);
+  startReferenceDrag(document);
   startSshPasswordPromptQueue();
 
   return router;

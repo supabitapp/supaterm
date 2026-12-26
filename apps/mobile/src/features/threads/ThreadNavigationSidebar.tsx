@@ -1,3 +1,4 @@
+import { useLinkedEnvironments } from "../../state/peerLinks";
 import { createListedThreadGroupsCache } from "@supaterm/client-runtime/state/thread-groups";
 import { useActiveNewTask } from "../../state/active-new-task";
 import { ThreadUndoNotice } from "../home/ThreadUndoNotice";
@@ -212,6 +213,11 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     workspaceEnvironments,
     listEnvironments.machineByEnvironmentId,
   );
+  const draftEnvironment =
+    workspaceEnvironments.find(({ environmentId }) =>
+      props.selectedThreadKey?.startsWith(`${environmentId}:`),
+    )?.environmentId ?? null;
+  const linkedEnvironments = useLinkedEnvironments(draftEnvironment);
   const availableEnvironmentIds = new Set(
     environments.map((environment) => environment.environmentId),
   );
@@ -557,6 +563,12 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
           rowPermissionsByEnvironmentId.get(thread.environmentId) ?? DEFAULT_THREAD_ROW_PERMISSIONS;
         return (
           <ThreadListRow
+            messageDraftKey={
+              thread.environmentId === draftEnvironment ||
+              linkedEnvironments.has(thread.environmentId)
+                ? props.selectedThreadKey
+                : null
+            }
             threadSwipes={threadSwipes}
             rowLayout={rowLayout}
             selectionMode={selectionMode}

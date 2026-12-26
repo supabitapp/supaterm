@@ -18,7 +18,6 @@ import {
   v2Projection,
 } from "../../../../packages/client-runtime/src/state/orchestrationV2TestFixtures";
 import type { DraftComposerImageAttachment } from "../lib/composerImages";
-import type { QueuedRunEdit } from "./queued-run-edit";
 import type { PendingThreadRequests } from "@supaterm/client-runtime/state/thread-requests";
 import { sendApprovalFeedback } from "@supaterm/client-runtime/state/thread-requests";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -37,7 +36,6 @@ const state = vi.hoisted(() => ({
   projection: null as OrchestrationV2ThreadProjection | null,
   pendingRequests: { approvals: [], userInputs: [] } as PendingThreadRequests,
   enqueue: vi.fn(async () => undefined),
-  queuedEdit: null as QueuedRunEdit | null,
   editQueuedRun: vi.fn(),
   freshPending: false,
   setFreshPending: vi.fn(),
@@ -97,7 +95,8 @@ vi.mock("./queued-run-edit", async () => ({
   ...(await import("./queued-edit-draft-key")),
   useQueuedRunEdit: () => null,
   useQueuedRunEditSaving: () => false,
-  getQueuedRunEdit: () => state.queuedEdit,
+  getQueuedRunEdit: () => null,
+  visibleComposerDraftKey: (threadKey: string) => threadKey,
   keptQueuedEditAttachments: () => [],
   startQueuedRunEditSave: () => () => true,
   resolveQueuedEditPayload: () => ({ attachments: [] }),
@@ -228,7 +227,6 @@ import { composerDraftsAtom } from "./use-composer-drafts";
 import { makeThreadRequestsResolvedAnnouncer } from "@supaterm/client-runtime/state/thread-requests";
 
 beforeEach(() => {
-  state.queuedEdit = null;
   state.grantedEnvironments = new Set(["primary"]);
   state.connectionState = "connected";
   state.draft = { text: "Keep my draft", attachments: [], modelSelection: undefined };

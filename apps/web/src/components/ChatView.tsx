@@ -4261,6 +4261,7 @@ function ChatViewContent(props: ChatViewProps) {
   const content = (
     <div
       ref={setWorkspaceLayoutElement}
+      data-reference-workspace={activeWorkspaceRoot}
       className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background"
     >
       <DeviceSetupDialogHost threadKey={activeThreadKey} threadRef={activeThreadRef} />

@@ -1,3 +1,5 @@
+import { tryOpenWebLink } from "../lib/openExternalUrl";
+import { isLinkReference } from "@supaterm/shared/composerContextReferences";
 import { Button } from "./ui/Button";
 import * as Dialog from "./ui/Dialog";
 import { withOccurrenceKeys } from "@supaterm/shared/occurrenceKeys";
@@ -202,10 +204,16 @@ export function ComposerContextSheet(props: {
             (entry) => entry.contextId === record.screenshotContextId && "attachmentId" in entry,
           )
         : undefined;
+  const link =
+    record?.kind === "review-comment" && "sectionId" in record && isLinkReference(record)
+      ? record
+      : null;
   const pullRequestUrl =
-    record?.kind === "review-comment" && "pullRequest" in record
-      ? record.pullRequest?.url
-      : undefined;
+    record?.kind === "review-comment" && "pullRequest" in record && record.pullRequest
+      ? record.pullRequest.url
+      : link?.sectionId.startsWith("pull-request:")
+        ? link.text
+        : undefined;
   const term = changeRequestTermKind(
     (
       (pullRequestUrl ? sourceControlClients.findByChangeRequestUrl(pullRequestUrl) : undefined) ??
@@ -289,7 +297,9 @@ export function ComposerContextSheet(props: {
                     value={`${record.pullRequest.title}\n${record.pullRequest.headBranch} → ${record.pullRequest.baseBranch}`}
                   />
                 ) : null}
-                {!record.sectionId.startsWith("pull-request:") ? (
+                {link ? (
+                  <ContextField label={gt`URL`} value={record.text} />
+                ) : !record.sectionId.startsWith("pull-request:") ? (
                   <>
                     <ReviewCommentCard
                       comment={{
@@ -486,6 +496,19 @@ export function ComposerContextSheet(props: {
               )}`}
             </Text>
           </Pressable>
+        ) : null}
+        {link && !pullRequestUrl ? (
+          <Button
+            label={gt`Open link`}
+            tone="secondary"
+            onPress={() => {
+              props.onClose();
+              void tryOpenWebLink(link.text).then((opened) => {
+                if (!opened) Dialog.alert(gt`Could not open link`);
+              });
+            }}
+            fullWidth
+          />
         ) : null}
         {props.onOpenAttachment ? (
           <Button

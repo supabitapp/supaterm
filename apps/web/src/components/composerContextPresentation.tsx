@@ -1,3 +1,5 @@
+import { isLinkReference } from "@supaterm/shared/composerContextReferences";
+import { LinkIcon } from "@supaterm/icons";
 import { canReferenceThread } from "@supaterm/shared/composerContextReferences";
 import ChatMarkdown from "./ChatMarkdown";
 import { CHAT_USER_MARKDOWN_REMARK_PLUGINS } from "@supaterm/shared/markdownPipeline";
@@ -30,6 +32,7 @@ import {
   type AttachmentUploadState,
 } from "~/lib/attachmentUploadState";
 import { useAttachmentUploadProgress } from "~/hooks/useAttachmentUploadProgress";
+import { IssueGlyph } from "~/components/issue/issuePresentation";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import {
   fileContextReference,
@@ -405,6 +408,8 @@ function previewAnnotationTooltip(
 function ComposerReviewCommentDetails({ comment }: { comment: ReviewCommentContext }) {
   const userAuthored = isUserAuthoredReviewComment(comment);
   const messages = useMessages();
+  if (isLinkReference(comment))
+    return <ChatMarkdown text={`<${comment.text}>`} cwd={undefined} parseRawHtml={false} />;
   const sectionTitle = resolveReviewCommentSectionTitle(comment);
   const previewName =
     isFileReviewSectionId(comment.sectionId) || (comment.fenceLanguage ?? "diff") !== "diff"
@@ -480,11 +485,16 @@ function ReviewCommentContextChip(props: {
 }) {
   const messages = useMessages();
   const isFileQuote = !props.isPullRequest && isFileQuoteReviewComment(props.record);
+  const isIssue = props.record.sectionId === "issue";
   return (
     <ContextChip
       icon={
         props.isPullRequest ? (
           <PullRequestGlyph.pullRequest />
+        ) : props.record.sectionId === "link" ? (
+          <LinkIcon />
+        ) : isIssue ? (
+          <IssueGlyph.issue />
         ) : isFileQuote ? (
           <QuoteIcon />
         ) : (
@@ -495,9 +505,13 @@ function ReviewCommentContextChip(props: {
       kindLabel={
         props.isPullRequest
           ? pullRequestContextKindLabel(props.record, messages)
-          : isFileQuote
-            ? msg("File excerpt")
-            : msg("Review comment")
+          : props.record.sectionId === "link"
+            ? msg("Link")
+            : isIssue
+              ? msg("Issue")
+              : isFileQuote
+                ? msg("File excerpt")
+                : msg("Review comment")
       }
       details={<ComposerReviewCommentDetails comment={props.record} />}
       detailsMode={props.detailsMode}

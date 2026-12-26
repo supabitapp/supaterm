@@ -106,6 +106,7 @@ import { environmentThreadDetails } from "./threads";
 import {
   endQueuedRunEdit,
   getQueuedRunEdit,
+  visibleComposerDraftKey,
   isQueuedRunEditSaving,
   keptQueuedEditAttachments,
   startQueuedRunEditSave,
@@ -228,9 +229,7 @@ function activeComposerDraftKey(thread: {
   readonly environmentId: EnvironmentId;
   readonly id: ThreadId;
 }): string {
-  const threadKey = scopedThreadKey(thread.environmentId, thread.id);
-  const edit = getQueuedRunEdit(threadKey);
-  return edit === null ? threadKey : queuedEditDraftKey(threadKey, edit.runId);
+  return visibleComposerDraftKey(scopedThreadKey(thread.environmentId, thread.id));
 }
 
 export function useThreadDraftForThread(input: {

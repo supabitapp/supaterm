@@ -12,6 +12,7 @@ import { appAtomRegistry } from "./atom-registry";
 import { startComposerDraftOperation } from "./composerDraftOperations";
 import {
   activeComposerDraftKey,
+  visibleComposerDraftKey,
   beginQueuedRunEdit,
   getQueuedRunEdit,
   queuedEditDraftKey,
@@ -199,11 +200,13 @@ describe("beginQueuedRunEdit", () => {
     ]);
     setComposerDraftText(threadKey, "other work");
     beginQueuedRunEdit(threadKey, edit([]), runs);
-    setComposerDraftText(queuedEditDraftKey(threadKey, runId), "changed");
+    expect(visibleComposerDraftKey(threadKey)).toBe(queuedEditDraftKey(threadKey, runId));
+    setComposerDraftText(visibleComposerDraftKey(threadKey), "changed");
 
     appAtomRegistry.set(runs, [{ id: runId, status: "running" }]);
 
     expect(getQueuedRunEdit(threadKey)).toBeNull();
+    expect(visibleComposerDraftKey(threadKey)).toBe(threadKey);
     expect(getComposerDraftSnapshot(threadKey).text).toBe("other work");
     expect(appAtomRegistry.get(threadComposerErrorsAtom)[threadKey]?.message).toBe(
       "That message already started, so the edit was discarded.",

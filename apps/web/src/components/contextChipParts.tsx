@@ -1,3 +1,4 @@
+import { referenceActions } from "./chat/referenceDrag";
 import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import type { PullRequestContextMetadata } from "@supaterm/contracts/composerContext";
 import {
@@ -47,6 +48,7 @@ export function ContextChipShell({
 }
 
 export function ContextChipPopover(props: {
+  linkUrl?: string | undefined;
   kind: ContextChipKind;
   icon: ReactNode;
   label: string;
@@ -62,7 +64,17 @@ export function ContextChipPopover(props: {
         render={
           <ContextChip
             kind={props.kind}
-            render={<button type="button" />}
+            render={
+              <button
+                type="button"
+                {...(props.linkUrl
+                  ? referenceActions(
+                      { type: "link", url: props.linkUrl, title: props.label },
+                      gt`Add to message`,
+                    )
+                  : {})}
+              />
+            }
             aria-label={gt`${{ label: props.accessibleLabel }}. Show details`}
             data-markdown-copy={props.copyMarkdown}
             onPointerEnter={props.onPreload}
@@ -119,6 +131,12 @@ export function PullRequestChip(props: {
       onFocus={preloadPullRequestDetailPanel}
       onClick={(event) => props.onOpen(event, props.metadata.url)}
       onAuxClick={(event) => props.onOpen(event, props.metadata.url)}
+      {...(props.copyMarkdown === undefined
+        ? {}
+        : referenceActions(
+            { type: "pull-request", pullRequest: props.metadata },
+            gt`Add to message`,
+          ))}
     >
       <StateIcon />
       <ContextChipLabel>{props.label}</ContextChipLabel>

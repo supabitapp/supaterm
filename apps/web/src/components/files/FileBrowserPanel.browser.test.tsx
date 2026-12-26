@@ -3,8 +3,8 @@ import type { ProjectEntry } from "@supaterm/contracts/project";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
-import { ComposerHandleContext } from "~/composerHandleContext";
-import type { ChatComposerHandle } from "~/components/chat/ChatComposer";
+import { useRef } from "react";
+import { useReferenceDrop, type DraggedReference } from "~/components/chat/referenceDrag";
 import { COMPOSER_MENTION_DRAG_TYPE } from "~/components/chat/composerMentionDrag";
 import { isMacPlatform } from "~/lib/utils";
 import { render } from "../../../test/render";
@@ -143,13 +143,15 @@ describe("FileBrowserPanel", () => {
     ]);
     using _choice = chooseContextMenuItem("add-to-chat");
     const onOpenFile = vi.fn();
-    const insertTextAtEnd = vi.fn<ChatComposerHandle["insertTextAtEnd"]>(() => true);
+    const add = vi.fn<(reference: DraggedReference) => void>();
+    function ComposerTarget() {
+      const ref = useRef<HTMLDivElement>(null);
+      useReferenceDrop(ref, add);
+      return <div data-thread-context-drop ref={ref} />;
+    }
     await using _screen = await render(
-      <ComposerHandleContext.Provider
-        value={{
-          current: { insertTextAtEnd } as Partial<ChatComposerHandle> as ChatComposerHandle,
-        }}
-      >
+      <>
+        <ComposerTarget />
         <FileBrowserPanel
           environmentId={EnvironmentId.make("env-files-tilde")}
           cwd="/repo-tilde"
@@ -159,7 +161,7 @@ describe("FileBrowserPanel", () => {
           onOpenFile={onOpenFile}
           workspaceMutationId={null}
         />
-      </ComposerHandleContext.Provider>,
+      </>,
     );
     const search = page.getByRole("searchbox", { name: "Search repo files" });
     await userEvent.type(search, "notes");
@@ -170,8 +172,10 @@ describe("FileBrowserPanel", () => {
 
     openContextMenu(row);
     await vi.waitFor(() =>
-      expect(insertTextAtEnd).toHaveBeenCalledWith("[notes.txt](./~/notes.txt) ", {
-        ensureLeadingBoundary: true,
+      expect(add).toHaveBeenCalledWith({
+        type: "file",
+        environmentId: "env-files-tilde",
+        path: "./~/notes.txt",
       }),
     );
 

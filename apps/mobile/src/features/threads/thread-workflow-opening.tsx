@@ -1,3 +1,5 @@
+import { scopedThreadKey } from "../../lib/scopedEntities";
+import { ThreadReferenceMenu } from "./ThreadReferenceMenu";
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import {
@@ -90,29 +92,37 @@ export function ThreadWorkflowOpening(props: {
   const renderMember = (member: RuntimeSubagent) => {
     const threadId = member.childThreadId;
     return (
-      <Pressable
+      <ThreadReferenceMenu
         key={member.id}
-        accessibilityRole={threadId === null ? undefined : "link"}
-        accessibilityHint={threadId === null ? undefined : gt`Opens this agent's thread`}
-        disabled={threadId === null}
-        onPress={() => {
-          if (threadId !== null)
-            openLinkedThread({ environmentId: String(props.environmentId), threadId });
-        }}
-        className="rounded-lg px-3 py-3 active:bg-subtle"
+        draftKey={scopedThreadKey(props.environmentId, props.threadId)}
+        target={
+          threadId ? { environmentId: props.environmentId, threadId: threadId as ThreadId } : null
+        }
+        title={member.title}
       >
-        <SubagentRow
-          environmentId={props.environmentId}
-          subagent={memberRowSubagent(member, opening, props.threadId)}
-          elapsed={
-            member.cached ? (
-              <Text className="shrink-0 text-xs text-foreground-muted">
-                {workflowMemberCachedLabel(messages)}
-              </Text>
-            ) : null
-          }
-        />
-      </Pressable>
+        <Pressable
+          accessibilityRole={threadId === null ? undefined : "link"}
+          accessibilityHint={threadId === null ? undefined : gt`Opens this agent's thread`}
+          disabled={threadId === null}
+          onPress={() => {
+            if (threadId !== null)
+              openLinkedThread({ environmentId: String(props.environmentId), threadId });
+          }}
+          className="rounded-lg px-3 py-3 active:bg-subtle"
+        >
+          <SubagentRow
+            environmentId={props.environmentId}
+            subagent={memberRowSubagent(member, opening, props.threadId)}
+            elapsed={
+              member.cached ? (
+                <Text className="shrink-0 text-xs text-foreground-muted">
+                  {workflowMemberCachedLabel(messages)}
+                </Text>
+              ) : null
+            }
+          />
+        </Pressable>
+      </ThreadReferenceMenu>
     );
   };
   return (

@@ -161,6 +161,10 @@ export function contextChipPresentation(
     };
   },
 ): ContextChipPresentation {
+  if (kind === "review-comment" && record?.sectionId === "link")
+    return { icon: "link", accent: "#8a70dd" };
+  if (kind === "review-comment" && record?.sectionId === "issue")
+    return { icon: "circle-dot", accent: "#8a70dd" };
   const presentationKind =
     kind === "file" &&
     videoMimeType({

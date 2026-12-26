@@ -1,3 +1,4 @@
+import { messageDestination } from "./referenceDrag";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { useNativeFileDrag } from "../../useNativeFileDrag";
 import { useFileMetadata } from "../../hooks/useFileMetadata";
@@ -94,7 +95,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
 }: MarkdownFileLinkProps) {
   const m = useMessages();
   const gt = useGT();
-  const nativeDrag = useNativeFileDrag(environmentId, resolveDragPath);
+  const nativeDrag = useNativeFileDrag(environmentId, resolveDragPath, targetPath);
   const isDirectory = useFileMetadata(environmentId, iconPath)?.kind === "directory";
   const handleOpenInEditor = () => {
     if (!onOpen) {
@@ -258,11 +259,13 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
   const showFileContextMenu = async (
     position: { x: number; y: number },
     source: ContextMenuSource,
+    origin: Element,
   ) => {
     const api = readLocalApi();
     if (!api) return;
 
     try {
+      const destination = messageDestination(origin);
       const copyItems = markdownFileCopyMenuItems({ targetPath, workspaceRelativePath }, m);
       const openInDiff = resolveOpenInDiff?.() ?? null;
       const clicked = await api.contextMenu.show(
@@ -282,12 +285,17 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
           ...(onCopyFile && !isDirectory
             ? ([{ id: "copy-file", label: gt`Copy file` }] as const)
             : []),
+          ...(destination ? [destination.menuItem(gt`Add to message`)] : []),
           ...copyItems.map(({ id, label }) => ({ id, label })),
         ] as const,
         position,
         source,
       );
 
+      if (clicked === "add-to-message") {
+        destination?.add({ type: "file", path: targetPath, environmentId: environmentId ?? null });
+        return;
+      }
       if (clicked === "preview-media") {
         onOpenMedia?.();
         return;
@@ -343,7 +351,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
             return { x: bounds.left, y: bounds.bottom };
           })()
         : { x: event.clientX, y: event.clientY };
-    void showFileContextMenu(position, contextMenuSourceOf(event));
+    void showFileContextMenu(position, contextMenuSourceOf(event), event.currentTarget);
   };
 
   const canOpenInEditor = onOpen !== undefined;

@@ -579,6 +579,7 @@ function showPullRequestContextMenuAt(
   event.preventDefault();
   event.stopPropagation();
   void showPullRequestLinkContextMenu({
+    origin: event.currentTarget,
     ...options,
     url,
     host: sourceControlClients.findByChangeRequestUrl(url) ?? UNKNOWN_SOURCE_CONTROL_CLIENT,

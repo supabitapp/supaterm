@@ -1,3 +1,4 @@
+import { startReferenceDrag } from "./chat/referenceDrag";
 import { browserThreadOutboxStorage } from "~/state/threadOutboxStorage";
 import * as Effect from "effect/Effect";
 import { createMemoryHistory } from "@tanstack/react-router";
@@ -24,7 +25,10 @@ import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
   decodeComposerContextFragment,
 } from "@supaterm/shared/composerContextClipboard";
-import { formatComposerContextReference } from "@supaterm/shared/composerContextReferences";
+import {
+  formatComposerContextReference,
+  projectComposerContextForProvider,
+} from "@supaterm/shared/composerContextReferences";
 import {
   compileResolvedKeybindingsConfig,
   mergeWithDefaultKeybindings,
@@ -1199,4 +1203,57 @@ it("a tool call's start and finish reach the timeline without rendering the chat
   await vi.waitFor(() => expect(delivered()).toContainEqual(["second", "completed"]));
   await expect.element(page.getByText("Ran ls")).toBeVisible();
   expect(renders, "ChatView rendered for a tool status change").not.toHaveBeenCalled();
+});
+
+it("drops a link on the answer into the saved caret once and keeps its URL in the draft", async () => {
+  await page.viewport(1280, 820);
+  using _style = appendAppStylesheet();
+  const base = threadWithHistory("reference", 1);
+  const url = "https://example.org/guide?view=all#install";
+  const thread = {
+    ...base,
+    items: base.items.map((item) =>
+      item.type === "assistant_message"
+        ? { ...item, text: `Read the [setup guide](${url}) before continuing.` }
+        : item,
+    ),
+  };
+  using _environment = installFakeEnvironment([thread], { acceptCommands: true });
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+  using _drag = { [Symbol.dispose]: startReferenceDrag(document) };
+  const editor = page.getByTestId("composer-editor");
+  await userEvent.click(editor);
+  await userEvent.keyboard("See here{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}");
+  const source = page.getByRole("link", { name: "setup guide" }).element();
+  const dataTransfer = new DataTransfer();
+  const drag = (element: Element, name: string) =>
+    element.dispatchEvent(new DragEvent(name, { bubbles: true, cancelable: true, dataTransfer }));
+  const body = source.closest("p")!;
+  dataTransfer.setData("text/plain", "unrelated");
+  expect(drag(body, "dragover")).toBe(true);
+  drag(source, "dragstart");
+  expect(drag(body, "dragover")).toBe(false);
+  expect(drag(body, "drop")).toBe(false);
+  drag(source, "dragend");
+  expect(drag(body, "dragover")).toBe(true);
+  await expect.element(editor).toHaveTextContent("See setup guide here");
+  const key = scopedThreadKey(scopeThreadRef(ENVIRONMENT_ID, thread.id));
+  const draft = () => useComposerDraftStore.getState().draftsByThreadKey[key];
+  await vi.waitFor(() =>
+    expect(draft()?.reviewComments.map((comment) => comment.text)).toEqual([url]),
+  );
+  const sent = () => dispatchedCommands().find((command) => command.type === "message.dispatch");
+  expect(sent()).toBeUndefined();
+  await userEvent.keyboard("{Enter}");
+  const message = await vi.waitFor(() => {
+    const command = sent();
+    expect(command?.context?.records).toHaveLength(1);
+    return command!;
+  });
+  const projected = projectComposerContextForProvider({
+    text: message.text,
+    records: message.context!.records,
+  });
+  expect(projected).toContain(`url: ${url}`);
+  expect(projected).not.toContain("file: example.org");
 });

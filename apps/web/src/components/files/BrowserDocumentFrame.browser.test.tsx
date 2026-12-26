@@ -91,7 +91,7 @@ describe("HtmlRenderDocument", () => {
     await using screen = await render(<Preview />);
     const revenue = page.frameLocator(screen.getByTitle("Chart")).getByText("Revenue");
     await revenue.dblClick();
-    const cite = page.getByRole("button", { name: "Add annotation in composer" });
+    const cite = page.getByRole("button", { name: "Quote", exact: true });
     await expect.element(cite).toBeVisible();
     const menu = page.getByRole("toolbar", { name: "Selection actions" });
     expect(menu.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(

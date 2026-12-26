@@ -1,5 +1,6 @@
+import { referenceDragProps } from "../chat/referenceDrag";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
-import { contextMenuSourceOf } from "../../contextMenuSource";
+import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../../contextMenuSource";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import { ArrowLeftIcon, ExternalLinkIcon } from "@supaterm/icons";
 import type { MouseEvent as ReactMouseEvent } from "react";
@@ -25,6 +26,7 @@ const openNumberContextMenu = (event: ReactMouseEvent, detail: CrumbsPullRequest
   event.preventDefault();
   event.stopPropagation();
   void showPullRequestLinkContextMenu({
+    origin: event.currentTarget,
     url: detail.url,
     host: sourceControlClients.get(detail.provider),
     position: { x: event.clientX, y: event.clientY },
@@ -85,6 +87,8 @@ function NumberLink({
           onAuxClick={(event) => {
             if (event.button === 1) void openLink(detail.url, { event }).catch(console.error);
           }}
+          {...referenceDragProps({ type: "link", url: detail.url, title: detail.title })}
+          onKeyDown={openContextMenuFromKeyboard}
           onContextMenu={(event) => openNumberContextMenu(event, detail)}
           className={cn(
             "inline-flex shrink-0 cursor-pointer items-center gap-0.5 font-medium underline-offset-2 hover:underline",

@@ -1,3 +1,5 @@
+import { referenceActions } from "../chat/referenceDrag";
+import { useGT } from "gt-react";
 import type { PullRequestAction } from "@supaterm/contracts/pullRequest";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
@@ -202,6 +204,7 @@ function PullRequestRowImpl({
   sweeping?: boolean;
   onCloseSweepStart?: (entry: EnvironmentPullRequestEntry, event: PointerEvent) => void;
 }) {
+  const gt = useGT();
   const { Icon, providerName, terminology } = getSourceControlPresentationForKind(entry.provider);
   const resolve = useMessages();
   return (
@@ -218,6 +221,10 @@ function PullRequestRowImpl({
     >
       <button
         type="button"
+        {...referenceActions(
+          { type: "link", url: entry.url, title: entry.title },
+          gt`Add to message`,
+        )}
         aria-current={selected ? "true" : undefined}
         onClick={() => onSelect(entry)}
         onPointerEnter={() => onIntent?.(entry)}
@@ -245,6 +252,7 @@ function PullRequestRowImpl({
                 event.preventDefault();
                 event.stopPropagation();
                 void showPullRequestLinkContextMenu({
+                  origin: event.currentTarget,
                   url: entry.url,
                   host: sourceControlClients.get(entry.provider),
                   position: { x: event.clientX, y: event.clientY },

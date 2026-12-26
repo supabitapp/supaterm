@@ -1,3 +1,4 @@
+import { messageDestination } from "./chat/referenceDrag";
 import { projectPanelPath } from "@supaterm/client-runtime/project-entry-path";
 import type { ProviderMentionSkill } from "@supaterm/client-runtime/providerSkills";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
@@ -1923,12 +1924,26 @@ const CHAT_MARKDOWN_COMPONENTS = {
                 : resolveThreadPullRequest(href) === null
                   ? undefined
                   : "link-to-thread";
+            const destination = messageDestination(event.currentTarget);
+            const title = event.currentTarget.textContent.trim();
             void showExternalLinkContextMenu({
               href,
               canOpenInPreview,
               threadLinkAction,
               position: { x: event.clientX, y: event.clientY },
-              showContextMenu: (items, position) => api.contextMenu.show(items, position, source),
+              showContextMenu: async (items, position) => {
+                const clicked = await api.contextMenu.show(
+                  [
+                    ...items,
+                    ...(destination ? [destination.menuItem(m(msg("Add to message")))] : []),
+                  ],
+                  position,
+                  source,
+                );
+                if (clicked !== "add-to-message") return clicked;
+                destination?.add({ type: "link", url: href, title });
+                return null;
+              },
               openInPreview: async (target) => {
                 if (isRelayLoopbackLink(environmentId, target)) return openExternalLink(target);
                 const result = await openExternalLinkInPreview(target);

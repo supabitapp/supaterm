@@ -219,7 +219,7 @@ export function HtmlRenderWebView(props: {
           ? {
               menuItems: [
                 {
-                  label: gt({ context: "verb, annotates the selected text" })`Annotate`,
+                  label: gt({ context: "verb, quotes selected code into the prompt" })`Quote`,
                   key: ANNOTATE_MENU_KEY,
                 },
               ],

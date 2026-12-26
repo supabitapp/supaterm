@@ -1,3 +1,5 @@
+import { addMessageReference } from "../../state/messageReference";
+import { scopedThreadKey } from "../../lib/scopedEntities";
 import {
   pullRequestLinkProject,
   resolveLinkPullRequestInput,
@@ -172,6 +174,9 @@ export function useLinkedPullRequestActions(input: {
     const open = link.snapshot === null || link.snapshot.state === "open";
     const watching = link.watch !== undefined;
     return [
+      ...(thread && canOperate
+        ? [{ id: "add-to-message", title: gt`Add to message`, image: "plus.bubble" }]
+        : []),
       { id: "copy", title: gt`Copy link`, image: "link" },
       { id: "browser", title: gt`Open in browser`, image: "safari" },
       ...((watching ? canEdit : canStartWatch) && open
@@ -197,6 +202,14 @@ export function useLinkedPullRequestActions(input: {
   };
 
   const onMenuAction = (link: ThreadPullRequestLink, action: string) => {
+    if (action === "add-to-message" && thread) {
+      addMessageReference(scopedThreadKey(thread.environmentId, thread.id), {
+        type: "link",
+        url: link.url,
+        title: link.snapshot?.title ?? "",
+      });
+      return;
+    }
     if (action === "copy") {
       notifyClipboardWriteStart();
       void Clipboard.setStringAsync(link.url);

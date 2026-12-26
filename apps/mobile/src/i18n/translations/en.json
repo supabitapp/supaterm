@@ -4070,7 +4070,6 @@
   "9a8534c8e2ca9b28": "Limited",
   "9a8b3449e0fcf103": "Dark",
   "9aaf46b24c3eeb6f": "Preview limited to the first 1 MB. Save or share the file to read it in full.",
-  "9ab83a26891c29b2": "Annotate",
   "299fe7df5e9340cb": "Quote is too long",
   "217aeae84f7e91da": ["Select up to ", ["max"], " characters to cite."],
   "a4551afb9f8ca5db": "Cite",
@@ -6189,7 +6188,6 @@
   "e6f3e7ba99fb4039": ["This app needs a newer version of ", ["product"], " on this machine."],
   "d4dbd9a00b4fdd05": "More info",
   "e6f8df86f9a695b1": "Context compaction stopped",
-  "e7094fd9560d243b": "Annotate",
   "2d72c0064c464437": "Go to message",
   "e71312b4146fa272": "Environment caches",
   "e72bf3694ce42fdd": "equals",
@@ -6844,5 +6842,6 @@
   "ffe2543835965fb9": ["Updating ", ["provider"], "…"],
   "fff08167428f5fd4": ["Explain this ", ["term", "select", { "cr": "change request", "mr": "MR", "other": "PR" }]],
   "fff1c3d17603f394": "This provider accepts a reviewer ID but cannot list candidates.",
-  "fffe0c4762768026": "Reset all"
+  "fffe0c4762768026": "Reset all",
+  "5a396eeba2174be7": "Unable to add to chat"
 }

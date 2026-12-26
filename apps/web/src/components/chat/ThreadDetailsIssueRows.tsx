@@ -1,3 +1,4 @@
+import { referenceActions } from "./referenceDrag";
 import { useAtomValue } from "@effect/atom-react";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { threadIssueKeyOf, type ThreadIssueLink } from "@supaterm/contracts/issue";
@@ -60,6 +61,7 @@ function LinkedIssueRow({
   const Icon = state?.Icon ?? IssueGlyph.issue;
   const title = detail?.title ?? link.title;
   const anchorProps = {
+    ...referenceActions({ type: "link", url: link.url, title }, gt`Add to message`),
     href: link.url,
     target: "_blank",
     rel: "noopener noreferrer",

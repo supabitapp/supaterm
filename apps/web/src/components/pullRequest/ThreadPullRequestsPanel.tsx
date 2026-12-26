@@ -34,9 +34,11 @@ import { LegendList } from "@legendapp/list/react";
 import { memo, useState } from "react";
 
 import {
-  COMPOSER_PULL_REQUEST_DRAG_TYPE,
-  encodePullRequestDragPayload,
-} from "~/components/chat/composerMentionDrag";
+  type DraggedReference,
+  referenceDragProps,
+  messageDestination,
+} from "~/components/chat/referenceDrag";
+import { openContextMenuFromKeyboard } from "~/contextMenuSource";
 import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import type { Unresolved } from "~/i18n/messages";
@@ -193,6 +195,21 @@ function LinkRowImpl({
           ...(link.stack === null ? {} : { stack: link.stack }),
         }
       : null;
+  const referenceToAdd: DraggedReference =
+    status === null
+      ? { type: "link", url: link.url, title: `#${link.number}` }
+      : {
+          type: "pull-request",
+          pullRequest: {
+            number: link.number,
+            title: status.title,
+            url: link.url,
+            headBranch: status.headBranch,
+            baseBranch: status.baseBranch,
+            state: status.state,
+            isDraft,
+          },
+        };
   const hasQuickActions =
     actionEntry !== null && pullRequestQuickActions(actionEntry, linkHostActions).length > 0;
   return (
@@ -237,25 +254,8 @@ function LinkRowImpl({
       <a
         href={link.url}
         onClick={(event) => openPrLink(event, link.url, threadRef)}
-        // The link's own URL still rides along for drops outside the app; the composer takes
-        // this payload instead and adds the pull request as a context chip.
-        onDragStart={
-          status === null
-            ? undefined
-            : (event) =>
-                event.dataTransfer.setData(
-                  COMPOSER_PULL_REQUEST_DRAG_TYPE,
-                  encodePullRequestDragPayload({
-                    number: link.number,
-                    title: status.title,
-                    url: link.url,
-                    headBranch: status.headBranch,
-                    baseBranch: status.baseBranch,
-                    state: status.state,
-                    isDraft,
-                  }),
-                )
-        }
+        {...referenceDragProps(referenceToAdd)}
+        onKeyDown={openContextMenuFromKeyboard}
         className="flex min-w-0 flex-1"
         data-workspace-focus-default={focusDefault ? "" : undefined}
       >
@@ -449,6 +449,11 @@ function LinkRowImpl({
             side="bottom"
             sideOffset={menuPosition ? 0 : 4}
           >
+            <MenuItem
+              onClick={(event) => messageDestination(event.currentTarget)?.add(referenceToAdd)}
+            >
+              <T>Add to message</T>
+            </MenuItem>
             <MenuItem
               onClick={() =>
                 void writeTextToClipboard(link.url, {

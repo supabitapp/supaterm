@@ -39,11 +39,14 @@ export function useThreadContextDrop(
 const DROP_TARGET_ATTRIBUTE = "data-thread-context-drop";
 const DROP_OVER_ATTRIBUTE = "data-thread-context-over";
 
-export interface ThreadContextDragGhost {
-  readonly x: number;
-  readonly y: number;
+export interface ThreadContextDragLabel {
   readonly title: string;
   readonly count: number;
+  readonly view?: Document;
+}
+export interface ThreadContextDragGhost extends ThreadContextDragLabel {
+  readonly x: number;
+  readonly y: number;
   /** What releasing here would do, when the pointer is over a target. */
   readonly verb: string | null;
 }
@@ -73,31 +76,51 @@ export function useThreadContextDragGhost(): ThreadContextDragGhost | null {
 
 let overTarget: HTMLElement | null = null;
 
-function findDropTarget(point: { x: number; y: number }): HTMLElement | null {
-  return (
-    document
-      .elementFromPoint(point.x, point.y)
-      ?.closest<HTMLElement>(`[${DROP_TARGET_ATTRIBUTE}]`) ?? null
-  );
+export function findThreadContextDropTarget(element: Element | null) {
+  const selector = `[${DROP_TARGET_ATTRIBUTE}]`;
+  const target =
+    element?.closest<HTMLElement>(selector) ??
+    element?.closest("[data-chat-workspace-drop-target]")?.querySelector<HTMLElement>(selector) ??
+    null;
+  return { target };
 }
 
-/**
- * One drag carries threads into a composer as context, or onto a chat pane to
- * split or open it; a pane header drag carries the pane itself. The composer
- * sits inside its pane and wins while the pointer is over it.
- */
+function resolveDrop(point: { x: number; y: number }, payload: PaneDragPayload) {
+  const element = document.elementFromPoint(point.x, point.y);
+  if (payload.kind === "threads") {
+    const direct = element?.closest<HTMLElement>(`[${DROP_TARGET_ATTRIBUTE}]`);
+    if (direct) return { target: direct, pane: null };
+  }
+  const pane = findPaneDropTarget(point, payload, element);
+  const target =
+    payload.kind === "threads" && (!pane || pane.zone === "center")
+      ? findThreadContextDropTarget(element).target
+      : null;
+  return { target, pane: target ? null : pane };
+}
+
+function markTarget(target: HTMLElement | null) {
+  if (target === overTarget) return;
+  overTarget?.removeAttribute(DROP_OVER_ATTRIBUTE);
+  target?.setAttribute(DROP_OVER_ATTRIBUTE, "true");
+  overTarget = target;
+}
+
+export function overThreadContextTarget(
+  { target }: { target: HTMLElement | null },
+  label: Omit<ThreadContextDragGhost, "verb"> | null,
+) {
+  markTarget(target);
+  setGhost(label && { ...label, verb: target ? msg("Add as context") : null });
+}
+
 export function moveThreadContextDrag(
   point: { x: number; y: number },
   label: { title: string; count: number },
   payload: PaneDragPayload,
 ) {
-  const target = payload.kind === "threads" ? findDropTarget(point) : null;
-  if (target !== overTarget) {
-    overTarget?.removeAttribute(DROP_OVER_ATTRIBUTE);
-    target?.setAttribute(DROP_OVER_ATTRIBUTE, "true");
-    overTarget = target;
-  }
-  const paneTarget = target ? null : findPaneDropTarget(point, payload);
+  const { target, pane: paneTarget } = resolveDrop(point, payload);
+  markTarget(target);
   setPaneDropHover(paneTarget);
   const verb = target
     ? msg("Add as context")
@@ -118,15 +141,15 @@ export function dropThreadContext(
   point: { x: number; y: number },
   payload: PaneDragPayload,
 ): boolean {
-  const target = payload.kind === "threads" ? findDropTarget(point) : null;
+  const { target, pane: paneTarget } = resolveDrop(point, payload);
   if (target && payload.kind === "threads" && payload.threads.length > 0) {
     target.dispatchEvent(new CustomEvent(THREAD_CONTEXT_DROP_EVENT, { detail: payload.threads }));
     return true;
   }
-  const paneTarget = findPaneDropTarget(point, payload);
+
   return paneTarget !== null && commitPaneDrop(paneTarget, payload);
 }
 
-export function threadContextDropTargetProps() {
-  return { [DROP_TARGET_ATTRIBUTE]: "true" } as const;
+export function threadContextDropTargetProps(key = "true", title?: string) {
+  return { [DROP_TARGET_ATTRIBUTE]: key, "data-message-destination": title } as const;
 }

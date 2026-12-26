@@ -1,3 +1,4 @@
+import { messageDestination } from "../chat/referenceDrag";
 import type { ContextMenuItem, ContextMenuSource } from "@supaterm/contracts/ipc";
 import {
   type SourceControlDefinition,
@@ -11,7 +12,11 @@ import { toastManager } from "../ui/toast";
 import { msg, type M, mSource, getMessages } from "gt-react";
 import { type MessageResolver } from "~/i18n/messages";
 
-export type PullRequestLinkContextMenuAction = "copy-link" | "open-external" | "show-linked";
+export type PullRequestLinkContextMenuAction =
+  | "add-to-message"
+  | "copy-link"
+  | "open-external"
+  | "show-linked";
 
 export const openOnHostLabel = (
   host: SourceControlDefinition,
@@ -58,6 +63,7 @@ function pullRequestLinkContextMenuItems({
 }
 
 export async function showPullRequestLinkContextMenu({
+  origin,
   url,
   host,
   position,
@@ -65,6 +71,7 @@ export async function showPullRequestLinkContextMenu({
   number,
   onShowLinked,
 }: {
+  readonly origin?: Element;
   readonly url: string;
   readonly host: SourceControlDefinition;
   readonly position: { readonly x: number; readonly y: number };
@@ -73,6 +80,7 @@ export async function showPullRequestLinkContextMenu({
   readonly number?: number | undefined;
   readonly onShowLinked?: (() => void) | undefined;
 }): Promise<void> {
+  const destination = origin && messageDestination(origin);
   const m = await getMessages();
   const api = readLocalApi();
   if (!api) return;
@@ -84,8 +92,16 @@ export async function showPullRequestLinkContextMenu({
   });
   let action: PullRequestLinkContextMenuAction | null = null;
   try {
-    action = await api.contextMenu.show(items, position, source);
+    action = await api.contextMenu.show(
+      [...items, ...(destination ? [destination.menuItem(m(msg("Add to message")))] : [])],
+      position,
+      source,
+    );
   } catch {
+    return;
+  }
+  if (action === "add-to-message") {
+    destination?.add({ type: "link", url, title: number ? `#${number}` : "" });
     return;
   }
   if (action === "show-linked") {

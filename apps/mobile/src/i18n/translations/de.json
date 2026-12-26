@@ -4426,7 +4426,6 @@
   "9a8534c8e2ca9b28": "Limitiert",
   "9a8b3449e0fcf103": "Dunkel",
   "9aaf46b24c3eeb6f": "Vorschau auf das erste 1 MB begrenzt. Speichere oder teile die Datei, um sie vollständig zu lesen.",
-  "9ab83a26891c29b2": "Kommentieren",
   "299fe7df5e9340cb": "Zitat ist zu lang",
   "217aeae84f7e91da": ["Wähle bis zu ", ["max"], " Zeichen zum Zitieren aus."],
   "a4551afb9f8ca5db": "Zitieren",
@@ -6699,7 +6698,6 @@
   "e6f3e7ba99fb4039": ["Diese App benötigt eine neuere Version von ", ["product"], " auf diesem Rechner."],
   "d4dbd9a00b4fdd05": "Mehr Infos",
   "e6f8df86f9a695b1": "Komprimieren des Kontexts gestoppt",
-  "e7094fd9560d243b": "Kommentieren",
   "2d72c0064c464437": "Zur Nachricht",
   "e71312b4146fa272": "Umgebungs-Caches",
   "e72bf3694ce42fdd": "ist gleich",
@@ -7511,5 +7509,6 @@
   "ffe2543835965fb9": [["provider"], " wird aktualisiert…"],
   "fff08167428f5fd4": [["term", "select", { "cr": "Diese Änderungsanfrage erklären", "mr": "Diesen MR erklären", "other": "Diesen PR erklären" }]],
   "fff1c3d17603f394": "Dieser Anbieter akzeptiert eine Reviewer-ID, kann aber keine Kandidaten auflisten.",
-  "fffe0c4762768026": "Alle zurücksetzen"
+  "fffe0c4762768026": "Alle zurücksetzen",
+  "5a396eeba2174be7": "Kann nicht zum Chat hinzugefügt werden"
 }

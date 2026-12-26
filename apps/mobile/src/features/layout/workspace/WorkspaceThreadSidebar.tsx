@@ -2,11 +2,10 @@ import type {
   EnvironmentProject,
   EnvironmentThreadShell,
 } from "@supaterm/client-runtime/state/shell";
-import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { useNavigation, useNavigationState } from "@react-navigation/native";
 import { use } from "react";
 
-import { scopedThreadKey } from "../../../lib/scopedEntities";
+import { selectedThreadKey } from "../../../state/messageReference";
 import { uuidv4 } from "../../../lib/uuid";
 import { NativeWorkspaceTabActivityContext } from "../../../native/v5-workspace-context";
 import { usePendingTaskListActions } from "../../home/usePendingTaskListActions";
@@ -16,31 +15,6 @@ import { ThreadNavigationSidebar } from "../../threads/ThreadNavigationSidebar";
 import { useOpenThreadPullRequests } from "../../threads/use-open-thread-pull-requests";
 import { useSelectWorkspaceDetail } from "./useSelectWorkspaceDetail";
 import { readNewThreadProject } from "../../../state/new-thread-project";
-
-type Route = { readonly name: string; readonly params?: object };
-
-function selectedThreadKey(state: { readonly index: number; readonly routes: readonly Route[] }) {
-  const params = state.routes
-    .slice(0, state.index + 1)
-    .findLast((route) => route.name.startsWith("Thread"))?.params;
-  if (
-    !params ||
-    !("environmentId" in params) ||
-    !("threadId" in params) ||
-    typeof params.environmentId !== "string" ||
-    typeof params.threadId !== "string"
-  ) {
-    return null;
-  }
-  try {
-    return scopedThreadKey(
-      EnvironmentId.make(params.environmentId),
-      ThreadId.make(params.threadId),
-    );
-  } catch {
-    return null;
-  }
-}
 
 /** The thread list in the workspace's sidebar column. */
 export function WorkspaceThreadSidebar() {

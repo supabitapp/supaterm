@@ -1,3 +1,4 @@
+import { ThreadReferenceMenu } from "./ThreadReferenceMenu";
 import { useAtomValue } from "@effect/atom-react";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import * as DateTime from "effect/DateTime";
@@ -46,6 +47,7 @@ function AgentElapsed({ agent }: { agent: SubagentItem }) {
 }
 
 export function ThreadSubagentGroup(props: {
+  readonly draftKey?: string | undefined;
   readonly entry: Extract<ThreadFeedEntry, { type: "activity-group" }>;
   readonly onToggle: (groupId: string, anchorKey: string) => void;
   readonly environmentId: EnvironmentId;
@@ -87,67 +89,79 @@ export function ThreadSubagentGroup(props: {
           reach.isLinked,
         );
         return (
-          <WorkLogPressable
+          <ThreadReferenceMenu
             key={agent.id}
-            accessible
-            accessibilityRole={target === null ? undefined : "link"}
-            accessibilityHint={
-              target === null
-                ? agent.remoteChild !== undefined
-                  ? gt`Runs on ${{ label: agent.remoteChild.label }}`
-                  : gt`Provider-managed agent`
-                : target.linked === undefined
-                  ? gt`Opens this agent's thread`
-                  : gt`Opens a read-only view of this agent's thread on ${{ label: target.linked.label }}`
+            draftKey={props.draftKey}
+            target={
+              target &&
+              (target.environmentId === props.environmentId ||
+                reach.isLinked?.(target.environmentId))
+                ? target
+                : null
             }
-            disabled={target === null}
-            onPress={() => {
-              if (target === null) return;
-              if (target.linked !== undefined) {
-                openLinkedRead(target, target.linked, agent.title, {
-                  source: {
-                    environmentId: props.environmentId,
-                    threadId: members[0]!.threadId,
-                  },
-                });
-                return;
-              }
-              if (
-                openInspector(
-                  { environmentId: props.environmentId, threadId: members[0]!.threadId },
-                  {
-                    type: "thread",
-                    environmentId: target.environmentId,
-                    threadId: target.threadId,
-                  },
-                )
-              )
-                return;
-              navigation.dispatch(
-                StackActions.push("Thread", {
-                  environmentId: String(target.environmentId),
-                  threadId: String(target.threadId),
-                }),
-              );
-            }}
+            title={presentation.title}
           >
-            <WorkLogIconSlot>
-              <AgentMark
-                item={agent}
-                environmentId={props.environmentId}
-                color={props.iconSubtleColor}
-              />
-            </WorkLogIconSlot>
-            <Text
-              numberOfLines={1}
-              className="min-w-0 flex-1 font-supaterm-medium text-sm text-foreground"
+            <WorkLogPressable
+              accessible
+              accessibilityRole={target === null ? undefined : "link"}
+              accessibilityHint={
+                target === null
+                  ? agent.remoteChild !== undefined
+                    ? gt`Runs on ${{ label: agent.remoteChild.label }}`
+                    : gt`Provider-managed agent`
+                  : target.linked === undefined
+                    ? gt`Opens this agent's thread`
+                    : gt`Opens a read-only view of this agent's thread on ${{ label: target.linked.label }}`
+              }
+              disabled={target === null}
+              onPress={() => {
+                if (target === null) return;
+                if (target.linked !== undefined) {
+                  openLinkedRead(target, target.linked, agent.title, {
+                    source: {
+                      environmentId: props.environmentId,
+                      threadId: members[0]!.threadId,
+                    },
+                  });
+                  return;
+                }
+                if (
+                  openInspector(
+                    { environmentId: props.environmentId, threadId: members[0]!.threadId },
+                    {
+                      type: "thread",
+                      environmentId: target.environmentId,
+                      threadId: target.threadId,
+                    },
+                  )
+                )
+                  return;
+                navigation.dispatch(
+                  StackActions.push("Thread", {
+                    environmentId: String(target.environmentId),
+                    threadId: String(target.threadId),
+                  }),
+                );
+              }}
             >
-              {presentation.title}
-            </Text>
-            <AgentElapsed agent={agent} />
-            <Text className="text-xs text-foreground-muted">{presentation.statusLabel}</Text>
-            <SubagentStatusDot tone={presentation.tone} placement="sheet" />
-          </WorkLogPressable>
+              <WorkLogIconSlot>
+                <AgentMark
+                  item={agent}
+                  environmentId={props.environmentId}
+                  color={props.iconSubtleColor}
+                />
+              </WorkLogIconSlot>
+              <Text
+                numberOfLines={1}
+                className="min-w-0 flex-1 font-supaterm-medium text-sm text-foreground"
+              >
+                {presentation.title}
+              </Text>
+              <AgentElapsed agent={agent} />
+              <Text className="text-xs text-foreground-muted">{presentation.statusLabel}</Text>
+              <SubagentStatusDot tone={presentation.tone} placement="sheet" />
+            </WorkLogPressable>
+          </ThreadReferenceMenu>
         );
       })}
       {toggle ? (

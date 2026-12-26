@@ -1,3 +1,4 @@
+import { referenceActions } from "./chat/referenceDrag";
 import { selectProjectGroupingSettings } from "@supaterm/client-runtime/state/project-grouping";
 import { useClientSettings } from "~/hooks/useSettings";
 import { useProjectIconFallbacks } from "~/state/projects";
@@ -94,14 +95,24 @@ export function ThreadContextChip(props: {
                         pair: sideThreadPairOf(ref, readThreadShell(ref)),
                       });
                     },
-                    { panel: panelAvailable },
+                    {
+                      panel: panelAvailable,
+                      ...(props.copyMarkdown === undefined
+                        ? {}
+                        : { reference: { ...threadRef, title } }),
+                    },
                   )}
                 />
               ) : (
                 <Link
                   to="/$environmentId/$threadId"
                   params={{ environmentId, threadId }}
-                  draggable={false}
+                  {...(props.copyMarkdown === undefined
+                    ? { draggable: false }
+                    : referenceActions(
+                        { type: "thread", ...threadRef, title },
+                        gt`Add to message`,
+                      ))}
                 />
               )
             }

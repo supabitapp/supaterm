@@ -4572,11 +4572,8 @@
   "6c6e16b9488f8b91": "Scrolle, um alles zu lesen.",
   "68022c0f55362724": ["Zur Antwort, auf die sich dies bezieht: ", ["label"]],
   "f0dee97ffafeeb7d": ["Zitierten Assistententext anzeigen: ", ["label"]],
-  "18fae3a288994097": ["Zum zitierten Assistententext springen: ", ["excerpt"]],
-  "69986746ff7b09a6": ["Zitierter Assistententext: ", ["label"]],
   "df82478034ae69c6": "Zitatkommentar bearbeiten",
   "5eeb203080dd342c": "Kommentar zum Zitat hinzufügen",
-  "c19a4e48ffad3daf": "Zur Quelle",
   "8203f2f0724e25c3": "Ausgewählten Text kommentieren",
   "392f151cfaf9c7cc": "Enter speichert den Zitatkommentar; Command/Ctrl+Enter speichert und sendet; Shift+Enter für eine neue Zeile.",
   "719979312f837062": "Optionalen Kommentar hinzufügen...",
@@ -4595,9 +4592,7 @@
   "e6314752a98ebf43": "Die Quellantwort wird angezeigt. Das gespeicherte Zitat bleibt unverändert.",
   "f6b33f6c6ccc404d": "Auswahlaktionen",
   "560deb807d897bf6": "Die Auswahl ist zu lang für eine Anmerkung",
-  "1e70b508dcb5b426": "Anmerkung im Eingabefeld hinzufügen",
   "3f14c9a413fb5094": "Auswahl kürzen",
-  "db215e875a3d7fa6": "Anmerkung hinzufügen",
   "b6b373dd217d8ca9": "Im Nebenchat fragen",
   "e1a0ce2e00552177": "Beobachtet",
   "c40dd083ef2241c1": "Weniger anzeigen",
@@ -12398,5 +12393,7 @@
   "1937b0eb35a6473a": "Geräte aktualisieren",
   "c9ee142365c4655f": ["Keine Geräte für „", ["query"], "“ gefunden."],
   "d75acd90f16377c3": ["In ", ["project"], " auschecken"],
-  "5211108f81659cde": [["term", "select", { "cr": "Diese Änderungsanfrage", "mr": "Dieser Merge Request", "other": "Dieser Pull Request" }], " stammt aus ", ["repository"]]
+  "5211108f81659cde": [["term", "select", { "cr": "Diese Änderungsanfrage", "mr": "Dieser Merge Request", "other": "Dieser Pull Request" }], " stammt aus ", ["repository"]],
+  "83e7fe6401f0176f": "Link",
+  "8952c7b5414527c2": "Zur Nachricht hinzufügen"
 }

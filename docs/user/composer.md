@@ -77,8 +77,9 @@ On mobile, tap the model name to search or filter by provider. Star a model to k
 
 ## Quote an assistant response
 
-- **Web and desktop**: Select text in an assistant message or a [page the agent published](./html-renders.md), and choose **Add annotation** in the toolbar next to the selection. Use the pencil on the chip to add or edit a comment; select the chip to jump back to the source.
-- **Mobile**: Select text in a response, plan, or page and choose **Annotate**, then add an optional comment. In an HTML preview, tap **Cite** to add the quote directly. Tap a quote chip to edit its comment or use **Go to message** to return to the source.
+Select a passage in an assistant response or a [page the agent published](./html-renders.md) and choose **Quote**. Add a comment if you want to explain what to change. Your message shows a short excerpt followed by your comment.
+
+On web and desktop, hover over the excerpt to read the full quote, select it to return to the source, or use the pencil to edit your comment. On mobile, tap the excerpt to read the quote or choose **Go to message**. You can edit the comment while the quote is in your draft.
 
 Quoted text and comments count toward the message length limit and are preserved across copy/paste and [stashed prompts](#prompt-stash). If the source changes, the saved quote stays readable.
 
@@ -157,6 +158,10 @@ With Codex, Claude, and OpenCode 2.2.5+, send `/goal <criteria>` (for example, `
 - Sending a new goal or `/goal resume` while working interrupts the current turn unless queued; `/goal clear` and `/goal pause` interrupt only when the agent is actively working on the goal.
 
 ## Context in your message
+
+On web and desktop, drag a file from an answer or the file tree, a thread, a side chat, a subagent, a pull request, an issue, or a web link onto the conversation or composer. The reference lands at your cursor in that pane’s draft. For a thread from the sidebar, drop it in the middle of the conversation. The edges [split the chat](./thread-sidebar.md#open-threads-side-by-side), and the header opens the thread in that pane.
+
+You can also choose **Add to message** from the item’s menu. On mobile, touch and hold a link or side chat to open its menu.
 
 Attached context (files, terminal excerpts, diff and file review comments, preview annotations, pull requests, and threads) appears as inline chips at your cursor. Select a chip to inspect or open its source. Copy/paste and the [prompt stash](#prompt-stash) carry chips across drafts; a chip whose context is no longer available shows a dashed outline.
 
