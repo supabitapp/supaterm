@@ -1,3 +1,4 @@
+import { isLinkReference } from "@supaterm/shared/composerContextReferences";
 import { Button } from "./ui/Button";
 import * as Dialog from "./ui/Dialog";
 import { withOccurrenceKeys } from "@supaterm/shared/occurrenceKeys";
@@ -289,7 +290,9 @@ export function ComposerContextSheet(props: {
                     value={`${record.pullRequest.title}\n${record.pullRequest.headBranch} → ${record.pullRequest.baseBranch}`}
                   />
                 ) : null}
-                {!record.sectionId.startsWith("pull-request:") ? (
+                {isLinkReference(record) ? (
+                  <ContextField label={gt`URL`} value={record.text} />
+                ) : !record.sectionId.startsWith("pull-request:") ? (
                   <>
                     <ReviewCommentCard
                       comment={{

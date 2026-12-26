@@ -53,7 +53,7 @@ export function ThreadSideChatsRow(props: { readonly threadRef: ScopedThreadRef 
                     intent,
                     pair: { parentRef: props.threadRef, childRef },
                   }),
-                { panel: panelAvailable },
+                { panel: panelAvailable, reference: { ...childRef, title: sideChat.title } },
               )}
             >
               {needs === null ? null : (

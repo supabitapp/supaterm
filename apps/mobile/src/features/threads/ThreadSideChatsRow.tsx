@@ -1,3 +1,5 @@
+import { addMessageReference } from "../../state/messageReference";
+import { scopedThreadKey } from "../../lib/scopedEntities";
 import { resolvePendingThreadRequest } from "@supaterm/client-runtime/state/thread-row-status";
 import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { Platform, Pressable, ScrollView, View } from "react-native";
@@ -11,10 +13,6 @@ import { useThreadListActions } from "../home/useThreadListActions";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
 import { T, useGT } from "gt-react-native";
 
-/**
- * The thread's side chats. Each opens as a normal thread, so its approvals and questions can be
- * answered from the phone; a long press deletes one.
- */
 export function ThreadSideChatsRow(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
@@ -43,12 +41,19 @@ export function ThreadSideChatsRow(props: {
         <View className="flex-row gap-1 pr-4">
           {sideChats.map((sideChat) => {
             const needs = resolvePendingThreadRequest(sideChat);
+            const add = () =>
+              addMessageReference(scopedThreadKey(props.environmentId, props.threadId), {
+                type: "thread",
+                ref: { environmentId: props.environmentId, threadId: sideChat.id },
+                title: sideChat.title,
+              });
             return (
               <Menu
                 key={sideChat.id}
                 shouldOpenOnLongPress
                 title={sideChat.title}
                 actions={[
+                  { id: "add-to-message", title: gt`Add to message`, image: "plus.bubble" },
                   {
                     id: "delete",
                     title: gt`Delete side chat`,
@@ -57,6 +62,7 @@ export function ThreadSideChatsRow(props: {
                   },
                 ]}
                 onPressAction={({ nativeEvent }) => {
+                  if (nativeEvent.event === "add-to-message") add();
                   if (nativeEvent.event === "delete") confirmDeleteThread(sideChat);
                 }}
               >
@@ -70,8 +76,12 @@ export function ThreadSideChatsRow(props: {
                         : gt`Open side chat ${{ title: sideChat.title }}`
                   }
                   className="max-w-48 flex-row items-center gap-1.5 rounded-full bg-subtle px-2.5 py-1"
-                  accessibilityActions={[{ name: "delete", label: gt`Delete side chat` }]}
+                  accessibilityActions={[
+                    { name: "add-to-message", label: gt`Add to message` },
+                    { name: "delete", label: gt`Delete side chat` },
+                  ]}
                   onAccessibilityAction={(event) => {
+                    if (event.nativeEvent.actionName === "add-to-message") add();
                     if (event.nativeEvent.actionName === "delete") confirmDeleteThread(sideChat);
                   }}
                   onPress={() =>

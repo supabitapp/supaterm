@@ -1,7 +1,7 @@
 import { isProviderSkillUserInvocable } from "@supaterm/client-runtime/providerSkills";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ServerProviderSkill } from "@supaterm/contracts/server";
-import { assistantCitationLabel } from "@supaterm/shared/assistantCitations";
+import { assistantCitationExcerpt } from "@supaterm/shared/assistantCitations";
 import { formatProviderSkillDisplayName } from "@supaterm/shared/inlineSkills";
 import { fileDisplayName } from "@supaterm/shared/path";
 import {
@@ -81,12 +81,15 @@ export function CollapsedComposerPromptPreview(props: {
         return <SavedSecretChip key={key} name={segment.name} />;
       case "citation":
         return (
-          <ContextChip key={key} kind="citation">
-            <QuoteIcon aria-hidden="true" />
-            <ContextChipLabel className="max-w-[16em]">
-              {assistantCitationLabel(segment.citation)}
-            </ContextChipLabel>
-          </ContextChip>
+          <span key={key}>
+            <ContextChip kind="citation">
+              <QuoteIcon aria-hidden="true" />
+              <ContextChipLabel className="max-w-[16em]">
+                {assistantCitationExcerpt(segment.citation)}
+              </ContextChipLabel>
+            </ContextChip>
+            {segment.citation.comment ? ` ${segment.citation.comment}` : null}
+          </span>
         );
       case "mention":
         return (

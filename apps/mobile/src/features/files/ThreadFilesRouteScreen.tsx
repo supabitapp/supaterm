@@ -1,3 +1,5 @@
+import { addMessageReference } from "../../state/messageReference";
+import { scopedThreadKey } from "../../lib/scopedEntities";
 import { formatFilePathForClipboard } from "@supaterm/client-runtime/media-actions";
 import { projectEntryPath, projectPanelPath } from "@supaterm/client-runtime/project-entry-path";
 import { resolvePathLinkTarget } from "@supaterm/shared/fileLinks";
@@ -984,6 +986,19 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
     if (relativePath === null) return [];
     const canToggleMode = canPreview && !isImageFile && !isVideoFile && !isAudioFile && !isEpubFile;
     return [
+      environmentId && threadId
+        ? ({
+            id: "add-to-message",
+            title: gt`Add to message`,
+            icon: "plus.bubble",
+            inline: false,
+            onPress: () =>
+              addMessageReference(scopedThreadKey(environmentId, threadId), {
+                type: "file",
+                path: relativePath,
+              }),
+          } as const)
+        : null,
       canToggleMode
         ? ({
             id: "preview",

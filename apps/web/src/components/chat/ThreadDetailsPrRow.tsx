@@ -1,3 +1,4 @@
+import { type DraggedReference, referenceActions } from "./referenceDrag";
 import { resolvePullRequestDetailChecks } from "@supaterm/client-runtime/pull-request-checks";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
@@ -355,6 +356,23 @@ export function ThreadDetailsPrRow({
       ? resolvePullRequestState({ state: pr.state, isDraft: pr.isDraft === true }, messages)
       : null)
   )?.label.toLowerCase();
+  const dragged: DraggedReference | null = detail
+    ? {
+        type: "pull-request",
+        pullRequest: {
+          number: detail.number,
+          title: detail.title,
+          url: detail.url,
+          headBranch: detail.headBranch,
+          baseBranch: detail.baseBranch,
+          state: detail.state,
+          isDraft: detail.isDraft,
+        },
+      }
+    : pr
+      ? { type: "link", url: pr.url, title: pr.title }
+      : null;
+  const referenceProps = dragged ? referenceActions(dragged, gt`Add to message`) : {};
   const accessibleTitle = (detail?.title ?? pr?.title)?.trim();
   const openAriaLabel =
     stateLabel && accessibleTitle
@@ -675,6 +693,7 @@ export function ThreadDetailsPrRow({
                 variant="ghost"
                 size="sm"
                 part="title"
+                {...referenceProps}
                 aria-label={openAriaLabel}
                 onPointerEnter={preloadPullRequestDetailPanel}
                 onFocus={preloadPullRequestDetailPanel}
@@ -746,6 +765,7 @@ export function ThreadDetailsPrRow({
                 variant="ghost"
                 size="sm"
                 part="link-primary"
+                {...referenceProps}
                 aria-label={openAriaLabel}
                 onPointerEnter={preloadPullRequestDetailPanel}
                 onFocus={preloadPullRequestDetailPanel}
@@ -768,6 +788,7 @@ export function ThreadDetailsPrRow({
               variant="ghost"
               size="sm"
               part="row"
+              {...referenceProps}
               aria-label={openAriaLabel}
               onPointerEnter={preloadPullRequestDetailPanel}
               onFocus={preloadPullRequestDetailPanel}

@@ -4369,11 +4369,8 @@
   "6c6e16b9488f8b91": "Role para ler tudo.",
   "68022c0f55362724": ["Ir para a resposta a que esta responde: ", ["label"]],
   "f0dee97ffafeeb7d": ["Ver o texto citado do assistente: ", ["label"]],
-  "18fae3a288994097": ["Ir para o texto citado do assistente: ", ["excerpt"]],
-  "69986746ff7b09a6": ["Texto citado do assistente: ", ["label"]],
   "df82478034ae69c6": "Editar comentário da citação",
   "5eeb203080dd342c": "Adicionar comentário à citação",
-  "c19a4e48ffad3daf": "Ir para a origem",
   "8203f2f0724e25c3": "Comentar o texto selecionado",
   "392f151cfaf9c7cc": "Enter para salvar o comentário da citação; Command/Ctrl+Enter para salvar e enviar; Shift+Enter para nova linha.",
   "719979312f837062": "Adicione um comentário opcional...",
@@ -4392,9 +4389,7 @@
   "e6314752a98ebf43": "Mostrando a resposta de origem. A citação salva não mudou.",
   "f6b33f6c6ccc404d": "Ações da seleção",
   "560deb807d897bf6": "A seleção é longa demais para anotar",
-  "1e70b508dcb5b426": "Adicionar anotação no editor de mensagens",
   "3f14c9a413fb5094": "Encurtar seleção",
-  "db215e875a3d7fa6": "Adicionar anotação",
   "b6b373dd217d8ca9": "Perguntar no chat paralelo",
   "e1a0ce2e00552177": "Acompanhando",
   "c40dd083ef2241c1": "Mostrar menos",
@@ -12105,5 +12100,7 @@
   "1937b0eb35a6473a": "Atualizar dispositivos",
   "c9ee142365c4655f": ["Nenhum dispositivo corresponde a “", ["query"], "”."],
   "d75acd90f16377c3": ["Fazer checkout em ", ["project"]],
-  "5211108f81659cde": [["term", "select", { "cr": "Esta solicitação de alteração", "mr": "Este merge request", "other": "Este pull request" }], " é de ", ["repository"]]
+  "5211108f81659cde": [["term", "select", { "cr": "Esta solicitação de alteração", "mr": "Este merge request", "other": "Este pull request" }], " é de ", ["repository"]],
+  "83e7fe6401f0176f": "Link",
+  "8952c7b5414527c2": "Adicionar à mensagem"
 }

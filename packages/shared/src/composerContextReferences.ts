@@ -398,6 +398,22 @@ function formatElementDetails(element: ElementContextDetails): string[] {
   return lines;
 }
 
+export function isLinkReference(record: {
+  readonly sectionId: string;
+  readonly text: string;
+  readonly diff: string;
+  readonly pullRequest?: unknown;
+}) {
+  return (
+    (record.sectionId === "link" ||
+      record.sectionId === "issue" ||
+      record.sectionId.startsWith("pull-request:")) &&
+    !record.pullRequest &&
+    !record.diff &&
+    /^https?:\/\/[^\s<>]+$/iu.test(record.text)
+  );
+}
+
 function formatComposerContextProviderPayload(record: KnownComposerContextRecord): string {
   switch (record.kind) {
     case "image":
@@ -438,6 +454,7 @@ function formatComposerContextProviderPayload(record: KnownComposerContextRecord
       return lines.join("\n");
     }
     case "review-comment": {
+      if (isLinkReference(record)) return `url: ${record.text}`;
       const lines = [
         `file: ${record.filePath}`,
         `range: ${record.rangeLabel} (${record.startIndex}-${record.endIndex})`,

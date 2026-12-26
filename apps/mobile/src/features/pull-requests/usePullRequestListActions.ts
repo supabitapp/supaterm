@@ -1,3 +1,5 @@
+import { addMessageReference, selectedThreadKey } from "../../state/messageReference";
+import { useNavigationState } from "@react-navigation/native";
 import * as Dialog from "../../components/ui/Dialog";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
@@ -42,6 +44,7 @@ export function usePullRequestListActions(
     patch: Partial<EnvironmentPullRequestListEntry>,
   ) => void,
 ) {
+  const draftKey = useNavigationState(selectedThreadKey);
   const gt = useGT();
   const m = useMessages();
   const registry = use(RegistryContext);
@@ -139,6 +142,10 @@ export function usePullRequestListActions(
       void perform(entry, action);
       return;
     }
+    if (action === "add-to-message" && draftKey) {
+      addMessageReference(draftKey, { type: "link", url: entry.url, title: entry.title });
+      return;
+    }
     if (action === "copy") {
       copyPullRequestLink(entry);
       return;
@@ -217,6 +224,9 @@ export function usePullRequestListActions(
         title: gt`Share…`,
         image: "square.and.arrow.up",
       },
+      ...(draftKey
+        ? [{ id: "add-to-message", title: gt`Add to message`, image: "plus.bubble" }]
+        : []),
       { id: "copy", title: gt`Copy link`, image: "link" },
       {
         id: "provider",

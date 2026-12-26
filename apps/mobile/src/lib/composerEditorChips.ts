@@ -1,5 +1,5 @@
 import type { OrchestrationMessageContext } from "@supaterm/contracts/composerContext";
-import { assistantCitationLabel } from "@supaterm/shared/assistantCitations";
+import { assistantCitationExcerpt } from "@supaterm/shared/assistantCitations";
 import type { ComposerInlineToken } from "@supaterm/shared/composerInlineTokens";
 import { fileDisplayName } from "@supaterm/shared/path";
 
@@ -30,7 +30,12 @@ function chipLabel(
     case "context-reference":
       return contextChipLabel(token.label, available, resolve);
     case "citation":
-      return assistantCitationLabel(token.citation);
+      return [
+        assistantCitationExcerpt(token.citation),
+        token.citation.comment?.replace(/\s+/g, " "),
+      ]
+        .filter(Boolean)
+        .join("  ");
     case "secret":
       return token.value;
     case "mention":

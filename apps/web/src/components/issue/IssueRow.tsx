@@ -1,3 +1,5 @@
+import { referenceActions } from "../chat/referenceDrag";
+import { useGT } from "gt-react";
 import type { EnvironmentIssueEntry } from "@supaterm/client-runtime/issue-list";
 import { formatCount } from "@supaterm/shared/usageFormat";
 import { MessageSquareIcon } from "@supaterm/icons";
@@ -46,6 +48,7 @@ function IssueRowImpl({
   onIntent?: (entry: IssueRowTarget | null) => void;
 }) {
   const locale = useFormattingLocale();
+  const gt = useGT();
   const tracker = issueTrackerPresentation(entry.tracker);
   return (
     <div
@@ -60,6 +63,10 @@ function IssueRowImpl({
     >
       <button
         type="button"
+        {...referenceActions(
+          { type: "link", url: entry.url, title: entry.title },
+          gt`Add to message`,
+        )}
         aria-current={selected ? "true" : undefined}
         onClick={() => onSelect(entry)}
         onPointerEnter={() => onIntent?.(entry)}

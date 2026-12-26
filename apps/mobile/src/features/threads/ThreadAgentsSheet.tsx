@@ -1,3 +1,5 @@
+import { scopedThreadKey } from "../../lib/scopedEntities";
+import { ThreadReferenceMenu } from "./ThreadReferenceMenu";
 import { formatDuration, formatLiveDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
@@ -408,6 +410,7 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
   >({});
 
   const tree: AgentTreeContext = {
+    draftKey: scopedThreadKey(target.environmentId, target.threadId),
     environmentId: target.environmentId,
     reach,
     tickSeconds: hasLiveAgent,
@@ -446,6 +449,7 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
           return (
             <View style={item.gapBefore ? { marginTop: 16 } : undefined}>
               <ThreadWorkflowGroup
+                draftKey={tree.draftKey}
                 key={item.key}
                 environmentId={target.environmentId}
                 subagent={item.subagent}
@@ -514,6 +518,7 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
 }
 
 type AgentTreeContext = {
+  readonly draftKey: string;
   readonly environmentId: EnvironmentId;
   readonly reach: ReturnType<typeof useLinkedThreadReach>;
   readonly tickSeconds: boolean;
@@ -652,71 +657,82 @@ function AgentRowBody(props: {
   const presentation = resolveSubagentRowPresentation(displaySubagent, target !== null, messages);
 
   return (
-    <TreeRow
-      level={props.level}
-      branch={props.branch}
-      stem={props.stem}
-      trunkLines={props.trunkLines}
-      leading={<SubagentStatusDot tone={presentation.tone} placement="sheet" halo />}
+    <ThreadReferenceMenu
+      draftKey={tree.draftKey}
+      target={
+        target &&
+        (target.environmentId === tree.environmentId || tree.reach.isLinked?.(target.environmentId))
+          ? target
+          : null
+      }
       title={presentation.title}
-      meta={
-        <>
-          <Text
-            textRole="label"
-            className={cn("shrink-0", SUBAGENT_TONE_TEXT_CLASS[presentation.tone])}
-          >
-            {presentation.statusLabel}
-          </Text>
-          <AgentElapsed row={row} tickSeconds={tree.tickSeconds} />
-          {presentation.runsOn !== null ? (
-            <>
-              <MetaSeparator />
-              <Text textRole="label" numberOfLines={1} className="shrink text-foreground-muted">
-                <T>
-                  on <Var>{presentation.runsOn}</Var>
-                </T>
-              </Text>
-            </>
-          ) : null}
-          <MetaSeparator />
-          <SubagentMetadataSegments
-            environmentId={tree.environmentId}
-            subagent={displaySubagent}
-            hoisted={{
-              providerLookup: tree.providerLookup,
-              parentShell: tree.shellsById.get(row.parentThreadId) ?? tree.parentShell,
-              childShell: row.childShell,
-              projectsById: tree.projectsById,
-            }}
-          />
-        </>
-      }
-      footer={
-        presentation.detail ? (
-          <Text
-            textRole="label"
-            numberOfLines={2}
-            className={cn(
-              "text-foreground-muted",
-              presentation.tone === "failed" && SUBAGENT_TONE_TEXT_CLASS.failed,
-            )}
-          >
-            {presentation.detail}
-          </Text>
-        ) : null
-      }
-      onPress={target === null ? undefined : () => tree.onOpen(target, displaySubagent.title)}
-      accessibilityHint={
-        target === null
-          ? remoteChild === undefined
-            ? gt`Provider-managed agent. Its work appears in the transcript.`
-            : gt`Runs on ${{ label: remoteChild.label }}. Connect to it to open its thread.`
-          : target.linked === undefined
-            ? gt`Opens this agent's thread`
-            : gt`Opens a read-only view of this agent's thread on ${{ label: target.linked.label }}`
-      }
-      stop={props.stop}
-    />
+    >
+      <TreeRow
+        level={props.level}
+        branch={props.branch}
+        stem={props.stem}
+        trunkLines={props.trunkLines}
+        leading={<SubagentStatusDot tone={presentation.tone} placement="sheet" halo />}
+        title={presentation.title}
+        meta={
+          <>
+            <Text
+              textRole="label"
+              className={cn("shrink-0", SUBAGENT_TONE_TEXT_CLASS[presentation.tone])}
+            >
+              {presentation.statusLabel}
+            </Text>
+            <AgentElapsed row={row} tickSeconds={tree.tickSeconds} />
+            {presentation.runsOn !== null ? (
+              <>
+                <MetaSeparator />
+                <Text textRole="label" numberOfLines={1} className="shrink text-foreground-muted">
+                  <T>
+                    on <Var>{presentation.runsOn}</Var>
+                  </T>
+                </Text>
+              </>
+            ) : null}
+            <MetaSeparator />
+            <SubagentMetadataSegments
+              environmentId={tree.environmentId}
+              subagent={displaySubagent}
+              hoisted={{
+                providerLookup: tree.providerLookup,
+                parentShell: tree.shellsById.get(row.parentThreadId) ?? tree.parentShell,
+                childShell: row.childShell,
+                projectsById: tree.projectsById,
+              }}
+            />
+          </>
+        }
+        footer={
+          presentation.detail ? (
+            <Text
+              textRole="label"
+              numberOfLines={2}
+              className={cn(
+                "text-foreground-muted",
+                presentation.tone === "failed" && SUBAGENT_TONE_TEXT_CLASS.failed,
+              )}
+            >
+              {presentation.detail}
+            </Text>
+          ) : null
+        }
+        onPress={target === null ? undefined : () => tree.onOpen(target, displaySubagent.title)}
+        accessibilityHint={
+          target === null
+            ? remoteChild === undefined
+              ? gt`Provider-managed agent. Its work appears in the transcript.`
+              : gt`Runs on ${{ label: remoteChild.label }}. Connect to it to open its thread.`
+            : target.linked === undefined
+              ? gt`Opens this agent's thread`
+              : gt`Opens a read-only view of this agent's thread on ${{ label: target.linked.label }}`
+        }
+        stop={props.stop}
+      />
+    </ThreadReferenceMenu>
   );
 }
 

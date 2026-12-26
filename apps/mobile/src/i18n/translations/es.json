@@ -4319,7 +4319,6 @@
   "9a8534c8e2ca9b28": "Limitado",
   "9a8b3449e0fcf103": "Oscuro",
   "9aaf46b24c3eeb6f": "La vista previa se limita al primer MB. Guarda o comparte el archivo para leerlo entero.",
-  "9ab83a26891c29b2": "Anotar",
   "299fe7df5e9340cb": "La cita es demasiado larga",
   "217aeae84f7e91da": ["Selecciona hasta ", ["max"], " caracteres para citar."],
   "a4551afb9f8ca5db": "Citar",
@@ -6577,7 +6576,6 @@
   "e6f3e7ba99fb4039": ["Esta app necesita una versión más reciente de ", ["product"], " en esta máquina."],
   "d4dbd9a00b4fdd05": "Más información",
   "e6f8df86f9a695b1": "Se detuvo la compactación del contexto",
-  "e7094fd9560d243b": "Anotar",
   "2d72c0064c464437": "Ir al mensaje",
   "e71312b4146fa272": "Cachés de entornos",
   "e72bf3694ce42fdd": "es igual a",
@@ -7341,5 +7339,6 @@
   "ffe2543835965fb9": ["Actualizando ", ["provider"], "…"],
   "fff08167428f5fd4": ["Explicar esta ", ["term", "select", { "cr": "solicitud de cambios", "mr": "MR", "other": "PR" }]],
   "fff1c3d17603f394": "Este proveedor acepta un ID de revisor, pero no puede listar candidatos.",
-  "fffe0c4762768026": "Restablecer todo"
+  "fffe0c4762768026": "Restablecer todo",
+  "5a396eeba2174be7": "No se puede añadir al chat"
 }

@@ -1,3 +1,4 @@
+import { ThreadReferenceMenu } from "./ThreadReferenceMenu";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import {
   isActiveSubagentStatus,
@@ -45,6 +46,7 @@ const RAIL_ICON = {
 } as const satisfies Record<WorkflowRailTone, AppSymbolName>;
 
 export function ThreadWorkflowGroup(props: {
+  readonly draftKey?: string;
   readonly environmentId: EnvironmentId;
   readonly subagent: OrchestrationV2Subagent;
   readonly group: SubagentWorkflowGroup;
@@ -174,6 +176,7 @@ export function ThreadWorkflowGroup(props: {
             <View key={member.id}>
               <TreeRowSeparator />
               <WorkflowMemberRow
+                draftKey={props.draftKey}
                 environmentId={props.environmentId}
                 member={member}
                 provider={provider}
@@ -194,6 +197,7 @@ export function ThreadWorkflowGroup(props: {
 }
 
 function WorkflowMemberRow(props: {
+  readonly draftKey: string | undefined;
   readonly environmentId: EnvironmentId;
   readonly member: RuntimeSubagent;
   readonly provider: SubagentProvider;
@@ -224,84 +228,95 @@ function WorkflowMemberRow(props: {
   const providerName = props.provider.instance?.displayName ?? null;
   const cached = member.cached ? workflowMemberCachedLabel(m) : null;
   return (
-    <TreeRow
-      level={0}
-      stem={props.stem}
-      leading={<SubagentStatusDot tone={presentation.tone} placement="sheet" halo />}
+    <ThreadReferenceMenu
+      draftKey={props.draftKey}
+      target={threadId ? { environmentId: props.environmentId, threadId } : null}
       title={presentation.title}
-      meta={
-        <>
-          <Text
-            textRole="label"
-            className={cn("shrink-0", SUBAGENT_TONE_TEXT_CLASS[presentation.tone])}
-          >
-            {presentation.statusLabel}
-          </Text>
-          {cached === null ? (
-            <WorkflowElapsed timing={member} />
-          ) : (
-            <>
-              <MetaSeparator />
+    >
+      {" "}
+      <TreeRow
+        level={0}
+        stem={props.stem}
+        leading={<SubagentStatusDot tone={presentation.tone} placement="sheet" halo />}
+        title={presentation.title}
+        meta={
+          <>
+            <Text
+              textRole="label"
+              className={cn("shrink-0", SUBAGENT_TONE_TEXT_CLASS[presentation.tone])}
+            >
+              {presentation.statusLabel}
+            </Text>
+            {cached === null ? (
+              <WorkflowElapsed timing={member} />
+            ) : (
+              <>
+                <MetaSeparator />
+                <Text textRole="label" className="shrink-0 text-foreground-muted">
+                  {cached}
+                </Text>
+              </>
+            )}
+            {providerName !== null || labels.length > 0 ? (
+              <>
+                <MetaSeparator />
+                <SubagentProviderSegment provider={props.provider} labels={labels} />
+              </>
+            ) : null}
+            {metadata.speed === null ? null : <MetaSeparator />}
+            {metadata.fast ? (
+              <View className="shrink-0 flex-row items-center gap-0.5">
+                <SymbolView
+                  name={{ ios: "bolt.fill", android: "bolt" }}
+                  size={11}
+                  tintColorClassName="accent-adaptive-amber-700-300"
+                />
+                <Text textRole="label" className="text-adaptive-amber-700-300">
+                  {metadata.speed}
+                </Text>
+              </View>
+            ) : metadata.speed !== null ? (
               <Text textRole="label" className="shrink-0 text-foreground-muted">
-                {cached}
-              </Text>
-            </>
-          )}
-          {providerName !== null || labels.length > 0 ? (
-            <>
-              <MetaSeparator />
-              <SubagentProviderSegment provider={props.provider} labels={labels} />
-            </>
-          ) : null}
-          {metadata.speed === null ? null : <MetaSeparator />}
-          {metadata.fast ? (
-            <View className="shrink-0 flex-row items-center gap-0.5">
-              <SymbolView
-                name={{ ios: "bolt.fill", android: "bolt" }}
-                size={11}
-                tintColorClassName="accent-adaptive-amber-700-300"
-              />
-              <Text textRole="label" className="text-adaptive-amber-700-300">
                 {metadata.speed}
               </Text>
+            ) : null}
+          </>
+        }
+        footer={
+          detail || error ? (
+            <View className="gap-1">
+              {detail ? (
+                <Text textRole="label" numberOfLines={1} className="text-foreground-muted">
+                  {detail}
+                </Text>
+              ) : null}
+              {error ? (
+                <Text
+                  textRole="label"
+                  numberOfLines={1}
+                  className={SUBAGENT_TONE_TEXT_CLASS.failed}
+                >
+                  {error}
+                </Text>
+              ) : null}
             </View>
-          ) : metadata.speed !== null ? (
-            <Text textRole="label" className="shrink-0 text-foreground-muted">
-              {metadata.speed}
-            </Text>
-          ) : null}
-        </>
-      }
-      footer={
-        detail || error ? (
-          <View className="gap-1">
-            {detail ? (
-              <Text textRole="label" numberOfLines={1} className="text-foreground-muted">
-                {detail}
-              </Text>
-            ) : null}
-            {error ? (
-              <Text textRole="label" numberOfLines={1} className={SUBAGENT_TONE_TEXT_CLASS.failed}>
-                {error}
-              </Text>
-            ) : null}
-          </View>
-        ) : null
-      }
-      onPress={threadId !== null && shell !== null ? () => props.onOpen(threadId) : undefined}
-      accessibilityLabel={[
-        presentation.title,
-        presentation.statusLabel,
-        ...(cached === null ? [] : [cached]),
-        ...(providerName === null ? [] : [providerName]),
-        ...labels,
-        ...(metadata.speed === null ? [] : [metadata.speed]),
-        ...(error === null ? [] : [error]),
-      ].join(", ")}
-      accessibilityHint={
-        shell !== null ? gt`Opens this agent's thread` : gt`Its thread is not available yet`
-      }
-    />
+          ) : null
+        }
+        onPress={threadId !== null && shell !== null ? () => props.onOpen(threadId) : undefined}
+        accessibilityLabel={[
+          presentation.title,
+          presentation.statusLabel,
+          ...(cached === null ? [] : [cached]),
+          ...(providerName === null ? [] : [providerName]),
+          ...labels,
+          ...(metadata.speed === null ? [] : [metadata.speed]),
+          ...(error === null ? [] : [error]),
+        ].join(", ")}
+        accessibilityHint={
+          shell !== null ? gt`Opens this agent's thread` : gt`Its thread is not available yet`
+        }
+      />
+    </ThreadReferenceMenu>
   );
 }
 

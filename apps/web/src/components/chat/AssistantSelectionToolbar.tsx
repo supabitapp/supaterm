@@ -448,12 +448,16 @@ export function AssistantSelectionToolbar({
         className="max-w-full"
         disabled={tooLong}
         aria-label={
-          tooLong ? gt`Selection is too long to annotate` : gt`Add annotation in composer`
+          tooLong
+            ? gt`Selection is too long to annotate`
+            : gt({ context: "verb, quotes selected code into the prompt" })`Quote`
         }
         onClick={cite}
       >
         <QuoteIcon aria-hidden="true" className="size-3.5" />
-        {tooLong ? gt`Shorten selection` : gt`Add annotation`}
+        {tooLong
+          ? gt`Shorten selection`
+          : gt({ context: "verb, quotes selected code into the prompt" })`Quote`}
       </Button>
       {onAskInSideChat ? (
         <Button

@@ -1,3 +1,8 @@
+import { useLinkedEnvironments } from "../../state/peerLinks";
+import { formatFilePathPosition } from "@supaterm/shared/fileLinks";
+import { addMessageReference } from "../../state/messageReference";
+import { inlineQuoteMarkdown } from "@supaterm/client-runtime/message-reference";
+import { requestThreadMessageJump } from "@supaterm/client-runtime/thread-message-jump";
 import { projectPanelPath } from "@supaterm/client-runtime/project-entry-path";
 import { hasThreadLinks } from "@supaterm/shared/threadLinks";
 import { AuthFilesystemReadScope } from "@supaterm/contracts/auth";
@@ -107,7 +112,11 @@ import {
   type MessageJump,
   type MessageJumpHandlers,
 } from "@supaterm/client-runtime/message-jump";
-import { renderAssistantCitationsAsText } from "@supaterm/shared/assistantCitations";
+import {
+  assistantCitationExcerpt,
+  serializeAssistantCitation,
+  renderAssistantCitationsAsText,
+} from "@supaterm/shared/assistantCitations";
 import { encodeComposerContextFragment } from "@supaterm/shared/composerContextClipboard";
 import { threadChipOrigins } from "@supaterm/client-runtime/thread-web-links";
 import { parseThreadLinkHref } from "@supaterm/shared/threadLinks";
@@ -1686,7 +1695,7 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
       ...(messageId && onAnnotate
         ? [
             {
-              title: gt({ context: "verb, annotates the selected text" })`Annotate`,
+              title: gt({ context: "verb, quotes selected code into the prompt" })`Quote`,
               icon: "quote.bubble",
               onPress: (selection: MarkdownTextSelection) => onAnnotate(messageId, selection),
             },
@@ -2062,7 +2071,7 @@ function ThreadAutomationMessageRow(props: {
           <View className="px-3.5 pb-2.5">
             <MarkdownImageAvailableWidthContext value={props.contentMaxWidth}>
               <UserMessageContent
-                text={renderAssistantCitationsAsText(props.text)}
+                text={props.text}
                 environmentId={props.environmentId}
                 context={props.context}
                 markdownStyles={props.markdownStyles}
@@ -2722,7 +2731,9 @@ function renderFeedEntry(
     const { message } = entry;
     const isUser = message.role === "user";
     const presentation = resolveUserMessagePresentation(message);
-    const renderedText = renderAssistantCitationsAsText(presentation.text);
+    const renderedText = isUser
+      ? presentation.text
+      : renderAssistantCitationsAsText(presentation.text);
     const styles = isUser ? markdownStyles.user : markdownStyles.assistant;
     const messagePin = pinToggleOf(props.pins, message.projectedItem);
     const hasCopyText = presentation.text.trim().length > 0;
@@ -3226,6 +3237,7 @@ function renderFeedEntry(
   if (entry.activities[0]?.projectedItem.item.type === "subagent") {
     return (
       <ThreadSubagentGroup
+        draftKey={props.annotationDraftKey}
         entry={entry}
         environmentId={props.environmentId}
         onToggle={props.onToggleWorkGroup}
@@ -3322,7 +3334,7 @@ function UserMessageContent(props: UserMessageContentProps) {
       : label;
   };
   const body = splitUserMessageFileQuotes(liveText, props.context?.records);
-  const { text, secrets } = linkPastedSecretReferences(
+  const { text: content, secrets } = linkPastedSecretReferences(
     replaceComposerContextReferences(body.text, (ref) => {
       const available = props.context?.records.some((record) => record.contextId === ref.contextId);
       const label = available
@@ -3331,8 +3343,30 @@ function UserMessageContent(props: UserMessageContentProps) {
       return `[${label}](supaterm-context://v1/${ref.kind}/${ref.contextId})`;
     }),
   );
+  const { text, citations } = inlineQuoteMarkdown(content);
   const onLinkPress = (href: string) => {
     const reference = parseComposerContextHref(href);
+    if (reference?.kind === "citation") {
+      const citation = citations[Number(reference.contextId)]?.citation;
+      if (!citation) return;
+      const { environmentId, threadId, messageId } = citation;
+      Dialog.alert(
+        gt({ context: "verb, quotes selected code into the prompt" })`Quote`,
+        citation.text,
+        [
+          { text: gt`Close`, style: "cancel" },
+          {
+            text: gt`Go to message`,
+            onPress: () => {
+              requestThreadMessageJump(scopedThreadKey(environmentId, threadId), messageId);
+              if (selectedThread?.id !== threadId || props.environmentId !== environmentId)
+                openThreadLink(scopeThreadRef(environmentId, threadId));
+            },
+          },
+        ],
+      );
+      return;
+    }
     if (!reference) return props.linkHandlers.onLinkPress?.(href);
     if (reference.kind === "secret") {
       const secret = secrets[Number(reference.contextId)];
@@ -3381,6 +3415,17 @@ function UserMessageContent(props: UserMessageContentProps) {
               return props.linkHandlers.fileContextMenu(href, checkpoints, props.reply);
             // A saved key has nothing to open or copy beyond its name.
             if (reference.kind === "secret") return undefined;
+            if (reference.kind === "citation") {
+              const citation = citations[Number(reference.contextId)]?.citation;
+              if (!citation) return undefined;
+              return {
+                title: assistantCitationExcerpt(citation),
+                actions: [
+                  { id: "open-context", title: gt`Open context` },
+                  { id: "copy-context", title: gt`Copy context` },
+                ],
+              };
+            }
             const record = props.context?.records.find(
               (item) => item.contextId === reference.contextId,
             );
@@ -3397,6 +3442,14 @@ function UserMessageContent(props: UserMessageContentProps) {
             if (!reference)
               return props.linkHandlers.onFileContextMenuAction(href, actionId, props.reply);
             if (actionId === "open-context") return onLinkPress(href);
+            if (reference.kind === "citation" && actionId === "copy-context") {
+              const citation = citations[Number(reference.contextId)]?.citation;
+              if (citation) {
+                props.onCancelPendingWorkRowCopy();
+                copyTextWithHaptic(serializeAssistantCitation(citation));
+              }
+              return;
+            }
             const record = props.context?.records.find(
               (item) => item.contextId === reference.contextId,
             );
@@ -4140,6 +4193,12 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     workspaceRoot: props.workspaceRoot ?? null,
   });
   const { detailRef } = props;
+  const linkedEnvironments = useLinkedEnvironments(
+    props.annotationDraftKey ? props.environmentId : null,
+  );
+  const addReferenceActions = props.annotationDraftKey
+    ? [{ id: "add-to-message", title: gt`Add to message` }]
+    : [];
   const markdownLinkHandlers: MarkdownLinkHandlers = {
     environmentId: props.environmentId,
     fileEmbedLabel: (href, standalone) =>
@@ -4187,6 +4246,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             gt`Thread`,
           actions: [
             { id: "open-thread", title: gt`Open thread` },
+            ...(thread.environmentId === props.environmentId ||
+            linkedEnvironments.has(thread.environmentId)
+              ? addReferenceActions
+              : []),
             { id: "copy-thread-link", title: gt`Copy link` },
           ],
         };
@@ -4197,21 +4260,53 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
           title: href,
           actions: [
             { id: "open-on-device", title: gt`Open on this device` },
+            ...addReferenceActions,
             { id: "copy-link", title: gt`Copy link` },
           ],
         };
       }
       const target = resolveFileChipTarget(href, props.workspaceRoot, readHomeDirectory());
-      return target
-        ? fileChipMenu(
-            target,
-            messages,
-            mediaLibraryKind,
-            latestTurnChangingFile(target, diffThreadRef(reply), checkpoints) !== null,
-          )
-        : undefined;
+      if (target) {
+        const menu = fileChipMenu(
+          target,
+          messages,
+          mediaLibraryKind,
+          latestTurnChangingFile(target, diffThreadRef(reply), checkpoints) !== null,
+        );
+        return { ...menu, actions: [...addReferenceActions, ...menu.actions] };
+      }
+      if (!props.annotationDraftKey || !/^https?:\/\//iu.test(href)) return undefined;
+      return {
+        title: href,
+        actions: [
+          { id: "enriched-open-link", title: gt`Open link` },
+          ...addReferenceActions,
+          { id: "enriched-copy-link", title: gt`Copy link` },
+          { id: "enriched-share-link", title: gt`Share link` },
+        ],
+      };
     },
     onFileContextMenuAction: (href, actionId, reply) => {
+      if (actionId === "add-to-message" && props.annotationDraftKey) {
+        const thread = resolveLinkedThread(href);
+        const presentation = resolveMarkdownLinkPresentation(href);
+        const added = addMessageReference(
+          props.annotationDraftKey,
+          thread
+            ? {
+                type: "thread",
+                ref: thread,
+                title:
+                  appAtomRegistry.get(environmentThreadShells.threadShellAtom(thread))?.title ??
+                  gt`Thread`,
+              }
+            : presentation.kind === "file"
+              ? { type: "file", path: formatFilePathPosition(presentation) }
+              : { type: "link", url: href, title: "" },
+        );
+        if (!added) Dialog.alert(gt`Unable to add to chat`);
+        return;
+      }
       const skill = enrichedSkillReference(href, props.skills);
       if (skill) {
         const instructionsPath = enrichedSkillInstructionsPath(skill);

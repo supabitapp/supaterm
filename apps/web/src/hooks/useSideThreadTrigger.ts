@@ -5,7 +5,12 @@ import {
 import { useGT } from "gt-react";
 import { createContext, use, type KeyboardEvent, type MouseEvent } from "react";
 
-import { contextMenuSourceOf } from "../contextMenuSource";
+import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../contextMenuSource";
+import {
+  type DraggedReference,
+  referenceDragProps,
+  messageDestination,
+} from "../components/chat/referenceDrag";
 import { useOwnerWindow } from "../lib/ownerWindow";
 import { isMacPlatform } from "../lib/utils";
 import { readLocalApi } from "../localApi";
@@ -16,20 +21,36 @@ import { readLocalApi } from "../localApi";
  */
 export const SideThreadsOpenContext = createContext(true);
 
+type SideThreadTriggerProps = Partial<ReturnType<typeof referenceDragProps>> & {
+  readonly onClick?: (event: MouseEvent) => void;
+  readonly onMouseDown?: (event: MouseEvent) => void;
+  readonly onAuxClick?: (event: MouseEvent) => void;
+  readonly onKeyDown?: (event: KeyboardEvent) => void;
+  readonly onContextMenu?: (event: MouseEvent) => void;
+};
+
 /**
- * The handlers every row, card and chip that opens a subagent, a side chat or a linked thread
- * shares: click and Enter open it where the setting says, the modifier or a middle click in the
- * other place. Pass `panel: false` to hide the panel action outside pop-outs too.
- * Where threads cannot be opened (`SideThreadsOpenContext`) it gives no handlers at all.
+ * What everything that opens a subagent, side chat or linked thread shares. The modifier or a
+ * middle click opens it in the other place; `panel: false` hides the panel action outside pop-outs
+ * too, and `reference` lets it be dragged into a chat. Gives nothing where threads cannot open.
  */
 export function useSideThreadTrigger() {
   const gt = useGT();
   const canOpen = use(SideThreadsOpenContext);
   const view = useOwnerWindow();
-  return (open: (intent: SideThreadOpenIntent) => void, options?: { readonly panel?: boolean }) => {
+  return (
+    open: (intent: SideThreadOpenIntent) => void,
+    options?: {
+      readonly panel?: boolean;
+      readonly reference?: Omit<Extract<DraggedReference, { type: "thread" }>, "type">;
+    },
+  ): SideThreadTriggerProps => {
     if (!canOpen) return {};
     const mac = isMacPlatform(navigator.platform);
     return {
+      ...(options?.reference === undefined
+        ? {}
+        : referenceDragProps({ type: "thread", ...options.reference })),
       onClick: (event: MouseEvent) => open(sideThreadOpenIntentOf(event, mac)),
       // Middle button: keeps the browser's autoscroll from starting under the click.
       onMouseDown: (event: MouseEvent) => {
@@ -41,6 +62,7 @@ export function useSideThreadTrigger() {
         open("alternate");
       },
       onKeyDown: (event: KeyboardEvent) => {
+        openContextMenuFromKeyboard(event);
         if (event.key !== "Enter" || sideThreadOpenIntentOf(event, mac) !== "alternate") return;
         event.preventDefault();
         open("alternate");
@@ -50,7 +72,17 @@ export function useSideThreadTrigger() {
         if (!api) return;
         event.preventDefault();
         event.stopPropagation();
+        const destination = options?.reference && messageDestination(event.currentTarget);
         const items = [
+          ...(destination
+            ? [
+                {
+                  id: "add-to-message",
+                  label: gt`Add to message`,
+                  ...(destination.title ? { detail: destination.title } : {}),
+                } as const,
+              ]
+            : []),
           ...(view !== window || options?.panel === false
             ? []
             : ([{ id: "panel", label: gt`Open in side panel` }] as const)),
@@ -60,6 +92,8 @@ export function useSideThreadTrigger() {
           .show(items, { x: event.clientX, y: event.clientY }, contextMenuSourceOf(event))
           .then(
             (clicked) => {
+              if (clicked === "add-to-message" && options?.reference)
+                destination?.add({ type: "thread", ...options.reference });
               if (clicked === "panel" || clicked === "main") open(clicked);
             },
             () => undefined,

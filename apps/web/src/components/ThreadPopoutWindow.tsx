@@ -1,3 +1,4 @@
+import { startReferenceDrag } from "./chat/referenceDrag";
 import { APP_DISPLAY_NAME } from "~/branding";
 import { useBroadcastMode } from "~/hooks/useBroadcastMode";
 import { useAtomValue } from "@effect/atom-react";
@@ -91,6 +92,7 @@ function startPopoutWindow(view: Window, environmentId: EnvironmentId): () => vo
     };
   const stops = [
     startWorkspaceFocusIn(view.document),
+    startReferenceDrag(view.document),
     registerOpenFavoriteEditorCommand(view),
     registerCommands(commands, { view }),
     // Capture phase, so the key also leaves widgets that swallow keys, such as the terminal.

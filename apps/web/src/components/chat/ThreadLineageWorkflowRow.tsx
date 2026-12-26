@@ -1,3 +1,4 @@
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { SideThreadOpenIntent } from "@supaterm/client-runtime/side-thread";
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import {
@@ -73,6 +74,7 @@ function WorkflowMemberRow({
   providers,
   providerEntries,
   driver,
+  environmentId,
   onOpen,
 }: {
   member: RuntimeSubagent;
@@ -81,6 +83,7 @@ function WorkflowMemberRow({
   providers: ReadonlyArray<ServerProvider> | undefined;
   providerEntries: ReadonlyArray<ProviderInstanceEntry>;
   driver: ProviderDriverKind | undefined;
+  environmentId: EnvironmentId;
   onOpen: (threadId: string, intent: SideThreadOpenIntent) => void;
 }) {
   const gt = useGT();
@@ -97,7 +100,10 @@ function WorkflowMemberRow({
               part="row"
               aria-label={gt`Open ${{ title: member.title }} chat`}
               disabled={!canOpen}
-              {...(canOpen && trigger((intent) => onOpen(threadId, intent)))}
+              {...(canOpen &&
+                trigger((intent) => onOpen(threadId, intent), {
+                  reference: { environmentId, threadId: threadId as ThreadId, title: member.title },
+                }))}
             />
           }
         >
@@ -139,6 +145,7 @@ function WorkflowMemberRow({
 }
 
 export function ThreadLineageWorkflowRow({
+  environmentId,
   group,
   header,
   providerInstanceId,
@@ -151,6 +158,7 @@ export function ThreadLineageWorkflowRow({
   stopping,
   stopDisabled,
 }: {
+  readonly environmentId: EnvironmentId;
   readonly group: SubagentWorkflowGroup;
   readonly header: ReactNode;
   readonly providerInstanceId: ProviderInstanceId;
@@ -266,6 +274,7 @@ export function ThreadLineageWorkflowRow({
                       <ul className="m-0 list-none p-0">
                         {phase.members.map((member) => (
                           <WorkflowMemberRow
+                            environmentId={environmentId}
                             key={member.id}
                             member={member}
                             providerInstanceId={providerInstanceId}
@@ -284,6 +293,7 @@ export function ThreadLineageWorkflowRow({
             })}
             {group.unphasedMembers.map((member) => (
               <WorkflowMemberRow
+                environmentId={environmentId}
                 key={member.id}
                 member={member}
                 providerInstanceId={providerInstanceId}

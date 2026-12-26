@@ -62,6 +62,11 @@ import {
   useState,
 } from "react";
 
+import {
+  type DraggedReference,
+  followPointerReferenceDrag,
+  messageDestination,
+} from "./chat/referenceDrag";
 import { isElectron } from "~/env";
 import type { DesktopPreviewOverlay } from "~/previewStateStore";
 import { linkedThreadTitle } from "~/linkedThreadSurface";
@@ -248,6 +253,7 @@ const SUBAGENTS_TAB_STATE_LABELS = {
 } as const;
 
 type TabContextMenuAction =
+  | "add-to-message"
   | "keep-open"
   | "rename"
   | "copy-path"
@@ -899,6 +905,7 @@ function SortableTabList(props: {
   selectedIds: readonly string[];
   onClearSelection: () => void;
   onMove: RightPanelTabsProps["onMoveSurfaces"];
+  referenceOf: (surface: RightPanelSurface) => DraggedReference | null;
   children: ReactNode;
 }) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
@@ -916,7 +923,11 @@ function SortableTabList(props: {
     surfaceIds.findIndex((id) => id === selectedIds[0]),
     selectedIds.length,
   );
+  const finishReferenceDrag = useRef<ReturnType<typeof followPointerReferenceDrag> | null>(null);
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
+    const dropped = finishReferenceDrag.current?.(false);
+    finishReferenceDrag.current = null;
+    if (dropped) return;
     if (!mounted.current || !over) return;
     const activeId = String(active.id);
     const targetId = String(over.id);
@@ -928,8 +939,18 @@ function SortableTabList(props: {
       sensors={sensors}
       collisionDetection={closestCenter}
       modifiers={TAB_DRAG_MODIFIERS}
-      onDragStart={({ active }: DragStartEvent) => {
+      onDragStart={({ active, activatorEvent }: DragStartEvent) => {
+        const surface = props.surfaces.find((candidate) => candidate.id === active.id);
+        const reference = surface ? props.referenceOf(surface) : null;
+        finishReferenceDrag.current?.(true);
+        finishReferenceDrag.current = reference
+          ? followPointerReferenceDrag(activatorEvent, reference)
+          : null;
         if (mounted.current && !selectedIds.includes(String(active.id))) props.onClearSelection();
+      }}
+      onDragCancel={() => {
+        finishReferenceDrag.current?.(true);
+        finishReferenceDrag.current = null;
       }}
       onDragEnd={handleDragEnd}
     >
@@ -1198,6 +1219,27 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   const gt = useGT();
   const messages = useMessages();
   const workspaceRef = useWorkspaceRef<null>();
+  const referenceOfSurface = (surface: RightPanelSurface): DraggedReference | null => {
+    const title = surfaceTitle(surface, props.previewSessions, props.terminalLabelsById, messages);
+    switch (surface.kind) {
+      case "linked-thread":
+        return {
+          type: "thread",
+          environmentId: surface.environmentId,
+          threadId: surface.threadId,
+          title,
+        };
+      case "pull-request":
+      case "issue":
+        return surface.url ? { type: "link", url: surface.url, title } : null;
+      case "file":
+        return surface.attachment
+          ? null
+          : { type: "file", environmentId: props.environmentId, path: surface.relativePath };
+      default:
+        return null;
+    }
+  };
   const focusedSurface = props.surfaces.find((surface) => surface.id === props.activeSurfaceId);
   const ownsDesktopTitleBar = isElectron && props.mode === "inline";
   const browserProfiles = useBrowserDefaults().profiles;
@@ -1386,6 +1428,14 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     if (surfaceIndex < 0) return;
 
     const items: ContextMenuItem<TabContextMenuAction>[] = [];
+    const reference = referenceOfSurface(surface);
+    const destination = reference && messageDestination(event.currentTarget);
+    if (destination)
+      items.push({
+        id: "add-to-message",
+        label: gt`Add to message`,
+        ...(destination.title ? { detail: destination.title } : {}),
+      });
     if (isPreviewFileSurface(surface) && props.onKeepFile) {
       items.push({ id: "keep-open", label: gt`Keep open` });
     }
@@ -1449,6 +1499,9 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       contextMenuSourceOf(event),
     );
     switch (action) {
+      case "add-to-message":
+        if (reference) destination?.add(reference);
+        break;
       case "keep-open":
         if (isPreviewFileSurface(surface)) {
           props.onKeepFile?.(surface.relativePath);
@@ -1780,6 +1833,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                     selectedIds={selectedIds}
                     onClearSelection={clearSelection}
                     onMove={props.onMoveSurfaces}
+                    referenceOf={referenceOfSurface}
                   >
                     {props.surfaces.map((surface) => renderTab(surface))}
                   </SortableTabList>

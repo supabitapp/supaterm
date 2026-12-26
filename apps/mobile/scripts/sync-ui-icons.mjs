@@ -36,6 +36,7 @@ const chipIcons = [
   "git-pull-request-closed",
   "git-pull-request-draft",
   "image",
+  "link",
   "lock",
   "message-circle",
   "messages-square",

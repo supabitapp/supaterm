@@ -1,3 +1,5 @@
+import { addMessageReference, selectedThreadKey } from "../../state/messageReference";
+import { useNavigationState } from "@react-navigation/native";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
@@ -589,6 +591,7 @@ function IssueRoute({ params }: { readonly params: IssueParams }) {
       : layout.usesSplitView
         ? CHAT_CONTENT_MAX_WIDTH
         : undefined;
+  const draftKey = useNavigationState(selectedThreadKey);
   const url = issue?.url ?? params.url;
   return (
     <PullRequestMarkdownRepository
@@ -636,6 +639,21 @@ function IssueRoute({ params }: { readonly params: IssueParams }) {
                         icon: "arrow.up.right",
                         onPress: () => void tryOpenExternalUrl(url),
                       },
+                      ...(draftKey
+                        ? [
+                            {
+                              id: "add-to-message",
+                              title: gt`Add to message`,
+                              icon: "plus.bubble",
+                              onPress: () =>
+                                addMessageReference(draftKey, {
+                                  type: "link",
+                                  url,
+                                  title: issue?.title ?? "",
+                                }),
+                            },
+                          ]
+                        : []),
                       {
                         id: "copy-link",
                         title: gt`Copy link`,

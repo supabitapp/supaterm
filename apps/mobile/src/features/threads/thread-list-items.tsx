@@ -1,3 +1,4 @@
+import { addMessageReference } from "../../state/messageReference";
 import { useNavigation } from "@react-navigation/native";
 import {
   threadCanChangeProject,
@@ -1242,6 +1243,7 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
 }, rowPropsEqual);
 
 export const ThreadListRow = memo(function ThreadListRow(props: {
+  readonly messageDraftKey?: string | null;
   /** The row lists under a thread group heading. */
   readonly grouped?: boolean | undefined;
   /** The group icon's color, drawn behind the row. */
@@ -1740,6 +1742,9 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         : []),
     ];
     const trailingActions: MenuAction[] = [
+      ...(props.messageDraftKey && props.messageDraftKey !== threadKey
+        ? [{ id: "add-to-message", title: gt`Add to message`, image: "plus.bubble" }]
+        : []),
       ...(canContinueElsewhere
         ? [
             {
@@ -1824,6 +1829,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     );
   }, [
     autoMarkDoneMenuItems,
+    props.messageDraftKey,
+    threadKey,
     canReopen,
     canShareWithGuest,
     canContinueElsewhere,
@@ -1898,6 +1905,14 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
           );
         });
       }
+      if (nativeEvent.event === "add-to-message" && props.messageDraftKey) {
+        addMessageReference(props.messageDraftKey, {
+          type: "thread",
+          ref: { environmentId: thread.environmentId, threadId: thread.id },
+          title: thread.title,
+        });
+        return;
+      }
       if (nativeEvent.event === "copy-thread") {
         const target = threadChipCopyTarget(
           { environmentId: thread.environmentId, threadId: thread.id },
@@ -1939,6 +1954,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     },
     [
       navigation,
+      props.messageDraftKey,
       onNewThreadOnBranch,
       onStartMultiSelect,
       thread,

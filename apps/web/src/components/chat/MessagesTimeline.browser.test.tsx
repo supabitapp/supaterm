@@ -1650,7 +1650,7 @@ describe("MessagesTimeline citations", () => {
       [message("Show a report", {}, "question"), htmlRender],
       { onCiteAssistantText, liveFollowEnabled: false },
     );
-    const annotate = page.getByRole("button", { name: "Add annotation in composer" });
+    const annotate = page.getByRole("button", { name: "Quote", exact: true });
     const quoteFromRow = [
       expect.objectContaining({
         messageId: "render",

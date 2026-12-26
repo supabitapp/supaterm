@@ -1,3 +1,4 @@
+import { referenceActions } from "./referenceDrag";
 import { useAtomValue } from "@effect/atom-react";
 import { threadKey } from "@supaterm/client-runtime/state/entities";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
@@ -347,7 +348,15 @@ function RemoteSubagentRow(props: {
               variant="ghost"
               part="row"
               aria-disabled={opener === null || undefined}
-              {...(opener && trigger(opener.open, { panel: opener.mode === "linked" }))}
+              {...(opener &&
+                trigger(opener.open, {
+                  panel: opener.mode === "linked",
+                  reference: {
+                    environmentId: remoteChild.environmentId,
+                    threadId: remoteChild.threadId,
+                    title,
+                  },
+                }))}
             />
           }
         >
@@ -1050,8 +1059,25 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
                   threadId === sideChatParentId ||
                   node?.thread?.lineage.sideChat === true ||
                   (isSubagent && !isParent)
-                    ? trigger((intent) => openThread(threadId, intent))
-                    : { onClick: () => openThread(threadId, "main") };
+                    ? trigger((intent) => openThread(threadId, intent), {
+                        reference: {
+                          environmentId: props.environmentId,
+                          threadId,
+                          title: threadTitle,
+                        },
+                      })
+                    : {
+                        ...referenceActions(
+                          {
+                            type: "thread",
+                            environmentId: props.environmentId,
+                            threadId,
+                            title: threadTitle,
+                          },
+                          gt`Add to message`,
+                        ),
+                        onClick: () => openThread(threadId, "main"),
+                      };
                 const relationshipLink = (
                   <Tooltip>
                     <TooltipTrigger
@@ -1073,6 +1099,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
                 if (workflowGroup && agent) {
                   return (
                     <ThreadLineageWorkflowRow
+                      environmentId={props.environmentId}
                       key={threadId}
                       group={workflowGroup}
                       providerInstanceId={agent.providerInstanceId}

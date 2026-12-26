@@ -4340,7 +4340,6 @@
   "9a8534c8e2ca9b28": "Limité",
   "9a8b3449e0fcf103": "Sombre",
   "9aaf46b24c3eeb6f": "Aperçu limité au premier Mo. Enregistrez ou partagez le fichier pour le lire en entier.",
-  "9ab83a26891c29b2": "Annoter",
   "299fe7df5e9340cb": "La citation est trop longue",
   "217aeae84f7e91da": ["Sélectionnez au maximum ", ["max"], " caractères à citer."],
   "a4551afb9f8ca5db": "Citer",
@@ -6600,7 +6599,6 @@
   "e6f3e7ba99fb4039": ["Cette app nécessite une version plus récente de ", ["product"], " sur cette machine."],
   "d4dbd9a00b4fdd05": "En savoir plus",
   "e6f8df86f9a695b1": "Compactage du contexte arrêté",
-  "e7094fd9560d243b": "Annoter",
   "2d72c0064c464437": "Aller au message",
   "e71312b4146fa272": "Caches des environnements",
   "e72bf3694ce42fdd": "est égal à",
@@ -7337,5 +7335,6 @@
   "ffe2543835965fb9": ["Mise à jour de ", ["provider"], "…"],
   "fff08167428f5fd4": ["Expliquer cette ", ["term", "select", { "cr": "demande de modification", "mr": "MR", "other": "PR" }]],
   "fff1c3d17603f394": "Ce fournisseur accepte un ID de relecteur mais ne peut pas lister les candidats.",
-  "fffe0c4762768026": "Tout réinitialiser"
+  "fffe0c4762768026": "Tout réinitialiser",
+  "5a396eeba2174be7": "Impossible d’ajouter à la discussion"
 }

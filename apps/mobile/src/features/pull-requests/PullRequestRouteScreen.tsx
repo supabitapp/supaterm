@@ -1,3 +1,5 @@
+import { addMessageReference, selectedThreadKey } from "../../state/messageReference";
+import { useNavigationState } from "@react-navigation/native";
 import {
   parsePullRequestAnchor,
   pullRequestAnchorMatchesUrl,
@@ -762,6 +764,7 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
     }
   };
   const verticalControls = usePullRequestVerticalControls();
+  const draftKey = useNavigationState(selectedThreadKey);
   const pullRequestMenu: AppBarMenu = {
     title: gt`${select(
       { term: changeRequestTermKind(terminology) },
@@ -838,6 +841,33 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
               icon: "arrow.up.right",
               onPress: () => void tryOpenExternalUrl(link.url, "pull-request"),
             },
+            ...(draftKey
+              ? [
+                  {
+                    id: "add-to-message",
+                    title: gt`Add to message`,
+                    icon: "plus.bubble",
+                    onPress: () =>
+                      addMessageReference(
+                        draftKey,
+                        pr
+                          ? {
+                              type: "pull-request",
+                              pullRequest: {
+                                number: pr.number,
+                                title: pr.title,
+                                url: pr.url,
+                                headBranch: pr.headBranch,
+                                baseBranch: pr.baseBranch,
+                                state: pr.state,
+                                isDraft: pr.isDraft,
+                              },
+                            }
+                          : { type: "link", url: link.url, title: "" },
+                      ),
+                  },
+                ]
+              : []),
             {
               id: "copy-link",
               title: gt`Copy link`,

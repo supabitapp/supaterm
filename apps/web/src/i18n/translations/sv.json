@@ -4144,11 +4144,8 @@
   "6c6e16b9488f8b91": "Scrolla för att läsa allt.",
   "68022c0f55362724": ["Gå till svaret som detta besvarar: ", ["label"]],
   "f0dee97ffafeeb7d": ["Visa citerad assistenttext: ", ["label"]],
-  "18fae3a288994097": ["Gå till citerad assistenttext: ", ["excerpt"]],
-  "69986746ff7b09a6": ["Citerad assistenttext: ", ["label"]],
   "df82478034ae69c6": "Redigera citatkommentar",
   "5eeb203080dd342c": "Lägg till kommentar till citatet",
-  "c19a4e48ffad3daf": "Gå till källan",
   "8203f2f0724e25c3": "Kommentera markerad text",
   "392f151cfaf9c7cc": "Enter för att spara citatkommentaren; Command/Ctrl+Enter för att spara och skicka; Shift+Enter för ny rad.",
   "719979312f837062": "Lägg till en valfri kommentar...",
@@ -4167,9 +4164,7 @@
   "e6314752a98ebf43": "Visar källsvaret. Det sparade citatet är oförändrat.",
   "f6b33f6c6ccc404d": "Åtgärder för markering",
   "560deb807d897bf6": "Markeringen är för lång för att kommentera",
-  "1e70b508dcb5b426": "Lägg till anteckning i inmatningsfältet",
   "3f14c9a413fb5094": "Korta ned markeringen",
-  "db215e875a3d7fa6": "Lägg till anteckning",
   "b6b373dd217d8ca9": "Fråga i sidochatt",
   "e1a0ce2e00552177": "Bevakar",
   "c40dd083ef2241c1": "Visa färre",
@@ -11877,5 +11872,7 @@
   "1937b0eb35a6473a": "Uppdatera enheter",
   "c9ee142365c4655f": ["Inga enheter matchar ”", ["query"], "”."],
   "d75acd90f16377c3": ["Checka ut i ", ["project"]],
-  "5211108f81659cde": ["Denna ", ["term", "select", { "cr": "ändringsbegäran", "mr": "merge request", "other": "pull request" }], " kommer från ", ["repository"]]
+  "5211108f81659cde": ["Denna ", ["term", "select", { "cr": "ändringsbegäran", "mr": "merge request", "other": "pull request" }], " kommer från ", ["repository"]],
+  "83e7fe6401f0176f": "Länk",
+  "8952c7b5414527c2": "Lägg till i meddelandet"
 }

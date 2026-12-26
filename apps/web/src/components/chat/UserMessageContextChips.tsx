@@ -1,3 +1,6 @@
+import { referenceActions } from "./referenceDrag";
+import { LinkIcon } from "@supaterm/icons";
+import { IssueGlyph } from "../issue/issuePresentation";
 import { TimelineRowCtx } from "./timelineRowContext";
 import { getFiletypeFromFileName } from "@pierre/diffs/utils/getFiletypeFromFileName";
 import { useNativeFileDrag } from "../../useNativeFileDrag";
@@ -11,7 +14,11 @@ import {
 } from "@supaterm/contracts/composerContext";
 import { ReadOnlySourcePreview } from "../files/AttachmentFilePreview";
 import { useRightPanelStore } from "~/rightPanelStore";
-import { formatComposerContextReference } from "@supaterm/shared/composerContextReferences";
+import ChatMarkdown from "../ChatMarkdown";
+import {
+  isLinkReference,
+  formatComposerContextReference,
+} from "@supaterm/shared/composerContextReferences";
 import { readThreadShell } from "~/state/entities";
 import { formatAttachmentSize } from "@supaterm/client-runtime/state/attachments";
 import { fileQuotePreview } from "@supaterm/client-runtime/user-message";
@@ -143,13 +150,23 @@ function UserMessageMentionChip(props: {
 }) {
   const gt = useGT();
   const ctx = use(TimelineRowCtx);
-  const nativeDrag = useNativeFileDrag(ctx.activeThreadEnvironmentId, () =>
-    resolvePathLinkTarget(props.record.path, ctx.workspaceRoot ?? ""),
+  const nativeDrag = useNativeFileDrag(
+    ctx.activeThreadEnvironmentId,
+    () => resolvePathLinkTarget(props.record.path, ctx.workspaceRoot ?? ""),
+    props.record.path,
   );
   return (
     <SharedTooltipTrigger
       render={
         <ContextChip
+          {...referenceActions(
+            {
+              type: "file",
+              environmentId: ctx.activeThreadEnvironmentId ?? null,
+              path: props.record.path,
+            },
+            gt`Add to message`,
+          )}
           {...nativeDrag}
           kind={documentChipKindForFileName(props.record.path) ?? "mention"}
           render={<button type="button" />}
@@ -564,9 +581,13 @@ const userMessageContextPresentationRegistry = createContextPresentationRegistry
         const label = reviewCommentContextLabel(record, context.m);
         const kindLabel = isPullRequest
           ? pullRequestContextKindLabel(record, context.m)
-          : isFileQuote
-            ? context.m(msg("File excerpt"))
-            : context.m(msg("Review comment"));
+          : record.sectionId === "link"
+            ? context.m(msg("Link"))
+            : record.sectionId === "issue"
+              ? context.m(msg("Issue"))
+              : isFileQuote
+                ? context.m(msg("File excerpt"))
+                : context.m(msg("Review comment"));
         if (isPullRequest && record.pullRequest !== undefined) {
           return (
             <UserMessagePullRequestContextChip
@@ -575,7 +596,10 @@ const userMessageContextPresentationRegistry = createContextPresentationRegistry
             />
           );
         }
-        const details = (
+        const linkUrl = isLinkReference(record) ? record.text : undefined;
+        const details = linkUrl ? (
+          <ChatMarkdown text={`<${linkUrl}>`} cwd={undefined} parseRawHtml={false} />
+        ) : (
           <Suspense fallback={null}>
             <LazyUserMessageReviewCommentCard comment={{ ...record, id: record.contextId }} />
           </Suspense>
@@ -602,9 +626,20 @@ const userMessageContextPresentationRegistry = createContextPresentationRegistry
             copyMarkdown={context.copyMarkdown}
             accessibleLabel={accessibleLabel}
             kind={isPullRequest ? "pull-request" : "review-comment"}
-            icon={isPullRequest ? <PullRequestGlyph.pullRequest /> : <MessageCircleIcon />}
+            icon={
+              isPullRequest ? (
+                <PullRequestGlyph.pullRequest />
+              ) : record.sectionId === "link" ? (
+                <LinkIcon />
+              ) : record.sectionId === "issue" ? (
+                <IssueGlyph.issue />
+              ) : (
+                <MessageCircleIcon />
+              )
+            }
             label={label}
-            onPreload={preloadUserMessageReviewCommentCard}
+            linkUrl={linkUrl}
+            onPreload={linkUrl ? undefined : preloadUserMessageReviewCommentCard}
           >
             {details}
           </UserMessageContextPopover>

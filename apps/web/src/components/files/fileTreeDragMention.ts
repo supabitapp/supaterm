@@ -1,5 +1,6 @@
 import {
   COMPOSER_MENTION_DRAG_TYPE,
+  FILE_ENVIRONMENT_TYPE,
   composerMentionFromTreePath,
 } from "~/components/chat/composerMentionDrag";
 
@@ -13,6 +14,7 @@ export interface FileTreeDragStartEvent {
 }
 
 export interface FileTreeDragMentionHost {
+  readonly environmentId?: string;
   /** The path a dragged row mentions; defaults to the tree path itself. */
   mentionPath?(treePath: string): string;
 }
@@ -70,6 +72,7 @@ export function createFileTreeDragMentionController(
         return;
       }
       draggedPaths = dragged;
+      if (host.environmentId) event.dataTransfer.setData(FILE_ENVIRONMENT_TYPE, host.environmentId);
       event.dataTransfer.setData(COMPOSER_MENTION_DRAG_TYPE, mentions.join(" "));
     },
     handleDragEnd(deselect) {

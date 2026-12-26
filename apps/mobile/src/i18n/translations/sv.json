@@ -4194,7 +4194,6 @@
   "9a8534c8e2ca9b28": "Begränsad",
   "9a8b3449e0fcf103": "Mörkt",
   "9aaf46b24c3eeb6f": "Förhandsvisningen är begränsad till den första 1 MB. Spara eller dela filen för att läsa hela.",
-  "9ab83a26891c29b2": "Kommentera",
   "299fe7df5e9340cb": "Citatet är för långt",
   "217aeae84f7e91da": ["Markera högst ", ["max"], " tecken för att citera."],
   "a4551afb9f8ca5db": "Citera",
@@ -6394,7 +6393,6 @@
   "e6f3e7ba99fb4039": ["Appen behöver en nyare version av ", ["product"], " på den här datorn."],
   "d4dbd9a00b4fdd05": "Mer information",
   "e6f8df86f9a695b1": "Kontextkomprimeringen stoppades",
-  "e7094fd9560d243b": "Kommentera",
   "2d72c0064c464437": "Gå till meddelandet",
   "e71312b4146fa272": "Miljöcacher",
   "e72bf3694ce42fdd": "är lika med",
@@ -7090,5 +7088,6 @@
   "ffe2543835965fb9": ["Uppdaterar ", ["provider"], "…"],
   "fff08167428f5fd4": ["Förklara den här ", ["term", "select", { "cr": "ändringsbegäran", "mr": "MR:en", "other": "PR:en" }]],
   "fff1c3d17603f394": "Leverantören accepterar ett granskar-id men kan inte lista kandidater.",
-  "fffe0c4762768026": "Återställ alla"
+  "fffe0c4762768026": "Återställ alla",
+  "5a396eeba2174be7": "Det gick inte att lägga till i chatten"
 }

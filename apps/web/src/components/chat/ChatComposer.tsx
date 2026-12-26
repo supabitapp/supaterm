@@ -1,3 +1,5 @@
+import { linkReferenceContext } from "@supaterm/client-runtime/message-reference";
+import { useReferenceDrop } from "./referenceDrag";
 import { Button } from "../ui/button";
 import { composerAttachmentCancelGeneration } from "./preparingComposerImages";
 import { readCanQueueComposerMessage } from "../../state/composerQueue";
@@ -134,10 +136,6 @@ import {
   isComposerDraftEmpty,
 } from "../ChatView.logic";
 import { threadHasStarted } from "../../lib/chatThreadActions";
-import {
-  dataTransferHasComposerMention,
-  makeComposerMentionDragHandlers,
-} from "./composerMentionDrag";
 import { serializeComposerImages } from "./composerImagePersistence";
 import {
   isInsideCollapsedComposerControls,
@@ -1473,7 +1471,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const [composerHighlightedSearchKey, setComposerHighlightedSearchKey] = useState<string | null>(
     null,
   );
-  const [isDragOverComposer, setIsDragOverComposer] = useState(false);
   const [isComposerFooterCompact, setIsComposerFooterCompact] = useState(false);
   const [isComposerPrimaryActionsCompact, setIsComposerPrimaryActionsCompact] = useState(false);
   const [isComposerModelPickerOpen, setIsComposerModelPickerOpen] = useState(false);
@@ -2112,7 +2109,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     setComposerHighlightedSearchKey(null);
     setComposerSubmissionError(null);
     setProviderInputSubmissionError(null);
-    setIsDragOverComposer(false);
     setIsComposerScrollCollapsed(false);
   }
   const editorResetTargetRef = useRef({ draftId, activeThreadId });
@@ -3419,7 +3415,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     showComposerTopDrawer ||
     composerMenuOpen ||
     isStashMenuOpen ||
-    isDragOverComposer ||
     isPreparingWorktree ||
     projectSelectionRequired ||
     composerSubmissionError !== null ||
@@ -4459,32 +4454,38 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     return setContextInsertionHandler(composerDraftTarget, insertContextReferencesAtCaretStable);
   }, [composerDraftTarget, insertContextReferencesAtCaretStable, setContextInsertionHandler]);
 
-  // File-tree drags land as mentions, pull request rows as their context chip. Handled in the capture phase so the
-  // editor never sees the drop; the load-bearing rules (native stop, "move"
-  // effect, no eager focus) live in makeComposerMentionDragHandlers.
-  const createComposerMentionDragHandlers = () =>
-    makeComposerMentionDragHandlers({
-      insertMentionAtEnd: (text) => insertComposerTextAtEnd(text, { ensureLeadingBoundary: true }),
-      insertPullRequestAtEnd: (pullRequest) => {
-        const comment = buildPullRequestReferenceContext(pullRequest);
-        const inserted = insertComposerTextAtEnd(
-          `${formatInlineContextReference(reviewCommentContextReference(comment))} `,
-          { ensureLeadingBoundary: true },
-        );
-        if (inserted) {
-          addComposerDraftReviewComment(composerDraftTarget, comment, { appendReference: false });
-        }
-        return inserted;
-      },
-      setDragActive: setIsDragOverComposer,
-      onInsertRejected: () => {
-        toastManager.add({
-          type: "error",
-          title: gt`Unable to add to chat`,
-          description: gt`The composer is busy; try again once it is ready.`,
-        });
-      },
+  useReferenceDrop(composerFormRef, (reference) => {
+    if (reference.type === "thread") return;
+    const reject = () => toastManager.add({ type: "error", title: gt`Unable to add to chat` });
+    if (reference.type === "file" || reference.type === "mention") {
+      if (reference.environmentId !== null && reference.environmentId !== environmentId) {
+        reject();
+        return;
+      }
+      const text =
+        reference.type === "file" ? serializeComposerFileLink(reference.path) : reference.text;
+      if (!insertComposerText(`${text} `, "cursor", { ensureLeadingBoundary: true })) reject();
+      else if (isComposerCollapsedMobile) expandMobileComposerStable();
+      return;
+    }
+    const fields =
+      reference.type === "link"
+        ? linkReferenceContext(reference.url, reference.title)
+        : buildPullRequestReferenceContext(reference.pullRequest);
+    if (!fields) {
+      reject();
+      return;
+    }
+    const comment = { ...fields, id: randomUUID() };
+    if (!insertContextReferencesAtCaret([reviewCommentContextReference(comment)])) {
+      reject();
+      return;
+    }
+    if (isComposerCollapsedMobile) expandMobileComposerStable();
+    addComposerDraftReviewComment(questionAttachmentTarget ?? composerDraftTarget, comment, {
+      appendReference: false,
     });
+  });
 
   const attachDroppedThreadFile = useStableCallback((file: File) => addComposerAttachments([file]));
   const importDroppedThread = async (ref: ScopedThreadRef, isActive: () => boolean) => {
@@ -4585,27 +4586,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     }
   });
 
-  const onComposerMentionDragLeaveCapture = (event: React.DragEvent<HTMLFormElement>) => {
-    if (!dataTransferHasComposerMention(event.dataTransfer.types)) return;
-    event.stopPropagation();
-    const nextTarget = event.relatedTarget;
-    if (nextTarget instanceof Node && event.currentTarget.contains(nextTarget)) return;
-    setIsDragOverComposer(false);
-  };
-
-  // A cancelled drag (Escape) can end without a dragleave on the hovered
-  // target, which would leave the drop highlight stuck. dragend always fires
-  // on the in-page drag source and bubbles to window, so it is the reset of
-  // last resort while the highlight is up.
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- window dragend listener clears the drop highlight when a drag is cancelled without dragleave
-  useEffect(() => {
-    if (!isDragOverComposer) return;
-    const onWindowDragEnd = () => {
-      setIsDragOverComposer(false);
-    };
-    view.addEventListener("dragend", onWindowDragEnd);
-    return () => view.removeEventListener("dragend", onWindowDragEnd);
-  }, [isDragOverComposer, view]);
   const handleInterruptPrimaryAction = () => {
     void onInterrupt();
   };
@@ -5117,25 +5097,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         }
         scheduleComposerCollapseCheck();
       }}
-      onDragEnterCapture={(event) => {
-        if (isInsideRestingComposerControlScope(event.target)) return;
-        createComposerMentionDragHandlers().onDragEnter(event);
-      }}
-      onDragOverCapture={(event) => {
-        if (isInsideRestingComposerControlScope(event.target)) return;
-        createComposerMentionDragHandlers().onDragOver(event);
-      }}
-      onDragLeaveCapture={(event) => {
-        if (isInsideRestingComposerControlScope(event.target)) return;
-        onComposerMentionDragLeaveCapture(event);
-      }}
-      onDropCapture={(event) => {
-        if (isInsideRestingComposerControlScope(event.target)) return;
-        createComposerMentionDragHandlers().onDrop(event);
-      }}
       className="mx-auto w-full min-w-0 max-w-(--chat-content-max-width)"
       data-chat-composer-form="true"
-      {...threadContextDropTargetProps()}
+      {...threadContextDropTargetProps(attachmentTargetKey, activeThread?.title)}
     >
       {isComposerCollapsedMobile && restingControlsHost
         ? createPortal(
@@ -5279,7 +5243,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             className={cn(
               "rounded-3xl transition-[background-color,box-shadow] duration-200 ease-out motion-reduce:transition-none",
               "in-data-[thread-context-over]:bg-accent/45 in-data-[thread-context-over]:ring-1 in-data-[thread-context-over]:ring-inset in-data-[thread-context-over]:ring-primary/70",
-              isDragOverComposer ? "bg-accent/45 ring-1 ring-inset ring-primary/70" : null,
               projectSelectionRequired ? "opacity-75" : null,
               composerProviderState.composerSurfaceClassName,
             )}

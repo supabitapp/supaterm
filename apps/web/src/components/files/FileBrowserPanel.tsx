@@ -25,7 +25,7 @@ import { dismissChatOverlaysIn } from "~/components/chat/dismissChatOverlaysIn";
 import { Button } from "~/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
 import { toastManager } from "~/components/ui/toast";
-import { useComposerHandleContext } from "~/composerHandleContext";
+import { messageDestination } from "../chat/referenceDrag";
 import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { useTheme } from "~/hooks/useTheme";
@@ -207,7 +207,6 @@ export default function FileBrowserPanel({
   const hostEntryPath = (path: string) => joinHostPath(cwd, path);
   const panelPath = hostFolder ? hostEntryPath : projectPanelPath;
   const { resolvedTheme } = useTheme();
-  const composerRef = useComposerHandleContext();
   const view = useOwnerWindow();
   const fileContextMenu = useFileContextMenu(environmentId);
   const downloadFile = useFileDownload(environmentId);
@@ -282,6 +281,7 @@ export default function FileBrowserPanel({
         isDirectory: item.kind === "directory",
       };
       const fileMenuItems = fileContextMenu.buildItems(fileTarget);
+      const destination = messageDestination(context.anchorElement);
       const isFile = entryKindsRef.current.get(relativePath) === "file";
       const canOpenPreview =
         onOpenFilePreview !== undefined && isFile && isMarkdownPreviewFile(relativePath);
@@ -301,7 +301,11 @@ export default function FileBrowserPanel({
               : []),
             { id: "copy-path", label: gt`Copy path` },
             { id: "copy-mention", label: gt`Copy mention` },
-            { id: "add-to-chat", label: gt`Add to chat` },
+            {
+              id: "add-to-chat",
+              label: gt`Add to message`,
+              ...(destination?.title ? { detail: destination.title } : {}),
+            },
           ],
           position,
           pointerIsFresh ? pointer.source : undefined,
@@ -344,8 +348,7 @@ export default function FileBrowserPanel({
           return;
         }
         if (clicked === "add-to-chat") {
-          const composer = composerRef?.current;
-          if (!composer) {
+          if (!destination) {
             toastManager.add({
               type: "error",
               title: gt`Unable to add to chat`,
@@ -353,7 +356,11 @@ export default function FileBrowserPanel({
             });
             return;
           }
-          const inserted = composer.insertTextAtEnd(`${mention} `, { ensureLeadingBoundary: true });
+          const inserted = destination.add({
+            type: "file",
+            environmentId,
+            path: panelPath(relativePath),
+          });
           if (!inserted) {
             toastManager.add({
               type: "error",
@@ -372,7 +379,10 @@ export default function FileBrowserPanel({
 
   const loadingDirectoriesRef = useRef(loadingDirectories);
   const revalidateDirectory = useStableCallback(revalidate);
-  const dragMention = createFileTreeDragMentionController({ mentionPath: panelPath });
+  const dragMention = createFileTreeDragMentionController({
+    environmentId,
+    mentionPath: panelPath,
+  });
   const { model } = useFileTree({
     composition: {
       contextMenu: {

@@ -8,7 +8,7 @@ import {
   type RuntimeSubagent,
   type WorkflowOpening,
 } from "@supaterm/client-runtime/state/subagentRuntime";
-import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import type { ServerProvider } from "@supaterm/contracts/server";
 import { ChevronRightIcon, WorkflowIcon } from "@supaterm/icons";
@@ -146,7 +146,13 @@ function WorkflowMemberRow(props: {
                 type="button"
                 aria-label={gt`Open ${{ title: member.title }}`}
                 aria-description={member.status}
-                {...trigger((intent) => onOpenThread(threadId, intent))}
+                {...trigger((intent) => onOpenThread(threadId, intent), {
+                  reference: {
+                    environmentId: props.environmentId,
+                    threadId: threadId as ThreadId,
+                    title: member.title,
+                  },
+                })}
                 className={cn(
                   className,
                   "cursor-pointer transition-colors hover:bg-accent/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",

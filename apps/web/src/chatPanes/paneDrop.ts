@@ -96,12 +96,6 @@ function isPaneDropAllowed(
   return moved !== null && paneLayoutFits(moved, workspace);
 }
 
-function findPaneElement(point: { x: number; y: number }): HTMLElement | null {
-  return (
-    document.elementFromPoint(point.x, point.y)?.closest<HTMLElement>("[data-chat-pane]") ?? null
-  );
-}
-
 /** The chat workspace's size, which bounds how many panes fit. */
 export function workspaceSize() {
   const grid =
@@ -115,11 +109,16 @@ export function workspaceSize() {
 export function findPaneDropTarget(
   point: { x: number; y: number },
   payload: PaneDragPayload,
+  hit = document.elementFromPoint(point.x, point.y),
 ): PaneDropTarget | null {
-  const element = findPaneElement(point);
+  const element = hit?.closest<HTMLElement>("[data-chat-pane]");
   const paneId = element?.dataset.chatPane;
   if (!element || !paneId) return null;
-  const target = { paneId, zone: resolvePaneDropZone(element.getBoundingClientRect(), point) };
+  const header = payload.kind === "threads" && hit?.closest("[data-chat-header]");
+  const target: PaneDropTarget = {
+    paneId,
+    zone: header ? "center" : resolvePaneDropZone(element.getBoundingClientRect(), point),
+  };
   return isPaneDropAllowed(payload, target, workspaceSize()) ? target : null;
 }
 

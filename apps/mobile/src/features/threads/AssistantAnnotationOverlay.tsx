@@ -6,11 +6,10 @@ import {
   type StaticScreenProps,
 } from "@react-navigation/native";
 import * as Haptics from "expo-haptics";
-import { assistantCitationExcerpt } from "@supaterm/shared/assistantCitations";
 import { useGT, useMessages } from "gt-react-native";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, TextInput, View } from "react-native";
+import { Pressable, ScrollView, TextInput, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -193,7 +192,7 @@ export function AssistantAnnotationOverlay(props: AssistantAnnotationOverlayProp
   );
   const title =
     annotation.kind === "add"
-      ? gt({ context: "verb, dialog title" })`Annotate`
+      ? gt({ context: "verb, quotes selected code into the prompt" })`Quote`
       : gt({ context: "noun, dialog title" })`Annotation`;
 
   return (
@@ -235,12 +234,11 @@ export function AssistantAnnotationOverlay(props: AssistantAnnotationOverlayProp
               ) : null}
               <SheetCloseButton onCancel={close} />
             </View>
-            <Text
-              className="min-h-0 shrink px-2 text-base leading-normal text-foreground-muted"
-              numberOfLines={6}
-            >
-              {`“${assistantCitationExcerpt(annotation.citation)}”`}
-            </Text>
+            <ScrollView className="max-h-40 shrink">
+              <Text className="px-2 text-base leading-normal text-foreground-muted">
+                {`“${annotation.citation.text}”`}
+              </Text>
+            </ScrollView>
             {composer}
           </View>
         </View>
